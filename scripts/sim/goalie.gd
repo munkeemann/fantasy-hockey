@@ -8,13 +8,13 @@ extends RefCounted
 
 const SPEED := 5.2             # m/s across the crease
 const ACCEL := 32.0
-const BODY_W := 0.5            # half widths: standing ...
-const FLY_W := 0.78            # ... in the butterfly
+const BODY_W := 0.4            # half widths: standing ...
+const FLY_W := 0.58            # ... in the butterfly
 const BODY_H := 1.5
-const FLY_H := 1.0
-const REACT := 0.16            # s before it starts reaching for a shot
-const REACH_RATE := 3.0        # m/s of reach after that
-const REACH_MAX := 0.45
+const FLY_H := 0.9
+const REACT := 0.2             # s before it starts reaching for a shot
+const REACH_RATE := 2.0        # m/s of reach after that
+const REACH_MAX := 0.25
 const HOLD := 0.8              # s it holds a covered puck before passing it out
 const OUTLET_SPEED := 17.0
 
@@ -69,7 +69,7 @@ static func _low_shot_coming(m: Match, g: Skater, goal: Vector3) -> bool:
 	to.y = 0.0
 	var dist := to.length()
 	var sp := Vector3(pk.vel.x, 0.0, pk.vel.z).dot(to / maxf(dist, 0.01))
-	return sp > 9.0 and dist / sp < 0.55 and pk.pos.y < 0.6
+	return sp > 9.0 and dist / sp < 0.55 and pk.pos.y < 0.6 and pk.flight_t > 0.12
 
 
 ## The goalie's box for a puck at `p` (local: x to the goalie's right, y up, z ahead): is it a save?

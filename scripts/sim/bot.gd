@@ -9,7 +9,7 @@ extends RefCounted
 ##   most dangerous opponent.
 ## - loose: the quickest to it on each team chases, the others take shape.
 
-const SHOOT_RANGE := 15.0
+const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.1        # m: an opponent this close to a pass or shot line blocks it
 
@@ -51,7 +51,9 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	# Shoot from a decent spot with a lane.
 	var in_front := (s.pos.z - g.z) * -sg > 1.0
 	var angle_ok := absf(s.pos.x) < 3.0 + dist * 0.55
-	if dist < SHOOT_RANGE and in_front and angle_ok and s.had_t > 0.15:
+	# From range only when someone's closing in; with time, carry it in closer first.
+	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
+	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
 			it.shoot = true
@@ -113,6 +115,10 @@ static func _shot_spot(m: Match, s: Skater) -> Vector3:
 			best = corner
 	var high: bool = (s.id + int(m.score[0]) + int(m.score[1]) + int(m.clock)) % 3 == 0 or gk.state == Skater.State.BUTTERFLY
 	best.y = 0.95 if high else 0.18
+	# Bots aren't perfect: a little off the spot they picked (more from further out).
+	var miss := 0.04 + 0.011 * s.pos.distance_to(g)
+	best.x += m.rng.randf_range(-miss, miss)
+	best.y = clampf(best.y + m.rng.randf_range(-miss, miss) * 0.6, 0.05, 1.25)
 	return best
 
 
