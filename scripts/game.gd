@@ -64,6 +64,7 @@ var _prev_puck := Vector3.ZERO
 var _skater_props: Array[String] = []   # the Skater fields copied into the drawn ones
 var _last_phase := -1
 var _last_ot := false
+var _log: PlayLog = null       # the play log of a match people play (none in test runs)
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
 
 
@@ -434,6 +435,7 @@ func _notification(what: int) -> void:
 
 ## Takes the match off the screen.
 func _leave_match() -> void:
+	_close_log()
 	m = null
 	for v in skater_views:
 		v.queue_free()
@@ -473,6 +475,7 @@ func _start_match(p_practice: bool = false) -> void:
 			if not s.is_goalie() and not humans.has(s.id):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
 	_hold_practice()
+	_log = PlayLog.open(m, humans.duplicate(), practice)
 	# The views: a skater view per skater (goalies too), the puck.
 	for s in m.skaters:
 		var v := _make_view(SKATER_VIEW, StandIn.SkaterStandIn)
@@ -606,6 +609,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	_prev_puck = m.puck.pos
 	_hold_practice()
 	m.step(intents, dt)
+	if _log:
+		_log.tick(m, intents)
 	_hold_practice()
 	ticks += 1
 	for e in m.events:
@@ -678,6 +683,7 @@ func _on_event(e: Dictionary) -> void:
 ## The final score.
 func _show_over() -> void:
 	mode = Mode.OVER
+	_close_log()
 	hud.show_mode("over")
 	var w := -1
 	if m.score[0] != m.score[1]:
@@ -746,7 +752,14 @@ func _build_draw(alpha: float) -> void:
 		_draw_puck.pos = p.pos
 
 
+func _close_log() -> void:
+	if _log and m != null:
+		_log.close(m)
+	_log = null
+
+
 func _exit_tree() -> void:
+	_close_log()
 	if not OS.get_cmdline_user_args().is_empty() and get_tree().current_scene == self:
 		print("smoke: mode %s, %d ticks, %d frames, score %s, phase %s, clock %s, views %d skaters + %s cams, events %s" % [
 				Mode.keys()[mode], ticks, frames, str(m.score) if m != null else "-",
