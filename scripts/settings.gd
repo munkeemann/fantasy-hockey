@@ -1,0 +1,159 @@
+class_name Settings
+extends RefCounted
+## The player's settings: one table of values, kept in user://settings.cfg.
+##
+## Game calls begin() when it starts (defaults, then the file) and reads the values into the things they steer
+## (Game.apply_settings). The menus change them with change(), which saves.
+##
+## Tests, tools and runs with user arguments (anything after `--`) never touch the file: begin() reads it only for a
+## plain launch, and save() refuses to write otherwise (every such run plays with the defaults, or what it put()).
+
+const PATH := "user://settings.cfg"
+const DISPLAYS := ["windowed", "borderless"]
+const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
+
+## key -> {section, def, and for numbers: lo, hi, step}
+const SPEC := {
+	"display": {"section": "video", "def": "windowed"},
+	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
+	"invert_y": {"section": "controls", "def": false},
+	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
+}
+const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+		["master_vol", "Master volume"]]
+
+static var values := {}
+static var saves := 0                    # how many times the file was written (for tools)
+
+
+## Settings are kept only for a plain launch: no user args (tests, tools, --bots ...) and a real display.
+static func keeps_file() -> bool:
+	return OS.get_cmdline_user_args().is_empty() and DisplayServer.get_name() != "headless"
+
+
+## Defaults, then the saved file (plain launches only).
+static func begin() -> void:
+	values.clear()
+	for k in SPEC:
+		values[k] = SPEC[k].def
+	if not keeps_file():
+		return
+	var cf := ConfigFile.new()
+	if cf.load(PATH) != OK:
+		return
+	for k in SPEC:
+		var s: Dictionary = SPEC[k]
+		if cf.has_section_key(s.section, k):
+			values[k] = _fit(k, cf.get_value(s.section, k))
+
+
+static func val(key: String) -> Variant:
+	if values.is_empty():
+		for k in SPEC:
+			values[k] = SPEC[k].def
+	return values[key]
+
+
+## A value of the key's type, inside its range (a bad one becomes the default).
+static func _fit(key: String, v: Variant) -> Variant:
+	var s: Dictionary = SPEC[key]
+	var def: Variant = s.def
+	if def is bool:
+		return bool(v) if (v is bool or v is int) else def
+	if def is String:
+		return v if (v is String and v in DISPLAYS) else def
+	if not (v is float or v is int):
+		return def
+	return snappedf(clampf(float(v), float(s.lo), float(s.hi)), 0.01)
+
+
+## Sets a value without saving (flags, tools). Returns true when it changed.
+static func put(key: String, v: Variant) -> bool:
+	v = _fit(key, v)
+	if val(key) == v:
+		return false
+	values[key] = v
+	return true
+
+
+## A person changed a setting: sets it and saves.
+static func change(key: String, v: Variant) -> bool:
+	if not put(key, v):
+		return false
+	save()
+	return true
+
+
+## Writes the file (plain launches only); returns whether it wrote.
+static func save() -> bool:
+	if not keeps_file():
+		return false
+	var cf := ConfigFile.new()
+	for k in SPEC:
+		cf.set_value(SPEC[k].section, k, val(k))
+	if cf.save(PATH) != OK:
+		push_warning("settings: can't write %s" % PATH)
+		return false
+	saves += 1
+	return true
+
+
+static func reset() -> void:
+	for k in SPEC:
+		put(k, SPEC[k].def)
+	save()
+
+
+# --- the window ---
+
+static func window_mode_for(display: String) -> int:
+	return DisplayServer.WINDOW_MODE_FULLSCREEN if display == "borderless" else DisplayServer.WINDOW_MODE_WINDOWED
+
+
+## Puts the window in the saved mode (nothing under the headless display).
+static func apply_display() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var mode := window_mode_for(val("display"))
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
+
+
+## F11 / Alt+Enter.
+static func toggle_fullscreen() -> String:
+	change("display", "borderless" if val("display") == "windowed" else "windowed")
+	apply_display()
+	return val("display")
+
+
+# --- how the menus show them ---
+
+static func text_of(key: String) -> String:
+	var v: Variant = val(key)
+	match key:
+		"display":
+			return DISPLAY_NAMES.get(v, str(v))
+		"cam_sens":
+			return "%.1f x" % v
+		"master_vol":
+			return "Off" if v <= 0.001 else "%d%%" % roundi(v * 100.0)
+	return "On" if v else "Off"
+
+
+## The next value up or down (choices wrap, numbers stop at their ends).
+static func stepped(key: String, dir: int) -> Variant:
+	var s: Dictionary = SPEC[key]
+	var v: Variant = val(key)
+	if v is bool:
+		return not v
+	if v is String:
+		return DISPLAYS[posmod(DISPLAYS.find(v) + dir, DISPLAYS.size())]
+	return clampf(float(v) + dir * float(s.step), float(s.lo), float(s.hi))
+
+
+## 0..1 along a number's range (-1 for choices and switches): the little bar under a setting.
+static func fraction(key: String) -> float:
+	var s: Dictionary = SPEC[key]
+	if not s.has("lo"):
+		return -1.0
+	return inverse_lerp(float(s.lo), float(s.hi), float(val(key)))

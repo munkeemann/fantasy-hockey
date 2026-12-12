@@ -1,0 +1,61 @@
+class_name UiText
+extends RefCounted
+## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
+## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
+
+const ROLE_ORDER := ["heavy", "medium", "light"]
+
+const CLASSES := {
+	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
+		"move": "BIG HIT"},
+	"medium": {"weight": "Medium", "line": "The hardest, longest shot. A shoulder check that strips the puck.",
+		"move": "SHOULDER"},
+	"light": {"weight": "Light", "line": "Fastest, most stamina. Poke checks and the spin-o-rama.",
+		"move": "SPIN-O-RAMA"},
+}
+
+const FACTIONS := {
+	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "goalie": "Guard"}},
+	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin",
+		"goalie": "Troll"}},
+}
+
+## What the front menu says under the button in focus.
+const MENU_TEXT := {
+	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
+	"practice": "Alone on the ice with the puck and both goalies. No clock.",
+	"settings": "Display, camera sensitivity, invert Y, volume.",
+	"quit": "Close the game.",
+}
+
+## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and the practice strip use them).
+const CONTROLS := [
+	["Skate", "W A S D", "L stick"],
+	["Aim", "Mouse", "R stick"],
+	["Shoot / pass (hold)", "LMB|Q", "LT"],
+	["Sprint", "Shift", "RT"],
+	["Check / deke", "RMB|E", "X|RB"],
+	["Hockey stop", "Ctrl|C", "B"],
+	["Class move", "Space", "A"],
+	["Pause", "Esc", "Start"],
+]
+
+
+## The class's name on screen: BRUISER, SNIPER, DANGLER (the sim's own names, upper case).
+static func class_name_of(role: String) -> String:
+	var r: Dictionary = Skater.ROLES.get(role, Skater.ROLES["medium"])
+	return String(r["name"]).to_upper()
+
+
+static func class_info(role: String) -> Dictionary:
+	return CLASSES.get(role, CLASSES["medium"])
+
+
+static func faction_name(f: String) -> String:
+	return String(FACTIONS.get(f, {"name": f.to_upper()})["name"])
+
+
+## What a class looks like in a faction: "Orc warlord".
+static func look_name(f: String, role: String) -> String:
+	var d: Dictionary = FACTIONS.get(f, {})
+	return String(d.get("looks", {}).get(role, role.capitalize()))
