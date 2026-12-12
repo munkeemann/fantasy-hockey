@@ -1,0 +1,71 @@
+# Contracts between the sim, the views and the shell
+
+The sim (`scripts/sim/`) is pure maths and owns the game's truth. Views (`scripts/view/`) read sim fields every frame
+and never write them. The shell (`scripts/game.gd`, `controls.gd`, menus, HUD, cameras) builds Intents and calls
+`Match.step`. Fields marked VIEW in `skater.gd` and `puck.gd` are the whole read surface; if a view needs more, ask
+the lead (don't add sim fields from a view branch).
+
+Units: metres, seconds, radians. Ice is y = 0. x across, z along. Team 0 defends -z and attacks +z. Rink shape:
+`scripts/sim/rink.gd` (constants and helpers).
+
+## Match (scripts/sim/match.gd)
+
+```
+var m := Match.new(lineup, factions, humans)   # lineup [[3 roles], [3 roles]], factions ["realm","greenskins"], humans {skater index: person}
+m.step(intents: Array[Intent], dt := 1/60)      # fixed 60 Hz; intents indexed like m.skaters
+m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 team 0's goalie, 7 team 1's goalie
+m.puck: Puck
+m.score: [int, int]; m.clock: float (seconds left); m.overtime: bool
+m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER; m.phase_t; m.faceoff_t (seconds to the drop)
+m.last_scorer: int
+m.events: Array[Dictionary]                      # this tick only
+Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
+```
+
+Events (`kind` plus fields), for views, sounds and the HUD:
+
+| kind | fields | when |
+|---|---|---|
+| `faceoff` | `pos` | the puck drops |
+| `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
+| `stop` | `who`, `power` | a hockey stop starts (snow spray) |
+| `shot` | `who`, `power`, `lifted`, `one_timer` | a shot leaves the stick |
+| `pass` | `who`, `to` (-1 if not at anyone) | a pass leaves the stick |
+| `receive` | `who` | someone takes the puck on their stick |
+| `boards` | `pos`, `speed` | the puck hits the boards or glass |
+| `post` | `pos` | the puck rings off a post or the crossbar |
+| `save` | `who` (goalie), `pos` | a goalie stops it |
+| `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
+| `steal` | `who`, `from` | a poke check / strip takes the puck |
+| `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
+| `over` | `winner` | the match ends |
+
+## Skater views (scripts/view/skater_view.gd, branch `skaters`)
+
+```
+class_name SkaterView extends Node3D
+func setup(look: String, team: int, color: Color) -> void   # builds the model, stick, skates, team colour
+func sync(s: Skater, dt: float) -> void                      # every rendered frame: pose from the VIEW fields
+```
+
+Looks (`Skater.look`): `<faction>_<role>`, factions `realm` and `greenskins`, roles `heavy`, `medium`, `light`,
+`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange).
+
+The skater's model faces +z at facing = 0 (Godot's Node3D faces -z: the view rotates by `facing` so that
+`Vector3(sin(facing), 0, cos(facing))` is where it looks). The puck on a stick sits at `Skater.blade()` (0.85 m
+ahead, 0.35 m to the stick side); the stick's blade should be drawn there.
+
+## Rink view (scripts/view/rink_view.gd, branch `rink`)
+
+```
+class_name RinkView extends Node3D
+func build() -> void            # ice + markings, boards, glass, nets, lights, the arena round it
+class_name PuckView extends Node3D
+func sync(p: Puck, dt: float) -> void
+```
+
+## Shell (branch `shell`)
+
+`scripts/game.gd` (main scene), `controls.gd` (devices -> Intent), `view/player_cam.gd`, `view/cross_hair.gd`,
+`view/split_screen.gd`, `view/hud.gd`, `view/menus.gd`, `view/ui_theme.gd`, `settings.gd`. Adapted from Slampipe
+(`C:/Users/maxja/Vibe code/slampipe`). Controls in docs/DESIGN.md.
