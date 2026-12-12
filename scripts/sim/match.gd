@@ -322,7 +322,7 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
 ## the ice, else on the lower arc through it (straight at it when it can't reach). Used by people, bots and goalies.
 func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false) -> void:
-	var from := s.blade()
+	var from := blade_spot(s)
 	var d := point - from
 	var flat := Vector3(d.x, 0.0, d.z)
 	var dx := flat.length()
@@ -346,7 +346,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	puck.holder = -1
 	s.has_puck = false
 	s.hold_t = 0.0
-	puck.pos = s.blade()
+	puck.pos = blade_spot(s)
 	puck.vel = v
 	puck.spin = 20.0 * s.stick_side
 	puck.flight_t = 0.0
@@ -515,13 +515,20 @@ func _knock_loose(c: Skater, v: Vector3) -> void:
 	c.has_puck = false
 	c.no_pick = 0.5
 	puck.holder = -1
-	puck.pos = c.blade()
+	puck.pos = blade_spot(c)
 	puck.vel = Vector3(v.x, 0.0, v.z)
 	puck.flight_t = 0.0
 	puck.shot_by = -1
 
 
 # --- The puck --------------------------------------------------------------------------------------------------------
+
+## Where the puck sits on `s`'s stick, kept off the boards (a skater along the boards with its stick side to them).
+func blade_spot(s: Skater) -> Vector3:
+	var p := s.blade()
+	var kept := Rink.keep_in(p, Rink.PUCK_R + 0.02)
+	return kept["pos"]
+
 
 func give_puck(s: Skater) -> void:
 	puck.holder = s.id
@@ -537,7 +544,7 @@ func give_puck(s: Skater) -> void:
 func _puck(dt: float) -> void:
 	if puck.holder >= 0:
 		var h := skaters[puck.holder]
-		puck.pos = h.blade()
+		puck.pos = blade_spot(h)
 		puck.vel = h.vel
 		puck.spin = 0.0
 		return

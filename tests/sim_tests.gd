@@ -1,0 +1,211 @@
+extends SceneTree
+## Sim checks: shooting goes exactly where aimed, the meter and fakes, one-timers, goals, saves, checks, the boards.
+## godot --headless --path . --script tests/sim_tests.gd -- --check
+
+var fails := 0
+var passes := 0
+
+
+func _init() -> void:
+	_meter()
+	_exact_shot()
+	_exact_pass()
+	_fake()
+	_one_timer()
+	_goal_and_save()
+	_checks()
+	_boards()
+	print("sim_tests: %d passed, %d failed" % [passes, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func ok(cond: bool, what: String) -> void:
+	if cond:
+		passes += 1
+	else:
+		fails += 1
+		print("FAIL: " + what)
+
+
+func _empty_match() -> Match:
+	var m := Match.new()
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0)    # out of the way
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	return m
+
+
+func _intents(m: Match) -> Array:
+	var a: Array = []
+	for i in m.skaters.size():
+		a.append(Intent.new())
+	return a
+
+
+## Runs the loose puck until it crosses z = z_at; returns where it crossed.
+func _fly_to_z(m: Match, z_at: float) -> Vector3:
+	var prev := m.puck.pos
+	for k in 3000:
+		var ev: Array = []
+		prev = m.puck.pos
+		m.puck.sub_step(1.0 / 600.0, ev)
+		if signf(m.puck.pos.z - z_at) != signf(prev.z - z_at):
+			var f := (z_at - prev.z) / (m.puck.pos.z - prev.z)
+			return prev.lerp(m.puck.pos, f)
+	return Vector3(INF, INF, INF)
+
+
+func _meter() -> void:
+	ok(is_equal_approx(Match.meter(0.375), 0.5), "meter half way up")
+	ok(is_equal_approx(Match.meter(0.75), 1.0), "meter top")
+	ok(is_equal_approx(Match.meter(1.125), 0.5), "meter half way down")
+
+
+func _exact_shot() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(3.0, 0.0, 12.0)
+	s.facing = 0.0
+	m.give_puck(s)
+	var spot := Vector3(-0.8, 0.9, Rink.GOAL_Z)
+	m.release(s, spot, 34.0, true)
+	var hit := _fly_to_z(m, Rink.GOAL_Z)
+	ok(hit.distance_to(spot) < 0.06, "a shot goes through the aimed spot (off by %.3f m)" % hit.distance_to(spot))
+
+
+func _exact_pass() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(-5.0, 0.0, 0.0)
+	m.give_puck(s)
+	var spot := Vector3(6.0, 0.0, 14.0)
+	m.release(s, spot, 18.0, false)
+	var hit := _fly_to_z(m, 14.0)
+	ok(Vector2(hit.x - spot.x, hit.z - spot.z).length() < 0.05 and hit.y < 0.05, "a pass slides through the aimed spot (off by %.3f m, %.3f up)" % [Vector2(hit.x - spot.x, hit.z - spot.z).length(), hit.y])
+
+
+func _fake() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 5.0)
+	m.give_puck(s)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	it.aim = Vector3(0.0, 0.1, 1.0).normalized()
+	it.aim_from = s.pos + Vector3(0.6, 2.4, -3.5)
+	it.shoot = true
+	for k in int(Match.FILL * 2.0 * 60.0) + 5:
+		m.step(its)
+	ok(s.has_puck and s.charge < 0.0, "held to the bottom of the meter is a fake")
+	it.shoot = false
+	m.step(its)
+	ok(s.has_puck, "letting go after a fake doesn't shoot")
+	it.shoot = true
+	for k in 20:
+		m.step(its)
+	ok(s.charge > 0.3, "pressing again winds up")
+	it.shoot = false
+	m.step(its)
+	ok(not s.has_puck, "and letting go shoots")
+
+
+func _one_timer() -> void:
+	var m := _empty_match()
+	var a := m.skaters[0]
+	var b := m.skaters[1]
+	a.pos = Vector3(-8.0, 0.0, 14.0)
+	b.pos = Vector3(4.0, 0.0, 17.0)
+	b.facing = PI * 0.5
+	m.give_puck(a)
+	var its := _intents(m)
+	var ib: Intent = its[1]
+	ib.shoot = true
+	ib.target = Vector3(0.6, 0.3, Rink.GOAL_Z)
+	ib.power = 1.0
+	m.release(a, b.blade(), 18.0, false, b.id)
+	var shot := false
+	for k in 120:
+		m.step(its)
+		for e in m.events:
+			if e["kind"] == "shot" and e["who"] == b.id and e["one_timer"]:
+				shot = true
+		if shot:
+			break
+	ok(shot, "a pass to someone holding shoot is one-timed")
+
+
+func _goal_and_save() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 16.0)
+	m.give_puck(s)
+	var gk := m.goalie(1)
+	gk.pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 1.0)    # pulled
+	m.release(s, Vector3(0.3, 0.4, Rink.GOAL_Z), 30.0, true)
+	var scored := false
+	for k in 90:
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "goal" and e["team"] == 0:
+				scored = true
+	ok(scored and m.score[0] == 1, "a shot into an empty net scores")
+	var m2 := _empty_match()
+	var s2 := m2.skaters[1]
+	s2.pos = Vector3(0.0, 0.0, 14.0)
+	m2.give_puck(s2)
+	var g2 := m2.goalie(1)
+	g2.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g2.facing = PI
+	m2.release(s2, Vector3(0.0, 0.8, Rink.GOAL_Z), 30.0, true)
+	var saved := false
+	for k in 90:
+		m2.step(_intents(m2))
+		for e in m2.events:
+			if e["kind"] == "save":
+				saved = true
+	ok(saved and m2.score[0] == 0, "a shot into the goalie's chest is saved")
+
+
+func _checks() -> void:
+	for case in [["heavy", "light", 10.0, true], ["light", "heavy", 3.0, false], ["medium", "medium", 2.0, false]]:
+		var m := _empty_match()
+		var h := m.skaters[0]
+		var t := m.skaters[3]
+		h.role = case[0]
+		t.role = case[1]
+		h.pos = Vector3(0.0, 0.0, 0.0)
+		t.pos = Vector3(0.0, 0.0, 2.0)
+		h.vel = Vector3(0.0, 0.0, case[2])
+		h.facing = 0.0
+		var its := _intents(m)
+		var ih: Intent = its[0]
+		ih.check = true
+		ih.move = Vector3(0, 0, 1)
+		var down := false
+		for k in 30:
+			m.step(its)
+			ih.check = false
+			if t.state == Skater.State.DOWN:
+				down = true
+		ok(down == case[3], "%s at %.0f m/s into a %s: down %s" % [case[0], case[2], case[1], str(case[3])])
+
+
+func _boards() -> void:
+	var m := _empty_match()
+	m.puck.pos = Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3(30.0, 0.0, 4.0)
+	var inside := true
+	var back := false
+	for k in 240:
+		m.step(_intents(m))
+		if Rink.board_sd(m.puck.pos) > 0.0:
+			inside = false
+		for e in m.events:
+			if e["kind"] == "boards":
+				back = m.puck.vel.x < 0.0
+		if back:
+			break
+	ok(inside and back, "a puck fired at the boards comes back off them")

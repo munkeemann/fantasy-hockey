@@ -149,6 +149,8 @@ func _cage(prev: Vector3, goal: Vector3, team: int, events: Array) -> void:
 		in_goal = team
 		events.append({"kind": "goal_line", "team_net": team, "pos": pos, "speed": vel.length()})
 		return
+	if not now_past:
+		return              # in front of the goal line: the mouth is open (the posts and the bar are _posts')
 	# Hit the outside: push it out the nearest face (not the mouth's).
 	var outs := [
 		[pos.x - (lo.x - r), Vector3(-1, 0, 0)], [(hi.x + r) - pos.x, Vector3(1, 0, 0)], [(hi.y + r) - pos.y, Vector3(0, 1, 0)],

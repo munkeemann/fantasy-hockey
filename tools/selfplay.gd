@@ -21,6 +21,12 @@ func _init() -> void:
 	var total := {}
 	var t0 := Time.get_ticks_msec()
 	var problems := 0
+	var shot_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var saved_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var goal_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var last_shot := -1
+	var outcome := "" 
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -35,6 +41,21 @@ func _init() -> void:
 				intents.append(Bot.think(m, i))
 			m.step(intents)
 			ticks += 1
+			for e in m.events:
+				if e["kind"] == "shot":
+					var sh: Skater = m.skaters[e["who"]]
+					last_shot = int(Vector3(sh.pos.x, 0, sh.pos.z).distance_to(Rink.target_goal(sh.team)) / 4.0)
+					shot_d[mini(last_shot, 7)] += 1
+					outcome = "open"
+				elif e["kind"] == "save" and outcome == "open":
+					saved_d[mini(last_shot, 7)] += 1
+					outcome = "saved"
+				elif e["kind"] == "post" and outcome == "open":
+					post_d[mini(last_shot, 7)] += 1
+					outcome = "post"
+				elif e["kind"] == "goal" and last_shot >= 0:
+					goal_d[mini(last_shot, 7)] += 1
+					last_shot = -1
 			if m.phase == Match.Phase.PLAY:
 				if m.puck.loose() and m.puck.vel.length() < 0.3:
 					still += Match.DT
@@ -48,8 +69,12 @@ func _init() -> void:
 			for s in m.skaters:
 				if not s.pos.is_finite() or Rink.board_sd(s.pos) > 0.05:
 					problems += 1
+					if problems < 6:
+						print("  problem: skater %d %s at %s sd %.2f state %d" % [s.id, s.role, str(s.pos), Rink.board_sd(s.pos), s.state])
 			if not m.puck.pos.is_finite() or (Rink.board_sd(m.puck.pos) > 0.1 and m.puck.in_goal < 0):
 				problems += 1
+				if problems < 6:
+					print("  problem: puck at %s sd %.2f holder %d" % [str(m.puck.pos), Rink.board_sd(m.puck.pos), m.puck.holder])
 			if args.has("trace") and ticks % 60 == 0:
 				var c := m.puck.holder
 				print("  t=%5.1f phase=%d puck=(%.1f,%.1f,%.1f) v=%.1f holder=%d score=%s" % [ticks / 60.0, m.phase,
@@ -72,4 +97,5 @@ func _init() -> void:
 		100.0 * (total["received"][0] + total["received"][1]) / maxf(total["passes"][0] + total["passes"][1], 1),
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1], problems])
+	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
 	quit(0)
