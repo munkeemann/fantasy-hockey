@@ -11,7 +11,7 @@ extends RefCounted
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
-const LANE_CLEAR := 1.1        # m: an opponent this close to a pass or shot line blocks it
+const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -126,7 +126,7 @@ static func _lane_clear(m: Match, s: Skater, a: Vector3, b: Vector3, skip_goalie
 	for o in m.skaters:
 		if o.team == s.team or (skip_goalie and o.is_goalie()):
 			continue
-		if _seg_dist(o.pos, a, b) < LANE_CLEAR:
+		if _seg_dist(o.pos, a, b) < LANE_CLEAR or _seg_dist(o.pos + o.vel * 0.3, a, b) < LANE_CLEAR:
 			return false
 	return true
 
@@ -322,11 +322,11 @@ static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
 	to.y = 0.0
 	var d := to.length()
 	var v := s.vel.length()
-	if d < 0.8:
-		if v > 2.5:
-			it.stop = true
+	if d < 1.2:
+		return                  # there: glide the rest
+	if v > 6.0 and d < v * 0.3 and s.vel.dot(to) > 0.0:
+		it.stop = true          # coming in hot: a hockey stop
 		return
-	if v > 4.0 and d < v * 0.45 and s.vel.dot(to) > 0.0:
-		it.stop = true
-		return
+	if d < v * 0.6 and s.vel.dot(to) > 0.0:
+		return                  # glide in
 	it.move = to / d * clampf(d / 3.0, 0.35, 1.0) * urgency
