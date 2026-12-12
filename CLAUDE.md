@@ -167,6 +167,27 @@ Godot gotchas that cost time here:
 - **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
   `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above.
 
+## Tickets and what they cost in tokens
+
+Tickets are the repo's GitHub Issues (`gh issue list`). `tools/tickets.py` estimates what each one will cost in Claude
+tokens and measures what it really cost, from Claude Code's own logs. It needs `gh` signed in.
+
+- `python tools/tickets.py`: every ticket with its size, its token estimate, the tokens measured so far, and the total
+  for all open tickets (as tokens and as an API-price figure; Claude Code on a subscription isn't billed per token, but
+  its usage limits track the same tokens). `--assume 7=S,8=M` shows a what-if without writing anything.
+- Sizing: when a ticket is filed or picked up, Claude reads it, sizes it on the table at the top of
+  `tools/tickets.py` (XS a tweak ... XL a pipeline; the size is the number of Claude calls the work usually takes,
+  calibrated on this project's own work) and runs `python tools/tickets.py size <n> <size> "why"`. That adds a
+  `size:` label and an estimate comment to the issue. Labels and comments are seen by everyone on the repo: write them
+  when the person asked or agreed (`--dry` shows the comment first).
+- Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`). When the ticket's work
+  is merged, each person who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on
+  the issue). Work counts toward the commit it led to, on its branch; start Claude in the repo folder or the worktree
+  it works in, and keep the branch until it's measured.
+- Now and then, `python tools/tickets.py calibrate` compares the real average call with the one the estimates use
+  (`PER_CALL`), and shows finished helper tasks next to the size they would have been. Adjust `SIZES` or `PER_CALL`
+  when they drift.
+
 ## Related projects
 
 - **Slampipe** (github.com/munkeemann/slampipe, public): the owner's 3v3 robot ball game this one is modelled on:
