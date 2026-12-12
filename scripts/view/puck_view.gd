@@ -1,0 +1,173 @@
+class_name PuckView
+extends Node3D
+## The puck: black vulcanised rubber with the crest pressed into its faces (so its spin shows), a soft shadow blob on
+## the ice under it that spreads and fades as it rises (so a lifted shot reads), and a faint dark streak behind it at
+## speed (motion blur, the way a hard shot looks on TV).
+##
+## Drawn VIS times Rink's size (PUCK_R 3.8 cm, PUCK_H 2.5 cm), because a true-size puck is two or three pixels from
+## centre ice; its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to match).
+## Reads only Puck's VIEW fields (pos, vel, spin).
+
+const VIS := 1.6                 # drawn size over the real one
+const STREAK_FROM := 9.0         # m/s: no streak below...
+const STREAK_FULL := 24.0        # ...full strength from here
+const STREAK_SECONDS := 0.06     # the streak is as long as the puck travels in this time...
+const STREAK_MAX := 1.4          # ...up to this many metres
+const TEX := "res://assets/rink/"
+
+var _body: MeshInstance3D
+var _shadow: MeshInstance3D
+var _streak: Node3D
+var _shadow_mat: StandardMaterial3D
+var _streak_mat: StandardMaterial3D
+var _angle := 0.0
+
+
+func _init() -> void:
+	name = "Puck"
+	var r := Rink.PUCK_R * VIS
+	var h := Rink.PUCK_H * VIS
+	_body = MeshInstance3D.new()
+	_body.name = "PuckBody"
+	_body.mesh = _puck_mesh(r, h)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _tex("puck_top.png")
+	m.roughness = 0.5
+	m.metallic_specular = 0.35
+	_body.material_override = m
+	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the blob is its shadow (one, straight under it)
+	add_child(_body)
+	# The shadow: a soft dark disc on the ice.
+	_shadow = MeshInstance3D.new()
+	_shadow.name = "PuckShadow"
+	var q := PlaneMesh.new()
+	q.size = Vector2(1, 1)
+	_shadow.mesh = q
+	_shadow_mat = StandardMaterial3D.new()
+	_shadow_mat.albedo_texture = _tex("blob.png")
+	_shadow_mat.albedo_color = Color(0.0, 0.02, 0.08, 0.6)
+	_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shadow_mat.render_priority = -1
+	_shadow.material_override = _shadow_mat
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shadow)
+	# The streak: two crossed cards along the flight, opaque at the puck and fading behind it.
+	_streak = Node3D.new()
+	_streak.name = "PuckStreak"
+	add_child(_streak)
+	_streak_mat = StandardMaterial3D.new()
+	_streak_mat.albedo_texture = _tex("streak.png")
+	_streak_mat.albedo_color = Color(0.12, 0.13, 0.16, 0.0)
+	_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for k in 2:
+		var card := MeshInstance3D.new()
+		card.name = "StreakCard%d" % k
+		var pm := QuadMesh.new()
+		pm.size = Vector2(1, h * 1.8)
+		pm.center_offset = Vector3(0.5, 0, 0)        # from the puck backwards (+x is "behind" once turned)
+		card.mesh = pm
+		card.material_override = _streak_mat
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		card.rotation = Vector3(PI * 0.5 * k, 0, 0)  # one upright, one flat
+		_streak.add_child(card)
+	_streak.visible = false
+
+
+func _tex(file: String) -> Texture2D:
+	var path := TEX + file
+	if ResourceLoader.exists(path):
+		var t := load(path) as Texture2D
+		if t != null:
+			return t
+	if FileAccess.file_exists(path):
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null and not img.is_empty():
+			img.generate_mipmaps()
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+## A flat cylinder centred on the origin: rounded a little at the edge, the crest texture on both faces (planar UV),
+## a dark band round the side (the texture's rim).
+static func _puck_mesh(r: float, h: float) -> ArrayMesh:
+	var sides := 28
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var hh := h * 0.5
+	var bevel := h * 0.18
+	for face in [1.0, -1.0]:
+		var c := v.size()
+		v.append(Vector3(0, hh * face, 0))
+		n.append(Vector3(0, face, 0))
+		uv.append(Vector2(0.5, 0.5))
+		for i in sides + 1:
+			var a := TAU * i / sides
+			var d := Vector3(cos(a), 0, sin(a))
+			v.append(d * (r - bevel) + Vector3(0, hh * face, 0))
+			n.append(Vector3(0, face, 0))
+			uv.append(Vector2(0.5 + d.x * 0.47, 0.5 + d.z * 0.47 * face))
+		for i in sides:
+			if face > 0.0:
+				idx.append_array([c, c + 1 + i, c + 2 + i])
+			else:
+				idx.append_array([c, c + 2 + i, c + 1 + i])
+	# The side: a bevel ring top and bottom and the straight band between, smooth normals.
+	var rings := [[r - bevel, hh, 0.5, 1.0], [r, hh - bevel, 1.0, 0.3], [r, -hh + bevel, 1.0, -0.3], [r - bevel, -hh, 0.5, -1.0]]
+	var base := v.size()
+	for ring in rings:
+		for i in sides + 1:
+			var a := TAU * i / sides
+			var d := Vector3(cos(a), 0, sin(a))
+			v.append(d * float(ring[0]) + Vector3(0, float(ring[1]), 0))
+			n.append((d * float(ring[2]) + Vector3(0, float(ring[3]), 0)).normalized())
+			uv.append(Vector2(0.02, 0.5))      # the rim's dark rubber
+	for k in rings.size() - 1:
+		for i in sides:
+			var a0 := base + k * (sides + 1) + i
+			var b0 := base + (k + 1) * (sides + 1) + i
+			idx.append_array([a0, b0 + 1, a0 + 1, a0, b0, b0 + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
+## Every rendered frame: put the puck where the sim has it, turn it by its spin, lay its shadow on the ice and stretch
+## the streak behind it.
+func sync(p: Puck, dt: float) -> void:
+	position = p.pos
+	var h := Rink.PUCK_H * VIS
+	# The sim's pos is the true puck's centre: raise the bigger one so its bottom is where the true one's is.
+	_body.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
+	_angle = fposmod(_angle + p.spin * dt, TAU)
+	_body.rotation = Vector3(0, _angle, 0)
+	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.
+	var lift := maxf(0.0, p.pos.y - Rink.PUCK_H * 0.5)
+	_shadow.position = Vector3(0, 0.004 - p.pos.y, 0)
+	var s := Rink.PUCK_R * VIS * 2.0 * (1.5 + lift * 0.4)
+	_shadow.scale = Vector3(s, 1, s)
+	_shadow_mat.albedo_color.a = 0.8 / (1.0 + lift * 0.35)
+	# Streak: along the velocity, behind the puck.
+	var speed := p.vel.length()
+	var k := clampf((speed - STREAK_FROM) / (STREAK_FULL - STREAK_FROM), 0.0, 1.0)
+	_streak.visible = k > 0.0
+	if k > 0.0:
+		var back := -p.vel / speed
+		var up := Vector3.UP if absf(back.y) < 0.95 else Vector3.RIGHT
+		var x := back
+		var z := x.cross(up).normalized()
+		var y := z.cross(x)
+		_streak.basis = Basis(x, y, z)
+		_streak.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
+		_streak.scale = Vector3(minf(speed * STREAK_SECONDS, STREAK_MAX), 1, 1)
+		_streak_mat.albedo_color.a = 0.5 * k
