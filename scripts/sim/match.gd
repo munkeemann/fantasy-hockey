@@ -28,7 +28,7 @@ const PICK_HIGH := 0.55        # not above this (a lifted puck flies over)
 
 const SHOOT_TIME := 0.3        # the follow-through
 const CHECK_TIME := 0.3
-const CHECK_LUNGE := 3.0       # m/s on top of the run-up toward the aim
+const CHECK_LUNGE := 3.0       # m/s on top of the run-up toward the stick
 const CHECK_MIN := 6.0
 const CHECK_MAX := 16.0
 const CHECK_COOLDOWN := 1.0
@@ -196,7 +196,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			s.set_state(Skater.State.DEKE)
 			s.cooldown = DEKE_COOLDOWN
 		else:
-			var dir := _act_dir(s, it)
+			var dir := _move_dir(s, it)
 			var run := s.vel.dot(dir)
 			s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
 			s.facing = atan2(dir.x, dir.z)
@@ -225,15 +225,9 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 					_hip(s)
 
 
-## Where a check or a poke goes: a person's aim (flat), a bot's stick.
-func _act_dir(s: Skater, it: Intent) -> Vector3:
-	if it.aim != Vector3.ZERO:
-		var a := Vector3(it.aim.x, 0.0, it.aim.z)
-		if a.length() > 0.1:
-			return a.normalized()
-	return _move_dir(s, it)
-
-
+## Where a move goes (checks, pokes, dashes, spins): the stick, or the way the skater faces when the stick is
+## centred. People and bots alike; a person's crosshair only aims shots and passes (the owner, #12: "change the
+## check and hit to be relative to the LS input, not the crosshairs").
 func _move_dir(s: Skater, it: Intent) -> Vector3:
 	var mv := Vector3(it.move.x, 0.0, it.move.z)
 	if mv.length() > 0.2:
@@ -253,7 +247,7 @@ func _spin(s: Skater, it: Intent) -> void:
 
 
 func _poke(s: Skater, it: Intent) -> void:
-	var dir := _act_dir(s, it)
+	var dir := _move_dir(s, it)
 	s.facing = atan2(dir.x, dir.z)
 	s.set_state(Skater.State.POKE)
 	s.special_cd = POKE_COOLDOWN
