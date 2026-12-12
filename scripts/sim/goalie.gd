@@ -5,6 +5,9 @@ extends RefCounted
 ## over. Its body stops what hits it (Match.saves sweeps the puck against it): standing it covers BODY_W either side and
 ## BODY_H up; dropped into the butterfly (for low shots coming at it) wider and lower. Given time after a shot (REACT) it
 ## reaches further with a pad or the glove (REACH_RATE), up to REACH_MAX: a quick shot from close in gets less.
+## With the puck behind its net (issue #1) it never turns round to the back boards: it drops low (the butterfly, a
+## reverse-VH), hugs the post on the puck's side, keeps facing up-ice (turned at most POST_TURN toward the puck) and
+## slides along the goal line to track the puck side to side, ready for a wraparound or a pass out front.
 
 const SPEED := 5.2             # m/s across the crease
 const ACCEL := 32.0
@@ -17,6 +20,10 @@ const REACH_RATE := 2.6        # m/s of reach after that
 const REACH_MAX := 0.38
 const HOLD := 0.8              # s it holds a covered puck before passing it out
 const OUTLET_SPEED := 17.0
+const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net
+const POST_IN := 0.3           # m: hugging a post, its middle is this far inside the post
+const POST_OUT := 0.35         # m: and this far out in front of the goal line
+const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 
 
 static func step(m: Match, g: Skater, dt: float) -> void:
@@ -31,14 +38,16 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 			_outlet(m, g)
 		return
 	var tgt: Vector3
-	if (p.z - goal.z) * out > 0.2:
+	var behind := (p.z - goal.z) * out <= BEHIND
+	if not behind:
 		var dir := Vector3(p.x, 0.0, p.z) - goal
 		var dist := dir.length()
 		dir /= maxf(dist, 0.01)
 		var depth := clampf(0.45 + 0.05 * dist, 0.5, 1.3)
 		tgt = goal + dir * depth
 	else:
-		tgt = goal + Vector3(signf(p.x) * (Rink.NET_W * 0.5 - 0.25), 0.0, out * 0.35)
+		var post_x := Rink.NET_W * 0.5 - POST_IN
+		tgt = goal + Vector3(clampf(p.x, -post_x, post_x), 0.0, out * POST_OUT)
 	tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
 	var want := (tgt - g.pos) * 8.0
 	want.y = 0.0
@@ -48,14 +57,19 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	g.pos += g.vel * dt
 	g.pos.y = 0.0
 	var look := Vector3(p.x - g.pos.x, 0.0, p.z - g.pos.z)
-	if look.length() > 0.2:
+	if behind:
+		var up_ice := atan2(0.0, out)
+		var side := clampf((p.x - g.pos.x) / 1.5, -1.0, 1.0)
+		g.facing = wrapf(rotate_toward(g.facing, up_ice + side * out * POST_TURN, 10.0 * dt), -PI, PI)
+	elif look.length() > 0.2:
 		g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 10.0 * dt)
 	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
 	if g.state == Skater.State.SAVE and g.state_t < 0.45:
 		return
 	if g.state == Skater.State.CELEBRATE:
 		return
-	var want_state := Skater.State.BUTTERFLY if _low_shot_coming(m, g, goal) else Skater.State.GOALIE
+	var low := _low_shot_coming(m, g, goal) or (behind and m.phase == Match.Phase.PLAY)
+	var want_state := Skater.State.BUTTERFLY if low else Skater.State.GOALIE
 	if g.state != want_state:
 		g.set_state(want_state)
 

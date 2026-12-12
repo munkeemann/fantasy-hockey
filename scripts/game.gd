@@ -87,6 +87,8 @@ func _ready() -> void:
 	rink_view.name = "Rink"
 	add_child(rink_view)
 	rink_view.call("build")
+	if rink_view.has_method("set_wall_fade"):
+		rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
 	add_child(cam)
@@ -599,6 +601,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 				var pr: Array[String] = []
 				if presses.has(humans[s.id]):
 					pr = presses[humans[s.id]]
+				if pc != null:
+					_camera_presses(s.id, pc, pr)
 				var axes := pc.ground_axes() if pc != null else cam.ground_axes()
 				c.fill(it, pr, axes[0], axes[1])
 			if pc != null:
@@ -634,6 +638,26 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	_last_ot = m.overtime
 	if m.phase == Match.Phase.OVER and not practice:
 		_show_over()
+
+
+## A player's camera buttons: R3 / R / middle mouse quick turn, L3 / F puck cam (PlayerCam does the turning).
+func _camera_presses(id: int, pc: PlayerCam, pr: Array[String]) -> void:
+	var who := (String(tags[id]) + "  ") if tags.has(id) and players.size() > 1 else ""
+	if "quick_turn" in pr:
+		pc.quick_turn()
+	if "puck_cam" in pr:
+		var on := pc.toggle_puck_cam()
+		hud.toast(who + ("PUCK CAM ON" if on else "PUCK CAM OFF"), UiTheme.GOLD if on else UiTheme.TEXT, 0.8)
+
+
+## What skater id's puck cam looks at: the puck, or the chest of whoever carries it; null while id carries it itself.
+func cam_target(id: int) -> Variant:
+	var holder := _draw_puck.holder
+	if holder == id:
+		return null
+	if holder >= 0 and holder < _draw.size():
+		return _draw[holder].pos + Vector3(0.0, 1.0, 0.0)
+	return _draw_puck.pos
 
 
 ## Whether each skater's meter is past full and falling (the sim's Skater.charge goes 0 -> 1 -> 0 while held: its
@@ -730,7 +754,7 @@ func step_frame(dt: float) -> void:
 		for p in players:
 			var pc: PlayerCam = split.cams.get(p.id)
 			if pc != null and controls.has(p.device):
-				pc.turn((controls[p.device] as Controls).look(dt))
+				pc.steer((controls[p.device] as Controls).look(dt), dt, cam_target(p.id))
 	else:
 		(controls["kb1"] as Controls).reset_look()
 	split.update(_draw, dt, falling)

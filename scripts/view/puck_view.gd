@@ -5,10 +5,12 @@ extends Node3D
 ## speed (motion blur, the way a hard shot looks on TV).
 ##
 ## Drawn VIS times Rink's size (PUCK_R 3.8 cm, PUCK_H 2.5 cm), because a true-size puck is two or three pixels from
-## centre ice; its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to match).
-## Reads only Puck's VIEW fields (pos, vel, spin).
+## centre ice (the owner, issue #2: "Be larger (even though it might be a bit unrealistic, it makes it easier for
+## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
+## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
+## Reads only Puck's VIEW fields (pos, vel, spin, holder).
 
-const VIS := 1.6                 # drawn size over the real one
+const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
 const STREAK_FULL := 24.0        # ...full strength from here
 const STREAK_SECONDS := 0.06     # the streak is as long as the puck travels in this time...
@@ -21,6 +23,7 @@ var _streak: Node3D
 var _shadow_mat: StandardMaterial3D
 var _streak_mat: StandardMaterial3D
 var _angle := 0.0
+var marker: PuckMarker
 
 
 func _init() -> void:
@@ -74,6 +77,8 @@ func _init() -> void:
 		card.rotation = Vector3(PI * 0.5 * k, 0, 0)  # one upright, one flat
 		_streak.add_child(card)
 	_streak.visible = false
+	marker = PuckMarker.new()
+	add_child(marker)
 
 
 func _tex(file: String) -> Texture2D:
@@ -149,6 +154,7 @@ func sync(p: Puck, dt: float) -> void:
 	var h := Rink.PUCK_H * VIS
 	# The sim's pos is the true puck's centre: raise the bigger one so its bottom is where the true one's is.
 	_body.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
+	marker.sync(p, dt)
 	_angle = fposmod(_angle + p.spin * dt, TAU)
 	_body.rotation = Vector3(0, _angle, 0)
 	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.
