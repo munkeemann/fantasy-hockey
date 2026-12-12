@@ -1,0 +1,178 @@
+# Frostbreak: how this project is built with Claude
+
+Claude Code loads this file automatically when it works in this repo. It is written for Claude, and for the people
+working with it: the owner (GitHub `munkeemann`) and anyone who joins later. It describes the game, the owner's way of
+making games with Claude, and how to run, check and extend this one. Keep it current: when a rule or a pipeline
+changes, change it here in the same commit.
+
+## The game
+
+3v3 arcade fantasy ice hockey in Godot 4.7.1. The owner's pitch: "a 3v3 fantasy hockey game in an arcade style. look
+to my slampipe game for inspiration. instead of robots we're using the fantasy models from the D&D game. for shooting
+the puck, keep the same LT for shot power and RS for aim. make them skate instead of run. the arena is a hockey rink."
+
+- "Frostbreak" is a working title. Two teams: the Realm (barbarian, fighter, rogue; dark knight in goal) and the
+  Greenskins (orc warlord, orc, goblin; troll in goal). Three classes per team, as in Slampipe: heavy (Bruiser: slow,
+  hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, spin move).
+- Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
+  spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
+  The same button passes when the crosshair is on a teammate. LT without the puck calls for a pass / readies a one-timer.
+- Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
+  arena with crowds, 8 animated skaters. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
+- Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
+  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
+
+## How the owner works with Claude
+
+This is the owner's process across all their games (Slampipe, a D&D game called Spoken Realms, a tower defense game,
+a platformer). Follow it here unless the person you are working with says otherwise.
+
+**Talking and deciding**
+- The person describes what they want to play and how it should feel, in plain words. Claude designs it, builds it,
+  tests it itself and reports back in plain language: what changed, what was checked, what wasn't.
+- Make sensible default choices instead of stopping to ask, and say which choices were yours so they can be
+  overruled. Ask only when the decision really is the person's (a design direction, money, publishing, anything hard
+  to undo). Quote their words in docs when recording a decision.
+- Mechanics before polish: the goal is a game that is fun to play; feel comes first, then art and menus.
+- Playtest loop: the person plays, says how it felt ("too much X", "the heavy should be slow"), and Claude turns that
+  into numbers, using the play log of that session (below) as evidence. Bots then play hundreds of matches to check
+  the change didn't break the balance.
+
+**Parallel helpers (subagents)**
+- Independent pieces of work (ones that don't depend on each other and don't touch the same files) each go to their
+  own subagent, started right away, in parallel, without asking first. Dependent or design-heavy work stays with the
+  lead session.
+- Every helper gets its own git worktree (by convention `../frostbreak-wt/<name>`, branch `<name>`) and a clear
+  brief: the goal in the person's own words, the files it owns (and the ones it must not touch), and what "done"
+  means (which checks must pass). Brief from what you already know and start helpers in the first minutes.
+- The lead reviews what each helper hands back (reads the diff, reruns the checks, looks at the pictures) before
+  telling the person it's done, then merges the branch and reruns everything on master.
+
+**Keeping the person informed**
+- Keep a task list for anything longer than a few commands and update it the moment a step finishes: the person
+  reads it as the truth.
+- Give every remaining task an ETA in real clock time ("about 40 min, around 3:15 pm"), based on how long similar
+  work took in the session, plus a total. When it changes, give the new time and why.
+- During long work, a short status update every half hour (check the clock with `date`, don't guess): what's done,
+  what's running, what's next with its ETA, anything needed from the person. If you'd be waiting on background work
+  longer than that, schedule a wake-up so the update still comes; cancel it when the work is finished.
+
+**The PC is shared: stay headless**
+- The owner plays games on the same PC while Claude works. Never open a game window, Blender window or anything
+  visible unless the person asks. Every Godot run is `--headless`; every Blender run is `-b --factory-startup`.
+- Check visuals with pictures rendered to disk and look at them: Godot exports the scene headless as a GLB, Blender
+  renders it in the background (see "Pictures" below). Tell the person what still needs their own eyes.
+- Every Godot launch passes at least one user argument after `--` (for example `-- --check`): with user args the
+  game never writes the player's settings file. Run long jobs at below-normal priority and not too many at once.
+- No `git stash` round-trips in the person's checkout (they may be starting the game from it); compare old and new
+  in a separate worktree. Changes only reach a running game after a restart; after changing assets run
+  `--headless --import` so the restart picks them up.
+
+**Money, keys and privacy**
+- Paid services (ElevenLabs for music and sounds, Meshy for 3D models, Gemini for concept art): state the cost and
+  get a yes before spending, unless the person's request already asked for it. Print the credit balance before and
+  after. Stop if a call is refused; don't retry in a loop.
+- API keys come from environment variables (`ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, ...). Never print, log or commit
+  them.
+- No personal data in tracked files: no Windows user names, no absolute paths like `C:/Users/...`, no emails, no
+  keys. Tools find programs through `GODOT` / `BLENDER` environment variables, the PATH, or the home folder. Grep the
+  diff before committing.
+
+**Git**
+- Commit after each round of work with a message that says what changed and what was checked. End commit messages
+  with a `Co-Authored-By:` line for Claude.
+- The owner pushes `master` after each round. With more than one person on the repo: pull before starting, work on a
+  branch, open a pull request, never force-push `master`.
+
+**Art direction**
+- Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
+- One clear idea per object; no random scatter of props. What an action does must be visible: a check visibly lands,
+  a shot looks like a shot.
+- Characters come from the D&D game (`assets/characters`); keep their soft, hand-painted look. Team colour comes
+  from the rings, gloves, armbands and shoulder pads (the `fb_team` material), and green belongs to the Greenskins.
+- Concept art (image generation) at the start of a big visual change helps both sides agree on a direction.
+
+## Running it
+
+Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
+`OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
+`--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`.
+
+For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
+variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
+
+Controls (pad / keyboard): left stick or WASD skate; right stick or mouse aim; LT or left mouse / Q shoot and pass;
+RT or Shift sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; Start or
+Esc pause.
+
+## Checks (run before every commit that touches what they cover)
+
+| check | command | passes when |
+|---|---|---|
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `16 passed, 0 failed` |
+| whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
+| skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
+| rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
+| bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
+| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class |
+| game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
+
+Bot-match baseline (12 Dec): about 5 goals a match, 17% of shots scored, 98% of passes caught. Compare against it
+after any gameplay change.
+
+Godot gotchas that cost time here:
+- A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
+- After adding a script with a new `class_name`: `$GODOT --headless --path . --import -- --refresh`.
+- Inferring a type from an Array element is a parse error: write `var x: bool = arr[0]`, not `var x := arr[0]`.
+- git turns LF into CRLF on Windows (`core.autocrlf`); the warnings are harmless. Python scripts that replace text
+  in a CRLF file must match `\r\n`. `play.bat` must keep CRLF.
+- `native/steady_locale.dll` (loaded by `scripts/steady.gd`) works round a Godot 4.7 Windows bug that crashes the
+  game silently while shaders compile. Keep it.
+
+## Where things are
+
+- `scripts/sim/`: the game itself, pure GDScript, no physics engine, fixed 60 Hz steps, deterministic for a seed:
+  `rink.gd` (geometry), `skater.gd` (skating, classes, states), `puck.gd`, `goalie.gd`, `aim.gd` (what the crosshair
+  is on), `match.gd` (rules, contacts, events), `bot.gd`. Views never change the sim; they read it.
+- `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
+  and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
+- `scripts/play_log.gd`: when a person plays (a real window), each session is logged to
+  `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`. `python tools/session_report.py` summarises
+  the newest one (puck time, shots, passes, checks, fakes per person). Read it after the person plays.
+- `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
+  animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
+- `assets/rink/`: arena textures and props. `docs/`: design, contracts, reference pictures (`docs/match`,
+  `docs/rink`, `docs/skaters`).
+
+## Pipelines
+
+- **New or changed skater**: add or edit a look in `LOOKS` in `tools/skaters/build_all.py` (character, height on
+  the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), run `python tools/skaters/build_all.py <look>`
+  (background Blender), then `--import` and the skater check. Skating clips are authored as poses in
+  `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
+  `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`.
+- **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
+  --moment=carry|shot [--seed=N]` exports the scene and three cameras; then
+  `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
+  player.png <out_dir>/end.json end.png`. Look at the PNGs. Rink-only pictures: `python tools/rink/render_all.py`.
+- **Music and sound effects** (ElevenLabs, paid): `tools/make_music.py`, `tools/loop_music.py` and
+  `tools/make_sfx.py`, adapted from Slampipe's; several takes of every sound are kept so the person can choose, and
+  `docs/sound_board.html` plays them side by side. `scripts/audio.gd` plays them from the match's events.
+- **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
+  `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above.
+
+## Related projects
+
+- **Slampipe** (github.com/munkeemann/slampipe, public): the owner's 3v3 robot ball game this one is modelled on:
+  controls, exact crosshair shooting, the power meter, classes, play logs, sound tools, Windows and Steam Deck builds
+  published on GitHub Releases with an in-game updater. When Frostbreak needs one of those (releases, online play),
+  look there first.
+- **Spoken Realms**: the owner's D&D game, where the characters come from (not public; everything needed is copied
+  into `assets/characters`).
+
+## Setting up a new PC
+
+Godot 4.7.1 (the normal and the console build), git, Python 3 with Pillow, and Blender 5.2 only for building skaters
+or rendering pictures. Set `GODOT` and `BLENDER` to the console Godot and `blender.exe`. An ElevenLabs key
+(`ELEVENLABS_API_KEY`) is only needed to make new sounds. To work the way the owner does in every project, copy the
+"How the owner works with Claude" section into your own `~/.claude/CLAUDE.md`.
