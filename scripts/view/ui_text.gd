@@ -24,7 +24,9 @@ const FACTIONS := {
 const MENU_TEXT := {
 	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
 	"practice": "Alone on the ice with the puck and both goalies. No clock.",
-	"settings": "Display, camera sensitivity, invert Y, volume.",
+	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
+	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
+	"settings": "Display, camera sensitivity, invert Y, volume, the online port.",
 	"quit": "Close the game.",
 }
 

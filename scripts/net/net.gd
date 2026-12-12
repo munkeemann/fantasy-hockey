@@ -1,0 +1,1219 @@
+class_name Net
+extends Node
+## Online play, ported from Slampipe's. One PC hosts: it runs the real match and the bots, exactly as in couch play.
+## Others join over the internet or the home network (ENet over UDP, port 7777 unless Settings says otherwise) and play
+## their skaters from their own PCs; every PC keeps its couch and its split screen.
+##
+## The host (Game, with this node as its child "Net"):
+##   - takes joins on its join screen: a joining PC's devices take a card and move their own cursor like local ones
+##     ("net<peer>:kb1", "net<peer>:pad0", ...; Start is the host's), and every change goes out as LOBBY (the join
+##     screen's people, their cursors and the factions);
+##   - at a match's start sends START (both line-ups, the factions, who plays which skater, a keyframe of the whole
+##     match);
+##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot and
+##     stop as held, the camera's aim ray, and the one-tick presses (check, class move) as counters, so a lost packet
+##     loses no press. A skater whose PC goes quiet keeps its last intent for SILENT_HOLD, then a bot plays it until
+##     its intents come back; a PC that leaves hands its skaters to bots for good;
+##   - after every step sends a snapshot (scripts/net/snap.gd: the state as it changed, unreliable) and that step's
+##     events (reliable), and STATUS when it stops stepping (paused, the final score: with a keyframe, so the last
+##     picture always lands) or starts again.
+## A client:
+##   - keeps a mirror Match it never steps. Each tick it writes the next host tick into it from its snapshot buffer, a
+##     few ticks behind the newest (the jitter buffer: DELAY_START ticks, more after a stall), and hands Game that
+##     tick's events, so the skater views, cameras, HUD and sounds work as on the host;
+##   - reads its own devices and cameras into its skaters' intents (aim included) and sends them every tick.
+## Both ends must run the same build: HELLO carries PROTO and the build (res://build_stamp.txt in an exported game, else
+## the git commit), and the host refuses a mismatch with a message saying which each has. If the host leaves, clients
+## go back to the menu and say so.
+## Not here: prediction, lag compensation, NAT punch-through, relays (see README, Playing online).
+##
+## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
+## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
+## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only).
+
+## 1: the first online play (12 Dec 2026).
+const PROTO := 1
+const DEFAULT_PORT := 7777
+const MAX_PEERS := 5
+const CONNECT_SECS := 8.0        # a client gives up connecting after this long
+const SILENT_HOLD := 0.5         # s: a remote skater keeps its last intent this long after its PC goes quiet, then a bot
+const FIRST_GRACE := 3.0         # s: before a PC's first intent arrives its skater stands still this long
+const PEER_TIMEOUT := [32, 4000, 8000]   # ENet: a peer that stops answering is dropped after 4 to 8 s
+const DELAY_START := 4           # ticks a client draws behind the newest snapshot (66 ms)...
+const DELAY_MIN := 3
+const DELAY_MAX := 18            # ...growing by one after every stall, back down after a calm while
+const CALM_TICKS := 600
+const CATCH_UP := 5              # ticks further behind than wanted before a client skips one to catch up
+const JUMP := 90                 # ticks behind: jump straight to the newest
+const KEEP := 150                # ticks of snapshots a client keeps
+const RECENT_MAX := 5
+const CFG := "user://online.cfg"
+const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
+const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
+const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
+const PERSON_BYTES := 29         # INTENT: one person's (u8 id, u8 flags, 2 press counters, s16 x2 move, s16 x3 aim,
+                                 # 7-byte aim_from, 7-byte target, u8 power)
+
+enum Role { OFF, HOST, CLIENT }
+enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
+## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
+## device's, but START on the button row does nothing for them and BACK there only gives up their card: the host starts,
+## and only the host leaves the screen).
+const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "factions", "back", "cancel"]
+
+var game: Node                   # scripts/game.gd
+var role := Role.OFF
+var port := DEFAULT_PORT
+var bind_ip := "*"               # the host listens here (tools: "127.0.0.1", so no firewall question)
+var address := ""                # client: who it joined
+var status := ""                 # the join screen's status line
+var status_bad := false
+var my_id := 0
+var build := {}                  # this build: build_id() (or --net-build= for tests)
+var proto := PROTO               # (--net-proto= for tests)
+var host_build := {}             # client: the host's
+var verbose := false             # print what happens (command-line host / join, tools)
+var test := false                # --net-test
+
+var _peer: ENetMultiplayerPeer
+var _connecting := -1.0          # client: seconds spent connecting (-1: not connecting)
+var _match_n := 0                # which match (both ends count: START carries it)
+var _snap := NetSnap.new()
+
+# host
+var _peers := {}                 # peer id -> {ok, build, kick: msec or -1}
+var _presses := {}               # remote device -> Array of press batches (the join screen; one batch a tick)
+var _remote := {}                # skater id -> {peer, dev, got, has, seq, move, sprint, shoot, stop, away, aim, from,
+								 #   target, power, cnt, pend, botted, gone}
+var _tick := 0                   # ticks stepped this match
+var _stepped := false            # stepped since the last begin_tick
+var _hold := true
+var _paused := false
+var _last_lobby := ""
+var _goal_at := -1.0             # --net-goal-at
+
+# client
+var _known: Array = []           # the latest snapshot, decoded (NetSnap.grab's shape)
+var _buf := {}                   # host tick -> state
+var _events := {}                # host tick -> events
+var _late: Array[Dictionary] = []  # events that came after their tick was drawn
+var _early: Array = []           # snapshots that came before their START
+var _latest := -1
+var _rt := -1                    # the host tick drawn now
+var _delay := DELAY_START
+var _calm := 0
+var _filling := true             # waiting for the buffer to fill (the start, after a stall)
+var _cnt := {}                   # skater id -> press counters [check, special]
+var _seq := 0
+var host_hold := false           # the host isn't stepping (paused, the final score)
+var host_paused := false
+var advanced := false            # the last client_advance drew a new tick
+var stalls := 0                  # (tools) ticks a client had nothing new to draw while the host was playing
+var skips := 0                   # (tools) ticks a client skipped to catch up
+var _fakes_sent := false
+var _leave_after := -1.0         # --leave-after: seconds into the first match
+var _left_at := -1.0
+var _test_move := {}             # client --net-test: {id, from, to}
+var _over_logged := false
+var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
+var _t := 0.0
+var bytes_sent := 0              # (tools) payload bytes and packets this PC sent, and snapshots
+var packets_sent := 0
+var snap_bytes := 0
+var snaps := 0
+var events_in := {}              # (tools) client: events handed to Game, by kind
+static var fake_ips: Array = []      # tools: stand-in addresses for the host's line
+static var fake_recent: Array = []   # tools: stand-in recent hosts
+
+
+func _ready() -> void:
+	build = build_id()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--net-build="):
+			build = {"commit": a.substr(12), "build": ""}
+		elif a.begins_with("--net-proto="):
+			proto = int(a.substr(12))
+		elif a == "--net-test":
+			test = true
+		elif a.begins_with("--leave-after="):
+			_leave_after = float(a.substr(14))
+		elif a.begins_with("--net-goal-at="):
+			_goal_at = float(a.substr(14))
+		elif a.begins_with("--bind="):
+			bind_ip = a.substr(7)
+
+
+func _exit_tree() -> void:
+	stop("The host closed the game.")
+
+
+func is_host() -> bool:
+	return role == Role.HOST
+
+
+func is_client() -> bool:
+	return role == Role.CLIENT
+
+
+func online() -> bool:
+	return role != Role.OFF
+
+
+func _log(s: String) -> void:
+	if verbose:
+		print("net: %s %s" % ["H" if role == Role.HOST else ("C" if role == Role.CLIENT else "-"), s])
+
+
+## A line in the log from Game (tools).
+func say(s: String) -> void:
+	_log(s)
+
+
+# --- starting and stopping ---
+
+## Hosts on this port. "" when it's up, else what went wrong (for the person).
+func host(p: int) -> String:
+	stop()
+	var peer := ENetMultiplayerPeer.new()
+	if bind_ip != "*":
+		peer.set_bind_ip(bind_ip)
+	var err := peer.create_server(p, MAX_PEERS)
+	if err != OK:
+		return "Couldn't host on port %d (%s). Another program may be using it: pick another port in Settings." % [p,
+				error_string(err)]
+	_peer = peer
+	peer.peer_connected.connect(_on_connected)
+	peer.peer_disconnected.connect(_on_disconnected)
+	role = Role.HOST
+	port = p
+	my_id = 1
+	_peers.clear()
+	_presses.clear()
+	_remote.clear()
+	_last_lobby = ""
+	_hold = true
+	_match_n = 0
+	_log("hosting on port %d (%s), build %s, online version %d" % [p, bind_ip, build_text(build), proto])
+	return ""
+
+
+## Starts joining a host. addr may be "name", "1.2.3.4" or "1.2.3.4:7777" (its port wins). "" when it's trying (the
+## status line follows it), else what went wrong.
+func join(addr: String, p: int) -> String:
+	stop()
+	var a := addr.strip_edges().replace(" ", "")
+	if a.count(":") == 1:
+		var pp := a.get_slice(":", 1)
+		if pp.is_valid_int():
+			p = int(pp)
+		a = a.get_slice(":", 0)
+	if a == "":
+		return "Type the host's address first."
+	if p <= 0 or p > 65535:
+		return "The port has to be a number from 1 to 65535."
+	var peer := ENetMultiplayerPeer.new()
+	var local := 0
+	if bind_ip != "*":
+		# Tools: this end on that address too (a local port of its own, as ENet binds a client only with one).
+		peer.set_bind_ip(bind_ip)
+		local = 20000 + OS.get_process_id() % 20000
+	var err := peer.create_client(a, p, 0, 0, 0, local)
+	if err != OK:
+		return "Couldn't find %s (%s). Check the address." % [a, error_string(err)]
+	_peer = peer
+	peer.peer_disconnected.connect(_stash)
+	role = Role.CLIENT
+	address = a
+	port = p
+	_connecting = 0.0
+	_match_n = 0
+	_fakes_sent = false
+	_clear_mirror()
+	host_hold = false
+	host_paused = false
+	_set_status("Connecting to %s, port %d ..." % [a, p], false)
+	_log("joining %s:%d, build %s, online version %d" % [a, p, build_text(build), proto])
+	return ""
+
+
+## Leaves online play (both ends; nothing when off). A host tells its clients why first.
+func stop(why: String = "The host left the game.") -> void:
+	if _peer == null:
+		role = Role.OFF
+		return
+	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		var said := false
+		if role == Role.HOST and peer_count() > 0:
+			_broadcast(Msg.BYE, {"why": why})
+			said = true
+		elif role == Role.CLIENT and _connecting < 0.0:
+			_send(1, Msg.BYE, {})
+			said = true
+		if said:
+			# Out now, and a moment before the disconnect follows it (else the other end may get both at once and
+			# ENet drops the goodbye with the connection).
+			_peer.host.flush()
+			OS.delay_msec(BYE_GAP)
+		_peer.close()
+	_log("stopped" + summary())
+	_peer = null
+	role = Role.OFF
+	my_id = 0
+	_connecting = -1.0
+	_peers.clear()
+	_presses.clear()
+	_remote.clear()
+	_clear_mirror()
+
+
+func _clear_mirror() -> void:
+	_known = []
+	_buf.clear()
+	_events.clear()
+	_late.clear()
+	_early.clear()
+	_latest = -1
+	_rt = -1
+	_cnt.clear()
+	_pending.clear()
+
+
+func _set_status(s: String, bad: bool) -> void:
+	status = s
+	status_bad = bad
+
+
+# --- every tick ---
+
+## First thing every physics tick (Game.step_tick): the network's news.
+func begin_tick(dt: float) -> void:
+	_t += dt
+	if _peer == null:
+		return
+	_peer.poll()
+	if _peer == null:
+		return
+	# Packets first: a host's goodbye (why it went) comes just before its disconnect.
+	var got := _pending
+	_pending = []
+	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		while _peer.get_available_packet_count() > 0:
+			got.append([_peer.get_packet_peer(), _peer.get_packet()])
+	for g in got:
+		if _peer == null:
+			return
+		_on_packet(g[0], g[1])
+	if _peer == null:
+		return
+	if role == Role.CLIENT:
+		var st := _peer.get_connection_status()
+		if _connecting >= 0.0:
+			if st == MultiplayerPeer.CONNECTION_CONNECTED:
+				_connecting = -1.0
+				_set_status("Connected. Checking that both games are the same version ...", false)
+				_send(1, Msg.HELLO, {"proto": proto, "build": build})
+				_log("connected, hello sent")
+			elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _connecting > CONNECT_SECS:
+				_fail("No answer from %s, port %d. Check the address, that the host picked Host and is on the join " \
+						% [address, port] + "screen, and Tailscale or the port forwarding (see the README).")
+				return
+			else:
+				_connecting += dt
+		elif st == MultiplayerPeer.CONNECTION_DISCONNECTED:
+			_lost("The connection to the host dropped.")
+			return
+		if _left_at > 0.0 and _t >= _left_at:
+			_left_at = -1.0
+			_log("leaving (--leave-after)" + summary())
+			if test:
+				game.quit_soon(2.0)   # a test run: nothing more to see here
+			game.enter_menu()
+			return
+	if role == Role.HOST:
+		_host_status()
+		var now := Time.get_ticks_msec()
+		for id in _peers.keys():
+			var kick: int = _peers[id].kick
+			if kick >= 0 and now >= kick and _peer != null:
+				_peers[id].kick = -1
+				_peer.disconnect_peer(id)
+
+
+## Client: the host's connection went. ENet drops what's still queued when it closes, so keep it for begin_tick.
+func _stash(_id: int) -> void:
+	while _peer != null and _peer.get_available_packet_count() > 0:
+		_pending.append([_peer.get_packet_peer(), _peer.get_packet()])
+
+
+func _fail(why: String) -> void:
+	_log("failed: " + why)
+	stop()
+	_set_status(why, true)
+	if test:
+		game.quit_soon(TEST_QUIT)
+	if game != null:
+		game.net_failed(why)
+
+
+func _lost(why: String) -> void:
+	_log("lost: " + why)
+	stop()
+	if test:
+		game.quit_soon(TEST_QUIT)
+	if game != null:
+		game.net_lost(why)
+
+
+# --- messages ---
+
+func _send(to: int, type: int, d: Dictionary) -> void:
+	_send_raw(to, _pack(type, d), true)
+
+
+func _pack(type: int, d: Dictionary) -> PackedByteArray:
+	var b := PackedByteArray([type])
+	b.append_array(var_to_bytes(d))
+	return b
+
+
+func _send_raw(to: int, bytes: PackedByteArray, reliable: bool) -> void:
+	if _peer == null:
+		return
+	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable \
+			else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
+	_peer.transfer_channel = 0   # ENet keeps reliable and unreliable packets on channels of their own
+	_peer.set_target_peer(to)
+	_peer.put_packet(bytes)
+	bytes_sent += bytes.size()
+	packets_sent += 1
+
+
+## Host: to every client that passed the version check.
+func _broadcast(type: int, d: Dictionary) -> void:
+	_broadcast_raw(_pack(type, d), true)
+
+
+func _broadcast_raw(bytes: PackedByteArray, reliable: bool) -> void:
+	for id in _peers:
+		if _peers[id].ok:
+			_send_raw(id, bytes, reliable)
+
+
+func _on_packet(from: int, pkt: PackedByteArray) -> void:
+	if pkt.is_empty():
+		return
+	var type := pkt[0]
+	if type == Msg.SNAP:
+		if role == Role.CLIENT and from == 1:
+			_on_snap(pkt)
+		return
+	if type == Msg.INTENT:
+		if role == Role.HOST and _peers.has(from) and _peers[from].ok:
+			_on_intent(from, pkt)
+		return
+	var d: Variant = bytes_to_var(pkt.slice(1))
+	if not (d is Dictionary):
+		return
+	if role == Role.HOST:
+		match type:
+			Msg.HELLO:
+				_on_hello(from, d)
+			Msg.PRESS:
+				if _peers.has(from) and _peers[from].ok:
+					var dev := "net%d:%s" % [from, String(d.get("dev", ""))]
+					var p := []
+					for x in d.get("p", []):
+						if String(x) in LOBBY_PRESSES:
+							p.append(String(x))
+					if not _presses.has(dev):
+						_presses[dev] = []
+					(_presses[dev] as Array).append(p)
+			Msg.BYE:
+				_on_disconnected(from)
+				_peer.disconnect_peer(from)
+	elif role == Role.CLIENT and from == 1:
+		match type:
+			Msg.WELCOME:
+				my_id = int(d.get("id", _peer.get_unique_id()))
+				host_build = d.get("build", {})
+				_set_status("Connected. Waiting for the host's join screen ...", false)
+				remember(address, port)
+				_log("welcome, id %d" % my_id)
+			Msg.REFUSE:
+				_fail(String(d.get("why", "The host refused.")))
+			Msg.LOBBY:
+				_log("lobby: %d joined" % (d.get("joined", []) as Array).size())
+				game.net_lobby(d)
+				_test_join(d.get("joined", []))
+			Msg.START:
+				_on_start(d)
+			Msg.EVENTS:
+				if int(d.get("n", -1)) == _match_n:
+					var k := int(d.get("k", 0))
+					var evs: Array = d.get("ev", [])
+					if k <= _rt:
+						for e in evs:
+							_late.append(e)
+					else:
+						if not _events.has(k):
+							_events[k] = []
+						(_events[k] as Array).append_array(evs)
+			Msg.STATUS:
+				host_hold = bool(d.get("hold", false))
+				host_paused = bool(d.get("paused", false))
+				_on_status_key(d)
+			Msg.BYE:
+				_lost(String(d.get("why", "The host left the game.")))
+
+
+## Tools: this PC's --humans=N stand-ins ("fake0" ...) take cards the first time the host's join screen shows.
+func _test_join(list: Array) -> void:
+	if _fakes_sent or game.fake_humans <= 0:
+		return
+	for j in list:
+		if String(j.get("device", "")).begins_with("net%d:" % my_id):
+			return
+	_fakes_sent = true
+	for k in game.fake_humans:
+		send_press("fake%d" % k, ["join"])
+
+
+# --- host: joining ---
+
+func _on_connected(id: int) -> void:
+	_peers[id] = {"ok": false, "build": {}, "kick": -1}
+	var pp := _peer.get_peer(id)
+	if pp != null:
+		pp.set_timeout(PEER_TIMEOUT[0], PEER_TIMEOUT[1], PEER_TIMEOUT[2])
+	_log("peer %d connected" % id)
+
+
+func _on_hello(from: int, d: Dictionary) -> void:
+	if not _peers.has(from):
+		return
+	var theirs: Dictionary = d.get("build", {})
+	var their_proto := int(d.get("proto", -1))
+	var why := ""
+	if their_proto != proto:
+		why = "Update your game: the host's Frostbreak speaks online version %d, yours %d. Both need the same release." \
+				% [proto, their_proto]
+	elif String(theirs.get("commit", "")) != "" and String(build.get("commit", "")) != "" \
+			and String(theirs.commit) != String(build.commit):
+		why = "Update your game: the host has %s, you have %s. Both need the same release." % [build_text(build),
+				build_text(theirs)]
+	if why != "":
+		_send(from, Msg.REFUSE, {"why": why})
+		_peers[from].kick = Time.get_ticks_msec() + 1500
+		_log("refused peer %d: %s" % [from, why])
+		return
+	_peers[from].ok = true
+	_peers[from].build = theirs
+	_send(from, Msg.WELCOME, {"id": from, "build": build})
+	_log("peer %d ok (build %s)" % [from, build_text(theirs)])
+	if game.in_lobby():
+		_last_lobby = ""
+		lobby_changed()
+		game.refresh_lobby()
+	elif game.m != null and not game.practice:
+		# A match is on: they watch it from here (and take a card on the next join screen).
+		_send(from, Msg.START, _start_msg())
+
+
+func _on_disconnected(id: int) -> void:
+	if not _peers.has(id):
+		return
+	var was_ok: bool = _peers[id].ok
+	_peers.erase(id)
+	if role != Role.HOST:
+		return
+	var pre := "net%d:" % id
+	for j in game.joined.duplicate():
+		if String(j.device).begins_with(pre):
+			game.joined.erase(j)
+	for dev in _presses.keys():
+		if String(dev).begins_with(pre):
+			_presses.erase(dev)
+	var gone := []
+	for sid in _remote:
+		var r: Dictionary = _remote[sid]
+		if r.peer == id and not r.gone:
+			r.gone = true
+			gone.append(sid)
+	_log("peer %d left%s" % [id, (": skaters %s -> bot" % str(gone)) if not gone.is_empty() else ""])
+	if game.in_lobby():
+		game.refresh_lobby()
+	elif not gone.is_empty() and was_ok:
+		game.hud.toast("ONLINE PLAYER LEFT  -  A BOT PLAYS ON", UiTheme.GOLD, 2.0)
+
+
+## Host: who's on the join screen (or the factions) changed, or it just opened: tell the clients. Cheap to call every
+## tick: only a change goes out.
+func lobby_changed() -> void:
+	if role != Role.HOST:
+		return
+	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate()}
+	var key := var_to_str(d)
+	if key == _last_lobby:
+		return
+	_last_lobby = key
+	_broadcast(Msg.LOBBY, d)
+
+
+## Host: the join screen opened again: the next lobby_changed goes out even if nothing changed.
+func lobby_entered() -> void:
+	_last_lobby = ""
+
+
+## Host: the remote presses for this tick (device -> Array of press names), one batch per device. Leaving the join
+## screen is never another PC's to do: back / cancel only count for a device that has a card (it gives it up).
+func take_presses() -> Dictionary:
+	var out := {}
+	for dev in _presses.keys():
+		var q: Array = _presses[dev]
+		if q.is_empty():
+			_presses.erase(dev)
+			continue
+		var has_card := false
+		for j in game.joined:
+			if String(j.device) == dev:
+				has_card = true
+		var p: Array[String] = []
+		for x in q.pop_front():
+			if (x == "back" or x == "cancel") and not has_card:
+				continue
+			p.append(x)
+		out[dev] = p
+	return out
+
+
+## Client: this PC's device pressed these on the join screen (the host does them).
+func send_press(dev: String, p: Array) -> void:
+	if role == Role.CLIENT and _connecting < 0.0:
+		_send(1, Msg.PRESS, {"dev": dev, "p": p})
+
+
+## Host: how many joined PCs are connected.
+func peer_count() -> int:
+	var n := 0
+	for id in _peers:
+		if _peers[id].ok:
+			n += 1
+	return n
+
+
+# --- devices ---
+
+## The device this PC plays a card with, or "" when another PC plays it.
+func local_device(dev: String) -> String:
+	if role == Role.CLIENT:
+		var pre := "net%d:" % my_id
+		return dev.substr(pre.length()) if dev.begins_with(pre) else ""
+	return "" if dev.begins_with("net") else dev
+
+
+## This PC's device as the host names it.
+func my_device(dev: String) -> String:
+	return "net%d:%s" % [my_id, dev] if role == Role.CLIENT else dev
+
+
+## What the join screen says under a person's tag.
+func device_label(dev: String) -> String:
+	if dev.begins_with("net"):
+		var peer := int(dev.substr(3).get_slice(":", 0))
+		var d := dev.get_slice(":", 1)
+		var what := "stand-in" if d.begins_with("fake") else Controls.label_for(d)
+		if role == Role.CLIENT and peer == my_id:
+			return "You: " + what
+		return "Online: " + what
+	if role == Role.CLIENT:
+		return "Host: " + Controls.label_for(dev)
+	return Controls.label_for(dev)
+
+
+# --- host: the match ---
+
+## A match is about to be set up (Game._start_match): no remote skaters yet; hosting, a new match number.
+func before_match() -> void:
+	_remote.clear()
+	_over_logged = false
+	if role == Role.HOST:
+		_match_n += 1
+		_tick = 0
+		_snap.reset()
+
+
+## Host: skater id is played from another PC with this device ("net<peer>:<dev>").
+func remote_player(id: int, dev: String) -> void:
+	if role != Role.HOST:
+		return
+	var peer := int(dev.substr(3).get_slice(":", 0))
+	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
+			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
+			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0]),
+			"pend": PackedInt32Array([0, 0]), "botted": false, "gone": not _peers.has(peer)}
+
+
+## Host: whether another PC plays skater id.
+func drives(id: int) -> bool:
+	return _remote.has(id)
+
+
+## Host: {skater id: device} of the skaters other PCs play (the play log's people).
+func remote_people() -> Dictionary:
+	var out := {}
+	for id in _remote:
+		out[id] = _remote[id].dev
+	return out
+
+
+## The match was set up (end of Game._start_match). Host: START to every client.
+func match_started() -> void:
+	if role != Role.HOST:
+		return
+	_stepped = true
+	_hold = false
+	_broadcast(Msg.START, _start_msg())
+	var roster := []
+	for id in _remote:
+		roster.append("skater %d <- %s (%s, %s)" % [id, _remote[id].dev, game.tags.get(id, ""), game.m.skaters[id].role])
+	_log("match %d start, line-ups %s, factions %s, clock %.0f, %d people online: %s" % [_match_n,
+			lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), game.m.clock, _remote.size(),
+			", ".join(roster)])
+
+
+func _start_msg() -> Dictionary:
+	var key := _snap.encode(NetSnap.grab(game.m), _tick, true)
+	var lines := [[], []]
+	for s in game.m.skaters:
+		if not s.is_goalie():
+			lines[s.team].append(s.role)
+	return {"n": _match_n, "lines": lines, "factions": (game.m.factions as Array).duplicate(),
+			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
+			"tick": _tick, "key": key}
+
+
+## The line-ups for the log: "heavy,medium,light v heavy,medium,light".
+static func lineup_text(m: Match) -> String:
+	var lines := [[], []]
+	for s in m.skaters:
+		if not s.is_goalie():
+			lines[s.team].append(s.role)
+	return "%s v %s" % [",".join(PackedStringArray(lines[0])), ",".join(PackedStringArray(lines[1]))]
+
+
+## Host, before Match.step: the intent of skater id, played from another PC; null while a bot plays it (its PC is
+## quiet, away in its pause menu, or gone).
+func host_intent(id: int) -> Intent:
+	if role != Role.HOST or not _remote.has(id):
+		return null
+	var r: Dictionary = _remote[id]
+	var age := (Time.get_ticks_msec() - int(r.got)) / 1000.0
+	var live: bool = not r.gone and not r.away and (age <= SILENT_HOLD if r.has else age <= FIRST_GRACE)
+	if not live:
+		if not r.botted:
+			r.botted = true
+			_log("skater %d -> bot (%s)" % [id, "left" if r.gone else ("away" if r.away else "quiet")])
+		return null
+	if r.botted:
+		r.botted = false
+		_log("skater %d back to its player" % id)
+	var it := Intent.new()
+	it.move = r.move
+	it.sprint = r.sprint
+	it.shoot = r.shoot
+	it.stop = r.stop
+	it.aim = r.aim
+	it.aim_from = r.from
+	it.target = r.target
+	it.power = r.power
+	var pend: PackedInt32Array = r.pend
+	it.check = pend[0] > 0
+	it.special = pend[1] > 0
+	for k in 2:
+		pend[k] = maxi(pend[k] - 1, 0)
+	r.pend = pend
+	return it
+
+
+## Host, after Match.step: the snapshot and the step's events to every client.
+func host_step(evs: Array[Dictionary]) -> void:
+	if role != Role.HOST:
+		return
+	_tick += 1
+	_stepped = true
+	var m: Match = game.m
+	if test and _goal_at > 0.0:
+		_test_goal()   # (before the log and the snapshot, so both show it; the next step moves it in)
+	if test and (_tick % POS_EVERY == 0 or (m.phase == Match.Phase.OVER and not _over_logged)):
+		_over_logged = m.phase == Match.Phase.OVER
+		_log_pos(m, _tick)
+	for e in evs:
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"]:
+			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
+	if test and m.phase == Match.Phase.OVER:
+		game.quit_soon(TEST_QUIT)
+	if peer_count() == 0:
+		return
+	if not evs.is_empty():
+		var clean := []
+		for e in evs:
+			var c := {}
+			for k in e:
+				if typeof(e[k]) != TYPE_OBJECT:
+					c[k] = e[k]
+			clean.append(c)
+		_broadcast(Msg.EVENTS, {"n": _match_n, "k": _tick, "ev": clean})
+	var head := StreamPeerBuffer.new()
+	head.put_u8(Msg.SNAP)
+	head.put_u8(_match_n % 256)
+	head.put_u32(_tick)
+	var pkt := head.data_array
+	pkt.append_array(_snap.encode(NetSnap.grab(m), _tick))
+	snap_bytes += pkt.size()
+	snaps += 1
+	_broadcast_raw(pkt, false)
+
+
+## Host: STATUS when stepping stops (with a keyframe of where it stopped, sent reliably: the final score's picture
+## always lands) or starts again, or the pause comes or goes.
+func _host_status() -> void:
+	var hold := not _stepped
+	_stepped = false
+	var paused: bool = game.in_pause()
+	if hold != _hold or paused != _paused:
+		_hold = hold
+		_paused = paused
+		var d := {"hold": hold, "paused": paused, "n": _match_n}
+		if hold and game.m != null and _match_n > 0:
+			d["tick"] = _tick
+			d["key"] = _snap.encode(NetSnap.grab(game.m), _tick, true)
+		_broadcast(Msg.STATUS, d)
+
+
+func _on_intent(from: int, pkt: PackedByteArray) -> void:
+	var b := StreamPeerBuffer.new()
+	b.data_array = pkt
+	b.seek(1)
+	if b.get_available_bytes() < 6:
+		return
+	var n := b.get_u8()
+	var seq := b.get_u32()
+	var count := b.get_u8()
+	if n != _match_n % 256:
+		return
+	for i in count:
+		if b.get_available_bytes() < PERSON_BYTES:
+			return
+		var id := b.get_u8()
+		var flags := b.get_u8()
+		var cnt: PackedByteArray = b.get_data(2)[1]
+		var mv := Vector3(b.get_16() / 10000.0, 0.0, b.get_16() / 10000.0)
+		var aim := Vector3(b.get_16() / 30000.0, b.get_16() / 30000.0, b.get_16() / 30000.0)
+		var from_v := NetSnap.get_v3(b)
+		var target := NetSnap.get_v3(b)
+		var power := b.get_u8() / 255.0
+		var r: Dictionary = _remote.get(id, {})
+		if r.is_empty() or r.peer != from or r.gone or seq <= int(r.seq):
+			continue
+		r.seq = seq
+		r.got = Time.get_ticks_msec()
+		r.has = true
+		r.move = mv.limit_length(1.0)
+		r.aim = aim.normalized() if aim.length_squared() > 0.25 else Vector3.ZERO
+		r.from = from_v
+		r.target = target
+		r.power = power
+		r.sprint = flags & 1 != 0
+		r.shoot = flags & 2 != 0
+		r.stop = flags & 4 != 0
+		r.away = flags & 8 != 0
+		var last: PackedByteArray = r.cnt
+		var pend: PackedInt32Array = r.pend
+		for k in 2:
+			var d := (cnt[k] - last[k]) & 255
+			if d > 0 and d < 128:
+				pend[k] = mini(pend[k] + d, 3)
+		r.cnt = cnt
+		r.pend = pend
+
+
+## --net-goal-at=S (a test host): S s into play, the puck is put just in front of the Greenskins' goal line... of team 1's
+## net, sliding in, last touched by team 0's first skater, so a test match has a goal at a known time. Again 4 s later
+## if it didn't count.
+func _test_goal() -> void:
+	var m: Match = game.m
+	if m == null or m.phase != Match.Phase.PLAY or _tick < roundi(_goal_at * 60.0):
+		return
+	if m.score[0] + m.score[1] > 0:
+		_goal_at = -1.0
+		return
+	_goal_at += 4.0
+	if m.puck.holder >= 0:
+		m.skaters[m.puck.holder].has_puck = false
+		m.puck.holder = -1
+	var goal := Rink.target_goal(0)
+	var s := signf(goal.z)
+	m.puck.pos = Vector3(0.0, m.puck.rest_y(), goal.z - s * 0.03)
+	m.puck.vel = Vector3(0.0, 0.0, s * 5.0)
+	m.puck.in_goal = -1
+	m.puck.shot_by = 0
+	m.puck.last_touch = 0
+	m.puck.last_team = 0
+	m._last_by_team[0] = 0
+	_log("test: puck put into team 1's net at host tick %d" % _tick)
+
+
+# --- client: the mirror ---
+
+func _on_start(d: Dictionary) -> void:
+	var early := _early   # (snapshots of this match that beat its START here)
+	_early = []
+	_clear_mirror()
+	_match_n = int(d.get("n", 0))
+	_over_logged = false
+	var b := StreamPeerBuffer.new()
+	b.data_array = d.get("key", PackedByteArray())
+	var known := []
+	if not NetSnap.decode(b, known):
+		_log("bad keyframe")
+		return
+	_known = known
+	var first := int(d.get("tick", 0))
+	_latest = first
+	_buf[first] = _known.duplicate(true)
+	game.net_start(d, _buf[first])
+	_rt = first
+	_delay = DELAY_START
+	_calm = 0
+	_seq = 0
+	_filling = true
+	var mine := []
+	for p in game.players:
+		mine.append(p.id)
+	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, clock %.0f" % [_match_n, first,
+			str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), game.m.clock])
+	if test and not mine.is_empty():
+		_test_move = {"id": mine[0], "from": -1, "to": -1}
+	if _leave_after > 0.0 and _left_at < 0.0:
+		_left_at = _t + _leave_after
+		_leave_after = -1.0
+	for pkt in early:
+		if (pkt as PackedByteArray)[1] == _match_n % 256:
+			_on_snap(pkt)
+
+
+func _on_snap(pkt: PackedByteArray) -> void:
+	var b := StreamPeerBuffer.new()
+	b.data_array = pkt
+	b.seek(1)
+	var n := b.get_u8()
+	var k := b.get_u32()
+	if _known.is_empty() or n != _match_n % 256:
+		if _early.size() < 120:
+			_early.append(pkt)
+		return
+	if k <= _latest:
+		return
+	if not NetSnap.decode(b, _known):
+		return
+	_buf[k] = _known.duplicate(true)
+	_latest = k
+
+
+## Client: the host stopped stepping; its keyframe of where it stopped (if this PC hasn't got that far).
+func _on_status_key(d: Dictionary) -> void:
+	if not d.has("key") or int(d.get("n", -1)) != _match_n or _known.is_empty():
+		return
+	var k := int(d.get("tick", -1))
+	if k <= _latest:
+		return
+	var b := StreamPeerBuffer.new()
+	b.data_array = d.key
+	if NetSnap.decode(b, _known):
+		_buf[k] = _known.duplicate(true)
+		_latest = k
+
+
+## Client, each tick of a match: draws the next host tick into the mirror (game.m) and returns the events that came
+## with it (and any that came late). advanced says whether a new tick was drawn (false: waiting for the host).
+func client_advance() -> Array[Dictionary]:
+	advanced = false
+	var out: Array[Dictionary] = []
+	for e in _late:
+		out.append(e)
+	_late.clear()
+	if role != Role.CLIENT or _latest < 0 or _rt < 0 or game.m == null:
+		return out
+	var ahead := _latest - _rt
+	if ahead <= 0:
+		if not host_hold and not _filling:
+			# Nothing new while the host plays: a stall. Draw further behind from now on.
+			stalls += 1
+			_calm = 0
+			_delay = mini(_delay + 1, DELAY_MAX)
+			_filling = true
+		return out
+	if _filling and not host_hold and ahead < _delay:
+		return out   # the start, or after a stall: let DELAY ticks come in first
+	_filling = false
+	var next := _rt + 1
+	if ahead - _delay >= JUMP:
+		next = _latest - _delay
+		skips += 1
+	elif ahead - _delay >= CATCH_UP:
+		next += 1   # too far behind: skip a tick
+		skips += 1
+	_calm += 1
+	if _calm >= CALM_TICKS:
+		_calm = 0
+		_delay = maxi(_delay - 1, DELAY_MIN)
+	for k in range(_rt + 1, next + 1):
+		if _events.has(k):
+			for e in _events[k]:
+				out.append(e)
+			_events.erase(k)
+	for e in out:
+		var kind := String(e.get("kind", ""))
+		events_in[kind] = int(events_in.get(kind, 0)) + 1
+		if kind in ["goal", "over", "faceoff"]:
+			_log("event %s at host tick %d: %s" % [kind, next, str(e)])
+	NetSnap.apply(game.m, _state_at(next))
+	_rt = next
+	advanced = true
+	for k in _buf.keys():
+		if k < _rt - KEEP:
+			_buf.erase(k)
+	var m: Match = game.m
+	if test and _buf.has(_rt) and (_rt % POS_EVERY == 0 or (m.phase == Match.Phase.OVER and not _over_logged)):
+		_over_logged = m.phase == Match.Phase.OVER
+		_log_pos(m, _rt)
+	return out
+
+
+## The state at host tick k: its snapshot, or one blended between the ones either side (a lost packet).
+func _state_at(k: int) -> Array:
+	if _buf.has(k):
+		return _buf[k]
+	var lo := k - 1
+	while lo > k - KEEP and not _buf.has(lo):
+		lo -= 1
+	var hi := k + 1
+	while hi <= _latest and not _buf.has(hi):
+		hi += 1
+	if not _buf.has(lo):
+		return _buf[hi] if _buf.has(hi) else _known
+	if not _buf.has(hi):
+		return _buf[lo]
+	return NetSnap.blend(_buf[lo], _buf[hi], float(k - lo) / float(hi - lo))
+
+
+## Client, each tick: this PC's people's intents ({skater id: Intent}) to the host. away: in the pause menu (a bot plays
+## them meanwhile).
+func send_intents(intents: Dictionary, away: bool) -> void:
+	if role != Role.CLIENT or _connecting >= 0.0 or game.m == null or _match_n == 0 or intents.is_empty():
+		return
+	_seq += 1
+	var b := StreamPeerBuffer.new()
+	b.put_u8(Msg.INTENT)
+	b.put_u8(_match_n % 256)
+	b.put_u32(_seq)
+	b.put_u8(intents.size())
+	for id in intents:
+		var it: Intent = intents[id]
+		_test_input(id, it)
+		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0]))
+		if not away:
+			if it.check:
+				c[0] = (c[0] + 1) & 255
+			if it.special:
+				c[1] = (c[1] + 1) & 255
+		_cnt[id] = c
+		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0)
+		b.put_u8(id)
+		b.put_u8(flags)
+		b.put_data(c)
+		var mv := it.move.limit_length(1.0)
+		b.put_16(roundi(mv.x * 10000.0))
+		b.put_16(roundi(mv.z * 10000.0))
+		var aim := it.aim.limit_length(1.0)
+		b.put_16(roundi(aim.x * 30000.0))
+		b.put_16(roundi(aim.y * 30000.0))
+		b.put_16(roundi(aim.z * 30000.0))
+		NetSnap.put_v3(b, it.aim_from)
+		NetSnap.put_v3(b, it.target)
+		b.put_u8(clampi(roundi(it.power * 255.0), 0, 255))
+	_send_raw(1, b.data_array, false)
+
+
+## --net-test: for 1.5 s from 0.2 s after the first puck drop, the client's first skater sprints toward its own end (no
+## bot would: they all go for the puck), so the host's log shows the client's input moving it.
+func _test_input(id: int, it: Intent) -> void:
+	if _test_move.is_empty() or int(_test_move.id) != id:
+		return
+	var m: Match = game.m
+	if int(_test_move.from) < 0:
+		if m.phase == Match.Phase.PLAY:
+			_test_move.from = _rt + 12
+			_test_move.to = _rt + 102
+			_log("test: skater %d sprints to its own end (z %+d), host ticks %d to %d" % [id,
+					-int(Rink.attack_sign(m.skaters[id].team)), _test_move.from, _test_move.to])
+		return
+	if _rt >= int(_test_move.from) and _rt <= int(_test_move.to):
+		it.clear()
+		it.move = Vector3(0, 0, -Rink.attack_sign(m.skaters[id].team))
+		it.sprint = true
+
+
+func _log_pos(m: Match, k: int) -> void:
+	var parts := []
+	for s in m.skaters:
+		parts.append("%.3f,%.3f,%.3f" % [s.pos.x, s.pos.y, s.pos.z])
+	_log("pos t=%d ph=%d s=%d-%d c=%.2f a=%s b=%.3f,%.3f,%.3f" % [k, int(m.phase), m.score[0], m.score[1], m.clock,
+			";".join(parts), m.puck.pos.x, m.puck.pos.y, m.puck.pos.z])
+
+
+## For the smoke line: what online play is doing ("" when off).
+func summary() -> String:
+	if role == Role.HOST:
+		return "; online host: %d PCs, %d snapshots of %.0f bytes on average, %d bytes in %d packets sent" % [
+				peer_count(), snaps, snap_bytes / maxf(snaps, 1.0), bytes_sent, packets_sent]
+	if role == Role.CLIENT:
+		return "; online client: host tick %d drawn (newest %d), delay %d, stalls %d, skips %d, %d bytes in %d packets sent, events %s" \
+				% [_rt, _latest, _delay, stalls, skips, bytes_sent, packets_sent, str(events_in)]
+	return ""
+
+
+# --- the build ---
+
+## This build: {commit, build}. An exported game's res://build_stamp.txt ("<commit> <build>"), else the git checkout's
+## HEAD (a worktree's too), else {} (then only the online version is checked).
+static func build_id() -> Dictionary:
+	if FileAccess.file_exists("res://build_stamp.txt"):
+		var st := FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges().split(" ")
+		return {"commit": st[0], "build": st[1] if st.size() > 1 else ""}
+	var root := ProjectSettings.globalize_path("res://")
+	if root == "":
+		return {}
+	var git := root.path_join(".git")
+	var gitdir := git
+	if FileAccess.file_exists(git):
+		var txt := FileAccess.get_file_as_string(git).strip_edges()
+		if not txt.begins_with("gitdir:"):
+			return {}
+		gitdir = txt.substr(7).strip_edges()
+		if gitdir.is_relative_path():
+			gitdir = root.path_join(gitdir).simplify_path()
+	elif not DirAccess.dir_exists_absolute(git):
+		return {}
+	if not FileAccess.file_exists(gitdir.path_join("HEAD")):
+		return {}
+	var head := FileAccess.get_file_as_string(gitdir.path_join("HEAD")).strip_edges()
+	if not head.begins_with("ref:"):
+		return {"commit": head, "build": ""}
+	var ref := head.substr(4).strip_edges()
+	var common := gitdir
+	if FileAccess.file_exists(gitdir.path_join("commondir")):
+		var c := FileAccess.get_file_as_string(gitdir.path_join("commondir")).strip_edges()
+		common = c if c.is_absolute_path() else gitdir.path_join(c).simplify_path()
+	for base in [gitdir, common]:
+		if FileAccess.file_exists(base.path_join(ref)):
+			return {"commit": FileAccess.get_file_as_string(base.path_join(ref)).strip_edges(), "build": ""}
+	if FileAccess.file_exists(common.path_join("packed-refs")):
+		for line in FileAccess.get_file_as_string(common.path_join("packed-refs")).split("\n"):
+			if line.ends_with(" " + ref):
+				return {"commit": line.get_slice(" ", 0), "build": ""}
+	return {}
+
+
+static func build_text(b: Dictionary) -> String:
+	var c := String(b.get("commit", ""))
+	if c == "":
+		return "an unknown version"
+	var s := c.substr(0, 7)
+	var d := String(b.get("build", ""))
+	return s + (" (%s)" % d if d != "" else "")
+
+
+# --- addresses ---
+
+## This PC's addresses another PC can reach it on: [{ip, kind ("tailscale", "home", "other"), name}], Tailscale
+## first. Leaves out loopback, link-local, IPv6 and virtual adapters (WSL, Hyper-V, VirtualBox, VMware, Docker).
+static func local_ips() -> Array:
+	var out := []
+	for iface in IP.get_local_interfaces():
+		var name := String(iface.get("friendly", iface.get("name", "")))
+		var low := name.to_lower()
+		var virtual := false
+		for bad in ["vethernet", "virtualbox", "vbox", "vmware", "hyper-v", "wsl", "loopback", "docker"]:
+			if bad in low:
+				virtual = true
+		for ip in iface.get("addresses", []):
+			var s := String(ip)
+			if ":" in s or s.begins_with("127.") or s.begins_with("169.254.") or not s.is_valid_ip_address():
+				continue
+			var kind := ip_kind(s)
+			if virtual and kind != "tailscale":
+				continue
+			out.append({"ip": s, "kind": kind, "name": name})
+	var order := {"tailscale": 0, "home": 1, "other": 2}
+	out.sort_custom(func(x, y): return order[x.kind] < order[y.kind])
+	return out
+
+
+static func ip_kind(ip: String) -> String:
+	var o := ip.split(".")
+	if o.size() != 4:
+		return "other"
+	var a := int(o[0])
+	var b := int(o[1])
+	if a == 100 and b >= 64 and b <= 127:
+		return "tailscale"
+	if a == 10 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31):
+		return "home"
+	return "other"
+
+
+## The host's line on its join screen: where to reach it.
+static func address_line(p: int, ips: Array = []) -> String:
+	if ips.is_empty():
+		ips = fake_ips if not fake_ips.is_empty() else local_ips()
+	var parts := []
+	for e in ips:
+		if parts.size() >= 3:
+			break
+		var what := "Tailscale" if e.kind == "tailscale" else ("Home network" if e.kind == "home" else "Address")
+		parts.append("%s %s" % [what, e.ip])
+	if parts.is_empty():
+		parts.append("no network address found")
+	return "   ".join(parts) + "   Port %d" % p
+
+
+# --- recent hosts (user://online.cfg; only a plain launch keeps them, like the settings) ---
+
+static func recent() -> Array:
+	if not fake_recent.is_empty():
+		return fake_recent.duplicate()
+	if not Settings.keeps_file():
+		return []
+	var cf := ConfigFile.new()
+	if cf.load(CFG) != OK:
+		return []
+	var out := []
+	for x in cf.get_value("join", "recent", []):
+		out.append(String(x))
+	return out
+
+
+static func remember(addr: String, p: int) -> void:
+	if not Settings.keeps_file() or addr == "":
+		return
+	var item := addr if p == DEFAULT_PORT else "%s:%d" % [addr, p]
+	var list := recent()
+	list.erase(item)
+	list.push_front(item)
+	while list.size() > RECENT_MAX:
+		list.pop_back()
+	var cf := ConfigFile.new()
+	cf.load(CFG)
+	cf.set_value("join", "recent", list)
+	cf.save(CFG)

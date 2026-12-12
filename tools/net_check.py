@@ -1,0 +1,399 @@
+"""Online play, end to end on this PC: a host and a client, two headless games talking over 127.0.0.1 (both bound to it,
+so no firewall question comes up), then games of another build and another online version that must be turned away.
+Never more than two games at once. Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
+failed. Adapted from Slampipe's tools/net_check.py.
+
+    python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR]     (or set GODOT to the Godot console exe)
+
+What runs (about two minutes; the games run at below-normal priority):
+  A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
+                                                                             match the puck is put into a net (so the
+                                                                             match has a goal); 30 s matches; it quits
+                                                                             3 s after the final score
+     client  --join=127.0.0.1 --humans=1 --net-test                           one stand-in person on the client's couch
+                                                                             (a bot's play, with a camera): it takes a
+                                                                             card through the host, sprints to its own
+                                                                             end for 1.5 s after the first puck drop,
+                                                                             plays the match to the end and stays until
+                                                                             the host goes
+  B  host    --host --start-when=1 --net-test --quit-after=48
+     client  --join=127.0.0.1 --humans=1 --net-test --leave-after=10         leaves 10 s into the match
+     build   --join=127.0.0.1 --net-build=0000000    (after the client)      a game of another build
+     proto   --join=127.0.0.1 --net-proto=99         (after that one)        a game of another online version
+They log "net: H ..." / "net: C ..." lines (positions every 10 host ticks and at the final score, goals, who plays
+which skater), which this reads. --keep=DIR keeps the logs there.
+
+Checks:
+  local       every socket the games open is on 127.0.0.1 (Windows: netstat), so Windows never asks about the firewall
+  connects    the client gets in (welcome) and the host lets it in (ok)
+  card        the client's person took a card on the host's join screen, the host started, and the host plays that
+              skater from the client's input while the client has it as its own (a camera)
+  input       the client's sprint moves its skater on the host (more than 3 m toward its own end)
+  mirror      the client's skaters, puck, score, phase and clock match the host's at the same host tick (within 2 cm)
+  goal        the host's goals reach the client at the same host ticks
+  events      every event of the host's match reached the client, once (the same counts by kind)
+  final       the match ran to its end on both: the same final tick, score and picture, and the client shows the final
+              score
+  host quit   the host closing its game sends the client back to its menu, told "The host closed the game."
+  leave       (B) the client leaving mid-match hands its skater to a bot on the host for good, and it plays on (moves)
+  version     (B) the other build is turned away with "Update your game: the host has X, you have 0000000", and never
+              gets a skater
+  protocol    (B) the other online version is turned away with "... online version 1, yours 99"
+  errors      no engine or script errors in any of the games
+  bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOL = 0.02          # m: the mirror's positions against the host's (snapshots round to 1 mm)
+SPRINT_MIN = 3.0    # m: how far the client's sprint must move its skater on the host
+LIMIT = 240         # s: the longest a game may run before it's stopped
+LOW = 0x00004000    # Windows: BELOW_NORMAL_PRIORITY_CLASS (the PC may be busy with other things)
+
+
+def arg(name, default):
+    for a in sys.argv[1:]:
+        if a.startswith("--%s=" % name):
+            return a.split("=", 1)[1]
+    return default
+
+
+def find_godot():
+    """GODOT, else a console Godot 4.7.1 on the PATH or in the usual Documents folders."""
+    g = arg("godot", os.environ.get("GODOT", ""))
+    if g:
+        return g
+    name = "Godot_v4.7.1-stable_win64_console.exe"
+    on_path = shutil.which(name)
+    if on_path:
+        return on_path
+    home = os.path.expanduser("~")
+    for d in (os.path.join(home, "OneDrive", "Documents", "Godot"), os.path.join(home, "Documents", "Godot")):
+        if os.path.exists(os.path.join(d, name)):
+            return os.path.join(d, name)
+    return name
+
+
+def launch(godot, args, log_path):
+    """Starts a headless game with these user args, its output going to log_path."""
+    f = open(log_path, "w", encoding="utf-8", errors="replace")
+    flags = LOW if os.name == "nt" else 0
+    p = subprocess.Popen([godot, "--headless", "--path", ROOT, "--"] + args, stdout=f, stderr=subprocess.STDOUT,
+                         cwd=ROOT, creationflags=flags)
+    p._log = f
+    p._path = log_path
+    return p
+
+
+def broken(path):
+    """The game couldn't load its scripts (it would never quit by itself)."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return "Failed to load script" in f.read()
+
+
+def family(pid):
+    """Windows: this process and the ones it started (the console Godot runs the real game as its child)."""
+    if os.name != "nt":
+        return [pid]
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "Get-CimInstance Win32_Process -Filter 'ParentProcessId=%d' | ForEach-Object ProcessId"
+                              % pid], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return [pid]
+    return [pid] + [int(x) for x in out.split() if x.isdigit()]
+
+
+def finish(p, limit):
+    """Waits for a game to quit by itself; stops it (and the game the console Godot started) after limit seconds, or
+    once its scripts failed to load. It's one this script started."""
+    end = time.time() + limit
+    while p.poll() is None:
+        if time.time() > end or broken(p._path):
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+            p.kill()
+            p.wait()
+            break
+        time.sleep(0.5)
+    p._log.close()
+    return p.returncode
+
+
+def wait_for(path, text, limit):
+    """Waits (up to limit s) until a game's log has a line with text in it."""
+    end = time.time() + limit
+    while time.time() < end:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            if text in f.read():
+                return True
+        time.sleep(0.5)
+    return False
+
+
+def sockets(pids):
+    """Windows: the UDP addresses these processes have open (netstat), as "ip:port" strings."""
+    if os.name != "nt":
+        return None
+    try:
+        out = subprocess.run(["netstat", "-ano", "-p", "UDP"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[0] == "UDP" and parts[-1] in [str(p) for p in pids]:
+            found.append(parts[1])
+    return found
+
+
+def lines(path, tag):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return [l.rstrip("\n") for l in f if l.startswith("net: %s " % tag) or l.startswith("smoke:")]
+
+
+POS = re.compile(r"net: [HC] pos t=(\d+) ph=(\d+) s=(\d+)-(\d+) c=([\d.]+) a=(\S+) b=(\S+)")
+
+
+def positions(ls):
+    """host tick -> (phase, [skater positions], puck position, score, clock)."""
+    out = {}
+    for l in ls:
+        m = POS.match(l)
+        if m:
+            sk = [tuple(map(float, x.split(","))) for x in m.group(6).split(";")]
+            out[int(m.group(1))] = (int(m.group(2)), sk, tuple(map(float, m.group(7).split(","))),
+                                   (int(m.group(3)), int(m.group(4))), float(m.group(5)))
+    return out
+
+
+def find(ls, pattern):
+    r = re.compile(pattern)
+    for l in ls:
+        m = r.search(l)
+        if m:
+            return m
+    return None
+
+
+def find_all(ls, pattern):
+    r = re.compile(pattern)
+    return [m for m in (r.search(l) for l in ls) if m]
+
+
+def since(ls, text):
+    """The lines after the first one containing text (none when no line does)."""
+    for i, l in enumerate(ls):
+        if text in l:
+            return ls[i + 1:]
+    return []
+
+
+def far(a, b):
+    return max(abs(x - y) for x, y in zip(a, b))
+
+
+def events_of(smoke_line):
+    """The smoke line's events dict, as {kind: count}."""
+    m = re.search(r"events \{(.*)\}", smoke_line or "")
+    return dict((k, int(v)) for k, v in re.findall(r'"(\w+)": (\d+)', m.group(1))) if m else {}
+
+
+def main():
+    godot = find_godot()
+    port = int(arg("port", "7795"))
+    keep = arg("keep", "")
+    out = keep or tempfile.mkdtemp(prefix="net_check_")
+    os.makedirs(out, exist_ok=True)
+    logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "build", "proto"))
+    common = ["--bind=127.0.0.1", "--port=%d" % port]
+    t0 = time.time()
+    results = []
+
+    def check(name, ok, detail):
+        results.append(ok)
+        print("%s  %-10s %s" % ("PASS" if ok else "FAIL", name, detail))
+
+    # --- A: a whole match ---
+    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8",
+                          "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
+    wait_for(logs["host"], "hosting on port", 30)
+    client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=%d" % (LIMIT - 20)] + common,
+                    logs["client"])
+    wait_for(logs["client"], "match 1 start", 30)
+    socks = sockets(family(host.pid) + family(client.pid))
+    finish(host, LIMIT)
+    finish(client, 60)
+
+    H, C = lines(logs["host"], "H"), lines(logs["client"], "C")
+    hp, cp = positions(H), positions(C)
+
+    # local
+    if socks is None:
+        check("local", True, "not Windows (or no netstat): not checked")
+    else:
+        check("local", len(socks) >= 2 and all(s.startswith("127.0.0.1:") for s in socks),
+              "the two games' sockets: %s" % (", ".join(socks) or "none found"))
+
+    # connects
+    welcome = find(C, r"welcome, id (\d+)")
+    my_id = welcome.group(1) if welcome else "?"
+    host_ok = find(H, r"peer %s ok" % my_id)
+    check("connects", welcome is not None and host_ok is not None,
+          "client got in as peer %s" % my_id if welcome else "no welcome on the client")
+
+    # card
+    mine = [int(x) for l in H for x in re.findall(r"skater (\d+) <- net%s:fake0" % my_id, l)]
+    cmine = find(C, r"match 1 start at tick \d+, my skaters \[([\d, ]*)\]")
+    cl = [int(x) for x in cmine.group(1).split(",")] if cmine and cmine.group(1).strip() else []
+    hl = find(H, r"match 1 start, line-ups (\S+ v \S+), factions (\S+)")
+    cl2 = find(C, r"match 1 start at tick \d+, my skaters \[[\d, ]*\], line-ups (\S+ v \S+), factions (\S+)")
+    check("card", len(mine) == 1 and mine == cl and hl is not None and cl2 is not None and hl.groups() == cl2.groups(),
+          "host: skater %s plays for the client; client: its skaters %s; line-ups and factions host %s, client %s"
+          % (mine, cl, hl.groups() if hl else "-", cl2.groups() if cl2 else "-"))
+
+    # input
+    test = find(C, r"test: skater (\d+) sprints to its own end \(z ([+-]\d)\), host ticks (\d+) to (\d+)")
+    if test:
+        sid, zdir, t_from, t_to = int(test.group(1)), int(test.group(2)), int(test.group(3)), int(test.group(4))
+        before = [k for k in sorted(hp) if k <= t_from]
+        after = [k for k in sorted(hp) if t_to <= k <= t_to + 30]
+        if before and after:
+            z0, z1 = hp[before[-1]][1][sid][2], hp[after[-1]][1][sid][2]
+            moved = (z1 - z0) * zdir
+            check("input", moved > SPRINT_MIN, "skater %d went %.1f m toward its own end on the host (host ticks %d to "
+                  "%d, z %.2f -> %.2f)" % (sid, moved, before[-1], after[-1], z0, z1))
+        else:
+            check("input", False, "no host positions around ticks %d to %d" % (t_from, t_to))
+    else:
+        check("input", False, "the client never started its test sprint")
+
+    # mirror
+    both = sorted(set(hp) & set(cp))
+    worst, where, other = 0.0, None, 0
+    for k in both:
+        for i in range(8):
+            d = far(hp[k][1][i], cp[k][1][i])
+            if d > worst:
+                worst, where = d, "skater %d at host tick %d" % (i, k)
+        d = far(hp[k][2], cp[k][2])
+        if d > worst:
+            worst, where = d, "the puck at host tick %d" % k
+        if hp[k][3] != cp[k][3] or hp[k][0] != cp[k][0] or abs(hp[k][4] - cp[k][4]) > 0.011:
+            other += 1
+    check("mirror", len(both) >= 100 and worst <= TOL and other == 0,
+          "%d host ticks compared, furthest apart %.3f m (%s), %d with another score, phase or clock"
+          % (len(both), worst, where or "-", other))
+
+    # goal
+    hg = [(int(m.group(1)), m.group(2)) for m in find_all(H, r"event goal at host tick (\d+): .*\"team\": (\d)")]
+    cg = [(int(m.group(1)), m.group(2)) for m in find_all(C, r"event goal at host tick (\d+): .*\"team\": (\d)")]
+    check("goal", len(hg) >= 1 and cg == hg, "host goals (tick, team) %s, client goals %s" % (hg, cg))
+
+    # events
+    hs, cs = find(H, r"smoke: .*"), find(C, r"smoke: .*")
+    he, ce = events_of(hs.group(0) if hs else ""), events_of(cs.group(0) if cs else "")
+    diff = sorted(k for k in set(he) | set(ce) if he.get(k, 0) != ce.get(k, 0))
+    check("events", len(he) > 3 and not diff,
+          "host %d events, client %d; %s" % (sum(he.values()), sum(ce.values()),
+                                              "the same counts of every kind" if not diff else "different: " + ", ".join(
+                                                  "%s %d v %d" % (k, he.get(k, 0), ce.get(k, 0)) for k in diff)))
+
+    # final
+    hover = find(H, r"event over at host tick (\d+)")
+    cover = find(C, r"event over at host tick (\d+)")
+    hk = int(hover.group(1)) if hover else -1
+    fin_h, fin_c = hp.get(hk), cp.get(hk)
+    same = fin_h is not None and fin_c is not None and fin_h[3] == fin_c[3] and fin_h[0] == fin_c[0] == 3 and \
+        max([far(a, b) for a, b in zip(fin_h[1], fin_c[1])] + [far(fin_h[2], fin_c[2])]) <= TOL
+    shown = find(C, r"test: final score shown: (\d+)-(\d+)")
+    check("final", hover is not None and cover is not None and cover.group(1) == hover.group(1) and same
+          and shown is not None and (int(shown.group(1)), int(shown.group(2))) == fin_h[3],
+          "over at host tick %s on the host, %s on the client; final score host %s, client %s; client's final screen %s"
+          % (hover.group(1) if hover else "-", cover.group(1) if cover else "-", fin_h[3] if fin_h else "-",
+             fin_c[3] if fin_c else "-", "-".join(shown.groups()) if shown else "never shown"))
+
+    # host quit
+    told = find(C, r"lost: (.*)")
+    menu = find(C, r"smoke: mode MENU")
+    check("host quit", told is not None and "host closed" in told.group(1) and menu is not None,
+          'the host closed its game: the client is back on its menu (%s), told "%s"'
+          % ("yes" if menu else "no", told.group(1) if told else "-"))
+
+    # --- B: leaving mid-match, then other builds ---
+    host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=48"] + common, logs["host_b"])
+    wait_for(logs["host_b"], "hosting on port", 30)
+    client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--leave-after=10", "--quit-after=60"]
+                      + common, logs["client_b"])
+    finish(client_b, 70)
+    build = launch(godot, ["--join=127.0.0.1", "--net-build=0000000", "--net-test", "--quit-after=20"] + common,
+                   logs["build"])
+    finish(build, 30)
+    proto = launch(godot, ["--join=127.0.0.1", "--net-proto=99", "--net-test", "--quit-after=20"] + common,
+                   logs["proto"])
+    finish(proto, 30)
+    finish(host_b, 90)
+    secs = time.time() - t0
+    HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
+    BS, PS = lines(logs["build"], "C"), lines(logs["proto"], "C")
+
+    # leave
+    wb = find(CB, r"welcome, id (\d+)")
+    bid = wb.group(1) if wb else "?"
+    bmine = [int(x) for l in HB for x in re.findall(r"skater (\d+) <- net%s:fake0" % bid, l)]
+    gone = find(HB, r"peer %s left: skaters \[([\d, ]*)\] -> bot" % bid)
+    botted = [int(m.group(1)) for m in find_all(HB, r"skater (\d+) -> bot \(left\)")]
+    after = positions(since(HB, "peer %s left" % bid))
+    moved = []
+    for sid in botted:
+        path = [after[k][1][sid] for k in sorted(after)]
+        moved.append(sum(far(p, q) for p, q in zip(path, path[1:])))
+    back = find(HB, r"skater \d+ back to its player")
+    check("leave", gone is not None and bmine and sorted(botted) == sorted(bmine) and moved and min(moved) > 1.0
+          and back is None,
+          "host: the client's skater %s -> bot when it left; afterwards it moved %s over %d host ticks"
+          % (botted or bmine, ", ".join("%.1f m" % d for d in moved) or "-", len(after) * 10))
+
+    # version
+    refused = find(BS, r"failed: (Update your game: .*)")
+    h_ref = find(HB, r"refused peer (\d+): Update your game: the host has")
+    stranger = h_ref and find(HB, r"skater \d+ <- net%s:" % h_ref.group(1))
+    check("version", refused is not None and "you have 0000000" in refused.group(1) and h_ref is not None
+          and not stranger, '"%s"' % refused.group(1) if refused else "the other build was not turned away")
+
+    # protocol
+    prefused = find(PS, r"failed: (Update your game: .*)")
+    check("protocol", prefused is not None and "online version 1, yours 99" in prefused.group(1),
+          '"%s"' % prefused.group(1) if prefused else "the other online version was not turned away")
+
+    # errors
+    bad = []
+    for name, path in logs.items():
+        with open(path, encoding="utf-8", errors="replace") as f:
+            bad += ["%s: %s" % (name, l.strip()) for l in f if "SCRIPT ERROR" in l or l.startswith("ERROR")]
+    check("errors", not bad, "no engine or script errors" if not bad else "%d, the first: %s" % (len(bad), bad[0]))
+
+    # bandwidth
+    hsum = find(H, r"(\d+) snapshots of (\d+) bytes on average, (\d+) bytes in (\d+) packets sent")
+    if hsum:
+        n, avg, total, packets = (int(hsum.group(i)) for i in range(1, 5))
+        kbs = 60 * (avg + 40) / 1000.0   # snapshots at 60 a second + UDP/ENet's per packet
+        check("bandwidth", kbs < 100.0, "%d snapshots of %d bytes on average: about %.1f kB/s to each client with "
+              "UDP and ENet headers (%d bytes in %d packets in all)" % (n, avg, kbs, total, packets))
+    else:
+        check("bandwidth", False, "no host summary")
+
+    print("net_check: %d of %d passed in %.0f s%s" % (sum(results), len(results), secs,
+                                                     "" if keep else " (logs in %s)" % out))
+    print("ALL PASS" if all(results) else "SOME FAILED")
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

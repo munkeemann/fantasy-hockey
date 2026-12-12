@@ -21,9 +21,22 @@ extends Node3D
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's.
 ##
+## Online (scripts/net/net.gd): one PC hosts and runs everything as above; a joined PC's devices are "net<peer>:<dev>"
+## in its joined list (a cursor and a card each, like a local person's; Start is the host's) and their skaters get their
+## intents from the network (Net.host_intent). A client mirrors the host's match (Net.client_advance) instead of
+## stepping its own, and sends its people's intents (Net.send_intents); its join screen is the host's (net_lobby), its
+## devices' presses go to the host.
+##
 ## Command line (after --):  --bots      skip the menus and watch six bots (the broadcast camera)
 ##                           --quick     skip the menus: keyboard + mouse plays team 0's Sniper, bots the rest
 ##                           --practice  skip the menus into practice (keyboard + mouse, a Sniper)
+##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
+##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
+##                           --start-when=N  hosting: start once N people from other PCs have cards
+##                           --length=S  matches of S seconds (this run's; a host's go to its clients)
+##                           --quit-after=S  quit after S seconds
+##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
+##                                       (tools/net_check.py; see scripts/net/net.gd)
 ## F11 / Alt+Enter: full screen, anywhere.
 
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
@@ -72,6 +85,14 @@ var _last_phase := -1
 var _last_ot := false
 var _log: PlayLog = null       # the play log of a match people play (none in test runs)
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
+var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
+var match_people := {}         # skater id -> {device, tag, index (in joined)}: who plays the match on (Net's START)
+var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
+var _start_when := -1          # --start-when=N (a host, tools)
+var _length := -1.0            # --length=S: this run's match length
+var _quit_at := -1.0           # --quit-after=S, or a test run that's done (quit_soon)
+var _run_t := 0.0              # seconds of ticks since the start
+var _paused_note := -99.0      # a client: when it last said the host paused
 
 
 ## The flags the game was started with: after `--` (our tools and checks) or straight on the command line (play.bat
@@ -123,9 +144,39 @@ func _ready() -> void:
 	for prop in Skater.new().get_property_list():
 		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			_skater_props.append(String(prop.name))
+	net = Net.new()
+	net.name = "Net"
+	net.game = self
+	add_child(net)
 	apply_settings()
 	Settings.apply_display()
-	if "--bots" in args:
+	var port := int(Settings.val("net_port"))
+	var join_to := ""
+	for a in args:
+		if a.begins_with("--humans="):
+			fake_humans = clampi(int(a.substr(9)), 0, 6)
+		elif a.begins_with("--start-when="):
+			_start_when = int(a.substr(13))
+		elif a.begins_with("--length="):
+			_length = float(a.substr(9))
+		elif a.begins_with("--quit-after="):
+			_quit_at = float(a.substr(13))
+		elif a.begins_with("--port="):
+			port = int(a.substr(7))
+		elif a.begins_with("--join="):
+			join_to = a.substr(7)
+	net.verbose = "--host" in args or join_to != ""
+	if "--host" in args:
+		if host_game(port) != "":
+			print("net: can't host: " + net.status)
+		else:
+			for k in fake_humans:
+				join("fake%d" % k)
+			_refresh_lobby()
+	elif join_to != "":
+		menus.show_screen("join")
+		join_game(join_to, port)
+	elif "--bots" in args:
 		joined.clear()
 		_start_match()
 	elif "--quick" in args:
@@ -213,7 +264,11 @@ func _on_joy(device: int, connected: bool) -> void:
 
 # --- front menu ---
 
+## The front menu (or another of its screens). Ends online play (hosting or joined).
 func enter_menu(screen: String = "front") -> void:
+	if net.online():
+		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
+	net.stop()
 	_leave_match()
 	mode = Mode.MENU
 	hud.show_mode("menu")
@@ -222,7 +277,114 @@ func enter_menu(screen: String = "front") -> void:
 
 
 func quit_game() -> void:
+	net.stop("The host closed the game.")
 	get_tree().quit()
+
+
+## Tools: quit secs from now (or sooner, if a quit is due already).
+func quit_soon(secs: float) -> void:
+	var at := _run_t + secs
+	_quit_at = at if _quit_at < 0.0 else minf(_quit_at, at)
+
+
+func in_lobby() -> bool:
+	return mode == Mode.LOBBY
+
+
+func in_pause() -> bool:
+	return mode == Mode.PAUSE
+
+
+# --- online (scripts/net/net.gd) ---
+
+## The front menu's Host: open to other PCs on this port, then the join screen. "" when it's up, else what went wrong
+## (shown on a notice).
+func host_game(port: int = -1) -> String:
+	var err := net.host(port if port > 0 else int(Settings.val("net_port")))
+	if err != "":
+		net.status = err
+		menus.notice("CAN'T HOST", err)
+		return err
+	joined.clear()
+	enter_lobby()
+	return ""
+
+
+## The join screen's Connect: starts joining (the join screen's status line follows it). "" or what went wrong.
+func join_game(addr: String, port: int) -> String:
+	var err := net.join(addr, port if port > 0 else int(Settings.val("net_port")))
+	if err != "":
+		net.status = err
+		net.status_bad = true
+	return err
+
+
+## Net: joining failed (no answer, or the host refused): the join screen says why.
+func net_failed(why: String) -> void:
+	if mode == Mode.MENU:
+		menus.show_screen("join")
+	else:
+		enter_menu("join")
+	net.status = why
+	net.status_bad = true
+
+
+## Net: the connection to the host is gone (it left, or the line dropped): back to the front menu, saying so.
+func net_lost(why: String) -> void:
+	enter_menu()
+	menus.notice("DISCONNECTED", why)
+
+
+## Net (a client): the host's join screen as it is now: {joined, factions}.
+func net_lobby(d: Dictionary) -> void:
+	joined = (d.get("joined", []) as Array).duplicate(true)
+	var f: Array = d.get("factions", factions)
+	if f.size() == 2:
+		factions = f.duplicate()
+	if mode != Mode.LOBBY:
+		enter_lobby()
+	else:
+		_refresh_lobby()
+
+
+## Net (a client): the host started a match: {n, lines, factions, people, roster, tick, key}; state is its keyframe,
+## decoded. The mirror is set up as the host's and the keyframe written into it.
+func net_start(d: Dictionary, state: Array) -> void:
+	joined = (d.get("roster", []) as Array).duplicate(true)
+	var f: Array = d.get("factions", factions)
+	if f.size() == 2:
+		factions = f.duplicate()
+	var lines: Array = d.get("lines", [])
+	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
+		lines = [ROLES.duplicate(), ROLES.duplicate()]
+	_start_match(false, {"lines": lines, "people": d.get("people", {})})
+	NetSnap.apply(m, state)
+	_mark_prev()
+	step_frame(0.0)
+
+
+func refresh_lobby() -> void:
+	if mode == Mode.LOBBY:
+		_refresh_lobby()
+
+
+## The join screen's line under a person's tag ("Gamepad 1", online "Online: Gamepad 1" ...).
+func device_label(dev: String) -> String:
+	return net.device_label(dev)
+
+
+## What the join screen and the pause and final-score menus say about online play: {role: "" / "host" / "client",
+## line, sub}.
+func online_info() -> Dictionary:
+	if net.is_host():
+		var n := net.peer_count()
+		return {"role": "host", "line": "HOSTING   %s" % Net.address_line(net.port),
+				"sub": "%s.   Read your address out to whoever joins." % ("Nobody online yet" if n == 0
+				else ("1 PC joined" if n == 1 else "%d PCs joined" % n))}
+	if net.is_client():
+		return {"role": "client", "line": "ONLINE   joined %s, port %d" % [net.address, net.port],
+				"sub": "The host starts the match."}
+	return {"role": ""}
 
 
 ## Practice alone: this device plays team 0's `role`, with the puck and both goalies, no clock.
@@ -237,6 +399,7 @@ func pause() -> void:
 		return
 	mode = Mode.PAUSE
 	hud.show_mode("pause")
+	menus.update_online(online_info())
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -262,23 +425,31 @@ func enter_lobby() -> void:
 	if practice:
 		joined.clear()   # the practice player isn't waiting on the join screen
 	practice = false
-	for j in joined:
-		j["btn"] = -1   # everyone's cursor back on their card
+	if not net.is_client():
+		for j in joined:
+			j["btn"] = -1   # everyone's cursor back on their card
 	mode = Mode.LOBBY
 	hud.show_mode("lobby")
 	menus.show_screen("lobby")
+	net.lobby_entered()
 	_refresh_lobby()
 	_update_mouse()
 
 
-## The join screen's Start: whoever pressed it joins first if nobody has.
+## The join screen's Start: whoever pressed it joins first if nobody has. Online, only the host starts.
 func lobby_start(dev: String) -> void:
+	if net.is_client():
+		return
 	if joined.is_empty():
 		join(dev if controls.has(dev) else "kb1")
 	_start_match()
 
 
+## The join screen's Swap factions (F / Y, or the button). On a client the host does it.
 func swap_factions() -> void:
+	if net.is_client():
+		net.send_press(menus.last_dev if controls.has(menus.last_dev) else "kb1", ["factions"])
+		return
 	factions = [factions[1], factions[0]]
 	if mode == Mode.LOBBY:
 		_refresh_lobby()
@@ -420,6 +591,13 @@ func _lobby_input(presses: Dictionary) -> void:
 				_to_team(me, 1)
 			if "up" in p or "back" in p or "cancel" in p:
 				me["btn"] = -1
+			elif "join" in p and String(dev).begins_with("net"):
+				# Someone on another PC: START is the host's, BACK gives up their card (it never leaves the screen).
+				match String(Menus.LOBBY_BUTTONS[int(me.btn)]):
+					"lobby_swap":
+						swap_factions()
+					"lobby_back":
+						joined.erase(me)
 			elif "join" in p:
 				menus.press(Menus.LOBBY_BUTTONS[int(me.btn)])
 				if mode != Mode.LOBBY:
@@ -436,6 +614,32 @@ func _lobby_input(presses: Dictionary) -> void:
 		if "back" in p or "cancel" in p:
 			joined.erase(me)
 	_refresh_lobby()
+	if _start_when > 0 and net.is_host():
+		var remote := 0
+		for j in joined:
+			if String(j.device).begins_with("net"):
+				remote += 1
+		if remote >= _start_when:
+			_start_when = -1
+			_start_match()
+
+
+## A client's join screen: its own devices take cards, move their cursors and leave through the host (Start is the
+## host's). Back without a card leaves the online game.
+func _client_lobby_input(presses: Dictionary) -> void:
+	for dev in presses:
+		var p: Array = presses[dev]
+		if p.is_empty():
+			continue
+		if ("back" in p or "cancel" in p) and _person(net.my_device(dev)).is_empty():
+			enter_menu()
+			return
+		var send := []
+		for x in p:
+			if x in Net.LOBBY_PRESSES:
+				send.append(x)
+		if not send.is_empty():
+			net.send_press(dev, send)
 
 
 func _refresh_lobby() -> void:
@@ -445,7 +649,7 @@ func _refresh_lobby() -> void:
 		for slot in 3:
 			var j: Variant = lu.people[t][slot]
 			rows.append({"role": lu.lines[t][slot], "tag": j.tag if j != null else "",
-					"device": Controls.label_for(j.device) if j != null else "",
+					"device": device_label(String(j.device)) if j != null else "",
 					"here": j == null or int(j.get("btn", -1)) < 0})
 	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order.
 	var marks := []
@@ -459,7 +663,9 @@ func _refresh_lobby() -> void:
 	for k in controls:
 		if k.begins_with("pad"):
 			pads += 1
+	menus.update_online(online_info())   # first: the join screen's hint depends on it
 	menus.update_lobby(rows, factions, pads, marks)
+	net.lobby_changed()
 
 
 # --- input ---
@@ -523,23 +729,46 @@ func _leave_match() -> void:
 	_charge_was.clear()
 
 
-## A match from the join screen's people (or practice: the one person, alone).
-func _start_match(p_practice: bool = false) -> void:
+## A match from the join screen's people (or practice: the one person, alone). setup: a client's match, the host's
+## {lines, people} (net_start). Online, a skater someone plays on another PC gets no camera here.
+func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	_leave_match()
 	practice = p_practice
-	var lu := lineups()
+	var lines: Array
+	match_people = {}
+	if setup.is_empty():
+		var lu := lineups()
+		lines = lu.lines
+		for t in 2:
+			for slot in 3:
+				var j: Variant = lu.people[t][slot]
+				if j != null:
+					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
+							"index": joined.find(j)}
+	else:
+		lines = setup.lines
+		var ppl: Dictionary = setup.get("people", {})
+		for id in ppl:
+			var e: Dictionary = ppl[id]
+			if int(id) >= 0 and int(id) < 6:
+				match_people[int(id)] = {"device": String(e.get("device", "")), "tag": String(e.get("tag", "")),
+						"index": int(e.get("index", 0))}
 	var person := {}
-	for t in 2:
-		for slot in 3:
-			var j: Variant = lu.people[t][slot]
-			if j != null:
-				person[t * 3 + slot] = joined.find(j)
-	m = Match.new(lu.lines, factions.duplicate(), person)
-	for id in person:
-		var j: Dictionary = joined[person[id]]
-		tags[id] = j.tag
-		humans[id] = j.device
-		players.append({"id": id, "tag": j.tag, "device": j.device})
+	for id in match_people:
+		person[id] = match_people[id].index
+	m = Match.new(lines, factions.duplicate(), person)
+	if _length > 0.0 and not practice and not net.is_client():
+		m.clock = _length
+	net.before_match()
+	for id in match_people:
+		var e: Dictionary = match_people[id]
+		tags[id] = e.tag
+		var dev := net.local_device(e.device)
+		if dev == "":
+			net.remote_player(id, e.device)   # another PC plays it
+			continue
+		humans[id] = dev
+		players.append({"id": id, "tag": e.tag, "device": dev})
 	players.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
 	if practice:
 		if "practice" in m:
@@ -548,7 +777,10 @@ func _start_match(p_practice: bool = false) -> void:
 			if not s.is_goalie() and not humans.has(s.id):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
 	_hold_practice()
-	_log = PlayLog.open(m, humans.duplicate(), practice)
+	if not net.is_client():
+		var logged := humans.duplicate()
+		logged.merge(net.remote_people())
+		_log = PlayLog.open(m, logged, practice)   # (a client's people are in the host's log)
 	# The views: a skater view per skater (goalies too), the puck.
 	for s in m.skaters:
 		var v := _make_view(SKATER_VIEW, StandIn.SkaterStandIn)
@@ -582,6 +814,7 @@ func _start_match(p_practice: bool = false) -> void:
 		hud.banner("PRACTICE", UiTheme.GOLD, "", UiTheme.TEXT, 1.6)
 	_update_mouse()
 	step_frame(0.0)
+	net.match_started()
 
 
 ## Practice: the other skaters are kept off the ice by hand (the sim has no bench yet): each tick they're put back in
@@ -606,8 +839,14 @@ func _physics_process(dt: float) -> void:
 	step_tick(dt)
 
 
-## One simulation tick: devices, menus, intents, the match.
+## One simulation tick: the network, devices, menus, intents, the match.
 func step_tick(dt: float) -> void:
+	_run_t += dt
+	if _quit_at > 0.0 and _run_t >= _quit_at:
+		_quit_at = -1.0
+		get_tree().quit()
+		return
+	net.begin_tick(dt)
 	var presses := {}
 	for dev in controls:
 		presses[dev] = (controls[dev] as Controls).presses()
@@ -625,7 +864,11 @@ func step_tick(dt: float) -> void:
 					menus.back()
 					return
 		Mode.LOBBY:
-			_lobby_input(presses)
+			if net.is_client():
+				_client_lobby_input(presses)
+			else:
+				presses.merge(net.take_presses())   # hosting: other PCs' devices ("net<peer>:<dev>"; never Start)
+				_lobby_input(presses)
 		Mode.MATCH:
 			for dev in presses:
 				if "pause" in presses[dev] and (dev == "kb1" or humans.values().has(dev) or humans.is_empty()):
@@ -633,6 +876,10 @@ func step_tick(dt: float) -> void:
 					return
 			_play_tick(dt, presses)
 		Mode.PAUSE:
+			if net.is_client() and m != null:
+				_client_tick(dt, {}, true)   # the match goes on at the host (its bots play this PC's skaters meanwhile)
+				if mode != Mode.PAUSE:
+					return
 			for dev in presses:
 				var p: Array = presses[dev]
 				if menus.screen != "pause":
@@ -644,51 +891,87 @@ func step_tick(dt: float) -> void:
 					resume()
 					return
 		Mode.OVER:
+			if net.is_client():
+				# The host picks a rematch or a new line-up; Back here leaves.
+				for dev in presses:
+					if "back" in presses[dev] or "cancel" in presses[dev]:
+						enter_menu()
+						return
+				return
 			for dev in presses:
 				if "start" in presses[dev]:
 					rematch()
 					return
 				if "back" in presses[dev] or "cancel" in presses[dev]:
-					enter_menu()
+					if net.is_host():
+						enter_lobby()   # hosting: everyone back to the join screen, still connected
+					else:
+						enter_menu()
 					return
 
 
 func _play_tick(dt: float, presses: Dictionary) -> void:
+	if net.is_client():
+		_client_tick(dt, presses, false)
+		return
 	var intents: Array = []
 	for s in m.skaters:
 		var it: Intent
 		if humans.has(s.id):
-			it = Intent.new()
-			var c: Controls = controls.get(humans[s.id])
-			var pc: PlayerCam = split.cams.get(s.id)
-			if c != null:
-				var pr: Array[String] = []
-				if presses.has(humans[s.id]):
-					pr = presses[humans[s.id]]
-				if pc != null:
-					_camera_presses(s.id, pc, pr)
-				var axes := pc.ground_axes() if pc != null else cam.ground_axes()
-				c.fill(it, pr, axes[0], axes[1])
-			if pc != null:
-				# The aim: exactly the ray through the crosshair. No aim help of any kind.
-				it.aim = pc.aim_dir()
-				it.aim_from = pc.aim_from()
+			it = _person_intent(s.id, presses)
 		elif s.is_goalie() or practice:
 			it = Intent.new()
 		else:
-			it = Bot.think(m, s.id)
+			it = net.host_intent(s.id)   # hosting: the skaters other PCs play (null: a bot plays it for now)
+			if it == null:
+				it = Bot.think(m, s.id)
 		intents.append(it)
-	for s in m.skaters:
-		_prev_pos[s.id] = s.pos
-		_prev_facing[s.id] = s.facing
-	_prev_puck = m.puck.pos
+	_mark_prev()
 	_hold_practice()
 	m.step(intents, dt)
 	if _log:
 		_log.tick(m, intents)
 	_hold_practice()
+	net.host_step(m.events)   # hosting: the snapshot and these events to every PC
+	_after_tick(dt, m.events)
+
+
+## A person's intent on this PC: their device and camera (a --humans stand-in: a bot's).
+func _person_intent(id: int, presses: Dictionary) -> Intent:
+	var dev: String = humans[id]
+	if dev.begins_with("fake"):
+		return Bot.think(m, id)
+	var it := Intent.new()
+	var c: Controls = controls.get(dev)
+	var pc: PlayerCam = split.cams.get(id)
+	if c != null:
+		var pr: Array[String] = []
+		if presses.has(dev):
+			pr = presses[dev]
+		if pc != null:
+			_camera_presses(id, pc, pr)
+		var axes := pc.ground_axes() if pc != null else cam.ground_axes()
+		c.fill(it, pr, axes[0], axes[1])
+	if pc != null:
+		# The aim: exactly the ray through the crosshair. No aim help of any kind.
+		it.aim = pc.aim_dir()
+		it.aim_from = pc.aim_from()
+	return it
+
+
+## Where everything is before this tick moves it (the views draw from there to the new spots).
+func _mark_prev() -> void:
+	for s in m.skaters:
+		_prev_pos[s.id] = s.pos
+		_prev_facing[s.id] = s.facing
+	_prev_puck = m.puck.pos
+
+
+## After a tick of the match (stepped here, or a client's next host tick): its events to the HUD and the sounds, the
+## meters, the faceoff cameras, overtime, the final score.
+func _after_tick(dt: float, evs: Array) -> void:
 	ticks += 1
-	for e in m.events:
+	for e in evs:
 		_on_event(e)
 		audio.event(e)
 	audio.tick(dt)
@@ -700,8 +983,31 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	if m.overtime and not _last_ot and not practice:
 		hud.banner("OVERTIME", UiTheme.GOLD, "Next goal wins", UiTheme.TEXT, 2.6)
 	_last_ot = m.overtime
-	if m.phase == Match.Phase.OVER and not practice:
+	if m.phase == Match.Phase.OVER and not practice and mode == Mode.MATCH:
 		_show_over()
+
+
+## A client's tick of a match: the next host tick drawn into the mirror (its events to the HUD and sounds, like the
+## host's own), then this PC's people's intents, from what they see, to the host. away: this PC is in the pause menu
+## (the host's bots play its skaters meanwhile).
+func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
+	_mark_prev()
+	var evs := net.client_advance()
+	var mine := {}
+	for id in humans:
+		mine[id] = Intent.new() if away else _person_intent(id, presses)
+	net.send_intents(mine, away)
+	if net.advanced:
+		_after_tick(dt, evs)
+	else:
+		for e in evs:   # (late ones)
+			_on_event(e)
+			audio.event(e)
+	if net.host_paused and _run_t - _paused_note > 1.0:
+		_paused_note = _run_t
+		hud.banner("PAUSED BY THE HOST", UiTheme.GOLD, "", UiTheme.TEXT, 1.2)
+	if m != null and m.phase == Match.Phase.OVER and mode == Mode.MATCH:
+		_show_over()   # (it ended while this PC was in its pause menu)
 
 
 ## A player's camera buttons: R3 / R / middle mouse quick turn, L3 / F puck cam (PlayerCam does the turning).
@@ -789,7 +1095,10 @@ func _show_over() -> void:
 	var title := "DRAW" if w < 0 else ("%s WIN" if String(names[w]).ends_with("S") else "%s WINS") % names[w]
 	var sub := "Final score, after overtime" if m.overtime else "Final score"
 	menus.show_end(title, UiTheme.TEXT if w < 0 else UiTheme.team(w), "%d  -  %d" % [m.score[0], m.score[1]], sub)
+	menus.update_online(online_info())
 	menus.show_screen("over")
+	if net.test:
+		net.say("test: final score shown: %d-%d" % [m.score[0], m.score[1]])
 	_update_mouse()
 
 

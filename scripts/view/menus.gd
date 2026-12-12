@@ -12,10 +12,15 @@ extends CanvasLayer
 ## the button on A / Space; update_lobby draws whose cursor is on which button (a border in the team's colour, the
 ## tags under it).
 ##
+## Online play (scripts/net/net.gd): Host and Join on the front menu; "join" (address, port, a keypad for gamepads,
+## recent hosts, the connection's status); the join screen, pause menu and final score say who hosts and leave out
+## what only the host decides (update_online); "notice" says why online play ended.
+##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "practice", "lobby", "settings", "pause", "over"]
+const SCREENS := ["front", "practice", "lobby", "settings", "pause", "over", "join", "notice"]
 const LOBBY_BUTTONS := ["lobby_start", "lobby_swap", "lobby_back"]   # the join screen's button row, left to right
+const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
 
 var game: Node                 # scripts/game.gd
 var screen := ""               # the one showing ("": none, the match is on)
@@ -37,7 +42,19 @@ var _lobby_marks: Array[HBoxContainer] = []   # under each join screen button: t
 var _over_title: Label
 var _over_score: Label
 var _over_sub: Label
+var _over_note: Label
+var _pause_note: Label
 var _footers := {}             # screen name -> its prompts along the bottom
+var _online := {"role": ""}    # update_online's last
+var _lobby_online: Label
+var _lobby_online_sub: Label
+var _addr: LineEdit
+var _port: LineEdit
+var _type_into: LineEdit       # the box the keypad types into (the last one in focus)
+var _recent_row: HBoxContainer
+var _join_status: Label
+var _notice_title: Label
+var _notice_text: Label
 
 
 func _ready() -> void:
@@ -53,6 +70,8 @@ func _ready() -> void:
 	_build_settings()
 	_build_pause()
 	_build_over()
+	_build_join()
+	_build_notice()
 	for k in _screens:
 		(_screens[k] as Control).visible = false
 
@@ -69,9 +88,13 @@ func show_screen(name: String) -> void:
 		_refresh_settings()
 	elif name == "practice":
 		_practice_dev.text = _dev_line()
+	elif name == "join":
+		_refresh_join()
 	var f: Control = _first.get(name)
 	if f != null and f.is_inside_tree():
 		f.grab_focus()
+		if f is LineEdit:
+			(f as LineEdit).edit()   # type straight away
 	elif _root.is_inside_tree():
 		var owner := get_viewport().gui_get_focus_owner()
 		if owner != null:
@@ -87,6 +110,13 @@ func back() -> bool:
 		"practice":
 			show_screen("front")
 			return true
+		"join":
+			game.net.stop()   # stop trying to connect
+			show_screen("front")
+			return true
+		"notice":
+			show_screen("front")
+			return true
 	return false
 
 
@@ -94,9 +124,22 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "leave", "over_menu", "lobby_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "leave", "over_menu", "lobby_back", "join_back"] else "select")
 	match id:
 		"play":
+			game.enter_lobby()
+		"host":
+			game.host_game()
+		"join":
+			show_screen("join")
+		"join_connect":
+			game.join_game(_addr.text, int(_port.text) if _port.text.strip_edges().is_valid_int() else -1)
+			_refresh_join()
+		"join_back":
+			back()
+		"notice_ok":
+			show_screen("front")
+		"over_teams":
 			game.enter_lobby()
 		"practice":
 			show_screen("practice")
@@ -124,6 +167,17 @@ func press(id: String) -> void:
 		_:
 			if id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
+			elif id.begins_with("key_"):
+				_keypad(id.substr(4))
+			elif id.begins_with("recent_"):
+				var list := Net.recent()
+				var i := int(id.substr(7))
+				if i < list.size():
+					var item := String(list[i])
+					_addr.text = item.get_slice(":", 0)
+					_port.text = item.get_slice(":", 1) if item.count(":") == 1 else str(Settings.val("net_port"))
+					game.join_game(_addr.text, int(_port.text))
+					_refresh_join()
 
 
 func state() -> Dictionary:
@@ -143,7 +197,12 @@ func state() -> Dictionary:
 		marks[LOBBY_BUTTONS[i]] = tags
 	return {"screen": screen, "focus": focus, "from": _from, "slots": slots, "marks": marks, "hint": _lobby_hint.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
-			"over_score": _over_score.text}
+			"over_score": _over_score.text, "online": _online.duplicate(),
+			"online_line": _lobby_online.text if _lobby_online.visible else "", "join_status": _join_status.text,
+			"notice": _notice_text.text, "buttons": {"lobby_start": (_buttons["lobby_start"] as Button).visible,
+			"lobby_back": (_buttons["lobby_back"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
+			"over_teams": (_buttons["over_teams"] as Button).visible, "over_menu": (_buttons["over_menu"] as Button).text,
+			"leave": (_buttons["leave"] as Button).text}}
 
 
 ## Who is using the menus: the last device that pressed something (it's the one that plays practice).
@@ -258,7 +317,23 @@ func _build_front() -> void:
 	gap.custom_minimum_size.y = 10
 	v.add_child(gap)
 	var col := UiTheme.vbox(10)
-	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["settings", "SETTINGS"], ["quit", "QUIT"]]:
+	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["online", ""], ["settings", "SETTINGS"], ["quit", "QUIT"]]:
+		if it[0] == "online":
+			# Online play: Host and Join side by side, together as wide as a button.
+			var row := UiTheme.hbox(10)
+			row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			for o in [["host", "HOST"], ["join", "JOIN"]]:
+				var ob := _button(o[0], o[1], 185)
+				ob.focus_entered.connect(_front_focus.bind(o[0]))
+				row.add_child(ob)
+			var lb: Button = _buttons["host"]
+			var rb: Button = _buttons["join"]
+			lb.focus_neighbor_right = lb.get_path_to(rb)
+			lb.focus_neighbor_left = lb.get_path_to(lb)
+			rb.focus_neighbor_left = rb.get_path_to(lb)
+			rb.focus_neighbor_right = rb.get_path_to(rb)
+			col.add_child(row)
+			continue
 		var b := _button(it[0], it[1])
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_front_focus.bind(it[0]))
@@ -322,6 +397,15 @@ func _class_card(role: String) -> Button:
 func _build_lobby() -> void:
 	var v := _screen("lobby", 0.74)
 	v.add_child(_title("JOIN THE MATCH"))
+	# Online play: where to reach the host (hosting) or who this PC joined, and a line under it.
+	_lobby_online = _title("", "Head")
+	_lobby_online.add_theme_font_size_override("font_size", UiTheme.F_BODY)
+	_lobby_online.add_theme_color_override("font_color", UiTheme.GOLD)
+	_lobby_online.visible = false
+	v.add_child(_lobby_online)
+	_lobby_online_sub = _title("", "Small")
+	_lobby_online_sub.visible = false
+	v.add_child(_lobby_online_sub)
 	_lobby_hint = _title("", "Dim")
 	v.add_child(_lobby_hint)
 	var cols := UiTheme.hbox(26)
@@ -425,7 +509,10 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 		var on_it: Array = marks[i] if i < marks.size() else []
 		_mark_button(i, on_it)
 	var pad_text := "no gamepad connected" if pads == 0 else ("1 gamepad connected" if pads == 1 else "%d gamepads connected" % pads)
-	if people == 0:
+	if String(_online.get("role", "")) == "client":
+		_lobby_hint.text = "Space / A takes a card.   Up / down: class.   Q / E or LB / RB: team.   The host starts.   (%s)" \
+				% pad_text
+	elif people == 0:
 		_lobby_hint.text = "Press Space (keyboard + mouse) or A (gamepad) to take a card. Bots fill the rest.   (%s)" % pad_text
 	else:
 		_lobby_hint.text = "%d playing.   Up / down: class, then down to START and Space / A.   Q / E or LB / RB: team.   (%s)" % [
@@ -512,6 +599,11 @@ func _build_pause() -> void:
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
 	for it in [["resume", "RESUME"], ["settings_p", "SETTINGS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
+	_pause_note = _title("", "Small")
+	_pause_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pause_note.custom_minimum_size.x = 340
+	_pause_note.visible = false
+	inner.add_child(_pause_note)
 	cols.add_child(inner)
 	cols.add_child(_controls_card())
 	v.add_child(_panel(cols))
@@ -552,8 +644,12 @@ func _build_over() -> void:
 	inner.add_child(_over_score)
 	_over_sub = _title("", "Dim")
 	inner.add_child(_over_sub)
-	for it in [["rematch", "REMATCH"], ["over_menu", "MENU"]]:
+	for it in [["rematch", "REMATCH"], ["over_teams", "CHANGE TEAMS"], ["over_menu", "MENU"]]:
 		inner.add_child(_centered(_button(it[0], it[1], 360)))
+	(_buttons["over_teams"] as Button).visible = false   # hosting only (update_online)
+	_over_note = _title("", "Small")
+	_over_note.visible = false
+	inner.add_child(_over_note)
 	v.add_child(_panel(inner))
 	_first["over"] = _buttons["rematch"]
 	_footer("over", [["Rematch", "Enter", "Start"], ["Select", "Space", "A"], ["Menu", "Esc", "B"]])
@@ -564,3 +660,183 @@ func show_end(title: String, color: Color, score: String, sub: String) -> void:
 	_over_title.add_theme_color_override("font_color", color)
 	_over_score.text = score
 	_over_sub.text = sub
+
+
+# --- online: what only the host decides, joining, notices ---
+
+## Online play's lines and what only the host decides: info {role: "" / "host" / "client", line, sub} (Game).
+## A client's join screen can't start (the host does) and its final score has no Rematch (the host picks); its pause menu
+## says the match goes on. Hosting, the final score's Change teams takes everyone back to the join screen.
+func update_online(info: Dictionary) -> void:
+	var role := String(info.get("role", ""))
+	var changed := role != String(_online.get("role", ""))
+	_online = info.duplicate()
+	var on := role != ""
+	var client := role == "client"
+	_lobby_online.visible = on
+	_lobby_online_sub.visible = on
+	_lobby_online.text = String(info.get("line", ""))
+	_lobby_online_sub.text = String(info.get("sub", ""))
+	var start := _buttons["lobby_start"] as Button
+	start.disabled = client
+	start.text = "HOST STARTS" if client else "START"
+	(_buttons["lobby_back"] as Button).text = "STOP HOSTING" if role == "host" else "BACK"
+	(_buttons["rematch"] as Button).visible = not client
+	(_buttons["over_teams"] as Button).visible = role == "host"
+	(_buttons["over_menu"] as Button).text = "LEAVE" if client else ("STOP HOSTING" if role == "host" else "MENU")
+	_first["over"] = _buttons["over_menu"] if client else _buttons["rematch"]
+	_over_note.visible = on
+	_over_note.text = "Waiting for the host: a rematch or new teams." if client \
+			else ("Online: everyone who joined plays the rematch too." if on else "")
+	(_buttons["leave"] as Button).text = "LEAVE THE GAME" if client else ("STOP HOSTING" if role == "host" else "QUIT TO MENU")
+	_pause_note.visible = on
+	_pause_note.text = "Online: the match goes on while you're in here. A bot plays your skater until you resume." \
+			if client else ("Online: the match is paused for everyone." if on else "")
+	if changed:
+		if client:
+			_footer("over", [["Leave", "Esc", "B"]])
+		elif role == "host":
+			_footer("over", [["Rematch", "Enter", "Start"], ["Select", "Space", "A"], ["Change teams", "Esc", "B"]])
+		else:
+			_footer("over", [["Rematch", "Enter", "Start"], ["Select", "Space", "A"], ["Menu", "Esc", "B"]])
+
+
+func _build_join() -> void:
+	var v := _screen("join", 0.7)
+	var inner := UiTheme.vbox(12)
+	inner.add_child(_title("JOIN AN ONLINE GAME"))
+	var about := _title("Type the address the host reads out from their join screen: over the internet their Tailscale "
+			+ "address (100.x.x.x), at home the home-network one (like 192.168.1.20).", "Dim")
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = 860
+	inner.add_child(_centered(about))
+	var row := UiTheme.hbox(14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var al := UiTheme.label("Address")
+	al.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(al)
+	_addr = _line_edit(440, "100.x.x.x or a name", "join_addr")
+	row.add_child(_addr)
+	var pl := UiTheme.label("Port")
+	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(pl)
+	_port = _line_edit(130, "", "join_port")
+	_port.max_length = 5
+	row.add_child(_port)
+	inner.add_child(row)
+	_addr.focus_neighbor_right = _addr.get_path_to(_port)   # (the nearest control to the right is a key)
+	_port.focus_neighbor_left = _port.get_path_to(_addr)
+	_type_into = _addr
+	# A keypad, for typing an address with a gamepad (or the mouse).
+	var keys := UiTheme.hbox(6)
+	keys.alignment = BoxContainer.ALIGNMENT_CENTER
+	for k in KEYPAD:
+		var b := _button("key_" + k, k, 80 if k == "DEL" else 56)
+		b.custom_minimum_size.y = 50
+		keys.add_child(b)
+	inner.add_child(keys)
+	_recent_row = UiTheme.hbox(8)
+	_recent_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_child(_recent_row)
+	_join_status = _title("", "Dim")
+	_join_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_join_status.custom_minimum_size.x = 900
+	inner.add_child(_centered(_join_status))
+	var btns := UiTheme.hbox(18)
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	btns.add_child(_button("join_connect", "CONNECT", 300))
+	btns.add_child(_button("join_back", "BACK", 220))
+	inner.add_child(btns)
+	v.add_child(_panel(inner))
+	_first["join"] = _addr
+	_footer("join", [["Move", "Tab", "D-pad"], ["Connect", "Enter", ""], ["Back", "Esc", "B"], ["Type", "Keyboard", "Keypad"]])
+
+
+## A text box in the menus' look: Enter connects, and the keypad types into the last one in focus.
+func _line_edit(width: int, placeholder: String, id: String) -> LineEdit:
+	var e := LineEdit.new()
+	e.custom_minimum_size = Vector2(width, 58)
+	e.placeholder_text = placeholder
+	e.set_meta("id", id)
+	e.add_theme_font_size_override("font_size", UiTheme.F_BUTTON)
+	e.add_theme_color_override("font_color", UiTheme.TEXT)
+	e.add_theme_color_override("font_placeholder_color", Color(UiTheme.DIM, 0.55))
+	e.add_theme_color_override("caret_color", UiTheme.FROST)
+	e.add_theme_stylebox_override("normal", UiTheme.box(Color(0.02, 0.035, 0.07, 0.96), Color(UiTheme.STEEL, 0.45), 2, 6, 12))
+	var glow := UiTheme.box(Color(0.02, 0.035, 0.07, 0.96), UiTheme.GOLD, 3, 6, 12)
+	e.add_theme_stylebox_override("focus", glow)
+	e.text_submitted.connect(func(_t: String) -> void: press("join_connect"))
+	e.focus_entered.connect(func() -> void: _type_into = e)
+	return e
+
+
+## The join screen as it is now: the port box, recent hosts, the connection's status.
+func _refresh_join() -> void:
+	if _port.text.strip_edges() == "":
+		_port.text = str(Settings.val("net_port"))
+	for c in _recent_row.get_children():
+		_recent_row.remove_child(c)
+		c.queue_free()
+	var list := Net.recent()
+	if not list.is_empty():
+		var rl := UiTheme.label("Recent", "Small")
+		rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_recent_row.add_child(rl)
+		for i in mini(list.size(), 4):
+			var b := _button("recent_%d" % i, String(list[i]), 210)
+			b.custom_minimum_size.y = 44
+			b.add_theme_font_size_override("font_size", UiTheme.F_SMALL)
+			_recent_row.add_child(b)
+	if _addr.text == "" and not list.is_empty():
+		_addr.text = String(list[0]).get_slice(":", 0)
+	_show_join_status()
+
+
+func _show_join_status() -> void:
+	var net: Net = game.net if game != null else null
+	var s := "" if net == null else net.status
+	var bad := net != null and net.status_bad
+	if s == "":
+		s = "Over the internet both of you need Tailscale (free), or the host forwards UDP port %d: see the README." \
+				% int(Settings.val("net_port"))
+	_join_status.text = s
+	_join_status.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if bad else UiTheme.DIM)
+
+
+## A keypad key: a digit or a dot into the box last in focus, or DEL.
+func _keypad(k: String) -> void:
+	var box := _type_into if _type_into != null else _addr
+	if k == "DEL":
+		box.text = box.text.left(maxi(box.text.length() - 1, 0))
+	elif box == _port and not k.is_valid_int():
+		return
+	else:
+		box.text += k
+	box.caret_column = box.text.length()
+
+
+func _process(_dt: float) -> void:
+	if screen == "join" and _join_status != null:
+		_show_join_status()
+
+
+func _build_notice() -> void:
+	var v := _screen("notice", 0.7)
+	var inner := UiTheme.vbox(14)
+	_notice_title = _title("", "H1")
+	inner.add_child(_notice_title)
+	_notice_text = _title("", "Dim")
+	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_text.custom_minimum_size.x = 760
+	inner.add_child(_centered(_notice_text))
+	inner.add_child(_centered(_button("notice_ok", "OK", 240)))
+	v.add_child(_panel(inner))
+	_first["notice"] = _buttons["notice_ok"]
+	_footer("notice", [["OK", "Enter", "A"], ["Back", "Esc", "B"]])
+
+
+## Says why online play ended (or couldn't start), over the front menu: OK goes back to it.
+func notice(title: String, text: String) -> void:
+	_notice_title.text = title
+	_notice_text.text = text
+	show_screen("notice")
