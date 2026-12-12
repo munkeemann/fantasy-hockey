@@ -1,0 +1,184 @@
+extends SceneTree
+## Dev tool (headless, no window): poses SkaterViews through the game's own view code and exports them as a GLB plus
+## a JSON (camera, labels) for tools/skaters/render_shot.py to render in background Blender. As Slampipe's
+## tools/scene_shot.gd does for its robots.
+##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
+##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
+## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
+## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
+## seen from the shooter's side.
+
+const DT := 1.0 / 60.0
+const SKATING := ["glide", "stride", "idle", "crossover", "crossover_r", "stop", "windup", "one_timer", "release",
+		"check", "deke", "deke_l", "spin", "poke", "fall", "down", "getup", "celebrate"]
+
+var _done := false
+
+
+func _process(_delta: float) -> bool:
+	if _done:
+		return true
+	_done = true
+	_run()
+	return false
+
+
+func _flag(name: String, default: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + name + "="):
+			return a.get_slice("=", 1)
+	return default
+
+
+## A cell: (label, state, fields, warm-up seconds before the moment shown).
+func _cell(what: String) -> Array:
+	match what:
+		"glide": return ["glide", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "push": 0.0}]
+		"stride": return ["stride 0.25", Skater.State.SKATE, {"vel": Vector3(0, 0, 7), "push": 1.0, "stride": 0.25}]
+		"idle": return ["idle", Skater.State.SKATE, {"vel": Vector3.ZERO}]
+		"crossover": return ["crossover (lean +)", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4, "lean": 0.9,
+				"crossover": true}]
+		"crossover_r": return ["crossover (lean -)", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4,
+				"lean": -0.9, "crossover": true}]
+		"stop": return ["hockey stop", Skater.State.STOP, {"state_t": 0.3}]
+		"windup": return ["wind-up charge 1", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
+		"one_timer": return ["one-timer ready", Skater.State.SKATE, {"one_timer": true}]
+		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1}]
+		"check": return ["check", Skater.State.CHECK, {"state_t": 0.2}]
+		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.2}]
+		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.2}]
+		"spin": return ["spin 0.3 s", Skater.State.SPIN, {"deke_dir": 1.0, "state_t": 0.3}]
+		"poke": return ["poke", Skater.State.POKE, {"state_t": 0.18}]
+		"fall": return ["fall 0.2 s", Skater.State.DOWN, {"state_t": 0.2}]
+		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
+		"getup": return ["getup 0.4 s", Skater.State.GETUP, {"state_t": 0.4}]
+		"celebrate": return ["celebrate", Skater.State.CELEBRATE, {"state_t": 0.3}]
+		"g_stance": return ["stance", Skater.State.GOALIE, {}]
+		"g_butterfly": return ["butterfly", Skater.State.BUTTERFLY, {"state_t": 0.4}]
+		"g_save_l": return ["save dir +1 high", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true, "state_t": 0.3}]
+		"g_save_r": return ["save dir -1", Skater.State.SAVE, {"save_dir": -1.0, "state_t": 0.3}]
+		"g_save_0": return ["save dir 0", Skater.State.SAVE, {"save_dir": 0.0, "state_t": 0.3}]
+	return [what, Skater.State.SKATE, {}]
+
+
+## Puts a view in the moment: a second of the state leading up to it (so the fades have settled), then the moment.
+func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
+	s.set_state(state)
+	var end_t: float = fields.get("state_t", 1.0)
+	for k in fields:
+		if k != "state_t":
+			s.set(k, fields[k])
+	var stride_at: float = fields.get("stride", 0.0)
+	var n := 60
+	for i in n + 1:
+		var back := (n - i) * DT
+		s.state_t = maxf(0.0, end_t - back)
+		if fields.has("stride"):
+			s.stride = fposmod(stride_at - back * 1.4, 1.0)
+		v.sync(s, DT)
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://shots"
+	var sheet := _flag("sheet", "poses")
+	var look := _flag("look", "realm_medium")
+	var side := float(_flag("side", "1"))
+	var world := Node3D.new()
+	world.name = "Shot"
+	get_root().add_child(world)
+	var cells: Array = []        # [look, what]
+	var cam := {}                # per cell: the camera's direction from the skater, its height, ortho size; the grid
+	match sheet:
+		"poses":
+			var list: Array = SKATING.duplicate()
+			if look.ends_with("goalie"):
+				list += ["g_stance", "g_butterfly", "g_save_l", "g_save_r"]
+			for w in list:
+				cells.append([look, w])
+			var view := _flag("view", "three")
+			var dirs := {"three": Vector3(0.5, 0.32, 0.8), "front": Vector3(0, 0.2, 1), "side": Vector3(1, 0.15, 0),
+					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2)}
+			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.4 if look.ends_with("goalie") else 3.0,
+					"cols": 6, "res": [400, 420]}
+		"stride":
+			for i in 8:
+				cells.append([look, "stride%d" % i])
+			var back := _flag("view", "side") == "back"
+			cam = {"dir": Vector3(-0.15, 0.55, -1.0) if back else Vector3(1.0, 0.12, 0.0), "h": 0.8,
+					"ortho": 2.6 if not back else 2.4, "cols": 8, "res": [300, 340]}
+		"goalie":
+			for lk in ["realm_goalie", "greenskins_goalie"]:
+				for w in ["g_stance", "g_butterfly", "g_save_l", "g_save_r", "g_save_0"]:
+					cells.append([lk, w])
+			cam = {"dir": Vector3(0.0, 0.22, 1.0), "h": 1.0, "ortho": 3.9, "cols": 5, "res": [460, 420]}
+	for i in cells.size():
+		cells[i] = cells[i] + [i * 7.0, 0.0, 0.0]
+	var labels := []
+	var puck_mesh := CylinderMesh.new()
+	puck_mesh.top_radius = Rink.PUCK_R
+	puck_mesh.bottom_radius = Rink.PUCK_R
+	puck_mesh.height = Rink.PUCK_H
+	var puck_mat := StandardMaterial3D.new()
+	puck_mat.albedo_color = Color(0.03, 0.03, 0.03)
+	# (the exporter draws the first skinned character of a scene in a wrong pose: a throwaway one goes first, far off)
+	var spare := SkaterView.new()
+	world.add_child(spare)
+	spare.setup(cells[0][0], 0, Color.WHITE)
+	var ss := Skater.new()
+	ss.pos = Vector3(0, -200, 0)
+	spare.sync(ss, DT)
+	for c in cells:
+		var lk: String = c[0]
+		var what: String = c[1]
+		var v := SkaterView.new()
+		v.name = "cell_%d" % labels.size()
+		world.add_child(v)
+		var team := 0 if lk.begins_with("realm") else 1
+		var col := Color(0.2, 0.55, 1.0) if team == 0 else Color(1.0, 0.45, 0.1)
+		v.setup(lk, team, col)
+		var s := Skater.new()
+		s.role = lk.get_slice("_", 1)
+		s.team = team
+		s.stick_side = side
+		s.pos = Vector3(c[2], 0.0, c[3])
+		s.facing = c[4]
+		var label := what
+		if what.begins_with("stride"):
+			var k := int(what.substr(6))
+			_pose(v, s, Skater.State.SKATE, {"vel": Vector3(0, 0, 7), "push": 1.0, "stride": k / 8.0})
+			label = "stride %.3f" % (k / 8.0)
+		else:
+			var cl := _cell(what)
+			label = cl[0]
+			_pose(v, s, cl[1], cl[2])
+		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN]:
+			var pk := MeshInstance3D.new()
+			pk.mesh = puck_mesh
+			pk.material_override = puck_mat
+			pk.position = s.blade()
+			pk.name = "puck_%d" % labels.size()
+			world.add_child(pk)
+		labels.append({"text": label if sheet != "goalie" else "%s: %s" % [lk.get_slice("_", 0), label],
+				"pos": [s.pos.x, 0.0, s.pos.z]})
+	# every skater its own skin (instances of one look share theirs, and the exporter would bind them all to one rig)
+	for n in world.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin != null:
+			mi.skin = mi.skin.duplicate()
+	# export
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var err := doc.append_from_scene(world, state)
+	DirAccess.make_dir_recursive_absolute(out)
+	var name := _flag("name", "%s_%s" % [sheet, look])
+	var path := out.path_join(name + ".glb")
+	if err == OK:
+		err = doc.write_to_filesystem(state, path)
+	print("SHOT ", path, " err ", err)
+	var d: Vector3 = cam.dir.normalized()
+	var info := {"cells": labels, "dir": [d.x, d.y, d.z], "h": cam.h, "ortho": cam.ortho, "cols": cam.cols,
+			"res": cam.res}
+	var f := FileAccess.open(out.path_join(name + ".json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(info))
+	f.close()

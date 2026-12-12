@@ -1,0 +1,32 @@
+{
+ "height": 2.3,
+ "stick_len": 1.1985639157322423,
+ "lie_deg": 56.58030964149084,
+ "L": 0.9320215679584628,
+ "W": 0.12662464007735252,
+ "hip_z": 1.217161774635315,
+ "clips": [
+  "idle",
+  "skate_stride",
+  "skate_glide",
+  "crossover",
+  "crossover_r",
+  "hockey_stop",
+  "shoot_windup",
+  "shoot_release",
+  "one_timer_ready",
+  "check",
+  "deke",
+  "deke_l",
+  "spin",
+  "spin_r",
+  "poke",
+  "fall",
+  "getup",
+  "celebrate",
+  "goalie_stance",
+  "goalie_butterfly",
+  "goalie_save",
+  "goalie_save_r"
+ ]
+}

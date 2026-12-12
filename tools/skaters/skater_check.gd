@@ -1,0 +1,151 @@
+extends SceneTree
+## Headless check of the skater views (no window):
+##   Godot_console --headless --path . --script res://tools/skaters/skater_check.gd -- --check
+## Every look loads through SkaterView (not the fallback capsule), has every clip, and sync() runs through every
+## state (both stick sides, both carve and deke directions) with finite bone poses; while skating, the stick's blade
+## heel lies on the ice within reach of Skater.blade() (the puck sits on the blade 0.14 m from its heel). A missing
+## look must fall back to the capsule without errors.
+
+const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
+		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie"]
+const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
+		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
+		"celebrate"]
+const GOALIE_CLIPS := ["goalie_stance", "goalie_butterfly", "goalie_save", "goalie_save_r"]
+const DT := 1.0 / 60.0
+
+var fails := 0
+var _done := false
+
+
+func _process(_delta: float) -> bool:
+	if _done:
+		return true
+	_done = true
+	_run()
+	return false
+
+
+func _run() -> void:
+	var root := Node3D.new()
+	get_root().add_child(root)
+	for look in LOOKS:
+		_check_look(root, look)
+	# a look that does not exist: the capsule, and sync still runs
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup("nowhere_medium", 1, Color(1.0, 0.45, 0.1))
+	var s := _skater("medium", 1)
+	for st in Skater.State.values():
+		s.set_state(st)
+		v.sync(s, DT)
+	_expect(v.fallback, "missing look falls back to the capsule")
+	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
+	quit(0 if fails == 0 else 1)
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		fails += 1
+		print("FAIL ", what)
+
+
+func _skater(role: String, team: int) -> Skater:
+	var s := Skater.new()
+	s.role = role
+	s.team = team
+	s.pos = Vector3(1.0, 0.0, 2.0)
+	s.facing = 0.7
+	return s
+
+
+func _check_look(root: Node3D, look: String) -> void:
+	var role := look.get_slice("_", 1)
+	var goalie := role == "goalie"
+	var v := SkaterView.new()
+	root.add_child(v)
+	var col := Color(0.2, 0.55, 1.0)
+	v.setup(look, 0, col)
+	_expect(not v.fallback, look + " loads (not the fallback)")
+	if v.fallback:
+		return
+	var want: Array = SKATER_CLIPS.duplicate()
+	if goalie:
+		want += GOALIE_CLIPS
+	var missing := []
+	for c in want:
+		if not v._len.has(c):
+			missing.append(c)
+	_expect(missing.is_empty(), "%s has every clip (missing %s)" % [look, missing])
+	var skel := v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var stick := skel.find_bone("fb_stick")
+	_expect(stick >= 0, look + " has the fb_stick bone")
+	var info := {}
+	var f := FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ)
+	if f:
+		info = JSON.parse_string(f.get_as_text())
+	var stick_len: float = info.get("stick_len", 1.0)
+	var s := _skater(role, 0)
+	var worst := {}
+	for side in [1.0, -1.0]:
+		s.stick_side = side
+		var runs := [
+			["glide", Skater.State.SKATE, {"vel": Vector3(0, 0, 5), "push": 0.0}],
+			["stride", Skater.State.SKATE, {"vel": Vector3(0, 0, 7), "push": 1.0}],
+			["carve+", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4, "lean": 0.9, "crossover": true}],
+			["carve-", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4, "lean": -0.9, "crossover": true}],
+			["idle", Skater.State.SKATE, {"vel": Vector3.ZERO, "push": 0.0}],
+			["windup", Skater.State.SKATE, {"has_puck": true, "charge": 0.0}],
+			["one_timer", Skater.State.SKATE, {"has_puck": false, "one_timer": true}],
+			["shoot", Skater.State.SHOOT, {}],
+			["stop", Skater.State.STOP, {"vel": Vector3(0, 0, 6)}],
+			["check", Skater.State.CHECK, {}],
+			["deke+", Skater.State.DEKE, {"deke_dir": 1.0, "has_puck": true}],
+			["deke-", Skater.State.DEKE, {"deke_dir": -1.0, "has_puck": true}],
+			["spin+", Skater.State.SPIN, {"deke_dir": 1.0}],
+			["spin-", Skater.State.SPIN, {"deke_dir": -1.0}],
+			["poke", Skater.State.POKE, {}],
+			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
+			["getup", Skater.State.GETUP, {}],
+			["celebrate", Skater.State.CELEBRATE, {}],
+		]
+		if goalie:
+			runs += [
+				["goalie", Skater.State.GOALIE, {}],
+				["butterfly", Skater.State.BUTTERFLY, {}],
+				["save+", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true}],
+				["save-", Skater.State.SAVE, {"save_dir": -1.0}],
+				["save0", Skater.State.SAVE, {"save_dir": 0.0}],
+			]
+		for run in runs:
+			s.set_state(run[1])
+			s.vel = Vector3.ZERO
+			s.push = 0.0
+			s.lean = 0.0
+			s.crossover = false
+			s.charge = -1.0
+			s.one_timer = false
+			s.has_puck = false
+			for k in run[2]:
+				s.set(k, run[2][k])
+			for i in 50:
+				s.state_t = i * DT
+				s.stride = fmod(i * DT * 1.3, 1.0)
+				if run[0] == "windup":
+					s.charge = minf(1.0, i * DT * 1.5)
+				v.sync(s, DT)
+				for b in skel.get_bone_count():
+					var o := skel.get_bone_global_pose(b).origin
+					if not (is_finite(o.x) and is_finite(o.y) and is_finite(o.z)):
+						_expect(false, "%s %s bone %s finite" % [look, run[0], skel.get_bone_name(b)])
+						break
+			if run[0] in ["glide", "stride", "idle", "carve+", "carve-"] and not goalie:
+				var bp := skel.get_bone_global_pose(stick)
+				var gt := skel.global_transform
+				var heel := gt * (bp * Vector3(0.0, stick_len / gt.basis.y.length(), 0.0))
+				var d := Vector2(heel.x - s.blade().x, heel.z - s.blade().z).length()
+				var key := "%s side %+d" % [run[0], int(side)]
+				worst[key] = [snappedf(d, 0.01), snappedf(heel.y, 0.01)]
+				_expect(d < 0.3 and absf(heel.y) < 0.08, "%s %s: blade heel %.2f m from Skater.blade(), %.2f m up" % [
+						look, key, d, heel.y])
+	print("LOOK %-18s clips %d  heel vs blade() %s" % [look, v._len.size(), worst])

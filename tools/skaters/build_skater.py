@@ -1,0 +1,735 @@
+"""Builds one Frostbreak skater (background Blender, no window): a Spoken Realms character on skates with a stick,
+gloves and armbands, and every skating clip of skate_poses.py solved on its own skeleton.
+
+blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
+        [--rig meshy|kaykit] [--goalie] [--tex 1024] [--frames <dir> --clips a,b --at 0.25]
+
+<in.glb>: the character's <name>_anims.glb (Spoken Realms assets/meshy) or KayKit's Rig_Medium_General.glb (--rig
+kaykit: the mannequin the clips were authored on). Its old clips are dropped.
+
+How (an adaptation of Spoken Realms' tools/blender/retarget.py): retarget.py copies each KayKit bone's turn onto the
+Meshy bone; here the clips are poses written as where things go (skate_poses.py: the skates on the ice, the stick's
+blade at the puck, the hands on the stick, the body's lean), so they are solved on each skeleton directly: the body
+bones turn by the pose's angles from their own rest (as retarget.py lines rests up, by world-space directions), and
+arms and legs are bent by a two-bone solver (Spoken Realms' make_emotes.py) to reach the skate and grip points measured
+on this body. A goblin's skates stay on the ice and its hands on its stick as a troll's do.
+
+Out: the mesh and rig scaled to --height metres, a `fb_stick` bone (head at the top hand's grip, +Y down the shaft to
+the blade's heel) carrying the stick, and one `Gear` mesh skinned to the rig: skate blades under the boots, the stick,
+gloves, armbands (and for --goalie: pads, catching glove, blocker and a goalie stick). Its `fb_team` material is the
+team colour (the view tints it). Textures are shrunk to --tex and saved as JPEG.
+"""
+import bpy, bmesh, math, os, sys, json
+from mathutils import Matrix, Quaternion, Vector, Euler
+
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in dir() else os.getcwd()
+if "--python" in sys.argv:
+    HERE = os.path.dirname(os.path.abspath(sys.argv[sys.argv.index("--python") + 1]))
+sys.path.insert(0, HERE)
+import importlib
+import skate_poses as SP
+importlib.reload(SP)
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+
+
+def opt(name, default=""):
+    return argv[argv.index(name) + 1] if name in argv else default
+
+
+SRC, OUT = argv[0], argv[1]
+RIG = opt("--rig", "meshy")
+HEIGHT = float(opt("--height", "1.8"))
+GOALIE = "--goalie" in argv
+TEX = int(opt("--tex", "1024"))
+FRAMES = opt("--frames")
+FPS = 30
+
+BONES = {
+    "meshy": dict(hips="Hips", spine=["Spine02"], chest=["Spine01", "Spine"], neck="neck", head="Head",
+                  up_l="LeftArm", lo_l="LeftForeArm", hand_l="LeftHand", up_r="RightArm", lo_r="RightForeArm", hand_r="RightHand",
+                  th_l="LeftUpLeg", sh_l="LeftLeg", ft_l="LeftFoot", to_l="LeftToeBase",
+                  th_r="RightUpLeg", sh_r="RightLeg", ft_r="RightFoot", to_r="RightToeBase"),
+    "kaykit": dict(hips="hips", spine=["spine"], chest=["chest"], neck=None, head="head",
+                   up_l="upperarm.l", lo_l="lowerarm.l", hand_l="hand.l", up_r="upperarm.r", lo_r="lowerarm.r", hand_r="hand.r",
+                   th_l="upperleg.l", sh_l="lowerleg.l", ft_l="foot.l", to_l="toes.l",
+                   th_r="upperleg.r", sh_r="lowerleg.r", ft_r="foot.r", to_r="toes.r"),
+}[RIG]
+
+
+def c2b(v):
+    """Skater space (x left, y forward, z up) -> Blender world (the character faces -y, its left is +x)."""
+    return Vector((v[0], -v[1], v[2]))
+
+
+def euler_q(p, r, y):
+    """(pitch + forward, roll + to its left, yaw + to its left), degrees -> a world rotation: turn, then tilt."""
+    qy = Quaternion((0, 0, 1), math.radians(y))
+    qp = Quaternion((1, 0, 0), math.radians(p))
+    qr = Quaternion((0, 1, 0), math.radians(r))
+    return qr @ qp @ qy
+
+
+# ---------------------------------------------------------------- load
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o, do_unlink=True)
+for a in list(bpy.data.actions):
+    bpy.data.actions.remove(a)
+bpy.ops.import_scene.gltf(filepath=os.path.abspath(SRC))
+rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+for a in list(bpy.data.actions):
+    bpy.data.actions.remove(a)
+if rig.animation_data:
+    rig.animation_data.action = None
+skins = [o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == rig]
+for o in list(bpy.data.objects):
+    if o.type == "MESH" and o not in skins:
+        bpy.data.objects.remove(o, do_unlink=True)
+for pb in rig.pose.bones:
+    pb.rotation_mode = "QUATERNION"
+    pb.rotation_quaternion = Quaternion()
+    pb.location = Vector()
+bpy.context.view_layer.update()
+
+
+def mesh_bounds():
+    lo, hi = Vector((1e9, 1e9, 1e9)), Vector((-1e9, -1e9, -1e9))
+    for o in skins:
+        m = o.matrix_world
+        for v in o.data.vertices:
+            p = m @ v.co
+            for i in range(3):
+                lo[i], hi[i] = min(lo[i], p[i]), max(hi[i], p[i])
+    return lo, hi
+
+
+lo, hi = mesh_bounds()
+k = HEIGHT / (hi.z - lo.z)
+tops = [o for o in bpy.data.objects if o.parent is None]
+for o in tops:
+    o.matrix_world = Matrix.Scale(k, 4) @ o.matrix_world
+bpy.context.view_layer.update()
+lo, hi = mesh_bounds()
+S = HEIGHT / 1.8
+BLADE_H = 0.075 * S          # how far the skate lifts the boot off the ice
+for o in tops:
+    o.matrix_world = Matrix.Translation((-(lo.x + hi.x) * 0 - 0, 0, BLADE_H - lo.z)) @ o.matrix_world
+bpy.context.view_layer.update()
+
+AW = rig.matrix_world.copy()
+AW_ROT = AW.to_quaternion()
+AW_INV = AW.inverted()
+bones = rig.data.bones
+order = []
+
+
+def _walk(b):
+    order.append(b)
+    for c in b.children:
+        _walk(c)
+
+
+for b in bones:
+    if b.parent is None:
+        _walk(b)
+R0 = {b.name: AW_ROT @ b.matrix_local.to_quaternion() for b in bones}       # rest rotation, world
+H0 = {b.name: AW @ b.head_local for b in bones}                             # rest head, world
+
+
+def head(n):
+    return H0[BONES[n]] if isinstance(BONES[n], str) else H0[BONES[n][0]]
+
+
+# ---------------------------------------------------------------- measure
+class Body:
+    pass
+
+
+P = Body()
+P.s = S
+P.goalie = GOALIE
+P.L = (head("th_l") - head("sh_l")).length + (head("sh_l") - head("ft_l")).length
+P.W = (head("th_l").x - head("th_r").x) * 0.5
+P.hip_z = (head("th_l").z + head("th_r").z) * 0.5
+P.ank_z = (head("ft_l").z + head("ft_r").z) * 0.5
+P.sh_z = (head("up_l").z + head("up_r").z) * 0.5
+P.arm = (head("up_l") - head("lo_l")).length + (head("lo_l") - head("hand_l")).length
+P.top_x = -0.10 * S
+P.top_y = 0.30 * S
+print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
+                                                                                         P.ank_z, P.sh_z, P.arm))
+
+# limb chains: rest directions in world space
+FWD = Vector((0, -1, 0))
+UP = Vector((0, 0, 1))
+
+
+def chain(up, lo, end, pole0):
+    a = (head(lo) - head(up)).length
+    b = (head(end) - head(lo)).length
+    d0u = (head(lo) - head(up)).normalized()
+    d0f = (head(end) - head(lo)).normalized()
+    return dict(up=BONES[up], lo=BONES[lo], end=BONES[end], a=a, b=b, d0u=d0u, d0f=d0f, h0=pole0.cross(d0u).normalized(),
+                pole0=pole0)
+
+
+CH = {"leg.l": chain("th_l", "sh_l", "ft_l", FWD), "leg.r": chain("th_r", "sh_r", "ft_r", FWD),
+      "arm.l": chain("up_l", "lo_l", "hand_l", Vector((0, 1, 0))), "arm.r": chain("up_r", "lo_r", "hand_r", Vector((0, 1, 0)))}
+for s in "lr":
+    d = CH["arm." + s]["d0f"]
+    palm = Vector((0, 0, -1))
+    CH["arm." + s]["palm0"] = (palm - d * palm.dot(d)).normalized()
+HAND_OFF = 0.065 * S          # wrist -> the middle of the hand
+
+
+def frame_map(a0, b0, a1, b1):
+    def fr(a, b):
+        x = a.normalized()
+        y = (b - x * b.dot(x)).normalized()
+        return Matrix((x, y, x.cross(y))).transposed()
+    return (fr(a1, b1) @ fr(a0, b0).transposed()).to_quaternion()
+
+
+def ik(Sv, W, a, b, pole):
+    D = W - Sv
+    dist = D.length
+    dhat = D.normalized() if dist > 1e-6 else Vector((0, 0, -1))
+    dist = min(max(dist, abs(a - b) + 1e-4), (a + b) * 0.9995)
+    pp = pole - dhat * pole.dot(dhat)
+    if pp.length < 1e-6:
+        pp = dhat.orthogonal()
+    pp.normalize()
+    cos_a = (a * a + dist * dist - b * b) / (2 * a * dist)
+    sin_a = math.sqrt(max(0.0, 1 - cos_a * cos_a))
+    E = Sv + (dhat * cos_a + pp * sin_a) * a
+    return E, Sv + dhat * dist, pp, dhat
+
+
+# ---------------------------------------------------------------- the stick: length and lie from this body's glide
+def stick_ref():
+    pose = SP.glide(0, P)
+    st = pose["stick"]
+    return Vector(st["T"]), Vector(st["B"])
+
+
+T_ref, B_ref = stick_ref()
+STICK_LEN = (T_ref - B_ref).length if not GOALIE else 0.0
+LIE = math.asin((T_ref.z - B_ref.z) / (T_ref - B_ref).length)
+if GOALIE:
+    gp = SP.goalie_stance(0, P)["stick"]
+    gT, gB = Vector(gp["T"]), Vector(gp["B"])
+    STICK_LEN = (gT - gB).length
+    LIE = math.asin((gT.z - gB.z) / STICK_LEN)
+P.stick_len = STICK_LEN
+print("STICK length %.3f lie %.1f deg" % (STICK_LEN, math.degrees(LIE)))
+
+
+def stick_frame(T, d):
+    """World rotation of the stick: +Y along the shaft (to the blade), +X level across it, +Z = X x Y."""
+    y = d.normalized()
+    x = y.cross(UP)
+    if x.length < 1e-4:
+        x = Vector((1, 0, 0))
+    x.normalize()
+    z = x.cross(y)
+    return Matrix((x, y, z)).transposed().to_quaternion()
+
+
+def resolve_stick(st):
+    """-> (T world, shaft direction world)."""
+    if "blend" in st:
+        a, b, u = st["blend"]
+        Ta, da = resolve_stick(a)
+        Tb, db = resolve_stick(b)
+        d = da.slerp(db, u) if hasattr(da, "slerp") else (da.lerp(db, u)).normalized()
+        return Ta.lerp(Tb, u), d.normalized()
+    T, B = c2b(st["T"]), c2b(st["B"])
+    if st.get("anchor") == "reach":      # T kept, the blade put down on the ice in B's direction
+        hd = Vector((B.x - T.x, B.y - T.y, 0)).normalized()
+        sa = min(0.98, max(0.0, (T.z - 0.01) / STICK_LEN))
+        return T, (hd * math.sqrt(1 - sa * sa) + Vector((0, 0, -sa))).normalized()
+    if st.get("anchor", "blade") == "blade":
+        d = (T - B).normalized()
+        return B + d * STICK_LEN, -d
+    return T, (B - T).normalized()
+
+
+# ---------------------------------------------------------------- add the stick bone
+bpy.context.view_layer.objects.active = rig
+rig.select_set(True)
+bpy.ops.object.mode_set(mode="EDIT")
+eb = rig.data.edit_bones.new("fb_stick")
+T0w, d0w = resolve_stick(SP.glide(0, P)["stick"] if not GOALIE else SP.goalie_stance(0, P)["stick"])
+Rst = stick_frame(T0w, d0w)
+eb.head = AW_INV @ T0w
+eb.tail = AW_INV @ (T0w + d0w * max(STICK_LEN, 0.3))
+eb.align_roll(AW_ROT.inverted() @ (Rst @ Vector((0, 0, 1))))
+eb.use_deform = True
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.context.view_layer.update()
+bones = rig.data.bones
+order = []
+for b in bones:
+    if b.parent is None and b.name != "fb_stick":
+        _walk(b)
+stick_b = bones["fb_stick"]
+R0["fb_stick"] = AW_ROT @ stick_b.matrix_local.to_quaternion()
+H0["fb_stick"] = AW @ stick_b.head_local
+STICK_REST = Matrix.Translation(H0["fb_stick"]) @ R0["fb_stick"].to_matrix().to_4x4()      # world
+order.append(stick_b)
+for pb in rig.pose.bones:
+    pb.rotation_mode = "QUATERNION"
+
+
+# ---------------------------------------------------------------- solve a pose
+def solve(pose):
+    """-> {bone: (world head, world rotation)} for every bone."""
+    spin = pose.get("spin", 0.0)
+    qs = Quaternion((0, 0, 1), math.radians(spin))
+
+    def cs(v):      # skater space -> world, turned by the spin
+        return qs @ c2b(v)
+
+    E = {}
+    E[BONES["hips"]] = qs @ euler_q(*pose.get("hips_rot", (0, 0, 0)))
+    for key, names in (("spine", BONES["spine"]), ("chest", BONES["chest"])):
+        p, r, y = pose.get(key, (0, 0, 0))
+        n = len(names)
+        for nm in names:
+            E[nm] = euler_q(p / n, r / n, y / n)
+    neck = BONES["neck"]
+    hp, hr, hy = pose.get("head", (0, 0, 0))
+    if neck:
+        E[neck] = euler_q(hp * 0.4, hr * 0.4, hy * 0.4)
+        E[BONES["head"]] = euler_q(hp * 0.6, hr * 0.6, hy * 0.6)
+    else:
+        E[BONES["head"]] = euler_q(hp, hr, hy)
+
+    # the stick and where the hands go on it
+    T, d = resolve_stick(pose["stick"])
+    T = qs @ T if spin else T
+    d = qs @ d if spin else d
+    grip = pose.get("grip", "both")
+    gb = pose.get("grip_blend")
+    gap = pose.get("grip_gap", 0.36) * (STICK_LEN if not GOALIE else 1.0)
+    hands = {}
+    side_r = Vector((-1, 0, 0))
+
+    def grip_hand(at, out_dir, s):
+        f = out_dir - d * out_dir.dot(d)
+        f = f.normalized() if f.length > 1e-4 else d.orthogonal().normalized()
+        p = (d.cross(f) if s == "l" else f.cross(d)).normalized()
+        return {"W": at - f * HAND_OFF, "f": f, "p": p}
+
+    hands["r"] = grip_hand(T, qs @ c2b((-0.35, 0.6, -0.6)), "r")
+    both_hand = grip_hand(T + d * gap, qs @ c2b((0.3, 0.7, -0.6)), "l")
+    free = None
+    if "hand_l" in pose:
+        h = pose["hand_l"]
+        f = cs(h["f"]).normalized()
+        free = {"W": cs(h["pos"]) - f * HAND_OFF, "f": f, "p": cs(h["p"]).normalized(), "pole": cs(h["pole"])}
+    w_free = 0.0
+    if gb:
+        ga, gbb, u = gb
+        w_free = (1 - u if ga == "top" else 0.0) + (u if gbb == "top" else 0.0)
+    elif grip == "top":
+        w_free = 1.0
+    if free is None or w_free <= 0.0:
+        hands["l"] = both_hand
+    elif w_free >= 1.0:
+        hands["l"] = free
+    else:
+        hands["l"] = {"W": both_hand["W"].lerp(free["W"], w_free), "f": both_hand["f"].lerp(free["f"], w_free).normalized(),
+                      "p": both_hand["p"].lerp(free["p"], w_free).normalized(), "pole": free["pole"]}
+    if GOALIE and grip == "top" and free is None:
+        hands["l"] = both_hand
+
+    out = {}
+    for b in order:
+        n = b.name
+        if n == "fb_stick":
+            continue
+        if n in out:
+            continue
+        par = b.parent.name if b.parent else None
+        if par is None:
+            pos = H0[n]
+            D = Quaternion()
+            if n == BONES["hips"]:
+                pos = H0[n] + cs(pose.get("hips", (0, 0, 0))) if spin else H0[n] + c2b(pose.get("hips", (0, 0, 0)))
+                D = E[n]
+            out[n] = (pos, D)
+            continue
+        pp, pD = out[par]
+        pos = pp + pD @ (H0[n] - H0[par])
+        D = pD @ E[n] if n in E else pD
+        if n == BONES["hips"]:
+            pos = H0[n] + (cs(pose.get("hips", (0, 0, 0))))
+            D = E[n]
+        out[n] = (pos, D)
+        for ch in ("leg.l", "leg.r", "arm.l", "arm.r"):
+            c = CH[ch]
+            if n != c["up"]:
+                continue
+            s = ch[-1]
+            S0 = pos
+            if ch.startswith("leg"):
+                f = pose["foot_" + s]
+                W = cs(f["pos"])
+                W = Vector((W.x, W.y, P.ank_z + W.z))
+                pole = cs(f["pole"]).normalized()
+                Rend = qs @ euler_q(*f["rot"])
+            else:
+                h = hands[s]
+                W = h["W"]
+                pole = h.get("pole")
+                if pole is None:
+                    pole = qs @ c2b((0.6 if s == "l" else -0.6, -0.3, -0.7))
+                pole = pole.normalized()
+                Rend = frame_map(c["d0f"], c["palm0"], h["f"], h["p"])
+            Ev, Wn, ppv, dhat = ik(S0, W, c["a"], c["b"], pole)
+            nrm = ppv.cross(dhat).normalized()
+            Ru = frame_map(c["d0u"], c["h0"], (Ev - S0).normalized(), nrm)
+            Rf = frame_map(c["d0f"], c["h0"], (Wn - Ev).normalized(), nrm)
+            out[c["up"]] = (S0, Ru)
+            out[c["lo"]] = (Ev, Rf)
+            # bones between the forearm and the hand (KayKit's wrist) ride the forearm
+            lo_b = bones[c["lo"]]
+            for cb in lo_b.children:
+                if cb.name != c["end"]:
+                    out[cb.name] = (Ev + Rf @ (H0[cb.name] - H0[c["lo"]]), Rf)
+            out[c["end"]] = (Wn, Rend)
+    # the stick bone
+    out["fb_stick"] = (T, stick_frame(T, d) @ R0["fb_stick"].inverted() @ R0["fb_stick"])
+    return out, (T, d)
+
+
+def key_pose(sol, frame):
+    M = {}
+    for b in order:
+        n = b.name
+        pos, D = sol[n]
+        if n == "fb_stick":
+            q_world = D
+        else:
+            q_world = D @ R0[n]
+        M[n] = Matrix.Translation(AW_INV @ pos) @ (AW_ROT.inverted() @ q_world).to_matrix().to_4x4()
+    for b in order:
+        n = b.name
+        if b.parent:
+            base = M[b.parent.name] @ (b.parent.matrix_local.inverted() @ b.matrix_local)
+        else:
+            base = b.matrix_local
+        basis = base.inverted() @ M[n]
+        loc, q, _ = basis.decompose()
+        pb = rig.pose.bones[n]
+        prev = pb.rotation_quaternion.copy()
+        if prev.dot(q) < 0:
+            q = -q
+        pb.rotation_quaternion = q
+        pb.keyframe_insert("rotation_quaternion", frame=frame)
+        if b.parent is None or n in (BONES["hips"], "fb_stick"):
+            pb.location = loc
+            pb.keyframe_insert("location", frame=frame)
+
+
+def set_action(obj, act):
+    if obj.animation_data is None:
+        obj.animation_data_create()
+    obj.animation_data.action = act
+    if act is not None and hasattr(obj.animation_data, "action_slot") and len(getattr(act, "slots", [])) > 0:
+        obj.animation_data.action_slot = act.slots[0]
+
+
+# ---------------------------------------------------------------- gear
+def mat(name, color, metal=0.0, rough=0.6):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except (AttributeError, TypeError):
+        pass
+    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = rough
+    return m
+
+
+MATS = [mat("fb_team", (0.92, 0.92, 0.92), 0.0, 0.55), mat("fb_wood", (0.42, 0.24, 0.10), 0.0, 0.6),
+        mat("fb_grip", (0.10, 0.07, 0.05), 0.0, 0.8), mat("fb_steel", (0.80, 0.82, 0.86), 1.0, 0.25),
+        mat("fb_holder", (0.07, 0.07, 0.08), 0.0, 0.5), mat("fb_pad", (0.86, 0.82, 0.72), 0.0, 0.7)]
+MI = {m.name: i for i, m in enumerate(MATS)}
+bm = bmesh.new()
+groups = []          # per face-run: bone name
+vgroup_of = {}       # vert index -> bone
+
+
+def box(M, size, matname, bone, bevel=0.0):
+    """A box of `size` (x, y, z) at world matrix M, skinned to `bone`."""
+    ret = bmesh.ops.create_cube(bm, size=1.0)
+    vs = ret["verts"]
+    for v in vs:
+        v.co = M @ Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+        vgroup_of[v] = bone
+    for f in {f for v in vs for f in v.link_faces}:
+        f.material_index = MI[matname]
+    return vs
+
+
+def blob(M, size, matname, bone, seg=10, rings=6):
+    """An ellipsoid of `size` (x, y, z: full widths) at world matrix M, skinned to `bone`."""
+    ret = bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=0.5)
+    vs = ret["verts"]
+    for v in vs:
+        v.co = M @ Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+        vgroup_of[v] = bone
+    for f in {f for v in vs for f in v.link_faces}:
+        f.material_index = MI[matname]
+    return vs
+
+
+def tube(M, r, h, matname, bone, seg=12, r2=None, cap=False):
+    """A ring / cylinder along local z (0..h), radius r (to r2 at the top), at world matrix M."""
+    r2 = r if r2 is None else r2
+    ret = bmesh.ops.create_cone(bm, cap_ends=cap, cap_tris=False, segments=seg, radius1=r, radius2=r2, depth=h)
+    for v in ret["verts"]:
+        v.co = M @ (v.co + Vector((0, 0, h * 0.5)))
+        vgroup_of[v] = bone
+    for f in {f for v in ret["verts"] for f in v.link_faces}:
+        f.material_index = MI[matname]
+    return ret["verts"]
+
+
+def frame(origin, x, y):
+    """World matrix with +Y along y, +X along x (made square), at origin."""
+    y = y.normalized()
+    x = (x - y * x.dot(y)).normalized()
+    z = x.cross(y)
+    m = Matrix((x, y, z)).transposed().to_4x4()
+    m.translation = origin
+    return m
+
+
+def bone_verts(names, wmin=0.4):
+    """World positions of the skin's vertices weighted to any of `names`."""
+    out = []
+    for o in skins:
+        idx = {vg.index for vg in o.vertex_groups if vg.name in names}
+        if not idx:
+            continue
+        m = o.matrix_world
+        for v in o.data.vertices:
+            if any(g.group in idx and g.weight >= wmin for g in v.groups):
+                out.append(m @ v.co)
+    return out
+
+
+def descendants(n):
+    b = bones[n]
+    return [n] + [c.name for c in b.children_recursive]
+
+
+# skates: a steel runner under each boot, on a dark holder
+for s in "lr":
+    ft, to = BONES["ft_" + s], BONES["to_" + s]
+    vs = bone_verts(descendants(ft), 0.3)
+    sole = min(v.z for v in vs)
+    low = [v for v in vs if v.z < sole + 0.06 * S]
+    cx = sum(v.x for v in low) / len(low)
+    heel_y = max(v.y for v in low)
+    toe_y = min(v.y for v in low)
+    ln = (heel_y - toe_y) * 1.02
+    cy = (heel_y + toe_y) * 0.5
+    box(frame(Vector((cx, cy - 0.01 * S, BLADE_H * 0.30)), Vector((1, 0, 0)), Vector((0, 1, 0))),
+        (0.011 * S, ln * 1.05, BLADE_H * 0.60), "fb_steel", ft)
+    box(frame(Vector((cx, cy - ln * 0.53, BLADE_H * 0.55)), Vector((1, 0, 0)), Vector((0, 1, 0.9))),
+        (0.011 * S, 0.035 * S, BLADE_H * 0.5), "fb_steel", ft)          # the toe's curl
+    box(frame(Vector((cx, cy, BLADE_H * 0.78)), Vector((1, 0, 0)), Vector((0, 1, 0))),
+        (0.04 * S, ln * 0.92, BLADE_H * 0.5), "fb_holder", ft)
+    box(frame(Vector((cx, heel_y - 0.05 * S, BLADE_H + 0.005)), Vector((1, 0, 0)), Vector((0, 1, 0))),
+        (0.075 * S, 0.10 * S, 0.02 * S), "fb_holder", ft)
+    box(frame(Vector((cx, toe_y + 0.06 * S, BLADE_H + 0.005)), Vector((1, 0, 0)), Vector((0, 1, 0))),
+        (0.075 * S, 0.11 * S, 0.02 * S), "fb_holder", ft)
+
+# gloves: a padded mitt round each hand, the cuff over the wrist (team colour); armbands on the upper arms
+for s in "lr":
+    hb = BONES["hand_" + s]
+    c = CH["arm." + s]
+    F, Pm = c["d0f"], c["palm0"]
+    vs = [v for v in bone_verts(descendants(hb), 0.6) if (v - H0[hb]).length < 0.2 * S and (v - H0[hb]).dot(F) > -0.02 * S]
+    vs = vs or [H0[hb] + F * 0.07 * S]
+    ctr = sum(vs, Vector()) / len(vs)
+    side3 = F.cross(Pm)
+    ext = [sorted(abs((v - ctr).dot(a)) for v in vs)[int(len(vs) * 0.9)] for a in (F, Pm, side3)]
+    big = GOALIE and s == "l"
+    clamp = lambda x, a, b: min(max(x, a * S), b * S)
+    mitt = (clamp(ext[0] * 2.2, 0.12, 0.17), clamp(ext[1] * 2.4, 0.08, 0.11), clamp(ext[2] * 2.2, 0.10, 0.13))
+    if big:
+        mitt = (mitt[0] * 1.9, mitt[1] * 1.1, mitt[2] * 2.0)
+    m = frame(ctr + F * (0.01 * S), Pm.cross(F), F)        # local y along the fingers
+    blob(m, (mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2), "fb_team", hb)
+    if big:      # the catching glove's web and its big cuff
+        box(frame(ctr + F * (mitt[0] * 0.35) + side3 * (mitt[2] * 0.15), Pm.cross(F), F),
+            (mitt[2] * 0.6, mitt[0] * 0.5, mitt[1] * 0.6), "fb_pad", hb)
+    wr = H0[hb]
+    tube(frame(wr - F * 0.09 * S, Pm, F) @ Matrix.Rotation(-math.pi / 2, 4, "X"),
+         clamp(max(ext[1], ext[2]), 0.045, 0.06) * 1.25, 0.10 * S, "fb_team", hb, seg=10, r2=clamp(max(ext[1], ext[2]), 0.045, 0.06) * 1.1)
+    if GOALIE and s == "r":     # the blocker: a board on the back of the hand
+        box(frame(ctr - Pm * (mitt[1] * 0.75), F, Pm.cross(F)) if False else
+            frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.22 * S, 0.34 * S, 0.035 * S), "fb_pad", hb)
+    # shoulder pad: a team-coloured cap over the top of the upper arm, riding the arm
+    ub = BONES["up_" + s]
+    sh, el = H0[ub], H0[BONES["lo_" + s]]
+    ax = (el - sh).normalized()
+    vs = [v for v in bone_verts([ub], 0.5) if 0.0 < (v - sh).dot(ax) < 0.12 * S]
+    top = max((v.z for v in vs), default=sh.z + 0.05 * S)
+    out = max((abs(v.x) for v in vs), default=abs(sh.x) + 0.06 * S)
+    cx = math.copysign((abs(sh.x) + out) * 0.5 + 0.01 * S, sh.x)
+    blob(frame(Vector((cx, sh.y, top - 0.005 * S)), Vector((1, 0, -0.45 * (1 if sh.x > 0 else -1))), Vector((0, 1, 0))),
+         (0.15 * S, 0.17 * S, 0.075 * S), "fb_team", ub)
+
+# goalie pads on the shins (and over the knees)
+if GOALIE:
+    for s in "lr":
+        sb = BONES["sh_" + s]
+        kn, an = H0[sb], H0[BONES["ft_" + s]]
+        ax = (kn - an)
+        ln = ax.length
+        ax.normalize()
+        ctr = an.lerp(kn, 0.5) + FWD * 0.06 * S
+        m = frame(ctr + ax * 0.05 * S, Vector((1, 0, 0)), ax)
+        box(m, (0.30 * S, ln * 1.25 + 0.10 * S, 0.17 * S), "fb_pad", sb)
+        for j, f in enumerate((-0.32, 0.0, 0.32)):
+            box(frame(ctr + ax * (0.05 * S + f * ln) + FWD * 0.09 * S, Vector((1, 0, 0)), ax),
+                (0.31 * S, 0.06 * S, 0.02 * S), "fb_team", sb)
+        th = BONES["th_" + s]
+        box(frame(kn + ax * 0.12 * S + FWD * 0.08 * S, Vector((1, 0, 0)), ax), (0.27 * S, 0.22 * S, 0.12 * S), "fb_pad", th)
+
+
+# the stick, in fb_stick's rest frame: +Y down the shaft from the butt (0) to the heel (L)
+def stick_geo():
+    L = STICK_LEN
+    R = STICK_REST
+
+    def lm(o, x, y):
+        return R @ frame(Vector(o), Vector(x), Vector(y))
+    toe = Vector((0, math.cos(LIE), math.sin(LIE)))
+    up = Vector((0, -math.sin(LIE), math.cos(LIE)))
+    if not GOALIE:
+        w, t = 0.032 * S, 0.022 * S
+        box(lm((0, L * 0.5, 0), (1, 0, 0), (0, 1, 0)), (t, L, w), "fb_wood", "fb_stick")
+        box(lm((0, 0.13 * S, 0), (1, 0, 0), (0, 1, 0)), (t * 1.35, 0.26 * S, w * 1.25), "fb_grip", "fb_stick")
+        box(lm((0, -0.01 * S, 0), (1, 0, 0), (0, 1, 0)), (t * 1.8, 0.03 * S, w * 1.6), "fb_team", "fb_stick")   # knob
+        bl = 0.30 * S
+        hgt = 0.075 * S
+        o = Vector((0, L, 0)) + toe * (bl * 0.5) + up * (hgt * 0.5)
+        box(R @ frame(o, Vector((1, 0, 0)), toe), (0.012 * S, bl, hgt), "fb_team", "fb_stick")      # taped blade
+        box(R @ frame(Vector((0, L, 0)) + up * 0.02 * S - toe * 0.0, Vector((1, 0, 0)), Vector((0, 1, 0))),
+            (t * 1.05, 0.10 * S, w * 1.05), "fb_wood", "fb_stick")
+        for f in (0.62, 0.70):
+            box(lm((0, L * f, 0), (1, 0, 0), (0, 1, 0)), (t * 1.15, 0.03 * S, w * 1.12), "fb_team", "fb_stick")
+    else:
+        w, t = 0.034 * S, 0.024 * S
+        top = -0.45 * S
+        box(lm((0, (top + L * 0.62) * 0.5, 0), (1, 0, 0), (0, 1, 0)), (t, L * 0.62 - top, w), "fb_wood", "fb_stick")
+        box(lm((0, top + 0.12 * S, 0), (1, 0, 0), (0, 1, 0)), (t * 1.3, 0.24 * S, w * 1.25), "fb_grip", "fb_stick")
+        box(lm((0, top, 0), (1, 0, 0), (0, 1, 0)), (t * 1.8, 0.03 * S, w * 1.6), "fb_team", "fb_stick")
+        box(lm((0, L * 0.81, 0), (1, 0, 0), (0, 1, 0)), (t * 1.1, L * 0.38, 0.085 * S), "fb_pad", "fb_stick")  # paddle
+        bl = 0.40 * S
+        hgt = 0.10 * S
+        o = Vector((0, L, 0)) + toe * (bl * 0.45) + up * (hgt * 0.5)
+        box(R @ frame(o, Vector((1, 0, 0)), toe), (0.014 * S, bl, hgt), "fb_team", "fb_stick")
+
+
+stick_geo()
+
+gear_me = bpy.data.meshes.new("Gear")
+body0 = skins[0]
+inv = body0.matrix_world.inverted()
+for v in bm.verts:
+    v.co = inv @ v.co
+bm.to_mesh(gear_me)
+gear = bpy.data.objects.new("Gear", gear_me)
+bpy.context.scene.collection.objects.link(gear)
+for m in MATS:
+    gear_me.materials.append(m)
+gear.parent = rig
+gear.matrix_world = body0.matrix_world.copy()
+vg = {}
+bm.verts.index_update()
+for v in bm.verts:
+    n = vgroup_of[v]
+    if n not in vg:
+        vg[n] = gear.vertex_groups.new(name=n)
+    vg[n].add([v.index], 1.0, "REPLACE")
+bm.free()
+mod = gear.modifiers.new("Armature", "ARMATURE")
+mod.object = rig
+for poly in gear_me.polygons:
+    poly.use_smooth = False
+print("GEAR verts", len(gear_me.vertices))
+
+# ---------------------------------------------------------------- bake the clips
+clips = dict(SP.CLIPS)
+if GOALIE:
+    clips = {k: v for k, v in clips.items() if k in ("idle", "skate_stride", "skate_glide", "fall", "getup", "celebrate",
+                                                      "hockey_stop", "crossover", "crossover_r", "shoot_release", "check",
+                                                      "poke", "deke", "deke_l", "spin", "spin_r", "shoot_windup",
+                                                      "one_timer_ready")}
+    clips.update(SP.GOALIE_CLIPS)
+made = []
+worst = {}
+for name, (fn, secs, loop) in clips.items():
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    set_action(rig, act)
+    for pb in rig.pose.bones:
+        pb.rotation_quaternion = Quaternion()
+    nfr = max(2, int(round(secs * FPS)))
+    for f in range(nfr + 1):
+        t = f / nfr * secs if loop else min(secs, f / FPS)
+        sol, _ = solve(fn(t, P))
+        key_pose(sol, f)
+    made.append(name)
+    print("CLIP", name, "frames", nfr + 1, "loop" if loop else "once")
+
+# ---------------------------------------------------------------- check contacts (feet on the ice, blade at the puck)
+dg = bpy.context.evaluated_depsgraph_get()
+
+
+def lowest_gear_z(names):
+    return None
+
+
+report = {}
+for name in made:
+    act = bpy.data.actions[name]
+    set_action(rig, act)
+    fr = act.frame_range
+    vals = []
+    for f in (int(fr[0]), int((fr[0] + fr[1]) / 2), int(fr[1])):
+        bpy.context.scene.frame_set(f)
+        bpy.context.view_layer.update()
+        pbs = rig.pose.bones["fb_stick"]
+        Mst = rig.matrix_world @ pbs.matrix
+        heel = Mst @ Vector((0, STICK_LEN / (rig.matrix_world.to_scale()[0]), 0))
+        vals.append((round(heel.x, 3), round(-heel.y, 3), round(heel.z, 3)))
+    report[name] = vals
+print("HEEL", json.dumps(report))
+
+# ---------------------------------------------------------------- textures, export
+for img in bpy.data.images:
+    if img.size[0] > TEX or img.size[1] > TEX:
+        img.scale(min(TEX, img.size[0]), min(TEX, img.size[1]))
+set_action(rig, bpy.data.actions[made[0]])
+bpy.context.scene.frame_set(0)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format="GLB", export_animations=True,
+                          export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False,
+                          export_def_bones=False, export_optimize_animation_size=True,
+                          export_image_format="JPEG", export_jpeg_quality=86)
+info = {"height": HEIGHT, "stick_len": STICK_LEN, "lie_deg": math.degrees(LIE), "L": P.L, "W": P.W, "hip_z": P.hip_z,
+        "clips": made}
+with open(os.path.splitext(os.path.abspath(OUT))[0] + ".json", "w") as fh:
+    json.dump(info, fh, indent=1)
+print("SKATER saved", OUT, "clips", len(made))

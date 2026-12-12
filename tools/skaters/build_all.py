@@ -1,0 +1,58 @@
+"""Builds every Frostbreak skater look from the Spoken Realms characters (background Blender, below-normal priority,
+three at a time), then the KayKit mannequin the clips are authored on.
+
+  python tools/skaters/build_all.py [looks...] [--kaykit] [--sheet <clips>]
+
+Writes assets/skaters/<look>.glb (+ .json: height, stick length, clips). Run Godot --import afterwards.
+"""
+import os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BLENDER = r"E:\Blender\blender-5.2.2-windows-x64\blender.exe"
+SR = r"C:\Users\maxja\Vibe code\spoken-realms\assets\meshy"
+KAYKIT = r"C:\Users\maxja\Vibe code\tower-realms\assets\kaykit\anims\Rig_Medium_General.glb"
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(ROOT, "assets", "skaters")
+
+# look -> (Spoken Realms character, height on the ice in metres, goalie)
+LOOKS = {
+    "realm_heavy": ("hero_barbarian", 2.0, False),
+    "realm_medium": ("hero_fighter", 1.88, False),
+    "realm_light": ("hero_rogue", 1.78, False),
+    "realm_goalie": ("mon_dark_knight", 2.3, True),     # the guard is too slight to fill a net (see docs/skaters)
+    "greenskins_heavy": ("mon_orc_warlord", 2.2, False),
+    "greenskins_medium": ("mon_orc", 2.02, False),
+    "greenskins_light": ("mon_goblin", 1.3, False),
+    "greenskins_goalie": ("mon_troll", 2.55, True),
+}
+
+
+def build(look):
+    name, h, goalie = LOOKS[look]
+    src = os.path.join(SR, name + "_anims.glb")
+    out = os.path.join(OUT, look + ".glb")
+    cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
+           "--height", str(h)] + (["--goalie"] if goalie else [])
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
+    ok = "SKATER saved" in p.stdout
+    lines = [l for l in p.stdout.splitlines() if l.startswith(("BODY", "STICK", "GEAR", "HEEL"))]
+    print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
+          flush=True)
+    return ok
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    looks = args or list(LOOKS)
+    if "--kaykit" in sys.argv:
+        out = os.path.join(HERE, "Rig_Medium_Skate.glb")
+        p = subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--",
+                            KAYKIT, out, "--height", "1.8", "--rig", "kaykit"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", creationflags=0x00004000)
+        print("KAYKIT", "OK" if "SKATER saved" in p.stdout else "FAIL\n" + (p.stdout + p.stderr)[-2500:])
+        looks = args
+    with ThreadPoolExecutor(3) as pool:
+        done = sum(pool.map(build, looks))
+    print("%d/%d looks built" % (done, len(looks)))
+    sys.exit(0 if done == len(looks) else 1)
