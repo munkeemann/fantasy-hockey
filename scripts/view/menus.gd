@@ -90,6 +90,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
+	Audio.ui("back" if id in ["back", "settings_back", "leave", "over_menu", "lobby_back"] else "select")
 	match id:
 		"play":
 			game.enter_lobby()
@@ -443,6 +444,7 @@ func _refresh_settings() -> void:
 
 
 func _setting_step(dir: int, key: String) -> void:
+	Audio.ui("move")
 	if Settings.change(key, Settings.stepped(key, dir)):
 		game.setting_changed(key)
 	_refresh_settings()

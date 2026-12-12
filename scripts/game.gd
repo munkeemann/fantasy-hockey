@@ -36,6 +36,7 @@ var cam: BroadcastCam
 var split: SplitScreen
 var hud: Hud
 var menus: Menus
+var audio: Audio               # the music, the crowd and the sound effects (scripts/audio.gd)
 var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
@@ -104,6 +105,10 @@ func _ready() -> void:
 	menus.name = "Menus"
 	menus.game = self
 	add_child(menus)
+	audio = Audio.new()
+	audio.name = "Audio"
+	audio.game = self
+	add_child(audio)
 	controls["kb1"] = Controls.new("kb1")
 	for p in Input.get_connected_joypads():
 		controls["pad%d" % p] = Controls.new("pad%d" % p)
@@ -163,6 +168,8 @@ func apply_settings() -> void:
 	var vol := float(Settings.val("master_vol"))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.0001)))
 	AudioServer.set_bus_mute(0, vol <= 0.001)
+	if audio != null:
+		audio.apply_settings()   # music and effects volumes, the music option, the sound set
 
 
 ## Menus: a person changed this setting (it's saved already).
@@ -615,6 +622,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	ticks += 1
 	for e in m.events:
 		_on_event(e)
+		audio.event(e)
+	audio.tick(dt)
 	_track_charge()
 	if m.phase != _last_phase:
 		if m.phase == Match.Phase.FACEOFF:

@@ -1,0 +1,475 @@
+extends SceneTree
+## Headless check of the sound (scripts/audio.gd). Under --headless the audio driver is the dummy one: everything
+## runs, nothing is heard. Adapted from Slampipe's tools/sound_check.gd.
+##   - every sound in Audio.SOUNDS has its four set files (assets/audio/sfx/<name>_<set>.wav) and they load, 0.06 to
+##     16 s long; every .wav there is one of them; every hook (Audio.HOOKS) names sounds that exist, every sound is on
+##     some hook, and every event a hook listens for is one the sim sends;
+##   - the four music options load, loop and are 60 to 120 s long;
+##   - the buses: a limiter on Master, a small reverb on SFX, World sending into SFX;
+##   - each of the four sound sets resolves: with Settings "sound_set" N every sound plays its set-N file (and the
+##     crowd loop swaps to set N's); a missing set's file falls back to another set's;
+##   - each of the four music options resolves: Settings "music" N loops track N on the Music bus;
+##   - the settings screen shows Music, Sound set and the two volumes; stepping them switches the track, the set and
+##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
+##   - the menus click (move, select, back);
+##   - the moments, each event fed in by hand: a shot, a pass, the boards and the glass, a post (and the crowd's gasp
+##     after it), the net, a save (a hard one gasps), a block, a check and a knockdown, a steal, a stop, the faceoff;
+##     a goal (the horn, the cheer, the skaters ducked, the crowd swelled) and the end (the horn, then the cheer);
+##   - the distance rule: full volume near the listener, FAR_DB down far away; strides from far away unheard;
+##   - a whole bot match through Game's own tick: how often each sound started (printed), that every sound a bot
+##     match must make did, one horn per goal and one net per goal line, strides thinned, the crowd on throughout.
+##
+##   Godot_console --headless --path . --script res://tools/sound_check.gd -- --check
+
+const GAME := preload("res://scripts/game.gd")
+const AUDIO := preload("res://scripts/audio.gd")
+const DT := 1.0 / 60.0
+## A bot match must make these (every one has a sim event or a state bots reach in a whole match).
+const BOT_MATCH := ["faceoff", "stride", "stop", "shot", "pass", "receive", "boards", "save", "check", "steal", "net",
+		"goal_horn", "cheer", "end_horn", "crowd", "deke", "ui_move"]
+## Events made by name at run time (the puck's posts: Puck._bounce(..., "post")).
+const DYNAMIC_EVENTS := ["post"]
+
+
+class ErrorLog extends Logger:
+	var count := 0
+	var warnings := 0
+	var first := ""
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == Logger.ERROR_TYPE_WARNING:
+			warnings += 1
+			return
+		count += 1
+		if first == "":
+			first = "%s:%d %s: %s %s" % [file, line, function, code, rationale]
+
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+
+var _log := ErrorLog.new()
+var _fails := 0
+
+
+func _initialize() -> void:
+	OS.add_logger(_log)
+	_main.call_deferred()
+
+
+func _report(what: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		print("PASS  ", what)
+	else:
+		_fails += 1
+		print("FAIL  ", what, "  --  ", detail)
+
+
+func _main() -> void:
+	AUDIO.headless_play = true   # start the players for real (dummy driver): everything else stays silent headless
+	_check_files()
+	await _check_game()
+	_report("no engine or script errors (%d warnings)" % _log.warnings, _log.count == 0,
+			"%d errors, first: %s" % [_log.count, _log.first])
+	print("ALL PASS" if _fails == 0 else "FAILED: %d check(s)" % _fails)
+	await create_timer(0.3).timeout   # the audio thread lets go of the stopped sounds
+	quit(1 if _fails > 0 else 0)
+
+
+func _check_files() -> void:
+	var dir := AUDIO.SFX_DIR
+	var missing := []
+	for n in AUDIO.SOUNDS:
+		for i in AUDIO.SETS:
+			if not FileAccess.file_exists(dir + "%s_%d.wav" % [n, i + 1]):
+				missing.append("%s_%d" % [n, i + 1])
+	_report("every sound has its %d set files (%d sounds)" % [AUDIO.SETS, AUDIO.SOUNDS.size()], missing.is_empty(),
+			"missing: %s" % str(missing))
+	var extra := []
+	for f in DirAccess.get_files_at(dir):
+		if not f.ends_with(".wav"):
+			continue
+		var base := f.get_basename()
+		var cut := base.rfind("_")
+		var n := base.substr(0, cut)
+		var k := int(base.substr(cut + 1))
+		if cut < 0 or not AUDIO.SOUNDS.has(n) or k < 1 or k > AUDIO.SETS:
+			extra.append(f)
+	_report("every file in %s is a set of a sound the game plays" % dir, extra.is_empty(), "unknown: %s" % str(extra))
+	var used := {}
+	var unknown := []
+	for h in AUDIO.HOOKS:
+		for n in AUDIO.HOOKS[h]:
+			used[n] = true
+			if not AUDIO.SOUNDS.has(n):
+				unknown.append("%s -> %s" % [h, n])
+	_report("every hook names a sound that exists (%d hooks)" % AUDIO.HOOKS.size(), unknown.is_empty(), str(unknown))
+	var idle := []
+	for n in AUDIO.SOUNDS:
+		if not used.has(n):
+			idle.append(n)
+	_report("every sound is on a hook", idle.is_empty(), "never played: %s" % str(idle))
+	# the events a hook listens for are ones the sim sends
+	var re := RegEx.create_from_string("\"kind\": \"(\\w+)\"")
+	var sent := {}
+	for f in DirAccess.get_files_at("res://scripts/sim/"):
+		if f.ends_with(".gd"):
+			for r in re.search_all(FileAccess.get_file_as_string("res://scripts/sim/" + f)):
+				sent[r.get_string(1)] = true
+	for n in DYNAMIC_EVENTS:
+		sent[n] = true
+	var deaf := []
+	for h in AUDIO.HOOKS:
+		if not String(h).begins_with("@") and not sent.has(h):
+			deaf.append(h)
+	_report("every hooked event is one the sim sends (%d event kinds found)" % sent.size(), deaf.is_empty(),
+			"no such event: %s" % str(deaf))
+	var unheard := []
+	for k in sent:
+		if not AUDIO.HOOKS.has(k) and not k in ["air", "net", "skater", "ice", "wall"]:   # aim.gd's kinds aren't events
+			unheard.append(k)
+	print("      sim events with no sound of their own: %s" % (", ".join(unheard) if not unheard.is_empty() else "none"))
+
+
+func _check_game() -> void:
+	root.size = Vector2i(1600, 900)
+	await process_frame
+	var game = GAME.new()
+	root.add_child(game)
+	game.set_process(false)
+	game.set_physics_process(false)
+	await process_frame
+	var au = game.audio
+	# --- the files load
+	var bad := []
+	var how := {}
+	var nv := 0
+	for n in AUDIO.SOUNDS:
+		for i in AUDIO.SETS:
+			var s: AudioStream = au._streams[n][i]
+			var key := "%s_%d" % [n, i + 1]
+			how[au.loaded.get(key, "?")] = int(how.get(au.loaded.get(key, "?"), 0)) + 1
+			if s == null:
+				bad.append(key + " missing")
+				continue
+			nv += 1
+			if s.get_length() < 0.06 or s.get_length() > 16.0:
+				bad.append("%s %.2f s" % [key, s.get_length()])
+	_report("every sound file loads, 0.06 to 16 s long (%d files; loaded: %s)" % [nv, str(how)], bad.is_empty(), str(bad))
+	var crowd_loops := true
+	for i in AUDIO.SETS:
+		var w := au._streams["crowd"][i] as AudioStreamWAV
+		crowd_loops = crowd_loops and w != null and w.loop_mode == AudioStreamWAV.LOOP_FORWARD
+	_report("the crowd's four takes loop", crowd_loops)
+	var tracks := []
+	var tr_ok := true
+	for i in AUDIO.MUSIC.size():
+		var t: AudioStream = au.track(i)
+		var ln := t.get_length() if t != null else 0.0
+		tracks.append("%s %.1f s" % [AUDIO.MUSIC[i], ln])
+		tr_ok = tr_ok and t is AudioStreamOggVorbis and (t as AudioStreamOggVorbis).loop and ln >= 60.0 and ln <= 120.0
+	_report("the four music options load, loop, 60 to 120 s: %s" % ", ".join(tracks), tr_ok and AUDIO.MUSIC.size() == 4
+			and Settings.MUSIC_NAMES.size() == 4)
+	# --- the buses
+	var wi := AudioServer.get_bus_index("World")
+	var lim := AUDIO._effect(0, "AudioEffectHardLimiter") as AudioEffectHardLimiter
+	var rv := AUDIO._effect(AudioServer.get_bus_index("SFX"), "AudioEffectReverb") as AudioEffectReverb
+	_report("buses: Master limiter (ceiling %.1f dB), SFX reverb (wet %.2f), World -> %s" % [
+			lim.ceiling_db if lim != null else 0.0, rv.wet if rv != null else -1.0,
+			AudioServer.get_bus_send(wi) if wi >= 0 else &"none"],
+			lim != null and lim.ceiling_db <= 0.0 and rv != null and rv.wet > 0.0 and rv.wet <= 0.2
+			and wi >= 0 and AudioServer.get_bus_send(wi) == &"SFX")
+	# --- the defaults: music 1, set 1
+	_report("defaults: music %s (%s, playing on the Music bus), %s" % [Settings.text_of("music"), au.music.stream.resource_path
+			if au.music.stream != null else "none", Settings.text_of("sound_set")],
+			int(Settings.val("music")) == 1 and int(Settings.val("sound_set")) == 1 and au.music_i == 0 and au.sound_set == 0
+			and au.music.playing and au.music.bus == &"Music" and au.music.stream == au.track(0))
+	# --- each sound set resolves
+	var set_bad := []
+	for k in range(1, AUDIO.SETS + 1):
+		Settings.put("sound_set", k)
+		game.apply_settings()
+		for n in AUDIO.SOUNDS:
+			au._clock += 1.0   # apart (a menu move right after a press is part of the press's click)
+			au.play(n)
+			var want: AudioStream = au._streams[n][k - 1]
+			var got: AudioStream = au.last_stream.get(n)
+			if got == null or got != want or not _is_file(got, "%s%s_%d.wav" % [AUDIO.SFX_DIR, n, k]):
+				set_bad.append("set %d %s" % [k, n])
+	_report("each of the 4 sound sets resolves: every sound plays its set's own file (%d sounds x 4)" % AUDIO.SOUNDS.size(),
+			set_bad.is_empty(), str(set_bad))
+	# a missing set's file falls back to another set's
+	var keep: AudioStream = au._streams["shot"][2]
+	au._streams["shot"][2] = null
+	Settings.put("sound_set", 3)
+	game.apply_settings()
+	au.play("shot")
+	var fb: AudioStream = au.last_stream.get("shot")
+	au._streams["shot"][2] = keep
+	_report("a missing set's file falls back to another set's (shot set 3 -> %s)" % (fb.resource_path if fb != null else "nothing"),
+			fb != null and fb != keep)
+	Settings.put("sound_set", 1)
+	game.apply_settings()
+	# --- each music option resolves
+	var mus_bad := []
+	for k in range(1, 5):
+		Settings.put("music", k)
+		game.apply_settings()
+		if au.music_i != k - 1 or au.music.stream != au.track(k - 1) or not au.music.playing \
+				or not _is_file(au.music.stream, "%s%s.ogg" % [AUDIO.MUSIC_DIR, AUDIO.MUSIC[k - 1]]):
+			mus_bad.append(k)
+	_report("each of the 4 music options resolves and loops on the Music bus", mus_bad.is_empty(), str(mus_bad))
+	Settings.put("music", 1)
+	game.apply_settings()
+	# --- the settings screen
+	var menus: Menus = game.menus
+	menus.show_screen("settings")
+	var rows: Dictionary = menus._setting_rows
+	au._clock += 1.0   # well after the clicks above (a click right after a press is part of it)
+	var shown := rows.has("music") and rows.has("sound_set") and rows.has("music_vol") and rows.has("sfx_vol")
+	var p0: int = int(au.plays.get("ui_move", 0))
+	menus._setting_step(1, "music")
+	var m2: bool = au.music_i == 1 and Settings.text_of("music") == "2  War drums"
+	menus._setting_step(1, "sound_set")
+	menus._setting_step(1, "sound_set")
+	var s3: bool = au.sound_set == 2 and Settings.text_of("sound_set") == "Set 3"
+	for i in 3:
+		menus._setting_step(1, "music")
+	var wrap: bool = int(Settings.val("music")) == 1 and au.music_i == 0
+	var mi := AudioServer.get_bus_index("Music")
+	var si := AudioServer.get_bus_index("SFX")
+	menus._setting_step(-1, "music_vol")
+	var m_db := AudioServer.get_bus_volume_db(mi)
+	for i in 12:
+		menus._setting_step(-1, "sfx_vol")
+	var muted := AudioServer.is_bus_mute(si) and Settings.text_of("sfx_vol") == "Off"
+	var moved: int = int(au.plays.get("ui_move", 0)) - p0
+	_report("settings screen: Music, Sound set, Music volume, Effects volume rows; music 2 = %s, set 3 = %s, wraps 4 -> 1 %s; Music %s -> bus %.1f dB; Effects Off mutes SFX %s; not saved headless (%d writes)" % [
+			m2, s3, wrap, Settings.text_of("music_vol"), m_db, muted, Settings.saves],
+			shown and m2 and s3 and wrap and absf(m_db - linear_to_db(0.6)) < 0.05 and muted and Settings.saves == 0
+			and not Settings.save() and moved >= 17)
+	menus.press("settings_reset")
+	_report("Defaults puts them back (music %s, %s, Music %s, Effects %s)" % [Settings.text_of("music"),
+			Settings.text_of("sound_set"), Settings.text_of("music_vol"), Settings.text_of("sfx_vol")],
+			au.music_i == 0 and au.sound_set == 0 and not AudioServer.is_bus_mute(si)
+			and absf(AudioServer.get_bus_volume_db(si) - linear_to_db(0.9)) < 0.05
+			and absf(AudioServer.get_bus_volume_db(mi) - linear_to_db(0.7)) < 0.05)
+	# --- the menus click
+	var a0: int = au.plays.get("ui_select", 0)
+	var b0: int = au.plays.get("ui_back", 0)
+	var f0: int = au.plays.get("ui_move", 0)
+	await process_frame
+	menus.press("settings_back")
+	await process_frame
+	menus.press("settings")
+	await process_frame
+	_report("the menus click: select %d, back %d, focus moves %d" % [int(au.plays.get("ui_select", 0)) - a0,
+			int(au.plays.get("ui_back", 0)) - b0, int(au.plays.get("ui_move", 0)) - f0],
+			int(au.plays.get("ui_back", 0)) > b0 and int(au.plays.get("ui_select", 0)) > a0)
+	menus.back()
+	# --- a bots-only match: the listener is the puck; the moments fed by hand
+	game.joined.clear()
+	game._start_match()
+	var m: Match = game.m
+	_report("bots only: the listener is the puck (%d listener)" % au.listeners().size(),
+			au.listeners().size() == 1 and (au.listeners()[0] as Vector3) == m.puck.pos)
+	_check_moments(game, au, m)
+	# --- the crowd: on in a match, quieter paused, gone in the menus
+	for i in 120:
+		au._process(DT)
+	var c_match: float = au.crowd_db()
+	var c_on: bool = au.crowd.playing and au.crowd.stream == au._streams["crowd"][0]
+	game.pause()
+	for i in 120:
+		au._process(DT)
+	var c_pause: float = au.crowd_db()
+	game.resume()
+	Settings.put("sound_set", 2)
+	game.apply_settings()
+	for i in 10:
+		au._process(DT)
+	var c_set2: bool = au.crowd.stream == au._streams["crowd"][1] and au.crowd.playing
+	Settings.put("sound_set", 1)
+	game.apply_settings()
+	game.enter_menu()
+	au._process(DT)
+	var c_menu: float = au.crowd_db()
+	_report("the crowd: %.1f dB in a match (playing %s), %.1f dB paused, set 2's take on set 2 %s, off in the menus (%.0f)" % [
+			c_match, c_on, c_pause, c_set2, c_menu], c_on and c_pause < c_match - 5.0 and c_set2 and c_menu <= -80.0
+			and not au.crowd.playing)
+	# --- a whole bot match
+	game.joined.clear()
+	game._start_match()
+	m = game.m
+	au.plays.clear()
+	var ticks := 0
+	var crowd_gap := 0
+	while game.mode == game.Mode.MATCH and ticks < 60 * 400:
+		game.step_tick(DT)
+		au._process(DT)
+		if ticks % 4 == 0:
+			game.step_frame(DT * 4.0)
+		if not au.crowd.playing:
+			crowd_gap += 1
+		ticks += 1
+		if ticks % 900 == 0:
+			await process_frame
+	for i in 90:
+		au._process(DT)   # the cheer after the end horn
+	var over: bool = game.mode == game.Mode.OVER
+	var counts: Dictionary = au.plays.duplicate()
+	var lines := []
+	for n in AUDIO.SOUNDS:
+		lines.append("%s %d" % [n, int(counts.get(n, 0))])
+	var ev: Dictionary = game.event_counts
+	print("      plays in a %.0f s bot match (score %s): %s" % [ticks / 60.0, str(m.score), ", ".join(lines)])
+	print("      its events: %s" % str(ev))
+	var silent := []
+	for n in BOT_MATCH:
+		if int(counts.get(n, 0)) == 0:
+			silent.append(n)
+	_report("a bot match makes every sound it must (%s)" % ", ".join(BOT_MATCH), over and silent.is_empty(),
+			"over %s, never played: %s" % [over, str(silent)])
+	var goals: int = m.score[0] + m.score[1]
+	_report("one horn per goal (%d horns, %d goals), one net per goal line (%d, %d), one end horn (%d)" % [
+			int(counts.get("goal_horn", 0)), goals, int(counts.get("net", 0)), int(ev.get("goal_line", 0)),
+			int(counts.get("end_horn", 0))], int(counts.get("goal_horn", 0)) == goals and goals > 0
+			and int(counts.get("net", 0)) == int(ev.get("goal_line", 0)) and int(counts.get("end_horn", 0)) == 1)
+	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks, %d/%d steals)" % [
+			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
+			int(counts.get("check", 0)), int(ev.get("check", 0)), int(counts.get("steal", 0)), int(ev.get("steal", 0))],
+			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == int(ev.get("pass", 0))
+			and int(counts.get("check", 0)) == int(ev.get("check", 0)) and int(counts.get("steal", 0)) == int(ev.get("steal", 0)))
+	var strides: int = counts.get("stride", 0)
+	var secs := ticks / 60.0
+	_report("strides thinned: %d heard of %d strides in %.0f s (at most one every %.2f s)" % [strides,
+			int(ev.get("stride", 0)), secs, AUDIO.STRIDE_GAP], strides > 0 and strides < int(ev.get("stride", 0))
+			and strides <= secs / AUDIO.STRIDE_GAP + 1)
+	_report("the crowd ran the whole match (%d ticks without it)" % crowd_gap, crowd_gap <= 2)
+	game.queue_free()
+	await process_frame
+	await process_frame
+
+
+## Whether stream s is the file at path (imported: its resource path; read straight from the file: its length).
+func _is_file(s: AudioStream, path: String) -> bool:
+	if s == null:
+		return false
+	if s.resource_path != "":
+		return s.resource_path == path
+	return FileAccess.file_exists(path)
+
+
+## Plays one event through Audio and returns the sounds it started (name -> count).
+func _feed(au, e: Dictionary) -> Dictionary:
+	var before: Dictionary = au.plays.duplicate()
+	au.event(e)
+	var out := {}
+	for n in au.plays:
+		var d := int(au.plays[n]) - int(before.get(n, 0))
+		if d > 0:
+			out[n] = d
+	return out
+
+
+func _check_moments(game, au, m: Match) -> void:
+	m.phase = Match.Phase.PLAY
+	var a: Skater = m.skaters[0]
+	var b: Skater = m.skaters[3]
+	a.pos = m.puck.pos + Vector3(1, 0, 0)
+	b.pos = m.puck.pos + Vector3(-1, 0, 0)
+	var near := m.puck.pos + Vector3(2, 0, 1)
+	var cases := [
+		[{"kind": "faceoff", "pos": Vector3.ZERO}, ["faceoff"]],
+		[{"kind": "shot", "who": 0, "power": 1.0, "lifted": false, "one_timer": true}, ["shot"]],
+		[{"kind": "pass", "who": 0, "to": 1}, ["pass"]],
+		[{"kind": "receive", "who": 0}, ["receive"]],
+		[{"kind": "stop", "who": 0, "power": 0.8}, ["stop"]],
+		[{"kind": "boards", "pos": near, "speed": 14.0, "glass": false}, ["boards"]],
+		[{"kind": "boards", "pos": near, "speed": 14.0, "glass": true}, ["glass"]],
+		[{"kind": "post", "pos": near, "speed": 15.0}, ["post"]],
+		[{"kind": "goal_line", "team_net": 1, "pos": near, "speed": 20.0}, ["net"]],
+		[{"kind": "save", "who": 7, "pos": near, "speed": 12.0}, ["save"]],
+		[{"kind": "block", "who": 3, "pos": near}, ["save"]],
+		[{"kind": "check", "who": 0, "target": 3, "force": 6.0, "down": false}, ["check"]],
+		[{"kind": "check", "who": 0, "target": 3, "force": 14.0, "down": true}, ["check", "knockdown"]],
+		[{"kind": "steal", "who": 3, "from": 0}, ["steal"]],
+		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
+	]
+	var wrong := []
+	for c in cases:
+		au._stride_t = -1.0
+		var got := _feed(au, c[0])
+		var want := {}
+		for n in c[1]:
+			want[n] = 1
+		if got != want:
+			wrong.append("%s -> %s (want %s)" % [c[0].kind, str(got.keys()), str(c[1])])
+	_report("each event plays its own sound (%d moments)" % cases.size(), wrong.is_empty(), "; ".join(wrong))
+	# the crowd gasps a moment after a post, and after a hard save (not twice within OOH_GAP)
+	au._later.clear()   # the post fed above queued its own gasp
+	au._ooh_t = -99.0
+	var o0 := int(au.plays.get("ooh", 0))
+	au.event({"kind": "post", "pos": near, "speed": 15.0})
+	var right_away := int(au.plays.get("ooh", 0)) - o0
+	for i in 30:
+		au._process(DT)
+	var after := int(au.plays.get("ooh", 0)) - o0
+	au.event({"kind": "save", "who": 7, "pos": near, "speed": 30.0})
+	for i in 30:
+		au._process(DT)
+	var again := int(au.plays.get("ooh", 0)) - o0
+	au._ooh_t = -99.0
+	au.event({"kind": "save", "who": 7, "pos": near, "speed": 30.0})
+	for i in 30:
+		au._process(DT)
+	var hard := int(au.plays.get("ooh", 0)) - o0
+	_report("the crowd gasps after a post (%d at once, %d after 0.5 s), not again within %.0f s (%d), at a hard save (%d)" % [
+			right_away, after, AUDIO.OOH_GAP, again, hard], right_away == 0 and after == 1 and again == 1 and hard == 2)
+	# a goal: the horn and the cheer, the skaters ducked, the crowd swelled
+	for i in 120:
+		au._process(DT)
+	var c0: float = au.crowd_db()
+	var g := _feed(au, {"kind": "goal", "team": 0, "who": 0})
+	for i in 60:
+		au._process(DT)
+	var duck_db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("World"))
+	var c1: float = au.crowd_db()
+	_report("a goal: %s, World ducked to %.1f dB, crowd %.1f -> %.1f dB" % [str(g.keys()), duck_db, c0, c1],
+			g == {"goal_horn": 1, "cheer": 1} and au.ducking() and duck_db <= AUDIO.DUCK_DB + 1.0 and c1 > c0 + 3.0)
+	for i in 60 * 5:
+		au._process(DT)
+	var back := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("World"))
+	_report("the skaters come back up after the goal (%.1f dB)" % back, absf(back) < 0.01)
+	var ch0 := int(au.plays.get("cheer", 0))
+	var o := _feed(au, {"kind": "over", "winner": 0})
+	for i in 60:
+		au._process(DT)
+	_report("the end: %s, then the cheer (%d)" % [str(o.keys()), int(au.plays.get("cheer", 0)) - ch0],
+			o == {"end_horn": 1} and int(au.plays.get("cheer", 0)) - ch0 == 1)
+	# the distance rule, and strides from far away unheard
+	var lp: Vector3 = au.listeners()[0]
+	var dn: float = au.distance_db(lp + Vector3(3, 0, 0))
+	var dm: float = au.distance_db(lp + Vector3(0, 0, (AUDIO.NEAR + AUDIO.FAR) * 0.5))
+	var df: float = au.distance_db(lp + Vector3(0, 0, 80))
+	b.pos = lp + Vector3(0, 0, 40)
+	au._stride_t = -1.0
+	var far_stride := _feed(au, {"kind": "stride", "who": 3, "foot": 1.0, "power": 1.0})
+	_report("distance: 3 m %.1f dB, half way %.1f dB, 80 m %.1f dB; a stride 40 m away unheard (%s)" % [dn, dm, df,
+			str(far_stride.keys())], dn == 0.0 and absf(dm + AUDIO.FAR_DB * 0.5) < 0.01 and df == -AUDIO.FAR_DB
+			and far_stride.is_empty())
+	# the moves read off the skaters: a deke, a spin, a check lunge
+	au.tick(DT)
+	var d0 := int(au.plays.get("deke", 0))
+	a.set_state(Skater.State.DEKE)
+	au.tick(DT)
+	a.set_state(Skater.State.SKATE)
+	au.tick(DT)
+	b.pos = lp
+	b.set_state(Skater.State.CHECK)
+	au.tick(DT)
+	b.set_state(Skater.State.SKATE)
+	au.tick(DT)
+	_report("moves without an event whoosh: a deke and a check lunge (%d)" % (int(au.plays.get("deke", 0)) - d0),
+			int(au.plays.get("deke", 0)) - d0 == 2)
