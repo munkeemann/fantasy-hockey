@@ -8,13 +8,13 @@ extends RefCounted
 
 const SPEED := 5.2             # m/s across the crease
 const ACCEL := 32.0
-const BODY_W := 0.4            # half widths: standing ...
-const FLY_W := 0.58            # ... in the butterfly
+const BODY_W := 0.47           # half widths: standing ...
+const FLY_W := 0.66            # ... in the butterfly
 const BODY_H := 1.5
-const FLY_H := 0.9
-const REACT := 0.2             # s before it starts reaching for a shot
-const REACH_RATE := 2.0        # m/s of reach after that
-const REACH_MAX := 0.25
+const FLY_H := 0.95
+const REACT := 0.17            # s before it starts reaching for a shot
+const REACH_RATE := 2.6        # m/s of reach after that
+const REACH_MAX := 0.38
 const HOLD := 0.8              # s it holds a covered puck before passing it out
 const OUTLET_SPEED := 17.0
 
