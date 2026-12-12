@@ -644,10 +644,7 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 func _camera_presses(id: int, pc: PlayerCam, pr: Array[String]) -> void:
 	var who := (String(tags[id]) + "  ") if tags.has(id) and players.size() > 1 else ""
 	if "quick_turn" in pr:
-		var was := pc.puck_cam
 		pc.quick_turn()
-		if was:
-			hud.toast(who + "PUCK CAM OFF", UiTheme.TEXT, 0.7)
 	if "puck_cam" in pr:
 		var on := pc.toggle_puck_cam()
 		hud.toast(who + ("PUCK CAM ON" if on else "PUCK CAM OFF"), UiTheme.GOLD if on else UiTheme.TEXT, 0.8)

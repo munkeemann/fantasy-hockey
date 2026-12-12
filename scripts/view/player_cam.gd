@@ -14,8 +14,9 @@ extends Camera3D
 ##   quick turn  (R3 / R or middle mouse) swings the view 180 degrees in QT_TIME with an ease in and out.
 ##   puck cam    (L3 / F) a toggle: the view glides onto the puck (or onto whoever carries it) by itself. Turning the
 ##               camera yourself takes over at once; TRACK_IDLE s after you let go it glides back onto the puck. It
-##               leaves the view alone while you carry the puck yourself or the puck is right by you. A quick turn
-##               switches it off (you turned to look somewhere else).
+##               leaves the view alone while you carry the puck yourself or the puck is right by you. Only its own
+##               button switches it off (the owner: "puck cam should turn off when you press the button to activate
+##               puck cam again"); a quick turn pauses it like the stick does, then it glides back.
 
 const DIST := 5.4              # boom length, metres
 const SHOULDER := 1.0          # boom starts this far right of the head...
@@ -50,7 +51,7 @@ const TRACK_PITCH_MIN := -0.45 # ... and only within these (moderate: no staring
 const TRACK_PITCH_MAX := 0.15
 const TRACK_NEAR := 2.0        # m: closer than this to the skater the puck cam lets go (puck at your feet) ...
 const TRACK_FULL := 5.0        # ... and from here out it tracks at full strength
-const TRACK_IDLE := 0.8        # s after the player stops turning the camera before puck cam takes over again
+const TRACK_IDLE := 0.4        # s after the player stops turning the camera before puck cam takes over again
 const TRACK_EASE := 0.4        # s to ease back in
 const LOOK_EPS := 0.0005       # rad: any turn bigger than this in a frame counts as the player turning
 
@@ -118,13 +119,15 @@ func set_look(p_yaw: float, p_pitch: float) -> void:
 	pitch = clampf(p_pitch, PITCH_MIN, PITCH_MAX)
 
 
-## Start a quick turn: half a circle in QT_TIME. Ignored while one is running. Switches puck cam off.
+## Start a quick turn: half a circle in QT_TIME. Ignored while one is running. Puck cam stays on: it pauses for the
+## turn and TRACK_IDLE s after, like after the player turned the camera, then glides back onto the puck.
 func quick_turn(dir: float = 1.0) -> void:
 	if _qt_t >= 0.0:
 		return
 	_qt_t = 0.0
 	_qt_dir = 1.0 if dir >= 0.0 else -1.0
-	puck_cam = false
+	_manual = QT_TIME + TRACK_IDLE
+	_track_w = 0.0
 
 
 func turning() -> bool:

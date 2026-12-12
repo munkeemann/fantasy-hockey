@@ -78,6 +78,34 @@ func _camera_checks(m: Match) -> void:
 	var p90 := off[int(off.size() * 0.9)] if off.size() > 0 else 99.0
 	_ok("puck cam: the puck near the middle of the picture", off.size() > 40 and med < 5.0 and p90 < 15.0,
 			"%d frames, off centre median %.1f deg, 90%% within %.1f deg" % [off.size(), med, p90])
+	# The owner: "If you move the camera with your right stick it should go back to the puck when you release, and
+	# puck cam should turn off when you press the button to activate puck cam again." Turn away with the stick, let go:
+	# still on, and back on the puck; a quick turn doesn't switch it off either.
+	# On a bare camera with the puck held still 10 m off (in a match the puck may come to you, which pauses it anyway).
+	var pc2 := PlayerCam.new()
+	var tp2 := Vector3(8.0, 0.5, 6.0)
+	pc2.toggle_puck_cam()
+	for what in ["stick", "quick turn"]:
+		for i in 120:
+			pc2.steer(Vector2.ZERO, DT, tp2)
+		if what == "stick":
+			for i in 30:
+				pc2.steer(Vector2(0.05, 0.0), DT, tp2)
+		else:
+			pc2.quick_turn()
+		var away := 0.0
+		var back := 99.0
+		for i in 120:
+			pc2.steer(Vector2.ZERO, DT, tp2)
+			var to := tp2 - pc2.pivot
+			back = rad_to_deg(absf(wrapf(atan2(to.x, to.z) - pc2.yaw, -PI, PI)))
+			if i < 30:
+				away = maxf(away, back)
+		_ok("puck cam: after a %s it is still on and back on the puck 2 s later" % what, pc2.puck_cam and away > 20.0
+				and back < 2.0, "%.0f deg away at most, %.1f deg off 2 s later" % [away, back])
+	pc2.free()
+	game._camera_presses(0, pc, ["quick_turn"] as Array[String])
+	_ok("puck cam: a quick turn in a match leaves it on", pc.puck_cam)
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam off", not pc.puck_cam)
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
