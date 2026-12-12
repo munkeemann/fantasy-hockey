@@ -37,6 +37,8 @@ const CONTROLS := [
 	["Check / deke", "RMB|E", "X|RB"],
 	["Hockey stop", "Ctrl|C", "B"],
 	["Class move", "Space", "A"],
+	["Quick turn", "R|MMB", "R3"],
+	["Puck cam", "F", "L3"],
 	["Pause", "Esc", "Start"],
 ]
 

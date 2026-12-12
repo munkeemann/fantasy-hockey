@@ -6,8 +6,16 @@ extends Camera3D
 ## every tick) passes exactly through it. No aim help of any kind.
 ##
 ## The point the camera orbits glides after the skater (it skates: no snapping, no jitter), a little ahead of it along
-## its velocity so you see where you're going. The boom pulls in when the boards would come between it and the skater,
-## and stays above the ice.
+## its velocity so you see where you're going. The boom passes through the boards and glass (RinkView fades the stretch
+## of wall between a camera outside and the ice: set_wall_fade); it only pulls in to stay above the ice and out of the
+## stands (no further out than the walkway).
+##
+## Two helpers, both only turning yaw / pitch (the aim is still exactly the crosshair):
+##   quick turn  (R3 / R or middle mouse) swings the view 180 degrees in QT_TIME with an ease in and out.
+##   puck cam    (L3 / F) a toggle: the view glides onto the puck (or onto whoever carries it) by itself. Turning the
+##               camera yourself takes over at once; TRACK_IDLE s after you let go it glides back onto the puck. It
+##               leaves the view alone while you carry the puck yourself or the puck is right by you. A quick turn
+##               switches it off (you turned to look somewhere else).
 
 const DIST := 5.4              # boom length, metres
 const SHOULDER := 1.0          # boom starts this far right of the head...
@@ -20,7 +28,8 @@ const BOOM_UP := 0.1           # looking up past this the boom swings down only 
 const BOOM_FOLLOW := 0.45      # and it never takes the camera under CAM_MIN_UP: it comes in instead (no closer than
 const CAM_MIN_UP := 0.9        # BOOM_MIN past the shoulder)
 const BOOM_MIN := 1.4
-const BOARD_GAP := 0.45        # keep this far inside the boards and glass
+const OUT_GAP := 0.45          # outside the rink the camera may go out over the walkway, but stays this far off the
+                               # stands' parapet (RinkView.WALK from the boards' face)
 const FLOOR_GAP := 0.3
 const FOLLOW := 9.0            # 1/s: how fast the orbit point catches up with the skater (exponential)
 const MAX_LAG := 1.6           # never further behind than this (a big hit, a sprint)
@@ -33,6 +42,17 @@ const SNAP := 6.0              # further than this from the skater (a faceoff li
 const HFOV := 92.0             # horizontal field of view to aim for; vertical is kept within VFOV_MIN..VFOV_MAX
 const VFOV_MIN := 42.0
 const VFOV_MAX := 70.0
+const QT_TIME := 0.22          # s: a quick turn's half circle
+const TRACK_YAW := 9.0         # 1/s: puck cam's glide onto the puck (exponential) ...
+const TRACK_YAW_MAX := 6.0     # ... never faster than this, rad/s
+const TRACK_PITCH := 5.0       # 1/s: pitch follows more gently ...
+const TRACK_PITCH_MIN := -0.45 # ... and only within these (moderate: no staring at the ice or the sky)
+const TRACK_PITCH_MAX := 0.15
+const TRACK_NEAR := 2.0        # m: closer than this to the skater the puck cam lets go (puck at your feet) ...
+const TRACK_FULL := 5.0        # ... and from here out it tracks at full strength
+const TRACK_IDLE := 0.8        # s after the player stops turning the camera before puck cam takes over again
+const TRACK_EASE := 0.4        # s to ease back in
+const LOOK_EPS := 0.0005       # rad: any turn bigger than this in a frame counts as the player turning
 
 var skater_id := -1
 var yaw := 0.0                 # 0 looks down +z; turning right lowers it
@@ -43,6 +63,11 @@ var reach := 99.0              # how far out along the boom the camera is (pulle
 var _shake := 0.0
 var _rng := RandomNumberGenerator.new()
 var _first := true
+var puck_cam := false          # the toggle (Game flips it on L3 / F)
+var _qt_t := -1.0              # time into a quick turn (< 0: none)
+var _qt_dir := 1.0             # +1 turns to the right (yaw goes down), -1 to the left
+var _manual := 0.0             # s left before puck cam resumes after the player turned the camera
+var _track_w := 1.0            # 0..1: puck cam's strength, easing back in after the player let go
 
 
 func _ready() -> void:
@@ -93,9 +118,74 @@ func set_look(p_yaw: float, p_pitch: float) -> void:
 	pitch = clampf(p_pitch, PITCH_MIN, PITCH_MAX)
 
 
+## Start a quick turn: half a circle in QT_TIME. Ignored while one is running. Switches puck cam off.
+func quick_turn(dir: float = 1.0) -> void:
+	if _qt_t >= 0.0:
+		return
+	_qt_t = 0.0
+	_qt_dir = 1.0 if dir >= 0.0 else -1.0
+	puck_cam = false
+
+
+func turning() -> bool:
+	return _qt_t >= 0.0
+
+
+func toggle_puck_cam() -> bool:
+	puck_cam = not puck_cam
+	_manual = 0.0
+	_track_w = 0.0      # ease onto the puck, don't snap
+	return puck_cam
+
+
+static func _qt_ease(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
+## Every rendered frame, in place of turn(): the player's own turn d (radians, x right, y up), then a quick turn in
+## progress, then puck cam towards `target` (the puck, or its carrier; null: nothing to track, e.g. you carry it).
+func steer(d: Vector2, dt: float, target: Variant = null) -> void:
+	turn(d)
+	if absf(d.x) > LOOK_EPS or absf(d.y) > LOOK_EPS:
+		_manual = TRACK_IDLE
+		_track_w = 0.0
+	else:
+		_manual = maxf(_manual - dt, 0.0)
+	if _qt_t >= 0.0:
+		var t0 := _qt_t
+		_qt_t += dt
+		var step := PI * (_qt_ease(_qt_t / QT_TIME) - _qt_ease(t0 / QT_TIME))
+		yaw = wrapf(yaw - step * _qt_dir, -PI, PI)
+		if _qt_t >= QT_TIME:
+			_qt_t = -1.0
+		return
+	if not puck_cam or target == null or _manual > 0.0 or dt <= 0.0:
+		return
+	_track_w = minf(_track_w + dt / TRACK_EASE, 1.0)
+	var tp: Vector3 = target
+	var flat := Vector2(tp.x - pivot.x, tp.z - pivot.z).length()
+	var w := smoothstep(TRACK_NEAR, TRACK_FULL, flat) * _track_w
+	if w <= 0.0:
+		return
+	var from := global_position if is_inside_tree() else pivot
+	var to := tp - from
+	var h := Vector2(to.x, to.z).length()
+	if h < 0.01:
+		return
+	var want_yaw := atan2(to.x, to.z)
+	var want_pitch := clampf(atan2(to.y, h), TRACK_PITCH_MIN, TRACK_PITCH_MAX)
+	var dy := wrapf(want_yaw - yaw, -PI, PI)
+	var step_y := clampf(dy * (1.0 - exp(-TRACK_YAW * dt)), -TRACK_YAW_MAX * dt, TRACK_YAW_MAX * dt) * w
+	var step_p := (want_pitch - pitch) * (1.0 - exp(-TRACK_PITCH * dt)) * w
+	set_look(yaw + step_y, pitch + step_p)
+
+
 ## A faceoff: behind the skater, looking down the ice the way its team attacks; the next follow() jumps there.
 func reset_behind(s: Skater) -> void:
 	set_look(yaw_for_team(s.team), PITCH_START)
+	_qt_t = -1.0
+	_manual = 0.0
 	_first = true
 	lead = Vector3.ZERO
 	reach = 99.0
@@ -124,7 +214,8 @@ func follow(pos: Vector3, vel: Vector3, dt: float) -> void:
 
 
 ## Puts the camera on its boom, looking along yaw / pitch. The boom runs from the orbit point out to the shoulder
-## anchor, then DIST back from there; where the boards are in the way the camera comes in along it.
+## anchor, then DIST back from there. It goes straight through the boards and glass; it comes in along it only to stay
+## above the ice and out of the stands.
 func place(dt: float) -> void:
 	var f := forward()
 	var bp := pitch if pitch <= BOOM_UP else BOOM_UP + (pitch - BOOM_UP) * BOOM_FOLLOW
@@ -176,18 +267,22 @@ func _boom(head: Vector3, anchor: Vector3, back: Vector3, t: float) -> Vector3:
 	return anchor - back * (t - s0)
 
 
-## Inside the boards and glass with room to spare (or up over the glass), and off the ice.
+## How far out past the boards' face the camera may go (over the walkway, short of the stands).
+static func out_limit() -> float:
+	return RinkView.WALK - OUT_GAP
+
+
+## Off the ice and short of the stands. The boards and glass don't count: the camera passes through them.
 static func is_clear(p: Vector3) -> bool:
 	if p.y < FLOOR_GAP:
 		return false
-	return p.y > Rink.GLASS_H + 0.3 or Rink.board_sd(p) < -BOARD_GAP
+	return Rink.board_sd(p) < out_limit()
 
 
-## p moved into the clear (inside the boards, off the ice).
+## p moved into the clear (off the ice, back in from the stands).
 static func safe(p: Vector3) -> Vector3:
 	var q := Vector3(p.x, maxf(p.y, FLOOR_GAP + 0.02), p.z)
-	if q.y <= Rink.GLASS_H + 0.3:
-		var d := Rink.board_sd(q) + BOARD_GAP + 0.02
-		if d > 0.0:
-			q += Rink.board_normal(q) * d
+	var d := Rink.board_sd(q) - out_limit() + 0.02
+	if d > 0.0:
+		q += Rink.board_normal(q) * d
 	return q

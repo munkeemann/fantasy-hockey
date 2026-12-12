@@ -2,7 +2,8 @@ extends SceneTree
 ## Walks the whole shell headless, the way a person would, and checks each step landed where it should: the front
 ## menu, the join screen (two devices take cards, pick team and class, swap factions), a match played to the end by
 ## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
-## pause and back), quit to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
+## pause and back), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
+## to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
 ## step and "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -39,6 +40,62 @@ func _press(dev: String, what: Array) -> void:
 	var p: Array[String] = []
 	p.assign(what)
 	game._lobby_input({dev: p})
+
+
+## Quick turn: about 180 degrees in about QT_TIME, eased (part way at half time). Puck cam: the puck (or its carrier)
+## stays near the middle of the picture while play goes on. Walls: the camera passes out through the boards; the game
+## puts the fading shader on the boards and glass.
+func _camera_checks(m: Match) -> void:
+	var pc: PlayerCam = game.split.cams[0]
+	var y0 := pc.yaw
+	game._camera_presses(0, pc, ["quick_turn"] as Array[String])
+	var f := 0
+	var half := 0.0
+	while pc.turning() and f < 120:
+		game.step_frame(1.0 / 120.0)
+		f += 1
+		if f == int(PlayerCam.QT_TIME * 60.0):
+			half = absf(wrapf(pc.yaw - y0, -PI, PI))
+	var turned := absf(wrapf(pc.yaw - y0, -PI, PI))
+	_ok("quick turn: 180 degrees, eased", absf(turned - PI) < 0.03 and f <= int(PlayerCam.QT_TIME * 120.0) + 2
+			and half > 0.6 and half < 2.6, "%.1f deg in %.2f s, %.0f deg at half time" % [rad_to_deg(turned), f / 120.0,
+			rad_to_deg(half)])
+	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
+	_ok("puck cam on", pc.puck_cam and game.hud.match_state().toast.contains("PUCK CAM"), game.hud.match_state().toast)
+	var off: Array[float] = []
+	for i in 60 * 8:
+		game.step_tick(DT)
+		if i % 2 == 0:
+			game.step_frame(DT * 2.0)
+			var tv: Variant = game.cam_target(0)
+			if i > 60 and tv != null and m.phase == Match.Phase.PLAY:
+				var tp: Vector3 = tv
+				var flat := Vector2(tp.x - pc.pivot.x, tp.z - pc.pivot.z).length()
+				if flat > PlayerCam.TRACK_FULL + 1.0:
+					off.append(rad_to_deg(pc.forward().angle_to(tp - pc.global_position)))
+	off.sort()
+	var med := off[off.size() / 2] if off.size() > 0 else 99.0
+	var p90 := off[int(off.size() * 0.9)] if off.size() > 0 else 99.0
+	_ok("puck cam: the puck near the middle of the picture", off.size() > 40 and med < 5.0 and p90 < 15.0,
+			"%d frames, off centre median %.1f deg, 90%% within %.1f deg" % [off.size(), med, p90])
+	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
+	_ok("puck cam off", not pc.puck_cam)
+	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
+	var cam := PlayerCam.new()
+	root.add_child(cam)
+	var by := Vector3(Rink.HALF_W - 0.6, 0.0, 0.0)
+	cam.set_look(-PI * 0.5, PlayerCam.PITCH_START)
+	cam.follow(by, Vector3.ZERO, 0.0)
+	var sd := Rink.board_sd(cam.global_position)
+	_ok("camera passes out through the boards", sd > 1.0 and sd <= PlayerCam.out_limit() + 0.01 and cam.reach > 3.0,
+			"%.2f m past the boards (limit %.2f), boom %.2f m" % [sd, PlayerCam.out_limit(), cam.reach])
+	cam.queue_free()
+	var faded := 0
+	for nm in ["Boards", "BoardTrim", "Glass", "GlassPosts"]:
+		var mi := game.rink_view.get_node_or_null(nm) as MeshInstance3D
+		if mi != null and mi.material_override is ShaderMaterial:
+			faded += 1
+	_ok("boards and glass fade in front of a camera outside", faded == 4, "%d of 4" % faded)
 
 
 func _main() -> void:
@@ -86,6 +143,7 @@ func _main() -> void:
 	_ok("puck dropped, play on", m.phase == Match.Phase.PLAY, Match.Phase.keys()[m.phase])
 	var moved := m.skaters[1].pos.distance_to(Vector3(-6.5 * 1.0, 0, -4.0)) > 0.5 or m.skaters[2].vel.length() > 0.1
 	_ok("bots skate", moved, str(m.skaters[1].pos))
+	_camera_checks(m)
 	# Pause, settings from pause, back, resume.
 	game.pause()
 	_ok("pause", game.mode == game.Mode.PAUSE and menus.screen == "pause" and menus.state().focus == "resume")
