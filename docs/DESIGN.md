@@ -21,6 +21,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - **light** (Dangler): fastest, most stamina, poke check (steal), spin-o-rama deke.
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
+  Checks and poke checks go where the left stick (WASD) points, straight ahead with the stick centred; the crosshair
+  aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
+  crosshairs"). The Bruiser's big hit (class move) hits everyone close round it.
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey
@@ -49,7 +52,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 | Aim / camera | Right stick | Mouse |
 | Shoot / pass (hold for power) | LT | Left mouse or Q |
 | Sprint | RT | Shift |
-| Check (no puck) / deke (with puck) | X or RB | Right mouse or E |
+| Check (no puck; where the left stick points) / deke (with puck) | X or RB | Right mouse or E |
 | Hockey stop | B | Ctrl or C |
 | Spin-o-rama / poke check (class move) | A | Space |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
