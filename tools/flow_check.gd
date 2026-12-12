@@ -42,6 +42,25 @@ func _press(dev: String, what: Array) -> void:
 	game._lobby_input({dev: p})
 
 
+## The first gamepad's Y, pressed or let go, for real: Input holds it, so Controls reads it as from a pad, and a tick
+## of the shell turns it into presses the way a person's would.
+func _pad_y(down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 0
+	e.button_index = JOY_BUTTON_Y
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## A Y press and release on the first gamepad, one shell tick each.
+func _tap_y() -> void:
+	_pad_y(true)
+	game.step_tick(DT)
+	_pad_y(false)
+	game.step_tick(DT)
+
+
 ## Quick turn: about 180 degrees in about QT_TIME, eased (part way at half time). Puck cam: the puck (or its carrier)
 ## stays near the middle of the picture while play goes on. Walls: the camera passes out through the boards; the game
 ## puts the fading shader on the boards and glass.
@@ -108,6 +127,29 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam: a quick turn in a match leaves it on", pc.puck_cam)
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam off", not pc.puck_cam)
+	# #15, the owner: "have Y mapped to "focus on puck"". Y on the gamepad, for real: P2's (skater 3's) puck cam on, then
+	# off. Y does nothing else in a match: held, it is only factions (the join screen's) and puck cam, it fills no
+	# intent, and the factions, the mode and P1's camera stay.
+	var pc3: PlayerCam = game.split.cams[3]
+	var c3: Controls = game.controls["pad0"]
+	var f0: Array = game.factions.duplicate()
+	_pad_y(true)
+	var held := []
+	for k in c3.held():
+		if c3.held()[k]:
+			held.append(String(k))
+	var it := Intent.new()
+	c3.fill(it, ["factions", "puck_cam"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
+	var idle := it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
+	game.step_tick(DT)
+	var on := pc3.puck_cam
+	var toast: String = game.hud.match_state().toast
+	_pad_y(false)
+	game.step_tick(DT)
+	_tap_y()
+	_ok("Y on a gamepad: puck cam on, then off", on and toast.contains("PUCK CAM ON") and not pc3.puck_cam, "%s, %s" % [on, toast])
+	_ok("Y in a match does nothing else", held == ["factions", "puck_cam"] and idle and game.factions == f0
+			and game.mode == game.Mode.MATCH and not pc.puck_cam, "held %s, intent idle %s, factions %s" % [held, idle, game.factions])
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
 	var cam := PlayerCam.new()
 	root.add_child(cam)
@@ -156,6 +198,15 @@ func _main() -> void:
 	_press("kb1", ["factions"])
 	_ok("factions swapped", game.factions == ["greenskins", "realm"] and menus.state().factions == ["GREENSKINS", "REALM"],
 			str(menus.state().factions))
+	# Y on the gamepad for real (Controls reads it; in a match the same button is the puck cam, #15): still swaps them.
+	var dev_was: String = menus.last_dev
+	game.step_tick(DT)   # a tick with nothing held: the Play button's press is spent
+	_tap_y()
+	var once: Array = game.factions.duplicate()
+	_tap_y()
+	_ok("Y on a gamepad swaps the factions on the join screen", once == ["realm", "greenskins"]
+			and game.factions == ["greenskins", "realm"] and game.mode == game.Mode.LOBBY, "%s, then %s" % [once, game.factions])
+	menus.last_dev = dev_was
 	var lu: Dictionary = game.lineups()
 	_ok("bots fill the classes left", lu.lines[0].size() == 3 and lu.lines[1].size() == 3 and lu.lines[1][0] == "heavy",
 			str(lu.lines))
