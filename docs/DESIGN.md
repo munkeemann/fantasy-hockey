@@ -44,6 +44,50 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - **Match.** Faceoff at centre ice to start and after every goal (the puck drops, first stick to it wins).
   3 minutes, golden-goal overtime on a tie.
 
+## The net (issue #11)
+
+The owner: "make the goal larger. look to typical dimensions of NHL nets and goalies with pads relative to the
+character models in our game. The goal should be larger, with approximately the same ratio of open net."
+
+Our goalies stand about 1.28 times an NHL goalie (dark knight 2.3 m, troll 2.55 m, against 1.9 m), so the net is the
+NHL's times 1.28: **2.35 x 1.55 m** inside the posts and under the bar (NHL 6 x 4 ft, 1.83 x 1.22 m; it was 2.2 x
+1.3), **1.3 m deep** (NHL 40 in at the base; was 1.15) and a **2.35 m crease** (NHL: as wide as the net; was 2.0).
+
+"Open" is the share of the mouth a goalie standing on its goal line leaves uncovered, seen straight on, before it
+reaches (goalie.gd's box: a rectangle, half width x height, centred on the goalie):
+
+| | standing | butterfly |
+|---|---|---|
+| NHL: 1.9 m goalie in 11 in pads, box 0.41 x 1.4 m / 0.55 x 1.0 m, in 1.83 x 1.22 m | 55% | 51% |
+| before: box 0.47 x 1.5 / 0.66 x 0.95, in 2.2 x 1.3 | 57% | 56% |
+| the bigger net with the old box | 61% | 66% |
+| the goalies as drawn, averaged: box 0.53 x 1.7 / 0.70 x 1.2, in 2.35 x 1.55 | 55% | 54% |
+| now: box 0.54 x 1.7 / 0.73 x 1.2, in 2.35 x 1.55 | 54% | 52% |
+| the goalies as drawn (knight / troll), before | 57% / 49% | 48% / 30% |
+| the goalies as drawn (knight / troll), now | 57% / 50% | 58% / 39% |
+
+- The NHL box: standing, the pads in an inverted V (about 0.85 m across at the ice, 0.6 m at the knees), the glove and
+  blocker out at the hips (about 1.1 m across), the chest 0.7 m: 0.82 m across on average over the net's height. In
+  the butterfly the pads flare about 1.45 m along the ice, knees and thighs 0.6 m, then chest, glove and blocker about
+  1.0 m across up to the shoulders at 1.0 m: 1.1 m2, a box 1.1 m wide and 1.0 m tall.
+- Ours as built: the two goalies measured straight on in their goalie_stance and goalie_butterfly clips (background
+  Blender, every triangle of the body and the gear), each turned into a box that covers as much as they do below its
+  top, the two averaged (one box for both: the troll fills more of it, the knight less), then 1 to 3 cm wider (below).
+  The old box was smaller
+  than the goalies as drawn, most of all in the butterfly (the troll's pads reach 1.07 m either side on the ice, the
+  box 0.66 m), so shots went through drawn pads.
+- What follows the net: the net model and the painted crease (from Rink), the goalie's post-hugging and side-to-side
+  range (Rink.NET_W), its slide speed and reach (grown with the net's width, x1.07), the bots' corner and high spots
+  (the same distance inside the posts and under the bar as before) and their angle filter. `tests/sim_tests.gd`
+  checks the box leaves the NHL's share open (within 5 points).
+- Scoring (bot matches, 6 games a seed, seeds 3/4/5): before 4.5/3.7/3.8 goals a game (14/12/12% of shots). With
+  the averaged box 6.7/6.5/7.2 (23/23/24%): the share left open hardly moved, but the bots shoot at the corners just
+  past the goalie's box, so a few centimetres more corner count for a lot (the bigger net with the old goalie, seed 3:
+  12.7 goals a game, 44%). So the box is 1 to 3 cm wider than the average (BODY_W 0.54, FLY_W 0.73: still inside the
+  two goalies as drawn, and open 54% / 52%, nearer the NHL's 55% / 51%): 5.5/5.3/5.0 goals (20%), near the 12 Dec
+  baseline of about 5 (Claude's choice, the owner can overrule). Passes caught went from about 93% to 85-87%; any
+  wider box (0.54-0.55 standing, 0.70-0.73 butterfly) lands at 85-93%, noisy from seed to seed, so watch it in play.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |

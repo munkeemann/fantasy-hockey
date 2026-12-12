@@ -19,6 +19,7 @@ func _init() -> void:
 	_spin_keeps_puck()
 	_checks_follow_stick()
 	_pokes_follow_stick()
+	_open_net()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -250,6 +251,44 @@ func _behind_net() -> void:
 				m.puck.vel = Vector3.ZERO
 				m.step(_intents(m))
 			ok(gk.state == Skater.State.GOALIE, "team %d: puck back out front, the goalie stands up (%s)" % [team, Skater.State.keys()[gk.state]])
+
+
+## The goalie's box (what Match.saves sweeps the puck against) leaves about the share of the net open that an NHL
+## goalie leaves of an NHL net (issue #11, docs/DESIGN.md "The net"): straight on, the goalie on its goal line, before
+## it has had time to reach. NHL: a 1.9 m goalie in 11 in pads, boxed the same way, in a 6 x 4 ft net.
+const NHL_OPEN := {"standing": 0.55, "butterfly": 0.51}
+
+
+func _open_net() -> void:
+	var m := _empty_match()
+	var g := m.goalie(1)
+	g.pos = Rink.own_goal(1)
+	g.facing = PI
+	var pk := m.puck
+	pk.shot_by = 0
+	pk.flight_t = 0.0
+	var line := "open net:"
+	for k in 2:
+		var label: String = ["standing", "butterfly"][k]
+		g.state = Skater.State.GOALIE if k == 0 else Skater.State.BUTTERFLY
+		var n := 0
+		var open := 0
+		var x := -Rink.NET_W * 0.5 + 0.01
+		while x < Rink.NET_W * 0.5:
+			var y := 0.01
+			while y < Rink.NET_H:
+				pk.pos = g.pos + g.right() * x + Vector3(0.0, y, 0.0)
+				n += 1
+				if Goalie.covers(g, pk).is_empty():
+					open += 1
+				y += 0.02
+			x += 0.02
+		var share := float(open) / float(n)
+		var nhl: float = NHL_OPEN[label]
+		line += " %s %.1f%% (NHL %.0f%%)" % [label, share * 100.0, nhl * 100.0]
+		ok(absf(share - nhl) < 0.05, "%s, the goalie leaves %.1f%% of the %.2f x %.2f m net open (an NHL goalie about %.0f%%)" % [
+				label, share * 100.0, Rink.NET_W, Rink.NET_H, nhl * 100.0])
+	print(line)
 
 
 ## A dangler that spins with the puck still holds it every tick of the spin; the puck stays within ~1 m of the skater,
