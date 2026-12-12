@@ -1,13 +1,326 @@
 class_name Bot
 extends RefCounted
-## Bots: an Intent for any skater from the match as it stands. (First-build stub: skates at the puck.)
+## Bots: an Intent for any skater from the match as it stands. Simple hockey sense:
+## - with the puck: skate up the ice round the defenders, shoot from the slot at the side of the net the goalie leaves
+##   open, pass when pressured or when a teammate is clearly better placed (leading the pass), deke a defender in the way.
+## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
+##   one-timed.
+## - they have it: the nearest presses the carrier (checks, pokes), the next guards the slot, the last marks the
+##   most dangerous opponent.
+## - loose: the quickest to it on each team chases, the others take shape.
+
+const SHOOT_RANGE := 15.0
+const PASS_POWER := 0.6        # about 18 m/s
+const LANE_CLEAR := 1.1        # m: an opponent this close to a pass or shot line blocks it
 
 
 static func think(m: Match, i: int) -> Intent:
 	var it := Intent.new()
 	var s := m.skaters[i]
-	var to := m.puck.pos - s.pos
-	to.y = 0.0
-	if to.length() > 0.5:
-		it.move = to.normalized()
+	if s.is_goalie() or m.phase == Match.Phase.FACEOFF or m.phase == Match.Phase.OVER:
+		return it
+	if m.phase == Match.Phase.GOAL:
+		_arrive(it, s, Vector3(s.pos.x * 0.6, 0.0, s.pos.z * 0.6), 0.5)
+		return it
+	var pk := m.puck
+	if s.has_puck:
+		_carry(m, s, it)
+		return it
+	if pk.holder >= 0:
+		var c := m.skaters[pk.holder]
+		if c.team == s.team:
+			_support(m, s, c, it)
+		else:
+			_defend(m, s, c, it)
+		return it
+	_loose(m, s, it)
 	return it
+
+
+# --- With the puck ---------------------------------------------------------------------------------------------------
+
+static func _carry(m: Match, s: Skater, it: Intent) -> void:
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var to_g := g - s.pos
+	to_g.y = 0.0
+	var dist := to_g.length()
+	var near := _nearest_opponent(m, s)
+	var near_d := near.pos.distance_to(s.pos) if near else 99.0
+	var ahead := near != null and (near.pos - s.pos).dot(to_g / maxf(dist, 0.01)) > 0.0
+	# Shoot from a decent spot with a lane.
+	var in_front := (s.pos.z - g.z) * -sg > 1.0
+	var angle_ok := absf(s.pos.x) < 3.0 + dist * 0.55
+	if dist < SHOOT_RANGE and in_front and angle_ok and s.had_t > 0.15:
+		var spot := _shot_spot(m, s)
+		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
+			it.shoot = true
+			it.target = spot
+			it.power = 1.0 if dist > 7.0 else 0.85
+			return
+	# Pass when pressed, or when someone is clearly better placed.
+	var mate := _best_pass(m, s)
+	if mate and s.had_t > 0.4:
+		var pressed := near_d < 3.2 and ahead
+		var better := _spot_value(m, mate) > _spot_value(m, s) + 0.35
+		if pressed or better:
+			var lead := mate.vel * clampf(mate.pos.distance_to(s.pos) / 18.0, 0.1, 0.8)
+			it.shoot = true
+			it.target = Vector3(mate.blade().x + lead.x, 0.0, mate.blade().z + lead.z)
+			it.power = PASS_POWER
+			return
+	# Beat a defender right in front.
+	if near and ahead and near_d < 2.3 and s.cooldown <= 0.0:
+		var side := signf((near.pos - s.pos).dot(s.right()))
+		it.move = (to_g.normalized() - s.right() * side * 1.2).normalized()
+		if s.role == "light" and s.special_cd <= 0.0:
+			it.special = true
+		elif s.role == "heavy" and s.special_cd <= 0.0:
+			it.special = true
+		else:
+			it.check = true
+		return
+	# Skate up the ice toward the slot, round the defenders.
+	var aim_at := g - Vector3(0.0, 0.0, sg * 7.0)
+	if absf(s.pos.z - g.z) < 9.0:
+		aim_at = g - Vector3(clampf(s.pos.x, -2.5, 2.5), 0.0, sg * 5.0)
+	var want := (aim_at - s.pos)
+	want.y = 0.0
+	want = want.normalized()
+	for o in m.team_skaters(1 - s.team):
+		var d := o.pos - s.pos
+		d.y = 0.0
+		var dl := d.length()
+		if dl < 6.0 and d.dot(want) > 0.0:
+			want -= (d / dl) * (6.0 - dl) / 6.0 * 1.3
+	it.move = want.normalized()
+	it.sprint = s.stamina > 0.45 and dist > 14.0
+
+
+## The spot in the net to shoot at: the side the goalie leaves more of, low or high.
+static func _shot_spot(m: Match, s: Skater) -> Vector3:
+	var g := Rink.target_goal(s.team)
+	var gk := m.goalie(1 - s.team)
+	var best := Vector3.ZERO
+	var best_gap := -INF
+	for side in [-1.0, 1.0]:
+		var corner := Vector3(side * (Rink.NET_W * 0.5 - 0.22), 0.0, g.z)
+		var to_c := (corner - s.pos).normalized()
+		var to_k := (gk.pos - s.pos).normalized()
+		var gap := absf(to_c.signed_angle_to(to_k, Vector3.UP))
+		if gap > best_gap:
+			best_gap = gap
+			best = corner
+	var high: bool = (s.id + int(m.score[0]) + int(m.score[1]) + int(m.clock)) % 3 == 0 or gk.state == Skater.State.BUTTERFLY
+	best.y = 0.95 if high else 0.18
+	return best
+
+
+static func _lane_clear(m: Match, s: Skater, a: Vector3, b: Vector3, skip_goalie: bool) -> bool:
+	for o in m.skaters:
+		if o.team == s.team or (skip_goalie and o.is_goalie()):
+			continue
+		if _seg_dist(o.pos, a, b) < LANE_CLEAR:
+			return false
+	return true
+
+
+static func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var ap := Vector3(p.x - a.x, 0.0, p.z - a.z)
+	var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 1e-4), 0.0, 1.0)
+	return (ap - ab * t).length()
+
+
+## The teammate it would pass to (open, a clear lane, not behind it in its own end), or null.
+static func _best_pass(m: Match, s: Skater) -> Skater:
+	var best: Skater = null
+	var best_v := -INF
+	for o in m.team_skaters(s.team):
+		if o == s or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP:
+			continue
+		var d := o.pos.distance_to(s.pos)
+		if d < 4.0 or d > 28.0:
+			continue
+		if not _lane_clear(m, s, s.blade(), o.blade(), false):
+			continue
+		var v := _spot_value(m, o)
+		if v > best_v:
+			best_v = v
+			best = o
+	return best
+
+
+## How good a place this skater is in to score from: near the net, in front of it, and open.
+static func _spot_value(m: Match, s: Skater) -> float:
+	var g := Rink.target_goal(s.team)
+	var d := Vector3(s.pos.x - g.x, 0.0, s.pos.z - g.z).length()
+	var open := 99.0
+	for o in m.team_skaters(1 - s.team):
+		open = minf(open, o.pos.distance_to(s.pos))
+	var central := 1.0 - clampf(absf(s.pos.x) / 10.0, 0.0, 1.0)
+	return (1.0 - clampf(d / 30.0, 0.0, 1.0)) * 1.5 + central * 0.5 + clampf(open / 6.0, 0.0, 1.0)
+
+
+static func _nearest_opponent(m: Match, s: Skater) -> Skater:
+	var best: Skater = null
+	var bd := INF
+	for o in m.team_skaters(1 - s.team):
+		if o.state == Skater.State.DOWN:
+			continue
+		var d := o.pos.distance_to(s.pos)
+		if d < bd:
+			bd = d
+			best = o
+	return best
+
+
+# --- A teammate has it -----------------------------------------------------------------------------------------------
+
+static func _support(m: Match, s: Skater, c: Skater, it: Intent) -> void:
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var side := -signf(c.pos.x) if absf(c.pos.x) > 1.0 else (1.0 if s.id % 2 == 0 else -1.0)
+	var deep := (g.z - c.pos.z) * sg < 18.0
+	var spots: Array
+	if deep:
+		spots = [Vector3(side * 5.5, 0.0, g.z - sg * 7.5), Vector3(side * 2.2, 0.0, g.z - sg * 3.2)]
+	else:
+		var zf := clampf(c.pos.z + sg * 10.0, -g.z + 4.0, g.z - 6.0) if sg > 0.0 else clampf(c.pos.z + sg * 10.0, g.z + 6.0, -g.z - 4.0)
+		spots = [Vector3(side * 7.0, 0.0, zf), Vector3(-side * 6.0, 0.0, c.pos.z + sg * 4.0)]
+	var mates: Array = []
+	for o in m.team_skaters(s.team):
+		if o != c:
+			mates.append(o)
+	var mine: Vector3 = spots[0]
+	if mates.size() == 2:
+		var other: Skater = mates[0] if mates[1] == s else mates[1]
+		var mine_first := s.pos.distance_to(spots[0]) + other.pos.distance_to(spots[1]) \
+			<= s.pos.distance_to(spots[1]) + other.pos.distance_to(spots[0])
+		mine = spots[0] if mine_first else spots[1]
+	_arrive(it, s, mine, 1.0)
+	_ready_one_timer(m, s, it)
+
+
+## A teammate's pass on its way: one-time it from in range.
+static func _ready_one_timer(m: Match, s: Skater, it: Intent) -> void:
+	var g := Rink.target_goal(s.team)
+	if s.pos.distance_to(g) < 14.0 and (s.pos.z - g.z) * -Rink.attack_sign(s.team) > 1.5:
+		var pk := m.puck
+		var coming := pk.loose() and pk.last_team == s.team and pk.vel.length() > 5.0 \
+			and pk.vel.normalized().dot((s.blade() - pk.pos).normalized()) > 0.9
+		if coming or (pk.holder >= 0 and m.skaters[pk.holder].team == s.team and m.skaters[pk.holder].charge_t >= 0.0):
+			it.shoot = true
+			it.target = _shot_spot(m, s)
+			it.power = 1.0
+
+
+# --- They have it ----------------------------------------------------------------------------------------------------
+
+static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
+	var own := Rink.own_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var team := m.team_skaters(s.team)
+	# Who presses: the nearest to the carrier.
+	var order := team.duplicate()
+	order.sort_custom(func(a: Skater, b: Skater) -> bool: return a.pos.distance_to(c.pos) < b.pos.distance_to(c.pos))
+	var rank := order.find(s)
+	if rank == 0:
+		_press(m, s, c, it)
+		return
+	if rank == 1:
+		var slot := own + Vector3(0.0, 0.0, sg * 5.0)
+		var between := slot.lerp(c.pos, 0.3)
+		_arrive(it, s, between, 1.0)
+		return
+	# Mark the most dangerous other opponent (nearest our net), from the goal side.
+	var mark: Skater = null
+	var md := INF
+	for o in m.team_skaters(c.team):
+		if o == c:
+			continue
+		var d := o.pos.distance_to(own)
+		if d < md:
+			md = d
+			mark = o
+	if mark:
+		var p := mark.pos + (own - mark.pos).normalized() * 1.6
+		_arrive(it, s, p, 1.0)
+	else:
+		_arrive(it, s, own + Vector3(0.0, 0.0, sg * 8.0), 1.0)
+
+
+static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
+	var own := Rink.own_goal(s.team)
+	var goal_side := c.pos + (own - c.pos).normalized() * 0.8 + c.vel * 0.25
+	var d := c.pos - s.pos
+	d.y = 0.0
+	var dist := d.length()
+	if dist > 3.0:
+		_arrive(it, s, goal_side, 1.0)
+		it.sprint = dist > 8.0 and s.stamina > 0.3
+		return
+	it.move = d.normalized()
+	var closing := (s.vel - c.vel).dot(d / maxf(dist, 0.01))
+	if s.role == "light" and s.special_cd <= 0.0 and dist < 1.9:
+		it.special = true
+	elif s.role == "heavy" and s.special_cd <= 0.0 and dist < 2.0:
+		it.special = true
+	elif s.cooldown <= 0.0 and dist < 2.6 and closing > 1.5:
+		it.check = true
+
+
+# --- Loose puck ------------------------------------------------------------------------------------------------------
+
+static func _loose(m: Match, s: Skater, it: Intent) -> void:
+	var pk := m.puck
+	var fastest := _quickest_to_puck(m, s.team)
+	if fastest == s:
+		var t := clampf(s.pos.distance_to(pk.pos) / maxf(s.top_speed(false), 1.0), 0.0, 1.2)
+		var at := pk.pos + Vector3(pk.vel.x, 0.0, pk.vel.z) * t
+		var kept := Rink.keep_in(at, 0.6)
+		at = kept["pos"]
+		var to := at - s.pos
+		to.y = 0.0
+		it.move = to.normalized() if to.length() > 0.2 else Vector3.ZERO
+		it.sprint = s.stamina > 0.3 and to.length() > 6.0
+		return
+	if pk.last_team == s.team and fastest != null:
+		_support(m, s, fastest, it)
+	else:
+		var own := Rink.own_goal(s.team)
+		var sg := Rink.attack_sign(s.team)
+		var spot := own + Vector3((-3.0 if s.id % 2 == 0 else 3.0), 0.0, sg * 7.0)
+		_arrive(it, s, spot.lerp(pk.pos, 0.25), 1.0)
+
+
+static func _quickest_to_puck(m: Match, team: int) -> Skater:
+	var best: Skater = null
+	var bt := INF
+	for o in m.team_skaters(team):
+		if o.state == Skater.State.DOWN or o.state == Skater.State.GETUP:
+			continue
+		var t := o.pos.distance_to(m.puck.pos) / maxf(o.top_speed(false), 1.0)
+		t -= o.vel.dot((m.puck.pos - o.pos).normalized()) * 0.08
+		if t < bt:
+			bt = t
+			best = o
+	return best
+
+
+## Skate to a point and settle there (a hockey stop when arriving fast).
+static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
+	var kept := Rink.keep_in(p, 0.8)
+	p = kept["pos"]
+	var to := p - s.pos
+	to.y = 0.0
+	var d := to.length()
+	var v := s.vel.length()
+	if d < 0.8:
+		if v > 2.5:
+			it.stop = true
+		return
+	if v > 4.0 and d < v * 0.45 and s.vel.dot(to) > 0.0:
+		it.stop = true
+		return
+	it.move = to / d * clampf(d / 3.0, 0.35, 1.0) * urgency
