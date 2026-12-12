@@ -222,8 +222,10 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   ticket; other comments on someone else's ticket are seen by everyone on the repo, so write those when asked.
 - Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`). When the ticket's work
   is merged, each person who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on
-  the issue). Work counts toward the commit it led to, on its branch; start Claude in the repo folder or the worktree
-  it works in, and keep the branch until it's measured.
+  the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
+  branches, and not merge commits: work that only led to a merge, such as reviewing, merging and resolving conflicts,
+  is shown as shared work and counted toward no ticket; #25). Start Claude in the repo folder or the worktree it works
+  in, and keep the branch until it's measured.
 - Now and then, `python tools/tickets.py calibrate` compares the real average call with the one the estimates use
   (`PER_CALL`), and shows finished helper tasks next to the size they would have been. Adjust `SIZES` or `PER_CALL`
   when they drift.
