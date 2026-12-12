@@ -43,6 +43,25 @@ func _press(dev: String, what: Array) -> void:
 	game._lobby_input({dev: p})
 
 
+## The first gamepad's Y, pressed or let go, for real: Input holds it, so Controls reads it as from a pad, and a tick
+## of the shell turns it into presses the way a person's would.
+func _pad_y(down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 0
+	e.button_index = JOY_BUTTON_Y
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## A Y press and release on the first gamepad, one shell tick each.
+func _tap_y() -> void:
+	_pad_y(true)
+	game.step_tick(DT)
+	_pad_y(false)
+	game.step_tick(DT)
+
+
 ## The join screen's six cards as drawn, team then top down.
 func _card_names(menus: Menus) -> Array:
 	var out := []
@@ -89,16 +108,18 @@ func _camera_checks(m: Match) -> void:
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam on", pc.puck_cam and game.hud.match_state().toast.contains("PUCK CAM"), game.hud.match_state().toast)
 	var off: Array[float] = []
-	for i in 60 * 8:
+	var tick := 0
+	while tick < 60 * 8 or (off.size() < 120 and tick < 60 * 20):    # 8 s of play, longer if a goal cut it short
 		game.step_tick(DT)
-		if i % 2 == 0:
+		if tick % 2 == 0:
 			game.step_frame(DT * 2.0)
 			var tv: Variant = game.cam_target(0)
-			if i > 60 and tv != null and m.phase == Match.Phase.PLAY:
+			if tick > 60 and tv != null and m.phase == Match.Phase.PLAY:
 				var tp: Vector3 = tv
 				var flat := Vector2(tp.x - pc.pivot.x, tp.z - pc.pivot.z).length()
 				if flat > PlayerCam.TRACK_FULL + 1.0:
 					off.append(rad_to_deg(pc.forward().angle_to(tp - pc.global_position)))
+		tick += 1
 	off.sort()
 	var med := off[off.size() / 2] if off.size() > 0 else 99.0
 	var p90 := off[int(off.size() * 0.9)] if off.size() > 0 else 99.0
@@ -134,6 +155,33 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam: a quick turn in a match leaves it on", pc.puck_cam)
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam off", not pc.puck_cam)
+	# #15, the owner: "have Y mapped to "focus on puck"". Y on the gamepad, for real: P2's puck cam on, then off. Y does
+	# nothing else in a match: held, it is only factions (the join screen's) and puck cam, it fills no intent, and the
+	# factions, the mode and P1's camera stay. P2 plays whichever skater their card is (#13: the cards stay put).
+	var p2_id := -1
+	for id in game.humans:
+		if game.humans[id] == "pad0":
+			p2_id = id
+	var pc3: PlayerCam = game.split.cams[p2_id]
+	var c3: Controls = game.controls["pad0"]
+	var f0: Array = game.factions.duplicate()
+	_pad_y(true)
+	var held := []
+	for k in c3.held():
+		if c3.held()[k]:
+			held.append(String(k))
+	var it := Intent.new()
+	c3.fill(it, ["factions", "puck_cam"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
+	var idle := it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
+	game.step_tick(DT)
+	var on := pc3.puck_cam
+	var toast: String = game.hud.match_state().toast
+	_pad_y(false)
+	game.step_tick(DT)
+	_tap_y()
+	_ok("Y on a gamepad: puck cam on, then off", on and toast.contains("PUCK CAM ON") and not pc3.puck_cam, "%s, %s" % [on, toast])
+	_ok("Y in a match does nothing else", held == ["factions", "puck_cam"] and idle and game.factions == f0
+			and game.mode == game.Mode.MATCH and not pc.puck_cam, "held %s, intent idle %s, factions %s" % [held, idle, game.factions])
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
 	var cam := PlayerCam.new()
 	root.add_child(cam)
@@ -228,6 +276,15 @@ func _main() -> void:
 	_press("kb1", ["factions"])
 	_ok("factions swapped", game.factions == ["greenskins", "realm"] and menus.state().factions == ["GREENSKINS", "REALM"],
 			str(menus.state().factions))
+	# Y on the gamepad for real (Controls reads it; in a match the same button is the puck cam, #15): still swaps them.
+	var dev_was: String = menus.last_dev
+	game.step_tick(DT)   # a tick with nothing held: the Play button's press is spent
+	_tap_y()
+	var once: Array = game.factions.duplicate()
+	_tap_y()
+	_ok("Y on a gamepad swaps the factions on the join screen", once == ["realm", "greenskins"]
+			and game.factions == ["greenskins", "realm"] and game.mode == game.Mode.LOBBY, "%s, then %s" % [once, game.factions])
+	menus.last_dev = dev_was
 	lu = game.lineups()
 	_ok("bots fill the cards nobody holds", lu.lines == [GAME.ROLES, GAME.ROLES] and lu.people[0] == [p1, null, null]
 			and lu.people[1] == [null, p2, null] and _cards_in_order(menus), str(lu.lines))

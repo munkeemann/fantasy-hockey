@@ -6,7 +6,8 @@ extends SceneTree
 ##       [--min=6] [--max=90] [--after=0.12]
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
-## Writes match.glb, player.json, broadcast.json, end.json, and moment.txt (clock, score, who).
+## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
+## from the slot) and moment.txt (clock, score, who).
 
 const DT := 1.0 / 60.0
 
@@ -90,8 +91,8 @@ func _run() -> void:
 		var want := atan2(to.x, to.z)
 		cam.set_look(lerp_angle(cam.yaw, want, 1.0 - exp(-4.0 * DT)), PlayerCam.PITCH_START)
 		cam.follow(me.pos, me.vel, DT)
-		if t < min_t or m.phase != Match.Phase.PLAY:
-			continue
+		if t < min_t or (m.phase != Match.Phase.PLAY and shot_at < 0.0):
+			continue      # (once the shot is away, a goal still gets its picture, not the faceoff after it)
 		if moment == "shot":
 			if shot_at < 0.0:
 				for e in m.events:
@@ -169,6 +170,10 @@ func _run() -> void:
 		"broadcast": [Vector3(-25.0, 17.0, focus.z * 0.8), Vector3(0.0, 0.0, focus.z * 0.8), 55.0],
 		"end": [Vector3(focus.x + side * 5.0, 3.2, focus.z - Rink.attack_sign(0) * 9.0),
 				Vector3(focus.x * 0.4, 0.9, focus.z + Rink.attack_sign(0) * 4.0), 60.0],
+		"net": [Rink.target_goal(0) + Vector3(-1.6, 1.5, -Rink.attack_sign(0) * 7.0),
+				Rink.target_goal(0) + Vector3(0.0, 0.9, Rink.attack_sign(0) * 0.2), 45.0],
+		"own_net": [Rink.own_goal(0) + Vector3(1.6, 1.5, Rink.attack_sign(0) * 7.0),
+				Rink.own_goal(0) + Vector3(0.0, 0.9, -Rink.attack_sign(0) * 0.2), 45.0],
 	}
 	for nm in cams:
 		var c: Array = cams[nm]

@@ -317,6 +317,10 @@ func _build_front() -> void:
 	gap.custom_minimum_size.y = 10
 	v.add_child(gap)
 	var col := UiTheme.vbox(10)
+	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
+	var upd := UpdateButton.new()
+	upd.button.focus_entered.connect(_front_focus.bind("update"))
+	col.add_child(upd)
 	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["online", ""], ["settings", "SETTINGS"], ["quit", "QUIT"]]:
 		if it[0] == "online":
 			# Online play: Host and Join side by side, together as wide as a button.

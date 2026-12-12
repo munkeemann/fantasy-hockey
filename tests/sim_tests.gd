@@ -17,6 +17,9 @@ func _init() -> void:
 	_boards()
 	_behind_net()
 	_spin_keeps_puck()
+	_checks_follow_stick()
+	_pokes_follow_stick()
+	_open_net()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -250,6 +253,44 @@ func _behind_net() -> void:
 			ok(gk.state == Skater.State.GOALIE, "team %d: puck back out front, the goalie stands up (%s)" % [team, Skater.State.keys()[gk.state]])
 
 
+## The goalie's box (what Match.saves sweeps the puck against) leaves about the share of the net open that an NHL
+## goalie leaves of an NHL net (issue #11, docs/DESIGN.md "The net"): straight on, the goalie on its goal line, before
+## it has had time to reach. NHL: a 1.9 m goalie in 11 in pads, boxed the same way, in a 6 x 4 ft net.
+const NHL_OPEN := {"standing": 0.55, "butterfly": 0.51}
+
+
+func _open_net() -> void:
+	var m := _empty_match()
+	var g := m.goalie(1)
+	g.pos = Rink.own_goal(1)
+	g.facing = PI
+	var pk := m.puck
+	pk.shot_by = 0
+	pk.flight_t = 0.0
+	var line := "open net:"
+	for k in 2:
+		var label: String = ["standing", "butterfly"][k]
+		g.state = Skater.State.GOALIE if k == 0 else Skater.State.BUTTERFLY
+		var n := 0
+		var open := 0
+		var x := -Rink.NET_W * 0.5 + 0.01
+		while x < Rink.NET_W * 0.5:
+			var y := 0.01
+			while y < Rink.NET_H:
+				pk.pos = g.pos + g.right() * x + Vector3(0.0, y, 0.0)
+				n += 1
+				if Goalie.covers(g, pk).is_empty():
+					open += 1
+				y += 0.02
+			x += 0.02
+		var share := float(open) / float(n)
+		var nhl: float = NHL_OPEN[label]
+		line += " %s %.1f%% (NHL %.0f%%)" % [label, share * 100.0, nhl * 100.0]
+		ok(absf(share - nhl) < 0.05, "%s, the goalie leaves %.1f%% of the %.2f x %.2f m net open (an NHL goalie about %.0f%%)" % [
+				label, share * 100.0, Rink.NET_W, Rink.NET_H, nhl * 100.0])
+	print(line)
+
+
 ## A dangler that spins with the puck still holds it every tick of the spin; the puck stays within ~1 m of the skater,
 ## moves continuously on the blade (no jump > 0.3 m a tick beyond the skater's own glide), goes right round behind
 ## it, and is still on the stick after.
@@ -296,3 +337,75 @@ func _spin_keeps_puck() -> void:
 	ok(behind < -0.8, "the puck goes round behind the dangler on the blade (%.2f m along its old facing)" % behind)
 	m.step(its)
 	ok(m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.01, "the dangler still has the puck on its blade after the spin")
+
+
+## A person's intent: the crosshair pointing `aim_way` (flat world direction), the camera behind and above `s`.
+func _person_aim(it: Intent, s: Skater, aim_way: Vector3) -> void:
+	it.aim = (aim_way + Vector3(0.0, -0.15, 0.0)).normalized()
+	it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+
+
+## #12, the owner: "change the check and hit to be relative to the LS input, not the crosshairs." A person's body check
+## goes where the left stick points (stick left, crosshair right: it goes left and hits the skater on the left); with
+## the stick centred it goes the way the skater faces. Opponents stand left, right and ahead, 1.6 m off.
+func _checks_follow_stick() -> void:
+	for case in [["left", "left"], ["centred", "ahead"]]:
+		var m := _empty_match()
+		var s := m.skaters[1]
+		s.pos = Vector3.ZERO
+		s.facing = 0.0
+		var left := -s.right()
+		var spots := {"left": left, "right": s.right(), "ahead": s.forward()}
+		var who := {}
+		var k := 3
+		for w in spots:
+			m.skaters[k].pos = spots[w] * 1.6
+			who[k] = w
+			k += 1
+		var its := _intents(m)
+		var it: Intent = its[1]
+		_person_aim(it, s, s.right())
+		it.move = left if case[0] == "left" else Vector3.ZERO
+		it.check = true
+		m.step(its)
+		it.check = false
+		var went := s.vel.normalized()
+		var hit := []
+		for t in 30:
+			for e in m.events:
+				if e.kind == "check" and e.who == s.id:
+					hit.append(who.get(int(e.target), "?"))
+			m.step(its)
+		var want: Vector3 = spots[case[1]]
+		ok(went.dot(want) > 0.95 and hit == [case[1]], "a person's check, stick %s and crosshair right, goes %s (went %s, hit %s)"
+				% [case[0], case[1], str(went), str(hit)])
+
+
+## #12: the Dangler's poke check too. A carrier on its left (facing it): stick left, crosshair right steals the puck;
+## stick right, crosshair left doesn't. A carrier straight ahead, stick centred, crosshair right: steals it.
+func _pokes_follow_stick() -> void:
+	for case in [["left", "left", true], ["right", "left", false], ["centred", "ahead", true]]:
+		var m := _empty_match()
+		var s := m.skaters[2]
+		s.pos = Vector3.ZERO
+		s.facing = 0.0
+		var ways := {"left": -s.right(), "right": s.right(), "centred": Vector3.ZERO, "ahead": s.forward()}
+		var c := m.skaters[3]
+		var at: Vector3 = ways[case[1]]
+		c.pos = at * 1.2
+		c.facing = atan2(-at.x, -at.z)
+		m.give_puck(c)
+		var its := _intents(m)
+		m.step(its)
+		var it: Intent = its[2]
+		var stick: Vector3 = ways[case[0]]
+		_person_aim(it, s, -stick if stick != Vector3.ZERO else s.right())
+		it.move = stick
+		it.special = true
+		m.step(its)
+		var stole := false
+		for e in m.events:
+			if e.kind == "steal" and e.who == s.id:
+				stole = true
+		ok(s.state == Skater.State.POKE and stole == case[2], "a person's poke, stick %s and the carrier %s: steals %s (state %s, stole %s)"
+				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])

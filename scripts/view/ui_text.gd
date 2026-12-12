@@ -40,7 +40,7 @@ const CONTROLS := [
 	["Hockey stop", "Ctrl|C", "B"],
 	["Class move", "Space", "A"],
 	["Quick turn", "R|MMB", "R3"],
-	["Puck cam", "F", "L3"],
+	["Puck cam", "F", "Y|L3"],
 	["Pause", "Esc", "Start"],
 ]
 
