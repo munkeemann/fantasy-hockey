@@ -13,13 +13,13 @@ extends RefCounted
 ##   stop      Ctrl or C               B                   hockey stop
 ##   special   Space                   A                   the class move
 ##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
-##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck by itself
+##   puck cam  F                       Y or L3             toggle: the camera follows the puck (L3: left stick in)
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
 ##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right)
 ##   class     W / S                   stick or d-pad up / down
-##   factions  F                       Y                   swap the teams' factions
+##   factions  F                       Y                   swap the teams' factions (in a match F / Y: puck cam)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -116,7 +116,8 @@ func held() -> Dictionary:
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
-		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
+		# Y as well as L3: the owner (#15), "have Y mapped to \"focus on puck\"". On the join screen Y is factions.
+		h.puck_cam = _btn(JOY_BUTTON_Y) or _btn(JOY_BUTTON_LEFT_STICK)
 	for k in _hold_off.keys():
 		if h.get(k, false):
 			h[k] = false

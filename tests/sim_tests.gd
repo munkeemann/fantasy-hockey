@@ -17,6 +17,8 @@ func _init() -> void:
 	_boards()
 	_behind_net()
 	_spin_keeps_puck()
+	_checks_follow_stick()
+	_pokes_follow_stick()
 	_open_net()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -335,3 +337,75 @@ func _spin_keeps_puck() -> void:
 	ok(behind < -0.8, "the puck goes round behind the dangler on the blade (%.2f m along its old facing)" % behind)
 	m.step(its)
 	ok(m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.01, "the dangler still has the puck on its blade after the spin")
+
+
+## A person's intent: the crosshair pointing `aim_way` (flat world direction), the camera behind and above `s`.
+func _person_aim(it: Intent, s: Skater, aim_way: Vector3) -> void:
+	it.aim = (aim_way + Vector3(0.0, -0.15, 0.0)).normalized()
+	it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+
+
+## #12, the owner: "change the check and hit to be relative to the LS input, not the crosshairs." A person's body check
+## goes where the left stick points (stick left, crosshair right: it goes left and hits the skater on the left); with
+## the stick centred it goes the way the skater faces. Opponents stand left, right and ahead, 1.6 m off.
+func _checks_follow_stick() -> void:
+	for case in [["left", "left"], ["centred", "ahead"]]:
+		var m := _empty_match()
+		var s := m.skaters[1]
+		s.pos = Vector3.ZERO
+		s.facing = 0.0
+		var left := -s.right()
+		var spots := {"left": left, "right": s.right(), "ahead": s.forward()}
+		var who := {}
+		var k := 3
+		for w in spots:
+			m.skaters[k].pos = spots[w] * 1.6
+			who[k] = w
+			k += 1
+		var its := _intents(m)
+		var it: Intent = its[1]
+		_person_aim(it, s, s.right())
+		it.move = left if case[0] == "left" else Vector3.ZERO
+		it.check = true
+		m.step(its)
+		it.check = false
+		var went := s.vel.normalized()
+		var hit := []
+		for t in 30:
+			for e in m.events:
+				if e.kind == "check" and e.who == s.id:
+					hit.append(who.get(int(e.target), "?"))
+			m.step(its)
+		var want: Vector3 = spots[case[1]]
+		ok(went.dot(want) > 0.95 and hit == [case[1]], "a person's check, stick %s and crosshair right, goes %s (went %s, hit %s)"
+				% [case[0], case[1], str(went), str(hit)])
+
+
+## #12: the Dangler's poke check too. A carrier on its left (facing it): stick left, crosshair right steals the puck;
+## stick right, crosshair left doesn't. A carrier straight ahead, stick centred, crosshair right: steals it.
+func _pokes_follow_stick() -> void:
+	for case in [["left", "left", true], ["right", "left", false], ["centred", "ahead", true]]:
+		var m := _empty_match()
+		var s := m.skaters[2]
+		s.pos = Vector3.ZERO
+		s.facing = 0.0
+		var ways := {"left": -s.right(), "right": s.right(), "centred": Vector3.ZERO, "ahead": s.forward()}
+		var c := m.skaters[3]
+		var at: Vector3 = ways[case[1]]
+		c.pos = at * 1.2
+		c.facing = atan2(-at.x, -at.z)
+		m.give_puck(c)
+		var its := _intents(m)
+		m.step(its)
+		var it: Intent = its[2]
+		var stick: Vector3 = ways[case[0]]
+		_person_aim(it, s, -stick if stick != Vector3.ZERO else s.right())
+		it.move = stick
+		it.special = true
+		m.step(its)
+		var stole := false
+		for e in m.events:
+			if e.kind == "steal" and e.who == s.id:
+				stole = true
+		ok(s.state == Skater.State.POKE and stole == case[2], "a person's poke, stick %s and the carrier %s: steals %s (state %s, stole %s)"
+				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])
