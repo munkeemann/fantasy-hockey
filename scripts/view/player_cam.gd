@@ -51,7 +51,7 @@ const TRACK_PITCH_MIN := -0.45 # ... and only within these (moderate: no staring
 const TRACK_PITCH_MAX := 0.15
 const TRACK_NEAR := 2.0        # m: closer than this to the skater the puck cam lets go (puck at your feet) ...
 const TRACK_FULL := 5.0        # ... and from here out it tracks at full strength
-const TRACK_IDLE := 0.4        # s after the player stops turning the camera before puck cam takes over again
+const TRACK_IDLE := 0.2        # s after the player stops turning the camera before puck cam takes over again
 const TRACK_EASE := 0.4        # s to ease back in
 const LOOK_EPS := 0.0005       # rad: any turn bigger than this in a frame counts as the player turning
 
