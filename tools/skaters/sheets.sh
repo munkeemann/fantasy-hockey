@@ -10,7 +10,7 @@ shot() {      # name, scene_shot flags...
 	name=$1; shift
 	timeout 180 "$G" --headless --path . --script res://tools/skaters/scene_shot.gd -- "$TMP" --name="$name" "$@" | grep SHOT
 	"$B" -b --factory-startup --python tools/skaters/render_shot.py -- "$TMP/$name.glb" "$TMP/$name.json" \
-		"docs/skaters/$name.png" 2>&1 | grep -E "RENDERED|Error"
+		"docs/skaters/$name.jpg" 2>&1 | grep -E "RENDERED|Error"
 }
 LOOKS="$*"
 [ -z "$LOOKS" ] && LOOKS="realm_heavy realm_medium realm_light realm_goalie greenskins_heavy greenskins_medium greenskins_light greenskins_goalie"
@@ -22,5 +22,5 @@ if [ -z "$*" ]; then
 	shot stride_back --sheet=stride --look=realm_medium --view=back
 	shot stride_goblin_back --sheet=stride --look=greenskins_light --view=back
 	shot goalies --sheet=goalie
-	shot poses_realm_medium_leftside --sheet=poses --look=realm_medium --side=-1
+	shot poses_realm_medium_left_shot --sheet=poses --look=realm_medium --side=-1
 fi

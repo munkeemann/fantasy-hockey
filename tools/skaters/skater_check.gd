@@ -40,8 +40,37 @@ func _run() -> void:
 		s.set_state(st)
 		v.sync(s, DT)
 	_expect(v.fallback, "missing look falls back to the capsule")
+	_check_spin(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
+
+
+## A spin-o-rama takes the puck to the other side (the sim flips stick_side as it starts): the stick goes over halfway
+## round, and the spin keeps turning the same way through the swap.
+func _check_spin(root: Node3D) -> void:
+	var v := SkaterView.new()
+	root.add_child(v)
+	v.setup("realm_light", 0, Color(0.2, 0.55, 1.0))
+	var s := _skater("light", 0)
+	s.stick_side = 1
+	for i in 5:
+		v.sync(s, DT)
+	var before: float = v.get("_mirror")
+	s.deke_dir = -s.stick_side
+	s.stick_side = -s.stick_side
+	s.set_state(Skater.State.SPIN)
+	var clips := []
+	var mirrors := []
+	while s.state_t < Match.SPIN_TIME:
+		v.sync(s, DT)
+		clips.append(v.get("_slot_clip")[v.get("_slot")])
+		mirrors.append(v.get("_mirror"))
+		s.state_t += DT
+	_expect(mirrors[1] == before and mirrors[-1] == -before, "spin: the stick swaps sides halfway (%s)" % [mirrors])
+	var turn := []          # which way it turns on screen: the clip's way times the mirror
+	for i in clips.size():
+		turn.append((1 if clips[i] == "spin" else -1) * int(mirrors[i]))
+	_expect(turn.min() == turn.max(), "spin: keeps turning one way through the swap (%s)" % [turn])
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -148,4 +177,11 @@ func _check_look(root: Node3D, look: String) -> void:
 				worst[key] = [snappedf(d, 0.01), snappedf(heel.y, 0.01)]
 				_expect(d < 0.3 and absf(heel.y) < 0.08, "%s %s: blade heel %.2f m from Skater.blade(), %.2f m up" % [
 						look, key, d, heel.y])
+			if goalie and run[0] in ["goalie", "butterfly"]:     # the stick on the side the sim puts the puck
+				var bp := skel.get_bone_global_pose(stick)
+				var gt := skel.global_transform
+				var heel := gt * (bp * Vector3(0.0, stick_len / gt.basis.y.length(), 0.0))
+				var grip := gt * bp.origin
+				_expect((grip - s.pos).dot(s.right()) * side > 0.0, "%s %s side %+d: the stick hand on the puck's side" % [
+						look, run[0], int(side)])
 	print("LOOK %-18s clips %d  heel vs blade() %s" % [look, v._len.size(), worst])

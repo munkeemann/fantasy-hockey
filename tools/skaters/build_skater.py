@@ -379,6 +379,10 @@ def solve(pose):
                 W = Vector((W.x, W.y, P.ank_z + W.z))
                 pole = cs(f["pole"]).normalized()
                 Rend = qs @ euler_q(*f["rot"])
+                # the skate's runner never goes through the ice: a tipped skate lifts its ankle
+                low = min((Rend @ (bp - H0[c["end"]])).z for bp in BLADE_PTS.get(s, []) or [H0[c["end"]]])
+                if W.z + low < 0.0:
+                    W.z -= W.z + low
             else:
                 h = hands[s]
                 W = h["W"]
@@ -530,6 +534,7 @@ def descendants(n):
 
 
 # skates: a steel runner under each boot, on a dark holder
+BLADE_PTS = {}
 for s in "lr":
     ft, to = BONES["ft_" + s], BONES["to_" + s]
     vs = bone_verts(descendants(ft), 0.3)
@@ -540,6 +545,8 @@ for s in "lr":
     toe_y = min(v.y for v in low)
     ln = (heel_y - toe_y) * 1.02
     cy = (heel_y + toe_y) * 0.5
+    BLADE_PTS[s] = [Vector((cx, cy + ln * 0.5, 0.0)), Vector((cx, cy - ln * 0.5, 0.0)),
+                    Vector((cx, cy - ln * 0.55, BLADE_H * 0.4))]
     box(frame(Vector((cx, cy - 0.01 * S, BLADE_H * 0.30)), Vector((1, 0, 0)), Vector((0, 1, 0))),
         (0.011 * S, ln * 1.05, BLADE_H * 0.60), "fb_steel", ft)
     box(frame(Vector((cx, cy - ln * 0.53, BLADE_H * 0.55)), Vector((1, 0, 0)), Vector((0, 1, 0.9))),
@@ -563,7 +570,7 @@ for s in "lr":
     ext = [sorted(abs((v - ctr).dot(a)) for v in vs)[int(len(vs) * 0.9)] for a in (F, Pm, side3)]
     big = GOALIE and s == "l"
     clamp = lambda x, a, b: min(max(x, a * S), b * S)
-    mitt = (clamp(ext[0] * 2.2, 0.12, 0.17), clamp(ext[1] * 2.4, 0.08, 0.11), clamp(ext[2] * 2.2, 0.10, 0.13))
+    mitt = (clamp(ext[0] * 2.2, 0.12, 0.19), clamp(ext[1] * 2.4, 0.08, 0.12), clamp(ext[2] * 2.2, 0.10, 0.155))
     if big:
         mitt = (mitt[0] * 1.9, mitt[1] * 1.1, mitt[2] * 2.0)
     m = frame(ctr + F * (0.01 * S), Pm.cross(F), F)        # local y along the fingers

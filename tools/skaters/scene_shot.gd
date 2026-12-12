@@ -44,19 +44,19 @@ func _cell(what: String) -> Array:
 		"windup": return ["wind-up charge 1", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
 		"one_timer": return ["one-timer ready", Skater.State.SKATE, {"one_timer": true}]
 		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1}]
-		"check": return ["check", Skater.State.CHECK, {"state_t": 0.2}]
-		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.2}]
-		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.2}]
-		"spin": return ["spin 0.3 s", Skater.State.SPIN, {"deke_dir": 1.0, "state_t": 0.3}]
-		"poke": return ["poke", Skater.State.POKE, {"state_t": 0.18}]
+		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]
+		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.12}]
+		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.12}]
+		"spin": return ["spin 0.17 s", Skater.State.SPIN, {"deke_dir": 1.0, "state_t": 0.17}]
+		"poke": return ["poke", Skater.State.POKE, {"state_t": 0.09}]
 		"fall": return ["fall 0.2 s", Skater.State.DOWN, {"state_t": 0.2}]
 		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
-		"getup": return ["getup 0.4 s", Skater.State.GETUP, {"state_t": 0.4}]
+		"getup": return ["getup 0.22 s", Skater.State.GETUP, {"state_t": 0.22}]
 		"celebrate": return ["celebrate", Skater.State.CELEBRATE, {"state_t": 0.3}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]
 		"g_butterfly": return ["butterfly", Skater.State.BUTTERFLY, {"state_t": 0.4}]
-		"g_save_l": return ["save dir +1 high", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true, "state_t": 0.3}]
-		"g_save_r": return ["save dir -1", Skater.State.SAVE, {"save_dir": -1.0, "state_t": 0.3}]
+		"g_save_l": return ["save dir +1 high", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true, "state_t": 0.19}]
+		"g_save_r": return ["save dir -1", Skater.State.SAVE, {"save_dir": -1.0, "state_t": 0.19}]
 		"g_save_0": return ["save dir 0", Skater.State.SAVE, {"save_dir": 0.0, "state_t": 0.3}]
 	return [what, Skater.State.SKATE, {}]
 
@@ -99,7 +99,7 @@ func _run() -> void:
 			var view := _flag("view", "three")
 			var dirs := {"three": Vector3(0.5, 0.32, 0.8), "front": Vector3(0, 0.2, 1), "side": Vector3(1, 0.15, 0),
 					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2)}
-			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.4 if look.ends_with("goalie") else 3.0,
+			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.8 if look.ends_with("goalie") else 3.0,
 					"cols": 6, "res": [400, 420]}
 		"stride":
 			for i in 8:

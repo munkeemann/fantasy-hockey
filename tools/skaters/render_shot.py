@@ -1,7 +1,7 @@
 """Renders a sheet exported by tools/skaters/scene_shot.gd, in background Blender (no window): one picture per
 skater (the others hidden), from the same direction, pasted into a grid with each cell's label.
 
-blender -b --factory-startup --python tools/skaters/render_shot.py -- <shot.glb> <shot.json> <out.png>
+blender -b --factory-startup --python tools/skaters/render_shot.py -- <shot.glb> <shot.json> <out.jpg|png>
 
 Ice under everything (a 0.25 m grid on it), a sun and a fill light, an orthographic camera per cell (json: dir from
 the skater toward the camera in Godot axes, h = the height it looks at, ortho = metres across), the label in the
@@ -122,8 +122,9 @@ for i, c in enumerate(cells):
     tob.rotation_euler = cam.rotation_euler
     bpy.context.view_layer.update()
     R = cam.matrix_world.to_3x3()
-    aspect = ch / cw
-    tob.location = cam.location + R @ Vector((-info["ortho"] * 0.47, -info["ortho"] * aspect * 0.46, -5.0))
+    hw = info["ortho"] * 0.5 * min(1.0, cw / ch)         # the ortho size spans the longer side
+    hh = info["ortho"] * 0.5 * min(1.0, ch / cw)
+    tob.location = cam.location + R @ Vector((-hw * 0.96, -hh * 0.93, -5.0))
     scene.render.filepath = os.path.join(tmp, "%02d.png" % i)
     bpy.ops.render.render(write_still=True)
     paths.append(scene.render.filepath)
@@ -149,6 +150,13 @@ os.rmdir(tmp)
 im = bpy.data.images.new("sheet", cols * cw, rows * ch, alpha=True)
 im.pixels = sheet.ravel()
 im.filepath_raw = os.path.abspath(out)
-im.file_format = "PNG"
-im.save()
+if out.lower().endswith(".jpg"):           # the sheets kept in docs/: JPEG, a tenth the size
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 86
+    scene.view_settings.view_transform = "Standard"     # the cells already went through AgX
+    scene.view_settings.look = "None"
+    im.save_render(os.path.abspath(out), scene=scene)
+else:
+    im.file_format = "PNG"
+    im.save()
 print("RENDERED", out)

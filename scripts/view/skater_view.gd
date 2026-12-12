@@ -17,6 +17,9 @@ const LEAN_MAX := 0.30                 # radians the body tips into a full carve
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
+const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
+const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
+		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save"}
 const RING_R := {"heavy": 0.62, "medium": 0.58, "light": 0.52, "goalie": 0.9}
 
 var look := ""
@@ -39,6 +42,9 @@ var _slot_t := [0.0, 0.0]
 var _slot := 0                         # the slot playing now
 var _cross_clip := ""
 var _mirror := 1.0
+var _flipped := false                  # the stick changed sides this frame
+var _goalie := false                   # a goalie look: its goalie clips hold the stick in the right (blocker) hand,
+                                       # the catching glove on the left; every other clip holds it on the left
 var _lean := 0.0
 var _last_state := -1
 var _last_action := ""
@@ -51,6 +57,7 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	look = p_look
 	team = p_team
 	color = p_color
+	_goalie = look.ends_with("goalie")
 	for c in get_children():
 		c.queue_free()
 	_lean_node = Node3D.new()
@@ -87,7 +94,14 @@ func sync(s: Skater, dt: float) -> void:
 	if sim_x == 0.0:
 		sim_x = 1.0
 	var side := (s.blade() - s.pos).dot(model_x)
-	_mirror = -1.0 if side < -0.01 else 1.0
+	var held := 1.0          # the side the clip holds the stick: +1 the character's left
+	if _goalie and s.state in [Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.SAVE]:
+		held = -1.0
+	var m := -1.0 if side * held < -0.01 else 1.0
+	if s.state == Skater.State.SPIN and s.state_t < Match.SPIN_TIME * 0.5:
+		m = _mirror          # a spin-o-rama takes the puck to the other side: the stick goes over halfway round
+	_flipped = m != _mirror
+	_mirror = m
 	_mirror_node.scale = Vector3(_mirror, 1.0, 1.0)
 	var lean_x := s.lean * sim_x                                       # + carving toward the model's +x
 	var lean_to := lean_x if s.state == Skater.State.SKATE else 0.0
@@ -118,25 +132,25 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			at = s.state_t
 		Skater.State.SHOOT:
 			action = "shoot_release"
-			at = RELEASE_HIT + s.state_t
+			at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / Match.SHOOT_TIME
 		Skater.State.CHECK:
 			action = "check"
-			at = s.state_t
+			at = _fit(action, s.state_t, Match.CHECK_TIME)
 		Skater.State.DEKE:
 			action = "deke_l" if s.deke_dir * sim_x * _mirror > 0.0 else "deke"
-			at = s.state_t
+			at = _fit(action, s.state_t, Match.DEKE_TIME)
 		Skater.State.SPIN:
 			action = "spin" if s.deke_dir * sim_x * _mirror > 0.0 else "spin_r"
-			at = s.state_t
+			at = _fit(action, s.state_t, Match.SPIN_TIME)
 		Skater.State.POKE:
 			action = "poke"
-			at = s.state_t
+			at = _fit(action, s.state_t, Match.POKE_TIME)
 		Skater.State.DOWN:
 			action = "fall"
 			at = s.state_t
 		Skater.State.GETUP:
 			action = "getup"
-			at = s.state_t
+			at = _fit(action, s.state_t, Match.GETUP_TIME)
 		Skater.State.GOALIE:
 			action = "goalie_stance"
 			at = fmod(loop_t, _clip_len("goalie_stance"))
@@ -148,7 +162,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				action = "goalie_butterfly"
 			else:
 				action = "goalie_save" if s.save_dir * sim_x * _mirror > 0.0 else "goalie_save_r"
-			at = s.state_t
+			at = _fit(action, s.state_t, SAVE_TIME) if action != "goalie_butterfly" else s.state_t
 		Skater.State.CELEBRATE:
 			action = "celebrate"
 			at = fmod(s.state_t, _clip_len("celebrate"))
@@ -163,7 +177,10 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		action = ""
 	# the action: a new clip goes into the other slot and fades in
 	if action != "":
-		if action != _slot_clip[_slot]:
+		if _flipped and TWIN.get(_slot_clip[_slot], "") == action:
+			_slot_clip[_slot] = action          # the same move seen in the mirror: swapped in place, no fade
+			_set_slot_anim(_slot, action)
+		elif action != _slot_clip[_slot]:
 			_slot = 1 - _slot
 			_slot_clip[_slot] = action
 			_set_slot_anim(_slot, action)
@@ -189,7 +206,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	var p := "parameters/"
 	_tree.set(p + "idle_t/seek_request", _t.idle)
 	_tree.set(p + "glide_t/seek_request", _t.glide)
-	_tree.set(p + "stride_t/seek_request", fposmod(s.stride, 1.0) * _clip_len("skate_stride"))
+	# the clip's left push starts at 0; seen in the mirror that's the right foot, so it runs half a cycle on
+	var phase := s.stride + (0.5 if _mirror < 0.0 else 0.0)
+	_tree.set(p + "stride_t/seek_request", fposmod(phase, 1.0) * _clip_len("skate_stride"))
 	_tree.set(p + "cross_t/seek_request", _t.cross)
 	_tree.set(p + "act0_t/seek_request", _slot_t[0])
 	_tree.set(p + "act1_t/seek_request", _slot_t[1])
@@ -204,6 +223,11 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 func _set_slot_anim(slot: int, clip: String) -> void:
 	var bt := _tree.tree_root as AnimationNodeBlendTree
 	(bt.get_node(StringName("act%d" % slot)) as AnimationNodeAnimation).animation = StringName(clip)
+
+
+## A clip played over the sim's length for that state.
+func _fit(clip: String, t: float, sim_len: float) -> float:
+	return t * _clip_len(clip) / maxf(sim_len, 0.05)
 
 
 func _clip_len(clip: String) -> float:

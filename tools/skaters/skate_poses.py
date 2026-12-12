@@ -81,8 +81,8 @@ def merge(*ds):
 # ---------------------------------------------------------------- skating
 def skate_base(P, crouch=0.2):
     hz = -crouch * P.L
-    return merge({"hips": (0, -0.05 * P.L, hz), "hips_rot": (16, 0, 0), "spine": (12, 0, 0), "chest": (9, 0, 0),
-                  "head": (-26, 0, 0)}, carry(P, hz))
+    return merge({"hips": (0, -0.05 * P.L, hz), "hips_rot": (20, 0, 0), "spine": (14, 0, 0), "chest": (10, 0, 0),
+                  "head": (-32, 0, 0)}, carry(P, hz))
 
 
 def idle(t, P):
@@ -127,9 +127,9 @@ def stride(t, P):
     hz = -0.22 * P.L - 0.02 * P.L * (0.5 - 0.5 * math.cos(2 * w))
     lx, ly, lz, lyaw, lp, lr = push_foot(t % 1.0, P)
     rx, ry, rz, ryaw, rp, rr = push_foot((t + 0.5) % 1.0, P)
-    return merge({"hips": (0.09 * P.L * math.cos(w), -0.06 * P.L, hz), "hips_rot": (17, -4 * math.cos(w), 7 * math.sin(w)),
-                  "spine": (12, 2 * math.cos(w), -4 * math.sin(w)), "chest": (9, 2 * math.cos(w), -6 * math.sin(w)),
-                  "head": (-27, 0, 3 * math.sin(w))},
+    return merge({"hips": (0.09 * P.L * math.cos(w), -0.06 * P.L, hz), "hips_rot": (22, -4 * math.cos(w), 7 * math.sin(w)),
+                  "spine": (14, 2 * math.cos(w), -4 * math.sin(w)), "chest": (10, 2 * math.cos(w), -6 * math.sin(w)),
+                  "head": (-34, 0, 3 * math.sin(w))},
                  feet(P, lx, -rx, yl=ly, yr=ry, zl=lz, zr=rz, rl=(lp, -lr, lyaw), rr=(rp, rr, -ryaw)),
                  carry(P, hz, dx=0.05 * math.cos(w), dz=0.03 * math.sin(2 * w)))
 
@@ -441,7 +441,7 @@ def goalie_save(t, P, side=1):
                        "foot_l": {"pos": (P.W + 0.10 * P.L, -0.10 * P.L, 0.0), "rot": (0, -18, 25), "pole": (0.2, 1, -0.2)}},
                       {"hand_l": {"pos": (0.15 * P.s, 0.45 * P.s, P.hip_z - 0.42 * P.L + 0.65 * P.s), "f": (0.3, 0.4, 0.9),
                                   "p": (0, 1, 0), "pole": (0.8, -0.3, -0.6)},
-                       "stick": {"T": (-0.70 * P.s, 0.35 * P.s, 0.32 * P.s), "B": (-1.05 * P.s, 0.95 * P.s, 0.0),
+                       "stick": {"T": (-0.50 * P.s, 0.30 * P.s, 0.55 * P.s), "B": (-0.90 * P.s, 0.95 * P.s, 0.0),
                                  "anchor": "blade"}, "grip": "top"})
     return blend(goalie_stance(0, P), reach, a)
 

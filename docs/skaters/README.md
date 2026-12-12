@@ -1,0 +1,61 @@
+# Skaters
+
+The eight looks are Spoken Realms characters (`spoken-realms/assets/meshy/<name>_anims.glb`) on skates, with a stick,
+padded gloves and shoulder pads in the team colour, and a ring on the ice under each (`scripts/view/skater_view.gd`).
+
+| look | character | height on the ice |
+|---|---|---|
+| realm_heavy | hero_barbarian | 2.00 m |
+| realm_medium | hero_fighter | 1.88 m |
+| realm_light | hero_rogue | 1.78 m |
+| realm_goalie | **mon_dark_knight** (not npc_guard: the guard is a slight man in a tabard and cannot fill a net; the dark knight is the realm's only big, fully armoured body) | 2.30 m |
+| greenskins_heavy | mon_orc_warlord | 2.20 m |
+| greenskins_medium | mon_orc | 2.02 m |
+| greenskins_light | mon_goblin | 1.30 m |
+| greenskins_goalie | mon_troll | 2.55 m |
+
+Goalies wear leg pads, a catching glove (left) and a blocker (right) and carry a goalie stick.
+
+## How they are made
+
+`python tools/skaters/build_all.py [looks] [--kaykit]` (background Blender, below-normal priority), then
+Godot `--headless --import`.
+
+- `tools/skaters/skate_poses.py`: every clip written as poses: where the skates go on the ice, the stick (its
+  blade's heel on the ice at the puck, `Skater.blade()`, or held by the top hand), the hands on the stick, the
+  body's lean. A stride cycle is a left push (stride 0) then a right push (0.5): the pushing skate carries the weight
+  and goes out to the side and back on its inside edge, toe turned out, flicks off, and recovers low under the body.
+- `tools/skaters/build_skater.py`: the clips are solved on each skeleton (an adaptation of Spoken Realms'
+  `retarget.py` + `make_emotes.py`): body bones turn by the pose's angles from their own rest, arms and legs bend by
+  a two-bone solver to reach the skate and grip points measured on that body, and a skate runner is never let
+  through the ice. So a goblin's and a troll's skates stay on the ice and both hands stay on the stick. Run on
+  KayKit's Rig_Medium (`--kaykit`) it writes `tools/skaters/Rig_Medium_Skate.glb`: the same clips on the mannequin
+  they were authored on. Skaters' clips hold the stick on the character's left, goalies' in the right (blocker)
+  hand with the catching glove on the left (a goalie look also has the skating clips, holding the stick on the left
+  like everyone's, though the sim keeps goalies in their own states); the view mirrors the model when
+  `Skater.stick_side` puts the puck on the other side, so the blade always lies where the sim draws the puck. The stride runs half a cycle on in the mirror,
+  so stride 0 is always the left skate's push; a spin-o-rama swaps the stick over halfway round.
+- Clip lengths: the view plays each action clip over the sim's time for that state (`Match.CHECK_TIME`, `DEKE_TIME`,
+  `SPIN_TIME`, `POKE_TIME`, `GETUP_TIME`, `SHOOT_TIME` after the blade meets the puck, 0.45 s for a save); the fall
+  plays in real time and stays down for as long as the skater does.
+- The props (`Gear` mesh, skinned): steel runners on dark holders under each boot, a wooden stick with a leather
+  grip and team-coloured tape on the blade and knob, gloves and shoulder pads in the team colour (material
+  `fb_team`, which the view tints).
+
+Clips: idle, skate_stride, skate_glide, crossover, crossover_r, hockey_stop, shoot_windup, shoot_release,
+one_timer_ready, check, deke, deke_l, spin, spin_r, poke, fall, getup, celebrate; goalies also goalie_stance,
+goalie_butterfly, goalie_save (glove side, high), goalie_save_r (blocker side, pad stacked).
+
+## Checking them (headless)
+
+- `Godot_console --headless --path . --script res://tools/skaters/skater_check.gd -- --check`: every look loads,
+  every clip exists, sync() runs through every state on both stick sides, the stick's blade lies on the ice at
+  `Skater.blade()` while skating, a goalie's stick hand is on the puck's side, and a spin swaps the stick halfway
+  round without changing the way it turns.
+- `sh tools/skaters/sheets.sh [looks]`: the sheets in this folder, through the game's own view
+  (`scene_shot.gd` exports the posed views to GLB, `render_shot.py` renders them in background Blender):
+  `poses_<look>.jpg` (every state; the black dot is the puck at `Skater.blade()`), `stride_side.jpg` /
+  `stride_back.jpg` / `stride_goblin_back.jpg` (eight moments of one stride cycle), `goalies.jpg`,
+  `poses_realm_medium_left_shot.jpg` (stick_side -1, the unmirrored model).
+- `blender -b --python tools/skaters/quick_sheet.py -- <look.glb> <out.png> --clips a,b --view side`: a quick look
+  at clips straight from a GLB while editing poses.
