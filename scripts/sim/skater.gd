@@ -91,6 +91,7 @@ const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
 const SPRINT_DRAIN := 0.3      # stamina a second (/ the class's stamina)
 const STAMINA_BACK := 0.16     # a second
 const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much is back
+const SPIN_EASE := 0.1         # the spin-o-rama's turn: 1 - this x the mean rate at its start and end, 1 + at its middle
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
 
 
@@ -262,9 +263,24 @@ func right() -> Vector3:
 	return Vector3(-cos(facing), 0.0, sin(facing))
 
 
-## Where the puck sits on this skater's stick blade (in front, a little to the shooting side).
+## Where the puck sits on this skater's stick blade (in front, a little to the shooting side). In a spin-o-rama the
+## blade goes round with the body (spin_turn), so the puck sweeps round on it and ends where it started.
 func blade() -> Vector3:
-	return pos + forward() * 0.85 + right() * 0.35 * stick_side + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	var off := forward() * 0.85 + right() * 0.35 * stick_side
+	if state == State.SPIN:
+		off = off.rotated(Vector3.UP, spin_turn())
+	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+
+
+## SPIN: how far the body has turned so far, radians (+ to its left): one full turn toward deke_dir (away from the stick
+## side, the puck trailing on the blade) over Match.SPIN_TIME at a nearly even rate (SPIN_EASE), so the puck on the
+## blade moves at most about 0.27 m a tick. 0 outside SPIN. facing itself doesn't change in a spin; the view shows the
+## turn through the spin clip (SkaterView._spin_at).
+func spin_turn() -> float:
+	if state != State.SPIN:
+		return 0.0
+	var u := clampf(state_t / Match.SPIN_TIME, 0.0, 1.0)
+	return -deke_dir * TAU * (u - SPIN_EASE / TAU * sin(TAU * u))
 
 
 func is_goalie() -> bool:

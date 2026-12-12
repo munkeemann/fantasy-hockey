@@ -247,8 +247,7 @@ func _spin(s: Skater, it: Intent) -> void:
 	var want := _move_dir(s, it)
 	var ang := clampf(heading.signed_angle_to(want, Vector3.UP), -SPIN_SWING, SPIN_SWING)
 	s.vel = heading.rotated(Vector3.UP, ang) * maxf(v * 1.1, 4.0)
-	s.deke_dir = -s.stick_side
-	s.stick_side = -s.stick_side
+	s.deke_dir = -s.stick_side       # turns away from its stick side, the puck trailing on the blade (Skater.spin_turn)
 	s.set_state(Skater.State.SPIN)
 	s.special_cd = SPIN_COOLDOWN
 
