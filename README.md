@@ -6,3 +6,20 @@ rink, bot goalies, Slampipe's shooting (LT power, right stick aim). Godot 4.7.1.
 - New here? Read `CLAUDE.md` first: how this game is made with Claude, how to run and check it, where things are.
 - Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Sim (pure GDScript, headless): `scripts/sim/`. Views: `scripts/view/`. Tools and checks: `tools/`, `tests/`.
+
+## Playing online
+
+One PC hosts and runs the match; the others join it. Every PC can still have several people on it (split screen).
+
+- **Host:** front menu, HOST. The join screen shows your addresses (Tailscale first, then the home network) and the
+  port: read one out to whoever joins. Take cards as usual; people on other PCs take theirs from their own PCs. Press
+  START when everyone is ready; bots fill the empty cards.
+- **Join:** front menu, JOIN. Type the host's address (keyboard, or the on-screen keypad with a gamepad), check the
+  port, CONNECT. Recent hosts are one press away. You then see the host's join screen: take a card with Space / A.
+  Only the host starts.
+- **Over the internet:** both install Tailscale (free) and use the host's 100.x.x.x address. Without Tailscale the
+  host forwards UDP port 7777 on their router. At home, use the home-network address (192.168.x.x).
+- Both PCs need the same build; a different one is turned away with a message saying which each has.
+- If your PC goes quiet or leaves, a bot plays your skater. If the host leaves, everyone goes back to the menu.
+  Settings, Online port changes the port (the same on both PCs).
+- The first time you host, Windows may ask whether the game may use the network: allow private networks.

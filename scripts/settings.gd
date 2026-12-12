@@ -24,10 +24,11 @@ const SPEC := {
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
+	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
 }
 const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
-		["sfx_vol", "Effects volume"]]
+		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 
 static var values := {}
 static var saves := 0                    # how many times the file was written (for tools)
@@ -150,6 +151,8 @@ static func text_of(key: String) -> String:
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
 		"sound_set":
 			return "Set %d" % v
+		"net_port":
+			return str(int(v))
 	return "On" if v else "Off"
 
 
@@ -161,6 +164,8 @@ static func stepped(key: String, dir: int) -> Variant:
 		return not v
 	if v is String:
 		return DISPLAYS[posmod(DISPLAYS.find(v) + dir, DISPLAYS.size())]
+	if key == "net_port":
+		return clampi(int(v) + dir, int(s.lo), int(s.hi))   # a number, not a choice: it stops at its ends
 	if v is int:
 		return int(s.lo) + posmod(int(v) - int(s.lo) + dir, int(s.hi) - int(s.lo) + 1)
 	return clampf(float(v) + dir * float(s.step), float(s.lo), float(s.hi))
