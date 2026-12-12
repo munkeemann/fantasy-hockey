@@ -9,15 +9,17 @@ extends RefCounted
 ## reverse-VH), hugs the post on the puck's side, keeps facing up-ice (turned at most POST_TURN toward the puck) and
 ## slides along the goal line to track the puck side to side, ready for a wraparound or a pass out front.
 
-const SPEED := 5.2             # m/s across the crease
+const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
-const BODY_W := 0.47           # half widths: standing ...
-const FLY_W := 0.66            # ... in the butterfly
-const BODY_H := 1.5
-const FLY_H := 0.95
+# The box is the goalies as drawn (issue #11): the dark knight's and the troll's silhouettes, straight on, averaged
+# (each box covers as much as they do below its top). One box for both; the troll fills more of it, the knight less.
+const BODY_W := 0.53           # half widths: standing ...
+const FLY_W := 0.70            # ... in the butterfly
+const BODY_H := 1.7            # standing: over the crossbar (their shoulders)
+const FLY_H := 1.2             # the butterfly: where the shoulders and the glove stop
 const REACT := 0.17            # s before it starts reaching for a shot
-const REACH_RATE := 2.6        # m/s of reach after that
-const REACH_MAX := 0.38
+const REACH_RATE := 2.78       # m/s of reach after that (these two grew with the net's width too: 2.6, 0.38)
+const REACH_MAX := 0.41
 const HOLD := 0.8              # s it holds a covered puck before passing it out
 const OUTLET_SPEED := 17.0
 const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net

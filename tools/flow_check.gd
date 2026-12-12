@@ -63,16 +63,18 @@ func _camera_checks(m: Match) -> void:
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam on", pc.puck_cam and game.hud.match_state().toast.contains("PUCK CAM"), game.hud.match_state().toast)
 	var off: Array[float] = []
-	for i in 60 * 8:
+	var k := 0
+	while k < 60 * 8 or (off.size() < 120 and k < 60 * 20):    # 8 s of play, longer if a goal cut it short
 		game.step_tick(DT)
-		if i % 2 == 0:
+		if k % 2 == 0:
 			game.step_frame(DT * 2.0)
 			var tv: Variant = game.cam_target(0)
-			if i > 60 and tv != null and m.phase == Match.Phase.PLAY:
+			if k > 60 and tv != null and m.phase == Match.Phase.PLAY:
 				var tp: Vector3 = tv
 				var flat := Vector2(tp.x - pc.pivot.x, tp.z - pc.pivot.z).length()
 				if flat > PlayerCam.TRACK_FULL + 1.0:
 					off.append(rad_to_deg(pc.forward().angle_to(tp - pc.global_position)))
+		k += 1
 	off.sort()
 	var med := off[off.size() / 2] if off.size() > 0 else 99.0
 	var p90 := off[int(off.size() * 0.9)] if off.size() > 0 else 99.0

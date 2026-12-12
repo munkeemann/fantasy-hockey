@@ -53,7 +53,7 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var in_front := depth > 1.0
 	# Not from a sharp angle: wide of the post at most about twice the depth (some 28 degrees off the goal line).
 	var wide := maxf(absf(s.pos.x) - Rink.NET_W * 0.5, 0.0)
-	var angle_ok := absf(s.pos.x) < 3.0 + dist * 0.55 and wide < depth * 1.9 + 0.5
+	var angle_ok := absf(s.pos.x) < Rink.NET_W * 0.5 + 1.9 + dist * 0.55 and wide < depth * 1.9 + 0.5
 	# From range only when someone's closing in; with time, carry it in closer first.
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
@@ -117,11 +117,11 @@ static func _shot_spot(m: Match, s: Skater) -> Vector3:
 			best_gap = gap
 			best = corner
 	var high: bool = (s.id + int(m.score[0]) + int(m.score[1]) + int(m.clock)) % 3 == 0 or gk.state == Skater.State.BUTTERFLY
-	best.y = 0.95 if high else 0.18
+	best.y = Rink.NET_H - 0.35 if high else 0.18          # high: as far under the bar as ever (over a butterfly)
 	# Bots aren't perfect: a little off the spot they picked (more from further out).
 	var miss := 0.04 + 0.011 * s.pos.distance_to(g)
 	best.x += m.rng.randf_range(-miss, miss)
-	best.y = clampf(best.y + m.rng.randf_range(-miss, miss) * 0.6, 0.05, 1.25)
+	best.y = clampf(best.y + m.rng.randf_range(-miss, miss) * 0.6, 0.05, Rink.NET_H - 0.05)
 	return best
 
 
@@ -193,7 +193,7 @@ static func _support(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var deep := (g.z - c.pos.z) * sg < 18.0
 	var spots: Array
 	if deep:
-		spots = [Vector3(side * 5.5, 0.0, g.z - sg * 7.5), Vector3(side * 2.2, 0.0, g.z - sg * 3.2)]
+		spots = [Vector3(side * 5.5, 0.0, g.z - sg * 7.5), Vector3(side * (Rink.NET_W * 0.5 + 1.1), 0.0, g.z - sg * 3.2)]
 	else:
 		var zf := clampf(c.pos.z + sg * 10.0, -g.z + 4.0, g.z - 6.0) if sg > 0.0 else clampf(c.pos.z + sg * 10.0, g.z + 6.0, -g.z - 4.0)
 		spots = [Vector3(side * 7.0, 0.0, zf), Vector3(-side * 6.0, 0.0, c.pos.z + sg * 4.0)]
