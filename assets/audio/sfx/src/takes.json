@@ -1,0 +1,896 @@
+{
+ "boards": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck slamming into thick wooden rink boards: one loud hollow wooden thud-bang with a short rattle of the boards. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck slamming into thick wooden rink boards: one loud hollow wooden thud-bang with a short rattle of the boards. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck slamming into thick wooden rink boards: one loud hollow wooden thud-bang with a short rattle of the boards. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck slamming into thick wooden rink boards: one loud hollow wooden thud-bang with a short rattle of the boards. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "check": {
+  "1": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal body check between two armoured warriors on ice: one heavy crunching impact of steel plate armour, chain mail and leather slamming together. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal body check between two armoured warriors on ice: one heavy crunching impact of steel plate armour, chain mail and leather slamming together. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal body check between two armoured warriors on ice: one heavy crunching impact of steel plate armour, chain mail and leather slamming together. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal body check between two armoured warriors on ice: one heavy crunching impact of steel plate armour, chain mail and leather slamming together. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "5": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal shoulder body check on ice between two armoured warriors: one heavy deep thudding body slam with a short crunch of leather and steel armour, a punchy low impact. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "6": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal shoulder body check on ice between two armoured warriors: one heavy deep thudding body slam with a short crunch of leather and steel armour, a punchy low impact. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "7": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A brutal shoulder body check on ice between two armoured warriors: one heavy deep thudding body slam with a short crunch of leather and steel armour, a punchy low impact. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "cheer": {
+  "1": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "A big crowd in a stone castle arena erupting in a roaring cheer after a goal: cheering, whistling, stomping and clapping, a rowdy medieval tournament crowd. No music, no announcer, no clear words."
+  },
+  "2": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "A big crowd in a stone castle arena erupting in a roaring cheer after a goal: cheering, whistling, stomping and clapping, a rowdy medieval tournament crowd. No music, no announcer, no clear words."
+  },
+  "3": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "A big crowd in a stone castle arena erupting in a roaring cheer after a goal: cheering, whistling, stomping and clapping, a rowdy medieval tournament crowd. No music, no announcer, no clear words."
+  },
+  "4": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "A big crowd in a stone castle arena erupting in a roaring cheer after a goal: cheering, whistling, stomping and clapping, a rowdy medieval tournament crowd. No music, no announcer, no clear words."
+  }
+ },
+ "crowd": {
+  "1": {
+   "cost": "82",
+   "format": "pcm_44100",
+   "inf": 0.5,
+   "rate": 44100,
+   "seconds": 15.0,
+   "text": "A large crowd murmuring in a stone castle arena during a match: a steady constant hubbub of many people talking and reacting, occasional distant shouts and claps, even volume throughout. No music, no announcer, no clear words."
+  },
+  "2": {
+   "cost": "82",
+   "format": "pcm_44100",
+   "inf": 0.5,
+   "rate": 44100,
+   "seconds": 15.0,
+   "text": "A large crowd murmuring in a stone castle arena during a match: a steady constant hubbub of many people talking and reacting, occasional distant shouts and claps, even volume throughout. No music, no announcer, no clear words."
+  },
+  "3": {
+   "cost": "82",
+   "format": "pcm_44100",
+   "inf": 0.5,
+   "rate": 44100,
+   "seconds": 15.0,
+   "text": "A large crowd murmuring in a stone castle arena during a match: a steady constant hubbub of many people talking and reacting, occasional distant shouts and claps, even volume throughout. No music, no announcer, no clear words."
+  },
+  "4": {
+   "cost": "82",
+   "format": "pcm_44100",
+   "inf": 0.5,
+   "rate": 44100,
+   "seconds": 15.0,
+   "text": "A large crowd murmuring in a stone castle arena during a match: a steady constant hubbub of many people talking and reacting, occasional distant shouts and claps, even volume throughout. No music, no announcer, no clear words."
+  }
+ },
+ "deke": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A fast spin move on ice skates: a quick swirling double whoosh of a body and a cloak spinning past with a short skate blade scrape, no impact. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A fast spin move on ice skates: a quick swirling double whoosh of a body and a cloak spinning past with a short skate blade scrape, no impact. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A fast spin move on ice skates: a quick swirling double whoosh of a body and a cloak spinning past with a short skate blade scrape, no impact. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A fast spin move on ice skates: a quick swirling double whoosh of a body and a cloak spinning past with a short skate blade scrape, no impact. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  }
+ },
+ "end_horn": {
+  "1": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "Two long blasts of a deep medieval war horn signalling the end of a battle, a fantasy final horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  },
+  "2": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "Two long blasts of a deep medieval war horn signalling the end of a battle, a fantasy final horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  },
+  "3": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "Two long blasts of a deep medieval war horn signalling the end of a battle, a fantasy final horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  },
+  "4": {
+   "cost": "22",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 4.0,
+   "text": "Two long blasts of a deep medieval war horn signalling the end of a battle, a fantasy final horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  }
+ },
+ "faceoff": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A rubber hockey puck dropped onto ice: one hard flat clack on the ice, then two wooden hockey sticks clacking together once. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A rubber hockey puck dropped onto ice: one hard flat clack on the ice, then two wooden hockey sticks clacking together once. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A rubber hockey puck dropped onto ice: one hard flat clack on the ice, then two wooden hockey sticks clacking together once. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.6,
+   "text": "A rubber hockey puck dropped onto ice: one hard flat clack on the ice, then two wooden hockey sticks clacking together once. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "glass": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack with a brief glassy rattle of the pane in its frame. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack with a brief glassy rattle of the pane in its frame. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack with a brief glassy rattle of the pane in its frame. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack with a brief glassy rattle of the pane in its frame. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "5": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack with a brief glassy rattle of the pane in its frame. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "6": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard rubber hockey puck smacking a thick glass pane above the rink boards: one sharp bright smack with a brief glassy rattle of the pane in its frame. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "goal_horn": {
+  "1": {
+   "cost": "16",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 3.0,
+   "text": "A huge medieval war horn sounding once for a goal: one long deep powerful brass battle-horn blast, bold and triumphant, an ancient fantasy horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  },
+  "2": {
+   "cost": "16",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 3.0,
+   "text": "A huge medieval war horn sounding once for a goal: one long deep powerful brass battle-horn blast, bold and triumphant, an ancient fantasy horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  },
+  "3": {
+   "cost": "16",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 3.0,
+   "text": "A huge medieval war horn sounding once for a goal: one long deep powerful brass battle-horn blast, bold and triumphant, an ancient fantasy horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  },
+  "4": {
+   "cost": "16",
+   "format": "pcm_44100",
+   "inf": 0.6,
+   "rate": 44100,
+   "seconds": 3.0,
+   "text": "A huge medieval war horn sounding once for a goal: one long deep powerful brass battle-horn blast, bold and triumphant, an ancient fantasy horn, not a modern buzzer or siren. Fantasy video game sound effect, no music, no speech, no words."
+  }
+ },
+ "knockdown": {
+  "1": {
+   "cost": "7",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 1.2,
+   "text": "A heavy armoured warrior falling hard onto ice: a thud of a body hitting the ice, a clatter of armour and a wooden stick, then a short scraping slide across the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "7",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 1.2,
+   "text": "A heavy armoured warrior falling hard onto ice: a thud of a body hitting the ice, a clatter of armour and a wooden stick, then a short scraping slide across the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "7",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 1.2,
+   "text": "A heavy armoured warrior falling hard onto ice: a thud of a body hitting the ice, a clatter of armour and a wooden stick, then a short scraping slide across the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "7",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 1.2,
+   "text": "A heavy armoured warrior falling hard onto ice: a thud of a body hitting the ice, a clatter of armour and a wooden stick, then a short scraping slide across the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "net": {
+  "1": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A hockey puck flying into the back of a goal net: a quick rope-mesh net swish and a soft muffled thump into the netting. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A hockey puck flying into the back of a goal net: a quick rope-mesh net swish and a soft muffled thump into the netting. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A hockey puck flying into the back of a goal net: a quick rope-mesh net swish and a soft muffled thump into the netting. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "4",
+   "format": "pcm_44100",
+   "inf": 0.65,
+   "rate": 44100,
+   "seconds": 0.7,
+   "text": "A hockey puck flying into the back of a goal net: a quick rope-mesh net swish and a soft muffled thump into the netting. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  }
+ },
+ "ooh": {
+  "1": {
+   "cost": "9",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 1.6,
+   "text": "A big crowd in a stone castle arena gasping together at a near miss: one loud collective 'ooh' of surprise that falls away. No music, no announcer, no clear words."
+  },
+  "2": {
+   "cost": "9",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 1.6,
+   "text": "A big crowd in a stone castle arena gasping together at a near miss: one loud collective 'ooh' of surprise that falls away. No music, no announcer, no clear words."
+  },
+  "3": {
+   "cost": "9",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 1.6,
+   "text": "A big crowd in a stone castle arena gasping together at a near miss: one loud collective 'ooh' of surprise that falls away. No music, no announcer, no clear words."
+  },
+  "4": {
+   "cost": "9",
+   "format": "pcm_44100",
+   "inf": 0.55,
+   "rate": 44100,
+   "seconds": 1.6,
+   "text": "A big crowd in a stone castle arena gasping together at a near miss: one loud collective 'ooh' of surprise that falls away. No music, no announcer, no clear words."
+  }
+ },
+ "pass": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp ice hockey pass: a wooden stick blade tapping a rubber puck once, one short clean wooden tock. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp ice hockey pass: a wooden stick blade tapping a rubber puck once, one short clean wooden tock. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp ice hockey pass: a wooden stick blade tapping a rubber puck once, one short clean wooden tock. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp ice hockey pass: a wooden stick blade tapping a rubber puck once, one short clean wooden tock. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "5": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp ice hockey pass: a wooden stick blade tapping a rubber puck once, one short clean wooden tock. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "6": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp ice hockey pass: a wooden stick blade tapping a rubber puck once, one short clean wooden tock. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "post": {
+  "1": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "A hockey puck hitting an iron goal post: one loud bright metallic ping-clang that rings briefly. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "A hockey puck hitting an iron goal post: one loud bright metallic ping-clang that rings briefly. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "A hockey puck hitting an iron goal post: one loud bright metallic ping-clang that rings briefly. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "A hockey puck hitting an iron goal post: one loud bright metallic ping-clang that rings briefly. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "receive": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck landing on a wooden hockey stick blade: one small soft dull wooden thock, cushioned, very short. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck landing on a wooden hockey stick blade: one small soft dull wooden thock, cushioned, very short. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck landing on a wooden hockey stick blade: one small soft dull wooden thock, cushioned, very short. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A rubber hockey puck landing on a wooden hockey stick blade: one small soft dull wooden thock, cushioned, very short. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "save": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hockey goalie stopping a hard shot with a thick leather leg pad: one heavy deep padded leather thud-whump. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hockey goalie stopping a hard shot with a thick leather leg pad: one heavy deep padded leather thud-whump. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hockey goalie stopping a hard shot with a thick leather leg pad: one heavy deep padded leather thud-whump. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hockey goalie stopping a hard shot with a thick leather leg pad: one heavy deep padded leather thud-whump. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "shot": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "5": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "6": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A hard ice hockey slapshot: a wooden hockey stick slapping a rubber puck with one loud sharp crack, a whip of the stick blade on the ice. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "steal": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A quick hockey poke check: a wooden stick jabbing in and clacking against another stick, a sharp double wooden clack. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A quick hockey poke check: a wooden stick jabbing in and clacking against another stick, a sharp double wooden clack. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A quick hockey poke check: a wooden stick jabbing in and clacking against another stick, a sharp double wooden clack. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A quick hockey poke check: a wooden stick jabbing in and clacking against another stick, a sharp double wooden clack. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
+  }
+ },
+ "stop": {
+  "1": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "An ice hockey player's hard hockey stop: both steel skate blades turned sideways and scraping across the ice in a loud crunchy hiss, spraying snow, quickly fading. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "An ice hockey player's hard hockey stop: both steel skate blades turned sideways and scraping across the ice in a loud crunchy hiss, spraying snow, quickly fading. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "An ice hockey player's hard hockey stop: both steel skate blades turned sideways and scraping across the ice in a loud crunchy hiss, spraying snow, quickly fading. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "5",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "An ice hockey player's hard hockey stop: both steel skate blades turned sideways and scraping across the ice in a loud crunchy hiss, spraying snow, quickly fading. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  }
+ },
+ "stride": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "One ice skate stride: a steel skate blade digging into hard ice and carving a short crisp scrape, gritty ice texture, a quick swoosh, no footstep thud. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "One ice skate stride: a steel skate blade digging into hard ice and carving a short crisp scrape, gritty ice texture, a quick swoosh, no footstep thud. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "One ice skate stride: a steel skate blade digging into hard ice and carving a short crisp scrape, gritty ice texture, a quick swoosh, no footstep thud. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "One ice skate stride: a steel skate blade digging into hard ice and carving a short crisp scrape, gritty ice texture, a quick swoosh, no footstep thud. Close-miked, tight and quick, completely dry: no reverb, no echo. Video game sound effect, no music, no voices."
+  }
+ },
+ "ui_back": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A soft short low wooden knock, like closing the lid of a small wooden box. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A soft short low wooden knock, like closing the lid of a small wooden box. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A soft short low wooden knock, like closing the lid of a small wooden box. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A soft short low wooden knock, like closing the lid of a small wooden box. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "5": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A soft short low wooden knock, like closing the lid of a small wooden box. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "6": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A soft short low wooden knock, like closing the lid of a small wooden box. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  }
+ },
+ "ui_move": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "5": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "6": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "7": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A tiny crisp wooden click, like a small wooden game piece tapped on an oak table, very short. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  }
+ },
+ "ui_select": {
+  "1": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "2": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "3": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  },
+  "4": {
+   "cost": "3",
+   "format": "pcm_44100",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
+  }
+ }
+}

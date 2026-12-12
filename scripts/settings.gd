@@ -11,16 +11,23 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const DISPLAYS := ["windowed", "borderless"]
 const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
+## The four soundtrack options, "music" 1-4 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
+const MUSIC_NAMES := ["Folk rock", "War drums", "Celtic punk", "Castle rock"]
 
-## key -> {section, def, and for numbers: lo, hi, step}
+## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
+	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 4},       # which soundtrack option (MUSIC_NAMES)
+	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
+	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
+	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
 }
 const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["master_vol", "Master volume"]]
+		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
+		["sfx_vol", "Effects volume"]]
 
 static var values := {}
 static var saves := 0                    # how many times the file was written (for tools)
@@ -60,6 +67,8 @@ static func _fit(key: String, v: Variant) -> Variant:
 	var def: Variant = s.def
 	if def is bool:
 		return bool(v) if (v is bool or v is int) else def
+	if def is int:
+		return clampi(int(v), int(s.lo), int(s.hi)) if (v is int or v is float) else def
 	if def is String:
 		return v if (v is String and v in DISPLAYS) else def
 	if not (v is float or v is int):
@@ -135,8 +144,12 @@ static func text_of(key: String) -> String:
 			return DISPLAY_NAMES.get(v, str(v))
 		"cam_sens":
 			return "%.1f x" % v
-		"master_vol":
+		"master_vol", "music_vol", "sfx_vol":
 			return "Off" if v <= 0.001 else "%d%%" % roundi(v * 100.0)
+		"music":
+			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
+		"sound_set":
+			return "Set %d" % v
 	return "On" if v else "Off"
 
 
@@ -148,12 +161,14 @@ static func stepped(key: String, dir: int) -> Variant:
 		return not v
 	if v is String:
 		return DISPLAYS[posmod(DISPLAYS.find(v) + dir, DISPLAYS.size())]
+	if v is int:
+		return int(s.lo) + posmod(int(v) - int(s.lo) + dir, int(s.hi) - int(s.lo) + 1)
 	return clampf(float(v) + dir * float(s.step), float(s.lo), float(s.hi))
 
 
 ## 0..1 along a number's range (-1 for choices and switches): the little bar under a setting.
 static func fraction(key: String) -> float:
 	var s: Dictionary = SPEC[key]
-	if not s.has("lo"):
+	if not s.has("lo") or s.def is int:
 		return -1.0
 	return inverse_lerp(float(s.lo), float(s.hi), float(val(key)))

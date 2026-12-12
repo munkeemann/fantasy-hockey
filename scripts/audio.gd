@@ -1,0 +1,588 @@
+class_name Audio
+extends Node
+## All of Frostbreak's sound: the music, the crowd and the sound effects. Game adds one Audio node, hands it every sim
+## event (event(), Match.events, docs/CONTRACTS.md) and calls tick() after every match tick; the moves that have no
+## event of their own (a deke, a spin-o-rama, a check lunge, a poke, a dash) and the faceoff count are read off the
+## skaters there. Menus calls Audio.ui() for its clicks; a focus change clicks by itself.
+##
+## Four of everything, to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
+##   - Settings "music" 1-4: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
+##     tools/loop_music.py);
+##   - Settings "sound_set" 1-4: which take of every sound plays (assets/audio/sfx/<name>_<set>.wav). A set's file that
+##     is missing falls back to another set's, so a sound never goes quiet because one take is gone.
+## Each file loads through Godot's import when there is one, else straight from the file (a fresh checkout run from
+## play.bat has no import cache), so nothing has to be imported first. Sounds that repeat a lot get a small random
+## pitch and volume spread (SOUNDS "pv", "dv"), so a run of strides isn't one sample machine-gunned.
+##
+## Buses (default_bus_layout.tres; made here if the layout is missing): Master (a gentle limiter; Settings
+## "master_vol", set by Game), Music ("music_vol"), SFX (a small arena reverb; "sfx_vol") and World, which sends into
+## SFX. Skater and puck sounds play on World; the game-wide ones (GLOBAL: horns, the crowd, the faceoff, menus) on SFX.
+## A goal ducks World for a moment (DUCK_DB, DUCK_SECS) so the horn and the cheer have room, and swells the crowd.
+##
+## Distance: a sound made on the ice is quieter the further it is from the nearest skater with a camera (each
+## person's own): full within NEAR metres, falling evenly in dB to FAR_DB down at FAR metres. With nobody playing
+## (watching bots) the listener is the puck, which the broadcast camera follows. Strides are thinned: only from
+## skaters within STRIDE_NEAR dB of a listener, and not closer together than STRIDE_GAP (a person's own always).
+##
+## Headless runs stay silent: everything runs and plays counts every sound that would start, but no player starts.
+## tools/sound_check.gd sets headless_play to start them anyway, on the dummy audio driver.
+
+const SFX_DIR := "res://assets/audio/sfx/"
+const MUSIC_DIR := "res://assets/audio/music/"
+## Settings "music" 1-4, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
+const MUSIC := ["folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+const SETS := 4                # Settings "sound_set" 1-4: <name>_1.wav ... <name>_4.wav (make_sfx.py N_SETS)
+
+## name -> db: the mix (on top of the file's own level, set by make_sfx.py), max: how many may play at once,
+## pv / dv: the random spread on every play (pitch, as a share either way; volume, dB either way).
+const SOUNDS := {
+	"stride": {"db": -7.0, "max": 4, "pv": 0.08, "dv": 2.0},
+	"stop": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
+	"deke": {"db": -3.0, "max": 3, "pv": 0.05, "dv": 1.0},
+	"shot": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
+	"pass": {"db": -2.0, "max": 3, "pv": 0.05, "dv": 1.0},
+	"receive": {"db": -5.0, "max": 3, "pv": 0.06, "dv": 1.5},
+	"boards": {"db": 0.0, "max": 3, "pv": 0.05, "dv": 1.0},
+	"glass": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},
+	"post": {"db": 0.0, "max": 2, "pv": 0.02},
+	"net": {"db": 0.0, "max": 1},
+	"save": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},
+	"faceoff": {"db": -3.0, "max": 1},
+	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
+	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
+	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
+	"goal_horn": {"db": -1.0, "max": 1},
+	"cheer": {"db": -3.0, "max": 2},
+	"crowd": {"db": -9.0, "max": 1},
+	"end_horn": {"db": -1.0, "max": 1},
+	"ooh": {"db": -5.0, "max": 1},
+	"ui_move": {"db": -4.0, "max": 2},
+	"ui_select": {"db": -3.0, "max": 2},
+	"ui_back": {"db": -3.0, "max": 2},
+}
+## Game-wide sounds: on the SFX bus, never ducked, never attenuated (everything else plays on World).
+const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "ui_move", "ui_select", "ui_back"]
+
+## What plays when: sim event kind -> the sounds it can start (event()); "@..." are read off the sim each tick
+## (tick()), the crowd loop, or come from the menus (ui()). tools/sound_check.gd checks every sound here has its
+## files, every file is here, every sound is used and every event is one the sim sends.
+const HOOKS := {
+	"faceoff": ["faceoff"], "stride": ["stride"], "stop": ["stop"],
+	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
+	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
+	"save": ["save", "ooh"], "block": ["save"],
+	"check": ["check", "knockdown"], "steal": ["steal"],
+	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
+	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
+	"@ui": ["ui_move", "ui_select", "ui_back"],
+}
+
+const VOICES := 24             # one-shot players
+const NEAR := 8.0              # metres: full volume this close to the listener
+const FAR := 45.0              # and FAR_DB down from here on
+const FAR_DB := 18.0
+const MUSIC_DB := {"MENU": -4.0, "LOBBY": -4.0, "MATCH": -10.0, "PAUSE": -13.0, "OVER": -5.0}
+const CROWD_DB := {"MATCH": 0.0, "PAUSE": -9.0, "OVER": 3.0}   # on top of SOUNDS.crowd.db; none in the menus
+const CROWD_PRACTICE := -10.0  # practice: a near-empty arena
+const CROWD_SWELL := 6.0       # a goal: the crowd this much louder ...
+const CROWD_SWELL_SECS := 4.5  # ... for this long
+const DUCK_DB := -8.0          # a goal: the World bus dips this far ...
+const DUCK_SECS := 1.8         # ... for this long, then comes back up
+const DUCK_IN := 90.0          # dB a second down
+const DUCK_OUT := 14.0         # and back up
+const STRIDE_NEAR := -8.0      # dB: strides from further than this (about 24 m) aren't heard
+const STRIDE_GAP := 0.08       # s between any two strides (a person's own skater always)
+const OOH_GAP := 8.0           # s: the crowd gasps at most this often
+const OOH_SAVE := 30.0         # m/s: a save of a shot this hard gets a gasp
+const PITCH := {"heavy": 0.88, "medium": 1.0, "light": 1.12, "goalie": 0.84}   # heavier skaters sound lower
+
+static var current: Node = null    # the one playing (Menus calls Audio.ui through it)
+static var headless_play := false  # tools: start the players under the headless display too
+
+var game: Node                     # scripts/game.gd
+var plays := {}                    # name -> how many times it started (tools/sound_check.gd counts these)
+var last_stream := {}              # name -> the stream it played last (sound_check: the sets resolve)
+var loaded := {}                   # file key -> how it loaded: "import", "file" or "missing"
+var music: AudioStreamPlayer
+var crowd: AudioStreamPlayer
+var music_i := -1                  # the option looping now (0-3), -1 none
+var sound_set := 0                 # the set playing now (0-3)
+var _tracks := {}                  # music option index -> AudioStream (loaded on first use)
+var _streams := {}                 # name -> Array of SETS AudioStream (null: that set's file is missing)
+var _voices: Array[AudioStreamPlayer] = []
+var _voice_name: Array[String] = []
+var _voice_t: Array[float] = []    # when each voice started (to steal the oldest)
+var _silent := false               # headless: count, don't start
+var _clock := 0.0                  # real seconds
+var _later: Array = []             # [time, name, db, pitch]: game-wide sounds waiting to start
+var _duck_until := -1.0            # _clock until which the World bus stays ducked
+var _swell_until := -1.0           # _clock until which the crowd is swelled
+var _ooh_t := -99.0                # _clock of the last gasp
+var _stride_t := -1.0              # _clock of the last stride heard
+var _m: Object = null              # the match the skater memory below belongs to
+var _was_state := []               # skater id -> its state last tick
+var _was_burst := []               # skater id -> its burst last tick
+var _count := -1                   # the faceoff count last shown (2, 1)
+
+
+func _ready() -> void:
+	current = self
+	_silent = DisplayServer.get_name() == "headless" and not headless_play
+	_make_buses()
+	for n in SOUNDS:
+		var row: Array = []
+		for i in SETS:
+			row.append(_load(SFX_DIR + "%s_%d.wav" % [n, i + 1], "%s_%d" % [n, i + 1]))
+		_streams[n] = row
+		if n == "crowd":
+			for s in row:
+				_loop_wav(s as AudioStreamWAV)
+	for i in VOICES:
+		var p := AudioStreamPlayer.new()
+		p.bus = &"SFX"
+		add_child(p)
+		_voices.append(p)
+		_voice_name.append("")
+		_voice_t.append(-1.0)
+	music = AudioStreamPlayer.new()
+	music.name = "Music"
+	music.bus = &"Music"
+	music.volume_db = MUSIC_DB.MENU
+	add_child(music)
+	crowd = AudioStreamPlayer.new()
+	crowd.name = "Crowd"
+	crowd.bus = &"SFX"
+	crowd.volume_db = -60.0
+	add_child(crowd)
+	apply_settings()
+	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: ui("move"))
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+	# let go of every stream and playback now: a sound still playing at quit would outlive the node
+	for p in _voices + [music, crowd]:
+		if p != null:
+			(p as AudioStreamPlayer).stop()
+			(p as AudioStreamPlayer).stream = null
+	_streams.clear()
+	_tracks.clear()
+	var wi := AudioServer.get_bus_index("World")
+	if wi >= 0:
+		AudioServer.set_bus_volume_db(wi, 0.0)
+
+
+## The imported resource if Godot has imported the file, else the raw file read directly; null if there's none.
+func _load(path: String, key: String) -> AudioStream:
+	var s: AudioStream = null
+	if ResourceLoader.exists(path):
+		s = load(path) as AudioStream
+		loaded[key] = "import"
+	elif FileAccess.file_exists(path):
+		if path.ends_with(".wav"):
+			s = AudioStreamWAV.load_from_file(path)
+		elif path.ends_with(".ogg"):
+			s = AudioStreamOggVorbis.load_from_file(path)
+		loaded[key] = "file"
+	if s == null:
+		loaded[key] = "missing"
+	return s
+
+
+## A crowd take loops round and round (make_sfx.py cross-faded its ends).
+static func _loop_wav(w: AudioStreamWAV) -> void:
+	if w == null:
+		return
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = maxi(1, int(w.get_length() * w.mix_rate) - 1)
+
+
+## Music option i (0-3), loaded on first use.
+func track(i: int) -> AudioStream:
+	if not _tracks.has(i):
+		var s: AudioStream = _load(MUSIC_DIR + String(MUSIC[i]) + ".ogg", "music_%d" % (i + 1))
+		if s is AudioStreamOggVorbis:
+			(s as AudioStreamOggVorbis).loop = true
+		_tracks[i] = s
+	return _tracks[i]
+
+
+## The stream a sound plays in the current set: that set's take, else the first set that has one; null if none.
+func stream(name: String) -> AudioStream:
+	var row: Array = _streams.get(name, [])
+	if row.is_empty():
+		return null
+	var s: AudioStream = row[clampi(sound_set, 0, row.size() - 1)]
+	if s != null:
+		return s
+	for o in row:
+		if o != null:
+			return o
+	return null
+
+
+## How many of a sound's sets have a file (0: missing).
+func takes(name: String) -> int:
+	var n := 0
+	for s in _streams.get(name, []):
+		n += int(s != null)
+	return n
+
+
+## Master, Music, SFX and World, and their effects (default_bus_layout.tres has them all; this covers a missing
+## layout): a gentle limiter on Master, a small arena reverb on SFX.
+static func _make_buses() -> void:
+	for pair in [["Music", &"Master"], ["SFX", &"Master"], ["World", &"SFX"]]:
+		if AudioServer.get_bus_index(pair[0]) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, pair[0])
+			AudioServer.set_bus_send(i, pair[1])
+	if _effect(0, "AudioEffectHardLimiter") == null:
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = -0.5
+		lim.release = 0.12
+		AudioServer.add_bus_effect(0, lim)
+	var si := AudioServer.get_bus_index("SFX")
+	if _effect(si, "AudioEffectReverb") == null:
+		var rv := AudioEffectReverb.new()
+		rv.room_size = 0.45
+		rv.damping = 0.6
+		rv.spread = 0.6
+		rv.hipass = 0.3
+		rv.predelay_msec = 28.0
+		rv.predelay_feedback = 0.2
+		rv.dry = 1.0
+		rv.wet = 0.1
+		AudioServer.add_bus_effect(si, rv)
+
+
+## The bus's first effect of that class, or null.
+static func _effect(bus: int, cls: String) -> AudioEffect:
+	for j in AudioServer.get_bus_effect_count(bus):
+		var e := AudioServer.get_bus_effect(bus, j)
+		if e != null and e.is_class(cls):
+			return e
+	return null
+
+
+## The settings onto the sound: the two volumes onto their buses, the music option (a new one starts from its top)
+## and the sound set (the crowd loop swaps to that set's take). Called by Game.apply_settings.
+func apply_settings() -> void:
+	_make_buses()
+	for pair in [["Music", "music_vol"], ["SFX", "sfx_vol"]]:
+		var i := AudioServer.get_bus_index(pair[0])
+		var v := float(Settings.val(pair[1]))
+		AudioServer.set_bus_mute(i, v <= 0.001)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+	var mi := clampi(int(Settings.val("music")) - 1, 0, MUSIC.size() - 1)
+	if mi != music_i:
+		music_i = mi
+		music.stop()
+		music.stream = track(mi)
+		if music.stream != null and not _silent:
+			music.play()
+	var si := clampi(int(Settings.val("sound_set")) - 1, 0, SETS - 1)
+	if si != sound_set:
+		sound_set = si
+		if crowd.playing or crowd.stream != null:
+			crowd.stop()
+			crowd.stream = null   # _process starts the new set's take
+
+
+## A menu click: "move" (focus moved, a setting stepped), "select" or "back".
+static func ui(kind: String) -> void:
+	if current != null:
+		current.play("ui_" + kind)
+
+
+## Starts a sound: db on top of its mix, pitch, and whether it's game-wide (else the caller already attenuated it).
+## Plays the current set's take with a small pitch and volume spread (SOUNDS pv, dv).
+func play(name: String, db: float = 0.0, pitch: float = 1.0, _global: bool = true) -> void:
+	if not SOUNDS.has(name):
+		return
+	var s := stream(name)
+	if s == null:
+		return
+	var spec: Dictionary = SOUNDS[name]
+	if name == "ui_move":
+		for i in VOICES:   # a button press moves the focus too: that move is part of the press's click
+			if _voice_name[i] in ["ui_select", "ui_back"] and _clock - _voice_t[i] < 0.06:
+				return
+	var same := []
+	var free := -1
+	var oldest := 0
+	for i in VOICES:
+		var on := _voices[i].playing
+		if on and _voice_name[i] == name:
+			same.append(i)
+		if not on and free < 0:
+			free = i
+		if _voice_t[i] < _voice_t[oldest]:
+			oldest = i
+	var slot := free
+	if same.size() >= int(spec.max):
+		slot = same[0]
+		for i in same:
+			if _voice_t[i] < _voice_t[slot]:
+				slot = i
+	elif slot < 0:
+		slot = oldest
+	var p := _voices[slot]
+	p.stop()
+	p.stream = s
+	p.bus = &"SFX" if name in GLOBAL else &"World"
+	var dv := float(spec.get("dv", 0.0))
+	var pv := float(spec.get("pv", 0.0))
+	p.volume_db = float(spec.db) + db + randf_range(-dv, dv)
+	p.pitch_scale = clampf(pitch * (1.0 + randf_range(-pv, pv)), 0.4, 2.0)
+	if not _silent:
+		p.play()
+	_voice_name[slot] = name
+	_voice_t[slot] = _clock
+	plays[name] = int(plays.get(name, 0)) + 1
+	last_stream[name] = s
+
+
+## A sound made at pos on the ice: quieter the further it is from the nearest listener.
+func play_at(name: String, pos: Vector3, db: float = 0.0, pitch: float = 1.0) -> void:
+	play(name, db + distance_db(pos), pitch, false)
+
+
+## dB down for a sound at pos (0 near the nearest listener, -FAR_DB far away).
+func distance_db(pos: Vector3) -> float:
+	var best := INF
+	for p in listeners():
+		best = minf(best, (p as Vector3).distance_to(pos))
+	if best == INF:
+		return 0.0
+	return -FAR_DB * clampf((best - NEAR) / (FAR - NEAR), 0.0, 1.0)
+
+
+## Where the sound is heard from: every skater with a camera (people's own), else the puck.
+func listeners() -> Array:
+	var out := []
+	if game == null or game.m == null:
+		return out
+	var m: Match = game.m
+	for p in game.players:
+		out.append(m.skaters[int(p.id)].pos)
+	if out.is_empty():
+		out.append(m.puck.pos)
+	return out
+
+
+## Whether skater id is a person's (its own strides are always heard).
+func _own(id: int) -> bool:
+	if game == null:
+		return false
+	for p in game.players:
+		if int(p.id) == id:
+			return true
+	return false
+
+
+func _mode() -> String:
+	if game == null:
+		return "MENU"
+	return String(game.Mode.keys()[int(game.mode)])
+
+
+func _process(dt: float) -> void:
+	_clock += dt
+	while not _later.is_empty() and float(_later[0][0]) <= _clock:
+		var it: Array = _later.pop_front()
+		play(String(it[1]), float(it[2]), float(it[3]))
+	var wi := AudioServer.get_bus_index("World")
+	if wi >= 0:
+		var to := DUCK_DB if _clock < _duck_until else 0.0
+		var now := AudioServer.get_bus_volume_db(wi)
+		AudioServer.set_bus_volume_db(wi, move_toward(now, to, (DUCK_IN if to < now else DUCK_OUT) * dt))
+	var mode := _mode()
+	if music != null:
+		music.volume_db = move_toward(music.volume_db, float(MUSIC_DB.get(mode, -6.0)), 12.0 * dt)
+	_crowd(mode, dt)
+
+
+## The crowd loop: under every match on screen (quieter paused, swelling after a goal), never in the menus.
+func _crowd(mode: String, dt: float) -> void:
+	if crowd == null:
+		return
+	var on: bool = game != null and game.m != null and CROWD_DB.has(mode)
+	if not on:
+		if crowd.playing or crowd.stream != null:
+			crowd.stop()
+			crowd.stream = null
+		return
+	if crowd.stream == null:
+		crowd.stream = stream("crowd")
+		if crowd.stream == null:
+			return
+		crowd.volume_db = -40.0
+		if not _silent:
+			crowd.play()
+		plays["crowd"] = int(plays.get("crowd", 0)) + 1
+		last_stream["crowd"] = crowd.stream
+	var want := float(SOUNDS.crowd.db) + float(CROWD_DB[mode])
+	if bool(game.practice):
+		want += CROWD_PRACTICE
+	if _clock < _swell_until:
+		want += CROWD_SWELL
+	crowd.volume_db = move_toward(crowd.volume_db, want, (30.0 if want > crowd.volume_db else 8.0) * dt)
+
+
+## The crowd loop's level right now (dB; -80 when it isn't on).
+func crowd_db() -> float:
+	return crowd.volume_db if crowd != null and crowd.stream != null else -80.0
+
+
+## Dips the World bus (skaters, the puck) for DUCK_SECS and swells the crowd: a goal's horn and cheer get the room.
+func duck() -> void:
+	_duck_until = _clock + DUCK_SECS
+	_swell_until = _clock + CROWD_SWELL_SECS
+
+
+## Whether a duck is on right now.
+func ducking() -> bool:
+	return _clock < _duck_until
+
+
+## A game-wide sound secs from now.
+func _after(secs: float, name: String, db: float = 0.0, pitch: float = 1.0) -> void:
+	_later.append([_clock + secs, name, db, pitch])
+	_later.sort_custom(func(a, b): return a[0] < b[0])
+
+
+## The crowd gasps (a post, a hard save), not too often, a moment after the play.
+func _ooh() -> void:
+	if _clock - _ooh_t < OOH_GAP:
+		return
+	_ooh_t = _clock
+	_after(0.2, "ooh", 0.0, randf_range(0.96, 1.04))
+
+
+# --- sim events ---
+
+## One sim event (Game._play_tick hands over every one).
+func event(e: Dictionary) -> void:
+	if game == null or game.m == null:
+		return
+	var m: Match = game.m
+	var who: Skater = null
+	var wi := int(e.get("who", -1))
+	if wi >= 0 and wi < m.skaters.size():
+		who = m.skaters[wi]
+	var at: Vector3 = e.get("pos", who.pos if who != null else m.puck.pos)
+	match String(e.get("kind", "")):
+		"faceoff":
+			play("faceoff")
+		"stride":
+			# a skate pushing off: louder the faster it goes; thinned, and not from far away
+			if who != null:
+				var own := _own(who.id)
+				var dd := distance_db(who.pos)
+				if own or (dd > STRIDE_NEAR and _clock - _stride_t >= STRIDE_GAP):
+					_stride_t = _clock
+					var f := clampf(who.vel.length() / 12.0, 0.0, 1.0) * clampf(float(e.get("power", 1.0)), 0.3, 1.0)
+					play("stride", dd + lerpf(-8.0, 0.0, f) + (0.0 if own else -2.0),
+							_pitch(who) * (1.0 + 0.02 * float(e.get("foot", 1.0))), false)
+		"stop":
+			if who != null:
+				play_at("stop", who.pos, lerpf(-8.0, 0.0, clampf(float(e.get("power", 1.0)), 0.0, 1.0)), _pitch(who))
+		"shot":
+			if who != null:
+				# louder and a touch higher the harder it's hit; a one-timer cracks a little louder
+				var f2 := clampf(float(e.get("power", 0.5)), 0.0, 1.0)
+				var extra := 1.5 if bool(e.get("one_timer", false)) else 0.0
+				play_at("shot", who.pos, lerpf(-6.0, 0.0, f2) + extra, lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3)
+		"pass":
+			if who != null:
+				play_at("pass", who.pos, 0.0, randf_range(0.96, 1.06))
+		"receive":
+			if who != null:
+				play_at("receive", who.blade(), 0.0, randf_range(0.94, 1.08))
+		"boards":
+			var f3 := clampf((float(e.get("speed", 4.0)) - 2.0) / 18.0, 0.0, 1.0)
+			var nm := "glass" if bool(e.get("glass", false)) else "boards"
+			play_at(nm, at, lerpf(-15.0, 0.0, f3), lerpf(0.94, 1.05, f3))
+		"post":
+			play_at("post", at, lerpf(-6.0, 0.0, clampf(float(e.get("speed", 10.0)) / 20.0, 0.0, 1.0)))
+			_ooh()
+		"goal_line":
+			play_at("net", at, 0.0, randf_range(0.97, 1.03))
+		"save":
+			var sp := float(e.get("speed", 10.0))
+			play_at("save", at, lerpf(-7.0, 0.0, clampf((sp - 6.0) / 20.0, 0.0, 1.0)), randf_range(0.94, 1.04))
+			if sp >= OOH_SAVE:
+				_ooh()
+		"block":
+			# a shot off a skater's shins: the pad thud, higher and smaller
+			play_at("save", at, -4.0, 1.25)
+		"check":
+			var t := int(e.get("target", -1))
+			if who != null and t >= 0 and t < m.skaters.size():
+				var tg := m.skaters[t]
+				var force := float(e.get("force", 6.0))
+				play_at("check", tg.pos, lerpf(-9.0, 0.0, clampf((force - 2.0) / 12.0, 0.0, 1.0)), _pitch(who))
+				if bool(e.get("down", false)):
+					play_at("knockdown", tg.pos, 0.0, _pitch(tg) * randf_range(0.97, 1.03))
+		"steal":
+			if who != null:
+				play_at("steal", who.pos, 0.0, randf_range(0.95, 1.06))
+		"goal":
+			duck()
+			_later.clear()   # no gasp over the horn
+			play("goal_horn")
+			play("cheer", 0.0, randf_range(0.98, 1.02))
+		"over":
+			play("end_horn")
+			_after(0.6, "cheer", -1.0)
+
+
+# --- read off the sim every tick ---
+
+## After every match tick (Game._play_tick, once its events went through event()): the moves without an event of their
+## own, from each skater's state (a deke, a spin-o-rama, a check lunge, a poke, a dash or power stride), and the
+## faceoff count.
+func tick(_dt: float) -> void:
+	if game == null or game.m == null:
+		return
+	var m: Match = game.m
+	if m != _m:
+		_m = m
+		_was_state = []
+		_was_burst = []
+		for s in m.skaters:
+			_was_state.append(s.state)
+			_was_burst.append(s.burst)
+		_count = -1
+	for s in m.skaters:
+		var was := int(_was_state[s.id])
+		if s.state != was:
+			match s.state:
+				Skater.State.DEKE:
+					play_at("deke", s.pos, 0.0, 1.05 * _pitch(s))
+				Skater.State.SPIN:
+					play_at("deke", s.pos, 1.0, 0.92 * _pitch(s))
+				Skater.State.CHECK:
+					play_at("deke", s.pos, -4.0, 0.78 * _pitch(s))
+				Skater.State.POKE:
+					play_at("deke", s.pos, -6.0, 1.3)
+		if s.burst > 0.0 and float(_was_burst[s.id]) <= 0.0 and s.state == Skater.State.SKATE:
+			play_at("deke", s.pos, -3.0, 0.85 * _pitch(s))
+		_was_state[s.id] = s.state
+		_was_burst[s.id] = s.burst
+	if m.phase == Match.Phase.FACEOFF and m.faceoff_t > 0.0:
+		var n := ceili(m.faceoff_t)
+		if n != _count:
+			_count = n
+			play("ui_move", -2.0, 0.85)
+	else:
+		_count = -1
+
+
+## Heavier skaters sound lower.
+static func _pitch(s: Skater) -> float:
+	return float(PITCH.get(s.role, 1.0))
