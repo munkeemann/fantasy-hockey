@@ -1,6 +1,7 @@
 extends SceneTree
 ## Walks the whole shell headless, the way a person would, and checks each step landed where it should: the front
-## menu, the join screen (two devices take cards, pick team and class, swap factions), a match played to the end by
+## menu, the join screen (two devices take cards, pick team and class with the cards staying put, swap factions, walk
+## their own cursors onto the button row; a last round starts a match with down + A on START), a match played to the end by
 ## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
 ## pause and back), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
 ## to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
@@ -59,6 +60,31 @@ func _tap_y() -> void:
 	game.step_tick(DT)
 	_pad_y(false)
 	game.step_tick(DT)
+
+
+## The join screen's six cards as drawn, team then top down.
+func _card_names(menus: Menus) -> Array:
+	var out := []
+	for s in menus.state().slots:
+		out.append(s.name)
+	return out
+
+
+## The cards drawn in their fixed places: Bruiser, Sniper, Dangler on both teams.
+func _cards_in_order(menus: Menus) -> bool:
+	var want := []
+	for i in 6:
+		want.append(UiText.class_name_of(GAME.ROLES[i % 3]))
+	return _card_names(menus) == want
+
+
+## Which drawn card (0-5) shows this person's tag; -1 if none does.
+func _tag_on(menus: Menus, tag: String) -> int:
+	var slots: Array = menus.state().slots
+	for i in slots.size():
+		if slots[i].who == tag:
+			return i
+	return -1
 
 
 ## Quick turn: about 180 degrees in about QT_TIME, eased (part way at half time). Puck cam: the puck (or its carrier)
@@ -127,10 +153,14 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam: a quick turn in a match leaves it on", pc.puck_cam)
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam off", not pc.puck_cam)
-	# #15, the owner: "have Y mapped to "focus on puck"". Y on the gamepad, for real: P2's (skater 3's) puck cam on, then
-	# off. Y does nothing else in a match: held, it is only factions (the join screen's) and puck cam, it fills no
-	# intent, and the factions, the mode and P1's camera stay.
-	var pc3: PlayerCam = game.split.cams[3]
+	# #15, the owner: "have Y mapped to "focus on puck"". Y on the gamepad, for real: P2's puck cam on, then off. Y does
+	# nothing else in a match: held, it is only factions (the join screen's) and puck cam, it fills no intent, and the
+	# factions, the mode and P1's camera stay. P2 plays whichever skater their card is (#13: the cards stay put).
+	var p2_id := -1
+	for id in game.humans:
+		if game.humans[id] == "pad0":
+			p2_id = id
+	var pc3: PlayerCam = game.split.cams[p2_id]
 	var c3: Controls = game.controls["pad0"]
 	var f0: Array = game.factions.duplicate()
 	_pad_y(true)
@@ -188,13 +218,59 @@ func _main() -> void:
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	_press("kb1", ["join"])
 	_press("pad0", ["join"])
-	_ok("two cards taken, one a team", game.joined.size() == 2 and game.joined[0].team == 0 and game.joined[1].team == 1,
+	_ok("two cards taken, one a team, each on the first free card", game.joined.size() == 2 and game.joined[0].team == 0
+			and game.joined[1].team == 1 and game.joined[0].role == "heavy" and game.joined[1].role == "heavy",
 			str(game.joined))
+	# The owner (#13): "moving up or down on LS rearranges the order of the classes rather than keeping the order the
+	# same and selecting the one below". The cards stay Bruiser, Sniper, Dangler; up / down moves the person's tag.
+	var p2: Dictionary = game.joined[1]
+	var walk := []
+	var order_kept := true
+	for step in [["down", "medium", 4], ["down", "light", 5], ["up", "medium", 4], ["up", "heavy", 3], ["up", "heavy", 3],
+			["down", "medium", 4]]:
+		_press("pad0", [step[0]])
+		walk.append("%s>%s" % [step[0], p2.role])
+		order_kept = order_kept and p2.role == step[1] and _cards_in_order(menus) and _tag_on(menus, "P2") == step[2]
+	_ok("up / down keeps the card order and moves the cursor", order_kept and p2.team == 1,
+			"%s; cards %s" % [" ".join(walk), str(_card_names(menus))])
+	# The owner (#14): "Make it so instead I can move down and click A on the start button". Down past the last card is
+	# the button row, on START; left / right walk along it (no team change there); up goes back to the card.
+	_press("pad0", ["down"])
+	_press("pad0", ["down"])
+	var on_start: bool = p2.btn == 0 and p2.role == "light" and _tag_on(menus, "P2") == 5 \
+			and menus.state().marks.lobby_start == ["P2"] and String(menus.state().hint).contains("START")
+	_press("pad0", ["right"])
+	var on_swap: bool = p2.btn == 1 and p2.team == 1 and menus.state().marks.lobby_swap == ["P2"] \
+			and menus.state().marks.lobby_start == []
+	_press("pad0", ["right"])
+	_press("pad0", ["right"])
+	var on_back: bool = p2.btn == 2 and menus.state().marks.lobby_back == ["P2"] and game.mode == game.Mode.LOBBY
+	_press("pad0", ["left"])
 	_press("pad0", ["up"])
-	_ok("class pick", game.joined[1].role == "heavy", str(game.joined[1].role))
+	var to_card: bool = p2.btn == -1 and p2.role == "light" and p2.team == 1 and menus.state().marks.lobby_swap == []
+	_ok("down past the cards: the button row; left / right along it; up back to the card",
+			on_start and on_swap and on_back and to_card, "START %s, SWAP %s, BACK %s, card %s; %s" % [on_start, on_swap,
+			on_back, to_card, str(menus.state().marks)])
+	_press("pad0", ["up"])
 	_press("pad0", ["team_prev"])
-	_ok("team pick", game.joined[1].team == 0, str(game.joined[1].team))
+	_ok("team pick keeps the card if free", p2.team == 0 and p2.role == "medium" and _tag_on(menus, "P2") == 1,
+			"team %d %s" % [p2.team, p2.role])
+	# A second person can't move onto a card someone holds: up from the Sniper is the Bruiser, P1's; P1 going down
+	# jumps over P2's Sniper to the Dangler, and back up over it to the Bruiser.
+	var p1: Dictionary = game.joined[0]
+	_press("pad0", ["up"])
+	var blocked: bool = p2.role == "medium" and p1.role == "heavy"
+	_press("kb1", ["down"])
+	var jumped: bool = p1.role == "light" and p2.role == "medium"
+	_press("kb1", ["up"])
+	var back_up: bool = p1.role == "heavy" and p2.role == "medium"
+	var lu: Dictionary = game.lineups()
+	_ok("nobody moves onto a card someone holds", blocked and jumped and back_up and lu.people[0][0] == p1
+			and lu.people[0][1] == p2 and lu.people[0][2] == null and _tag_on(menus, "P1") == 0
+			and _tag_on(menus, "P2") == 1, "blocked %s, jumped %s, back %s, P1 card %d, P2 card %d" % [blocked, jumped,
+			back_up, _tag_on(menus, "P1"), _tag_on(menus, "P2")])
 	_press("pad0", ["team_next"])
+	_ok("team pick", p2.team == 1 and p2.role == "medium", "team %d %s" % [p2.team, p2.role])
 	_press("kb1", ["factions"])
 	_ok("factions swapped", game.factions == ["greenskins", "realm"] and menus.state().factions == ["GREENSKINS", "REALM"],
 			str(menus.state().factions))
@@ -207,16 +283,17 @@ func _main() -> void:
 	_ok("Y on a gamepad swaps the factions on the join screen", once == ["realm", "greenskins"]
 			and game.factions == ["greenskins", "realm"] and game.mode == game.Mode.LOBBY, "%s, then %s" % [once, game.factions])
 	menus.last_dev = dev_was
-	var lu: Dictionary = game.lineups()
-	_ok("bots fill the classes left", lu.lines[0].size() == 3 and lu.lines[1].size() == 3 and lu.lines[1][0] == "heavy",
-			str(lu.lines))
+	lu = game.lineups()
+	_ok("bots fill the cards nobody holds", lu.lines == [GAME.ROLES, GAME.ROLES] and lu.people[0] == [p1, null, null]
+			and lu.people[1] == [null, p2, null] and _cards_in_order(menus), str(lu.lines))
 	_press("kb1", ["start"])
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
 	_ok("views: 8 skaters + puck", game.skater_views.size() == 8 and game.puck_view.visible)
 	var m: Match = game.m
-	_ok("people on the right skaters", m.skaters[0].human == 0 and m.skaters[3].human == 1 and m.skaters[3].role == "heavy",
-			"%d %d %s" % [m.skaters[0].human, m.skaters[3].human, m.skaters[3].role])
+	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
+			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
+			"%d %s, %d %s" % [m.skaters[0].human, m.skaters[0].role, m.skaters[4].human, m.skaters[4].role])
 	_ok("faceoff countdown on the HUD", hud.match_state().count != "", str(hud.match_state()))
 	_run(2.5)
 	_ok("puck dropped, play on", m.phase == Match.Phase.PLAY, Match.Phase.keys()[m.phase])
@@ -267,16 +344,17 @@ func _main() -> void:
 	_ok("practice: pick a class", menus.screen == "practice" and menus.state().focus == "practice_medium")
 	menus.press("practice_light")
 	m = game.m
-	_ok("practice starts", game.mode == game.Mode.MATCH and game.practice and m.skaters[0].role == "light"
-			and game.split.cams.size() == 1, "%s" % m.skaters[0].role)
+	var me: int = game.humans.keys()[0] if game.humans.size() == 1 else -1
+	_ok("practice starts", game.mode == game.Mode.MATCH and game.practice and me >= 0 and m.skaters[me].role == "light"
+			and game.split.cams.size() == 1, "skater %d %s" % [me, m.skaters[me].role if me >= 0 else "?"])
 	_run(3.0)
 	var hidden := 0
 	for i in 6:
-		if i != 0 and not game.skater_views[i].visible:
+		if i != me and not game.skater_views[i].visible:
 			hidden += 1
 	var others_far := true
-	for i in range(1, 6):
-		if m.skaters[i].pos.distance_to(Vector3.ZERO) < 20.0:
+	for i in 6:
+		if i != me and m.skaters[i].pos.distance_to(Vector3.ZERO) < 20.0:
 			others_far = false
 	_ok("practice: the others off the ice", hidden == 5 and others_far, "hidden %d" % hidden)
 	var c0: float = m.clock
@@ -290,6 +368,32 @@ func _main() -> void:
 	game._start_match()
 	_run(3.0)
 	_ok("bots only: broadcast camera", game.split.cams.is_empty() and game.cam.current and game.m.phase == Match.Phase.PLAY)
+	# The join screen once more (#14), two people: both cursors on the row at once, A on SWAP FACTIONS swaps, B goes back
+	# to the card, and down + A on START starts the match.
+	game.enter_menu()
+	menus.press("play")
+	_press("kb1", ["join"])
+	_press("pad0", ["join"])
+	for i in 3:
+		_press("kb1", ["down"])
+		_press("pad0", ["down"])
+	var both: bool = game.joined.size() == 2 and game.joined[0].btn == 0 and game.joined[1].btn == 0 \
+			and menus.state().marks.lobby_start == ["P1", "P2"]
+	_press("pad0", ["right"])
+	var f0: Array = game.factions.duplicate()
+	_press("pad0", ["join"])
+	var swapped: bool = game.factions == [f0[1], f0[0]] and game.mode == game.Mode.LOBBY and game.joined[1].btn == 1
+	_press("pad0", ["cancel"])
+	var b_back: bool = game.joined.size() == 2 and game.joined[1].btn == -1 and game.joined[1].role == "light"
+	_ok("two cursors on the row; A on SWAP FACTIONS swaps; B back to the card", both and swapped and b_back,
+			"both on START %s, swapped %s, back %s" % [both, swapped, b_back])
+	_press("pad0", ["down"])
+	_press("kb1", ["join"])
+	m = game.m
+	_ok("down to START and A starts the match", game.mode == game.Mode.MATCH and m != null and m.skaters[2].human == 0
+			and m.skaters[5].human == 1 and game.split.cams.size() == 2,
+			"%s, Dangler 1 human %d, Dangler 2 human %d" % [game.Mode.keys()[game.mode], m.skaters[2].human if m else -9,
+			m.skaters[5].human if m else -9])
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame
