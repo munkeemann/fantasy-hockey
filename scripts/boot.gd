@@ -9,6 +9,7 @@ extends Node
 ## Uses no class names itself, so it runs whatever state the list is in.
 
 const GAME := "res://scripts/game.gd"
+const UPDATER := "res://scripts/updater.gd"
 const NIGHT := Color(0.04, 0.07, 0.12)
 const RETRIED := "--frostbreak-refreshed"   # on the restarted game's command line: refresh at most once
 
@@ -56,13 +57,29 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-## The game itself takes over as the main scene.
+## The game itself takes over as the main scene, with the in-game updater beside it.
 func _start(script: Script) -> void:
+	if _add_updater():
+		queue_free()   # the updater's own test runs (--update-check, --update-now): no game
+		return
 	var game: Node = script.new()
 	game.name = "Game"
 	var tree := get_tree()
 	tree.root.add_child.call_deferred(game)
 	_take_over.call_deferred(game)
+
+
+## The in-game updater (scripts/updater.gd) on the root, where it outlives the game's screens. It does nothing in a dev
+## run; in a release build it checks GitHub for a newer build a moment after the start. Returns true when the command
+## line asks for the updater alone (its tests: tools/update_check.py).
+func _add_updater() -> bool:
+	var s := load(UPDATER) as Script
+	if s == null or not s.can_instantiate():
+		return false
+	var u: Node = s.new()
+	u.name = "Updater"
+	get_tree().root.add_child.call_deferred(u)
+	return bool(u.call("runs_alone"))
 
 
 func _take_over(game: Node) -> void:

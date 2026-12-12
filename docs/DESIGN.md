@@ -60,3 +60,39 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 
 Online play, replays, set plays, playable goalies, more factions. (Sound and music came in on 12 Dec: four soundtrack
 options and four takes of every sound, picked in Settings; see `docs/sound_board.html`.)
+
+## Releases and updates
+
+The owner (ticket #9): "create a simple update function so that the game downloads the latest version when out of date
+with github". Ported from Slampipe's updater, Windows only for now.
+
+- **What the player sees.** A Windows build asks GitHub, 2 s after it starts, which release is the newest. It never
+  holds anything up (the request runs on a thread, or through Windows' curl.exe when an antivirus blocks Godot's secure
+  connection, and gives up after 15 s), and if it fails or the build is up to date, nothing shows. When a newer build
+  is out, the front menu shows **UPDATE TO BUILD N** above PLAY (d-pad up from PLAY). A press downloads the release's
+  zip (the progress shows on the button; menus and matches carry on meanwhile), checks its size and SHA-256, puts its
+  files in place of the running ones and restarts into the new build once the front menu shows (a match is never cut
+  short). After the restart the front menu says "Updated to build N". If anything fails, the game is exactly as it was
+  and the button says why and offers to try again. Settings and play logs are untouched.
+- **Never from the editor.** A run from the editor or `play.bat` is not an exported build and has no build stamp: the
+  updater is off there, asks nothing and touches no file.
+- **Version.** Every exported build carries `build_stamp.txt`: `<N> <commit>[+changes] <YYYY-MM-DD>`, where N, the
+  build number, is the commit count of what was built (`git rev-list --count HEAD`), so every later master build has a
+  higher one. The window title says "Frostbreak (build N)". A release is newer when its N is higher; the same or a
+  lower N is never offered.
+- **Release layout** (what the game reads from `https://api.github.com/repos/munkeemann/fantasy-hockey/releases/latest`,
+  no token: the repo is public): a release tagged `build-<N>`, titled "Frostbreak build N", with two files:
+  `Frostbreak-windows-build-<N>.zip` (a `Frostbreak/` folder with `Frostbreak.exe`, `steady_locale.dll` and
+  `README.txt`) and `frostbreak-build.json` (`{build, commit, date, files: {windows: {name, size, sha256}}}`). Without
+  the JSON the game falls back to the number in the tag. Drafts and pre-releases are never "latest", so a release can
+  be prepared as a draft first.
+- **Building.** `python tools/build_win.py` exports the "Windows" preset (`export_presets.cfg`) into `build/` (ignored
+  by git) and writes the zip and the JSON. It stops if the builder's home folder, user name or git email is in the
+  tracked files, the exe, the zip or the JSON (`tools/privacy_check.py`), and says NOT FOR RELEASE unless it built
+  master as pushed with nothing uncommitted.
+- **How it's checked.** `tests/update_tests.gd` (the version compare, GitHub's JSON, unpacking and swapping files in a
+  fake folder, the front menu's button) and `python tools/update_check.py` (two real exported builds against a fake
+  GitHub on 127.0.0.1: the older one finds the newer, downloads it, replaces itself and restarts into it, from the
+  front menu and headless; a silent GitHub doesn't hold up the menu; cut, stalled, damaged and missing downloads and a
+  folder it can't write in all leave the game as it was).
+- **Not yet:** the Steam Deck (Linux) build and its update; release notes on the update button.

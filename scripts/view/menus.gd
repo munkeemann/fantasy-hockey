@@ -248,6 +248,10 @@ func _build_front() -> void:
 	gap.custom_minimum_size.y = 10
 	v.add_child(gap)
 	var col := UiTheme.vbox(10)
+	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
+	var upd := UpdateButton.new()
+	upd.button.focus_entered.connect(_front_focus.bind("update"))
+	col.add_child(upd)
 	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["settings", "SETTINGS"], ["quit", "QUIT"]]:
 		var b := _button(it[0], it[1])
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
