@@ -257,8 +257,9 @@ func forward() -> Vector3:
 	return Vector3(sin(facing), 0.0, cos(facing))
 
 
+## The skater's own right (forward x up): at facing 0 (looking along +z) that's -x.
 func right() -> Vector3:
-	return Vector3(cos(facing), 0.0, -sin(facing))
+	return Vector3(-cos(facing), 0.0, sin(facing))
 
 
 ## Where the puck sits on this skater's stick blade (in front, a little to the shooting side).
