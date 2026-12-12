@@ -410,6 +410,7 @@ def issue_refs(text):
 
 
 _commits = {}
+MERGE = "merge"   # attribute(): the call led to a merge commit (shared work: reviewing, merging), no ticket
 
 
 def branch_commits(branch):
@@ -419,22 +420,45 @@ def branch_commits(branch):
 
 
 def _branch_commits(branch):
-    """[(time, {tickets})] of the commits reachable from a branch (local, else origin/), oldest first."""
+    """[(time, {tickets} or MERGE)] of the commits made on a branch (local, else origin/), oldest first.
+
+    Only the branch's own line (git log --first-parent): once a branch is merged into another, its commits are in that
+    branch's history too, and counting them there credited a lead's work on master to whichever helper commit came
+    next in time (#25). A merge commit is MERGE: it names the tickets it brings in, but the work before it was
+    reviewing and merging, not the tickets' own. Commits the local branch got by a fast-forward (its reflog says so)
+    were made on another branch, so they're left out too."""
     for ref in (branch, "origin/" + branch):
-        out = run(["git", "log", ref, "--format=%ct%x1f%s%x1f%b%x1e"], check=False)
+        out = run(["git", "log", "--first-parent", ref, "--format=%H%x1f%ct%x1f%P%x1f%s%x1f%b%x1e"], check=False)
         if out.strip():
+            elsewhere = _arrived(branch) if ref == branch else set()
             res = []
             for rec in out.split("\x1e"):
                 parts = rec.strip("\n").split("\x1f")
-                if len(parts) >= 2 and parts[0].strip().isdigit():
-                    ts = datetime.datetime.fromtimestamp(int(parts[0].strip()), datetime.timezone.utc)
-                    res.append((ts, issue_refs(parts[1] + "\n" + (parts[2] if len(parts) > 2 else ""))))
+                if len(parts) >= 4 and parts[1].strip().isdigit():
+                    ts = datetime.datetime.fromtimestamp(int(parts[1].strip()), datetime.timezone.utc)
+                    if len(parts[2].split()) > 1:
+                        res.append((ts, MERGE))
+                    elif parts[0].strip() not in elsewhere:
+                        res.append((ts, issue_refs(parts[3] + "\n" + (parts[4] if len(parts) > 4 else ""))))
             return sorted(res, key=lambda r: r[0])
     return None
 
 
+def _arrived(branch):
+    """Commits a local branch got from elsewhere (a fast-forward merge or pull, a reset), from its reflog: every move
+    that wasn't a commit made on it. The branch's starting point is left as it is."""
+    out = run(["git", "reflog", "show", "--format=%H%x1f%gs", "refs/heads/" + branch], check=False)
+    moves = [line.split("\x1f", 1) for line in out.splitlines() if "\x1f" in line]   # newest first
+    got = set()
+    for (new, how), (old, _) in zip(moves, moves[1:]):
+        if not re.match(r"(commit|cherry-pick|revert)\b", how):
+            got |= set(run(["git", "rev-list", "--first-parent", old + ".." + new], check=False).split())
+    return got
+
+
 def attribute(cs):
-    """call -> (tickets it went toward, or None if after the branch's last commit / no commit / unknown branch)."""
+    """call -> (tickets it went toward; MERGE if the next commit on its branch is a merge; None if after the branch's
+    last commit / no commit / unknown branch)."""
     by_branch = defaultdict(list)
     for c in cs:
         by_branch[c["branch"]].append(c)
@@ -459,7 +483,7 @@ def cmd_used(number, branch, post):
             branch, t["calls"], ktok(t["total"]), ktok(t["input"]), ktok(t["output"])))
         return
     att = attribute(cs)
-    mine = [(c, refs) for c, refs in att if refs and number in refs]
+    mine = [(c, refs) for c, refs in att if refs and refs != MERGE and number in refs]
     t = add_up([(c, 1.0 / len(refs)) for c, refs in mine])
     branches = sorted({c["branch"] for c, _ in mine})
     sessions = {os.path.basename(c["file"]) for c, _ in mine}
@@ -479,6 +503,11 @@ def cmd_used(number, branch, post):
     if lost:
         print("  not counted: calls on branches this checkout no longer has (fetch or keep them): " +
               ", ".join("%s %d" % kv for kv in sorted(lost.items())))
+    shared = [c for c, refs in att if refs == MERGE]
+    if shared:
+        s = add_up(shared)
+        print("  shared work on this PC, counted toward no ticket: %d calls (%s tokens) that led only to merge commits"
+              " (reviewing, merging, resolving conflicts)" % (s["calls"], ktok(s["total"])))
     if not mine:
         print("  Nothing found. Calls count toward a ticket when the commit they led to names it (#%d)." % number)
         return
