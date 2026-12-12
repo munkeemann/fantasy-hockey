@@ -1,0 +1,213 @@
+class_name Controls
+extends RefCounted
+## Reads one input device (the keyboard and mouse, or a gamepad) into an Intent each physics tick, its menu presses,
+## and how far its player turned their camera. Devices: "kb1" (keyboard + mouse: one player), "pad0", "pad1", ...
+## The controls are docs/DESIGN.md's:
+##
+##             keyboard + mouse        gamepad
+##   skate     W A S D                 left stick          (camera-relative)
+##   aim       mouse                   right stick
+##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot or pass
+##   sprint    Shift                   RT
+##   check     right mouse or E        X or RB             (with the puck: a deke)
+##   stop      Ctrl or C               B                   hockey stop
+##   special   Space                   A                   the class move
+##   pause     Esc                     Start (or Back)
+## Join screen:
+##   join      Space                   A
+##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right)
+##   class     W / S                   stick or d-pad up / down
+##   factions  F                       Y                   swap the teams' factions
+##   start     Enter                   Start
+##   back      Esc                     B                   leave your card (or the screen, without one)
+##
+## The camera turns with the mouse (Game feeds it mouse motion while the mouse is captured) or the right stick; the shot
+## goes along the crosshair (Game puts the camera's ray in Intent.aim / aim_from). No aim help of any kind.
+
+const DEADZONE := 0.2          # left stick, radial; rescaled so just past it is a slow glide
+const AIM_DEADZONE := 0.15     # right stick, radial
+const AIM_OUTER := 0.95        # right stick: full speed from here out
+const AIM_CURVE := 2.0         # right stick response: deflection^2, fine aim near the centre
+const AIM_YAW_RATE := 2.8      # radians per second at full tilt
+const AIM_PITCH_RATE := 1.8
+const MOUSE_SENS := 0.0025     # radians per pixel
+const TRIGGER_ON := 0.35
+
+var device := "kb1"
+var pad := -1
+var invert_y := false
+var sens := 1.0                # the camera sensitivity setting: x the mouse's and the right stick's turn
+var _was := {}                 # control name -> held last tick, for presses
+var _mouse := Vector2.ZERO     # mouse motion since the last look()
+var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
+
+
+func _init(dev: String) -> void:
+	device = dev
+	if dev.begins_with("pad"):
+		pad = int(dev.substr(3))
+
+
+static func label_for(dev: String) -> String:
+	if dev == "kb1":
+		return "Keyboard + mouse"
+	if dev.begins_with("pad"):
+		return "Gamepad %d" % (int(dev.substr(3)) + 1)
+	return "Bot"
+
+
+func _key(k: Key) -> bool:
+	return Input.is_physical_key_pressed(k)
+
+
+func _btn(b: JoyButton) -> bool:
+	return Input.is_joy_button_pressed(pad, b)
+
+
+func _trigger(axis: JoyAxis) -> bool:
+	return Input.get_joy_axis(pad, axis) > TRIGGER_ON
+
+
+func _mouse_btn(b: MouseButton) -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(b)
+
+
+## Raw held state of each named control.
+func held() -> Dictionary:
+	var h := {}
+	if device == "kb1":
+		h.shoot = _key(KEY_Q) or _mouse_btn(MOUSE_BUTTON_LEFT)
+		h.sprint = _key(KEY_SHIFT)
+		h.check = _key(KEY_E) or _mouse_btn(MOUSE_BUTTON_RIGHT)
+		h.stop = _key(KEY_CTRL) or _key(KEY_C)
+		h.special = _key(KEY_SPACE)
+		h.pause = _key(KEY_ESCAPE)
+		h.back = _key(KEY_ESCAPE)
+		h.start = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
+		h.join = _key(KEY_SPACE)
+		h.left = _key(KEY_A)
+		h.right = _key(KEY_D)
+		h.up = _key(KEY_W)
+		h.down = _key(KEY_S)
+		h.team_prev = _key(KEY_Q)
+		h.team_next = _key(KEY_E)
+		h.factions = _key(KEY_F)
+	else:
+		var st := _stick()
+		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
+		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
+		h.check = _btn(JOY_BUTTON_X) or _btn(JOY_BUTTON_RIGHT_SHOULDER)
+		h.stop = _btn(JOY_BUTTON_B)
+		h.special = _btn(JOY_BUTTON_A)
+		h.pause = _btn(JOY_BUTTON_START) or _btn(JOY_BUTTON_BACK)
+		h.start = _btn(JOY_BUTTON_START)
+		h.back = _btn(JOY_BUTTON_BACK)
+		h.cancel = _btn(JOY_BUTTON_B)
+		h.join = _btn(JOY_BUTTON_A)
+		h.left = st.x < -0.6 or _btn(JOY_BUTTON_DPAD_LEFT)
+		h.right = st.x > 0.6 or _btn(JOY_BUTTON_DPAD_RIGHT)
+		h.up = st.y < -0.6 or _btn(JOY_BUTTON_DPAD_UP)
+		h.down = st.y > 0.6 or _btn(JOY_BUTTON_DPAD_DOWN)
+		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
+		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
+		h.factions = _btn(JOY_BUTTON_Y)
+	for k in _hold_off.keys():
+		if h.get(k, false):
+			h[k] = false
+		else:
+			_hold_off.erase(k)
+	return h
+
+
+## A menu button was just used (A, Space, Enter or a click): whatever is held now counts as not held until it's let go,
+## so the same press doesn't also skate, shoot or join.
+func hold_off() -> void:
+	_hold_off.clear()
+	var h := held()
+	for k in h:
+		if h[k]:
+			_hold_off[k] = true
+	if device == "kb1" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_hold_off["shoot"] = true
+	_was = h
+
+
+## Radial deadzone, rescaled so the stick's range past `inner` maps onto 0..1.
+static func shape(v: Vector2, inner: float, outer: float = 1.0) -> Vector2:
+	var l := v.length()
+	if l <= inner:
+		return Vector2.ZERO
+	return v / l * clampf((l - inner) / (outer - inner), 0.0, 1.0)
+
+
+func _stick() -> Vector2:
+	var v := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
+	return shape(v, DEADZONE)
+
+
+## Screen-space skating: x right, y down (like a stick).
+func stick() -> Vector2:
+	if pad >= 0:
+		return _stick()
+	var v := Vector2(float(_key(KEY_D)) - float(_key(KEY_A)), float(_key(KEY_S)) - float(_key(KEY_W)))
+	return v.normalized() if v.length() > 0.0 else v
+
+
+## Mouse motion (screen pixels) while the mouse is captured; Game forwards it from _input.
+func add_mouse(rel: Vector2) -> void:
+	_mouse += rel
+
+
+## How far to turn the camera this frame, in radians: x = yaw to the right, y = pitch up.
+func look(dt: float) -> Vector2:
+	var d := Vector2.ZERO
+	if pad >= 0:
+		var v := shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
+				AIM_DEADZONE, AIM_OUTER)
+		var l := v.length()
+		if l > 0.0:
+			v = v / l * pow(l, AIM_CURVE)
+		d = Vector2(v.x * AIM_YAW_RATE, -v.y * AIM_PITCH_RATE) * dt * sens
+	else:
+		d = Vector2(_mouse.x, -_mouse.y) * MOUSE_SENS * sens
+		_mouse = Vector2.ZERO
+	if invert_y:
+		d.y = -d.y
+	return d
+
+
+## Drop mouse motion gathered while nobody was looking (pause, menus).
+func reset_look() -> void:
+	_mouse = Vector2.ZERO
+
+
+## Names of the controls pressed this tick (held now, not held last tick).
+func presses() -> Array[String]:
+	var h := held()
+	var out: Array[String] = []
+	for k in h:
+		if h[k] and not _was.get(k, false):
+			out.append(k)
+	_was = h
+	return out
+
+
+## The stick (screen-space: x right, y down) as a way to skate on the ice, from the camera's ground-plane axes: pushed
+## straight up is the way the camera looks. Length 0..1.
+static func stick_move(st: Vector2, right: Vector3, forward: Vector3) -> Vector3:
+	var mv := right * st.x + forward * (-st.y)
+	mv.y = 0.0
+	return mv.limit_length(1.0)
+
+
+## Fills a skater's intent for this tick. right / forward are the player's camera's ground-plane axes. The aim ray
+## (intent.aim / aim_from) is Game's job: it comes from the player's camera.
+func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) -> void:
+	var h := held()
+	it.clear()
+	it.move = stick_move(stick(), right, forward)
+	it.sprint = h.sprint
+	it.shoot = h.shoot
+	it.stop = h.stop
+	it.check = "check" in pressed
+	it.special = "special" in pressed

@@ -1,0 +1,890 @@
+class_name RinkView
+extends Node3D
+## The rink and the arena round it: a frozen courtyard inside a mountain fortress at dusk (docs/rink/README.md has the
+## concept and the pictures). Every size on the ice comes from Rink (scripts/sim/rink.gd); the markings are painted
+## into assets/rink/ice.jpg by tools/rink/make_rink_textures.py from the same constants.
+##
+##   ice         one flat rounded rectangle (y = 0), the painted markings, fine scratches up close (detail texture)
+##   boards      oak planks round the rounded rectangle, BOARD_H tall, a kick plate in the defending team's colour
+##               (team 0 blue in the -z half, team 1 orange in the +z half), a dark wooden cap
+##   glass       from the boards to GLASS_H, iron posts every few metres and a slim iron rail along the top (it marks
+##               where the puck can leave)
+##   nets        red posts and crossbar exactly at Rink.posts() / NET_H (centres), white frame round the back on the
+##               ice and at the top, white netting on the sides, back and top (Rink.net_box)
+##   arena       a flagstone walkway, a bowl of stone stands (a painted crowd on every row), braziers on the parapet,
+##               the fortress wall with merlons and team banners, four corner towers and a keep (-z, blue roofs) and a
+##               gatehouse (+z, orange roofs) behind the ends (Spoken Realms Meshy models), a dusk sky with peaks
+##   lights      a high white key light (the only shadows: boards, nets and whatever the skaters cast), four warm omni
+##               lights by the corner braziers, ambient; flames are emission
+##
+## Static meshes are merged by material, so the whole arena is about 20 draws. Only the boards and the nets cast
+## shadows. build() makes everything; calling it again rebuilds.
+
+const TEX := "res://assets/rink/"
+const PROPS := "res://assets/rink/props/"
+
+const BOARD_T := 0.22          # the boards' thickness (the inner face is Rink's outline)
+const KICK_H := 0.28           # the kick plate along the bottom of the boards
+const CAP_IN := 0.03           # the cap overhangs the inner face this little (the puck's line stays the face)
+const GLASS_O := 0.02          # the glass stands this far behind the boards' inner face
+const POST_STEP := 2.4         # glass posts about this far apart
+const WALK := 3.2              # walkway from the boards to the stands' parapet
+const PARAPET_H := 1.6         # the stands' front wall above the walkway
+const ROWS := 10
+const ROW_D := 0.95            # each row's depth...
+const ROW_RISE := 0.5          # ...and rise
+const AISLE_W := 1.3           # the aisles up the stands
+const WALL_T := 1.2            # the fortress wall behind the top row
+const WALL_H := 11.0
+const MERLON := 1.1            # merlons this wide and tall, one every 2.2 m
+const BRAZIER_STEP := 14.0
+const SUN_ENERGY := 1.25
+
+const TEAM_COLORS := [Color(0.2, 0.55, 1.0), Color(1.0, 0.45, 0.1)]
+const FOG_COLOR := Color(0.24, 0.17, 0.33)
+const FOG_DENSITY := 0.0025
+const IRON := Color(0.16, 0.16, 0.18)
+const CAP_WOOD := Color(0.30, 0.19, 0.12)
+const NET_RED := Color(0.78, 0.07, 0.10)
+
+var env_node: WorldEnvironment
+var _mats := {}
+var _texs := {}
+var _flames: Array[MeshInstance3D] = []
+
+
+## Team colour (as in docs/CONTRACTS.md).
+static func team_color(team: int) -> Color:
+	return TEAM_COLORS[clampi(team, 0, 1)]
+
+
+# --- a small mesh builder ---------------------------------------------------------------------------------------------
+
+## Quads, tubes and boxes gathered into one surface. Quads come as four corners going round; each is wound so that its
+## front faces the normal given (Godot's fronts are clockwise), so callers never think about winding.
+class Pack:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var col := PackedColorArray()
+	var idx := PackedInt32Array()
+
+	func quad(p: Array, nrm, t: Array, c := Color.WHITE, t2: Array = []) -> void:
+		var b := v.size()
+		var face := (p[1] - p[0]).cross(p[2] - p[0]) as Vector3
+		if face.length_squared() < 1e-12:
+			face = (p[2] - p[0]).cross(p[3] - p[0])
+		var avg := Vector3.ZERO
+		for i in 4:
+			var ni: Vector3 = nrm[i] if nrm is Array else nrm
+			avg += ni
+			v.append(p[i])
+			n.append(ni)
+			uv.append(t[i])
+			uv2.append(t2[i] if t2.size() == 4 else t[i])
+			col.append(c)
+		if face.dot(avg) > 0.0:
+			idx.append_array([b, b + 2, b + 1, b, b + 3, b + 2])
+		else:
+			idx.append_array([b, b + 1, b + 2, b, b + 2, b + 3])
+
+	## A box at `center`, turned by `basis`, faces box-mapped `scale` UV units a metre.
+	func box(center: Vector3, size: Vector3, basis := Basis.IDENTITY, c := Color.WHITE, scale := 0.25, bottom := false) -> void:
+		var h := size * 0.5
+		var axes := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+		for a in 3:
+			for s in [-1.0, 1.0]:
+				if a == 1 and s < 0.0 and not bottom:
+					continue
+				var nn: Vector3 = axes[a] * s
+				var r: Vector3 = axes[(a + 1) % 3]
+				var u: Vector3 = axes[(a + 2) % 3]
+				var hn := absf(nn.dot(h))
+				var hr := absf(r.dot(h))
+				var hu := absf(u.dot(h))
+				var mid := center + basis * (nn * hn)
+				var wr := basis * r
+				var wu := basis * u
+				var p := [mid - wr * hr - wu * hu, mid + wr * hr - wu * hu, mid + wr * hr + wu * hu, mid - wr * hr + wu * hu]
+				var t := []
+				for q: Vector3 in p:
+					t.append(Vector2(q.dot(wr), q.dot(wu)) * scale)
+				quad(p, basis * nn, t, c)
+
+	## A round tube of radius r from a to b (smooth sides, flat ends when `caps`).
+	func tube(a: Vector3, b: Vector3, r: float, sides := 12, c := Color.WHITE, caps := true) -> void:
+		var y := b - a
+		var ln := y.length()
+		if ln < 1e-5:
+			return
+		y /= ln
+		var x := (Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).cross(y).normalized()
+		var z := x.cross(y)
+		for i in sides:
+			var a0 := TAU * i / sides
+			var a1 := TAU * (i + 1) / sides
+			var d0 := x * cos(a0) + z * sin(a0)
+			var d1 := x * cos(a1) + z * sin(a1)
+			quad([a + d0 * r, a + d1 * r, b + d1 * r, b + d0 * r], [d0, d1, d1, d0],
+					[Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)], c)
+			if caps:
+				quad([a, a + d0 * r, a + d1 * r, a], -y, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], c)
+				quad([b, b + d0 * r, b + d1 * r, b], y, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], c)
+
+	## A sphere-ish ball (for the frame's corner joints).
+	func ball(at: Vector3, r: float, c := Color.WHITE) -> void:
+		var rings := 6
+		var sides := 10
+		for j in rings:
+			var t0 := PI * j / rings - PI * 0.5
+			var t1 := PI * (j + 1) / rings - PI * 0.5
+			for i in sides:
+				var a0 := TAU * i / sides
+				var a1 := TAU * (i + 1) / sides
+				var dirs := [Vector3(cos(t0) * cos(a0), sin(t0), cos(t0) * sin(a0)), Vector3(cos(t0) * cos(a1), sin(t0), cos(t0) * sin(a1)),
+						Vector3(cos(t1) * cos(a1), sin(t1), cos(t1) * sin(a1)), Vector3(cos(t1) * cos(a0), sin(t1), cos(t1) * sin(a0))]
+				var p := []
+				for d: Vector3 in dirs:
+					p.append(at + d * r)
+				quad(p, dirs, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], c)
+
+	func commit(mat: Material) -> ArrayMesh:
+		var mesh := ArrayMesh.new()
+		if v.is_empty():
+			return mesh
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv2
+		arr[Mesh.ARRAY_COLOR] = col
+		arr[Mesh.ARRAY_INDEX] = idx
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh.surface_set_material(0, mat)
+		return mesh
+
+
+# --- the outline ------------------------------------------------------------------------------------------------------
+
+## Points round the boards' outline pushed out by `o` metres (o = 0 is the boards' inner face, Rink.board_sd = 0),
+## once round: straight sides cut about every `step` metres, corners in `corner_seg` pieces. Each entry is
+## [point (y = 0), outward normal, distance along the outline]. The first point is repeated at the end.
+static func outline(o: float, step := 2.0, corner_seg := 16) -> Array:
+	var hx := Rink.HALF_W - Rink.CORNER_R
+	var hz := Rink.HALF_L - Rink.CORNER_R
+	var rr := Rink.CORNER_R + o
+	var centres := [Vector3(hx, 0, hz), Vector3(-hx, 0, hz), Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz)]
+	var pts := []
+	for q in 4:
+		var c: Vector3 = centres[q]
+		var a_start := PI * 0.5 * q
+		# The straight run into this corner, from the last corner's end.
+		var prev: Vector3 = centres[(q + 3) % 4]
+		var nrm := Vector3(cos(a_start), 0, sin(a_start))
+		var from := prev + nrm * rr
+		var to := c + nrm * rr
+		var run := from.distance_to(to)
+		# An even count, so the sides' runs have a point at z = 0 (the kick plates change colour on the centre line).
+		var k := 2 * maxi(1, int(ceil(run / (2.0 * step)))) if run > 1e-4 else 0
+		for i in k:
+			pts.append([from.lerp(to, float(i) / k), nrm])
+		for i in corner_seg:
+			var a := a_start + PI * 0.5 * i / corner_seg
+			var d := Vector3(cos(a), 0, sin(a))
+			pts.append([c + d * rr, d])
+	pts.append(pts[0])
+	var s := 0.0
+	for i in pts.size():
+		if i > 0:
+			s += (pts[i][0] as Vector3).distance_to(pts[i - 1][0])
+		pts[i] = [pts[i][0], pts[i][1], s]
+	return pts
+
+
+# --- materials and textures -------------------------------------------------------------------------------------------
+
+func _tex(file: String) -> Texture2D:
+	if _texs.has(file):
+		return _texs[file]
+	var path := TEX + file
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path) as Texture2D
+	if t == null and FileAccess.file_exists(path):       # not imported yet (a fresh checkout): read the file itself
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null and not img.is_empty():
+			img.generate_mipmaps()
+			t = ImageTexture.create_from_image(img)
+	_texs[file] = t
+	return t
+
+
+func _mat(key: String) -> StandardMaterial3D:
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	match key:
+		"ice":
+			m.albedo_texture = _tex("ice.jpg")
+			m.roughness = 0.24              # glossy, but soft enough that the dusk sky's sheen doesn't drown the far lines
+			m.metallic_specular = 0.5
+			m.detail_enabled = true
+			m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			m.detail_albedo = _tex("ice_detail.png")
+		"boards":
+			m.albedo_texture = _tex("boards.jpg")
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.7
+		"paint":            # kick plates, the cap, iron: plain colours from the vertices
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.55
+		"iron":
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.4
+			m.metallic = 0.6
+		"glass":
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(0.82, 0.9, 1.0, 0.09)
+			m.roughness = 0.04
+			m.metallic_specular = 0.9
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		"frame":            # the nets' tubes
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.35
+			m.metallic = 0.3
+		"netting":
+			m.albedo_texture = _tex("net.png")
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.4
+			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.8
+			m.emission_enabled = true          # a little self-light so the netting stays white in the end shadows
+			m.emission = Color(0.35, 0.37, 0.4)
+		"stone":
+			m.albedo_texture = _tex("stone.jpg")
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.9
+		"flags":
+			m.albedo_texture = _tex("flags.jpg")
+			m.roughness = 0.85
+		"crowd":
+			m.albedo_texture = _tex("crowd.png")
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.5
+			m.cull_mode = BaseMaterial3D.CULL_BACK
+			m.roughness = 1.0
+			m.albedo_color = Color(0.72, 0.7, 0.76)     # the fans stay a step darker than the ice
+		"banner":
+			m.albedo_texture = _tex("banner.png")
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.5
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.9
+			m.emission_enabled = true           # the dusk would make them murky: a little of their own colour
+			m.emission_texture = _tex("banner.png")
+			m.emission_energy_multiplier = 0.35
+		"flame":
+			m.albedo_texture = _tex("flame.png")
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(1.6, 1.25, 0.9)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.55, 0.2)
+			m.emission_energy_multiplier = 2.0
+			m.billboard_keep_scale = true
+		"coals":
+			m.albedo_color = Color(1.0, 0.45, 0.1)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.4, 0.08)
+			m.emission_energy_multiplier = 3.0
+	_mats[key] = m
+	return m
+
+
+func _emit(p: Pack, mat_key: String, node_name: String, shadow := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = p.commit(_mat(mat_key))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+# --- build ------------------------------------------------------------------------------------------------------------
+
+func build() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_flames.clear()
+	_environment()
+	_ice()
+	_boards()
+	_glass()
+	for team in 2:
+		_net(Rink.own_goal(team))
+	_walkway()
+	_stands()
+	_wall()
+	_braziers()
+	_buildings()
+
+
+func _process(_dt: float) -> void:
+	# The fire cards flicker (cheap: the flame material's brightness wobbles).
+	if _flames.is_empty():
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	var k := 1.0 + 0.1 * sin(t * 9.0) + 0.06 * sin(t * 23.0 + 1.3)
+	_mat("flame").albedo_color = Color(1.6, 1.25, 0.9) * k
+
+
+func _environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.1, 0.07, 0.16)
+	var pano := _tex("sky.jpg")
+	if pano != null:
+		var sky_mat := PanoramaSkyMaterial.new()
+		sky_mat.panorama = pano
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		sky.radiance_size = Sky.RADIANCE_SIZE_64
+		env.sky = sky
+		env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.5, 0.72)
+	env.ambient_light_energy = 0.5
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_light_color = FOG_COLOR
+	env.fog_density = FOG_DENSITY
+	env.fog_sky_affect = 0.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.1
+	env_node = WorldEnvironment.new()
+	env_node.name = "Environment"
+	env_node.environment = env
+	add_child(env_node)
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	# High and a little warm, from over the -x, -z corner (behind the side broadcast camera and team 0's view up the
+	# ice): the ice is the brightest thing in the picture.
+	sun.rotation_degrees = Vector3(-62, -150, 0)
+	sun.light_energy = SUN_ENERGY
+	sun.light_color = Color(1.0, 0.97, 0.93)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 70.0
+	add_child(sun)
+	# Warm pools of light by the corner braziers (no shadows): they tint the boards and the near ice at the corners.
+	var hx := Rink.HALF_W - Rink.CORNER_R
+	var hz := Rink.HALF_L - Rink.CORNER_R
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var d := Vector3(sx, 0, sz).normalized()
+			var l := OmniLight3D.new()
+			l.name = "BrazierLight"
+			l.position = Vector3(sx * hx, 0, sz * hz) + d * (Rink.CORNER_R + WALK + 0.3) + Vector3(0, PARAPET_H + 1.6, 0)
+			l.omni_range = 16.0
+			l.omni_attenuation = 1.2
+			l.light_energy = 2.2
+			l.light_color = Color(1.0, 0.6, 0.3)
+			l.shadow_enabled = false
+			add_child(l)
+
+
+func _ice() -> void:
+	var p := Pack.new()
+	var ring := outline(0.06, 3.0, 16)     # a hair under the boards so no seam shows
+	var c := Vector3.ZERO
+	for i in ring.size() - 1:
+		var a: Vector3 = ring[i][0]
+		var b: Vector3 = ring[i + 1][0]
+		var t := []
+		var t2 := []
+		for q: Vector3 in [c, a, b, b]:
+			t.append(Vector2((q.x + Rink.HALF_W) / (2.0 * Rink.HALF_W), (q.z + Rink.HALF_L) / (2.0 * Rink.HALF_L)))
+			t2.append(Vector2(q.x, q.z) / 4.0)
+		p.quad([c, a, b, b], Vector3.UP, t, Color.WHITE, t2)
+	var mi := _emit(p, "ice", "Ice")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _boards() -> void:
+	var face := Pack.new()     # planks: inner face, outer face
+	var paint := Pack.new()    # kick plates and the cap
+	var ring := outline(0.0, 2.0, 16)
+	var H := Rink.BOARD_H
+	for i in ring.size() - 1:
+		var a: Vector3 = ring[i][0]
+		var b: Vector3 = ring[i + 1][0]
+		var na: Vector3 = ring[i][1]
+		var nb: Vector3 = ring[i + 1][1]
+		var sa: float = ring[i][2]
+		var sb: float = ring[i + 1][2]
+		var mid := (a + b) * 0.5
+		var team := 0 if mid.z < 0.0 else 1
+		var kick := team_color(team).darkened(0.1)
+		var up := Vector3.UP
+		# Inner face (planks above the kick plate), facing the ice.
+		face.quad([a + up * KICK_H, b + up * KICK_H, b + up * H, a + up * H], [-na, -nb, -nb, -na],
+				[Vector2(sa / 4.0, (H - KICK_H) / H), Vector2(sb / 4.0, (H - KICK_H) / H), Vector2(sb / 4.0, 0), Vector2(sa / 4.0, 0)])
+		paint.quad([a, b, b + up * KICK_H, a + up * KICK_H], [-na, -nb, -nb, -na],
+				[Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], kick)
+		# A thin dark line on top of the kick plate.
+		var lo := up * KICK_H
+		paint.quad([a + lo - na * 0.001, b + lo - nb * 0.001, b + lo + up * 0.03 - nb * 0.001, a + lo + up * 0.03 - na * 0.001],
+				[-na, -nb, -nb, -na], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], CAP_WOOD)
+		# Outer face, toward the stands.
+		var oa := a + na * BOARD_T
+		var ob := b + nb * BOARD_T
+		face.quad([oa, ob, ob + up * H, oa + up * H], [na, nb, nb, na],
+				[Vector2(sa / 4.0, 1), Vector2(sb / 4.0, 1), Vector2(sb / 4.0, 0), Vector2(sa / 4.0, 0)], Color(0.8, 0.8, 0.8))
+		# Cap: a dark wooden rail over the top, a hair proud of the inner face.
+		var ci_a := a - na * CAP_IN + up * H
+		var ci_b := b - nb * CAP_IN + up * H
+		var co_a := a + na * (BOARD_T + CAP_IN) + up * H
+		var co_b := b + nb * (BOARD_T + CAP_IN) + up * H
+		var ct := up * 0.07
+		paint.quad([ci_a + ct, ci_b + ct, co_b + ct, co_a + ct], up, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], CAP_WOOD)
+		paint.quad([ci_a, ci_b, ci_b + ct, ci_a + ct], [-na, -nb, -nb, -na], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], CAP_WOOD)
+		paint.quad([co_a, co_b, co_b + ct, co_a + ct], [na, nb, nb, na], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], CAP_WOOD)
+	_emit(face, "boards", "Boards", true)
+	_emit(paint, "paint", "BoardTrim", true)
+
+
+func _glass() -> void:
+	var glass := Pack.new()
+	var iron := Pack.new()
+	var y0 := Rink.BOARD_H + 0.07
+	var y1 := Rink.GLASS_H
+	var ring := outline(GLASS_O, POST_STEP, 8)
+	for i in ring.size() - 1:
+		var a: Vector3 = ring[i][0]
+		var b: Vector3 = ring[i + 1][0]
+		var na: Vector3 = ring[i][1]
+		var nb: Vector3 = ring[i + 1][1]
+		glass.quad([a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)],
+				[-na, -nb, -nb, -na], [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+		# The top rail, just behind the glass's top edge.
+		iron.tube(a + na * 0.035 + Vector3(0, y1, 0), b + nb * 0.035 + Vector3(0, y1, 0), 0.035, 6, IRON, false)
+	# Posts at the straight sides' joints and round the corners (every point of a coarser outline), behind the glass.
+	var posts := outline(GLASS_O, POST_STEP, 4)
+	for i in posts.size() - 1:
+		var a: Vector3 = posts[i][0]
+		var na: Vector3 = posts[i][1]
+		var base := a + na * 0.05
+		iron.box(base + Vector3(0, (y0 + y1) * 0.5, 0), Vector3(0.07, y1 - y0 + 0.06, 0.07),
+				Basis.looking_at(na, Vector3.UP), IRON)
+	var gm := _emit(glass, "glass", "Glass")
+	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_emit(iron, "iron", "GlassPosts")
+
+
+## One net at the goal line centre `goal`: posts and crossbar (red, centres exactly at Rink.posts() and NET_H), the
+## white frame round the back at the ice and at the top, netting over Rink.net_box's sides, back and top.
+func _net(goal: Vector3) -> void:
+	var s := signf(goal.z)         # the cage reaches toward the end boards
+	var hw := Rink.NET_W * 0.5
+	var r := Rink.POST_R
+	var H := Rink.NET_H
+	var D := Rink.NET_DEPTH
+	var frame := Pack.new()
+	var white := Color(0.95, 0.95, 0.97)
+	var posts := Rink.posts(goal)
+	var pl: Vector3 = posts[0]
+	var pr: Vector3 = posts[1]
+	# No end caps: the feet stand on the ice and the tops end inside the corner balls.
+	frame.tube(pl, pl + Vector3(0, H, 0), r, 14, NET_RED, false)
+	frame.tube(pr, pr + Vector3(0, H, 0), r, 14, NET_RED, false)
+	frame.tube(pl + Vector3(0, H, 0), pr + Vector3(0, H, 0), r, 14, NET_RED, false)
+	frame.ball(pl + Vector3(0, H, 0), r, NET_RED)
+	frame.ball(pr + Vector3(0, H, 0), r, NET_RED)
+	# The back: a white tube on the ice from each post back and across, uprights at the back corners, and the same
+	# shape at the top (so the cage is Rink.net_box: everything solid in the sim is drawn).
+	var fr := 0.03
+	var zb := goal.z + s * (D - fr)
+	var xb := hw + r - fr
+	var corners := [Vector3(-xb, 0, goal.z), Vector3(-xb, 0, zb), Vector3(xb, 0, zb), Vector3(xb, 0, goal.z)]
+	for level in [fr, H + r - fr]:
+		var lift := Vector3(0, level, 0)
+		for k in 3:
+			frame.tube(corners[k] + lift, corners[k + 1] + lift, fr, 8, white)
+		for k in [1, 2]:
+			frame.ball(corners[k] + lift, fr, white)
+	frame.tube(corners[1], corners[1] + Vector3(0, H + r, 0), fr, 8, white)
+	frame.tube(corners[2], corners[2] + Vector3(0, H + r, 0), fr, 8, white)
+	var mi := MeshInstance3D.new()
+	mi.name = "NetFrame%s" % ("Plus" if s > 0 else "Minus")
+	mi.mesh = frame.commit(_mat("frame"))
+	add_child(mi)
+	# Netting: sides, back, top; 0.4 m a texture tile.
+	var net := Pack.new()
+	var top := H + r - fr
+	var xs := hw + r - fr * 1.5
+	var z0 := goal.z
+	var z1 := zb
+	var k := 1.0 / 0.4
+	for side in [-1.0, 1.0]:
+		var x: float = side * xs
+		net.quad([Vector3(x, 0, z0), Vector3(x, 0, z1), Vector3(x, top, z1), Vector3(x, top, z0)], Vector3(side, 0, 0),
+				[Vector2(0, 0), Vector2(D * k, 0), Vector2(D * k, top * k), Vector2(0, top * k)])
+	net.quad([Vector3(-xs, 0, z1), Vector3(xs, 0, z1), Vector3(xs, top, z1), Vector3(-xs, top, z1)], Vector3(0, 0, s),
+			[Vector2(0, 0), Vector2(2 * xs * k, 0), Vector2(2 * xs * k, top * k), Vector2(0, top * k)])
+	net.quad([Vector3(-xs, top, z0), Vector3(xs, top, z0), Vector3(xs, top, z1), Vector3(-xs, top, z1)], Vector3.UP,
+			[Vector2(0, 0), Vector2(2 * xs * k, 0), Vector2(2 * xs * k, D * k), Vector2(0, D * k)])
+	var nm := MeshInstance3D.new()
+	nm.name = "Netting%s" % ("Plus" if s > 0 else "Minus")
+	nm.mesh = net.commit(_mat("netting"))
+	add_child(nm)
+
+
+## The flagstone walkway between the boards and the stands, and the courtyard floor under everything.
+func _walkway() -> void:
+	var p := Pack.new()
+	var inner := outline(BOARD_T, 3.0, 16)
+	var outer := outline(WALK, 3.0, 16)
+	for i in inner.size() - 1:
+		var a: Vector3 = inner[i][0]
+		var b: Vector3 = inner[i + 1][0]
+		var c: Vector3 = outer[i + 1][0]
+		var d: Vector3 = outer[i][0]
+		var t := []
+		for q: Vector3 in [a, b, c, d]:
+			t.append(Vector2(q.x, q.z) / 6.0)
+		p.quad([a, b, c, d], Vector3.UP, t)
+	# The courtyard beyond the walls (seen from up high and through gaps).
+	var e := 90.0
+	var y := -0.02
+	p.quad([Vector3(-e, y, -e), Vector3(e, y, -e), Vector3(e, y, e), Vector3(-e, y, e)], Vector3.UP,
+			[Vector2(-e, -e) / 6.0, Vector2(e, -e) / 6.0, Vector2(e, e) / 6.0, Vector2(-e, e) / 6.0])
+	_emit(p, "flags", "Walkway")
+
+
+## The bowl of stands: a parapet wall at the walkway's edge, then ROWS stepped rows of stone, a crowd on each.
+func _stands() -> void:
+	var stone := Pack.new()
+	var crowd := Pack.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var o0 := WALK
+	# Parapet: inner face, top.
+	var pa := outline(o0, 3.0, 16)
+	var pb := outline(o0 + 0.5, 3.0, 16)
+	for i in pa.size() - 1:
+		var a: Vector3 = pa[i][0]
+		var b: Vector3 = pa[i + 1][0]
+		var na: Vector3 = pa[i][1]
+		var nb: Vector3 = pa[i + 1][1]
+		var sa: float = pa[i][2]
+		var sb: float = pa[i + 1][2]
+		var h := Vector3(0, PARAPET_H, 0)
+		stone.quad([a, b, b + h, a + h], [-na, -nb, -nb, -na],
+				[Vector2(sa, PARAPET_H) / 4.0, Vector2(sb, PARAPET_H) / 4.0, Vector2(sb, 0) / 4.0, Vector2(sa, 0) / 4.0], Color(0.92, 0.9, 0.92))
+		var c: Vector3 = pb[i + 1][0]
+		var d: Vector3 = pb[i][0]
+		stone.quad([a + h, b + h, c + h, d + h], Vector3.UP,
+				[Vector2(a.x, a.z) / 4.0, Vector2(b.x, b.z) / 4.0, Vector2(c.x, c.z) / 4.0, Vector2(d.x, d.z) / 4.0], Color(1.05, 1.03, 1.05))
+	# Rows.
+	for k in ROWS:
+		var y0 := PARAPET_H + (k - 1) * ROW_RISE if k > 0 else 0.0
+		var y1 := PARAPET_H + k * ROW_RISE
+		var oa := o0 + 0.5 + k * ROW_D
+		var ob := oa + ROW_D
+		var ra := outline(oa, 3.0, 16)
+		var rb := outline(ob, 3.0, 16)
+		var shade := Color(0.78, 0.76, 0.8) if k % 2 == 0 else Color(0.7, 0.68, 0.73)
+		var u_off := rng.randf() * 16.0
+		for i in ra.size() - 1:
+			var a: Vector3 = ra[i][0]
+			var b: Vector3 = ra[i + 1][0]
+			var na: Vector3 = ra[i][1]
+			var nb: Vector3 = ra[i + 1][1]
+			var sa: float = ra[i][2]
+			var sb: float = ra[i + 1][2]
+			var c: Vector3 = rb[i + 1][0]
+			var d: Vector3 = rb[i][0]
+			# Riser (only above the parapet's top: row 0's riser is the parapet's back, unseen).
+			if k > 0:
+				stone.quad([a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)],
+						[-na, -nb, -nb, -na], [Vector2(sa, y1) / 4.0, Vector2(sb, y1) / 4.0, Vector2(sb, y0) / 4.0, Vector2(sa, y0) / 4.0], shade.darkened(0.15))
+			# Tread.
+			stone.quad([a + Vector3(0, y1, 0), b + Vector3(0, y1, 0), c + Vector3(0, y1, 0), d + Vector3(0, y1, 0)], Vector3.UP,
+					[Vector2(a.x, a.z) / 4.0, Vector2(b.x, b.z) / 4.0, Vector2(c.x, c.z) / 4.0, Vector2(d.x, d.z) / 4.0], shade)
+		# The crowd on this row: a strip standing 0.35 m in from the tread's front edge, 2 m tall (the fans fill its
+		# lower part), facing the ice, with gaps for the aisles.
+		var cr := outline(oa + 0.35, 1.0, 40)
+		for i in cr.size() - 1:
+			var a: Vector3 = cr[i][0]
+			var b: Vector3 = cr[i + 1][0]
+			var na: Vector3 = cr[i][1]
+			var nb: Vector3 = cr[i + 1][1]
+			if _in_aisle((a + b) * 0.5, (na + nb).normalized(), oa + 0.35):
+				continue
+			var ua := (float(cr[i][2]) + u_off) / 16.0
+			var ub := (float(cr[i + 1][2]) + u_off) / 16.0
+			var lift := Vector3(0, y1, 0)
+			crowd.quad([a + lift, b + lift, b + lift + Vector3(0, 2.0, 0), a + lift + Vector3(0, 2.0, 0)], [-na, -nb, -nb, -na],
+					[Vector2(ua, 1), Vector2(ub, 1), Vector2(ub, 0), Vector2(ua, 0)])
+	_emit(stone, "stone", "Stands")
+	_emit(crowd, "crowd", "Crowd")
+
+
+## Is this point on an outline pushed out by `o` in one of the stands' aisles? They run straight up the bowl: at a few
+## z on the sides, at x = 0 on the ends (up to the keep and the gatehouse), at 45 degrees round the corners.
+static func _in_aisle(p: Vector3, nrm: Vector3, o: float) -> bool:
+	var half := AISLE_W * 0.5
+	if absf(nrm.x) > 0.999:
+		for z in [-14.0, 0.0, 14.0]:
+			if absf(p.z - z) < half:
+				return true
+		return false
+	if absf(nrm.z) > 0.999:
+		return absf(p.x) < half
+	var a := fposmod(atan2(nrm.z, nrm.x), PI * 0.5)
+	return absf(a - PI * 0.25) * (Rink.CORNER_R + o) < half
+
+
+## The fortress wall behind the top row: inner face, top walk, merlons, outer face; banners hung on the inner face.
+func _wall() -> void:
+	var stone := Pack.new()
+	var banners := Pack.new()
+	var o0 := WALK + 0.5 + ROWS * ROW_D
+	var top_row := PARAPET_H + (ROWS - 1) * ROW_RISE
+	var ia := outline(o0, 3.0, 16)
+	var ib := outline(o0 + WALL_T, 3.0, 16)
+	var dark := Color(0.8, 0.78, 0.84)
+	for i in ia.size() - 1:
+		var a: Vector3 = ia[i][0]
+		var b: Vector3 = ia[i + 1][0]
+		var na: Vector3 = ia[i][1]
+		var nb: Vector3 = ia[i + 1][1]
+		var sa: float = ia[i][2]
+		var sb: float = ia[i + 1][2]
+		var c: Vector3 = ib[i + 1][0]
+		var d: Vector3 = ib[i][0]
+		var y0 := Vector3(0, top_row, 0)
+		var y1 := Vector3(0, WALL_H, 0)
+		stone.quad([a + y0, b + y0, b + y1, a + y1], [-na, -nb, -nb, -na],
+				[Vector2(sa, WALL_H) / 4.0, Vector2(sb, WALL_H) / 4.0, Vector2(sb, top_row) / 4.0, Vector2(sa, top_row) / 4.0], dark)
+		stone.quad([a + y1, b + y1, c + y1, d + y1], Vector3.UP,
+				[Vector2(a.x, a.z) / 4.0, Vector2(b.x, b.z) / 4.0, Vector2(c.x, c.z) / 4.0, Vector2(d.x, d.z) / 4.0], dark)
+		stone.quad([d, c, c + y1, d + y1], [na, nb, nb, na],
+				[Vector2(sa, WALL_H) / 4.0, Vector2(sb, WALL_H) / 4.0, Vector2(sb, 0) / 4.0, Vector2(sa, 0) / 4.0], dark.darkened(0.2))
+	# Merlons on the inner half of the wall's top, one every 2 * MERLON.
+	var ring := outline(o0 + WALL_T * 0.5, 0.5, 48)
+	var total: float = ring[ring.size() - 1][2]
+	var count := int(total / (MERLON * 2.0))
+	var j := 0
+	for m in count:
+		var want := (m + 0.5) * total / count
+		while j < ring.size() - 2 and float(ring[j + 1][2]) < want:
+			j += 1
+		var p: Vector3 = ring[j][0]
+		var nrm: Vector3 = ring[j][1]
+		stone.box(p + Vector3(0, WALL_H + MERLON * 0.5, 0), Vector3(MERLON, MERLON, WALL_T), Basis.looking_at(-nrm, Vector3.UP), dark, 0.25)
+	# Banners on the straight runs of the wall's inner face: blue on the -z half (team 0's end), orange on +z.
+	var bw := 2.6
+	var bh := 4.6
+	var btop := WALL_H - 0.4
+	var spots := []
+	for z in [-17.0, -9.0, -1.0 - 3.0, 3.0 + 1.0, 9.0, 17.0]:
+		for side in [-1.0, 1.0]:
+			spots.append([Vector3(side * (Rink.HALF_W + o0 - 0.06), 0, z), Vector3(-side, 0, 0)])
+	for x in [-3.4, 0.0, 3.4]:
+		for side in [-1.0, 1.0]:
+			spots.append([Vector3(x, 0, side * (Rink.HALF_L + o0 - 0.06)), Vector3(0, 0, -side)])
+	for sp in spots:
+		var at: Vector3 = sp[0]
+		var face: Vector3 = sp[1]
+		var team := 0 if at.z < 0.0 else 1
+		var right := Vector3.UP.cross(face).normalized() * (bw * 0.5)
+		var u0 := 0.5 * team
+		var top := at + Vector3(0, btop, 0)
+		var bot := at + Vector3(0, btop - bh, 0)
+		banners.quad([bot - right, bot + right, top + right, top - right], face,
+				[Vector2(u0, 1), Vector2(u0 + 0.5, 1), Vector2(u0 + 0.5, 0), Vector2(u0, 0)])
+		# The iron pole the banner hangs from.
+		banners.quad([top - right * 1.1 + face * 0.02, top + right * 1.1 + face * 0.02, top + right * 1.1 + Vector3(0, 0.12, 0) + face * 0.02,
+				top - right * 1.1 + Vector3(0, 0.12, 0) + face * 0.02], face, [Vector2(0.25, 0.01), Vector2(0.25, 0.01), Vector2(0.25, 0.01), Vector2(0.25, 0.01)])
+	_emit(stone, "stone", "Wall")
+	_emit(banners, "banner", "Banners")
+
+
+## Braziers on the parapet all round (a Spoken Realms model, merged into one mesh) with fire cards over them.
+func _braziers() -> void:
+	var ring := outline(WALK + 0.25, 0.5, 48)
+	var total: float = ring[ring.size() - 1][2]
+	var count := int(round(total / BRAZIER_STEP))
+	var xforms: Array[Transform3D] = []
+	var fires := Pack.new()
+	var j := 0
+	var size := 0.8
+	for m in count:
+		var want := (m + 0.5) * total / count
+		while j < ring.size() - 2 and float(ring[j + 1][2]) < want:
+			j += 1
+		var p: Vector3 = ring[j][0] + Vector3(0, PARAPET_H, 0)
+		xforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p))
+		# Two crossed fire cards, set in the bowl.
+		var base := p + Vector3(0, size * 0.62, 0)
+		for k in 2:
+			var a := PI * 0.5 * k + 0.4
+			var r := Vector3(cos(a), 0, sin(a)) * 0.42
+			var h := Vector3(0, 1.05, 0)
+			fires.quad([base - r, base + r, base + r + h, base - r + h], Vector3(-sin(a), 0, cos(a)),
+					[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+	var model := _merge_model(PROPS + "brazier.glb", xforms, "Braziers", false)
+	if model == null:
+		# No model: an iron bowl on a stand and glowing coals.
+		var iron := Pack.new()
+		var coals := Pack.new()
+		for t in xforms:
+			iron.tube(t.origin, t.origin + Vector3(0, 0.45, 0), 0.06, 8, IRON)
+			iron.tube(t.origin + Vector3(0, 0.45, 0), t.origin + Vector3(0, 0.62, 0), 0.32, 10, IRON)
+			coals.tube(t.origin + Vector3(0, 0.6, 0), t.origin + Vector3(0, 0.63, 0), 0.28, 10, Color.WHITE)
+		_emit(iron, "iron", "Braziers")
+		_emit(coals, "coals", "Coals")
+	var fm := _emit(fires, "flame", "Fires")
+	_flames.append(fm)
+
+
+## The corner towers and the two end buildings: Spoken Realms Meshy models, each merged with its copies.
+func _buildings() -> void:
+	var o := WALK + 0.5 + ROWS * ROW_D + WALL_T * 0.5
+	var hx := Rink.HALF_W - Rink.CORNER_R
+	var hz := Rink.HALF_L - Rink.CORNER_R
+	var towers: Array[Transform3D] = []
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var d := Vector3(sx, 0, sz).normalized()
+			var at := Vector3(sx * hx, 0, sz * hz) + d * (Rink.CORNER_R + o + 1.5)
+			# The model's front (its banner) faces +z: turn it to face centre ice.
+			var yaw := atan2(-d.x, -d.z)
+			towers.append(_place(at, yaw, 17.0))
+	_merge_model(PROPS + "tower.glb", towers, "Towers", false)
+	var back := Rink.HALF_L + o + WALL_T * 0.5
+	_merge_model(PROPS + "keep.glb", [_place(Vector3(0, 0, -back - 6.0), 0.0, 23.0)], "Keep", false)
+	_merge_model(PROPS + "gatehouse.glb", [_place(Vector3(0, 0, back + 5.0), PI, 21.0)], "Gatehouse", false)
+
+
+## A placement for a model: stood at `at`, turned by `yaw`, scaled to `height` metres tall (the model's own size is read
+## when merging: see _merge_model, which takes the scale as a target height in the basis' y column).
+func _place(at: Vector3, yaw: float, height: float) -> Transform3D:
+	var t := Transform3D(Basis(Vector3.UP, yaw), at)
+	t = t.scaled_local(Vector3.ONE * height)
+	return t
+
+
+## Loads a GLB model and merges every placement of it into one mesh (one draw). Each placement's basis carries the
+## wanted height as its scale: the model is first set on the ground and scaled to 1 m tall. Returns null if the
+## model isn't there.
+func _merge_model(path: String, xforms: Array[Transform3D], node_name: String, shadow: bool) -> MeshInstance3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return null
+	var root := scene.instantiate() as Node3D
+	var parts := []     # [arrays, material, transform]
+	var box := AABB()
+	var first := true
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var t := _rel_xform(mi, root)
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var mat := mi.get_active_material(s)
+			parts.append([arr, mat, t])
+			for p: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+				var q := t * p
+				if first:
+					box = AABB(q, Vector3.ZERO)
+					first = false
+				else:
+					box = box.expand(q)
+	root.free()
+	if parts.is_empty():
+		return null
+	var norm := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE / maxf(box.size.y, 1e-4)),
+			Vector3.ZERO) * Transform3D(Basis.IDENTITY, -Vector3(box.get_center().x, box.position.y, box.get_center().z))
+	var mesh := ArrayMesh.new()
+	for part in parts:
+		var arr: Array = part[0]
+		var src_v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var src_n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var src_uv = arr[Mesh.ARRAY_TEX_UV]
+		var src_i = arr[Mesh.ARRAY_INDEX]
+		var out_v := PackedVector3Array()
+		var out_n := PackedVector3Array()
+		var out_uv := PackedVector2Array()
+		var out_i := PackedInt32Array()
+		for x in xforms:
+			var full: Transform3D = x * norm * (part[2] as Transform3D)
+			var nb := full.basis.inverse().transposed()
+			var base := out_v.size()
+			for k in src_v.size():
+				out_v.append(full * src_v[k])
+				out_n.append((nb * src_n[k]).normalized())
+			if src_uv != null:
+				out_uv.append_array(src_uv)
+			if src_i != null and (src_i as PackedInt32Array).size() > 0:
+				for k in (src_i as PackedInt32Array):
+					out_i.append(base + k)
+			else:
+				for k in src_v.size():
+					out_i.append(base + k)
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = out_v
+		a[Mesh.ARRAY_NORMAL] = out_n
+		if out_uv.size() == out_v.size():
+			a[Mesh.ARRAY_TEX_UV] = out_uv
+		a[Mesh.ARRAY_INDEX] = out_i
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, part[1])
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+static func _rel_xform(n: Node3D, root: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != root:
+		if cur is Node3D:
+			t = (cur as Node3D).transform * t
+		cur = cur.get_parent()
+	return t
+
+
+## For tools/rink/rink_shot.gd: what tools/rink/render_shot.py needs to draw the scene as the game does besides the
+## lights: the sky picture, the fog and the meshes that cast no shadow (glTF can't say so).
+static func shot_info(world: Node) -> Dictionary:
+	var no_shadow := []
+	for n in world.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			no_shadow.append(String(g.name))
+	var c := FOG_COLOR
+	var sky := TEX + "sky.jpg"
+	return {"sky": ProjectSettings.globalize_path(sky) if FileAccess.file_exists(sky) else "",
+		"far": 500.0, "no_shadow": no_shadow,
+		"fog": {"color": [c.r, c.g, c.b], "density": FOG_DENSITY, "height": -1000.0, "height_density": 0.0}}

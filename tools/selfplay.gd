@@ -1,0 +1,101 @@
+extends SceneTree
+## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light), --trace (a line a second).
+
+func _init() -> void:
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var games := int(args.get("games", "4"))
+	var seed0 := int(args.get("seed", "1"))
+	var length := float(args.get("length", str(Match.LENGTH)))
+	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
+	if args.has("lineup"):
+		var codes := {"h": "heavy", "m": "medium", "l": "light"}
+		var parts: PackedStringArray = str(args["lineup"]).split(",")
+		for t in 2:
+			lineup[t] = []
+			for ch in parts[t]:
+				lineup[t].append(codes[ch])
+	var total := {}
+	var t0 := Time.get_ticks_msec()
+	var problems := 0
+	var shot_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var saved_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var goal_d := [0, 0, 0, 0, 0, 0, 0, 0]
+	var last_shot := -1
+	var outcome := "" 
+	for gi in games:
+		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
+		m.clock = length
+		var ticks := 0
+		var still := 0.0
+		var zone := [0.0, 0.0, 0.0]
+		var held := [0.0, 0.0]
+		var stuck_max := 0.0
+		while m.phase != Match.Phase.OVER and ticks < int((length + 120.0) * 60.0):
+			var intents: Array = []
+			for i in m.skaters.size():
+				intents.append(Bot.think(m, i))
+			m.step(intents)
+			ticks += 1
+			for e in m.events:
+				if e["kind"] == "shot":
+					var sh: Skater = m.skaters[e["who"]]
+					last_shot = int(Vector3(sh.pos.x, 0, sh.pos.z).distance_to(Rink.target_goal(sh.team)) / 4.0)
+					shot_d[mini(last_shot, 7)] += 1
+					outcome = "open"
+				elif e["kind"] == "save" and outcome == "open":
+					saved_d[mini(last_shot, 7)] += 1
+					outcome = "saved"
+				elif e["kind"] == "post" and outcome == "open":
+					post_d[mini(last_shot, 7)] += 1
+					outcome = "post"
+				elif e["kind"] == "goal" and last_shot >= 0:
+					goal_d[mini(last_shot, 7)] += 1
+					last_shot = -1
+			if m.phase == Match.Phase.PLAY:
+				if m.puck.loose() and m.puck.vel.length() < 0.3:
+					still += Match.DT
+					stuck_max = maxf(stuck_max, still)
+				else:
+					still = 0.0
+				var z := m.puck.pos.z
+				zone[0 if z < -Rink.BLUE_Z else (2 if z > Rink.BLUE_Z else 1)] += Match.DT
+				if m.puck.holder >= 0:
+					held[m.skaters[m.puck.holder].team] += Match.DT
+			for s in m.skaters:
+				if not s.pos.is_finite() or Rink.board_sd(s.pos) > 0.05:
+					problems += 1
+					if problems < 6:
+						print("  problem: skater %d %s at %s sd %.2f state %d" % [s.id, s.role, str(s.pos), Rink.board_sd(s.pos), s.state])
+			if not m.puck.pos.is_finite() or (Rink.board_sd(m.puck.pos) > 0.1 and m.puck.in_goal < 0):
+				problems += 1
+				if problems < 6:
+					print("  problem: puck at %s sd %.2f holder %d" % [str(m.puck.pos), Rink.board_sd(m.puck.pos), m.puck.holder])
+			if args.has("trace") and ticks % 60 == 0:
+				var c := m.puck.holder
+				print("  t=%5.1f phase=%d puck=(%.1f,%.1f,%.1f) v=%.1f holder=%d score=%s" % [ticks / 60.0, m.phase,
+					m.puck.pos.x, m.puck.pos.y, m.puck.pos.z, m.puck.vel.length(), c, str(m.score)])
+		var st: Dictionary = m.stats
+		print("game %d: %d-%d%s  shots %s goals %s saves %s posts %s passes %s rec %s checks %s down %s steals %s blocks %s | zones %.0f/%.0f/%.0f s held %.0f/%.0f s, longest still %.1f s" % [
+			gi + 1, m.score[0], m.score[1], " OT" if m.overtime else "", st["shots"], st["goals"], st["saves"],
+			st["posts"], st["passes"], st["received"], st["checks"], st["knockdowns"], st["steals"], st["blocks"],
+			zone[0], zone[1], zone[2], held[0], held[1], stuck_max])
+		for k in st:
+			if not total.has(k):
+				total[k] = [0, 0]
+			total[k][0] += st[k][0]
+			total[k][1] += st[k][1]
+	var shots: int = total["shots"][0] + total["shots"][1]
+	var goals: int = total["goals"][0] + total["goals"][1]
+	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, problems %d" % [
+		games, (Time.get_ticks_msec() - t0) / 1000.0, goals, goals / float(games), shots, shots / float(games),
+		100.0 * goals / maxf(shots, 1), total["saves"][0] + total["saves"][1], total["passes"][0] + total["passes"][1],
+		100.0 * (total["received"][0] + total["received"][1]) / maxf(total["passes"][0] + total["passes"][1], 1),
+		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
+		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1], problems])
+	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
+	quit(0)

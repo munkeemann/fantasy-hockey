@@ -3,8 +3,9 @@ extends RefCounted
 ## A match: six skaters and two goalies on the rink, the puck, the clock and the score. step() advances it one tick
 ## from everyone's Intent. Pure maths: no nodes, no physics engine, so it runs headless and bots play whole matches.
 ##
-## (First-build stub: the fields and calls below are the contract in docs/CONTRACTS.md. The sim behind them is being
-## written; until it lands, step() only ticks the clock.)
+## Shooting is Slampipe's throw (docs/DESIGN.md): a person holds shoot for power (the meter fills in FILL s, then falls
+## for FILL s; held to the bottom it's a fake) and lets go; where the crosshair is (Aim.resolve) makes it a pass or a
+## shot. Bots give a target and a power instead.
 
 enum Phase { FACEOFF, PLAY, GOAL, OVER }
 
@@ -12,6 +13,46 @@ const DT := 1.0 / 60.0
 const LENGTH := 180.0          # seconds of play
 const FACEOFF_TIME := 2.0      # the countdown before the puck drops
 const GOAL_TIME := 3.5         # the celebration before the next faceoff
+const DROP_H := 1.1            # the puck drops from this high at a faceoff
+
+const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
+const PASS_MIN := 9.0          # m/s along the ice at the meter's bottom and top
+const PASS_MAX := 24.0
+const SHOT_MIN := 14.0         # a shot: up to the class's "shot" speed
+const MIN_POWER := 0.12
+const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
+const RECEIVE_MAX := 32.0      # m/s: a puck coming at a skater faster than this (relative) bounces off them
+const PICK_BLADE := 0.6        # m from the blade a loose puck is taken ...
+const PICK_BODY := 0.7         # ... or from the body
+const PICK_HIGH := 0.55        # not above this (a lifted puck flies over)
+
+const SHOOT_TIME := 0.3        # the follow-through
+const CHECK_TIME := 0.3
+const CHECK_LUNGE := 3.0       # m/s on top of the run-up toward the aim
+const CHECK_MIN := 6.0
+const CHECK_MAX := 16.0
+const CHECK_COOLDOWN := 1.0
+const CHECK_MISS := 0.35       # sluggish after a whiff
+const HEAVY_REACH := 0.35      # the heavy's check reaches this much further
+const KNOCKDOWN := 10.0        # a hit's force (closing speed x (hitter's weight / target's)^0.75) that floors someone
+const STRIP := 6.0             # a hit this hard by a medium or heavy pops the puck loose
+const DOWN_TIME := 0.9
+const GETUP_TIME := 0.45
+const DEKE_TIME := 0.28
+const DEKE_KICK := 4.0
+const DEKE_COOLDOWN := 0.8
+const SPIN_TIME := 0.4
+const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
+const SPIN_COOLDOWN := 1.3
+const POKE_TIME := 0.25
+const POKE_REACH := 1.9
+const POKE_COOLDOWN := 0.9
+const DASH_TIME := 0.25
+const DASH_COOLDOWN := 1.5
+const HIP_RADIUS := 2.4        # the heavy's hip check (class move without the puck): everyone this close
+const HIP_COOLDOWN := 2.0
+const POWER_TIME := 0.6        # the heavy's power stride (class move with the puck): can't be poked or floored
+const POWER_COOLDOWN := 2.0
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -24,12 +65,18 @@ var faceoff_t := FACEOFF_TIME  # FACEOFF: seconds until the puck drops
 var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an own goal
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
+var practice := false          # no clock, no score limit (Practice)
+var rng := RandomNumberGenerator.new()
+var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
+var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
+var _its: Array = []
 
 
 ## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index}.
 func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
-		humans := {}) -> void:
+		humans := {}, seed_value := 1) -> void:
 	factions = team_factions
+	rng.seed = seed_value
 	for t in 2:
 		for i in 3:
 			var s := Skater.new()
@@ -39,6 +86,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			s.look = "%s_%s" % [factions[t], s.role]
 			s.name = Skater.ROLES[s.role]["name"]
 			s.human = int(humans.get(s.id, -1))
+			s.stick_side = 1.0 if i % 2 == 0 else -1.0
 			skaters.append(s)
 	for t in 2:
 		var g := Skater.new()
@@ -49,6 +97,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.name = "Goalie"
 		g.state = Skater.State.GOALIE
 		skaters.append(g)
+	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts"]:
+		stats[k] = [0, 0]
 	_line_up()
 
 
@@ -56,8 +106,571 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 func step(intents: Array, dt := DT) -> void:
 	events.clear()
 	phase_t += dt
-	if phase == Phase.PLAY and not overtime:
-		clock = maxf(clock - dt, 0.0)
+	_its = intents
+	match phase:
+		Phase.FACEOFF:
+			faceoff_t -= dt
+			if faceoff_t <= 0.0:
+				_drop()
+		Phase.PLAY:
+			if not overtime and not practice:
+				clock = maxf(clock - dt, 0.0)
+				if clock <= 0.0:
+					if score[0] == score[1]:
+						overtime = true
+					else:
+						_end()
+		Phase.GOAL:
+			if phase_t >= GOAL_TIME:
+				if not practice and (overtime or clock <= 0.0) and score[0] != score[1]:
+					_end()
+				else:
+					if clock <= 0.0 and not practice:
+						overtime = true
+					_line_up()
+	for s in skaters:
+		if s.is_goalie():
+			continue
+		var it: Intent = intents[s.id] if s.id < intents.size() and intents[s.id] != null else Intent.new()
+		if phase == Phase.FACEOFF:
+			s.state_t += dt
+			s.vel = Vector3.ZERO
+			s.charge = -1.0
+			s.charge_t = -1.0
+			s.one_timer = false
+			continue
+		_actions(s, it, dt)
+		s.skate(it, dt, events)
+		s.had_t = s.had_t + dt if s.has_puck else 0.0
+		_timers(s)
+	for t in 2:
+		Goalie.step(self, goalie(t), dt)
+	_move_bodies(dt)
+	_contacts()
+	_puck(dt)
+
+
+# --- People and bots' presses --------------------------------------------------------------------------------------
+
+## The meter's value for a button held `t` s: up for FILL s, down for FILL s.
+static func meter(t: float) -> float:
+	if t < FILL:
+		return t / FILL
+	return maxf(1.0 - (t - FILL) / FILL, 0.0)
+
+
+func _actions(s: Skater, it: Intent, dt: float) -> void:
+	var person := it.aim != Vector3.ZERO
+	var free := s.can_act() and phase != Phase.OVER
+	# Shoot: the meter, the release, the fake; without the puck, the call for a pass / the one-timer.
+	if it.shoot and free and phase != Phase.GOAL:
+		if s.charge_t < 0.0 and not s.faked:
+			s.charge_t = 0.0
+		elif s.charge_t >= 0.0:
+			s.charge_t += dt
+			if person and s.charge_t >= FILL * 2.0:
+				s.charge_t = -1.0
+				s.faked = true
+	elif not it.shoot:
+		if s.charge_t >= 0.0 and s.has_puck and free and phase == Phase.PLAY and (person or it.target != Vector3.ZERO):
+			var power := meter(s.charge_t) if person else it.power
+			_release_intent(s, it, maxf(power, MIN_POWER), false)
+		s.charge_t = -1.0
+		s.faked = false
+	if not person and it.shoot and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY:
+		_release_intent(s, it, it.power, false)
+		s.charge_t = -1.0
+	s.one_timer = it.shoot and not s.has_puck and free
+	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
+	if not free or phase != Phase.PLAY:
+		return
+	# The check button: a body check, or with the puck a deke.
+	if it.check and s.cooldown <= 0.0:
+		if s.has_puck:
+			var side := signf(it.move.dot(s.right()))
+			if absf(it.move.dot(s.right())) < 0.25:
+				side = -s.stick_side
+			s.deke_dir = side
+			s.vel += s.right() * side * DEKE_KICK
+			s.stick_side = -s.stick_side
+			s.set_state(Skater.State.DEKE)
+			s.cooldown = DEKE_COOLDOWN
+		else:
+			var dir := _act_dir(s, it)
+			var run := s.vel.dot(dir)
+			s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
+			s.facing = atan2(dir.x, dir.z)
+			s.hit_any = false
+			s.set_state(Skater.State.CHECK)
+			s.cooldown = CHECK_COOLDOWN
+		return
+	# The class move.
+	if it.special and s.special_cd <= 0.0:
+		match s.role:
+			"light":
+				if s.has_puck:
+					_spin(s, it)
+				else:
+					_poke(s, it)
+			"medium":
+				s.burst = DASH_TIME
+				s.burst_dir = _move_dir(s, it)
+				s.special_cd = DASH_COOLDOWN
+			"heavy":
+				if s.has_puck:
+					s.burst = POWER_TIME
+					s.burst_dir = _move_dir(s, it)
+					s.special_cd = POWER_COOLDOWN
+				else:
+					_hip(s)
+
+
+## Where a check or a poke goes: a person's aim (flat), a bot's stick.
+func _act_dir(s: Skater, it: Intent) -> Vector3:
+	if it.aim != Vector3.ZERO:
+		var a := Vector3(it.aim.x, 0.0, it.aim.z)
+		if a.length() > 0.1:
+			return a.normalized()
+	return _move_dir(s, it)
+
+
+func _move_dir(s: Skater, it: Intent) -> Vector3:
+	var mv := Vector3(it.move.x, 0.0, it.move.z)
+	if mv.length() > 0.2:
+		return mv.normalized()
+	return s.forward()
+
+
+func _spin(s: Skater, it: Intent) -> void:
+	var v := s.vel.length()
+	var heading := s.vel / v if v > 0.5 else s.forward()
+	var want := _move_dir(s, it)
+	var ang := clampf(heading.signed_angle_to(want, Vector3.UP), -SPIN_SWING, SPIN_SWING)
+	s.vel = heading.rotated(Vector3.UP, ang) * maxf(v * 1.1, 4.0)
+	s.deke_dir = -s.stick_side
+	s.stick_side = -s.stick_side
+	s.set_state(Skater.State.SPIN)
+	s.special_cd = SPIN_COOLDOWN
+
+
+func _poke(s: Skater, it: Intent) -> void:
+	var dir := _act_dir(s, it)
+	s.facing = atan2(dir.x, dir.z)
+	s.set_state(Skater.State.POKE)
+	s.special_cd = POKE_COOLDOWN
+	s.hit_any = false
+	if puck.holder < 0:
+		return
+	var c := skaters[puck.holder]
+	if c.team == s.team or c.is_goalie() or c.state == Skater.State.SPIN or c.state == Skater.State.DEKE:
+		return
+	if c.burst > 0.0 and c.role == "heavy":
+		return
+	var d := puck.pos - s.pos
+	d.y = 0.0
+	var along := d.dot(dir)
+	var side := absf(d.dot(Vector3(dir.z, 0.0, -dir.x)))
+	if along > 0.0 and along < POKE_REACH and side < 0.6:
+		s.hit_any = true
+		_knock_loose(c, (s.pos - puck.pos).normalized() * 3.0 + c.vel * 0.3)
+		events.append({"kind": "steal", "who": s.id, "from": c.id})
+		stats["steals"][s.team] += 1
+
+
+func _hip(s: Skater) -> void:
+	s.set_state(Skater.State.CHECK)
+	s.hit_any = true
+	s.special_cd = HIP_COOLDOWN
+	s.cooldown = maxf(s.cooldown, 0.5)
+	for o in skaters:
+		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN:
+			continue
+		var d := o.pos - s.pos
+		d.y = 0.0
+		if d.length() < HIP_RADIUS and d.length() > 0.01:
+			var n := d.normalized()
+			var impact := 5.0 + maxf(s.vel.dot(n), 0.0) + maxf(-o.vel.dot(n), 0.0)
+			_hit(s, o, n, impact)
+
+
+func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
+	power = clampf(power, MIN_POWER, 1.0)
+	var shot_speed := lerpf(SHOT_MIN, float(s.stats()["shot"]), power)
+	var pass_speed := lerpf(PASS_MIN, PASS_MAX, power)
+	if it.aim != Vector3.ZERO:
+		var res := Aim.resolve(self, s, it.aim_from, it.aim)
+		var kind: String = res["kind"]
+		var point: Vector3 = res["point"]
+		if kind == "ice" or kind == "skater":
+			var to: int = res["who"] if kind == "skater" else -1
+			release(s, Vector3(point.x, 0.0, point.z), pass_speed, false, to, one_timer)
+		elif kind == "air":
+			var v := it.aim.normalized() * shot_speed + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
+			_let_go(s, v, true, -1, one_timer, power)
+		else:
+			release(s, point, shot_speed, true, -1, one_timer)
+	else:
+		var tgt := it.target
+		var at_net := absf(tgt.z) > Rink.GOAL_Z - 0.5 and absf(tgt.x) < Rink.NET_W
+		var to2 := -1
+		for o in team_skaters(s.team):
+			if o != s and o.blade().distance_to(tgt) < 2.5:
+				to2 = o.id
+		release(s, tgt, shot_speed if at_net else pass_speed, at_net, to2, one_timer)
+
+
+## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
+## the ice, else on the lower arc through it (straight at it when it can't reach). Used by people, bots and goalies.
+func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false) -> void:
+	var from := blade_spot(s)
+	var d := point - from
+	var flat := Vector3(d.x, 0.0, d.z)
+	var dx := flat.length()
+	var v: Vector3
+	if point.y <= Rink.PUCK_H or dx < 0.05:
+		v = (flat / maxf(dx, 0.01)) * speed
+	else:
+		var dy := point.y - Rink.PUCK_H * 0.5
+		var g := Puck.GRAVITY
+		var disc := speed * speed * speed * speed - g * (g * dx * dx + 2.0 * dy * speed * speed)
+		var ang: float
+		if disc >= 0.0:
+			ang = atan((speed * speed - sqrt(disc)) / (g * dx))
+		else:
+			ang = atan2(dy, dx) + 0.15
+		v = (flat / dx) * cos(ang) * speed + Vector3(0.0, sin(ang) * speed, 0.0)
+	_let_go(s, v, is_shot, to, one_timer, speed)
+
+
+func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float) -> void:
+	puck.holder = -1
+	s.has_puck = false
+	s.hold_t = 0.0
+	puck.pos = blade_spot(s)
+	puck.vel = v
+	puck.spin = 20.0 * s.stick_side
+	puck.flight_t = 0.0
+	puck.last_touch = s.id
+	puck.last_team = s.team
+	_last_by_team[s.team] = s.id
+	s.no_pick = 0.3
+	if not s.is_goalie():
+		s.set_state(Skater.State.SHOOT)
+	if is_shot:
+		puck.shot_by = s.id
+		puck.shot_speed = v.length()
+		stats["shots"][s.team] += 1
+		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
+			"lifted": v.y > 1.0, "one_timer": one_timer})
+	else:
+		puck.shot_by = -1
+		stats["passes"][s.team] += 1
+		events.append({"kind": "pass", "who": s.id, "to": to})
+
+
+func _timers(s: Skater) -> void:
+	match s.state:
+		Skater.State.SHOOT:
+			if s.state_t >= SHOOT_TIME:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.CHECK:
+			if s.state_t >= CHECK_TIME:
+				if not s.hit_any:
+					s.stun = CHECK_MISS
+				s.set_state(Skater.State.SKATE)
+		Skater.State.DEKE:
+			if s.state_t >= DEKE_TIME:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.SPIN:
+			if s.state_t >= SPIN_TIME:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.POKE:
+			if s.state_t >= POKE_TIME:
+				if not s.hit_any:
+					s.stun = CHECK_MISS
+				s.set_state(Skater.State.SKATE)
+		Skater.State.DOWN:
+			if s.state_t >= s.hold_t:
+				s.set_state(Skater.State.GETUP)
+		Skater.State.GETUP:
+			if s.state_t >= GETUP_TIME:
+				s.set_state(Skater.State.SKATE)
+
+
+# --- Bodies --------------------------------------------------------------------------------------------------------
+
+func _move_bodies(dt: float) -> void:
+	for s in skaters:
+		if not s.is_goalie():
+			s.pos += s.vel * dt
+		s.pos.y = 0.0
+		var r := Rink.GOALIE_R if s.is_goalie() else Rink.SKATER_R
+		var kept := Rink.keep_in(s.pos, r)
+		if kept["hit"]:
+			var n: Vector3 = kept["normal"]
+			var into := s.vel.dot(n)
+			if into < 0.0:
+				s.vel -= n * into * 1.2
+			s.pos = kept["pos"]
+		if not s.is_goalie():
+			for t in 2:
+				_out_of_net(s, Rink.own_goal(t), r)
+
+
+## The nets are solid to skaters.
+func _out_of_net(s: Skater, goal: Vector3, r: float) -> void:
+	var box := Rink.net_box(goal)
+	var lo: Vector3 = box[0] - Vector3(r, 0.0, r)
+	var hi: Vector3 = box[1] + Vector3(r, 0.0, r)
+	if s.pos.x <= lo.x or s.pos.x >= hi.x or s.pos.z <= lo.z or s.pos.z >= hi.z:
+		return
+	var outs := [[s.pos.x - lo.x, Vector3(-1, 0, 0)], [hi.x - s.pos.x, Vector3(1, 0, 0)],
+		[s.pos.z - lo.z, Vector3(0, 0, -1)], [hi.z - s.pos.z, Vector3(0, 0, 1)]]
+	var best: Array = outs[0]
+	for o in outs:
+		if float(o[0]) < float(best[0]):
+			best = o
+	var n: Vector3 = best[1]
+	s.pos += n * float(best[0])
+	var into := s.vel.dot(n)
+	if into < 0.0:
+		s.vel -= n * into
+
+
+## Bodies touching: a check landing, or a shove that keeps them apart.
+func _contacts() -> void:
+	var n_all := skaters.size()
+	for i in n_all:
+		var a := skaters[i]
+		for j in range(i + 1, n_all):
+			var b := skaters[j]
+			var ra := Rink.GOALIE_R if a.is_goalie() else Rink.SKATER_R
+			var rb := Rink.GOALIE_R if b.is_goalie() else Rink.SKATER_R
+			var reach := 0.0
+			if a.state == Skater.State.CHECK and a.role == "heavy" or b.state == Skater.State.CHECK and b.role == "heavy":
+				reach = HEAVY_REACH
+			var d := b.pos - a.pos
+			d.y = 0.0
+			var dist := d.length()
+			if dist >= ra + rb + reach or dist < 1e-4:
+				continue
+			var n := d / dist
+			if a.team != b.team and not a.is_goalie() and not b.is_goalie():
+				if a.state == Skater.State.CHECK and not a.hit_any:
+					_hit(a, b, n, (a.vel - b.vel).dot(n))
+					continue
+				if b.state == Skater.State.CHECK and not b.hit_any:
+					_hit(b, a, -n, (b.vel - a.vel).dot(-n))
+					continue
+			if dist >= ra + rb:
+				continue
+			# A shove: push apart by weight, and lose the closing speed (a little bounce).
+			var wa := 50.0 if a.is_goalie() else a.weight()
+			var wb := 50.0 if b.is_goalie() else b.weight()
+			var over := ra + rb - dist
+			a.pos -= n * over * wb / (wa + wb)
+			b.pos += n * over * wa / (wa + wb)
+			var closing := (a.vel - b.vel).dot(n)
+			if closing > 0.0:
+				var imp := closing * 1.15 / (1.0 / wa + 1.0 / wb)
+				if not a.is_goalie():
+					a.vel -= n * imp / wa
+				if not b.is_goalie():
+					b.vel += n * imp / wb
+
+
+## A check lands: `h` hits `t` along `n` with closing speed `impact`.
+func _hit(h: Skater, t: Skater, n: Vector3, impact: float) -> void:
+	h.hit_any = true
+	if t.state == Skater.State.DOWN:
+		return
+	var force := maxf(impact, 0.0) * pow(h.weight() / t.weight(), 0.75)
+	if t.state == Skater.State.SPIN:
+		force *= 0.5
+	if t.burst > 0.0 and t.role == "heavy" and t.has_puck:
+		force *= 0.4
+	var down := force >= KNOCKDOWN
+	events.append({"kind": "check", "who": h.id, "target": t.id, "force": force, "down": down})
+	stats["checks"][h.team] += 1
+	h.vel *= 0.55
+	if down:
+		stats["knockdowns"][h.team] += 1
+		if t.has_puck:
+			_knock_loose(t, t.vel * 0.6 + n * 3.0)
+		t.vel = t.vel * 0.3 + n * minf(force * 0.55, 12.0)
+		t.down_dir = n
+		t.set_state(Skater.State.DOWN)
+		t.hold_t = DOWN_TIME + minf(force * 0.02, 0.5)
+		t.charge_t = -1.0
+		t.burst = 0.0
+	else:
+		t.vel += n * force * 0.45
+		if t.has_puck and force >= STRIP and (h.role == "medium" or h.role == "heavy"):
+			_knock_loose(t, t.vel * 0.5 + n * 3.0)
+			events.append({"kind": "steal", "who": h.id, "from": t.id})
+			stats["steals"][h.team] += 1
+
+
+func _knock_loose(c: Skater, v: Vector3) -> void:
+	c.has_puck = false
+	c.no_pick = 0.5
+	puck.holder = -1
+	puck.pos = blade_spot(c)
+	puck.vel = Vector3(v.x, 0.0, v.z)
+	puck.flight_t = 0.0
+	puck.shot_by = -1
+
+
+# --- The puck --------------------------------------------------------------------------------------------------------
+
+## Where the puck sits on `s`'s stick, kept off the boards (a skater along the boards with its stick side to them).
+func blade_spot(s: Skater) -> Vector3:
+	var p := s.blade()
+	var kept := Rink.keep_in(p, Rink.PUCK_R + 0.02)
+	return kept["pos"]
+
+
+func give_puck(s: Skater) -> void:
+	puck.holder = s.id
+	puck.vel = Vector3.ZERO
+	puck.shot_by = -1
+	puck.last_touch = s.id
+	puck.last_team = s.team
+	s.has_puck = true
+	if not s.is_goalie():
+		_last_by_team[s.team] = s.id
+
+
+func _puck(dt: float) -> void:
+	if puck.holder >= 0:
+		var h := skaters[puck.holder]
+		puck.pos = blade_spot(h)
+		puck.vel = h.vel
+		puck.spin = 0.0
+		return
+	if phase == Phase.FACEOFF:
+		return
+	var dist := puck.vel.length() * dt
+	var n := maxi(1, ceili(dist / Puck.SUBSTEP))
+	var h2 := dt / float(n)
+	puck.flight_t += dt
+	for k in n:
+		var ev: Array = []
+		puck.sub_step(h2, ev)
+		for e in ev:
+			events.append(e)
+			if e["kind"] == "goal_line":
+				_goal(int(e["team_net"]))
+			elif e["kind"] == "post":
+				stats["posts"][maxi(puck.last_team, 0)] += 1
+		if puck.in_goal >= 0 or phase != Phase.PLAY:
+			continue
+		if _saves() or _pickups():
+			return
+
+
+## A goalie in the puck's way stops it.
+func _saves() -> bool:
+	for t in 2:
+		var g := goalie(t)
+		var hit := Goalie.covers(g, puck)
+		if hit.is_empty():
+			continue
+		# Only a puck coming at it (or one lying in its box) is its to stop.
+		var toward := puck.vel.dot(-g.forward())
+		if toward < -0.5 and puck.vel.length() > 3.0:
+			continue
+		if puck.shot_by >= 0:
+			stats["saves"][t] += 1
+		Goalie.save(self, g, hit)
+		return true
+	return false
+
+
+## The nearest free skater to a loose puck takes it, unless it's coming too hard (then it bounces off them).
+func _pickups() -> bool:
+	if puck.pos.y > PICK_HIGH:
+		return false
+	var best: Skater = null
+	var best_d := INF
+	for s in skaters:
+		if s.is_goalie() or s.no_pick > 0.0:
+			continue
+		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE):
+			continue
+		var db := Vector3(puck.pos.x - s.blade().x, 0.0, puck.pos.z - s.blade().z).length()
+		var dbody := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z).length()
+		var d := minf(db, dbody + 0.1)
+		if (db < PICK_BLADE or dbody < PICK_BODY) and d < best_d:
+			best_d = d
+			best = s
+	if best == null:
+		return false
+	var rel := (puck.vel - best.vel).length()
+	if rel > RECEIVE_MAX:
+		# Too hot to handle: it bounces off them.
+		var away := Vector3(puck.pos.x - best.pos.x, 0.0, puck.pos.z - best.pos.z).normalized()
+		var into := puck.vel.dot(away)
+		if into < 0.0:
+			puck.vel = (puck.vel - away * into * 1.4) * 0.45
+			puck.flight_t = 0.0
+			if puck.shot_by >= 0 and puck.last_team != best.team:
+				stats["blocks"][best.team] += 1
+			puck.shot_by = -1
+			puck.last_touch = best.id
+			puck.last_team = best.team
+			events.append({"kind": "block", "who": best.id, "pos": puck.pos})
+		return false
+	var it: Intent = _its[best.id] if best.id < _its.size() and _its[best.id] != null else null
+	var was_pass := puck.last_team == best.team and puck.last_touch != best.id
+	give_puck(best)
+	events.append({"kind": "receive", "who": best.id})
+	if was_pass:
+		stats["received"][best.team] += 1
+	if best.one_timer and it != null and phase == Phase.PLAY:
+		var power := meter(best.charge_t) if best.charge_t >= 0.0 and it.aim != Vector3.ZERO else it.power
+		if power <= 0.0:
+			power = 0.75
+		_release_intent(best, it, power, true)
+		best.charge_t = -1.0
+	return true
+
+
+# --- Phases ----------------------------------------------------------------------------------------------------------
+
+func _goal(team_net: int) -> void:
+	if phase != Phase.PLAY:
+		return
+	var scoring := 1 - team_net
+	score[scoring] += 1
+	stats["goals"][scoring] += 1
+	# The scorer: the scoring team's last skater on it, unless a defending skater put it in (an own goal).
+	last_scorer = _last_by_team[scoring]
+	if puck.last_touch >= 0 and skaters[puck.last_touch].team != scoring and not skaters[puck.last_touch].is_goalie():
+		last_scorer = -1
+	phase = Phase.GOAL
+	phase_t = 0.0
+	events.append({"kind": "goal", "team": scoring, "who": last_scorer})
+	for s in skaters:
+		if s.team == scoring and not s.is_goalie():
+			s.set_state(Skater.State.CELEBRATE)
+		s.charge_t = -1.0
+
+
+func _end() -> void:
+	phase = Phase.OVER
+	phase_t = 0.0
+	var w := 0 if score[0] > score[1] else 1
+	events.append({"kind": "over", "winner": w})
+
+
+func _drop() -> void:
+	phase = Phase.PLAY
+	phase_t = 0.0
+	puck = Puck.new()
+	puck.pos = Vector3(0.0, DROP_H, 0.0)
+	puck.vel = Vector3(0.0, -1.0, 0.0)
+	events.append({"kind": "faceoff", "pos": Vector3.ZERO})
 
 
 ## Skaters (not goalies) of a team.
@@ -73,15 +686,41 @@ func goalie(t: int) -> Skater:
 	return skaters[6 + t]
 
 
+## Who takes the faceoff for a team: its medium, else its light, else anyone.
+func centre(t: int) -> Skater:
+	for r in ["medium", "light", "heavy"]:
+		for s in team_skaters(t):
+			if s.role == r:
+				return s
+	return team_skaters(t)[0]
+
+
 func _line_up() -> void:
-	for s in skaters:
-		var sg := Rink.attack_sign(s.team)
-		s.vel = Vector3.ZERO
-		s.facing = 0.0 if sg > 0.0 else PI
-		if s.is_goalie():
-			s.pos = Rink.own_goal(s.team) + Vector3(0.0, 0.0, 0.6 * sg)
-		else:
-			var spots := {"medium": Vector3(0.0, 0.0, -1.2), "light": Vector3(-6.0, 0.0, -5.0), "heavy": Vector3(5.0, 0.0, -7.0)}
-			var p: Vector3 = spots.get(s.role, Vector3(0.0, 0.0, -6.0))
-			s.pos = Vector3(p.x * sg, 0.0, p.z * sg)
+	phase = Phase.FACEOFF
+	phase_t = 0.0
+	faceoff_t = FACEOFF_TIME
 	puck = Puck.new()
+	puck.pos = Vector3(0.0, DROP_H, 0.0)
+	var wings := [Vector3(-6.5, 0.0, -4.0), Vector3(6.0, 0.0, -9.0)]
+	for t in 2:
+		var sg := Rink.attack_sign(t)
+		var c := centre(t)
+		var k := 0
+		for s in team_skaters(t):
+			var p: Vector3 = Vector3(0.0, 0.0, -1.45) if s == c else wings[mini(k, 1)]
+			if s != c:
+				k += 1
+			s.pos = Vector3(p.x * sg, 0.0, p.z * sg)
+			s.vel = Vector3.ZERO
+			s.facing = 0.0 if sg > 0.0 else PI
+			s.has_puck = false
+			s.set_state(Skater.State.SKATE)
+			s.charge_t = -1.0
+			s.burst = 0.0
+			s.stamina = 1.0
+		var g := goalie(t)
+		g.pos = Rink.own_goal(t) + Vector3(0.0, 0.0, 0.6 * sg)
+		g.vel = Vector3.ZERO
+		g.facing = 0.0 if sg > 0.0 else PI
+		g.has_puck = false
+		g.set_state(Skater.State.GOALIE)

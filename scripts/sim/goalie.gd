@@ -1,0 +1,138 @@
+class_name Goalie
+extends RefCounted
+## The goalies (bots, never people in the first build). A goalie slides across its crease to stay between the puck and
+## the net, at a limited speed, so moving the puck beats it: a pass across the slot and a one-timer arrive before it gets
+## over. Its body stops what hits it (Match.saves sweeps the puck against it): standing it covers BODY_W either side and
+## BODY_H up; dropped into the butterfly (for low shots coming at it) wider and lower. Given time after a shot (REACT) it
+## reaches further with a pad or the glove (REACH_RATE), up to REACH_MAX: a quick shot from close in gets less.
+
+const SPEED := 5.2             # m/s across the crease
+const ACCEL := 32.0
+const BODY_W := 0.47           # half widths: standing ...
+const FLY_W := 0.66            # ... in the butterfly
+const BODY_H := 1.5
+const FLY_H := 0.95
+const REACT := 0.17            # s before it starts reaching for a shot
+const REACH_RATE := 2.6        # m/s of reach after that
+const REACH_MAX := 0.38
+const HOLD := 0.8              # s it holds a covered puck before passing it out
+const OUTLET_SPEED := 17.0
+
+
+static func step(m: Match, g: Skater, dt: float) -> void:
+	g.state_t += dt
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)        # +z for team 0: out from its net toward centre ice
+	var p := m.puck.pos
+	if g.has_puck:
+		g.hold_t += dt
+		g.vel = Vector3.ZERO
+		if g.hold_t >= HOLD and m.phase == Match.Phase.PLAY:
+			_outlet(m, g)
+		return
+	var tgt: Vector3
+	if (p.z - goal.z) * out > 0.2:
+		var dir := Vector3(p.x, 0.0, p.z) - goal
+		var dist := dir.length()
+		dir /= maxf(dist, 0.01)
+		var depth := clampf(0.45 + 0.05 * dist, 0.5, 1.3)
+		tgt = goal + dir * depth
+	else:
+		tgt = goal + Vector3(signf(p.x) * (Rink.NET_W * 0.5 - 0.25), 0.0, out * 0.35)
+	tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
+	var want := (tgt - g.pos) * 8.0
+	want.y = 0.0
+	if want.length() > SPEED:
+		want = want.normalized() * SPEED
+	g.vel = g.vel.move_toward(want, ACCEL * dt)
+	g.pos += g.vel * dt
+	g.pos.y = 0.0
+	var look := Vector3(p.x - g.pos.x, 0.0, p.z - g.pos.z)
+	if look.length() > 0.2:
+		g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 10.0 * dt)
+	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
+	if g.state == Skater.State.SAVE and g.state_t < 0.45:
+		return
+	if g.state == Skater.State.CELEBRATE:
+		return
+	var want_state := Skater.State.BUTTERFLY if _low_shot_coming(m, g, goal) else Skater.State.GOALIE
+	if g.state != want_state:
+		g.set_state(want_state)
+
+
+## A loose puck coming at the net low and fast enough to get there within half a second.
+static func _low_shot_coming(m: Match, g: Skater, goal: Vector3) -> bool:
+	var pk := m.puck
+	if not pk.loose() or pk.in_goal >= 0:
+		return false
+	var to := goal - pk.pos
+	to.y = 0.0
+	var dist := to.length()
+	var sp := Vector3(pk.vel.x, 0.0, pk.vel.z).dot(to / maxf(dist, 0.01))
+	return sp > 9.0 and dist / sp < 0.55 and pk.pos.y < 0.6 and pk.flight_t > 0.12
+
+
+## The goalie's box for a puck at `p` (local: x to the goalie's right, y up, z ahead): is it a save?
+## Returns {} or {"x": local x, "y": height}.
+static func covers(g: Skater, pk: Puck) -> Dictionary:
+	if g.has_puck:
+		return {}
+	var fly := g.state == Skater.State.BUTTERFLY
+	var w := FLY_W if fly else BODY_W
+	var h := FLY_H if fly else BODY_H
+	var extra := 0.22
+	if pk.shot_by >= 0:
+		extra = clampf((pk.flight_t - REACT) * REACH_RATE, 0.0, REACH_MAX)
+	var d := pk.pos - g.pos
+	var fw := g.forward()
+	var lx := d.dot(g.right())
+	var lz := d.dot(fw)
+	if lz < -0.25 or lz > 0.45:
+		return {}
+	if absf(lx) > w + extra or pk.pos.y > h + extra * 0.6:
+		return {}
+	return {"x": lx, "y": pk.pos.y}
+
+
+## Stops the puck: a high, not too hard shot is caught (held, then passed out), a slow puck is covered, the rest rebound.
+static func save(m: Match, g: Skater, hit: Dictionary) -> void:
+	var pk := m.puck
+	var sp := pk.vel.length()
+	var high := float(hit["y"]) > 0.85
+	g.set_state(Skater.State.SAVE)
+	g.save_dir = signf(float(hit["x"])) if absf(float(hit["x"])) > 0.15 else 0.0
+	g.save_high = high
+	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp})
+	if sp < 7.0 or (high and sp < 33.0):
+		m.give_puck(g)
+		g.hold_t = 0.0
+		return
+	var out := g.forward()
+	var spread := m.rng.randf_range(-1.0, 1.0)
+	var dir := out.rotated(Vector3.UP, spread)
+	pk.vel = dir * sp * 0.28 + Vector3(0.0, m.rng.randf_range(0.0, 2.5), 0.0)
+	pk.pos = g.pos + out * 0.55 + Vector3(float(hit["x"]) * 0.5, maxf(pk.pos.y, Rink.PUCK_H), 0.0)
+	pk.flight_t = 0.0
+	pk.shot_by = -1
+	pk.last_touch = g.id
+	pk.last_team = g.team
+
+
+## Passes a held puck out to the most open teammate.
+static func _outlet(m: Match, g: Skater) -> void:
+	var best: Skater = null
+	var best_score := -INF
+	for s in m.team_skaters(g.team):
+		if s.state == Skater.State.DOWN or s.state == Skater.State.GETUP:
+			continue
+		var open := 99.0
+		for o in m.team_skaters(1 - g.team):
+			open = minf(open, o.pos.distance_to(s.pos))
+		var sc := minf(open, 8.0) - 0.05 * s.pos.distance_to(g.pos)
+		if sc > best_score:
+			best_score = sc
+			best = s
+	if best == null:
+		return
+	var to := best.blade() + best.vel * 0.35
+	m.release(g, to, OUTLET_SPEED, false)

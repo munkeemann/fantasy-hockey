@@ -1,6 +1,19 @@
 class_name Puck
 extends RefCounted
 ## The puck: on someone's stick (holder >= 0, Match puts it at their blade), sliding on the ice, or in the air.
+## advance() moves a loose puck: ice friction, gravity and bounces in the air, the boards and glass, the posts and the
+## crossbar, the outside of the nets. Crossing a goal line between the posts and under the bar is reported to Match
+## (a "goal_line" event); Match decides the goal.
+
+const GRAVITY := 9.8
+const ICE_DRAG := 0.9          # m/s/s sliding
+const AIR_DRAG := 0.002       # x v^2, sliding or flying
+const BOARD_BOUNCE := 0.62     # the boards and glass give back this much of the speed into them ...
+const BOARD_SLIDE := 0.9       # ... and keep this much along them
+const POST_BOUNCE := 0.7
+const NET_BOUNCE := 0.25       # the netting and the cage's outside are dead
+const ICE_BOUNCE := 0.3        # a lifted puck landing
+const SUBSTEP := 0.08          # metres a puck may move per sub-step (the posts are 12 cm across)
 
 var pos := Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)   # VIEW: its centre
 var vel := Vector3.ZERO                           # VIEW
@@ -8,11 +21,149 @@ var spin := 0.0                                   # VIEW: radians/s about the ve
 var holder := -1                                  # VIEW: index in Match.skaters, -1 when loose
 var last_team := -1                               # VIEW: the team that touched it last (-1: nobody yet)
 var last_touch := -1                              # the skater who touched it last
+var in_goal := -1                                 # the team whose net it's in (-1: not in a net)
+var flight_t := 0.0                               # seconds since it was last shot, passed or knocked (goalies' reaction)
+var shot_by := -1                                 # who shot it last (-1: not a shot)
+var shot_speed := 0.0
 
 
 func loose() -> bool:
 	return holder < 0
 
 
+func rest_y() -> float:
+	return Rink.PUCK_H * 0.5
+
+
 func airborne() -> bool:
-	return pos.y > Rink.PUCK_H * 0.5 + 0.01
+	return pos.y > rest_y() + 0.01
+
+
+## One tick of a loose puck. `events` gets boards / post / goal_line.
+func advance(dt: float, events: Array) -> void:
+	flight_t += dt
+	var dist := vel.length() * dt
+	var n := maxi(1, ceili(dist / SUBSTEP))
+	var h := dt / float(n)
+	for k in n:
+		sub_step(h, events)
+	spin = move_toward(spin, 0.0, 2.0 * dt)
+
+
+func sub_step(h: float, events: Array) -> void:
+	var on_ice := not airborne() and absf(vel.y) < 0.5
+	if on_ice:
+		vel.y = 0.0
+		pos.y = rest_y()
+		var sp := Vector2(vel.x, vel.z).length()
+		var slow := (ICE_DRAG + AIR_DRAG * sp * sp) * h
+		if sp > 0.0:
+			var k := maxf(sp - slow, 0.0) / sp
+			vel.x *= k
+			vel.z *= k
+	else:
+		vel.y -= GRAVITY * h
+		var sp3 := vel.length()
+		if sp3 > 0.0:
+			vel *= maxf(sp3 - AIR_DRAG * sp3 * sp3 * h, 0.0) / sp3
+	var prev := pos
+	pos += vel * h
+	# The ice.
+	if pos.y < rest_y():
+		pos.y = rest_y()
+		if vel.y < -1.2:
+			vel.y = -vel.y * ICE_BOUNCE
+			vel.x *= 0.85
+			vel.z *= 0.85
+		else:
+			vel.y = 0.0
+	# The boards and the glass (and the netting above the glass: nothing leaves the rink).
+	var kept := Rink.keep_in(pos, Rink.PUCK_R)
+	if kept["hit"]:
+		var nrm: Vector3 = kept["normal"]
+		var into := vel.dot(nrm)
+		if into < 0.0:
+			var along := vel - nrm * into
+			vel = along * BOARD_SLIDE - nrm * into * BOARD_BOUNCE
+			spin += into * 3.0
+			if -into > 2.0:
+				events.append({"kind": "boards", "pos": pos, "speed": -into, "glass": pos.y > Rink.BOARD_H})
+		pos = kept["pos"]
+	for t in 2:
+		var goal := Rink.own_goal(t)
+		_posts(goal, events)
+		_cage(prev, goal, t, events)
+
+
+## The posts (upright cylinders) and the crossbar (a level one between them).
+func _posts(goal: Vector3, events: Array) -> void:
+	var r := Rink.POST_R + Rink.PUCK_R
+	for post in Rink.posts(goal):
+		if pos.y > Rink.NET_H + Rink.POST_R:
+			continue
+		var d := Vector3(pos.x - post.x, 0.0, pos.z - post.z)
+		if d.length() < r and d.length() > 1e-5:
+			var nrm := d.normalized()
+			_bounce(nrm, POST_BOUNCE, events, "post")
+			pos = Vector3(post.x, pos.y, post.z) + nrm * r + Vector3(0.0, 0.0, 0.0)
+			pos.y = maxf(pos.y, rest_y())
+	if absf(pos.x) < Rink.NET_W * 0.5:
+		var d2 := Vector2(pos.z - goal.z, pos.y - Rink.NET_H)
+		if d2.length() < r and d2.length() > 1e-5:
+			var nn := d2.normalized()
+			var nrm2 := Vector3(0.0, nn.y, nn.x)
+			_bounce(nrm2, POST_BOUNCE, events, "post")
+			pos = Vector3(pos.x, Rink.NET_H + nn.y * r, goal.z + nn.x * r)
+
+
+func _bounce(nrm: Vector3, k: float, events: Array, kind: String) -> void:
+	var into := vel.dot(nrm)
+	if into < 0.0:
+		vel -= nrm * into * (1.0 + k)
+		if kind != "" and -into > 1.0:
+			events.append({"kind": kind, "pos": pos, "speed": -into})
+
+
+## The cage behind the goal line: the mouth (the goal line face between the posts, under the bar) lets the puck in,
+## the rest is a dead outside. Once in, it stays in.
+func _cage(prev: Vector3, goal: Vector3, team: int, events: Array) -> void:
+	var box := Rink.net_box(goal)
+	var lo: Vector3 = box[0]
+	var hi: Vector3 = box[1]
+	var r := Rink.PUCK_R
+	var inside := pos.x > lo.x - r and pos.x < hi.x + r and pos.y < hi.y + r and pos.z > lo.z - r and pos.z < hi.z + r
+	var s := signf(goal.z)
+	if in_goal == team:
+		# In the net: keep it inside the cage and kill it.
+		pos.x = clampf(pos.x, -Rink.NET_W * 0.5 + r, Rink.NET_W * 0.5 - r)
+		pos.y = clampf(pos.y, rest_y(), Rink.NET_H - r)
+		var past := clampf((pos.z - goal.z) * s, r, Rink.NET_DEPTH - r)
+		pos.z = goal.z + past * s
+		vel *= 0.85
+		return
+	if not inside:
+		return
+	var was_past := (prev.z - goal.z) * s > 0.0
+	var now_past := (pos.z - goal.z) * s > 0.0
+	if not was_past and now_past and absf(prev.x) < Rink.NET_W * 0.5 - r and prev.y < Rink.NET_H - r:
+		in_goal = team
+		events.append({"kind": "goal_line", "team_net": team, "pos": pos, "speed": vel.length()})
+		return
+	if not now_past:
+		return              # in front of the goal line: the mouth is open (the posts and the bar are _posts')
+	# Hit the outside: push it out the nearest face (not the mouth's).
+	var outs := [
+		[pos.x - (lo.x - r), Vector3(-1, 0, 0)], [(hi.x + r) - pos.x, Vector3(1, 0, 0)], [(hi.y + r) - pos.y, Vector3(0, 1, 0)],
+	]
+	var back := Vector3(0, 0, s)
+	var back_d := (pos.z - goal.z) * s
+	outs.append([(Rink.NET_DEPTH + r) - back_d, back])
+	if not was_past:
+		outs.append([-back_d + r, -back])
+	var best: Array = outs[0]
+	for o in outs:
+		if float(o[0]) < float(best[0]):
+			best = o
+	var nrm: Vector3 = best[1]
+	pos += nrm * maxf(float(best[0]), 0.0)
+	_bounce(nrm, NET_BOUNCE, events, "")

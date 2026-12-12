@@ -60,18 +60,206 @@ var save_high := false         # VIEW: goalies (SAVE)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction)
 
 var cooldown := 0.0            # until the check / special can be used again
+var special_cd := 0.0          # until the class move can be used again
+var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
+var faked := false             # the meter ran out: no throw until the button is let go
+var no_pick := 0.0             # can't take the puck for this long (just released it, just lost it)
+var burst := 0.0               # a dash / power stride: seconds left
+var burst_dir := Vector3.ZERO
+var hit_any := false           # CHECK / POKE: landed on someone (no miss stumble)
+var stun := 0.0                # sluggish after a whiffed check or poke
+var sprint_lock := false       # ran out of stamina: no sprint until it's back to SPRINT_BACK
+var hold_t := 0.0              # a goalie holding the puck: seconds so far (a skater DOWN: how long it stays down)
+var had_t := 0.0               # seconds this skater has had the puck (0 without it)
+
+# Skating. Speeds build stride by stride: each push (half a stride cycle) is a pulse of thrust along the way the skater
+# wants to go, strongest mid-push. The pulse's mean is the class's push (m/s/s), falling off toward the top speed. Off
+# the stick the skater glides: ice friction only. The way it moves turns toward the stick by carving: the turn's
+# sideways pull is at most CARVE (x the class's turn / 2.8), so a fast skater turns wide and a slow one nearly on the
+# spot. A stick pushed back against the way it's going (past REVERSE) brakes with the edges first, then turns.
+const GLIDE_DRAG := 0.55       # m/s/s on the ice with no push
+const AIR_DRAG := 0.004        # x v^2
+const CARVE := 17.0            # m/s/s of sideways pull at most (x turn / 2.8)
+const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
+const PIVOT := 9.0             # rad/s the body turns at a standstill
+const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
+const REVERSE_BRAKE := 11.0    # m/s/s
+const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0}
+const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
+const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
+const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
+const SPRINT_DRAIN := 0.3      # stamina a second (/ the class's stamina)
+const STAMINA_BACK := 0.16     # a second
+const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much is back
+const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
 
 
 func stats() -> Dictionary:
 	return ROLES[role]
 
 
+func weight() -> float:
+	return float(ROLES[role]["weight"])
+
+
+func top_speed(sprinting: bool) -> float:
+	var st := stats()
+	var t := float(st["sprint"] if sprinting else st["top"])
+	return t * (PUCK_SLOW if has_puck else 1.0)
+
+
+## Moves the skater one tick from its intent: strides, carves, glides, stops; stamina. Match handles the states it
+## starts (checks, dekes ...) and contact; this is the legs. `events` gets "stride" and "stop".
+func skate(it: Intent, dt: float, events: Array) -> void:
+	state_t += dt
+	cooldown = maxf(cooldown - dt, 0.0)
+	special_cd = maxf(special_cd - dt, 0.0)
+	no_pick = maxf(no_pick - dt, 0.0)
+	stun = maxf(stun - dt, 0.0)
+	var st := stats()
+	var v := vel.length()
+	var heading := vel / v if v > 0.05 else forward()
+	var want := it.move
+	want.y = 0.0
+	var amount := clampf(want.length(), 0.0, 1.0)
+	if amount < 0.2:
+		amount = 0.0
+	else:
+		want = want.normalized()
+	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE:
+		amount = 0.0
+	# Sprinting and stamina.
+	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE
+	if sprinting:
+		stamina = maxf(stamina - SPRINT_DRAIN / float(st["stamina"]) * dt, 0.0)
+		if stamina <= 0.0:
+			sprint_lock = true
+	else:
+		stamina = minf(stamina + STAMINA_BACK * dt, 1.0)
+		if stamina >= SPRINT_BACK:
+			sprint_lock = false
+	var top := top_speed(sprinting)
+	push = 0.0
+	crossover = false
+	var turn_rate := float(st["turn"]) / 2.8
+	# The hockey stop.
+	if it.stop and state == State.SKATE and v > 2.0:
+		set_state(State.STOP)
+		events.append({"kind": "stop", "who": id, "power": clampf(v / float(st["top"]), 0.0, 1.0)})
+	if state == State.STOP:
+		v = maxf(v - float(STOP_DECEL[role]) * dt, 0.0)
+		vel = heading * v
+		if v < 0.6 or not it.stop:
+			set_state(State.SKATE)
+		_turn_body(_face_target(it, heading, want, amount), dt)
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		return
+	if state == State.DOWN:
+		# Sliding on the ice after a hit.
+		v = maxf(v - 6.0 * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		return
+	if state == State.GETUP:
+		vel = vel.move_toward(Vector3.ZERO, 8.0 * dt)
+		return
+	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE:
+		# Match set the move's velocity when it began; the ice carries it.
+		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		push = 0.6 if state == State.CHECK else 0.3
+		if state != State.SPIN:
+			_turn_body(heading, dt)
+		return
+	# A burst (dash, power stride) drives along its own way.
+	if burst > 0.0:
+		burst -= dt
+		vel = vel.move_toward(burst_dir * maxf(v, top * 1.25), 40.0 * dt)
+		push = 1.0
+		stride = fmod(stride + dt * STRIDE_RATE_TOP * 1.4, 1.0)
+		_turn_body(burst_dir, dt)
+		return
+	var slow := 0.55 if stun > 0.0 else 1.0
+	var drag := GLIDE_DRAG + AIR_DRAG * v * v
+	if amount > 0.0 and (state == State.SKATE or state == State.SHOOT):
+		var ang := heading.signed_angle_to(want, Vector3.UP) if v > 0.5 else 0.0
+		if v > 3.0 and absf(ang) > REVERSE:
+			# Stick pulled back against the run: dig the edges in first.
+			v = maxf(v - REVERSE_BRAKE * slow * dt, 0.0)
+			vel = heading * v
+			lean = move_toward(lean, 0.0, dt * 4.0)
+		else:
+			# Carve the motion round toward the stick: the sideways pull is capped, so the turn is wider the faster it goes.
+			if v > 0.5:
+				var max_rate := CARVE * turn_rate / maxf(v, 1.0)
+				var rate := minf(max_rate, PIVOT * turn_rate)
+				var step := clampf(ang, -rate * dt, rate * dt)
+				heading = heading.rotated(Vector3.UP, step)
+				var pull := absf(step / dt) * v / (CARVE * turn_rate)
+				v = maxf(v - CARVE_COST * pull * dt, 0.0)
+				lean = move_toward(lean, clampf(-signf(ang) * pull * 1.1, -1.0, 1.0), dt * 5.0)
+				crossover = pull > 0.7 and v > 4.0
+			else:
+				heading = want
+				lean = move_toward(lean, 0.0, dt * 4.0)
+			# The stride: pulses of thrust, half a cycle each, mean = the class's push falling off toward the top.
+			var rate_c := lerpf(STRIDE_RATE, STRIDE_RATE_TOP, clampf(v / top, 0.0, 1.0)) * (1.15 if sprinting else 1.0)
+			var before := stride
+			stride = fmod(stride + dt * rate_c, 1.0)
+			if (before < 0.5 and stride >= 0.5) or stride < before:
+				events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": amount})
+			var half := fmod(stride * 2.0, 1.0)
+			var pulse := 0.35 + 1.3 * sin(PI * half) * sin(PI * half)    # mean 1
+			var room := clampf(1.0 - v / top, 0.0, 1.0)
+			var thrust := float(st["push"]) * (1.25 if sprinting else 1.0) * amount * slow * maxf(room, 0.0) * pulse
+			if v > top:
+				thrust = 0.0
+				v = maxf(v - 3.0 * dt, top)
+			v += thrust * dt
+			v = maxf(v - drag * 0.3 * dt, 0.0)
+			push = clampf(amount * (0.3 + 0.7 * room) + (0.2 if sprinting else 0.0), 0.0, 1.0)
+			vel = heading * v
+	else:
+		# Gliding.
+		v = maxf(v - drag * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 3.0)
+	_turn_body(_face_target(it, heading, want, amount), dt)
+
+
+## Which way the body should face: the aim while winding up or waiting for a one-timer, else the way it's going (the
+## stick's way when nearly still).
+func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float) -> Vector3:
+	if (charge >= 0.0 or one_timer) and it.aim != Vector3.ZERO:
+		var a := Vector3(it.aim.x, 0.0, it.aim.z)
+		if a.length() > 0.1:
+			return a.normalized()
+	if (charge >= 0.0 or one_timer) and it.target != Vector3.ZERO:
+		var b := it.target - pos
+		b.y = 0.0
+		if b.length() > 0.1:
+			return b.normalized()
+	if vel.length() > 1.0:
+		return heading
+	if amount > 0.0:
+		return want
+	return forward()
+
+
+func _turn_body(to: Vector3, dt: float) -> void:
+	if to.length_squared() < 0.01:
+		return
+	var want := atan2(to.x, to.z)
+	facing = rotate_toward(facing, want, BODY_TURN * dt)
+	facing = wrapf(facing, -PI, PI)
+
+
 func forward() -> Vector3:
 	return Vector3(sin(facing), 0.0, cos(facing))
 
 
+## The skater's own right (forward x up): at facing 0 (looking along +z) that's -x.
 func right() -> Vector3:
-	return Vector3(cos(facing), 0.0, -sin(facing))
+	return Vector3(-cos(facing), 0.0, sin(facing))
 
 
 ## Where the puck sits on this skater's stick blade (in front, a little to the shooting side).
