@@ -68,4 +68,4 @@ func sync(p: Puck, dt: float) -> void
 
 `scripts/game.gd` (main scene), `controls.gd` (devices -> Intent), `view/player_cam.gd`, `view/cross_hair.gd`,
 `view/split_screen.gd`, `view/hud.gd`, `view/menus.gd`, `view/ui_theme.gd`, `settings.gd`. Adapted from Slampipe
-(`C:/Users/maxja/Vibe code/slampipe`). Controls in docs/DESIGN.md.
+(the Slampipe repo, `../slampipe` beside this one). Controls in docs/DESIGN.md.
