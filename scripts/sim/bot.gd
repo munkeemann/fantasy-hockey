@@ -49,8 +49,11 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var near_d := near.pos.distance_to(s.pos) if near else 99.0
 	var ahead := near != null and (near.pos - s.pos).dot(to_g / maxf(dist, 0.01)) > 0.0
 	# Shoot from a decent spot with a lane.
-	var in_front := (s.pos.z - g.z) * -sg > 1.0
-	var angle_ok := absf(s.pos.x) < 3.0 + dist * 0.55
+	var depth := (s.pos.z - g.z) * -sg              # how far out in front of the goal line
+	var in_front := depth > 1.0
+	# Not from a sharp angle: wide of the post at most about twice the depth (some 28 degrees off the goal line).
+	var wide := maxf(absf(s.pos.x) - Rink.NET_W * 0.5, 0.0)
+	var angle_ok := absf(s.pos.x) < 3.0 + dist * 0.55 and wide < depth * 1.9 + 0.5
 	# From range only when someone's closing in; with time, carry it in closer first.
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:

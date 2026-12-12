@@ -1,0 +1,185 @@
+extends SceneTree
+## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
+## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
+## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot]
+##       [--min=6] [--max=90] [--after=0.12]
+## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
+## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
+## Writes match.glb, player.json, broadcast.json, end.json, and moment.txt (clock, score, who).
+
+const DT := 1.0 / 60.0
+
+var _done := false
+
+
+func _process(_delta: float) -> bool:
+	if _done:
+		return true
+	_done = true
+	_run()
+	return false
+
+
+func _flag(name: String, default: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + name + "="):
+			return a.get_slice("=", 1)
+	return default
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://match_shots"
+	var moment := _flag("moment", "carry")
+	var min_t := float(_flag("min", "6"))
+	var max_t := float(_flag("max", "90"))
+	var after := float(_flag("after", "0.12"))
+	var m := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {},
+			int(_flag("seed", "3")))
+	var world := Node3D.new()
+	world.name = "World"
+	get_root().add_child(world)
+	var rink := RinkView.new()
+	world.add_child(rink)
+	rink.build()
+	# (the exporter draws the first skinned character of a scene in a wrong pose: a throwaway one goes first, far off)
+	var spare := SkaterView.new()
+	world.add_child(spare)
+	spare.setup("realm_medium", 0, Color.WHITE)
+	var ss := Skater.new()
+	ss.pos = Vector3(0, -200, 0)
+	spare.sync(ss, DT)
+	var views: Array[SkaterView] = []
+	for s in m.skaters:
+		var v := SkaterView.new()
+		v.name = "Skater%d" % s.id
+		world.add_child(v)
+		v.setup(s.look, s.team, RinkView.team_color(s.team))
+		views.append(v)
+	var pv := PuckView.new()
+	pv.name = "Puck"
+	world.add_child(pv)
+	var cam := PlayerCam.new()
+	cam.name = "Cam"
+	world.add_child(cam)
+	cam.fit_aspect(16.0 / 9.0)
+	var who := 0
+	var shot_at := -1.0
+	var t := 0.0
+	var found := false
+	while t < max_t:
+		var intents: Array = []
+		for s in m.skaters:
+			intents.append(Bot.think(m, s.id))
+		m.step(intents, DT)
+		t += DT
+		for i in m.skaters.size():
+			views[i].sync(m.skaters[i], DT)
+		pv.sync(m.puck, DT)
+		# who the camera follows: team 0's carrier, else team 0's skater nearest the puck (until the moment is chosen)
+		if shot_at < 0.0:
+			var best := 1e9
+			for s in m.team_skaters(0):
+				var d := s.pos.distance_to(m.puck.pos) - (100.0 if s.has_puck else 0.0)
+				if d < best:
+					best = d
+					who = s.id
+		var me: Skater = m.skaters[who]
+		var to := Rink.target_goal(0) - me.pos
+		var want := atan2(to.x, to.z)
+		cam.set_look(lerp_angle(cam.yaw, want, 1.0 - exp(-4.0 * DT)), PlayerCam.PITCH_START)
+		cam.follow(me.pos, me.vel, DT)
+		if t < min_t or m.phase != Match.Phase.PLAY:
+			continue
+		if moment == "shot":
+			if shot_at < 0.0:
+				for e in m.events:
+					if e.kind == "shot" and m.skaters[int(e.who)].team == 0:
+						shot_at = t
+						who = int(e.who)
+			elif t - shot_at >= after:
+				found = true
+				break
+		else:
+			var c: Skater = m.skaters[who]
+			if c.has_puck and c.pos.z * Rink.attack_sign(0) > Rink.BLUE_Z + 2.0:
+				found = true
+				break
+	var s0: Skater = m.skaters[who]
+	var note := "moment=%s found=%s t=%.2f clock=%.1f score=%d-%d who=%d (%s %s) pos=(%.1f, %.1f) puck=(%.1f, %.2f, %.1f) v=%.1f" % [
+			moment, found, t, m.clock, m.score[0], m.score[1], who, s0.look, Skater.State.keys()[s0.state], s0.pos.x,
+			s0.pos.z, m.puck.pos.x, m.puck.pos.y, m.puck.pos.z, m.puck.vel.length()]
+	print(note)
+	for s in m.skaters:
+		print("  %d %-18s %-9s pos=(%5.1f, %5.1f) v=%4.1f puck=%s" % [s.id, s.look, Skater.State.keys()[s.state],
+				s.pos.x, s.pos.z, s.vel.length(), s.has_puck])
+	DirAccess.make_dir_recursive_absolute(out)
+	# every skater its own skin (instances of one look share theirs, and the exporter would bind them all to one rig)
+	for n in world.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin != null:
+			mi.skin = mi.skin.duplicate()
+	var env := RinkView.shot_info(world)
+	var e := rink.env_node.environment
+	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
+	var lights := []
+	for n in world.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		var d := {"pos": [l.global_position.x, l.global_position.y, l.global_position.z],
+			"color": [l.light_color.r, l.light_color.g, l.light_color.b], "energy": l.light_energy}
+		if l is DirectionalLight3D:
+			var f := -l.global_basis.z
+			d["type"] = "sun"
+			d["dir"] = [f.x, f.y, f.z]
+		elif l is SpotLight3D:
+			var f := -l.global_basis.z
+			d["type"] = "spot"
+			d["dir"] = [f.x, f.y, f.z]
+			d["range"] = (l as SpotLight3D).spot_range
+			d["angle"] = (l as SpotLight3D).spot_angle
+		else:
+			d["type"] = "omni"
+			d["range"] = (l as OmniLight3D).omni_range
+		lights.append(d)
+		l.get_parent().remove_child(l)
+		l.free()
+	var we := rink.env_node
+	we.get_parent().remove_child(we)
+	we.free()
+	var cp := cam.global_position
+	var cf := cam.forward()
+	var vfov := cam.fov
+	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(vfov) * 0.5) * 16.0 / 9.0))
+	world.remove_child(cam)
+	cam.free()
+	var doc := GLTFDocument.new()
+	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
+	var state := GLTFState.new()
+	var err := doc.append_from_scene(world, state)
+	var path := out.path_join("match.glb")
+	if err == OK:
+		err = doc.write_to_filesystem(state, path)
+	print("MATCH -> %s err=%d" % [path, err])
+	var look_at := cp + cf * 12.0
+	var focus := s0.pos
+	var side := 1.0 if focus.x <= 0.0 else -1.0
+	var cams := {
+		"player": [cp, look_at, hfov],
+		"broadcast": [Vector3(-25.0, 17.0, focus.z * 0.8), Vector3(0.0, 0.0, focus.z * 0.8), 55.0],
+		"end": [Vector3(focus.x + side * 5.0, 3.2, focus.z - Rink.attack_sign(0) * 9.0),
+				Vector3(focus.x * 0.4, 0.9, focus.z + Rink.attack_sign(0) * 4.0), 60.0],
+	}
+	for nm in cams:
+		var c: Array = cams[nm]
+		var p: Vector3 = c[0]
+		var lk: Vector3 = c[1]
+		var info := {"cam_pos": [p.x, p.y, p.z], "cam_look": [lk.x, lk.y, lk.z], "fov": c[2], "lights": lights,
+			"env": env}
+		var f := FileAccess.open(out.path_join(nm + ".json"), FileAccess.WRITE)
+		f.store_string(JSON.stringify(info))
+		f.close()
+	var nf := FileAccess.open(out.path_join("moment.txt"), FileAccess.WRITE)
+	nf.store_string(note + "\n")
+	nf.close()
+	quit(0 if err == OK else 1)
