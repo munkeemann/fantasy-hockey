@@ -100,20 +100,28 @@ a platformer). Follow it here unless the person you are working with says otherw
 
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
-`--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`.
+`--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--host` /
+`--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
+test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
-Controls (pad / keyboard): left stick or WASD skate; right stick or mouse aim; LT or left mouse / Q shoot and pass;
-RT or Shift sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R /
-middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off; Start or Esc pause.
+Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
+it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
+sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
+mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause.
+
+Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
+to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:
+left / right along them, A presses, up or B back to the card); Q E / LB RB change team; Y / F swaps the factions;
+Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 
 ## Checks (run before every commit that touches what they cover)
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `35 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `42 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -121,9 +129,13 @@ middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off; Start o
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (14 of 14) |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
+| updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
+| privacy (before any release) | `python tools/privacy_check.py` | `clean` |
 
-Bot-match baseline (12 Dec): about 5 goals a match, 17% of shots scored, 98% of passes caught. Compare against it
-after any gameplay change.
+Bot-match baseline (12 Dec, evening: after #1-#5 and the bigger net, #11; seeds 3 / 4 / 5): about 5 goals a match
+(5.5 / 5.3 / 5.0), 20% of shots scored, 85-87% of passes caught. Compare against it after any gameplay change.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -133,6 +145,14 @@ Godot gotchas that cost time here:
   in a CRLF file must match `\r\n`. `play.bat` must keep CRLF.
 - `native/steady_locale.dll` (loaded by `scripts/steady.gd`) works round a Godot 4.7 Windows bug that crashes the
   game silently while shaders compile. Keep it.
+- A new worktree has no `.godot` folder: run `$GODOT --headless --path . --import -- --refresh` once before any
+  `--script` check, or class names like `Match` fail to parse.
+- Two branches can each pass and still clash once merged (two checks declaring the same variable in one function, a
+  check assuming which skater a person plays): after merging, run the checks on the result, not only on each branch.
+- Godot's own TLS can't reach GitHub on a PC with Avast; the updater falls back to Windows' `curl.exe` by itself. On
+  Windows Godot sees a refused port as a timeout.
+- The console Godot exe runs the real game as a child process, so netstat and kill have to target the child
+  (`net_check.py` does). Online tests bind to 127.0.0.1 (`--bind=127.0.0.1`) so Windows never asks about the firewall.
 
 ## Where things are
 
@@ -144,6 +164,12 @@ Godot gotchas that cost time here:
 - `scripts/play_log.gd`: when a person plays (a real window), each session is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`. `python tools/session_report.py` summarises
   the newest one (puck time, shots, passes, checks, fakes per person). Read it after the person plays.
+- `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
+  version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
+  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".
+- `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater (#9, from Slampipe's): a
+  release build asks GitHub for the latest release, and UPDATE on the front menu downloads, checks and swaps in the
+  new build. Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
 - `assets/rink/`: arena textures and props. `docs/`: design, contracts, reference pictures (`docs/match`,
@@ -159,7 +185,13 @@ Godot gotchas that cost time here:
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot [--seed=N]` exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
-  player.png <out_dir>/end.json end.png`. Look at the PNGs. Rink-only pictures: `python tools/rink/render_all.py`.
+  player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
+  each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`.
+- **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
+  `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
+  as `build_stamp.txt`; privacy checks run on every build. Publishing is the owner's call: a release tagged
+  `build-<N>` with both files (steps in `docs/DESIGN.md`, "Releases and updates"). Test exported builds headless
+  with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`.
 - **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
   (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
   takes of every sound (`tools/make_sfx.py`), one per "sound set". In the game, Settings has Music 1-4, Sound set 1-4
