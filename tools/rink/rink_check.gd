@@ -1,0 +1,229 @@
+extends SceneTree
+## Headless check of the rink view (no window):
+##   Godot_console --headless --path . --script res://tools/rink/rink_check.gd -- --check
+## Builds RinkView and a PuckView and checks them against Rink (scripts/sim/rink.gd): the ice covers the rink and stops
+## under the boards; the boards' inner face is Rink's outline (board_sd = 0) from the ice to BOARD_H, the kick plates
+## in the defending team's colour; the glass stands on the boards up to GLASS_H; each net's posts and crossbar are
+## round Rink.posts() / NET_H with radius POST_R, and the white frame and netting fill Rink.net_box; the painted
+## markings were made from these same constants (assets/rink/layout.json); the Spoken Realms props loaded; the puck's
+## bottom sits on the ice, its shadow stays on the ice when it flies, the streak shows only at speed.
+## Prints CHECK lines, a STATS line (what the arena costs to draw), and exits 1 if anything failed.
+
+var _ok := true
+
+
+func _check(good: bool, what: String) -> void:
+	_ok = _ok and good
+	print("CHECK %s %s" % ["ok  " if good else "FAIL", what])
+
+
+func _verts(mi: MeshInstance3D) -> Array:
+	var out := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+	if mi == null or mi.mesh == null:
+		return out
+	for s in mi.mesh.get_surface_count():
+		var arr := mi.mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		out[0].append_array(v)
+		out[1].append_array(n)
+		var c = arr[Mesh.ARRAY_COLOR]
+		if c != null and (c as PackedColorArray).size() == v.size():
+			out[2].append_array(c)
+		else:
+			for i in v.size():
+				out[2].append(Color.WHITE)
+	return out
+
+
+func _tri_area(mi: MeshInstance3D) -> float:
+	var area := 0.0
+	var arr := mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for i in range(0, idx.size(), 3):
+		area += (v[idx[i + 1]] - v[idx[i]]).cross(v[idx[i + 2]] - v[idx[i]]).length() * 0.5
+	return area
+
+
+## Colours equal as vertex colours keep them (8 bits a channel).
+func _same(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
+
+
+## How far p is outside the box [bmin, bmax] along its worst axis (0 inside).
+func _box_out(p: Vector3, bmin: Vector3, bmax: Vector3) -> float:
+	var d := maxf(maxf(bmin.x - p.x, p.x - bmax.x), maxf(maxf(bmin.y - p.y, p.y - bmax.y), maxf(bmin.z - p.z, p.z - bmax.z)))
+	return maxf(d, 0.0)
+
+
+## Distance from p to the segment a-b.
+func _seg_d(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+func _init() -> void:
+	await process_frame
+	var t0 := Time.get_ticks_msec()
+	var rink := RinkView.new()
+	root.add_child(rink)
+	rink.build()
+	var ms := Time.get_ticks_msec() - t0
+	await process_frame
+	var node := func(n: String) -> MeshInstance3D: return rink.get_node_or_null(n) as MeshInstance3D
+
+	# Ice.
+	var ice: MeshInstance3D = node.call("Ice")
+	var iv: Array = _verts(ice)
+	var worst_out := -1e9
+	var worst_y := 0.0
+	for p: Vector3 in iv[0]:
+		worst_out = maxf(worst_out, Rink.board_sd(p))
+		worst_y = maxf(worst_y, absf(p.y))
+	var R := Rink.CORNER_R + 0.06
+	var want := (2.0 * (Rink.HALF_W + 0.06)) * (2.0 * (Rink.HALF_L + 0.06)) - (4.0 - PI) * R * R
+	var got := _tri_area(ice) if ice != null else 0.0
+	_check(ice != null and worst_out < 0.061 and worst_out > 0.059 and worst_y < 1e-6 and absf(got - want) / want < 0.003,
+			"ice: flat on y = 0, reaches %.3f m under the boards (want 0.06), %.1f m2 of %.1f m2" % [worst_out, got, want])
+
+	# Boards: the inward-facing part of the planks and the kick plates lies on the outline, ice to BOARD_H.
+	for nm in ["Boards", "BoardTrim"]:
+		var bv: Array = _verts(node.call(nm))
+		var on_face := 0
+		var off := 0.0
+		var top := 0.0
+		var low := 1e9
+		var wrong_team := 0
+		for i in (bv[0] as PackedVector3Array).size():
+			var p: Vector3 = bv[0][i]
+			var nn: Vector3 = bv[1][i]
+			if nn.dot(Rink.board_normal(p)) > 0.95 and absf(Rink.board_sd(p)) < 0.02:
+				on_face += 1
+				off = maxf(off, absf(Rink.board_sd(p)))
+				if nm == "BoardTrim" and p.y < RinkView.KICK_H - 1e-4:
+					var c: Color = bv[2][i]
+					var team := 0 if p.z < -0.01 else 1 if p.z > 0.01 else -1
+					if team >= 0 and not _same(c, RinkView.team_color(team).darkened(0.1)):
+						wrong_team += 1
+				top = maxf(top, p.y)
+				low = minf(low, p.y)
+		if nm == "Boards":
+			_check(on_face > 100 and off < 1e-4 and absf(top - Rink.BOARD_H) < 1e-4 and absf(low - RinkView.KICK_H) < 1e-4,
+					"boards: %d inner-face corners, %.5f m off Rink's outline, planks from %.3f to %.3f m (BOARD_H %.2f)" % [on_face, off, low, top, Rink.BOARD_H])
+		else:
+			_check(on_face > 100 and off < 0.0015 and low < 1e-4 and wrong_team == 0,
+					"kick plates: from the ice (%.3f m) on the outline (%.4f m off), %d corners in the wrong team's colour" % [low, off, wrong_team])
+
+	# Glass.
+	var gv: Array = _verts(node.call("Glass"))
+	var g_off := 0.0
+	var g_lo := 1e9
+	var g_hi := -1e9
+	for p: Vector3 in gv[0]:
+		g_off = maxf(g_off, absf(Rink.board_sd(p) - RinkView.GLASS_O))
+		g_lo = minf(g_lo, p.y)
+		g_hi = maxf(g_hi, p.y)
+	_check(gv[0].size() > 100 and g_off < 1e-4 and g_lo >= Rink.BOARD_H and absf(g_hi - Rink.GLASS_H) < 1e-4,
+			"glass: %.3f m behind the boards' face (%.5f off), from %.2f to %.2f m (GLASS_H %.2f)" % [RinkView.GLASS_O, g_off, g_lo, g_hi, Rink.GLASS_H])
+
+	# Nets.
+	for team in 2:
+		var goal := Rink.own_goal(team)
+		var tag := "Plus" if goal.z > 0.0 else "Minus"
+		var fv: Array = _verts(node.call("NetFrame" + tag))
+		var posts := Rink.posts(goal)
+		var up := Vector3(0, Rink.NET_H, 0)
+		var segs := [[posts[0], posts[0] + up], [posts[1], posts[1] + up], [posts[0] + up, posts[1] + up]]
+		var red := 0
+		var red_off := 0.0
+		var seen := [0, 0, 0]
+		var red_top := 0.0
+		var box: Array = Rink.net_box(goal)
+		var bmin: Vector3 = box[0]
+		var bmax: Vector3 = box[1]
+		var out_box := 0.0
+		var back := 1e9
+		for i in (fv[0] as PackedVector3Array).size():
+			var p: Vector3 = fv[0][i]
+			var c: Color = fv[2][i]
+			back = minf(back, absf(absf(p.z) - (Rink.GOAL_Z + Rink.NET_DEPTH)))
+			if not _same(c, RinkView.NET_RED):
+				out_box = maxf(out_box, _box_out(p, bmin, bmax))   # the white frame (the posts stand half in front of the box)
+			else:
+				red += 1
+				var best := 1e9
+				for k in 3:
+					var d := _seg_d(p, segs[k][0], segs[k][1])
+					best = minf(best, d)
+					if absf(d - Rink.POST_R) < 1e-4:
+						seen[k] += 1                              # each tube's skin is at POST_R...
+				red_off = maxf(red_off, best - Rink.POST_R)       # ...and nothing red sticks out past it
+				red_top = maxf(red_top, p.y)
+		_check(red > 0 and red_off < 1e-4 and seen[0] > 0 and seen[1] > 0 and seen[2] > 0 and absf(red_top - (Rink.NET_H + Rink.POST_R)) < 1e-3,
+				"net %s: posts and crossbar skins at POST_R round Rink.posts()/NET_H (%d/%d/%d corners, %.5f m past), bar top %.3f m (want %.3f)" % [
+				tag, seen[0], seen[1], seen[2], maxf(red_off, 0.0), red_top, Rink.NET_H + Rink.POST_R])
+		var nv: Array = _verts(node.call("Netting" + tag))
+		for p: Vector3 in nv[0]:
+			out_box = maxf(out_box, _box_out(p, bmin, bmax))
+		_check(out_box < 1e-3 and back < 1e-3 and nv[0].size() > 0,
+				"net %s: frame and netting inside Rink.net_box (%.4f m out), the frame reaches the back (%.4f m short)" % [tag, out_box, back])
+
+	# Markings painted from the same constants.
+	var lay = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rink/layout.json"))
+	var same: bool = lay is Dictionary and is_equal_approx(lay["HALF_W"], Rink.HALF_W) and is_equal_approx(lay["HALF_L"], Rink.HALF_L) \
+			and is_equal_approx(lay["BLUE_Z"], Rink.BLUE_Z) and is_equal_approx(lay["GOAL_Z"], Rink.GOAL_Z) \
+			and is_equal_approx(lay["CREASE_R"], Rink.CREASE_R) and is_equal_approx(lay["FACEOFF_R"], Rink.FACEOFF_R) \
+			and is_equal_approx(lay["END_DOT"][0], Rink.END_DOT.x) and is_equal_approx(lay["END_DOT"][1], Rink.END_DOT.y)
+	_check(same, "ice markings painted from Rink's constants (assets/rink/layout.json; if not, run tools/rink/make_rink_textures.py)")
+
+	# Props.
+	for nm in ["Braziers", "Towers", "Keep", "Gatehouse"]:
+		var mi: MeshInstance3D = node.call(nm)
+		var tris := 0
+		if mi != null and mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		_check(mi != null and tris > 1000 and mi.get_aabb().position.y > -0.05,
+				"prop %s: %d triangles, standing on y = %.2f" % [nm, tris, mi.get_aabb().position.y if mi != null else 0.0])
+
+	# Puck.
+	var pv := PuckView.new()
+	root.add_child(pv)
+	var puck := Puck.new()
+	pv.sync(puck, 1.0 / 60.0)
+	var body := pv.get_node("PuckBody") as MeshInstance3D
+	var bottom := pv.position.y + body.position.y + body.get_aabb().position.y
+	var shadow := pv.get_node("PuckShadow") as Node3D
+	var streak := pv.get_node("PuckStreak") as Node3D
+	var rest_ok := absf(bottom) < 1e-4 and not streak.visible
+	puck.pos = Vector3(3, 1.2, 10)
+	puck.vel = Vector3(0, 4, 30)
+	puck.spin = 20.0
+	pv.sync(puck, 1.0 / 60.0)
+	var shadow_y := pv.position.y + shadow.position.y
+	_check(rest_ok and absf(shadow_y - 0.004) < 1e-4 and streak.visible,
+			"puck: bottom on the ice at rest (%.5f), shadow on the ice when lifted (y %.4f), streak at 30 m/s only" % [bottom, shadow_y])
+
+	_stats(rink, ms)
+	print("CHECKS %s" % ("ALL PASS" if _ok else "FAILED"))
+	quit(0 if _ok else 1)
+
+
+func _stats(rink: Node, ms: int) -> void:
+	var meshes := 0
+	var tris := 0
+	var mats := {}
+	for n in rink.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		meshes += 1
+		for s in mi.mesh.get_surface_count():
+			tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			var m := mi.mesh.surface_get_material(s)
+			if m:
+				mats[m] = true
+	var lights := rink.find_children("*", "Light3D", true, false)
+	print("STATS %d mesh nodes, %d triangles, %d materials, %d lights, built in %d ms" % [meshes, tris, mats.size(), lights.size(), ms])

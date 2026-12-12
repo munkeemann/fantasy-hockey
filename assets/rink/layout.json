@@ -1,0 +1,18 @@
+{
+ "HALF_W": 13.0,
+ "HALF_L": 30.0,
+ "BLUE_Z": 8.5,
+ "GOAL_Z": 26.0,
+ "CREASE_R": 2.0,
+ "FACEOFF_R": 4.5,
+ "END_DOT": [
+  7.0,
+  20.0
+ ],
+ "ice_size": [
+  2048,
+  4096
+ ],
+ "line_w": 0.3,
+ "thin_w": 0.09
+}

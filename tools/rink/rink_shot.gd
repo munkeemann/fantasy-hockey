@@ -1,0 +1,118 @@
+extends SceneTree
+## Dev tool (headless, no window): builds the rink (RinkView: ice, boards, glass, nets, the arena, its sky and lights)
+## with a few pucks (PuckView: one at rest, one flying fast and lifted, one sliding at the crease) and exports it as one
+## GLB plus a JSON per camera, the format tools/rink/render_shot.py renders in background Blender.
+##   Godot_console --headless --path . --script res://tools/rink/rink_shot.gd -- <out_dir> [--cams=broadcast,...]
+##       [--cam=name:px,py,pz:lx,ly,lz[:fov]]
+## Writes <out_dir>/rink.glb and <out_dir>/<name>.json for each camera. tools/rink/render_all.py runs this and the
+## renders (at below-normal priority) and writes the PNGs.
+## The named cameras:
+##   broadcast  the side view from a gantry over the -x stands: the whole rink, both nets, the arena round it
+##   behind     behind and above the -z net, over the end stands, looking up the ice
+##   skater     third person at skater height: 2.5 m up, 4 m behind centre ice, looking toward the +z net (team 0's
+##              view on the attack: the gatehouse end)
+##   skater_back  the same from the other side, toward the -z net (team 1's view: the keep end)
+##   net        close to the +z net from the slot's side: posts, crossbar, netting, crease
+##   puck       low and close: the puck at rest and a lifted shot in flight with its streak and shadow
+##   corner     from the walkway in a corner: the boards, kick plates, glass and posts, a brazier, the stands
+
+const CAMS := {
+	"broadcast": [Vector3(-25.0, 17.0, 0.0), Vector3(0.0, 0.0, 0.0), 55.0],
+	"behind": [Vector3(0.0, 12.0, -38.5), Vector3(0.0, 0.0, 0.0), 52.0],
+	"skater": [Vector3(0.0, 2.5, -4.0), Vector3(0.0, 1.0, 22.0), 63.0],
+	"skater_back": [Vector3(0.0, 2.5, 4.0), Vector3(0.0, 1.0, -22.0), 63.0],
+	"net": [Vector3(3.4, 1.75, 21.6), Vector3(0.0, 0.55, 26.4), 50.0],
+	"puck": [Vector3(2.4, 1.2, 2.0), Vector3(-0.5, 0.3, 4.4), 40.0],
+	"corner": [Vector3(14.6, 2.6, 30.2), Vector3(4.0, 1.0, 20.0), 70.0],
+}
+
+
+func _v3(s: String) -> Vector3:
+	var p := s.split(",")
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
+
+
+func _init() -> void:
+	await process_frame
+	var out := "user://rink_shots"
+	var names := CAMS.keys()
+	var cams := CAMS.duplicate()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cams="):
+			names = Array(a.substr(7).split(","))
+		elif a.begins_with("--cam="):
+			var p := a.substr(6).split(":")
+			cams[p[0]] = [_v3(p[1]), _v3(p[2]), float(p[3]) if p.size() > 3 else 50.0]
+			if not names.has(p[0]):
+				names.append(p[0])
+		elif not a.begins_with("--"):
+			out = a
+	DirAccess.make_dir_recursive_absolute(out)
+	var world := Node3D.new()
+	world.name = "World"
+	root.add_child(world)
+	var rink := RinkView.new()
+	world.add_child(rink)
+	rink.build()
+	# Pucks: at rest, flying (lifted, fast), sliding into the slot.
+	var pucks := [[Vector3(0.4, Rink.PUCK_H * 0.5, 3.3), Vector3.ZERO], [Vector3(-1.2, 0.75, 5.6), Vector3(0.6, 1.5, 27.0)],
+			[Vector3(0.5, Rink.PUCK_H * 0.5, 23.4), Vector3(-0.4, 0.0, 6.0)]]
+	for i in pucks.size():
+		var pv := PuckView.new()
+		pv.name = "Puck%d" % i
+		world.add_child(pv)
+		var p := Puck.new()
+		p.pos = pucks[i][0]
+		p.vel = pucks[i][1]
+		p.spin = 8.0
+		pv.sync(p, 0.1)
+	await process_frame
+	var env := RinkView.shot_info(world)
+	var e := rink.env_node.environment
+	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
+	var lights := []
+	for n in world.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		var d := {"pos": [l.global_position.x, l.global_position.y, l.global_position.z],
+			"color": [l.light_color.r, l.light_color.g, l.light_color.b], "energy": l.light_energy}
+		if l is DirectionalLight3D:
+			var f := -l.global_basis.z
+			d["type"] = "sun"
+			d["dir"] = [f.x, f.y, f.z]
+		elif l is SpotLight3D:
+			var f := -l.global_basis.z
+			d["type"] = "spot"
+			d["dir"] = [f.x, f.y, f.z]
+			d["range"] = (l as SpotLight3D).spot_range
+			d["angle"] = (l as SpotLight3D).spot_angle
+		else:
+			d["type"] = "omni"
+			d["range"] = (l as OmniLight3D).omni_range
+		lights.append(d)
+		l.get_parent().remove_child(l)
+		l.free()
+	var we := rink.env_node
+	we.get_parent().remove_child(we)
+	we.free()
+	var doc := GLTFDocument.new()
+	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
+	var state := GLTFState.new()
+	var err := doc.append_from_scene(world, state)
+	var path := out.path_join("rink.glb")
+	if err == OK:
+		err = doc.write_to_filesystem(state, path)
+	print("RINK -> %s err=%d" % [path, err])
+	for nm in names:
+		if not cams.has(nm):
+			print("CAM %s: no such camera" % nm)
+			continue
+		var c: Array = cams[nm]
+		var p: Vector3 = c[0]
+		var look: Vector3 = c[1]
+		var info := {"cam_pos": [p.x, p.y, p.z], "cam_look": [look.x, look.y, look.z], "fov": c[2], "lights": lights,
+			"env": env}
+		var f := FileAccess.open(out.path_join(nm + ".json"), FileAccess.WRITE)
+		f.store_string(JSON.stringify(info))
+		f.close()
+		print("CAM %s -> %s" % [nm, out.path_join(nm + ".json")])
+	quit(0 if err == OK else 1)

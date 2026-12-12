@@ -1,0 +1,583 @@
+"""Paints the rink's and the arena's textures into assets/rink/ (scripts/view/rink_view.gd, puck_view.gd). Procedural
+and seeded, so a rerun writes the same pictures; needs only Pillow. Every size on the ice comes from
+scripts/sim/rink.gd (read from the file, so the markings move when the rink does); layout.json records what was used
+and tools/rink/rink_check.gd compares it with Rink's constants.
+
+    python tools/rink/make_rink_textures.py [--only=ice,crowd,...]
+
+ice.jpg        2048 x 4096, the whole ice (x across = u, z along = v, z = -HALF_L at the top): a faintly cloudy white
+               with skate marks, the red centre line and goal lines, blue lines, the faceoff circles, dots and hash
+               marks, the blue creases, the goalie trapezoids and the Frostbreak crest at centre ice.
+ice_detail.png 512 x 512 tiling fine scratches (multiplied over the ice up close, 4 m a tile).
+crest.png      the Frostbreak crest with its white background keyed out (from docs/rink/concepts/crest_src.jpg, a
+               Gemini picture); also on the banners and the puck.
+boards.jpg     1024 x 256 tiling board face, 4 m x 1.1 m: upright oak planks, an iron band with rivets near the top.
+stone.jpg      1024 x 1024 tiling ashlar (4 m): the stands, the walls, the towers' stand-ins.
+flags.jpg      1024 x 1024 tiling flagstones (6 m): the walkway round the boards and the courtyard floor.
+crowd.png      2048 x 256 strip of seated fans (alpha), 16 m x 2 m, tiling left to right: orcs, goblins, dwarves and
+               folk in the two team colours, some with arms or scarves up.
+banner.png     1024 x 1024: a blue banner (left half) and an orange one (right), the crest on each, swallowtail (alpha).
+flame.png      128 x 256 flame (alpha) for the braziers' fire cards (drawn unshaded and additive).
+sky.jpg        4096 x 2048 equirectangular dusk: indigo overhead, stars, a pink-orange glow on the horizon behind two
+               ranges of snowy peaks (up to about 25 degrees, so they show over the fortress walls).
+net.png        128 x 128 tiling white netting (alpha), 0.4 m a tile.
+blob.png       64 x 64 soft round shadow (alpha) for the puck.
+streak.png     128 x 32 streak (alpha): opaque at the left, fading to the right and to both edges.
+puck_top.png   128 x 128 vulcanised rubber with the crest pressed in, so the spin shows.
+"""
+import json, math, os, random, re, sys
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+OUT = os.path.join(ROOT, "assets", "rink")
+SEED = 20261212
+
+RED = (200, 22, 44)
+BLUE = (16, 70, 180)
+CREASE = (120, 186, 240)
+ICE = (236, 242, 248)
+TEAM = [(51, 140, 255), (255, 115, 26)]     # Color(0.2, 0.55, 1.0) and Color(1.0, 0.45, 0.1)
+
+
+def rink_constants():
+    """Reads the `const NAME := number` and Vector2 lines from scripts/sim/rink.gd."""
+    src = open(os.path.join(ROOT, "scripts", "sim", "rink.gd"), encoding="utf-8").read()
+    c = {}
+    for m in re.finditer(r"^const (\w+) := ([-\d.]+)", src, re.M):
+        c[m.group(1)] = float(m.group(2))
+    for m in re.finditer(r"^const (\w+) := Vector2\(([-\d.]+), ([-\d.]+)\)", src, re.M):
+        c[m.group(1)] = [float(m.group(2)), float(m.group(3))]
+    return c
+
+
+R = rink_constants()
+
+
+def tile_noise(w, h, cx, cy, rng):
+    small = Image.new("L", (cx, cy))
+    small.putdata([rng.randrange(256) for _ in range(cx * cy)])
+    big = Image.new("L", (cx * 3, cy * 3))
+    for i in range(3):
+        for j in range(3):
+            big.paste(small, (i * cx, j * cy))
+    big = big.resize((w * 3, h * 3), Image.BICUBIC)
+    return big.crop((w, h, w * 2, h * 2))
+
+
+def fbm(w, h, bx, by, octaves, rng):
+    acc, total, weight = None, 0.0, 1.0
+    for o in range(octaves):
+        n = tile_noise(w, h, bx * 2 ** o, by * 2 ** o, rng)
+        acc = n if acc is None else Image.blend(acc, n, weight / (total + weight))
+        total += weight
+        weight *= 0.5
+    lo, hi = acc.getextrema()
+    return acc.point(lambda v: int((v - lo) * 255 / max(1, hi - lo)))
+
+
+def tint(gray, dark, light):
+    """A grey picture mapped from colour `dark` (0) to `light` (255)."""
+    return ImageOps.colorize(gray, dark, light)
+
+
+def mul(c, k):
+    return tuple(max(0, min(255, int(round(v * k)))) for v in c[:3])
+
+
+# --- the ice ----------------------------------------------------------------------------------------------------------
+
+def ice():
+    W, H = 2048, 4096
+    S = 2                                   # markings drawn at twice the size, then scaled down (smooth edges)
+    HW, HL = R["HALF_W"], R["HALF_L"]
+    sx, sy = W * S / (2 * HW), H * S / (2 * HL)
+
+    def px(x, z):
+        return ((x + HW) * sx, (z + HL) * sy)
+
+    rng = random.Random(SEED)
+    base = tint(fbm(W // 4, H // 4, 6, 12, 4, rng).resize((W, H), Image.BICUBIC), (222, 230, 240), (246, 249, 252))
+    # Skate marks: long faint arcs, a little greyer than the ice; more of them near the nets and the dots.
+    marks = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(marks)
+    for _ in range(800):
+        if rng.random() < 0.5:
+            cx = rng.uniform(-HW, HW)
+            cz = rng.uniform(-HL, HL)
+        else:
+            cx = rng.gauss(0, 5)
+            cz = rng.choice([-1, 1]) * rng.uniform(15, 27)
+        r = rng.uniform(1.5, 9.0)
+        a0 = rng.uniform(0, 360)
+        a1 = a0 + rng.uniform(15, 70)
+        x0, y0 = ((cx - r + HW) * W / (2 * HW), (cz - r + HL) * H / (2 * HL))
+        x1, y1 = ((cx + r + HW) * W / (2 * HW), (cz + r + HL) * H / (2 * HL))
+        d.arc((x0, y0, x1, y1), a0, a1, fill=rng.randrange(6, 20), width=1)
+    marks = marks.filter(ImageFilter.GaussianBlur(0.6))
+    base = ImageChops.subtract(base, Image.merge("RGB", (marks, marks, ImageChops.multiply(marks, Image.new("L", (W, H), 200)))))
+
+    lay = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+
+    def rect(x0, z0, x1, z1, col):
+        a, b = px(x0, z0), px(x1, z1)
+        d.rectangle((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), fill=col + (255,))
+
+    def disc(x, z, r, col, alpha=255):
+        a, b = px(x - r, z - r), px(x + r, z + r)
+        d.ellipse((a[0], a[1], b[0], b[1]), fill=col + (alpha,))
+
+    def ring(x, z, r, w, col):
+        a, b = px(x - r, z - r), px(x + r, z + r)
+        d.ellipse((a[0], a[1], b[0], b[1]), outline=col + (255,), width=max(1, int(round(w * sx))))
+
+    LINE = 0.30           # the red and blue lines
+    THIN = 0.09           # circles, goal lines, hash marks (wider than the NHL's 5 cm: it has to read from afar)
+    # Blue lines, centre line.
+    for s in (-1, 1):
+        rect(-HW, s * R["BLUE_Z"] - LINE / 2, HW, s * R["BLUE_Z"] + LINE / 2, BLUE)
+    rect(-HW, -LINE / 2, HW, LINE / 2, RED)
+    # Goal lines, creases, trapezoids.
+    G = R["GOAL_Z"]
+    for s in (-1, 1):
+        rect(-HW, s * G - THIN / 2, HW, s * G + THIN / 2, RED)
+        # Crease: a half disc toward centre ice, light blue, red edge.
+        cr = R["CREASE_R"]
+        a, b = px(-cr, s * G - cr), px(cr, s * G + cr)
+        box = (a[0], a[1], b[0], b[1])
+        start, end = (0, 180) if s < 0 else (180, 360)
+        d.pieslice(box, start, end, fill=RED + (255,))
+        a, b = px(-cr + THIN, s * G - cr + THIN), px(cr - THIN, s * G + cr - THIN)
+        d.pieslice((a[0], a[1], b[0], b[1]), start, end, fill=CREASE + (255,))
+        rect(-HW, s * G - THIN / 2, HW, s * G + THIN / 2, RED)
+        # Goalie trapezoid behind the net: from the goal line out to the end boards.
+        for side in (-1, 1):
+            p0 = px(side * 3.3, s * G)
+            p1 = px(side * 4.4, s * HL)
+            d.line((p0, p1), fill=RED + (255,), width=int(round(THIN * sx)))
+    # Faceoff circles: centre (blue, with the crest inside), four in the end zones (red, hash marks, L marks).
+    FR = R["FACEOFF_R"]
+    ring(0, 0, FR, THIN * 1.2, BLUE)
+    ex, ez = R["END_DOT"]
+    for sxn in (-1, 1):
+        for szn in (-1, 1):
+            cx, cz = sxn * ex, szn * ez
+            ring(cx, cz, FR, THIN, RED)
+            disc(cx, cz, 0.32, RED)
+            disc(cx, cz, 0.20, (255, 255, 255))
+            rect(cx - 0.32, cz - 0.07, cx + 0.32, cz + 0.07, RED)
+            # Hash marks off both sides of the circle (along z), 0.6 m long, 0.9 m apart.
+            for side in (-1, 1):
+                xr = cx + side * FR
+                for dz in (-0.45, 0.45):
+                    rect(xr, cz + dz - THIN / 2, xr + side * 0.6, cz + dz + THIN / 2, RED)
+            # L marks round the dot.
+            for qx in (-1, 1):
+                for qz in (-1, 1):
+                    x0, z0 = cx + qx * 0.6, cz + qz * 0.25
+                    rect(x0, z0 - THIN / 2 * qz, x0 + qx * 1.2, z0 + THIN / 2 * qz, RED)
+                    rect(x0 - THIN / 2 * qx, z0, x0 + THIN / 2 * qx, z0 + qz * 0.9, RED)
+    # Neutral zone dots, 1.5 m inside the blue lines.
+    for sxn in (-1, 1):
+        for szn in (-1, 1):
+            disc(sxn * ex, szn * (R["BLUE_Z"] - 1.5), 0.30, RED)
+    # The crest over the centre line, the centre dot in its middle.
+    crest_path = os.path.join(OUT, "crest.png")
+    if not os.path.exists(crest_path):
+        crest()
+    # Turned so its top points to +x: it reads upright from the broadcast side (-x), as centre-ice logos do.
+    cimg = Image.open(crest_path).convert("RGBA").transpose(Image.Transpose.ROTATE_270)
+    CD = 3.9
+    cw, ch = int(CD * sx), int(CD * sy)
+    cimg = cimg.resize((cw, ch), Image.LANCZOS)
+    c0 = px(-CD / 2, -CD / 2)
+    lay.alpha_composite(cimg, (int(c0[0]), int(c0[1])))
+    disc(0, 0, 0.15, BLUE)
+    lay = lay.resize((W, H), Image.LANCZOS)
+    # Painted lines sit under the ice: a touch of the ice's cloudiness and scratches shows through them.
+    a = lay.getchannel("A").point(lambda v: int(v * 0.93))
+    lay.putalpha(a)
+    out = base.convert("RGBA")
+    out.alpha_composite(lay)
+    out = out.convert("RGB")
+    out = ImageChops.subtract(out, Image.merge("RGB", (marks.point(lambda v: v // 2),) * 3))
+    out.save(os.path.join(OUT, "ice.jpg"), quality=90, subsampling=0, optimize=True)
+    json.dump({"HALF_W": HW, "HALF_L": HL, "BLUE_Z": R["BLUE_Z"], "GOAL_Z": G, "CREASE_R": R["CREASE_R"],
+               "FACEOFF_R": FR, "END_DOT": R["END_DOT"], "ice_size": [W, H], "line_w": LINE, "thin_w": THIN},
+              open(os.path.join(OUT, "layout.json"), "w"), indent=1)
+
+
+def ice_detail():
+    W = 512
+    rng = random.Random(SEED + 2)
+    img = Image.new("L", (W, W), 255)
+    d = ImageDraw.Draw(img)
+    for _ in range(260):
+        r = rng.uniform(60, 700)
+        cx, cy = rng.uniform(0, W), rng.uniform(0, W)
+        a0 = rng.uniform(0, 360)
+        a1 = a0 + rng.uniform(4, 22)
+        v = rng.randrange(200, 238)
+        for ox in (-W, 0, W):
+            for oy in (-W, 0, W):
+                d.arc((cx - r + ox, cy - r + oy, cx + r + ox, cy + r + oy), a0, a1, fill=v, width=1)
+    for _ in range(900):       # specks of snow dust
+        x, y = rng.randrange(W), rng.randrange(W)
+        img.putpixel((x, y), rng.randrange(215, 240))
+    img = img.filter(ImageFilter.GaussianBlur(0.5))
+    Image.merge("RGB", (img, img, img)).save(os.path.join(OUT, "ice_detail.png"), optimize=True)
+
+
+# --- crest ------------------------------------------------------------------------------------------------------------
+
+def crest():
+    src = os.path.join(ROOT, "docs", "rink", "concepts", "crest_src.jpg")
+    img = Image.open(src).convert("RGB")
+    key = (255, 0, 255)
+    w, h = img.size
+    for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 2), (w // 2, h - 3), (2, h // 2), (w - 3, h // 2)):
+        if img.getpixel(p) != key:
+            ImageDraw.floodfill(img, p, key, thresh=60)
+    r, g, b = img.split()
+    is_key = ImageChops.multiply(ImageChops.multiply(r.point(lambda v: 255 if v > 250 else 0),
+                                                     g.point(lambda v: 255 if v < 5 else 0)),
+                                 b.point(lambda v: 255 if v > 250 else 0))
+    alpha = ImageOps.invert(is_key).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.0))
+    out = Image.open(src).convert("RGBA")
+    out.putalpha(alpha)
+    out = out.crop(alpha.getbbox()).resize((512, 512), Image.LANCZOS)
+    out.save(os.path.join(OUT, "crest.png"), optimize=True)
+
+
+# --- boards, stone, flags ---------------------------------------------------------------------------------------------
+
+def boards():
+    W, H = 1024, 256                       # 4 m x 1.1 m
+    rng = random.Random(SEED + 3)
+    grain = tile_noise(W, H, 64, 4, rng).filter(ImageFilter.GaussianBlur(1))
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    plank = W // 16                        # 0.25 m planks
+    for i in range(16):
+        base = mul((150, 104, 64), rng.uniform(0.85, 1.12))
+        light = mul(base, 1.25)
+        col = tint(grain.crop((i * plank, 0, (i + 1) * plank, H)), mul(base, 0.75), light)
+        img.paste(col, (i * plank, 0))
+        d.line(((i * plank, 0), (i * plank, H)), fill=(60, 38, 22), width=3)
+        # A knot now and then.
+        if rng.random() < 0.35:
+            kx, ky = i * plank + rng.randrange(12, plank - 12), rng.randrange(30, H - 60)
+            d.ellipse((kx - 5, ky - 8, kx + 5, ky + 8), fill=mul(base, 0.55))
+    # Iron band near the top with rivets, a darker cap line at the very top.
+    by0, by1 = int(H * 0.10), int(H * 0.19)
+    d.rectangle((0, by0, W, by1), fill=(58, 60, 66))
+    d.line(((0, by0), (W, by0)), fill=(110, 112, 120), width=2)
+    for x in range(8, W, 32):
+        d.ellipse((x - 4, (by0 + by1) // 2 - 4, x + 4, (by0 + by1) // 2 + 4), fill=(140, 142, 150))
+    d.rectangle((0, 0, W, 5), fill=(50, 32, 20))
+    img.save(os.path.join(OUT, "boards.jpg"), quality=88, optimize=True)
+
+
+def ashlar(W, rows, minlen, maxlen, dark, light, mortar, rng, jitter=0.12):
+    """Tiling block wall: `rows` courses, blocks between minlen and maxlen pixels long."""
+    img = Image.new("RGB", (W, W), mortar)
+    d = ImageDraw.Draw(img)
+    noise = fbm(W, W, 8, 8, 4, rng)
+    rh = W / rows
+    for r in range(rows):
+        x = rng.uniform(0, maxlen)
+        start = x
+        while x < start + W:
+            ln = rng.uniform(minlen, maxlen)
+            if x + ln > start + W - minlen * 0.6:
+                ln = start + W - x
+            k = rng.uniform(1 - jitter, 1 + jitter)
+            c0 = mul(dark, k)
+            c1 = mul(light, k)
+            y0, y1 = r * rh + 3, (r + 1) * rh - 3
+            for ox in (-W, 0, W):
+                x0, x1 = x + 3 + ox, x + ln - 3 + ox
+                if x1 < 0 or x0 > W:
+                    continue
+                mask = Image.new("L", (W, W), 0)
+                ImageDraw.Draw(mask).rounded_rectangle((x0, y0, x1, y1), radius=6, fill=255)
+                img.paste(tint(noise, c0, c1), (0, 0), mask)
+                # Light top edge, dark bottom edge: a bit of relief.
+                d.line(((x0 + 4, y0 + 1), (x1 - 4, y0 + 1)), fill=mul(c1, 1.15), width=2)
+                d.line(((x0 + 4, y1 - 1), (x1 - 4, y1 - 1)), fill=mul(c0, 0.7), width=2)
+            x += ln
+    return img
+
+
+def stone():
+    rng = random.Random(SEED + 4)
+    img = ashlar(1024, 8, 160, 340, (88, 88, 98), (150, 148, 156), (52, 50, 56), rng)
+    img.save(os.path.join(OUT, "stone.jpg"), quality=86, optimize=True)
+
+
+def flags():
+    rng = random.Random(SEED + 5)
+    img = ashlar(1024, 6, 120, 260, (70, 72, 82), (118, 118, 128), (40, 40, 46), rng, 0.18)
+    # Frost in the joints.
+    snow = fbm(1024, 1024, 10, 10, 3, rng).point(lambda v: 255 if v > 215 else 0).filter(ImageFilter.GaussianBlur(8))
+    img = Image.composite(Image.new("RGB", img.size, (214, 222, 236)), img, snow.point(lambda v: v * 0.55))
+    img.save(os.path.join(OUT, "flags.jpg"), quality=86, optimize=True)
+
+
+# --- crowd ------------------------------------------------------------------------------------------------------------
+
+SKIN = [(236, 190, 160), (214, 160, 120), (170, 112, 80), (120, 80, 56), (110, 160, 80), (128, 176, 92),
+        (150, 176, 70), (176, 186, 120), (150, 150, 160)]
+CLOTH = [(120, 90, 60), (90, 70, 50), (70, 80, 60), (110, 60, 50), (60, 60, 70), (140, 120, 90), (100, 110, 120)]
+
+
+def crowd():
+    W, H = 2048, 256
+    S = 2
+    rng = random.Random(SEED + 6)
+    img = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    ppm = W * S / 16.0                      # pixels a metre
+    floor = H * S - 2
+    x = 0.0
+    people = []
+    while x < 16.0:
+        people.append(x)
+        x += rng.uniform(0.42, 0.62)
+    for i, x in enumerate(people):
+        team = rng.random()
+        shirt = TEAM[0] if team < 0.22 else TEAM[1] if team < 0.44 else rng.choice(CLOTH)
+        shirt = mul(shirt, rng.uniform(0.75, 1.0))
+        skin = rng.choice(SKIN)
+        big = rng.uniform(0.85, 1.25)       # orcs and trolls big, goblins small
+        cx = x * ppm
+        sh = 0.42 * big * ppm               # shoulders' width
+        top = floor - (0.95 + rng.uniform(-0.08, 0.12)) * big * ppm
+        for ox in (-W * S, 0, W * S):       # wrap: whoever crosses the edge shows on the other side too
+            c = cx + ox
+            if c < -sh * 2 or c > W * S + sh * 2:
+                continue
+            d.rounded_rectangle((c - sh / 2, top + 0.2 * big * ppm, c + sh / 2, floor + 20), radius=int(sh * 0.35),
+                                fill=shirt + (255,))
+            hr = 0.13 * big * ppm
+            hy = top + 0.08 * big * ppm
+            d.ellipse((c - hr, hy - hr, c + hr, hy + hr), fill=skin + (255,))
+            kind = rng.random()
+            if kind < 0.18:                 # hood or helmet
+                d.chord((c - hr * 1.1, hy - hr * 1.2, c + hr * 1.1, hy + hr * 0.9), 180, 360, fill=mul(rng.choice(CLOTH), 0.8) + (255,))
+            elif kind < 0.32:               # big beard (dwarves)
+                d.ellipse((c - hr * 0.8, hy, c + hr * 0.8, hy + hr * 1.6), fill=rng.choice([(150, 90, 50), (200, 200, 205), (90, 60, 40)]) + (255,))
+            elif kind < 0.45 and skin[1] > skin[0]:    # goblin and orc ears
+                d.polygon([(c - hr * 0.9, hy - hr * 0.1), (c - hr * 2.0, hy - hr * 0.7), (c - hr * 0.8, hy + hr * 0.3)], fill=skin + (255,))
+                d.polygon([(c + hr * 0.9, hy - hr * 0.1), (c + hr * 2.0, hy - hr * 0.7), (c + hr * 0.8, hy + hr * 0.3)], fill=skin + (255,))
+            # Eyes: two dark dots, so the faces read as faces.
+            d.ellipse((c - hr * 0.45, hy - hr * 0.1, c - hr * 0.15, hy + hr * 0.2), fill=(30, 24, 30, 255))
+            d.ellipse((c + hr * 0.15, hy - hr * 0.1, c + hr * 0.45, hy + hr * 0.2), fill=(30, 24, 30, 255))
+            r2 = rng.random()
+            if r2 < 0.3:                    # arms up
+                for side in (-1, 1):
+                    ax = c + side * sh * 0.45
+                    d.line(((ax, top + 0.3 * big * ppm), (ax + side * 0.12 * ppm, top - 0.25 * big * ppm)), fill=shirt + (255,), width=int(0.1 * ppm))
+                    d.ellipse((ax + side * 0.12 * ppm - 0.06 * ppm, top - 0.31 * big * ppm, ax + side * 0.12 * ppm + 0.06 * ppm,
+                               top - 0.19 * big * ppm), fill=skin + (255,))
+            elif r2 < 0.42:                 # a scarf held up in a team colour
+                col = TEAM[0] if rng.random() < 0.5 else TEAM[1]
+                y0 = top - 0.3 * ppm
+                d.rectangle((c - sh * 0.9, y0, c + sh * 0.9, y0 + 0.12 * ppm), fill=col + (255,))
+                for k in range(-3, 4, 2):
+                    d.rectangle((c + k * sh * 0.12, y0, c + (k + 1) * sh * 0.12, y0 + 0.12 * ppm), fill=(240, 240, 240, 255))
+    img = img.resize((W, H), Image.LANCZOS)
+    img.save(os.path.join(OUT, "crowd.png"), optimize=True)
+
+
+# --- banners, flame ---------------------------------------------------------------------------------------------------
+
+def banner():
+    W, H = 1024, 1024
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cimg = Image.open(os.path.join(OUT, "crest.png")).convert("RGBA").resize((340, 340), Image.LANCZOS)
+    for i, col in enumerate(TEAM):
+        x0 = i * 512
+        body = Image.new("RGBA", (512, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(body)
+        deep = mul(col, 0.62)
+        d.polygon([(24, 0), (488, 0), (488, 900), (256, 790), (24, 900)], fill=(212, 170, 70, 255))      # gold edge
+        d.polygon([(44, 0), (468, 0), (468, 862), (256, 760), (44, 862)], fill=deep + (255,))
+        d.polygon([(64, 0), (448, 0), (448, 820), (256, 728), (64, 820)], fill=col + (255,))
+        d.rectangle((44, 30, 468, 70), fill=(212, 170, 70, 255))
+        body.alpha_composite(cimg, (86, 230))
+        # Folds: soft vertical light and shade.
+        folds = Image.new("L", (512, H))
+        fd = ImageDraw.Draw(folds)
+        for x in range(512):
+            v = 0.5 + 0.5 * math.sin(x / 512 * math.tau * 2.5 + 0.6)
+            fd.line(((x, 0), (x, H)), fill=int(150 + 105 * v))
+        rgb = ImageChops.multiply(body.convert("RGB"), Image.merge("RGB", (folds,) * 3))
+        out = Image.merge("RGBA", (*rgb.split(), body.getchannel("A")))
+        img.alpha_composite(out, (x0, 0))
+    img.save(os.path.join(OUT, "banner.png"), optimize=True)
+
+
+def flame():
+    W, H = 128, 256
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    for layer, (col, scale) in enumerate([((255, 80, 20), 1.0), ((255, 150, 40), 0.78), ((255, 220, 120), 0.52), ((255, 250, 220), 0.3)]):
+        m = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(m)
+        pts = []
+        for k in range(41):
+            t = k / 40.0
+            y = H - 8 - t * (H - 20) * scale
+            wdt = (W * 0.42) * scale * math.sin(math.pi * min(1.0, t * 1.05 + 0.02)) ** 0.8 * (1.0 - t * 0.55)
+            pts.append((W / 2 + wdt, y))
+        pts += [(W - x, y) for x, y in reversed(pts)]
+        d.polygon(pts, fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(5 + 3 * (3 - layer)))
+        img.alpha_composite(Image.merge("RGBA", (Image.new("L", (W, H), col[0]), Image.new("L", (W, H), col[1]),
+                                                  Image.new("L", (W, H), col[2]), m)))
+    img.save(os.path.join(OUT, "flame.png"), optimize=True)
+
+
+# --- sky --------------------------------------------------------------------------------------------------------------
+
+def lerp(a, b, t):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def sky():
+    W, H = 4096, 2048
+    rng = random.Random(SEED + 7)
+    grad = Image.new("RGB", (1, H))
+    stops = [(0.0, (12, 10, 34)), (0.22, (30, 22, 66)), (0.36, (78, 44, 108)), (0.44, (168, 86, 120)),
+             (0.48, (236, 140, 108)), (0.5, (250, 178, 120)), (0.5001, (44, 36, 62)), (1.0, (22, 18, 34))]
+    for y in range(H):
+        t = y / (H - 1)
+        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+            if t0 <= t <= t1:
+                grad.putpixel((0, y), lerp(c0, c1, (t - t0) / max(1e-6, t1 - t0)))
+                break
+    img = grad.resize((W, H))
+    d = ImageDraw.Draw(img)
+    for _ in range(1600):                 # stars, fewer toward the glow
+        y = int(abs(rng.gauss(0, 0.15)) * H)
+        if y > H * 0.30:
+            continue
+        x = rng.randrange(W)
+        b = rng.randrange(120, 255) * max(0.45, 1.0 - y / (H * 0.36))
+        s = 1 if rng.random() < 0.9 else 2
+        d.ellipse((x, y, x + s, y + s), fill=(int(b), int(b), int(min(255, b * 1.1))))
+    # Thin clouds lit from below near the horizon.
+    cl = fbm(W // 4, H // 8, 16, 4, 4, rng).resize((W, H // 2), Image.BICUBIC)
+    band = Image.new("L", (W, H // 2))
+    bd = ImageDraw.Draw(band)
+    for y in range(H // 2):
+        t = y / (H // 2)
+        v = max(0.0, 1.0 - abs(t - 0.78) / 0.14)
+        bd.line(((0, y), (W, y)), fill=int(255 * v))
+    cmask = ImageChops.multiply(cl.point(lambda v: max(0, v - 120) * 2), band)
+    top = img.crop((0, 0, W, H // 2))
+    top = Image.composite(Image.new("RGB", top.size, (250, 160, 150)), top, cmask.point(lambda v: int(v * 0.5)))
+    img.paste(top, (0, 0))
+
+    def ridge(base_v, amp_v, col_rock, col_snow, seed, haze, peaks):
+        """A ring of peaks round the horizon: each peak a steep triangle (the skyline is the highest of them), a little
+        jagged; snow on the top part, lit pink on the slopes facing the sunset glow, blue-grey on the far slopes."""
+        r2 = random.Random(seed)
+        tops = [(r2.uniform(0, W), r2.uniform(0.35, 1.0), r2.uniform(1.1, 2.4), r2.uniform(1.1, 2.4)) for _ in range(peaks)]
+        ph1, ph2 = r2.uniform(0, 6.3), r2.uniform(0, 6.3)
+        jag = [r2.uniform(-1, 1) for _ in range(W // 8 + 1)]
+        hts = []
+        for x in range(W):
+            h = 0.2 + 0.07 * math.sin(x / W * math.tau * 5 + ph1) + 0.05 * math.sin(x / W * math.tau * 13 + ph2)   # foothills
+            for px_, ph, sl, sr in tops:
+                dx = (x - px_ + W / 2) % W - W / 2            # wraps round the panorama
+                dxn = dx / W * 24.0
+                h = max(h, ph - (sl if dx < 0 else sr) * abs(dxn))
+            j = jag[x // 8] * (1 - (x % 8) / 8) + jag[min(len(jag) - 1, x // 8 + 1)] * ((x % 8) / 8)
+            hts.append(max(0.04, h + 0.025 * j))
+        rock = lerp(col_rock, (168, 86, 120), haze)
+        snow_lit = lerp(col_snow, (236, 160, 150), haze)
+        snow_dark = lerp(mul(col_snow, 0.72), (150, 110, 150), haze)
+        d2 = ImageDraw.Draw(img)
+        for x in range(W):
+            h = hts[x]
+            y_top = H * (base_v - amp_v * h)
+            d2.line(((x, y_top), (x, H * 0.5 + 4)), fill=rock)
+            if h > 0.42:
+                depth = H * amp_v * (h - 0.42) * 0.75
+                lit = hts[(x + 1) % W] >= hts[x - 1]
+                d2.line(((x, y_top), (x, y_top + depth)), fill=snow_lit if lit else snow_dark)
+
+    ridge(0.475, 0.075, (64, 50, 92), (232, 206, 222), SEED + 8, 0.5, 46)
+    ridge(0.5, 0.045, (36, 30, 54), (200, 186, 208), SEED + 9, 0.15, 44)
+    img.save(os.path.join(OUT, "sky.jpg"), quality=86, optimize=True)
+
+
+# --- small ones -------------------------------------------------------------------------------------------------------
+
+def net():
+    W = 128
+    S = 4
+    m = Image.new("L", (W * S, W * S), 0)
+    d = ImageDraw.Draw(m)
+    step = W * S / 4
+    for k in range(-4, 9):
+        o = k * step
+        d.line(((o, 0), (o + W * S, W * S)), fill=255, width=4 * S)
+        d.line(((o + W * S, 0), (o, W * S)), fill=255, width=4 * S)
+    m = m.resize((W, W), Image.LANCZOS)
+    Image.merge("RGBA", (Image.new("L", (W, W), 245),) * 3 + (m,)).save(os.path.join(OUT, "net.png"), optimize=True)
+
+
+def blob():
+    W = 64
+    m = Image.new("L", (W, W), 0)
+    for y in range(W):
+        for x in range(W):
+            r = math.hypot(x - W / 2 + 0.5, y - W / 2 + 0.5) / (W / 2)
+            m.putpixel((x, y), int(255 * max(0.0, 1.0 - r) ** 1.6))
+    Image.merge("RGBA", (Image.new("L", (W, W), 0),) * 3 + (m,)).save(os.path.join(OUT, "blob.png"), optimize=True)
+
+
+def streak():
+    W, H = 128, 32
+    m = Image.new("L", (W, H), 0)
+    for y in range(H):
+        v = max(0.0, 1.0 - abs(y - H / 2 + 0.5) / (H / 2)) ** 1.5
+        for x in range(W):
+            m.putpixel((x, y), int(255 * v * (1.0 - x / W) ** 1.4))
+    Image.merge("RGBA", (Image.new("L", (W, H), 255),) * 3 + (m,)).save(os.path.join(OUT, "streak.png"), optimize=True)
+
+
+def puck_top():
+    W = 128
+    img = Image.new("RGB", (W, W), (22, 22, 24))
+    c = Image.open(os.path.join(OUT, "crest.png")).convert("RGBA").resize((92, 92), Image.LANCZOS)
+    g = ImageOps.grayscale(c.convert("RGB")).point(lambda v: 30 + v // 6)
+    img.paste(Image.merge("RGB", (g, g, g)), (18, 18), c.getchannel("A"))
+    d = ImageDraw.Draw(img)
+    d.ellipse((4, 4, W - 5, W - 5), outline=(44, 44, 48), width=3)
+    img.save(os.path.join(OUT, "puck_top.png"), optimize=True)
+
+
+JOBS = {"crest": crest, "ice": ice, "ice_detail": ice_detail, "boards": boards, "stone": stone, "flags": flags,
+        "crowd": crowd, "banner": banner, "flame": flame, "sky": sky, "net": net, "blob": blob, "streak": streak,
+        "puck_top": puck_top}
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    only = None
+    for a in sys.argv[1:]:
+        if a.startswith("--only="):
+            only = a[7:].split(",")
+    for name, job in JOBS.items():
+        if only and name not in only:
+            continue
+        job()
+        print("made", name)
+
+
+if __name__ == "__main__":
+    main()
