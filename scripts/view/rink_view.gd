@@ -19,6 +19,12 @@ extends Node3D
 ##
 ## Static meshes are merged by material, so the whole arena is about 20 draws. Only the boards and the nets cast
 ## shadows. build() makes everything; calling it again rebuilds.
+##
+## set_wall_fade(true) (the game turns it on; the picture tools leave it off, so the GLB exports keep plain materials):
+## the boards, their trim, the glass and its posts get shader overrides that thin out the stretch of wall near a camera
+## that is outside the rink (a player camera can swing out over the walkway): FADE_KEEP of the pixels stay (an ordered
+## dither, so it stays opaque and sorts like before), the glass's alpha drops the same way. The shader works from the
+## camera of whatever viewport draws it, so each split-screen cell fades only the wall in front of its own camera.
 
 const TEX := "res://assets/rink/"
 const PROPS := "res://assets/rink/props/"
@@ -39,6 +45,54 @@ const WALL_H := 11.0
 const MERLON := 1.1            # merlons this wide and tall, one every 2.2 m
 const BRAZIER_STEP := 14.0
 const SUN_ENERGY := 1.25
+
+const FADE_KEEP := 0.3         # how much of the wall stays in front of a camera outside the rink
+const FADE_R := 7.5            # m (on the ice plane) round that camera: full fade inside FADE_R * 0.55, none past FADE_R
+const FADE_FROM := -0.3        # the camera's distance past the boards' face where the fade starts ...
+const FADE_FULL := 0.4         # ... and where it is full
+
+const FADE_SHADER := """
+shader_type spatial;
+render_mode %s;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_tex = false;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float rough = 0.7;
+uniform float metal = 0.0;
+uniform float spec = 0.5;
+uniform float keep = 0.3;
+uniform float radius = 7.5;
+uniform vec2 cam_band = vec2(-0.3, 0.4);
+uniform vec3 rink = vec3(4.5, 21.5, 8.5);   // half width and half length less the corner radius, the corner radius
+
+float board_sd(vec2 p) {
+	vec2 q = abs(p) - rink.xy;
+	return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - rink.z;
+}
+
+float bayer4(vec2 fc) {
+	ivec2 i = ivec2(mod(fc, 4.0));
+	int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return (float(m[i.y * 4 + i.x]) + 0.5) / 16.0;
+}
+
+void fragment() {
+	vec4 c = tint * COLOR;
+	if (use_tex) {
+		c *= texture(albedo_tex, UV);
+	}
+	ALBEDO = c.rgb;
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	SPECULAR = spec;
+	vec3 cam = CAMERA_POSITION_WORLD;
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float outside = smoothstep(cam_band.x, cam_band.y, board_sd(cam.xz));
+	float near = 1.0 - smoothstep(radius * 0.55, radius, distance(wp.xz, cam.xz));
+	float k = mix(1.0, keep, outside * near);
+	%s
+}
+"""
 
 const TEAM_COLORS := [Color(0.2, 0.55, 1.0), Color(1.0, 0.45, 0.1)]
 const FOG_COLOR := Color(0.24, 0.17, 0.33)
@@ -316,6 +370,43 @@ func _emit(p: Pack, mat_key: String, node_name: String, shadow := false) -> Mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
+
+
+## Wall fade overrides for the boards, the trim, the glass and its posts (see the top), or back to the plain materials.
+func set_wall_fade(on: bool) -> void:
+	for pair in [["Boards", "boards"], ["BoardTrim", "paint"], ["GlassPosts", "iron"], ["Glass", "glass"]]:
+		var mi := get_node_or_null(String(pair[0])) as MeshInstance3D
+		if mi != null:
+			mi.material_override = _fade_mat(String(pair[1])) if on else null
+
+
+func _fade_mat(key: String) -> ShaderMaterial:
+	var fk := "fade_" + key
+	if _mats.has(fk):
+		return _mats[fk]
+	var base := _mat(key)
+	var glass := key == "glass"
+	var sh := Shader.new()
+	if glass:
+		sh.code = FADE_SHADER % ["blend_mix, cull_disabled, depth_draw_opaque", "ALPHA = c.a * k;"]
+	else:
+		sh.code = FADE_SHADER % ["cull_back", "if (k < 0.999 && k < bayer4(FRAGCOORD.xy)) { discard; }"]
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("use_tex", base.albedo_texture != null)
+	if base.albedo_texture != null:
+		m.set_shader_parameter("albedo_tex", base.albedo_texture)
+	# Vertex colours only where the plain material uses them (the glass has none: white).
+	m.set_shader_parameter("tint", base.albedo_color)
+	m.set_shader_parameter("rough", base.roughness)
+	m.set_shader_parameter("metal", base.metallic)
+	m.set_shader_parameter("spec", base.metallic_specular)
+	m.set_shader_parameter("keep", FADE_KEEP)
+	m.set_shader_parameter("radius", FADE_R)
+	m.set_shader_parameter("cam_band", Vector2(FADE_FROM, FADE_FULL))
+	m.set_shader_parameter("rink", Vector3(Rink.HALF_W - Rink.CORNER_R, Rink.HALF_L - Rink.CORNER_R, Rink.CORNER_R))
+	_mats[fk] = m
+	return m
 
 
 # --- build ------------------------------------------------------------------------------------------------------------

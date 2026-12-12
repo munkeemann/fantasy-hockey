@@ -52,6 +52,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 | Check (no puck) / deke (with puck) | X or RB | Right mouse or E |
 | Hockey stop | B | Ctrl or C |
 | Spin-o-rama / poke check (class move) | A | Space |
+| Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
+| Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
 | Pause | Start | Esc |
 
 ## Not in the first build

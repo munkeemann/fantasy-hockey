@@ -102,8 +102,8 @@ For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stand
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
 Controls (pad / keyboard): left stick or WASD skate; right stick or mouse aim; LT or left mouse / Q shoot and pass;
-RT or Shift sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; Start or
-Esc pause.
+RT or Shift sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R /
+middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off; Start or Esc pause.
 
 ## Checks (run before every commit that touches what they cover)
 

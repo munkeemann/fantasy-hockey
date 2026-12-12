@@ -12,6 +12,8 @@ extends RefCounted
 ##   check     right mouse or E        X or RB             (with the puck: a deke)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   special   Space                   A                   the class move
+##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
+##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck by itself
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
@@ -92,6 +94,8 @@ func held() -> Dictionary:
 		h.team_prev = _key(KEY_Q)
 		h.team_next = _key(KEY_E)
 		h.factions = _key(KEY_F)
+		h.quick_turn = _key(KEY_R) or _mouse_btn(MOUSE_BUTTON_MIDDLE)
+		h.puck_cam = _key(KEY_F)
 	else:
 		var st := _stick()
 		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
@@ -111,6 +115,8 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
+		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
+		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
 	for k in _hold_off.keys():
 		if h.get(k, false):
 			h[k] = false
