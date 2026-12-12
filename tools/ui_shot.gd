@@ -195,6 +195,8 @@ func _busy(game, goal: bool) -> void:
 		s.stamina = 0.45
 		s.charge = 0.7
 		game._charge_was[id] = 0.8 if i % 2 == 1 else 0.6   # the second person's meter on its way down
+		if "charge_t" in s:
+			s.set("charge_t", Match.FILL * (1.3 if i % 2 == 1 else 0.7))
 		i += 1
 	game._track_charge()
 	game.step_frame(DT)

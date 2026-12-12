@@ -1,0 +1,159 @@
+extends SceneTree
+## Walks the whole shell headless, the way a person would, and checks each step landed where it should: the front
+## menu, the join screen (two devices take cards, pick team and class, swap factions), a match played to the end by
+## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
+## pause and back), quit to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
+## step and "flow_check: N steps, M failed"; exits 1 on any failure.
+##
+##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
+
+const GAME := preload("res://scripts/game.gd")
+const DT := 1.0 / 60.0
+
+var game
+var _steps := 0
+var _failed := 0
+
+
+func _initialize() -> void:
+	_main.call_deferred()
+
+
+func _ok(what: String, cond: bool, detail: String = "") -> void:
+	_steps += 1
+	if not cond:
+		_failed += 1
+	print("%s  %s%s" % ["ok  " if cond else "FAIL", what, ("   (" + detail + ")") if detail != "" else ""])
+
+
+## secs of game: ticks every 1/60 s, a drawn frame every 4th tick (views and cameras get exercised too).
+func _run(secs: float) -> void:
+	for i in int(secs * 60.0):
+		game.step_tick(DT)
+		if i % 4 == 0:
+			game.step_frame(DT * 4.0)
+
+
+## A device's press as the shell sees it: straight into the join screen's handling (no real input devices headless).
+func _press(dev: String, what: Array) -> void:
+	var p: Array[String] = []
+	p.assign(what)
+	game._lobby_input({dev: p})
+
+
+func _main() -> void:
+	game = GAME.new()
+	root.add_child(game)
+	game.set_process(false)
+	game.set_physics_process(false)
+	await process_frame
+	var menus: Menus = game.menus
+	var hud: Hud = game.hud
+	_ok("front menu", menus.screen == "front" and menus.state().focus == "play", str(menus.state().focus))
+	# Settings and back.
+	menus.press("settings")
+	_ok("settings opens on Display", menus.screen == "settings" and menus.state().focus == "set_display")
+	menus.back()
+	_ok("settings back to front", menus.screen == "front")
+	# Join screen: the keyboard and a gamepad take cards, pick, swap factions.
+	game.controls["pad0"] = Controls.new("pad0")
+	menus.press("play")
+	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
+	_press("kb1", ["join"])
+	_press("pad0", ["join"])
+	_ok("two cards taken, one a team", game.joined.size() == 2 and game.joined[0].team == 0 and game.joined[1].team == 1,
+			str(game.joined))
+	_press("pad0", ["up"])
+	_ok("class pick", game.joined[1].role == "heavy", str(game.joined[1].role))
+	_press("pad0", ["team_prev"])
+	_ok("team pick", game.joined[1].team == 0, str(game.joined[1].team))
+	_press("pad0", ["team_next"])
+	_press("kb1", ["factions"])
+	_ok("factions swapped", game.factions == ["greenskins", "realm"] and menus.state().factions == ["GREENSKINS", "REALM"],
+			str(menus.state().factions))
+	var lu: Dictionary = game.lineups()
+	_ok("bots fill the classes left", lu.lines[0].size() == 3 and lu.lines[1].size() == 3 and lu.lines[1][0] == "heavy",
+			str(lu.lines))
+	_press("kb1", ["start"])
+	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
+			"cams %d" % game.split.cams.size())
+	_ok("views: 8 skaters + puck", game.skater_views.size() == 8 and game.puck_view.visible)
+	var m: Match = game.m
+	_ok("people on the right skaters", m.skaters[0].human == 0 and m.skaters[3].human == 1 and m.skaters[3].role == "heavy",
+			"%d %d %s" % [m.skaters[0].human, m.skaters[3].human, m.skaters[3].role])
+	_ok("faceoff countdown on the HUD", hud.match_state().count != "", str(hud.match_state()))
+	_run(2.5)
+	_ok("puck dropped, play on", m.phase == Match.Phase.PLAY, Match.Phase.keys()[m.phase])
+	var moved := m.skaters[1].pos.distance_to(Vector3(-6.5 * 1.0, 0, -4.0)) > 0.5 or m.skaters[2].vel.length() > 0.1
+	_ok("bots skate", moved, str(m.skaters[1].pos))
+	# Pause, settings from pause, back, resume.
+	game.pause()
+	_ok("pause", game.mode == game.Mode.PAUSE and menus.screen == "pause" and menus.state().focus == "resume")
+	var t0: float = m.clock
+	_run(1.0)
+	_ok("paused: the clock holds", is_equal_approx(m.clock, t0), "%.2f %.2f" % [m.clock, t0])
+	menus.press("settings_p")
+	_ok("settings from pause", menus.screen == "settings")
+	menus.back()
+	_ok("back to pause", menus.screen == "pause")
+	menus.press("resume")
+	_ok("resume", game.mode == game.Mode.MATCH and menus.screen == "")
+	# Play it out (the clock cut to 20 s; in overtime past 60 s a goal is put in by hand: sudden death can run long).
+	m.clock = minf(m.clock, 20.0)
+	var goals := 0
+	var forced := false
+	var limit := 0
+	while game.mode == game.Mode.MATCH and limit < 60 * 200:
+		if m.overtime and limit > 60 * 60 and m.phase == Match.Phase.PLAY and not forced:
+			forced = true
+			m._goal(1)
+		game.step_tick(DT)
+		if limit % 6 == 0:
+			game.step_frame(DT * 6.0)
+		for e in m.events:
+			if e.kind == "goal":
+				goals += 1
+		limit += 1
+	_ok("match ends", game.mode == game.Mode.OVER and m.phase == Match.Phase.OVER,
+			"%s after %.0f s, score %s, goals %d, overtime %s%s" % [Match.Phase.keys()[m.phase], limit / 60.0, str(m.score), goals,
+			m.overtime, ", the winner put in by hand" if forced else ""])
+	_ok("final score screen", menus.screen == "over" and menus.state().focus == "rematch" and menus.state().over_score != "",
+			"%s / %s" % [menus.state().over, menus.state().over_score])
+	print("      events: %s" % str(game.event_counts))
+	menus.press("rematch")
+	_ok("rematch", game.mode == game.Mode.MATCH and game.m != m and game.m.score == [0, 0] and game.split.cams.size() == 2)
+	game.pause()
+	menus.press("leave")
+	_ok("quit to menu", game.mode == game.Mode.MENU and menus.screen == "front" and game.m == null)
+	# Practice: alone, no clock.
+	menus.press("practice")
+	_ok("practice: pick a class", menus.screen == "practice" and menus.state().focus == "practice_medium")
+	menus.press("practice_light")
+	m = game.m
+	_ok("practice starts", game.mode == game.Mode.MATCH and game.practice and m.skaters[0].role == "light"
+			and game.split.cams.size() == 1, "%s" % m.skaters[0].role)
+	_run(3.0)
+	var hidden := 0
+	for i in 6:
+		if i != 0 and not game.skater_views[i].visible:
+			hidden += 1
+	var others_far := true
+	for i in range(1, 6):
+		if m.skaters[i].pos.distance_to(Vector3.ZERO) < 20.0:
+			others_far = false
+	_ok("practice: the others off the ice", hidden == 5 and others_far, "hidden %d" % hidden)
+	var c0: float = m.clock
+	_run(2.0)
+	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
+	_ok("practice: the controls strip", hud.match_state().strip)
+	game.pause()
+	menus.press("leave")
+	# Bots only.
+	game.joined.clear()
+	game._start_match()
+	_run(3.0)
+	_ok("bots only: broadcast camera", game.split.cams.is_empty() and game.cam.current and game.m.phase == Match.Phase.PLAY)
+	print("flow_check: %d steps, %d failed" % [_steps, _failed])
+	game.queue_free()
+	await process_frame
+	quit(1 if _failed > 0 else 0)

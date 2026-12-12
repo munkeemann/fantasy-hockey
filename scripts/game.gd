@@ -459,11 +459,10 @@ func _start_match(p_practice: bool = false) -> void:
 	players.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
 	if practice:
 		if "practice" in m:
-			m.set("practice", true)   # the sim's own practice mode, when it has one
-		else:
-			for s in m.skaters:
-				if not s.is_goalie() and not humans.has(s.id):
-					_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
+			m.set("practice", true)   # the sim's own practice mode: no clock
+		for s in m.skaters:
+			if not s.is_goalie() and not humans.has(s.id):
+				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
 	_hold_practice()
 	# The views: a skater view per skater (goalies too), the puck.
 	for s in m.skaters:
@@ -500,8 +499,9 @@ func _start_match(p_practice: bool = false) -> void:
 	step_frame(0.0)
 
 
-## Practice without the sim's own practice mode: the clock stays full and the others stand off the ice, behind the
-## nets and under it (hidden).
+## Practice: the other skaters are kept off the ice by hand (the sim has no bench yet): each tick they're put back in
+## the far corners behind the nets, standing still, unable to take the puck, and their views are hidden. (Without
+## the sim's own practice mode the clock is held full too.)
 func _hold_practice() -> void:
 	if not practice or m == null:
 		return
@@ -509,9 +509,12 @@ func _hold_practice() -> void:
 		m.clock = Match.LENGTH
 	for k in _parked.size():
 		var s := m.skaters[_parked[k]]
-		var side := 1.0 if k % 2 == 0 else -1.0
-		s.pos = Vector3((k - 2) * 1.2, -30.0, side * (Rink.GOAL_Z + 2.4))
+		var sx := 1.0 if k % 2 == 0 else -1.0
+		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
+		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0)
 		s.vel = Vector3.ZERO
+		if "no_pick" in s:
+			s.set("no_pick", 1.0)
 
 
 func _physics_process(dt: float) -> void:
@@ -610,11 +613,14 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		_show_over()
 
 
-## Whether each skater's meter is past full and falling (the sim's Skater.charge goes 0 -> 1 -> 0 while held).
+## Whether each skater's meter is past full and falling (the sim's Skater.charge goes 0 -> 1 -> 0 while held: its
+## charge_t, the seconds held, says so exactly; without it, the meter going down does).
 func _track_charge() -> void:
 	for s in m.skaters:
 		var was: float = _charge_was.get(s.id, -1.0)
-		if s.charge < 0.0 or was < 0.0:
+		if "charge_t" in s and s.charge >= 0.0:
+			falling[s.id] = float(s.get("charge_t")) > Match.FILL
+		elif s.charge < 0.0 or was < 0.0:
 			falling[s.id] = false
 		elif s.charge < was - 0.0001:
 			falling[s.id] = true
