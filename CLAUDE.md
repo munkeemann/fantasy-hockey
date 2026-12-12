@@ -34,6 +34,10 @@ a platformer). Follow it here unless the person you are working with says otherw
   overruled. Ask only when the decision really is the person's (a design direction, money, publishing, anything hard
   to undo). Quote their words in docs when recording a decision.
 - Mechanics before polish: the goal is a game that is fun to play; feel comes first, then art and menus.
+- Every request becomes a ticket (the owner: "whenever i ask you to do something on here, create a ticket for it on
+  github"): before starting anything the person asks for in this repo, even a small fix, file a GitHub issue that
+  quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it, name the ticket in
+  every commit, and open one pull request per ticket. Independent tickets go to parallel helpers.
 - Playtest loop: the person plays, says how it felt ("too much X", "the heavy should be slow"), and Claude turns that
   into numbers, using the play log of that session (below) as evidence. Bots then play hundreds of matches to check
   the change didn't break the balance.
@@ -172,14 +176,18 @@ Godot gotchas that cost time here:
 Tickets are the repo's GitHub Issues (`gh issue list`). `tools/tickets.py` estimates what each one will cost in Claude
 tokens and measures what it really cost, from Claude Code's own logs. It needs `gh` signed in.
 
-- `python tools/tickets.py`: every ticket with its size, its token estimate, the tokens measured so far, and the total
-  for all open tickets (as tokens and as an API-price figure; Claude Code on a subscription isn't billed per token, but
-  its usage limits track the same tokens). `--assume 7=S,8=M` shows a what-if without writing anything.
+- `python tools/tickets.py`: every ticket with its size, its token estimate, the tokens measured so far, who has it
+  checked out, and the total for all open tickets. Tokens are new input plus output, as account usage counts work;
+  cached re-reads of the conversation are left out, and there are no dollar figures (we track usage, not money).
+  `--assume 7=S,8=M` shows a what-if without writing anything.
+- Checking out: one person works a ticket at a time. Before starting one, `python tools/tickets.py take <n>` (it
+  refuses while someone else has it); when its pull request is merged, or the work is dropped,
+  `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them.
 - Sizing: when a ticket is filed or picked up, Claude reads it, sizes it on the table at the top of
   `tools/tickets.py` (XS a tweak ... XL a pipeline; the size is the number of Claude calls the work usually takes,
   calibrated on this project's own work) and runs `python tools/tickets.py size <n> <size> "why"`. That adds a
-  `size:` label and an estimate comment to the issue. Labels and comments are seen by everyone on the repo: write them
-  when the person asked or agreed (`--dry` shows the comment first).
+  `size:` label and an estimate comment to the issue (`--dry` shows the comment first). Sizing is part of filing a
+  ticket; other comments on someone else's ticket are seen by everyone on the repo, so write those when asked.
 - Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`). When the ticket's work
   is merged, each person who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on
   the issue). Work counts toward the commit it led to, on its branch; start Claude in the repo folder or the worktree

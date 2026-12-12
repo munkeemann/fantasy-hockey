@@ -9,16 +9,20 @@ really spent, measured from Claude Code's own logs.
                                                    (--post: put them on the ticket, one comment per GitHub user)
     python tools/tickets.py used --branch audio    tokens spent on a branch (any branch, ticket or not)
     python tools/tickets.py calibrate              per-call averages and finished helper tasks from this PC's logs
+    python tools/tickets.py take 7                 check ticket 7 out: it's yours (refused if someone else has it)
+    python tools/tickets.py release 7              check it back in (when its pull request is merged, or you stop)
+
+Checking out: one person works a ticket at a time. `take` makes you its assignee and labels it `in progress`; it
+refuses while someone else has it, and if two people take it at the same moment the one GitHub assigned first keeps
+it. `release` takes you off it again. The list shows who has each ticket.
 
 Sizing: whoever files or picks up a ticket (usually their Claude) sizes it on SIZES below, by how much work it is,
 not by how many lines it adds. An estimate is SIZES[size] Claude calls (one call = one model round trip: a read, an
-edit, a test run...) times the average call (PER_CALL, measured on this project's real work), priced at the
-model's API rates (PRICES). Claude Code on a subscription is not billed per token, but its usage limits track the
-same tokens, so the dollar figure is a single comparable number, not a bill.
+edit, a test run...) times the tokens of the average call (PER_CALL, measured on this project's real work).
 
-Most of the tokens are cached reads: every call re-reads the conversation so far from the prompt cache, which is
-cheap (5% of the input price on Opus 5.5). The "fresh" tokens (new input, cache writes, output) are the expensive
-part. Both are shown.
+Tokens here are what the account's usage counts as work: new input (including text written to the prompt cache for
+the first time) plus output. Cached reads are left out: every call also re-reads the conversation so far from the
+prompt cache, which is many times more tokens but nearly free and not what we track. No dollars: we track usage.
 
 Measuring: every Claude Code call is logged on the PC that made it (~/.claude/projects/*/<session>.jsonl, helpers in
 <session>/subagents/) with its tokens, time, folder and git branch. `used` takes the calls made in this repo or its
@@ -55,20 +59,8 @@ SIZES = {
 LOW, HIGH = 0.6, 1.7                  # an estimate's range: this much below / above the size's calls
 
 # The average Claude call on this project, measured on 12 Dec 2026 over 418 calls of four helper tasks (Claude Opus
-# 5.5 in Claude Code; all cache writes were 5-minute ones): about $0.095 a call. `calibrate` prints this PC's current
-# numbers to compare.
-PER_CALL = {"model": "claude-opus-5-5", "input": 2.1, "cache_write": 4329.0, "cache_write_1h_share": 0.0,
-            "cache_read": 213508.0, "output": 1518.0}
-
-# API prices, $ per million tokens: input, output, cache read, cache write 5 min, cache write 1 hour (Anthropic
-# first-party rates as of Nov 2026: cache writes cost 1.25x input for 5 minutes, 2x for an hour).
-PRICES = {
-    "claude-fable-5-2": (8.00, 40.00, 0.20, 10.00, 16.00),
-    "claude-opus-5-5": (4.00, 20.00, 0.20, 5.00, 8.00),
-    "claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50, 4.00),
-    "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125, 0.20),
-}
-DEFAULT_PRICE = "claude-opus-5-5"     # for a model not in the table (older ones): priced as Opus 5.5
+# 5.5 in Claude Code): about 5,850 tokens a call (4,331 in, 1,518 out). `calibrate` prints this PC's current numbers.
+PER_CALL = {"input": 4331.0, "output": 1518.0}
 
 EST_MARK = "<!-- tickets.py:estimate -->"
 USED_MARK = "<!-- tickets.py:used:%s -->"
@@ -77,11 +69,12 @@ SIZE_COLORS = {"XS": "c2e0c6", "S": "9be9a8", "M": "fbca04", "L": "f9a03f", "XL"
 
 # ---------------------------------------------------------------- shell helpers
 def run(cmd, check=True, stdin=None):
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       input=stdin)
+    # bytes in and out: a text-mode pipe on Windows would turn the comments' line ends into CRLF
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, input=stdin.encode("utf-8") if stdin else None)
+    out, err = p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
     if check and p.returncode != 0:
-        sys.exit("failed: %s\n%s" % (" ".join(cmd), (p.stderr or p.stdout).strip()))
-    return p.stdout
+        sys.exit("failed: %s\n%s" % (" ".join(cmd), (err or out).strip()))
+    return out
 
 
 def gh_json(args):
@@ -96,29 +89,15 @@ def gh_login():
     return run(["gh", "api", "user", "--jq", ".login"]).strip()
 
 
-# ---------------------------------------------------------------- money and numbers
-def price_of(model):
-    return PRICES.get(model) or PRICES[DEFAULT_PRICE]
-
-
-def cost(model, inp, out, read, write5, write1h):
-    p = price_of(model)
-    return (inp * p[0] + out * p[1] + read * p[2] + write5 * p[3] + write1h * p[4]) / 1e6
-
-
-def mtok(n):
-    return "%.2fM" % (n / 1e6) if n >= 1e5 else "%.0fk" % (n / 1e3)
+# ---------------------------------------------------------------- numbers
+def ktok(n):
+    return "%.2fM" % (n / 1e6) if n >= 1e6 else "%.0fk" % (n / 1e3)
 
 
 def estimate(size):
     calls = SIZES[size][0]
-    w = PER_CALL["cache_write"] * calls
-    w1 = w * PER_CALL["cache_write_1h_share"]
-    tok = {"calls": calls, "input": PER_CALL["input"] * calls, "cache_write": w,
-           "cache_read": PER_CALL["cache_read"] * calls, "output": PER_CALL["output"] * calls}
-    tok["fresh"] = tok["input"] + tok["cache_write"] + tok["output"]
-    tok["total"] = tok["fresh"] + tok["cache_read"]
-    tok["usd"] = cost(PER_CALL["model"], tok["input"], tok["output"], tok["cache_read"], w - w1, w1)
+    tok = {"calls": calls, "input": PER_CALL["input"] * calls, "output": PER_CALL["output"] * calls}
+    tok["total"] = tok["input"] + tok["output"]
     return tok
 
 
@@ -146,38 +125,29 @@ def tickets():
 
 def cmd_list(assume):
     rows = tickets()
-    print("%-4s %-6s %-40s %-4s %10s %9s %12s %9s" % ("#", "state", "ticket", "size", "est tokens", "est $",
-                                                      "used tokens", "used $"))
-    tot_est = {"total": 0.0, "fresh": 0.0, "usd": 0.0, "lo": 0.0, "hi": 0.0}
-    tot_used = {"total": 0.0, "usd": 0.0}
+    print("%-4s %-6s %-40s %-4s %11s %12s  %s" % ("#", "state", "ticket", "size", "est tokens", "used tokens",
+                                                  "checked out by"))
+    tot_est, tot_used = 0.0, 0.0
     unsized = []
     for t in rows:
         size = assume.get(t["number"], t["size"])
         e = estimate(size) if size else None
         used_tok = sum(u["total"] for u in t["used"])
-        used_usd = sum(u["usd"] for u in t["used"])
-        tot_used["total"] += used_tok
-        tot_used["usd"] += used_usd
+        tot_used += used_tok
         if t["state"] == "OPEN":
             if e:
-                tot_est["total"] += e["total"]
-                tot_est["fresh"] += e["fresh"]
-                tot_est["usd"] += e["usd"]
-                tot_est["lo"] += e["usd"] * LOW
-                tot_est["hi"] += e["usd"] * HIGH
+                tot_est += e["total"]
             else:
                 unsized.append(t["number"])
         mark = "*" if t["number"] in assume else ""
-        print("%-4d %-6s %-40s %-4s %10s %9s %12s %9s" % (
+        print("%-4d %-6s %-40s %-4s %11s %12s  %s" % (
             t["number"], t["state"].lower(), t["title"][:40], (size or "-") + mark,
-            mtok(e["total"]) if e else "-", "$%.2f" % e["usd"] if e else "-",
-            mtok(used_tok) if t["used"] else "-", "$%.2f" % used_usd if t["used"] else "-"))
+            ktok(e["total"]) if e else "-", ktok(used_tok) if t["used"] else "-", t["who"] or "-"))
     print()
-    print("Open tickets, estimated: %s tokens (%s fresh, the rest cached reads), about $%.0f at API prices "
-          "($%.0f-$%.0f)." % (mtok(tot_est["total"]), mtok(tot_est["fresh"]), tot_est["usd"], tot_est["lo"],
-                              tot_est["hi"]))
-    if tot_used["total"]:
-        print("Measured so far (all tickets): %s tokens, about $%.2f." % (mtok(tot_used["total"]), tot_used["usd"]))
+    print("Open tickets, estimated: %s tokens (likely %s-%s), not counting cached reads." % (
+        ktok(tot_est), ktok(tot_est * LOW), ktok(tot_est * HIGH)))
+    if tot_used:
+        print("Measured so far (all tickets): %s tokens." % ktok(tot_used))
     if unsized:
         print("Not sized yet: %s. Size them: python tools/tickets.py size <n> <XS|S|M|L|XL> \"why\""
               % ", ".join("#%d" % n for n in unsized))
@@ -190,17 +160,12 @@ def estimate_comment(size, why):
     lines = [EST_MARK,
              "**Token estimate: size %s** (%s)" % (size, SIZES[size][1]),
              "",
-             "About %d Claude calls (likely %d-%d) on this project's average call:" % (
-                 e["calls"], round(e["calls"] * LOW), round(e["calls"] * HIGH)),
+             "About **%s tokens** (likely %s-%s): %s in, %s out, over about %d Claude calls (likely %d-%d)." % (
+                 ktok(e["total"]), ktok(e["total"] * LOW), ktok(e["total"] * HIGH), ktok(e["input"]),
+                 ktok(e["output"]), e["calls"], round(e["calls"] * LOW), round(e["calls"] * HIGH)),
              "",
-             "| | tokens |", "|---|---|",
-             "| fresh: new input and cache writes | %s |" % mtok(e["input"] + e["cache_write"]),
-             "| fresh: output | %s |" % mtok(e["output"]),
-             "| cached reads (cheap) | %s |" % mtok(e["cache_read"]),
-             "| **total** | **%s** |" % mtok(e["total"]),
-             "",
-             "API-price equivalent (%s): about **$%.2f** ($%.2f-$%.2f)." % (
-                 PER_CALL["model"], e["usd"], e["usd"] * LOW, e["usd"] * HIGH)]
+             "Tokens = new input plus output, as account usage counts work; cached re-reads of the conversation "
+             "are left out."]
     if why:
         lines += ["", "Why %s: %s" % (size, why)]
     lines += ["", "_Sizes: " + "; ".join("%s ~%d calls" % (k, v[0]) for k, v in SIZES.items())
@@ -218,6 +183,59 @@ def upsert_comment(repo, number, marker, body):
         return "updated"
     run(["gh", "issue", "comment", str(number), "--body-file", "-"], stdin=body)
     return "added"
+
+
+IN_PROGRESS = "in progress"
+
+
+def holders(number):
+    return [a["login"] for a in gh_json(["issue", "view", str(number), "--json", "assignees"])["assignees"]]
+
+
+def first_assigned(repo, number, among):
+    """Of the people in `among`, the one GitHub assigned to the ticket first (from its event history)."""
+    events = gh_json(["api", "repos/%s/issues/%d/events?per_page=100" % (repo, number)]) or []
+    got = {}
+    for ev in events:
+        who = (ev.get("assignee") or {}).get("login")
+        if ev.get("event") == "assigned" and who in among:
+            got[who] = ev.get("created_at") or ""
+        elif ev.get("event") == "unassigned" and who in got:
+            del got[who]
+    return min(got, key=got.get) if got else None
+
+
+def cmd_take(number):
+    me = gh_login()
+    info = gh_json(["issue", "view", str(number), "--json", "assignees,state,title"])
+    if info["state"] != "OPEN":
+        sys.exit("#%d is closed." % number)
+    others = [a["login"] for a in info["assignees"] if a["login"] != me]
+    if others:
+        sys.exit("#%d (%s) is checked out by %s. Ask them, or wait until they check it in." % (
+            number, info["title"], ", ".join(others)))
+    run(["gh", "label", "create", IN_PROGRESS, "--color", "1d76db", "--force", "--description",
+         "checked out: someone is working on it (tools/tickets.py take)"])
+    run(["gh", "issue", "edit", str(number), "--add-assignee", "@me", "--add-label", IN_PROGRESS])
+    now = holders(number)
+    if len(now) > 1:                               # someone took it at the same moment: the first one keeps it
+        first = first_assigned(repo_name(), number, now)
+        if first and first != me:
+            run(["gh", "issue", "edit", str(number), "--remove-assignee", "@me"])
+            sys.exit("#%d was just checked out by %s a moment before you; it's theirs." % (number, first))
+    print("#%d checked out to %s: %s" % (number, me, info["title"]))
+
+
+def cmd_release(number):
+    me = gh_login()
+    have = holders(number)
+    if me not in have:
+        sys.exit("#%d isn't checked out to you (%s)." % (number, ", ".join(have) or "nobody has it"))
+    args = ["gh", "issue", "edit", str(number), "--remove-assignee", "@me"]
+    if len(have) == 1:
+        args += ["--remove-label", IN_PROGRESS]
+    run(args)
+    print("#%d checked in." % number)
 
 
 def cmd_size(number, size, why, dry):
@@ -351,13 +369,10 @@ def calls(since_days=None):
                 ts = datetime.datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00"))
                 if cutoff and ts < cutoff:
                     continue
-                cc = u.get("cache_creation") or {}
-                w = u.get("cache_creation_input_tokens", 0)
-                w1 = cc.get("ephemeral_1h_input_tokens", 0) if cc else 0
                 rec = {"ts": ts, "branch": d.get("gitBranch") or "", "cwd": d.get("cwd") or "", "hint": h,
                        "model": m.get("model") or "", "file": f, "input": u.get("input_tokens", 0),
                        "output": u.get("output_tokens", 0), "cache_read": u.get("cache_read_input_tokens", 0),
-                       "cache_write": w, "cache_write_1h": min(w1, w)}
+                       "cache_write": u.get("cache_creation_input_tokens", 0)}
                 seen[key] = rec
                 mine.append(rec)
         cur = None
@@ -377,16 +392,14 @@ def calls(since_days=None):
 
 def add_up(cs):
     """Totals of calls, or of (call, share) pairs where a call is split among several tickets."""
-    t = {"calls": 0.0, "input": 0.0, "output": 0.0, "cache_read": 0.0, "cache_write": 0.0, "usd": 0.0}
+    t = {"calls": 0.0, "input": 0.0, "output": 0.0, "cache_read": 0.0}
     for c in cs:
         c, k = c if isinstance(c, tuple) else (c, 1.0)
         t["calls"] += k
-        for f in ("input", "output", "cache_read", "cache_write"):
-            t[f] += c[f] * k
-        t["usd"] += k * cost(c["model"], c["input"], c["output"], c["cache_read"],
-                             c["cache_write"] - c["cache_write_1h"], c["cache_write_1h"])
-    t["fresh"] = t["input"] + t["cache_write"] + t["output"]
-    t["total"] = t["fresh"] + t["cache_read"]
+        t["input"] += (c["input"] + c["cache_write"]) * k     # new input, including what's written to the cache
+        t["output"] += c["output"] * k
+        t["cache_read"] += c["cache_read"] * k                # kept only for calibrate; not counted
+    t["total"] = t["input"] + t["output"]
     return t
 
 
@@ -442,9 +455,8 @@ def cmd_used(number, branch, post):
     if branch is not None:
         picked = [c for c in cs if c["branch"] == branch]
         t = add_up(picked)
-        print("branch %s: %d calls, %s tokens (%s fresh: %s in + cache writes, %s out; %s cached reads), $%.2f" % (
-            branch, t["calls"], mtok(t["total"]), mtok(t["fresh"]), mtok(t["input"] + t["cache_write"]),
-            mtok(t["output"]), mtok(t["cache_read"]), t["usd"]))
+        print("branch %s: %d calls, %s tokens (%s in, %s out)" % (
+            branch, t["calls"], ktok(t["total"]), ktok(t["input"]), ktok(t["output"])))
         return
     att = attribute(cs)
     mine = [(c, refs) for c, refs in att if refs and number in refs]
@@ -453,13 +465,13 @@ def cmd_used(number, branch, post):
     sessions = {os.path.basename(c["file"]) for c, _ in mine}
     pending = [c for c, refs in att if refs is None and c["branch"] and c["branch"] not in ("HEAD", "master", "main")
                and str(number) in re.findall(r"\d+", c["branch"])]
-    print("#%d on this PC: %.0f calls in %d logs (branches: %s): %s tokens (%s fresh, %s cached reads), $%.2f" % (
-        number, t["calls"], len(sessions), ", ".join(branches) or "-", mtok(t["total"]), mtok(t["fresh"]),
-        mtok(t["cache_read"]), t["usd"]))
+    print("#%d on this PC: %.0f calls in %d logs (branches: %s): %s tokens (%s in, %s out)" % (
+        number, t["calls"], len(sessions), ", ".join(branches) or "-", ktok(t["total"]), ktok(t["input"]),
+        ktok(t["output"])))
     if pending:
         p = add_up(pending)
-        print("  plus %d calls on a branch named for it after its last commit (not committed yet): %s, $%.2f" % (
-            p["calls"], mtok(p["total"]), p["usd"]))
+        print("  plus %d calls on a branch named for it after its last commit (not committed yet): %s tokens" % (
+            p["calls"], ktok(p["total"])))
     lost = defaultdict(int)
     for c, refs in att:
         if refs is None and c["branch"] and c["branch"] != "HEAD" and branch_commits(c["branch"]) is None:
@@ -472,18 +484,14 @@ def cmd_used(number, branch, post):
         return
     if post:
         login = gh_login()
-        data = {"login": login, "calls": round(t["calls"], 1), "total": round(t["total"]), "fresh": round(t["fresh"]),
-                "usd": round(t["usd"], 2)}
+        data = {"login": login, "calls": round(t["calls"], 1), "total": round(t["total"]),
+                "input": round(t["input"]), "output": round(t["output"])}
         body = "\n".join([
             USED_MARK % login,
-            "**Tokens used** (measured from %s's Claude Code logs, %d calls, branches %s):" % (
-                login, round(t["calls"]), ", ".join(branches)),
-            "", "| | tokens |", "|---|---|",
-            "| fresh: new input and cache writes | %s |" % mtok(t["input"] + t["cache_write"]),
-            "| fresh: output | %s |" % mtok(t["output"]),
-            "| cached reads (cheap) | %s |" % mtok(t["cache_read"]),
-            "| **total** | **%s** |" % mtok(t["total"]),
-            "", "API-price equivalent: about **$%.2f**." % t["usd"],
+            "**Tokens used by %s: %s** (%s in, %s out), measured from their Claude Code logs: %d calls on %s." % (
+                login, ktok(t["total"]), ktok(t["input"]), ktok(t["output"]), round(t["calls"]),
+                ", ".join(branches)),
+            "", "Cached re-reads of the conversation are left out, as in the estimate.",
             "", "<!-- data %s -->" % json.dumps(data)])
         print("  comment " + upsert_comment(repo_name(), number, USED_MARK % login, body))
 
@@ -495,14 +503,11 @@ def cmd_calibrate():
         return
     t = add_up(cs)
     n = t["calls"]
-    w1 = sum(c["cache_write_1h"] for c in cs)
     print("This PC, this repo, last 30 days: %d calls" % n)
-    print("  per call: input %.1f, cache writes %.0f (1 h share %.2f), cached reads %.0f, output %.0f, $%.3f" % (
-        t["input"] / n, t["cache_write"] / n, w1 / max(t["cache_write"], 1), t["cache_read"] / n, t["output"] / n,
-        t["usd"] / n))
-    print("  in use (PER_CALL): input %.1f, cache writes %.0f, cached reads %.0f, output %.0f, $%.3f a call" % (
-        PER_CALL["input"], PER_CALL["cache_write"], PER_CALL["cache_read"], PER_CALL["output"],
-        estimate("M")["usd"] / SIZES["M"][0]))
+    print("  per call: %.0f tokens (%.0f in, %.0f out); not counted: %.0f cached reads" % (
+        t["total"] / n, t["input"] / n, t["output"] / n, t["cache_read"] / n))
+    print("  in use (PER_CALL): %.0f tokens (%.0f in, %.0f out)" % (
+        PER_CALL["input"] + PER_CALL["output"], PER_CALL["input"], PER_CALL["output"]))
     print("Finished helper tasks (subagents) in this repo:")
     by_file = defaultdict(list)
     for c in cs:
@@ -517,8 +522,8 @@ def cmd_calibrate():
             pass
         g = add_up(group)
         size = min(SIZES, key=lambda s: abs(SIZES[s][0] - g["calls"]))
-        print("  %-45s %4d calls (nearest size %-2s) %9s tokens, %8s fresh, $%.2f" % (
-            (desc or os.path.basename(f))[:45], g["calls"], size, mtok(g["total"]), mtok(g["fresh"]), g["usd"]))
+        print("  %-45s %4d calls (nearest size %-2s) %8s tokens" % (
+            (desc or os.path.basename(f))[:45], g["calls"], size, ktok(g["total"])))
 
 
 def main(argv):
@@ -534,6 +539,10 @@ def main(argv):
             cmd_used(None, branch, False)
         else:
             cmd_used(int(argv[1].lstrip("#")), None, "--post" in argv)
+    elif argv and argv[0] in ("take", "release"):
+        if len(argv) < 2:
+            sys.exit("python tools/tickets.py %s <n>" % argv[0])
+        (cmd_take if argv[0] == "take" else cmd_release)(int(argv[1].lstrip("#")))
     elif argv and argv[0] == "calibrate":
         cmd_calibrate()
     else:
