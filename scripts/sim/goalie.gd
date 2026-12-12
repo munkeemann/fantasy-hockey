@@ -12,9 +12,11 @@ extends RefCounted
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
 # The box is the goalies as drawn (issue #11): the dark knight's and the troll's silhouettes, straight on, averaged
-# (each box covers as much as they do below its top). One box for both; the troll fills more of it, the knight less.
-const BODY_W := 0.53           # half widths: standing ...
-const FLY_W := 0.70            # ... in the butterfly
+# (each box covers as much as they do below its top), then 1 to 3 cm wider, which leaves the NHL's share of the net
+# open and keeps bot scoring near the baseline (docs/DESIGN.md, "The net"). One box for both; the troll fills more
+# of it, the knight less.
+const BODY_W := 0.54           # half widths: standing ...
+const FLY_W := 0.73            # ... in the butterfly
 const BODY_H := 1.7            # standing: over the crossbar (their shoulders)
 const FLY_H := 1.2             # the butterfly: where the shoulders and the glove stop
 const REACT := 0.17            # s before it starts reaching for a shot
