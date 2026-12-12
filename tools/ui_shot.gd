@@ -1,0 +1,571 @@
+extends SceneTree
+## Headless layout dumps of every screen, for tools/ui_shot.py to draw as flat mock-ups (headless Godot renders no
+## pixels, and nothing here may open a window). Builds the real Game at each window size, steers it to each screen, and
+## writes one JSON per screen and size: every visible Control in draw order with its rectangle (canvas units), text,
+## font size and face, colours, panel style and focus, what the crosshair overlays paint, and for each camera view a
+## wireframe of the 3D scene projected through that camera (the ice, its lines, boards, glass, nets, the skaters as
+## team-coloured blocks with sticks, the puck), so the framing and the name tags can be judged too. It also checks each
+## layout and prints what it finds: text off the screen, text wider or taller than its box, words on words, text
+## sticking out of its panel.
+##
+##   Godot_console.exe --headless --path . --script res://tools/ui_shot.gd -- <out_dir> [--size=1600x900,1280x800]
+##                                                                              [--only=front,lobby]
+##   python tools/ui_shot.py <out_dir>          (draws <out_dir>/*.json to PNGs beside them)
+## Ends with "ui_shot: N layouts, M problems".
+
+const GAME := preload("res://scripts/game.gd")
+const DT := 1.0 / 60.0
+const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
+const SCENES := ["front", "practice", "lobby", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
+		"hud2", "hud4", "bots", "practice_hud"]
+
+var _out := ""
+var _problems := 0
+var _layouts := 0
+
+
+func _initialize() -> void:
+	_main.call_deferred()
+
+
+func _main() -> void:
+	var sizes: Array = SIZES.duplicate()
+	var only: Array = SCENES.duplicate()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--size="):
+			sizes = []
+			for s in arg.substr(7).split(","):
+				sizes.append(Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1))))
+		elif arg.begins_with("--only="):
+			only = Array(arg.substr(7).split(","))
+		elif not arg.begins_with("--"):
+			_out = arg.replace("\\", "/")
+	if _out == "":
+		print("ui_shot: give an output folder")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(_out)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	root.content_scale_size = Vector2i(1600, 900)
+	for size in sizes:
+		for scene in only:
+			await _shoot(scene, size)
+	print("ui_shot: %d layouts, %d problems" % [_layouts, _problems])
+	quit(1 if _problems > 0 else 0)
+
+
+func _run(game, secs: float) -> void:
+	for i in int(secs * 60.0):
+		game.step_tick(DT)
+		game.step_frame(DT)
+
+
+## Skaters spread over the ice as in open play (the sim may still be a stub: nobody moves by themselves). Team 0's
+## first skater carries the puck up the ice; the rest are where they might be.
+func _spread(game) -> void:
+	var m: Match = game.m
+	var spots := [Vector3(-3.0, 0, -6.0), Vector3(4.5, 0, 2.0), Vector3(-7.0, 0, 9.0),
+			Vector3(2.0, 0, 6.0), Vector3(-4.0, 0, 13.0), Vector3(6.5, 0, 17.0)]
+	for i in 6:
+		var s: Skater = m.skaters[i]
+		s.pos = spots[i]
+		s.facing = 0.15 if s.team == 0 else PI - 0.3
+		s.vel = s.forward() * (6.0 if i != 4 else 2.0)
+		s.push = 0.6
+		s.stride = 0.3 * i
+	m.puck.holder = -1
+	m.puck.pos = m.skaters[0].blade()
+	for s in m.skaters:
+		game._prev_pos[s.id] = s.pos
+		game._prev_facing[s.id] = s.facing
+	game._prev_puck = m.puck.pos
+	game.split.reset_behind(m)
+
+
+## Builds the game, steers it to `scene`, dumps it.
+func _shoot(scene: String, size: Vector2i) -> void:
+	root.size = size
+	await process_frame
+	var game = GAME.new()
+	root.add_child(game)
+	game.set_process(false)
+	game.set_physics_process(false)
+	await process_frame
+	var hud: Hud = game.hud
+	var menus: Menus = game.menus
+	match scene:
+		"front":
+			game.step_frame(DT)
+		"practice":
+			menus.press("practice")
+		"lobby":
+			menus.press("play")
+			game.join("kb1")
+			game.join("pad0")
+			game.joined[1].role = "light"
+			game._refresh_lobby()
+		"lobby_empty":
+			menus.press("play")
+			game.swap_factions()
+		"settings":
+			menus.press("settings")
+		"pause", "over", "hud1", "hud1_goal", "faceoff":
+			game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"}]
+			game._start_match()
+			_run(game, 0.2)
+			if scene == "faceoff":
+				game.m.faceoff_t = 1.6
+				game.step_frame(DT)
+			else:
+				_spread(game)
+				game.m.phase = Match.Phase.PLAY
+				game.m.clock = 133.0
+				game.m.score = [2, 1]
+				_run(game, 0.05)
+			if scene == "pause":
+				game.pause()
+			elif scene == "over":
+				game.m.score = [3, 2]
+				game.m.phase = Match.Phase.OVER
+				game._show_over()
+			elif scene == "hud1" or scene == "hud1_goal":
+				_busy(game, scene == "hud1_goal")
+		"hud2", "hud4":
+			var n := int(scene.substr(3))
+			var devs := ["kb1", "pad0", "pad1", "pad2"]
+			for k in n:
+				game.joined.append({"device": devs[k], "team": k % 2, "role": ["medium", "light", "heavy", "medium"][k],
+						"tag": "P%d" % (k + 1)})
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 61.0
+			game.m.overtime = scene == "hud4"
+			_run(game, 0.05)
+			_busy(game, false)
+		"bots":
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 95.0
+			_run(game, 0.6)
+		"practice_hud":
+			game.start_practice("kb1", "light")
+			_run(game, 0.3)
+			hud.tick(5.0)   # the PRACTICE banner gone
+			game.step_frame(DT)
+	await process_frame
+	await process_frame
+	var tag := "%s_%dx%d" % [scene, size.x, size.y]
+	var view := root.get_visible_rect().size
+	var nodes := []
+	var layers := [game.split, game.hud, game.menus]
+	for li in layers.size():
+		if not (layers[li] as CanvasLayer).visible:
+			continue
+		_walk(layers[li], li, 1.0, nodes, [])
+	var top := 2 if menus.screen != "" else -1
+	var found := _check(nodes, view, top)
+	for p in found:
+		print("  %s: %s" % [tag, p])
+	_problems += found.size()
+	_layouts += 1
+	var cells := []
+	for r in game.split.cell_rects():
+		cells.append(_rect(r))
+	var f := FileAccess.open(_out.path_join(tag + ".json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"scene": scene, "window": [size.x, size.y], "canvas": [view.x, view.y],
+			"match": game.m != null, "cells": cells, "views": _views(game, view), "problems": found, "nodes": nodes}, " "))
+	f.close()
+	print("%s  %s: canvas %dx%d, %d nodes, %d problems" % ["ok  " if found.is_empty() else "LOOK", tag, int(view.x),
+			int(view.y), nodes.size(), found.size()])
+	game.queue_free()
+	await process_frame
+	await process_frame
+
+
+## A lot on the HUD at once: power held (and on the way down on some), stamina gone, a toast; a goal banner.
+func _busy(game, goal: bool) -> void:
+	var i := 0
+	for id in game.split.hairs:
+		var s: Skater = game.m.skaters[id]
+		s.stamina = 0.45
+		s.charge = 0.7
+		game._charge_was[id] = 0.8 if i % 2 == 1 else 0.6   # the second person's meter on its way down
+		i += 1
+	game._track_charge()
+	game.step_frame(DT)
+	if goal:
+		game._on_event({"kind": "goal", "team": 0, "who": game.players[0].id})
+	else:
+		game.hud.toast("SAVE!", UiTheme.team(1), 5.0)
+	game.step_frame(DT)
+
+
+# --- the 3D scene as wireframes ---
+
+## Every camera view now: {rect, shapes} with the shapes in canvas units.
+func _views(game, view: Vector2) -> Array:
+	var out := []
+	var cells: Array = game.split.cells()
+	if game.m == null or cells.is_empty():
+		out.append({"rect": [0, 0, view.x, view.y], "shapes": _project(game, game.cam, Rect2(Vector2.ZERO, view))})
+		return out
+	var rects: Array = game.split.cell_rects()
+	if rects.is_empty():
+		rects = [Rect2(Vector2.ZERO, view)]
+	for i in cells.size():
+		var cam: Camera3D = cells[i].cam
+		var r: Rect2 = rects[i] if i < rects.size() else Rect2(Vector2.ZERO, view)
+		out.append({"rect": _rect(r), "shapes": _project(game, cam, r)})
+	return out
+
+
+func _project(game, cam: Camera3D, cell: Rect2) -> Array:
+	var shapes := []
+	var outline := StandIn.outline(0.0, 8)
+	var ice := []
+	for p in outline:
+		ice.append(Vector3(p.x, 0.0, p.y))
+	_poly(shapes, cam, cell, ice, Color(0.86, 0.92, 0.98), Color(0, 0, 0, 0))
+	for line in [[0.0, Color(0.85, 0.12, 0.12), 0.3], [Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3],
+			[-Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3], [Rink.GOAL_Z, Color(0.85, 0.12, 0.12), 0.08],
+			[-Rink.GOAL_Z, Color(0.85, 0.12, 0.12), 0.08]]:
+		var z: float = line[0]
+		var half := _half_width(z) - 0.05
+		var w: float = line[2] * 0.5
+		_poly(shapes, cam, cell, [Vector3(-half, 0.0, z - w), Vector3(half, 0.0, z - w), Vector3(half, 0.0, z + w),
+				Vector3(-half, 0.0, z + w)], line[1], Color(0, 0, 0, 0))
+	# Centre circle and the crease half-circles.
+	var ring := []
+	for k in 33:
+		var a := TAU * k / 32.0
+		ring.append(Vector3(cos(a) * Rink.FACEOFF_R, 0.0, sin(a) * Rink.FACEOFF_R))
+	_lines(shapes, cam, cell, ring, Color(0.12, 0.3, 0.9), 2.0)
+	for s: float in [-1.0, 1.0]:
+		var crease := []
+		for k in 17:
+			var a := PI * k / 16.0
+			crease.append(Vector3(cos(a) * Rink.CREASE_R, 0.0, s * (Rink.GOAL_Z - sin(a) * Rink.CREASE_R)))
+		_poly(shapes, cam, cell, crease, Color(0.55, 0.75, 1.0, 0.6), Color(0.85, 0.12, 0.12))
+	# Boards and glass: a band per segment.
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		_poly(shapes, cam, cell, [Vector3(a.x, 0.0, a.y), Vector3(b.x, 0.0, b.y), Vector3(b.x, Rink.BOARD_H, b.y),
+				Vector3(a.x, Rink.BOARD_H, a.y)], Color(0.93, 0.94, 0.97), Color(0.55, 0.6, 0.7))
+		_lines(shapes, cam, cell, [Vector3(a.x, Rink.GLASS_H, a.y), Vector3(b.x, Rink.GLASS_H, b.y)], Color(0.7, 0.85, 1.0, 0.7), 1.5)
+	# Nets.
+	for s: float in [-1.0, 1.0]:
+		var g := Vector3(0.0, 0.0, Rink.GOAL_Z * s)
+		var d := Rink.NET_DEPTH * s
+		var hw := Rink.NET_W * 0.5
+		var frame := [Vector3(-hw, 0, g.z), Vector3(-hw, Rink.NET_H, g.z), Vector3(hw, Rink.NET_H, g.z), Vector3(hw, 0, g.z)]
+		_poly(shapes, cam, cell, [Vector3(-hw, 0, g.z), Vector3(-hw, Rink.NET_H, g.z + d * 0.4), Vector3(hw, Rink.NET_H, g.z + d * 0.4),
+				Vector3(hw, 0, g.z), Vector3(hw, 0, g.z + d), Vector3(-hw, 0, g.z + d)], Color(1, 1, 1, 0.45), Color(0, 0, 0, 0))
+		_lines(shapes, cam, cell, frame, Color(0.9, 0.1, 0.1), 3.0)
+	# Skaters, far ones first; the puck.
+	var order: Array = game._draw.duplicate()
+	var from := cam.global_position
+	order.sort_custom(func(x, y): return from.distance_to(x.pos) > from.distance_to(y.pos))
+	for s in order:
+		if s.id in game._parked or s.pos.y < -1.0:
+			continue
+		var h := 1.85 if s.role != "heavy" else 2.05
+		if s.is_goalie():
+			h = 2.2
+		var w := 0.38 if not s.is_goalie() else 0.6
+		var f: Vector3 = s.forward()
+		var r: Vector3 = Vector3(f.z, 0.0, -f.x) * w
+		var col := UiTheme.team_3d(s.team)
+		_poly(shapes, cam, cell, [s.pos - r, s.pos + r, s.pos + r * 0.8 + Vector3.UP * h * 0.85, s.pos - r * 0.8 + Vector3.UP * h * 0.85],
+				col, col.darkened(0.5))
+		var head: Vector3 = s.pos + Vector3.UP * (h * 0.93)
+		_poly(shapes, cam, cell, [head - r * 0.45 - Vector3.UP * 0.12, head + r * 0.45 - Vector3.UP * 0.12,
+				head + r * 0.45 + Vector3.UP * 0.12, head - r * 0.45 + Vector3.UP * 0.12],
+				Color(0.45, 0.62, 0.32) if s.look.begins_with("greenskins") else Color(0.9, 0.75, 0.62), Color(0, 0, 0, 0.5))
+		_lines(shapes, cam, cell, [s.pos + Vector3.UP * 0.95 + r * 0.6 * s.stick_side, s.blade()], Color(0.35, 0.22, 0.1), 3.0)
+	var pk: Vector3 = game._draw_puck.pos
+	var pr := 0.12
+	_poly(shapes, cam, cell, [pk + Vector3(-pr, 0, -pr), pk + Vector3(pr, 0, -pr), pk + Vector3(pr, 0, pr), pk + Vector3(-pr, 0, pr)],
+			Color(0.02, 0.02, 0.02), Color(0, 0, 0))
+	return shapes
+
+
+func _half_width(z: float) -> float:
+	var cz := Rink.HALF_L - Rink.CORNER_R
+	if absf(z) <= cz:
+		return Rink.HALF_W
+	var dz := absf(z) - cz
+	return (Rink.HALF_W - Rink.CORNER_R) + sqrt(maxf(Rink.CORNER_R * Rink.CORNER_R - dz * dz, 0.0))
+
+
+## A world point in front of the camera onto the cell (canvas units).
+func _to_cell(cam: Camera3D, cell: Rect2, p: Vector3) -> Array:
+	var vp := cam.get_viewport().get_visible_rect().size
+	var q := cam.unproject_position(p) / vp * cell.size + cell.position
+	return [snappedf(q.x, 0.1), snappedf(q.y, 0.1)]
+
+
+## Clips a polygon (world points) to the space in front of the camera (Sutherland-Hodgman against its near plane).
+func _clip(cam: Camera3D, pts: Array) -> Array:
+	var inv := cam.global_transform.affine_inverse()
+	var limit := -maxf(cam.near, 0.05) * 1.5
+	var out := []
+	var n := pts.size()
+	for i in n:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[(i + 1) % n]
+		var za: float = (inv * a).z
+		var zb: float = (inv * b).z
+		var ina := za < limit
+		var inb := zb < limit
+		if ina:
+			out.append(a)
+		if ina != inb:
+			out.append(a.lerp(b, (limit - za) / (zb - za)))
+	return out
+
+
+func _poly(shapes: Array, cam: Camera3D, cell: Rect2, pts: Array, fill: Color, edge: Color) -> void:
+	var c := _clip(cam, pts)
+	if c.size() < 3:
+		return
+	var pp := []
+	for p in c:
+		pp.append(_to_cell(cam, cell, p))
+	shapes.append({"poly": pp, "fill": _col(fill), "edge": _col(edge)})
+
+
+func _lines(shapes: Array, cam: Camera3D, cell: Rect2, pts: Array, col: Color, width: float) -> void:
+	var inv := cam.global_transform.affine_inverse()
+	var limit := -maxf(cam.near, 0.05) * 1.5
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var za: float = (inv * a).z
+		var zb: float = (inv * b).z
+		if za >= limit and zb >= limit:
+			continue
+		if za >= limit:
+			a = a.lerp(b, (limit - za) / (zb - za))
+		elif zb >= limit:
+			b = a.lerp(b, (limit - za) / (zb - za))
+		shapes.append({"seg": _to_cell(cam, cell, a) + _to_cell(cam, cell, b), "color": _col(col), "width": width})
+
+
+# --- the 2D layout ---
+
+func _rect(r: Rect2) -> Array:
+	return [snappedf(r.position.x, 0.1), snappedf(r.position.y, 0.1), snappedf(r.size.x, 0.1), snappedf(r.size.y, 0.1)]
+
+
+func _col(c: Color) -> Array:
+	return [snappedf(c.r, 0.001), snappedf(c.g, 0.001), snappedf(c.b, 0.001), snappedf(c.a, 0.001)]
+
+
+func _box(sb: StyleBox) -> Dictionary:
+	if not (sb is StyleBoxFlat):
+		return {}
+	var s := sb as StyleBoxFlat
+	return {"fill": _col(s.bg_color if s.draw_center else Color(0, 0, 0, 0)), "border": _col(s.border_color),
+			"width": s.border_width_top, "width_bottom": s.border_width_bottom, "radius": s.corner_radius_top_left,
+			"glow": _col(s.shadow_color) if s.shadow_size > 0 else [], "glow_size": s.shadow_size}
+
+
+## Depth first, in draw order. path: indices of the ancestors in `out` (for "is inside" questions).
+func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
+	var my_path := path
+	if n is CanvasItem:
+		var ci := n as CanvasItem
+		if not ci.visible:
+			return
+		alpha *= ci.modulate.a * ci.self_modulate.a
+	if n is Control:
+		var c := n as Control
+		var d := {"i": out.size(), "class": c.get_class(), "name": String(c.name), "layer": layer, "alpha": snappedf(alpha, 0.01),
+				"rect": _rect(c.get_global_rect()), "path": path.duplicate(), "id": String(c.get_meta("id", ""))}
+		var keep := false
+		if c is SubViewportContainer:
+			d["view"] = true
+			keep = true
+		elif c is Label:
+			var l := c as Label
+			if l.text != "":
+				keep = true
+				_text(d, l, l.text, l.get_theme_font("font"), l.get_theme_font_size("font_size"), l.get_theme_color("font_color"))
+				d["halign"] = l.horizontal_alignment
+				d["valign"] = l.vertical_alignment
+				d["wrap"] = l.autowrap_mode != TextServer.AUTOWRAP_OFF
+				d["clip"] = l.clip_text
+				d["line_h"] = l.get_line_height()
+				d["outline"] = l.get_theme_constant("outline_size")
+				d["outline_color"] = _col(l.get_theme_color("font_outline_color"))
+				d["tag"] = l.get_parent() is NameTags
+		elif c is Button:
+			var b := c as Button
+			keep = true
+			var st := "disabled" if b.disabled else ("pressed" if b.button_pressed else "normal")
+			d["box"] = _box(b.get_theme_stylebox(st))
+			if b.has_focus():
+				d["focus"] = _box(b.get_theme_stylebox("focus"))
+			if b.text != "":
+				_text(d, b, b.text, b.get_theme_font("font"), b.get_theme_font_size("font_size"),
+						b.get_theme_color("font_focus_color" if b.has_focus() else "font_color"))
+				d["halign"] = HORIZONTAL_ALIGNMENT_CENTER
+				d["valign"] = VERTICAL_ALIGNMENT_CENTER
+				d["pad"] = b.get_theme_stylebox(st).get_minimum_size().x
+		elif c is PanelContainer:
+			keep = true
+			d["box"] = _box(c.get_theme_stylebox("panel"))
+		elif c is ColorRect:
+			keep = true
+			d["box"] = {"fill": _col((c as ColorRect).color), "border": [0, 0, 0, 0], "width": 0, "radius": 0}
+			d["plain"] = true
+		elif c is ProgressBar:
+			keep = true
+			var pb := c as ProgressBar
+			d["box"] = _box(pb.get_theme_stylebox("background"))
+			d["bar"] = {"value": pb.value / maxf(pb.max_value, 0.0001), "fill": _box(pb.get_theme_stylebox("fill")).get("fill", [1, 1, 1, 1])}
+		elif c is CrossHair:
+			keep = true
+			var shapes := []
+			for s in (c as CrossHair).mock_shapes():
+				var e := {"color": _col(s.color)}
+				if s.has("rect"):
+					var r: Rect2 = s.rect
+					e["rect"] = _rect(Rect2(r.position + c.global_position, r.size))
+					e["outline"] = s.get("outline", 0.0)
+				elif s.has("line"):
+					var a: Vector2 = s.line[0] + c.global_position
+					var b2: Vector2 = s.line[1] + c.global_position
+					e["line"] = [a.x, a.y, b2.x, b2.y]
+					e["width"] = s.width
+				else:
+					continue
+				shapes.append(e)
+			d["shapes"] = shapes
+		if keep:
+			out.append(d)
+			my_path = path.duplicate()
+			my_path.append(d.i)
+	for ch in n.get_children():
+		_walk(ch, layer, alpha, out, my_path)
+
+
+func _text(d: Dictionary, c: Control, text: String, font: Font, size: int, color: Color) -> void:
+	d["text"] = text
+	d["font"] = size
+	d["serif"] = font is SystemFont
+	d["color"] = _col(color)
+	var one := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	d["text_w"] = snappedf(one.x, 0.1)
+	d["text_h"] = snappedf(one.y, 0.1)
+	if c is Label and (c as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+		var wrapped := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, c.size.x, size)
+		d["wrap_w"] = snappedf(minf(wrapped.x, c.size.x), 0.1)
+		d["wrap_h"] = snappedf(wrapped.y, 0.1)
+
+
+## Where the words themselves are inside a text node's rectangle.
+func _ink(d: Dictionary) -> Rect2:
+	var r := Rect2(d.rect[0], d.rect[1], d.rect[2], d.rect[3])
+	var w: float = d.get("wrap_w", d.text_w)
+	var h: float = d.get("wrap_h", d.text_h)
+	var x := r.position.x
+	var y := r.position.y
+	match int(d.get("halign", 0)):
+		HORIZONTAL_ALIGNMENT_CENTER:
+			x += (r.size.x - w) * 0.5
+		HORIZONTAL_ALIGNMENT_RIGHT:
+			x += r.size.x - w
+	match int(d.get("valign", 0)):
+		VERTICAL_ALIGNMENT_CENTER:
+			y += (r.size.y - h) * 0.5
+		VERTICAL_ALIGNMENT_BOTTOM:
+			y += r.size.y - h
+	return Rect2(x, y, w, h)
+
+
+## The layout's problems, as lines. top >= 0: only that layer is looked at (a menu covers the rest). Name tags float
+## over the 3D picture: they're only checked for being on the screen... and not even that (they follow the skaters).
+func _check(nodes: Array, view: Vector2, top: int) -> Array:
+	var out := []
+	var screen := Rect2(Vector2.ZERO, view).grow(1.0)
+	var texts := []
+	for d in nodes:
+		if d.alpha < 0.05 or (top >= 0 and d.layer != top) or d.has("view") or d.has("shapes") or d.get("tag", false):
+			continue
+		var r := Rect2(d.rect[0], d.rect[1], d.rect[2], d.rect[3])
+		var what := "%s '%s'" % [d["class"], String(d.get("text", d.name)).left(40)]
+		if d.has("text"):
+			var ink := _ink(d)
+			if not screen.encloses(ink):
+				out.append("off screen: %s at %s" % [what, ink])
+			if not d.get("clip", false):
+				var pad: float = d.get("pad", 0.0)
+				if ink.size.x + pad > r.size.x + 1.5:
+					out.append("text wider than its box: %s needs %.0f, has %.0f" % [what, ink.size.x + pad, r.size.x])
+				if ink.size.y > r.size.y + 1.5:
+					out.append("text taller than its box: %s needs %.0f, has %.0f" % [what, ink.size.y, r.size.y])
+			elif d.text_w > r.size.x + 1.5:
+				out.append("text cut off: %s needs %.0f, has %.0f" % [what, d.text_w, r.size.x])
+			for k in range(d.path.size() - 1, -1, -1):
+				var p: Dictionary = nodes[d.path[k]]
+				if p.has("box") and not p.get("plain", false):
+					var pr := Rect2(p.rect[0], p.rect[1], p.rect[2], p.rect[3]).grow(1.0)
+					if not pr.encloses(ink):
+						out.append("sticks out of its panel: %s %s, panel %s" % [what, ink, pr])
+					break
+			texts.append([d, ink.grow(-1.5)])
+		elif d.has("box") and not d.get("plain", false) and not screen.encloses(r):
+			out.append("off screen: %s at %s" % [what, r])
+	for i in texts.size():
+		for j in range(i + 1, texts.size()):
+			var a: Dictionary = texts[i][0]
+			var b: Dictionary = texts[j][0]
+			if (texts[i][1] as Rect2).intersects(texts[j][1]):
+				out.append("overlap: '%s' and '%s' (%s / %s)" % [String(a.get("text", "")).left(30), String(b.get("text", "")).left(30), texts[i][1], texts[j][1]])
+	# Words over a crosshair or its bars.
+	for d in nodes:
+		if not d.has("shapes") or d.alpha < 0.05 or top >= 0:
+			continue
+		for s in d.shapes:
+			var sr := Rect2()
+			if s.has("rect"):
+				if s.get("outline", 0.0) > 0.0:
+					continue
+				sr = Rect2(s.rect[0], s.rect[1], s.rect[2], s.rect[3])
+			else:
+				sr = Rect2(Vector2(s.line[0], s.line[1]), Vector2.ZERO).expand(Vector2(s.line[2], s.line[3])).grow(1.0)
+			for t in texts:
+				if (t[1] as Rect2).intersects(sr) and (t[0] as Dictionary).alpha > 0.05:
+					out.append("overlap: text '%s' and a crosshair mark (%s / %s)" % [String(t[0].get("text", "")).left(30), t[1], sr])
+	# Panels and buttons across each other (one inside the other is fine).
+	var boxes := []
+	for d in nodes:
+		if d.alpha < 0.05 or (top >= 0 and d.layer != top) or not d.has("box") or d.get("plain", false) or d["class"] == "ProgressBar":
+			continue
+		boxes.append(d)
+	for t in texts:
+		var d: Dictionary = t[0]
+		for bx in boxes:
+			if bx.i in d.path or bx.i == d.i:
+				continue
+			var rb := Rect2(bx.rect[0], bx.rect[1], bx.rect[2], bx.rect[3])
+			if (t[1] as Rect2).intersects(rb):
+				out.append("overlap: text '%s' and %s '%s' (%s / %s)" % [String(d.get("text", "")).left(30), bx["class"], bx.get("text", bx.name), t[1], rb])
+	for i in boxes.size():
+		for j in range(i + 1, boxes.size()):
+			var a: Dictionary = boxes[i]
+			var b: Dictionary = boxes[j]
+			if a.i in b.path or b.i in a.path:
+				continue
+			var ra := Rect2(a.rect[0], a.rect[1], a.rect[2], a.rect[3]).grow(-1.0)
+			var rb := Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3]).grow(-1.0)
+			if ra.intersects(rb):
+				out.append("overlap: %s '%s' and %s '%s' (%s / %s)" % [a["class"], a.get("text", a.name), b["class"], b.get("text", b.name), ra, rb])
+	return out

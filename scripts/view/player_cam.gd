@@ -9,9 +9,9 @@ extends Camera3D
 ## its velocity so you see where you're going. The boom pulls in when the boards would come between it and the skater,
 ## and stays above the ice.
 
-const DIST := 4.6              # boom length, metres
-const SHOULDER := 0.85         # boom starts this far right of the head...
-const RISE := 0.55             # ...and this far above it (the skater sits low left, the aim point stays clear)
+const DIST := 5.4              # boom length, metres
+const SHOULDER := 1.0          # boom starts this far right of the head...
+const RISE := 0.65             # ...and this far above it (the skater sits low left, the aim point stays clear)
 const HEAD := 1.55             # the point it orbits: this high over the ice
 const PITCH_MIN := -0.8        # about -46 degrees: looking down
 const PITCH_MAX := 0.62        # about 35 degrees up (lifted shots)

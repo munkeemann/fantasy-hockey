@@ -3,7 +3,7 @@ extends RefCounted
 ## The one look of everything flat on screen: a single Theme (make()) that Hud and Menus put on their root Control,
 ## and the colours and builders the screens share. Night-blue panels edged in steel, frost white words, warm torchlight
 ## gold on whatever has focus, the two teams' colours (blue, orange: docs/CONTRACTS.md) on their names. Headings and
-## buttons are set in a serif (the system's Constantia or Georgia, else Godot's own font): a little fantasy, still
+## buttons are set in a serif (the system's Palatino, else another serif with lining figures, else Godot's own font): a little fantasy, still
 ## readable from the couch.
 
 const NIGHT := Color(0.035, 0.06, 0.11)
@@ -31,8 +31,8 @@ const F_SCORE := 40
 const F_BANNER := 78
 const F_TOAST := 34
 
-const SERIF_NAMES := ["Constantia", "Georgia", "Palatino Linotype", "Book Antiqua", "Cambria", "DejaVu Serif",
-		"Liberation Serif", "Noto Serif", "serif"]
+const SERIF_NAMES := ["Palatino Linotype", "Book Antiqua", "URW Palladio L", "P052", "TeX Gyre Pagella", "Cambria",
+		"DejaVu Serif", "Liberation Serif", "Noto Serif", "serif"]
 
 static var _theme: Theme
 static var _serif: Font

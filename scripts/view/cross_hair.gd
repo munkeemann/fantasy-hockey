@@ -37,6 +37,7 @@ var _top_inset := 0.0          # the tag starts this far down (SplitScreen: the 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiTheme.make()
 	tags = NameTags.new()
 	tags.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(tags)

@@ -6,7 +6,7 @@ extends CanvasLayer
 ## of the controls along the bottom. Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
 ## their own view. The menus are Menus'. The look is UiTheme's.
 
-const BANNER_DY := -196.0      # the banner's top, from the middle of the screen
+const BANNER_DY := -236.0      # the banner's top, from the middle of the screen
 const BANNER_H := 96.0
 const SUB_H := 40.0
 const TOAST_DY := -92.0

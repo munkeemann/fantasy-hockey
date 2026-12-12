@@ -6,9 +6,9 @@ extends RefCounted
 const ROLE_ORDER := ["heavy", "medium", "light"]
 
 const CLASSES := {
-	"heavy": {"weight": "Heavy", "line": "Slow to get going, hard to stop. Hits hardest, hard to knock down.",
+	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
 		"move": "BIG HIT"},
-	"medium": {"weight": "Medium", "line": "The hardest, longest shot. A shoulder check that knocks the puck loose.",
+	"medium": {"weight": "Medium", "line": "The hardest, longest shot. A shoulder check that strips the puck.",
 		"move": "SHOULDER"},
 	"light": {"weight": "Light", "line": "Fastest, most stamina. Poke checks and the spin-o-rama.",
 		"move": "SPIN-O-RAMA"},

@@ -21,6 +21,7 @@ var k := 1.0                   # scale (the cell's)
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiTheme.make()
 
 
 func setup(p_cam: Camera3D, p_own: int, p_texts: Dictionary, teams: Dictionary) -> void:

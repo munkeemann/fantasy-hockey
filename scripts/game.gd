@@ -628,7 +628,7 @@ func _who(id: int) -> String:
 		return ""
 	var s := m.skaters[id]
 	if tags.has(id):
-		return "%s  -  %s" % [tags[id], UiText.class_name_of(s.role)]
+		return "%s   %s" % [tags[id], UiText.class_name_of(s.role)]
 	return UiText.class_name_of(s.role)
 
 
@@ -639,9 +639,7 @@ func _on_event(e: Dictionary) -> void:
 		"goal":
 			var team := int(e.get("team", 0))
 			var who := int(e.get("who", -1))
-			var sub := "Own goal" if who < 0 else _who(who)
-			hud.banner("GOAL!", UiTheme.team(team), "%s   for %s" % [sub, UiText.faction_name(String(m.factions[team])).capitalize()],
-					UiTheme.team(team), 2.8)
+			hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
 			cam.kick(0.6)
 			split.kick_near(m.puck.pos, 0.5)
 		"faceoff":
@@ -670,10 +668,8 @@ func _show_over() -> void:
 	if m.score[0] != m.score[1]:
 		w = 0 if m.score[0] > m.score[1] else 1
 	var names := [UiText.faction_name(String(m.factions[0])), UiText.faction_name(String(m.factions[1]))]
-	var title := "DRAW" if w < 0 else "%s WIN" % names[w]
-	var sub := "%s  %d   -   %d  %s" % [names[0].capitalize(), m.score[0], m.score[1], names[1].capitalize()]
-	if m.overtime:
-		sub += "   (overtime)"
+	var title := "DRAW" if w < 0 else ("%s WIN" if String(names[w]).ends_with("S") else "%s WINS") % names[w]
+	var sub := "Final score, after overtime" if m.overtime else "Final score"
 	menus.show_end(title, UiTheme.TEXT if w < 0 else UiTheme.team(w), "%d  -  %d" % [m.score[0], m.score[1]], sub)
 	menus.show_screen("over")
 	_update_mouse()
@@ -736,7 +732,7 @@ func _build_draw(alpha: float) -> void:
 
 
 func _exit_tree() -> void:
-	if not OS.get_cmdline_user_args().is_empty():
+	if not OS.get_cmdline_user_args().is_empty() and get_tree().current_scene == self:
 		print("smoke: mode %s, %d ticks, %d frames, score %s, phase %s, clock %s, views %d skaters + %s cams, events %s" % [
 				Mode.keys()[mode], ticks, frames, str(m.score) if m != null else "-",
 				Match.Phase.keys()[m.phase] if m != null else "-", ("%.1f" % m.clock) if m != null else "-",

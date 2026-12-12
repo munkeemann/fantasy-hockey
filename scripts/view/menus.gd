@@ -236,7 +236,7 @@ func _panel(inner: Control) -> PanelContainer:
 # --- front menu ---
 
 func _build_front() -> void:
-	var v := _screen("front", 0.45)
+	var v := _screen("front", 0.5)
 	var title := _title("FROSTBREAK", "Title")
 	v.add_child(title)
 	v.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.7), 520))
@@ -244,17 +244,18 @@ func _build_front() -> void:
 	sub.add_theme_color_override("font_color", UiTheme.GOLD)
 	v.add_child(sub)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 18
+	gap.custom_minimum_size.y = 10
 	v.add_child(gap)
 	var col := UiTheme.vbox(10)
-	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(col)
 	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["settings", "SETTINGS"], ["quit", "QUIT"]]:
 		var b := _button(it[0], it[1])
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
 	_front_text = _title(UiText.MENU_TEXT.play, "Dim")
-	v.add_child(_front_text)
+	_front_text.custom_minimum_size = Vector2(760, 0)
+	col.add_child(_front_text)
+	v.add_child(_panel(col))
 	_first["front"] = _buttons["play"]
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
 
@@ -308,7 +309,7 @@ func _class_card(role: String) -> Button:
 # --- the join screen ---
 
 func _build_lobby() -> void:
-	var v := _screen("lobby", 0.62)
+	var v := _screen("lobby", 0.74)
 	v.add_child(_title("JOIN THE MATCH"))
 	_lobby_hint = _title("", "Dim")
 	v.add_child(_lobby_hint)
@@ -326,7 +327,7 @@ func _build_lobby() -> void:
 			col.add_child(_slot_card())
 		cols.add_child(col)
 		if team == 0:
-			var vs := _title("v", "H1")
+			var vs := _title("vs", "H2")
 			vs.add_theme_color_override("font_color", UiTheme.GOLD)
 			vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			cols.add_child(vs)
@@ -343,11 +344,11 @@ func _build_lobby() -> void:
 func _slot_card() -> PanelContainer:
 	var p := PanelContainer.new()
 	p.theme_type_variation = "Card"
-	p.custom_minimum_size = Vector2(620, 96)
-	var h := UiTheme.hbox(16)
+	p.custom_minimum_size = Vector2(660, 104)
+	var h := UiTheme.hbox(14)
 	p.add_child(h)
 	var left := UiTheme.vbox(0)
-	left.custom_minimum_size.x = 196
+	left.custom_minimum_size.x = 186
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	var nm := UiTheme.label("", "H2")
 	left.add_child(nm)
@@ -361,7 +362,7 @@ func _slot_card() -> PanelContainer:
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(line)
 	var right := UiTheme.vbox(0)
-	right.custom_minimum_size.x = 150
+	right.custom_minimum_size.x = 156
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	var who := UiTheme.label("BOT", "H2")
 	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -487,6 +488,7 @@ func _controls_card() -> Control:
 func _build_over() -> void:
 	var v := _screen("over", 0.55)
 	var inner := UiTheme.vbox(10)
+	inner.custom_minimum_size.x = 560
 	_over_title = _title("", "H1")
 	_over_title.add_theme_font_size_override("font_size", 64)
 	inner.add_child(_over_title)
