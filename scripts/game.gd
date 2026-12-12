@@ -10,9 +10,11 @@ extends Node3D
 ## (enter_lobby, start_practice, resume, ...). Settings (scripts/settings.gd) are read into the devices by
 ## apply_settings.
 ##
-## The join screen: each device presses A / Space to take a card on a team (the side with fewer people), then picks its
-## team (Q / E, LB / RB, or left / right) and class (W / S, up / down: Bruiser, Sniper, Dangler). F / Y swaps the
-## teams' factions. Bots take the cards nobody has, the classes the people left. Start / Enter plays.
+## The join screen: each team has three cards that stay in place, top down Bruiser, Sniper, Dangler (the owner: "keeping
+## the order the same and selecting the one below"). A device presses A / Space to take the first free card on a team
+## (the side with fewer people), then picks its team (Q / E, LB / RB, or left / right: the same card there if it's
+## free) and its card (W / S, up / down: the next card up or down that no other person holds). F / Y swaps the teams'
+## factions. Bots take the cards nobody holds. Start / Enter plays.
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's.
@@ -41,7 +43,7 @@ var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
 var controls := {}             # device name -> Controls
-var joined: Array = []         # the join screen's people, in joining order: [{device, team, role, tag}]
+var joined: Array = []         # the join screen's people, in joining order: [{device, team, role (their card), tag}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
 var humans := {}               # skater id -> device
@@ -285,27 +287,42 @@ func _team_count(team: int) -> int:
 	return n
 
 
-## A class nobody on this team has yet (the Sniper first), else the Sniper again.
-func _free_role(team: int, skip: Dictionary = {}) -> String:
-	var taken := []
+## The joined person on this device, or {}.
+func _person(dev: String) -> Dictionary:
 	for j in joined:
-		if j.team == team and j != skip:
-			taken.append(j.role)
-	for r in ["medium", "light", "heavy"]:
-		if not r in taken:
-			return r
-	return "medium"
+		if j.device == dev:
+			return j
+	return {}
 
 
-## A device takes a card: on the side with fewer people (team 0 on a tie).
+## Who holds card `slot` (its place in ROLES: 0 Bruiser, 1 Sniper, 2 Dangler) on `team`, other than `skip`; {} if
+## nobody does.
+func _holder(team: int, slot: int, skip: Dictionary = {}) -> Dictionary:
+	for j in joined:
+		if j.team == team and ROLES.find(j.role) == slot and not is_same(j, skip):
+			return j
+	return {}
+
+
+## A card on `team` nobody (but `skip`) holds: `prefer` if it's free, else the first free one top down; -1 if none is.
+func _free_card(team: int, prefer: int = 0, skip: Dictionary = {}) -> int:
+	if prefer >= 0 and prefer < ROLES.size() and _holder(team, prefer, skip).is_empty():
+		return prefer
+	for slot in ROLES.size():
+		if _holder(team, slot, skip).is_empty():
+			return slot
+	return -1
+
+
+## A device takes a card: the first free one (top down) on the side with fewer people (team 0 on a tie).
 func join(device: String) -> void:
-	for j in joined:
-		if j.device == device:
-			return
+	if not _person(device).is_empty():
+		return
 	var team := 0 if _team_count(0) <= _team_count(1) else 1
-	if _team_count(team) >= 3:
+	if _free_card(team) < 0:
 		team = 1 - team
-	if _team_count(team) >= 3:
+	var slot := _free_card(team)
+	if slot < 0:
 		return
 	var used := []
 	for j in joined:
@@ -315,29 +332,50 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": _free_role(team), "tag": tag})
+	joined.append({"device": device, "team": team, "role": ROLES[slot], "tag": tag})
 
 
-## Both teams' line-ups [[3 roles], [3 roles]] and who plays each slot: the people on a team first (in joining order),
-## then bots on the classes the people left (heavy, medium, light order), then Snipers. Returns {lines, people}: people
-## [[joined entry or null] x3] x2.
+## A person changes team: onto the same card there if nobody holds it, else the first free one. False when it's full.
+func _to_team(me: Dictionary, team: int) -> bool:
+	if team == int(me.team):
+		return false
+	var slot := _free_card(team, ROLES.find(me.role), me)
+	if slot < 0:
+		return false
+	me.team = team
+	me.role = ROLES[slot]
+	return true
+
+
+## A person moves to the next card up (dir -1) or down (+1) their team's column, past the cards other people hold. The
+## cards themselves stay where they are. False when there's no free card that way.
+func _step_card(me: Dictionary, dir: int) -> bool:
+	var slot := ROLES.find(me.role) + dir
+	while slot >= 0 and slot < ROLES.size():
+		if _holder(int(me.team), slot, me).is_empty():
+			me.role = ROLES[slot]
+			return true
+		slot += dir
+	return false
+
+
+## Both teams' line-ups and who plays each card. The cards stay in place: every team is ROLES (Bruiser, Sniper,
+## Dangler, skaters t * 3 + 0..2), each person plays the card they hold and bots the rest. Returns {lines, people}:
+## lines [[3 roles], [3 roles]], people [[joined entry or null] x3] x2.
 func lineups() -> Dictionary:
-	var lines := [[], []]
-	var people := [[], []]
-	for t in 2:
-		var taken := []
-		for j in joined:
-			if j.team == t:
-				lines[t].append(j.role)
-				people[t].append(j)
-				taken.append(j.role)
-		for r in ROLES:
-			if lines[t].size() < 3 and not r in taken:
-				lines[t].append(r)
-				people[t].append(null)
-		while lines[t].size() < 3:
-			lines[t].append("medium")
-			people[t].append(null)
+	var lines := [ROLES.duplicate(), ROLES.duplicate()]
+	var people := [[null, null, null], [null, null, null]]
+	var extra := []
+	for j in joined:
+		var slot := ROLES.find(j.role)
+		if slot >= 0 and people[j.team][slot] == null:
+			people[j.team][slot] = j
+		else:
+			extra.append(j)   # two on one card (only when set by hand): the first free card instead
+	for j in extra:
+		var slot: int = people[j.team].find(null)
+		if slot >= 0:
+			people[j.team][slot] = j
 	return {"lines": lines, "people": people}
 
 
@@ -348,10 +386,7 @@ func _lobby_input(presses: Dictionary) -> void:
 			continue
 		if "factions" in p:
 			swap_factions()
-		var me: Dictionary = {}
-		for j in joined:
-			if j.device == dev:
-				me = j
+		var me := _person(dev)
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
 				enter_menu()
@@ -363,18 +398,14 @@ func _lobby_input(presses: Dictionary) -> void:
 				_start_match()
 				return
 			continue
-		var want := -1
 		if "team_prev" in p or "left" in p:
-			want = 0
+			_to_team(me, 0)
 		elif "team_next" in p or "right" in p:
-			want = 1
-		if want >= 0 and want != me.team and _team_count(want) < 3:
-			me.team = want
-			joined.erase(me)
-			joined.append(me)   # to the bottom of its new team
-		if "up" in p or "down" in p:
-			var i := ROLES.find(me.role)
-			me.role = ROLES[posmod(i + (-1 if "up" in p else 1), ROLES.size())]
+			_to_team(me, 1)
+		if "up" in p:
+			_step_card(me, -1)
+		elif "down" in p:
+			_step_card(me, 1)
 		if "back" in p or "cancel" in p:
 			joined.erase(me)
 		if "start" in p:
