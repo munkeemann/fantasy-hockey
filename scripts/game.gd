@@ -14,7 +14,9 @@ extends Node3D
 ## the order the same and selecting the one below"). A device presses A / Space to take the first free card on a team
 ## (the side with fewer people), then picks its team (Q / E, LB / RB, or left / right: the same card there if it's
 ## free) and its card (W / S, up / down: the next card up or down that no other person holds). F / Y swaps the teams'
-## factions. Bots take the cards nobody holds. Start / Enter plays.
+## factions. Bots take the cards nobody holds. Start / Enter plays. Each person has a cursor of their own: down past
+## their last free card takes it to the button row (START, SWAP FACTIONS, BACK; the owner: "I can move down and click
+## A on the start button"), where left / right walk along the row, A / Space presses and up or B goes back to the card.
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's.
@@ -43,7 +45,8 @@ var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
 var controls := {}             # device name -> Controls
-var joined: Array = []         # the join screen's people, in joining order: [{device, team, role (their card), tag}]
+var joined: Array = []         # the join screen's people, in joining order: [{device, team, role (their card), tag,
+                               # btn (their cursor: -1 on their card, else on the button Menus.LOBBY_BUTTONS[btn])}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
 var humans := {}               # skater id -> device
@@ -259,6 +262,8 @@ func enter_lobby() -> void:
 	if practice:
 		joined.clear()   # the practice player isn't waiting on the join screen
 	practice = false
+	for j in joined:
+		j["btn"] = -1   # everyone's cursor back on their card
 	mode = Mode.LOBBY
 	hud.show_mode("lobby")
 	menus.show_screen("lobby")
@@ -332,7 +337,7 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": ROLES[slot], "tag": tag})
+	joined.append({"device": device, "team": team, "role": ROLES[slot], "tag": tag, "btn": -1})
 
 
 ## A person changes team: onto the same card there if nobody holds it, else the first free one. False when it's full.
@@ -398,19 +403,38 @@ func _lobby_input(presses: Dictionary) -> void:
 				_start_match()
 				return
 			continue
+		if "start" in p:
+			_start_match()
+			return
+		var btn := int(me.get("btn", -1))
+		if btn >= 0:
+			# On the button row: left / right walk along it, A / Space presses the button (as a click would), up or
+			# B goes back up to the card. Q / E, LB / RB still change team.
+			if "left" in p:
+				me["btn"] = maxi(btn - 1, 0)
+			elif "right" in p:
+				me["btn"] = mini(btn + 1, Menus.LOBBY_BUTTONS.size() - 1)
+			if "team_prev" in p:
+				_to_team(me, 0)
+			elif "team_next" in p:
+				_to_team(me, 1)
+			if "up" in p or "back" in p or "cancel" in p:
+				me["btn"] = -1
+			elif "join" in p:
+				menus.press(Menus.LOBBY_BUTTONS[int(me.btn)])
+				if mode != Mode.LOBBY:
+					return   # started a match, or left the screen
+			continue
 		if "team_prev" in p or "left" in p:
 			_to_team(me, 0)
 		elif "team_next" in p or "right" in p:
 			_to_team(me, 1)
 		if "up" in p:
 			_step_card(me, -1)
-		elif "down" in p:
-			_step_card(me, 1)
+		elif "down" in p and not _step_card(me, 1):
+			me["btn"] = 0   # down past the last free card: the button row, on START
 		if "back" in p or "cancel" in p:
 			joined.erase(me)
-		if "start" in p:
-			_start_match()
-			return
 	_refresh_lobby()
 
 
@@ -421,12 +445,21 @@ func _refresh_lobby() -> void:
 		for slot in 3:
 			var j: Variant = lu.people[t][slot]
 			rows.append({"role": lu.lines[t][slot], "tag": j.tag if j != null else "",
-					"device": Controls.label_for(j.device) if j != null else ""})
+					"device": Controls.label_for(j.device) if j != null else "",
+					"here": j == null or int(j.get("btn", -1)) < 0})
+	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order.
+	var marks := []
+	for i in Menus.LOBBY_BUTTONS.size():
+		marks.append([])
+	for j in joined:
+		var b := int(j.get("btn", -1))
+		if b >= 0 and b < marks.size():
+			marks[b].append({"tag": j.tag, "team": int(j.team)})
 	var pads := 0
 	for k in controls:
 		if k.begins_with("pad"):
 			pads += 1
-	menus.update_lobby(rows, factions, pads)
+	menus.update_lobby(rows, factions, pads, marks)
 
 
 # --- input ---

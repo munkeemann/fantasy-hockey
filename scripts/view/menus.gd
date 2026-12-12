@@ -7,12 +7,15 @@ extends CanvasLayer
 ##
 ## Game owns what happens: a button here calls press(id), which calls back into Game. Esc / B come in from Game's own
 ## device reading (back()), so a press never counts twice. The join screen is the exception: there every device does
-## its own thing (join, pick a team and a class), so nothing has focus and Game reads the devices; its buttons are for
-## the mouse.
+## its own thing (join, pick a team and a class), so nothing has focus and Game reads the devices. Its buttons work with
+## the mouse, and with each person's own cursor: down past their card, Game moves it onto the button row and presses
+## the button on A / Space; update_lobby draws whose cursor is on which button (a border in the team's colour, the
+## tags under it).
 ##
 ## For tools: show_screen(name), press(id), state().
 
 const SCREENS := ["front", "practice", "lobby", "settings", "pause", "over"]
+const LOBBY_BUTTONS := ["lobby_start", "lobby_swap", "lobby_back"]   # the join screen's button row, left to right
 
 var game: Node                 # scripts/game.gd
 var screen := ""               # the one showing ("": none, the match is on)
@@ -30,6 +33,7 @@ var _setting_rows := {}        # key -> UiOption
 var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev}
 var _faction_heads: Array[Label] = []
 var _lobby_hint: Label
+var _lobby_marks: Array[HBoxContainer] = []   # under each join screen button: the tags of the people whose cursor is on it
 var _over_title: Label
 var _over_score: Label
 var _over_sub: Label
@@ -131,7 +135,13 @@ func state() -> Dictionary:
 	var slots := []
 	for s in _slots:
 		slots.append({"who": (s.who as Label).text, "dev": (s.dev as Label).text, "name": (s.name as Label).text})
-	return {"screen": screen, "focus": focus, "from": _from, "slots": slots, "hint": _lobby_hint.text,
+	var marks := {}   # join screen button id -> the tags on it
+	for i in _lobby_marks.size():
+		var tags := []
+		for l in _lobby_marks[i].get_children():
+			tags.append((l as Label).text)
+		marks[LOBBY_BUTTONS[i]] = tags
+	return {"screen": screen, "focus": focus, "from": _from, "slots": slots, "marks": marks, "hint": _lobby_hint.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text}
 
@@ -334,11 +344,17 @@ func _build_lobby() -> void:
 			cols.add_child(vs)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	btns.add_child(_button("lobby_start", "START", 300, false))
-	btns.add_child(_button("lobby_swap", "SWAP FACTIONS", 300, false))
-	btns.add_child(_button("lobby_back", "BACK", 240, false))
+	for it in [["lobby_start", "START", 300], ["lobby_swap", "SWAP FACTIONS", 300], ["lobby_back", "BACK", 240]]:
+		var col := UiTheme.vbox(4)
+		col.add_child(_button(it[0], it[1], it[2], false))
+		var marks := UiTheme.hbox(10)
+		marks.alignment = BoxContainer.ALIGNMENT_CENTER
+		marks.custom_minimum_size.y = 32   # kept when empty: the row doesn't jump as cursors come and go
+		col.add_child(marks)
+		_lobby_marks.append(marks)
+		btns.add_child(col)
 	v.add_child(btns)
-	_footer("lobby", [["Join", "Space", "A"], ["Team", "Q E", "LB RB"], ["Class", "W S", "D-pad"],
+	_footer("lobby", [["Join / press", "Space", "A"], ["Team", "Q E", "LB RB"], ["Class / buttons", "W S", "D-pad"],
 			["Swap factions", "F", "Y"], ["Start", "Enter", "Start"], ["Leave / back", "Esc", "B"]])
 
 
@@ -376,8 +392,10 @@ func _slot_card() -> PanelContainer:
 	return p
 
 
-## rows: six dictionaries in team-then-slot order {role, tag ("" for a bot), device}; factions: [team 0's, team 1's].
-func update_lobby(rows: Array, factions: Array, pads: int) -> void:
+## rows: six dictionaries in team-then-slot order {role, tag ("" for a bot), device, here (the person's cursor is on
+## this card, not on the button row)}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, BACK)
+## the people whose cursor is on it, [{tag, team}].
+func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) -> void:
 	var people := 0
 	for t in 2:
 		_faction_heads[t].text = UiText.faction_name(String(factions[t]))
@@ -396,16 +414,50 @@ func update_lobby(rows: Array, factions: Array, pads: int) -> void:
 		(s.dev as Label).text = r.device if on else ""
 		var p := s.panel as PanelContainer
 		if on:
+			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons.
 			var c := UiTheme.team_3d(team)
-			p.add_theme_stylebox_override("panel", UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96), c, 3, 8, 14))
+			var here: bool = r.get("here", true)
+			p.add_theme_stylebox_override("panel", UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96),
+					c if here else Color(c, 0.4), 3 if here else 2, 8, 14))
 		else:
 			p.remove_theme_stylebox_override("panel")
+	for i in _lobby_marks.size():
+		var on_it: Array = marks[i] if i < marks.size() else []
+		_mark_button(i, on_it)
 	var pad_text := "no gamepad connected" if pads == 0 else ("1 gamepad connected" if pads == 1 else "%d gamepads connected" % pads)
 	if people == 0:
 		_lobby_hint.text = "Press Space (keyboard + mouse) or A (gamepad) to take a card. Bots fill the rest.   (%s)" % pad_text
 	else:
-		var bots := "   Bots fill the rest." if people < 6 else ""
-		_lobby_hint.text = "%d playing.   Q / E or LB / RB: team.   W / S or the d-pad: class.%s   (%s)" % [people, bots, pad_text]
+		_lobby_hint.text = "%d playing.   Up / down: class, then down to START and Space / A.   Q / E or LB / RB: team.   (%s)" % [
+				people, pad_text]
+
+
+## The join screen button `i` (START, SWAP FACTIONS, BACK) with these people's cursors on it, [{tag, team}]: its edge in
+## their team's colour (gold when both teams' are on it) and their tags under it.
+func _mark_button(i: int, on_it: Array) -> void:
+	var row := _lobby_marks[i]
+	for old in row.get_children():
+		row.remove_child(old)
+		old.queue_free()
+	var b := _buttons[LOBBY_BUTTONS[i]] as Button
+	if on_it.is_empty():
+		for st in ["normal", "hover"]:
+			b.remove_theme_stylebox_override(st)
+		b.remove_theme_color_override("font_color")
+		return
+	var teams := {}
+	for m in on_it:
+		teams[int(m.team)] = true
+		var l := UiTheme.label(String(m.tag), "Head", UiTheme.team(int(m.team)))
+		l.add_theme_font_size_override("font_size", UiTheme.F_BODY + 2)   # readable from the couch
+		row.add_child(l)
+	var c: Color = UiTheme.team_3d(int(on_it[0].team)) if teams.size() == 1 else UiTheme.GOLD
+	var box := UiTheme.box(Color(c.r * 0.2, c.g * 0.2, c.b * 0.2 + 0.05, 0.97), c, 3)
+	box.shadow_color = Color(c, 0.45)
+	box.shadow_size = 8
+	for st in ["normal", "hover"]:
+		b.add_theme_stylebox_override(st, box)
+	b.add_theme_color_override("font_color", Color.WHITE)
 
 
 # --- settings ---

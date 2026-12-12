@@ -1,6 +1,7 @@
 extends SceneTree
 ## Walks the whole shell headless, the way a person would, and checks each step landed where it should: the front
-## menu, the join screen (two devices take cards, pick team and class, swap factions), a match played to the end by
+## menu, the join screen (two devices take cards, pick team and class with the cards staying put, swap factions, walk
+## their own cursors onto the button row; a last round starts a match with down + A on START), a match played to the end by
 ## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
 ## pause and back), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
 ## to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
@@ -179,13 +180,32 @@ func _main() -> void:
 	var p2: Dictionary = game.joined[1]
 	var walk := []
 	var order_kept := true
-	for step in [["down", "medium", 4], ["down", "light", 5], ["down", "light", 5], ["up", "medium", 4],
-			["up", "heavy", 3], ["up", "heavy", 3], ["down", "medium", 4]]:
+	for step in [["down", "medium", 4], ["down", "light", 5], ["up", "medium", 4], ["up", "heavy", 3], ["up", "heavy", 3],
+			["down", "medium", 4]]:
 		_press("pad0", [step[0]])
 		walk.append("%s>%s" % [step[0], p2.role])
 		order_kept = order_kept and p2.role == step[1] and _cards_in_order(menus) and _tag_on(menus, "P2") == step[2]
 	_ok("up / down keeps the card order and moves the cursor", order_kept and p2.team == 1,
 			"%s; cards %s" % [" ".join(walk), str(_card_names(menus))])
+	# The owner (#14): "Make it so instead I can move down and click A on the start button". Down past the last card is
+	# the button row, on START; left / right walk along it (no team change there); up goes back to the card.
+	_press("pad0", ["down"])
+	_press("pad0", ["down"])
+	var on_start: bool = p2.btn == 0 and p2.role == "light" and _tag_on(menus, "P2") == 5 \
+			and menus.state().marks.lobby_start == ["P2"] and String(menus.state().hint).contains("START")
+	_press("pad0", ["right"])
+	var on_swap: bool = p2.btn == 1 and p2.team == 1 and menus.state().marks.lobby_swap == ["P2"] \
+			and menus.state().marks.lobby_start == []
+	_press("pad0", ["right"])
+	_press("pad0", ["right"])
+	var on_back: bool = p2.btn == 2 and menus.state().marks.lobby_back == ["P2"] and game.mode == game.Mode.LOBBY
+	_press("pad0", ["left"])
+	_press("pad0", ["up"])
+	var to_card: bool = p2.btn == -1 and p2.role == "light" and p2.team == 1 and menus.state().marks.lobby_swap == []
+	_ok("down past the cards: the button row; left / right along it; up back to the card",
+			on_start and on_swap and on_back and to_card, "START %s, SWAP %s, BACK %s, card %s; %s" % [on_start, on_swap,
+			on_back, to_card, str(menus.state().marks)])
+	_press("pad0", ["up"])
 	_press("pad0", ["team_prev"])
 	_ok("team pick keeps the card if free", p2.team == 0 and p2.role == "medium" and _tag_on(menus, "P2") == 1,
 			"team %d %s" % [p2.team, p2.role])
@@ -293,6 +313,32 @@ func _main() -> void:
 	game._start_match()
 	_run(3.0)
 	_ok("bots only: broadcast camera", game.split.cams.is_empty() and game.cam.current and game.m.phase == Match.Phase.PLAY)
+	# The join screen once more (#14), two people: both cursors on the row at once, A on SWAP FACTIONS swaps, B goes back
+	# to the card, and down + A on START starts the match.
+	game.enter_menu()
+	menus.press("play")
+	_press("kb1", ["join"])
+	_press("pad0", ["join"])
+	for i in 3:
+		_press("kb1", ["down"])
+		_press("pad0", ["down"])
+	var both: bool = game.joined.size() == 2 and game.joined[0].btn == 0 and game.joined[1].btn == 0 \
+			and menus.state().marks.lobby_start == ["P1", "P2"]
+	_press("pad0", ["right"])
+	var f0: Array = game.factions.duplicate()
+	_press("pad0", ["join"])
+	var swapped: bool = game.factions == [f0[1], f0[0]] and game.mode == game.Mode.LOBBY and game.joined[1].btn == 1
+	_press("pad0", ["cancel"])
+	var b_back: bool = game.joined.size() == 2 and game.joined[1].btn == -1 and game.joined[1].role == "light"
+	_ok("two cursors on the row; A on SWAP FACTIONS swaps; B back to the card", both and swapped and b_back,
+			"both on START %s, swapped %s, back %s" % [both, swapped, b_back])
+	_press("pad0", ["down"])
+	_press("kb1", ["join"])
+	m = game.m
+	_ok("down to START and A starts the match", game.mode == game.Mode.MATCH and m != null and m.skaters[2].human == 0
+			and m.skaters[5].human == 1 and game.split.cams.size() == 2,
+			"%s, Dangler 1 human %d, Dangler 2 human %d" % [game.Mode.keys()[game.mode], m.skaters[2].human if m else -9,
+			m.skaters[5].human if m else -9])
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame
