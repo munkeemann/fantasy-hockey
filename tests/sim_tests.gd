@@ -15,6 +15,7 @@ func _init() -> void:
 	_goal_and_save()
 	_checks()
 	_boards()
+	_spin_keeps_puck()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -209,3 +210,51 @@ func _boards() -> void:
 		if back:
 			break
 	ok(inside and back, "a puck fired at the boards comes back off them")
+
+
+## A dangler that spins with the puck still holds it every tick of the spin; the puck stays within ~1 m of the skater,
+## moves continuously on the blade (no jump > 0.3 m a tick beyond the skater's own glide), goes right round behind
+## it, and is still on the stick after.
+func _spin_keeps_puck() -> void:
+	var m := _empty_match()
+	var s := m.skaters[2]
+	ok(s.role == "light", "skater 2 is the dangler")
+	s.pos = Vector3(0.0, 0.0, -5.0)
+	s.facing = 0.0
+	s.vel = Vector3(0.0, 0.0, 7.0)
+	m.give_puck(s)
+	var its := _intents(m)
+	its[2].move = Vector3(0.6, 0.0, 0.8)
+	m.step(its)
+	its[2].special = true
+	var fwd0 := s.forward()
+	var ticks := 0
+	var held := true
+	var far := 0.0
+	var jump := 0.0
+	var behind := INF
+	var prev_puck := m.puck.pos
+	var prev_pos := s.pos
+	for k in 60:
+		m.step(its)
+		its[2].special = false
+		if s.state != Skater.State.SPIN:
+			break
+		ticks += 1
+		held = held and m.puck.holder == s.id and s.has_puck
+		var rel := m.puck.pos - s.pos
+		rel.y = 0.0
+		far = maxf(far, rel.length())
+		var moved := (m.puck.pos - prev_puck) - (s.pos - prev_pos)
+		moved.y = 0.0
+		jump = maxf(jump, moved.length())
+		behind = minf(behind, rel.dot(fwd0))
+		prev_puck = m.puck.pos
+		prev_pos = s.pos
+	ok(ticks >= int(Match.SPIN_TIME * 60.0) - 1, "the dangler spins with the puck (%d ticks of SPIN)" % ticks)
+	ok(held, "a spinning dangler holds the puck every tick of the spin")
+	ok(far < 1.0, "the puck stays within 1 m of the spinning dangler (max %.2f m)" % far)
+	ok(jump < 0.3, "the puck moves continuously through the spin (max %.3f m a tick)" % jump)
+	ok(behind < -0.8, "the puck goes round behind the dangler on the blade (%.2f m along its old facing)" % behind)
+	m.step(its)
+	ok(m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.01, "the dangler still has the puck on its blade after the spin")
