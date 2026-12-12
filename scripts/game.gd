@@ -67,11 +67,20 @@ var _last_ot := false
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
 
 
+## The flags the game was started with: after `--` (our tools and checks) or straight on the command line (play.bat
+## passes them that way). --sandbox is play.bat's word for --practice.
+static func flags() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		out.append("--practice" if a == "--sandbox" else a)
+	return out
+
+
 func _ready() -> void:
 	Steady.begin()
 	Settings.begin()
 	_menu_keys()
-	var args := OS.get_cmdline_user_args()
+	var args := flags()
 	rink_view = _make_view(RINK_VIEW, StandIn.RinkStandIn)
 	rink_view.name = "Rink"
 	add_child(rink_view)
