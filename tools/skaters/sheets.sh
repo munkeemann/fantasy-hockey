@@ -2,7 +2,7 @@
 # Renders the skater sheets into docs/skaters/ (headless Godot exports each moment, background Blender renders it).
 #   sh tools/skaters/sheets.sh [looks...]     (no looks: all eight, the stride strips and the goalie sheet)
 cd "$(dirname "$0")/../.."
-G="${GODOT:-C:/Users/maxja/OneDrive/Documents/Godot/Godot_v4.7.1-stable_win64_console.exe}"
+G="${GODOT:-$HOME/OneDrive/Documents/Godot/Godot_v4.7.1-stable_win64_console.exe}"
 B="${BLENDER:-E:/Blender/blender-5.2.2-windows-x64/blender.exe}"
 TMP="${TMPDIR:-/tmp}/frostbreak_shots"
 mkdir -p "$TMP" docs/skaters

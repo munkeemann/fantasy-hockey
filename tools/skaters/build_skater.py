@@ -2,10 +2,11 @@
 gloves and armbands, and every skating clip of skate_poses.py solved on its own skeleton.
 
 blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
-        [--rig meshy|kaykit] [--goalie] [--tex 1024] [--frames <dir> --clips a,b --at 0.25]
+        [--rig meshy|kaykit] [--goalie] [--tex 1024] [--recolor green>skin] [--frames <dir> --clips a,b --at 0.25]
 
-<in.glb>: the character's <name>_anims.glb (Spoken Realms assets/meshy) or KayKit's Rig_Medium_General.glb (--rig
-kaykit: the mannequin the clips were authored on). Its old clips are dropped.
+<in.glb>: the character's <name>_anims.glb (assets/characters, copied from Spoken Realms assets/meshy) or KayKit's
+Rig_Medium_General.glb (--rig kaykit: the mannequin the clips were authored on). Its old clips are dropped.
+--recolor: a rule of recolor.py for the character's texture (the Realm's barbarian and rogue lose their greens).
 
 How (an adaptation of Spoken Realms' tools/blender/retarget.py): retarget.py copies each KayKit bone's turn onto the
 Meshy bone; here the clips are poses written as where things go (skate_poses.py: the skates on the ice, the stick's
@@ -42,6 +43,7 @@ RIG = opt("--rig", "meshy")
 HEIGHT = float(opt("--height", "1.8"))
 GOALIE = "--goalie" in argv
 TEX = int(opt("--tex", "1024"))
+RECOLOR = opt("--recolor")
 FRAMES = opt("--frames")
 FPS = 30
 
@@ -728,6 +730,11 @@ print("HEEL", json.dumps(report))
 for img in bpy.data.images:
     if img.size[0] > TEX or img.size[1] > TEX:
         img.scale(min(TEX, img.size[0]), min(TEX, img.size[1]))
+if RECOLOR:
+    import recolor
+    for img in bpy.data.images:
+        if img.type == "IMAGE" and img.size[0] > 0:     # (not the compositor's Viewer Node)
+            print("RECOLOR %s %s: %.1f%% of pixels moved" % (img.name, RECOLOR, recolor.recolor_image(img, RECOLOR) * 100))
 set_action(rig, bpy.data.actions[made[0]])
 bpy.context.scene.frame_set(0)
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
