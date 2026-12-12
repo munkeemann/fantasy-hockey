@@ -18,7 +18,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   The same button passes when the crosshair is on a teammate. LT without the puck calls for a pass / readies a one-timer.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
-  arena with crowds, 8 animated skaters. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
+  arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
   Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
 
@@ -113,6 +113,7 @@ Esc pause.
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
+| sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
@@ -155,9 +156,14 @@ Godot gotchas that cost time here:
   --moment=carry|shot [--seed=N]` exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. Rink-only pictures: `python tools/rink/render_all.py`.
-- **Music and sound effects** (ElevenLabs, paid): `tools/make_music.py`, `tools/loop_music.py` and
-  `tools/make_sfx.py`, adapted from Slampipe's; several takes of every sound are kept so the person can choose, and
-  `docs/sound_board.html` plays them side by side. `scripts/audio.gd` plays them from the match's events.
+- **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
+  (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
+  takes of every sound (`tools/make_sfx.py`), one per "sound set". In the game, Settings has Music 1-4, Sound set 1-4
+  and the two volumes; `scripts/audio.gd` plays everything from the match's events. `docs/sound_board.html` (open it
+  straight from the repo) plays the four tracks and every sound's four sets side by side. Free changes:
+  `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
+  `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
+  re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
 - **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
   `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above.
 

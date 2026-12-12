@@ -56,4 +56,5 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 
 ## Not in the first build
 
-Online play, sound and music (offered after the first build), replays, set plays, playable goalies, more factions.
+Online play, replays, set plays, playable goalies, more factions. (Sound and music came in on 12 Dec: four soundtrack
+options and four takes of every sound, picked in Settings; see `docs/sound_board.html`.)
