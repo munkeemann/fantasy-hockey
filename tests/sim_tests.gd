@@ -15,6 +15,7 @@ func _init() -> void:
 	_goal_and_save()
 	_checks()
 	_boards()
+	_behind_net()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -209,3 +210,40 @@ func _boards() -> void:
 		if back:
 			break
 	ok(inside and back, "a puck fired at the boards comes back off them")
+
+
+## Issue #1: with the puck behind its net the goalie stays facing up-ice, crouched, hugging the near post, and tracks
+## the puck side to side; once the puck is back out front it stands up again.
+func _behind_net() -> void:
+	for team in [0, 1]:
+		for side in [-1.0, 1.0]:
+			var m := _empty_match()
+			var gk := m.goalie(team)
+			var goal := Rink.own_goal(team)
+			var out := Rink.attack_sign(team)
+			gk.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+			gk.facing = atan2(0.0, out)
+			m.puck.pos = goal + Vector3(side * 3.0, Rink.PUCK_H * 0.5, -out * 1.6)    # in the corner behind the net
+			m.puck.vel = Vector3.ZERO
+			var worst := 0.0
+			for k in 90:
+				m.puck.pos = goal + Vector3(side * 3.0, Rink.PUCK_H * 0.5, -out * 1.6)
+				m.puck.vel = Vector3.ZERO
+				m.step(_intents(m))
+				worst = maxf(worst, absf(angle_difference(gk.facing, atan2(0.0, out))))
+			var post := goal + Vector3(side * (Rink.NET_W * 0.5 - Goalie.POST_IN), 0.0, out * Goalie.POST_OUT)
+			var at := Vector2(gk.pos.x - post.x, gk.pos.z - post.z).length()
+			ok(worst < deg_to_rad(90.0) and at < 0.15 and gk.state == Skater.State.BUTTERFLY,
+				"team %d, puck behind the net (side %+d): faces within %.0f deg of up-ice, %.2f m from the near post, %s" % [team, int(side), rad_to_deg(worst), at, Skater.State.keys()[gk.state]])
+			# the puck slides behind the net to the middle: the goalie follows it along the line
+			for k in 60:
+				m.puck.pos = goal + Vector3(side * 0.2, Rink.PUCK_H * 0.5, -out * 1.6)
+				m.puck.vel = Vector3.ZERO
+				m.step(_intents(m))
+			ok(absf(gk.pos.x - side * 0.2) < 0.1, "team %d: the goalie tracks the puck across behind the net (x %.2f, puck %.2f)" % [team, gk.pos.x, side * 0.2])
+			# back out front: stands up and faces it
+			for k in 60:
+				m.puck.pos = goal + Vector3(side * 2.0, Rink.PUCK_H * 0.5, out * 8.0)
+				m.puck.vel = Vector3.ZERO
+				m.step(_intents(m))
+			ok(gk.state == Skater.State.GOALIE, "team %d: puck back out front, the goalie stands up (%s)" % [team, Skater.State.keys()[gk.state]])
