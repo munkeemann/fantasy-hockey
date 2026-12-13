@@ -1,0 +1,428 @@
+# Frostbreak: game design
+
+What Frostbreak is, how it plays, and where each part stands. It is written for people: the owner, the owner's friend Sean,
+who files many of the tickets, and anyone who joins. How things are built (numbers, code, how the parts talk) is in
+[DESIGN.md](DESIGN.md) and [CONTRACTS.md](CONTRACTS.md); how we work and how to run the game is in
+[CLAUDE.md](../CLAUDE.md).
+
+Written 13 Dec 2026 from master, the open pull requests and the open tickets. "Frostbreak" is a working title.
+
+**How to read it.** Every feature carries one of three labels:
+
+- **In the game**: on master. You can play it now.
+- **In review, PR N**: built and checked, waiting to be merged.
+- **Planned, ticket N**: filed, not built yet.
+
+Numbers are this repo's GitHub pull requests and issues (tickets); the open ones are linked. The owner's own words are
+quoted with their ticket. Choices Claude made that the owner hasn't confirmed are a checklist at the end.
+
+## 1. The pitch
+
+> "a 3v3 fantasy hockey game in an arcade style. look to my slampipe game for inspiration. instead of robots we're
+> using the fantasy models from the D&D game. for shooting the puck, keep the same LT for shot power and RS for aim.
+> make them skate instead of run. the arena is a hockey rink."
+>
+> The owner, 12 Dec 2026
+
+- **Arcade hockey.** Three skaters a side and a goalie, short matches, big hits, a fast puck. Real hockey's feel
+  (momentum, carving turns, hockey stops, one-timers, dekes) without its rulebook.
+- **Couch first.** Everyone at the PC plays one skater on a split screen, with the keyboard and mouse or a gamepad.
+  Bots fill the empty places. Online play joins couches together.
+- **Skill, not help.** The puck goes exactly where you aim, and a hit depends on speed and size. The game never aims
+  for you.
+- **Fantasy.** Barbarians, orcs and goblins from the owner's D&D game (Spoken Realms), in arenas from that world.
+- **Slampipe's bones.** The owner's 3v3 robot ball game gave us the controls, the shooting, the three classes, the play
+  logs and the updater.
+
+Mechanics come before polish: feel first, then art and menus.
+
+## 2. The teams
+
+**In the game.** Two factions, each with one skater per class and a goalie:
+
+| | The Realm | The Greenskins |
+|---|---|---|
+| Bruiser (heavy) | barbarian | orc warlord |
+| Sniper (medium) | fighter | orc |
+| Dangler (light) | rogue | goblin |
+| Goalie (AI) | dark knight | troll |
+
+- The characters keep the D&D game's soft, hand-painted look.
+- One team plays in blue, the other in orange (SWAP FACTIONS on the join screen swaps them). The colour is shading on
+  each skater's own uniform, plus a ring on the ice, the stick's tape and a goalie's pad stripes. The owner (ticket
+  50): "if anything, color should be shading on the uniforms, not blobs."
+- The barbarian carries a war-cleaver with a hockey blade (ticket 27); everyone else a wooden stick.
+
+## 3. The three classes
+
+The owner's rule (ticket 78): "we want to make sure there's similar balance and the difference is playstyle rather
+than strength."
+
+**In the game**, apart from what's marked otherwise:
+
+| | Bruiser (heavy) | Sniper (medium) | Dangler (light) |
+|---|---|---|---|
+| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile |
+| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s |
+| Turns | widest | in between | tightest |
+| Sprint from full stamina | about 3 s | about 4 s | about 6 s |
+| Hardest shot | 30 m/s | 38 m/s | 31 m/s |
+| Weight (hitting, staying up) | heaviest | in between | lightest |
+| Dash (A) without the puck | hip check: hits everyone close by | a short burst of speed | poke check |
+| Dash (A) with the puck | power stride: can't be poked or knocked down for 0.6 s | a short burst of speed | spin-o-rama |
+| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet |
+| Shoots from, until the person picks | right | left | right |
+
+The Sniper takes the faceoffs. A hard hit from a Sniper or a Bruiser knocks the puck loose. The planned checking
+tickets give heavier players the edge in every hit.
+
+## 4. Controls
+
+### Today (on master)
+
+| Action | Gamepad | Keyboard + mouse |
+|---|---|---|
+| Skate | Left stick | WASD |
+| Aim (turns the camera) | Right stick | Mouse |
+| Shoot / pass (hold for power) | LT | Left mouse or Q |
+| Sprint | RT | Shift |
+| Check (no puck) / deke (with the puck) | X or RB | Right mouse or E |
+| Hockey stop | B | Ctrl or C |
+| Dash (the class move) | A | Space |
+| Class ability | Y | V |
+| Quick turn (camera 180 degrees) | R3 | R or middle mouse |
+| Puck cam on / off | L3 | F |
+| Pause | Start | Esc |
+
+Checks, pokes, dashes and dekes go where the left stick points (straight ahead when it's centred); the right stick
+aims only shots and passes. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
+crosshairs."
+
+### Once the open work lands
+
+Three buttons change. Everything else stays as today.
+
+| Action | Gamepad | Keyboard + mouse | Changed by |
+|---|---|---|---|
+| Body check | **LB** | E | planned, [ticket 75] |
+| Stick check (no puck) / deke (with the puck) | **X** | Right mouse | planned, [ticket 77] |
+| Nothing | RB | | planned, [ticket 77] |
+
+**The step in between.** Sean's [PR 61], in review, splits the check button first: the hit on X / E (still the deke
+with the puck) and a poke check for every class on RB / right mouse. Tickets 75 and 77 build on it: the hit moves to
+LB, and X becomes the stick check, which frees RB.
+
+### Menus
+
+- **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
+- **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
+  shooting hand. Start / Enter starts.
+- **Settings:** music, sound set, volumes, the online port, and a Developer page (shooting mode, precision aim speed,
+  directional passing), and the Arena: the castle or the tavern.
+
+## 5. How it plays
+
+### Skating, sprint and the hockey stop
+
+**In the game.** The owner: "make them skate instead of run."
+
+- Speed builds stride by stride and gliding keeps it. Turns carve: the faster you go, the wider the turn, and a tight
+  turn at speed costs speed. Carrying the puck costs a little top speed.
+- **Sprint** (RT / Shift): harder strides that use stamina. Run out and you can't sprint until about a third is back;
+  it refills whenever you aren't sprinting.
+- **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Bruiser takes longest.
+
+### The camera and the puck
+
+**In the game.** The camera sits behind the right shoulder with a crosshair in the middle. Quick turn swings it round
+to follow a play, and the puck cam keeps the puck in view (Sean, ticket 3; the owner, ticket 15: "have Y mapped to
+"focus on puck", which will help track the puck"). A camera against the boards passes through them and the wall in
+front fades (ticket 5). The puck is drawn bigger than real, with a marker that moves to whoever carries it (ticket 2).
+
+### Shooting: the power meter and the fake
+
+**In the game.**
+
+- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. Let go to shoot at that power.
+- Hold it to the bottom and nothing leaves the stick: a fake. You keep the puck.
+- **Precision aim** (a Developer setting): while LT is held the right stick aims slower, 40% by default. The owner
+  (ticket 33): "holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments".
+
+### The crosshair rule
+
+**In the game.** The owner's rule from Slampipe: **the puck goes exactly where the crosshair is.** No aim assist, no
+random spread.
+
+- Crosshair on something (the net, a goalie, a teammate, the ice): the puck passes exactly through that point, along
+  the ice if the point is on the ice, otherwise on an arc.
+- Crosshair on open air: a lifted shot along the crosshair's line at the power you held.
+- Nothing shows where a shot will go before it goes. Bots have no crosshair; they pick a target.
+- The one exception is a setting you choose: directional passing.
+
+### Passing and one-timers
+
+**In the game.**
+
+- The same button passes: put the crosshair on a teammate, or on the ice ahead of them, and let go.
+- Hold LT without the puck to call for a pass; your stick comes up. When the puck reaches you it goes at once, where
+  the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
+
+### Directional passing
+
+A Developer setting, off by default.
+
+- **In the game** (ticket 52): with the crosshair anywhere but a goal and the left stick pushed, the puck slides the
+  way the stick points. The owner: "if the crosshairs are not aimed at the goal and there is input on LS, make the puck
+  travel in the LS direction."
+- **In the game** (PR 69): it works when the stick and LT are let go together (the game remembers the last firm push
+  for 0.2 s), and in practice's Shooting drill. The owner (ticket 67): "directional passing didn't work in practice
+  mode."
+- **In the game** (PR 71): the stick's way is taken relative to the skater, not the camera. The owner (ticket 70): "i
+  want it to go in the direction of LS exactly, relative to the character."
+
+### Body checks
+
+- **In the game.** X / RB without the puck: a lunge where the left stick points. The force is your speed into the other skater,
+  less their speed away, weighed by size. A big hit sends them sprawling; a light one bumps. A miss leaves you sluggish.
+- **In review, [PR 61]** (Sean): the hit gets its own button, X / E. The owner (ticket 54): "Make hitting a separate
+  button from a poke check".
+- **Planned, [ticket 75]:** the body check moves to LB, with five outcomes by force and size difference: nothing
+  (bounces off), stumble, knocked back (the puck jarred loose), knocked down, or exploded (a cartoon puff, back at
+  centre ice a second later). The owner: "give advantage to heavier characters, so for example a light can never
+  explode a heavy, and a heavy knocks down a light for an average impact."
+- **Planned, [ticket 76]:** a check into the boards pins the skater for a while and the puck squirts loose. A Bruiser
+  pins a Dangler longest. The owner: "body checking someone into the boards ties them up, again giving advantage to
+  heaver players."
+
+### Poke checks and the stick check
+
+- **In the game.** Only the Dangler pokes (A without the puck): a jab that takes the puck off a carrier in front.
+- **In review, [PR 61]:** every class pokes, on RB / right mouse; the Dangler reaches furthest and waits least.
+- **Planned, [ticket 77]:** the poke becomes a stick check on X, swept the way the right stick points (straight ahead
+  when centred). If the blade touches the puck, it pops loose. The owner: "when you click x, use RS input to move the
+  stick in that direction. making contact with the puck will knock it loose."
+
+Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser's power stride.
+
+### Dekes and the spin-o-rama
+
+**In the game.**
+
+- **The deke** (the check button with the puck): a quick jog to the side the left stick points, shoulders square,
+  ending 1.6 to 1.9 m over (the Dangler furthest). The puck goes out wide on the blade. The owner (ticket 42): "Look at
+  how dekes work in the nhl with respect to angle and distance. Then replicate that in this game."
+- **The spin-o-rama** (the Dangler, A with the puck): a quick spin of about 0.4 s, steered by the left stick, with the
+  puck kept on the stick (Sean, ticket 4). Press shoot during it and the shot leaves as the spin ends. The owner
+  (ticket 29): "he should be able to shoot the puck at the end if he presses the shoot button mid way."
+
+### Dash (A) and the class ability (Y)
+
+- **In the game** (PR 72): A's class move is renamed "Dash" and Y (V on the keyboard) becomes the class ability. The
+  owner (ticket 62): "rename what is currently on A to "Dash", since that's what they are for the most part. "Class
+  ability" will go to Y and be more like a fantasy ability." What Dash does per class: see the class table.
+- **In the game** (PR 73): the first ability, the barbarian's bat swing. The owner (ticket 63): "take a slow, hard swing
+  with it's stick like a baseball bat. if it makes contact with an opponent, it removes their head and they respawn at
+  center ice after one second." A wind-up everyone can see, about a second in all, 7 s between swings. Never
+  teammates or goalies, and not while carrying the puck.
+- **Planned:** the other characters' abilities. None are filed yet.
+
+### Goalies
+
+**In the game.** Goalies are always played by the computer.
+
+- A goalie slides across its crease to stay between the puck and the net, at a limited speed: move the puck to score.
+- Shots hit its body and rebound. It drops into the butterfly for low shots and reaches with a pad or the glove.
+- With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
+- It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
+  the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
+- The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
+  ratio of open net."
+- **In review, [PR 58]** (Sean): a save % report. The owner (ticket 55): "trying to maintain the goalie having around a
+  75% save chance makes sense". The bots' goalies save about 68% today; tuning comes later.
+
+### Faceoffs and match rules
+
+**In the game.**
+
+- The owner (ticket 28): "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
+  goalie catches the puck, or the goalie covers the puck after a rebound."
+- At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
+  dot on the side the puck was frozen. The puck drops and the first stick to it wins.
+- 3-minute matches; a tie goes to sudden-death overtime.
+- No offside, no icing, no penalties. The puck never leaves the rink: netting above the glass keeps it in.
+
+## 6. Modes
+
+### Match
+
+**In the game.** Everyone at the PC takes a card on the join screen, the screen splits, and bots play the rest. Each
+person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
+handed in the pregame screen."
+
+### Practice
+
+**In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink) or
+**Shooting**: shots from the spot between the end-zone dots, put back after each one, with a shot count. The owner
+(ticket 35): "make a practice mode which is just shooting from a spot between the dots and you reset after each shot.
+In the practice mode also show the arc of the shot". In both drills a gold line traces the last three shots' flights,
+only once each shot is over.
+
+- **In review, [PR 60]** (Sean): the controls list moves from the bottom to two columns down the sides. The owner
+  (ticket 57): "That space is currently over flowing and hard to read."
+
+### Online
+
+**In the game.** The owner (ticket 17): "add simple multiplayer like we did with slampipe". One PC hosts; others join
+by address, each keeping its couch and split screen. Both need the same build. A PC that goes quiet is replaced by
+bots. Setup: the README, "Playing online".
+
+### Play logs and testing
+
+- **In the game.** Each session a person plays is logged and can be summarised; bots play whole matches to check
+  every change.
+- **In the game** (ticket 68): logs as complete as Slampipe's. The owner: "make sure there's
+  logging like we have in the basketball game if it doesn't yet exist."
+- **Planned, [ticket 78]:** a class balance checker: one-class bot teams against each other, then mixes. The owner:
+  "So 3 teams of all one class vs each other, then different mixes."
+
+## 7. Arenas
+
+- **The rink. In the game.** About NHL shape: 60 x 26 m, rounded corners, boards and glass, NHL markings.
+  **In review, [PR 59]** (Sean): 12.5% bigger, 67.5 x 29.25 m, set by one number; nets, goalies and skaters keep
+  their size. The owner (ticket 56): "The rink seems a bit small compared to the skater's speed. I like the speed, but
+  maybe scale up the whole rink by around 10% or 15%".
+- **The castle courtyard. In the game,** the default. A frozen courtyard in a mountain fortress at dusk: stone stands
+  with a painted crowd, braziers, team banners, a keep behind one end and a gatehouse behind the other.
+- **The Rowdy Alehouse. In the game.** The owner (ticket 51): "a rink in the middle of a giant tavern with two
+  levels. in the background are bars, patrons, tables, etc." A timber hall with a gallery, corner bars, hearths, a
+  bard and 50 animated patrons round the same rink. Chosen in Settings or on the join screen; online, the host's.
+
+## 8. Art direction
+
+**In the game**, as rules for everything new:
+
+- **Medieval fantasy only:** wood, iron, stone, banners, torches. Nothing modern.
+- **One clear idea per object.** No random scatter of props.
+- **Actions read:** a check visibly lands; a shot looks like a shot.
+- **The D&D characters as they are,** soft and hand-painted, with team colour as shading. The owner (ticket 49):
+  "players now have these weird colored blobs on them ... please get rid of them."
+- **Hands on the stick.** The barbarian holds his low, from the owner's photo (ticket 38): "I want them to hold the
+  stick like this". Left-handed skaters are mirrored.
+- **Concept art first** for a big visual change: the castle, the tavern and the barbarian's stick were each picked
+  from three pictures.
+
+Not planned yet: playable goalies, more factions, replays, set plays.
+
+## 9. Sound and music
+
+**In the game.** Four soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
+compare in play: Settings, Music 1-4 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
+Strides, stops, shots, hits, the horn and a crowd that swells on a goal, quieter the further from your skater. They
+are made with ElevenLabs, a paid service, so new ones need a yes first.
+
+## 10. Releases and the updater
+
+**In the game**, though no release has been published yet. The owner (ticket 9): "create a simple update function so
+that the game downloads the latest version when out of date with github".
+
+- A Windows build checks GitHub quietly at start. When a newer build is out, the front menu offers UPDATE TO BUILD N:
+  it downloads, checks, swaps in and restarts, never mid-match. If anything fails, the game stays as it was.
+- Publishing a release is the owner's call (steps: [DESIGN.md](DESIGN.md), "Releases and updates").
+- Not yet: a Steam Deck build.
+
+## 11. What's coming
+
+| | What | Status |
+|---|---|---|
+| [PR 58] | Goalie save % in the testing report (Sean) | in review |
+| [PR 59] | A 12.5% bigger rink, solid faceoff dots (Sean) | in review |
+| [PR 60] | Practice controls in two columns (Sean) | in review |
+| [PR 61] | Hit and poke check on separate buttons (Sean) | in review |
+| [ticket 75] | Body check on LB, five outcomes by size and force | planned |
+| [ticket 76] | A check into the boards ties the skater up | planned |
+| [ticket 77] | Stick check on X, swept with the right stick | planned |
+| [ticket 78] | A class balance checker | planned |
+
+## 12. Decided by Claude, not yet confirmed by the owner
+
+Claude makes sensible default choices instead of stopping to ask, and says which were its own. These still wait for a
+yes or a no: tick what you're happy with and say what to change.
+
+**The game and its rules**
+
+- [ ] Goalies are AI only; nobody plays in goal.
+- [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
+  orc, goblin; troll in goal).
+- [ ] Team colours are blue and orange.
+- [ ] No offside and no icing.
+- [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
+- [ ] 3-minute matches, sudden-death overtime on a tie.
+- [ ] The rink: 60 x 26 m today; [PR 59] makes it 12.5% bigger (you said 10 to 15%), without growing the nets,
+  creases or goalies.
+- [ ] Faceoffs have no mini-game: the first stick to the dropped puck wins.
+- [ ] At an end-zone faceoff, each team has a winger on the boards side; the defenders' other winger stands in front
+  of their net, the attackers' back at the point.
+
+**Goalies**
+
+- [ ] The net (2.35 x 1.55 m) and the goalie's blocking shape a little wider than drawn, which kept scoring near 5
+  goals a match.
+- [ ] A goalie goes for a loose puck slower than 2.5 m/s, close in front of its net.
+- [ ] Save % ([PR 58]): a shot banked off the boards isn't on target; off the post and in counts, off the post and out
+  doesn't; a shot into your own net never counts.
+
+**Shooting and passing**
+
+- [ ] Directional passing: either net and either goalie count as "the goal"; a teammate under the crosshair gives way
+  to the stick; one-timers follow the same rule; the puck goes at the meter's pass speed; the setting is per PC.
+- [ ] Its let-go ([PR 69]): the last push is remembered for 0.2 s; a push counts from half way; only pushes while LT
+  is held count.
+- [ ] Precision aim at 40% speed by default.
+- [ ] A shot out of a spin-o-rama has at least half power; no fake inside a spin.
+- [ ] Shooting hand: X / H switch it, it's kept per device, and until a person picks, the Bruiser and Dangler shoot
+  right and the Sniper left.
+
+**Checks and moves**
+
+- [ ] The deke: a 40-degree cut of about 0.4 s. Nobody publishes measured NHL numbers; these are worked out from rink
+  and body sizes and coaching advice.
+- [ ] Sean's poke ([PR 61]): the Dangler 1.9 m reach and 0.9 s between pokes, the others 1.5 m and 1.3 s; bots hit
+  only when closing at 3 m/s or more.
+- [ ] The body check ([ticket 75]): "an average impact" is the typical landed hit in bot matches; an explosion is a
+  cartoon puff with no gore; equal sizes need a big hit to knock down and a huge one to explode; E on the keyboard.
+- [ ] Pinned on the boards ([ticket 76]): the checker can skate away any time.
+- [ ] The stick check ([ticket 77]): on the keyboard it sweeps the way the mouse last moved; during the sweep the right
+  stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
+- [ ] V is the keyboard's class ability key ([PR 72]).
+- [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
+  swing while carrying the puck; the victim comes back on the centre dot, or beside it if someone is there.
+
+**Arenas and screens**
+
+- [ ] The castle stays the default; the arena is chosen in Settings and on the join screen; online, the host's is
+  played ([PR 79]).
+- [ ] The tavern's raw Meshy models (17 MB) are kept in the repo so they can be rebuilt for free ([PR 79]).
+- [ ] The practice columns leave out the shooting hand, which can't change during play ([PR 60]).
+
+**Open questions the tickets leave unanswered**
+
+- [ ] [PR 59] puts the outer hash marks on the faceoff circles further apart (the NHL's spacing), while you asked for
+  "closer together"; the inner marks are now closer. Is that what you meant?
+- [ ] With the body check on LB ([ticket 75]), what should LB do while you carry the puck?
+- [ ] With a stick check for everyone on X ([ticket 77]), does the Dangler keep its poke on A without the puck, and
+  should Dash stay a different move for each class?
+
+[PR 58]: https://github.com/munkeemann/fantasy-hockey/pull/58
+[PR 59]: https://github.com/munkeemann/fantasy-hockey/pull/59
+[PR 60]: https://github.com/munkeemann/fantasy-hockey/pull/60
+[PR 61]: https://github.com/munkeemann/fantasy-hockey/pull/61
+[PR 69]: https://github.com/munkeemann/fantasy-hockey/pull/69
+[PR 71]: https://github.com/munkeemann/fantasy-hockey/pull/71
+[PR 72]: https://github.com/munkeemann/fantasy-hockey/pull/72
+[PR 73]: https://github.com/munkeemann/fantasy-hockey/pull/73
+[PR 79]: https://github.com/munkeemann/fantasy-hockey/pull/79
+[ticket 68]: https://github.com/munkeemann/fantasy-hockey/issues/68
+[ticket 75]: https://github.com/munkeemann/fantasy-hockey/issues/75
+[ticket 76]: https://github.com/munkeemann/fantasy-hockey/issues/76
+[ticket 77]: https://github.com/munkeemann/fantasy-hockey/issues/77
+[ticket 78]: https://github.com/munkeemann/fantasy-hockey/issues/78

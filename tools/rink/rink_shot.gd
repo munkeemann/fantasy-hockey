@@ -3,7 +3,9 @@ extends SceneTree
 ## with a few pucks (PuckView: one at rest, one flying fast and lifted, one sliding at the crease) and exports it as one
 ## GLB plus a JSON per camera, the format tools/rink/render_shot.py renders in background Blender.
 ##   Godot_console --headless --path . --script res://tools/rink/rink_shot.gd -- <out_dir> [--cams=broadcast,...]
-##       [--cam=name:px,py,pz:lx,ly,lz[:fov]]
+##       [--cam=name:px,py,pz:lx,ly,lz[:fov]] [--arena=castle|tavern]
+## --arena=tavern builds the tavern (TavernView, #51) instead, its patrons posed as the moment finds them, and gives a
+## camera outside the hall the "hide" list (the near roof timbers the game hides from such a camera).
 ## Writes <out_dir>/rink.glb and <out_dir>/<name>.json for each camera. tools/rink/render_all.py runs this and the
 ## renders (at below-normal priority) and writes the PNGs.
 ## The named cameras:
@@ -15,6 +17,9 @@ extends SceneTree
 ##   net        close to the +z net from the slot's side: posts, crossbar, netting, crease
 ##   puck       low and close: the puck at rest and a lifted shot in flight with its streak and shadow
 ##   corner     from the walkway in a corner: the boards, kick plates, glass and posts, a brazier, the stands
+##   game_broadcast  the game's own broadcast camera (BroadcastCam: x -30, 17 m up, 42 degrees) at centre ice
+##   hall       (the tavern) from the near end of the -z gallery, over its rail: both levels, the far gallery's crowd
+##   floor      (the tavern) on the ground floor behind the +x tables, along the side: tables, patrons, the gallery
 
 const CAMS := {
 	"broadcast": [Vector3(-25.0, 17.0, 0.0), Vector3(0.0, 0.0, 0.0), 55.0],
@@ -24,6 +29,9 @@ const CAMS := {
 	"net": [Vector3(3.4, 1.75, 21.6), Vector3(0.0, 0.55, 26.4), 50.0],
 	"puck": [Vector3(2.4, 1.2, 2.0), Vector3(-0.5, 0.3, 4.4), 40.0],
 	"corner": [Vector3(14.6, 2.6, 30.2), Vector3(4.0, 1.0, 20.0), 70.0],
+	"game_broadcast": [Vector3(-30.0, 17.0, 0.0), Vector3(0.0, 0.8, 0.0), 42.0],
+	"hall": [Vector3(-21.0, 7.5, -34.0), Vector3(14.0, 2.5, 8.0), 62.0],
+	"floor": [Vector3(15.2, 2.1, -25.0), Vector3(17.6, 2.8, 6.0), 62.0],
 }
 
 
@@ -37,8 +45,11 @@ func _init() -> void:
 	var out := "user://rink_shots"
 	var names := CAMS.keys()
 	var cams := CAMS.duplicate()
+	var arena := "castle"
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--cams="):
+		if a.begins_with("--arena="):
+			arena = a.substr(8)
+		elif a.begins_with("--cams="):
 			names = Array(a.substr(7).split(","))
 		elif a.begins_with("--cam="):
 			var p := a.substr(6).split(":")
@@ -51,7 +62,10 @@ func _init() -> void:
 	var world := Node3D.new()
 	world.name = "World"
 	root.add_child(world)
-	var rink := RinkView.new()
+	var tavern := arena == "tavern"
+	if tavern:
+		_spare_patron(world)
+	var rink: RinkView = TavernView.new() if tavern else RinkView.new()
 	world.add_child(rink)
 	rink.build()
 	# Pucks: at rest, flying (lifted, fast), sliding into the slot.
@@ -67,6 +81,9 @@ func _init() -> void:
 		p.spin = 8.0
 		pv.sync(p, 0.1)
 	await process_frame
+	if tavern:
+		await process_frame
+		_own_skins(world)
 	var env := RinkView.shot_info(world)
 	var e := rink.env_node.environment
 	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
@@ -111,8 +128,30 @@ func _init() -> void:
 		var look: Vector3 = c[1]
 		var info := {"cam_pos": [p.x, p.y, p.z], "cam_look": [look.x, look.y, look.z], "fov": c[2], "lights": lights,
 			"env": env}
+		if tavern and (absf(p.x) > TavernView.HALL_X or absf(p.z) > TavernView.HALL_Z):
+			info["hide"] = TavernView.CUTAWAY
 		var f := FileAccess.open(out.path_join(nm + ".json"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(info))
 		f.close()
 		print("CAM %s -> %s" % [nm, out.path_join(nm + ".json")])
 	quit(0 if err == OK else 1)
+
+
+## The glTF exporter draws the first skinned character of a scene in a wrong pose (tools/match_shot.gd): a throwaway
+## patron goes first, far under the floor.
+static func _spare_patron(world: Node3D) -> void:
+	var sc := load(TavernView.TAV + "patrons/human_m.glb") as PackedScene
+	if sc == null:
+		return
+	var spare := sc.instantiate() as Node3D
+	spare.name = "Spare"
+	spare.position = Vector3(0, -200, 0)
+	world.add_child(spare)
+
+
+## Every skinned mesh its own skin (copies of one model share theirs, and the exporter would bind them all to one rig).
+static func _own_skins(world: Node) -> void:
+	for n in world.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin != null:
+			mi.skin = mi.skin.duplicate()
