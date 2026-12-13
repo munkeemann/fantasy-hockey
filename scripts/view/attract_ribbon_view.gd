@@ -8,16 +8,19 @@ extends Node3D
 ## The ribbon is a strip of quads rebuilt every frame (an ArrayMesh): its middle line runs puck to blade, bent into
 ## WAVES side-to-side waves that travel toward her, a second fainter strand twisting round it; its width swells in the
 ## middle and thins at both ends. Sparkles drift along it toward the blade. It fades in over FADE_IN s.
+## Drawn mixed over the ice, not added to it: the ice is near white, so an added glow would hardly show; the main strand
+## is a deeper sky blue (GLOW), the second a pale one (PALE), so it reads on the white ice and is pale blue magic.
 
 const SEGS := 40
 const WAVES := 1.6             # waves along the ribbon
 const AMP := 0.28              # m: how far it swings to the side, at most (less on a short ribbon)
-const WIDTH := 0.09            # m: the ribbon's width at its middle
+const WIDTH := 0.13            # m: the ribbon's width at its middle
 const SPEED := 2.2             # waves a second, travelling puck to blade
-const H := 0.06                # m above the ice
+const H := 0.09                # m above the ice (over the puck)
 const SPARKS := 10
 const FADE_IN := 0.12
-const GLOW := Color(0.62, 0.86, 1.0)
+const GLOW := Color(0.36, 0.68, 1.0)
+const PALE := Color(0.78, 0.93, 1.0)
 
 var _mesh := ArrayMesh.new()
 var _ribbon: MeshInstance3D
@@ -30,7 +33,6 @@ func _init() -> void:
 	_mat = StandardMaterial3D.new()
 	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat.vertex_color_use_as_albedo = true
 	_ribbon = MeshInstance3D.new()
@@ -40,11 +42,10 @@ func _init() -> void:
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	sm.albedo_color = Color(0.85, 0.95, 1.0, 0.9)
+	sm.albedo_color = Color(0.6, 0.88, 1.0, 0.95)
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	var q := QuadMesh.new()
-	q.size = Vector2(0.06, 0.06)
+	q.size = Vector2(0.075, 0.075)
 	for k in SPARKS:
 		var mi := MeshInstance3D.new()
 		mi.mesh = q
@@ -75,7 +76,8 @@ func place(t: float, puck: Vector3, blade: Vector3) -> void:
 	for strand in 2:
 		var ph := 0.0 if strand == 0 else PI * 0.6
 		var w := WIDTH * (1.0 if strand == 0 else 0.55)
-		var alpha := (0.75 if strand == 0 else 0.4) * fade
+		var alpha := (0.85 if strand == 0 else 0.7) * fade
+		var hue := GLOW if strand == 0 else PALE
 		var prev: Array = []
 		for k in SEGS + 1:
 			var u := float(k) / float(SEGS)
@@ -84,7 +86,7 @@ func place(t: float, puck: Vector3, blade: Vector3) -> void:
 			var across := nxt.cross(Vector3.UP).normalized() if nxt.length() > 1e-5 else side
 			var twist := cos(u * TAU * 1.5 - t * 6.0 + ph)
 			var half := w * 0.5 * sin(PI * u) * (0.55 + 0.45 * absf(twist)) + 0.004
-			var c := Color(GLOW.r, GLOW.g, GLOW.b, alpha * (0.35 + 0.65 * sin(PI * u)))
+			var c := Color(hue.r, hue.g, hue.b, alpha * (0.35 + 0.65 * sin(PI * u)))
 			var lift := Vector3(0.0, half * twist * 0.6, 0.0)
 			var cur := [p - across * half + lift, p + across * half - lift, c]
 			if not prev.is_empty():

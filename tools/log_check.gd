@@ -447,6 +447,43 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
+	# Match 8 (#126): practice's Checking drill as the Sorcerer (the dummies sent off down the ice): V, the ice wall (the
+	# cast, the wall rising, standing its two seconds and shattering), then a loose puck set inside her reach: her magic
+	# draws it to her stick.
+	Settings.put("drill", 3)
+	await process_frame
+	game.start_practice("kb1", "sorcerer")
+	await process_frame
+	var m8: Match = game.m
+	var dm8: DummyDrill = game.dummies
+	var s8: Skater = m8.skaters[game.humans.keys()[0]]
+	_run(1.0)
+	s8.has_puck = false
+	m8.puck.holder = -1
+	m8.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m8.puck.vel = Vector3.ZERO
+	s8.pos = Vector3(0.0, 0.0, 0.0)
+	s8.vel = Vector3.ZERO
+	s8.state = Skater.State.SKATE
+	s8.ability_cd = 0.0
+	s8.no_pick = 0.0
+	for k8 in [DummyDrill.Kind.BOARDS, DummyDrill.Kind.CENTRE]:
+		var d8 := dm8.dummy(m8, k8)
+		d8.pos = Vector3(-6.0 if k8 == DummyDrill.Kind.BOARDS else 6.0, 0.0, 18.0)
+		d8.vel = Vector3.ZERO
+	_key(KEY_V, true)
+	game.step_tick(DT)
+	_key(KEY_V, false)
+	_run(Match.WALL_LIFE + 1.0)
+	s8.vel = Vector3.ZERO
+	m8.puck.pos = s8.blade() + s8.forward() * 2.2
+	m8.puck.pos.y = Rink.PUCK_H * 0.5
+	m8.puck.vel = Vector3.ZERO
+	_run(1.0)
+	game.pause()
+	menus.press("leave")
+	await process_frame
+	Settings.put("drill", 1)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -457,9 +494,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("seven matches in one session: starts 1-7 and their ends (left, left, over, left, left, left, left)", starts.size() == 7
-			and ends.size() == 7 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left"],
+	_ok("eight matches in one session: starts 1-8 and their ends (left, left, over, left, left, left, left, left)", starts.size() == 8
+			and ends.size() == 8 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -622,6 +659,21 @@ func _main() -> void:
 			and in7[0].get("did", "") == "smite" and sm7.size() == 1 and ss7.size() == 1 and int(ss7[0].hits) == 2
 			and tiers7 == ["back", "push"] and sh7[0].has("@p"),
 			"in %s; smites %d, strikes %s, hits %s" % [str(in7), sm7.size(), str(ss7), str(tiers7)])
+	# #126: the Sorcerer in the log: the start line has her; V's "in" line started CAST; the cast (which way, how far),
+	# the wall (where, how long), its end (shattered), and her magic drawing the loose puck (then she has it).
+	var m8l := _match_lines(lines, 8)
+	var st8: Dictionary = starts[7] if starts.size() > 7 else {}
+	var in8 := m8l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
+	var cs8 := m8l.filter(func(d): return d.kind == "cast")
+	var wl8 := m8l.filter(func(d): return d.kind == "wall")
+	var we8 := m8l.filter(func(d): return d.kind == "wall_end")
+	var at8 := m8l.filter(func(d): return d.kind == "attract")
+	_ok("the Sorcerer's ice wall and pull (#126): the start line has the Sorcerer; V started CAST; the cast, the wall, "
+			+ "its shattering and the pull are logged", str(st8.get("people", st8)).contains("sorcerer") and in8.size() == 1
+			and in8[0].get("did", "") == "cast" and cs8.size() == 1 and wl8.size() == 1
+			and absf(float(wl8[0].get("len", 0.0)) - Match.WALL_LEN) < 0.05 and we8.size() == 1
+			and we8[0].get("where", "") == "shatter" and at8.size() >= 1 and wl8[0].has("@p"),
+			"in %s; casts %d, walls %s, ends %s, pulls %d" % [str(in8), cs8.size(), str(wl8), str(we8), at8.size()])
 	var backs4 := m4l.filter(func(d): return d.kind == "respawn" and int(d.who) == la.id)
 	var bp: Array = backs4[0].pos if backs4.size() == 1 else []
 	_ok("a respawn (#131): the burst lap dummy's way back is logged on its own end-zone dot %s, on the side where it fell (the log rounds to 1 cm)"
