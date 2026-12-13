@@ -700,6 +700,8 @@ func _lobby_input(presses: Dictionary) -> void:
 				return
 			if "join" in p:
 				join(dev)
+				if "up" in p and not _person(dev).is_empty():
+					_step_card(_person(dev), -1)   # (one batch: a card, then up from it; net_check's goalie, #103)
 			elif "start" in p and joined.is_empty():
 				join(dev)
 				_start_match()
@@ -1187,8 +1189,16 @@ func _goalie_drill_tick(dt: float) -> void:
 func _person_intent(id: int, presses: Dictionary) -> Intent:
 	var dev: String = humans[id]
 	if dev.begins_with("fake"):
-		# A stand-in plays a bot's game.
-		return Intent.new() if m.skaters[id].is_goalie() else Bot.think(m, id)
+		# A stand-in plays a bot's game (in goal the AI's; a net_check stand-in goalie plays as a person standing still,
+		# #103, its camera's aim ray making it one).
+		if not m.skaters[id].is_goalie():
+			return Bot.think(m, id)
+		var gi := Intent.new()
+		var gpc: PlayerCam = split.cams.get(id)
+		if net.test_goalie and gpc != null:
+			gi.aim = gpc.aim_dir()
+			gi.aim_from = gpc.aim_from()
+		return gi
 	var it := Intent.new()
 	var c: Controls = controls.get(dev)
 	var pc: PlayerCam = split.cams.get(id)

@@ -36,7 +36,9 @@ extends Node
 ## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
 ## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
-## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved).
+## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved),
+## --net-goalie (#103: a client's stand-in takes its team's goalie card, plays it as a person standing still and starts
+## the glove save 0.2 s after the first puck drop).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
 ## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: Directional passing (#52):
@@ -147,6 +149,7 @@ var _leave_after := -1.0         # --leave-after: seconds into the first match
 var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
 var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
+var test_goalie := false         # client --net-goalie (#103): its stand-in takes the goalie card
 var _over_logged := false
 var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
 var _t := 0.0
@@ -176,6 +179,8 @@ func _ready() -> void:
 			bind_ip = a.substr(7)
 		elif a.begins_with("--net-hand="):
 			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
+		elif a == "--net-goalie":
+			test_goalie = true
 
 
 func _exit_tree() -> void:
@@ -519,7 +524,8 @@ func _test_join(list: Array) -> void:
 		var dev := "fake%d" % k
 		if _test_hand != 0.0:
 			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
-		send_press(dev, ["join"], Settings.hand(dev))
+		# --net-goalie (#103): join and up from the Bruiser to the goalie's card in one batch (the host may start at once)
+		send_press(dev, ["join", "up"] if test_goalie else ["join"], Settings.hand(dev))
 
 
 # --- host: joining ---
@@ -833,7 +839,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
-		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) == "call"):
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["call", "save_move"]):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
 	if test and m.phase == Match.Phase.OVER:
 		game.quit_soon(TEST_QUIT)
@@ -1161,6 +1167,12 @@ func _test_input(id: int, it: Intent) -> void:
 			_test_move.to = _rt + 102
 			_log("test: skater %d sprints to its own end (z %+d), host ticks %d to %d" % [id,
 					-int(Rink.attack_sign(m.skaters[id].team)), _test_move.from, _test_move.to])
+		return
+	if m.skaters[id].is_goalie():
+		if _rt >= int(_test_move.from) and not _test_move.has("saved"):
+			_test_move["saved"] = true
+			it.save = Goalie.Move.GLOVE   # (#103: a person's goalie, its save move from this PC)
+			_log("test: goalie %d starts the glove save at host tick %d" % [id, _rt])
 		return
 	if _rt >= int(_test_move.from) and _rt <= int(_test_move.to):
 		it.clear()
