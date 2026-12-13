@@ -36,7 +36,9 @@ CONTROLS          Keyboard + mouse          Gamepad
   sprint          Shift                     RT
   check / deke    right mouse or E          X or RB
   hockey stop     Ctrl or C                 B
-  class move      Space                     A
+  dash            Space                     A
+  class ability   V                         Y
+  puck cam        F                         L3
   pause           Esc                       Start
 
   The puck goes exactly where the crosshair is. Hold to fill the power meter and let go; the

@@ -24,6 +24,8 @@ net.png        128 x 128 tiling white netting (alpha), 0.4 m a tile.
 blob.png       64 x 64 soft round shadow (alpha) for the puck.
 streak.png     128 x 32 streak (alpha): opaque at the left, fading to the right and to both edges.
 puck_top.png   128 x 128 vulcanised rubber with the crest pressed in, so the spin shows.
+tavern/floor.jpg  1024 x 1024 tiling floorboards (4 m) for the tavern (#51): worn dark oak, 0.25 m boards with
+               staggered ends and nails, a few old ale stains.
 """
 import json, math, os, random, re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
@@ -325,6 +327,38 @@ def flags():
     img.save(os.path.join(OUT, "flags.jpg"), quality=86, optimize=True)
 
 
+def tavern_floor():
+    W = 1024                               # 4 m: 16 boards of 0.25 m, each made of lengths ending at staggered joints
+    rng = random.Random(SEED + 21)
+    grain = tile_noise(W, W, 192, 5, rng).filter(ImageFilter.GaussianBlur(0.8))     # long grain along the boards
+    img = Image.new("RGB", (W, W))
+    d = ImageDraw.Draw(img)
+    board = W // 16
+    for i in range(16):
+        x0 = i * board
+        y = rng.randrange(W)
+        left = W
+        while left > 0:
+            ln = min(left, rng.randrange(260, 700))
+            base = mul((112, 76, 48), rng.uniform(0.78, 1.12))
+            piece = tint(grain.crop((x0, 0, x0 + board, W)), mul(base, 0.72), mul(base, 1.22))
+            for oy in (y - W, y):
+                img.paste(piece.crop((0, 0, board, ln)), (x0, oy)) if oy + ln > 0 else None
+            for oy in (y + ln - W, y + ln):            # the joint at the end of this length, nailed both sides
+                d.line(((x0, oy), (x0 + board, oy)), fill=(42, 28, 18), width=3)
+                for nx in (x0 + 10, x0 + board - 10):
+                    for ny in (oy - 9, oy + 9):
+                        d.ellipse((nx - 3, ny - 3, nx + 3, ny + 3), fill=(34, 32, 32))
+            y = (y + ln) % W
+            left -= ln
+        d.line(((x0, 0), (x0, W)), fill=(38, 25, 16), width=4)
+    # a few old ale stains, darker and soft
+    stains = fbm(W, W, 6, 6, 3, rng).point(lambda v: 255 if v > 200 else 0).filter(ImageFilter.GaussianBlur(14))
+    img = Image.composite(Image.new("RGB", img.size, (52, 34, 22)), img, stains.point(lambda v: v * 0.45))
+    os.makedirs(os.path.join(OUT, "tavern"), exist_ok=True)
+    img.save(os.path.join(OUT, "tavern", "floor.jpg"), quality=86, optimize=True)
+
+
 # --- crowd ------------------------------------------------------------------------------------------------------------
 
 SKIN = [(236, 190, 160), (214, 160, 120), (170, 112, 80), (120, 80, 56), (110, 160, 80), (128, 176, 92),
@@ -563,7 +597,7 @@ def puck_top():
 
 JOBS = {"crest": crest, "ice": ice, "ice_detail": ice_detail, "boards": boards, "stone": stone, "flags": flags,
         "crowd": crowd, "banner": banner, "flame": flame, "sky": sky, "net": net, "blob": blob, "streak": streak,
-        "puck_top": puck_top}
+        "puck_top": puck_top, "tavern_floor": tavern_floor}
 
 
 def main():

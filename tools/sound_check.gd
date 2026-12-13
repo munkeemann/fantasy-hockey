@@ -336,11 +336,12 @@ func _check_game() -> void:
 			int(counts.get("goal_horn", 0)), goals, int(counts.get("net", 0)), int(ev.get("goal_line", 0)),
 			int(counts.get("end_horn", 0))], int(counts.get("goal_horn", 0)) == goals and goals > 0
 			and int(counts.get("net", 0)) == int(ev.get("goal_line", 0)) and int(counts.get("end_horn", 0)) == 1)
-	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks, %d/%d steals)" % [
+	var hits := int(ev.get("check", 0)) + int(ev.get("head_off", 0))   # a head-off (#63) plays the check's crack too
+	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks and heads off, %d/%d steals)" % [
 			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
-			int(counts.get("check", 0)), int(ev.get("check", 0)), int(counts.get("steal", 0)), int(ev.get("steal", 0))],
+			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
 			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == int(ev.get("pass", 0))
-			and int(counts.get("check", 0)) == int(ev.get("check", 0)) and int(counts.get("steal", 0)) == int(ev.get("steal", 0)))
+			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) == int(ev.get("steal", 0)))
 	var strides: int = counts.get("stride", 0)
 	var secs := ticks / 60.0
 	_report("strides thinned: %d heard of %d strides in %.0f s (at most one every %.2f s)" % [strides,
@@ -396,6 +397,10 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "check", "who": 0, "target": 3, "force": 14.0, "down": true}, ["check", "knockdown"]],
 		[{"kind": "steal", "who": 3, "from": 0}, ["steal"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
+		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
+		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},
+				["check", "knockdown"]],
+		[{"kind": "respawn", "who": 3, "pos": Vector3.ZERO}, ["ui_select"]],
 	]
 	var wrong := []
 	for c in cases:

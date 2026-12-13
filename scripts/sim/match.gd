@@ -6,7 +6,10 @@ extends RefCounted
 ## Shooting is Slampipe's throw (docs/DESIGN.md): a person holds shoot for power (the meter fills in FILL s, then falls
 ## for FILL s; held to the bottom it's a fake) and lets go; where the crosshair is (Aim.resolve) makes it a pass or a
 ## shot. Bots give a target and a power instead. A person with the Developer setting Directional passing on (#52) can
-## steer a release off the goal with the left stick instead (stick_pass).
+## steer a release off the goal with the left stick instead (stick_pass): the puck goes exactly the way the stick
+## points relative to the skater (#70: up is the way it faces, right its right). A push of the stick in the last
+## STICK_GRACE s of holding shoot still counts once the stick has sprung back (#67: a pad's stick is back in the middle
+## before its trigger is up, so letting go of both together read as no stick).
 ##
 ## Faceoffs (#28, the owner: "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
 ## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
@@ -28,6 +31,8 @@ const PASS_MAX := 24.0
 const SHOT_MIN := 14.0         # a shot: up to the class's "shot" speed
 const MIN_POWER := 0.12
 const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
+const STICK_FIRM := 0.5        # Directional passing (#67): a push of the left stick at least this far ...
+const STICK_GRACE := 0.2       # ... while shoot is held still steers the release this long after the stick let go
 const RECEIVE_MAX := 32.0      # m/s: a puck coming at a skater faster than this (relative) bounces off them
 const PICK_BLADE := 0.6        # m from the blade a loose puck is taken ...
 const PICK_BODY := 0.7         # ... or from the body
@@ -70,6 +75,22 @@ const HIP_RADIUS := 2.4        # the heavy's hip check (class move without the p
 const HIP_COOLDOWN := 2.0
 const POWER_TIME := 0.6        # the heavy's power stride (class move with the puck): can't be poked or floored
 const POWER_COOLDOWN := 2.0
+# The barbarian's class ability (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
+# baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
+# second."). Timed on its clip (tools/skaters/skate_poses.py swing()): a wind-up anyone can read, the swing, a
+# follow-through. The stick's far end points SWING_ARC to the stick side when the swing starts, straight ahead half way
+# through it and SWING_ARC to the other side at its end; an opponent skater (never a goalie or a teammate) whose middle
+# it sweeps past within SWING_REACH loses its head (_swings). Numbers chosen by Claude.
+const SWING_WINDUP := 0.45     # s: the wind-up, slow and big so others see it coming and can get away
+const SWING_HIT := 0.2         # s: the swing itself, the stick sweeping round level at about head height
+const SWING_TIME := 1.0        # s: the whole move (wind-up, swing, 0.35 s follow-through and back to the carry)
+const SWING_ARC := 1.62        # radians (93 degrees) either side of straight ahead (the clip: +93 to -89)
+const SWING_REACH := 1.9       # m, middle to middle: the stick's far end some 1.7 m out, plus the head it meets
+const SWING_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
+const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
+const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
+const HEAD_TIME := 1.0         # s headless, out of play, before it's back at centre ice
+const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes beside the centre dot on the red line
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -87,6 +108,8 @@ var practice := false          # no clock, no score limit (Practice)
 var rng := RandomNumberGenerator.new()
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
+var _firm_ls := {}             # Directional passing (#67), by skater id: the last firm push of the left stick while
+var _firm_age := {}            # shoot was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _its: Array = []
 
 
@@ -122,7 +145,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.name = "Goalie"
 		g.state = Skater.State.GOALIE
 		skaters.append(g)
-	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts", "covers"]:
+	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts", "covers",
+			"swings", "heads"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -174,6 +198,7 @@ func step(intents: Array, dt := DT) -> void:
 	for t in 2:
 		Goalie.step(self, goalie(t), dt)
 	_move_bodies(dt)
+	_swings(dt)
 	_contacts()
 	_puck(dt)
 
@@ -189,6 +214,8 @@ static func meter(t: float) -> float:
 
 func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
+	if person:
+		_remember_stick(s, it, dt)
 	if s.state != Skater.State.SPIN:
 		s.spin_shot = false
 	elif s.has_puck and phase == Phase.PLAY:
@@ -217,6 +244,11 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	if not free or phase != Phase.PLAY:
 		return
+	# The class ability (#62, Y / V): the character's own move, if it has one. The barbarian's swing (#63) needs the
+	# stick free: not with the puck (Claude's choice).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
+		_swing(s, it)
+		return
 	# The check button: a body check, or with the puck a deke.
 	if it.check and s.cooldown <= 0.0:
 		if s.has_puck:
@@ -233,7 +265,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			s.set_state(Skater.State.CHECK)
 			s.cooldown = CHECK_COOLDOWN
 		return
-	# The class move.
+	# The dash (A / Space; "the class move" before #62).
 	if it.special and s.special_cd <= 0.0:
 		match s.role:
 			"light":
@@ -347,7 +379,7 @@ func _hip(s: Skater) -> void:
 	s.special_cd = HIP_COOLDOWN
 	s.cooldown = maxf(s.cooldown, 0.5)
 	for o in skaters:
-		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN:
+		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.state == Skater.State.HEADLESS:
 			continue
 		var d := o.pos - s.pos
 		d.y = 0.0
@@ -355,6 +387,109 @@ func _hip(s: Skater) -> void:
 			var n := d.normalized()
 			var impact := 5.0 + maxf(s.vel.dot(n), 0.0) + maxf(-o.vel.dot(n), 0.0)
 			_hit(s, o, n, impact)
+
+
+## The barbarian's bat swing starts (#63): it faces where the left stick points (straight ahead when centred), as
+## checks and pokes do, and can still turn that way slowly through the wind-up (Skater.skate); _swings times the sweep.
+func _swing(s: Skater, it: Intent) -> void:
+	var dir := _move_dir(s, it)
+	s.facing = atan2(dir.x, dir.z)
+	s.set_state(Skater.State.SWING)
+	s.ability_cd = SWING_COOLDOWN
+	s.hit_any = false
+	s.charge_t = -1.0
+	s.burst = 0.0
+	events.append({"kind": "swing", "who": s.id})
+	stats["swings"][s.team] += 1
+
+
+## Where a swing's stick points t s into it: radians from straight ahead, + toward the stick side. Held at SWING_ARC
+## through the wind-up, round to -SWING_ARC over SWING_HIT, held there through the follow-through.
+static func swing_angle(t: float) -> float:
+	var u := clampf((t - SWING_WINDUP) / SWING_HIT, 0.0, 1.0)
+	return SWING_ARC * (1.0 - 2.0 * u)
+
+
+## The swings this tick (#63), after everyone moved: the part of the sweep each stick went through this tick (from
+## where it pointed a tick ago to where it points now), and any opponent skater whose middle it passed within
+## SWING_REACH (allowing for its body's width) loses its head. Only in play.
+func _swings(dt: float) -> void:
+	if phase != Phase.PLAY:
+		return
+	for s in skaters:
+		if s.state != Skater.State.SWING:
+			continue
+		var a0 := swing_angle(s.state_t - dt)
+		var a1 := swing_angle(s.state_t)
+		if a0 <= a1:
+			continue
+		var fwd := s.forward()
+		var side := s.right() * s.stick_side
+		for o in skaters:
+			if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.state == Skater.State.HEADLESS:
+				continue
+			var d := o.pos - s.pos
+			d.y = 0.0
+			var dist := d.length()
+			if dist > SWING_REACH or dist < 0.01:
+				continue
+			var bearing := atan2(d.dot(side), d.dot(fwd))
+			var slack := atan2(Rink.SKATER_R, dist)
+			if bearing <= a0 + slack and bearing >= a1 - slack:
+				_behead(s, o, fwd * sin(bearing) - side * cos(bearing))
+
+
+## A swing connects (#63): `o`'s head comes off. It drops the puck where it is (loose, still), is knocked along the
+## swing, and lies headless, out of play, for HEAD_TIME; then _respawn puts it back at centre ice. `sweep` is the way
+## the stick was going (the head flies off along it and out, Skater.head_dir).
+func _behead(s: Skater, o: Skater, sweep: Vector3) -> void:
+	s.hit_any = true
+	var had := o.has_puck
+	if had:
+		_knock_loose(o, Vector3.ZERO)
+	var out := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z).normalized()
+	o.head_dir = (sweep * 0.8 + out * 0.5).normalized()
+	o.vel = o.vel * 0.3 + o.head_dir * 2.5
+	o.down_dir = o.head_dir
+	o.set_state(Skater.State.HEADLESS)
+	o.charge_t = -1.0
+	o.charge = -1.0
+	o.one_timer = false
+	o.burst = 0.0
+	o.spin_shot = false
+	events.append({"kind": "head_off", "who": s.id, "target": o.id, "pos": o.pos, "dir": o.head_dir, "puck": had})
+	stats["heads"][s.team] += 1
+
+
+## Back from a head-off (#63, the owner: "they respawn at center ice after one second"): head on, on the centre dot,
+## or beside it along the red line when another skater stands there (two respawns never stack); standing still, facing
+## the net it attacks.
+func _respawn(s: Skater) -> void:
+	var spot := respawn_spot(s)
+	s.pos = spot
+	s.vel = Vector3.ZERO
+	s.facing = 0.0 if Rink.attack_sign(s.team) > 0.0 else PI
+	s.set_state(Skater.State.SKATE)
+	s.head_dir = Vector3.ZERO
+	s.no_pick = 0.0
+	events.append({"kind": "respawn", "who": s.id, "pos": spot})
+
+
+## Where `s` respawns: the centre dot if nobody is within RESPAWN_GAP of it, else the nearest such spot beside it on
+## the red line (RESPAWN_GAP apart, right then left; a skater standing on the next spot along doesn't count against
+## this one).
+func respawn_spot(s: Skater) -> Vector3:
+	for k in 13:
+		var p := Vector3(RESPAWN_GAP * floorf((k + 1) * 0.5) * (1.0 if k % 2 == 1 else -1.0), 0.0, 0.0)
+		var clear := true
+		for o in skaters:
+			if o != s and not o.is_goalie() and o.state != Skater.State.HEADLESS \
+					and Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < RESPAWN_GAP - 0.05:
+				clear = false
+				break
+		if clear:
+			return p
+	return Vector3.ZERO
 
 
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
@@ -365,9 +500,10 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 		var res := Aim.resolve(self, s, it.aim_from, it.aim)
 		var kind: String = res["kind"]
 		var point: Vector3 = res["point"]
-		if stick_pass(it, kind):
-			var way := Vector3(it.move.x, 0.0, it.move.z).normalized()
+		var way := stick_way(s, it) if it.dir_pass else Vector3.ZERO
+		if stick_pass(it, kind, way):
 			_let_go(s, way * pass_speed, false, -1, one_timer, power)
+			events[-1]["stick"] = true   # (the pass event: it went the stick's way)
 		elif kind == "ice" or kind == "skater":
 			var to: int = res["who"] if kind == "skater" else -1
 			release(s, Vector3(point.x, 0.0, point.z), pass_speed, false, to, one_timer)
@@ -391,9 +527,54 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 ## stick points, at the meter's pass speed, when their setting is on, the crosshair is not on a goal and the stick is
 ## pushed past its deadzone (Controls leaves `move` at zero inside it). "On a goal" is Aim's "net": either net's mouth
 ## or cage, or either goalie. Anything else (a teammate, an opponent, the ice, the boards, open air) gives way to the
-## stick. Bots never: they don't aim, and their intents leave it off.
-static func stick_pass(it: Intent, kind: String) -> bool:
-	return it.dir_pass and it.aim != Vector3.ZERO and kind != "net" and Vector2(it.move.x, it.move.z).length() > 0.001
+## stick. Bots never: they don't aim, and their intents leave it off. `way` is stick_way's.
+static func stick_pass(it: Intent, kind: String, way: Vector3) -> bool:
+	return it.dir_pass and it.aim != Vector3.ZERO and kind != "net" and way != Vector3.ZERO
+
+
+## Which way a release goes by the left stick now, on the ice, ZERO when the stick says nothing: exactly the way the
+## stick points relative to the skater (#70, the owner: "i want it to go in the direction of LS exactly, relative to the
+## character": up is the way it faces, right its right, and every angle in between), from the stick if it's pushed
+## firmly now, else its last firm push while shoot was held if that was at most STICK_GRACE s ago (#67, the owner let go
+## of the stick and the trigger together: the play log showed the stick held right up to the release and back in the
+## middle on the tick the puck left), else the stick if it's pushed at all. The skater's facing is the one it has as the
+## puck leaves.
+func stick_way(s: Skater, it: Intent) -> Vector3:
+	var now := left_stick(it)
+	var ls := Vector2.ZERO
+	if now.length() >= STICK_FIRM:
+		ls = now
+	elif _firm_age.get(s.id, INF) <= STICK_GRACE:
+		ls = _firm_ls[s.id]
+	elif now.length() > 0.001:
+		ls = now
+	if ls == Vector2.ZERO:
+		return Vector3.ZERO
+	return (s.right() * ls.x + s.forward() * -ls.y).normalized()
+
+
+## A person's left stick as pushed (#70): x right, y down (Godot's axes; up is -1), length 0..1, the deadzone already
+## taken out by Controls. The intent carries it turned by the person's camera (`move`, or `stick` in practice's Shooting
+## drill); the camera's heading is the crosshair ray's along the ice (the crosshair is the middle of the picture,
+## PlayerCam.aim_dir), so this undoes the turn exactly, on the host too for a client's skater. ZERO for a bot (no aim).
+static func left_stick(it: Intent) -> Vector2:
+	var cam_f := Vector3(it.aim.x, 0.0, it.aim.z)
+	if cam_f.length() < 0.001:
+		return Vector2.ZERO
+	cam_f = cam_f.normalized()
+	var cam_r := cam_f.cross(Vector3.UP)   # (PlayerCam.ground_axes: right, forward)
+	var mv := it.stick if it.stick != Vector3.ZERO else it.move
+	return Vector2(mv.dot(cam_r), -mv.dot(cam_f))
+
+
+## Every tick of a person's: while shoot is held, a firm push of the left stick is remembered (stick_way).
+func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
+	var ls := left_stick(it)
+	if it.shoot and ls.length() >= STICK_FIRM:
+		_firm_ls[s.id] = ls.normalized()
+		_firm_age[s.id] = 0.0
+	elif _firm_age.has(s.id):
+		_firm_age[s.id] += dt
 
 
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
@@ -474,6 +655,12 @@ func _timers(s: Skater) -> void:
 		Skater.State.GETUP:
 			if s.state_t >= GETUP_TIME:
 				s.set_state(Skater.State.SKATE)
+		Skater.State.SWING:
+			if s.state_t >= SWING_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.HEADLESS:
+			if s.state_t >= HEAD_TIME - 0.0001:
+				_respawn(s)
 
 
 # --- Bodies --------------------------------------------------------------------------------------------------------
@@ -521,8 +708,12 @@ func _contacts() -> void:
 	var n_all := skaters.size()
 	for i in n_all:
 		var a := skaters[i]
+		if a.state == Skater.State.HEADLESS:
+			continue      # out of play (#63): nothing bumps it
 		for j in range(i + 1, n_all):
 			var b := skaters[j]
+			if b.state == Skater.State.HEADLESS:
+				continue
 			var ra := Rink.GOALIE_R if a.is_goalie() else Rink.SKATER_R
 			var rb := Rink.GOALIE_R if b.is_goalie() else Rink.SKATER_R
 			var reach := 0.0
@@ -746,7 +937,7 @@ func _goal(team_net: int) -> void:
 	phase_t = 0.0
 	events.append({"kind": "goal", "team": scoring, "who": last_scorer})
 	for s in skaters:
-		if s.team == scoring and not s.is_goalie():
+		if s.team == scoring and not s.is_goalie() and s.state != Skater.State.HEADLESS:
 			s.set_state(Skater.State.CELEBRATE)
 		s.charge_t = -1.0
 
