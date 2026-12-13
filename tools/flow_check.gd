@@ -318,6 +318,27 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
+	# #131: a person burst (by the sim straight, as a body check or an arrow would) is back BURST_TIME later on the
+	# end-zone dot of its own zone on the side where it fell, and its camera goes behind it there, facing up the ice.
+	game.start_practice("kb1", "light")
+	_run(3.0)
+	me = game.m.skaters[game.humans.keys()[0]]
+	var pcb: PlayerCam = game.split.cams[me.id]
+	me.pos = Vector3(-4.0, 0.0, 6.0)
+	me.vel = Vector3.ZERO
+	pcb.set_look(pcb.yaw + 1.2, pcb.pitch)
+	_run(0.3)
+	game.m._explode(me, me, Vector3(1.0, 0.0, 0.0))
+	_run(Match.BURST_TIME + 0.2)
+	var dotb := Vector3(-Rink.END_DOT.x, 0.0, -Rink.attack_sign(me.team) * Rink.END_DOT.y)
+	var yaw_off := absf(angle_difference(pcb.yaw, PlayerCam.yaw_for_team(me.team)))
+	_ok("a burst (#131): the person is back on its own end-zone dot %s, the camera behind it facing up the ice" % str(dotb),
+			me.state == Skater.State.SKATE and Vector2(me.pos.x - dotb.x, me.pos.z - dotb.z).length() < 1.0
+			and yaw_off < 0.05 and Vector2(pcb.pivot.x - me.pos.x, pcb.pivot.z - me.pos.z).length() < 1.0,
+			"at %s, state %s, camera %.2f rad off up-ice, pivot %s" % [str(me.pos), Skater.State.keys()[me.state], yaw_off,
+			str(pcb.pivot)])
+	game.pause()
+	menus.press("leave")
 	# Anyone else (the Dangler here): V and Y do nothing.
 	game.start_practice("kb1", "light")
 	_run(3.0)     # (past the faceoff: abilities are for play)

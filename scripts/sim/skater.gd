@@ -20,8 +20,8 @@ enum State {
 	SAVE,       # a goalie's save move (#104: save_move, move_t; save_dir -1 its left, +1 its right, 0 middle; save_high: a hand)
 	CELEBRATE,  # after a goal, the scorer's team
 	SWING,      # the barbarian's class ability (#63): a slow, hard bat swing (Match.SWING_*), no puck
-	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns at centre ice
-	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns at centre ice
+	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns on an own end-zone dot (#131)
+	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns on an own end-zone dot (#131)
 	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
@@ -398,7 +398,7 @@ func tied_up() -> bool:
 	return state == State.DOWN or state == State.GETUP or state == State.PINNED
 
 
-## Out of play for a moment, waiting to respawn at centre ice (Match._respawn): headless after the barbarian's swing
+## Out of play for a moment, waiting to respawn on an own end-zone dot (Match._respawn, #131): headless after the barbarian's swing
 ## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out.
 func out_of_play() -> bool:
 	return state == State.HEADLESS or state == State.EXPLODED
