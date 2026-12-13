@@ -39,7 +39,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   spin-o-rama, a deke or the Bruiser's power stride can't be poked; a missed poke stumbles like a missed hit.
   Events: a poke's `steal` has `by: "poke"`, a hit's `by: "hit"`; a hit that jarred the puck loose has `loose` on
   its `check`. Stats: `pokes` (pokes that took the puck), `jarred` (hits that knocked it loose), `steals` (both, as
-  before). Bots poke a carrier whose puck is in reach in front of them, and hit when they come at him fast (3 m/s).
+  before). Bots poked a carrier whose puck was in reach in front of them (since #77 they stick check it), and hit when
+  they come at him fast (3 m/s).
   Online the poke was INTENT's fourth press counter (hit, dash, ability, poke; online version 5; gone in version 7).
 - **The body check** (#75, the owner: "change LB to body check. body checking someone can do nothing, cause them to
   stumble, knock them back, knock them to the ground, or even cause them to explode based on the difference size and
@@ -128,6 +129,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     at it as a person would push the stick (`Bot._rs_at`), where they used to poke.
   - Online: the right stick rides in INTENT every tick (two signed bytes, x and y); the poke's press counter is gone
     (check, dash, ability, body; online version 7).
+  - Picture: `tools/match_shot.gd -- <out> --moment=stick` (`docs/match/stick_close.jpg`: the Sniper's blade out at
+    the goblin's puck, the puck popping away).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey

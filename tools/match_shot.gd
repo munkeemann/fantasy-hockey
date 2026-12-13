@@ -152,7 +152,10 @@ func _run() -> void:
 				l.pos = h.pos + Vector3(-0.9, 0.0, 1.2)
 				l.vel = Vector3(3.0, 0.0, 0.0)
 				l.facing = PI * 0.5
+				for o in m.skaters:
+					o.has_puck = false
 				m.give_puck(l)
+				m.puck.pos = m.blade_spot(l)
 			h.facing = atan2(way.x, way.z)
 			h.poke_cd = 0.0
 			h.cooldown = 0.0
@@ -166,7 +169,7 @@ func _run() -> void:
 			ih.move = way
 			if moment == "stick":
 				ih.check = true
-				ih.rs = Bot._rs_at(h, m.puck.pos)
+				ih.rs = Bot._rs_at(h, m.puck.pos + (l.vel - h.vel) * Bot.STICK_LEAD)
 			else:
 				ih.body = true
 		m.step(intents, DT)
