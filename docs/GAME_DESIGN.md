@@ -70,7 +70,7 @@ than strength."
 | Weight (hitting, staying up) | heaviest | in between | lightest |
 | Dash (A) without the puck | hip check: hits everyone close by | a short burst of speed | poke check |
 | Dash (A) with the puck | power stride: can't be poked or knocked down for 0.6 s | a short burst of speed | spin-o-rama |
-| Class ability (Y) | the barbarian's bat swing (in review, [PR 73]); the orc warlord: none yet | none yet | none yet |
+| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet |
 | Shoots from, until the person picks | right | left | right |
 
 The Sniper takes the faceoffs. A hard hit from a Sniper or a Bruiser knocks the puck loose. The planned checking
@@ -88,9 +88,10 @@ tickets give heavier players the edge in every hit.
 | Sprint | RT | Shift |
 | Check (no puck) / deke (with the puck) | X or RB | Right mouse or E |
 | Hockey stop | B | Ctrl or C |
-| Class move | A | Space |
+| Dash (the class move) | A | Space |
+| Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
-| Puck cam on / off | Y or L3 | F |
+| Puck cam on / off | L3 | F |
 | Pause | Start | Esc |
 
 Checks, pokes, dashes and dekes go where the left stick points (straight ahead when it's centred); the right stick
@@ -99,15 +100,12 @@ crosshairs."
 
 ### Once the open work lands
 
-Five buttons change and A gets a new name. Everything else stays as today.
+Three buttons change. Everything else stays as today.
 
 | Action | Gamepad | Keyboard + mouse | Changed by |
 |---|---|---|---|
 | Body check | **LB** | E | planned, [ticket 75] |
 | Stick check (no puck) / deke (with the puck) | **X** | Right mouse | planned, [ticket 77] |
-| Dash (today's class move, renamed) | A | Space | in review, [PR 72] |
-| Class ability | **Y** | V | in review, [PR 72] |
-| Puck cam on / off | **L3** only | F | in review, [PR 72] |
 | Nothing | RB | | planned, [ticket 77] |
 
 **The step in between.** Sean's [PR 61], in review, splits the check button first: the hit on X / E (still the deke
@@ -120,7 +118,7 @@ LB, and X becomes the stick check, which frees RB.
 - **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
   shooting hand. Start / Enter starts.
 - **Settings:** music, sound set, volumes, the online port, and a Developer page (shooting mode, precision aim speed,
-  directional passing). An Arena choice is in review ([PR 79]).
+  directional passing), and the Arena: the castle or the tavern.
 
 ## 5. How it plays
 
@@ -176,10 +174,10 @@ A Developer setting, off by default.
 - **In the game** (ticket 52): with the crosshair anywhere but a goal and the left stick pushed, the puck slides the
   way the stick points. The owner: "if the crosshairs are not aimed at the goal and there is input on LS, make the puck
   travel in the LS direction."
-- **In review, [PR 69]:** it works when the stick and LT are let go together (the game remembers the last firm push
+- **In the game** (PR 69): it works when the stick and LT are let go together (the game remembers the last firm push
   for 0.2 s), and in practice's Shooting drill. The owner (ticket 67): "directional passing didn't work in practice
   mode."
-- **In review, [PR 71]:** the stick's way is taken relative to the skater, not the camera. The owner (ticket 70): "i
+- **In the game** (PR 71): the stick's way is taken relative to the skater, not the camera. The owner (ticket 70): "i
   want it to go in the direction of LS exactly, relative to the character."
 
 ### Body checks
@@ -219,10 +217,10 @@ Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser'
 
 ### Dash (A) and the class ability (Y)
 
-- **In review, [PR 72]:** A's class move is renamed "Dash" and Y (V on the keyboard) becomes the class ability. The
+- **In the game** (PR 72): A's class move is renamed "Dash" and Y (V on the keyboard) becomes the class ability. The
   owner (ticket 62): "rename what is currently on A to "Dash", since that's what they are for the most part. "Class
   ability" will go to Y and be more like a fantasy ability." What Dash does per class: see the class table.
-- **In review, [PR 73]:** the first ability, the barbarian's bat swing. The owner (ticket 63): "take a slow, hard swing
+- **In the game** (PR 73): the first ability, the barbarian's bat swing. The owner (ticket 63): "take a slow, hard swing
   with it's stick like a baseball bat. if it makes contact with an opponent, it removes their head and they respawn at
   center ice after one second." A wind-up everyone can see, about a second in all, 7 s between swings. Never
   teammates or goalies, and not while carrying the puck.
@@ -282,7 +280,7 @@ bots. Setup: the README, "Playing online".
 
 - **In the game.** Each session a person plays is logged and can be summarised; bots play whole matches to check
   every change.
-- **Planned, [ticket 68]** (its pull request is coming): logs as complete as Slampipe's. The owner: "make sure there's
+- **In the game** (ticket 68): logs as complete as Slampipe's. The owner: "make sure there's
   logging like we have in the basketball game if it doesn't yet exist."
 - **Planned, [ticket 78]:** a class balance checker: one-class bot teams against each other, then mixes. The owner:
   "So 3 teams of all one class vs each other, then different mixes."
@@ -295,7 +293,7 @@ bots. Setup: the README, "Playing online".
   maybe scale up the whole rink by around 10% or 15%".
 - **The castle courtyard. In the game,** the default. A frozen courtyard in a mountain fortress at dusk: stone stands
   with a painted crowd, braziers, team banners, a keep behind one end and a gatehouse behind the other.
-- **The Rowdy Alehouse. In review, [PR 79].** The owner (ticket 51): "a rink in the middle of a giant tavern with two
+- **The Rowdy Alehouse. In the game.** The owner (ticket 51): "a rink in the middle of a giant tavern with two
   levels. in the background are bars, patrons, tables, etc." A timber hall with a gallery, corner bars, hearths, a
   bard and 50 animated patrons round the same rink. Chosen in Settings or on the join screen; online, the host's.
 
@@ -340,11 +338,6 @@ that the game downloads the latest version when out of date with github".
 | [PR 59] | A 12.5% bigger rink, solid faceoff dots (Sean) | in review |
 | [PR 60] | Practice controls in two columns (Sean) | in review |
 | [PR 61] | Hit and poke check on separate buttons (Sean) | in review |
-| [PR 69], [PR 71] | Directional passing on a quick let-go, and relative to the skater | in review |
-| [PR 72] | Y is the class ability, A is Dash, puck cam on L3 | in review |
-| [PR 73] | The barbarian's bat swing takes heads off | in review |
-| [PR 79] | The tavern arena | in review |
-| [ticket 68] | Play logs as complete as Slampipe's | pull request coming |
 | [ticket 75] | Body check on LB, five outcomes by size and force | planned |
 | [ticket 76] | A check into the boards ties the skater up | planned |
 | [ticket 77] | Stick check on X, swept with the right stick | planned |
