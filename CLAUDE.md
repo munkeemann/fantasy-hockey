@@ -117,7 +117,8 @@ variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
 Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
 it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
-sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
+sprint; X or E hit (a body check; with the puck a deke); RB or right mouse poke check (every class, the Dangler's
+reaches furthest; #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
 the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
@@ -125,7 +126,7 @@ R3 or R / middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / of
 Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
 a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
-practice strip shows the ability's row only for a skater that has one. Settings, DEVELOPER
+practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
 default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
 crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
@@ -162,7 +163,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `165 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `177 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -185,6 +186,11 @@ change, 9.3 after. selfplay also prints what happens in the second after each de
 passed, shot, lost it, knocked down), and the barbarian's bat swings (#63): swings and heads off a game. With the swing
 (13 Dec): seed 3, 6 games, 9.8 goals a game (10.8 before), 2.7 swings and 1.3 heads off; seed 100, 20 games, 9.6
 goals (9.1 before), 3.2 swings and 1.7 heads off a game.
+After the poke check got its own button (#54; `--games=12`, seeds 3 / 4 / 5, master in brackets): 9.5 / 9.6 / 9.6
+goals a game (10.1 / 10.1 / 10.3), steals 176 / 172 / 194 (88 / 90 / 94; of them pokes 103 / 101 / 111), knockdowns
+143 / 143 / 140 (96 / 95 / 94): bots poke a carrier in reach and only hit when coming in fast, so hits are harder.
+With the poke button, the bigger rink and the swing all on master (13 Dec), seed 3, 6 games: 8.0 goals a game, 28%
+scored, 56 steals (38 pokes), 54 hits that jarred the puck loose, save % 69.0 (75.2 before the poke button).
 Goalie save % on on-target shots (#55, the owner: "Going forward keep track of the goalie's save percentage vs shots as
 part of the testing report. I am currently thinking that trying to maintain the goalie having around a 75% save chance
 makes sense"): target about 75%. A shot is on target when, with the goalie (and everyone else) taken away, it would
@@ -330,6 +336,10 @@ Godot gotchas that cost time here:
   clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
   the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks both arenas (the tavern keeps
   the player camera's aisle round the boards clear, 30-50 animated patrons).
+- **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
+  [--size=1920x1080,1280x720] [--only=practice_hud]` dumps each screen's layout (and lists text off the screen or on
+  other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
+  `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
 - **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
   as `build_stamp.txt`; privacy checks run on every build. Publishing is the owner's call: a release tagged

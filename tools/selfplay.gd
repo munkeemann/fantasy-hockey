@@ -171,6 +171,8 @@ func _init() -> void:
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
 		total["covers"][0] + total["covers"][1], problems])
+	if total.has("pokes"):   # #54: of the steals, pokes; hits that knocked the puck loose (a knockdown or a strip)
+		print("pokes %d, hits that jarred the puck loose %d" % [total["pokes"][0] + total["pokes"][1], total["jarred"][0] + total["jarred"][1]])
 	# Goalie save % on on-target shots (#55; the owner's target: about 75%). ot_* are indexed by the goalie's team.
 	for t in 2:
 		var sv: int = total["ot_saved"][t]

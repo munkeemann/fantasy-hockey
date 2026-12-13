@@ -43,8 +43,8 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |
 | `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
-| `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
-| `steal` | `who`, `from` | a poke check / strip takes the puck |
+| `check` | `who`, `target`, `force`, `down` (bool), `loose` (only when true) | a hit lands (`loose`: it jarred the puck off its carrier, #54) |
+| `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54) |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
 | `swing` | `who` | the barbarian's bat swing starts (#63; `Skater.State.SWING`) |
 | `head_off` | `who` (the swinger), `target`, `pos`, `dir` (the way the head flies, `Skater.head_dir`), `puck` (he had it) | a swing connects: `target` is HEADLESS for `Match.HEAD_TIME` |

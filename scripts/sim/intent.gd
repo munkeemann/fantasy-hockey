@@ -8,7 +8,8 @@ var sprint := false            # held (RT / Shift): harder strides, uses stamina
 var shoot := false             # held (LT / left mouse / Q): charge a shot or pass; let go to release. Without the puck:
                                # calls for a pass, and a pass arriving while held is one-timed.
 var stop := false              # held (B / Ctrl / C): hockey stop
-var check := false             # pressed (X / RB / right mouse / E): body check without the puck, deke with it
+var check := false             # pressed (X / E): the hit, a body check, without the puck; a deke with it (#54)
+var poke := false              # pressed (RB / right mouse): a poke check, the stick jabs at a carrier in front (#54)
 var special := false           # pressed (A / Space): Dash, the class's quick move (#62; "class move" before): light:
                                # poke check / spin-o-rama; medium: a dash; heavy: hip check / power stride (Match._actions)
 var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
@@ -33,6 +34,7 @@ func clear() -> void:
 	shoot = false
 	stop = false
 	check = false
+	poke = false
 	special = false
 	ability = false
 	aim = Vector3.ZERO

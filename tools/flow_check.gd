@@ -6,7 +6,8 @@ extends SceneTree
 ## (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from pause and
 ## back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is held,
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
-## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
+## practice (its Shoots row and H; alone: the others off the ice, no clock; its controls in two columns down the
+## edges, #57; the hit and the poke check on their own real buttons, #54), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
 ## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), the class ability
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
@@ -474,6 +475,153 @@ func _card_text(card: Dictionary) -> String:
 	return "%s %s%s" % [card.who, card.hand if card.hand != "" else "-", (" [%s]" % card.key) if card.key != "" else ""]
 
 
+## #57: practice's controls in two columns down the left and right edges, vertically centred, inside the screen, not on
+## each other, the score panel (the drill's shot count is its clock) or the crosshair with its meter and stamina; every
+## control listed once; the gamepad's buttons for a gamepad.
+func _practice_sides(hud: Hud) -> void:
+	await process_frame   # the columns' layout settles
+	var view: Rect2 = root.get_visible_rect()
+	var st: Dictionary = hud.match_state()
+	var sides: Array = st.sides
+	var l: Rect2 = sides[0]
+	var r: Rect2 = sides[1]
+	var marks: Rect2 = game.split.single_marks()
+	var pieces: Dictionary = hud.piece_rects()
+	var clear := not l.intersects(r) and not marks.intersects(l) and not marks.intersects(r) and marks.size.x > 0.0
+	for k in pieces:
+		if (pieces[k] as Rect2).intersects(l) or (pieces[k] as Rect2).intersects(r):
+			clear = false
+	var inside := view.encloses(l) and view.encloses(r) and l.size.y > 100.0 and r.size.y > 100.0
+	var edges := l.position.x < view.size.x * 0.05 and r.end.x > view.size.x * 0.95 and l.end.x < view.size.x * 0.3 \
+			and r.position.x > view.size.x * 0.7
+	var centred := absf(l.get_center().y - view.get_center().y) < 2.0 and absf(r.get_center().y - view.get_center().y) < 2.0
+	var lines: Array = st.side_lines
+	var names := []
+	for side in lines:
+		for line in side:
+			names.append(String(line).get_slice(": ", 1))
+	# Every row once; the class ability's row by the skater's own ability's name, or left out without one (#62).
+	var ability: String = game.m.skaters[game.humans.keys()[0]].ability()
+	var ab_name := UiText.ability_name(ability)
+	var every := names.size() == UiText.CONTROLS.size() - (0 if ab_name != "" else 1)
+	for row in UiText.CONTROLS:
+		var want_name: String = ab_name if row[0] == UiText.ABILITY_ROW else String(row[0])
+		if want_name != "" and names.count(want_name) != 1:
+			every = false
+	_ok("practice: controls in two columns down the edges, centred, inside the screen, clear of each other and the HUD",
+			st.strip and inside and edges and centred and clear and every,
+			"%s; left %s, right %s, screen %s, crosshair %s, HUD %s; left %s; right %s" % ["pad" if st.pad else "keyboard", l, r,
+			view.size, marks, pieces.keys(), lines[0], lines[1]])
+	# The other kind of device: its own buttons, still inside and clear.
+	var was_pad: bool = st.pad
+	hud.begin(game.m.factions, true, "kb1" if was_pad else "pad0", ability)
+	await process_frame
+	var st2: Dictionary = hud.match_state()
+	var other: Array = st2.side_lines
+	var fits := true
+	for rect in st2.sides:
+		if not view.encloses(rect) or (rect as Rect2).intersects(marks):
+			fits = false
+	var want := ["Space: Dash", "Shift: Sprint"] if was_pad else ["A: Dash", "RT: Sprint"]
+	_ok("practice: the columns follow the device (keyboard / gamepad buttons)", st2.pad != was_pad and fits
+			and want[0] in other[1] and want[1] in other[0],
+			"left %s; right %s" % [other[0], other[1]])
+	hud.begin(game.m.factions, true, "pad0" if was_pad else "kb1", ability)
+
+
+## #54, the owner: "Make hitting a separate button from a poke check". In practice, the person's real buttons: with the
+## puck the hit button (X / E) still dekes; without it the poke button (RB / right mouse) jabs the stick (POKE) and the
+## hit button throws a body check (CHECK). Then the other device's buttons, read for real by its Controls: X / E is
+## the hit only, RB / right mouse the poke only.
+func _hit_poke_buttons() -> void:
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	var hit_btn := JOY_BUTTON_X
+	var poke_btn := JOY_BUTTON_RIGHT_SHOULDER
+	# Right mouse counts only while the mouse is captured, as in a match; headless Godot can't capture it.
+	(game.controls["kb1"] as Controls).captured_for_tests = true
+	_run(1.0)
+	if not s.has_puck:
+		m.give_puck(s)
+	s.cooldown = 0.0
+	_press_real(pad, true, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	var deke := s.state == Skater.State.DEKE and s.has_puck
+	_press_real(pad, false, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	_run(1.0)
+	# The puck away out of reach, then the poke button, then (after the poke) the hit button.
+	s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = Vector3(s.pos.x, 0.0, -s.pos.z * 0.5 if absf(s.pos.z) > 8.0 else s.pos.z + 12.0 * signf(-s.pos.z + 0.01))
+	m.puck.vel = Vector3.ZERO
+	s.vel = Vector3.ZERO
+	_run(0.5)
+	_press_real(pad, true, poke_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
+	var poked := s.state == Skater.State.POKE
+	_press_real(pad, false, poke_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
+	_run(1.0)
+	_press_real(pad, true, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	var hit := s.state == Skater.State.CHECK
+	_press_real(pad, false, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	_ok("practice (%s): with the puck the hit button dekes; without it the poke button pokes and the hit button hits" % (
+			"gamepad X / RB" if pad else "keyboard E / right mouse"), deke and poked and hit,
+			"deke %s, poke %s, hit %s" % [deke, poked, hit])
+	# The other device, through its own Controls.
+	var other: Controls = game.controls["kb1" if pad else "pad0"]
+	var got := []
+	for which in ["hit", "poke"]:
+		var it := Intent.new()
+		other.presses()
+		if pad:   # the other is the keyboard
+			if which == "hit":
+				_key(KEY_E, true)
+			else:
+				_mouse(MOUSE_BUTTON_RIGHT, true)
+		else:
+			_pad_btn(JOY_BUTTON_X if which == "hit" else JOY_BUTTON_RIGHT_SHOULDER, true)
+		other.fill(it, other.presses(), Vector3.RIGHT, Vector3.FORWARD)
+		got.append("%s: check %s poke %s" % [which, it.check, it.poke])
+		_key(KEY_E, false)
+		_mouse(MOUSE_BUTTON_RIGHT, false)
+		_pad_btn(JOY_BUTTON_X, false)
+		_pad_btn(JOY_BUTTON_RIGHT_SHOULDER, false)
+		other.presses()
+	_ok("the %s's buttons: %s is the hit, %s the poke" % ["keyboard" if pad else "gamepad", "E" if pad else "X",
+			"right mouse" if pad else "RB"], got == ["hit: check true poke false", "poke: check false poke true"], ", ".join(got))
+	(game.controls["kb1"] as Controls).captured_for_tests = false
+
+
+## One of the practice person's buttons, pressed (down) or let go, for real, and a shell tick.
+func _press_real(pad: bool, down: bool, btn: JoyButton, key: Key, mb: MouseButton) -> void:
+	if pad:
+		_pad_btn(btn, down)
+	elif key != KEY_NONE:
+		_key(key, down)
+	else:
+		_mouse(mb, down)
+	game.step_tick(DT)
+
+
+func _pad_btn(b: JoyButton, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = 0
+	e.button_index = b
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _mouse(b: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = b
+	e.pressed = down
+	e.button_mask = MOUSE_BUTTON_MASK_RIGHT if down and b == MOUSE_BUTTON_RIGHT else 0
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
 ## #44 in practice (the keyboard's person picked left on the join screen): the Shoots row shows it; for a person who
 ## never picked it follows the class card in focus (its usual side); H for real switches it, the row steps it back.
 func _practice_hand_checks(menus: Menus) -> void:
@@ -613,7 +761,8 @@ func _camera_checks(m: Match) -> void:
 			held.append(String(k))
 	var it := Intent.new()
 	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
-	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
+	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.poke or it.special or it.shoot or it.sprint
+			or it.stop)
 	game.step_tick(DT)
 	var on := pc3.puck_cam
 	var toast: String = game.hud.match_state().toast
@@ -845,6 +994,8 @@ func _main() -> void:
 	_ok("practice: the controls strip says Dash, and no ability row for a skater without one (#62)",
 			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
 			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
+	await _practice_sides(hud)
+	_hit_poke_buttons()
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()

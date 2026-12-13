@@ -2,8 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## What's drawn flat over the match, once over the whole window (above the split-screen views and their crosshairs):
 ## the score with each team's faction name in its colour, the clock (OT in overtime, PRACTICE in practice), the
-## faceoff countdown, the GOAL banner with the scorer, short toasts (SAVE, POST, BIG HIT ...), and in practice a strip
-## of the controls along the bottom. Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
+## faceoff countdown, the GOAL banner with the scorer, short toasts (SAVE, POST, BIG HIT ...), and in practice the
+## controls in two columns down the left and right edges (#57). Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
 ## their own view. The menus are Menus'. The look is UiTheme's.
 
 const BANNER_DY := -236.0      # the banner's top, from the middle of the screen
@@ -23,8 +23,10 @@ var _banner_t := 0.0
 var _count: Label
 var _toast: Label
 var _toast_t := 0.0
-var _strip: PanelContainer
-var _strip_row: HBoxContainer
+const SIDE_MARGIN := 16.0      # practice's control columns: their gap from the screen's edge
+
+var _sides: Array[PanelContainer] = []   # practice's control columns: left (moving, the stick), right (moves, camera)
+var _side_grids: Array[GridContainer] = []
 var _strip_pad := false
 var _strip_ability := ""       # the practice skater's class ability (Skater.ability(); "": none, its row left out; #62)
 var _strip_words: Array[String] = []   # what the strip's prompts say (tools)
@@ -103,48 +105,76 @@ func _centre_label(font: int, dy: float, h: float, w: float, serif_font: bool) -
 	return l
 
 
-## Practice's strip of controls along the bottom.
+## Practice's controls (#57, the owner: "List buttons actions during practice mode along the left and right side of the
+## screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
+## edges, vertically centred, one action a line (its button, then its name), UiText.PRACTICE_SIDES.
 func _build_strip() -> void:
-	_strip = PanelContainer.new()
-	_strip.theme_type_variation = "HudPanel"
-	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_strip.visible = false
-	_match_ui.add_child(_strip)
-	_strip_row = UiTheme.hbox(20)
-	_strip.add_child(_strip_row)
+	for side in 2:
+		var p := PanelContainer.new()
+		p.theme_type_variation = "HudPanel"
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.set_anchors_preset(Control.PRESET_CENTER_LEFT if side == 0 else Control.PRESET_CENTER_RIGHT)
+		p.grow_horizontal = Control.GROW_DIRECTION_END if side == 0 else Control.GROW_DIRECTION_BEGIN
+		p.grow_vertical = Control.GROW_DIRECTION_BOTH
+		p.visible = false
+		_match_ui.add_child(p)
+		var g := GridContainer.new()
+		g.columns = 2
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.add_theme_constant_override("h_separation", 12)
+		g.add_theme_constant_override("v_separation", 10)
+		p.add_child(g)
+		_sides.append(p)
+		_side_grids.append(g)
 	_fill_strip(false, "")
 
 
-## The strip's prompts: every control, the class ability's row named for the skater's own ability, or left out for a
-## skater without one (#62).
+## Fills both columns for a gamepad (pad) or the keyboard and mouse: every control, the class ability's row named for
+## the skater's own ability, or left out for a skater without one (#62).
 func _fill_strip(pad: bool, ability: String) -> void:
 	_strip_pad = pad
 	_strip_ability = ability
 	_strip_words.clear()
-	for c in _strip_row.get_children():
-		_strip_row.remove_child(c)
-		c.queue_free()
-	for k in UiText.CONTROLS:
-		var what := String(k[0])
-		if what == UiText.ABILITY_ROW:
-			what = UiText.ability_name(ability)
-			if what == "":
+	for side in 2:
+		var g := _side_grids[side]
+		for c in g.get_children():
+			g.remove_child(c)
+			c.queue_free()
+		for what in UiText.PRACTICE_SIDES[side]:
+			var row := UiText.control(what)
+			if row.is_empty():
 				continue
-		_strip_words.append(what)
-		_strip_row.add_child(UiTheme.prompt(what, "" if pad else k[1], k[2] if pad else ""))
-	_strip.offset_left = 0.0
-	_strip.offset_right = 0.0
-	_strip.offset_top = -12.0
-	_strip.offset_bottom = -12.0
+			var shown := String(row[0])
+			if shown == UiText.ABILITY_ROW:
+				shown = UiText.ability_name(ability)
+				if shown == "":
+					continue
+			_strip_words.append(shown)
+			var caps := UiTheme.keycaps(row[2] if pad else row[1], pad)
+			caps.alignment = BoxContainer.ALIGNMENT_END   # the buttons line up against the names
+			g.add_child(caps)
+			var name_l := UiTheme.label(shown, "", UiTheme.TEXT)
+			name_l.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
+			name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			g.add_child(name_l)
+		# Fit the new contents: against its edge, centred up and down.
+		var p := _sides[side]
+		var sz := p.get_combined_minimum_size()
+		p.offset_top = -sz.y * 0.5
+		p.offset_bottom = sz.y * 0.5
+		p.offset_left = SIDE_MARGIN if side == 0 else -SIDE_MARGIN - sz.x
+		p.offset_right = p.offset_left + sz.x
+
+
+func _show_sides(on: bool) -> void:
+	for p in _sides:
+		p.visible = on
 
 
 ## mode: "menu", "lobby", "match", "pause", "over"
 func show_mode(mode: String) -> void:
 	_match_ui.visible = mode in ["match", "pause", "over"]
-	_strip.visible = practice and mode == "match"
+	_show_sides(practice and mode == "match")
 
 
 ## A match starts: the factions' names on the score, practice or not (device: whose controls the strip shows; ability:
@@ -160,7 +190,7 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 	_toast.visible = false
 	if device.begins_with("pad") != _strip_pad or ability != _strip_ability:
 		_fill_strip(device.begins_with("pad"), ability)
-	_strip.visible = practice
+	_show_sides(practice)
 
 
 func update_match(m: Match) -> void:
@@ -230,4 +260,37 @@ func match_state() -> Dictionary:
 	return {"visible": _match_ui.visible, "names": [_names[0].text, _names[1].text],
 			"score": [_scores[0].text, _scores[1].text], "clock": _clock.text, "banner": _banner.text if _banner.visible else "",
 			"sub": _banner_sub.text if _banner_sub.visible else "", "count": _count.text if _count.visible else "",
-			"toast": _toast.text if _toast.visible else "", "strip": _strip.visible, "strip_words": _strip_words.duplicate()}
+			"toast": _toast.text if _toast.visible else "", "strip": _sides[0].visible and _sides[1].visible,
+			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad}
+
+
+## For tools: practice's two control columns, left then right, in canvas units.
+func side_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for p in _sides:
+		out.append(p.get_global_rect())
+	return out
+
+
+## For tools: what each column lists, [[left lines], [right lines]], a line "button(s): name" ("|" between buttons).
+func side_lines() -> Array:
+	var out := []
+	for g in _side_grids:
+		var lines := []
+		var kids := g.get_children()
+		for i in range(0, kids.size() - 1, 2):
+			var caps := []
+			for cap in kids[i].get_children():
+				caps.append((cap.get_child(0) as Label).text)
+			lines.append("%s: %s" % ["|".join(caps), (kids[i + 1] as Label).text])
+		out.append(lines)
+	return out
+
+
+## For tools: the other HUD pieces on screen now (the score panel, and the banner, count and toast while up).
+func piece_rects() -> Dictionary:
+	var out := {"score": (_names[0].get_parent().get_parent() as Control).get_global_rect()}
+	for it in [["banner", _banner], ["sub", _banner_sub], ["count", _count], ["toast", _toast]]:
+		if (it[1] as Control).visible:
+			out[it[0]] = (it[1] as Control).get_global_rect()
+	return out
