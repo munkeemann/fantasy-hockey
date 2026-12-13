@@ -99,7 +99,7 @@ var _head_fly: Node3D                  # the flying copy, its origin at the head
 var _head_off := false                 # the head is off now (HEADLESS)
 var _head_p0 := Vector3.ZERO           # where the head's middle was as it came off
 var _head_b0 := Basis.IDENTITY         # and how it was turned
-var _arrow_node: Node3D               # the Ranger's arrow once loosed (#115): top level, in world space
+var _arrow_node: Node3D               # the Ranger's arrow once loosed (#115), placed back into this view's frame
 var _streak: MeshInstance3D            # its streak, shown in flight only
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
@@ -741,7 +741,7 @@ func _flat_mat(c: Color) -> StandardMaterial3D:
 
 # ---------------------------------------------------------------- the Ranger's arrow (#115)
 ## Each frame: the arrow this skater loosed, while it's out (Skater.arrow_t >= 0): its tip at arrow_pos, pointing along
-## arrow_vel; in flight a streak behind it. Built the first time this view's skater looses one.
+## arrow_vel; in flight a streak behind it. It's this view's child, placed in the view's frame (the archer's). Built the first time this view's skater looses one.
 func _arrow(s: Skater) -> void:
 	var on := s.arrow_t >= 0.0 and s.arrow_vel.length_squared() > 0.0001
 	if not on:
@@ -753,7 +753,10 @@ func _arrow(s: Skater) -> void:
 	_arrow_node.visible = true
 	var d := s.arrow_vel.normalized()
 	var up := Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT
-	_arrow_node.global_transform = Transform3D(Basis.looking_at(d, up), s.arrow_pos)
+	# (in this view's own frame, not top_level: the pictures' GLB export keeps only local transforms; sync has just set
+	# this view's position and facing)
+	var world := Transform3D(Basis.looking_at(d, up), s.arrow_pos)
+	_arrow_node.transform = Transform3D(Basis(Vector3.UP, s.facing), s.pos).affine_inverse() * world
 	_streak.visible = s.arrow_stuck < 0.0 and s.arrow_vel.length() > Match.ARROW_SPEED * 0.5
 
 
@@ -761,7 +764,6 @@ func _arrow(s: Skater) -> void:
 func _make_arrow() -> void:
 	_arrow_node = Node3D.new()
 	_arrow_node.name = "Arrow"
-	_arrow_node.top_level = true
 	add_child(_arrow_node)
 	var shaft := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()

@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|arrow]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -71,8 +71,14 @@ func _run() -> void:
 	if hand != "":
 		for i in 3:
 			hands[i] = -1.0 if hand == "left" else 1.0
-	var m := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {},
-			int(_flag("seed", "3")), hands)
+	# arrow (#115): the Ranger in team 0's middle place looses an arrow at a team 1 skater 12 m ahead, by --tier
+	# (explode: the light one, down: the medium, stumble: the heavy); --at=draw (mid-draw), flight (the arrow on its
+	# way) or hit (--after s past the hit); --faction=greenskins puts the orc huntress on team 0. Camera arrow.json.
+	var tier := _flag("tier", "explode")
+	var at_what := _flag("at", "hit")
+	var fac0 := _flag("faction", "realm")
+	var m := Match.new([["heavy", "ranger" if moment == "arrow" else "medium", "light"], ["heavy", "medium", "light"]],
+			[fac0, "greenskins" if fac0 == "realm" else "realm"], {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
 	get_root().add_child(world)
@@ -157,6 +163,47 @@ func _run() -> void:
 		var intents: Array = []
 		for s in m.skaters:
 			intents.append(Bot.think(m, s.id))
+		if moment == "arrow":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var ra: Skater = m.team_skaters(0)[1]
+				var tg: Skater = m.team_skaters(1)[{"explode": 2, "down": 1, "stumble": 0}.get(tier, 2)]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				m.puck.holder = -1
+				m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, -8.0)
+				m.puck.vel = Vector3.ZERO
+				ra.pos = Vector3(-3.0, 0.0, -4.0)
+				ra.facing = 0.0
+				ra.ability_cd = 0.0
+				tg.pos = ra.pos + Vector3(0.6, 0.0, 12.0)
+				tg.facing = PI
+				who = ra.id
+				victim = tg.id
+				var ia: Intent = intents[ra.id]
+				ia.clear()
+				ia.ability = true
+				ia.target = tg.pos + Vector3(0.0, Match.body_h(tg) * 0.55, 0.0)
+				var it_t: Intent = intents[tg.id]
+				it_t.clear()
+			elif staged:
+				var ra2: Skater = m.skaters[who]
+				(intents[who] as Intent).clear()
+				(intents[victim] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if (at_what == "hit" and e.kind == "arrow_hit") or (at_what == "flight" and e.kind == "arrow"):
+							shot_at = t
+					if at_what == "draw" and ra2.state == Skater.State.BOW and ra2.state_t >= Match.BOW_LOOSE - 0.06:
+						found = true
+						break
+				elif t - shot_at >= (after if at_what == "hit" else 0.1):
+					found = true
+					break
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -416,8 +463,13 @@ func _run() -> void:
 		var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
 		if (mid + across).length() > mid.length():
 			across = -across     # (from the middle of the rink's side, not from against the boards)
-		cams[moment if moment in ["burst", "pin", "stick"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
+		cams[moment if moment in ["burst", "pin", "stick", "arrow"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
 				mid + Vector3(0.0, 1.2, 0.0), 50.0]
+		if moment == "arrow":     # #115: the two are 12 m apart: the whole flight from further off, and each close up
+			var fw := (b - a).normalized()
+			cams["arrow"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 1.0, 0.0), 55.0]
+			cams["archer"] = [a + across * 3.2 + fw * 1.6 + Vector3(0.0, 1.6, 0.0), a + fw * 0.6 + Vector3(0.0, 1.3, 0.0), 45.0]
+			cams["target"] = [b + across * 3.5 - fw * 1.0 + Vector3(0.0, 1.5, 0.0), b + Vector3(0.0, 0.9, 0.0), 45.0]
 		if moment == "pin":
 			var inward := Rink.board_normal(b)
 			cams["pin"] = [b + inward * 6.0 + Vector3(0.0, 1.8, -2.5), b + Vector3(0.0, 0.9, 0.0), 45.0]

@@ -48,32 +48,39 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Bruiser (heavy) | barbarian | orc warlord |
 | Sniper (medium) | fighter | orc |
 | Dangler (light) | rogue | goblin |
+| Ranger (medium; ticket 115) | elf ranger | orc huntress (Claude's pick, for the owner to confirm) |
 | Goalie (AI) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
 - One team plays in blue, the other in orange (each side's faction is picked on the join screen, ticket 114). The colour is shading on
   each skater's own uniform, plus a ring on the ice, the stick's tape and a goalie's pad stripes. The owner (ticket
   50): "if anything, color should be shading on the uniforms, not blobs."
-- The barbarian carries a war-cleaver with a hockey blade (ticket 27); everyone else a wooden stick.
+- The barbarian carries a war-cleaver with a hockey blade (ticket 27); the Rangers a bow-stick, a hockey stick with a
+  bow lashed along its shaft and a string (ticket 115); everyone else a wooden stick.
+- The Ranger (ticket 115, the owner: "I want the Ranger to be an elf with a cloak"): the Realm's is the D&D game's wood
+  elf ranger, her own hooded cloak and quiver, her greens turned the Realm's blue. The Greenskins had no ranger, so
+  Claude picked the D&D game's orc woman (a lean huntress in a leather jerkin: nothing like the bare-chested orc Sniper
+  or the goblin) and the build gives her a hooded cloak and a quiver. The owner decides later.
+- Bots play the usual three classes; the Ranger plays when a person picks it.
 
-## 3. The three classes
+## 3. The classes
 
 The owner's rule (ticket 78): "we want to make sure there's similar balance and the difference is playstyle rather
 than strength."
 
 **In the game**, apart from what's marked otherwise:
 
-| | Bruiser (heavy) | Sniper (medium) | Dangler (light) |
-|---|---|---|---|
-| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile |
-| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s |
-| Turns | widest | in between | tightest |
-| Sprint from full stamina | about 3 s | about 4 s | about 6 s |
-| Hardest shot | 30 m/s | 38 m/s | 31 m/s |
-| Weight (hitting, staying up) | heaviest | in between | lightest |
-| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same |
-| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet |
-| Shoots from, until the person picks | right | left | right |
+| | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) |
+|---|---|---|---|---|
+| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot |
+| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s |
+| Turns | widest | in between | tightest | between the Sniper and the Dangler |
+| Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s |
+| Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) |
+| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter |
+| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same |
+| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) |
+| Shoots from, until the person picks | right | left | right | right |
 
 The Sniper takes the faceoffs. A hard hit from a Sniper or a Bruiser knocks the puck loose. The planned checking
 tickets give heavier players the edge in every hit.
@@ -301,6 +308,16 @@ Nobody can stick check a carrier in the middle of a deke.
   with it's stick like a baseball bat. if it makes contact with an opponent, it removes their head and they respawn at
   center ice after one second." A wind-up everyone can see, about a second in all, 7 s between swings. Never
   teammates or goalies, and not while carrying the puck.
+- **In the game** (ticket 115): the Ranger's arrow. The owner: "Their active is drawing an arrow from their quiver and
+  shooting an enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow
+  travels fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies." Y draws an arrow
+  from the quiver and raises the bow-stick (0.45 s, turning to the aim), then looses it at 45 m/s exactly toward the
+  crosshair (a bot: at a puck carrier, leading him). On an opponent: a light skater bursts and is back at centre ice
+  after a second (the same respawn as a head-off); a medium one is knocked down; a heavy one staggers (slowed, a
+  wobble, keeps the puck). It passes teammates; a goalie's pads stop it, no harm done (Claude's choice: goalies stay
+  out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
+  Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot
+  leaves at 42 m/s, faster than the Sniper's 38; anywhere else it's the Ranger's own 34 m/s or less.
 - **Planned:** the other characters' abilities. None are filed yet.
 
 ### Goalies
@@ -487,7 +504,7 @@ that the game downloads the latest version when out of date with github".
 | Weight | Classes, to start | A model in `assets/characters` today |
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian (in the game); none yet for a paladin |
-| Medium | fighter, monk, ranger | the fighter (in the game) and the ranger; none yet for a monk |
+| Medium | fighter, monk, ranger | the fighter and the ranger (both in the game, ticket 115); none yet for a monk |
 | Light | sorcerer, rogue, cleric | the rogue (in the game) and the cleric; the wizard could be the sorcerer |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
@@ -507,7 +524,7 @@ that the game downloads the latest version when out of date with github".
 | Paladin | to decide | to decide |
 | Fighter | to decide | to decide |
 | Monk | to decide | to decide |
-| Ranger | to decide | to decide |
+| Ranger | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
 | Sorcerer | to decide | to decide |
 | Rogue | to decide | to decide |
 | Cleric | to decide | to decide |
@@ -521,7 +538,7 @@ crosshair is, and what an action does must be visible.
   lighter only makes him stumble.
 - **Monk.** Active: flurry, three quick stick checks in a row. Passive: sure hands, a stick check can't knock the puck
   off his stick.
-- **Ranger.** Active: hunter's mark, an opponent glows for everyone on the team (through walls) for a few seconds.
+- **Ranger** (the owner picked his own in ticket 115, above; this was Claude's first idea). Active: hunter's mark, an opponent glows for everyone on the team (through walls) for a few seconds.
   Passive: long shot, a shot keeps its speed over any distance.
 - **Sorcerer.** Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick
   turn also slides a metre sideways.
