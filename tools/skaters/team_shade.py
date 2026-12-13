@@ -59,6 +59,10 @@ UNIFORM = {
     # the orc huntress's leather jerkin, and the cloak and hood the build cuts from the same painted leather (her
     # boots and belts are the same hue, darker: value keeps them out)
     "greenskins_ranger": {"bands": [(14, 40, 0.35, 0.40, 0.85)], "strength": 0.85, "edge": 6.0},
+    # the Sorcerers (#126): the gnome sorceress's blue hooded robe, and the goblin's purple robe (her orange trims,
+    # skin and red hair left)
+    "realm_sorcerer": {"bands": [(195, 245, 0.30, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_sorcerer": {"bands": [(250, 300, 0.20, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 

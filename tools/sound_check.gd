@@ -404,6 +404,13 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "explode", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk", "knockdown"]],
 		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "stumble", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk"]],
 		[{"kind": "arrow_end", "who": 0, "pos": near, "where": "boards"}, ["arrow_thunk"]],
+		[{"kind": "cast", "who": 0, "dir": Vector3.BACK, "dist": 2.2}, ["stop"]],   # #126: the Sorcerer
+		[{"kind": "wall", "who": 0, "pos": near, "dir": Vector3.RIGHT, "len": 3.0}, ["ice_rise"]],
+		[{"kind": "wall_end", "who": 0, "pos": near, "where": "shatter"}, ["ice_shatter"]],
+		[{"kind": "wall_fizzle", "who": 0, "pos": near}, ["ice_shatter"]],
+		[{"kind": "wall_bump", "who": 3, "wall": 0, "speed": 4.0}, ["boards"]],
+		[{"kind": "wall_puck", "who": 0, "pos": near, "speed": 5.0}, ["boards"]],
+		[{"kind": "attract", "who": 0, "pos": near}, ["magic_pull"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
 		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},

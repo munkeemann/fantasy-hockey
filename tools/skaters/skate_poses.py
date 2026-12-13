@@ -695,6 +695,53 @@ def bow(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Sorcerer's ice wall (#126)
+CAST_UP, CAST_AT, CAST_TIME = 0.22, 0.35, 0.7   # s into "cast": the staff is up, strikes the ice (Match.CAST_AT, CAST_TIME)
+
+
+def cast(t, P):
+    """The Sorcerer's class ability, on Y (#126, the owner: "I like ice wall for the active"): the stick held as a staff,
+    raised, then swept down to strike the ice in front of her, where the wall rises.
+    0-0.22 s both hands bring the stick up in front of the face, the blade high over the head, the chest leaning back a
+    little; 0.22-0.28 s held up there; 0.28-0.35 s swept down and forward, the blade striking the ice ahead of the
+    skates at CAST_AT (the sim raises the wall then: Match.CAST_AT); held to 0.45 s, the chest over it; then back to the
+    glide by CAST_TIME. The stick is keyed like the swing's: the top hand (round the body, out, up) and its aim."""
+    if t <= 0.0 or t >= CAST_TIME:
+        return glide(0, P)
+    g = glide(0, P)
+    L, W, s = P.L, P.W, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": g["foot_l"], "foot_r": g["foot_r"]}
+    up = body((0, -0.06 * L, -0.12 * L), (6, 0, 0), (0, 0, 0), (-6, 0, 0), (-4, 0, 0))
+    down = body((0, -0.02 * L, -0.24 * L), (22, 0, 0), (10, 0, 0), (8, 0, 0), (-34, 0, 0))
+    pose = keyed(t, [(0.0, gf), (CAST_UP, up), (0.28, up), (CAST_AT, down), (0.45, down), (CAST_TIME, gf)])
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    psi0, r0 = math.degrees(math.atan2(T0[0], T0[1])), math.hypot(T0[0], T0[1])
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    z_up = P.sh_z + 0.02 * s
+    z_dn = P.sh_z - 0.30 * s
+    sl = getattr(P, "stick_len", 1.5 * s)
+    el_dn = -math.degrees(math.asin(min(0.98, max(0.2, (z_dn - 0.03) / sl))))   # the blade just reaches the ice
+    st = keyed(t, [
+        (0.0, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+        (CAST_UP, {"hand": (12, 0.30, z_up), "aim": (4, 72), "carry": 0.0, "gap": 0.22}),
+        (0.28, {"hand": (12, 0.30, z_up + 0.04 * s), "aim": (4, 80), "carry": 0.0, "gap": 0.22}),
+        (CAST_AT, {"hand": (6, 0.42, z_dn), "aim": (2, el_dn), "carry": 0.0, "gap": 0.22}),
+        (0.45, {"hand": (6, 0.42, z_dn), "aim": (2, el_dn), "carry": 0.0, "gap": 0.22}),
+        (CAST_TIME, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+    ])
+    psi, r, z = st["hand"]
+    T = (r * math.sin(math.radians(psi)), r * math.cos(math.radians(psi)), z)
+    pose["stick"] = {"T": T, "B": add(T, aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["grip"] = "both"
+    pose["grip_gap"] = st["gap"]
+    return pose
+
+
 # ---------------------------------------------------------------- goalies
 def goalie_body(P, hz):
     return {"hips": (0, -0.06 * P.L, hz), "hips_rot": (24, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0), "head": (-30, 0, 0)}
@@ -904,6 +951,7 @@ CLIPS = {
     "celebrate": (celebrate, 1.2, True),
     "swing": (swing, 1.0, False),
     "bow": (bow, BOW_TIME, False),
+    "cast": (cast, CAST_TIME, False),   # the Sorcerer's ice wall (#126)
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

@@ -1923,7 +1923,8 @@ func _swing() -> void:
 	var swapped := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["greenskins", "realm"])
 	var others_ok := true     # (#115: the Rangers' arrow is the only other ability, and it is no swing)
 	for k in Skater.ABILITIES:
-		if String(k) != "realm_heavy" and (Skater.ABILITIES[k] != "arrow" or not String(k).ends_with("_ranger")):
+		if String(k) != "realm_heavy" and (Skater.ABILITIES[k] != "arrow" or not String(k).ends_with("_ranger")) \
+				and (Skater.ABILITIES[k] != "wall" or not String(k).ends_with("_sorcerer")):   # (#126: the Sorcerers' wall)
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
 			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",

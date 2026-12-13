@@ -52,6 +52,14 @@ const ARROW_MAX := 28.0        # m: further, the target has time to turn away
 const ARROW_CLEAR := 1.2       # m: a teammate this close to the line: hold
 const ARROW_CONE := 1.6        # rad either side of the way it faces it will turn to shoot (it turns in the draw)
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
+# The Sorcerer's ice wall (#126). Claude's numbers: across the way of a puck carrier coming at her, or across a passing
+# lane she stands in, between the carrier and the teammate it would pass to.
+const WALL_CHANCE := 0.06      # a tick, while one is lined up
+const WALL_RUSH_NEAR := 3.5    # m: a carrier this far (to WALL_RUSH_FAR) ...
+const WALL_RUSH_FAR := 7.5
+const WALL_CLOSING := 3.0      # m/s: ... coming at her at least this fast: the wall goes up between them
+const WALL_LANE_OFF := 1.0     # m: she is this close to the line from the carrier to a teammate of its ...
+const WALL_LANE_MIN := 3.5     # ... the carrier at least this far from her: the wall goes up across the lane
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -127,6 +135,8 @@ static func _think(m: Match, i: int) -> Intent:
 	if _swing_at(m, s, it):
 		return it
 	if _arrow_at(m, s, it):
+		return it
+	if _wall_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
@@ -587,6 +597,38 @@ static func _arrow_at(m: Match, s: Skater, it: Intent) -> bool:
 		it.ability = true
 		return true
 	return false
+
+
+## The Sorcerer's ice wall (#126): when it's ready and an opponent skater has the puck, now and then (WALL_CHANCE a
+## tick) she raises it between them when the carrier comes at her (WALL_RUSH_NEAR..WALL_RUSH_FAR away, closing at
+## WALL_CLOSING or more: a skater rushing past), or across a passing lane she stands in (within WALL_LANE_OFF of the line
+## from the carrier to one of its teammates, the carrier WALL_LANE_MIN or more away). The wall rises across the way to
+## the carrier, half way or Match.WALL_FAR at most (Intent.target; Match._cast keeps it WALL_NEAR..WALL_FAR).
+static func _wall_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "wall" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	if pk.holder < 0:
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team == s.team or c.is_goalie():
+		return false
+	var to := Vector3(c.pos.x - s.pos.x, 0.0, c.pos.z - s.pos.z)
+	var d := to.length()
+	if d < 0.1:
+		return false
+	var closing := -Vector3(c.vel.x, 0.0, c.vel.z).dot(to / d)
+	var lined := d >= WALL_RUSH_NEAR and d <= WALL_RUSH_FAR and closing >= WALL_CLOSING
+	if not lined and d >= WALL_LANE_MIN:
+		for f in m.team_skaters(c.team):
+			if f != c and not f.out_of_play() and _off_line(c.pos, f.pos, s.pos) < WALL_LANE_OFF:
+				lined = true
+				break
+	if not lined or m.rng.randf() >= WALL_CHANCE:
+		return false
+	it.target = s.pos + to / d * clampf(d * 0.5, Match.WALL_NEAR, Match.WALL_FAR)
+	it.ability = true
+	return true
 
 
 ## How far `p` is from the stretch a -> b on the ice (INF past either end).

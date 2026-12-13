@@ -7,7 +7,8 @@ extends Control
 ## Under it, two plain bars: the shot's power while shoot is held (Skater.charge: it fills in 0.75 s, then empties
 ## again in another colour; let go any time), or the pass's while A is held with the puck (Skater.pass_charge: it fills
 ## and stays full; #86), and below that the sprint's stamina while it isn't full (its length is
-## the class's tank, Skater.ROLES[role].stamina).
+## the class's tank, Skater.ROLES[role].stamina), and under that the class ability's cooldown while it is coming back
+## (#126: a short frost bar that empties as Y comes back; Match.ability_cooldown).
 
 const WHITE := Color(0.95, 0.98, 1.0)
 const SHADOW := Color(0, 0, 0, 0.7)
@@ -21,6 +22,10 @@ const STAMINA_H := 4.0
 const STAMINA_Y := 50.0
 const STAMINA_FILL := Color(0.95, 0.97, 1.0, 0.75)
 const STAMINA_BACK := Color(0, 0, 0, 0.45)
+const ABILITY_W := 40.0        # the ability's cooldown bar (#126)
+const ABILITY_H := 3.0
+const ABILITY_Y := 58.0
+const ABILITY_FILL := Color(0.62, 0.86, 1.0, 0.8)
 
 var cam: Camera3D
 var skater_id := -1
@@ -31,6 +36,7 @@ var power := -1.0              # 0..1 while shoot is held, else -1
 var falling := false           # the meter is past full, on its way back down
 var stamina := 1.0
 var tank := 1.0
+var ability_left := 0.0        # the class ability's cooldown still to go, 0..1 (#126; 0: ready, no bar)
 var tags: NameTags
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
@@ -115,6 +121,14 @@ func set_power(p: float, p_falling: bool = false) -> void:
 		queue_redraw()
 
 
+## Every rendered frame: how much of the class ability's cooldown is left (0..1; #126).
+func set_ability(left: float) -> void:
+	left = clampf(left, 0.0, 1.0)
+	if absf(left - ability_left) > 0.002:
+		ability_left = left
+		queue_redraw()
+
+
 ## Every rendered frame: stamina (0..1) and the class's tank.
 func set_stamina(p_stamina: float, p_tank: float) -> void:
 	p_stamina = clampf(p_stamina, 0.0, 1.0)
@@ -166,10 +180,15 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 		var r := _stamina_rect()
 		out.append({"rect": r.grow(1.5 * k), "color": STAMINA_BACK})
 		out.append({"rect": Rect2(r.position, Vector2(r.size.x * stamina, r.size.y)), "color": STAMINA_FILL})
+	if ability_left > 0.0:
+		var aw := ABILITY_W * k
+		var ar := Rect2(c + Vector2(-aw * 0.5, ABILITY_Y * k), Vector2(aw, ABILITY_H * k))
+		out.append({"rect": ar.grow(1.5 * k), "color": STAMINA_BACK})
+		out.append({"rect": Rect2(ar.position, Vector2(ar.size.x * ability_left, ar.size.y)), "color": ABILITY_FILL})
 	return out
 
 
 ## For tools: what is drawn now.
 func debug_state() -> Dictionary:
-	return {"power": power, "falling": falling, "stamina": stamina, "tag": _tag.text, "tag_visible": _tag.visible,
+	return {"power": power, "falling": falling, "stamina": stamina, "ability_left": ability_left, "tag": _tag.text, "tag_visible": _tag.visible,
 			"marks": marks}

@@ -66,7 +66,10 @@ extends Node
 ## lt_was, a_was), so the snapshots differ.
 ## 12: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
 ## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events.
-const PROTO := 12
+## 13: the Sorcerer (#126): a class "sorcerer", Skater.State.CAST and the ice wall's and the pull's skater fields
+## (cast_*, wall_*, pull_t) in the snapshots; "cast", "wall", "wall_fizzle", "wall_end", "wall_bump", "wall_puck",
+## "attract" events.
+const PROTO := 13
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

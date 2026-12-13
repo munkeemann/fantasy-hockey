@@ -25,6 +25,7 @@ enum State {
 	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
+	CAST,       # the Sorcerer's class ability (#126): the staff raised and swept down, an ice wall rising ahead (Match.CAST_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -42,6 +43,11 @@ const ROLES := {
 	# passive, faster than anyone's full-power shot). Claude's numbers.
 	"ranger": {"name": "Ranger", "top": 10.4, "sprint": 13.0, "push": 12.5, "turn": 3.1, "weight": 0.9, "shot": 34.0,
 		"full_shot": 42.0, "stamina": 1.4, "size": 1},
+	# The Sorcerer (#126): a light (size 0, the Dangler's weight), a touch slower and softer-shooting than the Dangler;
+	# attract: her passive's reach, m from the blade (Match._attract: a loose puck that close slides to her stick).
+	# Claude's numbers.
+	"sorcerer": {"name": "Sorcerer", "top": 10.7, "sprint": 13.6, "push": 13.5, "turn": 3.4, "weight": 0.7, "shot": 30.0,
+		"stamina": 1.6, "size": 0, "attract": 2.75},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -52,6 +58,8 @@ const ABILITIES := {
 	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off
 	"realm_ranger": "arrow",  # the Ranger (#115): an arrow off the bow-stick (both factions' Rangers: it's the class's)
 	"greenskins_ranger": "arrow",
+	"realm_sorcerer": "wall",  # the Sorcerer (#126): an ice wall rises in front of her (both factions': the class's)
+	"greenskins_sorcerer": "wall",
 }
 
 var id := 0                    # VIEW: index in Match.skaters
@@ -110,6 +118,15 @@ var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it
 var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
 var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
 var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
+# The Sorcerer's ice wall (#126; Match._walls): one at a time (the cooldown is longer than a wall lasts), so it lives on
+# the caster and goes online and into replays with her other fields, as the Ranger's arrow does.
+var cast_dir := Vector3.ZERO   # CAST: the way the wall will rise from her (unit, on the ice) ...
+var cast_dist := 0.0           # ... and how far ahead (Match.WALL_NEAR..WALL_FAR)
+var wall_t := -1.0             # VIEW: s since the wall rose; -1: no wall
+var wall_pos := Vector3.ZERO   # VIEW: the middle of its foot, on the ice
+var wall_dir := Vector3.ZERO   # VIEW: unit, along its length
+var wall_len := 0.0            # VIEW: m end to end (Match.WALL_LEN, shorter when clipped)
+var pull_t := -1.0             # VIEW: s her passive has been drawing the loose puck to her blade (#126); -1: not pulling
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -135,7 +152,7 @@ const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
 const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
-const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0}
+const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0, "sorcerer": 19.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -251,6 +268,14 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		var to := Vector3(bow_at.x - pos.x, 0.0, bow_at.z - pos.z)
 		if to.length() > 0.3:
 			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
+		return
+	if state == State.CAST:
+		# The Sorcerer's ice wall (#126): the ice carries her on, slowing; she turns to face where the wall will rise.
+		v = maxf(v - Match.CAST_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		if cast_dir != Vector3.ZERO:
+			facing = wrapf(rotate_toward(facing, atan2(cast_dir.x, cast_dir.z), Match.CAST_TURN * dt), -PI, PI)
 		return
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK:
 		# Match set the move's velocity when it began; the ice carries it.
