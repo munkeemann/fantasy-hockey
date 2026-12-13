@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|roots|thorns]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -67,7 +67,7 @@ func _run() -> void:
 	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else "6"))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
-			"roam": "0.0", "goalie": "0.2"}.get(moment, "0.12")))
+			"roam": "0.0", "goalie": "0.2", "roots": "0.35", "thorns": "0.1"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -83,7 +83,12 @@ func _run() -> void:
 	# his right, the medium 2.8 m to his left, the heavy 3.4 m ahead); --after s past the strike (0.12: the pillar up,
 	# the crack spreading); --faction=greenskins puts the orc berserker on team 0. The player camera is behind him;
 	# smite.json from the side, smite_top.json from above.
-	var m := Match.new([["paladin" if moment == "smite" else "heavy", "ranger" if moment == "arrow" else "medium", "light"],
+	# roots (#141): the Druid in team 0's middle place roots a team 1 skater 12 m ahead, by --tier (light, medium,
+	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
+	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
+	# close up from the side.
+	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
+	var m := Match.new([["paladin" if moment == "smite" else "heavy", mid_role, "light"],
 			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
@@ -258,6 +263,61 @@ func _run() -> void:
 					break
 				cam.set_look(pa2.facing, PlayerCam.PITCH_START)
 				cam.follow(pa2.pos, Vector3.ZERO, DT)
+		if moment in ["roots", "thorns"]:
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var dr: Skater = m.team_skaters(0)[1]
+				var tg2: Skater = m.team_skaters(1)[{"light": 2, "medium": 1, "heavy": 0}.get(_flag("tier", "medium"), 1)
+						if moment == "roots" else 0]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				m.puck.holder = -1
+				m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, -8.0)
+				m.puck.vel = Vector3.ZERO
+				dr.pos = Vector3(-3.0, 0.0, -4.0)
+				dr.facing = 0.0
+				dr.ability_cd = 0.0
+				who = dr.id
+				victim = tg2.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				if moment == "roots":
+					tg2.pos = dr.pos + Vector3(0.6, 0.0, 12.0)
+					tg2.facing = PI
+					tg2.vel = Vector3(0.0, 0.0, -4.0)
+					var ir: Intent = intents[dr.id]
+					ir.ability = true
+					ir.target = tg2.pos
+				else:
+					m.give_puck(dr)
+					var pk := m.blade_spot(dr)
+					var rt := dr.right() * dr.stick_side
+					tg2.pos = Vector3(pk.x, 0.0, pk.z) + rt * 1.2
+					tg2.facing = atan2(-rt.x, -rt.z)
+					tg2.poke_cd = 0.0
+					var ic: Intent = intents[tg2.id]
+					ic.check = true
+					ic.rs = Bot._rs_at(tg2, pk)
+				cam.reset_behind(dr)
+			elif staged:
+				var dr2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == moment:
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(dr2.facing, PlayerCam.PITCH_START)
+				cam.follow(dr2.pos, Vector3.ZERO, DT)
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -359,8 +419,8 @@ func _run() -> void:
 				found = true
 				break
 			continue
-		if moment == "smite":
-			continue     # (#123: staged above; the camera stays behind the Paladin)
+		if moment in ["smite", "roots", "thorns"]:
+			continue     # (#123, #141: staged above; the camera stays behind the Paladin)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
 			if shot_at < 0.0 and t >= min_t:
@@ -535,13 +595,17 @@ func _run() -> void:
 		var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
 		if (mid + across).length() > mid.length():
 			across = -across     # (from the middle of the rink's side, not from against the boards)
-		cams[moment if moment in ["burst", "pin", "stick", "arrow"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
+		cams[moment if moment in ["burst", "pin", "stick", "arrow", "roots", "thorns"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
 				mid + Vector3(0.0, 1.2, 0.0), 50.0]
 		if moment == "arrow":     # #115: the two are 12 m apart: the whole flight from further off, and each close up
 			var fw := (b - a).normalized()
 			cams["arrow"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 1.0, 0.0), 55.0]
 			cams["archer"] = [a + across * 3.2 + fw * 1.6 + Vector3(0.0, 1.6, 0.0), a + fw * 0.6 + Vector3(0.0, 1.3, 0.0), 45.0]
 			cams["target"] = [b + across * 3.5 - fw * 1.0 + Vector3(0.0, 1.5, 0.0), b + Vector3(0.0, 0.9, 0.0), 45.0]
+		if moment == "roots":    # #141: 12 m apart: the tripped skater close up, and the two from further off
+			var fw2 := (b - a).normalized()
+			cams["roots"] = [b + across * 3.2 - fw2 * 1.2 + Vector3(0.0, 1.4, 0.0), b + Vector3(0.0, 0.4, 0.0), 45.0]
+			cams["roots_wide"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 0.8, 0.0), 55.0]
 		if moment == "smite":    # #123: side on, the crack's whole reach in the picture, and from above
 			var pa3: Skater = m.skaters[who]
 			cams["smite"] = [a + Vector3(-8.5, 3.2, -2.5), pa3.smite_c + Vector3(0.0, 0.8, 0.5), 55.0]

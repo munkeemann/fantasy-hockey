@@ -64,8 +64,8 @@ const SMITE_NEAR_PUCK := 2.5   # m: a loose puck this close to him is one to fre
 # The Druid's roots (#141). Claude's numbers: the owner's brief, "on the puck carrier rushing their net, or on a skater
 # about to take a pass". The roots lock at once, so no lead: the target's middle.
 const ROOTS_RUSH := 3.0        # m/s toward its net: a carrier coming at least this fast in its own half is rushing
-const ROOTS_CHANCE_RUSH := 0.03    # a tick, while a rushing carrier is in reach
-const ROOTS_CHANCE_PASS := 0.25    # a tick, while a pass is on its way to an opponent in reach
+const ROOTS_CHANCE_RUSH := 0.012   # a tick, while a rushing carrier is in reach
+const ROOTS_CHANCE_PASS := 0.12    # a tick, while a pass is on its way to an opponent in reach
 const ROOTS_PASS_LOOK := 1.0   # s: a loose puck whose path runs within ROOTS_PASS_OFF of an opponent this soon is its pass
 const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job

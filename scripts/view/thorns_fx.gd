@@ -81,7 +81,7 @@ func update(s: Skater, owner_xf: Transform3D) -> void:
 		var d: Vector3 = sp[1]
 		var l: float = float(sp[2]) * pop * (0.4 + 0.6 * k)
 		var side := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized()
-		var b := Basis(side, d, side.cross(d)).orthonormalized().scaled(Vector3(1.0, maxf(l, 0.01), 1.0))
+		var b := Basis(side, d, side.cross(d)).orthonormalized().scaled_local(Vector3(1.0, maxf(l, 0.01), 1.0))
 		(sp[0] as MeshInstance3D).transform = inv * Transform3D(b, at + d * l * 0.5)
 	for c in _curls:
 		var r := (0.6 + 0.6 * pop) * (0.5 + 0.5 * k)
