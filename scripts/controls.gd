@@ -22,7 +22,9 @@ extends RefCounted
 ##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
 ##                                                         own (the barbarian's bat swing, #63; the others none yet)
 ##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
-##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck (#62: no longer Y)
+##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck (#62: no longer Y). L3
+##                                                         only with Settings' "Puck cam on L3" on (#109, off by
+##                                                         default: l3_cam); F works either way
 ##   pause     Esc                     Start (or Back; in practice Start only)
 ##   puck      G                       Back (Select)       practice only (#85): the puck onto your stick wherever you are
 ## In goal (#103, the owner: "add a goalie mode where the user can play as the goalie"; `goalie`, set by Game for a
@@ -76,6 +78,7 @@ var device := "kb1"
 var pad := -1
 var invert_y := false
 var sens := 1.0                # the camera sensitivity setting: x the mouse's and the right stick's turn
+var l3_cam := false            # #109: L3 toggles the puck cam only with Settings "l3_puck_cam" on (Game sets it)
 var precise := 1.0             # the right stick's speed while LT is held: 1 in Classic, Settings "precise_aim" in Precision
 var _slow := 1.0               # the right stick's speed now (eases toward `precise` while LT is held, else 1)
 var _was := {}                 # control name -> held last tick, for presses
@@ -180,7 +183,8 @@ func held() -> Dictionary:
 		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X: the stick
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
-		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
+		# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off: L3 does nothing.
+		h.puck_cam = l3_cam and _btn(JOY_BUTTON_LEFT_STICK)
 		# #103, in goal: X covers / freezes, LT clears, LT + RT together the five-hole (the right stick's flicks: fill).
 		h.g_cover = _btn(JOY_BUTTON_X)
 		h.g_clear = h.shoot

@@ -7,7 +7,7 @@ failed. Adapted from Slampipe's tools/net_check.py.
 
 What runs (about two minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
-             --arena=tavern                                                  match the puck is put into a net (so the
+             --arena=tavern --icing --offside                                match the puck is put into a net (so the
                                                                              match has a goal); 30 s matches; it quits
                                                                              3 s after the final score; the tavern
                                                                              arena (the client keeps its default)
@@ -40,6 +40,8 @@ Checks:
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
   arena       (#51) the host plays in the tavern (--arena=tavern), the client was left on the castle: the client's
               join screen and its match stand in the host's arena
+  rules       (#107) the host plays with icing and offside on, the client has both off: the client's match plays by the
+              host's (START carries them)
   pass btn    (#86) the client's A, held after its test sprint (away from the puck), reaches the host as A's held
               flag: the host's match has that skater call for a pass right after the sprint
   input       the client's sprint moves its skater on the host (more than 3 m toward its own end)
@@ -243,7 +245,7 @@ def main():
 
     # --- A: a whole match ---
     host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=tavern",
-                          "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
+                          "--icing", "--offside", "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
     client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
                             "--quit-after=%d" % (LIMIT - 20)] + common, logs["client"])
@@ -308,6 +310,12 @@ def main():
           "host's match in the %s; client's join screen (%d updates) in the %s, its match built in the %s"
           % (ha.group(1) if ha else "-", len(ls_arena), "/".join(sorted(set(ls_arena))) or "-",
              ca.group(1) if ca else "-"))
+    # rules (#107): the host plays with icing and offside on (--icing --offside), the client has both off: START carries
+    # the host's, and the client's match is built with them
+    hr = find(H, r"match 1 start, .*, rules ([\w+]+),")
+    cr = find(C, r"match 1 start at tick .*, rules ([\w+]+)")
+    check("rules", hr is not None and cr is not None and hr.group(1) == "icing+offside" and cr.group(1) == "icing+offside",
+          "host's match plays by %s, the client's by %s" % (hr.group(1) if hr else "-", cr.group(1) if cr else "-"))
     # pass btn (#86): the client holds A just after its test sprint; the flag reaches the host, whose match has that
     # skater call for a pass (it's away from the puck) within a few ticks of the sprint's end
     tm = find(C, r"test: skater (\d+) sprints to its own end \(z [+-]\d\), host ticks \d+ to (\d+)")

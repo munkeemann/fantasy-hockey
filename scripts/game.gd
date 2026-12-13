@@ -10,18 +10,22 @@ extends Node3D
 ## (enter_lobby, start_practice, resume, ...). Settings (scripts/settings.gd) are read into the devices by
 ## apply_settings.
 ##
-## The join screen: each team has three cards that stay in place, top down Bruiser, Sniper, Dangler (the owner: "keeping
-## the order the same and selecting the one below"). A device presses A / Space to take the first free card on a team
-## (the side with fewer people), then picks its team (Q / E, LB / RB, or left / right: the same card there if it's
-## free) and its card (W / S, up / down: the next card up or down that no other person holds). F / Y swaps the teams'
-## factions. Bots take the cards nobody holds. Start / Enter plays. Each person has a cursor of their own: down past
-## their last free card takes it to the button row (START, SWAP FACTIONS, ARENA, BACK; the owner: "I can move down and
-## click A on the start button"), where left / right walk along the row, A / Space presses and up or B goes back to
-## the card.
-## X / H switches the side a person shoots from (#44, the owner: "Let players choose if they want to be left or right
-## handed in the pregame screen. And make the in game handedness reflect that."): their card says "Shoots: RIGHT" or
-## "Shoots: LEFT", Settings keeps it for that device, and the match gives their skater that stick side (Match's hands).
-## Until a person picks, they shoot their card's usual side (Match.usual_hand: Bruiser and Dangler right, Sniper left).
+## The join screen (#114, the owner: "Let each player choose the team they're on, then after they hit A they get to go
+## left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game"): each
+## team has three places. A device presses A / Space to join (on the side with fewer people), then walks its own
+## steps: the team (left / right, or Q E / LB RB; A on), the class (left / right through every class in the sim's class
+## data, shown on its card with its name, weight, race and line; A confirms), then down to the button row (START, ARENA,
+## BACK; left / right along it, A presses, up or B back to the card). B goes back a step; from the team step it gives
+## up the card. A side may hold any mix of classes, two the same too; bots take the places nobody holds, on the usual
+## line-up's classes nobody there has (so with nobody joined it's Bruiser, Sniper, Dangler a side, as always). Each
+## side's faction is a picker (its arrows, or up from a card to it and left / right; UiText.faction_ids()); the two
+## sides are never the same faction, and with two factions a step swaps them (SWAP FACTIONS went). Start / Enter plays
+## at once from any step.
+## X / H switches the side a person shoots from, at any step (#44, the owner: "Let players choose if they want to be
+## left or right handed in the pregame screen. And make the in game handedness reflect that."): their card says
+## "Shoots: RIGHT" or "Shoots: LEFT", Settings keeps it for that device, and the match gives their skater that stick
+## side (Match's hands).
+## Until a person picks, they shoot their class's usual side (Match.class_hand: the Sniper left, the rest right).
 ## Practice has the same choice (a Shoots row, or X / H).
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
@@ -61,12 +65,6 @@ extends Node3D
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
 const ROLES := ["heavy", "medium", "light"]
-## The join screen's cards per team (#103): the three skaters, then the goalie (skater 6 + team; empty: the AI plays it).
-## A joining person takes the first free one in this order (the goalie last) ...
-const CARDS := ["heavy", "medium", "light", "goalie"]
-## ... and on screen the goalie's card is on top of its team's column (up from the Bruiser), so down past the Dangler is
-## still the button row (#14) and nobody passes through the goalie on their way to START.
-const CARD_ORDER := ["goalie", "heavy", "medium", "light"]
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
 const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51)
@@ -87,8 +85,9 @@ var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
 var controls := {}             # device name -> Controls
-var joined: Array = []         # the join screen's people, in joining order: [{device, team, role (their card), tag,
-                               # btn (their cursor: -1 on their card, else on the button Menus.LOBBY_BUTTONS[btn]),
+var joined: Array = []         # the join screen's people, in joining order: [{device, team, role (their class), tag,
+                               # step ("team", "class" or "ready"; #114), btn (their cursor: -1 on their card, -2 on
+                               # their side's faction picker, else on the button Menus.LOBBY_BUTTONS[btn]),
                                # hand (+1.0 shoots right, -1.0 left, 0.0 not picked: the card's usual side; #44)}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
@@ -200,6 +199,8 @@ func _ready() -> void:
 			_start_when = int(a.substr(13))
 		elif a.begins_with("--length="):
 			_length = float(a.substr(9))
+		elif a == "--icing" or a == "--offside":
+			Settings.put(a.substr(2), true)   # #107: this run's rule on (the Developer page's row; never saved)
 		elif a.begins_with("--quit-after="):
 			_quit_at = float(a.substr(13))
 		elif a.begins_with("--port="):
@@ -298,6 +299,7 @@ func apply_settings() -> void:
 		var c := controls[k] as Controls
 		c.sens = float(Settings.val("cam_sens"))
 		c.invert_y = bool(Settings.val("invert_y"))
+		c.l3_cam = bool(Settings.val("l3_puck_cam"))   # #109
 		c.precise = float(Settings.val("precise_aim")) if int(Settings.val("shot_mode")) == 2 else 1.0
 	var vol := float(Settings.val("master_vol"))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.0001)))
@@ -309,6 +311,8 @@ func apply_settings() -> void:
 ## Menus: a person changed this setting (it's saved already).
 func setting_changed(key: String) -> void:
 	apply_settings()
+	if hud != null:
+		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
 	if key == "display":
 		Settings.apply_display()
 	elif key == "arena":
@@ -438,6 +442,11 @@ func net_lobby(d: Dictionary) -> void:
 
 ## Net (a client): the host started a match: {n, lines, factions, arena, people, roster, tick, key}; state is its
 ## keyframe, decoded. The mirror is set up as the host's and the keyframe written into it, in the host's arena.
+## The rules this PC would play a match by (#107): Settings' Developer page, or a run's --icing / --offside.
+func rules_wanted() -> Dictionary:
+	return {"icing": bool(Settings.val("icing")), "offside": bool(Settings.val("offside"))}
+
+
 func net_start(d: Dictionary, state: Array) -> void:
 	joined = (d.get("roster", []) as Array).duplicate(true)
 	var f: Array = d.get("factions", factions)
@@ -447,7 +456,8 @@ func net_start(d: Dictionary, state: Array) -> void:
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
-	_start_match(false, {"lines": lines, "people": d.get("people", {})})
+	# #107: the host's icing and offside rule the match (a host before them sent none: both off)
+	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {})})
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
 	NetSnap.apply(m, state)
 	_mark_prev()
@@ -539,12 +549,29 @@ func lobby_start(dev: String) -> void:
 	_start_match()
 
 
-## The join screen's Swap factions (F / Y, or the button). On a client the host does it.
-func swap_factions() -> void:
+## A side's faction picker on the join screen (#114, the owner: "Realm and Greenskins should be changeable ... later
+## we'll want to add more factions"): team `team`'s faction steps `dir` (+1 / -1) through UiText.faction_ids(), past
+## the one the other side has (the two sides are never the same faction). With only two factions there is nothing to
+## step to: the sides swap instead, which is what SWAP FACTIONS did (so that button went). A client's goes to the host.
+func step_faction(team: int, dir: int, dev: String = "") -> void:
 	if net.is_client():
-		net.send_press(menus.last_dev if controls.has(menus.last_dev) else "kb1", ["factions"])
+		var d := dev if dev != "" else (menus.last_dev if controls.has(menus.last_dev) else "kb1")
+		net.send_press(d, ["faction%d_%s" % [team, "next" if dir > 0 else "prev"]])
 		return
-	factions = [factions[1], factions[0]]
+	var list := UiText.faction_ids()
+	var mine := String(factions[team])
+	var other := String(factions[1 - team])
+	var i := list.find(mine)
+	var pick := ""
+	for k in list.size():
+		i = wrapi(i + (1 if dir >= 0 else -1), 0, list.size())
+		if list[i] != other and list[i] != mine:
+			pick = list[i]
+			break
+	if pick == "":
+		factions = [factions[1], factions[0]]
+	else:
+		factions[team] = pick
 	if mode == Mode.LOBBY:
 		_refresh_lobby()
 
@@ -558,10 +585,10 @@ func step_arena() -> void:
 		setting_changed("arena")
 
 
-func _team_count(team: int) -> int:
+func _team_count(team: int, skip: Dictionary = {}) -> int:
 	var n := 0
 	for j in joined:
-		if j.team == team:
+		if j.team == team and not is_same(j, skip):
 			n += 1
 	return n
 
@@ -574,34 +601,35 @@ func _person(dev: String) -> Dictionary:
 	return {}
 
 
-## Who holds card `slot` (its place in CARDS: 0 Bruiser, 1 Sniper, 2 Dangler, 3 the goalie, #103) on `team`, other than
-## `skip`; {} if nobody does.
-func _holder(team: int, slot: int, skip: Dictionary = {}) -> Dictionary:
-	for j in joined:
-		if j.team == team and CARDS.find(j.role) == slot and not is_same(j, skip):
-			return j
-	return {}
+## Where a person is in the join screen's flow (#114): "team" (left / right picks the side, A goes on), "class" (left /
+## right walks the classes, A confirms) or "ready" (down, or A, to START). An entry set by hand (tools, --quick) is
+## ready.
+static func step_of(j: Dictionary) -> String:
+	return String(j.get("step", "ready"))
 
 
-## A card on `team` nobody (but `skip`) holds: `prefer` if it's free, else the first free one top down; -1 if none is.
-func _free_card(team: int, prefer: int = 0, skip: Dictionary = {}) -> int:
-	if prefer >= 0 and prefer < CARDS.size() and _holder(team, prefer, skip).is_empty():
-		return prefer
-	for slot in CARDS.size():
-		if _holder(team, slot, skip).is_empty():
-			return slot
-	return -1
+## The class a person on `team` starts on before they pick one: the first class of the usual line-up (ROLES) that no
+## other person on that team has, else the first. Only a starting point: any mix is allowed (#114).
+func _first_role(team: int, skip: Dictionary = {}) -> String:
+	for r in ROLES:
+		var taken := false
+		for j in joined:
+			if j.team == team and j.role == r and not is_same(j, skip):
+				taken = true
+		if not taken:
+			return r
+	return ROLES[0]
 
 
-## A device takes a card: the first free one (top down) on the side with fewer people (team 0 on a tie).
+## A device joins (#114: A / Space): on the side with fewer people (team 0 on a tie), at the team step, on the first
+## class nobody on that side has. Three people a side at most.
 func join(device: String) -> void:
 	if not _person(device).is_empty():
 		return
 	var team := 0 if _team_count(0) <= _team_count(1) else 1
-	if _free_card(team) < 0:
+	if _team_count(team) >= 3:
 		team = 1 - team
-	var slot := _free_card(team)
-	if slot < 0:
+	if _team_count(team) >= 3:
 		return
 	var used := []
 	for j in joined:
@@ -611,7 +639,8 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": CARDS[slot], "tag": tag, "btn": -1, "hand": saved_hand(device)})
+	joined.append({"device": device, "team": team, "role": _first_role(team), "tag": tag, "btn": -1, "step": "team",
+			"hand": saved_hand(device)})
 
 
 ## The side a device's person last picked to shoot from (#44): +1.0 right, -1.0 left, 0.0 never picked. This PC's
@@ -622,12 +651,13 @@ func saved_hand(dev: String) -> float:
 	return Settings.hand(dev)
 
 
-## The side a joined person shoots from: their pick, else their card's usual side (Match.usual_hand).
+## The side a joined person shoots from: their pick, else their class's usual side (Match.class_hand: the Sniper left,
+## the rest right).
 static func hand_of(j: Dictionary) -> float:
 	var h := float(j.get("hand", 0.0))
 	if h != 0.0:
 		return signf(h)
-	return Match.usual_hand(maxi(ROLES.find(String(j.get("role", ""))), 0))
+	return Match.class_hand(String(j.get("role", "")))
 
 
 ## X / H on the join screen (#44): the person switches to the other side from the one their card shows, kept for next
@@ -641,58 +671,108 @@ func _switch_hand(me: Dictionary) -> void:
 		Settings.set_hand(dev, float(me.hand))
 
 
-## A person changes team: onto the same card there if nobody holds it, else the first free one. False when it's full.
+## The team step: the person moves to `team` (three people a side at most), starting on the first class nobody there
+## has. False when it's the same side or full.
 func _to_team(me: Dictionary, team: int) -> bool:
-	if team == int(me.team):
-		return false
-	var slot := _free_card(team, CARDS.find(me.role), me)
-	if slot < 0:
+	if team == int(me.team) or _team_count(team, me) >= 3:
 		return false
 	me.team = team
-	me.role = CARDS[slot]
+	me.role = _first_role(team, me)
 	return true
 
 
-## A person moves to the next card up (dir -1) or down (+1) their team's column, past the cards other people hold. The
-## cards themselves stay where they are. False when there's no free card that way.
-func _step_card(me: Dictionary, dir: int) -> bool:
-	var at := CARD_ORDER.find(me.role) + dir
-	while at >= 0 and at < CARD_ORDER.size():
-		if _holder(int(me.team), CARDS.find(CARD_ORDER[at]), me).is_empty():
-			me.role = CARD_ORDER[at]
-			return true
-		at += dir
-	return false
+## The class step: the next class (dir +1) or the one before (-1) in the class list (UiText.classes(), from the sim's
+## class data), round and round. Two people on a side may pick the same class (#114).
+func _step_class(me: Dictionary, dir: int) -> void:
+	var list := UiText.picks()   # the classes, then the goalie (#103)
+	var i := list.find(String(me.role))
+	for k in list.size():
+		i = wrapi((i if i >= 0 else 0) + dir, 0, list.size())
+		if list[i] != "goalie" or _goalie_of(int(me.team), me).is_empty():
+			break   # (the goalie only while nobody else on the side has it)
+	me.role = list[i]
 
 
-## Both teams' line-ups and who plays each card. The cards stay in place: every team is ROLES (Bruiser, Sniper,
-## Dangler, skaters t * 3 + 0..2) and the goalie card (#103: skater 6 + t), each person plays the card they hold and
-## bots (the AI in goal) the rest. Returns {lines, people}: lines [[3 roles], [3 roles]], people [[joined entry or
-## null] x4] x2 (CARDS order).
-func lineups() -> Dictionary:
-	var lines := [ROLES.duplicate(), ROLES.duplicate()]
-	var people := [[null, null, null, null], [null, null, null, null]]
-	var extra := []
+## #103: the person on `team` who picked the goalie (other than `skip`), or {}: one a side, the AI plays it otherwise.
+func _goalie_of(team: int, skip: Dictionary = {}) -> Dictionary:
 	for j in joined:
-		var slot := CARDS.find(j.role)
-		if slot >= 0 and people[j.team][slot] == null:
-			people[j.team][slot] = j
-		else:
-			extra.append(j)   # two on one card (only when set by hand): the first free card instead
-	for j in extra:
-		var slot: int = people[j.team].find(null)
-		if slot >= 0:
-			people[j.team][slot] = j
-	return {"lines": lines, "people": people}
+		if int(j.team) == team and String(j.role) == "goalie" and not is_same(j, skip):
+			return j
+	return {}
 
 
+## Both teams' line-ups and who plays each place (#114: any mix of classes). Each side has three places: its people
+## (in joining order) with the class they picked, and bots on the classes of the usual line-up (ROLES: Bruiser,
+## Sniper, Dangler) that no person there has, first ones first, so with nobody joined it's the usual line-up. The
+## match's line (skaters t * 3 + 0..2) is those places in the class list's order, people before bots on the same class:
+## people on different classes play the places they always did. Returns {lines: [[3 roles] x2], people: [[joined entry
+## or null] x3] x2, cards: [[{role, j}] x3] x2}; cards are the join screen's, people first (a person's card stays put
+## while they walk the classes). #103: a person who picked the goalie plays it (goalies: [team 0's joined entry or
+## null, team 1's]; null: the AI) and takes none of the three places; their card stays among the side's (cards: 3, or 4
+## with a person in goal).
+func lineups() -> Dictionary:
+	var lines := [[], []]
+	var people := [[], []]
+	var cards := [[], []]
+	var goalies := [null, null]
+	var order := UiText.classes()
+	for t in 2:
+		var mine := []
+		var shown := []   # (the side's people in joining order, the goalie too: their cards)
+		for j in joined:
+			if int(j.team) != t:
+				continue
+			if String(j.role) == "goalie" and goalies[t] == null:
+				goalies[t] = j
+				shown.append(j)
+			elif String(j.role) != "goalie" and mine.size() < 3:
+				mine.append(j)
+				shown.append(j)
+		var left := []
+		for j in mine:
+			left.append(String(j.role))
+		var fill := []
+		for r in ROLES:
+			if r in left:
+				left.erase(r)
+			else:
+				fill.append(r)
+		var places := []
+		for j in mine:
+			places.append({"role": String(j.role), "j": j})
+		for k in 3 - mine.size():
+			places.append({"role": String(fill[k]), "j": null})
+		cards[t] = []
+		for j in shown:
+			cards[t].append({"role": String(j.role), "j": j})
+		cards[t].append_array(places.slice(mine.size()))
+		var keyed := []
+		for k in places.size():
+			var ci := order.find(String(places[k].role))
+			keyed.append([(ci if ci >= 0 else 99) * 100 + (0 if places[k].j != null else 50) + k, places[k]])
+		keyed.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
+		for e in keyed:
+			lines[t].append(String(e[1].role))
+			people[t].append(e[1].j)
+	return {"lines": lines, "people": people, "cards": cards, "goalies": goalies}
+
+
+## The join screen's presses, a batch per device (local devices from Controls, other PCs' from Net). The flow (#114,
+## the owner: "Let each player choose the team they're on, then after they hit A they get to go left or right to choose
+## their class, then A to confirm, then scroll to A and hit Start to begin the game"): A joins; team step: left / right
+## (or Q E, LB RB) the side, A on; class step: left / right the class, A confirms; ready: down (or A) to the button
+## row, on START. B goes back a step (from the team step it gives up the card; on the button row, back to the card).
+## Up from the card goes to their side's faction picker (left / right steps it; down, A or B back to the card).
+## Enter / Start starts at once from anywhere; X / H switches the hand at any step.
 func _lobby_input(presses: Dictionary) -> void:
 	for dev in presses:
 		var p: Array = presses[dev]
 		if p.is_empty():
 			continue
-		if "factions" in p:
-			swap_factions()
+		for t in 2:
+			for d in [["next", 1], ["prev", -1]]:
+				if ("faction%d_%s" % [t, d[0]]) in p:
+					step_faction(t, d[1], dev)   # a click on a faction's arrow (another PC's too)
 		var me := _person(dev)
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
@@ -700,8 +780,10 @@ func _lobby_input(presses: Dictionary) -> void:
 				return
 			if "join" in p:
 				join(dev)
-				if "up" in p and not _person(dev).is_empty():
-					_step_card(_person(dev), -1)   # (one batch: a card, then up from it; net_check's goalie, #103)
+				var nj := _person(dev)
+				if not nj.is_empty() and "left" in p:   # (one batch: joined, then the class before the first: the
+					nj["step"] = "class"                  # goalie; net_check's goalie, #103)
+					_step_class(nj, -1)
 			elif "start" in p and joined.is_empty():
 				join(dev)
 				_start_match()
@@ -711,44 +793,64 @@ func _lobby_input(presses: Dictionary) -> void:
 			_start_match()
 			return
 		if "hand" in p:
-			_switch_hand(me)   # on the card or on the button row alike
+			_switch_hand(me)   # at any step, on the button row alike
 		var btn := int(me.get("btn", -1))
+		var back := "back" in p or "cancel" in p
+		if btn == -2:
+			# On their side's faction picker: left / right step it; down, A or B back to the card.
+			if "left" in p:
+				step_faction(int(me.team), -1, dev)
+			elif "right" in p:
+				step_faction(int(me.team), 1, dev)
+			if "down" in p or "join" in p or back:
+				me["btn"] = -1
+			continue
 		if btn >= 0:
 			# On the button row: left / right walk along it, A / Space presses the button (as a click would), up or
-			# B goes back up to the card. Q / E, LB / RB still change team.
+			# B goes back up to the card.
 			if "left" in p:
 				me["btn"] = maxi(btn - 1, 0)
 			elif "right" in p:
 				me["btn"] = mini(btn + 1, Menus.LOBBY_BUTTONS.size() - 1)
-			if "team_prev" in p:
-				_to_team(me, 0)
-			elif "team_next" in p:
-				_to_team(me, 1)
-			if "up" in p or "back" in p or "cancel" in p:
+			if "up" in p or back:
 				me["btn"] = -1
 			elif "join" in p and String(dev).begins_with("net"):
 				# Someone on another PC: START and ARENA are the host's, BACK gives up their card (it never leaves
 				# the screen).
-				match String(Menus.LOBBY_BUTTONS[int(me.btn)]):
-					"lobby_swap":
-						swap_factions()
-					"lobby_back":
-						joined.erase(me)
+				if String(Menus.LOBBY_BUTTONS[int(me.btn)]) == "lobby_back":
+					joined.erase(me)
 			elif "join" in p:
 				menus.press(Menus.LOBBY_BUTTONS[int(me.btn)])
 				if mode != Mode.LOBBY:
 					return   # started a match, or left the screen
 			continue
-		if "team_prev" in p or "left" in p:
-			_to_team(me, 0)
-		elif "team_next" in p or "right" in p:
-			_to_team(me, 1)
 		if "up" in p:
-			_step_card(me, -1)
-		elif "down" in p and not _step_card(me, 1):
-			me["btn"] = 0   # down past the last free card: the button row, on START
-		if "back" in p or "cancel" in p:
-			joined.erase(me)
+			me["btn"] = -2
+			continue
+		match step_of(me):
+			"team":
+				if "team_prev" in p or "left" in p:
+					_to_team(me, 0)
+				elif "team_next" in p or "right" in p:
+					_to_team(me, 1)
+				if "join" in p:
+					me["step"] = "class"
+				elif back:
+					joined.erase(me)
+			"class":
+				if "left" in p:
+					_step_class(me, -1)
+				elif "right" in p:
+					_step_class(me, 1)
+				if "join" in p:
+					me["step"] = "ready"
+				elif back:
+					me["step"] = "team"
+			_:
+				if "down" in p or "join" in p:
+					me["btn"] = 0   # the button row, on START
+				elif back:
+					me["step"] = "class"
 	_refresh_lobby()
 	if _start_when > 0 and net.is_host():
 		var remote := 0
@@ -760,8 +862,8 @@ func _lobby_input(presses: Dictionary) -> void:
 			_start_match()
 
 
-## A client's join screen: its own devices take cards, move their cursors and leave through the host (Start is the
-## host's). Back without a card leaves the online game.
+## A client's join screen: its own devices join, walk the steps and leave through the host (Start is the host's).
+## Back without a card leaves the online game.
 func _client_lobby_input(presses: Dictionary) -> void:
 	for dev in presses:
 		var p: Array = presses[dev]
@@ -783,27 +885,32 @@ func _refresh_lobby() -> void:
 	var lu := lineups()
 	var rows := []
 	for t in 2:
-		for role in CARD_ORDER:
-			var slot := CARDS.find(role)
-			var j: Variant = lu.people[t][slot]
-			rows.append({"role": role, "tag": j.tag if j != null else "",
+		for place in lu.cards[t]:
+			var j: Variant = place.j
+			rows.append({"role": String(place.role), "tag": j.tag if j != null else "",
 					"device": device_label(String(j.device)) if j != null else "",
-					"here": j == null or int(j.get("btn", -1)) < 0,
-					"hand": hand_of(j) if j != null else Match.usual_hand(slot), "key": _hand_key(j)})
-	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order.
+					"here": j == null or int(j.get("btn", -1)) == -1, "step": step_of(j) if j != null else "",
+					"hand": hand_of(j) if j != null else Match.class_hand(String(place.role)), "key": _hand_key(j)})
+		for k in 4 - lu.cards[t].size():
+			rows.append({"hidden": true, "role": "heavy", "tag": ""})   # (#103: the 4th card shows a person in goal)
+	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order; and on each side's
+	# faction picker.
 	var marks := []
 	for i in Menus.LOBBY_BUTTONS.size():
 		marks.append([])
+	var picker_marks := [[], []]
 	for j in joined:
 		var b := int(j.get("btn", -1))
 		if b >= 0 and b < marks.size():
 			marks[b].append({"tag": j.tag, "team": int(j.team)})
+		elif b == -2:
+			picker_marks[int(j.team)].append({"tag": j.tag, "team": int(j.team)})
 	var pads := 0
 	for k in controls:
 		if k.begins_with("pad"):
 			pads += 1
 	menus.update_online(online_info())   # first: the join screen's hint depends on it
-	menus.update_lobby(rows, factions, pads, marks)
+	menus.update_lobby(rows, factions, pads, marks, picker_marks)
 	menus.update_arena(_arena_wanted(), net.is_client())
 	net.lobby_changed()
 
@@ -817,7 +924,6 @@ static func _hand_key(j: Variant) -> String:
 	if dev.begins_with("net"):
 		dev = dev.get_slice(":", 1)
 	return "H" if dev == "kb1" else ("X" if dev.begins_with("pad") else "")
-
 
 # --- input ---
 
@@ -901,11 +1007,17 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		var lu := lineups()
 		lines = lu.lines
 		for t in 2:
-			for slot in CARDS.size():
+			for slot in 3:
 				var j: Variant = lu.people[t][slot]
 				if j != null:
-					match_people[6 + t if slot == 3 else t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
-							"index": joined.find(j), "hand": float(j.get("hand", 0.0))}
+					# #114: the side they shoot from as their card shows it (their pick, else their class's usual
+					# side), so every PC builds the same skaters whatever the mix of classes
+					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
+							"index": joined.find(j), "hand": hand_of(j)}
+			var gj: Variant = lu.goalies[t]
+			if gj != null:   # #103: a person in goal (skater 6 + team)
+				match_people[6 + t] = {"device": String(gj.device), "tag": String(gj.tag), "index": joined.find(gj),
+						"hand": 0.0}
 	else:
 		lines = setup.lines
 		var ppl: Dictionary = setup.get("people", {})
@@ -923,6 +1035,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	m = Match.new(lines, factions.duplicate(), person, 1, hands)
 	if _length > 0.0 and not practice and not net.is_client():
 		m.clock = _length
+	if not practice:
+		# #107: icing and offside from the Developer page (a client: the host's, from START); practice ignores both
+		var rules: Dictionary = setup.get("rules", {}) if setup.has("lines") else rules_wanted()
+		m.icing = bool(rules.get("icing", false))
+		m.offside = bool(rules.get("offside", false))
 	net.before_match()
 	for id in match_people:
 		var e: Dictionary = match_people[id]
@@ -1388,8 +1505,18 @@ func _on_event(e: Dictionary) -> void:
 		"faceoff":
 			hud.toast("GO!", UiTheme.GOLD, 0.7)
 		"whistle":
-			# a goalie froze the puck (#28): play stops, a faceoff in its zone follows
-			hud.toast("WHISTLE", UiTheme.GOLD, 0.9)
+			var why := String(e.get("why", ""))
+			if why in ["icing", "offside"]:
+				# #107: the rule's call, big, the offending team under it; a faceoff follows (Match._call)
+				var t := int(e.get("team", 0))
+				hud.banner(why.to_upper(), UiTheme.GOLD, UiText.faction_name(String(m.factions[t])), UiTheme.team(t), 1.2)
+			else:
+				# a goalie froze the puck (#28): play stops, a faceoff in its zone follows
+				hud.toast("WHISTLE", UiTheme.GOLD, 0.9)
+		"offside_delayed":
+			hud.toast("DELAYED OFFSIDE", UiTheme.team(int(e.get("team", 0))), 1.2)   # #107: tag up, or the whistle
+		"onside":
+			hud.toast("TAGGED UP", UiTheme.TEXT, 0.8)   # #107: every attacker back to the line: play on
 		"save":
 			hud.toast("SAVE!", UiTheme.team(m.skaters[int(e.get("who", 6))].team), 0.8)
 		"post":

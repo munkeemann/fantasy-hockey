@@ -51,7 +51,7 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Goalie (AI, or a person: ticket 103) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
-- One team plays in blue, the other in orange (SWAP FACTIONS on the join screen swaps them). The colour is shading on
+- One team plays in blue, the other in orange (each side's faction is picked on the join screen, ticket 114). The colour is shading on
   each skater's own uniform, plus a ring on the ice, the stick's tape and a goalie's pad stripes. The owner (ticket
   50): "if anything, color should be shading on the uniforms, not blobs."
 - The barbarian carries a war-cleaver with a hockey blade (ticket 27); everyone else a wooden stick.
@@ -150,7 +150,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Hockey stop | B | Ctrl or C |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
-| Puck cam on / off | L3 | F |
+| Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
 | Pause | Start | Esc |
 | Puck back (practice only) | Back (Select) | G |
 
@@ -192,10 +192,17 @@ LB, and X becomes the stick check, which frees RB.
 ### Menus
 
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
-- **Join screen:** A / Space takes a card (a Goalie card sits on top of each team's three: up from the Bruiser). LB RB / Q E change team. Y / F swaps the factions. X / H switches your
-  shooting hand. Start / Enter starts.
-- **Settings:** music, sound set, volumes, the online port, and a Developer page (shooting mode, precision aim speed,
-  directional passing until ticket 86), and the Arena: the castle or the tavern.
+- **Join screen** (ticket 114, the owner: "Let each player choose the team they're on, then after they hit A they get
+  to go left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."):
+  A / Space joins. Left / right picks your team, A. Left / right picks your class (its name, weight, race and what
+  it's good at on your card), or Goalie after the classes (ticket 103; one a side, else the AI plays it), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
+  hold any mix of classes, two of the same too; bots fill the places left. Each side's faction is a picker (the owner:
+  "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
+  FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
+- **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
+  ticket 86), and the Arena: the castle or the tavern.
 
 ## 5. How it plays
 
@@ -316,7 +323,7 @@ Nobody can stick check a carrier in the middle of a deke.
 ### Goalies
 
 **In the game.** The computer plays any goal nobody took. A person can play goalie: the owner (ticket 103): "add a
-goalie mode where the user can play as the goalie". Take the Goalie card on top of a team's cards on the join screen,
+goalie mode where the user can play as the goalie". Pick Goalie in the join screen's class step (after the classes),
 or practice's Goalie drill. In goal you slide across the crease with the left stick and flick the right stick toward a
 corner for a save: glove, blocker, either pad or the five-hole. Cover a loose puck in reach for a whistle; with the
 puck held, pass it out (A) or clear it high and hard (LT), or freeze it for a faceoff. Hold it past 3 seconds and the
@@ -326,6 +333,19 @@ the goal back. Controls: section 4, "In goal".
 - A goalie slides across its crease to stay between the puck and the net, at a limited speed: move the puck to score.
 - Shots hit its body and rebound. It drops into the butterfly for low shots and reaches with a pad or the glove.
 - With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
+- **In review** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
+  towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m
+  out, it comes out along the line from the puck to the middle of its net, up to the crease's edge (2.4 m out), most
+  from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
+  skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
+  passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
+- **In review** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
+  collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
+  puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
+  any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
+  dead for a teammate close by, passes it to an open one, or covers it if an opponent is close or nobody is there to
+  take it. Then it skates straight back. If an opponent closes in on the way out, it turns back. In bot matches it
+  happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
 - It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
@@ -342,13 +362,20 @@ the goal back. Controls: section 4, "In goal".
 - At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
   dot on the side the puck was frozen. The puck drops and the first stick to it wins.
 - 3-minute matches; a tie goes to sudden-death overtime.
-- No offside, no icing, no penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- No penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
+  arcade game. Turned on from the Developer page, they are the real rules made simple for 3v3. Icing: a puck shot or
+  passed from your own side of the red line that crosses the far goal line untouched; the faceoff is in your end.
+  Offside: carrying the puck over the blue line with a teammate already over it is called at once; passing or shooting
+  it in is a delayed offside, called if an attacker then touches it in the zone and waved off when everyone tags up
+  (skates back to the line); the faceoff is just outside that blue line. Never in practice; online, the host's
+  settings rule. The HUD says ICING or OFFSIDE and the referee's whistle blows. Bots hold at the line and tag up.
 
 ## 6. Modes
 
 ### Match
 
-**In the game.** Everyone at the PC takes a card on the join screen, the screen splits, and bots play the rest. Each
+**In the game.** Everyone at the PC joins on the join screen and picks a team and a class, the screen splits, and bots play the rest. Each
 person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
 handed in the pregame screen."
 
@@ -629,7 +656,13 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
   orc, goblin; troll in goal).
 - [ ] Team colours are blue and orange.
-- [ ] No offside and no icing.
+- [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
+  "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a
+  skater's middle 25 cm past the line); a delayed offside with tag-up for a puck passed or shot in, an immediate one
+  when carried in; in under a delayed offside is no goal; the faceoffs at the end-zone dot on the side the icing
+  came from, and the neutral-zone dot on the puck's side.
+- [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
+  the puck too.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 60 x 26 m today; [PR 59] makes it 12.5% bigger (you said 10 to 15%), without growing the nets,
@@ -671,6 +704,7 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The stick check ([ticket 77]): on the keyboard it sweeps the way the mouse last moved; during the sweep the right
   stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
 - [ ] V is the keyboard's class ability key ([PR 72]).
+- [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
 - [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
   swing while carrying the puck; the victim comes back on the centre dot, or beside it if someone is there.
 

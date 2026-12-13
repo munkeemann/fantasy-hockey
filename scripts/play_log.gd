@@ -22,8 +22,11 @@ extends RefCounted
 ##   start    a match: v, n, wall, date, practice, drill, factions, length, seed, build, lineup [{id, team, role, look,
 ##            person (its device; "" a bot), tag (P1 ..), ctrl (keyboard / pad / online / stand-in / bot), hand (+1
 ##            shoots right, -1 left)}], settings (every Settings value) and text (each as the menus show it), hands
-##            ({device: side}), pads [{dev, name}]; and as in version 1 shot_mode, precise_aim (version 2 also dir_pass)
-##   <event>  a sim event (docs/CONTRACTS.md: faceoff, shot, pass, receive, check, steal, save, goal ...; not stride):
+##            ({device: side}), pads [{dev, name}], rules ({icing, offside}: what the match plays by, #107; online the
+##            host's); and as in version 1 shot_mode, precise_aim (version 2 also dir_pass)
+##   <event>  a sim event (docs/CONTRACTS.md: faceoff, shot, pass, receive, check, steal, save, goal ...; not stride;
+##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
+##            onside lines):
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
 ##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint and
 ##            stop (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
@@ -272,7 +275,7 @@ func _start(practice: bool, g: Node) -> void:
 			"drill": Settings.text_of("drill") if practice else "", "factions": _m.factions, "length": _m.clock,
 			"seed": _m.rng.seed, "build": _build(), "lineup": lineup, "settings": settings, "text": text,
 			"hands": Settings.hands, "pads": pads, "shot_mode": Settings.text_of("shot_mode"),
-			"precise_aim": Settings.val("precise_aim")})
+			"precise_aim": Settings.val("precise_aim"), "rules": {"icing": _m.icing, "offside": _m.offside}})
 	var dr: Variant = _prop(g, "drill", null)
 	if dr != null:
 		_drill = {"shots": int(dr.shots), "goals": int(dr.goals), "arcs": int(dr.arc_id), "resets": int(dr.reset_count),

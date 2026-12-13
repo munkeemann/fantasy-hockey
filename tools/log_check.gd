@@ -9,7 +9,8 @@ extends SceneTree
 ## mid-session (a "set" line); the screens (pause, the menu); the
 ## Shooting drill's shots, results and resets; practice's puck back (#85); snapshots and states. Then a 60 s bot match
 ## with skater 1 marked as a person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does), and
-## last practice's Checking drill (#87: a hit on a dummy, the dummies on the end line). Prints a line a step,
+## practice's Checking drill (#87: a hit on a dummy, the dummies on the end line), and last a match with icing and
+## offside on (#107: the rules on the start line, an icing call logged). Prints a line a step,
 ## "log_check: N steps, M failed" and the log's path (python tools/session_report.py <that folder>).
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/log_check.gd -- --check
@@ -270,7 +271,7 @@ func _main() -> void:
 	var m3 := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {1: 0}, 5)
 	m3.clock = 60.0
 	var log3 := PlayLog.open(m3, {1: "fake0"})
-	while log3 != null and m3.phase != Match.Phase.OVER and m3.phase_t < 200.0:
+	while log3 != null and m3.phase != Match.Phase.OVER and m3.phase_t < 600.0:   # (sudden death can run long: #104's goalies)
 		var its: Array = []
 		for i in m3.skaters.size():
 			its.append(Bot.think(m3, i))
@@ -306,23 +307,49 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
-	# Match 5 (#103): practice's Goalie drill, the person in goal with the goalie's keys: Q the glove, Space a loose puck
+	# Match 5 (#107): icing and offside on, stepped by hand (as match 3): after the drop, a puck from behind team 0's red
+	# line down past team 1's goal line, untouched: the icing call, logged as a whistle with why "icing".
+	var m5 := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {1: 0}, 7)
+	m5.icing = true
+	m5.offside = true
+	var log5 := PlayLog.open(m5, {1: "fake0"})
+	var none: Array = []
+	for i in m5.skaters.size():
+		none.append(Intent.new())
+	while m5.phase != Match.Phase.PLAY:
+		m5.step(none)
+		log5.tick(m5, none)
+	for o in m5.team_skaters(0) + m5.team_skaters(1):
+		o.pos = Vector3(-3.0 + o.id * 1.2, 0.0, 0.0)
+		o.has_puck = false
+	var a5 := m5.team_skaters(0)[0]
+	a5.pos = Vector3(9.0, 0.0, -10.0)
+	m5.puck.holder = -1
+	m5.give_puck(a5)
+	m5.release(a5, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	for k in 240:
+		m5.step(none)
+		log5.tick(m5, none)
+		if m5.phase != Match.Phase.PLAY:
+			break
+	log5.close(m5)
+	# Match 6 (#103): practice's Goalie drill, the person in goal with the goalie's keys: Q the glove, Space a loose puck
 	# onto the stick and a pass, Space and R a clear, F a cover; then the drill's shooter fires.
 	Settings.put("drill", 4)
 	game.start_practice("kb1", "medium")
 	await process_frame
-	var m5: Match = game.m
-	var g5 := m5.goalie(0)
+	var m6: Match = game.m
+	var g6 := m6.goalie(0)
 	var gd: GoalieDrill = game.gdrill
 	_run(2.5)
 	gd.state = GoalieDrill.State.WAIT
 	gd.t = -100.0   # (the shooter waits until the scripted inputs are done)
 	var put := func() -> void:
-		for o in m5.skaters:
+		for o in m6.skaters:
 			o.has_puck = false
-		m5.puck.holder = -1
-		m5.puck.pos = g5.pos + g5.forward() * 0.6 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
-		m5.puck.vel = Vector3.ZERO
+		m6.puck.holder = -1
+		m6.puck.pos = g6.pos + g6.forward() * 0.6 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+		m6.puck.vel = Vector3.ZERO
 	_key(KEY_Q, true)
 	game.step_tick(DT)
 	_key(KEY_Q, false)
@@ -366,9 +393,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("five matches in one session: starts 1-5 and their ends (left, left, over, left, left)", starts.size() == 5
-			and ends.size() == 5 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left"],
+	_ok("six matches in one session: starts 1-6 and their ends (left, left, over, left, left, left)", starts.size() == 6
+			and ends.size() == 6 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -506,32 +533,41 @@ func _main() -> void:
 			and e4.has("dummies") and int(e4.dummies.knockdowns) + int(e4.dummies.pins) == 1
 			and (e4.dummies.ids as Array).has(float(bo.id)),
 			"%s; %d hits; %s" % [st4.get("drill"), hits4.size(), str(e4.get("dummies"))])
-	# #103: the person in goal (match 5).
-	var l5 := _match_lines(lines, 5)
+	# #107: the rules on the start line, the call as a whistle line, the counts in the end line's stats.
 	var st5: Dictionary = starts[4] if starts.size() > 4 else {}
-	var lu5: Array = st5.get("lineup", [])
-	var in5 := _of(l5, "in").filter(func(d): return int(d.who) == 6)
-	var sv5 := in5.filter(func(d): return d.k == "save")
-	var cv5 := in5.filter(func(d): return d.k == "cover")
-	var pl5 := in5.filter(func(d): return d.k == "pass" and d.get("did", "") == "play")
-	var rl5 := _of(l5, "release").filter(func(d): return int(d.who) == 6)
-	_ok("the Goalie drill (#103): the start line names it and the person plays goalie 6", st5.get("drill") == "Goalie"
-			and lu5.size() > 6 and lu5[6].get("person") == "kb1", "%s; %s" % [st5.get("drill"), lu5[6] if lu5.size() > 6 else "-"])
+	var end5: Dictionary = ends[4] if ends.size() > 4 else {}
+	var calls5 := _match_lines(lines, 5).filter(func(d): return d.kind == "whistle" and d.get("why") == "icing")
+	_ok("icing and offside (#107): the start line has the rules, the icing call is logged (team, the dot), the end line counts it",
+			st5.get("rules", {}).get("icing") == true and st5.get("rules", {}).get("offside") == true and calls5.size() == 1
+			and int(calls5[0].get("team", -1)) == 0 and calls5[0].has("dot") and calls5[0].has("@p")
+			and int(end5.get("stats", {}).get("icings", [0, 0])[0]) == 1,
+			"%s; %s; %s" % [st5.get("rules"), str(calls5), str(end5.get("stats", {}).get("icings"))])
+	# #103: the person in goal (match 6).
+	var l6 := _match_lines(lines, 6)
+	var st6: Dictionary = starts[5] if starts.size() > 5 else {}
+	var lu6: Array = st6.get("lineup", [])
+	var in6 := _of(l6, "in").filter(func(d): return int(d.who) == 6)
+	var sv6 := in6.filter(func(d): return d.k == "save")
+	var cv6 := in6.filter(func(d): return d.k == "cover")
+	var pl6 := in6.filter(func(d): return d.k == "pass" and d.get("did", "") == "play")
+	var rl6 := _of(l6, "release").filter(func(d): return int(d.who) == 6)
+	_ok("the Goalie drill (#103): the start line names it and the person plays goalie 6", st6.get("drill") == "Goalie"
+			and lu6.size() > 6 and lu6[6].get("person") == "kb1", "%s; %s" % [st6.get("drill"), lu6[6] if lu6.size() > 6 else "-"])
 	var glove := func(d): return int(d.who) == 6 and d.move == "glove"
-	_ok("a person in goal: Q logged as a save input that started the glove, and the save_move event", sv5.size() == 1
-			and sv5[0].move == "glove" and sv5[0].did == true and _of(l5, "save_move").any(glove), str(sv5))
+	_ok("a person in goal: Q logged as a save input that started the glove, and the save_move event", sv6.size() == 1
+			and sv6[0].move == "glove" and sv6[0].did == true and _of(l6, "save_move").any(glove), str(sv6))
 	_ok("a person in goal: Space played two loose pucks onto the stick; a pass (A) and a clear (LT / R) released, both "
-			+ "marked goalie", pl5.size() == 2 and _of(l5, "goalie_play").size() == 2 and rl5.size() == 2
-			and rl5[0].get("goalie") == true and rl5[0].via == "pass" and rl5[1].via == "clear" and rl5[1].ev == "pass"
-			and rl5.all(func(d): return d.how == "ahead" and d.off != null and float(d.off) < 3.0),
-			"plays %d; releases %s" % [pl5.size(), rl5.map(func(d): return "%s/%s off %s" % [d.via, d.how, d.get("off")])])
-	_ok("a person in goal: F logged as a cover that covered, the cover event and the whistle", cv5.size() == 1
-			and cv5[0].did == "cover" and _of(l5, "cover").size() == 1 and _of(l5, "whistle").size() >= 1, str(cv5))
-	var dr5 := _of(l5, "drill").filter(func(d): return d.get("goalie", false) == true)
-	var e5e: Dictionary = ends[4] if ends.size() > 4 else {}
-	_ok("the Goalie drill: each shot's result logged; the end line counts them", dr5.size() >= 1
-			and String(dr5[0].result) in ["goal", "save", "wide"] and e5e.has("goalie_drill")
-			and int(e5e.goalie_drill.shots) >= 1, "%s; %s" % [str(dr5), str(e5e.get("goalie_drill"))])
+			+ "marked goalie", pl6.size() == 2 and _of(l6, "goalie_play").size() == 2 and rl6.size() == 2
+			and rl6[0].get("goalie") == true and rl6[0].via == "pass" and rl6[1].via == "clear" and rl6[1].ev == "pass"
+			and rl6.all(func(d): return d.how == "ahead" and d.off != null and float(d.off) < 3.0),
+			"plays %d; releases %s" % [pl6.size(), rl6.map(func(d): return "%s/%s off %s" % [d.via, d.how, d.get("off")])])
+	_ok("a person in goal: F logged as a cover that covered, the cover event and the whistle", cv6.size() == 1
+			and cv6[0].did == "cover" and _of(l6, "cover").size() == 1 and _of(l6, "whistle").size() >= 1, str(cv6))
+	var dr6 := _of(l6, "drill").filter(func(d): return d.get("goalie", false) == true)
+	var e6e: Dictionary = ends[5] if ends.size() > 5 else {}
+	_ok("the Goalie drill: each shot's result logged; the end line counts them", dr6.size() >= 1
+			and String(dr6[0].result) in ["goal", "save", "wide"] and e6e.has("goalie_drill")
+			and int(e6e.goalie_drill.shots) >= 1, "%s; %s" % [str(dr6), str(e6e.get("goalie_drill"))])
 	var size := FileAccess.get_file_as_bytes(path).size()
 	var secs := 0.0
 	for d in ends:

@@ -154,7 +154,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
-  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade).
+  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade) unless the Developer page turns them on (#107,
+  "Icing and offside" below).
   Its size is one number (#56, the owner: "The rink seems a bit small compared to the skater's speed. I like the
   speed, but maybe scale up the whole rink by around 10% or 15%" / "We can continue to refine this as development
   continues"): `Rink.SCALE` in `scripts/sim/rink.gd`, 1.125 (Claude's pick, between 10 and 15%), times the first
@@ -186,6 +187,37 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
   A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
+  Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the
+  angle where beneficial"; `Goalie.cut_angle`, pure, so a person's goalie can ask it later): with an opponent skater
+  carrying the puck 4-16 m from the middle of its goal line and at least 1.5 m out in front of it, the goalie stands
+  on the line from the puck to that middle, out to `CUT_MAX` 2.4 m (its usual depth is 0.5-1.3 m), the full step
+  for a carrier 7-12 m out, ramping in either side. Three limits, each Claude's: never within `CUT_GAP` 2.2 m of the
+  carrier; no further than it can follow a carrier skating across (it must slide depth / distance times his speed
+  across, at most 0.8 of its 5.55 m/s); and no further than it can get back from to its spot for an open shooter: an
+  opponent within 14 m of its net, in front, whose pass lane no teammate of its own blocks (within 1.4 m), when the
+  pass (at 18 m/s) plus 0.15 s for his one-timer is quicker than its slide there (5.55 m/s plus 0.17 s to get going).
+  The puck off the carrier's stick, it goes back to its usual depth; a shot on its way finds it squaring up where it
+  stands (`shot_line` keeps a depth past 1.4 m). Why 2.4 m: the save % with the step out at 1.6 / 2.0 / 2.4 / 2.8 / 3.2 m
+  (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
+  net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
+  Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
+  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
+  `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
+  (ice friction and drag; it stops at the boards; asked again every tick). Where it can be met: on the ice, at most
+  `ROAM_PUCK` 10 m/s there, within `ROAM_R` 12 m of the goal line's middle, outside the crease (`COVER_ZONE`: there #7's
+  cover stays in charge) and at least `ROAM_CAGE` 1 m clear of its net's cage (behind the goal line too, reached round
+  the post: `_waypoint`). A puck going into its own net is a save's, not a skate out. Times to reach each point: the
+  goalie at `ROAM_SPEED` 6.5 m/s after 0.3 s (skaters top out at 9-11, sprint 11-14), each skater at its sprint speed
+  after 0.25 s (0.8 s more when down or pinned); the time to a point is the later of the puck's and the skater's. It
+  goes when it would be there before any teammate and `ROAM_SAFE` 0.7 s before any opponent, and turns back when that
+  margin falls under `ROAM_KEEP` 0.35 s or a teammate would now be first. Within `ROAM_REACH` 1 m of the puck it plays
+  it: an opponent within `ROAM_PRESS` 0.9 s of the puck: it covers it (the whistle, #28); a teammate within 6 m who
+  gets there 0.3 s before any opponent: it stops the puck dead for him (a goalie never carries the puck: `_pickups`
+  leaves goalies out); a teammate 5-28 m away with no opponent within 1.4 m of the pass's line (the one furthest up
+  the ice, less 0.2 a metre away): a pass along the ice led to him (6 + 0.6 m/s a metre, 9-18 m/s); else it covers it.
+  Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
+  push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
+  "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.
@@ -201,6 +233,28 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the defending team's other winger stands in the slot, the attacking team's back at the point (choices by Claude).
   Pictures: `docs/match/faceoff_end_*.jpg`.
   3 minutes, golden-goal overtime on a tie.
+- **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
+  Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real
+  rules simplified for 3v3 (`Match._rules`, Claude's version; never in practice; online the host's, START carries them,
+  online version 9). The lines are the `Rink` constants: the red line at z 0, the blue lines at `BLUE_Z` (the zone
+  starts past the line's far edge, `Match.BLUE_HALF`), the goal lines at `GOAL_Z`.
+  - Icing: a skater's shot or pass from its own side of the red line crosses the opponents' goal line untouched (wide
+    of the net or over it; in the net it's a goal). Any touch on the way waves it off: a skater of either team or a
+    goalie. No hybrid icing race and no "could have played it" waiver. The whistle, then a faceoff at the end-zone dot
+    in the offending team's zone, on the side the puck was released from.
+  - Offside: the puck crosses a team's attacking blue line, brought in by that team, while a teammate is already over
+    it (both skates: its middle `OFFSIDE_IN`, 0.25 m, past the line). Carried in: the whistle at once. Passed or shot
+    in: a delayed offside (tag-up): "DELAYED OFFSIDE" on the HUD; the whistle when any attacker touches the puck in
+    the zone (or it goes into the net: no goal); waved off ("TAGGED UP") once every attacker is back to the line, or
+    when the puck leaves the zone. The faceoff at the neutral-zone dot outside that blue line, on the puck's side.
+  - The HUD's banner says ICING or OFFSIDE with the offending team under it; the referee's whistle blows (a new
+    sound, also for a goalie freezing the puck: `tools/synth_whistle.py` synthesises its four takes for free, then
+    `make_sfx.py --set=whistle:1,2,3,4` preps them). The play log has the rules on each start line and the calls as
+    whistle lines; selfplay's `--icing` / `--offside` measure them (its RULES line), session_report prints them.
+  - Bots (`Bot._onside`): with offside on, a bot without the puck holds at the blue line while the puck is outside
+    the zone, a carrier waits outside while a teammate is still over, and in a delayed offside everyone over skates
+    back out to tag up and leaves the puck. With icing on, a bot in its own half doesn't pass to a teammate over the
+    red line (missed, that pass ices); the icings left are missed short passes.
 
 ## The net (issue #11)
 
@@ -246,6 +300,39 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
   baseline of about 5 (Claude's choice, the owner can overrule). Passes caught went from about 93% to 85-87%; any
   wider box (0.54-0.55 standing, 0.70-0.73 butterfly) lands at 85-93%, noisy from seed to seed, so watch it in play.
 
+### A wider net and goalies that fill it (issue #102)
+
+Sean: "it seems like the size of the goal and the size of the goalie are not right. Also I think the greenskin team
+goalie is significantly larger than the realm goalie. The net should extend to about 6 inches from the edge of the
+goal crease. The height of the goal seems okay." With an NHL goalie's photo and the NHL net's dimensions, and "Don't
+worry about using the exact dimensions since I think our rink size was increased to be larger than regulation
+anyway." He picked "meet in the middle" of three options:
+
+- The net is **3.0 m** wide (`Rink.NET_W`, 2.35 before), still 1.55 m tall. The crease takes the NHL's shape: straight
+  sides 15 cm (about 6 in) outside each post (`Rink.CREASE_SIDE`, 1.65 m from the middle) up to the arc of 2.35 m, so
+  it is 3.3 m across instead of 4.7 m (the ice texture, `layout.json` and rink_check follow).
+- Both goalies are built one height, **2.05 m** (`GOALIE_H` in `tools/skaters/build_all.py`; the knight was 2.3, the
+  troll 2.55): the head about 1.2 times the crossbar, as in the photo. The pads are wider (`PAD_W` 0.55), the glove
+  and blocker bigger, the stance and the butterfly wider (`skate_poses.py`).
+- Measured straight on (`tools/skaters/goalie_cover.py`; picture `docs/match/goalie_net_before_after.png`):
+
+| open share of the 3.0 m net | standing | butterfly | head |
+|---|---|---|---|
+| knight before (2.3 m, in the 2.35 m net) | 57% | 57% | 1.35 x the bar |
+| troll before (2.55 m, in the 2.35 m net) | 49% | 38% | 1.48 x the bar |
+| knight now | 57% | 61% | 1.20 x the bar |
+| troll now | 54% | 56% | 1.19 x the bar |
+
+  The two now differ by 3-5 points (8-19 before). The sim's box (BODY_W 0.72 x 1.86 standing, FLY_W 0.93 x 1.2 in the
+  butterfly) leaves 52% open standing and 52% in the butterfly (NHL 55 / 51).
+- Play: a wider net is, to the goalie, every shooter standing closer. With the old goalie moves the bots scored on
+  85% of their shots (save % 10-16), nearly all hard ones just inside a post from 4-8 m. So the goalie slides and
+  reaches 3.0 / 2.35 times faster and further (`Goalie.NET_GREW`), plays 1.45 times further out from its goal line
+  (`OUT_MORE`, cutting the angle as NHL goalies do at the top of the crease), and the bots aim the same share of the
+  way to the post (0.28 m inside it, not 0.22). 20 games on seeds 100 / 200 (the 2.35 m net in brackets): save % 78.4 /
+  78.8 (74.2 / 79.9), goals a game 5.7 / 5.2 (6.0 / 5.2), passes caught 95 / 97%. Claude's tuning; the owner can
+  overrule.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
@@ -260,7 +347,7 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Hockey stop | B | Ctrl or C |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
-| Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
+| Puck cam on / off (the camera follows the puck) | L3 (left stick click), only with Settings' "Puck cam on L3" on (#109; off by default) | F (always) |
 | Pause | Start (or Back, except in practice) | Esc |
 | Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
@@ -269,10 +356,17 @@ rename what is currently on A to "Dash", since that's what they are for the most
 be more like a fantasy ability."). A / Space was called Dash wherever a player read it until #86 made it the pass
 (below; `Intent.special` and `special_cd` are gone). Y / V is the class
 ability: each character's own (`Skater.ABILITIES`, by look), and Y does nothing in a match for a skater without one.
-On the join screen Y still swaps the factions. The puck cam is L3 / F only. Claude's choices: V on the keyboard (free,
+On the join screen Y swapped the factions until #114 made each side's faction a picker (Y does nothing there now). The puck cam is L3 / F only. Claude's choices: V on the keyboard (free,
 between C and Space, melee in many shooters; the check tickets' buttons X / E and RB / right mouse stay
 untouched; #77 left RB free); the practice strip shows the ability's row, named for it, only for a skater that has one. Online, INTENT
 carries the ability press as a third counter, like the check and the dash (online version 4).
+
+**Puck cam on L3** (#109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident."). A Settings row,
+"Puck cam on L3", On / Off, kept in the settings file (`l3_puck_cam`, section `controls`). Off by default (Claude's
+pick, since the owner hits L3 by accident): L3 then does nothing (`Controls.l3_cam`, set by `Game.apply_settings`); F
+on the keyboard toggles the puck cam either way. The pause card and practice's columns say "L3 off" in place of the
+button while it is off. The settings screen's rows are 48 px tall (54 before) so its eleven rows fit the smallest
+window.
 
 **Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
@@ -341,9 +435,40 @@ screen. And make the in game handedness reflect that."). On the join screen X (g
 side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
 choice as a Shoots row under the Drill row (X / H work there too). The match gives that person's skater the side they
 picked for the whole match (`Skater.stick_side`: the side the puck is carried on). A person who never picks shoots
-their card's usual side, as before: the Bruiser and the Dangler right, the Sniper left; bots always do. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
+their class's usual side, as before: the Bruiser and the Dangler right, the Sniper left (#114: by class, `Match.class_hand`,
+now that a side can hold two of one class; bots keep `Match.usual_hand` by their place, the same in the usual line-up). The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
+
+**The join screen's steps** (#114, the owner: "let's make changes to this part of the UI. Realm and Greenskins should
+be changeable, but for now just leave those two as the only options. later we'll want to add more factions. Let each
+player choose the team they're on, then after they hit A they get to go left or right to choose their class, then A
+to confirm, then scroll to A and hit Start to begin the game."). Each joined person (`Game.joined`) has a `step`:
+`team` (left / right, or Q E / LB RB, moves their card to a side, three people a side at most; A on), `class` (left /
+right walk `UiText.classes()`, which is `Skater.ROLES` without the goalie, round and round; A confirms) and `ready`
+(down or A to the button row, START / ARENA / BACK). B goes back a step; from `team` it gives up the card. Up from a
+card puts their cursor (`btn` -2) on their side's faction picker, where left / right step it. Start / Enter starts at
+once from any step. Each person's card shows their step ("<  TEAM  >   A: OK", "<  CLASS 2/3  >   A: OK", "READY");
+the hint over the cards follows the earliest step anyone is on. X / H switches the hand at any step.
+- **Line-ups** (`Game.lineups`): a side's three places are its people (joining order) on the classes they picked and
+  bots on the usual line-up's classes (`Game.ROLES`: Bruiser, Sniper, Dangler) that no person there has, first ones
+  first. Nobody joined: the usual line-up, as before. The match's line (skaters t * 3 + 0..2) is the places sorted by
+  the class list, people before bots on a class, so people on different classes get the places they always did; the
+  cards show people first (a card doesn't jump while its person walks the classes). The sim already took any three
+  roles a side (`Match.new`'s lineup; balance_check plays HHH and the like); what changed is that a person's usual hand
+  goes by class (`Match.class_hand`), and the host puts every person's resolved hand in START's people, so every PC
+  builds the same skaters. Faceoffs already pick the centre by class (`Match.centre`: Sniper, else Dangler, else
+  anyone), and bots play by role, not place.
+- **Factions** (`Game.step_faction`): `UiText.faction_ids()` is `UiText.FACTIONS` in order; a step goes to the next one
+  the other side doesn't have, and when there is none (two factions) the sides swap. That is what SWAP FACTIONS did, so
+  the button and Y / F went (Claude's choice). The arrows are buttons (`faction0_prev` ... `faction1_next`, mouse only);
+  a client's click or cursor step goes to the host as a press.
+- **Online** (version 10): the host runs every PC's steps from their presses, as before; LOBBY's people carry `step`,
+  PRESS gains the four faction presses and loses `factions`.
+- Claude's choices: START (by A on the row, or Enter / Start) starts even while someone is still picking (they play
+  what their card shows); B from the team step gives up the card (and B again leaves the screen); Q E / LB RB still
+  change team, but only at the team step; up from a card goes to the faction picker. Practice's class cards still use
+  `UiText.ROLE_ORDER`.
 
 ## Class abilities
 
@@ -459,11 +584,14 @@ catches, covers and rebounds. Only who decides changes. Everything below is Clau
 - **Camera.** Behind the own net and above it (2.6 m behind the goal line, 5.2 m up, about 30 degrees down: `G_BACK`,
   `G_UP`, `G_PITCH` in `player_cam.gd`), sliding a little with the goalie, looking up the ice; no crosshair. The
   right stick doesn't turn it. Picture: `match_shot.gd --moment=goalie`, then render `player.json`.
-- **Join screen.** A Goalie card on top of each team's three (up from the Bruiser); empty, it says AI. Join order
-  still fills Bruiser first, so nobody lands in goal by accident.
+- **Join screen.** Goalie is the last choice of the class step (the join screen's ticket's flow: team, class, ready),
+  after the classes (`UiText.picks()`), one a side (the class step skips it while someone else on the side has it).
+  That person's card stays among the side's cards, so a side with a person in goal shows four (the 4th card is hidden
+  otherwise); the three skater places go to its other people and bots. Nobody on it: the AI plays the goal. A person
+  joins on a skater class, so nobody lands in goal by accident.
 - **Practice: the Goalie drill** (`goalie_drill.gd`): the other team's Sniper carries the puck to one of ten spots
   and shoots at a random place in the net at a random power; SAVES and GOALS on the HUD.
-- **Online.** Online version 10: the intent carries the save move and the cover press. The host runs the goalie like a
+- **Online.** Online version 11: the intent carries the save move and the cover press. The host runs the goalie like a
   local person's.
 - **Checks.** sim_tests' `_person_goalie` (slide, each save, cover, catch and hold, pass, clear, the 3 s whistle, the
   AI back without a person), flow_check's goalie steps, log_check's Goalie drill match, net_check's `goalie`.

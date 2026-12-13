@@ -18,14 +18,17 @@ const CORNER_R := 8.5 * SCALE
 const BOARD_H := 1.1           # the boards' top; the glass goes on above them
 const GLASS_H := 3.4           # top of the glass above the ice (the puck bounces off anything up to here; above, it's out)
 const GOAL_Z := 26.0 * SCALE   # the goal lines (4.5 m in from each end)
-## The net is the NHL's scaled to our goalies (issue #11): they stand about 1.28 times an NHL goalie (2.3 and 2.55 m
-## against 1.9 m), so the net is 1.28 times 6 x 4 ft (1.83 x 1.22 m) and 40 in (1.02 m) deep, and they leave about
-## the same share of it open as an NHL goalie leaves of his (docs/DESIGN.md, "The net").
-const NET_W := 2.35            # between the posts (inside)
+## The net was the NHL's scaled to our goalies (issue #11: 1.28 times 6 x 4 ft, 40 in deep); #102 (Sean: "the size of
+## the goal and the size of the goalie are not right ... The net should extend to about 6 inches from the edge of the
+## goal crease. The height of the goal seems okay"; he picked meeting in the middle) widened it to 3.0 m, about twice
+## as wide as tall, and gave the crease the NHL's straight sides, CREASE_SIDE 15 cm outside each post. The goalies leave
+## about the share of it open that an NHL goalie leaves of his (docs/DESIGN.md, "The net").
+const NET_W := 3.0             # between the posts (inside; 2.35 before #102)
 const NET_H := 1.55            # crossbar height (inside)
 const NET_DEPTH := 1.3         # how far the cage reaches behind the goal line
 const POST_R := 0.06
-const CREASE_R := 2.35         # the goalie's half-circle in front of the net (as in the NHL, as wide as the net)
+const CREASE_R := 2.35         # the goalie's crease: a half circle this far out in front of the net ...
+const CREASE_SIDE := NET_W * 0.5 + 0.15   # ... cut by straight sides this far either side of the middle (#102: 6 in out from the posts)
 const BLUE_Z := 8.5 * SCALE    # the blue lines (|z|)
 const FACEOFF_R := 4.5 * SCALE # faceoff circles' radius
 const END_DOT := Vector2(7.0, 20.0) * SCALE   # end-zone faceoff dots at (+-x, +-z)

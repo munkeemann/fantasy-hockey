@@ -597,7 +597,7 @@ def goalie_body(P, hz):
 
 def goalie_hands(P, hz, glove=(0.0, 0.0, 0.0), stick_x=0.0):
     """Glove (left) up and open at the side, blocker (right) holding the stick with its paddle on the ice in front."""
-    g = add((0.52 * P.s, 0.36 * P.s, P.hip_z + hz + 0.22 * P.s), scale(glove, P.s))
+    g = add((0.72 * P.s, 0.36 * P.s, P.hip_z + hz + 0.22 * P.s), scale(glove, P.s))   # 0.52 out before #102
     return {"hand_l": {"pos": g, "f": (0.25, 0.4, 0.9), "p": (0.1, 1, -0.1), "pole": (0.8, -0.3, -0.6)},
             "stick": {"T": (-0.40 * P.s + stick_x * P.s, 0.40 * P.s, P.hip_z + hz + 0.02 * P.s),
                       "B": (-0.05 * P.s + stick_x * P.s, 0.78 * P.s, 0.0), "anchor": "blade"},
@@ -608,7 +608,7 @@ def goalie_stance(t, P):
     br = math.sin(t / 2.0 * 2 * math.pi)
     hz = -0.26 * P.L + 0.008 * P.L * br
     return merge(goalie_body(P, hz),
-                 feet(P, P.W + 0.34 * P.L, -P.W - 0.34 * P.L, rl=(0, -12, 18), rr=(0, 12, -18),
+                 feet(P, P.W + 0.56 * P.L, -P.W - 0.56 * P.L, rl=(0, -12, 18), rr=(0, 12, -18),   # 0.34 before #102
                       pl=(-0.35, 1, 0), pr=(0.35, 1, 0)),
                  goalie_hands(P, hz, glove=(0, 0, 0.02 * br)))
 
@@ -616,8 +616,8 @@ def goalie_stance(t, P):
 def butterfly_pose(P):
     hz = -(P.hip_z - 0.50 * P.L)
     return merge({"hips": (0, 0.0, hz), "hips_rot": (12, 0, 0), "spine": (4, 0, 0), "chest": (0, 0, 0), "head": (-22, 0, 0)},
-                 {"foot_l": {"pos": (P.W + 0.62 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 30), "pole": (-0.5, 0.6, -0.9)},
-                  "foot_r": {"pos": (-P.W - 0.62 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -30), "pole": (0.5, 0.6, -0.9)}},
+                 {"foot_l": {"pos": (P.W + 1.10 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 30), "pole": (-0.5, 0.6, -0.9)},
+                  "foot_r": {"pos": (-P.W - 1.10 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -30), "pole": (0.5, 0.6, -0.9)}},
                  goalie_hands(P, hz, glove=(0.08, 0.05, 0.05)))
 
 
@@ -651,6 +651,92 @@ def goalie_save(t, P, side=1):
                        "stick": {"T": (-0.50 * P.s, 0.30 * P.s, 0.55 * P.s), "B": (-0.90 * P.s, 0.95 * P.s, 0.0),
                                  "anchor": "blade"}, "grip": "top"})
     return blend(goalie_stance(0, P), reach, a)
+
+
+# The five save moves (#104, the owner: "goalies can try to make saves top right, bottom right, top left, bottom left,
+# or "5 hole" by moving their limbs in that direction"). Timed as goalie.gd's moves: the limb all the way out by
+# MOVE_OUT (0.1 s), held to MOVE_HOLD (0.45 s), back in the stance by 0.65 s; the view plays them at the sim's move_t.
+MOVE_OUT, MOVE_HOLD, MOVE_BACK = 0.10, 0.45, 0.2
+
+
+def move_k(t):
+    if t < MOVE_OUT:
+        return ease(t / MOVE_OUT)
+    if t < MOVE_HOLD:
+        return 1.0
+    return 1.0 - ease((t - MOVE_HOLD) / MOVE_BACK)
+
+
+def save_glove(P):
+    """Top left: the catching glove (left hand) shoots up and out to the top corner on its left, the body leaning
+    after it, the blocker and the stick staying down in the stance."""
+    hz = -0.24 * P.L
+    return merge({"hips": (0.10 * P.L, -0.04 * P.L, hz), "hips_rot": (18, 10, 8), "spine": (4, 8, 0), "chest": (0, 8, 6),
+                  "head": (-26, -10, 14)},
+                 feet(P, P.W + 0.42 * P.L, -P.W - 0.26 * P.L, rl=(0, -16, 20), rr=(0, 18, -14),
+                      pl=(-0.35, 1, 0), pr=(0.35, 1, 0)),
+                 {"hand_l": {"pos": (1.00 * P.s, 0.30 * P.s, P.sh_z + 0.34 * P.s), "f": (0.45, 0.15, 1), "p": (0, 1, 0),
+                             "pole": (0.3, -0.5, -1)},
+                  "stick": {"T": (-0.40 * P.s, 0.40 * P.s, P.hip_z + hz + 0.02 * P.s), "B": (-0.05 * P.s, 0.78 * P.s, 0.0),
+                            "anchor": "blade"}, "grip": "top"})
+
+
+def save_blocker(P):
+    """Top right: the blocker (right hand, on the stick) punches up and out to the top corner on its right, the stick
+    hanging from it; the glove stays at the side."""
+    hz = -0.24 * P.L
+    T = (-0.92 * P.s, 0.32 * P.s, P.sh_z + 0.22 * P.s)
+    return merge({"hips": (-0.10 * P.L, -0.04 * P.L, hz), "hips_rot": (18, -10, -8), "spine": (4, -8, 0),
+                  "chest": (0, -8, -6), "head": (-26, 10, -14)},
+                 feet(P, P.W + 0.26 * P.L, -P.W - 0.42 * P.L, rl=(0, -18, 14), rr=(0, 16, -20),
+                      pl=(-0.35, 1, 0), pr=(0.35, 1, 0)),
+                 {"hand_l": {"pos": (0.52 * P.s, 0.36 * P.s, P.hip_z + hz + 0.22 * P.s), "f": (0.25, 0.4, 0.9),
+                             "p": (0.1, 1, -0.1), "pole": (0.8, -0.3, -0.6)},
+                  "stick": {"T": T, "B": add(T, (-0.25 * P.s, 0.45 * P.s, -1.0 * P.s)), "anchor": "hand"}, "grip": "top"})
+
+
+def save_pad(P, side=1):
+    """Bottom left (side 1) / bottom right (-1): that pad kicks out flat along the ice to the post, the body dropping
+    over the other knee, the hand on that side down by the pad (the glove, or the stick's paddle sweeping across)."""
+    hz = -(P.hip_z - 0.46 * P.L)
+    k = side
+    kick = {"pos": (k * (P.W + 1.00 * P.L), 0.06 * P.L, -P.ank_z + 0.08 * P.s), "rot": (-80, k * 78, k * 12),
+            "pole": (k * 0.2, 0.2, 1)}
+    knee = {"pos": (-k * (P.W + 0.18 * P.L), -0.30 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -k * 60, -k * 30),
+            "pole": (-k * 0.4, 0.7, -0.6)}
+    body = {"hips": (k * 0.26 * P.L, 0.0, hz), "hips_rot": (12, k * 24, k * 6), "spine": (4, k * 8, 0), "chest": (0, k * 6, 0),
+            "head": (-20, -k * 12, k * 10)}
+    feet_ = {"foot_l": kick, "foot_r": knee} if side > 0 else {"foot_r": kick, "foot_l": knee}
+    if side > 0:
+        hands = {"hand_l": {"pos": (0.95 * P.s, 0.40 * P.s, 0.42 * P.s), "f": (0.5, 0.3, 0.8), "p": (0, 1, 0),
+                            "pole": (0.6, -0.2, -0.8)},
+                 "stick": {"T": (-0.30 * P.s, 0.40 * P.s, P.hip_z + hz + 0.06 * P.s), "B": (0.05 * P.s, 0.80 * P.s, 0.0),
+                           "anchor": "blade"}, "grip": "top"}
+    else:
+        hands = {"hand_l": {"pos": (0.30 * P.s, 0.45 * P.s, P.hip_z + hz + 0.30 * P.s), "f": (0.3, 0.4, 0.9),
+                            "p": (0, 1, 0), "pole": (0.8, -0.3, -0.6)},
+                 "stick": {"T": (-0.55 * P.s, 0.32 * P.s, 0.50 * P.s), "B": (-1.00 * P.s, 0.90 * P.s, 0.0), "anchor": "blade"},
+                 "grip": "top"}
+    return merge(body, feet_, hands)
+
+
+def save_five(P):
+    """The five-hole: dropped to the knees with the pads closed together in the middle (the butterfly, knees touching),
+    the stick's paddle flat on the ice in front of them, the hands in close."""
+    hz = -(P.hip_z - 0.50 * P.L)
+    return merge({"hips": (0, 0.02 * P.L, hz), "hips_rot": (14, 0, 0), "spine": (4, 0, 0), "chest": (0, 0, 0), "head": (-22, 0, 0)},
+                 {"foot_l": {"pos": (P.W + 0.56 * P.L, -0.24 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 34),
+                             "pole": (-0.7, 0.6, -0.9)},
+                  "foot_r": {"pos": (-P.W - 0.56 * P.L, -0.24 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -34),
+                             "pole": (0.7, 0.6, -0.9)}},
+                 {"hand_l": {"pos": (0.42 * P.s, 0.42 * P.s, P.hip_z + hz + 0.16 * P.s), "f": (0.2, 0.5, 0.8),
+                             "p": (0.1, 1, -0.1), "pole": (0.8, -0.3, -0.6)},
+                  "stick": {"T": (-0.30 * P.s, 0.42 * P.s, P.hip_z + hz + 0.02 * P.s), "B": (0.10 * P.s, 0.72 * P.s, 0.0),
+                            "anchor": "blade"}, "grip": "top"})
+
+
+def goalie_move(pose_fn):
+    return lambda t, P: blend(goalie_stance(0, P), pose_fn(P), move_k(t))
 
 
 # ---------------------------------------------------------------- blending
@@ -718,4 +804,10 @@ GOALIE_CLIPS = {
     "goalie_butterfly": (goalie_butterfly, 0.4, False),
     "goalie_save": (lambda t, P: goalie_save(t, P, 1), 0.7, False),
     "goalie_save_r": (lambda t, P: goalie_save(t, P, -1), 0.7, False),
+    # the save moves (#104): model +x is the goalie's left (the glove); the view mirrors them for the other side
+    "goalie_glove": (goalie_move(save_glove), 0.65, False),
+    "goalie_blocker": (goalie_move(save_blocker), 0.65, False),
+    "goalie_pad_l": (goalie_move(lambda P: save_pad(P, 1)), 0.65, False),
+    "goalie_pad_r": (goalie_move(lambda P: save_pad(P, -1)), 0.65, False),
+    "goalie_five": (goalie_move(save_five), 0.65, False),
 }

@@ -29,7 +29,7 @@ const MENU_TEXT := {
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or the Shooting drill from between the dots.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
-	"settings": "Display, camera sensitivity, invert Y, volume, the online port. Developer: the shooting mode.",
+	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
 
@@ -101,6 +101,17 @@ const PRACTICE_SIDES := [
 ]
 
 
+## A row's gamepad buttons as shown now: "" when that button is switched off in Settings (#109: the puck cam's L3 with
+## "Puck cam on L3" off). Where it's "", the pause card and practice's columns say PAD_OFF instead of a button.
+static func pad_keys(row: Array) -> String:
+	if String(row[0]) == "Puck cam" and not bool(Settings.val("l3_puck_cam")):
+		return ""
+	return String(row[2])
+
+
+const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings has it off
+
+
 ## The CONTROLS row called `what` ([] when there's none).
 static func control(what: String) -> Array:
 	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS:
@@ -115,8 +126,39 @@ static func class_name_of(role: String) -> String:
 	return String(r["name"]).to_upper()
 
 
+## Every class a skater can be, in the sim's own order (Skater.ROLES, the goalie left out): the join screen's class
+## picker (#114) walks this list, so a class added to Skater.ROLES shows up there by itself.
+static func classes() -> Array[String]:
+	var out: Array[String] = []
+	for r in Skater.ROLES:
+		if String(r) != "goalie":
+			out.append(String(r))
+	return out
+
+
+## The class step's choices (#103): the classes, then the goalie (a person in goal; nobody picks it: the AI plays it).
+static func picks() -> Array[String]:
+	var out := classes()
+	out.append("goalie")
+	return out
+
+
+## A class's weight and line. A class with no entry in CLASSES yet gets its weight from its size (Skater.ROLES) and
+## no line, rather than another class's words.
 static func class_info(role: String) -> Dictionary:
-	return CLASSES.get(role, CLASSES["medium"])
+	if CLASSES.has(role):
+		return CLASSES[role]
+	var size := int(Skater.ROLES.get(role, {}).get("size", 1))
+	return {"weight": ["Light", "Medium", "Heavy"][clampi(size, 0, 2)], "line": "", "move": ""}
+
+
+## The factions a side can pick on the join screen (#114), in FACTIONS' order. Today the Realm and the Greenskins; a
+## new faction is a new FACTIONS entry (and its skaters' looks, Looks in docs/CONTRACTS.md).
+static func faction_ids() -> Array[String]:
+	var out: Array[String] = []
+	for f in FACTIONS:
+		out.append(String(f))
+	return out
 
 
 static func faction_name(f: String) -> String:

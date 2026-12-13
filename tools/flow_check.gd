@@ -1,8 +1,9 @@
 extends SceneTree
 ## Walks the whole shell headless, the way a person would, and checks each step landed where it should: the front
-## menu, the join screen (two devices take cards, pick team and class with the cards staying put, switch the side they
-## shoot from with H and X and the match gives them it, #44; swap factions, walk their own cursors onto the button row;
-## a last round, sides remembered, starts a match with down + A on START), a match played to the end by the sim
+## menu, the join screen (#114: two pads at once, each on its own step: A joins, left / right the team, A, left / right
+## through every class, A, down to START; B a step back at each; the faction pickers; two of one class on a side with
+## a bot on the class left; switch the side they shoot from with H and X and the match gives them it, #44; walk their
+## own cursors onto the button row; a last round, sides remembered, starts a match with down + A on START), a match played to the end by the sim
 ## (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from pause and
 ## back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is held,
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
@@ -103,6 +104,18 @@ func _fits(row: Control) -> String:
 	return "" if need <= room else "the panel is %.0f px tall, room for %.0f" % [need, room]
 
 
+## What the pause card shows for the puck cam on a gamepad (#109): the cap's text, or the "L3 off" label.
+func _cam_pad_text(menus: Menus) -> String:
+	menus._refresh_cam_pad()
+	var out := []
+	for c in menus._cam_pad_cell.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		var l: Label = c if c is Label else c.get_child(0)
+		out.append(l.text)
+	return "|".join(out)
+
+
 ## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
 func _arena_kind() -> String:
 	var v: Node = game.rink_view
@@ -181,6 +194,71 @@ func _developer_checks(menus: Menus) -> void:
 	_ok("and back to the front menu, Classic again", menus.screen == "front" and is_equal_approx(c.precise, 1.0))
 
 
+## Icing and offside (#107, the owner: "add icing and offsides as toggles in developer settings"): two rows on the
+## Developer page, both Off; stepped On there, a match plays by them and practice doesn't; a call shows its banner
+## (ICING / OFFSIDE, the offending team under it) and blows the whistle; a delayed offside and a tag-up say so. Off again
+## after (the matches later in this check play the arcade game).
+func _rules_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	_ok("the Developer page has Icing and Offside rows, both Off (#107)", rows.has("icing") and rows.has("offside")
+			and (rows["icing"] as UiOption).value_text() == "Off" and (rows["offside"] as UiOption).value_text() == "Off",
+			"%s / %s" % [Settings.text_of("icing"), Settings.text_of("offside")])
+	_ok("the Developer page still fits the smallest window with them", _fits(rows["icing"]) == "", _fits(rows["icing"]))
+	(rows["icing"] as UiOption).stepped.emit(1)
+	(rows["offside"] as UiOption).stepped.emit(1)
+	_ok("Icing and Offside step to On", (rows["icing"] as UiOption).value_text() == "On"
+			and (rows["offside"] as UiOption).value_text() == "On" and Settings.val("icing") == true
+			and Settings.val("offside") == true)
+	menus.back()
+	menus.back()
+	game.start_practice("kb1", "medium")
+	_run(0.5)
+	_ok("practice ignores icing and offside", game.practice and not game.m.icing and not game.m.offside)
+	game.pause()
+	menus.press("leave")
+	game.joined.clear()
+	game._start_match()   # (bots only)
+	_run(0.5)
+	var m: Match = game.m
+	_ok("a match plays by them (both On)", not game.practice and m.icing and m.offside)
+	# A call, as the sim makes it (Match._call), through Game's events: the banner and the whistle.
+	_run(2.5)   # (the puck drops)
+	var whistles := int(game.audio.plays.get("whistle", 0))
+	m._call("offside", 1, Match.offside_dot(1, 3.0))
+	for e in m.events:
+		game._on_event(e)
+		game.audio.event(e)
+	var st := hud.match_state()
+	_ok("an offside call: the banner says OFFSIDE and the offending team, the whistle blows", st.banner == "OFFSIDE"
+			and st.sub == UiText.faction_name(String(m.factions[1])) and int(game.audio.plays.get("whistle", 0)) == whistles + 1
+			and m.phase == Match.Phase.WHISTLE, "%s / %s, whistles %d" % [st.banner, st.sub,
+			int(game.audio.plays.get("whistle", 0)) - whistles])
+	_run(1.5)
+	_ok("then the faceoff at the neutral-zone dot outside that blue line", m.phase != Match.Phase.WHISTLE
+			and m.faceoff_pos.is_equal_approx(Match.offside_dot(1, 3.0)), str(m.faceoff_pos))
+	_run(2.5)
+	m._call("icing", 0, Match.end_dot(0, -3.0))
+	for e in m.events:
+		game._on_event(e)
+	st = hud.match_state()
+	_ok("an icing call: the banner says ICING", st.banner == "ICING" and st.sub == UiText.faction_name(String(m.factions[0])),
+			"%s / %s" % [st.banner, st.sub])
+	game._on_event({"kind": "offside_delayed", "team": 0, "pos": Vector3.ZERO})
+	var t1: String = hud.match_state().toast
+	game._on_event({"kind": "onside", "team": 0})
+	var t2: String = hud.match_state().toast
+	_ok("a delayed offside and a tag-up say so", t1 == "DELAYED OFFSIDE" and t2 == "TAGGED UP", "%s, %s" % [t1, t2])
+	game.pause()
+	menus.press("leave")
+	Settings.put("icing", false)
+	Settings.put("offside", false)
+	game.apply_settings()
+	_ok("back to the front menu, both Off again", menus.screen == "front" and not game.rules_wanted()["icing"]
+			and not game.rules_wanted()["offside"], menus.screen)
+
+
 func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var f0: Array = game.factions.duplicate()
 	game.factions = ["realm", "greenskins"]
@@ -192,6 +270,12 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var words: Array = hud.match_state().strip_words
 	_ok("practice as the barbarian: the strip says Pass and Bat swing, no Dash (#62, #63, #86)", me.look == "realm_heavy"
 			and "Pass (hold)" in words and not "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
+	var offs := 0
+	for n in hud._side_grids[1].find_children("*", "Label", true, false):
+		if (n as Label).text == UiText.PAD_OFF and not n.is_queued_for_deletion():
+			offs += 1
+	_ok("practice on a gamepad: the puck cam's row says \"%s\" (#109: Puck cam on L3 off)" % UiText.PAD_OFF, offs == 1,
+			"%d" % offs)
 	var pc: PlayerCam = game.split.cams[me.id]
 	var n0 := int(game.event_counts.get("swing", 0))
 	_tap_pad(JOY_BUTTON_Y)
@@ -257,7 +341,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
@@ -525,20 +609,24 @@ func _checking_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
-## Ticket 103 (the owner: "add a goalie mode where the user can play as the goalie"): the keyboard's person takes the
-## goalie's card (up from the Bruiser), plays the match in goal with the goalie camera and the goalie's keys: a save
+## Ticket 103 (the owner: "add a goalie mode where the user can play as the goalie"): the keyboard's person picks the
+## goalie in the class step (after the classes), plays the match in goal with the goalie camera and the goalie's keys: a save
 ## move (Q, the glove), the slide (D), a cover (F), a loose puck onto the stick and a pass (Space), a clear (R); then
 ## practice's Goalie drill.
 func _goalie_checks(menus: Menus, hud: Hud) -> void:
 	game.enter_menu()
 	menus.press("play")
 	_press("kb1", ["join"])
-	_press("kb1", ["up"])
+	_press("kb1", ["join"])   # the team step: team 0, A on
+	_press("kb1", ["left"])   # the class step: left from the Bruiser, round to the goalie (after the classes)
 	var me: Dictionary = game.joined[0]
 	var slots: Array = menus.state().slots
-	_ok("goalie card: up from the Bruiser is the goalie's card on top of the column; an empty one says AI (#103)",
-			me.role == "goalie" and _tag_on(menus, "P1") == 0 and slots[4].who == "AI" and slots[0].name == "GOALIE"
-			and slots[0].hand == "", "%s on card %d; the other team's: %s" % [me.role, _tag_on(menus, "P1"), slots[4].who])
+	_ok("goalie: the class step's last choice is the goalie, the person's card says GOALIE, no hand; a 4th card on that "
+			+ "side only (#103)", me.role == "goalie" and slots.size() == 7 and slots[0].name == "GOALIE"
+			and slots[0].hand == "" and String(slots[0].step).contains("%d/%d" % [UiText.picks().size(),
+			UiText.picks().size()]) and _card_names(menus).slice(1, 4) == ["BRUISER", "SNIPER", "DANGLER"],
+			"%s; cards %s, step %s" % [me.role, str(_card_names(menus)), slots[0].step])
+	_press("kb1", ["join"])   # ready
 	_press("kb1", ["start"])
 	var m: Match = game.m
 	var g := m.goalie(0)
@@ -1134,7 +1222,7 @@ func _practice_hand_checks(menus: Menus) -> void:
 			Settings.hand("kb1")])
 
 
-## The join screen's eight cards as drawn, team then top down.
+## The join screen's six cards as drawn, team then top down.
 func _card_names(menus: Menus) -> Array:
 	var out := []
 	for s in menus.state().slots:
@@ -1142,15 +1230,7 @@ func _card_names(menus: Menus) -> Array:
 	return out
 
 
-## The cards drawn in their fixed places: the goalie (#103), Bruiser, Sniper, Dangler on both teams.
-func _cards_in_order(menus: Menus) -> bool:
-	var want := []
-	for i in 8:
-		want.append(UiText.class_name_of(GAME.CARD_ORDER[i % 4]))   # (#103: the goalie's card on top of each column)
-	return _card_names(menus) == want
-
-
-## Which drawn card (0-7) shows this person's tag; -1 if none does.
+## Which drawn card (0-5) shows this person's tag; -1 if none does.
 func _tag_on(menus: Menus, tag: String) -> int:
 	var slots: Array = menus.state().slots
 	for i in slots.size():
@@ -1364,13 +1444,47 @@ func _camera_checks(m: Match) -> void:
 			held == ["ability", "factions"] and only and p2s.ability() == "" and game.factions == f0
 			and game.mode == game.Mode.MATCH and not pc.puck_cam,
 			"held %s, intent: ability only %s, factions %s" % [held, only, game.factions])
-	# L3 for real still toggles it: on, then off.
+	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Settings' "Puck cam on L3",
+	# off by default: L3 for real does nothing, and the pause card says "L3 off"; F on the keyboard still toggles it.
+	var row_l3: Array = UiText.control("Puck cam")
+	_ok("Puck cam on L3 is off by default; the pause card and practice say \"%s\" (#109)" % UiText.PAD_OFF,
+			Settings.val("l3_puck_cam") == false and Settings.text_of("l3_puck_cam") == "Off" and not c3.l3_cam
+			and UiText.pad_keys(row_l3) == "" and _cam_pad_text(game.menus) == UiText.PAD_OFF,
+			"%s, card \"%s\"" % [Settings.text_of("l3_puck_cam"), _cam_pad_text(game.menus)])
+	game.hud.toast("", UiTheme.TEXT, 0.01)
+	_tap_pad(JOY_BUTTON_LEFT_STICK)
+	var l3_off_toast: String = game.hud.match_state().toast
+	_ok("L3 with the setting off: no puck cam, no toast (#109)", not pc3.puck_cam and not l3_off_toast.contains("PUCK CAM"),
+			"puck cam %s, toast \"%s\"" % [pc3.puck_cam, l3_off_toast])
+	var kb_id := -1
+	for id in game.humans:
+		if game.humans[id] == "kb1":
+			kb_id = id
+	var pc_kb: PlayerCam = game.split.cams[kb_id]
+	var kb_was := pc_kb.puck_cam
+	_tap_key(KEY_F)
+	var f_on := pc_kb.puck_cam
+	_tap_key(KEY_F)
+	_ok("F on the keyboard toggles the puck cam with the L3 setting off (#109)", f_on != kb_was and pc_kb.puck_cam == kb_was,
+			"%s, then %s" % [f_on, pc_kb.puck_cam])
+	# Switched on from the settings screen (as a person: the row stepped), L3 for real toggles it: on, then off.
+	game.pause()
+	game.menus.press("settings_p")
+	(game.menus._setting_rows["l3_puck_cam"] as UiOption).stepped.emit(1)
+	var on_text := Settings.text_of("l3_puck_cam")
+	game.menus.back()
+	var card_on := _cam_pad_text(game.menus)
+	game.menus.press("resume")
+	game.step_tick(DT)   # (the tick after a menu button drops its presses)
 	_tap_pad(JOY_BUTTON_LEFT_STICK)
 	var l3_on := pc3.puck_cam
 	var l3_toast: String = game.hud.match_state().toast
 	_tap_pad(JOY_BUTTON_LEFT_STICK)
-	_ok("L3 on a gamepad: puck cam on, then off (#15, #62)", l3_on and l3_toast.contains("PUCK CAM ON")
-			and not pc3.puck_cam, "%s, %s" % [l3_on, l3_toast])
+	_ok("Puck cam on L3 On: the pause card says L3; L3 on a gamepad: puck cam on, then off (#15, #62, #109)", on_text == "On"
+			and c3.l3_cam and card_on == "L3" and l3_on and not pc3.puck_cam,   # (the toast: a bot's swing can talk over it)
+			"%s, card %s, %s, %s" % [on_text, card_on, l3_on, l3_toast])
+	Settings.put("l3_puck_cam", false)
+	game.setting_changed("l3_puck_cam")
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
 	var cam := PlayerCam.new()
 	root.add_child(cam)
@@ -1407,46 +1521,91 @@ func _main() -> void:
 	game.controls["pad0"] = Controls.new("pad0")
 	game.apply_settings()
 	_developer_checks(menus)
+	_rules_checks(menus, hud)
 	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
+	# #114, the owner: "Let each player choose the team they're on, then after they hit A they get to go left or right to
+	# choose their class, then A to confirm, then scroll to A and hit Start to begin the game." Two pads at once (the
+	# keyboard and a gamepad), each on its own step.
 	_press("kb1", ["join"])
 	_press("pad0", ["join"])
-	_ok("two cards taken, one a team, each on the first free card", game.joined.size() == 2 and game.joined[0].team == 0
-			and game.joined[1].team == 1 and game.joined[0].role == "heavy" and game.joined[1].role == "heavy",
-			str(game.joined))
+	_ok("A joins: one a side, each at the team step, on the first class nobody there has", game.joined.size() == 2
+			and game.joined[0].team == 0 and game.joined[1].team == 1 and game.joined[0].role == "heavy"
+			and game.joined[1].role == "heavy" and GAME.step_of(game.joined[0]) == "team"
+			and GAME.step_of(game.joined[1]) == "team" and _tag_on(menus, "P1") == 0 and _tag_on(menus, "P2") == 3
+			and String(menus.state().slots[0].step).contains("TEAM"), "%s; card 0 says %s" % [str(game.joined),
+			menus.state().slots[0].step])
 	# #44, the owner: "Let players choose if they want to be left or right handed in the pregame screen. And make the in
 	# game handedness reflect that." Each person's card says the side they shoot from, after the button that switches
-	# it (H on the keyboard, X on a gamepad); until they pick, their card's usual side (on a Bruiser: right). A bot's
+	# it (H on the keyboard, X on a gamepad); until they pick, their class's usual side (on a Bruiser: right). A bot's
 	# card leaves it out. (Nobody picks until the last round, so the matches in between play as they always have.)
 	var cards: Array = menus.state().slots
 	_ok("join screen: each person's card says the side they shoot from and the button that switches it (#44)",
-			cards[1].hand == "Shoots: RIGHT" and cards[1].key == "H" and cards[5].hand == "Shoots: RIGHT"
-			and cards[5].key == "X" and cards[2].hand == "" and cards[2].key == "",
-			"%s; %s; a bot's: %s" % [_card_text(cards[1]), _card_text(cards[5]), _card_text(cards[2])])
-	# The owner (#13): "moving up or down on LS rearranges the order of the classes rather than keeping the order the
-	# same and selecting the one below". The cards stay Bruiser, Sniper, Dangler; up / down moves the person's tag.
+			cards[0].hand == "Shoots: RIGHT" and cards[0].key == "H" and cards[3].hand == "Shoots: RIGHT"
+			and cards[3].key == "X" and cards[1].hand == "" and cards[1].key == "",
+			"%s; %s; a bot's: %s" % [_card_text(cards[0]), _card_text(cards[3]), _card_text(cards[1])])
+	# The team step: left / right move the person's card to that side (on the first class nobody there has); B there
+	# gives up the card; A joins again.
 	var p2: Dictionary = game.joined[1]
-	var walk := []
-	var order_kept := true
-	# (#103: each column has the goalie's card on top, so a team's cards are 0 goalie, 1-3 Bruiser .. Dangler)
-	for step in [["down", "medium", 6], ["down", "light", 7], ["up", "medium", 6], ["up", "heavy", 5], ["up", "goalie", 4],
-			["up", "goalie", 4], ["down", "heavy", 5], ["down", "medium", 6]]:
-		_press("pad0", [step[0]])
-		walk.append("%s>%s" % [step[0], p2.role])
-		order_kept = order_kept and p2.role == step[1] and _cards_in_order(menus) and _tag_on(menus, "P2") == step[2]
-	_ok("up / down keeps the card order and moves the cursor", order_kept and p2.team == 1,
-			"%s; cards %s" % [" ".join(walk), str(_card_names(menus))])
-	_ok("join screen: a person who hasn't picked shows their card's usual side (P2 on the Sniper: left)",
-			menus.state().slots[6].hand == "Shoots: LEFT" and float(p2.hand) == 0.0, _card_text(menus.state().slots[6]))
-	# The owner (#14): "Make it so instead I can move down and click A on the start button". Down past the last card is
-	# the button row, on START; left / right walk along it (no team change there); up goes back to the card.
-	_press("pad0", ["down"])
-	_press("pad0", ["down"])
-	var on_start: bool = p2.btn == 0 and p2.role == "light" and _tag_on(menus, "P2") == 7 \
-			and menus.state().marks.lobby_start == ["P2"] and String(menus.state().hint).contains("START")
+	_press("pad0", ["left"])
+	var on_left: bool = p2.team == 0 and p2.role == "medium" and _tag_on(menus, "P2") == 1
 	_press("pad0", ["right"])
-	var on_swap: bool = p2.btn == 1 and p2.team == 1 and menus.state().marks.lobby_swap == ["P2"] \
+	var on_right: bool = p2.team == 1 and p2.role == "heavy" and _tag_on(menus, "P2") == 3
+	_press("pad0", ["team_prev"])
+	var by_lb: bool = p2.team == 0
+	_press("pad0", ["team_next"])
+	_press("pad0", ["cancel"])
+	var left_card: bool = game.joined.size() == 1 and _tag_on(menus, "P2") == -1
+	_press("pad0", ["join"])
+	p2 = game.joined[1]
+	_ok("team step: left / right (and LB / RB) pick the side; B gives up the card, A takes one again", on_left and on_right
+			and by_lb and left_card and p2.team == 1 and GAME.step_of(p2) == "team" and game.mode == game.Mode.LOBBY,
+			"left %s, right %s, LB %s, B left %s; again team %d" % [on_left, on_right, by_lb, left_card, p2.team])
+	# The class step: A on; left / right walk every class in the sim's class data (UiText.classes(): a new class, such
+	# as the ranger ticket's, shows up by itself) and then the goalie (#103: UiText.picks()), round and round, the card
+	# showing the class's name, weight, race and line. P1 is still at the team step meanwhile: each person has their own.
+	_press("pad0", ["join"])
+	var classes := UiText.picks()
+	var walk := []
+	var shown_ok := GAME.step_of(p2) == "class" and GAME.step_of(game.joined[0]) == "team"
+	for i in classes.size():
+		_press("pad0", ["right"])
+		var role: String = classes[(i + 1) % classes.size()]
+		var c: Dictionary = menus.state().slots[3]
+		walk.append(c.name)
+		shown_ok = (shown_ok and p2.role == role and c.name == UiText.class_name_of(role) and String(c.sub).begins_with(
+				String(UiText.class_info(role).weight)) and String(c.sub).contains(UiText.look_name(game.factions[1], role))
+				and c.line == String(UiText.class_info(role).line) and String(c.step).contains("CLASS %d/%d"
+				% [classes.find(role) + 1, classes.size()]))
+	_press("pad0", ["left"])
+	var wrapped: bool = p2.role == classes[-1]
+	_press("pad0", ["right"])
+	_ok("class step: left / right walk all %d classes round, the card shows each one's name, weight, race and line"
+			% classes.size(), shown_ok and wrapped and p2.role == classes[0] and game.joined[0].team == 0
+			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
+	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
+	# Bruiser it starts on.
+	_press("pad0", ["cancel"])
+	var b_to_team: bool = GAME.step_of(p2) == "team" and game.joined.size() == 2
+	_press("pad0", ["join"])
+	_press("pad0", ["right"])
+	_press("pad0", ["join"])
+	_press("kb1", ["join"])
+	_press("kb1", ["join"])
+	_ok("B from the class step back to the team step; A confirms the class: ready", b_to_team and GAME.step_of(p2)
+			== "ready" and p2.role == "medium" and GAME.step_of(game.joined[0]) == "ready" and game.joined[0].role == "heavy"
+			and menus.state().slots[3].step == "READY" and menus.state().slots[3].name == "SNIPER",
+			"P2 %s %s, P1 %s %s" % [GAME.step_of(p2), p2.role, GAME.step_of(game.joined[0]), game.joined[0].role])
+	_ok("join screen: a person who hasn't picked shows their class's usual side (P2 on the Sniper: left)",
+			menus.state().slots[3].hand == "Shoots: LEFT" and float(p2.hand) == 0.0, _card_text(menus.state().slots[3]))
+	# The owner (#14): "Make it so instead I can move down and click A on the start button". From a ready card down is the
+	# button row, on START; left / right walk along it; up goes back to the card.
+	_press("pad0", ["down"])
+	var on_start: bool = p2.btn == 0 and menus.state().marks.lobby_start == ["P2"] \
+			and String(menus.state().hint).contains("START")
+	_press("pad0", ["right"])
+	var on_arena_row: bool = p2.btn == 1 and p2.team == 1 and menus.state().marks.lobby_arena == ["P2"] \
 			and menus.state().marks.lobby_start == []
 	_press("pad0", ["right"])
 	_press("pad0", ["right"])
@@ -1454,48 +1613,43 @@ func _main() -> void:
 			and game.mode == game.Mode.LOBBY
 	_press("pad0", ["left"])
 	_press("pad0", ["up"])
-	var to_card: bool = p2.btn == -1 and p2.role == "light" and p2.team == 1 and menus.state().marks.lobby_swap == []
-	_ok("down past the cards: the button row; left / right along it; up back to the card",
-			on_start and on_swap and on_back and to_card, "START %s, SWAP %s, BACK %s, card %s; %s" % [on_start, on_swap,
-			on_back, to_card, str(menus.state().marks)])
-	_press("pad0", ["up"])
-	_press("pad0", ["team_prev"])
-	_ok("team pick keeps the card if free", p2.team == 0 and p2.role == "medium" and _tag_on(menus, "P2") == 2,
-			"team %d %s" % [p2.team, p2.role])
-	# A second person can't move onto a card someone holds: up from the Sniper is the Bruiser, P1's, so P2 jumps over it
-	# to the goalie's card (#103) and back down over it to the Sniper; P1 going down jumps over P2's Sniper to the
-	# Dangler, and back up over it to the Bruiser.
+	var to_card: bool = p2.btn == -1 and p2.role == "medium" and p2.team == 1 and menus.state().marks.lobby_arena == [] \
+			and GAME.step_of(p2) == "ready"
+	_ok("down from a ready card: the button row (START, ARENA, BACK); left / right along it; up back to the card",
+			on_start and on_arena_row and on_back and to_card and Menus.LOBBY_BUTTONS.size() == 3, ("START %s, ARENA %s, BACK %s, "
+			+ "card %s; %s") % [on_start, on_arena_row, on_back, to_card, str(menus.state().marks)])
+	# The faction pickers (#114, the owner: "Realm and Greenskins should be changeable, but for now just leave those two
+	# as the only options. later we'll want to add more factions"): up from a card is that side's picker, left / right
+	# step it; the sides are never the same faction, so with two factions a step swaps them (SWAP FACTIONS went). A click
+	# on a picker's arrow steps it too. Y / F no longer swap.
 	var p1: Dictionary = game.joined[0]
-	_press("pad0", ["up"])
-	var blocked: bool = p2.role == "goalie" and p1.role == "heavy" and _tag_on(menus, "P2") == 0
-	_press("pad0", ["down"])
-	blocked = blocked and p2.role == "medium"
-	_press("kb1", ["down"])
-	var jumped: bool = p1.role == "light" and p2.role == "medium"
 	_press("kb1", ["up"])
-	var back_up: bool = p1.role == "heavy" and p2.role == "medium"
-	var lu: Dictionary = game.lineups()
-	_ok("nobody moves onto a card someone holds", blocked and jumped and back_up and lu.people[0][0] == p1
-			and lu.people[0][1] == p2 and lu.people[0][2] == null and _tag_on(menus, "P1") == 1
-			and _tag_on(menus, "P2") == 2, "blocked %s, jumped %s, back %s, P1 card %d, P2 card %d" % [blocked, jumped,
-			back_up, _tag_on(menus, "P1"), _tag_on(menus, "P2")])
-	_press("pad0", ["team_next"])
-	_ok("team pick", p2.team == 1 and p2.role == "medium", "team %d %s" % [p2.team, p2.role])
-	_press("kb1", ["factions"])
-	_ok("factions swapped", game.factions == ["greenskins", "realm"] and menus.state().factions == ["GREENSKINS", "REALM"],
-			str(menus.state().factions))
-	# Y on the gamepad for real (Controls reads it; in a match the same button is the puck cam, #15): still swaps them.
+	var on_picker: bool = p1.btn == -2 and menus.state().marks.faction0 == ["P1"] and menus.state().marks.faction1 == []
+	_press("kb1", ["right"])
+	var stepped: bool = game.factions == ["greenskins", "realm"] and menus.state().factions == ["GREENSKINS", "REALM"] \
+			and menus.state().slots[0].sub.contains(UiText.look_name("greenskins", "heavy"))
+	_press("kb1", ["down"])
+	var back_on_card: bool = p1.btn == -1 and GAME.step_of(p1) == "ready" and menus.state().marks.faction0 == []
+	menus.press("faction1_next")
+	var clicked: bool = game.factions == ["realm", "greenskins"]
+	menus.press("faction0_prev")
+	var never_same: bool = game.factions[0] != game.factions[1] and UiText.faction_ids().size() >= 2
+	_ok("faction pickers: up from a card, right steps it (two factions: they swap), down back; a click on an arrow too",
+			on_picker and stepped and back_on_card and clicked and never_same, ("on %s, stepped %s, back %s, clicked %s, "
+			+ "now %s of %s") % [on_picker, stepped, back_on_card, clicked, str(game.factions), str(UiText.faction_ids())])
+	menus.press("faction0_next")   # (back to the Realm v the Greenskins)
+	# Y on the gamepad for real (Controls reads it; in a match the same button is the class ability): no longer swaps.
 	var dev_was: String = menus.last_dev
 	game.step_tick(DT)   # a tick with nothing held: the Play button's press is spent
+	var f_was: Array = game.factions.duplicate()
 	_tap_y()
-	var once: Array = game.factions.duplicate()
-	_tap_y()
-	_ok("Y on a gamepad swaps the factions on the join screen", once == ["realm", "greenskins"]
-			and game.factions == ["greenskins", "realm"] and game.mode == game.Mode.LOBBY, "%s, then %s" % [once, game.factions])
+	_ok("Y on a gamepad changes no faction on the join screen (SWAP FACTIONS went, #114)", game.factions == f_was
+			and f_was == ["realm", "greenskins"] and game.mode == game.Mode.LOBBY, "%s, then %s" % [f_was, game.factions])
 	menus.last_dev = dev_was
-	lu = game.lineups()
-	_ok("bots fill the cards nobody holds", lu.lines == [GAME.ROLES, GAME.ROLES] and lu.people[0] == [p1, null, null, null]
-			and lu.people[1] == [null, p2, null, null] and _cards_in_order(menus), str(lu.lines))
+	var lu: Dictionary = game.lineups()
+	_ok("bots fill the places nobody holds: the usual line-up", lu.lines == [GAME.ROLES, GAME.ROLES]
+			and lu.people[0] == [p1, null, null] and lu.people[1] == [null, p2, null] and _card_names(menus) == ["BRUISER",
+			"SNIPER", "DANGLER", "SNIPER", "BRUISER", "DANGLER"], "%s; cards %s" % [str(lu.lines), str(_card_names(menus))])
 	_press("kb1", ["start"])
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
@@ -1614,8 +1768,8 @@ func _main() -> void:
 	var back_paused: bool = game.mode == game.Mode.PAUSE and (game.controls["pad0"] as Controls).back_pauses
 	game.resume()
 	_ok("a match (not practice): the gamepad's Back still pauses (#85)", back_paused)
-	# The join screen once more (#14), two people: both cursors on the row at once, A on SWAP FACTIONS swaps, B goes back
-	# to the card, and down + A on START starts the match.
+	# The join screen once more (#114), two people on one side, both Danglers (any mix, two the same too): both cursors on
+	# the row at once, B a step back at a time (the row, then the card's class), and down + A on START starts the match.
 	game.enter_menu()
 	menus.press("play")
 	_press("kb1", ["join"])
@@ -1623,7 +1777,7 @@ func _main() -> void:
 	# #44 for real: H on the keyboard and X on the gamepad (in a match X is the check) switch each person's side, both
 	# on a Bruiser (usually right): both left, kept for that device (the settings file would keep it; this run writes
 	# none). The match below gives their Danglers (usually right too) that side.
-	var before := "%s; %s" % [_card_text(menus.state().slots[1]), _card_text(menus.state().slots[5])]
+	var before := "%s; %s" % [_card_text(menus.state().slots[0]), _card_text(menus.state().slots[3])]
 	var dev_before: String = menus.last_dev
 	game.step_tick(DT)   # (nothing held: the Play button's press is spent)
 	_tap_key(KEY_H)
@@ -1631,31 +1785,46 @@ func _main() -> void:
 	menus.last_dev = dev_before
 	var cards_lr: Array = menus.state().slots
 	_ok("join screen: H switches the keyboard person's side, X the gamepad's (#44)", before.count("Shoots: RIGHT") == 2
-			and cards_lr[1].hand == "Shoots: LEFT" and cards_lr[5].hand == "Shoots: LEFT" and game.joined[0].hand == -1.0
+			and cards_lr[0].hand == "Shoots: LEFT" and cards_lr[3].hand == "Shoots: LEFT" and game.joined[0].hand == -1.0
 			and game.joined[1].hand == -1.0 and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0
 			and game.mode == game.Mode.LOBBY and game.joined[0].btn == -1 and game.joined[1].btn == -1,
-			"before: %s; after H and X: %s; %s" % [before, _card_text(cards_lr[1]), _card_text(cards_lr[5])])
-	for i in 3:
-		_press("kb1", ["down"])
-		_press("pad0", ["down"])
-	var both: bool = game.joined.size() == 2 and game.joined[0].btn == 0 and game.joined[1].btn == 0 \
-			and menus.state().marks.lobby_start == ["P1", "P2"]
-	_press("pad0", ["right"])
-	var f0: Array = game.factions.duplicate()
+			"before: %s; after H and X: %s; %s" % [before, _card_text(cards_lr[0]), _card_text(cards_lr[3])])
+	var q1: Dictionary = game.joined[0]
+	var q2: Dictionary = game.joined[1]
+	_press("pad0", ["left"])                      # P2 onto P1's side (the Sniper: the first class nobody there has)
+	_press("kb1", ["join"])
 	_press("pad0", ["join"])
-	var swapped: bool = game.factions == [f0[1], f0[0]] and game.mode == game.Mode.LOBBY and game.joined[1].btn == 1
+	for i in 2:
+		_press("kb1", ["right"])                  # Bruiser > Sniper > Dangler
+	_press("pad0", ["right"])                     # Sniper > Dangler
+	_press("kb1", ["join"])
+	_press("pad0", ["join"])
+	var dup: Dictionary = game.lineups()
+	var two_same: bool = q1.team == 0 and q2.team == 0 and q1.role == "light" and q2.role == "light" \
+			and dup.lines[0] == ["heavy", "light", "light"] and dup.people[0] == [null, q1, q2] and dup.lines[1] == GAME.ROLES \
+			and _card_names(menus).slice(0, 3) == ["DANGLER", "DANGLER", "BRUISER"]
+	_ok("one side, two Danglers: the bot takes the Bruiser, the other side the usual line-up", two_same,
+			"%s; %s; cards %s" % [str(dup.lines), str(dup.people[0].map(func(x): return x.tag if x != null else "bot")),
+			str(_card_names(menus))])
+	_press("kb1", ["down"])
+	_press("pad0", ["join"])                      # (A on a ready card goes to the row too)
+	var both: bool = q1.btn == 0 and q2.btn == 0 and menus.state().marks.lobby_start == ["P1", "P2"]
 	_press("pad0", ["cancel"])
-	var b_back: bool = game.joined.size() == 2 and game.joined[1].btn == -1 and game.joined[1].role == "light"
-	_ok("two cursors on the row; A on SWAP FACTIONS swaps; B back to the card", both and swapped and b_back,
-			"both on START %s, swapped %s, back %s" % [both, swapped, b_back])
-	# #51: ARENA, between SWAP FACTIONS and BACK. P1's cursor walks onto it and A steps the arena (saved as the settings
-	# screen's change is; this run writes nothing), the tavern going up behind the menus; a click steps it back; a
-	# person on another PC pressing it changes nothing (the host picks). P1 walks back to START.
+	var b_card: bool = q2.btn == -1 and GAME.step_of(q2) == "ready"
+	_press("pad0", ["cancel"])
+	var b_class: bool = GAME.step_of(q2) == "class" and q2.role == "light"
+	_press("pad0", ["join"])
+	_ok("two cursors on the row; B back to the card, B again back to the class; A ready again", both and b_card
+			and b_class and GAME.step_of(q2) == "ready" and game.mode == game.Mode.LOBBY,
+			"both on START %s, card %s, class %s" % [both, b_card, b_class])
+	# #51: ARENA, between START and BACK. P1's cursor walks onto it and A steps the arena (saved as the settings screen's
+	# change is; this run writes nothing), the tavern going up behind the menus; a click steps it back; a person on
+	# another PC pressing it changes nothing (the host picks). P1 walks back to START.
 	var at_arena := Menus.LOBBY_BUTTONS.find("lobby_arena")
 	var was_arena: String = menus.state().buttons.lobby_arena
-	_press("kb1", ["right"])
-	_press("kb1", ["right"])
-	var on_arena: bool = game.joined[0].btn == at_arena and menus.state().marks.lobby_arena == ["P1"]
+	for i in at_arena:
+		_press("kb1", ["right"])
+	var on_arena: bool = q1.btn == at_arena and menus.state().marks.lobby_arena == ["P1"]
 	_press("kb1", ["join"])
 	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	menus.press("lobby_arena")
@@ -1666,34 +1835,65 @@ func _main() -> void:
 	_press("net9:kb1", ["join"])
 	var ignored: bool = Settings.text_of("arena") == "Castle" and _arena_kind() == "castle"
 	game.joined.erase(online_p)
-	_press("kb1", ["left"])
-	_press("kb1", ["left"])
+	for i in at_arena:
+		_press("kb1", ["left"])
 	_ok("join screen: ARENA steps the arena behind the menus (A, then a click); an online person's press does nothing",
 			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: CASTLE, castle"
-			and ignored and game.joined.size() == 2 and game.joined[0].btn == 0 and game.mode == game.Mode.LOBBY
+			and ignored and game.joined.size() == 2 and q1.btn == 0 and game.mode == game.Mode.LOBBY
 			and Settings.saves == 0, "was %s; on it %s; A: %s; click: %s; online press ignored %s" % [was_arena, on_arena,
 			by_a, by_click, ignored])
+	# Online (#114): a person on another PC walks the same steps through the host (Net sends their presses, the host's
+	# _lobby_input does them): A joins, A on the team, right to the next class, A, down to the row; their A on START does
+	# nothing (the host starts); a click on a faction arrow comes as a press and steps it.
+	var f_before: Array = game.factions.duplicate()
+	_press("net9:pad0", ["join"])
+	var np := game._person("net9:pad0") as Dictionary
+	var n_steps := [GAME.step_of(np)]
+	_press("net9:pad0", ["join"])
+	n_steps.append(GAME.step_of(np))
+	_press("net9:pad0", ["right"])
+	_press("net9:pad0", ["join"])
+	n_steps.append(GAME.step_of(np))
+	_press("net9:pad0", ["down"])
+	_press("net9:pad0", ["join"])
+	var n_row: bool = int(np.btn) == 0 and game.mode == game.Mode.LOBBY
+	_press("net9:pad0", ["faction1_next"])
+	var n_faction: bool = game.factions == [f_before[1], f_before[0]]
+	menus.press("faction1_next")
+	_press("net9:pad0", ["up", "cancel"])
+	for i in 3:
+		_press("net9:pad0", ["cancel"])
+	_ok("online: another PC's person walks the same steps; their A on START does nothing; a faction press steps it",
+			n_steps == ["team", "class", "ready"] and np.team == 1 and np.role == "medium" and n_row and n_faction
+			and game.factions == f_before and game._person("net9:pad0").is_empty() and "faction0_next" in Net.LOBBY_PRESSES
+			and not "factions" in Net.LOBBY_PRESSES, "steps %s, %s on team %d, on START %s, faction %s; left %s" % [n_steps,
+			np.role, np.team, n_row, n_faction, game._person("net9:pad0").is_empty()])
 	_press("pad0", ["down"])
 	_press("kb1", ["join"])
 	m = game.m
-	_ok("down to START and A starts the match", game.mode == game.Mode.MATCH and m != null and m.skaters[2].human == 0
-			and m.skaters[5].human == 1 and game.split.cams.size() == 2,
-			"%s, Dangler 1 human %d, Dangler 2 human %d" % [game.Mode.keys()[game.mode], m.skaters[2].human if m else -9,
-			m.skaters[5].human if m else -9])
+	_ok("down to START and A starts the match: both Danglers people, the Bruiser a bot", game.mode == game.Mode.MATCH
+			and m != null and m.skaters[1].human == 0 and m.skaters[2].human == 1 and m.skaters[1].role == "light"
+			and m.skaters[2].role == "light" and m.skaters[0].role == "heavy" and m.skaters[0].human == -1
+			and game.split.cams.size() == 2, "%s, skaters 0-2: %s" % [game.Mode.keys()[game.mode], "-" if m == null
+			else str([[m.skaters[0].role, m.skaters[0].human], [m.skaters[1].role, m.skaters[1].human],
+			[m.skaters[2].role, m.skaters[2].human]])])
 	_ok("the match from the join screen is in the castle, as ARENA left it (#51)", _arena_kind() == "castle"
 			and _arena_missing() == "", _arena_kind())
 	_ok("the match: both people's Danglers shoot left as they picked, the bots their usual side (#44)", m != null
-			and _sides(m) == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "%s (usual %s)" % [str(_sides(m)) if m else "-",
+			and _sides(m) == [1.0, -1.0, -1.0, 1.0, -1.0, 1.0], "%s (usual %s)" % [str(_sides(m)) if m else "-",
 			str([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])])
 	game.rematch()
-	_ok("rematch: the same sides (#44)", game.m != m and _sides(game.m) == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0],
+	_ok("rematch: the same sides (#44)", game.m != m and _sides(game.m) == [1.0, -1.0, -1.0, 1.0, -1.0, 1.0],
 			str(_sides(game.m)))
-	# Kept between matches (the join screen again: both back on a Bruiser, still left) and between runs (the settings
-	# file's [hands] section reads back the same, in memory: with user args no file is written, which stays true).
+	# Kept between matches (the join screen again: both leave, a step at a time, and join again on a Bruiser, still
+	# left) and between runs (the settings file's [hands] section reads back the same, in memory: with user args no file
+	# is written, which stays true).
 	game.enter_menu()
 	menus.press("play")
 	for dev in ["kb1", "pad0"]:
-		_press(dev, ["back"])   # both leave their cards, and take one again: the side comes from what was kept
+		for i in 3:
+			_press(dev, ["back"])   # ready > class > team > gone: the side comes from what was kept
+	var gone: bool = game.joined.is_empty() and game.mode == game.Mode.LOBBY
 	_press("kb1", ["join"])
 	_press("pad0", ["join"])
 	var again: Array = menus.state().slots
@@ -1705,10 +1905,10 @@ func _main() -> void:
 	reread.parse(text)
 	Settings.read_hands(reread)
 	_ok("each device's side is kept: the join screen again, and the settings file's [hands] section; no file written",
-			again[1].hand == "Shoots: LEFT" and again[5].hand == "Shoots: LEFT" and Settings.hands.size() == 2
+			gone and again[0].hand == "Shoots: LEFT" and again[3].hand == "Shoots: LEFT" and Settings.hands.size() == 2
 			and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0 and Settings.saves == 0
-			and not Settings.keeps_file(), "%s; %s; the file would say %s; written %d times" % [_card_text(again[1]),
-			_card_text(again[5]), text.strip_edges().replace("\n", "  "), Settings.saves])
+			and not Settings.keeps_file(), "left a step at a time %s; %s; %s; the file would say %s; written %d times" % [
+			gone, _card_text(again[0]), _card_text(again[3]), text.strip_edges().replace("\n", "  "), Settings.saves])
 	# Practice, the keyboard's person (left, from the join screen): the Shoots row, H, and the skater it gives.
 	game.enter_menu()
 	menus.last_dev = "kb1"
