@@ -1,4 +1,7 @@
-# The rink and the arena
+# The rink and the arenas
+
+Two arenas round the same rink: the castle (below, the first) and the tavern (#51, further down). Settings' Arena
+row and the join screen's ARENA button pick one; online the host's is played.
 
 ## Concept (12 Dec 2026)
 
@@ -68,3 +71,96 @@ flicker, alpha-to-coverage on the netting.
   checks them against Rink (ice, boards, kick plates, glass, posts, crossbar, net box, markings, props, puck).
 - `python tools/rink/render_all.py [--cams=...] [--small]`: the pictures above (Godot export + background Blender,
   below-normal priority).
+- `python tools/rink/render_all.py --arena=tavern [--small]`: the tavern's pictures, `docs/rink/tavern_<camera>.png`.
+
+## The tavern: the Rowdy Alehouse (#51, 13 Dec 2026)
+
+The owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern with two levels. in the
+background are bars, patrons, tables, etc." Of three Gemini concepts (`docs/concept/tavern_1.jpg` to `tavern_3.jpg`,
+side by side in `tavern_options.jpg`): "#3 look amazing. estimate meshy cost and proceed if i approve", then on the
+estimate: "yes, proceed with the new arena".
+
+`docs/concept/tavern_3.jpg` is the look: a crowded, ramshackle alehouse round the rink, tables pushed up near the
+boards with patrons standing on the benches, a bard on a barrel, serving maids with trays of tankards, a bar in each
+corner, barrels stacked high, a hearth; an uneven timber gallery packed with cheering patrons; hanging lanterns, warm
+smoky light, dark beams overhead; blue banners at the -z end (team 0), orange at +z (team 1).
+
+### What's built (`scripts/view/tavern_view.gd`: `TavernView`, a `RinkView`)
+
+- **The rink** is RinkView's, untouched: ice, boards, kick plates, glass, nets (every size from `Rink`), so the game
+  plays the same in both arenas.
+- **The hall** (built in code, merged by material): a floor of nailed floorboards (`assets/rink/tavern/floor.jpg`,
+  painted by `make_rink_textures.py`'s `tavern_floor`; the same planks, tinted, make the walls and timbers); plank walls on a stone footing with timber posts and
+  plates, 48 x 82 m inside (11 m out from the boards all round), 10.5 m to the eaves, 16 m to the ridge; trusses every
+  6 m (tie beam, king post, rafters, struts, braces), purlins and a ridge beam; a **gallery** 4.2 m up on three sides
+  (the far +x side and both ends, 4.5 m deep) on rough leaning posts with braces, an uneven plank floor, two raised
+  steps for the rows behind, a rail (some patrons sit on it), **stairs** up to the end galleries along the near wall;
+  **team banners** on the end walls, over the end galleries' rails and along the side walls.
+- **The ground floor**: a clear aisle 3.2 m wide round the boards (the player camera's room, as the castle's walkway:
+  `rink_check` keeps it clear), then 28 long tables all round with a bench each side, tankards and candles on them,
+  patrons standing on the rink-side benches; serving maids with trays between the tables; the bard on a barrel at
+  centre ice on the near side, playing his lute; a bar in each corner (counter, kegs, barrels, crates, a barkeep);
+  barrel racks stacked against the walls (4.6 m high on the near wall), round tables with chairs under the galleries
+  and by the near wall, a big hearth under the far gallery and one on the near wall.
+- **Light**: a warm high key light (the only shadows, as in the castle: boards, nets, skaters), six warm omni lights
+  (the two hearths, the four bars), warm ambient and fog, glow; hanging iron lanterns (their glass glows), torches on
+  the gallery posts and walls, candles and the hearth fires as emission (the castle's flicker).
+- **Patrons**: 50 animated ones (Spoken Realms characters, see below): two on every third rink-side bench, the
+  maids, the bard, the four barkeeps, every eleventh place along the gallery rail and a few sitting on it, each
+  looping its clip (cheer, wave, drink, talk ...) from a random point at a slightly different speed, no shadows.
+  Behind them 580 painted ones (`assets/rink/tavern/crowd.png`, 16 patrons drawn arms up and arms down): three on
+  each other bench, a standing crowd behind the tables all round, three rows on the galleries. In the game each flips
+  between its two frames at its own pace (a shader; the picture tools show the arms-up frame).
+- **The broadcast camera** stands outside the near (-x) wall, above the eaves (x -30, 17 m up). The walls and roof are
+  one-sided, so from there they vanish and the hall reads as a cutaway; the near gallery is left out so the ground
+  floor shows. The roof timbers over the near half would still cross its view, so they are drawn only for a camera
+  inside the hall (the "NearTimber" mesh: a shader in the game, each split-screen cell for its own camera; the
+  picture tools hide it from a camera outside).
+
+### Assets (`assets/rink/tavern/`, made by `python tools/rink/tavern_assets.py`)
+
+- `props/`: Spoken Realms props (bar counter, barrels, keg, crates, long table, round table, bench, chair, fireplace,
+  a tankard) and five bought from Meshy for this arena (#51): a lantern on a chain, a lute, a barrel rack, a tray of
+  tankards, a wall torch sconce. Each Meshy one was made from a Gemini reference picture
+  (`docs/concept/tavern_<name>.jpg`; the tray's was made twice, the first had a hand in it), image-to-3D with smart
+  topology, 15 credits each, 75 in all (619 before, 544 after; no retries needed). Their raw downloads stay in `src/`
+  (Godot ignores it). Props placed many times are decimated (`tools/rink/slim_prop.py`: long table 1500 triangles,
+  bench 700, chair 800, lantern 1000, barrel rack 2500 ...).
+- `patrons/`: 22 Spoken Realms characters made lean by `tools/rink/build_patron.py` (3000 triangles, a 512 px
+  texture, the clips cheer, drink, idle, idle_b, interact, sit, talk, wave): humans, dwarves, elves, orcs, a goblin,
+  a halfling, a gnome, tieflings, a dragonborn, villagers, a bandit, a guard, a cleric, the innkeeper; two maids
+  carrying the Meshy tray (a "tray" clip) and the bard (the merchant in his feathered hat) with the Meshy lute (a
+  "lute" clip, strumming). They keep their Spoken Realms sizes (a dwarf comes up to a human's shoulder).
+- `crowd.png`: 16 of the patrons drawn flat in two frames by `tools/rink/render_crowd.py`.
+
+### Cost
+
+| | castle | tavern |
+|---|---|---|
+| mesh nodes | 19 | 80 (30 static, 50 patrons) |
+| draws (mesh surfaces) | 19 | 87 (30 static, 57 patrons: the maids and the bard have two) |
+| skinned meshes | 0 | 50 (24 bones each) |
+| triangles | 122k | 519k (patrons 150k) |
+| lights | 1 key + 4 omni | 1 key + 6 omni |
+| shadow casters | boards, nets | the same |
+| build() | ~0.4 s | ~0.9 s |
+
+The skaters and the puck come on top of both. In Forward+ the opaque draws are drawn twice (depth prepass), and the
+key light's two shadow splits draw the boards and nets again. The 50 patrons' animation is the tavern's main CPU cost:
+the first thing to trim for the Steam Deck (fewer real patrons, more painted).
+
+### Pictures (`python tools/rink/render_all.py --arena=tavern`, `tools/match_shot.gd -- <out> --arena=tavern`)
+
+| | |
+|---|---|
+| `tavern_player.png` | the player camera in a bot match (team 0's carrier in the attacking zone) |
+| `tavern_game_broadcast.png` | the game's broadcast camera (outside the near wall, 17 m up) at centre ice |
+| `tavern_match_broadcast.png` | the broadcast view of the same match moment |
+| `tavern_hall.png` | from the -z gallery's near end over its rail: both levels, the far gallery's crowd, the roof |
+| `tavern_floor.png` | the ground floor behind the +x tables, along the side: benches, patrons, the gallery above |
+| `tavern_skater.png` | third person at centre ice toward the +z end: the orange end gallery |
+| `tavern_castle_broadcast.png` | the castle from the same broadcast camera, unchanged |
+
+Not in the renders (Godot only): the crowd's flip, the flame flicker, glow, the animation (patrons are posed as their
+clip has them at that moment).
+

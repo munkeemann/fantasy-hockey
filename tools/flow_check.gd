@@ -8,8 +8,10 @@ extends SceneTree
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
-## in practice goes the way the left stick is held), and bots-only. Prints one line a step and "flow_check: N steps,
-## M failed"; exits 1 on any failure.
+## in practice goes the way the left stick is held), and bots-only. The arena (#51): Settings' Arena steps to the
+## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
+## the join screen's ARENA button steps it too (an online person's press does nothing). Prints one line a step and
+## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
 
@@ -90,6 +92,46 @@ func _fits(row: Control) -> String:
 	var room := float(ProjectSettings.get_setting("display/window/size/viewport_height")) - 2.0 * 58.0
 	var need := panel.get_combined_minimum_size().y
 	return "" if need <= room else "the panel is %.0f px tall, room for %.0f" % [need, room]
+
+
+## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
+func _arena_kind() -> String:
+	var v: Node = game.rink_view
+	if v is TavernView:
+		return "tavern"
+	return "castle" if v is RinkView else str(v)
+
+
+## The parts of the arena a match needs, as RinkView names them, that are missing ("" when none is).
+func _arena_missing() -> String:
+	var miss := PackedStringArray()
+	for nm in ["Ice", "Boards", "Glass"]:
+		if game.rink_view.get_node_or_null(nm) == null:
+			miss.append(nm)
+	return ", ".join(miss)
+
+
+## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
+## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
+## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped again, the tavern stays up for
+## the matches that follow. Nothing is written (a run with user args).
+func _arena_settings_checks(menus: Menus) -> void:
+	menus.press("settings")
+	var row: UiOption = menus._setting_rows["arena"]
+	_ok("settings: an Arena row, the castle by default", row.value_text() == "Castle" and _arena_kind() == "castle"
+			and game.arena == 1, "%s, %s" % [row.value_text(), _arena_kind()])
+	var old: Node = game.rink_view
+	row.stepped.emit(1)
+	_ok("settings: Arena steps to Tavern, and the arena behind the menus is the tavern (#51)", row.value_text() == "Tavern"
+			and _arena_kind() == "tavern" and game.arena == 2 and game.get_node_or_null("Rink") == game.rink_view
+			and old.get_parent() == null and Settings.saves == 0, "%s, %s" % [row.value_text(), _arena_kind()])
+	menus.press("settings_reset")
+	var reset := _arena_kind()
+	row.stepped.emit(-1)   # (two arenas: back round to the tavern)
+	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
+			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
+			_arena_kind()])
+	menus.back()
 
 
 ## The Developer page (#33): DEVELOPER on the settings screen opens it, both panels fit the window; the shooting mode
@@ -524,6 +566,7 @@ func _main() -> void:
 	game.controls["pad0"] = Controls.new("pad0")
 	game.apply_settings()
 	_developer_checks(menus)
+	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	_press("kb1", ["join"])
@@ -565,7 +608,8 @@ func _main() -> void:
 			and menus.state().marks.lobby_start == []
 	_press("pad0", ["right"])
 	_press("pad0", ["right"])
-	var on_back: bool = p2.btn == 2 and menus.state().marks.lobby_back == ["P2"] and game.mode == game.Mode.LOBBY
+	var on_back: bool = p2.btn == Menus.LOBBY_BUTTONS.find("lobby_back") and menus.state().marks.lobby_back == ["P2"] \
+			and game.mode == game.Mode.LOBBY
 	_press("pad0", ["left"])
 	_press("pad0", ["up"])
 	var to_card: bool = p2.btn == -1 and p2.role == "light" and p2.team == 1 and menus.state().marks.lobby_swap == []
@@ -611,6 +655,9 @@ func _main() -> void:
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
 	_ok("views: 8 skaters + puck", game.skater_views.size() == 8 and game.puck_view.visible)
+	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
+			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
+			else ""])
 	var m: Match = game.m
 	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
 			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
@@ -631,6 +678,11 @@ func _main() -> void:
 	_ok("paused: the clock holds", is_equal_approx(m.clock, t0), "%.2f %.2f" % [m.clock, t0])
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
+	var in_match: Node = game.rink_view
+	(menus._setting_rows["arena"] as UiOption).stepped.emit(1)
+	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
+			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
+			_arena_kind()])
 	menus.press("settings_dev")
 	menus.back()
 	menus.back()
@@ -661,6 +713,8 @@ func _main() -> void:
 	print("      events: %s" % str(game.event_counts))
 	menus.press("rematch")
 	_ok("rematch", game.mode == game.Mode.MATCH and game.m != m and game.m.score == [0, 0] and game.split.cams.size() == 2)
+	_ok("rematch: in the castle, as picked in the pause; its ice, boards and glass (#51)", _arena_kind() == "castle"
+			and game.arena == 1 and _arena_missing() == "", _arena_kind())
 	game.pause()
 	menus.press("leave")
 	_ok("quit to menu", game.mode == game.Mode.MENU and menus.screen == "front" and game.m == null)
@@ -731,6 +785,31 @@ func _main() -> void:
 	var b_back: bool = game.joined.size() == 2 and game.joined[1].btn == -1 and game.joined[1].role == "light"
 	_ok("two cursors on the row; A on SWAP FACTIONS swaps; B back to the card", both and swapped and b_back,
 			"both on START %s, swapped %s, back %s" % [both, swapped, b_back])
+	# #51: ARENA, between SWAP FACTIONS and BACK. P1's cursor walks onto it and A steps the arena (saved as the settings
+	# screen's change is; this run writes nothing), the tavern going up behind the menus; a click steps it back; a
+	# person on another PC pressing it changes nothing (the host picks). P1 walks back to START.
+	var at_arena := Menus.LOBBY_BUTTONS.find("lobby_arena")
+	var was_arena: String = menus.state().buttons.lobby_arena
+	_press("kb1", ["right"])
+	_press("kb1", ["right"])
+	var on_arena: bool = game.joined[0].btn == at_arena and menus.state().marks.lobby_arena == ["P1"]
+	_press("kb1", ["join"])
+	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	menus.press("lobby_arena")
+	var by_click := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	game.join("net9:kb1")
+	var online_p: Dictionary = game.joined[-1]
+	online_p["btn"] = at_arena
+	_press("net9:kb1", ["join"])
+	var ignored: bool = Settings.text_of("arena") == "Castle" and _arena_kind() == "castle"
+	game.joined.erase(online_p)
+	_press("kb1", ["left"])
+	_press("kb1", ["left"])
+	_ok("join screen: ARENA steps the arena behind the menus (A, then a click); an online person's press does nothing",
+			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: CASTLE, castle"
+			and ignored and game.joined.size() == 2 and game.joined[0].btn == 0 and game.mode == game.Mode.LOBBY
+			and Settings.saves == 0, "was %s; on it %s; A: %s; click: %s; online press ignored %s" % [was_arena, on_arena,
+			by_a, by_click, ignored])
 	_press("pad0", ["down"])
 	_press("kb1", ["join"])
 	m = game.m
@@ -738,6 +817,8 @@ func _main() -> void:
 			and m.skaters[5].human == 1 and game.split.cams.size() == 2,
 			"%s, Dangler 1 human %d, Dangler 2 human %d" % [game.Mode.keys()[game.mode], m.skaters[2].human if m else -9,
 			m.skaters[5].human if m else -9])
+	_ok("the match from the join screen is in the castle, as ARENA left it (#51)", _arena_kind() == "castle"
+			and _arena_missing() == "", _arena_kind())
 	_ok("the match: both people's Danglers shoot left as they picked, the bots their usual side (#44)", m != null
 			and _sides(m) == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "%s (usual %s)" % [str(_sides(m)) if m else "-",
 			str([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])])
