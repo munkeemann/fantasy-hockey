@@ -211,6 +211,13 @@ The bigger rink (#56, 12.5%) means more skating between chances: seeds 3 / 4 / 5
 10.3 goals and 36 / 36 / 34 shots a game to 8.0 / 7.9 / 8.0 goals and 28 / 28 / 29 shots, the same 28-29% scored.
 With the barbarian's swing and the save % report merged in (13 Dec), seed 3, 6 games: 6.8 goals a game, 30 shots, save %
 75.2. The bigger hall has room for more animated patrons than the tavern allows: `TavernView.MAX_REAL` caps them at 50.
+The body check (#75), the pins (#76) and the stick check (#77), 13 Dec, 20 games on seeds 100 / 200 (master with the
+bigger rink, the poke button and save % first): goals a game 8.0 / 7.7, then 7.6 / 7.8 with the body check, 6.5 / 6.0
+with the pins, 7.5 / 7.2 with the stick check; save % 69.1 / 68.3, 67.3 / 67.1, 70.1 / 72.3, 66.1 / 66.6. With all
+three: explodes 0.2 / 0.1 a game, pins 1.6 / 1.9, stick checks 13.9 / 13.8 a game (155 / 163 knocked a carrier's puck
+loose), steals 240 / 237 (master 253 / 279), knockdowns 98 / 99 (master 141 / 136). Seed 3, 6 games: 8.7 goals a
+game, save % 65.3. A goal now and then ends no shot (a pass or a knocked puck sliding in, often an own goal): selfplay's
+"goals by their shot" counts them.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
