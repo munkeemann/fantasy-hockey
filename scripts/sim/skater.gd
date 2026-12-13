@@ -93,6 +93,15 @@ var call_t := -1.0             # VIEW: s since this skater called for a pass (A 
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
 var head_dir := Vector3.ZERO   # VIEW: HEADLESS: the way its head flew off (along the swing and out; #63)
+# The Ranger's arrow (#115; Match._arrows): one at a time (the cooldown is longer than an arrow lasts), so it lives on
+# its archer and goes online and into replays with the skater's other fields.
+var bow_at := Vector3.ZERO     # VIEW: BOW: the point the arrow is aimed through (a person's crosshair, a bot's lead)
+var arrow_t := -1.0            # VIEW: s since the arrow was loosed; -1: no arrow out
+var arrow_pos := Vector3.ZERO  # VIEW: its tip
+var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it points
+var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
+var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
+var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -225,6 +234,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SWING_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
+		return
+	if state == State.BOW:
+		# The Ranger's arrow (#115): the ice carries it on, slowing a little; it turns to face where it aims (bow_at).
+		v = maxf(v - Match.BOW_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var to := Vector3(bow_at.x - pos.x, 0.0, bow_at.z - pos.z)
+		if to.length() > 0.3:
+			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
 		return
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK:
 		# Match set the move's velocity when it began; the ice carries it.
