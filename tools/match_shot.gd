@@ -3,7 +3,8 @@ extends SceneTree
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
 ##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing]
-##       [--min=6] [--max=90] [--after=0.12]
+##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern]
+## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
 ## drill: practice's Shooting drill (#35): team 0's Sniper on the spot between the dots takes three shots (low along
@@ -48,7 +49,13 @@ func _run() -> void:
 	var world := Node3D.new()
 	world.name = "World"
 	get_root().add_child(world)
-	var rink := RinkView.new()
+	var tavern := _flag("arena", "castle") == "tavern"
+	if tavern:
+		# (the exporter draws the first skinned character in a wrong pose, below: a patron would be first here)
+		var sp := (load(TavernView.TAV + "patrons/human_m.glb") as PackedScene).instantiate() as Node3D
+		sp.position = Vector3(0, -200, 0)
+		world.add_child(sp)
+	var rink: RinkView = TavernView.new() if tavern else RinkView.new()
 	world.add_child(rink)
 	rink.build()
 	# (the exporter draws the first skinned character of a scene in a wrong pose: a throwaway one goes first, far off)
@@ -254,6 +261,8 @@ func _run() -> void:
 		var lk: Vector3 = c[1]
 		var info := {"cam_pos": [p.x, p.y, p.z], "cam_look": [lk.x, lk.y, lk.z], "fov": c[2], "lights": lights,
 			"env": env}
+		if tavern and (absf(p.x) > TavernView.HALL_X or absf(p.z) > TavernView.HALL_Z):
+			info["hide"] = TavernView.CUTAWAY
 		var f := FileAccess.open(out.path_join(nm + ".json"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(info))
 		f.close()
