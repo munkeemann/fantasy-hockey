@@ -13,6 +13,14 @@ const DISPLAYS := ["windowed", "borderless"]
 const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
 ## The four soundtrack options, "music" 1-4 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
 const MUSIC_NAMES := ["Folk rock", "War drums", "Celtic punk", "Castle rock"]
+## The shooting modes, "shot_mode" 1-2 (#33, the owner: "make a setting to switch between shooting modes. Then make a
+## new one where holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments").
+## 1 Classic: the right stick aims at the same speed whatever LT does. 2 Precision: while LT is held (the power meter
+## filling, or calling for a pass), the right stick turns the camera at "precise_aim" of its speed. The mouse is
+## unchanged in both: it is already as fine as the hand.
+const SHOT_MODE_NAMES := ["Classic", "Precision"]
+const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
+		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
 
 ## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
@@ -25,10 +33,14 @@ const SPEC := {
 	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
+	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
+	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
 }
 const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
+## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
+const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"]]
 
 static var values := {}
 static var saves := 0                    # how many times the file was written (for tools)
@@ -151,6 +163,10 @@ static func text_of(key: String) -> String:
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
 		"sound_set":
 			return "Set %d" % v
+		"shot_mode":
+			return SHOT_MODE_NAMES[clampi(int(v) - 1, 0, SHOT_MODE_NAMES.size() - 1)]
+		"precise_aim":
+			return "%d%%" % roundi(v * 100.0)
 		"net_port":
 			return str(int(v))
 	return "On" if v else "Off"

@@ -103,6 +103,17 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Puck cam on / off (the camera follows the puck) | Y or L3 (left stick click) | F |
 | Pause | Start | Esc |
 
+**Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
+shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
+make small adjustments"). Settings, DEVELOPER, Shooting mode:
+- **Classic**: the right stick aims at the same speed whether LT is held or not.
+- **Precision**: while LT is held (the meter filling, or calling for a pass or a one-timer), the right stick turns the
+  camera at the "Precision aim speed" setting's share of its speed. The default is 40%, adjustable from 10% to 90%.
+  The slow-down eases in and out over 0.08 s so the crosshair doesn't jolt.
+
+The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
+as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
+
 ## Not in the first build
 
 Online play, replays, set plays, playable goalies, more factions. (Sound and music came in on 12 Dec: four soundtrack

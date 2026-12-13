@@ -25,6 +25,8 @@ extends RefCounted
 ##
 ## The camera turns with the mouse (Game feeds it mouse motion while the mouse is captured) or the right stick; the shot
 ## goes along the crosshair (Game puts the camera's ray in Intent.aim / aim_from). No aim help of any kind.
+## Shooting mode Precision (Settings "shot_mode" 2, #33): while LT is held the right stick turns the camera at
+## `precise` of its speed, eased in and out over PRECISE_EASE, for small adjustments while the meter fills.
 
 const DEADZONE := 0.2          # left stick, radial; rescaled so just past it is a slow glide
 const AIM_DEADZONE := 0.15     # right stick, radial
@@ -34,11 +36,14 @@ const AIM_YAW_RATE := 2.8      # radians per second at full tilt
 const AIM_PITCH_RATE := 1.8
 const MOUSE_SENS := 0.0025     # radians per pixel
 const TRIGGER_ON := 0.35
+const PRECISE_EASE := 0.08     # seconds for the right stick to slow down (LT pressed) or speed back up (let go)
 
 var device := "kb1"
 var pad := -1
 var invert_y := false
 var sens := 1.0                # the camera sensitivity setting: x the mouse's and the right stick's turn
+var precise := 1.0             # the right stick's speed while LT is held: 1 in Classic, Settings "precise_aim" in Precision
+var _slow := 1.0               # the right stick's speed now (eases toward `precise` while LT is held, else 1)
 var _was := {}                 # control name -> held last tick, for presses
 var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
@@ -174,7 +179,9 @@ func look(dt: float) -> Vector2:
 		var l := v.length()
 		if l > 0.0:
 			v = v / l * pow(l, AIM_CURVE)
-		d = Vector2(v.x * AIM_YAW_RATE, -v.y * AIM_PITCH_RATE) * dt * sens
+		var want := precise if _trigger(JOY_AXIS_TRIGGER_LEFT) else 1.0
+		_slow = move_toward(_slow, want, dt / PRECISE_EASE) if dt > 0.0 else want
+		d = Vector2(v.x * AIM_YAW_RATE, -v.y * AIM_PITCH_RATE) * dt * sens * _slow
 	else:
 		d = Vector2(_mouse.x, -_mouse.y) * MOUSE_SENS * sens
 		_mouse = Vector2.ZERO

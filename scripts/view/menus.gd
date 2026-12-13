@@ -18,7 +18,7 @@ extends CanvasLayer
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "practice", "lobby", "settings", "pause", "over", "join", "notice"]
+const SCREENS := ["front", "practice", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
 const LOBBY_BUTTONS := ["lobby_start", "lobby_swap", "lobby_back"]   # the join screen's button row, left to right
 const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
 
@@ -34,7 +34,8 @@ var _from := "front"           # where settings goes back to
 var _front_text: Label
 var _practice_text: Label
 var _practice_dev: Label
-var _setting_rows := {}        # key -> UiOption
+var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
+var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
 var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev}
 var _faction_heads: Array[Label] = []
 var _lobby_hint: Label
@@ -68,6 +69,7 @@ func _ready() -> void:
 	_build_practice()
 	_build_lobby()
 	_build_settings()
+	_build_developer()
 	_build_pause()
 	_build_over()
 	_build_join()
@@ -79,12 +81,12 @@ func _ready() -> void:
 # --- showing ---
 
 func show_screen(name: String) -> void:
-	if name == "settings" and screen != "settings":
+	if name == "settings" and not screen in ["settings", "developer"]:
 		_from = screen if screen != "" else "pause"
 	screen = name
 	for k in _screens:
 		(_screens[k] as Control).visible = k == name
-	if name == "settings":
+	if name in ["settings", "developer"]:
 		_refresh_settings()
 	elif name == "practice":
 		_practice_dev.text = _dev_line()
@@ -107,6 +109,9 @@ func back() -> bool:
 		"settings":
 			show_screen(_from)
 			return true
+		"developer":
+			show_screen("settings")
+			return true
 		"practice":
 			show_screen("front")
 			return true
@@ -124,7 +129,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "leave", "over_menu", "lobby_back", "join_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back"] else "select")
 	match id:
 		"play":
 			game.enter_lobby()
@@ -147,8 +152,10 @@ func press(id: String) -> void:
 			show_screen("settings")
 		"quit":
 			game.quit_game()
-		"back", "settings_back":
+		"back", "settings_back", "dev_back":
 			back()
+		"settings_dev":
+			show_screen("developer")
 		"settings_reset":
 			Settings.reset()
 			game.apply_settings()
@@ -560,20 +567,16 @@ func _build_settings() -> void:
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
-		var o := UiOption.new(it[1], it[0], 640)
-		o.set_meta("id", "set_" + it[0])
-		o.stepped.connect(_setting_step.bind(it[0]))
-		inner.add_child(_centered(o))
-		_setting_rows[it[0]] = o
-		order.append(o)
+		order.append(_setting_row(inner, it))
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	btns.add_child(_button("settings_reset", "DEFAULTS", 240))
-	btns.add_child(_button("settings_back", "BACK", 240))
+	btns.add_child(_button("settings_reset", "DEFAULTS", 220))
+	btns.add_child(_button("settings_dev", "DEVELOPER", 220))   # #33: its own page (the panel is full)
+	btns.add_child(_button("settings_back", "BACK", 220))
 	inner.add_child(btns)
 	v.add_child(_panel(inner))
-	for id in ["settings_reset", "settings_back"]:
+	for id in ["settings_reset", "settings_dev", "settings_back"]:
 		var bt: Button = _buttons[id]
 		bt.focus_neighbor_top = bt.get_path_to(order[-1])
 	order[-1].focus_neighbor_bottom = order[-1].get_path_to(_buttons["settings_back"])
@@ -581,9 +584,47 @@ func _build_settings() -> void:
 	_footer("settings", [["Move", "W S", "D-pad"], ["Change", "A D", "D-pad"], ["Back", "Esc", "B"]])
 
 
+func _setting_row(inner: Control, it: Array) -> UiOption:
+	var o := UiOption.new(it[1], it[0], 640)
+	o.set_meta("id", "set_" + it[0])
+	o.stepped.connect(_setting_step.bind(it[0]))
+	inner.add_child(_centered(o))
+	_setting_rows[it[0]] = o
+	return o
+
+
+## The Developer page (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
+## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen.
+func _build_developer() -> void:
+	var v := _screen("developer", 0.7)
+	var inner := UiTheme.vbox(8)
+	inner.add_child(_title("DEVELOPER"))
+	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
+	inner.add_child(_title("Ways of playing being tried out. Saved as you change them.", "Small"))
+	var order: Array[Control] = []
+	for it in Settings.DEVELOPER:
+		order.append(_setting_row(inner, it))
+	_shot_mode_text = _title("", "Dim")
+	_shot_mode_text.custom_minimum_size.x = 640
+	_shot_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_shot_mode_text)
+	var btns := UiTheme.hbox(18)
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	btns.add_child(_button("dev_back", "BACK", 240))
+	inner.add_child(btns)
+	v.add_child(_panel(inner))
+	var bt: Button = _buttons["dev_back"]
+	bt.focus_neighbor_top = bt.get_path_to(order[-1])
+	order[-1].focus_neighbor_bottom = order[-1].get_path_to(bt)
+	_first["developer"] = order[0]
+	_footer("developer", [["Move", "W S", "D-pad"], ["Change", "A D", "D-pad"], ["Back", "Esc", "B"]])
+
+
 func _refresh_settings() -> void:
 	for k in _setting_rows:
 		(_setting_rows[k] as UiOption).show_value(Settings.text_of(k), Settings.fraction(k))
+	var mode := clampi(int(Settings.val("shot_mode")) - 1, 0, Settings.SHOT_MODE_TEXT.size() - 1)
+	_shot_mode_text.text = Settings.SHOT_MODE_TEXT[mode]
 
 
 func _setting_step(dir: int, key: String) -> void:

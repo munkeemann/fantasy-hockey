@@ -47,6 +47,9 @@ def report(path, rows):
     print("=" * 100)
     print("%s  (%s, %.0f s%s)" % (path, " v ".join(start.get("factions", [])), last_t,
                                   ", practice" if start.get("practice") else ""))
+    if start.get("shot_mode"):   # #33: which shooting mode the people played (logs from before it have none)
+        print("shooting mode %s%s" % (start["shot_mode"], " (right stick at %d%% with LT held)"
+                                      % round(start.get("precise_aim", 0) * 100) if start["shot_mode"] == "Precision" else ""))
     if end:
         print("final %s, phase %s" % (end["score"], end["phase"]))
     last_pos = {}

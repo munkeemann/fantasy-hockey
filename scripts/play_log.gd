@@ -36,7 +36,7 @@ static func open(m: Match, people: Dictionary, practice := false) -> PlayLog:
 	if FileAccess.file_exists("res://build_stamp.txt"):
 		build = FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges()
 	log._line({"kind": "start", "lineup": lineup, "factions": m.factions, "practice": practice, "build": build,
-		"length": m.clock})
+		"length": m.clock, "shot_mode": Settings.text_of("shot_mode"), "precise_aim": Settings.val("precise_aim")})
 	return log
 
 
