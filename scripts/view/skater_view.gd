@@ -232,6 +232,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SWING:
 			action = "swing"
 			at = _fit(action, s.state_t, Match.SWING_TIME)
+		Skater.State.BOW:
+			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
+			at = _fit(action, s.state_t, Match.BOW_TIME)
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)

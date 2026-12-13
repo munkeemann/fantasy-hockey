@@ -164,6 +164,13 @@ const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
 const HEAD_TIME := 1.0         # s headless, out of play, before it's back at centre ice
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes beside the centre dot on the red line
+# The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
+# enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
+# fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). Timed on its clip
+# (tools/skaters/skate_poses.py bow()): the hand goes back to the quiver, the bow-stick comes up and the string is
+# drawn (BOW_LOOSE s), the arrow is loosed, then the follow-through back to the carry. Numbers chosen by Claude.
+const BOW_LOOSE := 0.45        # s from Y to the arrow leaving the string (the draw anyone can read)
+const BOW_TIME := 0.75         # s: the whole move
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
