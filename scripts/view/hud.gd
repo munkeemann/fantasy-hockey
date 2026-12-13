@@ -29,6 +29,7 @@ const SIDE_MARGIN := 16.0      # practice's control columns: their gap from the 
 var _sides: Array[PanelContainer] = []   # practice's control columns: left (moving, the stick), right (moves, camera)
 var _side_grids: Array[GridContainer] = []
 var _strip_pad := false
+var _strip_l3 := false        # #109: whether the strip was filled with L3 as the puck cam (Settings "l3_puck_cam")
 var _strip_ability := ""       # the practice skater's class ability (Skater.ability(); "": none, its row left out; #62)
 var _strip_words: Array[String] = []   # what the strip's prompts say (tools)
 var practice := false
@@ -168,6 +169,7 @@ func _build_strip() -> void:
 func _fill_strip(pad: bool, ability: String) -> void:
 	_strip_pad = pad
 	_strip_ability = ability
+	_strip_l3 = bool(Settings.val("l3_puck_cam"))
 	_strip_words.clear()
 	for side in 2:
 		var g := _side_grids[side]
@@ -184,7 +186,10 @@ func _fill_strip(pad: bool, ability: String) -> void:
 				if shown == "":
 					continue
 			_strip_words.append(shown)
-			var caps := UiTheme.keycaps(row[2] if pad else row[1], pad)
+			var keys := UiText.pad_keys(row) if pad else String(row[1])
+			var caps := UiTheme.keycaps(keys, pad)
+			if keys == "":   # #109: L3 switched off in Settings
+				caps.add_child(UiTheme.label(UiText.PAD_OFF, "Dim"))
 			caps.alignment = BoxContainer.ALIGNMENT_END   # the buttons line up against the names
 			g.add_child(caps)
 			var name_l := UiTheme.label(shown, "", UiTheme.TEXT)
@@ -205,6 +210,12 @@ func _show_sides(on: bool) -> void:
 		p.visible = on
 
 
+## Settings changed (#109): refill practice's columns when "Puck cam on L3" was switched.
+func settings_changed() -> void:
+	if bool(Settings.val("l3_puck_cam")) != _strip_l3:
+		_fill_strip(_strip_pad, _strip_ability)
+
+
 ## mode: "menu", "lobby", "match", "pause", "over"
 func show_mode(mode: String) -> void:
 	_match_ui.visible = mode in ["match", "pause", "over"]
@@ -223,7 +234,8 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 	_banner.visible = false
 	_banner_sub.visible = false
 	_toast.visible = false
-	if device.begins_with("pad") != _strip_pad or ability != _strip_ability:
+	if device.begins_with("pad") != _strip_pad or ability != _strip_ability \
+			or bool(Settings.val("l3_puck_cam")) != _strip_l3:
 		_fill_strip(device.begins_with("pad"), ability)
 	_show_sides(practice)
 
@@ -320,7 +332,7 @@ func side_lines() -> Array:
 		for i in range(0, kids.size() - 1, 2):
 			var caps := []
 			for cap in kids[i].get_children():
-				caps.append((cap.get_child(0) as Label).text)
+				caps.append(cap.text if cap is Label else (cap.get_child(0) as Label).text)   # (a Label: "L3 off", #109)
 			lines.append("%s: %s" % ["|".join(caps), (kids[i + 1] as Label).text])
 		out.append(lines)
 	return out

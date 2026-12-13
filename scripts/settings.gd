@@ -43,6 +43,9 @@ const SPEC := {
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 2},   # ARENA_NAMES: which arena the matches are played in
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
+	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
+	# for that reason): L3 does nothing; F on the keyboard toggles the puck cam either way (Controls.l3_cam).
+	"l3_puck_cam": {"section": "controls", "def": false},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 4},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -54,6 +57,7 @@ const SPEC := {
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
 }
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.

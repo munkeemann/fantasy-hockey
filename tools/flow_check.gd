@@ -103,6 +103,18 @@ func _fits(row: Control) -> String:
 	return "" if need <= room else "the panel is %.0f px tall, room for %.0f" % [need, room]
 
 
+## What the pause card shows for the puck cam on a gamepad (#109): the cap's text, or the "L3 off" label.
+func _cam_pad_text(menus: Menus) -> String:
+	menus._refresh_cam_pad()
+	var out := []
+	for c in menus._cam_pad_cell.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		var l: Label = c if c is Label else c.get_child(0)
+		out.append(l.text)
+	return "|".join(out)
+
+
 ## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
 func _arena_kind() -> String:
 	var v: Node = game.rink_view
@@ -192,6 +204,12 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var words: Array = hud.match_state().strip_words
 	_ok("practice as the barbarian: the strip says Pass and Bat swing, no Dash (#62, #63, #86)", me.look == "realm_heavy"
 			and "Pass (hold)" in words and not "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
+	var offs := 0
+	for n in hud._side_grids[1].find_children("*", "Label", true, false):
+		if (n as Label).text == UiText.PAD_OFF and not n.is_queued_for_deletion():
+			offs += 1
+	_ok("practice on a gamepad: the puck cam's row says \"%s\" (#109: Puck cam on L3 off)" % UiText.PAD_OFF, offs == 1,
+			"%d" % offs)
 	var pc: PlayerCam = game.split.cams[me.id]
 	var n0 := int(game.event_counts.get("swing", 0))
 	_tap_pad(JOY_BUTTON_Y)
@@ -1228,13 +1246,47 @@ func _camera_checks(m: Match) -> void:
 			held == ["ability", "factions"] and only and p2s.ability() == "" and game.factions == f0
 			and game.mode == game.Mode.MATCH and not pc.puck_cam,
 			"held %s, intent: ability only %s, factions %s" % [held, only, game.factions])
-	# L3 for real still toggles it: on, then off.
+	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Settings' "Puck cam on L3",
+	# off by default: L3 for real does nothing, and the pause card says "L3 off"; F on the keyboard still toggles it.
+	var row_l3: Array = UiText.control("Puck cam")
+	_ok("Puck cam on L3 is off by default; the pause card and practice say \"%s\" (#109)" % UiText.PAD_OFF,
+			Settings.val("l3_puck_cam") == false and Settings.text_of("l3_puck_cam") == "Off" and not c3.l3_cam
+			and UiText.pad_keys(row_l3) == "" and _cam_pad_text(game.menus) == UiText.PAD_OFF,
+			"%s, card \"%s\"" % [Settings.text_of("l3_puck_cam"), _cam_pad_text(game.menus)])
+	game.hud.toast("", UiTheme.TEXT, 0.01)
+	_tap_pad(JOY_BUTTON_LEFT_STICK)
+	var l3_off_toast: String = game.hud.match_state().toast
+	_ok("L3 with the setting off: no puck cam, no toast (#109)", not pc3.puck_cam and not l3_off_toast.contains("PUCK CAM"),
+			"puck cam %s, toast \"%s\"" % [pc3.puck_cam, l3_off_toast])
+	var kb_id := -1
+	for id in game.humans:
+		if game.humans[id] == "kb1":
+			kb_id = id
+	var pc_kb: PlayerCam = game.split.cams[kb_id]
+	var kb_was := pc_kb.puck_cam
+	_tap_key(KEY_F)
+	var f_on := pc_kb.puck_cam
+	_tap_key(KEY_F)
+	_ok("F on the keyboard toggles the puck cam with the L3 setting off (#109)", f_on != kb_was and pc_kb.puck_cam == kb_was,
+			"%s, then %s" % [f_on, pc_kb.puck_cam])
+	# Switched on from the settings screen (as a person: the row stepped), L3 for real toggles it: on, then off.
+	game.pause()
+	game.menus.press("settings_p")
+	(game.menus._setting_rows["l3_puck_cam"] as UiOption).stepped.emit(1)
+	var on_text := Settings.text_of("l3_puck_cam")
+	game.menus.back()
+	var card_on := _cam_pad_text(game.menus)
+	game.menus.press("resume")
+	game.step_tick(DT)   # (the tick after a menu button drops its presses)
 	_tap_pad(JOY_BUTTON_LEFT_STICK)
 	var l3_on := pc3.puck_cam
 	var l3_toast: String = game.hud.match_state().toast
 	_tap_pad(JOY_BUTTON_LEFT_STICK)
-	_ok("L3 on a gamepad: puck cam on, then off (#15, #62)", l3_on and l3_toast.contains("PUCK CAM ON")
-			and not pc3.puck_cam, "%s, %s" % [l3_on, l3_toast])
+	_ok("Puck cam on L3 On: the pause card says L3; L3 on a gamepad: puck cam on, then off (#15, #62, #109)", on_text == "On"
+			and c3.l3_cam and card_on == "L3" and l3_on and not pc3.puck_cam,   # (the toast: a bot's swing can talk over it)
+			"%s, card %s, %s, %s" % [on_text, card_on, l3_on, l3_toast])
+	Settings.put("l3_puck_cam", false)
+	game.setting_changed("l3_puck_cam")
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
 	var cam := PlayerCam.new()
 	root.add_child(cam)

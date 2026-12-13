@@ -150,7 +150,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Hockey stop | B | Ctrl or C |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
-| Puck cam on / off | L3 | F |
+| Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
 | Pause | Start | Esc |
 | Puck back (practice only) | Back (Select) | G |
 
@@ -177,7 +177,7 @@ LB, and X becomes the stick check, which frees RB.
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 - **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
   shooting hand. Start / Enter starts.
-- **Settings:** music, sound set, volumes, the online port, and a Developer page (shooting mode, precision aim speed,
+- **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a Developer page (shooting mode, precision aim speed,
   directional passing until ticket 86), and the Arena: the castle or the tavern.
 
 ## 5. How it plays
@@ -645,6 +645,7 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The stick check ([ticket 77]): on the keyboard it sweeps the way the mouse last moved; during the sweep the right
   stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
 - [ ] V is the keyboard's class ability key ([PR 72]).
+- [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
 - [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
   swing while carrying the puck; the victim comes back on the centre dot, or beside it if someone is there.
 

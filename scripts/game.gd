@@ -287,6 +287,7 @@ func apply_settings() -> void:
 		var c := controls[k] as Controls
 		c.sens = float(Settings.val("cam_sens"))
 		c.invert_y = bool(Settings.val("invert_y"))
+		c.l3_cam = bool(Settings.val("l3_puck_cam"))   # #109
 		c.precise = float(Settings.val("precise_aim")) if int(Settings.val("shot_mode")) == 2 else 1.0
 	var vol := float(Settings.val("master_vol"))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.0001)))
@@ -298,6 +299,8 @@ func apply_settings() -> void:
 ## Menus: a person changed this setting (it's saved already).
 func setting_changed(key: String) -> void:
 	apply_settings()
+	if hud != null:
+		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
 	if key == "display":
 		Settings.apply_display()
 	elif key == "arena":
