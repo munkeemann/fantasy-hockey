@@ -211,7 +211,9 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 			pc.follow(s.pos, s.vel, dt)
 			if cell.hair != null:
 				var hair := cell.hair as CrossHair
-				hair.set_power(s.charge if s.charge >= 0.0 else -1.0, bool(falling.get(s.id, false)))
+				# The shot's meter (LT), or the pass's (A, #86: it fills and stays full, never falling).
+				var p := s.charge if s.charge >= 0.0 else (s.pass_charge if s.pass_charge >= 0.0 else -1.0)
+				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)))
 				hair.set_stamina(s.stamina, float(s.stats().get("stamina", 1.0)))
 				hair.tags.update(skaters)
 		else:

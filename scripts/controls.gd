@@ -7,14 +7,18 @@ extends RefCounted
 ##             keyboard + mouse        gamepad
 ##   skate     W A S D                 left stick          (camera-relative)
 ##   aim       mouse                   right stick
-##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot or pass
+##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot exactly at the
+##                                                         crosshair (#86: only shoots; the left stick has no say)
 ##   sprint    Shift                   RT
 ##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
 ##   stick     right mouse             X                   with the puck a deke; without it the stick check (#77),
 ##                                                         aimed by the right stick / a flick of the mouse
 ##   (RB is free: it was Sean's poke check, #54, until the stick check took its place, #77)
 ##   stop      Ctrl or C               B                   hockey stop
-##   dash      Space                   A                   Dash: the class's quick move (#62: it was "class move")
+##   pass      Space                   A                   with the puck, held: the pass's meter; let go to pass along
+##                                                         the ice the way the left stick points (relative to the
+##                                                         skater; ahead when centred). Without it: call for a pass.
+##                                                         (#86: it was the Dash, the class's quick move, #62)
 ##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
 ##                                                         own (the barbarian's bat swing, #63; the others none yet)
 ##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
@@ -106,8 +110,8 @@ func held() -> Dictionary:
 		h.body = _key(KEY_E)                        # #75: the body check (E was Sean's hit)
 		h.check = _mouse_btn(MOUSE_BUTTON_RIGHT)    # as X: the deke with the puck, the stick check without it (#77)
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
-		h.dash = _key(KEY_SPACE)
-		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space (dash); V is melee in many games
+		h.pass_btn = _key(KEY_SPACE)   # #86: the pass (Space was the Dash)
+		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space; V is melee in many games
 		h.pause = _key(KEY_ESCAPE)
 		h.fetch = _key(KEY_G)   # #85: practice's puck back. G: free, by F (puck cam) and R (turn); "get the puck"
 		h.back = _key(KEY_ESCAPE)
@@ -130,7 +134,7 @@ func held() -> Dictionary:
 		h.body = _btn(JOY_BUTTON_LEFT_SHOULDER)     # #75, the owner: "change LB to body check"
 		h.check = _btn(JOY_BUTTON_X)                # the deke with the puck; without it the stick check (#77)
 		h.stop = _btn(JOY_BUTTON_B)
-		h.dash = _btn(JOY_BUTTON_A)
+		h.pass_btn = _btn(JOY_BUTTON_A)   # #86, the owner: "get rid of the dash and switch it with pass"
 		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
 		h.pause = _btn(JOY_BUTTON_START) or (back_pauses and _btn(JOY_BUTTON_BACK))
 		# #85, the owner: "in practice tool, pressing select brings the puck back to you" (Select is Back).
@@ -272,6 +276,6 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.check = "check" in pressed
 	it.rs = right_stick()
 	since_check = 0.0 if it.check else since_check + Match.DT
-	it.special = "dash" in pressed
+	it.pass_held = h.pass_btn
 	it.ability = "ability" in pressed
 	it.fetch = "fetch" in pressed

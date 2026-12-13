@@ -10,9 +10,9 @@ extends Node
 ##     screen's people, their cursors, the factions and the arena);
 ##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
 ##     whole match);
-##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot and
-##     stop as held, the camera's aim ray, their Directional passing setting (#52), and the one-tick presses (X,
-##     dash, class ability, poke, body check) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its
+##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot, pass
+##     (A, #86) and stop as held, the camera's aim ray, the right stick, and the one-tick presses (X, class ability,
+##     body check) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its
 ##     last intent for SILENT_HOLD, then a bot plays it until its intents come back; a PC that leaves hands its skaters
 ##     to bots for good;
 ##   - after every step sends a snapshot (scripts/net/snap.gd: the state as it changed, unreliable) and that step's
@@ -50,8 +50,11 @@ extends Node
 ## that number): a fourth press counter (check, dash, ability, poke), PERSON_BYTES 31. 6: the body check on LB (#75): a
 ## fifth press counter (body), PERSON_BYTES 32. 7: the stick check (#77): RB's poke counter goes (X is the stick check
 ## now), and each person's right stick rides along every tick (two s8, x and y: the stick check's aim), so INTENT has
-## four press counters (check, dash, ability, body) and PERSON_BYTES is 33.
-const PROTO := 7
+## four press counters (check, dash, ability, body) and PERSON_BYTES is 33. 8: the pass on A (#86): the Dash's press
+## counter goes and A rides as a held flag (16, the bit Directional passing had: that setting went), as shoot does, so
+## INTENT has three press counters (check, ability, body) and PERSON_BYTES is 32; the skaters' fields changed too (the
+## pass's meter and the call for a pass in, the dash's and spin's out), so the snapshots differ.
+const PROTO := 8
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -70,10 +73,10 @@ const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
-const PRESSES := 4               # INTENT's press counters: X (check), dash (special), class ability, body check
-const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
+const PRESSES := 3               # INTENT's press counters: X (check), class ability, body check
+const PERSON_BYTES := 32         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
                                  # aim, 7-byte aim_from, 7-byte target, u8 power, s8 x2 right stick). flags: 1 sprint,
-                                 # 2 shoot, 4 stop, 8 away, 16 Directional passing on (#52)
+                                 # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86)
 
 enum Role { OFF, HOST, CLIENT }
 enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
@@ -126,7 +129,7 @@ var _rt := -1                    # the host tick drawn now
 var _delay := DELAY_START
 var _calm := 0
 var _filling := true             # waiting for the buffer to fill (the start, after a stall)
-var _cnt := {}                   # skater id -> press counters [check, special (dash), ability, poke, body]
+var _cnt := {}                   # skater id -> press counters [check, ability, body]
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
 var host_paused := false
@@ -702,9 +705,9 @@ func remote_player(id: int, dev: String) -> void:
 	var peer := int(dev.substr(3).get_slice(":", 0))
 	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
-			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0]),
-			"pend": PackedInt32Array([0, 0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
-			"dir_pass": false}
+			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0]),
+			"pend": PackedInt32Array([0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
+			"pass": false}
 
 
 ## Host: whether another PC plays skater id.
@@ -796,12 +799,11 @@ func host_intent(id: int) -> Intent:
 	it.aim_from = r.from
 	it.target = r.target
 	it.power = r.power
-	it.dir_pass = r.dir_pass
+	it.pass_held = r.pass
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
-	it.special = pend[1] > 0
-	it.ability = pend[2] > 0
-	it.body = pend[3] > 0
+	it.ability = pend[1] > 0
+	it.body = pend[2] > 0
 	it.rs = r.rs
 	for k in PRESSES:
 		pend[k] = maxi(pend[k] - 1, 0)
@@ -822,7 +824,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
-		if String(e.get("kind", "")) in ["goal", "over", "faceoff"]:
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) == "call"):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
 	if test and m.phase == Match.Phase.OVER:
 		game.quit_soon(TEST_QUIT)
@@ -903,9 +905,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.shoot = flags & 2 != 0
 		r.stop = flags & 4 != 0
 		r.away = flags & 8 != 0
-		if not r.away and r.dir_pass != (flags & 16 != 0):   # (an away PC's intents are empty: keep the setting)
-			r.dir_pass = flags & 16 != 0
-			_log("skater %d directional passing %s" % [id, "on" if r.dir_pass else "off"])
+		r.pass = flags & 16 != 0
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1101,19 +1101,17 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	for id in intents:
 		var it: Intent = intents[id]
 		_test_input(id, it)
-		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0, 0]))
+		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0]))
 		if not away:
 			if it.check:
 				c[0] = (c[0] + 1) & 255
-			if it.special:
-				c[1] = (c[1] + 1) & 255
 			if it.ability:
-				c[2] = (c[2] + 1) & 255
+				c[1] = (c[1] + 1) & 255
 			if it.body:
-				c[3] = (c[3] + 1) & 255
+				c[2] = (c[2] + 1) & 255
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
-				| (16 if it.dir_pass else 0)
+				| (16 if it.pass_held else 0)
 		b.put_u8(id)
 		b.put_u8(flags)
 		b.put_data(c)
@@ -1133,7 +1131,8 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 
 
 ## --net-test: for 1.5 s from 0.2 s after the first puck drop, the client's first skater sprints toward its own end (no
-## bot would: they all go for the puck), so the host's log shows the client's input moving it.
+## bot would: they all go for the puck), so the host's log shows the client's input moving it. Then it holds A for 0.1 s
+## (#86: away from the puck, a call for a pass), so the host's log shows A's held flag arriving.
 func _test_input(id: int, it: Intent) -> void:
 	if _test_move.is_empty() or int(_test_move.id) != id:
 		return
@@ -1146,11 +1145,12 @@ func _test_input(id: int, it: Intent) -> void:
 					-int(Rink.attack_sign(m.skaters[id].team)), _test_move.from, _test_move.to])
 		return
 	if _rt >= int(_test_move.from) and _rt <= int(_test_move.to):
-		var dir_pass := it.dir_pass   # (a setting, not a control: the scripted input keeps it, #52)
 		it.clear()
-		it.dir_pass = dir_pass
 		it.move = Vector3(0, 0, -Rink.attack_sign(m.skaters[id].team))
 		it.sprint = true
+	elif _rt > int(_test_move.to) and _rt <= int(_test_move.to) + 6:
+		it.clear()
+		it.pass_held = true
 
 
 func _log_pos(m: Match, k: int) -> void:

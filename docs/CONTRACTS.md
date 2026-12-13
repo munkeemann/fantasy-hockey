@@ -35,9 +35,10 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `whistle` | `who` (goalie), `why` ("catch" / "cover"), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck: play stops (WHISTLE), then the line-up at `dot` (#28) |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29), `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
-| `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`), `stick` (only when true: it went the way the left stick pointed, Directional passing; #67) | a pass leaves the stick |
+| `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
+| `call` | `who` | a person presses A without the puck: a call for a pass (#86; `Skater.call_t`) |
 | `receive` | `who` | someone takes the puck on their stick |
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
@@ -71,7 +72,7 @@ other colour tints only the ring and the stick tape.
 
 The skater's model faces +z at facing = 0 (Godot's Node3D faces -z: the view rotates by `facing` so that
 `Vector3(sin(facing), 0, cos(facing))` is where it looks). The puck on a stick sits at `Skater.blade()` (0.85 m
-ahead, 0.35 m to the stick side; in a spin-o-rama it goes round with the body by `Skater.spin_turn()` and ends
+ahead, 0.35 m to the stick side; in a spin-o-rama (none since #86) it goes round with the body by `Skater.spin_turn()` and ends
 where it started); the stick's blade should be drawn there.
 
 ## Rink view (scripts/view/rink_view.gd, branch `rink`)
@@ -103,6 +104,6 @@ intents the step used, and `log.close(m)` when the match ends or is left. One fi
 `--log-dir=PATH` or `PlayLog.log_dir`. It reads, never writes: the match (skaters, puck, events, `stats`), the
 intents, `Aim.resolve` (re-run with the skaters where they stood as the tick began), the game node's `drill`,
 `menus.screen`, `mode` and cameras, the devices' sticks through `Input`, and `Settings`. If the sim marks a pass that
-went the left stick's way (`"stick": true` on the event, the directional passing ticket), the release record copies
-it. The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
+went the left stick's way (`"stick": true` on the event, the pass on A, #86), the release record says so (`how`
+"stick"; "ahead" with the stick centred; "crosshair" for shoot). The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
 `tools/log_check.gd -- --check` checks them.

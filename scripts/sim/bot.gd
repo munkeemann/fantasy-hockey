@@ -2,8 +2,9 @@ class_name Bot
 extends RefCounted
 ## Bots: an Intent for any skater from the match as it stands. Simple hockey sense:
 ## - with the puck: skate up the ice round the defenders, shoot from the slot at the side of the net the goalie leaves
-##   open, pass when pressured or when a teammate is clearly better placed (leading the pass), deke a defender in the way.
-##   A dangler near the net sometimes spins round a defender and shoots out of the spin (#29).
+##   open, pass (on A, #86: along the ice the way it chose, through the teammate's stick, led) when pressured, when a
+##   teammate is clearly better placed or when a person on its team calls for it (A without the puck), deke a defender
+##   in the way. (The Dash went with #86: no spin-o-ramas, dashes, power strides, hip checks or A pokes.)
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
 ## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
@@ -21,7 +22,6 @@ extends RefCounted
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
-const SPIN_SHOT_CHANCE := 0.4  # a dangler with a shot on and a defender close spins first this often (#29)
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
 # The body check by the odds (#75; Claude's numbers): a hit only when it would knock the puck loose (HIT_WANT), a
 # Bruiser hunts Danglers, a Dangler keeps off a bigger skater coming at it head-on.
@@ -89,47 +89,33 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var angle_ok := absf(s.pos.x) < Rink.NET_W * 0.5 + 1.9 + dist * 0.55 and wide < depth * 1.9 + 0.5
 	# From range only when someone's closing in; with time, carry it in closer first.
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
-	if s.state == Skater.State.SPIN:
-		# #29: spinning in range, shoot mid-spin; the shot leaves as the spin ends (Match._spin_press).
-		if dist < SHOOT_RANGE and in_front and angle_ok:
-			it.shoot = true
-			it.target = _shot_spot(m, s)
-			it.power = 1.0 if dist > 7.0 else 0.85
-		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
-		# A dangler near the net with a defender close sometimes spins round him first and shoots out of the spin (#29).
-		if s.role == "light" and s.special_cd <= 0.0 and s.cooldown <= 0.0 and near_d < 3.5 and dist < 10.0 \
-				and m.rng.randf() < SPIN_SHOT_CHANCE:
-			it.move = to_g / maxf(dist, 0.01)
-			it.special = true
-			return
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
 			it.shoot = true
 			it.target = spot
 			it.power = 1.0 if dist > 7.0 else 0.85
 			return
+	# A person on the team calling for it (#86: A without the puck) gets it when the lane is clear.
+	if s.had_t > 0.15:
+		for o in m.team_skaters(s.team):
+			if o != s and o.human >= 0 and o.call_t >= 0.0 and not o.tied_up() and not o.out_of_play() \
+					and o.pos.distance_to(s.pos) > 2.0 and _lane_clear(m, s, s.blade(), o.blade(), false):
+				_pass_to(s, o, it)
+				return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
 		var pressed := near_d < 3.2 and ahead
 		var better := _spot_value(m, mate) > _spot_value(m, s) + 0.35
 		if pressed or better:
-			var lead := mate.vel * clampf(mate.pos.distance_to(s.pos) / 18.0, 0.1, 0.8)
-			it.shoot = true
-			it.target = Vector3(mate.blade().x + lead.x, 0.0, mate.blade().z + lead.z)
-			it.power = PASS_POWER
+			_pass_to(s, mate, it)
 			return
-	# Beat a defender right in front.
+	# Beat a defender right in front: the deke (X).
 	if near and ahead and near_d < 2.3 and s.cooldown <= 0.0:
 		var side := signf((near.pos - s.pos).dot(s.right()))
 		it.move = (to_g.normalized() - s.right() * side * 1.2).normalized()
-		if s.role == "light" and s.special_cd <= 0.0:
-			it.special = true
-		elif s.role == "heavy" and s.special_cd <= 0.0:
-			it.special = true
-		else:
-			it.check = true
+		it.check = true
 		return
 	# Skate up the ice toward the slot, round the defenders.
 	var aim_at := g - Vector3(0.0, 0.0, sg * 7.0)
@@ -146,6 +132,14 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 			want -= (d / dl) * (6.0 - dl) / 6.0 * 1.3
 	it.move = want.normalized()
 	it.sprint = s.stamina > 0.45 and dist > 14.0
+
+
+## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.
+static func _pass_to(s: Skater, mate: Skater, it: Intent) -> void:
+	var lead := mate.vel * clampf(mate.pos.distance_to(s.pos) / 18.0, 0.1, 0.8)
+	it.pass_held = true
+	it.target = Vector3(mate.blade().x + lead.x, 0.0, mate.blade().z + lead.z)
+	it.power = PASS_POWER
 
 
 ## The spot in the net to shoot at: the side the goalie leaves more of, low or high.
@@ -267,7 +261,8 @@ static func _ready_one_timer(m: Match, s: Skater, it: Intent) -> void:
 		var pk := m.puck
 		var coming := pk.loose() and pk.last_team == s.team and pk.vel.length() > 5.0 \
 			and pk.vel.normalized().dot((s.blade() - pk.pos).normalized()) > 0.9
-		if coming or (pk.holder >= 0 and m.skaters[pk.holder].team == s.team and m.skaters[pk.holder].charge_t >= 0.0):
+		if coming or (pk.holder >= 0 and m.skaters[pk.holder].team == s.team \
+				and (m.skaters[pk.holder].charge_t >= 0.0 or m.skaters[pk.holder].pass_t >= 0.0)):
 			it.shoot = true
 			it.target = _shot_spot(m, s)
 			it.power = 1.0
@@ -330,11 +325,7 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		return
 	it.move = d.normalized()
 	var closing := (s.vel - c.vel).dot(d / maxf(dist, 0.01))
-	if s.role == "light" and s.special_cd <= 0.0 and dist < 1.9:
-		it.special = true
-	elif s.role == "heavy" and s.special_cd <= 0.0 and dist < 2.0:
-		it.special = true
-	elif s.cooldown <= 0.0 and _hit_worth(s, c, d / maxf(dist, 0.01), dist, closing):
+	if s.cooldown <= 0.0 and _hit_worth(s, c, d / maxf(dist, 0.01), dist, closing):
 		it.body = true
 	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
 		it.check = true      # the stick check (#77), aimed at his puck

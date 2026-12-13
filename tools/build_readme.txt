@@ -26,26 +26,27 @@ PLAYING
     LB / RB to pick a team, W / S or the d-pad to pick a class, Enter / Start to play.
   - PRACTICE: alone on the ice with the puck and both goalies, no clock.
   - Three classes: the Bruiser (heavy: slow, hits hard, hard to knock down), the Sniper (the
-    hardest shot) and the Dangler (fastest, spin move).
+    hardest shot) and the Dangler (fastest, the longest stick check).
   - F11 or Alt+Enter toggles full screen. Esc / Start pauses.
 
 CONTROLS          Keyboard + mouse          Gamepad
   skate           WASD                      left stick
   aim / camera    mouse                     right stick
-  shoot / pass    left mouse or Q (hold)    LT (hold)
+  shoot           left mouse or Q (hold)    LT (hold)
+  pass            Space (hold)              A (hold)
   sprint          Shift                     RT
   body check      E                         LB
   stick check     right mouse + flick       X + right stick (with the puck: deke)
   hockey stop     Ctrl or C                 B
-  dash            Space                     A
   class ability   V                         Y
   puck cam        F                         L3
   pause           Esc                       Start
   puck back       G                         Back (practice only)
 
-  The puck goes exactly where the crosshair is. Hold to fill the power meter and let go; the
-  meter fills then falls, and the bottom is a fake. With the crosshair on a teammate, the same
-  button passes.
+  Shots go exactly where the crosshair is. Hold to fill the power meter and let go; the
+  meter fills then falls, and the bottom is a fake. Passes go along the ice the way the left
+  stick points from your skater (up is straight ahead, right its right), straight ahead with
+  the stick centred; hold to pass harder. Without the puck, pass calls for it.
 
 HELPING OUT
   The game keeps a log of every match you play on your PC (nothing is sent anywhere):

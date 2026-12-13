@@ -13,10 +13,11 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, fighter, rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc, goblin; troll in goal). Three classes per team, as in Slampipe: heavy (Bruiser: slow,
-  hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, spin move).
+  hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, longest stick check).
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
-  The same button passes when the crosshair is on a teammate. LT without the puck calls for a pass / readies a one-timer.
+  LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
+  one-timer; A without it calls for a pass.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
@@ -115,8 +116,9 @@ test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
-Controls (pad / keyboard): left stick or WASD skate (body checks and the Dangler's poke go where it points, straight
-ahead when it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
+Controls (pad / keyboard): left stick or WASD skate (body checks and passes go where it points, straight
+ahead when it's centred; #12, #86); right stick or mouse aim (shots); LT or left mouse / Q shoot (only: exactly at
+the crosshair, the left stick has no say, #86); RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
 into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
@@ -124,9 +126,12 @@ and "Pinned to the boards"); X or right mouse deke with the puck, the stick chec
 becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
 puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
 straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
-`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
-the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
-#62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
+`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
+pass. pass is based on LS input. LT is now only to shoot and takes no input from LS.": hold and let go, the puck slides
+along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
+rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
+call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
+passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
 Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
@@ -134,20 +139,12 @@ Esc pause (Back pauses too, except in practice). In practice only, Back (the pad
 puts it on the person's stick wherever they are, out of a glove, the net or another stick, and play goes on (a matching
 `fetch` event); the sim does it only when `Match.practice` is on. G is Claude's pick: free, beside F and R; "get". The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
-a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
+a fantasy ability." (#86 then made A the pass.) V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
-crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
-default: on, a release with the crosshair anywhere but a goal (Aim's "net": either net or either goalie) and the left
-stick pushed slides the puck along the ice exactly the way the stick points relative to the skater (#70, the owner:
-"i want it to go in the direction of LS exactly, relative to the character": up is the way it faces, right its right),
-at the meter's pass speed; on a goal, or with the
-stick centred, the puck goes exactly where the crosshair is, as ever (`Match.stick_pass`; bots never; online each
-intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). A firm push of the stick
-(half way or more) while LT is held still counts for 0.2 s after the stick is let go (#67, the owner: "directional
-passing didn't work in practice mode": a pad's stick is back in the middle before its trigger is up, so letting go of
-both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
+default; the Directional passing setting, #52, went with #86). A firm push of the stick (half way or more) while A is
+held still counts for 0.2 s after the stick is let go (#67: a pad's stick is back in the middle before its button is
+up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
@@ -185,7 +182,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `220 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `230 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -235,6 +232,10 @@ three: explodes 0.2 / 0.1 a game, pins 1.6 / 1.9, stick checks 13.9 / 13.8 a gam
 loose), steals 240 / 237 (master 253 / 279), knockdowns 98 / 99 (master 141 / 136). Seed 3, 6 games: 8.7 goals a
 game, save % 65.3. A goal now and then ends no shot (a pass or a knocked puck sliding in, often an own goal): selfplay's
 "goals by their shot" counts them.
+The pass on A (#86; no Dash, LT only shoots), 13 Dec, 20 games on seeds 100 / 200, against the stick check's numbers
+above: goals a game 8.4 / 8.2 (was 7.5 / 7.2), 34% / 30% of shots scored (29% / 30%), save % 63.6 / 67.3 (66.1 /
+66.6), passes 581 / 608 with 91% / 98% received (623 / 582, 94% / 92%), steals 280 / 251 (240 / 237), knockdowns 28 /
+35 (98 / 99: most were the Bruiser's hip check, gone with the Dash). Seed 3, 6 games: 8.3 goals a game, save % 67.6.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -278,11 +279,12 @@ Godot gotchas that cost time here:
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
   every release by a person at its tick (what the crosshair was on, the stick, the meter, which way the puck went
-  and why: the left stick's way or the crosshair's), fakes, checks, dekes, every skater's state changes, everyone
+  and why: A's pass the left stick's way or straight ahead, LT's shot at the crosshair; version 3 since #86), fakes, checks, dekes, every skater's state changes, everyone
   every 0.25 s, practice's drill, screens, pauses and focus. About 3 KB a second. Tool runs log only with `--log`
   or `--log-dir=PATH`. `python tools/session_report.py` summarises the newest session (`--list`, `--all`, a name or
-  folder, `--releases` for every release): per person and per class, the releases (stick or crosshair, each
-  directional pass that went the crosshair's way with the stick pushed, and why), inputs, goals with the possession
+  folder, `--releases` for every release): per person and per class, the releases (stick, ahead or crosshair; in
+  older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
+  and calls), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
