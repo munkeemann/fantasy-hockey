@@ -117,6 +117,11 @@ var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it
 var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
 var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
 var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
+# The Paladin's smite (#123; Match._smite_strike): the strike's light lives on him, so it goes online and into replays
+# with his other fields (the view: scripts/view/smite_fx.gd).
+var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
+var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
+var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -250,6 +255,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SWING_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
+		return
+	if state == State.SMITE:
+		# The Paladin's smite (#123): feet planted for the slam, the ice carries him on, slowing; in the wind-up he can
+		# still turn toward the stick, slowly (Match.SMITE_TURN).
+		v = maxf(v - Match.SMITE_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		if state_t < Match.SMITE_WINDUP and amount > 0.0:
+			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SMITE_TURN * dt), -PI, PI)
 		return
 	if state == State.BOW:
 		# The Ranger's arrow (#115): the ice carries it on, slowing a little; it turns to face where it aims (bow_at).

@@ -45,6 +45,7 @@ func _init() -> void:
 	_lt_shoots()
 	_swing()
 	_ranger()
+	_paladin()
 	_respawn_dots()
 	_a_pass_letgo()
 	_a_pass_drill()
@@ -1921,9 +1922,10 @@ func _swing() -> void:
 		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
 			none.append(r.m.skaters[id].look)
 	var swapped := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["greenskins", "realm"])
-	var others_ok := true     # (#115: the Rangers' arrow is the only other ability, and it is no swing)
+	var others_ok := true     # (#115: the Rangers' arrow, #123: the Paladins' smite; neither is a swing)
 	for k in Skater.ABILITIES:
-		if String(k) != "realm_heavy" and (Skater.ABILITIES[k] != "arrow" or not String(k).ends_with("_ranger")):
+		if String(k) != "realm_heavy" and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
+				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")):
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
 			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
@@ -2855,6 +2857,168 @@ func _offside() -> void:
 		var evs6 := _run_rules(m5, 120, c5.id, go5)
 		ok(_call_of(evs6, "offside").is_empty() and m5.phase == Match.Phase.PLAY,
 				"offside: %s, carried in with a teammate over the line: play on" % ["the rule off", "practice"][k])
+
+
+# --- The Paladin (#123) ------------------------------------------------------------------------------------------------
+
+## A match with a Paladin in team 0's first place (skater 0) at (0, 0, 5) facing +z, everyone else far out of the way
+## (each at least 8 m from the next), team 1 the usual Bruiser (3), Sniper (4), Dangler (5).
+func _paladin_match(faction := "realm") -> Match:
+	var m := Match.new([["paladin", "medium", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-12.0 + (s.id % 4) * 8.0, 0.0, -22.0 if s.id < 4 else 22.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	for g in [m.goalie(0), m.goalie(1)]:
+		g.pos = Rink.own_goal(g.team) + Vector3(0.0, 0.0, -signf(Rink.own_goal(g.team).z) * 0.8)
+	var p := m.skaters[0]
+	p.pos = Vector3(0.0, 0.0, 5.0)
+	p.facing = 0.0
+	return m
+
+
+## Y for the Paladin (skater 0) on the first tick (every tick with `hold`); up to `ticks`; the events by kind (lists).
+func _smite_run(m: Match, ticks: int, hold := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		if k == 0 or hold:
+			(its[0] as Intent).ability = true
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+## #123, the owner: "For his ability lets make him smite the area around him, knocking people back and knocking light
+## players down." The class; the wind-up and the strike; the reach (SMITE_R); every opponent thrown straight away from
+## him; a light floored, a medium knocked back and a heavy only shoved; goalies and teammates untouched; the puck lost
+## when floored or thrown hard, kept by him; the cooldown; and his passive, steadfast: never pinned to the boards.
+func _paladin() -> void:
+	var ps: Dictionary = Skater.ROLES["paladin"]
+	ok(int(ps.size) == 2 and Skater.weight_of("paladin") == "heavy" and bool(ps.get("steadfast", false))
+			and Skater.ABILITIES.get("realm_paladin") == "smite" and Skater.ABILITIES.get("greenskins_paladin") == "smite"
+			and Match.new([["paladin", "medium", "light"], ["paladin", "medium", "light"]]).skaters[3].look == "greenskins_paladin",
+			"#123 the Paladin: a heavy (size 2), steadfast, a smite on Y on both sides")
+	# One of each weight round him, two teammates beside him.
+	var m := _paladin_match()
+	var p := m.skaters[0]
+	var hv := m.skaters[3]
+	var md := m.skaters[4]
+	var lt := m.skaters[5]
+	lt.pos = p.pos + Vector3(2.5, 0.0, 0.0)
+	md.pos = p.pos + Vector3(-3.0, 0.0, 0.0)
+	hv.pos = p.pos + Vector3(0.0, 0.0, 3.0)
+	var f1 := m.skaters[1]
+	var f2 := m.skaters[2]
+	f1.pos = p.pos + Vector3(1.5, 0.0, -1.5)
+	f2.pos = p.pos + Vector3(-1.5, 0.0, 1.5)
+	var seen := _smite_run(m, int(Match.SMITE_WINDUP * 60.0) + 2)
+	var st: Array = seen.get("smite_strike", [])
+	var hits := {}
+	for e in seen.get("smite_hit", []):
+		hits[int(e.target)] = e
+	var strike_t: int = int(st[0].tick) if st.size() == 1 else -1
+	ok(seen.has("smite") and int(seen["smite"][0].tick) == 0 and strike_t == int(round(Match.SMITE_WINDUP * 60.0)) - 1
+			and int(st[0].hits) == 3 and p.state == Skater.State.SMITE,
+			"#123: Y winds up, the stick strikes %.2f s later (want %.2f) and reaches the three (%s)" % [
+			(strike_t + 1) / 60.0, Match.SMITE_WINDUP, str(st[0].hits) if st.size() == 1 else "none"])
+	ok(lt.state == Skater.State.DOWN and lt.vel.normalized().dot(Vector3(1, 0, 0)) > 0.98 and lt.vel.length() > 5.0
+			and hits.get(5, {}).get("tier", "") == "down",
+			"#123: the light is floored and thrown straight away from him (v %s)" % str(lt.vel))
+	ok(md.state == Skater.State.SKATE and md.stun > 0.0 and md.vel.normalized().dot(Vector3(-1, 0, 0)) > 0.98
+			and md.vel.length() > 3.0 and hits.get(4, {}).get("tier", "") == "back",
+			"#123: the medium is knocked back, away from him, on its feet (v %s)" % str(md.vel))
+	ok(hv.state == Skater.State.SKATE and hv.vel.normalized().dot(Vector3(0, 0, 1)) > 0.98 and hv.vel.length() < md.vel.length()
+			and hits.get(3, {}).get("tier", "") == "push",
+			"#123: the heavy is only shoved, away from him, less than the medium (v %s)" % str(hv.vel))
+	ok(f1.vel.length() < 0.01 and f2.vel.length() < 0.01 and f1.state == Skater.State.SKATE and f2.state == Skater.State.SKATE
+			and not hits.has(1) and not hits.has(2), "#123: his teammates beside him are untouched")
+	# The reach: just inside SMITE_R a light goes down, just outside it is untouched.
+	for case in [[Match.SMITE_R - 0.15, true], [Match.SMITE_R + 0.15, false]]:
+		var mr := _paladin_match()
+		var l2 := mr.skaters[5]
+		l2.pos = mr.skaters[0].pos + Vector3(0.0, 0.0, -float(case[0]))
+		_smite_run(mr, int(Match.SMITE_WINDUP * 60.0) + 2)
+		ok((l2.state == Skater.State.DOWN) == bool(case[1]) and (l2.vel.z < -3.0) == bool(case[1]),
+				"#123: a light %.2f m away is %s (radius %.1f m)" % [float(case[0]), "floored" if case[1] else "untouched", Match.SMITE_R])
+	# Goalies are immune: by the net, the goalie in reach stays in its stance; the skater beside it goes down.
+	var mg := _paladin_match()
+	var gk := mg.goalie(1)
+	var pg := mg.skaters[0]
+	var inward := -signf(Rink.own_goal(1).z)
+	pg.pos = gk.pos + Vector3(0.0, 0.0, inward * 2.5)
+	pg.facing = 0.0 if inward < 0.0 else PI
+	var lg := mg.skaters[5]
+	lg.pos = pg.pos + Vector3(2.0, 0.0, 0.0)
+	var gp := gk.pos
+	var gs := _smite_run(mg, int(Match.SMITE_WINDUP * 60.0) + 2)
+	var g_hit := false
+	for e in gs.get("smite_hit", []):
+		g_hit = g_hit or int(e.target) == gk.id
+	ok(not g_hit and gk.state in [Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.SAVE] and lg.state == Skater.State.DOWN,
+			"#123: the goalie 2.5 m away is untouched (%s; it only plays its angle, %.2f m), the light beside it floored"
+			% [Skater.State.keys()[gk.state], gk.pos.distance_to(gp)])
+	# The puck: floored, it's lost; knocked back hard (a medium close in), lost; a medium near the edge and a heavy close
+	# in keep it; his own stays on his stick.
+	for case in [[5, 3.0, false], [4, 1.5, false], [4, 3.6, true], [3, 1.5, true]]:
+		var mp := _paladin_match()
+		var c := mp.skaters[int(case[0])]
+		c.pos = mp.skaters[0].pos + Vector3(float(case[1]), 0.0, 0.0)
+		mp.give_puck(c)
+		var cs := _smite_run(mp, int(Match.SMITE_WINDUP * 60.0) + 2)
+		var e: Dictionary = cs["smite_hit"][0] if cs.has("smite_hit") else {}
+		ok(c.has_puck == bool(case[2]) and bool(e.get("loose", not case[2])) == not bool(case[2]),
+				"#123: a %s %.1f m away thrown %.1f m/s %s the puck" % [c.role, float(case[1]), float(e.get("speed", 0.0)),
+				"keeps" if case[2] else "loses"])
+	var mo := _paladin_match()
+	var po := mo.skaters[0]
+	mo.give_puck(po)
+	mo.skaters[5].pos = po.pos + Vector3(2.0, 0.0, 0.0)
+	var os := _smite_run(mo, int(Match.SMITE_TIME * 60.0) + 2)
+	ok(os.has("smite_strike") and po.has_puck and mo.skaters[5].state == Skater.State.DOWN and po.state == Skater.State.SKATE,
+			"#123: smiting with the puck, he keeps it")
+	# The cooldown: Y held down smites again only SMITE_COOLDOWN s after the first.
+	var mc := _paladin_match()
+	var cd := _smite_run(mc, int(Match.SMITE_COOLDOWN * 60.0) + 30, true)
+	var sm: Array = cd.get("smite", [])
+	ok(sm.size() == 2 and absi(int(sm[1].tick) - int(Match.SMITE_COOLDOWN * 60.0)) <= 2,
+			"#123: the cooldown: Y held down smites again %.2f s after the first (want %.1f)" % [
+			(int(sm[1].tick) if sm.size() > 1 else -60) / 60.0, Match.SMITE_COOLDOWN])
+	# Steadfast: a Bruiser's median check into the boards pins a Bruiser but not a Paladin, who braces and skates on,
+	# keeping the puck; out in open ice he takes the check like any heavy.
+	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE + 3.0
+	var rb := _board_hit("heavy", "heavy", run, 0.0, false, 1.0)
+	var rs := _board_hit("heavy", "paladin", run, 0.0, true, 1.0)
+	var ms: Match = rs.m
+	var tp := ms.skaters[3]
+	ok(rb.check.get("tier", "") == "pin" and rb.pinned > 0 and rs.check.get("tier", "") == "brace" and rs.pinned == 0
+			and rs.pin.is_empty() and tp.has_puck and tp.state == Skater.State.SKATE and ms.stats["braces"][0] == 1,
+			"#123 steadfast: a Bruiser checked into the boards is pinned %.2f s (%s); a Paladin braces (%s), never pinned, keeps the puck"
+			% [rb.pinned / 60.0, str(rb.check.get("tier", "")), str(rs.check.get("tier", ""))])
+	var ro := _board_hit("heavy", "paladin", 14.0, 0.0, false, 6.0)
+	ok(String(ro.check.get("tier", "")) in ["stumble", "back", "down"],
+			"#123 steadfast is only at the boards: in open ice a hard check lands (%s)" % str(ro.check.get("tier", "")))
+	# Bots: a Paladin bot smites two opponents closing on him, and never with nobody near.
+	var mb := _paladin_match()
+	var pb := mb.skaters[0]
+	mb.skaters[4].pos = pb.pos + Vector3(2.0, 0.0, 1.0)
+	mb.skaters[5].pos = pb.pos + Vector3(-2.0, 0.0, 1.0)
+	var fired := false
+	for k in 120:
+		var it := Bot.think(mb, 0)
+		if it.ability:
+			fired = true
+			break
+	var mn := _paladin_match()
+	var quiet := true
+	for k in 120:
+		quiet = quiet and not Bot.think(mn, 0).ability
+	ok(fired and quiet, "#123: a Paladin bot smites two opponents beside him, and not with nobody near")
 
 
 # --- The Ranger (#115) -------------------------------------------------------------------------------------------------
