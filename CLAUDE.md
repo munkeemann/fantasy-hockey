@@ -527,7 +527,11 @@ Godot gotchas that cost time here:
   `docs/concept/paladin_stick_*.jpg`), stood up by `tools/skaters/prep_paladin_stick.py` (background Blender) into
   the files `STICK_MODELS` names. `team_shade.py` bands take an optional 6th number (a saturation cap) and 7th (a
   weight) for the knight's plate. The `smite` clip (`skate_poses`, 0.85 s; its strike at 0.40 s must match
-  `Match.SMITE_WINDUP` / `SMITE_TIME`) raises the stick overhead in both hands and slams the blade on the ice. The
+  `Match.SMITE_WINDUP` / `SMITE_TIME`) is an overhead hammer slam (#143, the owner: "Can you do a better
+  animation for the smite?"): he sinks, loads the stick up and back over his head (back arched, weight on the back
+  skate), slams it down in a lunge that speeds up all the way (`pose_lerp`, not the smooth keys, so it lands hard),
+  the head hitting the ice at `SMITE_SPOT` (`Match.smite_spot`, where the light rises), sinks a little further and
+  holds, then rises to the carry. Any moment: `scene_shot.gd --cells=smite@0.25,smite@0.40`. The
   effect is the owner's look 2 (`docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd` (a pillar of gold
   light, a flash, sparks and ice chips) and the sun-shaped crack decal `assets/fx/smite_crack.png`
   (`python tools/make_smite_crack.py`, Pillow). The sound is free synth: `python tools/synth_smite.py`, then
