@@ -24,7 +24,6 @@ const FADE := 9.0                      # blend weights move this fast (per secon
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
-const SPIN_WINDUP := 0.6               # a spin with a shot queued (#29) shows the wind-up from this far through it
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
 		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save"}
@@ -217,13 +216,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			at = _fit(action, s.state_t, Match.DEKE_TIME)
 		Skater.State.SPIN:
 			action = "spin" if s.deke_dir * sim_x * _mirror > 0.0 else "spin_r"
-			at = _spin_at(action, s)
-			if s.spin_shot and s.state_t >= Match.SPIN_TIME * SPIN_WINDUP and s.has_puck:
-				# #29: a shot queued in the spin: the wind-up comes in as the spin finishes, so the shot (SHOOT,
-				# shoot_release) visibly comes out of it; sync() turns the model the rest of the way round.
-				action = "shoot_windup"
-				var power := s.charge if s.charge >= 0.0 else 0.8
-				at = clampf(maxf(power, Match.SPIN_SHOT_FLOOR), 0.0, 1.0) * _clip_len("shoot_windup") * 0.92
+			at = _spin_at(action, s)   # (not entered since the Dash went, #86; kept should a Y ability bring it back)
 		Skater.State.POKE:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.POKE_TIME)
@@ -261,7 +254,12 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			if s.charge >= 0.0 and s.has_puck:
 				action = "shoot_windup"
 				at = clampf(s.charge, 0.0, 1.0) * _clip_len("shoot_windup") * 0.92
-			elif s.one_timer or (s.charge >= 0.0 and not s.has_puck):
+			elif s.pass_charge >= 0.0 and s.has_puck:
+				# The pass on A (#86): a shorter wind-up, half the shot's at most, as the pass's meter fills.
+				action = "shoot_windup"
+				at = clampf(s.pass_charge, 0.0, 1.0) * _clip_len("shoot_windup") * 0.46
+			elif s.one_timer or s.call_t >= 0.0 or (s.charge >= 0.0 and not s.has_puck):
+				# (a call for a pass, A without the puck, #86: the stick up too)
 				action = "one_timer_ready"
 				at = fmod(loop_t, _clip_len("one_timer_ready"))
 	if not _len.has(action):

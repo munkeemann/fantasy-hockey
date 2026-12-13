@@ -123,7 +123,6 @@ var _ooh_t := -99.0                # _clock of the last gasp
 var _stride_t := -1.0              # _clock of the last stride heard
 var _m: Object = null              # the match the skater memory below belongs to
 var _was_state := []               # skater id -> its state last tick
-var _was_burst := []               # skater id -> its burst last tick
 var _was_swing_t := []             # skater id -> how far into a bat swing it was last tick, -1 when not swinging (#63)
 var _count := -1                   # the faceoff count last shown (2, 1)
 
@@ -578,8 +577,8 @@ func event(e: Dictionary) -> void:
 # --- read off the sim every tick ---
 
 ## After every match tick (Game._play_tick, once its events went through event()): the moves without an event of their
-## own, from each skater's state (a deke, a spin-o-rama, a check lunge, a poke, a dash or power stride), and the
-## faceoff count.
+## own, from each skater's state (a deke, a check lunge, a stick check; the spin-o-rama, the A poke, the dash and the
+## power stride went with the Dash, #86), and the faceoff count.
 func tick(_dt: float) -> void:
 	if game == null or game.m == null:
 		return
@@ -587,11 +586,9 @@ func tick(_dt: float) -> void:
 	if m != _m:
 		_m = m
 		_was_state = []
-		_was_burst = []
 		_was_swing_t = []
 		for s in m.skaters:
 			_was_state.append(s.state)
-			_was_burst.append(s.burst)
 			_was_swing_t.append(-1.0)
 		_count = -1
 	for s in m.skaters:
@@ -610,10 +607,7 @@ func tick(_dt: float) -> void:
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:
 			play_at("deke", s.pos, 3.0, 0.7 * _pitch(s))
 		_was_swing_t[s.id] = s.state_t if s.state == Skater.State.SWING else -1.0
-		if s.burst > 0.0 and float(_was_burst[s.id]) <= 0.0 and s.state == Skater.State.SKATE:
-			play_at("deke", s.pos, -3.0, 0.85 * _pitch(s))
 		_was_state[s.id] = s.state
-		_was_burst[s.id] = s.burst
 	if m.phase == Match.Phase.FACEOFF and m.faceoff_t > 0.0:
 		var n := ceili(m.faceoff_t)
 		if n != _count:
