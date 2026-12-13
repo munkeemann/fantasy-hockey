@@ -60,7 +60,7 @@ def build(look):
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
-    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "CARRY", "INSIDE", "LETGO"))]
+    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO"))]
     print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
           flush=True)
     return ok
@@ -79,4 +79,6 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(3) as pool:
         done = sum(pool.map(build, looks))
     print("%d/%d looks built" % (done, len(looks)))
+    # each side's uniform texture from the new bodies (team colour as shading on the uniforms)
+    subprocess.run([sys.executable, os.path.join(HERE, "team_shade.py")] + looks)
     sys.exit(0 if done == len(looks) else 1)

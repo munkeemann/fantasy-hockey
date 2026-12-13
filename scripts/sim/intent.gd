@@ -17,6 +17,8 @@ var ability := false           # pressed (Y / V): the class ability (#62), a fan
 # fields below say what to do.
 var aim := Vector3.ZERO        # unit world direction
 var aim_from := Vector3.ZERO   # where the ray starts (the camera)
+var dir_pass := false          # the person's Developer setting "Directional passing" (#52): a release with the crosshair
+                               # off the goal and `move` pushed goes along `move` on the ice (Match.stick_pass)
 # Bots (and nothing else): where a pass or shot goes when released.
 var target := Vector3.ZERO     # a point to put the puck through (a teammate's stick, a spot in the net)
 var power := 0.0               # 0..1: the shot's power at release (bots don't hold the button for a meter)
@@ -33,6 +35,7 @@ func clear() -> void:
 	ability = false
 	aim = Vector3.ZERO
 	aim_from = Vector3.ZERO
+	dir_pass = false
 	target = Vector3.ZERO
 	power = 0.0
 	lift = 0.0

@@ -11,9 +11,10 @@ extends Node
 ##   - at a match's start sends START (both line-ups, the factions, who plays which skater, a keyframe of the whole
 ##     match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot and
-##     stop as held, the camera's aim ray, and the one-tick presses (check, dash, class ability) as counters, so a lost packet
-##     loses no press. A skater whose PC goes quiet keeps its last intent for SILENT_HOLD, then a bot plays it until
-##     its intents come back; a PC that leaves hands its skaters to bots for good;
+##     stop as held, the camera's aim ray, their Directional passing setting (#52), and the one-tick presses (check,
+##     dash, class ability) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its last
+##     intent for SILENT_HOLD, then a bot plays it until its intents come back; a PC that leaves hands its skaters to
+##     bots for good;
 ##   - after every step sends a snapshot (scripts/net/snap.gd: the state as it changed, unreliable) and that step's
 ##     events (reliable), and STATUS when it stops stepping (paused, the final score: with a keyframe, so the last
 ##     picture always lands) or starts again.
@@ -38,9 +39,12 @@ extends Node
 ## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
-## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: the class ability button (#62):
-## INTENT carries a third press counter (check, dash, ability), so each person is PERSON_BYTES 30, not 29.
-const PROTO := 3
+## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: Directional passing (#52):
+## INTENT's flags byte carries each person's Developer setting (16), and the host's Match steers their release by it;
+## a host of version 2 would drop the bit and play a client's passes to the crosshair, so the two must not meet.
+## 4: the class ability button (#62): INTENT carries a third press counter (check, dash, ability), so each person is
+## PERSON_BYTES 30, not 29.
+const PROTO := 4
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -60,7 +64,8 @@ const POS_EVERY := 10            # --net-test: positions logged every this many 
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
 const PERSON_BYTES := 30         # INTENT: one person's (u8 id, u8 flags, 3 press counters, s16 x2 move, s16 x3 aim,
-                                 # 7-byte aim_from, 7-byte target, u8 power)
+                                 # 7-byte aim_from, 7-byte target, u8 power). flags: 1 sprint, 2 shoot, 4 stop, 8 away,
+                                 # 16 Directional passing on (#52)
 
 enum Role { OFF, HOST, CLIENT }
 enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
@@ -689,7 +694,7 @@ func remote_player(id: int, dev: String) -> void:
 	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0]),
-			"pend": PackedInt32Array([0, 0, 0]), "botted": false, "gone": not _peers.has(peer)}
+			"pend": PackedInt32Array([0, 0, 0]), "botted": false, "gone": not _peers.has(peer), "dir_pass": false}
 
 
 ## Host: whether another PC plays skater id.
@@ -776,6 +781,7 @@ func host_intent(id: int) -> Intent:
 	it.aim_from = r.from
 	it.target = r.target
 	it.power = r.power
+	it.dir_pass = r.dir_pass
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.special = pend[1] > 0
@@ -878,6 +884,9 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.shoot = flags & 2 != 0
 		r.stop = flags & 4 != 0
 		r.away = flags & 8 != 0
+		if not r.away and r.dir_pass != (flags & 16 != 0):   # (an away PC's intents are empty: keep the setting)
+			r.dir_pass = flags & 16 != 0
+			_log("skater %d directional passing %s" % [id, "on" if r.dir_pass else "off"])
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in 3:
@@ -1081,7 +1090,8 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 			if it.ability:
 				c[2] = (c[2] + 1) & 255
 		_cnt[id] = c
-		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0)
+		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
+				| (16 if it.dir_pass else 0)
 		b.put_u8(id)
 		b.put_u8(flags)
 		b.put_data(c)
@@ -1112,7 +1122,9 @@ func _test_input(id: int, it: Intent) -> void:
 					-int(Rink.attack_sign(m.skaters[id].team)), _test_move.from, _test_move.to])
 		return
 	if _rt >= int(_test_move.from) and _rt <= int(_test_move.to):
+		var dir_pass := it.dir_pass   # (a setting, not a control: the scripted input keeps it, #52)
 		it.clear()
+		it.dir_pass = dir_pass
 		it.move = Vector3(0, 0, -Rink.attack_sign(m.skaters[id].team))
 		it.sprint = true
 

@@ -7,7 +7,8 @@ extends SceneTree
 ## back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is held,
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
-## with Q, its arc, back on the spot after it; #35), and bots-only. Prints one line a step and "flow_check: N steps,
+## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
+## in practice goes the way the left stick is held), and bots-only. Prints one line a step and "flow_check: N steps,
 ## M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -127,6 +128,86 @@ func _developer_checks(menus: Menus) -> void:
 	_ok("back from Developer to settings", menus.screen == "settings")
 	menus.back()
 	_ok("and back to the front menu, Classic again", menus.screen == "front" and is_equal_approx(c.precise, 1.0))
+
+
+## #52, Directional passing (the owner: "make a developer setting for directional passing. if the crosshairs are not
+## aimed at the goal and there is input on LS, make the puck travel in the LS direction."): the Developer page's row,
+## Off by default, steps to On and says what it does (and the settings file would keep it); then in practice (Free
+## skate) with the puck, the crosshair on the ice ahead (off the goal), the left stick held right for real (D, and the
+## gamepad's stick) while shoot is held and let go (Q, and LT): the puck slides off the way the stick points, the
+## camera's right, not to the crosshair. Off again after.
+func _dir_pass_checks(menus: Menus) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	var row := rows["dir_pass"] as UiOption
+	var was := "%s; %s" % [Settings.text_of("dir_pass"), menus._dir_pass_text.text]
+	row.stepped.emit(1)
+	var now := "%s; %s" % [Settings.text_of("dir_pass"), menus._dir_pass_text.text]
+	_ok("Developer page: Directional passing Off by default, steps to On, the page says what it does",
+			was.begins_with("Off; Directional passing off") and now.begins_with("On; Directional passing on")
+			and Settings.val("dir_pass") == true and _fits(row) == "", "%s -> %s %s" % [was, now, _fits(row)])
+	# The settings file: what Settings.save writes for every key, read back as Settings.begin does (in memory: with
+	# user args no file is written).
+	var cf := ConfigFile.new()
+	for k in Settings.SPEC:
+		cf.set_value(Settings.SPEC[k].section, k, Settings.val(k))
+	var text := cf.encode_to_text()
+	var reread := ConfigFile.new()
+	reread.parse(text)
+	var back: Variant = Settings._fit("dir_pass", reread.get_value("developer", "dir_pass", false))
+	_ok("Directional passing is kept in the settings file's [developer] section and reads back On", back == true
+			and text.contains("dir_pass=true") and Settings.saves == 0, "reads back %s; written %d times" % [back,
+			Settings.saves])
+	menus.back()
+	menus.back()
+	menus.press("practice")
+	menus.press("practice_medium")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	_run(2.5)   # the puck drops
+	m.give_puck(s)
+	var pc: PlayerCam = game.split.cams[me]
+	# The crosshair on the ice a few metres ahead (the first pitch, looking down, that puts it there).
+	var on := ""
+	for k in 120:
+		pc.set_look(pc.yaw, PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0)
+		var hit := Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())
+		if String(hit["kind"]) == "ice" and (hit["point"] as Vector3).distance_to(s.pos) > 4.0:
+			on = "the ice %.1f m ahead" % (hit["point"] as Vector3).distance_to(s.pos)
+			break
+	# Hold the stick right and shoot (both devices: whichever the practice player is on), one tick at a time (no
+	# frames: the camera stays where it was aimed), then let go of shoot with the stick still held.
+	_key(KEY_D, true)
+	_pad_axis(JOY_AXIS_LEFT_X, 1.0)
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	for i in 24:
+		game.step_tick(DT)
+	var right: Vector3 = pc.ground_axes()[0]
+	var cross := Vector3(pc.aim_dir().x, 0.0, pc.aim_dir().z).normalized()
+	var held := s.has_puck
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	game.step_tick(DT)
+	var passed := false
+	for e in m.events:
+		if e.kind == "pass" and e.who == me:
+			passed = true
+	var v := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
+	var along := v.normalized().dot(right)
+	_ok("directional passing: crosshair on the ice, the stick held right, shoot let go: the puck slides the stick's way",
+			on != "" and held and passed and m.puck.holder < 0 and along > 0.999 and v.length() > Match.PASS_MIN - 1.0
+			and absf(m.puck.vel.y) < 0.05, "crosshair on %s (%s, the puck %.0f deg from it); along the stick %.4f, %.1f m/s (%s)"
+			% [on if on != "" else "nothing found", game.humans[me], rad_to_deg(v.angle_to(cross)), along, v.length(),
+			"a pass" if passed else "no pass"])
+	_key(KEY_D, false)
+	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	Settings.put("dir_pass", false)
+	game.apply_settings()
+	game.pause()
+	menus.press("leave")
 
 
 ## A key of the keyboard, for real (Input holds it; Controls reads it as from kb1).
@@ -624,6 +705,7 @@ func _main() -> void:
 	game.pause()
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
+	_dir_pass_checks(menus)
 	# Bots only.
 	game.joined.clear()
 	game._start_match()
