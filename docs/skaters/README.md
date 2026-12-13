@@ -1,7 +1,10 @@
 # Skaters
 
-The eight looks are Spoken Realms characters (`spoken-realms/assets/meshy/<name>_anims.glb`) on skates, with a stick,
-padded gloves and shoulder pads in the team colour, and a ring on the ice under each (`scripts/view/skater_view.gd`).
+The eight looks are Spoken Realms characters (`spoken-realms/assets/meshy/<name>_anims.glb`) on skates, with a stick
+in their own hands (team-coloured tape on it) and a ring on the ice under each (`scripts/view/skater_view.gd`). No
+team-coloured mitts, wrist cuffs or shoulder caps since #49 (the owner: "players now have these weird colored blobs on
+them and idk why they're there. if anything, color should be shading on the uniforms, not blobs. please get rid of
+them.").
 
 | look | character | height on the ice |
 |---|---|---|
@@ -14,7 +17,8 @@ padded gloves and shoulder pads in the team colour, and a ring on the ice under 
 | greenskins_light | mon_goblin | 1.30 m |
 | greenskins_goalie | mon_troll | 2.55 m |
 
-Goalies wear leg pads, a catching glove (left) and a blocker (right) and carry a goalie stick.
+Goalies wear leg pads (team-coloured stripes on them), a catching glove (left) and a blocker (right) in the pad
+colour, and carry a goalie stick.
 
 ## How they are made
 
@@ -41,16 +45,18 @@ Godot `--headless --import`.
   slides the hands along the shaft to grips they reach, moves a stick held in the air toward the shoulders, and lets
   the bottom hand go to the side when it can't reach the shaft at all (standing still, the hockey stop, the start of
   a windup). `REACH` lists any clip where a hand still stops short of the stick and `INSIDE` any where the shaft
-  passes through the chest or head (a few centimetres in the check: the stick tucked in at the hip). Each hand is
-  squeezed inside its mitt (`GLOVE`). Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and
+  passes through the chest or head (a few centimetres in the check: the stick tucked in at the hip). Each
+  character's own hand closes round the shaft (`GRIP`, #49: the hands are open and have no finger bones, so the
+  build bends the mesh, the fingers wrapping round the shaft toward the palm; `hands_close_before_after.jpg`); a
+  goalie's catching glove is a padded mitt with the hand squeezed inside (`GLOVE`). Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and
   `UPRIGHT` in `build_all.py` stands a look taller (the barbarian, 20 degrees). The celebration raises the stick
   high in the top hand with the other fist pumping: held across in both hands, short arms put the shaft over the face.
 - Clip lengths: the view plays each action clip over the sim's time for that state (`Match.CHECK_TIME`, `DEKE_TIME`,
   `SPIN_TIME`, `POKE_TIME`, `GETUP_TIME`, `SHOOT_TIME` after the blade meets the puck, 0.45 s for a save); the fall
   plays in real time and stays down for as long as the skater does.
 - The props (`Gear` mesh, skinned): steel runners on dark holders under each boot, a wooden stick with a leather
-  grip and team-coloured tape on the blade and knob, gloves and shoulder pads in the team colour (material
-  `fb_team`, which the view tints).
+  grip and team-coloured tape on the blade and knob (material `fb_team`, which the view tints; also the stripes on
+  a goalie's pads), and a goalie's pads, catching glove and blocker (`fb_pad`).
 
 Clips: idle, skate_stride, skate_glide, crossover, crossover_r, hockey_stop, shoot_windup, shoot_release,
 one_timer_ready, check, deke, deke_l, spin, spin_r, poke, fall, getup, celebrate; goalies also goalie_stance,

@@ -60,7 +60,7 @@ def build(look):
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
-    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "CARRY", "INSIDE", "LETGO"))]
+    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO"))]
     print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
           flush=True)
     return ok

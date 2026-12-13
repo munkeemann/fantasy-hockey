@@ -55,6 +55,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.
   Each team also wears its colour (a ring on the ice under each skater, the stick, name tags).
+  No team-coloured gloves or shoulder pads (#49, the owner: "players now have these weird colored blobs on them and
+  idk why they're there. if anything, color should be shading on the uniforms, not blobs. please get rid of them."):
+  skaters hold the stick in their own hands; goalies keep a catching glove and a blocker in the pad colour.
 - **Match.** Faceoff at centre ice to start and after every goal (the puck drops, first stick to it wins).
   3 minutes, golden-goal overtime on a tie.
 
