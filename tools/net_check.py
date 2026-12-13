@@ -23,6 +23,10 @@ What runs (about two minutes; the games run at below-normal priority):
      client  --join=127.0.0.1 --humans=1 --net-test --leave-after=10         leaves 10 s into the match
      build   --join=127.0.0.1 --net-build=0000000    (after the client)      a game of another build
      proto   --join=127.0.0.1 --net-proto=99         (after that one)        a game of another online version
+  C  host    --host --start-when=1 --net-test --quit-after=30
+     client  --join=127.0.0.1 --humans=1 --net-test --net-goalie --leave-after=8   (#103) its stand-in takes the
+                                                                             goalie's card, plays it as a person and
+                                                                             starts the glove save; leaves 8 s in
 They log "net: H ..." / "net: C ..." lines (positions every 10 host ticks and at the final score, goals, who plays
 which skater), which this reads. --keep=DIR keeps the logs there.
 
@@ -54,6 +58,9 @@ Checks:
   version     (B) the other build is turned away with "Update your game: the host has X, you have 0000000", and never
               gets a skater
   protocol    (B) the other online version is turned away with "... online version N, yours 99" (N: Net.PROTO)
+  goalie      (C, #103) the client's person took a goalie's card: the host plays that goalie (skater 6 or 7) from the
+              client's input (its glove save, sent from the client, starts on the host), and when the client leaves
+              the host's AI takes the goalie back
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -226,7 +233,8 @@ def main():
     keep = arg("keep", "")
     out = keep or tempfile.mkdtemp(prefix="net_check_")
     os.makedirs(out, exist_ok=True)
-    logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "build", "proto"))
+    logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "build", "proto",
+                                                             "host_c", "client_c"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     t0 = time.time()
     results = []
@@ -425,6 +433,13 @@ def main():
                    logs["proto"])
     finish(proto, 30)
     finish(host_b, 90)
+    # --- C: a person in goal from the client (#103) ---
+    host_c = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=30"] + common, logs["host_c"])
+    wait_for(logs["host_c"], "hosting on port", 30)
+    client_c = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-goalie", "--leave-after=8",
+                              "--quit-after=40"] + common, logs["client_c"])
+    finish(client_c, 50)
+    finish(host_c, 60)
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
     BS, PS = lines(logs["build"], "C"), lines(logs["proto"], "C")
@@ -459,6 +474,20 @@ def main():
                                                       encoding="utf-8").read()).group(1)
     check("protocol", prefused is not None and "online version %s, yours 99" % proto_n in prefused.group(1),
           '"%s"' % prefused.group(1) if prefused else "the other online version was not turned away")
+
+    # goalie (#103)
+    HC, CC = lines(logs["host_c"], "H"), lines(logs["client_c"], "C")
+    wc = find(CC, r"welcome, id (\d+)")
+    cid = wc.group(1) if wc else "?"
+    gmine = [int(x) for l in HC for x in re.findall(r"skater (\d+) <- net%s:fake0" % cid, l)]
+    gsent = find(CC, r"test: goalie (\d+) starts the glove save")
+    gid = gmine[0] if gmine else -1
+    gsave = find(HC, r"event save_move .*\"who\": %d" % gid)
+    gbot = find(HC, r"skater %d -> bot \(left\)" % gid)
+    check("goalie", gmine in ([6], [7]) and gsent is not None and int(gsent.group(1)) == gid and gsave is not None
+          and gbot is not None,
+          "host: goalie %s <- the client's person; its glove save sent %s, started on the host %s; the AI took it back "
+          "when it left %s" % (gmine or "-", "yes" if gsent else "no", "yes" if gsave else "no", "yes" if gbot else "no"))
 
     # errors
     bad = []

@@ -42,6 +42,10 @@ extends RefCounted
 ##            keyboard's mouse flick). pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
 ##            (charge: a pass charging, with the puck / call: a call for a pass, without it / "": nothing, the shot
 ##            charging or play stopped); let go: meter (the pass's meter as last shown; -1 none), held.
+##            A person in goal (#103): save (a save move asked for: move, the Goalie.MOVE_NAMES name; did: it started,
+##            false while one is under way or holding the puck), cover (X / F: did cover, freeze or ""); their LT is the
+##            shoot edge (it clears a held puck) and A the pass edge (with a slow loose puck in reach: did "play"); the
+##            sim's events save_move, freeze, goalie_play, and the pass event's goalie / clear follow them.
 ##   release  a person's shot or pass, at its tick (after its event): ev (shot / pass), via (press: shoot let go;
 ##            pass: A let go, #86; one_timer), meter, power (what the release used), falling, held, move, istick
 ##            (Intent.stick, when the Shooting drill held the skater still), stick, raw, firm_ago (s since the left
@@ -66,7 +70,8 @@ extends RefCounted
 ##            speed, state, puck (0 / 1), stamina, meter (-1 none), sprinting (0 / 1), winded (0 / 1)]
 ##   set      a setting changed in a menu mid-session: key ("hand:<device>" for a side), value, was, text
 ##   drill    practice (the game's ShotDrill, a tick behind it): do shot {n} / pass {n} (the Shooting drill follows a
-##            pass too) / result {n, result: goal, save, post, wide, short, kept, pass; secs} / reset {n}
+##            pass too) / result {n, result: goal, save, post, wide, short, kept, pass; secs} / reset {n}; the Goalie
+##            drill (#103): result {n (its shots so far), result: goal, save, wide; spot (GoalieDrill.SPOTS), goalie}
 ##   screen   the screen on show changed (seen within a frame): from, to (match, pause, pause settings, over, menu
 ##            front ...), wall
 ##   focus    the window lost or got back focus: in, wall.   pad   a gamepad came or went: dev, on, name, wall
@@ -113,6 +118,7 @@ var _pre := []                 # each skater's position as the last tick ended (
 var _poss := [0.0, 0.0]
 var _held := {}                # skater id -> s on its stick in play
 var _drill := {}               # the drill's counts as last seen
+var _gdrill_n := 0             # the Goalie drill (#103): its shots ended so far, as last seen
 var _results := {}             # drill result -> count
 
 
@@ -230,6 +236,10 @@ func close(m: Match) -> void:
 	var dm: Variant = _prop(_game_node(), "dummies", null)
 	if dm != null:   # the Checking drill (#87): which skaters were the dummies, how often they went down, lap turns
 		d["dummies"] = {"ids": dm.ids, "knockdowns": int(dm.knockdowns), "pins": int(dm.pins), "turns": int(dm.turns)}
+	var gd: Variant = _prop(_game_node(), "gdrill", null)
+	if gd != null:   # the Goalie drill (#103): the shots at the person and how they ended
+		d["goalie_drill"] = {"shooter": int(gd.shooter), "shots": int(gd.shots), "saves": int(gd.saves),
+				"goals": int(gd.goals), "wide": int(gd.wide)}
 	_write(d)
 	_flush()
 
@@ -324,6 +334,8 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 		_add_stick(d4, id, it)
 		if it.pass_held:
 			d4["did"] = "charge" if s.pass_t >= 0.0 else ("call" if s.call_t == 0.0 else "")
+			if s.is_goalie() and _m.events.any(func(e): return e["kind"] == "goalie_play" and int(e["who"]) == id):
+				d4["did"] = "play"   # #103: a slow loose puck onto a person's goalie's stick
 		else:
 			d4["meter"] = float(w.pass_charge)
 			d4["held"] = _since_pass(t, w)
@@ -335,6 +347,18 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 				df["did"] = "fetch"
 		df.merge(base)
 		_write(df)
+	if it.save > 0:   # #103: a person in goal's save move (the right stick's flick, Q / E / Z / C / X)
+		var dsv := {"kind": "in", "t": t, "who": id, "k": "save", "move": Goalie.MOVE_NAMES[clampi(it.save, 0, 5)],
+				"did": _m.events.any(func(e): return e["kind"] == "save_move" and int(e["who"]) == id)}
+		dsv.merge(base)
+		_write(dsv)
+	if it.cover:   # #103: X / F in goal: drop on a loose puck in reach, or freeze the one held
+		var dcv := {"kind": "in", "t": t, "who": id, "k": "cover", "did": ""}
+		for e in _m.events:
+			if e["kind"] in ["cover", "freeze"] and int(e["who"]) == id:
+				dcv["did"] = e["kind"]
+		dcv.merge(base)
+		_write(dcv)
 	if it.ability:   # Y / V, the class ability (#62): did is the state it started ("" nothing: none, or not ready)
 		var da := {"kind": "in", "t": t, "who": id, "k": "ability", "did": _sname(s.state) if s.state != int(w.state) else "",
 				"dir": [it.move.x, it.move.z]}
@@ -428,6 +452,14 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		d["ls_rel"] = rel
 		if hd != null:
 			d["ls_off"] = absf(wrapf(float(hd) - (rad_to_deg(facing) - rel), -180.0, 180.0))
+	if s.is_goalie():   # #103: a person in goal's pass (A) or clear (LT): the left stick's way, up-ice when centred
+		var gw := Goalie.person_way(it, Rink.attack_sign(s.team))
+		d["goalie"] = true
+		d["via"] = "clear" if bool(e.get("clear", false)) else "pass"
+		d["how"] = "stick" if Vector2(it.move.x, it.move.z).length() >= 0.3 else "ahead"
+		d["why"] = "goalie"
+		d["stick_hd"] = _hd(Vector2(gw.x, gw.z))
+		d["off"] = absf(wrapf(float(hd) - float(d.stick_hd), -180.0, 180.0)) if hd != null else null
 	_add_look(d, it)
 	_add_stick(d, id, it)
 	_write(d)
@@ -543,6 +575,13 @@ static func device_stick(dev: String) -> Variant:
 ## Practice's drill (the game's ShotDrill), as it stood after the last tick: new shots and passes, how each ended,
 ## the resets.
 func _drill_lines(g: Node, t: float) -> void:
+	var gd: Variant = _prop(g, "gdrill", null)
+	if gd != null:   # the Goalie drill (#103): each shot at the person, how it ended
+		var ended := int(gd.saves) + int(gd.goals) + int(gd.wide)
+		if ended > int(_gdrill_n):
+			_write({"kind": "drill", "t": t, "do": "result", "n": int(gd.shots), "result": String(gd.result),
+					"spot": int(gd.spot_n), "goalie": true})
+		_gdrill_n = ended
 	var dr: Variant = _prop(g, "drill", null)
 	if dr == null or _drill.is_empty():
 		return
@@ -589,6 +628,8 @@ func _snap(intents: Array, t: float, g: Node) -> void:
 		b += "X" if it2.check else ""
 		b += "Y" if it2.ability else ""   # the class ability (#62)
 		b += "K" if it2.fetch else ""     # practice's puck back (#85)
+		b += "V" if it2.save > 0 else ""  # a save move in goal (#103)
+		b += "F" if it2.cover else ""     # cover / freeze in goal (#103)
 		var d := {"kind": "p", "t": t, "id": int(id), "move": [it2.move.x, it2.move.z], "ls": left_stick(it2),
 				"aim": it2.aim, "btn": b}
 		var raw: Variant = device_stick(String(_people[id]))

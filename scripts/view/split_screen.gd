@@ -87,6 +87,8 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 		if id >= 0:
 			var pc := PlayerCam.new()
 			pc.skater_id = id
+			if m.skaters[id].is_goalie():
+				pc.goalie_team = m.skaters[id].team   # #103: the goalie camera
 			cams[id] = pc
 			cam = pc
 		else:

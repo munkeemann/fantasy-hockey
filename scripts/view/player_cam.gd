@@ -57,6 +57,13 @@ const TRACK_FULL := 5.0        # ... and from here out it tracks at full strengt
 const TRACK_IDLE := 0.2        # s after the player stops turning the camera before puck cam takes over again
 const TRACK_EASE := 0.4        # s to ease back in
 const LOOK_EPS := 0.0005       # rad: any turn bigger than this in a frame counts as the player turning
+# A person in goal (#103): a fixed camera behind and above their net looking up the ice (the goalie and the crease low
+# in the picture, the slot and the points in it), sliding a little with the goalie side to side. It doesn't turn.
+const G_BACK := 2.6            # m behind the goal line (inside the end boards, over the back of the net) ...
+const G_UP := 5.2              # ... this high: the goalie's body clears the net's top in the picture
+const G_PITCH := -0.52         # rad (about 30 degrees) down: the crease low in the picture, the points near the top
+const G_SIDE := 0.45           # of the goalie's distance from the middle of its net the camera follows ...
+const G_EASE := 4.0            # ... easing at this rate (1/s)
 
 var skater_id := -1
 var side := 1.0                # +1 over the right shoulder, -1 over the left: the skater's stick_side (#88)
@@ -73,6 +80,7 @@ var _qt_t := -1.0              # time into a quick turn (< 0: none)
 var _qt_dir := 1.0             # +1 turns to the right (yaw goes down), -1 to the left
 var _manual := 0.0             # s left before puck cam resumes after the player turned the camera
 var _track_w := 1.0            # 0..1: puck cam's strength, easing back in after the player let go
+var goalie_team := -1          # #103: the team whose goalie this camera's person plays (the goalie camera), -1 a skater
 
 
 func _ready() -> void:
@@ -156,6 +164,8 @@ static func _qt_ease(x: float) -> float:
 ## Every rendered frame, in place of turn(): the player's own turn d (radians, x right, y up), then a quick turn in
 ## progress, then puck cam towards `target` (the puck, or its carrier; null: nothing to track, e.g. you carry it).
 func steer(d: Vector2, dt: float, target: Variant = null) -> void:
+	if goalie_team >= 0:
+		return   # the goalie camera doesn't turn (#103)
 	turn(d)
 	if absf(d.x) > LOOK_EPS or absf(d.y) > LOOK_EPS:
 		_manual = TRACK_IDLE
@@ -204,7 +214,7 @@ func shoulder_offset() -> Vector3:
 ## A faceoff: behind the skater, looking down the ice the way its team attacks; the next follow() jumps there.
 func reset_behind(s: Skater) -> void:
 	set_hand(s.stick_side)
-	set_look(yaw_for_team(s.team), PITCH_START)
+	set_look(yaw_for_team(s.team), G_PITCH if goalie_team >= 0 else PITCH_START)
 	_qt_t = -1.0
 	_manual = 0.0
 	_first = true
@@ -219,6 +229,9 @@ func kick(amount: float) -> void:
 ## Move the camera with its skater (every rendered frame, after turning it). pos / vel: the skater's drawn position
 ## (interpolated between ticks) and velocity.
 func follow(pos: Vector3, vel: Vector3, dt: float) -> void:
+	if goalie_team >= 0:
+		_goalie_place(pos, dt)
+		return
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var want_lead := (flat * LEAD).limit_length(LEAD_MAX)
 	var target := Vector3(pos.x, HEAD, pos.z)
@@ -306,3 +319,23 @@ static func safe(p: Vector3) -> Vector3:
 	if d > 0.0:
 		q += Rink.board_normal(q) * d
 	return q
+
+
+## The goalie camera (#103): behind and above the net of `goalie_team`, looking up the ice at G_PITCH, sliding G_SIDE of
+## the goalie's way side to side (pos: the goalie's drawn position).
+func _goalie_place(pos: Vector3, dt: float) -> void:
+	var goal := Rink.own_goal(goalie_team)
+	var out := Rink.attack_sign(goalie_team)
+	var want_x := goal.x + (pos.x - goal.x) * G_SIDE
+	if _first or dt <= 0.0:
+		pivot = Vector3(want_x, 0.0, goal.z)
+		_first = false
+	else:
+		pivot.x = lerpf(pivot.x, want_x, 1.0 - exp(-G_EASE * dt))
+	yaw = yaw_for_team(goalie_team)
+	pitch = G_PITCH
+	var p := Vector3(pivot.x, G_UP, goal.z - out * G_BACK)
+	if _shake > 0.0:
+		p += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake * 0.1
+		_shake = maxf(_shake - dt * 3.0, 0.0)
+	global_transform = Transform3D(Basis.looking_at(forward(), Vector3.UP), p)

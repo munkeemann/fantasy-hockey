@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|arrow]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -35,6 +35,8 @@ extends SceneTree
 ## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
 ##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
+## goalie (#103): a person in team 0's goal (sliding with the puck side to side), the player's camera the goalie camera
+##   behind and over its net; --after seconds (0.2 by default) after a team 1 shot leaves the stick, past --min.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -65,7 +67,7 @@ func _run() -> void:
 	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else "6"))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
-			"roam": "0.0"}.get(moment, "0.12")))
+			"roam": "0.0", "goalie": "0.2"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -78,7 +80,7 @@ func _run() -> void:
 	var at_what := _flag("at", "hit")
 	var fac0 := _flag("faction", "realm")
 	var m := Match.new([["heavy", "ranger" if moment == "arrow" else "medium", "light"], ["heavy", "medium", "light"]],
-			[fac0, "greenskins" if fac0 == "realm" else "realm"], {}, int(_flag("seed", "3")), hands)
+			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
 	get_root().add_child(world)
@@ -129,6 +131,10 @@ func _run() -> void:
 			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 				props.append(String(prop.name))
 		rp.setup(props)
+	if moment == "goalie":
+		who = 6
+		cam.goalie_team = 0   # #103: the goalie camera
+		cam.reset_behind(m.skaters[who])
 	if moment == "drill":
 		who = 1
 		var d := ShotDrill.new(who, true)
@@ -247,6 +253,12 @@ func _run() -> void:
 				ih.rs = Bot._rs_at(h, m.puck.pos + (l.vel - h.vel) * Bot.STICK_LEAD)
 			else:
 				ih.body = true
+		if moment == "goalie":
+			var gi := Intent.new()   # the person in goal: the camera's aim ray, sliding with the puck side to side
+			gi.aim = cam.aim_dir()
+			gi.aim_from = cam.aim_from()
+			gi.move = Vector3(clampf((m.puck.pos.x * 0.35 - m.skaters[6].pos.x) * 2.0, -1.0, 1.0), 0.0, 0.0)
+			intents[6] = gi
 		if moment in ["cut", "roam"] and m.phase == Match.Phase.PLAY and t >= min_t:
 			var gk := m.goalie(1)
 			var goal := Rink.own_goal(1)
@@ -296,6 +308,16 @@ func _run() -> void:
 						rp.mark_goal()
 			if shot_at >= 0.0 and m.phase_t >= Replay.LEAD and rp.ready_to_start():
 				replay_cam = _replay_to(rp, views, pv, float(_flag("at", "-0.15")))
+				found = true
+				break
+			continue
+		if moment == "goalie":
+			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
+			if shot_at < 0.0 and t >= min_t:
+				for e in m.events:
+					if e.kind == "shot" and m.skaters[int(e.who)].team == 1:
+						shot_at = t
+			elif shot_at >= 0.0 and t - shot_at >= after:
 				found = true
 				break
 			continue

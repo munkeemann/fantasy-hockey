@@ -36,7 +36,9 @@ extends Node
 ## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
 ## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
-## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved).
+## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved),
+## --net-goalie (#103: a client's stand-in takes its team's goalie card, plays it as a person standing still and starts
+## the glove save 0.2 s after the first puck drop).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
 ## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: Directional passing (#52):
@@ -58,10 +60,13 @@ extends Node
 ## by (a client's mirror only shows them: the host's sim makes the calls and sends the whistles as events). 10: the join
 ## screen's steps (#114): LOBBY's people carry their "step" (team, class, ready) and any class (two the same on a side
 ## too), a cursor of -2 is on the side's faction picker, and PRESS has "faction0_prev" ... "faction1_next" (a click on
-## a faction picker's arrows) in place of "factions" (SWAP FACTIONS went).
-## 11: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
+## a faction picker's arrows) in place of "factions" (SWAP FACTIONS went). 11: a person in goal
+## (#103): a client can take a goalie spot (people 6 and 7 in START), INTENT has five press counters (check, ability,
+## body, cover, save) and a u8 save move after the right stick, so PERSON_BYTES is 35; the skaters' fields grew (played,
+## lt_was, a_was), so the snapshots differ.
+## 12: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
 ## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events.
-const PROTO := 11
+const PROTO := 12
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -80,9 +85,11 @@ const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
-const PRESSES := 3               # INTENT's press counters: X (check), class ability, body check
-const PERSON_BYTES := 32         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
-                                 # aim, 7-byte aim_from, 7-byte target, u8 power, s8 x2 right stick). flags: 1 sprint,
+const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
+                                 # save move (#103)
+const PERSON_BYTES := 35         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
+                                 # aim, 7-byte aim_from, 7-byte target, u8 power, s8 x2 right stick, u8 the last save
+                                 # move: Goalie.Move, #103). flags: 1 sprint,
                                  # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86)
 
 enum Role { OFF, HOST, CLIENT }
@@ -136,7 +143,8 @@ var _rt := -1                    # the host tick drawn now
 var _delay := DELAY_START
 var _calm := 0
 var _filling := true             # waiting for the buffer to fill (the start, after a stall)
-var _cnt := {}                   # skater id -> press counters [check, ability, body]
+var _cnt := {}                   # skater id -> press counters [check, ability, body, cover, save]
+var _save_mv := {}               # skater id -> the last save move a person in goal started (#103)
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
 var host_paused := false
@@ -148,6 +156,7 @@ var _leave_after := -1.0         # --leave-after: seconds into the first match
 var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
 var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
+var test_goalie := false         # client --net-goalie (#103): its stand-in takes the goalie card
 var _over_logged := false
 var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
 var _t := 0.0
@@ -177,6 +186,8 @@ func _ready() -> void:
 			bind_ip = a.substr(7)
 		elif a.begins_with("--net-hand="):
 			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
+		elif a == "--net-goalie":
+			test_goalie = true
 
 
 func _exit_tree() -> void:
@@ -313,6 +324,7 @@ func _clear_mirror() -> void:
 	_latest = -1
 	_rt = -1
 	_cnt.clear()
+	_save_mv.clear()
 	_pending.clear()
 
 
@@ -519,7 +531,8 @@ func _test_join(list: Array) -> void:
 		var dev := "fake%d" % k
 		if _test_hand != 0.0:
 			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
-		send_press(dev, ["join"], Settings.hand(dev))
+		# --net-goalie (#103): join and left from the first class to the goalie in one batch (the host may start at once)
+		send_press(dev, ["join", "left"] if test_goalie else ["join"], Settings.hand(dev))
 
 
 # --- host: joining ---
@@ -712,9 +725,9 @@ func remote_player(id: int, dev: String) -> void:
 	var peer := int(dev.substr(3).get_slice(":", 0))
 	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
-			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0]),
-			"pend": PackedInt32Array([0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
-			"pass": false}
+			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
+			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
+			"pass": false, "save": 0}
 
 
 ## Host: whether another PC plays skater id.
@@ -822,6 +835,8 @@ func host_intent(id: int) -> Intent:
 	it.check = pend[0] > 0
 	it.ability = pend[1] > 0
 	it.body = pend[2] > 0
+	it.cover = pend[3] > 0            # a goalie's (#103)
+	it.save = int(r.save) if pend[4] > 0 else 0
 	it.rs = r.rs
 	for k in PRESSES:
 		pend[k] = maxi(pend[k] - 1, 0)
@@ -842,7 +857,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
-		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) == "call"):
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["call", "save_move"]):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
 	if test and m.phase == Match.Phase.OVER:
 		game.quit_soon(TEST_QUIT)
@@ -907,6 +922,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		var target := NetSnap.get_v3(b)
 		var power := b.get_u8() / 255.0
 		var rs := Vector2(b.get_8() / 127.0, b.get_8() / 127.0)
+		var save_mv := clampi(b.get_u8(), 0, Goalie.Move.FIVE)
 		var r: Dictionary = _remote.get(id, {})
 		if r.is_empty() or r.peer != from or r.gone or seq <= int(r.seq):
 			continue
@@ -919,6 +935,8 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.target = target
 		r.power = power
 		r.rs = rs.limit_length(1.0)
+		if save_mv > 0:
+			r.save = save_mv
 		r.sprint = flags & 1 != 0
 		r.shoot = flags & 2 != 0
 		r.stop = flags & 4 != 0
@@ -1119,7 +1137,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	for id in intents:
 		var it: Intent = intents[id]
 		_test_input(id, it)
-		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0]))
+		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0, 0, 0]))
 		if not away:
 			if it.check:
 				c[0] = (c[0] + 1) & 255
@@ -1127,6 +1145,11 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 				c[1] = (c[1] + 1) & 255
 			if it.body:
 				c[2] = (c[2] + 1) & 255
+			if it.cover:
+				c[3] = (c[3] + 1) & 255
+			if it.save > 0:
+				c[4] = (c[4] + 1) & 255
+				_save_mv[id] = it.save
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
 				| (16 if it.pass_held else 0)
@@ -1145,6 +1168,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 		b.put_u8(clampi(roundi(it.power * 255.0), 0, 255))
 		b.put_8(clampi(roundi(it.rs.x * 127.0), -127, 127))
 		b.put_8(clampi(roundi(it.rs.y * 127.0), -127, 127))
+		b.put_u8(int(_save_mv.get(id, 0)))   # the last save move (#103; its counter says when a new one came)
 	_send_raw(1, b.data_array, false)
 
 
@@ -1161,6 +1185,12 @@ func _test_input(id: int, it: Intent) -> void:
 			_test_move.to = _rt + 102
 			_log("test: skater %d sprints to its own end (z %+d), host ticks %d to %d" % [id,
 					-int(Rink.attack_sign(m.skaters[id].team)), _test_move.from, _test_move.to])
+		return
+	if m.skaters[id].is_goalie():
+		if _rt >= int(_test_move.from) and not _test_move.has("saved"):
+			_test_move["saved"] = true
+			it.save = Goalie.Move.GLOVE   # (#103: a person's goalie, its save move from this PC)
+			_log("test: goalie %d starts the glove save at host tick %d" % [id, _rt])
 		return
 	if _rt >= int(_test_move.from) and _rt <= int(_test_move.to):
 		it.clear()

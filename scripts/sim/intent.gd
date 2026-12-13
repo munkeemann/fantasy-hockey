@@ -24,6 +24,10 @@ var ability := false           # pressed (Y / V): the class ability (#62), a fan
                                # (Skater.ability(): the barbarian's bat swing, #63); nothing for a skater without one
 var fetch := false             # pressed (Back / G), practice only (#85): the puck onto this skater's stick wherever it is
                                # (Match.fetch_puck); a match that isn't practice ignores it
+# A person in goal (#103; Goalie.person_step) reads `move` (slide), `shoot` (LT: its press clears a held puck),
+# `pass_held` (A: pass a held puck, or take a slow loose one onto the stick) and these two:
+var save := 0                  # pressed: a save move to start, Goalie.Move (1 glove .. 5 the five-hole), 0 none
+var cover := false             # pressed (X / F): cover a loose puck in reach, or freeze the one it holds (the whistle)
 # A person's aim: the ray from their camera through the crosshair. aim == ZERO means "not aiming" (bots): then the
 # fields below say what to do.
 var aim := Vector3.ZERO        # unit world direction
@@ -47,6 +51,8 @@ func clear() -> void:
 	pass_held = false
 	ability = false
 	fetch = false
+	save = 0
+	cover = false
 	aim = Vector3.ZERO
 	aim_from = Vector3.ZERO
 	stick = Vector3.ZERO
