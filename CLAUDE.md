@@ -108,7 +108,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -129,7 +129,10 @@ the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check a
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
-Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
+Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
+(#85, the owner: "in practice tool, pressing select brings the puck back to you"): `Intent.fetch`, `Match.fetch_puck`
+puts it on the person's stick wherever they are, out of a glove, the net or another stick, and play goes on (a matching
+`fetch` event); the sim does it only when `Match.practice` is on. G is Claude's pick: free, beside F and R; "get". The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
 a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
@@ -160,10 +163,21 @@ Sniper left), so nothing changes for anyone who ignores it. The pick is kept per
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
 Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
-Practice (#35): a Drill row above the class cards: Free skate (the whole rink) or Shooting (from between the faceoff
-dots in front of the net, put back there with the puck after every shot; the HUD counts the shots). Under it a Shoots
+Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
+dots in front of the net, put back there with the puck after every shot; the HUD counts the shots) or Checking (#87,
+the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
+speed back and forth, up and down the rink in a line. have one dummy stationary near center ice."): the other team's
+three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Game runs it round `Match.step` like the
+ShotDrill): the Sniper with its back to the right-hand side boards in the zone the person attacks, the Dangler
+sprinting flat out (stamina kept full) down a line on the left half, end zone to end zone, turning toward the middle
+at each end, and the Bruiser just past centre ice facing the person. No AI: they only skate, never check or poke, and
+never take the puck (`no_pick`); the sim hits them like anyone (the body check on LB / E, the stick check on X /
+right mouse; a body check into the boards pins the boards dummy there, #76), and once free they skate back to their
+place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
+places are Claude's pick (constants at the top of `dummy_drill.gd`). Under it a Shoots
 row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
-they pick it shows the usual side of the class card in focus. Both drills draw each
+they pick it shows the usual side of the class card in focus. Back / G brings the puck back in every drill
+(#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
 
@@ -171,7 +185,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `206 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `220 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -243,7 +257,8 @@ Godot gotchas that cost time here:
 
 - `scripts/sim/`: the game itself, pure GDScript, no physics engine, fixed 60 Hz steps, deterministic for a seed:
   `rink.gd` (geometry), `skater.gd` (skating, classes, states), `puck.gd`, `goalie.gd`, `aim.gd` (what the crosshair
-  is on), `match.gd` (rules, contacts, events), `bot.gd`. Views never change the sim; they read it.
+  is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd` and `dummy_drill.gd` (#87).
+  Views never change the sim; they read it.
 - `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`

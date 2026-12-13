@@ -262,7 +262,8 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
 | Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
-| Pause | Start | Esc |
+| Pause | Start (or Back, except in practice) | Esc |
+| Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
 **Dash, class ability, puck cam** (#62, the owner: "next up i want to remove focus on puck from Y, keep it on L3. and
 rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and
@@ -396,6 +397,25 @@ The choice is saved:
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
+- **Checking** (#87, the owner: "make a practice scenario for testing. Put one enemy dummy against the boards so I can
+  practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
+  have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies
+  (`scripts/sim/dummy_drill.gd`; Game calls its begin, before_step and after_step round `Match.step`). For a person
+  attacking +z: the Sniper stands with its back against the right-hand side boards (+x) 5 m inside the blue line,
+  facing centre ice; the Dangler sprints (its stamina kept full) along x = -45% of the half width, turning round
+  toward the middle once 7 m short of the goal line (the turn carries it to about the goal line; 13.7 m/s on the
+  straights); the Bruiser stands 3 m past the red line, facing the person. The person starts on their own blue line
+  with the puck. Dummies get only a skating intent (to their place, or along the lap) and `no_pick` every tick: no
+  checks, pokes, dashes or pickups. To the sim they are ordinary skaters, so any check lands on them (the body check, #75; the stick
+  check, #77); a shove moves a standing dummy and it skates back, a body check into the boards pins the boards dummy
+  (#76), a knockdown slides one, a burst sends it to centre ice, and once free it returns (the lap dummy to its line). The
+  HUD's clock reads CHECKING; name tags say Dummy. The play log's start line names the drill and the end line carries
+  `dummies` {ids, knockdowns, pins, turns}. Places and speeds are Claude's picks, constants at the top of the file.
+- **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,
+  Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
+  (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the
+  goal's pause is cut short), another stick or loose anywhere; play goes on at once. Back no longer pauses in practice
+  (`Controls.back_pauses`, set by Game); Start and Esc do. In a match the sim ignores the press and Back pauses as before.
 - **The arc**: in both drills each shot's path is drawn once the puck has flown: a thin gold tube from the blade to
   where the shot ended, with its shadow on the ice, so how high it flew reads from any camera. The newest arc is
   bright and the two before it fade. Arcs are only drawn after the shot, never as a preview while aiming: the game
@@ -403,7 +423,7 @@ The choice is saved:
 - **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
   screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
   screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
-  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (body check,
+  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim, and practice's puck back, #85); right: the moves and the camera (body check,
   stick check / deke, dash, the class ability, quick turn, puck cam, pause; #75 put the body check first). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 

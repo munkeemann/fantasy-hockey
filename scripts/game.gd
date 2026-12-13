@@ -39,6 +39,7 @@ extends Node3D
 ##                           --quick     skip the menus: keyboard + mouse plays team 0's Sniper, bots the rest
 ##                           --practice  skip the menus into practice (keyboard + mouse, a Sniper)
 ##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Sniper)
+##                           --checking  skip the menus into practice's Checking drill (#87: three dummies)
 ##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
 ##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
@@ -110,6 +111,7 @@ var _log: PlayLog = null       # the play log of a match people play (none in te
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
+var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
@@ -218,6 +220,9 @@ func _ready() -> void:
 		_start_match()
 	elif "--shooting" in args:
 		Settings.put("drill", 2)
+		start_practice("kb1", "medium")
+	elif "--checking" in args:
+		Settings.put("drill", 3)
 		start_practice("kb1", "medium")
 	elif "--practice" in args:
 		start_practice("kb1", "medium")
@@ -863,6 +868,7 @@ func _leave_match() -> void:
 	falling.clear()
 	_charge_was.clear()
 	drill = null
+	dummies = null
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
@@ -917,14 +923,20 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	if practice:
 		if "practice" in m:
 			m.set("practice", true)   # the sim's own practice mode: no clock
+		var mine := -1   # the Checking drill (#87): the other team's skaters stay on the ice as dummies
+		if int(Settings.val("drill")) == 3 and not players.is_empty():
+			dummies = DummyDrill.new(int(players[0].id))
+			mine = m.skaters[dummies.who].team
 		for s in m.skaters:
-			if not s.is_goalie() and not humans.has(s.id):
+			if not s.is_goalie() and not humans.has(s.id) and not (mine >= 0 and s.team != mine):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
 	if practice and not players.is_empty():
 		# #35: every practice follows the person's shots and draws their arcs; the Shooting drill also puts them on
 		# the spot between the dots, and back there after each shot.
 		drill = ShotDrill.new(int(players[0].id), int(Settings.val("drill")) == 2)
 		drill.begin(m)
+		if dummies != null:
+			dummies.begin(m)   # the dummies in their places, the person with the puck behind centre ice
 		shot_arc = ShotArc.new()
 		shot_arc.name = "ShotArc"
 		add_child(shot_arc)
@@ -957,6 +969,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	for s in m.skaters:
 		if not s.is_goalie() and not s.id in _parked:
 			tag_texts[s.id] = tags.get(s.id, UiText.class_name_of(s.role).capitalize())
+			if dummies != null and dummies.is_dummy(s.id):
+				tag_texts[s.id] = "Dummy"
 	split.setup(m, players, cam, tag_texts)
 	_mouse_hold = false
 	mode = Mode.MATCH
@@ -966,8 +980,12 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	menus.show_screen("")
 	if practice:
 		var shooting := drill != null and drill.resets
-		hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
-				if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
+		if dummies != null:
+			hud.drill_text = "CHECKING"   # the HUD names the drill where the clock is (#87)
+			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
+		else:
+			hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
+					if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
 	_update_mouse()
 	step_frame(0.0)
 	net.match_started()
@@ -1005,8 +1023,11 @@ func step_tick(dt: float) -> void:
 		get_tree().quit()
 		return
 	net.begin_tick(dt)
+	# #85: in practice the pad's Back (Select) is the puck back, not pause (Start and Esc still pause); elsewhere both.
+	var back_pauses := not (practice and m != null and (mode == Mode.MATCH or mode == Mode.PAUSE))
 	var presses := {}
 	for dev in controls:
+		(controls[dev] as Controls).back_pauses = back_pauses
 		presses[dev] = (controls[dev] as Controls).presses()
 	if _swallow:
 		# A menu button was just used (by the same Enter, Space, A or click): those presses are spent, and what's
@@ -1092,7 +1113,11 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	_hold_practice()
 	if drill != null:
 		drill.before_step(m, intents)
+	if dummies != null:
+		dummies.before_step(m, intents)   # the dummies only skate: to their places, or the lap (#87)
 	m.step(intents, dt)
+	if dummies != null:
+		dummies.after_step(m, dt)
 	if _log:
 		_log.tick(m, intents)
 	_hold_practice()

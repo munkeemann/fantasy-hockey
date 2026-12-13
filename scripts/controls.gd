@@ -19,7 +19,8 @@ extends RefCounted
 ##                                                         own (the barbarian's bat swing, #63; the others none yet)
 ##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
 ##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck (#62: no longer Y)
-##   pause     Esc                     Start (or Back)
+##   pause     Esc                     Start (or Back; in practice Start only)
+##   puck      G                       Back (Select)       practice only (#85): the puck onto your stick wherever you are
 ## Join screen:
 ##   join      Space                   A
 ##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / LB: body check)
@@ -59,6 +60,7 @@ var _slow := 1.0               # the right stick's speed now (eases toward `prec
 var _was := {}                 # control name -> held last tick, for presses
 var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
+var back_pauses := true        # the pad's Back pauses as Start does; not in practice, where Back is the puck (#85; Game)
 var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
 var aim_hold := false          # the stick check is waiting for its aim or sweeping (#77): the camera holds still
 var since_check := 9.0         # s since X / right mouse went down (#77: Game holds the camera from the press, even online)
@@ -107,6 +109,7 @@ func held() -> Dictionary:
 		h.dash = _key(KEY_SPACE)
 		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space (dash); V is melee in many games
 		h.pause = _key(KEY_ESCAPE)
+		h.fetch = _key(KEY_G)   # #85: practice's puck back. G: free, by F (puck cam) and R (turn); "get the puck"
 		h.back = _key(KEY_ESCAPE)
 		h.start = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
 		h.join = _key(KEY_SPACE)
@@ -129,7 +132,9 @@ func held() -> Dictionary:
 		h.stop = _btn(JOY_BUTTON_B)
 		h.dash = _btn(JOY_BUTTON_A)
 		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
-		h.pause = _btn(JOY_BUTTON_START) or _btn(JOY_BUTTON_BACK)
+		h.pause = _btn(JOY_BUTTON_START) or (back_pauses and _btn(JOY_BUTTON_BACK))
+		# #85, the owner: "in practice tool, pressing select brings the puck back to you" (Select is Back).
+		h.fetch = _btn(JOY_BUTTON_BACK)
 		h.start = _btn(JOY_BUTTON_START)
 		h.back = _btn(JOY_BUTTON_BACK)
 		h.cancel = _btn(JOY_BUTTON_B)
@@ -269,3 +274,4 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	since_check = 0.0 if it.check else since_check + Match.DT
 	it.special = "dash" in pressed
 	it.ability = "ability" in pressed
+	it.fetch = "fetch" in pressed
