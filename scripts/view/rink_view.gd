@@ -479,7 +479,7 @@ func _environment() -> void:
 	sun.light_color = Color(1.0, 0.97, 0.93)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 70.0
+	sun.directional_shadow_max_distance = 70.0 * Rink.SCALE
 	add_child(sun)
 	# Warm pools of light by the corner braziers (no shadows): they tint the boards and the near ice at the corners.
 	var hx := Rink.HALF_W - Rink.CORNER_R
@@ -740,8 +740,8 @@ func _stands() -> void:
 static func _in_aisle(p: Vector3, nrm: Vector3, o: float) -> bool:
 	var half := AISLE_W * 0.5
 	if absf(nrm.x) > 0.999:
-		for z in [-14.0, 0.0, 14.0]:
-			if absf(p.z - z) < half:
+		for z in [-14.0, 0.0, 14.0]:                        # along the sides' straight runs, which grow with the rink
+			if absf(p.z - z * Rink.SCALE) < half:
 				return true
 		return false
 	if absf(nrm.z) > 0.999:
@@ -795,10 +795,10 @@ func _wall() -> void:
 	var spots := []
 	for z in [-17.0, -9.0, -1.0 - 3.0, 3.0 + 1.0, 9.0, 17.0]:
 		for side in [-1.0, 1.0]:
-			spots.append([Vector3(side * (Rink.HALF_W + o0 - 0.06), 0, z), Vector3(-side, 0, 0)])
+			spots.append([Vector3(side * (Rink.HALF_W + o0 - 0.06), 0, z * Rink.SCALE), Vector3(-side, 0, 0)])
 	for x in [-3.4, 0.0, 3.4]:
 		for side in [-1.0, 1.0]:
-			spots.append([Vector3(x, 0, side * (Rink.HALF_L + o0 - 0.06)), Vector3(0, 0, -side)])
+			spots.append([Vector3(x * Rink.SCALE, 0, side * (Rink.HALF_L + o0 - 0.06)), Vector3(0, 0, -side)])
 	for sp in spots:
 		var at: Vector3 = sp[0]
 		var face: Vector3 = sp[1]

@@ -1080,14 +1080,16 @@ func _line_up(spot := Vector3.ZERO) -> void:
 ## Where team `t` lines up for a faceoff at `spot`: [the centre, two wingers]. Each stands on its own side of the dot
 ## (toward its own net). Centre ice: the centre at the dot, one winger wide and one back. An end-zone dot (#28): a
 ## winger on the boards side of the circle for each team; the defending team's other winger in front of its net (the
-## slot), the attacking team's back at the point (so a lost draw isn't a free rush the other way).
+## slot), the attacking team's back at the point (so a lost draw isn't a free rush the other way). The wingers' places
+## grow with the rink (Rink.SCALE, #56); the centre's 1.45 m from the dot is the skaters' own size and doesn't.
 static func faceoff_spots(t: int, spot: Vector3) -> Array:
 	var sg := Rink.attack_sign(t)
+	var k := Rink.SCALE
 	if spot.is_zero_approx():
-		return [Vector3(0.0, 0.0, -1.45 * sg), Vector3(-6.5 * sg, 0.0, -4.0 * sg), Vector3(6.0 * sg, 0.0, -9.0 * sg)]
+		return [Vector3(0.0, 0.0, -1.45 * sg), Vector3(-6.5 * sg, 0.0, -4.0 * sg) * k, Vector3(6.0 * sg, 0.0, -9.0 * sg) * k]
 	var wall := signf(spot.x)                          # toward the near side boards
 	var defending := signf(spot.z) == signf(Rink.own_goal(t).z)
 	var own := -sg                                     # along z toward its own net
-	var inside := Vector3(spot.x - wall * 4.5, 0.0, spot.z + own * 2.6) if defending \
-			else Vector3(spot.x - wall * 5.0, 0.0, spot.z + own * 8.0)
-	return [spot + Vector3(0.0, 0.0, own * 1.45), Vector3(spot.x + wall * 3.6, 0.0, spot.z + own * 1.4), inside]
+	var inside := Vector3(spot.x - wall * 4.5 * k, 0.0, spot.z + own * 2.6 * k) if defending \
+			else Vector3(spot.x - wall * 5.0 * k, 0.0, spot.z + own * 8.0 * k)
+	return [spot + Vector3(0.0, 0.0, own * 1.45), Vector3(spot.x + wall * 3.6 * k, 0.0, spot.z + own * 1.4), inside]

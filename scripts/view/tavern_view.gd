@@ -98,6 +98,8 @@ var patrons: Array[Node3D] = []         # the animated ones (tools count them)
 var _rng := RandomNumberGenerator.new()
 var _props := {}                        # model -> Array[Transform3D], merged at the end
 var _scenes := {}                       # patron -> PackedScene
+const MAX_REAL := 50                    # animated patrons at most: each is a skinned draw (the rink check wants 30 to 50)
+var _real := 0                          # how many are up; past MAX_REAL the rest of the places stay painted crowd only
 var _crowd: MeshInstance3D = null
 
 
@@ -833,6 +835,8 @@ func _hearths(_stone: Pack, fires: Pack) -> void:
 ## stood at `at` turned by `yaw` (0 faces +z), playing `clip` (looped) from a random point at a slightly different
 ## speed. "sit" sits it with its hips at `at`.
 func _patron(kind: String, at: Vector3, yaw: float, clip: String) -> void:
+	if _real >= MAX_REAL:
+		return      # the bigger rink (Rink.SCALE) has room for more places than the frame rate allows
 	var path := TAV + "patrons/" + kind + ".glb"
 	if not _scenes.has(kind):
 		_scenes[kind] = load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -844,6 +848,7 @@ func _patron(kind: String, at: Vector3, yaw: float, clip: String) -> void:
 		return
 	inst.name = "Patron"
 	add_child(inst)
+	_real += 1
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var k := _rng.randf_range(0.95, 1.05)

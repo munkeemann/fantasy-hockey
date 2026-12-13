@@ -4,8 +4,9 @@ extends Camera3D
 ## play stays in the middle. Team 0 attacks +z (to the left of the picture from this side). It is the view behind the
 ## menus and in bots-only matches, and SplitScreen mirrors it into a split cell nobody has.
 
-const HEIGHT := 17.0
-const BACK := -30.0            # x of the camera (the rink's sideboards are at -13)
+## Its place grows with the rink (Rink.SCALE, #56), so it frames a bigger rink the same way.
+const HEIGHT := 17.0 * Rink.SCALE
+const BACK := -30.0 * Rink.SCALE   # x of the camera (the rink's sideboards are at -Rink.HALF_W)
 const FOV := 42.0
 const SLIDE := 0.8             # how far along with the puck it slides (of the puck's z)
 const FOLLOW := 2.2            # 1/s
@@ -28,15 +29,15 @@ func kick(amount: float) -> void:
 
 ## Follow the puck (smoothly; the puck can fly, the camera doesn't).
 func follow(target: Vector3, dt: float) -> void:
-	var tz := clampf(target.z * SLIDE, -Rink.HALF_L + 12.0, Rink.HALF_L - 12.0)
+	var tz := clampf(target.z * SLIDE, -Rink.HALF_L + 12.0 * Rink.SCALE, Rink.HALF_L - 12.0 * Rink.SCALE)
 	var k := 1.0 - exp(-FOLLOW * dt)
-	focus = focus.lerp(Vector3(clampf(target.x, -4.0, 4.0) * 0.3, 0.8, tz), k)
+	focus = focus.lerp(Vector3(clampf(target.x, -4.0 * Rink.SCALE, 4.0 * Rink.SCALE) * 0.3, 0.8, tz), k)
 	_place(dt)
 
 
 ## Slow drift along the ice (behind the menus).
 func drift(t: float) -> void:
-	focus = Vector3(0.0, 0.8, sin(t * 0.12) * 14.0)
+	focus = Vector3(0.0, 0.8, sin(t * 0.12) * 14.0 * Rink.SCALE)
 	_place(0.0)
 
 
