@@ -69,6 +69,11 @@ UNIFORM = {
     # as the warlord's is, and his dark red-brown leather kilt and straps
     "greenskins_paladin": {"bands": [(215, 295, 0.05, 0.12, 0.80), (352, 28, 0.25, 0.10, 0.50)], "strength": 0.55,
                            "edge": 8.0},
+    # the Druid (#141): the elf's purple tunic and sleeves (his dark grey-blue trousers have too little saturation, and
+    # his skin, white trim and the brown leather cloak are other hues: left alone)
+    "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
+    "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 

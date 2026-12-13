@@ -42,6 +42,14 @@ LOOKS = {
     # the Greenskins': the orc berserker in spiked black plate, green arms bare (not the warlord's full plate and
     # horned helm, greenskins_heavy); a stand-in until the owner decides
     "greenskins_paladin": ("mon_orc_berserker", 2.2, False, ""),
+    # the Druid (#141), a medium. The Realm's: the D&D game's male elf (body_elf_m), his tunic the uniform (team_shade),
+    # under a hooded cloak of his own brown leather (CLOAK_CLOTH "earth"), no quiver: a hooded man in earth tones with an
+    # antler-bladed birch staff, where the Realm Ranger is the female wood elf in a team-coloured cloak with a quiver
+    # and a bow
+    "realm_druid": ("body_elf_m", 1.95, False, "white>bark"),     # his white trim a pale bark tan
+    # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
+    # his gold trim turned a dark moss
+    "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -55,11 +63,21 @@ STICK_MODELS = {
     # above the blade; the Greenskins' a bronze-plated shaft with a war hammer on top
     "realm_paladin": "realm_paladin_stick.glb",
     "greenskins_paladin": "greenskins_paladin_stick.glb",
+    # #141, the Druids' staff-sticks (Meshy, from docs/concept/druid_stick_<faction>.jpg; fitted by
+    # tools/skaters/prep_druid_stick.py): the Greenskins' gnarled swamp wood with moss, mushrooms and a glowing green
+    # eye, its blade a tangle of roots (the owner's pick); the Realm's peeling birch with an antler blade (to go back
+    # to the plain built stick, comment its line out and rebuild the look)
+    "greenskins_druid": "greenskins_druid_stick.glb",
+    "realm_druid": "realm_druid_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
 # looks given a hooded cloak and a quiver by the build (#115: the orc huntress has neither)
-CLOAK = {"greenskins_ranger"}
+CLOAK = {"greenskins_ranger", "realm_druid", "greenskins_druid"}
+# look -> the cloak's cloth when not the uniform (#141): "earth", the body's own brown leather, so team_shade leaves it
+CLOAK_CLOTH = {"realm_druid": "earth", "greenskins_druid": "earth"}
+# looks with a cloak but no quiver (#141: the Druids)
+NO_QUIVER = {"realm_druid", "greenskins_druid"}
 # look -> degrees less forward lean (#31): the owner, "is hunched over while gliding" (the barbarian: his head sits low
 # between big shoulders under a fur collar, so the lean every skater shares read as a hunch on him)
 UPRIGHT = {
@@ -87,7 +105,9 @@ def build(look):
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
-        (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else [])
+        (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else []) + \
+        (["--cloak-cloth", CLOAK_CLOTH[look]] if look in CLOAK_CLOTH else []) + \
+        (["--no-quiver"] if look in NO_QUIVER else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
     if ok:      # Blender 5.3 puts a colour profile in the JPEGs Godot 4.7 can't read (#102): make them comments

@@ -3,7 +3,7 @@ in its own hands, and every skating clip of skate_poses.py solved on its own ske
 
 blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
         [--rig meshy|kaykit] [--goalie] [--tex 1024] [--recolor green>skin] [--frames <dir> --clips a,b --at 0.25]
-        [--stick-model <glb>] [--bow] [--cloak]
+        [--stick-model <glb>] [--bow] [--cloak] [--cloak-cloth earth] [--no-quiver]
 
 <in.glb>: the character's <name>_anims.glb (assets/characters, copied from Spoken Realms assets/meshy) or KayKit's
 Rig_Medium_General.glb (--rig kaykit: the mannequin the clips were authored on). Its old clips are dropped.
@@ -12,6 +12,8 @@ Rig_Medium_General.glb (--rig kaykit: the mannequin the clips were authored on).
 bow clip draws back to the bottom hand, and an arrow (the Gear's fb_arrow bone) is nocked; its scale is keyed to
 ARROW_HIDDEN in every frame but the draw. --cloak: a hooded cloak (in a patch of the character's own painted cloth, so
 team_shade.py shades it as the uniform) and a quiver modelled onto a body that has neither (make_cloak).
+--cloak-cloth earth (#141, the Druids): the cloak cut from the character's brown leather instead (a druid's earthy
+cloak, left out of the uniform rule); --no-quiver: the cloak alone.
 
 How (an adaptation of Spoken Realms' tools/blender/retarget.py): retarget.py copies each KayKit bone's turn onto the
 Meshy bone; here the clips are poses written as where things go (skate_poses.py: the skates on the ice, the stick's
@@ -58,6 +60,8 @@ STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) 
 FRAMES = opt("--frames")
 BOW = "--bow" in argv          # the Ranger (#115): fb_string and fb_arrow bones, the string drawn and an arrow nocked
 CLOAK = "--cloak" in argv      # a hooded cloak and a quiver modelled onto the body (#115: the Greenskins' ranger)
+CLOAK_CLOTH = opt("--cloak-cloth")     # "earth": the cloak in the body's brown leather, not its uniform cloth (#141)
+QUIVER = "--no-quiver" not in argv     # the Druids (#141) wear the cloak without the ranger's quiver
 FPS = 30
 STICK_BONES = ("fb_stick", "fb_string", "fb_arrow") if BOW else ("fb_stick",)
 BOW_NOCK = Vector((0.0, 0.6, 0.1))     # the string's nock point in fb_stick's frame (fit_stick_model measures it)
@@ -1245,15 +1249,21 @@ def make_cloak():
     best, patch = -1.0, None
     import colorsys
     seen = []
+    earth = CLOAK_CLOTH == "earth"
     for poly in me.polygons:
-        if not all(vi in tset for vi in poly.vertices) or (mw.to_3x3() @ poly.normal).normalized().y < 0.3:
+        # the earth cloak (#141) takes its leather from anywhere on the torso (belts, straps, a jerkin), front too
+        if not all(vi in tset for vi in poly.vertices) or (
+                not earth and (mw.to_3x3() @ poly.normal).normalized().y < 0.3):
             continue
         uvs = [uvl[li].uv.copy() for li in poly.loop_indices]
         c = sum(uvs, Vector((0, 0))) / len(uvs)
         r, g, b, _ = px[int(min(0.999, c.y % 1.0) * img.size[1]), int(min(0.999, c.x % 1.0) * img.size[0])]
         h, sa, va = colorsys.rgb_to_hsv(float(r), float(g), float(b))
         seen.append((round(h * 360), round(sa, 2), round(va, 2)))
-        if sa < 0.25 or not 0.15 < va < 0.8 or 55 < h * 360 < 175:
+        if earth:
+            if sa < 0.30 or not 0.28 < va < 0.58 or not 5 < h * 360 < 40:     # mid brown leather, not skin
+                continue
+        elif sa < 0.25 or not 0.15 < va < 0.8 or 55 < h * 360 < 175:
             continue
         area = abs((uvs[1] - uvs[0]).cross(uvs[2] - uvs[0]))
         if area > best:
@@ -1392,6 +1402,7 @@ def make_cloak():
 
 if CLOAK and not GOALIE:
     back, z_top = make_cloak()
+if CLOAK and not GOALIE and QUIVER:
     # the quiver: a leather tube slung across the back over the cloak, its mouth behind the left shoulder (the drawing
     # hand's), a few arrows' fletching out of it; on the highest spine bone
     spines = [n for n in BONES["spine"] + BONES["chest"] if n in H0]

@@ -766,6 +766,76 @@ def smite(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Druid's roots (#141)
+ROOTS_HIT, ROOTS_TIME = 0.12, 0.5     # Match.ROOTS_HIT, ROOTS_TIME
+# the keys sit on the 30 fps frames the build bakes (frames 2 and 3), so the blade is down on the ice by ROOTS_HIT
+# however the view blends between frames
+ROOTS_POINT, ROOTS_STAMP, ROOTS_DOWN = 2.0 / 30, 3.0 / 30, 0.28
+
+
+def roots(t, P):
+    """The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): the
+    stick swung up to point at the target and its blade stamped down on the ice, glowing roots bursting up under the
+    target (the view's). The sim trips the target at ROOTS_HIT (Match.ROOTS_HIT) and the move lasts ROOTS_TIME
+    (Match.ROOTS_TIME); "instantly", so the whole cast is quick and readable rather than a wind-up.
+    0-0.07 s the stick swings up and forward to POINT: both arms out in front, the stick level at chest height,
+    straight ahead along the skater's forward (where the crosshair is), the blade its far end.
+    0.07-0.10 s the STAMP: the blade brought down hard onto the ice in front, the knees giving and the chest over,
+    on the ice before ROOTS_HIT (0.12 s).
+    0.10-0.28 s held down there. 0.28-0.5 s back up to the glide and the carry.
+    Both hands stay on the stick throughout."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= ROOTS_TIME:
+        return g
+    L, W, s = P.L, P.W, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head, fl, fr):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": {"pos": fl[0], "rot": fl[1], "pole": fl[2]}, "foot_r": {"pos": fr[0], "rot": fr[1], "pole": fr[2]}}
+
+    # feet set apart for the stamp, the stick side's skate a little ahead
+    fl = ((W + 0.12 * L, 0.06 * L, 0.0), (0, 0, 8), (0.3, 1, 0))
+    fr = ((-W - 0.12 * L, -0.08 * L, 0.0), (0, 0, -10), (-0.3, 1, 0))
+    point = body((0, 0.0, -0.14 * L), (10, 0, 0), (2, 0, 0), (0, 0, 0), (-12, 0, 0), fl, fr)        # tall, square on
+    stamp = body((0, 0.04 * L, -0.30 * L), (32, 0, -3), (12, 0, -2), (10, 0, -2), (-34, 0, 3), fl, fr)   # knees give
+    pose = keyed(t, [
+        (0.0, gf),
+        (ROOTS_POINT, point),
+        (ROOTS_STAMP, stamp),
+        (ROOTS_DOWN, body((0, 0.04 * L, -0.29 * L), (31, 0, -3), (12, 0, -2), (10, 0, -2), (-33, 0, 3), fl, fr)),
+        (ROOTS_TIME, gf),
+    ])
+    # the stick: the top hand's place and the way the stick points from it (turn, elevation)
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    # pointing: the top hand out in front of the chest, a little to its own side, the stick level and straight ahead
+    Tp = (-0.03 * s, 0.30 * s, P.sh_z - 0.14 * s)
+    # the stamp: the top hand out in front at the belly, the blade on the ice ahead (its elevation from the length)
+    Tk = (0.04 * s, 0.32 * s, 0.0)
+    Bk = (0.20 * s, 0.98 * s)
+    hz = math.hypot(Bk[0] - Tk[0], Bk[1] - Tk[1])
+    tz = math.sqrt(max(0.04, P.stick_len ** 2 - hz * hz)) + 0.01
+    Tk = (Tk[0], Tk[1], tz)
+    yaw_k = math.degrees(math.atan2(Bk[0] - Tk[0], Bk[1] - Tk[1]))
+    el_k = -math.degrees(math.asin(min(0.99, (tz - 0.01) / P.stick_len)))
+    st = keyed(t, [
+        (0.0, {"T": T0, "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+        (ROOTS_POINT, {"T": Tp, "aim": (3, 2), "carry": 0.0, "gap": 0.30}),
+        (ROOTS_STAMP, {"T": Tk, "aim": (yaw_k, el_k), "carry": 0.0, "gap": 0.30}),
+        (ROOTS_DOWN, {"T": add(Tk, (0.0, -0.01 * s, 0.01 * s)), "aim": (yaw_k, el_k), "carry": 0.0, "gap": 0.30}),
+        # coming back the hands stay out in front until the blade is near the carry's (else the shaft cuts the chest)
+        (0.40, {"T": add(lerp(Tk, T0, 0.5), (0.0, 0.05 * s, 0.0)), "aim": (lerp(yaw_k, yaw0, 0.5), lerp(el_k, el0, 0.5)),
+                "carry": 0.5, "gap": 0.33}),
+        (ROOTS_TIME, {"T": T0, "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+    ])
+    pose["stick"] = {"T": st["T"], "B": add(st["T"], aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["grip"] = "both"
+    pose["grip_gap"] = st["gap"]
+    return pose
+
+
 # ---------------------------------------------------------------- goalies
 def goalie_body(P, hz):
     return {"hips": (0, -0.06 * P.L, hz), "hips_rot": (24, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0), "head": (-30, 0, 0)}
@@ -976,6 +1046,7 @@ CLIPS = {
     "swing": (swing, 1.0, False),
     "bow": (bow, BOW_TIME, False),
     "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
+    "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

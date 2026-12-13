@@ -78,7 +78,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `body_dwarf_f_anims.glb` | 1.35 |  | dwarf f |
 | `body_dwarf_m_anims.glb` | 1.40 |  | dwarf m |
 | `body_elf_f_anims.glb` | 1.78 |  | elf f |
-| `body_elf_m_anims.glb` | 1.85 |  | elf m |
+| `body_elf_m_anims.glb` | 1.85 | realm_druid (white trim recoloured bark tan; a brown leather hooded cloak modelled on by the build) | elf m |
 | `body_frogfolk_anims.glb` | 1.30 |  | frogfolk |
 | `body_gnome_m_anims.glb` | 1.15 |  | gnome m |
 | `body_goblin_f_anims.glb` | 1.20 |  | goblin f |
@@ -87,7 +87,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `body_human_f_anims.glb` | 1.70 |  | human f |
 | `body_human_m_anims.glb` | 1.80 |  | human m |
 | `body_orc_f_anims.glb` | 1.85 | greenskins_ranger (a hooded cloak and a quiver modelled on by the build) | orc f |
-| `body_orc_m_anims.glb` | 1.95 |  | orc m |
+| `body_orc_m_anims.glb` | 1.95 | greenskins_druid (gold trim recoloured moss; a hooded cloak modelled on by the build) | orc m |
 | `body_tiefling_f_anims.glb` | 1.75 |  | tiefling f |
 | `body_tiefling_m_anims.glb` | 1.82 |  | tiefling m |
 
