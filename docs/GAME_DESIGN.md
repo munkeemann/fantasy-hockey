@@ -563,19 +563,21 @@ that the game downloads the latest version when out of date with github".
 
 ### Every class: one active ability (Y) and one passive
 
+**Class pages** (ticket 138): one page per class, `docs/classes/` ([the index](classes/README.md)).
+
 > "Each will have a unique active and passive class ability. for example barbarian's active is beheading with his
 > sword-stick, and his passive is he can't be exploded. we still need to figure out the rest."
 
 | Class | Active (Y) | Passive |
 |---|---|---|
-| Barbarian | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded (the body check ticket, 75, brings exploding) |
-| Paladin | to decide | to decide |
-| Fighter | to decide | to decide |
-| Monk | to decide | to decide |
-| Ranger | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
-| Sorcerer | to decide | to decide |
-| Rogue | to decide | to decide |
-| Cleric | to decide | to decide |
+| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded (the body check ticket, 75, brings exploding) |
+| [Paladin](classes/paladin.md) | to decide | to decide |
+| [Fighter](classes/fighter.md) | to decide | to decide |
+| [Monk](classes/monk.md) | to decide | to decide |
+| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
+| [Sorcerer](classes/sorcerer.md) | to decide | to decide |
+| [Rogue](classes/rogue.md) | to decide | to decide |
+| [Cleric](classes/cleric.md) | to decide | to decide |
 
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
 crosshair is, and what an action does must be visible.

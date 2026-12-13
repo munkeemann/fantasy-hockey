@@ -34,6 +34,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   the join screen's class step, practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
   in `docs/DESIGN.md`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
+  One page per class in `docs/classes/` (#138; index `docs/classes/README.md`): when a class changes, update its page in the same commit.
 
 ## How the owner works with Claude
 
