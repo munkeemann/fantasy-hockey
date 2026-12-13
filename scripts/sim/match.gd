@@ -66,9 +66,15 @@ const SPIN_TIME := 0.4
 const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
 const SPIN_COOLDOWN := 1.3
 const SPIN_SHOT_FLOOR := 0.5   # a shot queued in a spin-o-rama has at least this much power, a snap shot (#29)
+# The poke check (#54, the owner: "Make hitting a separate button from a poke check"): its own button (RB / right mouse)
+# for every class, a quick jab of the stick that takes the puck off a carrier in reach in front without hitting him.
+# The Dangler's is the best (it pokes with its class move too); the others reach less and wait longer between pokes.
 const POKE_TIME := 0.25
-const POKE_REACH := 1.9
+const POKE_REACH := 1.9        # m in front: the Dangler's
 const POKE_COOLDOWN := 0.9
+const POKE_REACH_OTHER := 1.5  # the Sniper's and the Bruiser's
+const POKE_COOLDOWN_OTHER := 1.3
+const POKE_SIDE := 0.6         # m either side of the stick's line
 const DASH_TIME := 0.25
 const DASH_COOLDOWN := 1.5
 const HIP_RADIUS := 2.4        # the heavy's hip check (class move without the puck): everyone this close
@@ -108,6 +114,7 @@ var practice := false          # no clock, no score limit (Practice)
 var rng := RandomNumberGenerator.new()
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
+var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _firm_ls := {}             # Directional passing (#67), by skater id: the last firm push of the left stick while
 var _firm_age := {}            # shoot was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _its: Array = []
@@ -145,8 +152,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.name = "Goalie"
 		g.state = Skater.State.GOALIE
 		skaters.append(g)
-	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts", "covers",
-			"swings", "heads"]:
+	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "pokes", "jarred", "blocks",
+			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -249,7 +256,12 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
 		_swing(s, it)
 		return
-	# The check button: a body check, or with the puck a deke.
+	# The poke check (#54): its own button, any class, without the puck.
+	if it.poke and s.poke_cd <= 0.0 and not s.has_puck:
+		_poke(s, it)
+		s.poke_cd = poke_cooldown(s)
+		return
+	# The hit: a body check, or with the puck a deke.
 	if it.check and s.cooldown <= 0.0:
 		if s.has_puck:
 			var side := signf(it.move.dot(s.right()))
@@ -273,6 +285,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 					_spin(s, it)
 				else:
 					_poke(s, it)
+					s.special_cd = POKE_COOLDOWN
 			"medium":
 				s.burst = DASH_TIME
 				s.burst_dir = _move_dir(s, it)
@@ -349,28 +362,47 @@ func _spin_end(s: Skater) -> void:
 	s.spin_target = Vector3.ZERO
 
 
-func _poke(s: Skater, it: Intent) -> void:
-	var dir := _move_dir(s, it)
-	s.facing = atan2(dir.x, dir.z)
-	s.set_state(Skater.State.POKE)
-	s.special_cd = POKE_COOLDOWN
-	s.hit_any = false
+## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
+static func poke_reach(s: Skater) -> float:
+	return POKE_REACH if s.role == "light" else POKE_REACH_OTHER
+
+
+static func poke_cooldown(s: Skater) -> float:
+	return POKE_COOLDOWN if s.role == "light" else POKE_COOLDOWN_OTHER
+
+
+## Whether a poke by s along dir would reach the puck on an opponent's stick now (in front, within poke_reach, at most
+## POKE_SIDE either side), and that carrier can be poked (not spinning, deking or in a power stride). Bots ask too.
+func poke_reaches(s: Skater, dir: Vector3) -> bool:
 	if puck.holder < 0:
-		return
+		return false
 	var c := skaters[puck.holder]
 	if c.team == s.team or c.is_goalie() or c.state == Skater.State.SPIN or c.state == Skater.State.DEKE:
-		return
+		return false
 	if c.burst > 0.0 and c.role == "heavy":
-		return
+		return false
 	var d := puck.pos - s.pos
 	d.y = 0.0
 	var along := d.dot(dir)
 	var side := absf(d.dot(Vector3(dir.z, 0.0, -dir.x)))
-	if along > 0.0 and along < POKE_REACH and side < 0.6:
-		s.hit_any = true
-		_knock_loose(c, (s.pos - puck.pos).normalized() * 3.0 + c.vel * 0.3)
-		events.append({"kind": "steal", "who": s.id, "from": c.id})
-		stats["steals"][s.team] += 1
+	return along > 0.0 and along < poke_reach(s) and side < POKE_SIDE
+
+
+## A poke check: the stick jabs out where the skater is going (Match._move_dir); a carrier in reach loses the puck,
+## nobody is hit. From the poke button (any class) or the Dangler's class move.
+func _poke(s: Skater, it: Intent) -> void:
+	var dir := _move_dir(s, it)
+	s.facing = atan2(dir.x, dir.z)
+	s.set_state(Skater.State.POKE)
+	s.hit_any = false
+	if not poke_reaches(s, dir):
+		return
+	var c := skaters[puck.holder]
+	s.hit_any = true
+	_knock_loose(c, (s.pos - puck.pos).normalized() * 3.0 + c.vel * 0.3)
+	events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "poke"})
+	stats["steals"][s.team] += 1
+	stats["pokes"][s.team] += 1
 
 
 func _hip(s: Skater) -> void:
@@ -614,16 +646,53 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	s.no_pick = 0.3
 	if not s.is_goalie():
 		s.set_state(Skater.State.SHOOT)
+	_end_shot("other")
 	if is_shot:
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
 		stats["shots"][s.team] += 1
+		var on_target := Puck.would_score(puck.pos, v) == 1 - s.team
+		if on_target:
+			stats["on_target"][s.team] += 1
+		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
 		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
-			"lifted": v.y > 1.0, "one_timer": one_timer})
+			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target})
 	else:
 		puck.shot_by = -1
 		stats["passes"][s.team] += 1
 		events.append({"kind": "pass", "who": s.id, "to": to})
+
+
+## How the shot in flight ended (#55): "goal", "save" (its goalie stopped it, unless it then went in before anyone
+## else touched it), "block" (a skater of the defending team got in the way), "other" (a teammate touched it, the
+## whistle, the next release). On-target shots' ends count in stats ot_saved / ot_goals / ot_blocked / ot_other,
+## indexed by the defending team (its goalie). Goalie save % = ot_saved / (ot_saved + ot_goals).
+func _end_shot(result: String) -> void:
+	if _shot.is_empty():
+		return
+	var sh := _shot
+	_shot = {}
+	if sh["saved"] and result != "goal":
+		result = "save"
+	if sh["on_target"]:
+		var key: String = {"save": "ot_saved", "goal": "ot_goals", "block": "ot_blocked"}.get(result, "ot_other")
+		stats[key][1 - int(sh["team"])] += 1
+	events.append({"kind": "shot_end", "who": sh["who"], "team": sh["team"], "on_target": sh["on_target"],
+		"result": result})
+
+
+## Skater `s` touched the shot in flight: its goalie or a defender ends it (save, block), a teammate (a tip) too.
+func _shot_touch(s: Skater, held: bool) -> void:
+	if _shot.is_empty():
+		return
+	if s.team == int(_shot["team"]):
+		_end_shot("other")
+	elif not s.is_goalie():
+		_end_shot("block")
+	elif held:
+		_end_shot("save")
+	else:
+		_shot["saved"] = true
 
 
 func _timers(s: Skater) -> void:
@@ -760,13 +829,16 @@ func _hit(h: Skater, t: Skater, n: Vector3, impact: float) -> void:
 	if t.burst > 0.0 and t.role == "heavy" and t.has_puck:
 		force *= 0.4
 	var down := force >= KNOCKDOWN
-	events.append({"kind": "check", "who": h.id, "target": t.id, "force": force, "down": down})
+	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": force, "down": down}
+	events.append(ev)
 	stats["checks"][h.team] += 1
 	h.vel *= 0.55
 	if down:
 		stats["knockdowns"][h.team] += 1
 		if t.has_puck:
 			_knock_loose(t, t.vel * 0.6 + n * 3.0)
+			ev["loose"] = true          # the hit jarred the puck loose (#54): not a steal, the puck is anyone's
+			stats["jarred"][h.team] += 1
 		t.vel = t.vel * 0.3 + n * minf(force * 0.55, 12.0)
 		t.down_dir = n
 		t.set_state(Skater.State.DOWN)
@@ -777,8 +849,10 @@ func _hit(h: Skater, t: Skater, n: Vector3, impact: float) -> void:
 		t.vel += n * force * 0.45
 		if t.has_puck and force >= STRIP and (h.role == "medium" or h.role == "heavy"):
 			_knock_loose(t, t.vel * 0.5 + n * 3.0)
-			events.append({"kind": "steal", "who": h.id, "from": t.id})
+			ev["loose"] = true
+			events.append({"kind": "steal", "who": h.id, "from": t.id, "by": "hit"})
 			stats["steals"][h.team] += 1
+			stats["jarred"][h.team] += 1
 
 
 func _knock_loose(c: Skater, v: Vector3) -> void:
@@ -816,6 +890,7 @@ func blade_spot(s: Skater) -> Vector3:
 
 
 func give_puck(s: Skater) -> void:
+	_shot_touch(s, true)
 	puck.holder = s.id
 	puck.vel = Vector3.ZERO
 	puck.shot_by = -1
@@ -867,6 +942,7 @@ func _saves() -> bool:
 			continue
 		if puck.shot_by >= 0:
 			stats["saves"][t] += 1
+		_shot_touch(g, false)
 		Goalie.save(self, g, hit)
 		return true
 	return false
@@ -901,6 +977,7 @@ func _pickups() -> bool:
 			puck.flight_t = 0.0
 			if puck.shot_by >= 0 and puck.last_team != best.team:
 				stats["blocks"][best.team] += 1
+			_shot_touch(best, false)
 			puck.shot_by = -1
 			puck.last_touch = best.id
 			puck.last_team = best.team
@@ -927,6 +1004,7 @@ func _goal(team_net: int) -> void:
 	if phase != Phase.PLAY:
 		return
 	var scoring := 1 - team_net
+	_end_shot("goal" if not _shot.is_empty() and int(_shot["team"]) == scoring else "other")
 	score[scoring] += 1
 	stats["goals"][scoring] += 1
 	# The scorer: the scoring team's last skater on it, unless a defending skater put it in (an own goal).
@@ -947,6 +1025,7 @@ func _goal(team_net: int) -> void:
 func whistle(g: Skater, why: String) -> void:
 	if phase != Phase.PLAY:
 		return
+	_end_shot("other")
 	phase = Phase.WHISTLE
 	phase_t = 0.0
 	faceoff_pos = end_dot(g.team, puck.pos.x)
@@ -962,6 +1041,7 @@ static func end_dot(team: int, x: float) -> Vector3:
 
 
 func _end() -> void:
+	_end_shot("other")
 	phase = Phase.OVER
 	phase_t = 0.0
 	var w := 0 if score[0] > score[1] else 1
@@ -1001,6 +1081,7 @@ func centre(t: int) -> Skater:
 
 ## Everyone to their places for a faceoff at `spot` (on the ice): centre ice (Vector3.ZERO) or an end-zone dot.
 func _line_up(spot := Vector3.ZERO) -> void:
+	_end_shot("other")
 	phase = Phase.FACEOFF
 	phase_t = 0.0
 	faceoff_t = FACEOFF_TIME
@@ -1035,14 +1116,16 @@ func _line_up(spot := Vector3.ZERO) -> void:
 ## Where team `t` lines up for a faceoff at `spot`: [the centre, two wingers]. Each stands on its own side of the dot
 ## (toward its own net). Centre ice: the centre at the dot, one winger wide and one back. An end-zone dot (#28): a
 ## winger on the boards side of the circle for each team; the defending team's other winger in front of its net (the
-## slot), the attacking team's back at the point (so a lost draw isn't a free rush the other way).
+## slot), the attacking team's back at the point (so a lost draw isn't a free rush the other way). The wingers' places
+## grow with the rink (Rink.SCALE, #56); the centre's 1.45 m from the dot is the skaters' own size and doesn't.
 static func faceoff_spots(t: int, spot: Vector3) -> Array:
 	var sg := Rink.attack_sign(t)
+	var k := Rink.SCALE
 	if spot.is_zero_approx():
-		return [Vector3(0.0, 0.0, -1.45 * sg), Vector3(-6.5 * sg, 0.0, -4.0 * sg), Vector3(6.0 * sg, 0.0, -9.0 * sg)]
+		return [Vector3(0.0, 0.0, -1.45 * sg), Vector3(-6.5 * sg, 0.0, -4.0 * sg) * k, Vector3(6.0 * sg, 0.0, -9.0 * sg) * k]
 	var wall := signf(spot.x)                          # toward the near side boards
 	var defending := signf(spot.z) == signf(Rink.own_goal(t).z)
 	var own := -sg                                     # along z toward its own net
-	var inside := Vector3(spot.x - wall * 4.5, 0.0, spot.z + own * 2.6) if defending \
-			else Vector3(spot.x - wall * 5.0, 0.0, spot.z + own * 8.0)
-	return [spot + Vector3(0.0, 0.0, own * 1.45), Vector3(spot.x + wall * 3.6, 0.0, spot.z + own * 1.4), inside]
+	var inside := Vector3(spot.x - wall * 4.5 * k, 0.0, spot.z + own * 2.6 * k) if defending \
+			else Vector3(spot.x - wall * 5.0 * k, 0.0, spot.z + own * 8.0 * k)
+	return [spot + Vector3(0.0, 0.0, own * 1.45), Vector3(spot.x + wall * 3.6 * k, 0.0, spot.z + own * 1.4), inside]

@@ -21,6 +21,8 @@ func _init() -> void:
 	_spin_shot()
 	_checks_follow_stick()
 	_pokes_follow_stick()
+	_poke_button()
+	_hit_button()
 	_open_net()
 	_drill()
 	_goalie_covers()
@@ -30,6 +32,7 @@ func _init() -> void:
 	_swing()
 	_dir_pass_letgo()
 	_dir_pass_drill()
+	_on_target()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -615,6 +618,119 @@ func _pokes_follow_stick() -> void:
 				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])
 
 
+## #54: a skater of role `role` at the origin facing +z, a carrier (team 1) ahead facing it with the puck on his blade
+## `puck_at` m in front of the poker. Returns the match after one tick, ready for a press.
+func _poke_setup(role: String, puck_at: float) -> Match:
+	var m := _empty_match()
+	var s := m.skaters[0]
+	s.role = role
+	s.pos = Vector3.ZERO
+	s.facing = 0.0
+	var c := m.skaters[3]
+	c.pos = Vector3(0.0, 0.0, puck_at + 1.0)
+	c.facing = PI
+	m.give_puck(c)
+	m.step(_intents(m))
+	for k in 3:   # put the carrier where his blade (and the puck on it) is puck_at m in front
+		c.pos.z += puck_at - m.puck.pos.z
+		c.vel = Vector3.ZERO
+		m.step(_intents(m))
+	return m
+
+
+## #54: the poke check's own button, for every class: it takes the puck off a carrier in reach in front without
+## hitting him (the event says "poke"), and misses one out of reach; the Dangler's reaches further than the others'.
+func _poke_button() -> void:
+	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 1.75, false],
+			["light", 1.75, true], ["heavy", 2.6, false], ["light", 2.6, false]]:
+		var m := _poke_setup(case[0], case[1])
+		var s := m.skaters[0]
+		var c := m.skaters[3]
+		var along := m.puck.pos.z - s.pos.z
+		var its := _intents(m)
+		var it: Intent = its[0]
+		it.poke = true
+		it.move = Vector3(0, 0, 1)
+		m.step(its)
+		var by := ""
+		var hit := false
+		for e in m.events:
+			if e.kind == "steal" and e.who == s.id:
+				by = String(e.get("by", ""))
+			if e.kind == "check":
+				hit = true
+		var took := by == "poke" and not c.has_puck
+		ok(s.state == Skater.State.POKE and took == case[2] and not hit and c.state != Skater.State.DOWN
+				and m.stats["pokes"][0] == (1 if case[2] else 0),
+				"%s pokes a carrier, the puck %.2f m in front: takes it %s (state %s, took %s, hit %s, pokes %s)" % [case[0],
+				along, str(case[2]), Skater.State.keys()[s.state], str(took), str(hit), str(m.stats["pokes"])])
+	# The poke waits its cooldown (the Dangler's shorter), and with the puck the poke button does nothing.
+	var m := _poke_setup("medium", 1.2)
+	var s := m.skaters[0]
+	var its := _intents(m)
+	(its[0] as Intent).poke = true
+	(its[0] as Intent).move = Vector3(0, 0, 1)
+	m.step(its)
+	ok(absf(s.poke_cd - Match.POKE_COOLDOWN_OTHER) < 0.05 and Match.poke_cooldown(m.skaters[2]) < s.poke_cd
+			and Match.poke_reach(m.skaters[2]) > Match.poke_reach(s),
+			"a Sniper's poke waits %.1f s, the Dangler's %.1f s and reaches %.1f m (the Sniper's %.1f m)" % [s.poke_cd,
+			Match.poke_cooldown(m.skaters[2]), Match.poke_reach(m.skaters[2]), Match.poke_reach(s)])
+	var m2 := _empty_match()
+	var p := m2.skaters[1]
+	p.pos = Vector3.ZERO
+	m2.give_puck(p)
+	m2.step(_intents(m2))
+	var its2 := _intents(m2)
+	(its2[1] as Intent).poke = true
+	m2.step(its2)
+	ok(p.has_puck and p.state != Skater.State.POKE, "the poke button with the puck does nothing (state %s)"
+			% Skater.State.keys()[p.state])
+
+
+## #54: the hit button is still the body check: a big hit floors the carrier and jars the puck loose (the check says
+## so, it counts as jarred, not as a poke), a Sniper's hard hit strips it (a steal "by" the hit), and with the puck the
+## same button is still the deke.
+func _hit_button() -> void:
+	for case in [["heavy", 10.0, true], ["medium", 7.0, false]]:
+		var m := _poke_setup(case[0], 1.5)
+		var h := m.skaters[0]
+		var c := m.skaters[3]
+		h.vel = Vector3(0.0, 0.0, case[1])
+		var its := _intents(m)
+		var ih: Intent = its[0]
+		ih.check = true
+		ih.move = Vector3(0, 0, 1)
+		var down := false
+		var loose := false
+		var by := ""
+		for k in 30:
+			m.step(its)
+			ih.check = false
+			ih.move = Vector3.ZERO
+			if c.state == Skater.State.DOWN:
+				down = true
+			for e in m.events:
+				if e.kind == "check" and e.who == h.id and bool(e.get("loose", false)):
+					loose = true
+				if e.kind == "steal" and e.who == h.id:
+					by = String(e.get("by", ""))
+		ok(down == case[2] and loose and m.stats["jarred"][0] == 1 and m.stats["pokes"][0] == 0
+				and by == ("" if case[2] else "hit"),
+				"a %s's hit at %.0f m/s: floored %s, jarred loose %s, steal by \"%s\" (jarred %s, pokes %s)" % [case[0], case[1],
+				str(down), str(loose), by, str(m.stats["jarred"]), str(m.stats["pokes"])])
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3.ZERO
+	s.vel = Vector3(0.0, 0.0, 6.0)
+	m.give_puck(s)
+	m.step(_intents(m))
+	var its := _intents(m)
+	(its[1] as Intent).check = true
+	(its[1] as Intent).move = Vector3(1, 0, 0)
+	m.step(its)
+	ok(s.state == Skater.State.DEKE and s.has_puck, "the hit button with the puck dekes (state %s)" % Skater.State.keys()[s.state])
+
+
 ## A goalie (team 1's, in its net) with a loose puck at `at` sliding at `vel`, last touched by an attacker. Runs up to
 ## `ticks` steps; returns whether it covered the puck.
 func _cover_try(m: Match, at: Vector3, vel: Vector3, ticks: int) -> bool:
@@ -643,7 +759,7 @@ func _goalie_covers() -> void:
 	# a real rebound: a soft shot into the pads comes off slow, and the goalie drops on it
 	var m2 := _empty_match()
 	var s := m2.skaters[1]
-	s.pos = Vector3(0.0, 0.0, 14.0)
+	s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 12.0)   # 12 m out, at any rink size (#56)
 	m2.give_puck(s)
 	var g2 := m2.goalie(1)
 	g2.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
@@ -1192,3 +1308,74 @@ func _dir_pass_drill() -> void:
 	ok(d.reset_count == was + 1 and result == "pass" and s.has_puck and s.pos.distance_to(spot) < 0.05 and d.shots == 0,
 			"#67: Shooting drill: after the pass is over (\"%s\") the shooter is back on the spot with the puck; shots still %d"
 			% [result, d.shots])
+
+
+## #55: a shot is on target when, with nobody on the ice, it would cross the goal line inside the net mouth; the save %
+## counts how each on-target shot ended (save, goal, block).
+func _shot_at(m: Match, spot: Vector3, speed := 30.0) -> Dictionary:
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 14.0)
+	s.facing = 0.0
+	m.give_puck(s)
+	m.events.clear()
+	m.release(s, spot, speed, true)
+	return _find(m.events, "shot")
+
+
+func _ended(m: Match, ticks: int) -> Dictionary:
+	for k in ticks:
+		m.step(_intents(m))
+		var e := _find(m.events, "shot_end")
+		if not e.is_empty():
+			return e
+	return {}
+
+
+func _on_target() -> void:
+	var gz := Rink.GOAL_Z
+	ok(bool(_shot_at(_empty_match(), Vector3(0.0, 0.5, gz)).get("on_target", false)), "a shot through the middle of the net is on target")
+	ok(bool(_shot_at(_empty_match(), Vector3(0.6, 0.0, gz)).get("on_target", false)), "a shot along the ice inside the post is on target")
+	ok(not bool(_shot_at(_empty_match(), Vector3(Rink.NET_W * 0.5 + 0.3, 0.3, gz)).get("on_target", true)), "a shot wide of the post is not on target")
+	ok(not bool(_shot_at(_empty_match(), Vector3(0.0, Rink.NET_H + 0.3, gz)).get("on_target", true)), "a shot over the bar is not on target")
+	ok(Puck.would_score(Vector3(0.0, Rink.PUCK_H * 0.5, -14.0), Vector3(0.0, 0.0, -30.0)) == 0, "a shot at the other net is on target for that net")
+	# A pulled goalie: the on-target shot ends as a goal.
+	var m := _empty_match()
+	m.goalie(1).pos = Vector3(-6.0, 0.0, gz - 1.0)
+	_shot_at(m, Vector3(0.3, 0.4, gz))
+	var e := _ended(m, 90)
+	ok(e.get("result", "") == "goal" and e.get("on_target", false) and m.stats["ot_goals"][1] == 1, "an on-target shot into an empty net ends as a goal (%s)" % str(e))
+	# Into the goalie's chest: a save.
+	var m2 := _empty_match()
+	m2.goalie(1).pos = Vector3(0.0, 0.0, gz - 0.8)
+	m2.goalie(1).facing = PI
+	_shot_at(m2, Vector3(0.0, 1.0, gz))   # high: caught
+	var e2 := _ended(m2, 90)
+	ok(e2.get("result", "") == "save" and m2.stats["ot_saved"][1] == 1 and m2.stats["ot_goals"][1] == 0, "an on-target shot the goalie catches is a save (%s)" % str(e2))
+	# A defender in the way along the ice: blocked, neither a save nor a goal.
+	var m3 := _empty_match()
+	m3.goalie(1).pos = Vector3(-6.0, 0.0, gz - 1.0)
+	var d := m3.skaters[4]
+	d.pos = Vector3(0.0, 0.0, 19.0)
+	d.facing = PI
+	_shot_at(m3, Vector3(0.0, 0.0, gz))
+	var e3 := _ended(m3, 90)
+	ok(e3.get("result", "") == "block" and m3.stats["ot_blocked"][1] == 1 and m3.score[0] == 0, "an on-target shot a defender stops is blocked (%s)" % str(e3))
+	# Bot games: every goal ends an on-target shot.
+	var goals := 0
+	var from_target := 0
+	for g in 2:
+		var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 11 + g)
+		bm.clock = 90.0
+		var ticks := 0
+		while bm.phase != Match.Phase.OVER and ticks < 60 * 200:
+			var its: Array = []
+			for i in bm.skaters.size():
+				its.append(Bot.think(bm, i))
+			bm.step(its)
+			ticks += 1
+			var ended := _find(bm.events, "shot_end")
+			if not _find(bm.events, "goal").is_empty():
+				goals += 1
+				if ended.get("result", "") == "goal" and ended.get("on_target", false):
+					from_target += 1
+	ok(goals > 0 and from_target == goals, "every goal in two bot games came from an on-target shot (%d of %d)" % [from_target, goals])

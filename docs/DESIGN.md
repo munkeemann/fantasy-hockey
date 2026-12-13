@@ -18,7 +18,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   light fast + fragile, medium between with the best shot):
   - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
   - **medium** (Sniper): the hardest, longest shot; shoulder check that knocks the puck loose.
-  - **light** (Dangler): fastest, most stamina, poke check (steal), spin-o-rama deke. Shoot pressed during the spin
+  - **light** (Dangler): fastest, most stamina, the best poke check, spin-o-rama deke. Shoot pressed during the spin
     shoots out of it (the owner, #29: "he should be able to shoot the puck at the end if he presses the shoot button
     mid way"): the shot leaves on the tick the spin ends, where the crosshair points, with at least half power (a
     snap shot); still held at the end, the meter keeps filling and it goes on release. No fake inside the spin.
@@ -27,6 +27,18 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Checks and poke checks go where the left stick (WASD) points, straight ahead with the stick centred; the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
   crosshairs"). The Bruiser's big hit (Dash without the puck) hits everyone close round it.
+- Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
+  currently called "steal")"). The **hit** (X / E) is the body check above; with the puck the same button dekes. A
+  hit that lands on the carrier still jars the puck loose (a knockdown always, a Sniper's or Bruiser's hard hit
+  without one), but the puck is then anyone's. The **poke check** (RB / right mouse) is for every class: a quick jab
+  of the stick where the left stick points that takes the puck off a carrier in reach in front, without hitting
+  him; the poker usually picks it up. Reach and wait between pokes: the Dangler 1.9 m / 0.9 s (and its Dash
+  without the puck is the same poke, on its own cooldown), the Sniper and the Bruiser 1.5 m / 1.3 s. A carrier in a
+  spin-o-rama, a deke or the Bruiser's power stride can't be poked; a missed poke stumbles like a missed hit.
+  Events: a poke's `steal` has `by: "poke"`, a hit's `by: "hit"`; a hit that jarred the puck loose has `loose` on
+  its `check`. Stats: `pokes` (pokes that took the puck), `jarred` (hits that knocked it loose), `steals` (both, as
+  before). Bots poke a carrier whose puck is in reach in front of them, and hit when they come at him fast (3 m/s).
+  Online the poke is INTENT's fourth press counter (hit, dash, ability, poke; online version 5).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey
@@ -35,7 +47,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   follow the same phase), gliding keeps speed with little friction, turns carve (the faster you go, the wider the
   turn; a tight turn at speed costs speed and does crossovers), and B / Ctrl is a **hockey stop** (spray of snow,
   stops in about 0.6 s; a heavy takes longer). RT / Shift is a sprint (harder strides, uses stamina).
-- **The deke** (X / RB with the puck; #42, the owner: "Look at how dekes work in the nhl with respect to angle and
+- **The deke** (X / E with the puck; #42, the owner: "Look at how dekes work in the nhl with respect to angle and
   distance. Then replicate that in this game. It feels like the angle and distance are too low"). An NHL deke is a
   jog to the side with the shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up
   some 1.5-2 m over and carries on the way it was going, the puck pulled across and out wide on the blade (no one
@@ -49,8 +61,23 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the Bruiser, 1.8 m for the Sniper, 1.9 m for the Dangler (`tools/skate_check.gd` prints it). It was 25 degrees and
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
-- **The rink.** Roughly NHL proportions, 60 x 26 m, 8.5 m round corners, boards and glass all round (the puck and
-  the skaters bounce off them), nets 4 m in from each end. No offside, no icing (arcade).
+- **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
+  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade).
+  Its size is one number (#56, the owner: "The rink seems a bit small compared to the skater's speed. I like the
+  speed, but maybe scale up the whole rink by around 10% or 15%" / "We can continue to refine this as development
+  continues"): `Rink.SCALE` in `scripts/sim/rink.gd`, 1.125 (Claude's pick, between 10 and 15%), times the first
+  build's 60 x 26 m. It scales the length, width, corners, blue lines, goal lines, faceoff circles and dots and
+  everything placed from them: faceoff line-ups, the shooting drill's spot, bots' places on the ice (not their shooting
+  range: the net didn't grow), the broadcast camera, the arena (boards, glass, stands, banners, braziers, towers) and
+  the ice texture (`python tools/rink/make_rink_textures.py --only=ice` after a change). The nets, creases, goalies and
+  skaters keep their size. Nothing in the views hard-codes the rink's size, so another arena round the same rink (the
+  tavern, #51) picks it up from `Rink`.
+  The markings follow the NHL's (#56, the owner: "Fill in the red dots fully, and make the separation of the inner
+  hash marks closer together", with https://www.thefaceoff.net/history-of-the-rink as the reference): the faceoff
+  dots are solid red; the L marks round each end-zone dot have their 4 ft legs along the rink, 18 in apart either
+  side of the dot (they were turned across the rink, 1.2 m apart), and the hash marks outside the circles are 5 ft 7 in
+  apart, as in the NHL since 2014-15 (they were 3 ft). Their layout grows with SCALE; line widths don't.
+  `docs/rink/top.jpg` and `docs/rink/circle.jpg` show them.
 - **Arenas** (#51). The same rink stands in one of two arenas: the castle (a frozen courtyard in a mountain fortress,
   the first one and the default) or the tavern, the Rowdy Alehouse (the owner: "Next, let's make a new arena. this is
   a rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."): a
@@ -135,7 +162,8 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Aim / camera | Right stick | Mouse |
 | Shoot / pass (hold for power) | LT | Left mouse or Q |
 | Sprint | RT | Shift |
-| Check (no puck; where the left stick points) / deke (with puck) | X or RB | Right mouse or E |
+| Hit, a body check (no puck; where the left stick points) / deke (with puck) | X | E |
+| Poke check (no puck; where the left stick points; #54) | RB | Right mouse |
 | Hockey stop | B | Ctrl or C |
 | Dash: the class's quick move (spin-o-rama / poke check, dash, hip check / power stride) | A | Space |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
@@ -279,6 +307,12 @@ The choice is saved:
   where the shot ended, with its shadow on the ice, so how high it flew reads from any camera. The newest arc is
   bright and the two before it fade. Arcs are only drawn after the shot, never as a preview while aiming: the game
   gives no aim help.
+- **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
+  screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
+  screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
+  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (hit / deke,
+  poke check, class move, quick turn, puck cam, pause). They show the keyboard's or the gamepad's buttons, whichever the person plays
+  practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Not in the first build
 

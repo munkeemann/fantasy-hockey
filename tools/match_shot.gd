@@ -91,7 +91,7 @@ func _run() -> void:
 		d.begin(m)
 		for s in m.skaters:
 			if s.id != who and not s.is_goalie():
-				s.pos = Vector3(-9.0 + 4.0 * s.id, 0.0, -27.0)   # at the far end, out of the picture
+				s.pos = Vector3(-9.0 + 4.0 * s.id, 0.0, -Rink.GOAL_Z - 1.0)   # at the far end, out of the picture
 				views[s.id].visible = false
 		arcs = ShotArc.new()
 		arcs.name = "ShotArc"
@@ -239,7 +239,7 @@ func _run() -> void:
 		"side": [Vector3(-9.0, 1.6, (ShotDrill.spot(0).z + Rink.GOAL_Z) * 0.5), Vector3(0.0, 0.7, (ShotDrill.spot(0).z
 				+ Rink.GOAL_Z) * 0.5 + 0.5), 50.0],
 		"player": [cp, look_at, hfov],
-		"broadcast": [Vector3(-25.0, 17.0, focus.z * 0.8), Vector3(0.0, 0.0, focus.z * 0.8), 55.0],
+		"broadcast": [Vector3(-25.0 * Rink.SCALE, 17.0 * Rink.SCALE, focus.z * 0.8), Vector3(0.0, 0.0, focus.z * 0.8), 55.0],
 		"end": [Vector3(focus.x + side * 5.0, 3.2, focus.z - Rink.attack_sign(0) * 9.0),
 				Vector3(focus.x * 0.4, 0.9, focus.z + Rink.attack_sign(0) * 4.0), 60.0],
 		"net": [Rink.target_goal(0) + Vector3(-1.6, 1.5, -Rink.attack_sign(0) * 7.0),

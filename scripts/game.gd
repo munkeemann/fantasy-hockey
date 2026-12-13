@@ -972,7 +972,7 @@ func _hold_practice() -> void:
 		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
 		if drill != null and drill.resets:
 			sz = -Rink.attack_sign(m.skaters[drill.who].team)   # the Shooting drill: all at the far end, out of the way
-		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0)
+		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0) * Rink.SCALE   # in the corners, wherever the rink's size puts them (#56)
 		s.vel = Vector3.ZERO
 		if "no_pick" in s:
 			s.set("no_pick", 1.0)
@@ -1255,7 +1255,8 @@ func _on_event(e: Dictionary) -> void:
 				cam.kick(0.25)
 		"steal":
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
-				hud.toast("STOLEN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) == "hit" else "STOLEN!"   # a hit or a poke (#54)
+				hud.toast(word, UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"head_off":
 			# the barbarian's bat swing connects (#63): the head flies, the victim is back at centre ice in a second
 			var by2 := int(e.get("who", 0))

@@ -11,10 +11,10 @@ extends Node
 ##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
 ##     whole match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot and
-##     stop as held, the camera's aim ray, their Directional passing setting (#52), and the one-tick presses (check,
-##     dash, class ability) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its last
-##     intent for SILENT_HOLD, then a bot plays it until its intents come back; a PC that leaves hands its skaters to
-##     bots for good;
+##     stop as held, the camera's aim ray, their Directional passing setting (#52), and the one-tick presses (hit,
+##     dash, class ability, poke) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its
+##     last intent for SILENT_HOLD, then a bot plays it until its intents come back; a PC that leaves hands its skaters
+##     to bots for good;
 ##   - after every step sends a snapshot (scripts/net/snap.gd: the state as it changed, unreliable) and that step's
 ##     events (reliable), and STATUS when it stops stepping (paused, the final score: with a keyframe, so the last
 ##     picture always lands) or starts again.
@@ -46,8 +46,9 @@ extends Node
 ## dictionary that a client reads with a default (the castle, all a host had before it); HELLO's build check already
 ## keeps both ends on the same build, and nothing in the sim depends on the arena.
 ## 4: the class ability button (#62): INTENT carries a third press counter (check, dash, ability), so each person is
-## PERSON_BYTES 30, not 29.
-const PROTO := 4
+## PERSON_BYTES 30, not 29. 5: the poke check's own button (Sean's hit/poke branch; it was his "3" before master took
+## that number): a fourth press counter (check, dash, ability, poke), PERSON_BYTES 31.
+const PROTO := 5
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -66,9 +67,10 @@ const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
-const PERSON_BYTES := 30         # INTENT: one person's (u8 id, u8 flags, 3 press counters, s16 x2 move, s16 x3 aim,
-                                 # 7-byte aim_from, 7-byte target, u8 power). flags: 1 sprint, 2 shoot, 4 stop, 8 away,
-                                 # 16 Directional passing on (#52)
+const PRESSES := 4               # INTENT's press counters: hit (check), dash (special), class ability, poke
+const PERSON_BYTES := 31         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
+                                 # aim, 7-byte aim_from, 7-byte target, u8 power). flags: 1 sprint, 2 shoot, 4 stop,
+                                 # 8 away, 16 Directional passing on (#52)
 
 enum Role { OFF, HOST, CLIENT }
 enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
@@ -121,7 +123,7 @@ var _rt := -1                    # the host tick drawn now
 var _delay := DELAY_START
 var _calm := 0
 var _filling := true             # waiting for the buffer to fill (the start, after a stall)
-var _cnt := {}                   # skater id -> press counters [check, special (dash), ability]
+var _cnt := {}                   # skater id -> press counters [check, special (dash), ability, poke]
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
 var host_paused := false
@@ -697,8 +699,8 @@ func remote_player(id: int, dev: String) -> void:
 	var peer := int(dev.substr(3).get_slice(":", 0))
 	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
-			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0]),
-			"pend": PackedInt32Array([0, 0, 0]), "botted": false, "gone": not _peers.has(peer), "dir_pass": false}
+			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0]),
+			"pend": PackedInt32Array([0, 0, 0, 0]), "botted": false, "gone": not _peers.has(peer), "dir_pass": false}
 
 
 ## Host: whether another PC plays skater id.
@@ -795,7 +797,8 @@ func host_intent(id: int) -> Intent:
 	it.check = pend[0] > 0
 	it.special = pend[1] > 0
 	it.ability = pend[2] > 0
-	for k in 3:
+	it.poke = pend[3] > 0
+	for k in PRESSES:
 		pend[k] = maxi(pend[k] - 1, 0)
 	r.pend = pend
 	return it
@@ -872,7 +875,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 			return
 		var id := b.get_u8()
 		var flags := b.get_u8()
-		var cnt: PackedByteArray = b.get_data(3)[1]
+		var cnt: PackedByteArray = b.get_data(PRESSES)[1]
 		var mv := Vector3(b.get_16() / 10000.0, 0.0, b.get_16() / 10000.0)
 		var aim := Vector3(b.get_16() / 30000.0, b.get_16() / 30000.0, b.get_16() / 30000.0)
 		var from_v := NetSnap.get_v3(b)
@@ -898,7 +901,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 			_log("skater %d directional passing %s" % [id, "on" if r.dir_pass else "off"])
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
-		for k in 3:
+		for k in PRESSES:
 			var d := (cnt[k] - last[k]) & 255
 			if d > 0 and d < 128:
 				pend[k] = mini(pend[k] + d, 3)
@@ -1091,7 +1094,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	for id in intents:
 		var it: Intent = intents[id]
 		_test_input(id, it)
-		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0]))
+		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0, 0]))
 		if not away:
 			if it.check:
 				c[0] = (c[0] + 1) & 255
@@ -1099,6 +1102,8 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 				c[1] = (c[1] + 1) & 255
 			if it.ability:
 				c[2] = (c[2] + 1) & 255
+			if it.poke:
+				c[3] = (c[3] + 1) & 255
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
 				| (16 if it.dir_pass else 0)

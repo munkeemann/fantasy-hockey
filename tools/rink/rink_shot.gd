@@ -17,21 +17,27 @@ extends SceneTree
 ##   net        close to the +z net from the slot's side: posts, crossbar, netting, crease
 ##   puck       low and close: the puck at rest and a lifted shot in flight with its streak and shadow
 ##   corner     from the walkway in a corner: the boards, kick plates, glass and posts, a brazier, the stands
-##   game_broadcast  the game's own broadcast camera (BroadcastCam: x -30, 17 m up, 42 degrees) at centre ice
+##   top        straight down from high over centre ice: the whole rink's markings, the boards and the stands (#56)
+##   circle     straight down over the +x, +z end-zone faceoff circle: the dot, the hash marks, the L marks (#56)
+## Every camera is placed from Rink's sizes (Rink.SCALE, #56), so the pictures frame the rink at any size.
+##   game_broadcast  the game's own broadcast camera (BroadcastCam's BACK and HEIGHT, 42 degrees) at centre ice
 ##   hall       (the tavern) from the near end of the -z gallery, over its rail: both levels, the far gallery's crowd
 ##   floor      (the tavern) on the ground floor behind the +x tables, along the side: tables, patrons, the gallery
 
-const CAMS := {
-	"broadcast": [Vector3(-25.0, 17.0, 0.0), Vector3(0.0, 0.0, 0.0), 55.0],
-	"behind": [Vector3(0.0, 12.0, -38.5), Vector3(0.0, 0.0, 0.0), 52.0],
-	"skater": [Vector3(0.0, 2.5, -4.0), Vector3(0.0, 1.0, 22.0), 63.0],
-	"skater_back": [Vector3(0.0, 2.5, 4.0), Vector3(0.0, 1.0, -22.0), 63.0],
-	"net": [Vector3(3.4, 1.75, 21.6), Vector3(0.0, 0.55, 26.4), 50.0],
+var CAMS := {
+	"broadcast": [Vector3(-25.0, 17.0, 0.0) * Rink.SCALE, Vector3(0.0, 0.0, 0.0), 55.0],
+	"behind": [Vector3(0.0, 12.0, -38.5) * Rink.SCALE, Vector3(0.0, 0.0, 0.0), 52.0],
+	"skater": [Vector3(0.0, 2.5, -4.0), Vector3(0.0, 1.0, 22.0 * Rink.SCALE), 63.0],
+	"skater_back": [Vector3(0.0, 2.5, 4.0), Vector3(0.0, 1.0, -22.0 * Rink.SCALE), 63.0],
+	"net": [Vector3(3.4, 1.75, Rink.GOAL_Z - 4.4), Vector3(0.0, 0.55, Rink.GOAL_Z + 0.4), 50.0],
 	"puck": [Vector3(2.4, 1.2, 2.0), Vector3(-0.5, 0.3, 4.4), 40.0],
-	"corner": [Vector3(14.6, 2.6, 30.2), Vector3(4.0, 1.0, 20.0), 70.0],
-	"game_broadcast": [Vector3(-30.0, 17.0, 0.0), Vector3(0.0, 0.8, 0.0), 42.0],
-	"hall": [Vector3(-21.0, 7.5, -34.0), Vector3(14.0, 2.5, 8.0), 62.0],
-	"floor": [Vector3(15.2, 2.1, -25.0), Vector3(17.6, 2.8, 6.0), 62.0],
+	"corner": [Vector3(14.6, 2.6, 30.2) * Rink.SCALE, Vector3(4.0, 1.0, 20.0) * Rink.SCALE, 70.0],
+	# A hair off straight down (toward -x) so the picture's top is +x and the rink runs left to right.
+	"top": [Vector3(-0.5, Rink.HALF_L * 3.0, 0.0), Vector3.ZERO, 42.0],
+	"circle": [Vector3(Rink.END_DOT.x - 0.3, Rink.FACEOFF_R * 3.4, Rink.END_DOT.y), Vector3(Rink.END_DOT.x, 0.0, Rink.END_DOT.y), 42.0],
+	"game_broadcast": [Vector3(BroadcastCam.BACK, BroadcastCam.HEIGHT, 0.0), Vector3(0.0, 0.8, 0.0), 42.0],
+	"hall": [Vector3(-21.0 * Rink.SCALE, 7.5, -34.0 * Rink.SCALE), Vector3(14.0 * Rink.SCALE, 2.5, 8.0 * Rink.SCALE), 62.0],
+	"floor": [Vector3(15.2 * Rink.SCALE, 2.1, -25.0 * Rink.SCALE), Vector3(17.6 * Rink.SCALE, 2.8, 6.0 * Rink.SCALE), 62.0],
 }
 
 
@@ -70,7 +76,7 @@ func _init() -> void:
 	rink.build()
 	# Pucks: at rest, flying (lifted, fast), sliding into the slot.
 	var pucks := [[Vector3(0.4, Rink.PUCK_H * 0.5, 3.3), Vector3.ZERO], [Vector3(-1.2, 0.75, 5.6), Vector3(0.6, 1.5, 27.0)],
-			[Vector3(0.5, Rink.PUCK_H * 0.5, 23.4), Vector3(-0.4, 0.0, 6.0)]]
+			[Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.6), Vector3(-0.4, 0.0, 6.0)]]
 	for i in pucks.size():
 		var pv := PuckView.new()
 		pv.name = "Puck%d" % i

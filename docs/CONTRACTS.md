@@ -20,6 +20,10 @@ m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceof
 m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice or an end-zone dot (#28)
 m.last_scorer: int
 m.events: Array[Dictionary]                      # this tick only
+m.stats: {name: [team 0, team 1]}                # counts: shots, goals, saves, passes, ... (match.gd _init); #55: on_target by
+                                                 # the shooting team, ot_saved / ot_goals / ot_blocked / ot_other (how the
+                                                 # on-target shots ended) by the defending team: goalie t's save % is
+                                                 # ot_saved[t] / (ot_saved[t] + ot_goals[t])
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
 ```
 
@@ -31,15 +35,16 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `whistle` | `who` (goalie), `why` ("catch" / "cover"), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck: play stops (WHISTLE), then the line-up at `dot` (#28) |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29) | a shot leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29), `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
+| `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
 | `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`), `stick` (only when true: it went the way the left stick pointed, Directional passing; #67) | a pass leaves the stick |
 | `receive` | `who` | someone takes the puck on their stick |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |
 | `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
-| `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
-| `steal` | `who`, `from` | a poke check / strip takes the puck |
+| `check` | `who`, `target`, `force`, `down` (bool), `loose` (only when true) | a hit lands (`loose`: it jarred the puck off its carrier, #54) |
+| `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54) |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
 | `swing` | `who` | the barbarian's bat swing starts (#63; `Skater.State.SWING`) |
 | `head_off` | `who` (the swinger), `target`, `pos`, `dir` (the way the head flies, `Skater.head_dir`), `puck` (he had it) | a swing connects: `target` is HEADLESS for `Match.HEAD_TIME` |
