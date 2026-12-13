@@ -23,6 +23,8 @@ extends RefCounted
 ##   reach in front of him as the stick comes round (_swing_at).
 ## - the Paladin's smite (#123): when it will reach two or more opponents, or free a puck (an opponent in reach has it,
 ##   or is nearest a loose one by him) (_smite_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
+## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
+##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -59,6 +61,15 @@ const SMITE_REACH := 0.85      # of Match.SMITE_R: where they will be at the str
 const SMITE_CHANCE_CROWD := 0.04   # a tick, with two or more in reach
 const SMITE_CHANCE_PUCK := 0.02    # a tick, with the puck to free
 const SMITE_NEAR_PUCK := 2.5   # m: a loose puck this close to him is one to free
+# The Druid's roots (#141). Claude's numbers: the owner's brief, "on the puck carrier rushing their net, or on a skater
+# about to take a pass". The roots lock at once, so no lead: the target's middle.
+const ROOTS_RUSH := 3.0        # m/s toward its net: a carrier coming at least this fast in its own half is rushing
+const ROOTS_CHANCE_RUSH := 0.03    # a tick, while a rushing carrier is in reach
+const ROOTS_CHANCE_PASS := 0.25    # a tick, while a pass is on its way to an opponent in reach
+const ROOTS_PASS_LOOK := 1.0   # s: a loose puck whose path runs within ROOTS_PASS_OFF of an opponent this soon is its pass
+const ROOTS_PASS_OFF := 1.2    # m
+const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
+const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
 
 
@@ -137,6 +148,8 @@ static func _think(m: Match, i: int) -> Intent:
 	if _swing_at(m, s, it):
 		return it
 	if _arrow_at(m, s, it):
+		return it
+	if _roots_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
@@ -647,6 +660,43 @@ static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	it.move = face.normalized() if face.length() > 0.2 else s.forward()
 	it.ability = true
 	return true
+
+
+## The Druid's roots (#141): when it's ready and without the puck, on an opponent skater (never a goalie) on its feet,
+## ROOTS_MIN to 95% of Match.ROOTS_RANGE away, roughly in front: a carrier in her own half skating at her net at least
+## ROOTS_RUSH m/s (ROOTS_CHANCE_RUSH a tick), or one a loose, moving puck from its own team is about to reach (the
+## pass's path passes within ROOTS_PASS_OFF of it in the next ROOTS_PASS_LOOK s; ROOTS_CHANCE_PASS a tick). The target
+## is its middle (Intent.target: Match.roots_target takes the opponent there).
+static func _roots_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "roots" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	var sg := Rink.attack_sign(s.team)
+	var goal := Rink.own_goal(s.team)
+	var pv := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	for o in m.team_skaters(1 - s.team):
+		if o.tied_up() or o.out_of_play():
+			continue
+		var now := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+		var dist := now.length()
+		if dist < ROOTS_MIN or dist > Match.ROOTS_RANGE * 0.95 or absf(s.forward().signed_angle_to(now, Vector3.UP)) > ROOTS_CONE:
+			continue
+		var chance := 0.0
+		if o.has_puck and o.pos.z * sg < 0.0:
+			var to_net := Vector3(goal.x - o.pos.x, 0.0, goal.z - o.pos.z).normalized()
+			if o.vel.dot(to_net) >= ROOTS_RUSH:
+				chance = ROOTS_CHANCE_RUSH
+		elif pk.holder < 0 and pk.last_team == o.team and pv.length() > 5.0 and pk.pos.y < Match.PICK_HIGH:
+			if _off_line(pk.pos, pk.pos + pv * ROOTS_PASS_LOOK, o.pos) < ROOTS_PASS_OFF:
+				chance = ROOTS_CHANCE_PASS
+		if chance <= 0.0:
+			continue
+		if m.rng.randf() >= chance:
+			return false
+		it.target = Vector3(o.pos.x, 0.0, o.pos.z)
+		it.ability = true
+		return true
+	return false
 
 
 ## How far `p` is from the stretch a -> b on the ice (INF past either end).

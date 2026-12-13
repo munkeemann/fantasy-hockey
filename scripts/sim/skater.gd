@@ -129,6 +129,14 @@ var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
 var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
+# The Druid's roots and thorns (#141; Match._roots_burst, Match._thorns): they live on her, so they go online and into
+# replays with her other fields (the view: scripts/view/roots_fx.gd).
+var roots_on := -1             # VIEW: ROOTS: the skater the roots are for (locked when Y was pressed); after, who they tripped
+var roots_at := Vector3.ZERO   # VIEW: ROOTS: where that skater is (she turns to it); after the burst, where they burst
+var roots_t := -1.0            # VIEW: s since the roots burst, -1: none showing (up to Match.ROOTS_FX)
+var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checker's stick, -1: none (up to Match.THORNS_FX)
+var thorn_on := -1             # VIEW: whose stick they tangled
+var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -271,6 +279,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SMITE_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SMITE_TURN * dt), -PI, PI)
+		return
+	if state == State.ROOTS:
+		# The Druid's roots (#141): she glides on, slowing a little, and turns to face the skater she points at (roots_at).
+		v = maxf(v - Match.ROOTS_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var tr := Vector3(roots_at.x - pos.x, 0.0, roots_at.z - pos.z)
+		if tr.length() > 0.3:
+			facing = wrapf(rotate_toward(facing, atan2(tr.x, tr.z), Match.ROOTS_TURN * dt), -PI, PI)
 		return
 	if state == State.BOW:
 		# The Ranger's arrow (#115): the ice carries it on, slowing a little; it turns to face where it aims (bow_at).

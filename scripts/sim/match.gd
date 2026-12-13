@@ -214,6 +214,20 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # carry by ROOTS_TIME. Numbers chosen by Claude.
 const ROOTS_HIT := 0.12        # s from Y to the stamp: the roots burst and the target goes down (the owner's "instantly")
 const ROOTS_TIME := 0.5        # s: the whole move
+const ROOTS_RANGE := 18.0      # m, her middle to the target's: further, no cast (the owner's brief: about 15-20 m)
+const ROOTS_SLACK := 0.35      # m: the crosshair's ray may pass this far outside a body and still pick it (the marks' width)
+const ROOTS_DOWN := [1.2, 1.0, 0.7]   # s floored by size class: light, medium, heavy (then GETUP, as any knockdown)
+const ROOTS_HOLD := 0.3        # x its speed the tripped skater keeps: the roots hold its skates, it pitches over
+const ROOTS_COOLDOWN := 11.0   # s from one cast to the next (a strong ability; the arrow's 10, a little longer)
+const ROOTS_TURN := 10.0       # rad/s she turns to face the target through the cast
+const ROOTS_DRAG := 3.0        # m/s/s: she slows a little through the cast
+const ROOTS_FX := 1.7          # s the vines show (Skater.roots_t): through the longest trip and the get-up
+# The Druid's passive (#141): Thorns (Claude's suggestion; the owner hasn't picked: change Skater.ROLES["druid"]["thorns"]
+# or these). A stick check whose blade touches her or knocks her puck loose has its stick tangled: the checker stumbles
+# (slowed and wobbling, as a body check's stumble) and can't take the puck for THORNS_TIME; her puck still comes loose.
+const THORNS_TIME := 0.5       # s the checker stumbles
+const THORNS_REACH := 0.15     # m outside her body the blade's path counts as touching her
+const THORNS_FX := 0.6         # s the thorn flicker shows (Skater.thorn_t)
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -292,7 +306,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
-			"smite_loose", "braces"]:
+			"smite_loose", "braces", "roots", "roots_trips", "roots_loose", "roots_none", "thorns"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -355,6 +369,10 @@ func step(intents: Array, dt := DT) -> void:
 	for s in skaters:
 		if s.smite_t >= 0.0:
 			s.smite_t = s.smite_t + dt if s.smite_t + dt < SMITE_FX else -1.0
+		if s.roots_t >= 0.0:
+			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
+		if s.thorn_t >= 0.0:
+			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
 	_sticks()
 	_contacts()
 	_puck(dt)
@@ -434,6 +452,15 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smite":
 		_smite(s, it)
 		return
+	# The Druid's roots (#141): the stick points and stamps, so not with the puck (Claude's choice). No opponent in the
+	# crosshair within range: no cast and no cooldown spent (a "roots_none" event: the HUD says so).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "roots" and not s.has_puck:
+		var tgt := roots_target(s, it)
+		if tgt != null:
+			_roots(s, tgt)
+			return
+		events.append({"kind": "roots_none", "who": s.id})
+		stats["roots_none"][s.team] += 1
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
 	if it.body and s.cooldown <= 0.0 and not s.has_puck:
@@ -572,6 +599,7 @@ func _stick_check(s: Skater, rs: Vector2) -> void:
 	s.sweep_from.y = 0.0
 	s.sweep_f = 0.0
 	s.hit_any = false
+	s.tangled = false
 	s.set_state(Skater.State.STICK)
 	s.poke_cd = poke_cooldown(s)
 	stats["sticks"][s.team] += 1
@@ -608,24 +636,36 @@ func _sticks() -> void:
 		var f0 := s.sweep_f
 		var f1 := clampf(s.state_t / STICK_SWEEP, 0.0, 1.0)
 		s.sweep_f = f1
+		var p0 := s.pos + sweep_at(s, f0)
+		var p1 := s.pos + sweep_at(s, f1)
+		# The Druid's thorns (#141): the blade's path over her (or her puck knocked loose, below) tangles it.
+		if not s.tangled and f1 > f0:
+			for d in skaters:
+				if d.team == s.team or d.is_goalie() or d.out_of_play() or not thorny(d):
+					continue
+				var dq := Vector2(d.pos.x, d.pos.z)
+				var dn := Geometry2D.get_closest_point_to_segment(dq, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z))
+				if dq.distance_to(dn) <= Rink.SKATER_R + THORNS_REACH:
+					_thorns(d, s)
+					break
 		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH:
 			continue
 		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
 		if c != null and (c.team == s.team or c.is_goalie()):
 			continue
-		var p0 := s.pos + sweep_at(s, f0)
-		var p1 := s.pos + sweep_at(s, f1)
 		var q := Vector2(puck.pos.x, puck.pos.z)
 		var near := Geometry2D.get_closest_point_to_segment(q, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z))
 		if q.distance_to(near) > STICK_R:
 			continue
 		s.hit_any = true
-		s.no_pick = STICK_NO_PICK
+		s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
 		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
 		way = (way.normalized() * 0.7 + s.stick_dir * 0.3).normalized() if way.length() > 0.001 else s.stick_dir
 		var v := way * STICK_POP
 		if c != null:
 			_knock_loose(c, v + c.vel * 0.3)
+			if thorny(c) and not s.tangled:
+				_thorns(c, s)
 			events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "stick"})
 			stats["steals"][s.team] += 1
 			stats["stick_loose"][s.team] += 1
@@ -861,7 +901,123 @@ func _smite(s: Skater, it: Intent) -> void:
 
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
-	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN}.get(ability, 0.0))
+	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
+			"roots": ROOTS_COOLDOWN}.get(ability, 0.0))
+
+
+## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
+## first opponent skater along the camera's ray through the crosshair whose body (an upright cylinder, body_h tall) the
+## ray meets or passes within ROOTS_SLACK of; no help beyond that. A bot's: the opponent nearest its Intent.target, within
+## 1.5 m of it. Either way never a teammate or a goalie (they are passed over), nobody down or out of play, and no
+## further than ROOTS_RANGE from her middle.
+func roots_target(s: Skater, it: Intent) -> Skater:
+	var best: Skater = null
+	var best_t := INF
+	for o in skaters:
+		if not _rootable(s, o):
+			continue
+		var t := INF
+		if it.aim != Vector3.ZERO:
+			var d := it.aim.normalized()
+			var hit := Aim._ray_cylinder(it.aim_from, d, o.pos, Rink.SKATER_R + ROOTS_SLACK, body_h(o) + ROOTS_SLACK)
+			if hit > 0.0:
+				t = hit
+		elif it.target != Vector3.ZERO:
+			var g := Vector2(o.pos.x - it.target.x, o.pos.z - it.target.z).length()
+			if g < 1.5:
+				t = g
+		if t < best_t:
+			best_t = t
+			best = o
+	return best
+
+
+## Whether the Druid `s` can root `o` now (#141): an opponent skater (not a goalie), on its feet and in play, within
+## ROOTS_RANGE.
+func _rootable(s: Skater, o: Skater) -> bool:
+	if o.team == s.team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.DOWN \
+			or o.state == Skater.State.GETUP:
+		return false
+	return Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() <= ROOTS_RANGE
+
+
+## The Druid's cast starts (#141): the target is locked now (nothing to dodge), she turns to it and points the stick;
+## _timers stamps at ROOTS_HIT (_roots_burst).
+func _roots(s: Skater, o: Skater) -> void:
+	s.set_state(Skater.State.ROOTS)
+	s.ability_cd = ROOTS_COOLDOWN
+	s.hit_any = false
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.one_timer = false
+	s.pass_t = -1.0
+	s.roots_on = o.id
+	s.roots_at = o.pos
+	var to := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+	if to.length() > 0.3:
+		s.facing = wrapf(rotate_toward(s.facing, atan2(to.x, to.z), 0.6), -PI, PI)
+	events.append({"kind": "roots_cast", "who": s.id, "target": o.id, "dist": to.length()})
+	stats["roots"][s.team] += 1
+
+
+## The stamp (#141, the owner: "roots that instantly trip player in crosshairs"): glowing vines burst up through the
+## ice under the locked target and trip it: floored (DOWN) for ROOTS_DOWN by its size (a light longest, a heavy
+## shortest; every weight goes down), held where it stood (ROOTS_HOLD of its speed), the puck knocked off its stick to
+## lie near its feet. A target gone down or out of play meanwhile is spared (the vines still burst where it is).
+## Only in play. "roots" event: who, target (-1 spared), pos, time, puck.
+func _roots_burst(s: Skater) -> void:
+	s.hit_any = true
+	var o: Skater = skaters[s.roots_on] if s.roots_on >= 0 and s.roots_on < skaters.size() else null
+	if o == null:
+		return
+	s.roots_at = o.pos
+	s.roots_t = 0.0
+	var ok := phase == Phase.PLAY and not o.out_of_play() and o.state != Skater.State.DOWN \
+			and o.state != Skater.State.GETUP and not o.is_goalie() and o.team != s.team
+	if not ok:
+		s.roots_on = -1
+		events.append({"kind": "roots", "who": s.id, "target": -1, "pos": s.roots_at, "time": 0.0, "puck": false})
+		return
+	var had := o.has_puck
+	var way := Vector3(o.vel.x, 0.0, o.vel.z)
+	way = way.normalized() if way.length() > 0.3 else o.forward()
+	if had:
+		_knock_loose(o, o.vel * 0.35)
+		stats["roots_loose"][s.team] += 1
+	var secs := float(ROOTS_DOWN[clampi(o.size(), 0, 2)])
+	o.vel = o.vel * ROOTS_HOLD
+	o.down_dir = way
+	o.set_state(Skater.State.DOWN)
+	o.hold_t = secs
+	o.charge_t = -1.0
+	o.charge = -1.0
+	o.one_timer = false
+	o.pass_t = -1.0
+	o.stick_wait = -1.0
+	o.stun = 0.0
+	o.wobble = 0.0
+	stats["roots_trips"][s.team] += 1
+	events.append({"kind": "roots", "who": s.id, "target": o.id, "pos": o.pos, "time": secs, "puck": had})
+
+
+## The Druid's thorns (#141, her passive): stick checker `c`'s stick is tangled on `d`: it stumbles (slowed and wobbling
+## THORNS_TIME) and can't take the puck meanwhile. Once a stick check. "thorns" event: who (the Druid), target.
+func _thorns(d: Skater, c: Skater) -> void:
+	c.tangled = true
+	c.stun = maxf(c.stun, THORNS_TIME)
+	c.wobble = THORNS_TIME
+	c.wobble_amp = STUMBLE_WOBBLE
+	c.no_pick = maxf(c.no_pick, THORNS_TIME)
+	c.vel *= 0.6
+	d.thorn_t = 0.0
+	d.thorn_on = c.id
+	stats["thorns"][d.team] += 1
+	events.append({"kind": "thorns", "who": d.id, "target": c.id, "pos": c.pos + sweep_at(c, c.sweep_f)})
+
+
+## Whether skater `o` has thorns (#141: the Druid's passive).
+static func thorny(o: Skater) -> bool:
+	return bool(o.stats().get("thorns", false))
 
 
 ## Where the stick strikes the ice (#123): in front of him, a little to the stick side (the clip's blade, about 1.2 m
@@ -1269,6 +1425,11 @@ func _timers(s: Skater) -> void:
 				if phase == Phase.PLAY:
 					_smite_strike(s)
 			if s.state_t >= SMITE_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.ROOTS:
+			if s.state_t >= ROOTS_HIT - 0.0001 and not s.hit_any:
+				_roots_burst(s)
+			if s.state_t >= ROOTS_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.BOW:
 			if s.arrow_t < 0.0 and s.state_t >= BOW_LOOSE - 0.0001 and phase == Phase.PLAY:
