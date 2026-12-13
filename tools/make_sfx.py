@@ -139,6 +139,11 @@ SOUNDS = {
               "inf": 0.7, "kind": "boom", "ring": 1.0, "br": (150, 5000),
               "text": "A war hammer slammed down on thick ice: one deep booming crack of breaking ice and a bright "
                       "ringing bell-like shimmer fading out." + FX},
+    # #141: the Druid's roots. Free: tools/synth_roots.py writes its takes (a paid take from this prompt can replace one).
+    "roots": {"when": "the Druid's roots burst up through the ice and trip a skater", "s": 1.0, "max": 1.0, "lk": -12,
+              "inf": 0.7, "kind": "boom", "ring": 0.6, "br": (100, 5000),
+              "text": "Thick tree roots bursting up through cracking ice: a sharp crackle of breaking ice, a low creaking "
+                      "groan of heaving wood and a dry rustle of leaves." + FX},
     # ------------------------------------------------------------ bodies
     "check": {"when": "a body check landing (louder the harder)", "s": 0.7, "max": 0.6, "lk": -11, "inf": 0.65, "kind": "boom",
               "br": (200, 4000), "low": (0.05, 1.0), "core": True,

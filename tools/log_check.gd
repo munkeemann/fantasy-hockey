@@ -447,6 +447,65 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
+	# Match 8 (#141): practice's Checking drill as the Druid: V with the crosshair on nothing (no cast), then on the
+	# centre dummy (the roots trip it); then the boards dummy stick checks her puck loose (thorns tangle its stick).
+	Settings.put("drill", 3)
+	await process_frame
+	game.start_practice("kb1", "druid")
+	await process_frame
+	var m8: Match = game.m
+	var dm8: DummyDrill = game.dummies
+	var s8: Skater = m8.skaters[game.humans.keys()[0]]
+	_run(1.0)
+	s8.has_puck = false
+	m8.puck.holder = -1
+	m8.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m8.puck.vel = Vector3.ZERO
+	s8.no_pick = 2.0
+	var ce8 := dm8.dummy(m8, DummyDrill.Kind.CENTRE)
+	s8.pos = ce8.pos + Vector3(0.0, 0.0, -10.0 * signf(ce8.pos.z if ce8.pos.z != 0.0 else 1.0))
+	s8.vel = Vector3.ZERO
+	s8.state = Skater.State.SKATE
+	s8.ability_cd = 0.0
+	var to8 := ce8.pos - s8.pos
+	s8.facing = atan2(to8.x, to8.z)
+	var pc8: PlayerCam = game.split.cams[s8.id]
+	pc8.set_look(s8.facing + 1.2, PlayerCam.PITCH_MAX)    # off to the side, up: nobody in the crosshair
+	_run(0.5)
+	_key(KEY_V, true)
+	game.step_tick(DT)
+	_key(KEY_V, false)
+	_run(0.3)
+	pc8.set_look(s8.facing, pc8.pitch)
+	_run(0.5)
+	var on_ce8 := false
+	for k in 600:
+		var p8 := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k % 60) / 59.0
+		pc8.set_look(s8.facing + (float(k / 60) - 4.5) * 0.02, p8)
+		var hit8 := Aim.resolve(m8, s8, pc8.aim_from(), pc8.aim_dir())
+		if String(hit8["kind"]) == "skater" and int(hit8["who"]) == ce8.id:
+			on_ce8 = true
+			break
+	_key(KEY_V, true)
+	game.step_tick(DT)
+	_key(KEY_V, false)
+	_run(1.0)
+	var bo8 := dm8.dummy(m8, DummyDrill.Kind.BOARDS)
+	s8.no_pick = 0.0
+	s8.state = Skater.State.SKATE
+	m8.give_puck(s8)
+	var pk8 := s8.blade()
+	bo8.pos = Vector3(pk8.x, 0.0, pk8.z) + s8.right() * s8.stick_side * 1.2
+	bo8.vel = Vector3.ZERO
+	bo8.state = Skater.State.SKATE
+	bo8.facing = atan2(-s8.right().x * s8.stick_side, -s8.right().z * s8.stick_side)
+	bo8.poke_cd = 0.0
+	m8._stick_check(bo8, Bot._rs_at(bo8, pk8))
+	_run(0.6)
+	game.pause()
+	menus.press("leave")
+	await process_frame
+	Settings.put("drill", 1)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -457,9 +516,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("seven matches in one session: starts 1-7 and their ends (left, left, over, left, left, left, left)", starts.size() == 7
-			and ends.size() == 7 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left"],
+	_ok("eight matches in one session: starts 1-8 and their ends (left, left, over, left, left, left, left, left)", starts.size() == 8
+			and ends.size() == 8 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -622,6 +681,23 @@ func _main() -> void:
 			and in7[0].get("did", "") == "smite" and sm7.size() == 1 and ss7.size() == 1 and int(ss7[0].hits) == 2
 			and tiers7 == ["back", "push"] and sh7[0].has("@p"),
 			"in %s; smites %d, strikes %s, hits %s" % [str(in7), sm7.size(), str(ss7), str(tiers7)])
+	# #141: the Druid in the log: the start line has the Druid; V with nobody in the crosshair is a roots_none (its in
+	# line did nothing), V on the centre dummy started ROOTS (roots_cast) and the roots tripped it; a stick check that
+	# knocked her puck loose is a thorns line on the boards dummy.
+	var m8l := _match_lines(lines, 8)
+	var st8: Dictionary = starts[7] if starts.size() > 7 else {}
+	var in8 := m8l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
+	var none8 := m8l.filter(func(d): return d.kind == "roots_none")
+	var cast8 := m8l.filter(func(d): return d.kind == "roots_cast")
+	var r8 := m8l.filter(func(d): return d.kind == "roots")
+	var th8 := m8l.filter(func(d): return d.kind == "thorns")
+	_ok("the Druid's roots and thorns (#141): the start line has the Druid; V on nothing logged roots_none and no cast; V on "
+			+ "the centre dummy logged the cast and the roots tripping it (%.1f s down); the stick check's thorns" % float(r8[0].time if r8.size() > 0 else 0.0),
+			on_ce8 and str(st8.get("people", st8)).contains("druid") and in8.size() == 2 and in8[0].get("did", "") == ""
+			and in8[1].get("did", "") == "roots" and none8.size() == 1 and cast8.size() == 1 and r8.size() == 1
+			and int(r8[0].target) == ce8.id and r8[0].has("@p") and th8.size() == 1 and int(th8[0].target) == bo8.id,
+			"crosshair on it %s; in %s; none %d, casts %d, roots %s, thorns %s" % [on_ce8, str(in8), none8.size(), cast8.size(),
+			str(r8), str(th8)])
 	var backs4 := m4l.filter(func(d): return d.kind == "respawn" and int(d.who) == la.id)
 	var bp: Array = backs4[0].pos if backs4.size() == 1 else []
 	_ok("a respawn (#131): the burst lap dummy's way back is logged on its own end-zone dot %s, on the side where it fell (the log rounds to 1 cm)"

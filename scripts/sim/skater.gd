@@ -136,6 +136,7 @@ var roots_at := Vector3.ZERO   # VIEW: ROOTS: where that skater is (she turns to
 var roots_t := -1.0            # VIEW: s since the roots burst, -1: none showing (up to Match.ROOTS_FX)
 var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checker's stick, -1: none (up to Match.THORNS_FX)
 var thorn_on := -1             # VIEW: whose stick they tangled
+var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again

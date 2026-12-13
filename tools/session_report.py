@@ -248,6 +248,7 @@ class Match:
         self.samples = [d for d in lines if d.get("kind") == "p"]
         self.sets = [d for d in lines if d.get("kind") == "set"]
         self.outs = [d for d in lines if d.get("kind") in ("head_off", "burst", "arrow_hit", "respawn")]
+        self.roots_ev = [d for d in lines if d.get("kind") in ("roots", "roots_none", "thorns")]
         self.smite_ev = [d for d in lines if d.get("kind") in ("smite_strike", "smite_hit")
                          or (d.get("kind") == "check" and d.get("tier") == "brace")]
         ended = False
@@ -634,6 +635,7 @@ class Match:
             self.goalies()
             self.taken_out()
             self.smites()
+        self.roots()
         self.releases(show_all)
         self.inputs()
         if not self.practice:
@@ -848,6 +850,33 @@ class Match:
             print("  smite (%s): %d strikes (%d reached nobody), floored %d, knocked back %d, shoved %d, pucks knocked loose "
                   "%d; checks braced at the boards %d" % (name, r["strikes"], r["empty"], r["down"], r["back"], r["push"],
                                                           r["loose"], r["braced"]))
+
+    def roots(self):
+        """The Druid's roots (#141): per Druid, casts that tripped someone (by the target's class), pucks knocked loose,
+        presses with nobody in the crosshair (no cast), and stick checkers her thorns tangled. Practice too."""
+        if not self.roots_ev:
+            return
+        per = {}
+        for e in self.roots_ev:
+            r = per.setdefault(e.get("who"), {"trips": 0, "spared": 0, "loose": 0, "none": 0, "thorns": 0, "by": {}})
+            if e["kind"] == "roots_none":
+                r["none"] += 1
+            elif e["kind"] == "thorns":
+                r["thorns"] += 1
+            elif int(e.get("target", -1)) < 0:
+                r["spared"] += 1
+            else:
+                r["trips"] += 1
+                r["loose"] += 1 if e.get("puck") else 0
+                t = self.players.get(e.get("target"))
+                cls = t.role if t else "?"
+                r["by"][cls] = r["by"].get(cls, 0) + 1
+        for who, r in sorted(per.items(), key=lambda kv: kv[0] if kv[0] is not None else -1):
+            p = self.players.get(who)
+            name = ("%s %s" % (p.tag or ("bot" if not p.person else "?"), p.role)) if p else str(who)
+            by = ", ".join("%s %d" % kv for kv in sorted(r["by"].items())) or "-"
+            print("  roots (%s): %d trips (%s), %d spared, pucks knocked loose %d; Y with no target %d; thorns tangled %d "
+                  "stick checks" % (name, r["trips"], by, r["spared"], r["loose"], r["none"], r["thorns"]))
 
     def goalies(self):
         gs = [p for p in self.players.values() if p.role == "goalie"]

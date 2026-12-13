@@ -633,6 +633,40 @@
    "text": "A rubber hockey puck landing on a wooden hockey stick blade: one small soft dull wooden thock, cushioned, very short. Close-miked, crisp sharp transient, completely dry: no reverb, no echo, no room. Video game sound effect, no music, no voices."
   }
  },
+ "roots": {
+  "1": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.9,
+   "text": "synthesised by tools/synth_roots.py: (82.0, 0.45, 0.3, 0.6, 0.9)"
+  },
+  "2": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 1.0,
+   "text": "synthesised by tools/synth_roots.py: (72.0, 0.55, 0.25, 0.5, 1.0)"
+  },
+  "3": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.85,
+   "text": "synthesised by tools/synth_roots.py: (96.0, 0.38, 0.35, 0.7, 0.85)"
+  },
+  "4": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.95,
+   "text": "synthesised by tools/synth_roots.py: (88.0, 0.5, 0.28, 0.55, 0.95)"
+  }
+ },
  "save": {
   "1": {
    "cost": "3",

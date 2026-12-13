@@ -371,6 +371,10 @@ func step(intents: Array, dt := DT) -> void:
 			s.smite_t = s.smite_t + dt if s.smite_t + dt < SMITE_FX else -1.0
 		if s.roots_t >= 0.0:
 			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
+			if s.roots_on >= 0 and s.roots_on < skaters.size():   # the vines hold the skates: they follow it as it falls
+				var ro := skaters[s.roots_on]
+				if ro.state == Skater.State.DOWN or ro.state == Skater.State.GETUP:
+					s.roots_at = Vector3(ro.pos.x, 0.0, ro.pos.z)
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
 	_sticks()
@@ -1011,8 +1015,10 @@ func _thorns(d: Skater, c: Skater) -> void:
 	c.vel *= 0.6
 	d.thorn_t = 0.0
 	d.thorn_on = c.id
+	d.thorn_at = c.pos + sweep_at(c, c.sweep_f)
+	d.thorn_at.y = 0.0
 	stats["thorns"][d.team] += 1
-	events.append({"kind": "thorns", "who": d.id, "target": c.id, "pos": c.pos + sweep_at(c, c.sweep_f)})
+	events.append({"kind": "thorns", "who": d.id, "target": c.id, "pos": d.thorn_at})
 
 
 ## Whether skater `o` has thorns (#141: the Druid's passive).

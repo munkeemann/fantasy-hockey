@@ -67,8 +67,10 @@ extends Node
 ## 12: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
 ## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events. 13: the Paladin (#123): a class "paladin",
 ## Skater.State.SMITE and the smite's skater fields (smite_t, smite_at, smite_c); "smite", "smite_strike", "smite_hit"
-## events and the check event's tier "brace".
-const PROTO := 13
+## events and the check event's tier "brace". 14: the Druid (#141): a class "druid", Skater.State.ROOTS and the roots'
+## and thorns' skater fields (roots_on, roots_at, roots_t, thorn_t, thorn_on, thorn_at, tangled); "roots_cast", "roots",
+## "roots_none", "thorns" events.
+const PROTO := 14
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

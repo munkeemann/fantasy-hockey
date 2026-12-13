@@ -1558,6 +1558,89 @@
    "why": []
   }
  },
+ "roots": {
+  "1": {
+   "atk_ms": 10.0,
+   "bright": 1278,
+   "clip": 0,
+   "cut_db": -15.8,
+   "gain_db": 1.5,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 0.9,
+   "loud": -13.2,
+   "low": 0.465,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.87,
+   "score": 0.9,
+   "steady_db": 0.0,
+   "why": [
+    "long ring 0.9"
+   ]
+  },
+  "2": {
+   "atk_ms": 12.0,
+   "bright": 976,
+   "clip": 0,
+   "cut_db": -11.6,
+   "gain_db": 1.5,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 1.0,
+   "loud": -12.1,
+   "low": 0.528,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.94,
+   "score": 1.73,
+   "steady_db": 0.0,
+   "why": [
+    "long ring 1.1",
+    "cut off 0.6"
+   ]
+  },
+  "3": {
+   "atk_ms": 8.0,
+   "bright": 1594,
+   "clip": 0,
+   "cut_db": -18.4,
+   "gain_db": 1.5,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 0.85,
+   "loud": -13.0,
+   "low": 0.392,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.81,
+   "score": 0.7,
+   "steady_db": 0.0,
+   "why": [
+    "long ring 0.7"
+   ]
+  },
+  "4": {
+   "atk_ms": 10.0,
+   "bright": 1111,
+   "clip": 0,
+   "cut_db": -15.3,
+   "gain_db": 1.5,
+   "hits": 2,
+   "lead_ms": 0,
+   "len": 0.95,
+   "loud": -13.3,
+   "low": 0.433,
+   "peak": -1.0,
+   "rate": 44100,
+   "ring_s": 0.91,
+   "score": 1.03,
+   "steady_db": 0.0,
+   "why": [
+    "long ring 1.0"
+   ]
+  }
+ },
  "save": {
   "1": {
    "atk_ms": 34.0,
