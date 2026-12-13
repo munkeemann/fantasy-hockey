@@ -2,6 +2,9 @@ extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
 ## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
+## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
+
+const ShotKinds := preload("res://tools/shot_kinds.gd")
 
 func _init() -> void:
 	var args := {}
@@ -61,6 +64,7 @@ func _init() -> void:
 	var roam_far: Array = []       # ... how far from the middle of its goal line it met the puck
 	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
 	var iced_by := {}              # #107: icings by what iced it ("pass", "shot")
+	var kinds = ShotKinds.new()    # #130: what made each shot and goal
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -81,6 +85,7 @@ func _init() -> void:
 			for i in m.skaters.size():
 				intents.append(Bot.think(m, i))
 			m.step(intents)
+			kinds.tick(m)
 			ticks += 1
 			for s in m.skaters:
 				if s.state == Skater.State.DEKE and s.state_t <= Match.DT * 1.01:
@@ -318,6 +323,7 @@ func _init() -> void:
 	pkeys.sort()
 	for pp in pkeys:
 		print("  %s: %d, seconds %s" % [pp, (pins[pp] as Array).size(), _spread(pins[pp])])
+	print(kinds.report(games))
 	quit(0)
 
 
