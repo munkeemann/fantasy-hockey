@@ -44,8 +44,17 @@ const KNOCKDOWN := 10.0        # a hit's force (closing speed x (hitter's weight
 const STRIP := 6.0             # a hit this hard by a medium or heavy pops the puck loose
 const DOWN_TIME := 0.9
 const GETUP_TIME := 0.45
-const DEKE_TIME := 0.28
-const DEKE_KICK := 4.0
+# The deke (#42, the owner: "It feels like the angle and distance are too low"): an NHL deke is a jog to the side, the
+# shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up 1.5-2 m over and carries on
+# the way it was going, the puck pulled out wide on the blade toward the move. Skater.skate() steers the path back.
+const DEKE_TIME := 0.38
+const DEKE_ANGLE := 0.70       # radians (40 degrees) the path cuts out toward the side at once
+const DEKE_OUT := 0.6          # of DEKE_TIME going out at that angle; over the rest the path comes back straight
+const DEKE_PUSH := 1.05        # the push to the side adds a little speed
+const DEKE_SPEED := 6.0        # m/s at least: a slow skater still gets out of the way
+const DEKE_REACH := 0.50       # m the puck goes out on the blade toward the move, mid-deke (Skater.blade)
+const DEKE_BACK := 0.15        # m past the body's middle a deke to the backhand takes it: as far across as these
+                               # skaters' short arms carry the stick with the hands kept (#44; skater_check's DEKE line)
 const DEKE_COOLDOWN := 0.8
 const SPIN_TIME := 0.4
 const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
@@ -80,9 +89,16 @@ var _last_by_team := [-1, -1]  # who on each team touched the puck last (the sco
 var _its: Array = []
 
 
-## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index}.
+## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
+## the third: Bruiser, Dangler), -1 left (the second: Sniper).
+static func usual_hand(slot: int) -> float:
+	return 1.0 if slot % 2 == 0 else -1.0
+
+
+## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index};
+## hands: {skater index: +1.0 shoots right / -1.0 left}, the people's own choice (#44); the rest shoot usual_hand.
 func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
-		humans := {}, seed_value := 1) -> void:
+		humans := {}, seed_value := 1, hands := {}) -> void:
 	factions = team_factions
 	rng.seed = seed_value
 	for t in 2:
@@ -94,7 +110,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			s.look = "%s_%s" % [factions[t], s.role]
 			s.name = Skater.ROLES[s.role]["name"]
 			s.human = int(humans.get(s.id, -1))
-			s.stick_side = 1.0 if i % 2 == 0 else -1.0
+			s.stick_side = signf(float(hands[s.id])) if float(hands.get(s.id, 0.0)) != 0.0 else usual_hand(i)
 			skaters.append(s)
 	for t in 2:
 		var g := Skater.new()
@@ -206,11 +222,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			var side := signf(it.move.dot(s.right()))
 			if absf(it.move.dot(s.right())) < 0.25:
 				side = -s.stick_side
-			s.deke_dir = side
-			s.vel += s.right() * side * DEKE_KICK
-			s.stick_side = -s.stick_side
-			s.set_state(Skater.State.DEKE)
-			s.cooldown = DEKE_COOLDOWN
+			start_deke(s, side)
 		else:
 			var dir := _move_dir(s, it)
 			var run := s.vel.dot(dir)
@@ -575,6 +587,21 @@ func _knock_loose(c: Skater, v: Vector3) -> void:
 
 
 # --- The puck --------------------------------------------------------------------------------------------------------
+
+## Starts a deke toward `side` (+1 the skater's right, -1 its left); Match ends it after DEKE_TIME. Static so
+## tools/skate_check.gd can measure it (#42).
+static func start_deke(s: Skater, side: float) -> void:
+	s.deke_dir = side
+	var v := Vector2(s.vel.x, s.vel.z).length()
+	var head := Vector3(s.vel.x, 0.0, s.vel.z) / v if v > 0.5 else s.forward()
+	var lat := s.right() * side
+	lat -= head * lat.dot(head)
+	lat = lat.normalized() if lat.length() > 0.1 else s.right() * side
+	s.deke_head = head
+	s.vel = (head * cos(DEKE_ANGLE) + lat * sin(DEKE_ANGLE)) * maxf(v * DEKE_PUSH, DEKE_SPEED)
+	s.set_state(Skater.State.DEKE)      # the hand stays (#44): the puck goes across on the blade and back (Skater.blade)
+	s.cooldown = DEKE_COOLDOWN
+
 
 ## Where the puck sits on `s`'s stick, kept off the boards (a skater along the boards with its stick side to them).
 func blade_spot(s: Skater) -> Vector3:

@@ -67,9 +67,43 @@ def feet(P, xl, xr, yl=0.0, yr=0.0, zl=0.0, zr=0.0, rl=(0, 0, 0), rr=(0, 0, 0), 
 
 
 def carry(P, hz, dx=0.0, dy=0.0, dz=0.0, at=None):
-    """The stick carried with its blade on the ice at the puck: the top hand in front of the belly."""
-    T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + 0.06 * P.s + dz * P.s + getattr(P, "lift", 0.0))
-    return {"stick": {"T": T, "B": heel(P, at), "anchor": "blade"}, "grip": "both"}
+    """The stick carried with its blade on the ice at the puck: the top hand in front of the belly or, for a body
+    built with a low carry (P.carry "low", #38), down at the side of the hip. The stick is marked as carried, so
+    carry_body() can set the body for it."""
+    rise = P.low_z if getattr(P, "carry", "") == "low" else 0.06 * P.s + getattr(P, "lift", 0.0)
+    T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + rise + dz * P.s)
+    return {"stick": {"T": T, "B": heel(P, at), "anchor": "blade", "carry": 1.0}, "grip": "both"}
+
+
+def carry_weight(st):
+    """How much a pose's stick is the carry (0..1): a blend between the carry and a shot counts part way."""
+    if "blend" in st:
+        a, b, u = st["blend"]
+        return (1 - u) * carry_weight(a) + u * carry_weight(b)
+    return st.get("carry", 0.0)
+
+
+# The low carry (#38). The owner, with a photo of a skater: "Idk why they're hunched over like that. I want them to hold
+# the stick like this": chest up, the top hand low at the hip, the bottom arm long down the shaft, the blade out front.
+# A skater carrying like that turns the chest toward the stick and drops the bottom hand's shoulder (which is also how
+# these short arms reach the shaft), and bends the knees more instead of the back.
+LOW_YAW = -20        # the chest turns this far, bringing the bottom hand's shoulder forward (- turns it to its right)
+LOW_ROLL = 8         # and tips that shoulder down
+LOW_CROUCH = 0.10    # deeper knees, of the leg's length
+
+
+def carry_body(pose, P, w):
+    """A body with the low carry sets its chest and knees for the stick while it carries it (w: carry_weight)."""
+    if w <= 0.0 or getattr(P, "carry", "") != "low":
+        return pose
+    out = dict(pose)
+    p, r, y = out.get("chest", (0, 0, 0))
+    out["chest"] = (p, r + LOW_ROLL * w, y + LOW_YAW * w)
+    hp, hr, hy = out.get("head", (0, 0, 0))
+    out["head"] = (hp, hr - LOW_ROLL * w, hy - LOW_YAW * w)        # the eyes stay on the play
+    x, yy, z = out.get("hips", (0, 0, 0))
+    out["hips"] = (x, yy, z - LOW_CROUCH * P.L * w)
+    return out
 
 
 BACK = 0.45      # how much of a pose's forward bend in the spine and chest is kept (#31: "hunched over while gliding")
@@ -229,7 +263,8 @@ def hockey_stop(t, P):
                       yr=lerp(-0.05, 0.04, a) * P.L, rl=(0, lerp(0, -24, a), lerp(0, -85, a)),
                       rr=(0, lerp(0, -22, a), lerp(0, -82, a)), pl=(lerp(0.25, -1.0, a), lerp(1, 0.5, a), 0),
                       pr=(lerp(-0.25, -1.0, a), lerp(1, 0.5, a), 0)),
-                 carry(P, hz, dx=-0.05 * a, dz=0.08 * a, at=(PUCK[0] + 0.05 * a, PUCK[1] - 0.05 * a)))
+                 carry(P, hz, dx=-0.05 * a, dz=0.08 * a, at=(PUCK[0] + 0.05 * a, PUCK[1] - 0.05 * a)),
+                 {"lets_go": True})      # the bottom hand comes off for the whole stop, not part of it (#38)
 
 
 # ---------------------------------------------------------------- shooting
@@ -253,7 +288,7 @@ def windup_pose(P, a):
                   "head": (-24, 0, lerp(0, -40, a))},
                  shot_stance(P, hz),
                  {"stick": {"T": lerp(T0, T1, a), "B": lerp(B0, B1, a), "anchor": "blade" if a < 0.05 else "hand",
-                            "blade_on_ice": a < 0.05},
+                            "blade_on_ice": a < 0.05, "carry": 1.0 - a},     # starts from the carry, body and all (#38)
                   "grip": "both"})
 
 
@@ -310,17 +345,23 @@ def check(t, P):
     return blend(base, hit, a)
 
 
+DEKE_REACH = 0.50     # m: keep equal to match.gd's DEKE_REACH (#42)
+DEKE_BACK = 0.15      # m: keep equal to match.gd's DEKE_BACK (#44)
+
+
 def deke(t, P, side=-1):
     """A side-step with the puck: the body drops and shoves to its right (side -1) or left (+1), the puck pulled
-    across on the blade, then back."""
+    out on the blade, then back: wide on the stick's own side (+1), or across the body to the backhand (-1)."""
     a = math.sin(math.pi * min(1.0, t / 0.42)) if t < 0.42 else 0.0
     base = glide(0, P)
-    hz = -0.26 * P.L
+    hz = -0.28 * P.L
     sx = side
-    at = (PUCK[0] + (0.22 if side > 0 else -0.45) * a, PUCK[1] + 0.05 * a)
-    shift = merge({"hips": (sx * 0.16 * P.L, -0.04 * P.L, hz), "hips_rot": (18, sx * 14, sx * 10), "spine": (12, sx * 4, 0),
-                   "chest": (8, sx * 4, -sx * 10), "head": (-26, -sx * 10, -sx * 6)},
-                  feet(P, P.W + (0.36 if sx > 0 else -0.05) * P.L, -P.W - (0.36 if sx < 0 else -0.05) * P.L,
+    # the puck to DEKE_REACH past the stick side toward the move and back, as the sim puts it (Skater.blade; #42, #44)
+    far = PUCK[0] + DEKE_REACH if sx > 0 else -DEKE_BACK
+    at = (PUCK[0] + (far - PUCK[0]) * a, PUCK[1] + 0.05 * a)
+    shift = merge({"hips": (sx * 0.20 * P.L, -0.04 * P.L, hz), "hips_rot": (18, sx * 20, sx * 14), "spine": (12, sx * 6, 0),
+                   "chest": (8, sx * 6, -sx * 12), "head": (-26, -sx * 14, -sx * 8)},
+                  feet(P, P.W + (0.42 if sx > 0 else -0.05) * P.L, -P.W - (0.42 if sx < 0 else -0.05) * P.L,
                        yl=0.04 * P.L, yr=-0.02 * P.L, zl=0.0 if sx > 0 else 0.05 * P.L, zr=0.0 if sx < 0 else 0.05 * P.L,
                        rl=(0, sx * 14, 0), rr=(0, sx * 14, 0)),
                   carry(P, hz, dx=sx * 0.10, at=at))

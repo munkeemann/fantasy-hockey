@@ -21,6 +21,13 @@ func _init() -> void:
 	var total := {}
 	var t0 := Time.get_ticks_msec()
 	var problems := 0
+	var dekes := 0
+	var deke_goals := 0          # goals scored within 1.5 s of the scorer's own deke (#42)
+	var deke_steals := 0         # the puck stolen within 1.5 s of the carrier's deke
+	var last_deke := {}
+	var pend := []
+	var beat := [0, 0, 0, 0, 0, 0]   # 1 s after a deke: past the defender with the puck, has it not past, passed, shot, lost it, down (#42)
+	var how := {}
 	var shot_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var saved_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
@@ -34,6 +41,8 @@ func _init() -> void:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
 		var ticks := 0
+		last_deke.clear()
+		pend.clear()
 		var still := 0.0
 		var zone := [0.0, 0.0, 0.0]
 		var held := [0.0, 0.0]
@@ -44,7 +53,41 @@ func _init() -> void:
 				intents.append(Bot.think(m, i))
 			m.step(intents)
 			ticks += 1
+			for s in m.skaters:
+				if s.state == Skater.State.DEKE and s.state_t <= Match.DT * 1.01:
+					dekes += 1
+					last_deke[s.id] = ticks
+					var nd := 99.0
+					var nid := -1
+					for o in m.team_skaters(1 - s.team):
+						if o.pos.distance_to(s.pos) < nd:
+							nd = o.pos.distance_to(s.pos)
+							nid = o.id
+					pend.append([ticks + 60, s.id, nid, false])
+					how[s.id] = ""
+			for p in pend:
+				if m.skaters[p[1]].state == Skater.State.DOWN:
+					p[3] = true
+			while not pend.is_empty() and pend[0][0] <= ticks:
+				var p: Array = pend.pop_front()
+				var cs: Skater = m.skaters[p[1]]
+				var ds: Skater = m.skaters[p[2]]
+				var gg := Rink.target_goal(cs.team)
+				if p[3]:
+					beat[5] += 1
+				elif cs.has_puck and cs.pos.distance_to(gg) < ds.pos.distance_to(gg):
+					beat[0] += 1
+				elif cs.has_puck:
+					beat[1] += 1
+				elif how.get(cs.id, "") == "pass":
+					beat[2] += 1
+				elif how.get(cs.id, "") == "shot":
+					beat[3] += 1
+				else:
+					beat[4] += 1
 			for e in m.events:
+				if (e["kind"] == "pass" or e["kind"] == "shot") and how.get(e["who"], "x") == "":
+					how[e["who"]] = e["kind"]
 				if e["kind"] == "shot":
 					var sh: Skater = m.skaters[e["who"]]
 					last_shot = int(Vector3(sh.pos.x, 0, sh.pos.z).distance_to(Rink.target_goal(sh.team)) / 4.0)
@@ -58,7 +101,11 @@ func _init() -> void:
 				elif e["kind"] == "post" and outcome == "open":
 					post_d[mini(last_shot, 7)] += 1
 					outcome = "post"
-				elif e["kind"] == "goal" and last_shot >= 0:
+				elif e["kind"] == "goal" and ticks - int(last_deke.get(e.get("who", -1), -1000)) <= 90:
+					deke_goals += 1
+				if e["kind"] == "steal" and ticks - int(last_deke.get(e.get("from", -1), -1000)) <= 90:
+					deke_steals += 1
+				if e["kind"] == "goal" and last_shot >= 0:
 					goal_d[mini(last_shot, 7)] += 1
 					last_shot = -1
 					spin_goals += 1 if spin_open else 0
@@ -106,4 +153,7 @@ func _init() -> void:
 		total["covers"][0] + total["covers"][1], problems])
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
 	print("shots out of a spin-o-rama: %d, %d scored" % [spin_shots, spin_goals])
+	print("1 s after a deke: past with the puck %d, has it not past %d, passed %d, shot %d, lost it %d, knocked down %d" % beat)
+	print("dekes %d (%.1f a game), goals within 1.5 s of the scorer's deke %d, steals within 1.5 s of the carrier's deke %d" % [
+			dekes, dekes / float(maxi(games, 1)), deke_goals, deke_steals])
 	quit(0)

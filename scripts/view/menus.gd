@@ -16,6 +16,11 @@ extends CanvasLayer
 ## recent hosts, the connection's status); the join screen, pause menu and final score say who hosts and leave out
 ## what only the host decides (update_online); "notice" says why online play ended.
 ##
+## Each person's hand (#44): a person's card on the join screen says "Shoots: RIGHT" or "Shoots: LEFT" beside the
+## button that switches it (H on the keyboard, X on a gamepad; Game does the switching). Practice has a Shoots row
+## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
+## card's usual side (Match.usual_hand).
+##
 ## For tools: show_screen(name), press(id), state().
 
 const SCREENS := ["front", "practice", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
@@ -35,9 +40,11 @@ var _front_text: Label
 var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate or Shooting (#35)
+var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
+var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
-var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev}
+var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev, hand, key}
 var _faction_heads: Array[Label] = []
 var _lobby_hint: Label
 var _lobby_marks: Array[HBoxContainer] = []   # under each join screen button: the tags of the people whose cursor is on it
@@ -92,6 +99,7 @@ func show_screen(name: String) -> void:
 	elif name == "practice":
 		_practice_dev.text = _dev_line()
 		_drill_row.show_value(Settings.text_of("drill"), -1.0)
+		_show_practice_hand()
 	elif name == "join":
 		_refresh_join()
 	var f: Control = _first.get(name)
@@ -197,7 +205,11 @@ func state() -> Dictionary:
 			focus = String(owner.get_meta("id", owner.name))
 	var slots := []
 	for s in _slots:
-		slots.append({"who": (s.who as Label).text, "dev": (s.dev as Label).text, "name": (s.name as Label).text})
+		var key := ""
+		for cap in (s.key as HBoxContainer).get_children():
+			key += ((cap as Control).get_child(0) as Label).text
+		slots.append({"who": (s.who as Label).text, "dev": (s.dev as Label).text, "name": (s.name as Label).text,
+				"hand": (s.hand as Label).text if (s.hand as Label).visible else "", "key": key})
 	var marks := {}   # join screen button id -> the tags on it
 	for i in _lobby_marks.size():
 		var tags := []
@@ -205,6 +217,7 @@ func state() -> Dictionary:
 			tags.append((l as Label).text)
 		marks[LOBBY_BUTTONS[i]] = tags
 	return {"screen": screen, "focus": focus, "from": _from, "slots": slots, "marks": marks, "hint": _lobby_hint.text,
+			"practice_hand": _hand_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
 			"online_line": _lobby_online.text if _lobby_online.visible else "", "join_status": _join_status.text,
@@ -228,6 +241,7 @@ func _input(e: InputEvent) -> void:
 	if dev != "" and dev != last_dev:
 		last_dev = dev
 		_practice_dev.text = _dev_line()
+		_show_practice_hand()   # this person's side
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
 	var first: Control = _first.get(screen)
 	if first != null and get_viewport().gui_get_focus_owner() == null:
@@ -375,17 +389,23 @@ func _build_practice() -> void:
 	_drill_row.stepped.connect(_drill_step)
 	_drill_row.focus_entered.connect(func() -> void: _practice_text.text = _drill_line())
 	inner.add_child(_centered(_drill_row))
+	# #44: the side this person shoots from (as on the join screen; X / H switch it from anywhere here).
+	_hand_row = UiOption.new("Shoots", "hand", 640)
+	_hand_row.set_meta("id", "set_hand")
+	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
+	_hand_row.focus_entered.connect(func() -> void: _practice_text.text = _hand_line())
+	inner.add_child(_centered(_hand_row))
 	var row := UiTheme.hbox(18)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for role in UiText.ROLE_ORDER:
 		row.add_child(_class_card(role))
 	inner.add_child(row)
-	# Left / right walk the cards and stop at the ends; left alone, Godot picked the wide Drill row above (#45, the
+	# Left / right walk the cards and stop at the ends; left alone, Godot picked the wide rows above (#45, the
 	# owner: "I cannot press left or right on the D pad to select which class I want to pick").
 	var cards := row.get_children()
 	for i in cards.size():
 		var card: Control = cards[i]
-		card.focus_neighbor_top = card.get_path_to(_drill_row)
+		card.focus_neighbor_top = card.get_path_to(_hand_row)
 		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
 		card.focus_neighbor_right = card.get_path_to(cards[mini(i + 1, cards.size() - 1)])
 	_practice_text = _title("", "Dim")
@@ -396,12 +416,45 @@ func _build_practice() -> void:
 	inner.add_child(_centered(_button("back", "BACK", 260)))
 	v.add_child(_panel(inner))
 	_first["practice"] = _buttons["practice_medium"]
-	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_buttons["practice_medium"])
-	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Back", "Esc", "B"]])
+	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_hand_row)
+	_hand_row.focus_neighbor_top = _hand_row.get_path_to(_drill_row)
+	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_buttons["practice_medium"])
+	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
+			["Back", "Esc", "B"]])
 
 
 func _drill_line() -> String:
 	return Settings.DRILL_TEXT[clampi(int(Settings.val("drill")) - 1, 0, Settings.DRILL_TEXT.size() - 1)]
+
+
+## The side the practice player shoots from: their pick, else the usual side of the class card last in focus.
+func _practice_hand() -> float:
+	var h := Settings.hand(last_dev)
+	return h if h != 0.0 else Match.usual_hand(maxi(UiText.ROLE_ORDER.find(_practice_role), 0))
+
+
+func _show_practice_hand() -> void:
+	if _hand_row != null:
+		_hand_row.show_value("Right" if _practice_hand() > 0.0 else "Left", -1.0)
+
+
+func _hand_line() -> String:
+	if Settings.hand(last_dev) == 0.0:
+		return "Not picked yet: each class its usual side, Bruiser and Dangler right, Sniper left."
+	return "You shoot %s with every class, kept for next time. X / H switches." % \
+			("right" if Settings.hand(last_dev) > 0.0 else "left")
+
+
+## The Shoots row, or X / H anywhere on the practice screen (#44; Game passes the device that pressed it): that person
+## switches to the other side from the one the row shows, kept for next time (Settings).
+func switch_practice_hand(dev: String = "") -> void:
+	if dev != "":
+		last_dev = dev
+		_practice_dev.text = _dev_line()
+	Audio.ui("move")
+	Settings.set_hand(last_dev, -_practice_hand())
+	_show_practice_hand()
+	_practice_text.text = _hand_line()
 
 
 func _drill_step(dir: int) -> void:
@@ -426,7 +479,10 @@ func _class_card(role: String) -> Button:
 	var w := _title(String(info.weight), "Small")
 	w.add_theme_color_override("font_color", UiTheme.GOLD)
 	v.add_child(w)
-	b.focus_entered.connect(func() -> void: _practice_text.text = String(info.line))
+	b.focus_entered.connect(func() -> void:
+		_practice_text.text = String(info.line)
+		_practice_role = role
+		_show_practice_hand())
 	return b
 
 
@@ -477,7 +533,7 @@ func _build_lobby() -> void:
 		btns.add_child(col)
 	v.add_child(btns)
 	_footer("lobby", [["Join / press", "Space", "A"], ["Team", "Q E", "LB RB"], ["Class / buttons", "W S", "D-pad"],
-			["Swap factions", "F", "Y"], ["Start", "Enter", "Start"], ["Leave / back", "Esc", "B"]])
+			["Hand", "H", "X"], ["Swap factions", "F", "Y"], ["Start", "Enter", "Start"], ["Leave / back", "Esc", "B"]])
 
 
 func _slot_card() -> PanelContainer:
@@ -509,14 +565,25 @@ func _slot_card() -> PanelContainer:
 	var dev := UiTheme.label("", "Small")
 	dev.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(dev)
+	# #44: a person's hand, "Shoots: RIGHT" / "Shoots: LEFT", after the button that switches it (H, X).
+	var hand_row := UiTheme.hbox(6)
+	hand_row.alignment = BoxContainer.ALIGNMENT_END
+	var key := UiTheme.hbox(4)
+	hand_row.add_child(key)
+	var hand := UiTheme.label("", "Head", UiTheme.TEXT)
+	hand.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 2)
+	hand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hand_row.add_child(hand)
+	right.add_child(hand_row)
 	h.add_child(right)
-	_slots.append({"panel": p, "name": nm, "sub": sub, "line": line, "who": who, "dev": dev})
+	_slots.append({"panel": p, "name": nm, "sub": sub, "line": line, "who": who, "dev": dev, "hand": hand, "key": key})
 	return p
 
 
 ## rows: six dictionaries in team-then-slot order {role, tag ("" for a bot), device, here (the person's cursor is on
-## this card, not on the button row)}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, BACK)
-## the people whose cursor is on it, [{tag, team}].
+## this card, not on the button row), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or
+## "")}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, BACK) the people whose cursor is on
+## it, [{tag, team}].
 func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) -> void:
 	var people := 0
 	for t in 2:
@@ -534,6 +601,19 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 		(s.who as Label).text = r.tag if on else "BOT"
 		(s.who as Label).add_theme_color_override("font_color", UiTheme.team(team) if on else Color(UiTheme.DIM, 0.6))
 		(s.dev as Label).text = r.device if on else ""
+		# #44: a person's hand and the button that switches it (a bot's card leaves it out).
+		var hand_l := s.hand as Label
+		hand_l.visible = on
+		hand_l.text = "Shoots: %s" % ("LEFT" if float(r.get("hand", 1.0)) < 0.0 else "RIGHT")
+		var key := s.key as HBoxContainer
+		var k := String(r.get("key", "")) if on else ""
+		if String(key.get_meta("k", "")) != k:
+			key.set_meta("k", k)
+			for old in key.get_children():
+				key.remove_child(old)
+				old.queue_free()
+			if k != "":
+				key.add_child(UiTheme.keycap(k, k == "X"))
 		var p := s.panel as PanelContainer
 		if on:
 			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons.

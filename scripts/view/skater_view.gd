@@ -200,6 +200,10 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			_slot = 1 - _slot
 			_slot_clip[_slot] = action
 			_set_slot_anim(_slot, action)
+			if _w.act < 0.02:
+				# the last action had faded out: the new one fades in from the skating, not through the last one's
+				# final frame (#38: a deke after a shot lifted the blade 20 cm off the puck on the way in)
+				_w.slot = float(_slot)
 		_slot_t[_slot] = clampf(at, 0.0, _clip_len(action))
 	var fast := ACT_FADE * (0.5 if action == "shoot_release" else 1.0)
 	_w.slot = move_toward(_w.slot, float(_slot), dt / fast)

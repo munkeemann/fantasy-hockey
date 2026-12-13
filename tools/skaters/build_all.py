@@ -36,6 +36,16 @@ STICK_MODELS = {
 UPRIGHT = {
     "realm_heavy": 20,
 }
+# look -> how it carries the stick when not the default (#38): "low", the top hand down at the hip (the owner's photo:
+# "I want them to hold the stick like this")
+CARRY = {
+    "realm_heavy": "low",
+}
+# look -> its arms made longer by this much (#38): the barbarian's arms are a quarter of his height where a person's
+# are a third, too short to hold the stick low with both hands
+ARM_SCALE = {
+    "realm_heavy": 1.30,
+}
 
 
 def build(look):
@@ -45,10 +55,12 @@ def build(look):
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
            "--height", str(h)] + (["--goalie"] if goalie else []) + (["--recolor", rule] if rule else []) + \
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
-        (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else [])
+        (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
+        (["--carry", CARRY[look]] if look in CARRY else []) + \
+        (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
-    lines = [l for l in p.stdout.splitlines() if l.startswith(("BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "CARRY", "INSIDE"))]
+    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "CARRY", "INSIDE", "LETGO"))]
     print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
           flush=True)
     return ok

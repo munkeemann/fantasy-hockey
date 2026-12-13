@@ -1,13 +1,14 @@
 extends SceneTree
 ## Walks the whole shell headless, the way a person would, and checks each step landed where it should: the front
-## menu, the join screen (two devices take cards, pick team and class with the cards staying put, swap factions, walk
-## their own cursors onto the button row; a last round starts a match with down + A on START), a match played to the end by
-## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
-## pause and back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is
-## held, #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
-## to menu, practice (alone: the others off the ice, no clock), practice's Shooting drill (a real shot with Q, its arc,
-## back on the spot after it; #35), and bots-only. Prints one line a
-## step and "flow_check: N steps, M failed"; exits 1 on any failure.
+## menu, the join screen (two devices take cards, pick team and class with the cards staying put, switch the side they
+## shoot from with H and X and the match gives them it, #44; swap factions, walk their own cursors onto the button row;
+## a last round, sides remembered, starts a match with down + A on START), a match played to the end by the sim
+## (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from pause and
+## back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is held,
+## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
+## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
+## with Q, its arc, back on the spot after it; #35), and bots-only. Prints one line a step and "flow_check: N steps,
+## M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
 
@@ -140,9 +141,10 @@ func _key(k: Key, down: bool) -> void:
 
 ## The practice screen with the first gamepad's real D-pad (#45, the owner: "I cannot press left or right on the D pad
 ## to select which class I want to pick. Instead it just goes to which practice option I want."): left / right walk the
-## class cards and stop at the ends without touching the Drill; up reaches the Drill row, down comes back to the cards.
+## class cards and stop at the ends without touching the rows above; up reaches the Shoots row (#44), down comes back.
 func _practice_dpad(menus: Menus) -> void:
 	var drill_was := Settings.text_of("drill")
+	var hand_was := str(menus.state().practice_hand)
 	var walk: Array[String] = []
 	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT,
 			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
@@ -156,9 +158,10 @@ func _practice_dpad(menus: Menus) -> void:
 			await process_frame
 		walk.append(str(menus.state().focus))
 	var want: Array[String] = ["practice_light", "practice_light", "practice_medium", "practice_heavy", "practice_heavy",
-			"set_drill", "practice_medium"]
-	_ok("practice: D-pad left / right walk the class cards, up to the Drill and back", walk == want
-			and Settings.text_of("drill") == drill_was, "%s, drill %s" % [", ".join(walk), Settings.text_of("drill")])
+			"set_hand", "practice_medium"]
+	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
+			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
+			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])
 
 
 ## Practice's Shooting drill (#35), from the practice screen: the Drill row steps to Shooting; the skater starts on the
@@ -222,6 +225,66 @@ func _tap_y() -> void:
 	game.step_tick(DT)
 	_pad_y(false)
 	game.step_tick(DT)
+
+
+## A button of the first gamepad pressed and let go for real, one shell tick each (Controls reads it as from a pad).
+func _tap_pad(b: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		game.step_tick(DT)
+
+
+## A key pressed and let go for real, one shell tick each (Controls reads it as from kb1).
+func _tap_key(k: Key) -> void:
+	_key(k, true)
+	game.step_tick(DT)
+	_key(k, false)
+	game.step_tick(DT)
+
+
+## The skaters' stick sides, team 0's three then team 1's (+1 right, -1 left).
+func _sides(m: Match) -> Array:
+	var out := []
+	for i in 6:
+		out.append(m.skaters[i].stick_side)
+	return out
+
+
+## A join screen card as a line for the log: "P1 Shoots: LEFT [H]".
+func _card_text(card: Dictionary) -> String:
+	return "%s %s%s" % [card.who, card.hand if card.hand != "" else "-", (" [%s]" % card.key) if card.key != "" else ""]
+
+
+## #44 in practice (the keyboard's person picked left on the join screen): the Shoots row shows it; for a person who
+## never picked it follows the class card in focus (its usual side); H for real switches it, the row steps it back.
+func _practice_hand_checks(menus: Menus) -> void:
+	var picked: String = menus.state().practice_hand
+	Settings.hands.erase("kb1")   # (as if never picked)
+	var usual := []
+	for role in ["heavy", "medium", "light"]:
+		(menus._buttons["practice_" + role] as Button).grab_focus()
+		usual.append(menus.state().practice_hand)
+	Settings.set_hand("kb1", -1.0)
+	(menus._buttons["practice_heavy"] as Button).grab_focus()
+	var back: String = menus.state().practice_hand
+	_ok("practice: the Shoots row shows the person's pick, else the class card's usual side", picked == "Left"
+			and usual == ["Right", "Left", "Right"] and back == "Left" and menus.last_dev == "kb1",
+			"picked %s; never picked: Bruiser / Sniper / Dangler %s; picked again, on the Bruiser %s" % [picked, usual, back])
+	game.step_tick(DT)   # (nothing held: the Practice button's press is spent)
+	_tap_key(KEY_H)
+	var after_h: String = menus.state().practice_hand
+	var text: String = menus.state().practice_text
+	(menus._hand_row as UiOption).stepped.emit(1)
+	_ok("practice: H switches the side (right), the Shoots row switches it back (left), kept for next time",
+			after_h == "Right" and text.begins_with("You shoot right") and menus.state().practice_hand == "Left"
+			and Settings.hand("kb1") == -1.0 and Settings.saves == 0,
+			"after H %s (\"%s\"), after the row %s, saved %+.0f" % [after_h, text, menus.state().practice_hand,
+			Settings.hand("kb1")])
 
 
 ## The join screen's six cards as drawn, team then top down.
@@ -387,6 +450,15 @@ func _main() -> void:
 	_ok("two cards taken, one a team, each on the first free card", game.joined.size() == 2 and game.joined[0].team == 0
 			and game.joined[1].team == 1 and game.joined[0].role == "heavy" and game.joined[1].role == "heavy",
 			str(game.joined))
+	# #44, the owner: "Let players choose if they want to be left or right handed in the pregame screen. And make the in
+	# game handedness reflect that." Each person's card says the side they shoot from, after the button that switches
+	# it (H on the keyboard, X on a gamepad); until they pick, their card's usual side (on a Bruiser: right). A bot's
+	# card leaves it out. (Nobody picks until the last round, so the matches in between play as they always have.)
+	var cards: Array = menus.state().slots
+	_ok("join screen: each person's card says the side they shoot from and the button that switches it (#44)",
+			cards[0].hand == "Shoots: RIGHT" and cards[0].key == "H" and cards[3].hand == "Shoots: RIGHT"
+			and cards[3].key == "X" and cards[1].hand == "" and cards[1].key == "",
+			"%s; %s; a bot's: %s" % [_card_text(cards[0]), _card_text(cards[3]), _card_text(cards[1])])
 	# The owner (#13): "moving up or down on LS rearranges the order of the classes rather than keeping the order the
 	# same and selecting the one below". The cards stay Bruiser, Sniper, Dangler; up / down moves the person's tag.
 	var p2: Dictionary = game.joined[1]
@@ -399,6 +471,8 @@ func _main() -> void:
 		order_kept = order_kept and p2.role == step[1] and _cards_in_order(menus) and _tag_on(menus, "P2") == step[2]
 	_ok("up / down keeps the card order and moves the cursor", order_kept and p2.team == 1,
 			"%s; cards %s" % [" ".join(walk), str(_card_names(menus))])
+	_ok("join screen: a person who hasn't picked shows their card's usual side (P2 on the Sniper: left)",
+			menus.state().slots[4].hand == "Shoots: LEFT" and float(p2.hand) == 0.0, _card_text(menus.state().slots[4]))
 	# The owner (#14): "Make it so instead I can move down and click A on the start button". Down past the last card is
 	# the button row, on START; left / right walk along it (no team change there); up goes back to the card.
 	_press("pad0", ["down"])
@@ -460,6 +534,8 @@ func _main() -> void:
 	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
 			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
 			"%d %s, %d %s" % [m.skaters[0].human, m.skaters[0].role, m.skaters[4].human, m.skaters[4].role])
+	_ok("the match: nobody picked a side, so everyone shoots their card's usual side (#44)",
+			_sides(m) == [1.0, -1.0, 1.0, 1.0, -1.0, 1.0], str(_sides(m)))
 	_ok("faceoff countdown on the HUD", hud.match_state().count != "", str(hud.match_state()))
 	_run(2.5)
 	_ok("puck dropped, play on", m.phase == Match.Phase.PLAY, Match.Phase.keys()[m.phase])
@@ -545,6 +621,21 @@ func _main() -> void:
 	menus.press("play")
 	_press("kb1", ["join"])
 	_press("pad0", ["join"])
+	# #44 for real: H on the keyboard and X on the gamepad (in a match X is the check) switch each person's side, both
+	# on a Bruiser (usually right): both left, kept for that device (the settings file would keep it; this run writes
+	# none). The match below gives their Danglers (usually right too) that side.
+	var before := "%s; %s" % [_card_text(menus.state().slots[0]), _card_text(menus.state().slots[3])]
+	var dev_before: String = menus.last_dev
+	game.step_tick(DT)   # (nothing held: the Play button's press is spent)
+	_tap_key(KEY_H)
+	_tap_pad(JOY_BUTTON_X)
+	menus.last_dev = dev_before
+	var cards_lr: Array = menus.state().slots
+	_ok("join screen: H switches the keyboard person's side, X the gamepad's (#44)", before.count("Shoots: RIGHT") == 2
+			and cards_lr[0].hand == "Shoots: LEFT" and cards_lr[3].hand == "Shoots: LEFT" and game.joined[0].hand == -1.0
+			and game.joined[1].hand == -1.0 and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0
+			and game.mode == game.Mode.LOBBY and game.joined[0].btn == -1 and game.joined[1].btn == -1,
+			"before: %s; after H and X: %s; %s" % [before, _card_text(cards_lr[0]), _card_text(cards_lr[3])])
 	for i in 3:
 		_press("kb1", ["down"])
 		_press("pad0", ["down"])
@@ -565,6 +656,43 @@ func _main() -> void:
 			and m.skaters[5].human == 1 and game.split.cams.size() == 2,
 			"%s, Dangler 1 human %d, Dangler 2 human %d" % [game.Mode.keys()[game.mode], m.skaters[2].human if m else -9,
 			m.skaters[5].human if m else -9])
+	_ok("the match: both people's Danglers shoot left as they picked, the bots their usual side (#44)", m != null
+			and _sides(m) == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "%s (usual %s)" % [str(_sides(m)) if m else "-",
+			str([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])])
+	game.rematch()
+	_ok("rematch: the same sides (#44)", game.m != m and _sides(game.m) == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0],
+			str(_sides(game.m)))
+	# Kept between matches (the join screen again: both back on a Bruiser, still left) and between runs (the settings
+	# file's [hands] section reads back the same, in memory: with user args no file is written, which stays true).
+	game.enter_menu()
+	menus.press("play")
+	for dev in ["kb1", "pad0"]:
+		_press(dev, ["back"])   # both leave their cards, and take one again: the side comes from what was kept
+	_press("kb1", ["join"])
+	_press("pad0", ["join"])
+	var again: Array = menus.state().slots
+	var cf := ConfigFile.new()
+	Settings.write_hands(cf)
+	var text := cf.encode_to_text()
+	Settings.hands.clear()
+	var reread := ConfigFile.new()
+	reread.parse(text)
+	Settings.read_hands(reread)
+	_ok("each device's side is kept: the join screen again, and the settings file's [hands] section; no file written",
+			again[0].hand == "Shoots: LEFT" and again[3].hand == "Shoots: LEFT" and Settings.hands.size() == 2
+			and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0 and Settings.saves == 0
+			and not Settings.keeps_file(), "%s; %s; the file would say %s; written %d times" % [_card_text(again[0]),
+			_card_text(again[3]), text.strip_edges().replace("\n", "  "), Settings.saves])
+	# Practice, the keyboard's person (left, from the join screen): the Shoots row, H, and the skater it gives.
+	game.enter_menu()
+	menus.last_dev = "kb1"
+	menus.press("practice")
+	_practice_hand_checks(menus)
+	menus.press("practice_light")
+	m = game.m
+	me = game.humans.keys()[0] if game.humans.size() == 1 else -1
+	_ok("practice: the Dangler shoots left, as picked (its usual: right; #44)", game.practice and me == 2
+			and m.skaters[me].stick_side == -1.0, "skater %d, %+.0f" % [me, m.skaters[me].stick_side if me >= 0 else 0.0])
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame
