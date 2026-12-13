@@ -23,7 +23,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
-  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
+  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
+  number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
 
 ## How the owner works with Claude
@@ -164,7 +165,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `180 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `189 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -190,6 +191,22 @@ goals (9.1 before), 3.2 swings and 1.7 heads off a game.
 After the poke check got its own button (#54; `--games=12`, seeds 3 / 4 / 5, master in brackets): 9.5 / 9.6 / 9.6
 goals a game (10.1 / 10.1 / 10.3), steals 176 / 172 / 194 (88 / 90 / 94; of them pokes 103 / 101 / 111), knockdowns
 143 / 143 / 140 (96 / 95 / 94): bots poke a carrier in reach and only hit when coming in fast, so hits are harder.
+With the poke button, the bigger rink and the swing all on master (13 Dec), seed 3, 6 games: 8.0 goals a game, 28%
+scored, 56 steals (38 pokes), 54 hits that jarred the puck loose, save % 69.0 (75.2 before the poke button).
+Goalie save % on on-target shots (#55, the owner: "Going forward keep track of the goalie's save percentage vs shots as
+part of the testing report. I am currently thinking that trying to maintain the goalie having around a 75% save chance
+makes sense"): target about 75%. A shot is on target when, with the goalie (and everyone else) taken away, it would
+cross the goal line between the posts and under the bar ("a on target puck that would go in if the goalie is not in
+the way"); save % = saved / (saved + goals), and shots a skater blocks first are counted apart (the shot event's
+`on_target`, the `shot_end` event and the `ot_*` stats: `docs/CONTRACTS.md`). Measured 13 Dec, `--games=12` on seeds
+3 / 4 / 5: 68.2% / 68.2% / 66.8% (team 0's goalie 69.0 / 68.6 / 67.3, team 1's 67.5 / 68.0 / 66.3); about 95% of the
+bots' shots are on target and every goal came from an on-target shot. Every gameplay change reports save % from now
+on: selfplay prints it per goalie and in total (the `SAVE %` line), and `tools/session_report.py` per goalie for a
+person's session.
+The bigger rink (#56, 12.5%) means more skating between chances: seeds 3 / 4 / 5 at 12 games went from 10.1 / 10.1 /
+10.3 goals and 36 / 36 / 34 shots a game to 8.0 / 7.9 / 8.0 goals and 28 / 28 / 29 shots, the same 28-29% scored.
+With the barbarian's swing and the save % report merged in (13 Dec), seed 3, 6 games: 6.8 goals a game, 30 shots, save %
+75.2. The bigger hall has room for more animated patrons than the tavern allows: `TavernView.MAX_REAL` caps them at 50.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

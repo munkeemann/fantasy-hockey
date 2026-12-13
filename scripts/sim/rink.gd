@@ -5,13 +5,19 @@ extends RefCounted
 ##
 ## The boards are a rounded rectangle (HALF_W x HALF_L with CORNER_R corners) with glass on top: nothing leaves the rink.
 ## Each net sits on its goal line, its mouth facing centre ice, its cage NET_DEPTH deep behind the line.
+##
+## The rink's size is one number, SCALE (#56, the owner: "scale up the whole rink by around 10% or 15%" / "We can
+## continue to refine this"): the length, width, corners, lines, faceoff circles and dots are an NHL-sized rink (60 x 26 m)
+## times SCALE, and everything placed from them (faceoff line-ups, bots, cameras, the arena, the ice texture) follows.
+## The nets, creases, goalies and skaters are sized to the characters and do not scale.
 
-const HALF_W := 13.0           # 26 m wide
-const HALF_L := 30.0           # 60 m long
-const CORNER_R := 8.5
+const SCALE := 1.125          # the rink's size against 60 x 26 m (#56): change this one number to resize it
+const HALF_W := 13.0 * SCALE   # 29.25 m wide
+const HALF_L := 30.0 * SCALE   # 67.5 m long
+const CORNER_R := 8.5 * SCALE
 const BOARD_H := 1.1           # the boards' top; the glass goes on above them
 const GLASS_H := 3.4           # top of the glass above the ice (the puck bounces off anything up to here; above, it's out)
-const GOAL_Z := 26.0           # the goal lines (4 m in from each end)
+const GOAL_Z := 26.0 * SCALE   # the goal lines (4.5 m in from each end)
 ## The net is the NHL's scaled to our goalies (issue #11): they stand about 1.28 times an NHL goalie (2.3 and 2.55 m
 ## against 1.9 m), so the net is 1.28 times 6 x 4 ft (1.83 x 1.22 m) and 40 in (1.02 m) deep, and they leave about
 ## the same share of it open as an NHL goalie leaves of his (docs/DESIGN.md, "The net").
@@ -20,9 +26,10 @@ const NET_H := 1.55            # crossbar height (inside)
 const NET_DEPTH := 1.3         # how far the cage reaches behind the goal line
 const POST_R := 0.06
 const CREASE_R := 2.35         # the goalie's half-circle in front of the net (as in the NHL, as wide as the net)
-const BLUE_Z := 8.5            # the blue lines (|z|)
-const FACEOFF_R := 4.5         # faceoff circles' radius
-const END_DOT := Vector2(7.0, 20.0)   # end-zone faceoff dots at (+-x, +-z)
+const BLUE_Z := 8.5 * SCALE    # the blue lines (|z|)
+const FACEOFF_R := 4.5 * SCALE # faceoff circles' radius
+const END_DOT := Vector2(7.0, 20.0) * SCALE   # end-zone faceoff dots at (+-x, +-z)
+const NEUTRAL_DOT := Vector2(7.0, 7.0) * SCALE  # neutral-zone dots at (+-x, +-z), 1.5 m (x SCALE) inside the blue lines
 
 const PUCK_R := 0.0381         # 3 inches across
 const PUCK_H := 0.0254         # 1 inch thick
