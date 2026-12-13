@@ -5,6 +5,7 @@ extends SceneTree
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
+##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
@@ -89,6 +90,10 @@ func _cell(what: String) -> Array:
 		"g_pad_r": return ["bottom right: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25, "save_dir": 1.0}]
 		"g_five": return ["five-hole", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}]
 		"g_glove_out": return ["glove 0.05 s", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.05, "save_dir": -1.0}]
+	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
+	if what.begins_with("smite@"):
+		var at := float(what.get_slice("@", 1))
+		return ["smite %.2f s" % at, Skater.State.SMITE, {"state_t": at}]
 	return [what, Skater.State.SKATE, {}]
 
 
