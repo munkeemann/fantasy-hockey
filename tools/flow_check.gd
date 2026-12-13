@@ -8,8 +8,12 @@ extends SceneTree
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
-## in practice goes the way the left stick is held), and bots-only. Prints one line a step and "flow_check: N steps,
-## M failed"; exits 1 on any failure.
+## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), the class ability
+## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
+## nothing; Y in a match is no longer the puck cam, L3 is), and bots-only. The arena (#51): Settings' Arena steps to the
+## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
+## the join screen's ARENA button steps it too (an online person's press does nothing). Prints one line a step and
+## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
 
@@ -92,6 +96,46 @@ func _fits(row: Control) -> String:
 	return "" if need <= room else "the panel is %.0f px tall, room for %.0f" % [need, room]
 
 
+## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
+func _arena_kind() -> String:
+	var v: Node = game.rink_view
+	if v is TavernView:
+		return "tavern"
+	return "castle" if v is RinkView else str(v)
+
+
+## The parts of the arena a match needs, as RinkView names them, that are missing ("" when none is).
+func _arena_missing() -> String:
+	var miss := PackedStringArray()
+	for nm in ["Ice", "Boards", "Glass"]:
+		if game.rink_view.get_node_or_null(nm) == null:
+			miss.append(nm)
+	return ", ".join(miss)
+
+
+## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
+## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
+## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped again, the tavern stays up for
+## the matches that follow. Nothing is written (a run with user args).
+func _arena_settings_checks(menus: Menus) -> void:
+	menus.press("settings")
+	var row: UiOption = menus._setting_rows["arena"]
+	_ok("settings: an Arena row, the castle by default", row.value_text() == "Castle" and _arena_kind() == "castle"
+			and game.arena == 1, "%s, %s" % [row.value_text(), _arena_kind()])
+	var old: Node = game.rink_view
+	row.stepped.emit(1)
+	_ok("settings: Arena steps to Tavern, and the arena behind the menus is the tavern (#51)", row.value_text() == "Tavern"
+			and _arena_kind() == "tavern" and game.arena == 2 and game.get_node_or_null("Rink") == game.rink_view
+			and old.get_parent() == null and Settings.saves == 0, "%s, %s" % [row.value_text(), _arena_kind()])
+	menus.press("settings_reset")
+	var reset := _arena_kind()
+	row.stepped.emit(-1)   # (two arenas: back round to the tavern)
+	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
+			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
+			_arena_kind()])
+	menus.back()
+
+
 ## The Developer page (#33): DEVELOPER on the settings screen opens it, both panels fit the window; the shooting mode
 ## switches to Precision, where a real gamepad's right stick turns the camera at "precise_aim" of its speed while LT is
 ## held (eased in, not a jump) and at full speed otherwise; Classic keeps the full speed with LT held; back, back.
@@ -136,6 +180,69 @@ func _developer_checks(menus: Menus) -> void:
 ## skate) with the puck, the crosshair on the ice ahead (off the goal), the left stick held right for real (D, and the
 ## gamepad's stick) while shoot is held and let go (Q, and LT): the puck slides off the way the stick points, the
 ## camera's right, not to the crosshair. Off again after.
+func _ability_checks(menus: Menus, hud: Hud) -> void:
+	var f0: Array = game.factions.duplicate()
+	game.factions = ["realm", "greenskins"]
+	# The barbarian (the Realm's Bruiser) in practice on a gamepad: the strip has his ability; Y for real swings.
+	game.start_practice("pad0", "heavy")
+	_run(3.0)     # (past the faceoff: abilities are for play)
+	var me: Skater = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	var words: Array = hud.match_state().strip_words
+	_ok("practice as the barbarian: the strip says Dash and Bat swing (#62, #63)", me.look == "realm_heavy"
+			and "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
+	var pc: PlayerCam = game.split.cams[me.id]
+	var n0 := int(game.event_counts.get("swing", 0))
+	_tap_pad(JOY_BUTTON_Y)
+	_ok("practice as the barbarian: Y on a gamepad swings the bat (#63)", me.state == Skater.State.SWING
+			and int(game.event_counts.get("swing", 0)) == n0 + 1 and not pc.puck_cam,
+			"state %s, swing events %d, puck cam %s" % [Skater.State.keys()[me.state], int(game.event_counts.get("swing", 0)) - n0, pc.puck_cam])
+	_run(1.2)
+	_tap_pad(JOY_BUTTON_Y)
+	_ok("the swing's cooldown: Y again a second later does nothing", me.state != Skater.State.SWING and me.ability_cd > 0.0,
+			"state %s, %.1f s to go" % [Skater.State.keys()[me.state], me.ability_cd])
+	game.pause()
+	menus.press("leave")
+	# On the keyboard: V.
+	game.start_practice("kb1", "heavy")
+	_run(3.0)     # (past the faceoff: abilities are for play)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	n0 = int(game.event_counts.get("swing", 0))
+	_tap_key(KEY_V)
+	_ok("practice as the barbarian: V on the keyboard swings the bat", me.state == Skater.State.SWING
+			and int(game.event_counts.get("swing", 0)) == n0 + 1, "state %s" % Skater.State.keys()[me.state])
+	game.pause()
+	menus.press("leave")
+	# Anyone else (the Dangler here): V and Y do nothing.
+	game.start_practice("kb1", "light")
+	_run(3.0)     # (past the faceoff: abilities are for play)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	var was := me.state
+	n0 = int(game.event_counts.get("swing", 0))
+	_tap_key(KEY_V)
+	words = hud.match_state().strip_words
+	_ok("practice as the %s: V does nothing, and no ability on the strip" % me.look, me.ability() == "" and me.state == was
+			and int(game.event_counts.get("swing", 0)) == n0 and not "Bat swing" in words and not UiText.ABILITY_ROW in words,
+			"state %s, %s" % [Skater.State.keys()[me.state], ", ".join(words)])
+	game.pause()
+	menus.press("leave")
+	game.factions = f0
+
+
+## Practice's skater ready for the class ability: the puck off his stick (the swing needs it free) and far away.
+func _ability_ready(s: Skater) -> void:
+	var m: Match = game.m
+	if s.has_puck:
+		s.has_puck = false
+		m.puck.holder = -1
+	m.puck.pos = s.pos + Vector3(8.0, 0.0, 8.0)
+	m.puck.vel = Vector3.ZERO
+	s.vel = Vector3.ZERO
+	game.step_tick(DT)
+
+
 func _dir_pass_checks(menus: Menus) -> void:
 	menus.press("settings")
 	menus.press("settings_dev")
@@ -185,7 +292,7 @@ func _dir_pass_checks(menus: Menus) -> void:
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	for i in 24:
 		game.step_tick(DT)
-	var right: Vector3 = pc.ground_axes()[0]
+	var right: Vector3 = s.right()   # #70: the stick right sends it to the skater's right, as the puck leaves
 	var cross := Vector3(pc.aim_dir().x, 0.0, pc.aim_dir().z).normalized()
 	var held := s.has_puck
 	_key(KEY_Q, false)
@@ -197,13 +304,39 @@ func _dir_pass_checks(menus: Menus) -> void:
 			passed = true
 	var v := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
 	var along := v.normalized().dot(right)
-	_ok("directional passing: crosshair on the ice, the stick held right, shoot let go: the puck slides the stick's way",
+	_ok("directional passing: crosshair on the ice, the stick held right, shoot let go: the puck slides to the skater's right",
 			on != "" and held and passed and m.puck.holder < 0 and along > 0.999 and v.length() > Match.PASS_MIN - 1.0
 			and absf(m.puck.vel.y) < 0.05, "crosshair on %s (%s, the puck %.0f deg from it); along the stick %.4f, %.1f m/s (%s)"
 			% [on if on != "" else "nothing found", game.humans[me], rad_to_deg(v.angle_to(cross)), along, v.length(),
 			"a pass" if passed else "no pass"])
+	# #67, the owner: "directional passing didn't work in practice mode". They let go of the stick and LT together, and
+	# a pad's stick is back in the middle before its trigger is up: the stick let go 3 ticks before LT, frames drawn
+	# in between as in a real game. The puck still goes the way the stick was pushed.
+	_run(0.5)
+	m.give_puck(s)
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_run(0.4)
+	var aim_on := String(Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())["kind"])
 	_key(KEY_D, false)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	for i in 3:
+		game.step_tick(DT)
+		game.step_frame(DT)
+	var held_late := s.has_puck
+	var pushed: Vector3 = s.right()   # the stick was pushed right: the skater's right as the puck leaves (#70)
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	game.step_tick(DT)
+	var stick_ev := false
+	for e in m.events:
+		if e.kind == "pass" and e.who == me and e.get("stick", false):
+			stick_ev = true
+	var v2 := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
+	_ok("directional passing (#67): the stick let go 3 ticks before LT, as a pad does: still the stick's way",
+			held_late and stick_ev and aim_on != "net" and v2.normalized().dot(pushed) > 0.999,
+			"crosshair on %s, along the stick %.4f, the pass event marked stick: %s" % [aim_on,
+			v2.normalized().dot(pushed), stick_ev])
 	Settings.put("dir_pass", false)
 	game.apply_settings()
 	game.pause()
@@ -461,9 +594,10 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam: a quick turn in a match leaves it on", pc.puck_cam)
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam off", not pc.puck_cam)
-	# #15, the owner: "have Y mapped to "focus on puck"". Y on the gamepad, for real: P2's puck cam on, then off. Y does
-	# nothing else in a match: held, it is only factions (the join screen's) and puck cam, it fills no intent, and the
-	# factions, the mode and P1's camera stay. P2 plays whichever skater their card is (#13: the cards stay put).
+	# #62, the owner: "remove focus on puck from Y, keep it on L3. ... "Class ability" will go to Y". Y on the gamepad,
+	# for real: held, it is only factions (the join screen's) and the class ability; it fills the ability press and
+	# nothing else, the puck cam stays off, and the factions, the mode and P1's camera stay. P2 plays whichever skater
+	# their card is (#13: the cards stay put): here the Sniper, who has no class ability, so Y does nothing at all.
 	var p2_id := -1
 	for id in game.humans:
 		if game.humans[id] == "pad0":
@@ -471,23 +605,33 @@ func _camera_checks(m: Match) -> void:
 	var pc3: PlayerCam = game.split.cams[p2_id]
 	var c3: Controls = game.controls["pad0"]
 	var f0: Array = game.factions.duplicate()
+	var p2s: Skater = m.skaters[p2_id]
 	_pad_y(true)
 	var held := []
 	for k in c3.held():
 		if c3.held()[k]:
 			held.append(String(k))
 	var it := Intent.new()
-	c3.fill(it, ["factions", "puck_cam"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
-	var idle := it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
+	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
+	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
 	game.step_tick(DT)
 	var on := pc3.puck_cam
 	var toast: String = game.hud.match_state().toast
 	_pad_y(false)
 	game.step_tick(DT)
-	_tap_y()
-	_ok("Y on a gamepad: puck cam on, then off", on and toast.contains("PUCK CAM ON") and not pc3.puck_cam, "%s, %s" % [on, toast])
-	_ok("Y in a match does nothing else", held == ["factions", "puck_cam"] and idle and game.factions == f0
-			and game.mode == game.Mode.MATCH and not pc.puck_cam, "held %s, intent idle %s, factions %s" % [held, idle, game.factions])
+	_ok("Y on a gamepad no longer turns the puck cam on (#62)", not on and not toast.contains("PUCK CAM ON"),
+			"puck cam %s, toast \"%s\"" % [on, toast])
+	_ok("Y in a match is the class ability press and nothing else; the %s has none (%s)" % [p2s.name, p2s.look],
+			held == ["ability", "factions"] and only and p2s.ability() == "" and game.factions == f0
+			and game.mode == game.Mode.MATCH and not pc.puck_cam,
+			"held %s, intent: ability only %s, factions %s" % [held, only, game.factions])
+	# L3 for real still toggles it: on, then off.
+	_tap_pad(JOY_BUTTON_LEFT_STICK)
+	var l3_on := pc3.puck_cam
+	var l3_toast: String = game.hud.match_state().toast
+	_tap_pad(JOY_BUTTON_LEFT_STICK)
+	_ok("L3 on a gamepad: puck cam on, then off (#15, #62)", l3_on and l3_toast.contains("PUCK CAM ON")
+			and not pc3.puck_cam, "%s, %s" % [l3_on, l3_toast])
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
 	var cam := PlayerCam.new()
 	root.add_child(cam)
@@ -524,6 +668,7 @@ func _main() -> void:
 	game.controls["pad0"] = Controls.new("pad0")
 	game.apply_settings()
 	_developer_checks(menus)
+	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	_press("kb1", ["join"])
@@ -565,7 +710,8 @@ func _main() -> void:
 			and menus.state().marks.lobby_start == []
 	_press("pad0", ["right"])
 	_press("pad0", ["right"])
-	var on_back: bool = p2.btn == 2 and menus.state().marks.lobby_back == ["P2"] and game.mode == game.Mode.LOBBY
+	var on_back: bool = p2.btn == Menus.LOBBY_BUTTONS.find("lobby_back") and menus.state().marks.lobby_back == ["P2"] \
+			and game.mode == game.Mode.LOBBY
 	_press("pad0", ["left"])
 	_press("pad0", ["up"])
 	var to_card: bool = p2.btn == -1 and p2.role == "light" and p2.team == 1 and menus.state().marks.lobby_swap == []
@@ -611,6 +757,9 @@ func _main() -> void:
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
 	_ok("views: 8 skaters + puck", game.skater_views.size() == 8 and game.puck_view.visible)
+	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
+			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
+			else ""])
 	var m: Match = game.m
 	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
 			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
@@ -631,6 +780,11 @@ func _main() -> void:
 	_ok("paused: the clock holds", is_equal_approx(m.clock, t0), "%.2f %.2f" % [m.clock, t0])
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
+	var in_match: Node = game.rink_view
+	(menus._setting_rows["arena"] as UiOption).stepped.emit(1)
+	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
+			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
+			_arena_kind()])
 	menus.press("settings_dev")
 	menus.back()
 	menus.back()
@@ -661,6 +815,8 @@ func _main() -> void:
 	print("      events: %s" % str(game.event_counts))
 	menus.press("rematch")
 	_ok("rematch", game.mode == game.Mode.MATCH and game.m != m and game.m.score == [0, 0] and game.split.cams.size() == 2)
+	_ok("rematch: in the castle, as picked in the pause; its ice, boards and glass (#51)", _arena_kind() == "castle"
+			and game.arena == 1 and _arena_missing() == "", _arena_kind())
 	game.pause()
 	menus.press("leave")
 	_ok("quit to menu", game.mode == game.Mode.MENU and menus.screen == "front" and game.m == null)
@@ -685,13 +841,17 @@ func _main() -> void:
 	var c0: float = m.clock
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
-	_ok("practice: the controls strip", hud.match_state().strip)
+	var words: Array = hud.match_state().strip_words
+	_ok("practice: the controls strip says Dash, and no ability row for a skater without one (#62)",
+			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
+			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
 	_dir_pass_checks(menus)
+	_ability_checks(menus, hud)
 	# Bots only.
 	game.joined.clear()
 	game._start_match()
@@ -731,6 +891,31 @@ func _main() -> void:
 	var b_back: bool = game.joined.size() == 2 and game.joined[1].btn == -1 and game.joined[1].role == "light"
 	_ok("two cursors on the row; A on SWAP FACTIONS swaps; B back to the card", both and swapped and b_back,
 			"both on START %s, swapped %s, back %s" % [both, swapped, b_back])
+	# #51: ARENA, between SWAP FACTIONS and BACK. P1's cursor walks onto it and A steps the arena (saved as the settings
+	# screen's change is; this run writes nothing), the tavern going up behind the menus; a click steps it back; a
+	# person on another PC pressing it changes nothing (the host picks). P1 walks back to START.
+	var at_arena := Menus.LOBBY_BUTTONS.find("lobby_arena")
+	var was_arena: String = menus.state().buttons.lobby_arena
+	_press("kb1", ["right"])
+	_press("kb1", ["right"])
+	var on_arena: bool = game.joined[0].btn == at_arena and menus.state().marks.lobby_arena == ["P1"]
+	_press("kb1", ["join"])
+	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	menus.press("lobby_arena")
+	var by_click := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	game.join("net9:kb1")
+	var online_p: Dictionary = game.joined[-1]
+	online_p["btn"] = at_arena
+	_press("net9:kb1", ["join"])
+	var ignored: bool = Settings.text_of("arena") == "Castle" and _arena_kind() == "castle"
+	game.joined.erase(online_p)
+	_press("kb1", ["left"])
+	_press("kb1", ["left"])
+	_ok("join screen: ARENA steps the arena behind the menus (A, then a click); an online person's press does nothing",
+			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: CASTLE, castle"
+			and ignored and game.joined.size() == 2 and game.joined[0].btn == 0 and game.mode == game.Mode.LOBBY
+			and Settings.saves == 0, "was %s; on it %s; A: %s; click: %s; online press ignored %s" % [was_arena, on_arena,
+			by_a, by_click, ignored])
 	_press("pad0", ["down"])
 	_press("kb1", ["join"])
 	m = game.m
@@ -738,6 +923,8 @@ func _main() -> void:
 			and m.skaters[5].human == 1 and game.split.cams.size() == 2,
 			"%s, Dangler 1 human %d, Dangler 2 human %d" % [game.Mode.keys()[game.mode], m.skaters[2].human if m else -9,
 			m.skaters[5].human if m else -9])
+	_ok("the match from the join screen is in the castle, as ARENA left it (#51)", _arena_kind() == "castle"
+			and _arena_missing() == "", _arena_kind())
 	_ok("the match: both people's Danglers shoot left as they picked, the bots their usual side (#44)", m != null
 			and _sides(m) == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "%s (usual %s)" % [str(_sides(m)) if m else "-",
 			str([1.0, -1.0, 1.0, 1.0, -1.0, 1.0])])
