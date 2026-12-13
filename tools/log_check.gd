@@ -415,6 +415,38 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
+	# Match 7 (#123): practice's Checking drill as the Paladin: the boards dummy and the centre dummy brought in round
+	# him, then V: the smite (the wind-up, the strike, a hit on each in reach).
+	Settings.put("drill", 3)
+	await process_frame
+	game.start_practice("kb1", "paladin")
+	await process_frame
+	var m7: Match = game.m
+	var dm7: DummyDrill = game.dummies
+	var s7: Skater = m7.skaters[game.humans.keys()[0]]
+	_run(1.0)
+	s7.has_puck = false
+	m7.puck.holder = -1
+	m7.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m7.puck.vel = Vector3.ZERO
+	s7.pos = Vector3(0.0, 0.0, 0.0)
+	s7.vel = Vector3.ZERO
+	s7.state = Skater.State.SKATE
+	s7.ability_cd = 0.0
+	var near7: Array[Skater] = [dm7.dummy(m7, DummyDrill.Kind.BOARDS), dm7.dummy(m7, DummyDrill.Kind.CENTRE)]
+	near7[0].pos = s7.pos + Vector3(2.0, 0.0, 0.5)
+	near7[1].pos = s7.pos + Vector3(-2.5, 0.0, 0.5)
+	for d7 in near7:
+		d7.vel = Vector3.ZERO
+		d7.state = Skater.State.SKATE
+	_key(KEY_V, true)
+	game.step_tick(DT)
+	_key(KEY_V, false)
+	_run(1.0)
+	game.pause()
+	menus.press("leave")
+	await process_frame
+	Settings.put("drill", 1)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -425,9 +457,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("six matches in one session: starts 1-6 and their ends (left, left, over, left, left, left)", starts.size() == 6
-			and ends.size() == 6 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left"],
+	_ok("seven matches in one session: starts 1-7 and their ends (left, left, over, left, left, left, left)", starts.size() == 7
+			and ends.size() == 7 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -575,6 +607,21 @@ func _main() -> void:
 			and arrows4.size() == 1 and ahits4.size() == 1 and int(ahits4[0].target) == ce.id
 			and ahits4[0].tier == "stumble" and ahits4[0].has("@p"),
 			"crosshair on it %s; bows %d, arrows %d, hits %s" % [on_ce, bows4.size(), arrows4.size(), str(ahits4)])
+	# #123: the Paladin's smite in the log: the start line has the Paladin, V's "in" line started SMITE, the wind-up, the
+	# strike (where, how many) and a hit on each dummy in reach (the Sniper knocked back, the Bruiser shoved).
+	var m7l := _match_lines(lines, 7)
+	var st7: Dictionary = starts[6] if starts.size() > 6 else {}
+	var in7 := m7l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
+	var sm7 := m7l.filter(func(d): return d.kind == "smite")
+	var ss7 := m7l.filter(func(d): return d.kind == "smite_strike")
+	var sh7 := m7l.filter(func(d): return d.kind == "smite_hit")
+	var tiers7 := sh7.map(func(d): return String(d.tier))
+	tiers7.sort()
+	_ok("the Paladin's smite (#123): the start line has the Paladin; V started SMITE; the wind-up, the strike and a hit on "
+			+ "each dummy (back, push) are logged", str(st7.get("people", st7)).contains("paladin") and in7.size() == 1
+			and in7[0].get("did", "") == "smite" and sm7.size() == 1 and ss7.size() == 1 and int(ss7[0].hits) == 2
+			and tiers7 == ["back", "push"] and sh7[0].has("@p"),
+			"in %s; smites %d, strikes %s, hits %s" % [str(in7), sm7.size(), str(ss7), str(tiers7)])
 	var backs4 := m4l.filter(func(d): return d.kind == "respawn" and int(d.who) == la.id)
 	var bp: Array = backs4[0].pos if backs4.size() == 1 else []
 	_ok("a respawn (#131): the burst lap dummy's way back is logged on its own end-zone dot %s, on the side where it fell (the log rounds to 1 cm)"

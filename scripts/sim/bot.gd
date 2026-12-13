@@ -56,8 +56,8 @@ const ARROW_CONE := 1.6        # rad either side of the way it faces it will tur
 # The Paladin's smite (#123). Claude's numbers: when it reaches two or more opponents, or one who has the puck (or is
 # nearer a loose puck by him than any teammate): freeing the puck. Not every tick it could: a person waits a moment too.
 const SMITE_REACH := 0.85      # of Match.SMITE_R: where they will be at the strike, a margin inside the reach
-const SMITE_CHANCE_CROWD := 0.15   # a tick, with two or more in reach
-const SMITE_CHANCE_PUCK := 0.08    # a tick, with the puck to free
+const SMITE_CHANCE_CROWD := 0.04   # a tick, with two or more in reach
+const SMITE_CHANCE_PUCK := 0.02    # a tick, with the puck to free
 const SMITE_NEAR_PUCK := 2.5   # m: a loose puck this close to him is one to free
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
 

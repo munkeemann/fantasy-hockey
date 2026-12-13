@@ -13,7 +13,7 @@ extends Node3D
 ## - sparks of gold and chips of ice thrown up from the strike, falling back (SPARK_TIME).
 ## Meshes only (the pictures' GLB export keeps meshes and local transforms), placed in the owner view's frame.
 
-const GOLD := Color(1.0, 0.78, 0.30)
+const GOLD := Color(1.0, 0.68, 0.15)
 const CORE := Color(1.0, 0.97, 0.85)
 const ICE := Color(0.85, 0.93, 1.0)
 const PILLAR_H := 7.0          # m
@@ -110,7 +110,7 @@ func update(s: Skater, owner_xf: Transform3D) -> void:
 		cyl.visible = true
 		var h := PILLAR_H * rise
 		cyl.transform = inv * Transform3D(Basis.IDENTITY.scaled(Vector3(thin, h, thin)), at + Vector3(0.0, h * 0.5, 0.0))
-	_set_alpha(_pillar, 0.55 * pk * pk)
+	_set_alpha(_pillar, 0.8 * pk)
 	_set_alpha(_core, 0.95 * pk)
 	# the flash at the blade
 	var fk := clampf(1.0 - t / FLASH_TIME, 0.0, 1.0)

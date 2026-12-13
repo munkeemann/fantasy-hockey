@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
-## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115), --trace (a line a second),
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -16,7 +16,7 @@ func _init() -> void:
 	var length := float(args.get("length", str(Match.LENGTH)))
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
-		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger"}
+		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin"}
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -39,6 +39,9 @@ func _init() -> void:
 	var last_shot := -1
 	var arrow_tiers := {}          # the Ranger's arrows that hit (#115), by outcome; and where the misses ended
 	var arrow_ends := {}
+	var smite_reach := {}          # the Paladin's smites (#123): how many each strike reached (0, 1, 2 ...)
+	var smite_puck_goals := 0      # goals by the smiter's team within 5 s of a smite that knocked a puck loose
+	var last_smite_loose := [-1000, -1000]
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
 	var head_goals := 0
 	var last_head := [-1000, -1000]
@@ -180,6 +183,12 @@ func _init() -> void:
 					arrow_tiers[e["tier"]] = int(arrow_tiers.get(e["tier"], 0)) + 1
 				if e["kind"] == "arrow_end":
 					arrow_ends[e["where"]] = int(arrow_ends.get(e["where"], 0)) + 1
+				if e["kind"] == "smite_strike":
+					smite_reach[int(e["hits"])] = int(smite_reach.get(int(e["hits"]), 0)) + 1
+				if e["kind"] == "smite_hit" and e.get("loose", false):
+					last_smite_loose[m.skaters[int(e["who"])].team] = ticks
+				if e["kind"] == "goal" and ticks - int(last_smite_loose[int(e["team"])]) <= 300:
+					smite_puck_goals += 1
 				if e["kind"] == "head_off":
 					head_puck += 1 if e.get("puck", false) else 0
 					last_head[m.skaters[int(e["who"])].team] = ticks
@@ -290,6 +299,11 @@ func _init() -> void:
 	var ah: int = total["arrow_hits"][0] + total["arrow_hits"][1]
 	print("arrows %d (%.1f a game), hits %d (%.0f%%) %s, misses ended %s, full-power shots %d" % [ar, ar / float(maxi(games, 1)),
 			ah, 100.0 * ah / maxf(ar, 1.0), str(arrow_tiers), str(arrow_ends), total["full_shots"][0] + total["full_shots"][1]])
+	var smn: int = total["smites"][0] + total["smites"][1]
+	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
+			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],
+			total["smite_hits"][0] + total["smite_hits"][1], total["smite_loose"][0] + total["smite_loose"][1],
+			smite_puck_goals, total["braces"][0] + total["braces"][1]])
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []

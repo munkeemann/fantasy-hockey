@@ -41,23 +41,23 @@ def main():
     for i in range(RAYS):
         a = math.tau * (i + rng.uniform(-0.25, 0.25)) / RAYS
         length = full * (rng.uniform(0.86, 1.0) if i % 2 == 0 else rng.uniform(0.6, 0.82))
-        ray(lines, rng, (c, c), a, length, 6.0)
+        ray(lines, rng, (c, c), a, length, 10.0)
     glow = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
     for p, q, w in lines:
-        gd.line([p, q], fill=(255, 196, 80, 200), width=int(w + 8))
-    glow = glow.filter(ImageFilter.GaussianBlur(5))
+        gd.line([p, q], fill=(255, 170, 40, 235), width=int(w + 12))
+    glow = glow.filter(ImageFilter.GaussianBlur(6))
     core = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     cd = ImageDraw.Draw(core)
     for p, q, w in lines:
-        cd.line([p, q], fill=(90, 60, 20, 235), width=int(w + 3))
+        cd.line([p, q], fill=(70, 40, 5, 245), width=int(w + 4))
     for p, q, w in lines:
-        cd.line([p, q], fill=(255, 240, 170, 255), width=max(int(w), 1))
+        cd.line([p, q], fill=(255, 225, 120, 255), width=max(int(w), 1))
     sun = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     sd = ImageDraw.Draw(sun)
-    for r in range(70, 0, -2):
-        k = (1 - r / 70) ** 1.5
-        sd.ellipse([c - r, c - r, c + r, c + r], fill=(255, 215, 120, int(230 * k)))
+    for r in range(80, 0, -2):
+        k = (1 - r / 80) ** 1.2
+        sd.ellipse([c - r, c - r, c + r, c + r], fill=(255, 190, 70, int(245 * k)))
     out = Image.alpha_composite(Image.alpha_composite(glow, sun), core)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     out.save(OUT)
