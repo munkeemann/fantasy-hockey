@@ -118,9 +118,14 @@ mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Star
 default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
 crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
 default: on, a release with the crosshair anywhere but a goal (Aim's "net": either net or either goalie) and the left
-stick pushed slides the puck along the ice the way the stick points, at the meter's pass speed; on a goal, or with the
+stick pushed slides the puck along the ice exactly the way the stick points relative to the skater (#70, the owner:
+"i want it to go in the direction of LS exactly, relative to the character": up is the way it faces, right its right),
+at the meter's pass speed; on a goal, or with the
 stick centred, the puck goes exactly where the crosshair is, as ever (`Match.stick_pass`; bots never; online each
-intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). See `docs/DESIGN.md`,
+intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). A firm push of the stick
+(half way or more) while LT is held still counts for 0.2 s after the stick is let go (#67, the owner: "directional
+passing didn't work in practice mode": a pad's stick is back in the middle before its trigger is up, so letting go of
+both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
@@ -145,7 +150,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `126 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `139 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
