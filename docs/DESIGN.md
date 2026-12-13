@@ -39,8 +39,10 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   has published measured numbers; these are worked out from rink and body sizes and coaching descriptions: "go
   wide", "use the backhand for reach", "keep it in front"). The game's deke: the path cuts out at 40 degrees toward
   the side the left stick points (away from the stick side when it's centred) and comes back straight over the last
-  40% of the move, 0.38 s in all, with 5% more speed; the body stays square, the puck moves 1.2 m across the body
-  (0.5 m out on the blade at the peak) and can't be poked away during the move. At full speed that is 1.6 m over for
+  40% of the move, 0.38 s in all, with 5% more speed; the body stays square and the skater keeps its hand (#44): the
+  puck goes out on the blade toward the move and back, 0.5 m wide on the forehand, or across the body to 0.15 m past
+  its middle on the backhand (as far as these short-armed skaters carry the stick with both hands on), and can't be
+  poked away during the move. At full speed that is 1.6 m over for
   the Bruiser, 1.8 m for the Sniper, 1.9 m for the Dangler (`tools/skate_check.gd` prints it). It was 25 degrees and
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
@@ -125,6 +127,15 @@ make small adjustments"). Settings, DEVELOPER, Shooting mode:
 
 The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
 as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
+
+**Left or right hand** (#44, the owner: "Let players choose if they want to be left or right handed in the pregame
+screen. And make the in game handedness reflect that."). On the join screen X (gamepad) or H (keyboard) switches the
+side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
+choice as a Shoots row under the Drill row (X / H work there too). The match gives that person's skater the side they
+picked for the whole match (`Skater.stick_side`: the side the puck is carried on). A person who never picks shoots
+their card's usual side, as before: the Bruiser and the Dangler right, the Sniper left; bots always do. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
+between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
+on the join screen and in practice; kept per device; the usual side until a person picks).
 
 ## Practice drills
 

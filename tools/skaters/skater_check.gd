@@ -3,8 +3,9 @@ extends SceneTree
 ##   Godot_console --headless --path . --script res://tools/skaters/skater_check.gd -- --check
 ## Every look loads through SkaterView (not the fallback capsule), has every clip, and sync() runs through every
 ## state (both stick sides, both carve and deke directions) with finite bone poses; while skating, the stick's blade
-## heel lies on the ice within reach of Skater.blade() (the puck sits on the blade 0.14 m from its heel). A missing
-## look must fall back to the capsule without errors.
+## heel lies on the ice within reach of Skater.blade() (the puck sits on the blade 0.14 m from its heel), and through a
+## deke both ways the drawn blade stays on the puck as it goes out and back (its DEKE line; #44). A missing look must
+## fall back to the capsule without errors.
 
 const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie"]
@@ -145,6 +146,7 @@ func _check_look(root: Node3D, look: String) -> void:
 	var stick_len: float = info.get("stick_len", 1.0)
 	var s := _skater(role, 0)
 	var worst := {}
+	var deke_worst := {}
 	for side in [1.0, -1.0]:
 		s.stick_side = side
 		var runs := [
@@ -192,6 +194,15 @@ func _check_look(root: Node3D, look: String) -> void:
 				if run[0] == "windup":
 					s.charge = minf(1.0, i * DT * 1.5)
 				v.sync(s, DT)
+				if run[0] in ["deke+", "deke-"] and not goalie and s.state_t < Match.DEKE_TIME:
+					# the drawn blade follows the puck across and back (#44: the hand stays, the puck moves)
+					var bpd := skel.get_bone_global_pose(stick)
+					var gtd := skel.global_transform
+					var heel_d := gtd * (bpd * Vector3(0.0, stick_len / gtd.basis.y.length(), 0.0))
+					var dd := Vector2(heel_d.x - s.blade().x, heel_d.z - s.blade().z).length()
+					var dk := "%s side %+d" % [run[0], int(side)]
+					if dd > float(deke_worst.get(dk, [0.0])[0]):
+						deke_worst[dk] = [snappedf(dd, 0.01), i]
 				for b in skel.get_bone_count():
 					var o := skel.get_bone_global_pose(b).origin
 					if not (is_finite(o.x) and is_finite(o.y) and is_finite(o.z)):
@@ -214,3 +225,8 @@ func _check_look(root: Node3D, look: String) -> void:
 				_expect((grip - s.pos).dot(s.right()) * side > 0.0, "%s %s side %+d: the stick hand on the puck's side" % [
 						look, run[0], int(side)])
 	print("LOOK %-18s clips %d  heel vs blade() %s" % [look, v._len.size(), worst])
+	if not deke_worst.is_empty():
+		print("DEKE %-18s blade heel vs Skater.blade(), worst [m, frame]: %s" % [look, deke_worst])
+		for dk in deke_worst:     # the puck sits 0.14 m along the blade from the heel; the skating check allows 0.3
+			_expect(float(deke_worst[dk][0]) < 0.32, "%s %s: the drawn blade stays on the puck (%.2f m at frame %d)" % [
+					look, dk, deke_worst[dk][0], deke_worst[dk][1]])

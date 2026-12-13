@@ -118,9 +118,18 @@ default); see `docs/DESIGN.md`, Controls.
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
 to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:
 left / right along them, A presses, up or B back to the card); Q E / LB RB change team; Y / F swaps the factions;
+X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
+the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
+"Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
+`hands`). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
+Sniper left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
+`[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
+the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
 Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink) or Shooting (from between the faceoff
-dots in front of the net, put back there with the puck after every shot; the HUD counts the shots). Both draw each
+dots in front of the net, put back there with the puck after every shot; the HUD counts the shots). Under it a Shoots
+row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
+they pick it shows the usual side of the class card in focus. Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
 
@@ -128,15 +137,15 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `51 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `57 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
-| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across) |
+| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (14 of 14) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (15 of 15) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -220,6 +229,12 @@ Godot gotchas that cost time here:
   (#42: the wide deke): the hand takes hold again as the move blends back into skating. In the game
   (`skater_view.gd`) a new action that starts after the last one faded out fades in from the skating, not through
   the old clip's last frame (a deke after a shot lifted the blade).
+  Left and right shots (#44): the clips are made for one hand and `skater_view.gd` mirrors the model for the other
+  (`Skater.stick_side`, which each skater keeps all match, the player's choice on the join screen). Mirroring also
+  moves small details (the fighter's sword goes to the other hip); `docs/skaters/hands.jpg` shows every skater both
+  ways. The deke moves the puck, not the hands: skater_check's `DEKE` line measures the drawn blade against
+  `Skater.blade()` through a deke both ways (it fails past 0.32 m), and the backhand goes only as far across as the
+  arms reach (`DEKE_BACK`).
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

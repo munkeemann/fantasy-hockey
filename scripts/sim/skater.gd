@@ -52,7 +52,7 @@ var crossover := false         # VIEW: carving hard enough to step over (crossov
 var has_puck := false          # VIEW
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
-var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left
+var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
 var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
@@ -273,14 +273,17 @@ func right() -> Vector3:
 func blade() -> Vector3:
 	var off := forward() * 0.85 + right() * 0.35 * stick_side
 	if state == State.DEKE:
-		off += right() * deke_dir * Match.DEKE_REACH * deke_out()
+		# Out on the blade toward the move and back (#44: the hand never changes, the puck does the moving): wide on the
+		# forehand, DEKE_REACH past the stick side, or across the body to the backhand, DEKE_BACK past the middle.
+		var far := deke_dir * (0.35 + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
+		off += right() * (far - 0.35 * stick_side) * deke_out()
 	if state == State.SPIN:
 		off = off.rotated(Vector3.UP, spin_turn())
 	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
 
 
-## DEKE: how far out the puck is on the blade, 0..1..0, toward deke_dir: out and back over the deke, as the deke clip
-## pulls it (tools/skaters/skate_poses.py deke(): its 0.45 s clip peaks at 0.21 s and is back by 0.42 s; #42).
+## DEKE: how far the puck has gone toward its far spot on the blade, 0..1..0: out and back over the deke, as the deke
+## clip pulls it (tools/skaters/skate_poses.py deke(): its 0.45 s clip peaks at 0.21 s and is back by 0.42 s; #42).
 func deke_out() -> float:
 	if state != State.DEKE:
 		return 0.0

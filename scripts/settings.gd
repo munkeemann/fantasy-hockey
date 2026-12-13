@@ -48,8 +48,14 @@ const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["in
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"]]
+## Which side each person shoots from (#44, the owner: "Let players choose if they want to be left or right handed in
+## the pregame screen"), by device: each device ("kb1", "pad0" ...) is a person. +1.0 right, -1.0 left; a device that
+## never chose has no entry and plays each card's usual side (Match.usual_hand). The join screen and practice change it
+## (set_hand); the file keeps it in its [hands] section. DEFAULTS on the settings screen leaves it alone.
+const HANDS := "hands"
 
 static var values := {}
+static var hands := {}                   # device -> +1.0 / -1.0
 static var saves := 0                    # how many times the file was written (for tools)
 
 
@@ -61,6 +67,7 @@ static func keeps_file() -> bool:
 ## Defaults, then the saved file (plain launches only).
 static func begin() -> void:
 	values.clear()
+	hands.clear()
 	for k in SPEC:
 		values[k] = SPEC[k].def
 	if not keeps_file():
@@ -72,6 +79,7 @@ static func begin() -> void:
 		var s: Dictionary = SPEC[k]
 		if cf.has_section_key(s.section, k):
 			values[k] = _fit(k, cf.get_value(s.section, k))
+	read_hands(cf)
 
 
 static func val(key: String) -> Variant:
@@ -120,6 +128,7 @@ static func save() -> bool:
 	var cf := ConfigFile.new()
 	for k in SPEC:
 		cf.set_value(SPEC[k].section, k, val(k))
+	write_hands(cf)
 	if cf.save(PATH) != OK:
 		push_warning("settings: can't write %s" % PATH)
 		return false
@@ -131,6 +140,39 @@ static func reset() -> void:
 	for k in SPEC:
 		put(k, SPEC[k].def)
 	save()
+
+
+# --- each person's hand (#44) ---
+
+## The side this device's person chose to shoot from: +1.0 right, -1.0 left, 0.0 never chose (the card's usual side).
+static func hand(dev: String) -> float:
+	return float(hands.get(dev, 0.0))
+
+
+## A person picked a side (the join screen, practice): kept for next time (saved, plain launches only). True when it
+## changed.
+static func set_hand(dev: String, side: float) -> bool:
+	if dev == "" or side == 0.0 or hand(dev) == signf(side):
+		return false
+	hands[dev] = signf(side)
+	save()
+	return true
+
+
+## The hands into the file's [hands] section (save; tools check the round trip in memory).
+static func write_hands(cf: ConfigFile) -> void:
+	for dev in hands:
+		cf.set_value(HANDS, String(dev), float(hands[dev]))
+
+
+## The hands from the file's [hands] section (begin): a bad entry is left out (that device never picked).
+static func read_hands(cf: ConfigFile) -> void:
+	if not cf.has_section(HANDS):
+		return
+	for dev in cf.get_section_keys(HANDS):
+		var h: Variant = cf.get_value(HANDS, dev)
+		if (h is float or h is int) and absf(float(h)) > 0.5:
+			hands[dev] = signf(float(h))
 
 
 # --- the window ---
