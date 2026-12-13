@@ -182,7 +182,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `230 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `239 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -236,6 +236,12 @@ The pass on A (#86; no Dash, LT only shoots), 13 Dec, 20 games on seeds 100 / 20
 above: goals a game 8.4 / 8.2 (was 7.5 / 7.2), 34% / 30% of shots scored (29% / 30%), save % 63.6 / 67.3 (66.1 /
 66.6), passes 581 / 608 with 91% / 98% received (623 / 582, 94% / 92%), steals 280 / 251 (240 / 237), knockdowns 28 /
 35 (98 / 99: most were the Bruiser's hip check, gone with the Dash). Seed 3, 6 games: 8.3 goals a game, save % 67.6.
+The goalie squares up to a shot (#99, Sean: "if you aim the puck at the space between his foot and the goal it will go
+in 100% of the time"): after its reaction time it slides to where the shot will cross its crease and faces back along
+the puck's path (`Goalie.shot_line`). 13 Dec, 20 games on seeds 100 / 200, master in brackets: save % 75.0 / 78.8
+(66.1 / 66.6), goals a game 6.3 / 5.1 (7.5 / 7.2), no goals from beyond 8 m (9 / 3). sim_tests' goal grid
+(`_goal_grid`: five shooting spots, 15 spots on the goal, 8-38 m/s; `--say` prints the map) fails on any spot that
+scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all. A hard shot from far out it sometimes reads late (Sean agreed long shots should sometimes go in: `Goalie.late_read`, up to 60% for 34 m/s from 20 m, none from inside 8 m or under 18 m/s; it then slides and reaches 0.3 s later): `_long_shots` wants some, not all, of 40 hard corner shots from the point in (12 today). With it: save % 74.2 / 79.9, goals 6.0 / 5.2 a game.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

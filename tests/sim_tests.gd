@@ -31,6 +31,9 @@ func _init() -> void:
 	_open_net()
 	_drill()
 	_goalie_covers()
+	_goalie_gap()
+	_goal_grid()
+	_long_shots()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -1148,6 +1151,115 @@ func _goalie_covers() -> void:
 	ok(not _cover_try(m4, Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 6.0), Vector3(0.0, 0.0, 0.3), 90),
 			"a slow puck out of reach isn't covered")
 	ok(m4.goalie(1).pos.z > Rink.GOAL_Z - 1.5, "the goalie doesn't leave its net for it (z %.2f)" % m4.goalie(1).pos.z)
+
+
+## Ticket 99 (Sean: "if you aim the puck at the space between his foot and the goal it will go in 100% of the time, no
+## matter how slow the puck is going or from how far away"): a team 1 goalie settled in its crease, a shot from
+## `from` (x across, metres out from the goal line) at (target x, height) on the goal line at `speed`. Returns "goal",
+## "save", "cover" or "none".
+func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 0) -> String:
+	var m := _empty_match()
+	if seed_value != 0:
+		m.rng.seed = seed_value
+	var s := m.skaters[1]
+	s.pos = Vector3(from.x, 0.0, Rink.GOAL_Z - from.y)
+	m.give_puck(s)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in 90:
+		m.step(_intents(m))
+	s.vel = Vector3.ZERO
+	m.release(s, Vector3(tx, ty, Rink.GOAL_Z), speed, true)
+	for k in 400:
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] in ["goal", "save", "cover"]:
+				return e["kind"]
+	return "none"
+
+
+func _goalie_gap() -> void:
+	var let_in := 0
+	var tried := 0
+	for dist in [6.0, 12.0, 20.0]:
+		for speed in [6.0, 10.0, 16.0]:
+			for tx in [0.85, 1.0, -1.0]:
+				tried += 1
+				if _gap_shot(Vector2(0.0, dist), tx, 0.1, speed) == "goal":
+					let_in += 1
+	ok(let_in == 0, "a shot along the ice beside the goalie's pad, 6-16 m/s from 6-20 m: %d of %d go in (18 before the fix)" % [let_in, tried])
+	ok(_gap_shot(Vector2(0.0, 6.0), 1.05, 1.4, 30.0) == "goal", "a hard shot from the slot to the top corner still beats him")
+	ok(_gap_shot(Vector2(0.0, 6.0), 1.1, 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
+
+
+## Ticket 99: the goalie sometimes reads a hard shot from far out late (Goalie.late_read; Sean agreed long shots should
+## sometimes go in). 40 hard shots (32 m/s) from the point to each top and bottom corner: some go in, most don't. A soft
+## one from there (16 m/s) never does, and the chance is none from close in.
+func _long_shots() -> void:
+	var goals := 0
+	var n := 0
+	for k in 40:
+		var tx := 1.05 if k % 2 == 0 else -1.05
+		var ty := 1.35 if (k / 2) % 2 == 0 else 0.1
+		n += 1
+		if _gap_shot(Vector2(0.0, 16.0), tx, ty, 32.0, 1000 + k) == "goal":
+			goals += 1
+	var share := float(goals) / float(n)
+	print("long shots: %d of %d hard corner shots from the point went in (%.0f%%)" % [goals, n, share * 100.0])
+	ok(share > 0.05 and share < 0.6, "a hard corner shot from the point goes in sometimes, not always (%d of %d)" % [goals, n])
+	var soft := 0
+	for k in 20:
+		if _gap_shot(Vector2(0.0, 16.0), 1.05 if k % 2 == 0 else -1.05, 0.1, 16.0, 2000 + k) == "goal":
+			soft += 1
+	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
+	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
+			"the late read: never from close in or for a soft shot, often for a hard one from far out")
+
+
+## Ticket 99, Sean: "shoot the puck at different areas of the goal at different speeds so we can catch other 100% scoring
+## bugs". From five places (close in, the slot, both angles, the point) at 15 spots across the goal mouth (just inside
+## each post, between post and middle, the middle; along the ice, waist high, under the bar), at 8 to 38 m/s (the
+## hardest class shot). No spot may score at every speed (a hole: the bug of this ticket was the spots by the posts),
+## no 8 m/s shot may score, and something hard from close in must still score (a goalie nobody can beat is a bug too).
+## Prints the map with --say or when a check fails: one cell per spot, one letter per speed, G a goal.
+const GRID_FROM := {"close": Vector2(0.0, 5.0), "slot": Vector2(0.0, 8.0), "left": Vector2(-6.0, 7.0),
+		"right": Vector2(6.0, 7.0), "point": Vector2(0.0, 16.0)}
+const GRID_X := [-1.05, -0.85, 0.0, 0.85, 1.05]
+const GRID_Y := [1.35, 0.7, 0.1]
+const GRID_SPEED := [8.0, 16.0, 24.0, 32.0, 38.0]
+
+
+func _goal_grid() -> void:
+	var holes: Array = []
+	var slow_goals: Array = []
+	var hard_close := 0
+	var map: Array = ["goal grid (G a goal; each cell the speeds %s):" % [GRID_SPEED]]
+	for f in GRID_FROM:
+		var from: Vector2 = GRID_FROM[f]
+		map.append(" from %s %s" % [f, from])
+		for y in GRID_Y:
+			var row := "  under %.2f m " % y
+			for x in GRID_X:
+				var cell := ""
+				for sp in GRID_SPEED:
+					cell += "G" if _gap_shot(from, x, y, sp) == "goal" else "."
+				row += " " + cell
+				var spot := "%s at x %.2f, %.2f m up" % [f, x, y]
+				if not "." in cell:
+					holes.append(spot)
+				if cell[0] == "G":
+					slow_goals.append(spot)
+				if f in ["close", "slot"]:
+					hard_close += cell.substr(3).count("G")
+			map.append(row)
+	var said := "--say" in OS.get_cmdline_user_args()
+	if said or not holes.is_empty() or not slow_goals.is_empty() or hard_close == 0:
+		print("\n".join(map))
+	ok(holes.is_empty(), "no spot on the goal scores at every speed (%d of %d do: %s)" % [
+			holes.size(), GRID_FROM.size() * GRID_X.size() * GRID_Y.size(), ", ".join(holes.slice(0, 6))])
+	ok(slow_goals.is_empty(), "an 8 m/s shot never scores (%d spots do: %s)" % [slow_goals.size(), ", ".join(slow_goals.slice(0, 6))])
+	ok(hard_close > 0, "a hard shot (32-38 m/s) from close in or the slot still scores somewhere (%d goals)" % hard_close)
 
 
 ## Runs a match until it reaches phase `ph` (at most `ticks` steps); returns the events seen on the way.
