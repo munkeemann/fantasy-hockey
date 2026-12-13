@@ -18,6 +18,21 @@ extends RefCounted
 ## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
 ## catches or covers the puck the whistle goes (WHISTLE, WHISTLE_TIME s, play stopped), then at the end-zone dot in that
 ## goalie's zone on the side of the net the puck was frozen.
+##
+## Icing and offside (#107, the owner: "add icing and offsides as toggles in developer settings"): off by default (the
+## arcade game: "No offside, no icing"); Game turns them on from Settings' Developer page (`icing`, `offside`; online
+## the host's), never in practice. The real rules, simplified for 3v3 (Claude's version, _rules()):
+## - Icing: a skater releases the puck (a shot or a pass) from its own side of the centre red line and it crosses the
+##   opponents' goal line untouched (not into the net: that's a goal). Any touch on the way waves it off (a skater of
+##   either team, a goalie). Whistle, then a faceoff at the end-zone dot in the offending team's zone on the side the
+##   puck was released from. No hybrid icing race, no "could have played it" waiver.
+## - Offside: the puck crosses the attackers' blue line into their zone, brought by them (carried, passed or shot by
+##   their team), while a teammate is already over the line (its middle OFFSIDE_IN past the line's far edge: both
+##   skates). Carried in: the whistle at once. Passed or shot in: a delayed offside (an "offside_delayed" event): the
+##   whistle goes when an attacker touches the puck in the zone (or it goes into the net), and it is waved off when every
+##   attacker has tagged up (back to the line: "onside" event) or the puck leaves the zone. Faceoff at the neutral-zone
+##   dot outside that blue line, on the puck's side.
+## A call is a "whistle" event with `why` "icing" / "offside" and the offending `team` (stats icings, offsides).
 
 enum Phase { FACEOFF, PLAY, GOAL, OVER, WHISTLE }   # (new ones go at the end: online snapshots send the number)
 
@@ -26,6 +41,8 @@ const LENGTH := 180.0          # seconds of play
 const FACEOFF_TIME := 2.0      # the countdown before the puck drops
 const GOAL_TIME := 3.5         # the celebration before the next faceoff
 const WHISTLE_TIME := 1.0      # a goalie froze the puck: play stops this long before the line-up (#28)
+const BLUE_HALF := 0.15 * Rink.SCALE   # half the blue line's width (#107): the zone starts past its far edge
+const OFFSIDE_IN := 0.25       # m a skater's middle is past that edge when both skates are over: offside (#107)
 const DROP_H := 1.1            # the puck drops from this high at a faceoff
 
 const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
@@ -161,6 +178,12 @@ var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an 
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
+var icing := false             # #107: the icing rule on (Settings' Developer page; online the host's; never practice)
+var offside := false           # #107: the offside rule on (the same)
+var delayed := [false, false]  # #107: a delayed offside against team t (VIEW: the HUD and bots read it)
+var _ice := {}                 # #107: a release from behind the red line that may ice: {team, who, x}
+var _in_zone := [false, false] # #107: the puck was in team t's attacking zone last tick
+var _delay_touch := [-1, -1]   # #107: puck.last_touch when team t's delayed offside began (a new touch by t: whistle)
 var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: Game's goal replay; 0 in tools, less
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
@@ -207,7 +230,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		skaters.append(g)
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
-			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch"]:
+			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
+			"offsides_delayed", "tag_ups"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -267,6 +291,7 @@ func step(intents: Array, dt := DT) -> void:
 	_sticks()
 	_contacts()
 	_puck(dt)
+	_rules()
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------
@@ -749,6 +774,9 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	puck.last_team = s.team
 	_last_by_team[s.team] = s.id
 	s.no_pick = 0.3
+	_ice = {}
+	if icing and not practice and not s.is_goalie() and puck.pos.z * Rink.attack_sign(s.team) < 0.0:
+		_ice = {"team": s.team, "who": s.id, "x": puck.pos.x}   # from behind the red line: may ice (#107)
 	if not s.is_goalie():
 		s.set_state(Skater.State.SHOOT)
 	_end_shot("other")
@@ -1255,6 +1283,9 @@ func _goal(team_net: int) -> void:
 	if phase != Phase.PLAY:
 		return
 	var scoring := 1 - team_net
+	if offside and not practice and delayed[scoring]:
+		_call("offside", scoring, offside_dot(scoring, puck.pos.x))   # in under a delayed offside: no goal (#107)
+		return
 	_end_shot("goal" if not _shot.is_empty() and int(_shot["team"]) == scoring else "other")
 	score[scoring] += 1
 	stats["goals"][scoring] += 1
@@ -1291,6 +1322,117 @@ static func end_dot(team: int, x: float) -> Vector3:
 	return Vector3(side * Rink.END_DOT.x, 0.0, signf(Rink.own_goal(team).z) * Rink.END_DOT.y)
 
 
+# --- Icing and offside (#107) ---------------------------------------------------------------------------------------
+
+## After each tick's puck: the pending icing and the offside lines, while play is on and a rule is.
+func _rules() -> void:
+	if practice or phase != Phase.PLAY or not (icing or offside):
+		return
+	if icing:
+		_icing()
+	if offside and phase == Phase.PLAY:
+		_offside()
+
+
+## Forgets what was pending (a faceoff's drop): the zones as the puck stands now, no icing, no delayed offside.
+func _rules_reset() -> void:
+	_ice = {}
+	for t in 2:
+		_in_zone[t] = puck_in_zone(t)
+		delayed[t] = false
+		_delay_touch[t] = -1
+
+
+func _icing() -> void:
+	if _ice.is_empty():
+		return
+	var t := int(_ice["team"])
+	if puck.holder >= 0 or puck.last_touch != int(_ice["who"]) or puck.in_goal >= 0:
+		_ice = {}   # touched on the way (or in the net): no icing
+		return
+	if puck.pos.z * Rink.attack_sign(t) > Rink.GOAL_Z + Rink.PUCK_R:
+		var x := float(_ice["x"])
+		_call("icing", t, end_dot(t, x))
+
+
+func _offside() -> void:
+	for t in 2:
+		var inside := puck_in_zone(t)
+		var was: bool = _in_zone[t]
+		_in_zone[t] = inside
+		if inside and not was:
+			var by: int = skaters[puck.holder].team if puck.holder >= 0 else puck.last_team
+			if by == t and not offside_skaters(t).is_empty():
+				if puck.holder >= 0:
+					_call("offside", t, offside_dot(t, puck.pos.x))   # carried in: at once
+					return
+				delayed[t] = true
+				_delay_touch[t] = puck.last_touch
+				stats["offsides_delayed"][t] += 1
+				events.append({"kind": "offside_delayed", "team": t, "pos": puck.pos})
+		elif was and not inside and delayed[t]:
+			delayed[t] = false   # out of the zone: waved off
+		if not delayed[t]:
+			continue
+		var touched: bool = (puck.holder >= 0 and skaters[puck.holder].team == t) \
+				or (puck.last_touch != _delay_touch[t] and puck.last_team == t)
+		if touched:
+			_call("offside", t, offside_dot(t, puck.pos.x))
+			return
+		_delay_touch[t] = puck.last_touch   # (a defender's touch keeps it delayed)
+		if offside_skaters(t).is_empty():
+			delayed[t] = false   # everyone tagged up
+			stats["tag_ups"][t] += 1
+			events.append({"kind": "onside", "team": t})
+
+
+## Is the puck in team t's attacking zone (past the far edge of the blue line it attacks)?
+func puck_in_zone(t: int) -> bool:
+	return puck.pos.z * Rink.attack_sign(t) > Rink.BLUE_Z + BLUE_HALF
+
+
+## Is skater s over the blue line it attacks (both skates: its middle OFFSIDE_IN past the line's far edge)?
+static func over_line(s: Skater) -> bool:
+	return s.pos.z * Rink.attack_sign(s.team) > Rink.BLUE_Z + BLUE_HALF + OFFSIDE_IN
+
+
+## Team t's skaters over its attacking blue line, the puck's carrier left out (and anyone out of play).
+func offside_skaters(t: int) -> Array[Skater]:
+	var out: Array[Skater] = []
+	for s in team_skaters(t):
+		if s.id != puck.holder and not s.out_of_play() and over_line(s):
+			out.append(s)
+	return out
+
+
+## The faceoff after team t's offside: the neutral-zone dot outside the blue line it attacks, on the side x is on.
+static func offside_dot(t: int, x: float) -> Vector3:
+	var side := -1.0 if x < 0.0 else 1.0
+	return Vector3(side * Rink.NEUTRAL_DOT.x, 0.0, Rink.attack_sign(t) * Rink.NEUTRAL_DOT.y)
+
+
+## A rule's whistle (#107): play stops (WHISTLE, then the line-up at `dot`), a "whistle" event naming why and the
+## offending team. A carrier drops the puck.
+func _call(why: String, team: int, dot: Vector3) -> void:
+	if phase != Phase.PLAY:
+		return
+	_end_shot("other")
+	if puck.holder >= 0:
+		var h := skaters[puck.holder]
+		h.has_puck = false
+		puck.holder = -1
+		puck.vel = Vector3(h.vel.x, 0.0, h.vel.z) * 0.5
+	phase = Phase.WHISTLE
+	phase_t = 0.0
+	faceoff_pos = dot
+	stats["icings" if why == "icing" else "offsides"][team] += 1
+	events.append({"kind": "whistle", "who": -1, "why": why, "team": team, "pos": puck.pos, "dot": dot})
+	for s in skaters:
+		s.charge_t = -1.0
+	_ice = {}
+	delayed = [false, false]
+
+
 func _end() -> void:
 	_end_shot("other")
 	phase = Phase.OVER
@@ -1304,6 +1446,7 @@ func _drop() -> void:
 	phase_t = 0.0
 	puck = Puck.new()
 	puck.pos = Vector3(faceoff_pos.x, DROP_H, faceoff_pos.z)
+	_rules_reset()
 	puck.vel = Vector3(0.0, -1.0, 0.0)
 	events.append({"kind": "faceoff", "pos": faceoff_pos})
 

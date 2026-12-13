@@ -892,5 +892,39 @@
    "seconds": 0.5,
    "text": "A crisp confirm sound: a light wooden knock and one short bright ring of a small brass bell. Clean fantasy video game menu sound, crisp, completely dry, no reverb, no music, no voices."
   }
+ },
+ "whistle": {
+  "1": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.62,
+   "text": "synthesised by tools/synth_whistle.py: 2850 Hz, warble 28 Hz, one blast"
+  },
+  "2": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.5,
+   "text": "synthesised by tools/synth_whistle.py: 3050 Hz, warble 33 Hz, one blast"
+  },
+  "3": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.72,
+   "text": "synthesised by tools/synth_whistle.py: 2650 Hz, warble 22 Hz, one blast"
+  },
+  "4": {
+   "cost": "0",
+   "format": "synth",
+   "inf": 0.7,
+   "rate": 44100,
+   "seconds": 0.58,
+   "text": "synthesised by tools/synth_whistle.py: 2950 Hz, warble 30 Hz, two blast"
+  }
  }
 }

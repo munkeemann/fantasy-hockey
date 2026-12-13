@@ -9,7 +9,8 @@ extends SceneTree
 ## mid-session (a "set" line); the screens (pause, the menu); the
 ## Shooting drill's shots, results and resets; practice's puck back (#85); snapshots and states. Then a 60 s bot match
 ## with skater 1 marked as a person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does), and
-## last practice's Checking drill (#87: a hit on a dummy, the dummies on the end line). Prints a line a step,
+## practice's Checking drill (#87: a hit on a dummy, the dummies on the end line), and last a match with icing and
+## offside on (#107: the rules on the start line, an icing call logged). Prints a line a step,
 ## "log_check: N steps, M failed" and the log's path (python tools/session_report.py <that folder>).
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/log_check.gd -- --check
@@ -306,6 +307,32 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
+	# Match 5 (#107): icing and offside on, stepped by hand (as match 3): after the drop, a puck from behind team 0's red
+	# line down past team 1's goal line, untouched: the icing call, logged as a whistle with why "icing".
+	var m5 := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {1: 0}, 7)
+	m5.icing = true
+	m5.offside = true
+	var log5 := PlayLog.open(m5, {1: "fake0"})
+	var none: Array = []
+	for i in m5.skaters.size():
+		none.append(Intent.new())
+	while m5.phase != Match.Phase.PLAY:
+		m5.step(none)
+		log5.tick(m5, none)
+	for o in m5.team_skaters(0) + m5.team_skaters(1):
+		o.pos = Vector3(-3.0 + o.id * 1.2, 0.0, 0.0)
+		o.has_puck = false
+	var a5 := m5.team_skaters(0)[0]
+	a5.pos = Vector3(9.0, 0.0, -10.0)
+	m5.puck.holder = -1
+	m5.give_puck(a5)
+	m5.release(a5, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	for k in 240:
+		m5.step(none)
+		log5.tick(m5, none)
+		if m5.phase != Match.Phase.PLAY:
+			break
+	log5.close(m5)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -316,9 +343,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("four matches in one session: starts 1-4 and their ends (left, left, over, left)", starts.size() == 4
-			and ends.size() == 4 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left"],
+	_ok("five matches in one session: starts 1-5 and their ends (left, left, over, left, left)", starts.size() == 5
+			and ends.size() == 5 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -456,6 +483,15 @@ func _main() -> void:
 			and e4.has("dummies") and int(e4.dummies.knockdowns) + int(e4.dummies.pins) == 1
 			and (e4.dummies.ids as Array).has(float(bo.id)),
 			"%s; %d hits; %s" % [st4.get("drill"), hits4.size(), str(e4.get("dummies"))])
+	# #107: the rules on the start line, the call as a whistle line, the counts in the end line's stats.
+	var st5: Dictionary = starts[4] if starts.size() > 4 else {}
+	var end5: Dictionary = ends[4] if ends.size() > 4 else {}
+	var calls5 := _match_lines(lines, 5).filter(func(d): return d.kind == "whistle" and d.get("why") == "icing")
+	_ok("icing and offside (#107): the start line has the rules, the icing call is logged (team, the dot), the end line counts it",
+			st5.get("rules", {}).get("icing") == true and st5.get("rules", {}).get("offside") == true and calls5.size() == 1
+			and int(calls5[0].get("team", -1)) == 0 and calls5[0].has("dot") and calls5[0].has("@p")
+			and int(end5.get("stats", {}).get("icings", [0, 0])[0]) == 1,
+			"%s; %s; %s" % [st5.get("rules"), str(calls5), str(end5.get("stats", {}).get("icings"))])
 	var size := FileAccess.get_file_as_bytes(path).size()
 	var secs := 0.0
 	for d in ends:

@@ -120,6 +120,11 @@ SOUNDS = {
                 "hits": 3, "ring": 0.4, "br": (500, 6500),
                 "text": "A rubber hockey puck dropped onto ice: one hard flat clack on the ice, then two wooden hockey "
                         "sticks clacking together once." + FX},
+    # #107: icing and offside (and a goalie freezing the puck). Free: tools/synth_whistle.py writes its takes (a paid
+    # take from this prompt can replace one: --retake=whistle:N).
+    "whistle": {"when": "the referee's whistle: icing, offside, a goalie freezing the puck", "s": 0.8, "max": 0.75,
+                "lk": -17, "inf": 0.7, "kind": "long", "atk": 30, "br": (2000, 6000),
+                "text": "A referee's pea whistle blown once in an ice rink: one short shrill trilling blast." + FX},
     # ------------------------------------------------------------ bodies
     "check": {"when": "a body check landing (louder the harder)", "s": 0.7, "max": 0.6, "lk": -11, "inf": 0.65, "kind": "boom",
               "br": (200, 4000), "low": (0.05, 1.0), "core": True,
