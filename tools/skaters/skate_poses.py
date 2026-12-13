@@ -597,7 +597,7 @@ def goalie_body(P, hz):
 
 def goalie_hands(P, hz, glove=(0.0, 0.0, 0.0), stick_x=0.0):
     """Glove (left) up and open at the side, blocker (right) holding the stick with its paddle on the ice in front."""
-    g = add((0.52 * P.s, 0.36 * P.s, P.hip_z + hz + 0.22 * P.s), scale(glove, P.s))
+    g = add((0.72 * P.s, 0.36 * P.s, P.hip_z + hz + 0.22 * P.s), scale(glove, P.s))   # 0.52 out before #102
     return {"hand_l": {"pos": g, "f": (0.25, 0.4, 0.9), "p": (0.1, 1, -0.1), "pole": (0.8, -0.3, -0.6)},
             "stick": {"T": (-0.40 * P.s + stick_x * P.s, 0.40 * P.s, P.hip_z + hz + 0.02 * P.s),
                       "B": (-0.05 * P.s + stick_x * P.s, 0.78 * P.s, 0.0), "anchor": "blade"},
@@ -608,7 +608,7 @@ def goalie_stance(t, P):
     br = math.sin(t / 2.0 * 2 * math.pi)
     hz = -0.26 * P.L + 0.008 * P.L * br
     return merge(goalie_body(P, hz),
-                 feet(P, P.W + 0.34 * P.L, -P.W - 0.34 * P.L, rl=(0, -12, 18), rr=(0, 12, -18),
+                 feet(P, P.W + 0.56 * P.L, -P.W - 0.56 * P.L, rl=(0, -12, 18), rr=(0, 12, -18),   # 0.34 before #102
                       pl=(-0.35, 1, 0), pr=(0.35, 1, 0)),
                  goalie_hands(P, hz, glove=(0, 0, 0.02 * br)))
 
@@ -616,8 +616,8 @@ def goalie_stance(t, P):
 def butterfly_pose(P):
     hz = -(P.hip_z - 0.50 * P.L)
     return merge({"hips": (0, 0.0, hz), "hips_rot": (12, 0, 0), "spine": (4, 0, 0), "chest": (0, 0, 0), "head": (-22, 0, 0)},
-                 {"foot_l": {"pos": (P.W + 0.62 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 30), "pole": (-0.5, 0.6, -0.9)},
-                  "foot_r": {"pos": (-P.W - 0.62 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -30), "pole": (0.5, 0.6, -0.9)}},
+                 {"foot_l": {"pos": (P.W + 1.10 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 30), "pole": (-0.5, 0.6, -0.9)},
+                  "foot_r": {"pos": (-P.W - 1.10 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -30), "pole": (0.5, 0.6, -0.9)}},
                  goalie_hands(P, hz, glove=(0.08, 0.05, 0.05)))
 
 

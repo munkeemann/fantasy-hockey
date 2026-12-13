@@ -40,19 +40,30 @@ extends RefCounted
 ## leaves it dead for a teammate close by, else passes it to an open one, else covers it. Then it skates straight back
 ## (Match.goalie_roam 2). If an opponent closes in on the way out it turns back. A shot on its way ends all that.
 
-const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
+# #102 (Sean: "the size of the goal and the size of the goalie are not right"): the net is 3.0 m wide (2.35 before) and
+# both goalies are built one height (2.05 m: the head 1.2 times the crossbar, as in his photo) with wider pads and
+# stance. Measured straight on with tools/skaters/goalie_cover.py (knight / troll): standing 0.70 / 0.73 m either side
+# up to 1.86 m, butterfly 0.66 / 0.73 up to 1.45 m, the pads reaching 1.0-1.1 m either side along the ice. A wider net
+# is, to the goalie, every shooter standing closer: the bots' hard shots just inside the posts went in nearly every
+# time (save % 10). So it slides and reaches NET_GREW times faster and further, and plays OUT_MORE times further out
+# from its goal line (the top of its crease, cutting the angle as an NHL goalie does): save % 78 (docs/DESIGN.md,
+# "The net").
+const NET_GREW := 3.0 / 2.35   # the net's width against #11's
+const OUT_MORE := 1.45         # how much further out than before it plays in front of its net (Claude's tuning, #102)
+const SPEED := 5.55 * NET_GREW # m/s across the crease (5.2 before #11's net; x1.07 with its width, then x NET_GREW)
 const ACCEL := 32.0
 const REACT := 0.17            # s before it moves for a shot (#104: its save move; #99: it slides to the shot)
 # The goalie's parts (#104), seen straight on: {name: [x from, x to, y from, y to]}, x to its right, y up, metres from
 # the middle of its skates. Standing they leave about the NHL's share of the net open, as the one box did before
 # (issue #11; docs/DESIGN.md, "The net"); the glove is on its left (both goalies catch left: the clips hold it there).
+# Sized for #102's wider net and wider goalies: x is 1.3 times the first sizes (the box went 0.54 to 0.72 m).
 const STAND := {
-	"glove": [-0.64, -0.34, 0.70, 1.15], "blocker": [0.34, 0.58, 0.55, 1.00], "torso": [-0.34, 0.34, 0.55, 1.70],
-	"pad_l": [-0.55, -0.07, 0.0, 0.62], "pad_r": [0.07, 0.55, 0.0, 0.62], "stick": [-0.15, 0.30, 0.0, 0.10],
+	"glove": [-0.83, -0.44, 0.70, 1.15], "blocker": [0.44, 0.75, 0.55, 1.00], "torso": [-0.44, 0.44, 0.55, 1.86],
+	"pad_l": [-0.72, -0.09, 0.00, 0.62], "pad_r": [0.09, 0.72, 0.00, 0.62], "stick": [-0.20, 0.39, 0.00, 0.10],
 }
 const FLY := {                 # dropped in the butterfly (behind its net, covering): wide pads on the ice, lower
-	"glove": [-0.75, -0.38, 0.50, 1.00], "blocker": [0.38, 0.68, 0.38, 0.82], "torso": [-0.38, 0.38, 0.38, 1.25],
-	"pad_l": [-0.90, 0.0, 0.0, 0.38], "pad_r": [0.0, 0.90, 0.0, 0.38], "stick": [-0.15, 0.30, 0.0, 0.10],
+	"glove": [-0.98, -0.49, 0.50, 1.00], "blocker": [0.49, 0.88, 0.38, 0.82], "torso": [-0.49, 0.49, 0.38, 1.25],
+	"pad_l": [-1.17, 0.00, 0.00, 0.38], "pad_r": [0.00, 1.17, 0.00, 0.38], "stick": [-0.20, 0.39, 0.00, 0.10],
 }
 enum Move { NONE, GLOVE, BLOCKER, PAD_L, PAD_R, FIVE }
 const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (play logs, events)
@@ -60,14 +71,14 @@ const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (
 # the top corners; a pad kicks out flat along the ice to the post, the body dropping that way; the five-hole drop
 # closes the pads in the middle and brings the shoulders down.
 const OUT := {
-	Move.GLOVE: {"glove": [-0.98, -0.42, 0.70, 1.55], "torso": [-0.44, 0.30, 0.55, 1.70]},
-	Move.BLOCKER: {"blocker": [0.42, 0.95, 0.62, 1.50], "torso": [-0.30, 0.44, 0.55, 1.70]},
-	Move.PAD_L: {"pad_l": [-1.02, -0.05, 0.0, 0.45], "pad_r": [0.05, 0.50, 0.0, 0.50], "torso": [-0.44, 0.30, 0.45, 1.50],
-		"glove": [-0.80, -0.40, 0.55, 1.00]},
-	Move.PAD_R: {"pad_r": [0.05, 1.02, 0.0, 0.45], "pad_l": [-0.50, -0.05, 0.0, 0.50], "torso": [-0.30, 0.44, 0.45, 1.50],
-		"blocker": [0.40, 0.72, 0.45, 0.88]},
-	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.0, 0.42], "pad_r": [-0.02, 0.85, 0.0, 0.42], "torso": [-0.38, 0.38, 0.35, 1.30],
-		"glove": [-0.72, -0.38, 0.52, 1.00], "blocker": [0.38, 0.66, 0.40, 0.84], "stick": [-0.20, 0.20, 0.0, 0.10]},
+	Move.GLOVE: {"glove": [-1.27, -0.55, 0.70, 1.55], "torso": [-0.57, 0.39, 0.55, 1.86]},
+	Move.BLOCKER: {"blocker": [0.55, 1.23, 0.62, 1.50], "torso": [-0.39, 0.57, 0.55, 1.86]},
+	Move.PAD_L: {"pad_l": [-1.33, -0.07, 0.00, 0.45], "pad_r": [0.07, 0.65, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
+		"glove": [-1.04, -0.52, 0.55, 1.00]},
+	Move.PAD_R: {"pad_r": [0.07, 1.33, 0.00, 0.45], "pad_l": [-0.65, -0.07, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
+		"blocker": [0.52, 0.94, 0.45, 0.88]},
+	Move.FIVE: {"pad_l": [-1.10, 0.03, 0.00, 0.42], "pad_r": [-0.03, 1.10, 0.00, 0.42], "torso": [-0.49, 0.49, 0.35, 1.30],
+		"glove": [-0.94, -0.49, 0.52, 1.00], "blocker": [0.49, 0.86, 0.40, 0.84], "stick": [-0.26, 0.26, 0.00, 0.10]},
 }
 const MOVE_OUT := 0.1         # s from the start of a move to the limb all the way out ...
 const MOVE_HOLD := 0.45        # ... held out until this long after the start ...
@@ -77,8 +88,8 @@ const MOVE_REACT := 0.15        # s after a shot before the AI starts its save m
 const READ_JITTER := 0.04      # ... give or take this, a fresh roll each shot
 const READ_ERR := 0.12         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll)
 const HIGH_Y := 0.55           # m: the AI goes with a hand for a shot crossing it higher than this ...
-const MIDDLE_X := 0.3          # ... unless it's this close to its middle (the chest takes it) ...
-const FIVE_X := 0.18           # ... and with the pads closed for a low one this close to its middle
+const MIDDLE_X := 0.4          # ... unless it's this close to its middle (the chest takes it) ...
+const FIVE_X := 0.23           # ... and with the pads closed for a low one this close to its middle
 const CATCH_MAX := 33.0        # m/s: the glove catches a shot slower than this (any part a puck slower than 7) ...
 const CHEST_MAX := 33.0        # ... and one into its chest (higher than CHEST_Y) slower than this is smothered there
 const CHEST_Y := 0.85
@@ -429,7 +440,7 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 	var dist := Vector3(pk.pos.x - goal.x, 0.0, ahead).length()
 	var depth := minf(home_depth(dist), ahead)
 	var now := (g.pos.z - goal.z) * out
-	if now > 1.4:
+	if now > maxf(1.4, home_depth(dist) + 0.1):   # (#102: home is deeper now; past it, not at it)
 		depth = minf(now, ahead)              # out cutting the angle (#105): it squares up where it is
 	var t := (ahead - depth) / come         # s until the puck is that far out
 	var at := Vector3(pk.pos.x + v.x * t, 0.0, goal.z + out * depth)
@@ -438,7 +449,7 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 
 ## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.
 static func home_depth(dist: float) -> float:
-	return clampf(0.45 + 0.05 * dist, 0.5, 1.3)
+	return clampf(0.45 + 0.05 * dist, 0.5, 1.3) * OUT_MORE   # #102: further out in front of the wider net
 
 
 ## Cutting the angle (#105): where team g.team's goalie should stand against the opponent carrying the puck, or {} when
