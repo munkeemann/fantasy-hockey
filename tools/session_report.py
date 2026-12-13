@@ -247,6 +247,7 @@ class Match:
         self.acts = [d for d in lines if d.get("kind") == "act"]
         self.samples = [d for d in lines if d.get("kind") == "p"]
         self.sets = [d for d in lines if d.get("kind") == "set"]
+        self.outs = [d for d in lines if d.get("kind") in ("head_off", "burst", "arrow_hit", "respawn")]
         ended = False
         for d in lines:
             ended = ended or d.get("kind") == "end"
@@ -629,6 +630,7 @@ class Match:
         if not self.practice:
             self.class_table()
             self.goalies()
+            self.taken_out()
         self.releases(show_all)
         self.inputs()
         if not self.practice:
@@ -796,6 +798,26 @@ class Match:
         print()
         print("  Classes (everyone playing each, people and bots)")
         self.table(cols, lambda ps: [r for r in self.stat_rows(ps) if r[0] in keep])
+
+    def taken_out(self):
+        """Skaters taken out of play (#63 heads off, #75 bursts, #115 arrows that burst) and where they came back: on
+        an end-zone dot in their own zone since #131 (centre ice before)."""
+        how = {"head_off": 0, "burst": 0, "arrow_hit": 0}
+        for e in self.outs:
+            if e["kind"] == "head_off" or e["kind"] == "burst" or (e["kind"] == "arrow_hit" and e.get("tier") == "explode"):
+                how[e["kind"]] += 1
+        backs = [e for e in self.outs if e["kind"] == "respawn"]
+        if not backs and not sum(how.values()):
+            return
+        own = 0
+        for e in backs:
+            p = self.players.get(e.get("who"))
+            pos = e.get("pos") or [0, 0, 0]
+            z = float(pos[2]) if isinstance(pos, (list, tuple)) and len(pos) > 2 else 0.0
+            if p is not None and z * (1 if p.team == 0 else -1) < -self.blue:   # team 0 defends -z
+                own += 1
+        print("  taken out: %d heads off, %d burst by a check, %d burst by an arrow; %d back on the ice, %d of them on an own "
+              "end-zone dot" % (how["head_off"], how["burst"], how["arrow_hit"], len(backs), own))
 
     def goalies(self):
         gs = [p for p in self.players.values() if p.role == "goalie"]

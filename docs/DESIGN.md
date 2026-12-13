@@ -70,8 +70,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - The explode: a cartoon burst, no gore. The target is gone (`Skater.State.EXPLODED`, out of play like a headless
     skater: no pickups, nothing bumps it, bots count it out), a puff of snow balloons where it stood and bits of its
     kit (the stick in two, the blade, gloves, skates, a scrap of uniform in its team colour) fly off along the hit,
-    bounce and lie on the ice, all shrinking away before it respawns at centre ice 1 s later (`BURST_TIME`,
-    `_respawn`, shared with the head-off). The puck squirts on along the hit. The HUD says BOOM! in the checker's team
+    bounce and lie on the ice, all shrinking away before it respawns on an end-zone dot in its own zone 1 s later
+    (`BURST_TIME`, `_respawn`, shared with the head-off; see "Where they come back", #131). The puck squirts on along the hit. The HUD says BOOM! in the checker's team
     colour with a camera kick; the sounds are the game's own (the check's crack and thud, a second deeper thud, the
     crowd's gasp and a cheer). A knockdown still says BIG HIT!; a stumble or a knock-back rocks the body
     (`Skater.wobble`, the view tilts it back and forth).
@@ -515,11 +515,10 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   pick it up mid-swing (Claude's choice). A victim with the puck drops it where it was on his stick, still and loose.
 - The victim: lies headless on the ice for 1 s (`HEAD_TIME`, `Skater.State.HEADLESS`), sliding as a knocked-down
   skater does, out of play (no pickups, nothing bumps into him, bots count him out), then respawns with his head back,
-  standing still on the centre dot facing the net he attacks, or beside it on the red line (1.3 m apart,
-  `RESPAWN_GAP`) when someone stands there, so two respawns never stack. Faceoffs, goals and the whistle reset him
-  like anyone else.
+  standing still on an end-zone faceoff dot in his own zone facing the net he attacks (#131; it was the centre dot):
+  see "Where they come back" below. Faceoffs, goals and the whistle reset him like anyone else.
 - What you see and hear: his head flies up and away along the swing, tumbling, bounces once on the ice and shrinks
-  away just before he's back, in a puff of snow at centre ice (cartoon: the neck is left bare, no blood;
+  away just before he's back, in a puff of snow on his dot (cartoon: the neck is left bare, no blood;
   `skater_view.gd` `_head`). The HUD says HEAD OFF! in the swinger's team colour with a camera kick. Sounds are the
   game's own: the hockey stop's scrape low as he digs in, a big low whoosh as the stick comes round, the big check's
   crack and thud with the crowd's gasp and a cheer on a hit, a soft menu ping at the respawn.
@@ -531,6 +530,20 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
 - Online: Y travels in INTENT as a third press counter (online version 4); the new states and `ability_cd` /
   `head_dir` go out in the snapshots like every other skater field, and the swing, head_off and respawn events like
   every other event.
+- Where they come back (#131, the owner: "exploded/decapitated players now respawn on their defensive dots rather
+  than center ice"): every way out of play (the head-off, the body check's burst, the Ranger's arrow on a light
+  skater) ends in `Match._respawn`, and `respawn_spot` picks one of the two end-zone faceoff dots (`Rink.END_DOT`,
+  +-7.9 m across, 22.5 m from centre) in the zone the skater's team defends: the one on the side of the ice where it
+  fell (x >= 0 the +x dot). Claude's pick over "the dot away from the puck": it is easy to predict and puts the
+  defender back on the side of the play he left. Never inside another skater: if a skater on his feet stands within
+  `RESPAWN_GAP` (1.3 m) of that dot, the other dot; both taken, the first clear spot 1.3 m at a time along the dots'
+  line toward the middle (near side first). Goalies and skaters still out of play don't block. The views: the drawn
+  skater jumps to the dot at once (Game's and the replay's interpolation never slide across a respawn, even when the
+  dot is under `TELEPORT` away), the puff of snow is at the dot, and a person's camera goes behind them there facing
+  up the ice (`Game._on_event` "respawn": `PlayerCam.reset_behind`). The play log's `respawn` line has the dot
+  (`pos`); `session_report.py` prints a `taken out` line (heads off, bursts, how many came back on an own dot).
+  Checks: sim_tests' `_respawn_dots` (both teams, each cause, both sides, a dot taken, both taken), flow_check's
+  "a burst (#131)" step (the person and the camera), log_check's "a respawn (#131)".
 
 **The Ranger's arrow** (#115, the owner: "Let's also start the next class. I want the Ranger to be an elf with a cloak.
 Their passive is faster speed on max-strength shots. Their active is drawing an arrow from their quiver and shooting an
@@ -553,8 +566,8 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
 - The flight (`Match._arrows`, after the bodies move): each tick's stretch against every opponent skater's body, an
   upright cylinder `Rink.SKATER_R` wide and `Match.body_h` tall (1.4 m for a light skater, 1.95 a medium, 2.15 a
   heavy); teammates, anyone down and anyone out of play it passes. The first body it meets is hit, in play only.
-- A hit, by the target's size class: a light skater explodes (the body check's burst, #75: out of play, back on the
-  centre dot after `BURST_TIME` 1 s, the same respawn as a head-off); a medium one is knocked down (1.2 s,
+- A hit, by the target's size class: a light skater explodes (the body check's burst, #75: out of play, back on an
+  end-zone dot in its own zone after `BURST_TIME` 1 s, the same respawn as a head-off, #131); a medium one is knocked down (1.2 s,
   `ARROW_DOWN`, pushed 3 m/s along the arrow); a heavy one staggers (slowed and wobbling `STUMBLE_TIME`, the body
   check's stumble; it keeps the puck). A light or medium carrier loses the puck. The arrow stays in a skater it floored
   or staggered for `ARROW_STUCK` 1 s, riding along (`Skater.arrow_in`, `arrow_off`).
@@ -603,7 +616,7 @@ The choice is saved:
   with the puck. Dummies get only a skating intent (to their place, or along the lap) and `no_pick` every tick: no
   checks, pokes, dashes or pickups. To the sim they are ordinary skaters, so any check lands on them (the body check, #75; the stick
   check, #77); a shove moves a standing dummy and it skates back, a body check into the boards pins the boards dummy
-  (#76), a knockdown slides one, a burst sends it to centre ice, and once free it returns (the lap dummy to its line). The
+  (#76), a knockdown slides one, a burst sends it to an end-zone dot in its own zone (#131: the end the person attacks), and once free it returns (the lap dummy to its line). The
   HUD's clock reads CHECKING; name tags say Dummy. The play log's start line names the drill and the end line carries
   `dummies` {ids, knockdowns, pins, turns}. Places and speeds are Claude's picks, constants at the top of the file.
 - **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,

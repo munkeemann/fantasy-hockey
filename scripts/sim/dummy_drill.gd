@@ -8,7 +8,7 @@ extends RefCounted
 ## Dummies have no AI: they never chase, check or take the puck (it slides through them, as past anyone who can't pick
 ## it up). They are ordinary skaters to the sim, so the body check (LB / E), the stick check (X / right mouse) and
 ## anything else that hits a skater lands on them: a shove moves them, a hard check knocks them down (or bursts them:
-## they come back at centre ice), a check into the boards pins the boards dummy there (#76), and once they are free
+## they come back on an end-zone dot in their own zone, #131), a check into the boards pins the boards dummy there (#76), and once they are free
 ## they skate back to their place (the lap dummy back onto its line). Where they are, for the person attacking +z (it all
 ## turns round for the other way):
 ##   BOARDS  the Sniper, standing with its back against the right-hand side boards (+x) in the zone the person attacks,

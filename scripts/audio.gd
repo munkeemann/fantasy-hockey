@@ -559,7 +559,7 @@ func event(e: Dictionary) -> void:
 			_after(0.6, "cheer", -1.0)
 		# The barbarian's bat swing (#63), all from sounds the game has: his skates dig in for the wind-up (the hockey
 		# stop's scrape, low); the swing whooshes (tick(), as the stick comes round); a hit is the big check's crack and
-		# thud, deep, with the crowd's gasp and a cheer; the head popping back on at centre ice is a soft menu ping.
+		# thud, deep, with the crowd's gasp and a cheer; the head popping back on at its end-zone dot is a soft menu ping.
 		"swing":
 			if who != null:
 				play_at("stop", who.pos, -7.0, 0.8 * _pitch(who))

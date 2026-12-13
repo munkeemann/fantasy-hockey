@@ -140,7 +140,10 @@ rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
-crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; see `docs/DESIGN.md`, "Class abilities");
+crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; a skater beheaded or burst comes back a
+second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
+the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
+see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or
 Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
 (#85, the owner: "in practice tool, pressing select brings the puck back to you"): `Intent.fetch`, `Match.fetch_puck`
@@ -223,7 +226,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `350 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `363 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -463,16 +466,27 @@ Godot gotchas that cost time here:
   recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
   build (`CLOAK` in `build_all.py`, `build_skater.py --cloak`, its `CLOAK` and `QUIVER` lines). The cloak and hood are
   shells measured off her own body, skinned like the body under them, and textured with a patch of her painted
-  leather, so her `team_shade.py` rule shades them as the uniform. Both carry the bow-stick: `python
-  tools/skaters/make_bow_stick.py` (background Blender) writes `assets/sticks/bow_stick.glb`, a stick with a horn bow
-  lashed along its shaft and a string. A modelled stick may name its own landmarks as glTF extras (`fb_hand_z`,
-  `fb_guard_w`, `fb_bend_z`, `fb_shaft_x/y`) instead of having them measured as a sword's; materials named `fb_*`
-  keep their names (`fb_team` is tinted). Looks in `BOW` build with `--bow`: the string (material `fb_bow_string`) is
+  leather, so her `team_shade.py` rule shades them as the uniform (the owner kept the orc huntress, #122). Each
+  carries her own hunter's-yew bow-stick (#122, the owner's picks: `docs/concept/ranger_bow_realm.jpg`,
+  `ranger_bow_greenskins.jpg`, "the bow string beneath the stick rather than above it"): the stick is the bow, its
+  lower limb running into the blade, the string on the side away from the blade. Meshy made them
+  (`assets/sticks/elf_bow_stick_meshy.glb`, `orc_bow_stick_meshy.glb`, textures cut to 1024 px JPEG by
+  `python tools/skaters/shrink_glb_texture.py`); `tools/skaters/prep_bow_stick.py` (background Blender) stands each
+  up, deletes the string and knots Meshy baked in, strings a plain `fb_bow_string` between the upper limb's tie and the
+  lower tie and writes `elf_bow_stick.glb` / `orc_bow_stick.glb`, the files `STICK_MODELS` names. Its `MODELS` table
+  holds the landmarks measured off each model (top hand, heel, bend, bow grip, the two ties); its `--preview <dir>`
+  renders each. A modelled stick may name its own landmarks as glTF extras (`fb_hand_z`, `fb_guard_w`, `fb_bend_z`,
+  `fb_shaft_x/y`; `fb_grip_z` the bow hand, the arrow resting just above it; `fb_fit_ice` sizes the whole model to
+  touch the ice instead of lengthening a sword's middle) instead of having them measured as a sword's; materials named
+  `fb_*` keep their names (`fb_team` is tinted). The old built bow-stick (`make_bow_stick.py`, a horn bow lashed to a
+  wooden stick, #115) is in git history. Looks in `BOW` build with `--bow`: the string (material `fb_bow_string`) is
   skinned to an `fb_string` bone that the `bow` clip draws to the bottom hand, and a nocked arrow on an `fb_arrow`
   bone shows only from 0.15 s to the loose (its scale is keyed to 0.001 in every other frame of every clip; its `BOW`
   line). The `bow` clip (`skate_poses.bow`, 0.75 s) has the quiver reach to 0.15 s, the nock at 0.28 s, full draw at
-  0.40 s, the loose at 0.45 s (`Match.BOW_LOOSE`) and the follow-through; the raised stick turns 50 degrees about its
-  shaft (`stick_roll`) to keep its blade out of the body. The loosed arrow is the view's (`skater_view.gd` `_arrow`,
+  0.40 s, the loose at 0.45 s (`Match.BOW_LOOSE`) and the follow-through; the raised stick turns about its shaft
+  (`stick_roll`): half round for a bow strung under the stick (`BOW_ROLL_UNDER`, set by the build's `P.bow_under`; its
+  `BOW` line says "under"), so the string faces the archer and the blade the target; 50 degrees for one strung on the
+  blade's side (`BOW_ROLL`), to keep the blade out of the body. The loosed arrow is the view's (`skater_view.gd` `_arrow`,
   from the archer's `arrow_*` fields). Pictures: `scene_shot.gd -- <out> --look=realm_ranger
   --cells=bow_reach,bow_nock,bow_full,bow_loose,bow_follow --cols=5 [--view=side]`, and in a match `match_shot.gd
   --moment=arrow --at=draw|flight|hit --tier=explode|down|stumble [--faction=greenskins]` with `arrow.json`. Its two
@@ -485,7 +499,9 @@ Godot gotchas that cost time here:
   hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
   built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
-  the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
+  the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above);
+  the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
+  (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the

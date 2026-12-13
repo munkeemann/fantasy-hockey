@@ -24,7 +24,7 @@ const EASE := 0.35             # s of play over which it eases from full speed d
 const SLOW := 0.3              # the slow motion's speed
 const LEAD := 1.2              # s of the live goal (GOAL!, the scorers celebrating) before the replay starts
 const TAIL := 0.3              # s of live ice after it before the faceoff line-up
-const TELEPORT := 4.0          # m in one tick: a line-up or a respawn, not skating (not slid there)
+const TELEPORT := 4.0          # m in one tick: a line-up, not skating (not slid there; a respawn never is, #131)
 const FOV := 48.0
 const CAM_FOLLOW := 5.0        # 1/s: how fast the camera's aim and place follow the puck
 
@@ -168,6 +168,11 @@ func advance(dt: float) -> bool:
 	return true
 
 
+## Out of play in a recorded state (headless or exploded): its respawn is a jump, never slid (#131).
+static func _out(state: int) -> bool:
+	return state == Skater.State.HEADLESS or state == Skater.State.EXPLODED
+
+
 ## How far through it is, 0..1 (tools).
 func progress() -> float:
 	return clampf((u - _from) / maxf(AFTER - _from, 0.001), 0.0, 1.0)
@@ -194,7 +199,8 @@ func pose(draw: Array, puck: Puck) -> void:
 			d.set(_props[k], v0[k])
 		var p0: Vector3 = v0[at_pos]
 		var p1: Vector3 = v1[at_pos]
-		if p0.distance_to(p1) < TELEPORT:
+		var back := _out(int(v0[at_state])) and not _out(int(v1[at_state]))   # a respawn (#131): at its dot at once
+		if p0.distance_to(p1) < TELEPORT and not back:
 			d.pos = p0.lerp(p1, a)
 			d.facing = lerp_angle(float(v0[at_facing]), float(v1[at_facing]), a)
 			if int(v0[at_state]) == int(v1[at_state]) and float(v1[at_state_t]) >= float(v0[at_state_t]):

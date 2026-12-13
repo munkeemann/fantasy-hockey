@@ -69,7 +69,7 @@ const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
 const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51)
 const PUCK_VIEW := "res://scripts/view/puck_view.gd"
-const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid)
+const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid; a respawn too, #131)
 
 var mode := Mode.MENU
 var rink_view: Node3D          # the arena standing (build_arena)
@@ -108,6 +108,7 @@ var _draw: Array[Skater] = []  # what the views are given: copies of the skaters
 var _draw_puck := Puck.new()
 var _prev_pos: Array[Vector3] = []
 var _prev_facing: Array[float] = []
+var _prev_out: Array[bool] = []   # out of play (headless, exploded) last tick: a respawn is drawn at its dot at once (#131)
 var _prev_puck := Vector3.ZERO
 var _skater_props: Array[String] = []   # the Skater fields copied into the drawn ones
 var _last_phase := -1
@@ -1093,10 +1094,12 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	_draw.clear()
 	_prev_pos.clear()
 	_prev_facing.clear()
+	_prev_out.clear()
 	for s in m.skaters:
 		_draw.append(Skater.new())
 		_prev_pos.append(s.pos)
 		_prev_facing.append(s.facing)
+		_prev_out.append(s.out_of_play())
 	_prev_puck = m.puck.pos
 	_last_phase = -1
 	_last_ot = false
@@ -1340,6 +1343,7 @@ func _mark_prev() -> void:
 	for s in m.skaters:
 		_prev_pos[s.id] = s.pos
 		_prev_facing[s.id] = s.facing
+		_prev_out[s.id] = s.out_of_play()
 	_prev_puck = m.puck.pos
 
 
@@ -1504,6 +1508,12 @@ func _on_event(e: Dictionary) -> void:
 			split.kick_near(m.puck.pos, 0.5)
 		"faceoff":
 			hud.toast("GO!", UiTheme.GOLD, 0.7)
+		"respawn":
+			# back from a head-off or a burst on an own end-zone dot, facing up the ice (#131): a person's camera goes
+			# behind them there at once, as at a faceoff, instead of swinging round from where they fell
+			var back := int(e.get("who", -1))
+			if split.cams.has(back):
+				(split.cams[back] as PlayerCam).reset_behind(m.skaters[back])
 		"whistle":
 			var why := String(e.get("why", ""))
 			if why in ["icing", "offside"]:
@@ -1533,7 +1543,7 @@ func _on_event(e: Dictionary) -> void:
 				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) in ["hit", "stick"] else "STOLEN!"   # #54, #77
 				hud.toast(word, UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"head_off":
-			# the barbarian's bat swing connects (#63): the head flies, the victim is back at centre ice in a second
+			# the barbarian's bat swing connects (#63): the head flies, the victim is back on an own end-zone dot in a second (#131)
 			var by2 := int(e.get("who", 0))
 			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
 			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
@@ -1551,7 +1561,7 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8)
 			split.kick_near(m.skaters[int(e.get("target", by4))].pos, 0.4)
 		"burst":
-			# a body check big enough explodes its target (#75): a cartoon burst, back at centre ice in a second
+			# a body check big enough explodes its target (#75): a cartoon burst, back on an own end-zone dot in a second (#131)
 			var by3 := int(e.get("who", 0))
 			hud.toast("BOOM!", UiTheme.team(m.skaters[by3].team), 1.0)
 			split.kick_near(m.skaters[int(e.get("target", by3))].pos, 0.7)
@@ -1643,7 +1653,7 @@ func _build_draw(alpha: float) -> void:
 		for prop in _skater_props:
 			d.set(prop, s.get(prop))
 		var from := _prev_pos[s.id]
-		if from.distance_to(s.pos) < TELEPORT:
+		if from.distance_to(s.pos) < TELEPORT and not (_prev_out[s.id] and not s.out_of_play()):
 			d.pos = from.lerp(s.pos, alpha)
 			d.facing = lerp_angle(_prev_facing[s.id], s.facing, alpha)
 	var p := m.puck

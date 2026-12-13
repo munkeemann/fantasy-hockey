@@ -163,8 +163,8 @@ const SWING_REACH := 1.9       # m, middle to middle: the stick's far end some 1
 const SWING_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
 const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
-const HEAD_TIME := 1.0         # s headless, out of play, before it's back at centre ice
-const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes beside the centre dot on the red line
+const HEAD_TIME := 1.0         # s headless, out of play, before it is back on an own end-zone dot (#131)
+const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes to the other end-zone dot, or beside one (#131)
 # The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
 # enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
 # fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). Timed on its clip
@@ -764,7 +764,7 @@ func _arrow_gone(s: Skater, where: String) -> void:
 
 
 ## An arrow hits opponent `o` (#115, the owner: "if it hits it blows up small enemies, knocks down mediums, and stumbles
-## heavies"), by size class: a light one explodes (the body check's burst, out of play and back at centre ice after
+## heavies"), by size class: a light one explodes (the body check's burst, out of play and back on an own end-zone dot after
 ## BURST_TIME, as a head-off is after HEAD_TIME: the same respawn); a medium one is knocked down (ARROW_DOWN s, the puck
 ## knocked loose); a heavy one stumbles (slowed and wobbling STUMBLE_TIME, keeps the puck). The arrow stays in a
 ## skater it didn't explode until it gets up ("arrow_hit" event: tier "explode", "down" or "stumble").
@@ -843,7 +843,7 @@ func _swings(dt: float) -> void:
 
 
 ## A swing connects (#63): `o`'s head comes off. It drops the puck where it is (loose, still), is knocked along the
-## swing, and lies headless, out of play, for HEAD_TIME; then _respawn puts it back at centre ice. `sweep` is the way
+## swing, and lies headless, out of play, for HEAD_TIME; then _respawn puts it back on an own end-zone dot (#131). `sweep` is the way
 ## the stick was going (the head flies off along it and out, Skater.head_dir).
 func _behead(s: Skater, o: Skater, sweep: Vector3) -> void:
 	s.hit_any = true
@@ -861,7 +861,7 @@ func _behead(s: Skater, o: Skater, sweep: Vector3) -> void:
 
 ## A body check big enough explodes its target (#75): a cartoon burst, no gore (the view: a puff of snow and bits of
 ## kit flying along the hit). The puck squirts on along the hit; the skater is out of play like a headless one (#63)
-## and _respawn puts it back at centre ice after BURST_TIME.
+## and _respawn puts it back on an own end-zone dot after BURST_TIME (#131).
 func _explode(h: Skater, t: Skater, n: Vector3) -> void:
 	var had := t.has_puck
 	if had:
@@ -883,8 +883,9 @@ func _take_out(o: Skater, state: Skater.State) -> void:
 	o.wobble = 0.0
 
 
-## Back from a head-off (#63, the owner: "they respawn at center ice after one second") or an explode (#75): whole
-## again, on the centre dot, or beside it along the red line when another skater stands there (two respawns never
+## Back from a head-off (#63), an explode (#75) or a Ranger's arrow that bursts it (#115): whole again, on one of its
+## own end-zone faceoff dots (#131, the owner: "exploded/decapitated players now respawn on their defensive dots
+## rather than center ice"; it was centre ice), or beside one when another skater stands there (two respawns never
 ## stack); standing still, facing the net it attacks.
 func _respawn(s: Skater) -> void:
 	var spot := respawn_spot(s)
@@ -897,21 +898,29 @@ func _respawn(s: Skater) -> void:
 	events.append({"kind": "respawn", "who": s.id, "pos": spot})
 
 
-## Where `s` respawns: the centre dot if nobody is within RESPAWN_GAP of it, else the nearest such spot beside it on
-## the red line (RESPAWN_GAP apart, right then left; a skater standing on the next spot along doesn't count against
-## this one).
+## Where `s` respawns (#131): one of its own end-zone faceoff dots (`Rink.END_DOT`, in the zone it defends), the one on
+## the side of the ice where it fell (x >= 0: the +x dot), so it is back in the play it left; if a skater on its feet
+## stands within RESPAWN_GAP of that dot, the other dot; if both are taken, the first clear spot stepping RESPAWN_GAP
+## at a time from the near dot, then the far one, along their line toward the middle of the ice (goalies and others
+## out of play don't count). Claude's pick: the near side, not the side away from the puck, so where it comes back is
+## easy to predict.
 func respawn_spot(s: Skater) -> Vector3:
-	for k in 13:
-		var p := Vector3(RESPAWN_GAP * floorf((k + 1) * 0.5) * (1.0 if k % 2 == 1 else -1.0), 0.0, 0.0)
-		var clear := true
-		for o in skaters:
-			if o != s and not o.is_goalie() and not o.out_of_play() \
-					and Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < RESPAWN_GAP - 0.05:
-				clear = false
-				break
-		if clear:
-			return p
-	return Vector3.ZERO
+	var z := -Rink.attack_sign(s.team) * Rink.END_DOT.y
+	var near := 1.0 if s.pos.x >= 0.0 else -1.0
+	for k in 7:
+		for side: float in [near, -near]:
+			var p := Vector3(side * (Rink.END_DOT.x - RESPAWN_GAP * k), 0.0, z)
+			if _respawn_clear(s, p):
+				return p
+	return Vector3(near * Rink.END_DOT.x, 0.0, z)
+
+
+func _respawn_clear(s: Skater, p: Vector3) -> bool:
+	for o in skaters:
+		if o != s and not o.is_goalie() and not o.out_of_play() \
+				and Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < RESPAWN_GAP - 0.05:
+			return false
+	return true
 
 
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:

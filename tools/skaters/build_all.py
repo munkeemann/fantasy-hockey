@@ -39,8 +39,10 @@ LOOKS = {
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
     "realm_heavy": "war_cleaver_meshy.glb",     # the owner's pick of three concepts (docs/concept/heavy_stick_2.jpg)
-    "realm_ranger": "bow_stick.glb",            # #115: a bow lashed along the shaft (tools/skaters/make_bow_stick.py)
-    "greenskins_ranger": "bow_stick.glb",
+    # #122: the owner's hunter's-yew bow-sticks, the stick itself the bow, strung under it (Meshy; fitted by
+    # tools/skaters/prep_bow_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
+    "realm_ranger": "elf_bow_stick.glb",
+    "greenskins_ranger": "orc_bow_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
