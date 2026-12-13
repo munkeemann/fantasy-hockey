@@ -74,7 +74,7 @@ const HOOKS := {
 	"check": ["check", "knockdown"], "steal": ["steal"],
 	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
-	"burst": ["knockdown", "cheer", "ooh"],
+	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -562,6 +562,9 @@ func event(e: Dictionary) -> void:
 			play("ui_select", -8.0, 1.15)
 		# A body check that explodes its target (#75): the check's own crack and thud came with its check event; on top
 		# a second, deeper thud, the crowd's gasp and a cheer (sounds the game has).
+		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
+		"pin":
+			play_at("boards", at, 2.0, 0.7)
 		"burst":
 			play_at("knockdown", at, 3.0, 0.7)
 			_ooh()

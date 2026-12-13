@@ -37,7 +37,7 @@ RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 
 STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "getup", "goalie", "butterfly", "save",
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
-SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst",
+SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin",
               "goal", "over", "block", "goal_line", "shot_end"}
 GAIN = ("receive", "cover")
 

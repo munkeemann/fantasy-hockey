@@ -119,7 +119,8 @@ Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go w
 it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
-see `docs/DESIGN.md`, "The body check"); X or right mouse deke with the puck, a poke check without it; RB poke check
+into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
+and "Pinned to the boards"); X or right mouse deke with the puck, a poke check without it; RB poke check
 (every class, the Dangler's reaches furthest; #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
 the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
@@ -165,7 +166,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `189 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `200 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -327,7 +328,7 @@ Godot gotchas that cost time here:
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot|faceoff|swing|burst [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
-  `burst.json`) exports the scene and three cameras; then
+  `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the

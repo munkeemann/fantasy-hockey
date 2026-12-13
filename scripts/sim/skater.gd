@@ -22,6 +22,7 @@ enum State {
 	SWING,      # the barbarian's class ability (#63): a slow, hard bat swing (Match.SWING_*), no puck
 	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns at centre ice
 	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns at centre ice
+	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -155,7 +156,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		amount = 0.0
 	else:
 		want = want.normalized()
-	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or out_of_play():
+	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or state == State.PINNED or out_of_play():
 		amount = 0.0
 	# Sprinting and stamina.
 	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE
@@ -190,6 +191,12 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		return
 	if state == State.GETUP:
 		vel = vel.move_toward(Vector3.ZERO, 8.0 * dt)
+		return
+	if state == State.PINNED:
+		# Checked into the boards (#76): carried the last bit into them (the boards stop it, Match._move_bodies), then
+		# held there.
+		vel = vel.move_toward(Vector3.ZERO, Match.PIN_DRAG * dt)
+		lean = move_toward(lean, 0.0, dt * 4.0)
 		return
 	if state == State.SWING:
 		# The bat swing (#63): the ice carries it on, slowing; in the wind-up it can still turn toward the stick, slowly
@@ -348,6 +355,11 @@ func is_goalie() -> bool:
 
 func can_act() -> bool:
 	return state == State.SKATE or state == State.STOP
+
+
+## Tied up for a moment (#76): on the ice, getting up or pinned to the boards. Bots count it out of the play.
+func tied_up() -> bool:
+	return state == State.DOWN or state == State.GETUP or state == State.PINNED
 
 
 ## Out of play for a moment, waiting to respawn at centre ice (Match._respawn): headless after the barbarian's swing
