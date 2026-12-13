@@ -166,6 +166,12 @@ The choice is saved:
   where the shot ended, with its shadow on the ice, so how high it flew reads from any camera. The newest arc is
   bright and the two before it fade. Arcs are only drawn after the shot, never as a preview while aiming: the game
   gives no aim help.
+- **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
+  screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
+  screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
+  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (check, class
+  move, quick turn, puck cam, pause). They show the keyboard's or the gamepad's buttons, whichever the person plays
+  practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Not in the first build
 

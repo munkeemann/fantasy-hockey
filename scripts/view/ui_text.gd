@@ -30,7 +30,7 @@ const MENU_TEXT := {
 	"quit": "Close the game.",
 }
 
-## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and the practice strip use them).
+## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them).
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
@@ -43,6 +43,22 @@ const CONTROLS := [
 	["Puck cam", "F", "Y|L3"],
 	["Pause", "Esc", "Start"],
 ]
+
+## Practice's two columns of controls (#57, the owner: "List buttons actions during practice mode along the left and
+## right side of the screen instead of along the bottom."): CONTROLS rows by name. Left: moving and the stick; right:
+## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure).
+const PRACTICE_SIDES := [
+	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim"],
+	["Check / deke", "Class move", "Quick turn", "Puck cam", "Pause"],
+]
+
+
+## The CONTROLS row called `what` ([] when there's none).
+static func control(what: String) -> Array:
+	for row in CONTROLS:
+		if row[0] == what:
+			return row
+	return []
 
 
 ## The class's name on screen: BRUISER, SNIPER, DANGLER (the sim's own names, upper case).

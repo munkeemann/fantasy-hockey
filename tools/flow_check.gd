@@ -260,6 +260,56 @@ func _card_text(card: Dictionary) -> String:
 	return "%s %s%s" % [card.who, card.hand if card.hand != "" else "-", (" [%s]" % card.key) if card.key != "" else ""]
 
 
+## #57: practice's controls in two columns down the left and right edges, vertically centred, inside the screen, not on
+## each other, the score panel (the drill's shot count is its clock) or the crosshair with its meter and stamina; every
+## control listed once; the gamepad's buttons for a gamepad.
+func _practice_sides(hud: Hud) -> void:
+	await process_frame   # the columns' layout settles
+	var view: Rect2 = root.get_visible_rect()
+	var st: Dictionary = hud.match_state()
+	var sides: Array = st.sides
+	var l: Rect2 = sides[0]
+	var r: Rect2 = sides[1]
+	var marks: Rect2 = game.split.single_marks()
+	var pieces: Dictionary = hud.piece_rects()
+	var clear := not l.intersects(r) and not marks.intersects(l) and not marks.intersects(r) and marks.size.x > 0.0
+	for k in pieces:
+		if (pieces[k] as Rect2).intersects(l) or (pieces[k] as Rect2).intersects(r):
+			clear = false
+	var inside := view.encloses(l) and view.encloses(r) and l.size.y > 100.0 and r.size.y > 100.0
+	var edges := l.position.x < view.size.x * 0.05 and r.end.x > view.size.x * 0.95 and l.end.x < view.size.x * 0.3 \
+			and r.position.x > view.size.x * 0.7
+	var centred := absf(l.get_center().y - view.get_center().y) < 2.0 and absf(r.get_center().y - view.get_center().y) < 2.0
+	var lines: Array = st.side_lines
+	var names := []
+	for side in lines:
+		for line in side:
+			names.append(String(line).get_slice(": ", 1))
+	var every := names.size() == UiText.CONTROLS.size()
+	for row in UiText.CONTROLS:
+		if names.count(row[0]) != 1:
+			every = false
+	_ok("practice: controls in two columns down the edges, centred, inside the screen, clear of each other and the HUD",
+			st.strip and inside and edges and centred and clear and every,
+			"%s; left %s, right %s, screen %s, crosshair %s, HUD %s; left %s; right %s" % ["pad" if st.pad else "keyboard", l, r,
+			view.size, marks, pieces.keys(), lines[0], lines[1]])
+	# The other kind of device: its own buttons, still inside and clear.
+	var was_pad: bool = st.pad
+	hud.begin(game.m.factions, true, "kb1" if was_pad else "pad0")
+	await process_frame
+	var st2: Dictionary = hud.match_state()
+	var other: Array = st2.side_lines
+	var fits := true
+	for rect in st2.sides:
+		if not view.encloses(rect) or (rect as Rect2).intersects(marks):
+			fits = false
+	var want := ["Space: Class move", "Shift: Sprint"] if was_pad else ["A: Class move", "RT: Sprint"]
+	_ok("practice: the columns follow the device (keyboard / gamepad buttons)", st2.pad != was_pad and fits
+			and want[0] in other[1] and want[1] in other[0],
+			"left %s; right %s" % [other[0], other[1]])
+	hud.begin(game.m.factions, true, "pad0" if was_pad else "kb1")
+
+
 ## #44 in practice (the keyboard's person picked left on the join screen): the Shoots row shows it; for a person who
 ## never picked it follows the class card in focus (its usual side); H for real switches it, the row steps it back.
 func _practice_hand_checks(menus: Menus) -> void:
@@ -605,6 +655,7 @@ func _main() -> void:
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	_ok("practice: the controls strip", hud.match_state().strip)
+	await _practice_sides(hud)
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
