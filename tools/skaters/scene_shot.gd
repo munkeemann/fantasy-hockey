@@ -69,6 +69,12 @@ func _cell(what: String) -> Array:
 		"bow_full": return ["bow: full draw 0.43 s", Skater.State.BOW, {"state_t": 0.43}]
 		"bow_loose": return ["bow: loosed 0.50 s", Skater.State.BOW, {"state_t": 0.50}]
 		"bow_follow": return ["bow: follow-through 0.62 s", Skater.State.BOW, {"state_t": 0.62}]
+		# the Paladin's smite (#123): skate_poses.smite, timed to Match.SMITE_WINDUP 0.4 s and SMITE_TIME 0.85 s
+		"smite_raise": return ["smite: raising 0.16 s", Skater.State.SMITE, {"state_t": 0.16}]
+		"smite_top": return ["smite: overhead 0.32 s", Skater.State.SMITE, {"state_t": 0.32}]
+		"smite_strike": return ["smite: strike 0.40 s", Skater.State.SMITE, {"state_t": 0.40}]
+		"smite_hold": return ["smite: held down 0.50 s", Skater.State.SMITE, {"state_t": 0.50}]
+		"smite_back": return ["smite: back up 0.68 s", Skater.State.SMITE, {"state_t": 0.68}]
 		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
 		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]

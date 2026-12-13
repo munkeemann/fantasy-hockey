@@ -35,6 +35,14 @@ LOOKS = {
     # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, mon_orc, nor
     # the goblin Dangler), with a hooded cloak and a quiver modelled onto her (CLOAK)
     "greenskins_ranger": ("body_orc_f", 1.95, False, ""),
+    # the Paladin (#123), a heavy; both stand-ins until the owner decides (maybe a Meshy knight later). The Realm's is
+    # the D&D game's dwarf cleric scaled up to a heavy: his white surcoat with the gold sun on it reads holy at a glance
+    # and nothing like the fighter (realm_medium: steel plate and a blue tabard, which team_shade turns the team's
+    # colour, so a white-and-gold fighter would still skate in a blue tabard); broad, bearded, a different silhouette
+    "realm_paladin": ("hero_cleric", 2.0, False, ""),
+    # the Greenskins': the orc berserker in spiked black plate, green arms bare (not the warlord's full plate and
+    # horned helm, greenskins_heavy)
+    "greenskins_paladin": ("mon_orc_berserker", 2.2, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -43,6 +51,11 @@ STICK_MODELS = {
     # tools/skaters/prep_bow_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
     "realm_ranger": "elf_bow_stick.glb",
     "greenskins_ranger": "orc_bow_stick.glb",
+    # #123, the Paladins: the plain built stick for now. The concepts (docs/concept/paladin_stick_realm.jpg,
+    # paladin_stick_greenskins.jpg) are for Meshy models fitted like the war-cleaver: the Realm's white steel and gold,
+    # a sun-marked warhammer head above the blade; the Greenskins' a bronze-plated shaft with a war hammer on top.
+    # "realm_paladin": "paladin_hammer_realm_meshy.glb",
+    # "greenskins_paladin": "paladin_hammer_greenskins_meshy.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
@@ -62,6 +75,9 @@ CARRY = {
 # are a third, too short to hold the stick low with both hands
 ARM_SCALE = {
     "realm_heavy": 1.30,
+    # #123: the dwarf cleric's arms are as short; longer, his hands get above his head in the smite's wind-up instead
+    # of stopping in front of his face
+    "realm_paladin": 1.25,
 }
 
 

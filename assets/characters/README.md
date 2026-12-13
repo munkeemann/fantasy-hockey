@@ -12,7 +12,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | file | height | in Frostbreak | description |
 |---|---|---|---|
 | `hero_barbarian_anims.glb` | 1.95 | realm_heavy (recoloured: human skin) | Half-orc barbarian hero with green skin, fur shoulder mantle, leather kilt, tribal tattoos, black topknot, bare muscular arms, small tusks |
-| `hero_cleric_anims.glb` | 1.40 |  | Dwarf cleric hero in chainmail with a white and gold surcoat bearing a sun symbol, braided red beard, sturdy boots, holy pendant |
+| `hero_cleric_anims.glb` | 1.40 | realm_paladin (a stand-in, arms 25% longer) | Dwarf cleric hero in chainmail with a white and gold surcoat bearing a sun symbol, braided red beard, sturdy boots, holy pendant |
 | `hero_fighter_anims.glb` | 1.80 | realm_medium | Human fighter hero in polished steel plate armor with a blue tabard and a short cape, short brown hair, determined face, longsword sheathed at the hip |
 | `hero_ranger_anims.glb` | 1.80 | realm_ranger (recoloured: blue cloak) | Wood elf ranger hero in green and brown leather with a short hooded cape, quiver of arrows on the back, bracers, braided hair |
 | `hero_rogue_anims.glb` | 1.75 | realm_light (recoloured: blue cloak) | Half-elf rogue hero in dark leather armor with a deep green hooded cloak, hood down, belt of pouches, two dagger sheaths at the hips, sly grin |
@@ -46,7 +46,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `mon_imp_anims.glb` | 0.90 |  | imp |
 | `mon_lich_anims.glb` | 2.10 |  | lich |
 | `mon_orc_anims.glb` | 2.00 | greenskins_medium | orc |
-| `mon_orc_berserker_anims.glb` | 2.10 |  | orc berserker |
+| `mon_orc_berserker_anims.glb` | 2.10 | greenskins_paladin (a stand-in) | orc berserker |
 | `mon_orc_warlord_anims.glb` | 2.20 | greenskins_heavy | orc warlord |
 | `mon_skeleton_anims.glb` | 1.70 |  | skeleton |
 | `mon_skeleton_warrior_anims.glb` | 1.85 |  | skeleton warrior |
