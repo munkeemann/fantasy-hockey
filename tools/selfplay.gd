@@ -44,6 +44,16 @@ func _init() -> void:
 	var misses := []               # a few off-target shots, for spot checks (#55)
 	var pins := {}                 # pins to the boards (#76): "<checker role>><target role>" -> [seconds]
 	var pin_loose := 0             # ... that knocked a carrier's puck loose
+	# Goalies out of their crease (#105, #106): how often (an outing: more than OUT_AT m out in front of the goal line),
+	# how far (the deepest point of each outing), the share of play time, goals against while out
+	const OUT_AT := 1.5
+	var outings: Array = []
+	var out_t := 0.0
+	var play_t := 0.0
+	var out_goals := 0
+	var plays := {}                # the goalie's plays of a loose puck (#106): "how" -> count
+	var play_goals := 0            # goals against the goalie's team within 5 s of one
+	var last_play := [-1000, -1000]
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -55,6 +65,7 @@ func _init() -> void:
 		var zone := [0.0, 0.0, 0.0]
 		var held := [0.0, 0.0]
 		var stuck_max := 0.0
+		var deep := [0.0, 0.0]         # this outing's deepest point, per goalie (0: in)
 		while m.phase != Match.Phase.OVER and ticks < int((length + 120.0) * 60.0):
 			var intents: Array = []
 			for i in m.skaters.size():
@@ -94,7 +105,27 @@ func _init() -> void:
 				else:
 					beat[4] += 1
 			var ended := ""
+			if m.phase == Match.Phase.PLAY:
+				play_t += Match.DT
+			for gt in 2:
+				var gk := m.goalie(gt)
+				var gd := (gk.pos.z - Rink.own_goal(gt).z) * Rink.attack_sign(gt)
+				if gd > OUT_AT and m.phase == Match.Phase.PLAY:
+					deep[gt] = maxf(deep[gt], gd)
+					out_t += Match.DT
+				elif deep[gt] > 0.0:
+					outings.append(deep[gt])
+					deep[gt] = 0.0
 			for e in m.events:
+				if e["kind"] == "goalie_play":
+					plays[e["how"]] = int(plays.get(e["how"], 0)) + 1
+					last_play[m.skaters[int(e["who"])].team] = ticks
+				if e["kind"] == "goal":
+					var net := 1 - int(e["team"])
+					if deep[net] > 0.0:
+						out_goals += 1
+					if ticks - int(last_play[net]) <= 300:
+						play_goals += 1
 				if e["kind"] == "check" and e.get("by", "") == "body":
 					var pair := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
 					if not body.has(pair):
@@ -200,6 +231,10 @@ func _init() -> void:
 		total["on_target"][0] + total["on_target"][1], shots, sv_all, gl_all, total["ot_blocked"][0] + total["ot_blocked"][1],
 		total["ot_other"][0] + total["ot_other"][1], 100.0 * sv_all / maxf(sv_all + gl_all, 1)])
 	print("goals by their shot: %s" % str(goal_from))
+	print("goalies out (more than %.1f m in front of the goal line, #105): %d times (%.1f a game), %.1f%% of play time, deepest %s, goals against while out %d" % [
+			OUT_AT, outings.size(), outings.size() / float(maxi(games, 1)), 100.0 * out_t / maxf(play_t * 2.0, 1.0),
+			_spread(outings), out_goals])
+	print("goalie plays a loose puck (#106): %s, goals against within 5 s of one %d" % [str(plays), play_goals])
 	if args.has("misses"):
 		for line in misses:
 			print("  off-target shot: " + line)

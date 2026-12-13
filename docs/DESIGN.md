@@ -186,6 +186,19 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
   A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
+  Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the
+  angle where beneficial"; `Goalie.cut_angle`, pure, so a person's goalie can ask it later): with an opponent skater
+  carrying the puck 4-16 m from the middle of its goal line and at least 1.5 m out in front of it, the goalie stands
+  on the line from the puck to that middle, out to `CUT_MAX` 2.4 m (its usual depth is 0.5-1.3 m), the full step
+  for a carrier 7-12 m out, ramping in either side. Three limits, each Claude's: never within `CUT_GAP` 2.2 m of the
+  carrier; no further than it can follow a carrier skating across (it must slide depth / distance times his speed
+  across, at most 0.8 of its 5.55 m/s); and no further than it can get back from to its spot for an open shooter: an
+  opponent within 14 m of its net, in front, whose pass lane no teammate of its own blocks (within 1.4 m), when the
+  pass (at 18 m/s) plus 0.15 s for his one-timer is quicker than its slide there (5.55 m/s plus 0.17 s to get going).
+  The puck off the carrier's stick, it goes back to its usual depth; a shot on its way finds it squaring up where it
+  stands (`shot_line` keeps a depth past 1.4 m). Why 2.4 m: the save % with the step out at 1.6 / 2.0 / 2.4 / 2.8 / 3.2 m
+  (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
+  net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.

@@ -34,6 +34,7 @@ func _init() -> void:
 	_goalie_gap()
 	_goal_grid()
 	_long_shots()
+	_cut_angle()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -292,7 +293,8 @@ func _drill() -> void:
 	_drill_run(m, d, int(ShotDrill.GOAL_WAIT * 60.0) + 2)
 	var home := Rink.own_goal(1) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(1))
 	ok(d.state == ShotDrill.State.READY and s.pos.distance_to(spot) < 0.01 and s.has_puck and m.phase == Match.Phase.PLAY
-			and g.pos.distance_to(home) < 0.5 and d.reset_count == 2, "drill: after the goal, back on the spot, the goalie in net")
+			and absf(g.pos.x - home.x) < 0.5 and g.pos.distance_to(Rink.own_goal(1)) < Goalie.CUT_MAX + 0.1 and d.reset_count == 2,
+			"drill: after the goal, back on the spot, the goalie in net (or out of it cutting the shooter's angle, #105)")
 	# A save.
 	_drill_shot(m, d, Vector3(0.0, 0.8, Rink.GOAL_Z), 30.0)
 	_drill_run(m, d, 30)
@@ -2158,3 +2160,94 @@ func _dummies() -> void:
 	d2.begin(m2)
 	ok(d2.dummy(m2, DummyDrill.Kind.BOARDS).team == 0 and d2.dummy(m2, DummyDrill.Kind.BOARDS).pos.z < -Rink.BLUE_Z
 			and m2.skaters[4].pos.z > 0.0 and m2.skaters[4].has_puck, "dummies: for the other team, all mirrored")
+
+
+## Ticket 105 (the owner: "goalies can move further out of the paint towards the shooter to cut off the angle where
+## beneficial"): team 1's goalie against team 0's Sniper carrying the puck `out` m in front of the goal line at `x`,
+## standing still unless `vel`; `mate`: where team 0's Dangler is (x, m out; far away when INF), `block`: where team 1's
+## Bruiser is. Runs `ticks` and returns the goalie's {"depth": m out from the middle of the goal line, "off": m off the
+## line from the puck to the middle of the net, "cut": Goalie.cut_angle at the end}.
+func _cut_run(x: float, out: float, ticks := 60, vel := Vector3.ZERO, mate := Vector2(INF, 0), block := Vector2(INF, 0)) -> Dictionary:
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.pos = Vector3(x, 0.0, Rink.GOAL_Z - out)
+	c.facing = 0.0
+	m.give_puck(c)
+	if mate.x != INF:
+		m.skaters[2].pos = Vector3(mate.x, 0.0, Rink.GOAL_Z - mate.y)
+	if block.x != INF:
+		m.skaters[3].pos = Vector3(block.x, 0.0, Rink.GOAL_Z - block.y)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in ticks:
+		c.vel = vel
+		c.pos += vel * Match.DT
+		Goalie.step(m, g, Match.DT)
+		m.puck.pos = m.blade_spot(c)
+	return _cut_where(m, g)
+
+
+func _cut_where(m: Match, g: Skater) -> Dictionary:
+	var goal := Rink.own_goal(1)
+	var p := Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)
+	var dir := (p - goal).normalized()
+	var gp := g.pos - goal
+	return {"depth": gp.length(), "off": (gp - dir * gp.dot(dir)).length(), "cut": Goalie.cut_angle(m, g)}
+
+
+func _cut_angle() -> void:
+	var r := _cut_run(0.0, 9.0)
+	ok(r["depth"] > 2.2 and r["off"] < 0.1, "#105: a carrier alone 9 m out: the goalie steps out to cut the angle (%.2f m out, %.2f off the line)" % [r["depth"], r["off"]])
+	ok(r["depth"] < Goalie.CUT_MAX + 0.05, "#105: no further than CUT_MAX (%.2f)" % r["depth"])
+	r = _cut_run(4.5, 8.0)
+	ok(r["depth"] > 2.0 and r["off"] < 0.1, "#105: from an angle it steps out along the line from the puck to the middle of the net (%.2f out, %.2f off)" % [r["depth"], r["off"]])
+	r = _cut_run(0.0, 18.0)
+	ok(r["depth"] < 1.35, "#105: a carrier far out: it stays home (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 3.5)
+	ok(r["depth"] < 1.35, "#105: a carrier right on top of it: it stays home, he'd walk round it (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 5.0)
+	ok(r["depth"] <= 5.0 - Goalie.CUT_GAP + 0.05, "#105: it keeps CUT_GAP off the carrier (%.2f out, carrier 5 m)" % r["depth"])
+	# a pass across: an open shooter on the other side close enough that it couldn't get back in time
+	var alone := _cut_run(2.0, 8.0)
+	r = _cut_run(2.0, 8.0, 60, Vector3.ZERO, Vector2(-2.0, 5.0))
+	ok(r["depth"] < alone["depth"] - 0.3 and str(r["cut"].get("limit", "home")) in ["pass", "home"],
+			"#105: an open man across: it comes out less, ready for the pass (%.2f against %.2f alone, %s)" % [r["depth"], alone["depth"], r["cut"].get("limit", "home")])
+	r = _cut_run(2.0, 8.0, 60, Vector3.ZERO, Vector2(-2.0, 5.0), Vector2(0.0, 6.5))
+	ok(r["depth"] > alone["depth"] - 0.1, "#105: the pass lane blocked by a defender: it steps out in full (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 9.0, 60, Vector3.ZERO, Vector2(-9.0, 30.0))
+	ok(r["depth"] > 2.2, "#105: an opponent far from the net is no pass threat (%.2f)" % r["depth"])
+	# shuffles back: the carrier skates in on it, then passes
+	r = _cut_run(0.0, 10.0, 75, Vector3(0.0, 0.0, 6.0))
+	ok(r["depth"] < 1.35, "#105: the carrier skating in to 2.5 m: it is back in its crease (%.2f)" % r["depth"])
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+	m.give_puck(c)
+	m.skaters[2].pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 9.0)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in 60:
+		m.step(_intents(m))
+		c.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+		c.vel = Vector3.ZERO
+	var before := _cut_where(m, g)
+	m.release(c, Vector3(-6.0, 0.0, Rink.GOAL_Z - 18.0), 9.0, false)   # a pass back to the point
+	for k in 30:
+		m.step(_intents(m))
+	var after := _cut_where(m, g)
+	ok(before["depth"] > 2.2 and after["depth"] < 1.5, "#105: the carrier passes: it shuffles back in (%.2f, then %.2f half a second later)" % [before["depth"], after["depth"]])
+	# a carrier skating across close in: it can't follow out there, so it stays nearer home
+	r = _cut_run(-6.0, 6.0, 40, Vector3(10.0, 0.0, 0.0))
+	ok(r["depth"] < 2.0, "#105: a carrier flying across the slot: it stays near its crease (%.2f)" % r["depth"])
+	# the decision is pure: asking it moves nobody (a person's goalie can use it, a later ticket)
+	var m2 := _empty_match()
+	m2.skaters[1].pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+	m2.give_puck(m2.skaters[1])
+	m2.puck.pos = m2.blade_spot(m2.skaters[1])
+	var g2 := m2.goalie(1)
+	g2.pos = Vector3(0.3, 0.0, Rink.GOAL_Z - 0.8)
+	var cut := Goalie.cut_angle(m2, g2)
+	ok(not cut.is_empty() and g2.pos == Vector3(0.3, 0.0, Rink.GOAL_Z - 0.8) and float(cut["depth"]) > 2.2,
+			"#105: Goalie.cut_angle answers without moving the goalie (%s)" % str(cut.get("depth", "-")))
