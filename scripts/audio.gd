@@ -48,6 +48,7 @@ const SOUNDS := {
 	"net": {"db": 0.0, "max": 1},
 	"save": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"faceoff": {"db": -3.0, "max": 1},
+	"whistle": {"db": -2.0, "max": 1},   # #107: the referee (tools/synth_whistle.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -61,13 +62,13 @@ const SOUNDS := {
 	"ui_back": {"db": -3.0, "max": 2},
 }
 ## Game-wide sounds: on the SFX bus, never ducked, never attenuated (everything else plays on World).
-const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "ui_move", "ui_select", "ui_back"]
+const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "whistle", "ui_move", "ui_select", "ui_back"]
 
 ## What plays when: sim event kind -> the sounds it can start (event()); "@..." are read off the sim each tick
 ## (tick()), the crowd loop, or come from the menus (ui()). tools/sound_check.gd checks every sound here has its
 ## files, every file is here, every sound is used and every event is one the sim sends.
 const HOOKS := {
-	"faceoff": ["faceoff"], "stride": ["stride"], "stop": ["stop"],
+	"faceoff": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
 	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
@@ -485,6 +486,9 @@ func event(e: Dictionary) -> void:
 	match String(e.get("kind", "")):
 		"faceoff":
 			play("faceoff")
+		"whistle":
+			# #107: the referee's whistle: icing, offside, and a goalie freezing the puck (#28), heard rink-wide
+			play("whistle")
 		"stride":
 			# a skate pushing off: louder the faster it goes; thinned, and not from far away
 			if who != null:

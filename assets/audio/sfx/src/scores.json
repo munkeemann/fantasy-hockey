@@ -2189,5 +2189,87 @@
    "steady_db": 0.0,
    "why": []
   }
+ },
+ "whistle": {
+  "1": {
+   "atk_ms": 10.0,
+   "bright": 3092,
+   "clip": 0,
+   "cut_db": -10.8,
+   "gain_db": -7.7,
+   "hits": 1,
+   "lead_ms": 0,
+   "len": 0.649,
+   "loud": -17.0,
+   "low": 0.0,
+   "peak": -10.8,
+   "rate": 44100,
+   "ring_s": 0.57,
+   "score": 0.8,
+   "steady_db": 0.0,
+   "why": [
+    "cut off 0.8"
+   ]
+  },
+  "2": {
+   "atk_ms": 10.0,
+   "bright": 3302,
+   "clip": 0,
+   "cut_db": -10.7,
+   "gain_db": -7.5,
+   "hits": 1,
+   "lead_ms": 1,
+   "len": 0.529,
+   "loud": -17.0,
+   "low": 0.0,
+   "peak": -10.6,
+   "rate": 44100,
+   "ring_s": 0.46,
+   "score": 0.83,
+   "steady_db": 0.0,
+   "why": [
+    "cut off 0.8"
+   ]
+  },
+  "3": {
+   "atk_ms": 8.0,
+   "bright": 2884,
+   "clip": 0,
+   "cut_db": -9.6,
+   "gain_db": -7.5,
+   "hits": 1,
+   "lead_ms": 0,
+   "len": 0.748,
+   "loud": -17.0,
+   "low": 0.0,
+   "peak": -10.6,
+   "rate": 44100,
+   "ring_s": 0.66,
+   "score": 1.1,
+   "steady_db": 0.0,
+   "why": [
+    "cut off 1.1"
+   ]
+  },
+  "4": {
+   "atk_ms": 8.0,
+   "bright": 3208,
+   "clip": 0,
+   "cut_db": -10.8,
+   "gain_db": -7.1,
+   "hits": 2,
+   "lead_ms": 1,
+   "len": 0.609,
+   "loud": -17.0,
+   "low": 0.0,
+   "peak": -10.2,
+   "rate": 44100,
+   "ring_s": 0.27,
+   "score": 0.8,
+   "steady_db": 0.0,
+   "why": [
+    "cut off 0.8"
+   ]
+  }
  }
 }

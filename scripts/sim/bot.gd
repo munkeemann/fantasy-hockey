@@ -16,6 +16,9 @@ extends RefCounted
 ## - loose: the quickest to it on each team chases, the others take shape; a Bruiser body checks a Dangler racing it
 ##   for the puck (#75).
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
+## - icing and offside (#107, when Match has them on): without the puck a bot stays onside: while the puck is outside its
+##   attacking zone it holds at the blue line, and in a delayed offside it skates back out to tag up and leaves the puck
+##   (_onside). From its own half a bot doesn't pass to a teammate over the red line, a pass that ices if missed.
 ## - the barbarian's bat swing (#63): now and then, when an opponent who has the puck, or is right by it, will be in
 ##   reach in front of him as the stick comes round (_swing_at).
 
@@ -38,10 +41,66 @@ const PIN_SIDE := 1.2          # ... comes at him from the ice side, this far of
 # match stays hockey (he mostly checks and skates like any Bruiser).
 const SWING_CHANCE := 0.25     # a tick, while a target is lined up
 const SWING_LEAD := 0.55       # s ahead it looks: the wind-up and half the swing (Match.SWING_WINDUP + SWING_HIT / 2)
+const ONSIDE_GAP := 0.5        # m (#107): with offside on, a bot holds its middle this far short of the zone's edge ...
+const ONSIDE_LOOK := 0.6       # ... looking this many seconds ahead at its speed toward the line
 const SWING_NEAR_PUCK := 3.0   # m: an opponent this close to a loose puck (or a teammate's) is worth a swing too
 
 
 static func think(m: Match, i: int) -> Intent:
+	var it := _think(m, i)
+	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
+		_onside(m, m.skaters[i], it)
+	return it
+
+
+## Offside on (#107): a bot without the puck keeps onside. The puck outside its attacking zone: it doesn't cross the
+## blue line (what it wanted, without the part over the line; a hockey stop when coming at it fast; back out if over).
+## A delayed offside against its team: everyone over the line skates straight back out to tag up, hands off the puck.
+## A carrier coming up to the line with a teammate still over it waits outside (passing or shooting it in is fine).
+static func _onside(m: Match, s: Skater, it: Intent) -> void:
+	if s.is_goalie() or s.out_of_play():
+		return
+	var sg := Rink.attack_sign(s.team)
+	var hold := Rink.BLUE_Z + Match.BLUE_HALF - ONSIDE_GAP   # its middle no further in than this
+	var z := s.pos.z * sg
+	var going := s.vel.z * sg
+	if s.has_puck:
+		# The carrier waits at the line for a teammate still over it (carried in, that's offside at once).
+		if m.puck_in_zone(s.team) or m.offside_skaters(s.team).is_empty():
+			return
+		var pz := m.puck.pos.z * sg
+		if pz + maxf(going, 0.0) * ONSIDE_LOOK > hold + ONSIDE_GAP * 0.5 and it.move.z * sg > 0.0:
+			it.move = Vector3(it.move.x, 0.0, 0.0).limit_length(1.0) if going < 1.5 else Vector3.ZERO
+			it.stop = going >= 1.5
+			it.sprint = false
+		return
+	if m.delayed[s.team]:
+		if z > hold - 0.5:
+			it.move = Vector3(0.0, 0.0, -sg)
+			it.sprint = s.stamina > 0.3
+			it.stop = false
+			it.check = false
+			it.body = false
+			it.shoot = false
+			it.pass_held = false
+		return
+	if m.puck_in_zone(s.team):
+		return
+	if z + maxf(going, 0.0) * ONSIDE_LOOK <= hold:
+		return
+	var want := it.move
+	if z > hold:
+		want = Vector3(want.x * 0.5, 0.0, -sg)   # over it: back out
+	elif going > 1.5:
+		it.stop = true                         # coming at the line fast: stop short of it
+		want = Vector3.ZERO
+	elif want.z * sg > 0.0:
+		want.z = 0.0                           # along the line, not over it
+	it.move = want.limit_length(1.0)
+	it.sprint = false
+
+
+static func _think(m: Match, i: int) -> Intent:
 	var it := Intent.new()
 	var s := m.skaters[i]
 	if s.is_goalie() or m.phase == Match.Phase.FACEOFF or m.phase == Match.Phase.OVER:
@@ -190,6 +249,10 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 			continue
 		var d := o.pos.distance_to(s.pos)
 		if d < 4.0 or d > 28.0 * Rink.SCALE:
+			continue
+		# #107: icing on, from its own half: not to a teammate over the red line (missed, it ices)
+		var sg := Rink.attack_sign(s.team)
+		if m.icing and not m.practice and s.pos.z * sg < 0.0 and o.pos.z * sg > 0.0:
 			continue
 		if not _lane_clear(m, s, s.blade(), o.blade(), false):
 			continue

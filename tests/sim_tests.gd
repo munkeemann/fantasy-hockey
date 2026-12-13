@@ -41,6 +41,8 @@ func _init() -> void:
 	_on_target()
 	_fetch()
 	_dummies()
+	_icing()
+	_offside()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -2046,3 +2048,192 @@ func _dummies() -> void:
 	d2.begin(m2)
 	ok(d2.dummy(m2, DummyDrill.Kind.BOARDS).team == 0 and d2.dummy(m2, DummyDrill.Kind.BOARDS).pos.z < -Rink.BLUE_Z
 			and m2.skaters[4].pos.z > 0.0 and m2.skaters[4].has_puck, "dummies: for the other team, all mirrored")
+
+
+# --- Icing and offside (#107) ---------------------------------------------------------------------------------------
+
+## A match in play for the rules: everyone out of the way in a row on the red line (onside both ways), the goalies in
+## their nets, the puck loose at centre; `icing` / `offside` as asked.
+func _rules_match(icing: bool, offside: bool) -> Match:
+	var m := _empty_match()
+	m.icing = icing
+	m.offside = offside
+	for s in m.team_skaters(0) + m.team_skaters(1):
+		s.pos = Vector3(-3.0 + s.id * 1.2, 0.0, 0.0)   # on the red line, clear of both blue lines and the lanes at x +-6..9
+	for t in 2:
+		var g := m.goalie(t)
+		g.pos = Rink.own_goal(t) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(t))
+	m._rules_reset()
+	return m
+
+
+## Runs up to `ticks` ticks (skater `who` given `it` each tick, if any); returns every event.
+func _run_rules(m: Match, ticks: int, who := -1, it: Intent = null, until_whistle := true) -> Array:
+	var seen: Array = []
+	for k in ticks:
+		var its := _intents(m)
+		if who >= 0 and it != null:
+			its[who] = it
+		m.step(its)
+		seen.append_array(m.events)
+		if until_whistle and m.phase != Match.Phase.PLAY:
+			break
+	return seen
+
+
+## The whistle event for a rule (why) in evs, or {}.
+func _call_of(evs: Array, why: String) -> Dictionary:
+	for e in evs:
+		if e["kind"] == "whistle" and String(e.get("why", "")) == why:
+			return e
+	return {}
+
+
+## Icing (#107): released from behind the red line, across the opponents' goal line untouched (wide of the net): the
+## whistle and a faceoff at the end-zone dot in the offending team's zone, on the side it was released from. Not with
+## the rule off, not once anyone touches it, not from past the red line, not in practice. Both teams.
+func _icing() -> void:
+	for t in 2:
+		var sg := Rink.attack_sign(t)
+		for side in [-1.0, 1.0]:
+			var m := _rules_match(true, false)
+			var a := m.team_skaters(t)[0]
+			a.pos = Vector3(side * 9.0, 0.0, -sg * 10.0)
+			a.facing = 0.0 if sg > 0.0 else PI
+			m.give_puck(a)
+			m.release(a, Vector3(side * 9.0, 0.0, sg * (Rink.GOAL_Z + 4.0)), 26.0, false)
+			var evs := _run_rules(m, 240)
+			var wh := _call_of(evs, "icing")
+			var dot := Match.end_dot(t, side * 9.0)
+			ok(not wh.is_empty() and int(wh["team"]) == t and (wh["dot"] as Vector3).is_equal_approx(dot)
+					and m.phase == Match.Phase.WHISTLE and int(m.stats["icings"][t]) == 1,
+					"icing: team %d, side %d: from its own half down past the goal line, the whistle (%s)" % [t, side, str(wh)])
+			ok(not wh.is_empty() and float((wh["pos"] as Vector3).z) * sg > Rink.GOAL_Z,
+					"icing: team %d, side %d: called as it crosses the goal line" % [t, side])
+			_run_to(m, Match.Phase.FACEOFF, 200)
+			ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos.is_equal_approx(dot) and m.centre(t).pos.z * sg < -Rink.BLUE_Z,
+					"icing: team %d, side %d: the faceoff in its own end zone (%s)" % [t, side, m.faceoff_pos])
+	# The rule off: the same puck, nothing.
+	var off := _rules_match(false, false)
+	var a0 := off.team_skaters(0)[0]
+	a0.pos = Vector3(9.0, 0.0, -10.0)
+	off.give_puck(a0)
+	off.release(a0, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	var evs0 := _run_rules(off, 240)
+	ok(_call_of(evs0, "icing").is_empty() and off.phase == Match.Phase.PLAY, "icing off: the same puck, play on")
+	# Touched on the way (a defender in its path takes it): no icing.
+	var m1 := _rules_match(true, false)
+	var a1 := m1.team_skaters(0)[0]
+	a1.pos = Vector3(9.0, 0.0, -10.0)
+	var d1 := m1.team_skaters(1)[2]
+	d1.pos = Vector3(9.0, 0.0, 8.0)
+	d1.facing = PI
+	m1.give_puck(a1)
+	m1.release(a1, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 20.0, false)
+	var evs1 := _run_rules(m1, 240)
+	ok(_call_of(evs1, "icing").is_empty() and m1.phase == Match.Phase.PLAY and not _find(evs1, "receive").is_empty(),
+			"icing: a defender touches it on the way, no icing (%s)" % Match.Phase.keys()[m1.phase])
+	# From past the red line: no icing.
+	var m2 := _rules_match(true, false)
+	var a2 := m2.team_skaters(0)[0]
+	a2.pos = Vector3(9.0, 0.0, 2.0)
+	m2.give_puck(a2)
+	m2.release(a2, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	var evs2 := _run_rules(m2, 240)
+	ok(_call_of(evs2, "icing").is_empty() and m2.phase == Match.Phase.PLAY, "icing: released past the red line, no icing")
+	# Practice ignores it.
+	var m3 := _rules_match(true, false)
+	m3.practice = true
+	var a3 := m3.team_skaters(0)[0]
+	a3.pos = Vector3(9.0, 0.0, -10.0)
+	m3.give_puck(a3)
+	m3.release(a3, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	var evs3 := _run_rules(m3, 240)
+	ok(_call_of(evs3, "icing").is_empty() and m3.phase == Match.Phase.PLAY, "icing: never in practice")
+
+
+## Offside (#107): carried over the blue line with a teammate already over it: the whistle at once, the faceoff at the
+## neutral-zone dot outside that line. Onside (the teammate behind the line): nothing. Passed in with a teammate over:
+## a delayed offside; the offside teammate taking the pass blows it; tagging up waves it off. Off, and practice: never.
+func _offside() -> void:
+	for t in 2:
+		var sg := Rink.attack_sign(t)
+		var m := _rules_match(false, true)
+		var c := m.team_skaters(t)[1]
+		c.pos = Vector3(-6.0, 0.0, sg * (Rink.BLUE_Z - 1.6))
+		c.facing = 0.0 if sg > 0.0 else PI
+		var mate := m.team_skaters(t)[0]
+		mate.pos = Vector3(6.0, 0.0, sg * (Rink.BLUE_Z + 3.0))
+		m.give_puck(c)
+		m._rules_reset()
+		var go := Intent.new()
+		go.move = Vector3(0.0, 0.0, sg)
+		var evs := _run_rules(m, 120, c.id, go)
+		var wh := _call_of(evs, "offside")
+		var dot := Match.offside_dot(t, -6.0)
+		ok(not wh.is_empty() and int(wh["team"]) == t and (wh["dot"] as Vector3).is_equal_approx(dot) and not c.has_puck
+				and int(m.stats["offsides"][t]) == 1, "offside: team %d carries it in with a teammate over the line: the whistle (%s)" % [t, str(wh)])
+		_run_to(m, Match.Phase.FACEOFF, 200)
+		ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos.is_equal_approx(dot) and absf(dot.z) < Rink.BLUE_Z
+				and dot.z * sg > 0.0, "offside: team %d: the faceoff at the neutral-zone dot outside that blue line (%s)" % [t, m.faceoff_pos])
+		# Onside: the teammate behind the line as the puck goes in.
+		var m2 := _rules_match(false, true)
+		var c2 := m2.team_skaters(t)[1]
+		c2.pos = Vector3(-6.0, 0.0, sg * (Rink.BLUE_Z - 1.6))
+		c2.facing = 0.0 if sg > 0.0 else PI
+		m2.team_skaters(t)[0].pos = Vector3(6.0, 0.0, sg * (Rink.BLUE_Z - 2.0))
+		m2.give_puck(c2)
+		m2._rules_reset()
+		var evs2 := _run_rules(m2, 60, c2.id, go)
+		ok(_call_of(evs2, "offside").is_empty() and m2.phase == Match.Phase.PLAY and m2.puck_in_zone(t) and c2.has_puck,
+				"offside: team %d carries it in, the teammate onside: play on (%s, puck z %.1f, has it %s)" % [t,
+				Match.Phase.keys()[m2.phase], m2.puck.pos.z, c2.has_puck])
+	# Passed in to a teammate already over the line: delayed, then the whistle when he takes it.
+	var m3 := _rules_match(false, true)
+	var a3 := m3.team_skaters(0)[1]
+	a3.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z - 4.0)
+	var b3 := m3.team_skaters(0)[0]
+	b3.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z + 6.0)
+	b3.facing = PI
+	m3.give_puck(a3)
+	m3._rules_reset()
+	m3.release(a3, Vector3(-6.0, 0.0, Rink.BLUE_Z + 12.0), 14.0, false)
+	var evs3 := _run_rules(m3, 120)
+	var de := _find(evs3, "offside_delayed")
+	var wh3 := _call_of(evs3, "offside")
+	ok(not de.is_empty() and int(de["team"]) == 0, "offside: a pass into the zone with a teammate over the line: delayed")
+	ok(not wh3.is_empty() and int(wh3["team"]) == 0 and not _find(evs3, "receive").is_empty()
+			and evs3.find(de) < evs3.find(wh3), "offside: the offside teammate takes the pass: the whistle (%s)" % str(wh3))
+	# Delayed, then everyone tags up (back to the line): waved off, and the attackers play on in the zone.
+	var m4 := _rules_match(false, true)
+	var a4 := m4.team_skaters(0)[1]
+	a4.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z - 4.0)
+	var b4 := m4.team_skaters(0)[0]
+	b4.pos = Vector3(8.0, 0.0, Rink.BLUE_Z + 4.0)
+	m4.give_puck(a4)
+	m4._rules_reset()
+	m4.release(a4, Vector3(-6.0, 0.0, Rink.BLUE_Z + 12.0), 10.0, false)
+	var evs4 := _run_rules(m4, 90)
+	var was_delayed: bool = m4.delayed[0]
+	b4.pos = Vector3(8.0, 0.0, Rink.BLUE_Z)   # back to the line
+	evs4.append_array(_run_rules(m4, 3))
+	var tagged: bool = not _find(evs4, "onside").is_empty() and not m4.delayed[0]
+	b4.pos = Vector3(-6.0, 0.0, m4.puck.pos.z - 1.0)   # then in after the puck, and onto it
+	var evs5 := _run_rules(m4, 60)
+	ok(was_delayed and tagged and int(m4.stats["tag_ups"][0]) == 1, "offside: delayed, then the teammate tags up: waved off")
+	ok(_call_of(evs4 + evs5, "offside").is_empty() and m4.phase == Match.Phase.PLAY and m4.puck.holder >= 0
+			and m4.skaters[m4.puck.holder].team == 0, "offside: after the tag-up the attackers take it in the zone, play on")
+	# The rule off, and practice: carried in with a teammate over the line, nothing.
+	for k in 2:
+		var m5 := _rules_match(false, k == 1)
+		m5.practice = k == 1
+		var c5 := m5.team_skaters(0)[1]
+		c5.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z - 1.6)
+		m5.team_skaters(0)[0].pos = Vector3(6.0, 0.0, Rink.BLUE_Z + 3.0)
+		m5.give_puck(c5)
+		m5._rules_reset()
+		var go5 := Intent.new()
+		go5.move = Vector3(0.0, 0.0, 1.0)
+		var evs6 := _run_rules(m5, 120, c5.id, go5)
+		ok(_call_of(evs6, "offside").is_empty() and m5.phase == Match.Phase.PLAY,
+				"offside: %s, carried in with a teammate over the line: play on" % ["the rule off", "practice"][k])

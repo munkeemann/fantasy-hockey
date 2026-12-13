@@ -192,6 +192,8 @@ func _ready() -> void:
 			_start_when = int(a.substr(13))
 		elif a.begins_with("--length="):
 			_length = float(a.substr(9))
+		elif a == "--icing" or a == "--offside":
+			Settings.put(a.substr(2), true)   # #107: this run's rule on (the Developer page's row; never saved)
 		elif a.begins_with("--quit-after="):
 			_quit_at = float(a.substr(13))
 		elif a.begins_with("--port="):
@@ -430,6 +432,11 @@ func net_lobby(d: Dictionary) -> void:
 
 ## Net (a client): the host started a match: {n, lines, factions, arena, people, roster, tick, key}; state is its
 ## keyframe, decoded. The mirror is set up as the host's and the keyframe written into it, in the host's arena.
+## The rules this PC would play a match by (#107): Settings' Developer page, or a run's --icing / --offside.
+func rules_wanted() -> Dictionary:
+	return {"icing": bool(Settings.val("icing")), "offside": bool(Settings.val("offside"))}
+
+
 func net_start(d: Dictionary, state: Array) -> void:
 	joined = (d.get("roster", []) as Array).duplicate(true)
 	var f: Array = d.get("factions", factions)
@@ -439,7 +446,8 @@ func net_start(d: Dictionary, state: Array) -> void:
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
-	_start_match(false, {"lines": lines, "people": d.get("people", {})})
+	# #107: the host's icing and offside rule the match (a host before them sent none: both off)
+	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {})})
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
 	NetSnap.apply(m, state)
 	_mark_prev()
@@ -909,6 +917,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	m = Match.new(lines, factions.duplicate(), person, 1, hands)
 	if _length > 0.0 and not practice and not net.is_client():
 		m.clock = _length
+	if not practice:
+		# #107: icing and offside from the Developer page (a client: the host's, from START); practice ignores both
+		var rules: Dictionary = setup.get("rules", {}) if setup.has("lines") else rules_wanted()
+		m.icing = bool(rules.get("icing", false))
+		m.offside = bool(rules.get("offside", false))
 	net.before_match()
 	for id in match_people:
 		var e: Dictionary = match_people[id]
@@ -1336,8 +1349,18 @@ func _on_event(e: Dictionary) -> void:
 		"faceoff":
 			hud.toast("GO!", UiTheme.GOLD, 0.7)
 		"whistle":
-			# a goalie froze the puck (#28): play stops, a faceoff in its zone follows
-			hud.toast("WHISTLE", UiTheme.GOLD, 0.9)
+			var why := String(e.get("why", ""))
+			if why in ["icing", "offside"]:
+				# #107: the rule's call, big, the offending team under it; a faceoff follows (Match._call)
+				var t := int(e.get("team", 0))
+				hud.banner(why.to_upper(), UiTheme.GOLD, UiText.faction_name(String(m.factions[t])), UiTheme.team(t), 1.2)
+			else:
+				# a goalie froze the puck (#28): play stops, a faceoff in its zone follows
+				hud.toast("WHISTLE", UiTheme.GOLD, 0.9)
+		"offside_delayed":
+			hud.toast("DELAYED OFFSIDE", UiTheme.team(int(e.get("team", 0))), 1.2)   # #107: tag up, or the whistle
+		"onside":
+			hud.toast("TAGGED UP", UiTheme.TEXT, 0.8)   # #107: every attacker back to the line: play on
 		"save":
 			hud.toast("SAVE!", UiTheme.team(m.skaters[int(e.get("who", 6))].team), 0.8)
 		"post":
