@@ -185,7 +185,7 @@ func _dir_pass_checks(menus: Menus) -> void:
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	for i in 24:
 		game.step_tick(DT)
-	var right: Vector3 = pc.ground_axes()[0]
+	var right: Vector3 = s.right()   # #70: the stick right sends it to the skater's right, as the puck leaves
 	var cross := Vector3(pc.aim_dir().x, 0.0, pc.aim_dir().z).normalized()
 	var held := s.has_puck
 	_key(KEY_Q, false)
@@ -197,7 +197,7 @@ func _dir_pass_checks(menus: Menus) -> void:
 			passed = true
 	var v := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
 	var along := v.normalized().dot(right)
-	_ok("directional passing: crosshair on the ice, the stick held right, shoot let go: the puck slides the stick's way",
+	_ok("directional passing: crosshair on the ice, the stick held right, shoot let go: the puck slides to the skater's right",
 			on != "" and held and passed and m.puck.holder < 0 and along > 0.999 and v.length() > Match.PASS_MIN - 1.0
 			and absf(m.puck.vel.y) < 0.05, "crosshair on %s (%s, the puck %.0f deg from it); along the stick %.4f, %.1f m/s (%s)"
 			% [on if on != "" else "nothing found", game.humans[me], rad_to_deg(v.angle_to(cross)), along, v.length(),
@@ -210,7 +210,6 @@ func _dir_pass_checks(menus: Menus) -> void:
 	_key(KEY_Q, true)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_run(0.4)
-	var pushed: Vector3 = pc.ground_axes()[0]   # the stick's way (right, turned by the camera) as it was let go
 	var aim_on := String(Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())["kind"])
 	_key(KEY_D, false)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
@@ -218,6 +217,7 @@ func _dir_pass_checks(menus: Menus) -> void:
 		game.step_tick(DT)
 		game.step_frame(DT)
 	var held_late := s.has_puck
+	var pushed: Vector3 = s.right()   # the stick was pushed right: the skater's right as the puck leaves (#70)
 	_key(KEY_Q, false)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	game.step_tick(DT)

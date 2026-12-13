@@ -6,9 +6,10 @@ extends RefCounted
 ## Shooting is Slampipe's throw (docs/DESIGN.md): a person holds shoot for power (the meter fills in FILL s, then falls
 ## for FILL s; held to the bottom it's a fake) and lets go; where the crosshair is (Aim.resolve) makes it a pass or a
 ## shot. Bots give a target and a power instead. A person with the Developer setting Directional passing on (#52) can
-## steer a release off the goal with the left stick instead (stick_pass). A push of the stick in the last STICK_GRACE s
-## of holding shoot still counts once the stick has sprung back (#67: a pad's stick is back in the middle before its
-## trigger is up, so letting go of both together read as no stick).
+## steer a release off the goal with the left stick instead (stick_pass): the puck goes exactly the way the stick
+## points relative to the skater (#70: up is the way it faces, right its right). A push of the stick in the last
+## STICK_GRACE s of holding shoot still counts once the stick has sprung back (#67: a pad's stick is back in the middle
+## before its trigger is up, so letting go of both together read as no stick).
 ##
 ## Faceoffs (#28, the owner: "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
 ## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
@@ -91,8 +92,8 @@ var practice := false          # no clock, no score limit (Practice)
 var rng := RandomNumberGenerator.new()
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
-var _firm_way := {}            # Directional passing (#67), by skater id: the last firm push of the left stick while
-var _firm_age := {}            # shoot was held (a unit direction on the ice), and how many seconds ago
+var _firm_ls := {}             # Directional passing (#67), by skater id: the last firm push of the left stick while
+var _firm_age := {}            # shoot was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _its: Array = []
 
 
@@ -405,32 +406,46 @@ static func stick_pass(it: Intent, kind: String, way: Vector3) -> bool:
 	return it.dir_pass and it.aim != Vector3.ZERO and kind != "net" and way != Vector3.ZERO
 
 
-## Which way the left stick points for a release now (#67), ZERO when it doesn't: the stick if it's pushed firmly now,
-## else its last firm push while shoot was held if that was at most STICK_GRACE s ago (the owner let go of the stick
-## and the trigger together, "directional passing didn't work in practice mode": the play log showed the stick held
-## right up to the release and back in the middle on the tick the puck left), else the stick if it's pushed at all.
+## Which way a release goes by the left stick now, on the ice, ZERO when the stick says nothing: exactly the way the
+## stick points relative to the skater (#70, the owner: "i want it to go in the direction of LS exactly, relative to the
+## character": up is the way it faces, right its right, and every angle in between), from the stick if it's pushed
+## firmly now, else its last firm push while shoot was held if that was at most STICK_GRACE s ago (#67, the owner let go
+## of the stick and the trigger together: the play log showed the stick held right up to the release and back in the
+## middle on the tick the puck left), else the stick if it's pushed at all. The skater's facing is the one it has as the
+## puck leaves.
 func stick_way(s: Skater, it: Intent) -> Vector3:
-	var now := stick_of(it)
+	var now := left_stick(it)
+	var ls := Vector2.ZERO
 	if now.length() >= STICK_FIRM:
-		return now.normalized()
-	if _firm_age.get(s.id, INF) <= STICK_GRACE:
-		return _firm_way[s.id]
-	if now.length() > 0.001:
-		return now.normalized()
-	return Vector3.ZERO
+		ls = now
+	elif _firm_age.get(s.id, INF) <= STICK_GRACE:
+		ls = _firm_ls[s.id]
+	elif now.length() > 0.001:
+		ls = now
+	if ls == Vector2.ZERO:
+		return Vector3.ZERO
+	return (s.right() * ls.x + s.forward() * -ls.y).normalized()
 
 
-## The left stick on the ice: `move`, or `stick` where something else holds the skater still (practice's Shooting drill).
-static func stick_of(it: Intent) -> Vector3:
-	var v := it.stick if it.stick != Vector3.ZERO else it.move
-	return Vector3(v.x, 0.0, v.z)
+## A person's left stick as pushed (#70): x right, y down (Godot's axes; up is -1), length 0..1, the deadzone already
+## taken out by Controls. The intent carries it turned by the person's camera (`move`, or `stick` in practice's Shooting
+## drill); the camera's heading is the crosshair ray's along the ice (the crosshair is the middle of the picture,
+## PlayerCam.aim_dir), so this undoes the turn exactly, on the host too for a client's skater. ZERO for a bot (no aim).
+static func left_stick(it: Intent) -> Vector2:
+	var cam_f := Vector3(it.aim.x, 0.0, it.aim.z)
+	if cam_f.length() < 0.001:
+		return Vector2.ZERO
+	cam_f = cam_f.normalized()
+	var cam_r := cam_f.cross(Vector3.UP)   # (PlayerCam.ground_axes: right, forward)
+	var mv := it.stick if it.stick != Vector3.ZERO else it.move
+	return Vector2(mv.dot(cam_r), -mv.dot(cam_f))
 
 
 ## Every tick of a person's: while shoot is held, a firm push of the left stick is remembered (stick_way).
 func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
-	var mv := stick_of(it)
-	if it.shoot and mv.length() >= STICK_FIRM:
-		_firm_way[s.id] = mv.normalized()
+	var ls := left_stick(it)
+	if it.shoot and ls.length() >= STICK_FIRM:
+		_firm_ls[s.id] = ls.normalized()
 		_firm_age[s.id] = 0.0
 	elif _firm_age.has(s.id):
 		_firm_age[s.id] += dt
