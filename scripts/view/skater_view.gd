@@ -13,6 +13,8 @@ extends Node3D
 ## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate, goalie_stance, goalie_butterfly,
 ## goalie_save / goalie_save_r, and the barbarian's swing (#63).
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
+## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
+## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back at centre ice.
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -35,6 +37,18 @@ const HEAD_SPIN := 13.0                # rad/s end over end
 const HEAD_R := 0.14                   # m: it bounces with its middle this high off the ice
 const HEAD_BOUNCE := 0.45              # of its fall speed it keeps in the bounce
 const HEAD_GONE := 0.12                # s before the respawn it shrinks away
+# The explode (#75; Claude's numbers): cartoon, no gore. The body swells a touch and is gone; a puff of snow balls up
+# where it stood and bits of its kit (the stick in two, the gloves, the skates, a scrap of its uniform) fly off along
+# the hit, tumbling, bounce and lie on the ice; all of it shrinks away just before the respawn.
+const WOBBLE_HZ := 17.0                # rad/s of the wobble after a stumble or a knock-back
+const BURST_SWELL := 0.04              # s: the body swells to 1.12 ...
+const BURST_GONE := 0.08               # ... and is gone by this
+const BURST_G := 12.0                  # m/s/s on the bits
+const BURST_PUFFS := 16               # snow puffs: they balloon out from where it stood and melt away
+const WOOD := Color(0.55, 0.36, 0.18)
+const LEATHER := Color(0.25, 0.16, 0.1)
+const STEEL := Color(0.72, 0.74, 0.78)
+const SNOW := Color(0.94, 0.97, 1.0)
 
 var look := ""
 var team := 0
@@ -74,6 +88,9 @@ var _head_fly: Node3D                  # the flying copy, its origin at the head
 var _head_off := false                 # the head is off now (HEADLESS)
 var _head_p0 := Vector3.ZERO           # where the head's middle was as it came off
 var _head_b0 := Basis.IDENTITY         # and how it was turned
+var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
+var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
+var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
 
 
 ## Builds the model, stick, skates and team colour for look ("realm_heavy", "greenskins_goalie" ...).
@@ -134,12 +151,18 @@ func sync(s: Skater, dt: float) -> void:
 	var lean_to := lean_x if s.state == Skater.State.SKATE else 0.0
 	_lean = move_toward(_lean, lean_to, dt * 4.0)
 	_lean_node.rotation = Vector3(0.0, 0.0, -_lean * LEAN_MAX)
+	if s.wobble > 0.0 and s.state == Skater.State.SKATE:
+		# rocked by a body check (#75): a quick wobble, back and forth and side to side, dying away
+		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
+		_lean_node.rotation.x += w * 0.7
+		_lean_node.rotation.z += w
 	_update_ring(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
 			_spray.restart()
 		_last_state = s.state
+	_burst(s)
 	if _tree == null:
 		_fallback_pose(s)
 		return
@@ -188,7 +211,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.POKE:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.POKE_TIME)
-		Skater.State.DOWN, Skater.State.HEADLESS:
+		Skater.State.DOWN, Skater.State.HEADLESS, Skater.State.EXPLODED:
 			action = "fall"
 			at = s.state_t
 		Skater.State.SWING:
@@ -539,6 +562,147 @@ static func head_flight(p0: Vector3, dir: Vector3, t: float) -> Vector3:
 			v = Vector3(v.x * 0.7, -v.y * HEAD_BOUNCE, v.z * 0.7)
 		left -= h
 	return p
+
+
+# ---------------------------------------------------------------- the explode (#75)
+## EXPLODED, each frame: the body swells and is gone, the puff and the bits fly (from state_t and down_dir, so a client
+## and the picture tools see the same); back to whole at the respawn, in a puff of snow.
+func _burst(s: Skater) -> void:
+	var on := s.state == Skater.State.EXPLODED
+	if on and _burst_node == null:
+		_make_burst(s)
+		if _spray != null:
+			_spray.amount = 60
+			_spray.restart()
+	elif not on and _burst_node != null:
+		remove_child(_burst_node)
+		_burst_node.queue_free()
+		_burst_node = null
+		_bits.clear()
+		_puffs.clear()
+		_lean_node.scale = Vector3.ONE
+		if _tree != null:
+			_w.act = 0.0                 # standing at once at centre ice, not getting up from a fall
+			_tree.set("parameters/out/blend_amount", 0.0)
+			_tree.advance(0.0)
+		if _spray != null:
+			_spray.amount = 40
+			_spray.restart()
+	if not on:
+		return
+	var u := s.state_t
+	var body := 1.0 + 3.0 * u if u < BURST_SWELL else clampf(1.12 * (BURST_GONE - u) / (BURST_GONE - BURST_SWELL), 0.001, 1.12)
+	_lean_node.scale = Vector3.ONE * body
+	_ring.scale = Vector3(0.001, 0.001, 0.001)
+	var k := clampf((Match.BURST_TIME - u) / HEAD_GONE, 0.0, 1.0)      # everything shrinks away before the respawn
+	for b in _bits:
+		var n: Node3D = b[0]
+		n.position = SkaterView.bit_flight(b[4], b[1], u)
+		var spin: float = b[3]
+		n.basis = Basis(b[2], spin * minf(u, 0.9)).scaled(Vector3.ONE * maxf(k, 0.01))
+	var grow := clampf(u / 0.35, 0.0, 1.0)
+	grow = 1.0 - (1.0 - grow) * (1.0 - grow) * (1.0 - grow)          # fast out, slowing
+	var melt := clampf((0.75 - u) / 0.45, 0.0, 1.0) if u > 0.3 else 1.0
+	for pf in _puffs:
+		var n2: Node3D = pf[0]
+		var way: Vector3 = pf[1]
+		var far: float = pf[4]
+		var size: float = pf[2]
+		var h0: float = pf[3]
+		n2.position = way * (0.15 + far * grow) + Vector3(0.0, h0 + 0.3 * grow, 0.0)
+		n2.scale = Vector3.ONE * maxf(size * (0.4 + 0.6 * grow) * melt, 0.001)
+
+
+## Builds the burst's pieces, launched along the hit (down_dir, in this view's own frame) with a little scatter, the
+## same every time for this skater.
+func _make_burst(s: Skater) -> void:
+	_burst_node = Node3D.new()
+	_burst_node.name = "Burst"
+	add_child(_burst_node)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 + s.id * 104729
+	var dir := s.down_dir
+	dir.y = 0.0
+	dir = (dir.normalized() if dir.length() > 0.01 else -s.forward()).rotated(Vector3.UP, -s.facing)
+	var across := Vector3(dir.z, 0.0, -dir.x)
+	var kit := [
+		["stick", Vector3(0.035, 0.035, 0.7), WOOD, 1.0], ["stick", Vector3(0.035, 0.035, 0.5), WOOD, 0.9],
+		["blade", Vector3(0.26, 0.08, 0.025), color, 0.6], ["glove", Vector3(0.13, 0.1, 0.17), color, 1.15],
+		["glove", Vector3(0.13, 0.1, 0.17), color, 0.85], ["skate", Vector3(0.1, 0.13, 0.27), LEATHER, 0.7],
+		["skate", Vector3(0.1, 0.13, 0.27), LEATHER, 0.8], ["cloth", Vector3(0.32, 0.02, 0.24), color, 1.3],
+	]
+	for i in kit.size():
+		var piece: Array = kit[i]
+		var mi := MeshInstance3D.new()
+		mi.name = "Bit%d_%s" % [i, piece[0]]
+		var bm := BoxMesh.new()
+		bm.size = piece[1]
+		mi.mesh = bm
+		mi.material_override = _flat_mat(piece[2])
+		if piece[0] == "skate":
+			var blade := MeshInstance3D.new()
+			blade.name = "Runner"
+			var rb := BoxMesh.new()
+			rb.size = Vector3(0.012, 0.035, 0.3)
+			blade.mesh = rb
+			blade.position = Vector3(0.0, -0.08, 0.0)
+			blade.material_override = _flat_mat(STEEL)
+			mi.add_child(blade)
+		var holder := Node3D.new()
+		holder.name = "Kit%d" % i
+		holder.add_child(mi)
+		_burst_node.add_child(holder)
+		var side := rng.randf_range(-1.0, 1.0)
+		var v := dir * rng.randf_range(1.5, 4.5) * float(piece[3]) + across * side * 2.6 \
+				+ Vector3.UP * rng.randf_range(3.0, 5.5)
+		var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+		var start := Vector3(across.x * side * 0.25, rng.randf_range(0.5, 1.3), across.z * side * 0.25)
+		_bits.append([holder, v, axis, rng.randf_range(8.0, 16.0), start])
+	for i in BURST_PUFFS:
+		var pm := MeshInstance3D.new()
+		pm.name = "Puff%d" % i
+		var sm := SphereMesh.new()
+		sm.radius = 1.0
+		sm.height = 2.0
+		sm.radial_segments = 12
+		sm.rings = 6
+		pm.mesh = sm
+		pm.material_override = _flat_mat(SNOW)
+		_burst_node.add_child(pm)
+		var a := TAU * float(i) / BURST_PUFFS + rng.randf_range(-0.3, 0.3)
+		var low := i % 3 == 0                                              # a third of them skim the ice
+		var way := Vector3(cos(a), rng.randf_range(-0.1, 0.5) if not low else 0.0, sin(a)).normalized() + dir * 0.6
+		_puffs.append([pm, way, rng.randf_range(0.14, 0.24) if low else rng.randf_range(0.18, 0.34),
+				0.12 if low else rng.randf_range(0.5, 1.4), rng.randf_range(0.7, 1.3) if low else rng.randf_range(0.4, 0.9)])
+	_burst(s)
+
+
+## A burst's bit `t` s after it left `p0` at `v0` (#75): falling, bouncing low on the ice, sliding to a stop.
+static func bit_flight(p0: Vector3, v0: Vector3, t: float) -> Vector3:
+	var p := p0
+	var v := v0
+	var left := t
+	while left > 0.0:
+		var h := minf(1.0 / 120.0, left)
+		v.y -= BURST_G * h
+		p += v * h
+		if p.y < 0.05 and v.y < 0.0:
+			p.y = 0.05
+			v = Vector3(v.x * 0.6, -v.y * 0.3, v.z * 0.6)
+		left -= h
+	return p
+
+
+static var _flat_mats := {}
+
+
+func _flat_mat(c: Color) -> StandardMaterial3D:
+	if not _flat_mats.has(c):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.9
+		_flat_mats[c] = m
+	return _flat_mats[c]
 
 
 # ---------------------------------------------------------------- dressing

@@ -21,18 +21,21 @@ enum State {
 	CELEBRATE,  # after a goal, the scorer's team
 	SWING,      # the barbarian's class ability (#63): a slow, hard bat swing (Match.SWING_*), no puck
 	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns at centre ice
+	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns at centre ice
 }               # (new states go at the end: online snapshots send the number)
 
-# Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits).
+# Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
+# the body check's size classes (#75: heavy 2 > medium 1 > light 0); a checker smaller than its target can never
+# explode it (Match.hit_tier).
 const ROLES := {
 	"heavy":  {"name": "Bruiser", "top": 9.0, "sprint": 11.0, "push": 9.0, "turn": 2.2, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.0},
+		"stamina": 1.0, "size": 2},
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
-		"stamina": 1.2},
+		"stamina": 1.2, "size": 1},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
-		"stamina": 1.7},
+		"stamina": 1.7, "size": 0},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
-		"stamina": 1.0},
+		"stamina": 1.0, "size": 3},
 }
 
 # Class abilities (#62, Y / V; the owner: ""Class ability" will go to Y and be more like a fantasy ability"): look ->
@@ -65,7 +68,9 @@ var stamina := 1.0             # VIEW: 0..1
 var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
-var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction)
+var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
+var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
+var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)
 var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: the shot leaves as it ends (#29)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
@@ -118,6 +123,11 @@ func weight() -> float:
 	return float(ROLES[role]["weight"])
 
 
+## The body check's size class (#75): heavy 2, medium 1, light 0.
+func size() -> int:
+	return int(ROLES[role]["size"])
+
+
 func top_speed(sprinting: bool) -> float:
 	var st := stats()
 	var t := float(st["sprint"] if sprinting else st["top"])
@@ -134,6 +144,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	poke_cd = maxf(poke_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
+	wobble = maxf(wobble - dt, 0.0)
 	var st := stats()
 	var v := vel.length()
 	var heading := vel / v if v > 0.05 else forward()
@@ -144,7 +155,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		amount = 0.0
 	else:
 		want = want.normalized()
-	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or state == State.HEADLESS:
+	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or out_of_play():
 		amount = 0.0
 	# Sprinting and stamina.
 	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE
@@ -172,8 +183,8 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		_turn_body(_face_target(it, heading, want, amount), dt)
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		return
-	if state == State.DOWN or state == State.HEADLESS:
-		# Sliding on the ice after a hit (or headless, #63).
+	if state == State.DOWN or out_of_play():
+		# Sliding on the ice after a hit (or headless, #63; what's left of an explode just stops, #75).
 		v = maxf(v - 6.0 * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		return
@@ -337,6 +348,12 @@ func is_goalie() -> bool:
 
 func can_act() -> bool:
 	return state == State.SKATE or state == State.STOP
+
+
+## Out of play for a moment, waiting to respawn at centre ice (Match._respawn): headless after the barbarian's swing
+## (#63) or exploded by a body check (#75). No pickups, nothing bumps into it, bots count it out.
+func out_of_play() -> bool:
+	return state == State.HEADLESS or state == State.EXPLODED
 
 
 func set_state(s: State) -> void:

@@ -40,6 +40,9 @@ func _init() -> void:
 	var head_goals := 0
 	var last_head := [-1000, -1000]
 	var outcome := "" 
+	var body := {}                 # body checks (#75): "<checker role>><target role>" -> [closing speeds], and tiers
+	var body_tiers := {}
+	var clinch: Array = []         # ... of them, the ones in the 1.5 s after a puck drop (the centres clinching)
 	var goal_from := {}            # how each goal's shot was classed (#55): "on target", "off target", "no shot"
 	var misses := []               # a few off-target shots, for spot checks (#55)
 	for gi in games:
@@ -93,6 +96,16 @@ func _init() -> void:
 					beat[4] += 1
 			var ended := ""
 			for e in m.events:
+				if e["kind"] == "check" and e.get("by", "") == "body":
+					var pair := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
+					if not body.has(pair):
+						body[pair] = []
+						body_tiers[pair] = {}
+					if m.phase_t < 1.5:
+						clinch.append(float(e["closing"]))
+					else:
+						(body[pair] as Array).append(float(e["closing"]))
+					body_tiers[pair][e["tier"]] = int(body_tiers[pair].get(e["tier"], 0)) + 1
 				if e["kind"] == "shot_end" and e["result"] == "goal":
 					ended = "on target" if e["on_target"] else "off target"
 				if e["kind"] == "goal":
@@ -197,4 +210,34 @@ func _init() -> void:
 	var hd: int = total["heads"][0] + total["heads"][1]
 	print("bat swings %d (%.1f a game), heads off %d (%.1f a game, %d of them took the puck), goals by the swinger's team within 5 s of a head-off %d" % [
 			sw, sw / float(maxi(games, 1)), hd, hd / float(maxi(games, 1)), head_puck, head_goals])
+	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
+	var g := float(maxi(games, 1))
+	var tier_line := []
+	for k in Match.HIT_STATS:
+		tier_line.append("%s %.1f" % [k, (total[k][0] + total[k][1]) / g])
+	print("body check outcomes a game (body and hip checks): %s" % ", ".join(tier_line))
+	var all_c: Array = []
+	for pair in body:
+		all_c.append_array(body[pair])
+	print("body checks landed in play %d (%.1f a game), closing m/s: %s" % [all_c.size(), all_c.size() / g, _spread(all_c)])
+	print("  and in the 1.5 s after a puck drop (the centres clinching) %d, closing %s" % [clinch.size(), _spread(clinch)])
+	var pairs := body.keys()
+	pairs.sort()
+	for pair in pairs:
+		var tl := []
+		for k in Match.HIT_NAMES:
+			tl.append("%s %d" % [k, int(body_tiers[pair].get(k, 0))])
+		print("  %s: %d in play, closing %s; all its tiers: %s" % [pair, (body[pair] as Array).size(), _spread(body[pair]),
+				", ".join(tl)])
 	quit(0)
+
+
+## "median M (p10 a, p25 b, p75 c, p90 d, max e)" of a list of numbers.
+static func _spread(xs: Array) -> String:
+	if xs.is_empty():
+		return "-"
+	var s := xs.duplicate()
+	s.sort()
+	var at := func(q: float) -> float: return float(s[clampi(int(round(q * (s.size() - 1))), 0, s.size() - 1)])
+	return "median %.1f (p10 %.1f, p25 %.1f, p75 %.1f, p90 %.1f, p99 %.1f, max %.1f)" % [at.call(0.5), at.call(0.1),
+			at.call(0.25), at.call(0.75), at.call(0.9), at.call(0.99), float(s[-1])]

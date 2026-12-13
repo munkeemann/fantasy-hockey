@@ -57,6 +57,7 @@ func before_step(m: Match, intents: Array) -> void:
 	it.stick = it.move   # (Directional passing still reads the stick, #67)
 	it.move = Vector3.ZERO
 	it.sprint = false
+	it.body = false
 	it.check = false
 	it.poke = false
 	it.stop = false
