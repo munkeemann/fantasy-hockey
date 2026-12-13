@@ -48,6 +48,7 @@ const SOUNDS := {
 	"net": {"db": 0.0, "max": 1},
 	"save": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"faceoff": {"db": -3.0, "max": 1},
+	"whistle": {"db": -2.0, "max": 1},   # #107: the referee (tools/synth_whistle.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -61,13 +62,13 @@ const SOUNDS := {
 	"ui_back": {"db": -3.0, "max": 2},
 }
 ## Game-wide sounds: on the SFX bus, never ducked, never attenuated (everything else plays on World).
-const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "ui_move", "ui_select", "ui_back"]
+const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "whistle", "ui_move", "ui_select", "ui_back"]
 
 ## What plays when: sim event kind -> the sounds it can start (event()); "@..." are read off the sim each tick
 ## (tick()), the crowd loop, or come from the menus (ui()). tools/sound_check.gd checks every sound here has its
 ## files, every file is here, every sound is used and every event is one the sim sends.
 const HOOKS := {
-	"faceoff": ["faceoff"], "stride": ["stride"], "stop": ["stop"],
+	"faceoff": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
 	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
@@ -124,7 +125,6 @@ var _ooh_t := -99.0                # _clock of the last gasp
 var _stride_t := -1.0              # _clock of the last stride heard
 var _m: Object = null              # the match the skater memory below belongs to
 var _was_state := []               # skater id -> its state last tick
-var _was_burst := []               # skater id -> its burst last tick
 var _was_swing_t := []             # skater id -> how far into a bat swing it was last tick, -1 when not swinging (#63)
 var _count := -1                   # the faceoff count last shown (2, 1)
 var replay_quiet := false          # a goal's replay is on (#89): its moments make no sound and the live ice is hushed
@@ -486,6 +486,9 @@ func event(e: Dictionary) -> void:
 	match String(e.get("kind", "")):
 		"faceoff":
 			play("faceoff")
+		"whistle":
+			# #107: the referee's whistle: icing, offside, and a goalie freezing the puck (#28), heard rink-wide
+			play("whistle")
 		"stride":
 			# a skate pushing off: louder the faster it goes; thinned, and not from far away
 			if who != null:
@@ -583,8 +586,8 @@ func event(e: Dictionary) -> void:
 # --- read off the sim every tick ---
 
 ## After every match tick (Game._play_tick, once its events went through event()): the moves without an event of their
-## own, from each skater's state (a deke, a spin-o-rama, a check lunge, a poke, a dash or power stride), and the
-## faceoff count.
+## own, from each skater's state (a deke, a check lunge, a stick check; the spin-o-rama, the A poke, the dash and the
+## power stride went with the Dash, #86), and the faceoff count.
 func tick(_dt: float) -> void:
 	if game == null or game.m == null:
 		return
@@ -592,11 +595,9 @@ func tick(_dt: float) -> void:
 	if m != _m:
 		_m = m
 		_was_state = []
-		_was_burst = []
 		_was_swing_t = []
 		for s in m.skaters:
 			_was_state.append(s.state)
-			_was_burst.append(s.burst)
 			_was_swing_t.append(-1.0)
 		_count = -1
 	for s in m.skaters:
@@ -615,10 +616,7 @@ func tick(_dt: float) -> void:
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:
 			play_at("deke", s.pos, 3.0, 0.7 * _pitch(s))
 		_was_swing_t[s.id] = s.state_t if s.state == Skater.State.SWING else -1.0
-		if s.burst > 0.0 and float(_was_burst[s.id]) <= 0.0 and s.state == Skater.State.SKATE:
-			play_at("deke", s.pos, -3.0, 0.85 * _pitch(s))
 		_was_state[s.id] = s.state
-		_was_burst[s.id] = s.burst
 	if m.phase == Match.Phase.FACEOFF and m.faceoff_t > 0.0:
 		var n := ceili(m.faceoff_t)
 		if n != _count:

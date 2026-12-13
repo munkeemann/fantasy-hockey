@@ -11,8 +11,8 @@ enum State {
 	SHOOT,      # the release and follow-through of a shot or pass (state_t from the release)
 	CHECK,      # a body-check lunge (no puck)
 	DEKE,       # a side-step with the puck (deke_dir says which way)
-	SPIN,       # spin-o-rama (light, with the puck)
-	POKE,       # poke check: the stick jabs out (no puck; any class from the poke button, #54)
+	SPIN,       # spin-o-rama (light, with the puck): not entered since the Dash went (#86); kept for the numbers and clips
+	POKE,       # poke check: the stick jabs out: not entered since #86 (the poke button gave way to X's stick check, #77)
 	DOWN,       # knocked over, sliding along the ice
 	GETUP,      # getting back up
 	GOALIE,     # a goalie in its stance (crouch, pads together)
@@ -78,21 +78,20 @@ var stick_wait := -1.0         # VIEW: the stick check's window (#77): s since X
                                # -1 none (Match.STICK_WINDOW). The camera holds still meanwhile (Controls.aim_hold)
 var sweep_from := Vector3.ZERO # STICK: where the blade started, from the skater's middle (Match.sweep_at)
 var sweep_f := 0.0             # STICK: how far through the sweep it was at the last tick (0..1)
-var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: the shot leaves as it ends (#29)
+var pass_charge := -1.0        # VIEW: 0..1 while a person holds A with the puck (#86: the pass's meter, Match.pass_meter;
+                               # it fills and stays full), -1 when not
+var call_t := -1.0             # VIEW: s since this skater called for a pass (A without the puck, #86), -1: not calling
+                               # (a call lasts Match.CALL_TIME, or until the puck comes)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
 var head_dir := Vector3.ZERO   # VIEW: HEADLESS: the way its head flew off (along the swing and out; #63)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
-var special_cd := 0.0          # until the dash (A / Space; "class move" before #62) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
+var pass_t := -1.0             # seconds A has been held with the puck, charging a pass (#86), -1: not charging
 var faked := false             # the meter ran out: no throw until the button is let go
-var spin_target := Vector3.ZERO  # a bot's spin_shot: where it goes, and how hard (Match._spin_press)
-var spin_power := 0.0
 var no_pick := 0.0             # can't take the puck for this long (just released it, just lost it)
-var burst := 0.0               # a dash / power stride: seconds left
-var burst_dir := Vector3.ZERO
 var hit_any := false           # CHECK / POKE: landed on someone (no miss stumble)
 var stun := 0.0                # sluggish after a whiffed check or poke
 var sprint_lock := false       # ran out of stamina: no sprint until it's back to SPRINT_BACK
@@ -146,7 +145,6 @@ func top_speed(sprinting: bool) -> float:
 func skate(it: Intent, dt: float, events: Array) -> void:
 	state_t += dt
 	cooldown = maxf(cooldown - dt, 0.0)
-	special_cd = maxf(special_cd - dt, 0.0)
 	ability_cd = maxf(ability_cd - dt, 0.0)
 	poke_cd = maxf(poke_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
@@ -225,14 +223,6 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		if state != State.SPIN and state != State.DEKE:     # the deke keeps the shoulders square up the ice
 			_turn_body(heading, dt)
 		return
-	# A burst (dash, power stride) drives along its own way.
-	if burst > 0.0:
-		burst -= dt
-		vel = vel.move_toward(burst_dir * maxf(v, top * 1.25), 40.0 * dt)
-		push = 1.0
-		stride = fmod(stride + dt * STRIDE_RATE_TOP * 1.4, 1.0)
-		_turn_body(burst_dir, dt)
-		return
 	var slow := 0.55 if stun > 0.0 else 1.0
 	var drag := GLIDE_DRAG + AIR_DRAG * v * v
 	if amount > 0.0 and (state == State.SKATE or state == State.SHOOT):
@@ -281,10 +271,11 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	_turn_body(_face_target(it, heading, want, amount), dt)
 
 
-## Which way the body should face: the aim while winding up or waiting for a one-timer, else the way it's going (the
-## stick's way when nearly still).
+## Which way the body should face: the aim while winding up (a shot or, #86, a pass on A: so the pass's frame, the
+## skater's, doesn't swing round after the left stick as it charges) or waiting for a one-timer, else the way it's
+## going (the stick's way when nearly still).
 func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float) -> Vector3:
-	if (charge >= 0.0 or one_timer) and it.aim != Vector3.ZERO:
+	if (charge >= 0.0 or one_timer or pass_charge >= 0.0) and it.aim != Vector3.ZERO:
 		var a := Vector3(it.aim.x, 0.0, it.aim.z)
 		if a.length() > 0.1:
 			return a.normalized()

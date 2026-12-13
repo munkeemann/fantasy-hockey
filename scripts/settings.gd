@@ -34,14 +34,8 @@ const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc
 const ARENA_NAMES := ["Castle", "Tavern"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
 		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
-## Directional passing, "dir_pass" Off / On (#52, the owner: "make a developer setting for directional passing. if the
-## crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."). On: let
-## go of LT with the crosshair anywhere but a goal (a net or a goalie) and the left stick pushed, and the puck slides
-## along the ice the way the stick points, at the meter's power (Match.stick_pass). The crosshair on a goal, or the
-## stick centred: the puck goes where the crosshair is, as in Off. One setting per PC: everyone on this couch plays with
-## it (Game puts it in their intents; online the intents carry it to the host).
-const DIR_PASS_TEXT := ["Directional passing off: the puck always goes where the crosshair is.",
-		"Directional passing on: with the crosshair off the goal, the puck slides the way the left stick points, relative to your skater."]
+## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
+## shoots. An old settings file's dir_pass is left alone and never read.)
 
 ## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
@@ -49,6 +43,9 @@ const SPEC := {
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 2},   # ARENA_NAMES: which arena the matches are played in
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
+	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
+	# for that reason): L3 does nothing; F on the keyboard toggles the puck cam either way (Controls.l3_cam).
+	"l3_puck_cam": {"section": "controls", "def": false},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 4},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -58,14 +55,19 @@ const SPEC := {
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 3},   # DRILL_NAMES (the practice screen)
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
-	"dir_pass": {"section": "developer", "def": false},   # Directional passing (#52), DIR_PASS_TEXT
+	# #107, the owner: "add icing and offsides as toggles in developer settings". Both off by default: the arcade game.
+	"icing": {"section": "developer", "def": false},
+	"offside": {"section": "developer", "def": false},
 }
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
-const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"],
-		["dir_pass", "Directional passing"]]
+const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
+		["offside", "Offside"]]
+## What the Developer page says under its rows about icing and offside (#107), as set.
+const RULES_TEXT := "Icing and offside: the real rules, simplified for 3v3 (never in practice; online, the host's)."
 ## Which side each person shoots from (#44, the owner: "Let players choose if they want to be left or right handed in
 ## the pregame screen"), by device: each device ("kb1", "pad0" ...) is a person. +1.0 right, -1.0 left; a device that
 ## never chose has no entry and plays each card's usual side (Match.usual_hand). The join screen and practice change it

@@ -35,9 +35,9 @@ extends SceneTree
 ##   leans     not lopsided, but the win-share interval misses 50% or the goal-difference interval misses 0;
 ##   even      otherwise.
 ## Style, per class, over every skater of that class in every line-up (a skater's match is the unit): shots, % on target
-## and scored, passes made, caught by a teammate and received, checks landed, knockdowns given and taken, dekes, dashes
-## (A: the class's quick move; the Dangler's is also a poke without the puck), pokes (the Dangler's A), stick checks (X), steals (pokes, stick checks and
-## hits that strip the puck) and how many by a poke, faceoffs won (the centre at the drop), puck time, average speed
+## and scored, passes made (on A since #86), caught by a teammate and received, checks landed, knockdowns given and
+## taken, dekes, stick checks (X), steals (stick checks and hits that strip the puck; the Dash's pokes went with #86),
+## faceoffs won (the centre at the drop), puck time, average speed
 ## and distance (in play only); the barbarian and the orc warlord also apart. All of it is counted from the match's events and state each
 ## tick; the sim is not changed. The classes should differ here; the verdict counts the stats where the class with the
 ## most has 25% more than the class with the least.
@@ -49,8 +49,8 @@ const SINGLE := [["HHH", "MMM"], ["HHH", "LLL"], ["MMM", "LLL"]]
 const MIX := [["HML", "HHH"], ["HML", "MMM"], ["HML", "LLL"], ["HHM", "HML"], ["HHL", "HML"], ["MMH", "HML"],
 	["MML", "HML"], ["LLH", "HML"], ["LLM", "HML"]]
 const KEYS := ["games", "shots", "goals", "passes", "caught", "received", "checks", "knockdowns", "knocked", "dekes",
-	"moves", "steals", "stolen", "fo_taken", "fo_won", "puck_t", "play_t", "dist", "swings", "heads", "headless",
-	"on_target", "pokes", "poke_steals", "sticks", "stick_steals"]
+	"steals", "stolen", "fo_taken", "fo_won", "puck_t", "play_t", "dist", "swings", "heads", "headless",
+	"on_target", "sticks", "stick_steals"]
 # Style rows: label, count, per (games: a skater's match), scale, format.
 const ROWS := [
 	["shots a game", "shots", "games", 1.0, "%.2f"],
@@ -64,10 +64,7 @@ const ROWS := [
 	["knockdowns given a game", "knockdowns", "games", 1.0, "%.2f"],
 	["knocked down a game", "knocked", "games", 1.0, "%.2f"],
 	["dekes a game", "dekes", "games", 1.0, "%.2f"],
-	["dashes (A) a game", "moves", "games", 1.0, "%.2f"],
-	["pokes a game", "pokes", "games", 1.0, "%.2f"],
 	["steals a game", "steals", "games", 1.0, "%.2f"],
-	["of them by a poke", "poke_steals", "games", 1.0, "%.2f"],
 	["stick checks a game", "sticks", "games", 1.0, "%.2f"],
 	["of the steals, by a stick check", "stick_steals", "games", 1.0, "%.2f"],
 	["puck lost to steals a game", "stolen", "games", 1.0, "%.2f"],
@@ -414,7 +411,6 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 		var d := _blank()
 		d["games"] = 1
 		per.append(d)
-	var prev_cd := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var pass_from := -1              # the skater whose pass is on its way
 	var fo_open := false             # the puck was dropped and nobody has it yet
 	var ot_t := 0.0
@@ -468,9 +464,7 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 						_bump(per, int(e["target"]), "knocked")
 				"steal":
 					_bump(per, who, "steals")
-					if str(e.get("by", "")) == "poke":
-						_bump(per, who, "poke_steals")
-					elif str(e.get("by", "")) == "stick":
+					if str(e.get("by", "")) == "stick":
 						_bump(per, who, "stick_steals")
 					_bump(per, int(e["from"]), "stolen")
 					pass_from = -1
@@ -491,13 +485,8 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 		var playing := m.phase == Match.Phase.PLAY
 		for i in 6:
 			var s := m.skaters[i]
-			if s.special_cd > float(prev_cd[i]) + 0.0001:
-				per[i]["moves"] += 1
-			prev_cd[i] = s.special_cd
 			if s.state == Skater.State.DEKE and s.state_t <= Match.DT * 1.01:
 				per[i]["dekes"] += 1
-			if s.state == Skater.State.POKE and s.state_t <= Match.DT * 1.01:
-				per[i]["pokes"] += 1
 			if s.state == Skater.State.STICK and s.state_t <= Match.DT * 1.01:
 				per[i]["sticks"] += 1
 			if playing:

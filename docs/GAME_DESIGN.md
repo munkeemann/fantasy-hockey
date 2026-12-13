@@ -71,8 +71,7 @@ than strength."
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s |
 | Hardest shot | 30 m/s | 38 m/s | 31 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest |
-| Dash (A) without the puck | hip check: hits everyone close by | a short burst of speed | poke check |
-| Dash (A) with the puck | power stride: can't be poked or knocked down for 0.6 s | a short burst of speed | spin-o-rama |
+| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same |
 | Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet |
 | Shoots from, until the person picks | right | left | right |
 
@@ -132,7 +131,8 @@ points):
 - The Dangler's poke reaches further and comes back sooner than the others'.
 - The Sniper's 38 m/s shot is faster than a goalie can catch high, so it rebounds instead of being frozen.
 
-Planned changes move some of these anyway: the Dash goes (ticket 86), body checks move to LB (ticket 75).
+Planned changes move some of these anyway: the Dash is gone (ticket 86, so the Dash, hip check and poke leads are
+moot), body checks moved to LB (ticket 75).
 Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 minutes) after them.
 
 ## 4. Controls
@@ -143,19 +143,19 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 |---|---|---|
 | Skate | Left stick | WASD |
 | Aim (turns the camera) | Right stick | Mouse |
-| Shoot / pass (hold for power) | LT | Left mouse or Q |
+| Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
+| Pass (hold for power; the left stick's way; without the puck, call for it) | A | Space |
 | Sprint | RT | Shift |
 | Check (no puck) / deke (with the puck) | X or RB | Right mouse or E |
 | Hockey stop | B | Ctrl or C |
-| Dash (the class move) | A | Space |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
-| Puck cam on / off | L3 | F |
+| Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
 | Pause | Start | Esc |
 | Puck back (practice only) | Back (Select) | G |
 
-Checks, pokes, dashes and dekes go where the left stick points (straight ahead when it's centred); the right stick
-aims only shots and passes. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
+Body checks, passes and dekes go where the left stick points (straight ahead when it's centred); the right stick
+aims shots (and the stick check). The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
 crosshairs."
 
 ### Once the open work lands
@@ -177,8 +177,9 @@ LB, and X becomes the stick check, which frees RB.
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 - **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
   shooting hand. Start / Enter starts.
-- **Settings:** music, sound set, volumes, the online port, and a Developer page (shooting mode, precision aim speed,
-  directional passing), and the Arena: the castle or the tavern.
+- **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
+  ticket 86), and the Arena: the castle or the tavern.
 
 ## 5. How it plays
 
@@ -219,21 +220,25 @@ random spread.
   the ice if the point is on the ice, otherwise on an arc.
 - Crosshair on open air: a lifted shot along the crosshair's line at the power you held.
 - Nothing shows where a shot will go before it goes. Bots have no crosshair; they pick a target.
-- The one exception is a setting you choose: directional passing.
+- Passes are A's (below): they go the left stick's way, not the crosshair's.
 
 ### Passing and one-timers
 
 **In the game.**
 
-- The same button passes: put the crosshair on a teammate, or on the ice ahead of them, and let go.
-- Hold LT without the puck to call for a pass; your stick comes up. When the puck reaches you it goes at once, where
-  the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
+- **In the game** (ticket 86): A passes. Hold it and let go: the puck slides along the ice exactly the way the left
+  stick points from your skater (up is straight ahead, right its right), straight ahead with the stick centred. A tap
+  is a soft pass (15 m/s); held 0.75 s it's a hard one (24 m/s). The owner: "get rid of the dash and switch it with
+  pass. pass is based on LS input. LT is now only to shoot and takes no input from LS."
+- Press A without the puck to call for a pass; your stick comes up for a second, and a bot teammate with the puck
+  passes to you if the lane is clear.
+- Hold LT without the puck and a pass reaching you goes at once, where the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
 
-### Directional passing
+### Directional passing (gone)
 
-A Developer setting, off by default.
+A Developer setting, off by default, until ticket 86 made every pass go the left stick's way on A.
 
-- **In the game** (ticket 52): with the crosshair anywhere but a goal and the left stick pushed, the puck slides the
+- **Was in the game** (ticket 52): with the crosshair anywhere but a goal and the left stick pushed, the puck slides the
   way the stick points. The owner: "if the crosshairs are not aimed at the goal and there is input on LS, make the puck
   travel in the LS direction."
 - **In the game** (PR 69): it works when the stick and LT are let go together (the game remembers the last firm push
@@ -258,13 +263,14 @@ A Developer setting, off by default.
 
 ### Poke checks and the stick check
 
-- **In the game.** Only the Dangler pokes (A without the puck): a jab that takes the puck off a carrier in front.
+- **Was in the game.** Only the Dangler poked (A without the puck): a jab that took the puck off a carrier in front.
+  Gone with the Dash (ticket 86).
 - **In review, [PR 61]:** every class pokes, on RB / right mouse; the Dangler reaches furthest and waits least.
 - **Planned, [ticket 77]:** the poke becomes a stick check on X, swept the way the right stick points (straight ahead
   when centred). If the blade touches the puck, it pops loose. The owner: "when you click x, use RS input to move the
   stick in that direction. making contact with the puck will knock it loose."
 
-Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser's power stride.
+Nobody can stick check a carrier in the middle of a deke.
 
 ### Dekes and the spin-o-rama
 
@@ -273,11 +279,14 @@ Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser'
 - **The deke** (the check button with the puck): a quick jog to the side the left stick points, shoulders square,
   ending 1.6 to 1.9 m over (the Dangler furthest). The puck goes out wide on the blade. The owner (ticket 42): "Look at
   how dekes work in the nhl with respect to angle and distance. Then replicate that in this game."
-- **The spin-o-rama** (the Dangler, A with the puck): a quick spin of about 0.4 s, steered by the left stick, with the
+- **The spin-o-rama** (the Dangler, A with the puck; gone with the Dash, ticket 86): a quick spin of about 0.4 s, steered by the left stick, with the
   puck kept on the stick (Sean, ticket 4). Press shoot during it and the shot leaves as the spin ends. The owner
   (ticket 29): "he should be able to shoot the puck at the end if he presses the shoot button mid way."
 
-### Dash (A) and the class ability (Y)
+### Dash (A, gone) and the class ability (Y)
+
+- **Gone** (ticket 86): A is the pass now. The class moves it took with it are listed in section 12, "The moves the
+  Dash took", for the owner to bring back as a Y ability or a passive if wanted.
 
 - **In the game** (PR 72): A's class move is renamed "Dash" and Y (V on the keyboard) becomes the class ability. The
   owner (ticket 62): "rename what is currently on A to "Dash", since that's what they are for the most part. "Class
@@ -295,6 +304,19 @@ Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser'
 - A goalie slides across its crease to stay between the puck and the net, at a limited speed: move the puck to score.
 - Shots hit its body and rebound. It drops into the butterfly for low shots and reaches with a pad or the glove.
 - With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
+- **In review** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
+  towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m
+  out, it comes out along the line from the puck to the middle of its net, up to the crease's edge (2.4 m out), most
+  from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
+  skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
+  passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
+- **In review** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
+  collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
+  puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
+  any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
+  dead for a teammate close by, passes it to an open one, or covers it if an opponent is close or nobody is there to
+  take it. Then it skates straight back. If an opponent closes in on the way out, it turns back. In bot matches it
+  happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
 - It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
@@ -311,7 +333,14 @@ Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser'
 - At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
   dot on the side the puck was frozen. The puck drops and the first stick to it wins.
 - 3-minute matches; a tie goes to sudden-death overtime.
-- No offside, no icing, no penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- No penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
+  arcade game. Turned on from the Developer page, they are the real rules made simple for 3v3. Icing: a puck shot or
+  passed from your own side of the red line that crosses the far goal line untouched; the faceoff is in your end.
+  Offside: carrying the puck over the blue line with a teammate already over it is called at once; passing or shooting
+  it in is a delayed offside, called if an attacker then touches it in the zone and waved off when everyone tags up
+  (skates back to the line); the faceoff is just outside that blue line. Never in practice; online, the host's
+  settings rule. The HUD says ICING or OFFSIDE and the referee's whistle blows. Bots hold at the line and tag up.
 
 ## 6. Modes
 
@@ -425,7 +454,7 @@ that the game downloads the latest version when out of date with github".
 | [ticket 77] | Stick check on X, swept with the right stick | planned |
 | [ticket 78] | A class balance checker | in the game |
 | ticket 85 | Practice: Select brings the puck back | in progress |
-| ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | planned, after 75-77 |
+| ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in review |
 | ticket 87 | Practice: a checking drill with three dummies | in progress |
 | ticket 88 | Left-handed skaters: the camera over the left shoulder | in progress |
 | ticket 89 | A goal replay, slow motion near the end | in progress |
@@ -495,6 +524,22 @@ crosshair is, and what an action does must be visible.
 - **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of at centre
   ice. Passive: blessing, teammates close by get their stamina back faster.
 
+### The moves the Dash took (ticket 86)
+
+Ticket 86 made A the pass, so these class moves vanished. Each could come back as a class's Y ability or passive; the
+clips (the spin, the poke jab) are still in the game.
+
+| Class | Move | What it did |
+|---|---|---|
+| Sniper | dash | a quarter-second burst to 1.25 x top speed, every 1.5 s |
+| Bruiser | hip check (no puck) | everyone within 2.4 m checked at once, at most a knockdown, every 2 s |
+| Bruiser | power stride (with the puck) | a 0.6 s burst; couldn't be poked, and checks on him counted 0.4 |
+| Dangler | poke check (no puck) | a jab 1.9 m out that took the puck off a carrier in front, every 0.9 s |
+| Dangler | spin-o-rama (with the puck) | a 0.4 s full turn round a defender, checks on him halved; shoot pressed mid-spin shot as it ended (ticket 29) |
+
+Claude's thoughts, not decisions: the spin-o-rama fits a Rogue's or Monk's active; the hip check a Bruiser-weight
+class's active (Paladin, Fighter); the power stride a passive ("can't be poked while sprinting with the puck").
+
 ### Open questions
 
 - **Names.** Do heavy / medium / light replace Bruiser / Sniper / Dangler, or do those stay as the weights' names?
@@ -502,6 +547,71 @@ crosshair is, and what an action does must be visible.
   Greenskins' skaters are an orc warlord, an orc and a goblin: kinds of creature, not classes.
 - **Models.** A paladin and a monk need new models (Meshy, paid), and the sorcerer could use the wizard.
 - **Bots** will need to know when to use every active.
+
+### Skill moves: more shots and dangles (ticket 108)
+
+The owner (13 Dec): "come up with some ideas for snap shots, wrist shots, and "dangles" as well as the existing dekes
+and slapshots. It feels like there's a lot of skill expression from real hockey we're missing here".
+
+**Ideas, Claude's, for the owner to pick from (nothing built yet).** Every one keeps the crosshair rule: a person's
+puck goes exactly where the crosshair is. So shot types can't differ by accuracy. They differ by **how fast the puck
+leaves, how hard it is, and how much warning the goalie gets**. The goalie's reaction starts when it can read the
+shot, so a quick release beats a hard one from far out, and a big wind-up gives the goalie time.
+
+**Today's controls, for reference:** LT shoots (the meter), A passes, X dekes with the puck, Y is the class ability,
+LB body checks, B stops, RT sprints. **RB is free**, and L3 is the puck cam.
+
+#### Three shots from one button (LT), by how it is held
+
+| Shot | How | What it does | Why pick it |
+|---|---|---|---|
+| **Snap shot** | Tap LT and let go within 0.15 s | Leaves at once, mid power (about 70% of full), no wind-up the goalie can read | Beats a goalie who isn't set, off a pass or out of a deke |
+| **Wrist shot** | Hold LT and let go part way up the meter, as today | The meter's power; the skater keeps skating at full speed while it charges | Shoot in stride, keep the play moving |
+| **Slap shot** | Hold LT to the top of the meter while gliding or standing | A visible wind-up, the hardest puck (the class's top speed), the skater slows | Power from the point; the goalie sees it coming, so it needs a screen or a tip |
+
+- **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
+  it almost none, a slap shot the most. This is what makes the three different.
+- **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes
+  standing in front of the net worth something.
+- **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
+  The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip.
+- **Backhand:** a shot at a crosshair on the skater's backhand side is a little softer but just as exact.
+- **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
+
+#### Dangles: the puck moving round the body (RB, the free button)
+
+The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
+where the checker's stick isn't.
+
+| Dangle | How | What it does |
+|---|---|---|
+| **Toe drag** | RB with the left stick pointing back | Pulls the puck back in close: a stick check aimed at where it was misses |
+| **Puck across** | RB with the stick to the side | Moves the puck forehand to backhand (or back) in front of the skates, quicker than a deke but no skating step |
+| **Puck shield** | Hold RB | Carries the puck on the far side of the body: slower, but stick checks from that side can't reach it. Pairs with a heavy class |
+| **Between the legs** | RB with the stick forward (the Dangler only) | Kicks the puck through the skater's legs past a defender's stick; a short loose moment |
+| **Fake shot into a dangle** | The meter's bottom fake, then RB | Today's fake gets a follow-up: the goalie or defender bites, the puck moves |
+
+- **Dekes stay on X** with the puck. A deke moves the whole skater. A dangle moves only the puck, so the two chain:
+  deke right, puck across left, shoot.
+- **Reach:** each class's dangles follow its stick, so the Dangler's reach widest. That keeps the classes different
+  in style, not strength.
+
+#### Passing skill (A)
+
+- **Saucer pass:** hold A past the meter's top and the pass lifts over sticks on the ice, landing a few metres on.
+  That beats a stick check across the lane.
+- **Drop pass:** A with the left stick straight back leaves the puck where it is for a trailing teammate.
+
+#### Also worth a look
+
+- **Shooting in stride on the off foot:** a shot timed with the skating stride (the stride event exists) comes off a
+  bit harder. A small reward for rhythm.
+- **Lacrosse-style "Michigan" goal** as a Y ability for a light class, from behind the net.
+- **Rebounds:** goalies already give rebounds on hard shots. A HUD tick for "rebound" would teach crashing the net.
+
+**A suggested order** if building: snap / wrist / slap with the goalie's read first (no new buttons), then screens and
+tips, then the RB dangles (toe drag and puck across first), then the saucer pass. Each is its own ticket. The goalie
+tickets (103-106) change the goalie's reactions, so the read-time idea should land after them.
 
 ## 13. Decided by Claude, not yet confirmed by the owner
 
@@ -514,7 +624,13 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
   orc, goblin; troll in goal).
 - [ ] Team colours are blue and orange.
-- [ ] No offside and no icing.
+- [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
+  "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a
+  skater's middle 25 cm past the line); a delayed offside with tag-up for a puck passed or shot in, an immediate one
+  when carried in; in under a delayed offside is no goal; the faceoffs at the end-zone dot on the side the icing
+  came from, and the neutral-zone dot on the puck's side.
+- [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
+  the puck too.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 60 x 26 m today; [PR 59] makes it 12.5% bigger (you said 10 to 15%), without growing the nets,
@@ -533,12 +649,14 @@ yes or a no: tick what you're happy with and say what to change.
 
 **Shooting and passing**
 
-- [ ] Directional passing: either net and either goalie count as "the goal"; a teammate under the crosshair gives way
-  to the stick; one-timers follow the same rule; the puck goes at the meter's pass speed; the setting is per PC.
-- [ ] Its let-go ([PR 69]): the last push is remembered for 0.2 s; a push counts from half way; only pushes while LT
-  is held count.
+- [ ] The pass on A (ticket 86): no aim assist (it goes exactly the stick's way); a tap 15 m/s, full 24 m/s after
+  0.75 s, no fake; the body faces the crosshair while A charges; A without the puck calls for a pass (bots answer);
+  LT on a teammate or the ice is a shot-speed puck, not a pass; the Directional passing setting is gone.
+- [ ] Its let-go ([PR 69], kept for A): the last push is remembered for 0.2 s; a push counts from half way; only
+  pushes while A is held count.
 - [ ] Precision aim at 40% speed by default.
-- [ ] A shot out of a spin-o-rama has at least half power; no fake inside a spin.
+- [ ] The class moves on A are gone (ticket 86): the Sniper's dash, the Bruiser's hip check and power stride, the
+  Dangler's poke and spin-o-rama. Bring any back (section 12)?
 - [ ] Shooting hand: X / H switch it, it's kept per device, and until a person picks, the Bruiser and Dangler shoot
   right and the Sniper left.
 
@@ -554,6 +672,7 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The stick check ([ticket 77]): on the keyboard it sweeps the way the mouse last moved; during the sweep the right
   stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
 - [ ] V is the keyboard's class ability key ([PR 72]).
+- [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
 - [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
   swing while carrying the puck; the victim comes back on the centre dot, or beside it if someone is there.
 
@@ -573,8 +692,8 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] [PR 59] puts the outer hash marks on the faceoff circles further apart (the NHL's spacing), while you asked for
   "closer together"; the inner marks are now closer. Is that what you meant?
 - [ ] With the body check on LB ([ticket 75]), what should LB do while you carry the puck?
-- [ ] With a stick check for everyone on X ([ticket 77]), does the Dangler keep its poke on A without the puck, and
-  should Dash stay a different move for each class?
+- [x] With a stick check for everyone on X ([ticket 77]), does the Dangler keep its poke on A without the puck, and
+  should Dash stay a different move for each class? Answered by ticket 86: A is the pass, the Dash is gone.
 
 [PR 58]: https://github.com/munkeemann/fantasy-hockey/pull/58
 [PR 59]: https://github.com/munkeemann/fantasy-hockey/pull/59

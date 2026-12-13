@@ -13,17 +13,19 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, fighter, rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc, goblin; troll in goal). Three classes per team, as in Slampipe: heavy (Bruiser: slow,
-  hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, spin move).
+  hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, longest stick check).
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
-  The same button passes when the crosshair is on a teammate. LT without the puck calls for a pass / readies a one-timer.
+  LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
+  one-timer; A without it calls for a pass.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
-  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
+  Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
+  rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
   number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
 
@@ -115,8 +117,9 @@ test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
-Controls (pad / keyboard): left stick or WASD skate (body checks and the Dangler's poke go where it points, straight
-ahead when it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
+Controls (pad / keyboard): left stick or WASD skate (body checks and passes go where it points, straight
+ahead when it's centred; #12, #86); right stick or mouse aim (shots); LT or left mouse / Q shoot (only: exactly at
+the crosshair, the left stick has no say, #86); RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
 into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
@@ -124,30 +127,31 @@ and "Pinned to the boards"); X or right mouse deke with the puck, the stick chec
 becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
 puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
 straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
-`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
-the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
-#62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
+`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
+pass. pass is based on LS input. LT is now only to shoot and takes no input from LS.": hold and let go, the puck slides
+along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
+rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
+call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
+passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
-R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
+R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or
 Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
 (#85, the owner: "in practice tool, pressing select brings the puck back to you"): `Intent.fetch`, `Match.fetch_puck`
 puts it on the person's stick wherever they are, out of a glove, the net or another stick, and play goes on (a matching
 `fetch` event); the sim does it only when `Match.practice` is on. G is Claude's pick: free, beside F and R; "get". The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
-a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
+a fantasy ability." (#86 then made A the pass.) V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
-crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
-default: on, a release with the crosshair anywhere but a goal (Aim's "net": either net or either goalie) and the left
-stick pushed slides the puck along the ice exactly the way the stick points relative to the skater (#70, the owner:
-"i want it to go in the direction of LS exactly, relative to the character": up is the way it faces, right its right),
-at the meter's pass speed; on a goal, or with the
-stick centred, the puck goes exactly where the crosshair is, as ever (`Match.stick_pass`; bots never; online each
-intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). A firm push of the stick
-(half way or more) while LT is held still counts for 0.2 s after the stick is let go (#67, the owner: "directional
-passing didn't work in practice mode": a pad's stick is back in the middle before its trigger is up, so letting go of
-both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
+default; the Directional passing setting, #52, went with #86); Icing and Offside (#107, the owner: "add icing and
+offsides as toggles in developer settings"), Off / On, both Off (the arcade game). On, the real rules simplified for
+3v3 (`Match._rules`; never in practice; online the host's, in START, online version 9): icing is a shot or pass from
+behind the red line over the far goal line untouched (faceoff in the offender's end); offside is the puck brought over
+the blue line with a teammate already over it, carried in at once, passed or shot in delayed with tag-up (faceoff at
+the neutral-zone dot). HUD banner ICING / OFFSIDE and the referee's whistle; bots hold at the line and tag up. Run
+flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside". A firm push of the stick (half way or more) while A is
+held still counts for 0.2 s after the stick is let go (#67: a pad's stick is back in the middle before its button is
+up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
@@ -185,7 +189,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `229 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `296 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -195,7 +199,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (18 of 18) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -235,6 +239,10 @@ three: explodes 0.2 / 0.1 a game, pins 1.6 / 1.9, stick checks 13.9 / 13.8 a gam
 loose), steals 240 / 237 (master 253 / 279), knockdowns 98 / 99 (master 141 / 136). Seed 3, 6 games: 8.7 goals a
 game, save % 65.3. A goal now and then ends no shot (a pass or a knocked puck sliding in, often an own goal): selfplay's
 "goals by their shot" counts them.
+The pass on A (#86; no Dash, LT only shoots), 13 Dec, 20 games on seeds 100 / 200, against the stick check's numbers
+above: goals a game 8.4 / 8.2 (was 7.5 / 7.2), 34% / 30% of shots scored (29% / 30%), save % 63.6 / 67.3 (66.1 /
+66.6), passes 581 / 608 with 91% / 98% received (623 / 582, 94% / 92%), steals 280 / 251 (240 / 237), knockdowns 28 /
+35 (98 / 99: most were the Bruiser's hip check, gone with the Dash). Seed 3, 6 games: 8.3 goals a game, save % 67.6.
 The goalie squares up to a shot (#99, Sean: "if you aim the puck at the space between his foot and the goal it will go
 in 100% of the time"): after its reaction time it slides to where the shot will cross its crease and faces back along
 the puck's path (`Goalie.shot_line`). 13 Dec, 20 games on seeds 100 / 200, master in brackets: save % 75.0 / 78.8
@@ -246,8 +254,27 @@ the greenskin team goalie is significantly larger than the realm goalie. The net
 the edge of the goal crease"): the net is 3.0 m wide (2.35), the crease the NHL's shape, 15 cm outside each post
 (`Rink.CREASE_SIDE`), both goalies built 2.05 m tall with bigger pads and a wider stance, and the goalie slides,
 reaches and plays further out to match (`Goalie.NET_GREW`, `OUT_MORE`; `docs/DESIGN.md`, "A wider net"). 20 games on
-seeds 100 / 200: save % 78.4 / 78.8, goals 5.7 / 5.2 a game, passes caught 95 / 97%. sim_tests aims at shares of the
-way to the post (`_post`), so the goal grid follows the net's width.
+seeds 100 / 200: save % 78.4 / 78.8, goals 5.7 / 5.2 a game, passes caught 95 / 97%. After merging master's cutting the
+angle and roaming goalies (#105, #106; `home_depth` carries `OUT_MORE`, so the step out starts from the deeper home):
+save % 78.9 / 78.3, goals 5.6 / 5.7 (master 76.0 / 77.7, 6.2 / 5.6). sim_tests aims at shares of the way to the post
+(`_post`), so the goal grid follows the net's width.
+
+Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
+would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master
+with Sean's squaring up) in brackets: save % 76.1 / 77.6 (75.4 / 78.8), goals a game 6.2 / 5.6 (6.1 / 5.5); seed 3, 6
+games: 80.7 (83.1). The goalie is out (more than 1.5 m in front of its goal line) about 20 times a game, 4% of play
+time, 2.3-2.4 m at its deepest; no goal went in while it was out. selfplay prints this as its `goalies out` line. Out
+to 2.8 m it covers nearly every shot (save % 83): keep `CUT_MAX` below about 2.5 m unless save % should go up.
+Goalies leave their net for a loose puck nobody else will reach first (#106, `Goalie.roam_plan`; `docs/DESIGN.md`,
+Goalies). It is rare in bot matches, where bots crowd every loose puck: 106 games (seeds 100 and 200, 20 each; 300, 60;
+3, 6) had 11 trips out, 7 pucks played (4 passed to a teammate, 3 covered), 4 turned back, no goal against within 5 s
+of one; save % 76.0 / 77.7 on seeds 100 / 200, as with #105 alone. selfplay's `goalies skate out` line counts them,
+session_report lists them per goalie (`goalie_out`, `goalie_play` events).
+Icing and offside (#107, selfplay `--icing` / `--offside`; both off is the baseline above), 13 Dec: seed 3, 6 games:
+off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 delayed, 2 tag-ups) and 5.2 goals; both
+0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
+6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
+Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -291,11 +318,12 @@ Godot gotchas that cost time here:
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
   every release by a person at its tick (what the crosshair was on, the stick, the meter, which way the puck went
-  and why: the left stick's way or the crosshair's), fakes, checks, dekes, every skater's state changes, everyone
+  and why: A's pass the left stick's way or straight ahead, LT's shot at the crosshair; version 3 since #86), fakes, checks, dekes, every skater's state changes, everyone
   every 0.25 s, practice's drill, screens, pauses and focus. About 3 KB a second. Tool runs log only with `--log`
   or `--log-dir=PATH`. `python tools/session_report.py` summarises the newest session (`--list`, `--all`, a name or
-  folder, `--releases` for every release): per person and per class, the releases (stick or crosshair, each
-  directional pass that went the crosshair's way with the stick pushed, and why), inputs, goals with the possession
+  folder, `--releases` for every release): per person and per class, the releases (stick, ahead or crosshair; in
+  older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
+  and calls), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
@@ -385,8 +413,10 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
-  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; swing: a head
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
+  angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
+  its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
   `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
@@ -413,7 +443,8 @@ Godot gotchas that cost time here:
   with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`.
 - **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
   (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
-  takes of every sound (`tools/make_sfx.py`), one per "sound set". In the game, Settings has Music 1-4, Sound set 1-4
+  takes of every sound (`tools/make_sfx.py`), one per "sound set". The referee's whistle (#107) is free: `python
+  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-4, Sound set 1-4
   and the two volumes; `scripts/audio.gd` plays everything from the match's events. `docs/sound_board.html` (open it
   straight from the repo) plays the four tracks and every sound's four sets side by side. Free changes:
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:

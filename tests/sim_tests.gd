@@ -17,10 +17,8 @@ func _init() -> void:
 	_checks()
 	_boards()
 	_behind_net()
-	_spin_keeps_puck()
-	_spin_shot()
+	_no_dash()
 	_checks_follow_stick()
-	_pokes_follow_stick()
 	_stick_button()
 	_stick_aim()
 	_stick_contact()
@@ -36,15 +34,20 @@ func _init() -> void:
 	_goalie_gap()
 	_goal_grid()
 	_long_shots()
+	_cut_angle()
+	_roam()
 	_freeze_faceoffs()
 	_goal_faceoff()
-	_dir_pass()
+	_a_pass()
+	_lt_shoots()
 	_swing()
-	_dir_pass_letgo()
-	_dir_pass_drill()
+	_a_pass_letgo()
+	_a_pass_drill()
 	_on_target()
 	_fetch()
 	_dummies()
+	_icing()
+	_offside()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -293,7 +296,8 @@ func _drill() -> void:
 	_drill_run(m, d, int(ShotDrill.GOAL_WAIT * 60.0) + 2)
 	var home := Rink.own_goal(1) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(1))
 	ok(d.state == ShotDrill.State.READY and s.pos.distance_to(spot) < 0.01 and s.has_puck and m.phase == Match.Phase.PLAY
-			and g.pos.distance_to(home) < 0.5 and d.reset_count == 2, "drill: after the goal, back on the spot, the goalie in net")
+			and absf(g.pos.x - home.x) < 0.5 and g.pos.distance_to(Rink.own_goal(1)) < Goalie.CUT_MAX + 0.1 and d.reset_count == 2,
+			"drill: after the goal, back on the spot, the goalie in net (or out of it cutting the shooter's angle, #105)")
 	# A save.
 	_drill_shot(m, d, Vector3(0.0, 0.8, Rink.GOAL_Z), 30.0)
 	_drill_run(m, d, 30)
@@ -376,6 +380,8 @@ func _behind_net() -> void:
 			gk.facing = atan2(0.0, out)
 			m.puck.pos = goal + Vector3(side * 3.0, Rink.PUCK_H * 0.5, -out * 1.6)    # in the corner behind the net
 			m.puck.vel = Vector3.ZERO
+			# an opponent going in after it (with nobody near, the goalie would skate round for it, #106)
+			m.team_skaters(1 - team)[0].pos = goal + Vector3(side * 4.5, 0.0, -out * 0.5)
 			var worst := 0.0
 			for k in 90:
 				m.puck.pos = goal + Vector3(side * 3.0, Rink.PUCK_H * 0.5, -out * 1.6)
@@ -438,128 +444,78 @@ func _open_net() -> void:
 	print(line)
 
 
-## A dangler that spins with the puck still holds it every tick of the spin; the puck stays within ~1 m of the skater,
-## moves continuously on the blade (no jump > 0.3 m a tick beyond the skater's own glide), goes right round behind
-## it, and is still on the stick after.
-func _spin_keeps_puck() -> void:
-	var m := _empty_match()
-	var s := m.skaters[2]
-	ok(s.role == "light", "skater 2 is the dangler")
-	s.pos = Vector3(0.0, 0.0, -5.0)
-	s.facing = 0.0
-	s.vel = Vector3(0.0, 0.0, 7.0)
-	m.give_puck(s)
-	var its := _intents(m)
-	its[2].move = Vector3(0.6, 0.0, 0.8)
-	m.step(its)
-	its[2].special = true
-	var fwd0 := s.forward()
-	var ticks := 0
-	var held := true
-	var far := 0.0
-	var jump := 0.0
-	var behind := INF
-	var prev_puck := m.puck.pos
-	var prev_pos := s.pos
-	for k in 60:
-		m.step(its)
-		its[2].special = false
-		if s.state != Skater.State.SPIN:
-			break
-		ticks += 1
-		held = held and m.puck.holder == s.id and s.has_puck
-		var rel := m.puck.pos - s.pos
-		rel.y = 0.0
-		far = maxf(far, rel.length())
-		var moved := (m.puck.pos - prev_puck) - (s.pos - prev_pos)
-		moved.y = 0.0
-		jump = maxf(jump, moved.length())
-		behind = minf(behind, rel.dot(fwd0))
-		prev_puck = m.puck.pos
-		prev_pos = s.pos
-	ok(ticks >= int(Match.SPIN_TIME * 60.0) - 1, "the dangler spins with the puck (%d ticks of SPIN)" % ticks)
-	ok(held, "a spinning dangler holds the puck every tick of the spin")
-	ok(far < 1.0, "the puck stays within 1 m of the spinning dangler (max %.2f m)" % far)
-	ok(jump < 0.3, "the puck moves continuously through the spin (max %.3f m a tick)" % jump)
-	ok(behind < -0.8, "the puck goes round behind the dangler on the blade (%.2f m along its old facing)" % behind)
-	m.step(its)
-	ok(m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.01, "the dangler still has the puck on its blade after the spin")
+## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,
+## dashes, power-strides or hip-checks. Each class, with the puck and without, presses A next to an opponent: with the
+## puck it passes (a pass event, nothing else), without it it calls for a pass; it never enters a spin or a poke, nobody
+## is checked or stripped, and it doesn't speed up. The fields and numbers the Dash ran on are gone too, and bots in a
+## whole game never spin or poke.
+func _no_dash() -> void:
+	for role in ["heavy", "medium", "light"]:
+		for with_puck in [true, false]:
+			var m := _empty_match()
+			var s := m.skaters[1]
+			s.role = role
+			s.pos = Vector3(0.0, 0.0, 5.0)
+			s.facing = 0.0
+			s.vel = Vector3(0.0, 0.0, 4.0)
+			var o := m.skaters[4]
+			o.pos = Vector3(0.0, 0.0, 6.4)
+			o.facing = PI
+			m.give_puck(s if with_puck else o)
+			var its := _intents(m)
+			var it: Intent = its[1]
+			_person_aim(it, s, s.forward())
+			var states := {}
+			var kinds := {}
+			var top := 0.0
+			for k in 30:
+				it.pass_held = k < 2
+				m.step(its)
+				states[s.state] = true
+				top = maxf(top, s.vel.length())
+				for e in m.events:
+					if int(e.get("who", -1)) == s.id:
+						kinds[String(e["kind"])] = true
+			var want := ["pass"] if with_puck else ["call"]
+			var got := kinds.keys()
+			got.sort()
+			ok(not states.has(Skater.State.SPIN) and not states.has(Skater.State.POKE) and not states.has(Skater.State.CHECK)
+					and got == want and top < 4.6 and (with_puck or m.puck.holder == o.id),
+					"#86: a %s pressing A %s: no Dash (states %s, its events %s, top speed %.1f m/s)" % [role,
+					"with the puck" if with_puck else "next to a carrier", str(states.keys()), str(got), top])
+	var sk := Skater.new()
+	var gone := []
+	for f in ["special_cd", "burst", "burst_dir", "spin_shot", "spin_target", "spin_power"]:
+		if f in sk:
+			gone.append(f)
+	var consts := (Match as Script).get_script_constant_map()
+	for c in ["DASH_TIME", "DASH_COOLDOWN", "HIP_RADIUS", "HIP_COOLDOWN", "POWER_TIME", "POWER_COOLDOWN", "SPIN_SWING",
+			"SPIN_COOLDOWN", "SPIN_SHOT_FLOOR"]:
+		if consts.has(c):
+			gone.append(c)
+	ok(gone.is_empty() and not ("special" in Intent.new()), "#86: the Dash's fields and numbers are gone (left: %s)" % str(gone))
+	var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 5)
+	bm.clock = 60.0
+	var dash_states := 0
+	var passes := 0
+	while bm.phase != Match.Phase.OVER:
+		var bits: Array = []
+		for i in bm.skaters.size():
+			bits.append(Bot.think(bm, i))
+		bm.step(bits)
+		for s in bm.skaters:
+			if s.state == Skater.State.SPIN or s.state == Skater.State.POKE:
+				dash_states += 1
+		passes += _count(bm.events, "pass")
+	ok(dash_states == 0 and passes > 5, "#86: bots in a 60 s game never spin or poke, and pass on A (%d passes)" % passes)
 
 
-## #29, the owner: "When the dangler does a spin-o-rama he should be able to shoot the puck at the end if he presses
-## the shoot button mid way." A tap mid-spin: the puck stays on the blade through the spin and leaves on the tick the
-## spin ends, through the aimed spot, with at least a snap shot's power. No press: no shot. Held past the end: the
-## meter keeps filling and the shot goes on release. A bot's press mid-spin: its shot goes at its target.
-## `press`: spin ticks shoot is held (from, to; to -1: held on to the end and `hold_after` ticks beyond).
-func _spin_shot_run(press: Vector2i, hold_after: int, bot: bool) -> Dictionary:
-	var m := _empty_match()
-	var s := m.skaters[2]
-	s.pos = Vector3(1.0, 0.0, 8.0)
-	s.facing = 0.0
-	s.vel = Vector3(0.0, 0.0, 7.0)
-	m.give_puck(s)
-	var spot := Vector3(0.5, 0.6, Rink.GOAL_Z)
-	var its := _intents(m)
-	var it: Intent = its[2]
-	it.move = Vector3(0.0, 0.0, 1.0)
-	var out := {"on_blade": true, "shot_tick": -1, "spin_end": -1, "shots": 0, "charge_end": -1.0, "charge_late": -1.0,
-		"held_after": true, "spot": spot}
-	var spin_k := -1
-	for k in 120:
-		it.special = k == 0
-		var in_spin := s.state == Skater.State.SPIN
-		if in_spin:
-			spin_k += 1
-		var holding := press.x >= 0 and in_spin and spin_k >= press.x and (press.y < 0 or spin_k <= press.y)
-		holding = holding or (press.y < 0 and press.x >= 0 and spin_k >= press.x and not in_spin and out["spin_end"] >= 0
-			and k <= int(out["spin_end"]) + hold_after)
-		it.shoot = holding
-		if bot:
-			it.target = spot if holding else Vector3.ZERO
-			it.power = 1.0
-		else:
-			it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
-			it.aim = (spot - it.aim_from).normalized()
-			out["spot"] = Aim.resolve(m, s, it.aim_from, it.aim)["point"]
-		m.step(its)
-		for e in m.events:
-			if e["kind"] == "shot" and e["who"] == s.id:
-				out["shots"] = int(out["shots"]) + 1
-				if int(out["shot_tick"]) < 0:
-					out["shot_tick"] = k
-		if in_spin and s.state != Skater.State.SPIN and int(out["spin_end"]) < 0:
-			out["spin_end"] = k
-			out["charge_end"] = s.charge
-		elif int(out["spin_end"]) >= 0 and k == int(out["spin_end"]) + hold_after - 1:
-			out["charge_late"] = s.charge
-			out["held_after"] = s.has_puck
-		if s.state == Skater.State.SPIN and k > 0:
-			var stuck := m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.05
-			out["on_blade"] = bool(out["on_blade"]) and stuck
-		if int(out["shot_tick"]) >= 0:
-			out["hit"] = _fly_to_z(m, Rink.GOAL_Z)
-			out["speed"] = m.puck.shot_speed
-			break
-	return out
-
-
-func _spin_shot() -> void:
-	var tap := _spin_shot_run(Vector2i(6, 8), 0, false)
-	ok(bool(tap["on_blade"]), "a spin with shoot tapped keeps the puck on the blade until the spin ends")
-	ok(int(tap["shot_tick"]) >= 0 and tap["shot_tick"] == tap["spin_end"], "shoot tapped mid-spin shoots on the tick the spin ends (shot %d, end %d)" % [tap["shot_tick"], tap["spin_end"]])
-	var off: float = (tap.get("hit", Vector3(INF, INF, INF)) as Vector3).distance_to(tap["spot"])
-	ok(off < 0.1, "the shot out of the spin goes through the aimed spot (off by %.3f m)" % off)
-	var floor_speed := lerpf(Match.SHOT_MIN, float(Skater.ROLES["light"]["shot"]), Match.SPIN_SHOT_FLOOR)
-	ok(float(tap.get("speed", 0.0)) >= floor_speed - 0.01, "a tap in the spin still gives a snap shot's power (%.1f m/s)" % float(tap.get("speed", 0.0)))
-	var none := _spin_shot_run(Vector2i(-1, -1), 0, false)
-	ok(int(none["shots"]) == 0 and int(none["spin_end"]) >= 0, "a spin with no shoot press gives no shot")
-	var held := _spin_shot_run(Vector2i(4, -1), 20, false)
-	ok(int(held["spin_end"]) >= 0 and bool(held["held_after"]), "shoot still held as the spin ends: no shot yet, the puck stays on the stick")
-	ok(float(held["charge_late"]) > float(held["charge_end"]) and float(held["charge_end"]) > 0.0, "held past the spin's end, the meter keeps filling (%.2f -> %.2f)" % [held["charge_end"], held["charge_late"]])
-	ok(int(held["shot_tick"]) == int(held["spin_end"]) + 21, "and the shot goes on release (tick %d, spin ended %d)" % [held["shot_tick"], held["spin_end"]])
-	var bot := _spin_shot_run(Vector2i(3, 5), 0, true)
-	var boff: float = (bot.get("hit", Vector3(INF, INF, INF)) as Vector3).distance_to(bot["spot"])
-	ok(bot["shot_tick"] == bot["spin_end"] and boff < 0.1, "a bot's press mid-spin shoots at its target as the spin ends (off by %.3f m)" % boff)
+func _count(evs: Array, kind: String) -> int:
+	var n := 0
+	for e in evs:
+		if e["kind"] == kind:
+			n += 1
+	return n
 
 
 ## A person's intent: the crosshair pointing `aim_way` (flat world direction), the camera behind and above `s`.
@@ -602,36 +558,6 @@ func _checks_follow_stick() -> void:
 		var want: Vector3 = spots[case[1]]
 		ok(went.dot(want) > 0.95 and hit == [case[1]], "a person's check, stick %s and crosshair right, goes %s (went %s, hit %s)"
 				% [case[0], case[1], str(went), str(hit)])
-
-
-## #12: the Dangler's poke check too. A carrier on its left (facing it): stick left, crosshair right steals the puck;
-## stick right, crosshair left doesn't. A carrier straight ahead, stick centred, crosshair right: steals it.
-func _pokes_follow_stick() -> void:
-	for case in [["left", "left", true], ["right", "left", false], ["centred", "ahead", true]]:
-		var m := _empty_match()
-		var s := m.skaters[2]
-		s.pos = Vector3.ZERO
-		s.facing = 0.0
-		var ways := {"left": -s.right(), "right": s.right(), "centred": Vector3.ZERO, "ahead": s.forward()}
-		var c := m.skaters[3]
-		var at: Vector3 = ways[case[1]]
-		c.pos = at * 1.2
-		c.facing = atan2(-at.x, -at.z)
-		m.give_puck(c)
-		var its := _intents(m)
-		m.step(its)
-		var it: Intent = its[2]
-		var stick: Vector3 = ways[case[0]]
-		_person_aim(it, s, -stick if stick != Vector3.ZERO else s.right())
-		it.move = stick
-		it.special = true
-		m.step(its)
-		var stole := false
-		for e in m.events:
-			if e.kind == "steal" and e.who == s.id:
-				stole = true
-		ok(s.state == Skater.State.POKE and stole == case[2], "a person's poke, stick %s and the carrier %s: steals %s (state %s, stole %s)"
-				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])
 
 
 ## #54: a skater of role `role` at the origin facing +z, a carrier (team 1) ahead facing it with the puck on his blade
@@ -879,10 +805,9 @@ func _hit_button() -> void:
 					loose = true
 				if e.kind == "steal" and e.who == h.id:
 					by = String(e.get("by", ""))
-		ok(down == case[2] and loose and m.stats["jarred"][0] == 1 and m.stats["pokes"][0] == 0
-				and by == ("" if case[2] else "hit"),
-				"a %s's hit at %.0f m/s: floored %s, jarred loose %s, steal by \"%s\" (jarred %s, pokes %s)" % [case[0], case[1],
-				str(down), str(loose), by, str(m.stats["jarred"]), str(m.stats["pokes"])])
+		ok(down == case[2] and loose and m.stats["jarred"][0] == 1 and by == ("" if case[2] else "hit"),
+				"a %s's hit at %.0f m/s: floored %s, jarred loose %s, steal by \"%s\" (jarred %s)" % [case[0], case[1],
+				str(down), str(loose), by, str(m.stats["jarred"])])
 	var m := _empty_match()
 	var s := m.skaters[1]
 	s.pos = Vector3.ZERO
@@ -1226,10 +1151,13 @@ func _goalie_covers() -> void:
 	ok(rebounded and covered and g2.has_puck, "a soft shot's rebound is covered (save %s, cover %s)" % [rebounded, covered])
 	# a quick puck through the crease: not covered
 	var m3 := _empty_match()
+	m3.skaters[0].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 4.0)   # an opponent near (nobody near, it would skate out, #106)
 	ok(not _cover_try(m3, Vector3(-2.0, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.2), Vector3(7.0, 0.0, 0.0), 40),
 			"a fast puck through the crease isn't covered")
-	# a slow puck out in the slot, far from the goalie: not covered, and the goalie stays home
+	# a slow puck out in the slot, far from the goalie: not covered, and the goalie stays home (an opponent near it: with
+	# nobody near, it skates out for it, #106)
 	var m4 := _empty_match()
+	m4.skaters[0].pos = Vector3(2.5, 0.0, Rink.GOAL_Z - 7.0)
 	ok(not _cover_try(m4, Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 6.0), Vector3(0.0, 0.0, 0.3), 90),
 			"a slow puck out of reach isn't covered")
 	ok(m4.goalie(1).pos.z > Rink.GOAL_Z - 1.5, "the goalie doesn't leave its net for it (z %.2f)" % m4.goalie(1).pos.z)
@@ -1448,19 +1376,17 @@ func _goal_faceoff() -> void:
 	var fo := _find(evs, "faceoff")
 	ok(not fo.is_empty() and fo["pos"] == Vector3.ZERO and absf(m.puck.pos.x) < 0.05 and absf(m.puck.pos.z) < 0.05,
 			"after a goal the puck drops at centre ice")
-## #52, Directional passing (the owner: "if the crosshairs are not aimed at the goal and there is input on LS, make the
-## puck travel in the LS direction"). One person's release in a fresh match: skater 1 18 m out from the +z net, facing
-## it, with the puck; LT held 40 ticks (the meter near the top) and let go, the crosshair at `aim_at` from a camera
-## behind and above it, the left stick at `stick` (world, already turned by the camera), the setting `on`. A teammate
-## stands ahead on its left (4, 13). `ls` is the raw left stick (x right, y down), turned by that camera into `move` as
-## Controls does. Returns what the crosshair was on, where (Aim, the tick before: what the release sees), the meter's
-## power, the puck as it left (its velocity and its event) and `want`: the stick's way relative to the skater as the
-## puck left (#70).
-func _dir_release(on: bool, aim_at: Vector3, ls: Vector2) -> Dictionary:
+## #86: one person's release. Skater 1 at (0, 0, 8) facing `facing` with the puck, a teammate (skater 0) at (4, 0, 13),
+## the camera behind it (toward -z) with the crosshair on `aim_at`. `button` "lt" (shoot) or "a" (pass) is held `hold`
+## ticks with the raw left stick `ls` (x right, y down; turned by the camera into `move` as Controls does), then let go
+## with the stick at `at_release`. Returns what the crosshair was on and where (Aim, the tick before: what the release
+## sees), the meter, the puck as it left, its event, the skater's facing as it let go and `want`: the stick's way
+## relative to the skater then (#70), or straight ahead when the stick is centred.
+func _release_run(button: String, aim_at: Vector3, ls: Vector2, facing := 0.0, hold := 40, at_release := Vector2(INF, 0)) -> Dictionary:
 	var m := _empty_match()
 	var s := m.skaters[1]
 	s.pos = Vector3(0.0, 0.0, 8.0)
-	s.facing = 0.0
+	s.facing = facing
 	m.skaters[0].pos = Vector3(4.0, 0.0, 13.0)
 	m.give_puck(s)
 	var its := _intents(m)
@@ -1468,22 +1394,30 @@ func _dir_release(on: bool, aim_at: Vector3, ls: Vector2) -> Dictionary:
 	it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
 	it.aim = (aim_at - it.aim_from).normalized()
 	it.move = _cam_move(it, ls)
-	it.dir_pass = on
-	it.shoot = true
-	for k in 40:
+	for k in hold:
+		it.shoot = button == "lt"
+		it.pass_held = button == "a"
 		m.step(its)
-	var power := s.charge
+	var meter := s.charge if button == "lt" else s.pass_charge
 	var res := Aim.resolve(m, s, it.aim_from, it.aim)
 	var from := m.blade_spot(s)
-	var want := _skater_way(s.facing, ls)
+	var last := ls if at_release.x == INF else at_release
+	var want := _skater_way(s.facing, ls) if ls != Vector2.ZERO else s.forward()
+	var face := s.facing
+	it.move = _cam_move(it, last)
 	it.shoot = false
+	it.pass_held = false
 	m.step(its)
-	var ev := ""
+	var ev := {}
 	for e in m.events:
 		if e["kind"] in ["pass", "shot"] and e["who"] == s.id:
-			ev = e["kind"]
-	return {"m": m, "kind": res["kind"], "point": res["point"], "from": from, "power": power, "vel": m.puck.vel,
-		"ev": ev, "held": s.has_puck, "want": want}
+			ev = e
+	var point: Vector3 = res["point"]
+	if res["kind"] == "skater":
+		point = it.aim_from + it.aim * float(res["t"])
+	var cam_way := _flat_dir(_cam_move(it, ls)) if ls != Vector2.ZERO else Vector3.ZERO
+	return {"m": m, "kind": res["kind"], "point": point, "from": from, "meter": meter, "vel": m.puck.vel, "ev": ev,
+		"held": s.has_puck, "want": want, "facing": face, "cam_way": cam_way}
 
 
 ## The raw left stick `ls` (x right, y down) turned by the camera whose crosshair ray is it.aim, as Controls.fill does
@@ -1505,75 +1439,175 @@ func _flat_dir(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z).normalized()
 
 
-func _dir_pass() -> void:
-	var s0 := Match.new().skaters[1]
-	s0.facing = 0.0
-	var stick := s0.right()                               # (a bot's stick, in the world)
-	var ls := Vector2(1.0, 0.0)                           # the stick pushed right
-	var ice := Vector3(6.0, 0.0, 11.0)                    # the crosshair on the ice ahead on its left
-	var mate := Vector3(4.0, 1.0, 13.0)                   # ... on the teammate there
-	var mouth := Vector3(0.4, 0.7, Rink.GOAL_Z)           # ... on the net mouth
-	# On, the crosshair off the goal, the stick pushed: along the ice the stick's way, at the meter's pass speed.
-	var r := _dir_release(true, ice, ls)
-	var want_speed := lerpf(Match.PASS_MIN, Match.PASS_MAX, maxf(float(r.power), Match.MIN_POWER))
-	var v: Vector3 = r.vel
-	var want: Vector3 = r.want
-	ok(r.kind == "ice" and r.ev == "pass" and not r.held and _flat_dir(v).dot(want) > 0.9999 and absf(v.y) < 0.05
-			and absf(Vector2(v.x, v.z).length() - want_speed) < want_speed * 0.02,
-			("directional passing on, crosshair on the ice, stick right: a pass along the ice to the skater's right at "
-			+ "the meter's speed (%s on %s, along it %.4f, %.1f m/s up %.2f, want %.1f)")
-			% [r.ev, r.kind, _flat_dir(v).dot(want), Vector2(v.x, v.z).length(), v.y, want_speed])
-	# The words say "not aimed at the goal": a teammate under the crosshair gives way to the stick too.
-	r = _dir_release(true, mate, ls)
-	want = r.want
-	ok(r.kind == "skater" and r.ev == "pass" and _flat_dir(r.vel).dot(want) > 0.9999,
-			"directional passing on, crosshair on a teammate, stick right: along the stick (%s on %s, %.4f)"
-			% [r.ev, r.kind, _flat_dir(r.vel).dot(want)])
-	# On, the crosshair on the goal: a shot exactly through the crosshair, the stick ignored.
-	r = _dir_release(true, mouth, ls)
-	var same: Dictionary = _dir_release(false, mouth, ls)
-	var hit := _fly_to_z(r.m, Rink.GOAL_Z)
-	var point: Vector3 = r.point
-	var r_vel: Vector3 = r.vel
-	ok(r.kind == "net" and r.ev == "shot" and hit.distance_to(point) < 0.06 and r_vel.is_equal_approx(same.vel),
-			("directional passing on, crosshair on the net, stick right: a shot exactly through the crosshair, as with it "
-			+ "off (%s on %s, off by %.3f m; %s v %s)")
-			% [r.ev, r.kind, hit.distance_to(point), str(r.vel), str(same.vel)])
-	# On, the stick centred: as before (the same puck as with the setting off, through the crosshair's spot on the ice).
-	r = _dir_release(true, ice, Vector2.ZERO)
-	var off := _dir_release(false, ice, Vector2.ZERO)
-	var r_from: Vector3 = r.from
-	r_vel = r.vel
-	var to_spot := _flat_dir(ice - r_from)
-	ok(r.ev == "pass" and r_vel.is_equal_approx(off.vel) and _flat_dir(r.vel).dot(to_spot) > 0.9999,
-			"directional passing on, stick centred: the pass goes to the crosshair as with it off (%s, %s v %s)"
-			% [r.ev, str(r.vel), str(off.vel)])
-	# Off: the stick changes nothing; the pass goes through the crosshair's spot.
-	off = _dir_release(false, ice, ls)
-	r_from = off.from
-	to_spot = _flat_dir(ice - r_from)
-	want = off.want
-	ok(off.ev == "pass" and _flat_dir(off.vel).dot(to_spot) > 0.9999 and _flat_dir(off.vel).dot(want) < 0.0,
-			"directional passing off, stick right: the pass goes to the crosshair's spot, not the stick's way (%.4f)"
-			% _flat_dir(off.vel).dot(to_spot))
-	# Bots never: a bot's intent (no aim) with the setting on and its stick pushed still goes to its target.
+func _flat_speed(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
+
+
+## #86, the owner: "pass is based on LS input": A with the puck passes along the ice exactly the way the left stick
+## points relative to the skater (#70's rule), at three facings and several angles, however the camera looks; with
+## the stick centred, straight ahead; the speed is the pass's meter (a tap PASS_TAP, full after FILL s and it stays
+## full: no fake). A pass at a teammate a few degrees off still gets to him (the pick-up rules); A without the puck
+## calls for a pass, and a bot carrier answers it.
+func _a_pass() -> void:
+	var ice := Vector3(6.0, 0.0, 11.0)   # the crosshair (the camera looks a little to the skater's left at facing 0)
+	for facing in [0.0, PI * 0.5, -2.4]:
+		for st in [Vector2(1.0, 0.0), Vector2(-0.6, -0.8), Vector2(0.0, 1.0)]:
+			var r := _release_run("a", ice, st, facing, 3)
+			var v: Vector3 = r.vel
+			var want: Vector3 = r.want
+			var speed := lerpf(Match.PASS_MIN, Match.PASS_MAX, Match.pass_meter(3.0 / 60.0))
+			var ang := rad_to_deg(absf(_flat_dir(v).signed_angle_to(want, Vector3.UP)))
+			ok(r.ev.get("kind", "") == "pass" and bool(r.ev.get("stick", false)) and not r.held and ang < 0.5
+					and absf(v.y) < 0.05 and absf(_flat_speed(v) - speed) < 0.3,
+					"#86: A, facing %.0f deg, the stick %s: a pass along the ice exactly the stick's way relative to the skater (off by %.2f deg, %.1f m/s, want %.1f; the camera's way %.2f along it)"
+					% [rad_to_deg(facing), str(st), ang, _flat_speed(v), speed, (r.cam_way as Vector3).dot(want)])
+	for facing in [0.0, PI * 0.5]:
+		var r := _release_run("a", ice, Vector2.ZERO, facing, 3)
+		var fwd := Vector3(sin(float(r.facing)), 0.0, cos(float(r.facing)))
+		ok(r.ev.get("kind", "") == "pass" and not bool(r.ev.get("stick", true)) and _flat_dir(r.vel).dot(fwd) > 0.9999,
+				"#86: A with the stick centred, facing %.0f deg: straight ahead (%.4f)" % [rad_to_deg(facing), _flat_dir(r.vel).dot(fwd)])
+	# The meter: a tap, held to full, held long after (no fake).
+	for c in [[1, Match.PASS_TAP], [45, 1.0], [150, 1.0]]:
+		var r := _release_run("a", ice, Vector2.ZERO, 0.0, int(c[0]))
+		var speed := lerpf(Match.PASS_MIN, Match.PASS_MAX, float(c[1]))
+		ok(r.ev.get("kind", "") == "pass" and absf(_flat_speed(r.vel) - speed) < 0.3,
+				"#86: A held %d ticks: a pass at %.1f m/s (want %.1f; the meter %.2f)" % [c[0], _flat_speed(r.vel), speed, r.meter])
+	# A pass at a teammate 12 m ahead, 3 degrees off, reaches him.
+	var m := _empty_match()
+	var s := m.skaters[1]
+	var mate := m.skaters[2]
+	s.pos = Vector3(0.0, 0.0, 0.0)
+	s.facing = 0.0
+	mate.pos = Vector3(0.0, 0.0, 12.0)
+	mate.facing = PI
+	m.give_puck(s)
+	m.step(_intents(m))
+	var to_mate := _flat_dir(mate.blade() - m.blade_spot(s))
+	m.pass_puck(s, to_mate.rotated(Vector3.UP, deg_to_rad(3.0)), 0.6)
+	var to := int(m.events[-1].get("to", -2))
+	var got := -1
+	for k in 90:
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "receive":
+				got = int(e["who"])
+		if got >= 0:
+			break
+	ok(got == mate.id and to == mate.id, "#86: a pass 3 degrees off a teammate 12 m away reaches him (caught by %d, to %d)" % [got, to])
+	# Without the puck: a call for a pass. A held from before the puck came passes nothing on the let-go.
+	m = _empty_match()
+	var p := m.skaters[1]
+	var c := m.skaters[0]
+	p.pos = Vector3(0.0, 0.0, 10.0)
+	p.human = 0   # (a person: bots answer people's calls)
+	c.pos = Vector3(-6.0, 0.0, 2.0)
+	c.facing = 0.0
+	m.give_puck(c)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	_person_aim(it, p, p.forward())
+	it.pass_held = true
+	var calls := 0
+	var answered := false
+	for k in 90:
+		its[0] = Bot.think(m, 0)
+		m.step(its)
+		calls += _count(m.events, "call")
+		for e in m.events:
+			if e["kind"] == "pass" and e["who"] == c.id:
+				answered = true
+		if p.has_puck:
+			break
+	ok(calls == 1 and answered and p.has_puck, "#86: A without the puck calls for a pass once, and the bot carrier passes to the caller (calls %d, passed %s, caught %s)"
+			% [calls, str(answered), str(p.has_puck)])
+	it.pass_held = false
+	m.step(its)
+	ok(p.has_puck and _count(m.events, "pass") == 0, "#86: letting go of a call held as the puck came passes nothing")
+	# A and LT don't mix: A while the shot charges is nothing; LT while a pass charges is nothing.
+	m = _empty_match()
+	s = m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 8.0)
+	m.give_puck(s)
+	its = _intents(m)
+	it = its[1]
+	_person_aim(it, s, s.forward())
+	it.shoot = true
+	for k in 10:
+		m.step(its)
+	it.pass_held = true
+	for k in 10:
+		m.step(its)
+	var both := s.pass_t < 0.0 and s.charge_t > 0.0
+	it.pass_held = false
+	m.step(its)
+	var still := s.has_puck
+	it.shoot = false
+	m.step(its)
+	ok(both and still and _count(m.events, "shot") == 1, "#86: A pressed while the shot charges does nothing; the shot goes on LT's let-go")
+
+
+## #86, the owner: "LT is now only to shoot and takes no input from LS". Shoot with the left stick pushed: the puck goes
+## exactly where the crosshair is, at shot speed, a shot event, whether the crosshair is on the ice, a teammate or the
+## net; the stick pushed on the let-go tick changes nothing at all. Bots: their shoot is a shot at their target, their
+## passes go on A through theirs. A one-timer with the stick pushed goes to the crosshair too.
+func _lt_shoots() -> void:
+	var right := Vector2(1.0, 0.0)
+	var ice := Vector3(6.0, 0.0, 11.0)
+	var mate := Vector3(4.0, 1.0, 13.0)
+	var mouth := Vector3(0.4, 0.7, Rink.GOAL_Z)
+	for c in [[ice, "ice"], [mate, "skater"], [mouth, "net"]]:
+		var r := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40, right)
+		var still := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40)
+		var shot_speed := lerpf(Match.SHOT_MIN, float(Skater.ROLES["medium"]["shot"]), maxf(float(r.meter), Match.MIN_POWER))
+		var v: Vector3 = r.vel
+		var to_point := _flat_dir((r.point as Vector3) - (r.from as Vector3))
+		var exact := _flat_dir(v).dot(to_point) > 0.9999
+		if c[1] == "net":
+			exact = _fly_to_z(r.m, Rink.GOAL_Z).distance_to(r.point) < 0.06
+		ok(r.kind == c[1] and r.ev.get("kind", "") == "shot" and exact and absf(v.length() - shot_speed) < shot_speed * 0.03
+				and v.is_equal_approx(still.vel),
+				"#86: LT, the crosshair on the %s, the stick pushed right on the let-go: a shot exactly at the crosshair at shot speed, as with the stick centred (%s, %.1f m/s, want %.1f)"
+				% [c[1], r.ev.get("kind", ""), v.length(), shot_speed])
+		r = _release_run("lt", c[0], right, 0.0, 40)
+		v = r.vel
+		to_point = _flat_dir((r.point as Vector3) - (r.from as Vector3))
+		exact = _flat_dir(v).dot(to_point) > 0.9999
+		if c[1] == "net":
+			exact = _fly_to_z(r.m, Rink.GOAL_Z).distance_to(r.point) < 0.06
+		ok(r.ev.get("kind", "") == "shot" and exact and _flat_dir(v).dot(r.want) < 0.95,
+				"#86: LT held with the stick pushed right the whole time, the crosshair on the %s: still exactly at the crosshair, not the stick's way (%s)"
+				% [c[1], r.ev.get("kind", "")])
+	# Bots: A passes through the target, the way it chose; shoot is always a shot.
 	var m := _empty_match()
 	var b := m.skaters[1]
 	b.pos = Vector3(0.0, 0.0, 8.0)
 	m.give_puck(b)
 	var its := _intents(m)
 	var bi: Intent = its[1]
-	bi.dir_pass = true
-	bi.move = stick
+	bi.move = b.right()
 	bi.target = ice
 	bi.power = 0.6
-	bi.shoot = true
+	bi.pass_held = true
 	var bfrom := m.blade_spot(b)
 	m.step(its)
-	var to_target := _flat_dir(m.puck.vel).dot(_flat_dir(ice - bfrom))
-	ok(not b.has_puck and to_target > 0.9999, "a bot's release ignores directional passing: to its target (%.4f)" % to_target)
-	# A one-timer is a release too: a pass arrives while LT is held, the crosshair on the ice, the stick pushed toward
-	# the skater's own end as it comes: the one-timer goes the stick's way.
+	var ev := _find(m.events, "pass")
+	var bv := m.puck.vel
+	ok(not b.has_puck and not ev.is_empty() and _flat_dir(bv).dot(_flat_dir(ice - bfrom)) > 0.9999
+			and absf(_flat_speed(bv) - lerpf(Match.PASS_MIN, Match.PASS_MAX, 0.6)) < 0.3,
+			"#86: a bot's A: a pass through its target at its power (%.4f, %.1f m/s)" % [_flat_dir(bv).dot(_flat_dir(ice - bfrom)), _flat_speed(bv)])
+	m = _empty_match()
+	b = m.skaters[1]
+	b.pos = Vector3(0.0, 0.0, 8.0)
+	m.give_puck(b)
+	its = _intents(m)
+	bi = its[1]
+	bi.target = m.skaters[0].blade()
+	bi.power = 0.6
+	bi.shoot = true
+	m.step(its)
+	ok(not _find(m.events, "shot").is_empty() and _find(m.events, "pass").is_empty(), "#86: a bot's shoot is a shot, even at a teammate")
+	# A one-timer: a pass arrives while LT is held, the crosshair on the ice, the stick pushed back as it comes: the
+	# one-timer goes to the crosshair, not the stick's way.
 	m = _empty_match()
 	var a := m.skaters[0]
 	var p := m.skaters[1]
@@ -1584,28 +1618,24 @@ func _dir_pass() -> void:
 	its = _intents(m)
 	var pit: Intent = its[1]
 	pit.aim_from = p.pos - p.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
-	pit.aim = ((p.pos + p.forward() * 6.0) - pit.aim_from).normalized()
-	pit.dir_pass = true
+	var spot := p.pos + p.forward() * 6.0
+	pit.aim = (spot - pit.aim_from).normalized()
 	pit.shoot = true
-	var back := Vector2(-1.0, 0.0)   # the stick pushed left: the skater faces +x, so that's back toward -z
 	m.release(a, p.blade(), 18.0, false, p.id)
 	var went := Vector3.ZERO
-	var want1t := Vector3.ZERO
+	var from := Vector3.ZERO
 	for k in 120:
 		if m.puck.pos.distance_to(p.blade()) < 3.0:
-			pit.move = _cam_move(pit, back)   # (pushed late, so the skater is still where the pass goes)
+			pit.move = _cam_move(pit, Vector2(-1.0, 0.0))
 		m.step(its)
-		var got := false
-		for e in m.events:
-			if e["kind"] == "pass" and e["who"] == p.id:
-				got = true
-		if got:
+		var e1 := _find(m.events, "shot")
+		if not e1.is_empty() and e1["who"] == p.id:
 			went = m.puck.vel
-			want1t = _skater_way(p.facing, back)
+			from = m.puck.pos - went * Match.DT
 			break
-	ok(went != Vector3.ZERO and _flat_dir(went).dot(want1t) > 0.9999 and want1t.z < -0.9,
-			"directional passing on: a one-timer with the crosshair off the goal goes the stick's way (%s)" % str(went))
-
+	var hit_spot := Aim.resolve(m, p, pit.aim_from, pit.aim)
+	ok(went != Vector3.ZERO and _flat_dir(went).dot(_flat_dir((hit_spot["point"] as Vector3) - from)) > 0.999,
+			"#86: a one-timer with the stick pushed back goes to the crosshair, a shot (%s)" % str(went))
 
 
 ## The barbarian's bat swing (#63), skater 0 (realm_heavy) by default: set up a match with him at `at` facing up the
@@ -1736,12 +1766,11 @@ func _swing() -> void:
 	ok(none.is_empty() and Skater.ABILITIES.keys() == ["realm_heavy"] and swapped.skaters[3].ability() == "swing"
 			and swapped.skaters[0].ability() == "",
 			"only the barbarian has a class ability, on either side (others that swung: %s)" % str(none))
-## #67, the owner after #52 was merged: "directional passing didn't work in practice mode". The play log showed the left
-## stick held right up to the release and back in the middle on the tick the puck left: on a pad the stick springs back
-## before the trigger is up, so letting go of both together read as no stick. One person's release (as _dir_release:
-## skater 1 18 m out, the crosshair on the ice ahead on its left, the setting on) with the stick at `pre` for each tick
-## before LT is pressed, `held` for each tick LT is held, and `at_release` on the tick it's let go.
-func _dir_seq(pre: Array, held: Array, at_release: Vector2, aim_to := Vector3(6.0, 0.0, 11.0)) -> Dictionary:
+## #67 (then on LT, since #86 on A): on a pad the stick springs back before the button is up, so letting go of both
+## together must not read as no stick. One person's pass (skater 1 at (0, 0, 8), the camera looking at `aim_to`) with
+## the stick at `pre` for each tick before A is pressed, `held` for each tick A is held, and `at_release` on the tick
+## it's let go.
+func _a_seq(pre: Array, held: Array, at_release: Vector2, aim_to := Vector3(6.0, 0.0, 11.0)) -> Dictionary:
 	var m := _empty_match()
 	var s := m.skaters[1]
 	s.pos = Vector3(0.0, 0.0, 8.0)
@@ -1751,27 +1780,24 @@ func _dir_seq(pre: Array, held: Array, at_release: Vector2, aim_to := Vector3(6.
 	var it: Intent = its[1]
 	it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
 	it.aim = (aim_to - it.aim_from).normalized()
-	it.dir_pass = true
 	for v in pre:
 		it.move = _cam_move(it, v)
 		m.step(its)
-	it.shoot = true
+	it.pass_held = true
 	for v in held:
 		it.move = _cam_move(it, v)
 		m.step(its)
-	var res := Aim.resolve(m, s, it.aim_from, it.aim)
-	var from := m.blade_spot(s)
 	var facing := s.facing
-	it.shoot = false
+	it.pass_held = false
 	it.move = _cam_move(it, at_release)
 	m.step(its)
 	var ev := {}
 	for e in m.events:
 		if e["kind"] in ["pass", "shot"] and e["who"] == s.id:
 			ev = e
-	var to_spot := _flat_dir((res["point"] as Vector3) - from)
-	return {"vel": m.puck.vel, "ev": ev, "kind": res["kind"], "to_spot": _flat_dir(m.puck.vel).dot(to_spot),
-		"facing": facing, "cam": atan2(it.aim.x, it.aim.z)}
+	var fwd := Vector3(sin(facing), 0.0, cos(facing))
+	return {"vel": m.puck.vel, "ev": ev, "ahead": _flat_dir(m.puck.vel).dot(fwd), "facing": facing,
+		"cam": atan2(it.aim.x, it.aim.z)}
 
 
 ## n ticks of the stick at v.
@@ -1782,76 +1808,73 @@ func _ticks(v: Vector2, n: int) -> Array:
 	return a
 
 
-func _dir_pass_letgo() -> void:
+func _a_pass_letgo() -> void:
 	var right := Vector2(1.0, 0.0)
-	var r := _dir_seq([], _ticks(right, 40), Vector2.ZERO)
+	var r := _a_seq([], _ticks(right, 40), Vector2.ZERO)
 	var want := _skater_way(r.facing, right)
-	ok(r.kind == "ice" and r.ev.get("kind", "") == "pass" and r.ev.get("stick", false) and _flat_dir(r.vel).dot(want) > 0.9999,
-			"#67: the stick held right, then centred on the very tick LT is let go: the pass still goes the stick's way (%s, %.4f)"
-			% [str(r.ev), _flat_dir(r.vel).dot(want)])
-	r = _dir_seq([], _ticks(right, 34) + _ticks(Vector2.ZERO, 6), Vector2.ZERO)
+	ok(r.ev.get("kind", "") == "pass" and r.ev.get("stick", false) and _flat_dir(r.vel).dot(want) > 0.9999,
+			"#67, #86: the stick held right, then centred on the very tick A is let go: the pass still goes the stick's way (%s, %.4f)"
+			% [str(r.ev.get("kind", "")), _flat_dir(r.vel).dot(want)])
+	r = _a_seq([], _ticks(right, 34) + _ticks(Vector2.ZERO, 6), Vector2.ZERO)
 	want = _skater_way(r.facing, right)
 	ok(r.ev.get("stick", false) and _flat_dir(r.vel).dot(want) > 0.9999,
-			"#67: the stick centred 0.1 s before LT is up (inside the %.2f s grace): the stick's way (%.4f)"
+			"#67: the stick centred 0.1 s before A is up (inside the %.2f s grace): the stick's way (%.4f)"
 			% [Match.STICK_GRACE, _flat_dir(r.vel).dot(want)])
-	r = _dir_seq([], _ticks(right, 40), right * -0.3)
+	r = _a_seq([], _ticks(right, 40), right * -0.3)
 	want = _skater_way(r.facing, right)
 	ok(r.ev.get("stick", false) and _flat_dir(r.vel).dot(want) > 0.9999,
-			"#67: the stick springing back a little past the middle as LT is let go: still the way it was pushed (%.4f)"
+			"#67: the stick springing back a little past the middle as A is let go: still the way it was pushed (%.4f)"
 			% _flat_dir(r.vel).dot(want))
-	r = _dir_seq([], _ticks(right, 20) + _ticks(Vector2.ZERO, 20), Vector2.ZERO)
-	ok(r.ev.get("kind", "") == "pass" and not r.ev.get("stick", false) and r.to_spot > 0.9999,
-			"#67: the stick centred 0.35 s before LT is up (past the grace): to the crosshair's spot (%s, %.4f)"
-			% [str(r.ev), r.to_spot])
-	r = _dir_seq(_ticks(right, 30), _ticks(Vector2.ZERO, 5), Vector2.ZERO)
-	ok(r.ev.get("kind", "") == "pass" and not r.ev.get("stick", false) and r.to_spot > 0.9999,
-			"#67: the stick pushed only before LT was pressed, then centred: to the crosshair's spot (%.4f)" % r.to_spot)
+	r = _a_seq([], _ticks(right, 20) + _ticks(Vector2.ZERO, 20), Vector2.ZERO)
+	ok(r.ev.get("kind", "") == "pass" and not r.ev.get("stick", true) and r.ahead > 0.9999,
+			"#67, #86: the stick centred 0.35 s before A is up (past the grace): straight ahead (%.4f)" % r.ahead)
+	r = _a_seq(_ticks(right, 30), _ticks(Vector2.ZERO, 5), Vector2.ZERO)
+	ok(r.ev.get("kind", "") == "pass" and not r.ev.get("stick", true) and r.ahead > 0.9999,
+			"#67, #86: the stick pushed only before A was pressed, then centred: straight ahead (%.4f)" % r.ahead)
 	var left := -right
-	r = _dir_seq([], _ticks(right, 30) + _ticks(left, 10), Vector2.ZERO)
+	r = _a_seq([], _ticks(right, 30) + _ticks(left, 10), Vector2.ZERO)
 	want = _skater_way(r.facing, left)
 	ok(r.ev.get("stick", false) and _flat_dir(r.vel).dot(want) > 0.9999,
-			"#67: the stick pushed right, then left, then let go with LT: the last push wins (%.4f)" % _flat_dir(r.vel).dot(want))
-	# #70, the owner: "i want it to go in the direction of LS exactly, relative to the character". While LT is held the
-	# body turns to face the crosshair (Skater.BODY_TURN), so the camera's frame and the skater's only differ in a quick
-	# release: here the crosshair is on the ice far to the skater's left and LT is held 3 ticks, so the body is still
+			"#67: the stick pushed right, then left, then let go with A: the last push wins (%.4f)" % _flat_dir(r.vel).dot(want))
+	# #70, the owner: "i want it to go in the direction of LS exactly, relative to the character". While A is held the
+	# body turns to face the crosshair (as with LT), so the camera's frame and the skater's only differ in a quick
+	# pass: here the crosshair is on the ice far to the skater's left and A is held 3 ticks, so the body is still
 	# turning (some 60 degrees off the camera's heading). The puck follows the skater's frame: up is the way it faces,
 	# right its right, and every angle in between exactly.
 	for c in [[Vector2(0.0, -1.0), "up: straight ahead of the skater"], [Vector2(1.0, 0.0), "right: the skater's right"],
 			[Vector2(-0.6, 0.8), "down-left: behind it on its left"], [Vector2(0.5, -0.5), "up-right, half way"],
 			[Vector2(-0.26, -0.97), "up, a little left"]]:
 		var st: Vector2 = c[0]
-		r = _dir_seq([], _ticks(st, 3), st, Vector3(-12.0, 0.0, 6.0))
+		r = _a_seq([], _ticks(st, 3), st, Vector3(-12.0, 0.0, 6.0))
 		want = _skater_way(r.facing, st)
 		var cam_way := Controls.stick_move(st, Vector3(-cos(r.cam), 0.0, sin(r.cam)), Vector3(sin(r.cam), 0.0, cos(r.cam)))
 		var ang := rad_to_deg(_flat_dir(r.vel).signed_angle_to(want, Vector3.UP))
-		ok(r.kind == "ice" and r.ev.get("stick", false) and absf(ang) < 0.5 and _flat_dir(cam_way).dot(want) < 0.9,
-				"#70: the stick %s: the puck goes exactly that way relative to the skater (off by %.2f deg; the camera %.0f deg off the skater's heading)"
+		ok(r.ev.get("stick", false) and absf(ang) < 0.5 and _flat_dir(cam_way).dot(want) < 0.9,
+				"#70, #86: the stick %s: the pass goes exactly that way relative to the skater (off by %.2f deg; the camera %.0f deg off the skater's heading)"
 				% [c[1], ang, rad_to_deg(absf(angle_difference(r.cam, r.facing)))])
 
 
-## #67: practice's Shooting drill keeps the shooter on its spot by zeroing the stick's skating; directional passing
-## still reads the stick (Intent.stick), and a pass is followed like a shot so the drill puts everyone back after it
-## (before, a pass there left the shooter on the spot with no puck), without counting it as a shot.
-func _dir_pass_drill() -> void:
+## #67, #86: practice's Shooting drill keeps the shooter on its spot by zeroing the stick's skating; the pass on A still
+## reads the stick (Intent.stick), and a pass is followed like a shot so the drill puts everyone back after it, without
+## counting it as a shot.
+func _a_pass_drill() -> void:
 	var m := Match.new()
 	var d := ShotDrill.new(1, true)
 	d.begin(m)
 	var s := m.skaters[1]
 	var spot := s.pos
-	var right := s.right()   # the skater's right: where the stick pushed right sends it (#70)
 	var its := _intents(m)
 	var it: Intent = its[1]
 	it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
 	it.aim = ((s.pos + s.forward() * 5.0 - s.right() * 3.0) - it.aim_from).normalized()
-	it.dir_pass = true
-	it.shoot = true
+	it.pass_held = true
 	for k in 30:
 		it.move = _cam_move(it, Vector2(1.0, 0.0))
 		d.before_step(m, its)
 		m.step(its)
 		d.after_step(m, Match.DT)
-	right = s.right()   # (the body has turned toward the crosshair meanwhile: its right as the puck leaves)
-	it.shoot = false
+	var right := s.right()   # (the body has turned toward the crosshair meanwhile: its right as the puck leaves)
+	it.pass_held = false
 	it.move = Vector3.ZERO
 	d.before_step(m, its)
 	m.step(its)
@@ -1859,7 +1882,7 @@ func _dir_pass_drill() -> void:
 	var v := m.puck.vel
 	ok(not s.has_puck and _flat_dir(v).dot(right) > 0.9999 and s.pos.distance_to(spot) < 0.05 and d.shots == 0
 			and d.state == ShotDrill.State.FLYING,
-			"#67: Shooting drill, directional passing on, the stick held right and let go with LT: the pass goes the stick's way, the shooter stays on the spot, not a shot (%.4f, %.2f m, shots %d)"
+			"#67, #86: Shooting drill, the stick held right and let go with A: the pass goes the stick's way, the shooter stays on the spot, not a shot (%.4f, %.2f m, shots %d)"
 			% [_flat_dir(v).dot(right), s.pos.distance_to(spot), d.shots])
 	var was := d.reset_count
 	var result := ""
@@ -1875,6 +1898,20 @@ func _dir_pass_drill() -> void:
 	ok(d.reset_count == was + 1 and result == "pass" and s.has_puck and s.pos.distance_to(spot) < 0.05 and d.shots == 0,
 			"#67: Shooting drill: after the pass is over (\"%s\") the shooter is back on the spot with the puck; shots still %d"
 			% [result, d.shots])
+	# LT on the drill's teammate-free ice is a shot now (#86): counted as one.
+	_drill_run(m, d, 2)
+	var it2 := Intent.new()
+	it2.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+	it2.aim = ((s.pos + s.forward() * 5.0 - s.right() * 3.0) - it2.aim_from).normalized()
+	var shots0 := d.shots
+	for k in 21:
+		var e2 := _intents(m)
+		e2[1] = it2
+		it2.shoot = k < 20
+		d.before_step(m, e2)
+		m.step(e2)
+		d.after_step(m, Match.DT)
+	ok(d.shots == shots0 + 1, "#86: Shooting drill: LT with the crosshair on the ice is a shot, counted (%d -> %d)" % [shots0, d.shots])
 
 
 ## #55: a shot is on target when, with nobody on the ice, it would cross the goal line inside the net mouth; the save %
@@ -2138,3 +2175,386 @@ func _dummies() -> void:
 	d2.begin(m2)
 	ok(d2.dummy(m2, DummyDrill.Kind.BOARDS).team == 0 and d2.dummy(m2, DummyDrill.Kind.BOARDS).pos.z < -Rink.BLUE_Z
 			and m2.skaters[4].pos.z > 0.0 and m2.skaters[4].has_puck, "dummies: for the other team, all mirrored")
+
+
+## Ticket 105 (the owner: "goalies can move further out of the paint towards the shooter to cut off the angle where
+## beneficial"): team 1's goalie against team 0's Sniper carrying the puck `out` m in front of the goal line at `x`,
+## standing still unless `vel`; `mate`: where team 0's Dangler is (x, m out; far away when INF), `block`: where team 1's
+## Bruiser is. Runs `ticks` and returns the goalie's {"depth": m out from the middle of the goal line, "off": m off the
+## line from the puck to the middle of the net, "cut": Goalie.cut_angle at the end}.
+func _cut_run(x: float, out: float, ticks := 60, vel := Vector3.ZERO, mate := Vector2(INF, 0), block := Vector2(INF, 0)) -> Dictionary:
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.pos = Vector3(x, 0.0, Rink.GOAL_Z - out)
+	c.facing = 0.0
+	m.give_puck(c)
+	if mate.x != INF:
+		m.skaters[2].pos = Vector3(mate.x, 0.0, Rink.GOAL_Z - mate.y)
+	if block.x != INF:
+		m.skaters[3].pos = Vector3(block.x, 0.0, Rink.GOAL_Z - block.y)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in ticks:
+		c.vel = vel
+		c.pos += vel * Match.DT
+		Goalie.step(m, g, Match.DT)
+		m.puck.pos = m.blade_spot(c)
+	return _cut_where(m, g)
+
+
+func _cut_where(m: Match, g: Skater) -> Dictionary:
+	var goal := Rink.own_goal(1)
+	var p := Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)
+	var dir := (p - goal).normalized()
+	var gp := g.pos - goal
+	return {"depth": gp.length(), "off": (gp - dir * gp.dot(dir)).length(), "cut": Goalie.cut_angle(m, g)}
+
+
+func _cut_angle() -> void:
+	var r := _cut_run(0.0, 9.0)
+	ok(r["depth"] > 2.2 and r["off"] < 0.1, "#105: a carrier alone 9 m out: the goalie steps out to cut the angle (%.2f m out, %.2f off the line)" % [r["depth"], r["off"]])
+	ok(r["depth"] < Goalie.CUT_MAX + 0.05, "#105: no further than CUT_MAX (%.2f)" % r["depth"])
+	r = _cut_run(4.5, 8.0)
+	ok(r["depth"] > 2.0 and r["off"] < 0.1, "#105: from an angle it steps out along the line from the puck to the middle of the net (%.2f out, %.2f off)" % [r["depth"], r["off"]])
+	r = _cut_run(0.0, 18.0)
+	ok(r["depth"] < Goalie.home_depth(18.0) + 0.05, "#105: a carrier far out: it stays home (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 3.5)
+	ok(r["depth"] < 1.35, "#105: a carrier right on top of it: it stays home, he'd walk round it (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 5.0)
+	ok(r["depth"] <= 5.0 - Goalie.CUT_GAP + 0.05, "#105: it keeps CUT_GAP off the carrier (%.2f out, carrier 5 m)" % r["depth"])
+	# a pass across: an open shooter on the other side close enough that it couldn't get back in time
+	var alone := _cut_run(2.0, 8.0)
+	r = _cut_run(2.0, 8.0, 60, Vector3.ZERO, Vector2(-2.0, 5.0))
+	ok(r["depth"] < alone["depth"] - 0.3 and str(r["cut"].get("limit", "home")) in ["pass", "home"],
+			"#105: an open man across: it comes out less, ready for the pass (%.2f against %.2f alone, %s)" % [r["depth"], alone["depth"], r["cut"].get("limit", "home")])
+	r = _cut_run(2.0, 8.0, 60, Vector3.ZERO, Vector2(-2.0, 5.0), Vector2(0.0, 6.5))
+	ok(r["depth"] > alone["depth"] - 0.1, "#105: the pass lane blocked by a defender: it steps out in full (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 9.0, 60, Vector3.ZERO, Vector2(-9.0, 30.0))
+	ok(r["depth"] > 2.2, "#105: an opponent far from the net is no pass threat (%.2f)" % r["depth"])
+	# shuffles back: the carrier skates in on it, then passes
+	r = _cut_run(0.0, 10.0, 75, Vector3(0.0, 0.0, 6.0))
+	ok(r["depth"] < 1.35, "#105: the carrier skating in to 2.5 m: it is back in its crease (%.2f)" % r["depth"])
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+	m.give_puck(c)
+	m.skaters[2].pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 9.0)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in 60:
+		m.step(_intents(m))
+		c.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+		c.vel = Vector3.ZERO
+	var before := _cut_where(m, g)
+	m.release(c, Vector3(-6.0, 0.0, Rink.GOAL_Z - 18.0), 9.0, false)   # a pass back to the point
+	for k in 30:
+		m.step(_intents(m))
+	var after := _cut_where(m, g)
+	ok(before["depth"] > 2.2 and after["depth"] < 1.5, "#105: the carrier passes: it shuffles back in (%.2f, then %.2f half a second later)" % [before["depth"], after["depth"]])
+	# a carrier skating across close in: it can't follow out there, so it stays nearer home
+	r = _cut_run(-6.0, 6.0, 40, Vector3(10.0, 0.0, 0.0))
+	ok(r["depth"] < 2.0, "#105: a carrier flying across the slot: it stays near its crease (%.2f)" % r["depth"])
+	# the decision is pure: asking it moves nobody (a person's goalie can use it, a later ticket)
+	var m2 := _empty_match()
+	m2.skaters[1].pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+	m2.give_puck(m2.skaters[1])
+	m2.puck.pos = m2.blade_spot(m2.skaters[1])
+	var g2 := m2.goalie(1)
+	g2.pos = Vector3(0.3, 0.0, Rink.GOAL_Z - 0.8)
+	var cut := Goalie.cut_angle(m2, g2)
+	ok(not cut.is_empty() and g2.pos == Vector3(0.3, 0.0, Rink.GOAL_Z - 0.8) and float(cut["depth"]) > 2.2,
+			"#105: Goalie.cut_angle answers without moving the goalie (%s)" % str(cut.get("depth", "-")))
+
+
+## Ticket 106 (the owner: "goalies can exit the paint briefly to collect a puck that was shot down the ice. they choose
+## to do this when no other players are near."): team 1's goalie and a loose puck at `at` (x, m in front of its goal
+## line; negative: behind it) sliding at `vel`; `place`: skater id -> (x, m out) (the rest stay far up the ice). Runs
+## `ticks`; returns {"out": its goalie_out events, "plays": its goalie_play events, "deep": the furthest it got from the
+## middle of its goal line, "cage": it went into its net's cage, "skated": it was in SKATE while out, "m": the match}.
+func _roam_run(at: Vector2, vel: Vector3, place: Dictionary, ticks: int, each := Callable()) -> Dictionary:
+	var m := _empty_match()
+	for id in place:
+		var q: Vector2 = place[id]
+		m.skaters[id].pos = Vector3(q.x, 0.0, Rink.GOAL_Z - q.y)
+	m.puck.pos = Vector3(at.x, Rink.PUCK_H * 0.5, Rink.GOAL_Z - at.y)
+	m.puck.vel = vel
+	m.puck.last_team = 0
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	var r := {"out": [], "plays": [], "deep": 0.0, "cage": false, "skated": false, "m": m, "back_t": -1}
+	var box := Rink.net_box(Rink.own_goal(1))
+	for k in ticks:
+		if each.is_valid():
+			each.call(m, k)
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "goalie_out" and int(e["who"]) == g.id:
+				r["out"].append(e)
+			if e["kind"] == "goalie_play" and int(e["who"]) == g.id:
+				r["plays"].append(e)
+		r["deep"] = maxf(r["deep"], g.pos.distance_to(Rink.own_goal(1)))
+		var lo: Vector3 = box[0]
+		var hi: Vector3 = box[1]
+		if g.pos.x > lo.x and g.pos.x < hi.x and g.pos.z > lo.z + 0.05 and g.pos.z < hi.z:
+			r["cage"] = true
+		if m.goalie_roam[1] == 1 and g.state == Skater.State.SKATE:
+			r["skated"] = true
+		if r["back_t"] < 0 and not r["plays"].is_empty() and m.goalie_roam[1] == 0:
+			r["back_t"] = k
+	return r
+
+
+func _roam() -> void:
+	ok(Goalie.ROAM_SPEED < float(Skater.ROLES["heavy"]["top"]), "#106: a goalie skates slower than any skater (%.1f m/s)" % Goalie.ROAM_SPEED)
+	# a puck dumped into its end, everyone up the ice, a teammate open on the wing: out, stop it, pass it to him, back
+	var r := _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {3: Vector2(-9.0, 16.0)}, 360)
+	var m: Match = r["m"]
+	var g := m.goalie(1)
+	var how := "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
+	ok(r["out"].size() >= 1 and how == "pass" and int(r["plays"][0]["to"]) == 3 and r["skated"],
+			"#106: a puck dumped in, nobody near: it skates out (%d), stops it and passes it to the open teammate (%s)" % [r["out"].size(), how])
+	ok(r["deep"] > 4.0 and r["deep"] <= Goalie.ROAM_R + 1.0, "#106: it went out for it (%.1f m from its goal line's middle)" % r["deep"])
+	ok(int(r["back_t"]) >= 0 and g.pos.distance_to(Rink.own_goal(1)) < Goalie.CUT_MAX and g.state != Skater.State.SKATE,
+			"#106: then it is back in its crease, in its stance (%.1f m out, home %.1f s into the run)" % [g.pos.distance_to(Rink.own_goal(1)), int(r["back_t"]) / 60.0])
+	ok(m.phase == Match.Phase.PLAY and m.score == [0, 0], "#106: play goes on, no goal")
+	# the same with nobody of its own to give it to: it covers it (the whistle)
+	r = _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 360)
+	how = "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
+	ok(how == "cover" and (r["m"] as Match).stats["covers"][1] == 1, "#106: nobody to give it to: it covers it (%s)" % how)
+	# the decision at the puck: a teammate close by and no opponent near: left dead for him; an opponent close: covered
+	for case in [["leave", {4: Vector2(4.0, 9.0)}], ["cover", {4: Vector2(4.0, 9.0), 0: Vector2(1.5, 9.0)}], ["pass", {3: Vector2(-8.0, 20.0)}]]:
+		var m2 := _empty_match()
+		for id in case[1]:
+			var q: Vector2 = case[1][id]
+			m2.skaters[id].pos = Vector3(q.x, 0.0, Rink.GOAL_Z - q.y)
+		var g2 := m2.goalie(1)
+		g2.pos = Vector3(0.5, 0.0, Rink.GOAL_Z - 7.0)
+		m2.puck.pos = Vector3(0.8, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 7.6)
+		m2.puck.vel = Vector3(0.0, 0.0, 3.0)
+		m2.goalie_roam[1] = 1
+		Goalie._roam_play(m2, g2)
+		var e := _find(m2.events, "goalie_play")
+		var fine: bool = str(e.get("how", "")) == case[0]
+		if case[0] == "leave":
+			fine = fine and m2.puck.loose() and m2.puck.vel.length() < 0.01 and m2.puck.last_team == 1 and m2.goalie_roam[1] == 2
+		ok(fine, "#106: at the puck with %s: %s (%s)" % [str(case[1]), case[0], e.get("how", "nothing")])
+	# don'ts: an opponent nearer the puck; a teammate who gets there first; a hard puck; a puck going in its net
+	r = _roam_run(Vector2(1.0, 10.0), Vector3(0.0, 0.0, 2.0), {0: Vector2(4.0, 14.0)}, 120)
+	ok(r["out"].is_empty() and r["deep"] < 2.0, "#106: an opponent near the puck: it stays home (%.1f)" % r["deep"])
+	r = _roam_run(Vector2(1.0, 10.0), Vector3(0.0, 0.0, 2.0), {4: Vector2(3.0, 12.0)}, 120)
+	ok(r["out"].is_empty() and r["deep"] < 2.0, "#106: a teammate gets there first: it leaves it to him (%.1f)" % r["deep"])
+	r = _roam_run(Vector2(1.5, 30.0), Vector3(0.0, 0.0, 22.0), {}, 120)
+	ok(r["plays"].is_empty() or str(r["plays"][0]["how"]) == "cover", "#106: a hard dump-in isn't skated out for (%s)" % str(r["plays"]))
+	ok(Goalie.roam_plan(_roam_run(Vector2(0.3, 9.0), Vector3(0.0, 0.0, 6.0), {}, 0)["m"], _empty_match().goalie(1)).is_empty(),
+			"#106: a puck sliding into its net isn't a skate out")
+	# out for it, then an opponent closes in: it turns back without reaching it
+	var rush := func(mm: Match, k: int) -> void:
+		if k == 40:
+			mm.skaters[0].pos = Vector3(mm.puck.pos.x + 3.0, 0.0, mm.puck.pos.z - 3.0)
+	r = _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 120, rush)
+	m = r["m"] as Match
+	ok(r["out"].size() >= 1 and r["plays"].is_empty() and m.goalie_roam[1] != 1,
+			"#106: out for it, an opponent closes in: it gets back (out %d, plays %d, mode %d)" % [r["out"].size(), r["plays"].size(), m.goalie_roam[1]])
+	# a rim behind its net: round the post, never through the cage
+	r = _roam_run(Vector2(9.0, -2.5), Vector3(-5.5, 0.0, 0.0), {3: Vector2(-9.0, 12.0)}, 300)
+	how = "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
+	ok(how != "" and not r["cage"], "#106: a puck round the boards behind its net: it goes round the post for it (%s, through the cage %s)" % [how, r["cage"]])
+	# the decision is pure
+	var m3 := _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 0)["m"] as Match
+	var g3 := m3.goalie(1)
+	var before := g3.pos
+	var plan := Goalie.roam_plan(m3, g3)
+	ok(not plan.is_empty() and g3.pos == before and m3.goalie_roam[1] == 0 and float(plan["rival"]) > float(plan["t"]),
+			"#106: Goalie.roam_plan answers without moving the goalie (%s)" % str(plan.get("t", "-")))
+
+
+# --- Icing and offside (#107) ---------------------------------------------------------------------------------------
+
+## A match in play for the rules: everyone out of the way in a row on the red line (onside both ways), the goalies in
+## their nets, the puck loose at centre; `icing` / `offside` as asked.
+func _rules_match(icing: bool, offside: bool) -> Match:
+	var m := _empty_match()
+	m.icing = icing
+	m.offside = offside
+	for s in m.team_skaters(0) + m.team_skaters(1):
+		s.pos = Vector3(-3.0 + s.id * 1.2, 0.0, 0.0)   # on the red line, clear of both blue lines and the lanes at x +-6..9
+	for t in 2:
+		var g := m.goalie(t)
+		g.pos = Rink.own_goal(t) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(t))
+	m._rules_reset()
+	return m
+
+
+## Runs up to `ticks` ticks (skater `who` given `it` each tick, if any); returns every event.
+func _run_rules(m: Match, ticks: int, who := -1, it: Intent = null, until_whistle := true) -> Array:
+	var seen: Array = []
+	for k in ticks:
+		var its := _intents(m)
+		if who >= 0 and it != null:
+			its[who] = it
+		m.step(its)
+		seen.append_array(m.events)
+		if until_whistle and m.phase != Match.Phase.PLAY:
+			break
+	return seen
+
+
+## The whistle event for a rule (why) in evs, or {}.
+func _call_of(evs: Array, why: String) -> Dictionary:
+	for e in evs:
+		if e["kind"] == "whistle" and String(e.get("why", "")) == why:
+			return e
+	return {}
+
+
+## Icing (#107): released from behind the red line, across the opponents' goal line untouched (wide of the net): the
+## whistle and a faceoff at the end-zone dot in the offending team's zone, on the side it was released from. Not with
+## the rule off, not once anyone touches it, not from past the red line, not in practice. Both teams.
+func _icing() -> void:
+	for t in 2:
+		var sg := Rink.attack_sign(t)
+		for side in [-1.0, 1.0]:
+			var m := _rules_match(true, false)
+			var a := m.team_skaters(t)[0]
+			a.pos = Vector3(side * 9.0, 0.0, -sg * 10.0)
+			a.facing = 0.0 if sg > 0.0 else PI
+			m.give_puck(a)
+			m.release(a, Vector3(side * 9.0, 0.0, sg * (Rink.GOAL_Z + 4.0)), 26.0, false)
+			var evs := _run_rules(m, 240)
+			var wh := _call_of(evs, "icing")
+			var dot := Match.end_dot(t, side * 9.0)
+			ok(not wh.is_empty() and int(wh["team"]) == t and (wh["dot"] as Vector3).is_equal_approx(dot)
+					and m.phase == Match.Phase.WHISTLE and int(m.stats["icings"][t]) == 1,
+					"icing: team %d, side %d: from its own half down past the goal line, the whistle (%s)" % [t, side, str(wh)])
+			ok(not wh.is_empty() and float((wh["pos"] as Vector3).z) * sg > Rink.GOAL_Z,
+					"icing: team %d, side %d: called as it crosses the goal line" % [t, side])
+			_run_to(m, Match.Phase.FACEOFF, 200)
+			ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos.is_equal_approx(dot) and m.centre(t).pos.z * sg < -Rink.BLUE_Z,
+					"icing: team %d, side %d: the faceoff in its own end zone (%s)" % [t, side, m.faceoff_pos])
+	# The rule off: the same puck, nothing.
+	var off := _rules_match(false, false)
+	var a0 := off.team_skaters(0)[0]
+	a0.pos = Vector3(9.0, 0.0, -10.0)
+	off.give_puck(a0)
+	off.release(a0, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	var evs0 := _run_rules(off, 240)
+	ok(_call_of(evs0, "icing").is_empty() and off.phase == Match.Phase.PLAY, "icing off: the same puck, play on")
+	# Touched on the way (a defender in its path takes it): no icing.
+	var m1 := _rules_match(true, false)
+	var a1 := m1.team_skaters(0)[0]
+	a1.pos = Vector3(9.0, 0.0, -10.0)
+	var d1 := m1.team_skaters(1)[2]
+	d1.pos = Vector3(9.0, 0.0, 8.0)
+	d1.facing = PI
+	m1.give_puck(a1)
+	m1.release(a1, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 20.0, false)
+	var evs1 := _run_rules(m1, 240)
+	ok(_call_of(evs1, "icing").is_empty() and m1.phase == Match.Phase.PLAY and not _find(evs1, "receive").is_empty(),
+			"icing: a defender touches it on the way, no icing (%s)" % Match.Phase.keys()[m1.phase])
+	# From past the red line: no icing.
+	var m2 := _rules_match(true, false)
+	var a2 := m2.team_skaters(0)[0]
+	a2.pos = Vector3(9.0, 0.0, 2.0)
+	m2.give_puck(a2)
+	m2.release(a2, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	var evs2 := _run_rules(m2, 240)
+	ok(_call_of(evs2, "icing").is_empty() and m2.phase == Match.Phase.PLAY, "icing: released past the red line, no icing")
+	# Practice ignores it.
+	var m3 := _rules_match(true, false)
+	m3.practice = true
+	var a3 := m3.team_skaters(0)[0]
+	a3.pos = Vector3(9.0, 0.0, -10.0)
+	m3.give_puck(a3)
+	m3.release(a3, Vector3(9.0, 0.0, Rink.GOAL_Z + 4.0), 26.0, false)
+	var evs3 := _run_rules(m3, 240)
+	ok(_call_of(evs3, "icing").is_empty() and m3.phase == Match.Phase.PLAY, "icing: never in practice")
+
+
+## Offside (#107): carried over the blue line with a teammate already over it: the whistle at once, the faceoff at the
+## neutral-zone dot outside that line. Onside (the teammate behind the line): nothing. Passed in with a teammate over:
+## a delayed offside; the offside teammate taking the pass blows it; tagging up waves it off. Off, and practice: never.
+func _offside() -> void:
+	for t in 2:
+		var sg := Rink.attack_sign(t)
+		var m := _rules_match(false, true)
+		var c := m.team_skaters(t)[1]
+		c.pos = Vector3(-6.0, 0.0, sg * (Rink.BLUE_Z - 1.6))
+		c.facing = 0.0 if sg > 0.0 else PI
+		var mate := m.team_skaters(t)[0]
+		mate.pos = Vector3(6.0, 0.0, sg * (Rink.BLUE_Z + 3.0))
+		m.give_puck(c)
+		m._rules_reset()
+		var go := Intent.new()
+		go.move = Vector3(0.0, 0.0, sg)
+		var evs := _run_rules(m, 120, c.id, go)
+		var wh := _call_of(evs, "offside")
+		var dot := Match.offside_dot(t, -6.0)
+		ok(not wh.is_empty() and int(wh["team"]) == t and (wh["dot"] as Vector3).is_equal_approx(dot) and not c.has_puck
+				and int(m.stats["offsides"][t]) == 1, "offside: team %d carries it in with a teammate over the line: the whistle (%s)" % [t, str(wh)])
+		_run_to(m, Match.Phase.FACEOFF, 200)
+		ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos.is_equal_approx(dot) and absf(dot.z) < Rink.BLUE_Z
+				and dot.z * sg > 0.0, "offside: team %d: the faceoff at the neutral-zone dot outside that blue line (%s)" % [t, m.faceoff_pos])
+		# Onside: the teammate behind the line as the puck goes in.
+		var m2 := _rules_match(false, true)
+		var c2 := m2.team_skaters(t)[1]
+		c2.pos = Vector3(-6.0, 0.0, sg * (Rink.BLUE_Z - 1.6))
+		c2.facing = 0.0 if sg > 0.0 else PI
+		m2.team_skaters(t)[0].pos = Vector3(6.0, 0.0, sg * (Rink.BLUE_Z - 2.0))
+		m2.give_puck(c2)
+		m2._rules_reset()
+		var evs2 := _run_rules(m2, 60, c2.id, go)
+		ok(_call_of(evs2, "offside").is_empty() and m2.phase == Match.Phase.PLAY and m2.puck_in_zone(t) and c2.has_puck,
+				"offside: team %d carries it in, the teammate onside: play on (%s, puck z %.1f, has it %s)" % [t,
+				Match.Phase.keys()[m2.phase], m2.puck.pos.z, c2.has_puck])
+	# Passed in to a teammate already over the line: delayed, then the whistle when he takes it.
+	var m3 := _rules_match(false, true)
+	var a3 := m3.team_skaters(0)[1]
+	a3.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z - 4.0)
+	var b3 := m3.team_skaters(0)[0]
+	b3.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z + 6.0)
+	b3.facing = PI
+	m3.give_puck(a3)
+	m3._rules_reset()
+	m3.release(a3, Vector3(-6.0, 0.0, Rink.BLUE_Z + 12.0), 14.0, false)
+	var evs3 := _run_rules(m3, 120)
+	var de := _find(evs3, "offside_delayed")
+	var wh3 := _call_of(evs3, "offside")
+	ok(not de.is_empty() and int(de["team"]) == 0, "offside: a pass into the zone with a teammate over the line: delayed")
+	ok(not wh3.is_empty() and int(wh3["team"]) == 0 and not _find(evs3, "receive").is_empty()
+			and evs3.find(de) < evs3.find(wh3), "offside: the offside teammate takes the pass: the whistle (%s)" % str(wh3))
+	# Delayed, then everyone tags up (back to the line): waved off, and the attackers play on in the zone.
+	var m4 := _rules_match(false, true)
+	var a4 := m4.team_skaters(0)[1]
+	a4.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z - 4.0)
+	var b4 := m4.team_skaters(0)[0]
+	b4.pos = Vector3(8.0, 0.0, Rink.BLUE_Z + 4.0)
+	m4.give_puck(a4)
+	m4._rules_reset()
+	m4.release(a4, Vector3(-6.0, 0.0, Rink.BLUE_Z + 12.0), 10.0, false)
+	var evs4 := _run_rules(m4, 90)
+	var was_delayed: bool = m4.delayed[0]
+	b4.pos = Vector3(8.0, 0.0, Rink.BLUE_Z)   # back to the line
+	evs4.append_array(_run_rules(m4, 3))
+	var tagged: bool = not _find(evs4, "onside").is_empty() and not m4.delayed[0]
+	b4.pos = Vector3(-6.0, 0.0, m4.puck.pos.z - 1.0)   # then in after the puck, and onto it
+	var evs5 := _run_rules(m4, 60)
+	ok(was_delayed and tagged and int(m4.stats["tag_ups"][0]) == 1, "offside: delayed, then the teammate tags up: waved off")
+	ok(_call_of(evs4 + evs5, "offside").is_empty() and m4.phase == Match.Phase.PLAY and m4.puck.holder >= 0
+			and m4.skaters[m4.puck.holder].team == 0, "offside: after the tag-up the attackers take it in the zone, play on")
+	# The rule off, and practice: carried in with a teammate over the line, nothing.
+	for k in 2:
+		var m5 := _rules_match(false, k == 1)
+		m5.practice = k == 1
+		var c5 := m5.team_skaters(0)[1]
+		c5.pos = Vector3(-6.0, 0.0, Rink.BLUE_Z - 1.6)
+		m5.team_skaters(0)[0].pos = Vector3(6.0, 0.0, Rink.BLUE_Z + 3.0)
+		m5.give_puck(c5)
+		m5._rules_reset()
+		var go5 := Intent.new()
+		go5.move = Vector3(0.0, 0.0, 1.0)
+		var evs6 := _run_rules(m5, 120, c5.id, go5)
+		ok(_call_of(evs6, "offside").is_empty() and m5.phase == Match.Phase.PLAY,
+				"offside: %s, carried in with a teammate over the line: play on" % ["the rule off", "practice"][k])

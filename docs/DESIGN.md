@@ -11,36 +11,35 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - Third-person camera over the shoulder of the skater's stick side (the right for a right shot, the left for a left one;
   #88), a crosshair in the middle of each view. No aim help in matches.
 - One button shoots or passes, decided by where you aim (Slampipe's throw): **LT held = shot power, RS = aim**.
-  Crosshair on something (a teammate, the ice) = the puck goes exactly through that point (a pass along the ice, or a
-  shot at the net mouth you can see). Crosshair on open air = a real lifted shot along the crosshair at the held power.
-  The power meter fills in 0.75 s then falls (bottom = fake), as in Slampipe.
-- LT held without the puck calls for a pass; a pass arriving while LT is held is a one-timer (shot on arrival).
+  Crosshair on something (the net, a teammate, the ice) = the puck goes exactly through that point at shot speed.
+  Crosshair on open air = a real lifted shot along the crosshair at the held power. The power meter fills in 0.75 s
+  then falls (bottom = fake), as in Slampipe. Since #86 LT only shoots; passes are A's (below, "Pass on A").
+- A / Space with the puck passes along the ice the way the left stick points relative to the skater; without it, it
+  calls for a pass (#86). A pass arriving while LT is held is a one-timer (shot on arrival).
 - Three classes with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
   light fast + fragile, medium between with the best shot):
   - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
-  - **medium** (Sniper): the hardest, longest shot; shoulder check that knocks the puck loose.
-  - **light** (Dangler): fastest, most stamina, the best poke check, spin-o-rama deke. Shoot pressed during the spin
-    shoots out of it (the owner, #29: "he should be able to shoot the puck at the end if he presses the shoot button
-    mid way"): the shot leaves on the tick the spin ends, where the crosshair points, with at least half power (a
-    snap shot); still held at the end, the meter keeps filling and it goes on release. No fake inside the spin.
+  - **medium** (Sniper): the hardest, longest shot.
+  - **light** (Dangler): fastest, most stamina, the longest stick check. (Its spin-o-rama, with a shot out of it, #29,
+    and its poke on A went with the Dash, #86.)
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
-  Checks and the Dangler's poke go where the left stick (WASD) points, straight ahead with the stick centred (the stick
+  Body checks go where the left stick (WASD) points, straight ahead with the stick centred (the stick
   check, #77, where the right stick points); the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
-  crosshairs"). The Bruiser's big hit (Dash without the puck) hits everyone close round it.
+  crosshairs"). (The Bruiser's hip check on A, which hit everyone close round it, went with the Dash, #86.)
 - Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
   currently called "steal")"). The **hit** (LB / E since #75; X / E before) is the body check below; with the puck X
   dekes. A
   hit that lands on the carrier still jars the puck loose (a knock-back or more, #75), but the puck is then anyone's.
-  The **poke check** (RB until #77 put the stick check in its place; now only the Dangler's Dash) was for every class: a quick jab
+  The **poke check** (RB until #77 put the stick check in its place; then only the Dangler's Dash, gone with #86) was for every class: a quick jab
   of the stick where the left stick points that takes the puck off a carrier in reach in front, without hitting
   him; the poker usually picks it up. Reach and wait between pokes: the Dangler 1.9 m / 0.9 s (and its Dash
   without the puck is the same poke, on its own cooldown), the Sniper and the Bruiser 1.5 m / 1.3 s. A carrier in a
   spin-o-rama, a deke or the Bruiser's power stride can't be poked; a missed poke stumbles like a missed hit.
   Events: a poke's `steal` has `by: "poke"`, a hit's `by: "hit"`; a hit that jarred the puck loose has `loose` on
   its `check`. Stats: `pokes` (pokes that took the puck), `jarred` (hits that knocked it loose), `steals` (both, as
-  before). Bots poked a carrier whose puck was in reach in front of them (since #77 they stick check it), and hit when
+  before; `pokes` went with #86). Bots poked a carrier whose puck was in reach in front of them (since #77 they stick check it), and hit when
   they come at him fast (3 m/s).
   Online the poke was INTENT's fourth press counter (hit, dash, ability, poke; online version 5; gone in version 7).
 - **The body check** (#75, the owner: "change LB to body check. body checking someone can do nothing, cause them to
@@ -53,14 +52,14 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     going away in full and its coming at the checker only half (`TARGET_SHARE`): sprinting into the lunge counts most.
     The score (`hit_score`): impact x (checker's weight / target's)^0.75 (`Skater.ROLES` weight 1.6 / 1.0 / 0.7: heavy
     on light x1.86, heavy on medium x1.42, medium on light x1.31, equal x1, light on medium x0.77, medium on heavy
-    x0.70, light on heavy x0.54). A target in a spin-o-rama takes half, a Bruiser in a power stride with the puck 0.4.
+    x0.70, light on heavy x0.54). (A target in a spin-o-rama took half, a Bruiser in a power stride 0.4, until #86.)
   - The tiers (`hit_tier`, score thresholds, Claude's numbers): under 3 nothing (it bounces off: the checker comes
     away, the target hardly moves); 3 a stumble (slowed 0.6 s with a small wobble, keeps the puck); 6 knocked back
     (pushed away, slowed 0.8 s with a big wobble, the puck jarred loose: a steal "by" the hit); 11 knocked down (as
     before, the puck jarred loose); 20 explodes. The hard cap: a checker smaller than its target (`Skater.size`:
     light 0, medium 1, heavy 2) never explodes it, at most a knockdown, whatever the force ("a light can never explode
-    a heavy"; Claude extended it to every smaller-on-bigger pair). The Bruiser's hip check (Dash) uses the same tiers,
-    at most a knockdown.
+    a heavy"; Claude extended it to every smaller-on-bigger pair). (The Bruiser's hip check on A used the same tiers,
+    at most a knockdown, until #86.)
   - Calibrated on bot matches (20 games each on seeds 100 and 200, with these bots): the median body check landed in
     play closes at 7.3 / 7.8 m/s (`HIT_MEDIAN` 7.5; p10 2.5-3.3, p25 4.8-5.7, p75 9.3-9.6, p90 11.1-11.2, max 15.6),
     leaving out the centres' clinch in the 1.5 s after a puck drop (median 4.7). At the median hit: a heavy floors a
@@ -103,8 +102,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - Picture: `tools/match_shot.gd -- <out> --moment=pin` (`docs/match/pin_close.jpg`).
 - **The stick check** (#77, the owner: "X becomes stick check. when you click x, use RS input to move the stick in that
   direction. making contact with the puck will knock it loose."). X / right mouse without the puck (with it, the deke
-  as before); RB is free (Sean's poke check, #54, gave way to it; the Dangler's Dash keeps its poke).
-  - The aim: the right stick, relative to the skater, as the left stick aims directional passes (#70): up is the way
+  as before); RB is free (Sean's poke check, #54, gave way to it; the Dangler's A poke went with the Dash, #86).
+  - The aim: the right stick, relative to the skater, as the left stick aims passes (#70, #86): up is the way
     it faces, right its right, down behind it; centred, straight ahead (`Match.stick_aim`). Pushed half way or more
     as X goes down (`RS_FIRM`), it goes at once; else it waits up to 0.12 s (`STICK_WINDOW`) for a flick of the
     stick and goes the moment it comes, or straight ahead (the stick's way, if pushed a little) when the window is up.
@@ -155,7 +154,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
-  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade).
+  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade) unless the Developer page turns them on (#107,
+  "Icing and offside" below).
   Its size is one number (#56, the owner: "The rink seems a bit small compared to the skater's speed. I like the
   speed, but maybe scale up the whole rink by around 10% or 15%" / "We can continue to refine this as development
   continues"): `Rink.SCALE` in `scripts/sim/rink.gd`, 1.125 (Claude's pick, between 10 and 15%), times the first
@@ -187,6 +187,37 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
   A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
+  Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the
+  angle where beneficial"; `Goalie.cut_angle`, pure, so a person's goalie can ask it later): with an opponent skater
+  carrying the puck 4-16 m from the middle of its goal line and at least 1.5 m out in front of it, the goalie stands
+  on the line from the puck to that middle, out to `CUT_MAX` 2.4 m (its usual depth is 0.5-1.3 m), the full step
+  for a carrier 7-12 m out, ramping in either side. Three limits, each Claude's: never within `CUT_GAP` 2.2 m of the
+  carrier; no further than it can follow a carrier skating across (it must slide depth / distance times his speed
+  across, at most 0.8 of its 5.55 m/s); and no further than it can get back from to its spot for an open shooter: an
+  opponent within 14 m of its net, in front, whose pass lane no teammate of its own blocks (within 1.4 m), when the
+  pass (at 18 m/s) plus 0.15 s for his one-timer is quicker than its slide there (5.55 m/s plus 0.17 s to get going).
+  The puck off the carrier's stick, it goes back to its usual depth; a shot on its way finds it squaring up where it
+  stands (`shot_line` keeps a depth past 1.4 m). Why 2.4 m: the save % with the step out at 1.6 / 2.0 / 2.4 / 2.8 / 3.2 m
+  (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
+  net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
+  Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
+  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
+  `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
+  (ice friction and drag; it stops at the boards; asked again every tick). Where it can be met: on the ice, at most
+  `ROAM_PUCK` 10 m/s there, within `ROAM_R` 12 m of the goal line's middle, outside the crease (`COVER_ZONE`: there #7's
+  cover stays in charge) and at least `ROAM_CAGE` 1 m clear of its net's cage (behind the goal line too, reached round
+  the post: `_waypoint`). A puck going into its own net is a save's, not a skate out. Times to reach each point: the
+  goalie at `ROAM_SPEED` 6.5 m/s after 0.3 s (skaters top out at 9-11, sprint 11-14), each skater at its sprint speed
+  after 0.25 s (0.8 s more when down or pinned); the time to a point is the later of the puck's and the skater's. It
+  goes when it would be there before any teammate and `ROAM_SAFE` 0.7 s before any opponent, and turns back when that
+  margin falls under `ROAM_KEEP` 0.35 s or a teammate would now be first. Within `ROAM_REACH` 1 m of the puck it plays
+  it: an opponent within `ROAM_PRESS` 0.9 s of the puck: it covers it (the whistle, #28); a teammate within 6 m who
+  gets there 0.3 s before any opponent: it stops the puck dead for him (a goalie never carries the puck: `_pickups`
+  leaves goalies out); a teammate 5-28 m away with no opponent within 1.4 m of the pass's line (the one furthest up
+  the ice, less 0.2 a metre away): a pass along the ice led to him (6 + 0.6 m/s a metre, 9-18 m/s); else it covers it.
+  Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
+  push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
+  "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.
@@ -202,6 +233,28 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the defending team's other winger stands in the slot, the attacking team's back at the point (choices by Claude).
   Pictures: `docs/match/faceoff_end_*.jpg`.
   3 minutes, golden-goal overtime on a tie.
+- **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
+  Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real
+  rules simplified for 3v3 (`Match._rules`, Claude's version; never in practice; online the host's, START carries them,
+  online version 9). The lines are the `Rink` constants: the red line at z 0, the blue lines at `BLUE_Z` (the zone
+  starts past the line's far edge, `Match.BLUE_HALF`), the goal lines at `GOAL_Z`.
+  - Icing: a skater's shot or pass from its own side of the red line crosses the opponents' goal line untouched (wide
+    of the net or over it; in the net it's a goal). Any touch on the way waves it off: a skater of either team or a
+    goalie. No hybrid icing race and no "could have played it" waiver. The whistle, then a faceoff at the end-zone dot
+    in the offending team's zone, on the side the puck was released from.
+  - Offside: the puck crosses a team's attacking blue line, brought in by that team, while a teammate is already over
+    it (both skates: its middle `OFFSIDE_IN`, 0.25 m, past the line). Carried in: the whistle at once. Passed or shot
+    in: a delayed offside (tag-up): "DELAYED OFFSIDE" on the HUD; the whistle when any attacker touches the puck in
+    the zone (or it goes into the net: no goal); waved off ("TAGGED UP") once every attacker is back to the line, or
+    when the puck leaves the zone. The faceoff at the neutral-zone dot outside that blue line, on the puck's side.
+  - The HUD's banner says ICING or OFFSIDE with the offending team under it; the referee's whistle blows (a new
+    sound, also for a goalie freezing the puck: `tools/synth_whistle.py` synthesises its four takes for free, then
+    `make_sfx.py --set=whistle:1,2,3,4` preps them). The play log has the rules on each start line and the calls as
+    whistle lines; selfplay's `--icing` / `--offside` measure them (its RULES line), session_report prints them.
+  - Bots (`Bot._onside`): with offside on, a bot without the puck holds at the blue line while the puck is outside
+    the zone, a carrier waits outside while a teammate is still over, and in a delayed offside everyone over skates
+    back out to tag up and leaves the puck. With icing on, a bot in its own half doesn't pass to a teammate over the
+    red line (missed, that pass ices); the icings left are missed short passes.
 
 ## The net (issue #11)
 
@@ -286,27 +339,34 @@ anyway." He picked "meet in the middle" of three options:
 |---|---|---|
 | Skate | Left stick (camera-relative) | WASD |
 | Aim / camera | Right stick | Mouse |
-| Shoot / pass (hold for power) | LT | Left mouse or Q |
+| Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
+| Pass (hold for power; the left stick's way, relative to the skater; without the puck: call for a pass; #86) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck; where the left stick points; #75) | LB | E |
 | Stick check (no puck; where the right stick points; #77) / deke (with the puck) | X (+ right stick) | Right mouse (+ a flick of the mouse) |
 | Hockey stop | B | Ctrl or C |
-| Dash: the class's quick move (spin-o-rama / poke check, dash, hip check / power stride) | A | Space |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
-| Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
+| Puck cam on / off (the camera follows the puck) | L3 (left stick click), only with Settings' "Puck cam on L3" on (#109; off by default) | F (always) |
 | Pause | Start (or Back, except in practice) | Esc |
 | Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
 **Dash, class ability, puck cam** (#62, the owner: "next up i want to remove focus on puck from Y, keep it on L3. and
 rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and
-be more like a fantasy ability."). A / Space is called Dash wherever a player reads it (the controls on the pause card
-and the practice strip, the docs); in the code it is still `Intent.special` / `special_cd`. Y / V is the class
+be more like a fantasy ability."). A / Space was called Dash wherever a player read it until #86 made it the pass
+(below; `Intent.special` and `special_cd` are gone). Y / V is the class
 ability: each character's own (`Skater.ABILITIES`, by look), and Y does nothing in a match for a skater without one.
 On the join screen Y still swaps the factions. The puck cam is L3 / F only. Claude's choices: V on the keyboard (free,
 between C and Space, melee in many shooters; the check tickets' buttons X / E and RB / right mouse stay
 untouched; #77 left RB free); the practice strip shows the ability's row, named for it, only for a skater that has one. Online, INTENT
 carries the ability press as a third counter, like the check and the dash (online version 4).
+
+**Puck cam on L3** (#109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident."). A Settings row,
+"Puck cam on L3", On / Off, kept in the settings file (`l3_puck_cam`, section `controls`). Off by default (Claude's
+pick, since the owner hits L3 by accident): L3 then does nothing (`Controls.l3_cam`, set by `Game.apply_settings`); F
+on the keyboard toggles the puck cam either way. The pause card and practice's columns say "L3 off" in place of the
+button while it is off. The settings screen's rows are 48 px tall (54 before) so its eleven rows fit the smallest
+window.
 
 **Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
@@ -319,49 +379,56 @@ make small adjustments"). Settings, DEVELOPER, Shooting mode:
 The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
 as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
 
-**Directional passing** (#52, the owner: "make a developer setting for directional passing. if the crosshairs are not
-aimed at the goal and there is input on LS, make the puck travel in the LS direction."). Settings, DEVELOPER,
-Directional passing, Off (the default) or On, saved like the others. With it on, when a person lets go of LT with the
-puck:
-- **Crosshair on the goal**: a shot exactly where the crosshair is, as always. The exact-crosshair rule doesn't change.
-- **Crosshair anywhere else, left stick pushed past its deadzone**: the puck slides along the ice exactly the way the
-  stick points relative to the skater (#70, the owner: "i want it to go in the direction of LS exactly, relative to the
-  character"): stick up is the way the skater faces as the puck leaves, right its right, and every angle in between.
-  (Before #70 it was the stick's way relative to the camera. While LT is held the body turns to face the crosshair at
-  `Skater.BODY_TURN`, so the two only differ in a quick release, while the body is still turning.) The match reads the
-  raw stick back from the intent (`Match.left_stick`: `move` is the stick turned by the camera, whose heading is the
-  crosshair ray's along the ice), so a client's releases go the same way on the host with no change online. The play
-  log records the raw stick as `ls`. The speed is what the meter
-  gives a pass (9 to 24 m/s, as a pass to a spot on the ice at that power). It's a pass, never lifted, and not "to"
-  anyone in the logs.
-- **Crosshair anywhere else, stick centred**: as with the setting off (through the crosshair).
+**Pass on A; LT only shoots** (#86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
+input. LT is now only to shoot and takes no input from LS."). It replaced the Directional passing setting (#52, a
+Developer option on LT) and the Dash.
+- **A / Space with the puck passes** along the ice exactly the way the left stick points relative to the skater (#70's
+  rule, the owner: "i want it to go in the direction of LS exactly, relative to the character"): stick up is the way the
+  skater faces as the puck leaves, right its right, every angle in between. With the stick centred it goes straight
+  ahead. The match reads the raw stick back from the intent (`Match.left_stick`: `move` is the stick turned by the
+  camera, whose heading is the crosshair ray's along the ice), so a client's passes go the same way on the host.
+  `Match.pass_way` / `stick_way`, `pass_puck`.
+- **Its speed**: holding A charges it like a meter (Claude's choice): a tap passes at 15 m/s (`PASS_TAP`, 0.4 of the
+  meter), held it fills over `FILL` (0.75 s) to 24 m/s and stays full; there's no fake (that's LT's). The crosshair's
+  bar shows it while A is held (`Skater.pass_charge`). While it charges the body turns to face the crosshair, as with
+  LT, so the skater's frame doesn't swing round after the stick (pushing the stick also skates).
+- **Letting go of the stick and A together** (#67, first found on LT): a pad's stick springs back to the middle
+  faster than the button comes up, so a firm push (half way or more, `STICK_FIRM`) made while A is held still steers
+  the pass for `STICK_GRACE` (0.2 s) after the stick let go; the latest firm push wins. A push made only before A was
+  pressed doesn't count. The `pass` event carries `stick` (true: the stick's way) and `way`.
+- **Catching it**: the puck goes exactly the way it was sent; the usual pick-up rules decide who gets it (a blade within
+  0.6 m or a body within 0.7 m, under 32 m/s relative). A pass 3 degrees off a teammate 12 m away still reaches him
+  (sim test). The pass event's `to` names the teammate nearest along that line, within 1.3 m of it (a hint for logs).
+  Claude's choice: no aim assist (the owner wanted exactness in #70); a snap toward a teammate would be one constant.
+- **A without the puck calls for a pass** (Claude's choice; LT used to "call" too): a `call` event, `Skater.call_t`
+  for `CALL_TIME` (1 s) and the stick raised (the one-timer pose). A bot carrying the puck on that team passes to a
+  calling person when its lane is clear. Holding A from before the puck came passes nothing on the let-go: only a press
+  made with the puck passes. A pressed while LT charges is nothing, and LT while A charges is nothing.
+- **LT only shoots**: wherever the crosshair is (the net, a teammate, an opponent, the ice, the boards, open air), the
+  puck goes exactly there at shot speed, a `shot` event; the left stick has no say. On a skater the point is where the
+  ray meets his body (not his blade, as when it passed). The meter, the fake and the one-timer (LT held without the
+  puck, a pass arriving is shot on arrival, at the crosshair) are as before. Claude's choice from the owner's "only to
+  shoot": a release at a teammate is a shot-speed puck, not a pass.
+- **Bots** pass on A: they press it with a target (a teammate's stick, led by where he's going) and the puck goes
+  through it at once, the way they chose (`Match._bot_pass`); their LT is always a shot.
+- **Online** (version 8): A rides as a held flag in INTENT (16, Directional passing's old bit), as shoot does; the
+  Dash's press counter is gone (three counters: check, ability, body; PERSON_BYTES 32).
+- **Play log** (version 3): an `in` line for A (`k` "pass", `down`, `did` charge / call on the press, `meter` and
+  `held` on the let-go); a release record's `via` is "pass" for A, `how` is "crosshair" (LT), "stick" or "ahead" (A),
+  `why` "shoot only shoots" / "no aim" / "stick pushed" / "stick centred". `tools/session_report.py` reads both.
+- In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a pass
+  (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
 
-Letting go of the stick and LT together (#67, the owner: "directional passing didn't work in practice mode"): the play
-log of that session showed the stick held fully right while LT was held and back in the middle on the very tick the
-puck left. A pad's stick springs back to the middle in a frame or two, faster than the trigger travels back past its
-threshold, so a person letting go of both at once always released with the stick centred. Now a firm push (the stick at
-least half way, `STICK_FIRM`) made while LT is held still steers the release for `STICK_GRACE` (0.2 s) after the stick
-let go; the latest firm push wins (`Match.stick_way`). A push made only before LT was pressed doesn't count, nor one
-let go longer ago, so centring the stick on purpose and then letting go still passes through the crosshair. The
-release's `pass` event carries `stick: true` when it went the stick's way.
-
-What counts as "aimed at the goal" is what the crosshair is on by `Aim.resolve`, the same test every release uses:
-its kind "net", that is the ray meets a net (the mouth, the posts and bar, the cage) or a goalie's body before
-anything else. Everything else gives way to the stick: a teammate (the words say "not aimed at the goal", so a
-teammate under the crosshair is overridden too), an opponent, the ice, the boards and glass, and open air, even just
-over the bar (a high shot held with the stick becomes a pass). `Match.stick_pass` decides it.
-
-Claude's choices, for the owner to overrule: either net and either goalie count as "the goal" (that is Aim's "net", the
-skater's own net included); a teammate under the crosshair gives way to the stick, as the words say (the owner may
-prefer a pass to the teammate there); a one-timer is a release too, so it follows the same rule; the pass speed is the
-meter's pass speed; the setting is per PC, so everyone on a couch plays with the same one; the 0.2 s grace after the
-stick is let go (#67). In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a
-release (`Intent.stick`, #67), and the drill follows a pass like a shot (its arc, then everyone back on the spot) without
-counting it as a shot; before, a pass there left the shooter on the spot without the puck. Bots never use it (they give a target, not a
-crosshair). Online, every intent carries its person's setting to the host, whose match decides the release from it
-(`scripts/net/net.gd`, online version 3), so a client with it on plays exactly as on the host. The Developer page says
-under the rows what it does as set; the play log's start line says whether it was on. `--dir-pass` turns it on for one
-run without saving (with `--quick`, say).
+**The Dash is gone** (#86). These class moves on A vanished with it, for the owner to decide whether any comes back as
+a Y ability or a passive (see `docs/GAME_DESIGN.md`, section 12):
+- the Sniper's **dash** (a 0.25 s burst at 1.25 x top speed, every 1.5 s);
+- the Bruiser's **hip check** (without the puck: everyone within 2.4 m checked, at most a knockdown, every 2 s) and
+  **power stride** (with it: a 0.6 s burst that couldn't be poked, and checks on him counted 0.4);
+- the Dangler's **A poke** (without the puck: the poke check, 1.9 m, every 0.9 s) and **spin-o-rama** (with it: a
+  full turn round a defender, 0.4 s, checks on him counted half, and a shot pressed mid-spin left as it ended, #29).
+Their clips (`spin`, `spin_r`, `poke`) and the SPIN and POKE states stay (the stick check plays the poke clip), so a
+Y ability could bring them back cheaply. Bots no longer spin, dash or hip-check; Danglers and Bruisers now press a
+carrier with the body check and the stick check like the Sniper.
 
 **Left or right hand** (#44, the owner: "Let players choose if they want to be left or right handed in the pregame
 screen. And make the in game handedness reflect that."). On the join screen X (gamepad) or H (keyboard) switches the
@@ -426,7 +493,7 @@ The choice is saved:
 - **Free skate**: alone on the whole rink with the puck and both goalies, as before.
 - **Shooting**: the skater stands with the puck on the spot between the two end-zone faceoff dots of the end it
   attacks (6 m out from the goal line), facing the net, with the goalie in it. Aiming and shooting work as usual;
-  skating, sprint, checks, dekes, dashes and class abilities are off. A shot ends when it goes in, is saved, hits the boards, is
+  skating, sprint, checks, dekes and class abilities are off; the pass on A works (#86). A shot ends when it goes in, is saved, hits the boards, is
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
@@ -456,8 +523,10 @@ The choice is saved:
 - **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
   screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
   screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
-  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim, and practice's puck back, #85); right: the moves and the camera (body check,
-  stick check / deke, dash, the class ability, quick turn, puck cam, pause; #75 put the body check first). They show the keyboard's or the gamepad's buttons, whichever the person plays
+  moving and the stick (skate, sprint, hockey stop, shoot, pass, aim; #86 split shoot and pass); right: the moves and
+  the camera (body check, stick check / deke, the class ability, quick turn, puck cam, practice's puck back, #85, then
+  pause; #75 put the body check first; #86 took the Dash out and moved the puck back right, to keep the left column
+  clear of the banner). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Not in the first build

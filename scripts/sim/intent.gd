@@ -5,8 +5,9 @@ extends RefCounted
 
 var move := Vector3.ZERO       # wanted direction on the ice (y = 0), length 0..1, already turned by the camera
 var sprint := false            # held (RT / Shift): harder strides, uses stamina
-var shoot := false             # held (LT / left mouse / Q): charge a shot or pass; let go to release. Without the puck:
-                               # calls for a pass, and a pass arriving while held is one-timed.
+var shoot := false             # held (LT / left mouse / Q): charge a shot; let go to shoot exactly at the crosshair
+                               # (#86: only shoots, the left stick has no say). Without the puck: a pass arriving
+                               # while held is one-timed.
 var stop := false              # held (B / Ctrl / C): hockey stop
 var body := false              # pressed (LB / E): the body check (#75; Sean's hit, moved from X), without the puck;
                                # nothing with it. Where the left stick points; the outcome by size and force (Match._hit)
@@ -15,8 +16,10 @@ var check := false             # pressed (X / right mouse): a deke with the puck
 var rs := Vector2.ZERO         # the right stick (#77): x right, y down (up is -1), 0..1 past its deadzone; the keyboard:
                                # the mouse's flick (Controls.fill). Only the stick check reads it: its aim, relative to
                                # the skater (Match.stick_aim)
-var special := false           # pressed (A / Space): Dash, the class's quick move (#62; "class move" before): light:
-                               # poke check / spin-o-rama; medium: a dash; heavy: hip check / power stride (Match._actions)
+var pass_held := false         # held (A / Space; #86, it was the Dash): with the puck, charge a pass and let go to pass
+                               # along the ice the way the left stick points relative to the skater (straight ahead
+                               # when it's centred; Match.pass_way); without it, a press calls for a pass (Match._a_button).
+                               # Bots: pressed with `target` set, it passes there at once
 var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
                                # (Skater.ability(): the barbarian's bat swing, #63); nothing for a skater without one
 var fetch := false             # pressed (Back / G), practice only (#85): the puck onto this skater's stick wherever it is
@@ -25,10 +28,8 @@ var fetch := false             # pressed (Back / G), practice only (#85): the pu
 # fields below say what to do.
 var aim := Vector3.ZERO        # unit world direction
 var aim_from := Vector3.ZERO   # where the ray starts (the camera)
-var dir_pass := false          # the person's Developer setting "Directional passing" (#52): a release with the crosshair
-                               # off the goal and the left stick pushed goes the stick's way on the ice (Match.stick_pass)
-var stick := Vector3.ZERO      # the left stick, for directional passing, where `move` can't carry it (practice's
-                               # Shooting drill zeroes `move` to keep the skater on its spot, #67); ZERO: it's `move`
+var stick := Vector3.ZERO      # the left stick, for the pass's way, where `move` can't carry it (practice's Shooting
+                               # drill zeroes `move` to keep the skater on its spot, #67); ZERO: it's `move`
 # Bots (and nothing else): where a pass or shot goes when released.
 var target := Vector3.ZERO     # a point to put the puck through (a teammate's stick, a spot in the net)
 var power := 0.0               # 0..1: the shot's power at release (bots don't hold the button for a meter)
@@ -43,12 +44,11 @@ func clear() -> void:
 	body = false
 	check = false
 	rs = Vector2.ZERO
-	special = false
+	pass_held = false
 	ability = false
 	fetch = false
 	aim = Vector3.ZERO
 	aim_from = Vector3.ZERO
-	dir_pass = false
 	stick = Vector3.ZERO
 	target = Vector3.ZERO
 	power = 0.0

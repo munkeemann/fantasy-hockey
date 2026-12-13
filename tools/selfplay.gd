@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
-## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light), --trace (a line a second).
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light), --trace (a line a second),
+## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 
 func _init() -> void:
 	var args := {}
@@ -33,9 +34,6 @@ func _init() -> void:
 	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var goal_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var last_shot := -1
-	var spin_shots := 0            # shots out of a spin-o-rama (#29), and how many went in
-	var spin_goals := 0
-	var spin_open := false
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
 	var head_goals := 0
 	var last_head := [-1000, -1000]
@@ -47,9 +45,25 @@ func _init() -> void:
 	var misses := []               # a few off-target shots, for spot checks (#55)
 	var pins := {}                 # pins to the boards (#76): "<checker role>><target role>" -> [seconds]
 	var pin_loose := 0             # ... that knocked a carrier's puck loose
+	# Goalies out of their crease (#105, #106): how often (an outing: more than OUT_AT m out in front of the goal line),
+	# how far (the deepest point of each outing), the share of play time, goals against while out
+	const OUT_AT := 1.5
+	var outings: Array = []
+	var out_t := 0.0
+	var play_t := 0.0
+	var out_goals := 0
+	var plays := {}                # the goalie's plays of a loose puck (#106): "how" -> count
+	var play_goals := 0            # goals against the goalie's team within 5 s of one
+	var last_play := [-1000, -1000]
+	var roams := 0                 # skated out for a loose puck (#106: goalie_out events)
+	var roam_far: Array = []       # ... how far from the middle of its goal line it met the puck
+	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
+	var iced_by := {}              # #107: icings by what iced it ("pass", "shot")
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
+		m.icing = args.has("icing")      # #107
+		m.offside = args.has("offside")
 		var ticks := 0
 		last_head = [-1000, -1000]
 		last_deke.clear()
@@ -58,6 +72,8 @@ func _init() -> void:
 		var zone := [0.0, 0.0, 0.0]
 		var held := [0.0, 0.0]
 		var stuck_max := 0.0
+		var deep := [0.0, 0.0]         # this outing's deepest point, per goalie (0: in)
+		last_play = [-1000, -1000]
 		while m.phase != Match.Phase.OVER and ticks < int((length + 120.0) * 60.0):
 			var intents: Array = []
 			for i in m.skaters.size():
@@ -97,7 +113,31 @@ func _init() -> void:
 				else:
 					beat[4] += 1
 			var ended := ""
+			if m.phase == Match.Phase.PLAY:
+				play_t += Match.DT
+			for gt in 2:
+				var gk := m.goalie(gt)
+				var gd := (gk.pos.z - Rink.own_goal(gt).z) * Rink.attack_sign(gt)
+				if gd > OUT_AT and m.phase == Match.Phase.PLAY:
+					deep[gt] = maxf(deep[gt], gd)
+					out_t += Match.DT
+				elif deep[gt] > 0.0:
+					outings.append(deep[gt])
+					deep[gt] = 0.0
 			for e in m.events:
+				if e["kind"] == "goalie_out":
+					roams += 1
+				if e["kind"] == "goalie_play":
+					plays[e["how"]] = int(plays.get(e["how"], 0)) + 1
+					var gp: Vector3 = e["pos"]
+					roam_far.append(Vector3(gp.x, 0.0, gp.z).distance_to(Rink.own_goal(m.skaters[int(e["who"])].team)))
+					last_play[m.skaters[int(e["who"])].team] = ticks
+				if e["kind"] == "goal":
+					var net := 1 - int(e["team"])
+					if deep[net] > 0.0:
+						out_goals += 1
+					if ticks - int(last_play[net]) <= 300:
+						play_goals += 1
 				if e["kind"] == "check" and e.get("by", "") == "body":
 					var pair := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
 					if not body.has(pair):
@@ -116,6 +156,13 @@ func _init() -> void:
 					var sm: Skater = m.skaters[e["who"]]
 					misses.append("game %d t=%.1f %s from (%.1f, %.1f) vel (%.1f, %.1f, %.1f)" % [gi + 1, ticks / 60.0,
 						sm.role, m.puck.pos.x, m.puck.pos.z, m.puck.vel.x, m.puck.vel.y, m.puck.vel.z])
+				if e["kind"] == "pass" or e["kind"] == "shot":
+					last_release = String(e["kind"])
+				if e["kind"] == "whistle" and e.get("why", "") == "icing":
+					iced_by[last_release] = int(iced_by.get(last_release, 0)) + 1
+					if args.has("trace"):
+						print("  icing by team %d at t=%.1f, a %s, crossing at (%.1f, %.1f)" % [int(e["team"]), ticks / 60.0,
+								last_release, (e["pos"] as Vector3).x, (e["pos"] as Vector3).z])
 				if e["kind"] == "pin":
 					var pp := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
 					if not pins.has(pp):
@@ -134,8 +181,6 @@ func _init() -> void:
 					last_shot = int(Vector3(sh.pos.x, 0, sh.pos.z).distance_to(Rink.target_goal(sh.team)) / 4.0)
 					shot_d[mini(last_shot, 7)] += 1
 					outcome = "open"
-					spin_open = e.get("spin", false)
-					spin_shots += 1 if spin_open else 0
 				elif e["kind"] == "save" and outcome == "open":
 					saved_d[mini(last_shot, 7)] += 1
 					outcome = "saved"
@@ -149,7 +194,6 @@ func _init() -> void:
 				if e["kind"] == "goal" and last_shot >= 0:
 					goal_d[mini(last_shot, 7)] += 1
 					last_shot = -1
-					spin_goals += 1 if spin_open else 0
 			if m.phase == Match.Phase.PLAY:
 				if m.puck.loose() and m.puck.vel.length() < 0.3:
 					still += Match.DT
@@ -192,8 +236,17 @@ func _init() -> void:
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
 		total["covers"][0] + total["covers"][1], problems])
-	if total.has("pokes"):   # #54: of the steals, pokes; hits that knocked the puck loose (a knockdown or a strip)
-		print("pokes %d, hits that jarred the puck loose %d" % [total["pokes"][0] + total["pokes"][1], total["jarred"][0] + total["jarred"][1]])
+	# #107: icing and offside calls (with the rules on), and the delayed offsides and their tag-ups
+	var gm := float(maxi(games, 1))
+	var ic: int = total["icings"][0] + total["icings"][1]
+	var off: int = total["offsides"][0] + total["offsides"][1]
+	print("RULES icing %s offside %s: icings %d (%.1f a game), offsides %d (%.1f a game), delayed offsides %d, tag-ups %d, goals %.1f a game" % [
+			"on" if args.has("icing") else "off", "on" if args.has("offside") else "off", ic, ic / gm, off, off / gm,
+			total["offsides_delayed"][0] + total["offsides_delayed"][1], total["tag_ups"][0] + total["tag_ups"][1], goals / gm])
+	if ic > 0:
+		print("  icings by what iced it: %s" % str(iced_by))
+	# #54: hits that knocked the puck loose (a knockdown or a strip). (The Dash's pokes went with #86.)
+	print("hits that jarred the puck loose %d" % (total["jarred"][0] + total["jarred"][1]))
 	# Goalie save % on on-target shots (#55; the owner's target: about 75%). ot_* are indexed by the goalie's team.
 	for t in 2:
 		var sv: int = total["ot_saved"][t]
@@ -206,11 +259,15 @@ func _init() -> void:
 		total["on_target"][0] + total["on_target"][1], shots, sv_all, gl_all, total["ot_blocked"][0] + total["ot_blocked"][1],
 		total["ot_other"][0] + total["ot_other"][1], 100.0 * sv_all / maxf(sv_all + gl_all, 1)])
 	print("goals by their shot: %s" % str(goal_from))
+	print("goalies out (more than %.1f m in front of the goal line, #105): %d times (%.1f a game), %.1f%% of play time, deepest %s, goals against while out %d" % [
+			OUT_AT, outings.size(), outings.size() / float(maxi(games, 1)), 100.0 * out_t / maxf(play_t * 2.0, 1.0),
+			_spread(outings), out_goals])
+	print("goalies skate out for a loose puck (#106): %d times, played it %s (met it %s m out), goals against within 5 s of a play %d" % [
+			roams, str(plays), _spread(roam_far), play_goals])
 	if args.has("misses"):
 		for line in misses:
 			print("  off-target shot: " + line)
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
-	print("shots out of a spin-o-rama: %d, %d scored" % [spin_shots, spin_goals])
 	print("1 s after a deke: past with the puck %d, has it not past %d, passed %d, shot %d, lost it %d, knocked down %d" % beat)
 	print("dekes %d (%.1f a game), goals within 1.5 s of the scorer's deke %d, steals within 1.5 s of the carrier's deke %d" % [
 			dekes, dekes / float(maxi(games, 1)), deke_goals, deke_steals])

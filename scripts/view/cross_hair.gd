@@ -2,10 +2,11 @@ class_name CrossHair
 extends Control
 ## One person's overlay on their own view (full screen, or their split-screen cell): a plain crosshair in the middle,
 ## the other skaters' name tags (NameTags), and when the screen is split their own tag in the corner and a thin
-## border. Shots and passes go exactly where the crosshair points; on purpose it never says whether a shot is lined up
-## or who a pass will reach (skill, not help).
+## border. Shots go exactly where the crosshair points (passes, on A, the way the left stick points: #86); on purpose it
+## never says whether a shot is lined up or who a pass will reach (skill, not help).
 ## Under it, two plain bars: the shot's power while shoot is held (Skater.charge: it fills in 0.75 s, then empties
-## again in another colour; let go any time), and below that the sprint's stamina while it isn't full (its length is
+## again in another colour; let go any time), or the pass's while A is held with the puck (Skater.pass_charge: it fills
+## and stays full; #86), and below that the sprint's stamina while it isn't full (its length is
 ## the class's tank, Skater.ROLES[role].stamina).
 
 const WHITE := Color(0.95, 0.98, 1.0)

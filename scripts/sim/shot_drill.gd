@@ -48,20 +48,19 @@ func begin(m: Match) -> void:
 		reset(m)
 
 
-## Before the match's tick: the shooter stays on the spot (skating, sprint, checks, dekes, dashes and class abilities
-## are off; aiming and shooting are theirs).
+## Before the match's tick: the shooter stays on the spot (skating, sprint, checks, dekes and class abilities are off;
+## aiming, shooting and passing on A, #86, are theirs).
 func before_step(m: Match, intents: Array) -> void:
 	if not resets or who < 0 or who >= intents.size() or intents[who] == null:
 		return
 	var it: Intent = intents[who]
-	it.stick = it.move   # (Directional passing still reads the stick, #67)
+	it.stick = it.move   # (the pass on A still reads the stick, #67, #86)
 	it.move = Vector3.ZERO
 	it.sprint = false
 	it.body = false
 	it.check = false
 	it.rs = Vector2.ZERO
 	it.stop = false
-	it.special = false
 	it.ability = false
 
 
@@ -140,7 +139,8 @@ func reset(m: Match) -> void:
 	s.charge = -1.0
 	s.charge_t = -1.0
 	s.one_timer = false
-	s.burst = 0.0
+	s.pass_t = -1.0
+	s.pass_charge = -1.0
 	s.cooldown = 0.0
 	s.no_pick = 0.0
 	s.stamina = 1.0

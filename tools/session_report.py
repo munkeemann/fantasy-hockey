@@ -11,11 +11,11 @@ Sessions live in %APPDATA%/Godot/app_userdata/Frostbreak/sessions/<start time>/l
 the game; before #68 one per match). For each match: the score, who played on what, the settings and any changed
 mid-session, pauses; practice's drill; per person (and the bots' totals with a per-bot average, to compare) time with
 the puck, carries, passes (caught, picked off), shots (goals, saves, blocks, distance, power), fakes, checks (landed,
-floored, whiffed), dekes and how they ended, class moves, steals, hockey stops, sprinting, speed; the classes side by
-side; every release by a person: what the crosshair was on, how the puck went (the left stick's way or the
-crosshair's), each directional-passing release that went the crosshair's way with the stick pushed and why (setting
-off, crosshair on a goal, no stick), the stick against the puck ("pushed X, went Y"); the inputs (presses, wind-ups
-lost, the left stick); every goal with the possession that led to it; possessions; how the rink was used (zones by
+floored, whiffed), dekes and how they ended, calls for a pass (#86; older logs: class moves), steals, hockey stops,
+sprinting, speed; the classes side by side; every release by a person: what the crosshair was on, how the puck went
+(#86: a pass on A the left stick's way or straight ahead, a shot on LT exactly at the crosshair; older logs: each
+directional-passing release that went the crosshair's way with the stick pushed and why), the stick against the puck
+("pushed X, went Y"); the inputs (presses, wind-ups lost, A's passes and calls, the left stick); every goal with the possession that led to it; possessions; how the rink was used (zones by
 the blue lines, lanes across, spread, pass directions); each goalie's save % on on-target shots (#55, the owner's
 target: about 75%). Version 1 logs (before #68) are read too, with what they can't
 tell said so.
@@ -38,7 +38,7 @@ STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "ge
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
-              "goal", "over", "block", "goal_line", "shot_end"}
+              "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside", "goalie_out", "goalie_play"}
 GAIN = ("receive", "cover")
 
 
@@ -194,7 +194,8 @@ class Player:
         self.dekes = []         # outcome: kept / passed / shot / lost
         self.spins = 0
         self.pokes = []         # outcome: steal / miss
-        self.dashes = 0
+        self.dashes = 0         # version 2 logs: the Dash (gone with #86)
+        self.calls = 0          # calls for a pass (A without the puck, #86)
         self.steals = 0
         self.lost = 0           # the puck taken off it (steal events)
         self.stops = 0
@@ -489,6 +490,8 @@ class Match:
             p = self.players.get(d.get("who"))
             if p and d.get("k") == "special" and d.get("did") == "dash":
                 p.dashes += 1
+            if p and d.get("k") == "pass" and d.get("down") and d.get("did") == "call":
+                p.calls += 1
         for d in self.fake_lines:
             p = self.players.get(d.get("who"))
             if p and d.get("puck"):
@@ -640,10 +643,10 @@ class Match:
         info = self.info
         text = info.get("text")
         if text:
-            keys = ["shot_mode", "precise_aim", "dir_pass", "cam_sens", "invert_y", "music", "sound_set", "master_vol",
+            keys = ["shot_mode", "precise_aim", "dir_pass", "icing", "offside", "cam_sens", "invert_y", "l3_puck_cam", "music", "sound_set", "master_vol",
                     "music_vol", "sfx_vol", "display"]
-            names = {"shot_mode": "shooting mode", "precise_aim": "precision aim", "dir_pass": "directional passing",
-                     "cam_sens": "camera", "invert_y": "invert Y", "music": "music", "sound_set": "sounds",
+            names = {"shot_mode": "shooting mode", "precise_aim": "precision aim", "dir_pass": "directional passing", "icing": "icing", "offside": "offside",
+                     "cam_sens": "camera", "invert_y": "invert Y", "l3_puck_cam": "puck cam on L3", "music": "music", "sound_set": "sounds",
                      "master_vol": "volume", "music_vol": "music vol", "sfx_vol": "effects vol", "display": "display"}
             print("  settings: " + ", ".join("%s %s" % (names[k], text[k]) for k in keys if k in text))
             if info.get("hands"):
@@ -751,6 +754,7 @@ class Match:
             ("dekes", cnt(lambda p: len(p.dekes))),
             ("  then kept / passed / shot / lost", " / ".join("%d" % dekes.count(o) for o in ("kept", "passed", "shot", "lost"))),
             ("spin-o-ramas / dashes", "%d / %d" % (tot(lambda p: p.spins), tot(lambda p: p.dashes))),
+            ("calls for a pass (A)", cnt(lambda p: p.calls)),
             ("poke / stick checks (puck won or knocked loose)", "%d (%d)" % (len(pokes), pokes.count("steal"))),
             ("steals / lost the puck", "%d / %d" % (tot(lambda p: p.steals), tot(lambda p: p.lost))),
             ("hockey stops", cnt(lambda p: p.stops)),
@@ -761,6 +765,10 @@ class Match:
         if self.v < 2:
             rows = [r for r in rows if not r[0].startswith(("  then kept", "dekes", "spin-o", "poke", "out of breath",
                                                             "  floored / landed / whiffed"))]
+        if self.v >= 3:   # #86: no Dash, the calls for a pass instead
+            rows = [r for r in rows if not r[0].startswith("spin-o")]
+        else:
+            rows = [r for r in rows if not r[0].startswith("calls for a pass")]
         return rows
 
     def table(self, cols, rowf):
@@ -799,6 +807,13 @@ class Match:
         for e in self.ev:
             if e.get("kind") == "goal":
                 goals[1 - e.get("team", 0)] += 1
+        # #107: icing and offside calls (whistles with why "icing" / "offside"), by the offending team
+        calls = [e for e in self.ev if e.get("kind") == "whistle" and e.get("why") in ("icing", "offside")]
+        if calls or any(e.get("kind") == "offside_delayed" for e in self.ev):
+            print("  rules: " + ", ".join("%s %d (team 0: %d, team 1: %d)" % (w, sum(1 for e in calls if e["why"] == w),
+                  sum(1 for e in calls if e["why"] == w and e.get("team") == 0), sum(1 for e in calls if e["why"] == w and e.get("team") == 1))
+                  for w in ("icing", "offside")) + "; delayed offsides %d, tag-ups %d" % (
+                  sum(1 for e in self.ev if e.get("kind") == "offside_delayed"), sum(1 for e in self.ev if e.get("kind") == "onside")))
         if gs:
             print("  goalies: " + "; ".join("%s %s: %d saves (%d covered, held for a whistle), %d goals against of %d shots"
                                             % (g.faction.capitalize(), g.cls(), g.saves, g.covers, goals[g.team], shots[g.team])
@@ -827,6 +842,16 @@ class Match:
                          f["people_save"], f["people_goal"]))
             print("  both goalies: save %% %s (saved %d, goals %d; target about 75%%)"
                   % (save_pct(tot["save"], tot["goal"]), tot["save"], tot["goal"]))
+        # #106: a goalie out of its net for a loose puck (goalie_out), and what it did with it (goalie_play's how)
+        for g in sorted(gs, key=lambda g: g.team):
+            outs = sum(1 for e in self.ev if e.get("kind") == "goalie_out" and e.get("who") == g.id)
+            hows = {}
+            for e in self.ev:
+                if e.get("kind") == "goalie_play" and e.get("who") == g.id:
+                    hows[e.get("how", "?")] = hows.get(e.get("how", "?"), 0) + 1
+            if outs or hows:
+                print("  %s %s out of its net for a loose puck: %d times; %s" % (g.faction.capitalize(), g.cls(), outs,
+                      ", ".join("%s %d" % kv for kv in sorted(hows.items())) or "turned back every time"))
 
     # --- releases: what each person did as the puck left, and where it went ---
 
@@ -844,23 +869,28 @@ class Match:
                 print("    %s: none" % p.short())
                 continue
             ev = {k: sum(1 for d in rs if d.get("ev") == k) for k in ("shot", "pass")}
-            via = {k: sum(1 for d in rs if d.get("via") == k) for k in ("press", "spin", "one_timer")}
-            print("    %s: %d (shots %d, passes %d; let go %d, out of a spin %d, one-timers %d)" % (
-                p.short(), len(rs), ev["shot"], ev["pass"], via["press"], via["spin"], via["one_timer"]))
-            cross = [d for d in rs if d.get("how") != "stick"]
+            via = {k: sum(1 for d in rs if d.get("via") == k) for k in ("press", "pass", "spin", "one_timer")}
+            print("    %s: %d (shots %d, passes %d; LT let go %d, A let go %d, out of a spin %d, one-timers %d)" % (
+                p.short(), len(rs), ev["shot"], ev["pass"], via["press"], via["pass"], via["spin"], via["one_timer"]))
+            cross = [d for d in rs if d.get("how") not in ("stick", "ahead")]
             stick = [d for d in rs if d.get("how") == "stick"]
+            ahead = [d for d in rs if d.get("how") == "ahead"]
             on = {}
             for d in cross:
                 k = (d.get("on") or {}).get("kind", "no aim")
                 on[k] = on.get(k, 0) + 1
-            print("      the crosshair's way %d (on: %s), the left stick's way %d" % (
-                len(cross), ", ".join("%s %d" % kv for kv in sorted(on.items(), key=lambda x: -x[1])) or "-", len(stick)))
+            print("      the crosshair's way %d (on: %s), the left stick's way %d, straight ahead (A, the stick centred) %d" % (
+                len(cross), ", ".join("%s %d" % kv for kv in sorted(on.items(), key=lambda x: -x[1])) or "-", len(stick),
+                len(ahead)))
             dp = [d for d in rs if d.get("dir_pass")]
             meters = [d["meter"] for d in rs if d.get("via") == "press" and d.get("meter", -1) >= 0]
-            print("      directional passing on for %d of %d; meter at the release avg %s (%d past full), power avg %s" % (
-                len(dp), len(rs), avg(meters, 2), sum(1 for d in rs if d.get("falling")),
+            pmeters = [d["meter"] for d in rs if d.get("via") == "pass" and d.get("meter", -1) >= 0]
+            print("      %sshoot's meter at the release avg %s (%d past full), the pass's avg %s, power avg %s" % (
+                "directional passing on for %d of %d; " % (len(dp), len(rs)) if self.v < 3 else "", avg(meters, 2),
+                sum(1 for d in rs if d.get("falling")), avg(pmeters, 2),
                 avg([d["power"] for d in rs if d.get("power") is not None], 2)))
-            pushed = [d for d in cross if self.pushed(d)]
+            # (#86: LT only shoots, so the stick pushed on a shot is no surprise; older logs' directional passing only)
+            pushed = [d for d in cross if self.pushed(d) and self.v < 3]
             if pushed:
                 why = {}
                 for d in pushed:
@@ -881,8 +911,11 @@ class Match:
                 print("      the puck went neither way `how` says (more than 10 degrees off; air 25): %d" % len(odd))
                 for d in odd:
                     print("        " + self.rel_line(d))
+            if ahead and show_all:
+                for d in ahead:
+                    print("        " + self.rel_line(d))
             if show_all:
-                rest = [d for d in rs if d not in pushed and d not in stick and d not in odd]
+                rest = [d for d in rs if d not in pushed and d not in stick and d not in odd and d not in ahead]
                 for d in rest:
                     print("        " + self.rel_line(d))
 
@@ -901,7 +934,7 @@ class Match:
                 "via %s" % d.get("via") if d.get("via") != "press" else "",
                 "meter %s" % num(d.get("meter"), 2) if d.get("meter", -1) is not None and d.get("meter", -1) >= 0 else "",
                 "crosshair on %s%s" % (on.get("kind"), " " + tgt if tgt else ""),
-                "dir pass %s" % ("on" if d.get("dir_pass") else "off"),
+                "dir pass %s" % ("on" if d.get("dir_pass") else "off") if "dir_pass" in d else "",
                 "stick %s" % stick_words(d.get("ls")) if d.get("ls") is not None else "move %s" % d.get("move"),
                 "(device %s, %.2f before its deadzone)" % (stick_words([d["stick"][0], d["stick"][1]]), d.get("raw", 0))
                 if d.get("stick") is not None else "",
@@ -965,7 +998,8 @@ class Match:
                 lost += 1   # pressed with the puck, let go without a release or a fake: knocked off it, or play stopped
             ck = [d for d in ins if d.get("k") == "check"]
             bd = [d for d in ins if d.get("k") == "body"]   # LB / E, the body check (#75; before it, the check button)
-            sp = [d for d in ins if d.get("k") == "special"]
+            sp = [d for d in ins if d.get("k") == "special"]   # (version 2: the Dash, gone with #86)
+            pa = [d for d in ins if d.get("k") == "pass" and d.get("down")]
             did = {}
             for d in sp:
                 did[d.get("did") or "nothing (cooldown)"] = did.get(d.get("did") or "nothing (cooldown)", 0) + 1
@@ -983,11 +1017,13 @@ class Match:
             print("      shoot pressed %d (%d with the puck), held %s s on average; fakes %d; wind-ups lost (no release, "
                   "no fake) %d" % (len(downs), sum(1 for d in downs if d.get("puck")), avg(held, 2), len(fakes_t), lost))
             print("      check button %d: dekes %d, checks %d, stick checks %d, nothing (cooldown) %d; body check %d (thrown %d); "
-                  "class move %d: %s" % (
+                  "%s" % (
                 len(ck), sum(1 for d in ck if d.get("did") == "deke"), sum(1 for d in ck if d.get("did") == "check"),
                 sum(1 for d in ck if d.get("did") in ("poke", "stick", "wait")), sum(1 for d in ck if not d.get("did")), len(bd),
-                sum(1 for d in bd if d.get("did") == "check"), len(sp),
-                ", ".join("%s %d" % kv for kv in did.items()) or "-"))
+                sum(1 for d in bd if d.get("did") == "check"),
+                "class move %d: %s" % (len(sp), ", ".join("%s %d" % kv for kv in did.items()) or "-") if self.v < 3 else
+                "A pressed %d: passes charged %d, calls for a pass %d" % (len(pa), sum(1 for d in pa if d.get("did") == "charge"),
+                                                                         sum(1 for d in pa if d.get("did") == "call"))))
             print("      sprint held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns %d; left stick "
                   "lines %d" % (sprint, sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),
                                 sum(1 for d in ins if d.get("k") == "puck_cam"),

@@ -25,6 +25,13 @@ extends SceneTree
 ## stick: --after seconds (0.1 by default) after a stick check knocks a carrier's puck loose (#77), staged as burst:
 ##   team 0's Sniper, gliding, with team 1's Dangler crossing 1.2 m in front of him with the puck; the stick check is
 ##   aimed at the puck as a person would push the right stick (Bot._rs_at). stick.json: close, side on to the two.
+## cut: a goalie out cutting the angle (#105), staged: once in play past --min (3 s by default), team 0's Sniper with the
+##   puck --carrier m out in front of team 1's net (9 by default, at x 2.5), standing; the rest of both teams far up
+##   the ice. The picture is 1.2 s later, the goalie stepped out. cut.json: side on to the goalie and its crease;
+##   cut_top.json: from above the net.
+## roam: a goalie out of its net for a loose puck (#106), staged: a puck sliding slow into team 1's end (8.5 m/s from
+##   24 m out), nobody near it, team 1's Dangler open on the far wing; the picture is as the goalie gets to the puck
+##   (--after 0 by default; 0.6 for the pass away). roam.json and roam_top.json as for cut.
 ## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
 ##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
@@ -55,9 +62,10 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://match_shots"
 	var moment := _flag("moment", "carry")
-	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick"] else "6"))
+	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else "6"))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
-	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1"}.get(moment, "0.12")))
+	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
+			"roam": "0.0"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -192,6 +200,41 @@ func _run() -> void:
 				ih.rs = Bot._rs_at(h, m.puck.pos + (l.vel - h.vel) * Bot.STICK_LEAD)
 			else:
 				ih.body = true
+		if moment in ["cut", "roam"] and m.phase == Match.Phase.PLAY and t >= min_t:
+			var gk := m.goalie(1)
+			var goal := Rink.own_goal(1)
+			if not staged:
+				staged = true
+				for o in m.skaters:
+					o.has_puck = false
+					o.vel = Vector3.ZERO
+					if not o.is_goalie():   # everyone well up the ice, for a clean picture
+						o.pos = Vector3(-9.0 + 4.5 * (o.id % 3), 0.0, -16.0 - 2.5 * (o.id / 3))
+						o.set_state(Skater.State.SKATE)
+				m.puck.holder = -1
+				gk.pos = goal + Vector3(0.0, 0.0, -0.8)
+				gk.vel = Vector3.ZERO
+				if moment == "cut":
+					var c: Skater = m.team_skaters(0)[1]
+					c.pos = goal + Vector3(2.5, 0.0, -float(_flag("carrier", "9")))
+					c.facing = atan2(goal.x - c.pos.x, goal.z - c.pos.z)
+					m.give_puck(c)
+					who = c.id
+				else:
+					var mate: Skater = m.team_skaters(1)[2]
+					mate.pos = goal + Vector3(-9.0, 0.0, -16.0)
+					m.puck.pos = goal + Vector3(1.0, Rink.PUCK_H * 0.5, -24.0)
+					m.puck.vel = Vector3(0.3, 0.0, 8.5)
+					m.puck.last_team = 0
+					m.puck.shot_by = -1
+					who = m.team_skaters(0)[1].id
+				shot_at = t
+			for it in intents:
+				(it as Intent).clear()
+			if moment == "roam" and m.goalie_roam[1] == 1 and gk.pos.distance_to(Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)) < 2.0 \
+					and victim < 0:
+				victim = gk.id
+				shot_at = t
 		m.step(intents, DT)
 		t += DT
 		for i in m.skaters.size():
@@ -243,6 +286,11 @@ func _run() -> void:
 				cam.reset_behind(m.skaters[who])
 				cam.set_look(m.skaters[who].facing, PlayerCam.PITCH_START)
 				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
+				found = true
+				break
+			continue
+		if moment in ["cut", "roam"]:
+			if staged and (moment == "cut" or victim >= 0) and t - shot_at >= after:
 				found = true
 				break
 			continue
@@ -351,6 +399,16 @@ func _run() -> void:
 		"own_net": [Rink.own_goal(0) + Vector3(1.6, 1.5, Rink.attack_sign(0) * 7.0),
 				Rink.own_goal(0) + Vector3(0.0, 0.9, -Rink.attack_sign(0) * 0.2), 45.0],
 	}
+	if moment in ["cut", "roam"]:
+		var gk := m.goalie(1)
+		var goal := Rink.own_goal(1)
+		var gp := gk.pos
+		var sx := 1.0 if gp.x <= 0.5 else -1.0
+		cams[moment] = [Vector3(gp.x + sx * 9.0, 2.4, gp.z - 2.0), Vector3(gp.x * 0.5, 0.6, (gp.z + goal.z) * 0.5), 50.0]
+		cams[moment + "_top"] = [goal + Vector3(0.0, 15.0, -9.0), goal + Vector3(0.0, 0.0, -5.0), 60.0]
+		print("GOALIE %s: %.2f m from the middle of its goal line, state %s, roam %d; puck (%.1f, %.1f)" % [moment,
+				gp.distance_to(goal), Skater.State.keys()[gk.state], m.goalie_roam[1], m.puck.pos.x, m.puck.pos.z])
+		victim = -1
 	if victim >= 0:
 		var a := m.skaters[who].pos
 		var b := m.skaters[victim].pos

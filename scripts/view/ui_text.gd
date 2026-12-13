@@ -8,10 +8,10 @@ const ROLE_ORDER := ["heavy", "medium", "light"]
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
 		"move": "BIG HIT"},
-	"medium": {"weight": "Medium", "line": "The hardest, longest shot. A shoulder check that strips the puck.",
+	"medium": {"weight": "Medium", "line": "The hardest, longest shot.",
 		"move": "SHOULDER"},
-	"light": {"weight": "Light", "line": "Fastest, most stamina. The best poke check and the spin-o-rama.",
-		"move": "SPIN-O-RAMA"},
+	"light": {"weight": "Light", "line": "Fastest, most stamina. The longest stick check.",
+		"move": "STICK CHECK"},
 }
 
 const FACTIONS := {
@@ -26,7 +26,7 @@ const MENU_TEXT := {
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or the Shooting drill from between the dots.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
-	"settings": "Display, camera sensitivity, invert Y, volume, the online port. Developer: the shooting mode.",
+	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
 
@@ -36,16 +36,17 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 ## owner: "rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will
 ## go to Y", and the puck cam is L3 only. #75: "change LB to body check": the body check on LB / E. #77: "X becomes stick
 ## check": X / right mouse is the stick check without the puck (the right stick or a flick of the mouse aims it) and
-## the deke with it; RB is free.
+## the deke with it; RB is free. #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
+## input. LT is now only to shoot": LT is Shoot, A / Space is Pass.
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
-	["Shoot / pass (hold)", "LMB|Q", "LT"],
+	["Shoot (hold)", "LMB|Q", "LT"],
+	["Pass (hold)", "Space", "A"],
 	["Sprint", "Shift", "RT"],
 	["Body check", "E", "LB"],
 	["Stick check / deke", "RMB", "X"],
 	["Hockey stop", "Ctrl|C", "B"],
-	["Dash", "Space", "A"],
 	[ABILITY_ROW, "V", "Y"],
 	["Quick turn", "R|MMB", "R3"],
 	["Puck cam", "F", "L3"],
@@ -74,9 +75,20 @@ static func ability_name(ability: String) -> String:
 ## practice's puck back, #85: on the shorter column, clear of the banner); right:
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure), and PRACTICE_CONTROLS'.
 const PRACTICE_SIDES := [
-	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim", "Puck back"],
-	["Body check", "Stick check / deke", "Dash", ABILITY_ROW, "Quick turn", "Puck cam", "Pause"],
+	["Skate", "Sprint", "Hockey stop", "Shoot (hold)", "Pass (hold)", "Aim"],
+	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
+
+
+## A row's gamepad buttons as shown now: "" when that button is switched off in Settings (#109: the puck cam's L3 with
+## "Puck cam on L3" off). Where it's "", the pause card and practice's columns say PAD_OFF instead of a button.
+static func pad_keys(row: Array) -> String:
+	if String(row[0]) == "Puck cam" and not bool(Settings.val("l3_puck_cam")):
+		return ""
+	return String(row[2])
+
+
+const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings has it off
 
 
 ## The CONTROLS row called `what` ([] when there's none).

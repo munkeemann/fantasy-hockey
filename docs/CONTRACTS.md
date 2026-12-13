@@ -17,13 +17,17 @@ m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 tea
 m.puck: Puck
 m.score: [int, int]; m.clock: float (seconds left); m.overtime: bool
 m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceoff_t (seconds to the drop)
-m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice or an end-zone dot (#28)
+m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice, an end-zone dot (#28) or a
+                                                 # neutral-zone dot (#107: after an offside)
+m.icing, m.offside: bool                         # #107: the rules on (Game sets them from Settings; online the host's;
+                                                 # never in practice). m.delayed[t]: a delayed offside against team t
 m.last_scorer: int
 m.events: Array[Dictionary]                      # this tick only
 m.stats: {name: [team 0, team 1]}                # counts: shots, goals, saves, passes, ... (match.gd _init); #55: on_target by
                                                  # the shooting team, ot_saved / ot_goals / ot_blocked / ot_other (how the
                                                  # on-target shots ended) by the defending team: goalie t's save % is
-                                                 # ot_saved[t] / (ot_saved[t] + ot_goals[t])
+                                                 # ot_saved[t] / (ot_saved[t] + ot_goals[t]); #107: icings, offsides (by the
+                                                 # offending team), offsides_delayed, tag_ups
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
 ```
 
@@ -32,18 +36,23 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | kind | fields | when |
 |---|---|---|
 | `faceoff` | `pos` (centre ice or an end-zone dot) | the puck drops |
-| `whistle` | `who` (goalie), `why` ("catch" / "cover"), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck: play stops (WHISTLE), then the line-up at `dot` (#28) |
+| `whistle` | `who` (goalie; -1 for a rule's call), `why` ("catch" / "cover"; #107: "icing" / "offside", with `team`, the offending team), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck, or (#107) icing or offside was called: play stops (WHISTLE), then the line-up at `dot` (#28) |
+| `offside_delayed` | `team` (the attackers), `pos` | #107: the puck went into `team`'s attacking zone, passed or shot in, with one of them over the line: the whistle comes if one of them touches it in the zone |
+| `onside` | `team` | #107: every attacker tagged up (back to the blue line): the delayed offside is waved off |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29), `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
-| `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`), `stick` (only when true: it went the way the left stick pointed, Directional passing; #67) | a pass leaves the stick |
+| `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
+| `call` | `who` | a person presses A without the puck: a call for a pass (#86; `Skater.call_t`) |
 | `receive` | `who` | someone takes the puck on their stick |
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |
 | `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
+| `goalie_out` | `who` (goalie), `pos` (where it means to meet the puck) | a goalie skates out of its net for a loose puck nobody else will reach first (#106) |
+| `goalie_play` | `who` (goalie), `how` ("leave", "pass", "cover"), `to` (the teammate, -1 for a cover), `pos` (the puck) | the goalie out of its net reaches the puck: leaves it dead for a teammate, passes it (a `pass` event follows) or covers it (`cover`, `whistle` follow) (#106) |
 | `check` | `who`, `target`, `force` (the score, `Match.hit_score`), `down` (bool: a knockdown or an explode), `tier` ("nothing", "stumble", "back", "down", "explode"; #75; "pin": into the boards, #76, with `pin` (seconds) and `would` (the tier in open ice)), `closing` (m/s, `Match.hit_closing`), `by` ("body", or "hip": the Bruiser's Dash), `loose` (only when true) | a check lands (`loose`: it jarred the puck off its carrier, #54) |
 | `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54); a stick check (`by` "stick", #77) knocks it loose (`who` didn't take it) |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
@@ -71,7 +80,7 @@ other colour tints only the ring and the stick tape.
 
 The skater's model faces +z at facing = 0 (Godot's Node3D faces -z: the view rotates by `facing` so that
 `Vector3(sin(facing), 0, cos(facing))` is where it looks). The puck on a stick sits at `Skater.blade()` (0.85 m
-ahead, 0.35 m to the stick side; in a spin-o-rama it goes round with the body by `Skater.spin_turn()` and ends
+ahead, 0.35 m to the stick side; in a spin-o-rama (none since #86) it goes round with the body by `Skater.spin_turn()` and ends
 where it started); the stick's blade should be drawn there.
 
 ## Rink view (scripts/view/rink_view.gd, branch `rink`)
@@ -103,6 +112,6 @@ intents the step used, and `log.close(m)` when the match ends or is left. One fi
 `--log-dir=PATH` or `PlayLog.log_dir`. It reads, never writes: the match (skaters, puck, events, `stats`), the
 intents, `Aim.resolve` (re-run with the skaters where they stood as the tick began), the game node's `drill`,
 `menus.screen`, `mode` and cameras, the devices' sticks through `Input`, and `Settings`. If the sim marks a pass that
-went the left stick's way (`"stick": true` on the event, the directional passing ticket), the release record copies
-it. The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
+went the left stick's way (`"stick": true` on the event, the pass on A, #86), the release record says so (`how`
+"stick"; "ahead" with the stick centred; "crosshair" for shoot). The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
 `tools/log_check.gd -- --check` checks them.
