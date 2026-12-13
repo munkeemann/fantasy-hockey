@@ -200,6 +200,24 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   stands (`shot_line` keeps a depth past 1.4 m). Why 2.4 m: the save % with the step out at 1.6 / 2.0 / 2.4 / 2.8 / 3.2 m
   (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
   net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
+  Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
+  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
+  `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
+  (ice friction and drag; it stops at the boards; asked again every tick). Where it can be met: on the ice, at most
+  `ROAM_PUCK` 10 m/s there, within `ROAM_R` 12 m of the goal line's middle, outside the crease (`COVER_ZONE`: there #7's
+  cover stays in charge) and at least `ROAM_CAGE` 1 m clear of its net's cage (behind the goal line too, reached round
+  the post: `_waypoint`). A puck going into its own net is a save's, not a skate out. Times to reach each point: the
+  goalie at `ROAM_SPEED` 6.5 m/s after 0.3 s (skaters top out at 9-11, sprint 11-14), each skater at its sprint speed
+  after 0.25 s (0.8 s more when down or pinned); the time to a point is the later of the puck's and the skater's. It
+  goes when it would be there before any teammate and `ROAM_SAFE` 0.7 s before any opponent, and turns back when that
+  margin falls under `ROAM_KEEP` 0.35 s or a teammate would now be first. Within `ROAM_REACH` 1 m of the puck it plays
+  it: an opponent within `ROAM_PRESS` 0.9 s of the puck: it covers it (the whistle, #28); a teammate within 6 m who
+  gets there 0.3 s before any opponent: it stops the puck dead for him (a goalie never carries the puck: `_pickups`
+  leaves goalies out); a teammate 5-28 m away with no opponent within 1.4 m of the pass's line (the one furthest up
+  the ice, less 0.2 a metre away): a pass along the ice led to him (6 + 0.6 m/s a metre, 9-18 m/s); else it covers it.
+  Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
+  push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
+  "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.

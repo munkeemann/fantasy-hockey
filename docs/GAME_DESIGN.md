@@ -310,6 +310,13 @@ Nobody can stick check a carrier in the middle of a deke.
   from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
   skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
   passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
+- **In review** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
+  collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
+  puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
+  any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
+  dead for a teammate close by, passes it to an open one, or covers it if an opponent is close or nobody is there to
+  take it. Then it skates straight back. If an opponent closes in on the way out, it turns back. In bot matches it
+  happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
 - It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same

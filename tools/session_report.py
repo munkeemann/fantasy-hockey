@@ -38,7 +38,7 @@ STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "ge
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
-              "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside"}
+              "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside", "goalie_out", "goalie_play"}
 GAIN = ("receive", "cover")
 
 
@@ -842,6 +842,16 @@ class Match:
                          f["people_save"], f["people_goal"]))
             print("  both goalies: save %% %s (saved %d, goals %d; target about 75%%)"
                   % (save_pct(tot["save"], tot["goal"]), tot["save"], tot["goal"]))
+        # #106: a goalie out of its net for a loose puck (goalie_out), and what it did with it (goalie_play's how)
+        for g in sorted(gs, key=lambda g: g.team):
+            outs = sum(1 for e in self.ev if e.get("kind") == "goalie_out" and e.get("who") == g.id)
+            hows = {}
+            for e in self.ev:
+                if e.get("kind") == "goalie_play" and e.get("who") == g.id:
+                    hows[e.get("how", "?")] = hows.get(e.get("how", "?"), 0) + 1
+            if outs or hows:
+                print("  %s %s out of its net for a loose puck: %d times; %s" % (g.faction.capitalize(), g.cls(), outs,
+                      ", ".join("%s %d" % kv for kv in sorted(hows.items())) or "turned back every time"))
 
     # --- releases: what each person did as the puck left, and where it went ---
 
