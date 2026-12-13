@@ -49,6 +49,7 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Sniper (medium) | fighter | orc |
 | Dangler (light) | rogue | goblin |
 | Ranger (medium; ticket 115) | elf ranger | orc huntress (the owner kept her, ticket 122) |
+| Paladin (heavy; ticket 123) | a white-and-gold plate knight (Meshy, made for the game) | orc berserker |
 | Goalie (AI, or a person: ticket 103) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
@@ -66,7 +67,12 @@ hockey tournament with the throne as the prize. More in section 12, with the own
   Claude picked the D&D game's orc woman (a lean huntress in a leather jerkin: nothing like the bare-chested orc Sniper
   or the goblin) and the build gives her a hooded cloak and a quiver. The owner kept her (ticket 122: "keep the orc
   huntress").
-- Bots play the usual three classes; the Ranger plays when a person picks it.
+- The Paladin (ticket 123): the Realm's is a Meshy plate knight in white steel and gold (the owner's pick,
+  `docs/concept/paladin_knight_realm.jpg`); the Greenskins' the D&D game's orc berserker, spiked black plate (Claude's
+  pick, until the owner says otherwise). Each carries a Meshy hammer-stick: the Realm's white steel and gold, a
+  sun-marked warhammer head above the blade (`docs/concept/paladin_stick_realm.jpg`); the Greenskins' a bronze-plated
+  shaft with a war hammer on top (`paladin_stick_greenskins.jpg`).
+- Bots play the usual three classes; the Ranger and the Paladin play when a person picks them.
 
 ## 3. The classes
 
@@ -75,17 +81,17 @@ than strength."
 
 **In the game**, apart from what's marked otherwise:
 
-| | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) |
-|---|---|---|---|---|
-| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot |
-| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s |
-| Turns | widest | in between | tightest | between the Sniper and the Dangler |
-| Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s |
-| Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) |
-| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter |
-| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) |
-| Shoots from, until the person picks | right | left | right | right |
+| | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) |
+|---|---|---|---|---|---|
+| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards |
+| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s |
+| Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Bruiser |
+| Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s |
+| Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s |
+| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser |
+| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same | the same |
+| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) |
+| Shoots from, until the person picks | right | left | right | right | right |
 
 The Sniper takes the faceoffs. A hard hit from a Sniper or a Bruiser knocks the puck loose. The planned checking
 tickets give heavier players the edge in every hit.
@@ -342,6 +348,21 @@ Nobody can stick check a carrier in the middle of a deke.
   out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
   Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot
   leaves at 42 m/s, faster than the Sniper's 38; anywhere else it's the Ranger's own 34 m/s or less.
+- **In review** (ticket 123): the Paladin's smite. The owner: "For his ability lets make him smite the area around
+  him, knocking people back and knocking light players down." Y raises the stick overhead in both hands (0.4 s, a
+  wind-up anyone can read; he can still turn toward the left stick in it) and slams it blade-first on the ice: a pillar
+  of golden light shoots up where it strikes and a sun-shaped crack spreads across the ice in rays 4 m out, the reach,
+  fading over about 1.5 s, with sparks (the owner's pick, look 2 of `docs/concept/paladin_smite.jpg`). Every opponent
+  skater within 4 m of him is thrown straight away from him, hardest close in (9 m/s at his feet, 5 m/s at the edge,
+  for a light; a medium 0.8 of that, a heavy half): a light is knocked flat (down 1.1 s) and loses the puck; a medium
+  is knocked back (slowed and wobbling, as a body check's knock-back) and loses the puck when thrown 5.5 m/s or harder
+  (within about 2 m of him); a heavy only stumbles and keeps it. Goalies and teammates are untouched; he keeps a puck
+  he has (he can smite with it). 10 s between smites. A gold bar under the crosshair fills while any class ability
+  recharges. Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
+  is nearest a loose one). Its passive, from section 12 (the owner hasn't changed it): steadfast, can't be pinned
+  against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
+  off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
+  open ice he takes checks like any heavy. All numbers are Claude's.
 - **In review** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
@@ -551,7 +572,7 @@ that the game downloads the latest version when out of date with github".
 
 | Weight | Classes, to start | A model in `assets/characters` today |
 |---|---|---|
-| Heavy | barbarian, paladin | the barbarian (in the game); none yet for a paladin |
+| Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
 | Medium | fighter, monk, ranger | the fighter and the ranger (both in the game, ticket 115); none yet for a monk |
 | Light | sorcerer, rogue, cleric | the rogue (in the game) and the cleric; the wizard could be the sorcerer |
 
@@ -569,7 +590,7 @@ that the game downloads the latest version when out of date with github".
 | Class | Active (Y) | Passive |
 |---|---|---|
 | Barbarian | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded (the body check ticket, 75, brings exploding) |
-| Paladin | to decide | to decide |
+| Paladin | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | Fighter | to decide | to decide |
 | Monk | to decide | to decide |
 | Ranger | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
@@ -580,7 +601,7 @@ that the game downloads the latest version when out of date with github".
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
 crosshair is, and what an action does must be visible.
 
-- **Paladin.** Active: a holy charge, a straight rush that runs through stick checks and lands a full-force body
+- **Paladin** (the owner picked his own active in ticket 123, above; Claude's passive kept). Active: a holy charge, a straight rush that runs through stick checks and lands a full-force body
   check. Passive: steadfast, can't be pinned against the boards.
 - **Fighter.** Active: second wind, stamina refilled at once. Passive: shield arm, a hit from the same weight or
   lighter only makes him stumble.
@@ -616,7 +637,8 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Names.** Do heavy / medium / light replace Bruiser / Sniper / Dangler, or do those stay as the weights' names?
 - **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today the
   Greenskins' skaters are an orc warlord, an orc and a goblin: kinds of creature, not classes.
-- **Models.** A paladin and a monk need new models (Meshy, paid), and the sorcerer could use the wizard.
+- **Models.** A monk needs a new model (Meshy, paid), and the sorcerer could use the wizard. (The paladin got his,
+  ticket 123.)
 - **Bots** will need to know when to use every active.
 
 ### Skill moves: more shots and dangles (ticket 108)
