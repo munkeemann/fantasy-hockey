@@ -41,6 +41,7 @@ CONTROLS          Keyboard + mouse          Gamepad
   class ability   V                         Y
   puck cam        F                         L3
   pause           Esc                       Start
+  puck back       G                         Back (practice only)
 
   Shots go exactly where the crosshair is. Hold to fill the power meter and let go; the
   meter fills then falls, and the bottom is a fake. Passes go along the ice the way the left

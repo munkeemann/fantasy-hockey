@@ -27,7 +27,8 @@ extends RefCounted
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
 ##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint and
 ##            stop (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
-##            pressed; #62), puck_cam (on), quick_turn. (Version 2's special, A's Dash, went with #86.) All carry puck (had it as the tick
+##            pressed; #62), puck_cam (on), quick_turn, fetch (Back / G, practice's puck back, #85; did: fetch, or ""
+##            outside practice). (Version 2's special, A's Dash, went with #86.) All carry puck (had it as the tick
 ##            began) and state. shoot also: aim {kind, who, point} (what the crosshair was on, Aim.resolve), yaw /
 ##            pitch (the aim ray, degrees), move (the left stick on the ice as the sim got it), stick ([x, y]: the
 ##            device's stick after its deadzone, screen space, x right, y down; the keyboard's WASD) and raw (its length
@@ -56,7 +57,7 @@ extends RefCounted
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
 ##   act      a skater's state changed: who, s (skate, stop, shoot, check, deke, spin, poke, down, getup, goalie,
 ##            butterfly, save, celebrate), was, for (s in the old one), puck; dekes and spins side (-1 left, +1 right)
-##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, A pass (#86), R sprint, B stop held; L body check (#75), X check, Y ability
+##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, A pass (#86), R sprint, B stop held; L body check (#75), X check, Y ability, K puck back (#85)
 ##            pressed that tick), stick (the device's), cam (puck cam on)
 ##   snap     every 0.25 s: ph (phase), clk, sc, ot, k {p, v (speed), h (holder)}, r: a row per skater by id [x, z,
 ##            speed, state, puck (0 / 1), stamina, meter (-1 none), sprinting (0 / 1), winded (0 / 1)]
@@ -69,7 +70,8 @@ extends RefCounted
 ##   end      a match ended: n, how (over / left: to the menu or a rematch / quit: the game closed), score, winner (-1
 ##            a draw), dur (s of match), clock, overtime, real (s it took, pauses in), wall, possession [team 0's s,
 ##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; practice: drill {shots, goals,
-##            results {result: count}}
+##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
+##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}
 ##   quit     the game closed: how (window closed / exit), wall, date
 ## "wall": real seconds since the session began. Lines are flushed at least once a second and when a match ends.
 
@@ -222,6 +224,9 @@ func close(m: Match) -> void:
 			"possession": _poss, "held": held, "stats": m.stats, "phase": _pname(m.phase)}
 	if not _drill.is_empty():
 		d["drill"] = {"shots": _drill.get("shots", 0), "goals": _drill.get("goals", 0), "results": _results}
+	var dm: Variant = _prop(_game_node(), "dummies", null)
+	if dm != null:   # the Checking drill (#87): which skaters were the dummies, how often they went down, lap turns
+		d["dummies"] = {"ids": dm.ids, "knockdowns": int(dm.knockdowns), "pins": int(dm.pins), "turns": int(dm.turns)}
 	_write(d)
 	_flush()
 
@@ -320,6 +325,13 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			d4["meter"] = float(w.pass_charge)
 			d4["held"] = _since_pass(t, w)
 		_write(d4)
+	if it.fetch:   # Back / G, practice's puck back (#85): did "fetch" when the puck came to the stick, "" nothing
+		var df := {"kind": "in", "t": t, "who": id, "k": "fetch", "did": ""}
+		for e in _m.events:
+			if e["kind"] == "fetch" and int(e["who"]) == id:
+				df["did"] = "fetch"
+		df.merge(base)
+		_write(df)
 	if it.ability:   # Y / V, the class ability (#62): did is the state it started ("" nothing: none, or not ready)
 		var da := {"kind": "in", "t": t, "who": id, "k": "ability", "did": _sname(s.state) if s.state != int(w.state) else "",
 				"dir": [it.move.x, it.move.z]}
@@ -570,6 +582,7 @@ func _snap(intents: Array, t: float, g: Node) -> void:
 		b += "L" if it2.body else ""      # the body check (#75)
 		b += "X" if it2.check else ""
 		b += "Y" if it2.ability else ""   # the class ability (#62)
+		b += "K" if it2.fetch else ""     # practice's puck back (#85)
 		var d := {"kind": "p", "t": t, "id": int(id), "move": [it2.move.x, it2.move.z], "ls": left_stick(it2),
 				"aim": it2.aim, "btn": b}
 		var raw: Variant = device_stick(String(_people[id]))

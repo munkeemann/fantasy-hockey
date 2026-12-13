@@ -41,7 +41,7 @@ var _from := "front"           # where settings goes back to
 var _front_text: Label
 var _practice_text: Label
 var _practice_dev: Label
-var _drill_row: UiOption        # the practice screen's Drill: Free skate or Shooting (#35)
+var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
 var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)

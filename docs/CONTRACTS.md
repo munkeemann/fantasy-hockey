@@ -40,6 +40,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
 | `call` | `who` | a person presses A without the puck: a call for a pass (#86; `Skater.call_t`) |
 | `receive` | `who` | someone takes the puck on their stick |
+| `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |

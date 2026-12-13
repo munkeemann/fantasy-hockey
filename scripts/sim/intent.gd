@@ -22,6 +22,8 @@ var pass_held := false         # held (A / Space; #86, it was the Dash): with th
                                # Bots: pressed with `target` set, it passes there at once
 var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
                                # (Skater.ability(): the barbarian's bat swing, #63); nothing for a skater without one
+var fetch := false             # pressed (Back / G), practice only (#85): the puck onto this skater's stick wherever it is
+                               # (Match.fetch_puck); a match that isn't practice ignores it
 # A person's aim: the ray from their camera through the crosshair. aim == ZERO means "not aiming" (bots): then the
 # fields below say what to do.
 var aim := Vector3.ZERO        # unit world direction
@@ -44,6 +46,7 @@ func clear() -> void:
 	rs = Vector2.ZERO
 	pass_held = false
 	ability = false
+	fetch = false
 	aim = Vector3.ZERO
 	aim_from = Vector3.ZERO
 	stick = Vector3.ZERO

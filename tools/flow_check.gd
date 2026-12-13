@@ -9,9 +9,11 @@ extends SceneTree
 ## practice (its Shoots row and H; alone: the others off the ice, no clock; its controls in two columns down the
 ## edges, #57; the hit and the poke check on their own real buttons, #54; the body check on LB / E, #75; the stick check
 ## on X aimed by the right stick, the camera still meanwhile, #77), practice's Shooting drill (a real shot
-## with Q, its arc, back on the spot after it; #35), the pass on A (#86: no Directional passing row on the Developer
-## page; in practice A / Space goes the way the left stick is held, LT / Q exactly at the crosshair whatever the
-## stick; #67: also with the stick let go just before A), the class ability
+## with Q, its arc, back on the spot after it; #35), the Checking drill (#87: three dummies, the lap one end to end, a
+## real body check floors the boards one and it gets back up in place), the puck back (#85: Back / G in practice, no
+## pause), the pass on A (#86: no Directional passing row on the Developer page; in practice A / Space goes the way
+## the left stick is held, LT / Q exactly at the crosshair whatever the stick; #67: also with the stick let go just
+## before A), the class ability
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
 ## nothing; Y in a match is no longer the puck cam, L3 is), and bots-only. The arena (#51): Settings' Arena steps to the
 ## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
@@ -440,6 +442,87 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
+## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary near
+## center ice."), from the practice screen: the Drill row steps on to Checking; three dummies of the other team are on
+## the ice (seen), the HUD says CHECKING; the lap dummy goes end to end; the person skates at the boards
+## dummy and body checks it with their real button (LB / E, #75): it's pinned to the boards (#76) or floored there,
+## and once free it's back in its place; the puck back (#85) works here too.
+func _checking_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: the Drill steps on to Checking (#87)", Settings.text_of("drill") == "Checking"
+			and menus._practice_text.text.begins_with("Three dummies"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var dm: DummyDrill = game.dummies
+	_run(0.5)
+	var seen := []
+	for i in 6:
+		if game.skater_views[i].visible and m.skaters[i].team != s.team:
+			seen.append(m.skaters[i].role)
+	_ok("checking drill: three dummies of the other team on the ice, the person with the puck, the HUD says CHECKING",
+			dm != null and seen.size() == 3 and s.has_puck and hud.match_state().clock == "CHECKING"
+			and dm.dummy(m, DummyDrill.Kind.BOARDS).pos.distance_to(dm.spots[DummyDrill.Kind.BOARDS]) < 0.3
+			and dm.dummy(m, DummyDrill.Kind.CENTRE).pos.distance_to(dm.spots[DummyDrill.Kind.CENTRE]) < 0.3,
+			"on the ice %s, puck %s, HUD %s" % [str(seen), s.has_puck, hud.match_state().clock])
+	_run(12.0)
+	_ok("checking drill: the lap dummy goes end to end and turns at each end", dm.lap_lo < -DummyDrill.LAP_END + 0.3
+			and dm.lap_hi > DummyDrill.LAP_END - 0.3 and dm.turns >= 2 and dm.dummy(m, DummyDrill.Kind.BOARDS).pos.distance_to(
+			dm.spots[DummyDrill.Kind.BOARDS]) < 0.3, "z %.1f to %.1f, %d turns" % [dm.lap_lo, dm.lap_hi, dm.turns])
+	# The body check into the boards with the person's real button (LB or E), skating at the dummy.
+	var bo := dm.dummy(m, DummyDrill.Kind.BOARDS)
+	var at: Vector3 = dm.spots[DummyDrill.Kind.BOARDS]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	s.no_pick = 2.0
+	s.pos = at + Vector3(-2.2, 0.0, 0.0)
+	s.vel = Vector3(10.0, 0.0, 0.0)
+	s.facing = PI * 0.5
+	s.cooldown = 0.0
+	s.set_state(Skater.State.SKATE)
+	var downs := dm.knockdowns + dm.pins
+	_press_real(pad, true, JOY_BUTTON_LEFT_SHOULDER, KEY_E, MOUSE_BUTTON_NONE)
+	_press_real(pad, false, JOY_BUTTON_LEFT_SHOULDER, KEY_E, MOUSE_BUTTON_NONE)
+	var down := ""
+	var lowest := INF
+	for k in 30:
+		game.step_tick(DT)
+		if bo.state == Skater.State.DOWN or bo.state == Skater.State.PINNED:
+			down = "pinned" if bo.state == Skater.State.PINNED else "down"
+		lowest = minf(lowest, Rink.HALF_W - bo.pos.x)
+	_ok("checking drill: the %s's body check drives the boards dummy into the boards" % ("gamepad LB" if pad else "keyboard E"),
+			down != "" and dm.knockdowns + dm.pins == downs + 1 and lowest < Rink.SKATER_R + 0.1, "%s, %.2f m from the boards"
+			% [down if down != "" else "still up", lowest])
+	s.pos = Vector3(4.0, 0.0, -10.0 * dm.sg)
+	s.vel = Vector3.ZERO
+	_run(5.0)
+	_ok("checking drill: the dummy is free again and back in its place on the boards", bo.state == Skater.State.SKATE
+			and bo.pos.distance_to(at) < DummyDrill.HOME_NEAR, "%.2f m off" % bo.pos.distance_to(at))
+	# The puck back (#85) in this drill too.
+	s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0 * dm.sg)
+	m.puck.vel = Vector3.ZERO
+	s.no_pick = 0.3
+	game.step_tick(DT)
+	if pad:
+		_tap_pad(JOY_BUTTON_BACK)
+	else:
+		_tap_key(KEY_G)
+	_ok("checking drill: the puck back (#85) works here too", s.has_puck and game.mode == game.Mode.MATCH)
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
 ## A Y press and release on the first gamepad, one shell tick each.
 func _tap_y() -> void:
 	_pad_y(true)
@@ -509,15 +592,15 @@ func _practice_sides(hud: Hud) -> void:
 	# Every row once; the class ability's row by the skater's own ability's name, or left out without one (#62).
 	var ability: String = game.m.skaters[game.humans.keys()[0]].ability()
 	var ab_name := UiText.ability_name(ability)
-	var every := names.size() == UiText.CONTROLS.size() - (0 if ab_name != "" else 1)
-	for row in UiText.CONTROLS:
+	var every := names.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - (0 if ab_name != "" else 1)
+	for row in UiText.CONTROLS + UiText.PRACTICE_CONTROLS:
 		var want_name: String = ab_name if row[0] == UiText.ABILITY_ROW else String(row[0])
 		if want_name != "" and names.count(want_name) != 1:
 			every = false
 	_ok("practice: controls in two columns down the edges, centred, inside the screen, clear of each other and the HUD",
 			st.strip and inside and edges and centred and clear and every,
 			"%s; left %s, right %s, screen %s, crosshair %s, HUD %s; left %s; right %s" % ["pad" if st.pad else "keyboard", l, r,
-			view.size, marks, pieces.keys(), lines[0], lines[1]])
+			view.size, marks, pieces, lines[0], lines[1]])
 	# The other kind of device: its own buttons, still inside and clear.
 	var was_pad: bool = st.pad
 	hud.begin(game.m.factions, true, "kb1" if was_pad else "pad0", ability)
@@ -671,6 +754,58 @@ func _body_stick_buttons() -> void:
 			"E the body check, right mouse the stick" if pad else "LB the body check, X the stick, RB nothing",
 			"mouse flick" if pad else "right stick", str(it2.rs)], got == want and rs_ok, ", ".join(got))
 	kb.captured_for_tests = false
+
+
+## Practice's puck back (#85, the owner: "in practice tool, pressing select brings the puck back to you"): with the
+## puck in the far goalie's glove, then loose down the ice, the person's own button (the gamepad's Back, or G) puts it
+## on their stick where they stand, and the game isn't paused; Back is no pause in practice, Start and Esc still are.
+func _puck_back() -> void:
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	_run(0.5)
+	var got := []
+	for k in 2:
+		# 0: in the far goalie's glove; 1: loose down the ice.
+		s.has_puck = false
+		m.puck.holder = -1
+		if k == 0:
+			var g := m.goalie(1 - s.team)
+			m.give_puck(g)
+		else:
+			m.puck.pos = Vector3(-s.pos.x * 0.5 + 3.0, Rink.PUCK_H * 0.5, -s.pos.z * 0.5 + 9.0)
+			m.puck.vel = Vector3(0.0, 0.0, 4.0)
+		s.no_pick = 0.5
+		_run(0.2)
+		var at := s.pos
+		var far := m.puck.pos.distance_to(at)
+		var use_pad := pad
+		if use_pad:
+			game.controls["pad0"].presses()   # (whatever the pad held before is spent)
+			_tap_pad(JOY_BUTTON_BACK)
+		else:
+			_tap_key(KEY_G)
+		got.append("%s %s: %.1f m away, then puck %s %.2f m from the blade, mode %s" % [["glove", "loose"][k],
+				"Back" if use_pad else "G", far, s.has_puck, m.puck.pos.distance_to(m.blade_spot(s)),
+				["menu", "lobby", "match", "pause", "over"][game.mode]])
+		if not (s.has_puck and m.puck.holder == me and far > 5.0 and game.mode == game.Mode.MATCH
+				and m.phase == Match.Phase.PLAY and m.puck.pos.distance_to(m.blade_spot(s)) < 0.3):
+			got.append("FAILED")
+	var back_is_puck: bool = not (game.controls["pad0"] as Controls).back_pauses
+	_ok("practice: the puck back (#85) on the %s's %s: out of the goalie's glove and from down the ice onto the stick, "
+			% ["gamepad" if pad else "keyboard", "Back" if pad else "G"] + "no pause",
+			not "FAILED" in got and back_is_puck, "; ".join(got))
+	# Start (the pad) and Esc (the keyboard) still pause practice.
+	if pad:
+		_tap_pad(JOY_BUTTON_START)
+	else:
+		_tap_key(KEY_ESCAPE)
+	var paused: bool = game.mode == game.Mode.PAUSE
+	game.resume()
+	game.step_tick(DT)
+	_ok("practice: %s still pauses (#85)" % ("Start" if pad else "Esc"), paused)
 
 
 ## One of the practice person's buttons, pressed (down) or let go, for real, and a shell tick.
@@ -1178,17 +1313,19 @@ func _main() -> void:
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
-	_ok("practice: the controls strip says Shoot and Pass, no Dash, and no ability row for a skater without one (#62, #86)",
+	_ok("practice: the strip says Shoot, Pass and Puck back (#85), no Dash, and no ability row for a skater without one (#62, #86)",
 			hud.match_state().strip and "Pass (hold)" in words and "Shoot (hold)" in words and not "Dash" in words
-			and not "Class move" in words and not UiText.ABILITY_ROW in words
-			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
+			and not "Class move" in words and not UiText.ABILITY_ROW in words and "Puck back" in words
+			and words.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)
 	_body_stick_buttons()
+	_puck_back()
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
+	await _checking_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	# Bots only.
@@ -1196,6 +1333,11 @@ func _main() -> void:
 	game._start_match()
 	_run(3.0)
 	_ok("bots only: broadcast camera", game.split.cams.is_empty() and game.cam.current and game.m.phase == Match.Phase.PLAY)
+	# #85: outside practice the gamepad's Back still pauses, as before.
+	_tap_pad(JOY_BUTTON_BACK)
+	var back_paused: bool = game.mode == game.Mode.PAUSE and (game.controls["pad0"] as Controls).back_pauses
+	game.resume()
+	_ok("a match (not practice): the gamepad's Back still pauses (#85)", back_paused)
 	# The join screen once more (#14), two people: both cursors on the row at once, A on SWAP FACTIONS swaps, B goes back
 	# to the card, and down + A on START starts the match.
 	game.enter_menu()
