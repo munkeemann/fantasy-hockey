@@ -47,6 +47,8 @@ const DEKE_OUT := 0.6          # of DEKE_TIME going out at that angle; over the 
 const DEKE_PUSH := 1.05        # the push to the side adds a little speed
 const DEKE_SPEED := 6.0        # m/s at least: a slow skater still gets out of the way
 const DEKE_REACH := 0.50       # m the puck goes out on the blade toward the move, mid-deke (Skater.blade)
+const DEKE_BACK := 0.15        # m past the body's middle a deke to the backhand takes it: as far across as these
+                               # skaters' short arms carry the stick with the hands kept (#44; skater_check's DEKE line)
 const DEKE_COOLDOWN := 0.8
 const SPIN_TIME := 0.4
 const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
@@ -530,8 +532,7 @@ static func start_deke(s: Skater, side: float) -> void:
 	lat = lat.normalized() if lat.length() > 0.1 else s.right() * side
 	s.deke_head = head
 	s.vel = (head * cos(DEKE_ANGLE) + lat * sin(DEKE_ANGLE)) * maxf(v * DEKE_PUSH, DEKE_SPEED)
-	s.stick_side = -s.stick_side
-	s.set_state(Skater.State.DEKE)
+	s.set_state(Skater.State.DEKE)      # the hand stays (#44): the puck goes across on the blade and back (Skater.blade)
 	s.cooldown = DEKE_COOLDOWN
 
 

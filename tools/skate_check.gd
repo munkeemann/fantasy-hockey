@@ -77,6 +77,7 @@ func _deke(role: String) -> String:
 	it.move = Vector3(0, 0, 1)
 	var x0 := s.pos.x
 	var rel0 := s.blade().x - s.pos.x
+	var hand := s.stick_side
 	Match.start_deke(s, -s.stick_side)
 	var angle := 0.0
 	var in_move := 0.0
@@ -97,9 +98,10 @@ func _deke(role: String) -> String:
 		if s.state == Skater.State.SKATE and absf(s.vel.x) < 0.05 * s.vel.length():
 			straight_t = t
 			break
-	return "deke at %.1f m/s: path %.0f deg, %.2f m sideways in the move (%.2f s), %.2f m by %s, %.1f m/s after, puck %.2f m across" % [
+	return "deke at %.1f m/s: path %.0f deg, %.2f m sideways in the move (%.2f s), %.2f m by %s, %.1f m/s after, puck %.2f m across, %s" % [
 			v0, angle, in_move, Match.DEKE_TIME, wide, ("straight again at %.2f s" % straight_t) if straight_t > 0.0
-			else "3 s (not straight yet)", s.vel.length(), across]
+			else "3 s (not straight yet)", s.vel.length(), across,
+			"hand kept" if s.stick_side == hand else "HAND SWAPPED (#44: a skater keeps its hand all match)"]
 
 
 func _fresh(role: String) -> Skater:

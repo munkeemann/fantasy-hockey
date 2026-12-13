@@ -346,17 +346,19 @@ def check(t, P):
 
 
 DEKE_REACH = 0.50     # m: keep equal to match.gd's DEKE_REACH (#42)
+DEKE_BACK = 0.15      # m: keep equal to match.gd's DEKE_BACK (#44)
 
 
 def deke(t, P, side=-1):
     """A side-step with the puck: the body drops and shoves to its right (side -1) or left (+1), the puck pulled
-    across on the blade, then back."""
+    out on the blade, then back: wide on the stick's own side (+1), or across the body to the backhand (-1)."""
     a = math.sin(math.pi * min(1.0, t / 0.42)) if t < 0.42 else 0.0
     base = glide(0, P)
     hz = -0.28 * P.L
     sx = side
-    # the puck out on the blade toward the move by DEKE_REACH, as the sim puts it (match.gd, Skater.deke_out; #42)
-    at = (PUCK[0] + DEKE_REACH * sx * a, PUCK[1] + 0.05 * a)
+    # the puck to DEKE_REACH past the stick side toward the move and back, as the sim puts it (Skater.blade; #42, #44)
+    far = PUCK[0] + DEKE_REACH if sx > 0 else -DEKE_BACK
+    at = (PUCK[0] + (far - PUCK[0]) * a, PUCK[1] + 0.05 * a)
     shift = merge({"hips": (sx * 0.20 * P.L, -0.04 * P.L, hz), "hips_rot": (18, sx * 20, sx * 14), "spine": (12, sx * 6, 0),
                    "chest": (8, sx * 6, -sx * 12), "head": (-26, -sx * 14, -sx * 8)},
                   feet(P, P.W + (0.42 if sx > 0 else -0.05) * P.L, -P.W - (0.42 if sx < 0 else -0.05) * P.L,

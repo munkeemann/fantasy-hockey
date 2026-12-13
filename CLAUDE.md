@@ -220,6 +220,12 @@ Godot gotchas that cost time here:
   (#42: the wide deke): the hand takes hold again as the move blends back into skating. In the game
   (`skater_view.gd`) a new action that starts after the last one faded out fades in from the skating, not through
   the old clip's last frame (a deke after a shot lifted the blade).
+  Left and right shots (#44): the clips are made for one hand and `skater_view.gd` mirrors the model for the other
+  (`Skater.stick_side`, which each skater keeps all match, the player's choice on the join screen). Mirroring also
+  moves small details (the fighter's sword goes to the other hip); `docs/skaters/hands.jpg` shows every skater both
+  ways. The deke moves the puck, not the hands: skater_check's `DEKE` line measures the drawn blade against
+  `Skater.blade()` through a deke both ways (it fails past 0.32 m), and the backhand goes only as far across as the
+  arms reach (`DEKE_BACK`).
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
