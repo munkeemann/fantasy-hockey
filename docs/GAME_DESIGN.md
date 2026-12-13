@@ -5,7 +5,8 @@ who files many of the tickets, and anyone who joins. How things are built (numbe
 [DESIGN.md](DESIGN.md) and [CONTRACTS.md](CONTRACTS.md); how we work and how to run the game is in
 [CLAUDE.md](../CLAUDE.md).
 
-Written 13 Dec 2026 from master, the open pull requests and the open tickets. "Frostbreak" is a working title.
+Written 13 Dec 2026 from master, the open pull requests and the open tickets, and brought up to date the same evening
+(ticket 140). "Frostbreak" is a working title.
 
 **How to read it.** Every feature carries one of three labels:
 
@@ -13,7 +14,7 @@ Written 13 Dec 2026 from master, the open pull requests and the open tickets. "F
 - **In review, PR N**: built and checked, waiting to be merged.
 - **Planned, ticket N**: filed, not built yet.
 
-Numbers are this repo's GitHub pull requests and issues (tickets); the open ones are linked. The owner's own words are
+Numbers are this repo's GitHub pull requests and issues (tickets); some are linked. The owner's own words are
 quoted with their ticket. Choices Claude made that the owner hasn't confirmed are a checklist at the end.
 
 ## 1. The pitch
@@ -93,8 +94,8 @@ than strength."
 | Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right |
 
-The Sniper takes the faceoffs. A hard hit from a Sniper or a Bruiser knocks the puck loose. The planned checking
-tickets give heavier players the edge in every hit.
+The Sniper takes the faceoffs. A body check that knocks the carrier back or harder jars the puck loose. Since the
+checking tickets (75 and 76) heavier players have the edge in every hit and pin lighter ones to the boards longer.
 
 ### How even they are (ticket 90)
 
@@ -149,9 +150,10 @@ points):
 - The Dangler's poke reaches further and comes back sooner than the others'.
 - The Sniper's 38 m/s shot is faster than a goalie can catch high, so it rebounds instead of being frozen.
 
-Planned changes move some of these anyway: the Dash is gone (ticket 86, so the Dash, hip check and poke leads are
-moot), body checks moved to LB (ticket 75).
-Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 minutes) after them.
+Changes since these numbers move some of them anyway: the Dash is gone (ticket 86, so the Dash, hip check and poke
+leads are moot), body checks moved to LB with five outcomes (ticket 75), checks into the boards pin (ticket 76), and the
+stick check replaced the poke (ticket 77).
+Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 minutes) for new numbers.
 
 ## 4. Controls
 
@@ -164,7 +166,8 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
 | Pass (hold for power; the left stick's way; without the puck, call for it) | A | Space |
 | Sprint | RT | Shift |
-| Check (no puck) / deke (with the puck) | X or RB | Right mouse or E |
+| Body check (no puck) | LB | E |
+| Stick check (no puck; the right stick aims it) / deke (with the puck) | X | Right mouse (a flick of the mouse aims it) |
 | Hockey stop | B | Ctrl or C |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
@@ -193,19 +196,11 @@ crosshairs."
 A flick of the right stick past halfway starts a save; let it come back to the middle before the next. The keyboard's
 saves are Claude's pick: Q E Z C sit round the WASD hand like the net's four corners, X in the middle.
 
-### Once the open work lands
+RB does nothing in a match.
 
-Three buttons change. Everything else stays as today.
-
-| Action | Gamepad | Keyboard + mouse | Changed by |
-|---|---|---|---|
-| Body check | **LB** | E | planned, [ticket 75] |
-| Stick check (no puck) / deke (with the puck) | **X** | Right mouse | planned, [ticket 77] |
-| Nothing | RB | | planned, [ticket 77] |
-
-**The step in between.** Sean's [PR 61], in review, splits the check button first: the hit on X / E (still the deke
-with the puck) and a poke check for every class on RB / right mouse. Tickets 75 and 77 build on it: the hit moves to
-LB, and X becomes the stick check, which frees RB.
+**How the check buttons got here.** Sean's PR 61 split the check button first: the hit on X / E (still the deke with
+the puck) and a poke check for every class on RB / right mouse. Tickets 75 and 77 built on it: the hit moved to LB,
+and X became the stick check, which freed RB.
 
 ### Menus
 
@@ -292,25 +287,27 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
 
 ### Body checks
 
-- **In the game.** X / RB without the puck: a lunge where the left stick points. The force is your speed into the other skater,
+- **In the game.** LB / E without the puck (ticket 75): a lunge where the left stick points. The force is your speed into the other skater,
   less their speed away, weighed by size. A big hit sends them sprawling; a light one bumps. A miss leaves you sluggish.
-- **In review, [PR 61]** (Sean): the hit gets its own button, X / E. The owner (ticket 54): "Make hitting a separate
-  button from a poke check".
-- **Planned, [ticket 75]:** the body check moves to LB, with five outcomes by force and size difference: nothing
-  (bounces off), stumble, knocked back (the puck jarred loose), knocked down, or exploded (a cartoon puff, back on
-  the ice a second later: at centre ice at first, on a dot in its own zone since ticket 131). The owner: "give advantage to heavier characters, so for example a light can never
+- **In the game** (PR 61, Sean): the hit got its own button, X / E, before ticket 75 moved it to LB. The owner
+  (ticket 54): "Make hitting a separate button from a poke check".
+- **In the game** (ticket 75): the body check on LB, with five outcomes by force and size difference: nothing
+  (bounces off), stumble, knocked back (the puck jarred loose), knocked down, or exploded (a cartoon puff, back on the
+  ice a second later on an end-zone dot in its own zone, ticket 131). A smaller skater never explodes a bigger one,
+  at most knocks it down. The owner: "give advantage to heavier characters, so for example a light can never
   explode a heavy, and a heavy knocks down a light for an average impact."
-- **Planned, [ticket 76]:** a check into the boards pins the skater for a while and the puck squirts loose. A Bruiser
-  pins a Dangler longest. The owner: "body checking someone into the boards ties them up, again giving advantage to
-  heaver players."
+- **In the game** (ticket 76): a check into the boards pins the skater (up to 2.5 s) and the puck squirts loose along
+  the boards. A Bruiser pins a Dangler longest. The owner: "body checking someone into the boards ties them up, again
+  giving advantage to heaver players."
 
 ### Poke checks and the stick check
 
 - **Was in the game.** Only the Dangler poked (A without the puck): a jab that took the puck off a carrier in front.
   Gone with the Dash (ticket 86).
-- **In review, [PR 61]:** every class pokes, on RB / right mouse; the Dangler reaches furthest and waits least.
-- **Planned, [ticket 77]:** the poke becomes a stick check on X, swept the way the right stick points (straight ahead
-  when centred). If the blade touches the puck, it pops loose. The owner: "when you click x, use RS input to move the
+- **Was in the game** (PR 61, Sean): every class poked, on RB / right mouse. Replaced by the stick check (ticket 77).
+- **In the game** (ticket 77): the stick check on X / right mouse without the puck, swept the way the right stick
+  points (straight ahead when centred; on the keyboard, the way the mouse is flicked). If the blade touches the puck,
+  it pops loose; the checker doesn't win it. The Dangler reaches furthest and waits least. The owner: "when you click x, use RS input to move the
   stick in that direction. making contact with the puck will knock it loose."
 
 Nobody can stick check a carrier in the middle of a deke.
@@ -319,7 +316,7 @@ Nobody can stick check a carrier in the middle of a deke.
 
 **In the game.**
 
-- **The deke** (the check button with the puck): a quick jog to the side the left stick points, shoulders square,
+- **The deke** (X / right mouse with the puck): a quick jog to the side the left stick points, shoulders square,
   ending 1.6 to 1.9 m over (the Dangler furthest). The puck goes out wide on the blade. The owner (ticket 42): "Look at
   how dekes work in the nhl with respect to angle and distance. Then replicate that in this game."
 - **The spin-o-rama** (the Dangler, A with the puck; gone with the Dash, ticket 86): a quick spin of about 0.4 s, steered by the left stick, with the
@@ -363,14 +360,15 @@ Nobody can stick check a carrier in the middle of a deke.
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
-- **In review** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
+- **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
   on the side of the ice where it fell (Claude's choice: easy to predict, and you come back near the play you left).
   If someone stands on that dot, the other one; if both are taken, a spot beside one, toward the middle. A person's
-  camera goes behind them there at once, as at a faceoff. Before, it was the centre dot. So a big hit or a head-off
+  camera goes behind them there at once, as at a faceoff. Before ticket 131 it was the centre dot. So a big hit or a head-off
   now costs the victim the trip back up the ice, and puts a defender back in front of his own net.
-- **Planned:** the other characters' abilities. None are filed yet.
+- **Planned** (tickets 123 to 128, one a class): the other classes' abilities; the Paladin and the Sorcerer are being
+  built.
 
 ### Goalies
 
@@ -392,13 +390,13 @@ the goal back. Controls: section 4, "In goal".
   misreads it, so a quick shot from close in, or one to the corner it guessed wrong, goes in. Only the glove catches
   (and a high shot into its chest); the blocker turns a puck away to the corner. Bots' shots: about 75% saved.
 - With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
-- **In review** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
+- **In the game** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
   towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m
   out, it comes out along the line from the puck to the middle of its net, up to the crease's edge (2.4 m out), most
   from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
   skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
   passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
-- **In review** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
+- **In the game** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
   collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
   puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
   any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
@@ -409,8 +407,9 @@ the goal back. Controls: section 4, "In goal".
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
   ratio of open net."
-- **In review, [PR 58]** (Sean): a save % report. The owner (ticket 55): "trying to maintain the goalie having around a
-  75% save chance makes sense". The bots' goalies save about 68% today; tuning comes later.
+- **In the game** (PR 58, Sean): a save % report. The owner (ticket 55): "trying to maintain the goalie having around a
+  75% save chance makes sense". It measured the bots' goalies at about 68%; the save moves (ticket 104) were then tuned
+  to about 75%.
 
 ### Faceoffs and match rules
 
@@ -470,7 +469,7 @@ goalie's glove, out of the net, from down the ice. Play goes straight on. The ow
 pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. Matches are
 unchanged (Back still pauses there).
 
-- **In review, [PR 60]** (Sean): the controls list moves from the bottom to two columns down the sides. The owner
+- **In the game** (PR 60, Sean): the controls list moved from the bottom to two columns down the sides. The owner
   (ticket 57): "That space is currently over flowing and hard to read."
 
 ### Online
@@ -490,8 +489,8 @@ bots. Setup: the README, "Playing online".
 
 ## 7. Arenas
 
-- **The rink. In the game.** About NHL shape: 60 x 26 m, rounded corners, boards and glass, NHL markings.
-  **In review, [PR 59]** (Sean): 12.5% bigger, 67.5 x 29.25 m, set by one number; nets, goalies and skaters keep
+- **The rink. In the game.** About NHL shape: 67.5 x 29.25 m, rounded corners, boards and glass, NHL markings.
+  Sean's PR 59 made it 12.5% bigger than the first 60 x 26 m, set by one number; nets, goalies and skaters kept
   their size. The owner (ticket 56): "The rink seems a bit small compared to the skater's speed. I like the speed, but
   maybe scale up the whole rink by around 10% or 15%".
 - **The castle courtyard. In the game,** the default. A frozen courtyard in a mountain fortress at dusk: stone stands
@@ -514,7 +513,7 @@ bots. Setup: the README, "Playing online".
 - **Concept art first** for a big visual change: the castle, the tavern and the barbarian's stick were each picked
   from three pictures.
 
-Not planned yet: more factions, replays, set plays.
+Not planned yet: more factions, set plays. (Goal replays came with ticket 89, section 6.)
 
 ## 9. Sound and music
 
@@ -541,15 +540,22 @@ that the game downloads the latest version when out of date with github".
 | [PR 59] | A 12.5% bigger rink, solid faceoff dots (Sean) | in the game |
 | [PR 60] | Practice controls in two columns (Sean) | in the game |
 | [PR 61] | Hit and poke check on separate buttons (Sean) | in the game |
-| [ticket 75] | Body check on LB, five outcomes by size and force | planned |
-| [ticket 76] | A check into the boards ties the skater up | planned |
-| [ticket 77] | Stick check on X, swept with the right stick | planned |
+| [ticket 75] | Body check on LB, five outcomes by size and force | in the game |
+| [ticket 76] | A check into the boards ties the skater up | in the game |
+| [ticket 77] | Stick check on X, swept with the right stick | in the game |
 | [ticket 78] | A class balance checker | in the game |
-| ticket 85 | Practice: Select brings the puck back | in progress |
-| ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in review |
-| ticket 87 | Practice: a checking drill with three dummies | in progress |
-| ticket 88 | Left-handed skaters: the camera over the left shoulder | in progress |
-| ticket 89 | A goal replay, slow motion near the end | in progress |
+| ticket 85 | Practice: Select brings the puck back | in the game |
+| ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in the game |
+| ticket 87 | Practice: a checking drill with three dummies | in the game |
+| ticket 88 | Left-handed skaters: the camera over the left shoulder | in the game |
+| ticket 89 | A goal replay, slow motion near the end | in the game |
+| ticket 123 | The Paladin (heavy): stick, ability, passive | in progress |
+| ticket 124 | The Fighter (medium, today's Sniper): stick, ability, passive | planned |
+| ticket 125 | The Monk (medium): stick, ability, passive | planned |
+| ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in progress |
+| ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | planned |
+| ticket 128 | The Cleric (light): stick, ability, passive | planned |
+| ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | planned |
 
 ## 12. Bigger ideas for later
 
@@ -574,10 +580,10 @@ that the game downloads the latest version when out of date with github".
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
 | Medium | fighter, monk, ranger | the fighter and the ranger (both in the game, ticket 115); none yet for a monk |
-| Light | sorcerer, rogue, cleric | the rogue (in the game) and the cleric; the wizard could be the sorcerer |
+| Light | sorcerer, rogue, cleric | the rogue (in the game) and the cleric; the Sorcerer is to be a gnome, with a goblin for the Greenskins (the owner, ticket 126) |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
-  are today's three classes' numbers (section 3), and the body check ticket (75) makes size count in every hit.
+  are today's three classes' numbers (section 3), and the body check (ticket 75) makes size count in every hit.
 - **The class is what a skater can do:** one active ability and one passive. Two skaters of the same weight play
   differently because of their class, not their strength. That's the balance rule (ticket 78): "the difference is
   playstyle rather than strength."
@@ -591,7 +597,7 @@ that the game downloads the latest version when out of date with github".
 
 | Class | Active (Y) | Passive |
 |---|---|---|
-| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded (the body check ticket, 75, brings exploding) |
+| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded: no rule of his own in the code; he is safe because he is a heavy (a smaller checker never explodes a bigger one, ticket 75, and an arrow only staggers a heavy), so every heavy shares it, and another heavy could in theory |
 | [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |
@@ -615,8 +621,8 @@ crosshair is, and what an action does must be visible.
   turn also slides a metre sideways.
 - **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
   stick check that touches the puck puts it on the rogue's stick (everyone else's only knocks it loose).
-- **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of at centre
-  ice. Passive: blessing, teammates close by get their stamina back faster.
+- **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of on its
+  end-zone dot. Passive: blessing, teammates close by get their stamina back faster.
 
 ### The moves the Dash took (ticket 86)
 
@@ -639,8 +645,8 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Names.** Do heavy / medium / light replace Bruiser / Sniper / Dangler, or do those stay as the weights' names?
 - **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today the
   Greenskins' skaters are an orc warlord, an orc and a goblin: kinds of creature, not classes.
-- **Models.** A monk needs a new model (Meshy, paid), and the sorcerer could use the wizard. (The paladin got his,
-  ticket 123.)
+- **Models.** A monk needs a new model (Meshy, paid); the paladin got his (ticket 123). The Sorcerer is to be a
+  gnome, with a goblin for the Greenskins (the owner, ticket 126).
 - **Bots** will need to know when to use every active.
 
 ### Skill moves: more shots and dangles (ticket 108)
@@ -727,8 +733,8 @@ yes or a no: tick what you're happy with and say what to change.
   the puck too.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
-- [ ] The rink: 60 x 26 m today; [PR 59] makes it 12.5% bigger (you said 10 to 15%), without growing the nets,
-  creases or goalies.
+- [ ] The rink: 67.5 x 29.25 m, 12.5% bigger than the first 60 x 26 m ([PR 59]; you said 10 to 15%), without growing
+  the nets, creases or goalies.
 - [ ] Faceoffs have no mini-game: the first stick to the dropped puck wins.
 - [ ] At an end-zone faceoff, each team has a winger on the boards side; the defenders' other winger stands in front
   of their net, the attackers' back at the point.
@@ -758,8 +764,8 @@ yes or a no: tick what you're happy with and say what to change.
 
 - [ ] The deke: a 40-degree cut of about 0.4 s. Nobody publishes measured NHL numbers; these are worked out from rink
   and body sizes and coaching advice.
-- [ ] Sean's poke ([PR 61]): the Dangler 1.9 m reach and 0.9 s between pokes, the others 1.5 m and 1.3 s; bots hit
-  only when closing at 3 m/s or more.
+- [ ] Sean's poke ([PR 61]), whose reach and wait the stick check (ticket 77) kept: the Dangler 1.9 m reach and 0.9 s
+  between, the others 1.5 m and 1.3 s.
 - [ ] The body check ([ticket 75]): "an average impact" is the typical landed hit in bot matches; an explosion is a
   cartoon puff with no gore; equal sizes need a big hit to knock down and a huge one to explode; E on the keyboard.
 - [ ] Pinned on the boards ([ticket 76]): the checker can skate away any time.
