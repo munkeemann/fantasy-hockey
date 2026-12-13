@@ -8,9 +8,10 @@ extends CanvasLayer
 ## Game owns what happens: a button here calls press(id), which calls back into Game. Esc / B come in from Game's own
 ## device reading (back()), so a press never counts twice. The join screen is the exception: there every device does
 ## its own thing (join, pick a team and a class), so nothing has focus and Game reads the devices. Its buttons work with
-## the mouse, and with each person's own cursor: down past their card, Game moves it onto the button row and presses
-## the button on A / Space; update_lobby draws whose cursor is on which button (a border in the team's colour, the
-## tags under it).
+## the mouse, and with each person's own cursor: from a ready card, down (or A) moves it onto the button row, and A /
+## Space presses the button there; update_lobby draws whose cursor is on which button (a border in the team's colour,
+## the tags under it). Each person's card shows the step they're on (#114: TEAM, CLASS, READY), and each side's faction
+## name is a picker, "<  REALM  >": a click on an arrow steps it, or a person's cursor goes up to it.
 ##
 ## Online play (scripts/net/net.gd): Host and Join on the front menu; "join" (address, port, a keypad for gamepads,
 ## recent hosts, the connection's status); the join screen, pause menu and final score say who hosts and leave out
@@ -25,8 +26,8 @@ extends CanvasLayer
 
 const SCREENS := ["front", "practice", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
 ## The join screen's button row, left to right. ARENA (#51) steps Settings' "arena" (Castle, Tavern); a client's shows
-## the host's and does nothing (the host picks).
-const LOBBY_BUTTONS := ["lobby_start", "lobby_swap", "lobby_arena", "lobby_back"]
+## the host's and does nothing (the host picks). SWAP FACTIONS went with #114: each side's faction is a picker.
+const LOBBY_BUTTONS := ["lobby_start", "lobby_arena", "lobby_back"]
 const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
 
 var game: Node                 # scripts/game.gd
@@ -47,8 +48,10 @@ var _practice_role := "medium"  # the practice class card last in focus (its usu
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _cam_pad_cell: HBoxContainer   # #109: the pause card's gamepad button for the puck cam (L3, or "L3 off")
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
-var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev, hand, key}
+var _slots: Array[Dictionary] = []   # join screen, team-then-place order: {panel, name, sub, step, line, who, dev, hand,
+                                     # key}
 var _faction_heads: Array[Label] = []
+var _faction_marks: Array[HBoxContainer] = []   # under each side's faction picker: the tags of the people on it (#114)
 var _lobby_hint: Label
 var _lobby_marks: Array[HBoxContainer] = []   # under each join screen button: the tags of the people whose cursor is on it
 var _over_title: Label
@@ -183,12 +186,13 @@ func press(id: String) -> void:
 			game.rematch()
 		"lobby_start":
 			game.lobby_start(last_dev)
-		"lobby_swap":
-			game.swap_factions()
 		"lobby_arena":
 			game.step_arena()
 		_:
-			if id.begins_with("practice_"):
+			if id.begins_with("faction") and id.length() > 8:
+				# #114: a side's faction picker's arrows, "faction0_prev" ... "faction1_next"
+				game.step_faction(int(id.substr(7, 1)), 1 if id.ends_with("_next") else -1)
+			elif id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
 			elif id.begins_with("key_"):
 				_keypad(id.substr(4))
@@ -215,6 +219,7 @@ func state() -> Dictionary:
 		for cap in (s.key as HBoxContainer).get_children():
 			key += ((cap as Control).get_child(0) as Label).text
 		slots.append({"who": (s.who as Label).text, "dev": (s.dev as Label).text, "name": (s.name as Label).text,
+				"sub": (s.sub as Label).text, "line": (s.line as Label).text, "step": (s.step as Label).text,
 				"hand": (s.hand as Label).text if (s.hand as Label).visible else "", "key": key})
 	var marks := {}   # join screen button id -> the tags on it
 	for i in _lobby_marks.size():
@@ -222,6 +227,11 @@ func state() -> Dictionary:
 		for l in _lobby_marks[i].get_children():
 			tags.append((l as Label).text)
 		marks[LOBBY_BUTTONS[i]] = tags
+	for t in _faction_marks.size():
+		var tags := []
+		for l in _faction_marks[t].get_children():
+			tags.append((l as Label).text)
+		marks["faction%d" % t] = tags   # #114: the people on each side's faction picker
 	return {"screen": screen, "focus": focus, "from": _from, "slots": slots, "marks": marks, "hint": _lobby_hint.text,
 			"practice_hand": _hand_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
@@ -514,11 +524,30 @@ func _build_lobby() -> void:
 	v.add_child(cols)
 	for team in 2:
 		var col := UiTheme.vbox(10)
+		# #114: the side's faction is a picker, "<  REALM  >": the arrows step it with the mouse (Game.step_faction); a
+		# person's cursor goes up from their card onto it (its tags show beside the name) and steps it with left / right.
+		var pick := UiTheme.hbox(8)
+		pick.alignment = BoxContainer.ALIGNMENT_CENTER
+		pick.add_child(_button("faction%d_prev" % team, "<", 56, false))
 		var head := _title("", "H1")
 		head.add_theme_color_override("font_color", UiTheme.team(team))
 		head.add_theme_font_size_override("font_size", 40)
+		head.custom_minimum_size.x = 330
 		_faction_heads.append(head)
-		col.add_child(head)
+		pick.add_child(head)
+		pick.add_child(_button("faction%d_next" % team, ">", 56, false))
+		var fm := UiTheme.hbox(8)
+		fm.custom_minimum_size.x = 96
+		fm.alignment = BoxContainer.ALIGNMENT_BEGIN
+		_faction_marks.append(fm)
+		var lead := Control.new()   # (as wide as the tags on the right: the name stays over the middle of the cards)
+		lead.custom_minimum_size.x = 96
+		pick.add_child(fm)
+		pick.add_child(lead)
+		pick.move_child(lead, 0)
+		for b in [_buttons["faction%d_prev" % team], _buttons["faction%d_next" % team]]:
+			(b as Button).custom_minimum_size.y = 52
+		col.add_child(pick)
 		for slot in 3:
 			col.add_child(_slot_card())
 		cols.add_child(col)
@@ -529,8 +558,7 @@ func _build_lobby() -> void:
 			cols.add_child(vs)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	for it in [["lobby_start", "START", 300], ["lobby_swap", "SWAP FACTIONS", 300], ["lobby_arena", "ARENA: CASTLE", 300],
-			["lobby_back", "BACK", 240]]:
+	for it in [["lobby_start", "START", 300], ["lobby_arena", "ARENA: CASTLE", 300], ["lobby_back", "BACK", 240]]:
 		var col := UiTheme.vbox(4)
 		col.add_child(_button(it[0], it[1], it[2], false))
 		var marks := UiTheme.hbox(10)
@@ -540,8 +568,10 @@ func _build_lobby() -> void:
 		_lobby_marks.append(marks)
 		btns.add_child(col)
 	v.add_child(btns)
-	_footer("lobby", [["Join / press", "Space", "A"], ["Team", "Q E", "LB RB"], ["Class / buttons", "W S", "D-pad"],
-			["Hand", "H", "X"], ["Swap factions", "F", "Y"], ["Start", "Enter", "Start"], ["Leave / back", "Esc", "B"]])
+	# #114: A joins and confirms each step; left / right pick the team, then the class (or step a faction or walk the
+	# buttons); up from a card is the side's faction, down from a ready card the buttons; B a step back.
+	_footer("lobby", [["Join / OK", "Space", "A"], ["Team, class", "A D", "D-pad"], ["Faction / buttons", "W S", "D-pad"],
+			["Hand", "H", "X"], ["Start now", "Enter", "Start"], ["Step back", "Esc", "B"]])
 
 
 func _slot_card() -> PanelContainer:
@@ -558,6 +588,10 @@ func _slot_card() -> PanelContainer:
 	var sub := UiTheme.label("", "Small")
 	sub.add_theme_color_override("font_color", UiTheme.GOLD)
 	left.add_child(sub)
+	# #114: where the card's person is: "< TEAM >", "< CLASS 2/3 >" or "READY" ("" on a bot's card)
+	var step := UiTheme.label("", "Head", UiTheme.FROST)
+	step.add_theme_font_size_override("font_size", UiTheme.F_SMALL)
+	left.add_child(step)
 	h.add_child(left)
 	var line := UiTheme.label("", "Small")
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -584,18 +618,30 @@ func _slot_card() -> PanelContainer:
 	hand_row.add_child(hand)
 	right.add_child(hand_row)
 	h.add_child(right)
-	_slots.append({"panel": p, "name": nm, "sub": sub, "line": line, "who": who, "dev": dev, "hand": hand, "key": key})
+	_slots.append({"panel": p, "name": nm, "sub": sub, "step": step, "line": line, "who": who, "dev": dev, "hand": hand,
+			"key": key})
 	return p
 
 
-## rows: six dictionaries in team-then-slot order {role, tag ("" for a bot), device, here (the person's cursor is on
-## this card, not on the button row), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or
-## "")}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, ARENA, BACK) the people whose cursor
-## is on it, [{tag, team}].
-func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) -> void:
+## rows: six dictionaries, each side's three cards top down (its people first, then its bots) {role, tag ("" for a
+## bot), device, here (the person's cursor is on this card, not on the button row or the faction picker), step (#114:
+## "team", "class" or "ready"), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or "")};
+## factions: [team 0's, team 1's]; marks: per button (START, ARENA, BACK) the people whose cursor is on it, [{tag,
+## team}]; picker_marks: the same per side's faction picker (#114).
+func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], picker_marks: Array = []) -> void:
 	var people := 0
+	var steps := {}   # step -> how many people are on it (the hint line)
 	for t in 2:
 		_faction_heads[t].text = UiText.faction_name(String(factions[t]))
+		var row := _faction_marks[t]
+		for old in row.get_children():
+			row.remove_child(old)
+			old.queue_free()
+		for mk in (picker_marks[t] if t < picker_marks.size() else []):
+			var l := UiTheme.label(String(mk.tag), "Head", UiTheme.team(int(mk.team)))
+			l.add_theme_font_size_override("font_size", UiTheme.F_BODY + 2)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(l)
 	for i in mini(rows.size(), _slots.size()):
 		var r: Dictionary = rows[i]
 		var s: Dictionary = _slots[i]
@@ -609,6 +655,15 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 		(s.who as Label).text = r.tag if on else "BOT"
 		(s.who as Label).add_theme_color_override("font_color", UiTheme.team(team) if on else Color(UiTheme.DIM, 0.6))
 		(s.dev as Label).text = r.device if on else ""
+		# #114: the step the person is on. Team and class are walked with left / right (the arrows); the class shows
+		# where it is in the class list (Skater.ROLES, so a new class needs nothing here).
+		var step := String(r.get("step", "")) if on else ""
+		if on:
+			steps[step] = int(steps.get(step, 0)) + 1
+		var classes := UiText.classes()
+		(s.step as Label).text = {"team": "<  TEAM  >   A: OK", "class": "<  CLASS %d/%d  >   A: OK" % [classes.find(role) + 1,
+				classes.size()], "ready": "READY"}.get(step, "")
+		(s.step as Label).add_theme_color_override("font_color", UiTheme.GOLD if step == "ready" else UiTheme.FROST)
 		# #44: a person's hand and the button that switches it (a bot's card leaves it out).
 		var hand_l := s.hand as Label
 		hand_l.visible = on
@@ -624,7 +679,8 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 				key.add_child(UiTheme.keycap(k, k == "X"))
 		var p := s.panel as PanelContainer
 		if on:
-			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons.
+			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons or the
+			# faction picker.
 			var c := UiTheme.team_3d(team)
 			var here: bool = r.get("here", true)
 			p.add_theme_stylebox_override("panel", UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96),
@@ -635,14 +691,21 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 		var on_it: Array = marks[i] if i < marks.size() else []
 		_mark_button(i, on_it)
 	var pad_text := "no gamepad connected" if pads == 0 else ("1 gamepad connected" if pads == 1 else "%d gamepads connected" % pads)
+	# #114: the hint follows the people's steps: the first one anyone is still on.
+	var how := "Left / right: your team, then your class; A / Space after each.   Then down to START.   B: a step back."
+	if steps.has("team"):
+		how = "Left / right: pick your team, then A / Space.   B: a step back."
+	elif steps.has("class"):
+		how = "Left / right: pick your class, then A / Space.   B: a step back."
+	elif people > 0:
+		how = "Down to START and Space / A.   Up: your side's faction.   B: a step back."
 	if String(_online.get("role", "")) == "client":
-		_lobby_hint.text = "Space / A takes a card.   Up / down: class.   Q / E or LB / RB: team.   The host starts.   (%s)" \
-				% pad_text
+		_lobby_hint.text = ("Space / A to join.   " if people == 0 else "") + how.replace("Down to START and Space / A.",
+				"The host starts.") + "   (%s)" % pad_text
 	elif people == 0:
-		_lobby_hint.text = "Press Space (keyboard + mouse) or A (gamepad) to take a card. Bots fill the rest.   (%s)" % pad_text
+		_lobby_hint.text = "Press Space (keyboard + mouse) or A (gamepad) to join. Bots fill the rest.   (%s)" % pad_text
 	else:
-		_lobby_hint.text = "%d playing.   Up / down: class, then down to START and Space / A.   Q / E or LB / RB: team.   (%s)" % [
-				people, pad_text]
+		_lobby_hint.text = "%d playing.   %s   (%s)" % [people, how, pad_text]
 
 
 ## The join screen's ARENA button (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern). A client's shows the host's
@@ -653,7 +716,7 @@ func update_arena(a: int, client: bool) -> void:
 	b.disabled = client
 
 
-## The join screen button `i` (START, SWAP FACTIONS, ARENA, BACK) with these people's cursors on it, [{tag, team}]: its
+## The join screen button `i` (START, ARENA, BACK) with these people's cursors on it, [{tag, team}]: its
 ## edge in their team's colour (gold when both teams' are on it) and their tags under it.
 func _mark_button(i: int, on_it: Array) -> void:
 	var row := _lobby_marks[i]

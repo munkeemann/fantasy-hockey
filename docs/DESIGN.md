@@ -292,7 +292,7 @@ rename what is currently on A to "Dash", since that's what they are for the most
 be more like a fantasy ability."). A / Space was called Dash wherever a player read it until #86 made it the pass
 (below; `Intent.special` and `special_cd` are gone). Y / V is the class
 ability: each character's own (`Skater.ABILITIES`, by look), and Y does nothing in a match for a skater without one.
-On the join screen Y still swaps the factions. The puck cam is L3 / F only. Claude's choices: V on the keyboard (free,
+On the join screen Y swapped the factions until #114 made each side's faction a picker (Y does nothing there now). The puck cam is L3 / F only. Claude's choices: V on the keyboard (free,
 between C and Space, melee in many shooters; the check tickets' buttons X / E and RB / right mouse stay
 untouched; #77 left RB free); the practice strip shows the ability's row, named for it, only for a skater that has one. Online, INTENT
 carries the ability press as a third counter, like the check and the dash (online version 4).
@@ -371,9 +371,40 @@ screen. And make the in game handedness reflect that."). On the join screen X (g
 side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
 choice as a Shoots row under the Drill row (X / H work there too). The match gives that person's skater the side they
 picked for the whole match (`Skater.stick_side`: the side the puck is carried on). A person who never picks shoots
-their card's usual side, as before: the Bruiser and the Dangler right, the Sniper left; bots always do. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
+their class's usual side, as before: the Bruiser and the Dangler right, the Sniper left (#114: by class, `Match.class_hand`,
+now that a side can hold two of one class; bots keep `Match.usual_hand` by their place, the same in the usual line-up). The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
+
+**The join screen's steps** (#114, the owner: "let's make changes to this part of the UI. Realm and Greenskins should
+be changeable, but for now just leave those two as the only options. later we'll want to add more factions. Let each
+player choose the team they're on, then after they hit A they get to go left or right to choose their class, then A
+to confirm, then scroll to A and hit Start to begin the game."). Each joined person (`Game.joined`) has a `step`:
+`team` (left / right, or Q E / LB RB, moves their card to a side, three people a side at most; A on), `class` (left /
+right walk `UiText.classes()`, which is `Skater.ROLES` without the goalie, round and round; A confirms) and `ready`
+(down or A to the button row, START / ARENA / BACK). B goes back a step; from `team` it gives up the card. Up from a
+card puts their cursor (`btn` -2) on their side's faction picker, where left / right step it. Start / Enter starts at
+once from any step. Each person's card shows their step ("<  TEAM  >   A: OK", "<  CLASS 2/3  >   A: OK", "READY");
+the hint over the cards follows the earliest step anyone is on. X / H switches the hand at any step.
+- **Line-ups** (`Game.lineups`): a side's three places are its people (joining order) on the classes they picked and
+  bots on the usual line-up's classes (`Game.ROLES`: Bruiser, Sniper, Dangler) that no person there has, first ones
+  first. Nobody joined: the usual line-up, as before. The match's line (skaters t * 3 + 0..2) is the places sorted by
+  the class list, people before bots on a class, so people on different classes get the places they always did; the
+  cards show people first (a card doesn't jump while its person walks the classes). The sim already took any three
+  roles a side (`Match.new`'s lineup; balance_check plays HHH and the like); what changed is that a person's usual hand
+  goes by class (`Match.class_hand`), and the host puts every person's resolved hand in START's people, so every PC
+  builds the same skaters. Faceoffs already pick the centre by class (`Match.centre`: Sniper, else Dangler, else
+  anyone), and bots play by role, not place.
+- **Factions** (`Game.step_faction`): `UiText.faction_ids()` is `UiText.FACTIONS` in order; a step goes to the next one
+  the other side doesn't have, and when there is none (two factions) the sides swap. That is what SWAP FACTIONS did, so
+  the button and Y / F went (Claude's choice). The arrows are buttons (`faction0_prev` ... `faction1_next`, mouse only);
+  a client's click or cursor step goes to the host as a press.
+- **Online** (version 10): the host runs every PC's steps from their presses, as before; LOBBY's people carry `step`,
+  PRESS gains the four faction presses and loses `factions`.
+- Claude's choices: START (by A on the row, or Enter / Start) starts even while someone is still picking (they play
+  what their card shows); B from the team step gives up the card (and B again leaves the screen); Q E / LB RB still
+  change team, but only at the team step; up from a card goes to the faction picker. Practice's class cards still use
+  `UiText.ROLE_ORDER`.
 
 ## Class abilities
 
