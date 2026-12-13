@@ -17,6 +17,7 @@ func _init() -> void:
 	_boards()
 	_behind_net()
 	_spin_keeps_puck()
+	_spin_shot()
 	_checks_follow_stick()
 	_pokes_follow_stick()
 	_open_net()
@@ -415,6 +416,82 @@ func _spin_keeps_puck() -> void:
 	ok(behind < -0.8, "the puck goes round behind the dangler on the blade (%.2f m along its old facing)" % behind)
 	m.step(its)
 	ok(m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.01, "the dangler still has the puck on its blade after the spin")
+
+
+## #29, the owner: "When the dangler does a spin-o-rama he should be able to shoot the puck at the end if he presses
+## the shoot button mid way." A tap mid-spin: the puck stays on the blade through the spin and leaves on the tick the
+## spin ends, through the aimed spot, with at least a snap shot's power. No press: no shot. Held past the end: the
+## meter keeps filling and the shot goes on release. A bot's press mid-spin: its shot goes at its target.
+## `press`: spin ticks shoot is held (from, to; to -1: held on to the end and `hold_after` ticks beyond).
+func _spin_shot_run(press: Vector2i, hold_after: int, bot: bool) -> Dictionary:
+	var m := _empty_match()
+	var s := m.skaters[2]
+	s.pos = Vector3(1.0, 0.0, 8.0)
+	s.facing = 0.0
+	s.vel = Vector3(0.0, 0.0, 7.0)
+	m.give_puck(s)
+	var spot := Vector3(0.5, 0.6, Rink.GOAL_Z)
+	var its := _intents(m)
+	var it: Intent = its[2]
+	it.move = Vector3(0.0, 0.0, 1.0)
+	var out := {"on_blade": true, "shot_tick": -1, "spin_end": -1, "shots": 0, "charge_end": -1.0, "charge_late": -1.0,
+		"held_after": true, "spot": spot}
+	var spin_k := -1
+	for k in 120:
+		it.special = k == 0
+		var in_spin := s.state == Skater.State.SPIN
+		if in_spin:
+			spin_k += 1
+		var holding := press.x >= 0 and in_spin and spin_k >= press.x and (press.y < 0 or spin_k <= press.y)
+		holding = holding or (press.y < 0 and press.x >= 0 and spin_k >= press.x and not in_spin and out["spin_end"] >= 0
+			and k <= int(out["spin_end"]) + hold_after)
+		it.shoot = holding
+		if bot:
+			it.target = spot if holding else Vector3.ZERO
+			it.power = 1.0
+		else:
+			it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+			it.aim = (spot - it.aim_from).normalized()
+			out["spot"] = Aim.resolve(m, s, it.aim_from, it.aim)["point"]
+		m.step(its)
+		for e in m.events:
+			if e["kind"] == "shot" and e["who"] == s.id:
+				out["shots"] = int(out["shots"]) + 1
+				if int(out["shot_tick"]) < 0:
+					out["shot_tick"] = k
+		if in_spin and s.state != Skater.State.SPIN and int(out["spin_end"]) < 0:
+			out["spin_end"] = k
+			out["charge_end"] = s.charge
+		elif int(out["spin_end"]) >= 0 and k == int(out["spin_end"]) + hold_after - 1:
+			out["charge_late"] = s.charge
+			out["held_after"] = s.has_puck
+		if s.state == Skater.State.SPIN and k > 0:
+			var stuck := m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.05
+			out["on_blade"] = bool(out["on_blade"]) and stuck
+		if int(out["shot_tick"]) >= 0:
+			out["hit"] = _fly_to_z(m, Rink.GOAL_Z)
+			out["speed"] = m.puck.shot_speed
+			break
+	return out
+
+
+func _spin_shot() -> void:
+	var tap := _spin_shot_run(Vector2i(6, 8), 0, false)
+	ok(bool(tap["on_blade"]), "a spin with shoot tapped keeps the puck on the blade until the spin ends")
+	ok(int(tap["shot_tick"]) >= 0 and tap["shot_tick"] == tap["spin_end"], "shoot tapped mid-spin shoots on the tick the spin ends (shot %d, end %d)" % [tap["shot_tick"], tap["spin_end"]])
+	var off: float = (tap.get("hit", Vector3(INF, INF, INF)) as Vector3).distance_to(tap["spot"])
+	ok(off < 0.1, "the shot out of the spin goes through the aimed spot (off by %.3f m)" % off)
+	var floor_speed := lerpf(Match.SHOT_MIN, float(Skater.ROLES["light"]["shot"]), Match.SPIN_SHOT_FLOOR)
+	ok(float(tap.get("speed", 0.0)) >= floor_speed - 0.01, "a tap in the spin still gives a snap shot's power (%.1f m/s)" % float(tap.get("speed", 0.0)))
+	var none := _spin_shot_run(Vector2i(-1, -1), 0, false)
+	ok(int(none["shots"]) == 0 and int(none["spin_end"]) >= 0, "a spin with no shoot press gives no shot")
+	var held := _spin_shot_run(Vector2i(4, -1), 20, false)
+	ok(int(held["spin_end"]) >= 0 and bool(held["held_after"]), "shoot still held as the spin ends: no shot yet, the puck stays on the stick")
+	ok(float(held["charge_late"]) > float(held["charge_end"]) and float(held["charge_end"]) > 0.0, "held past the spin's end, the meter keeps filling (%.2f -> %.2f)" % [held["charge_end"], held["charge_late"]])
+	ok(int(held["shot_tick"]) == int(held["spin_end"]) + 21, "and the shot goes on release (tick %d, spin ended %d)" % [held["shot_tick"], held["spin_end"]])
+	var bot := _spin_shot_run(Vector2i(3, 5), 0, true)
+	var boff: float = (bot.get("hit", Vector3(INF, INF, INF)) as Vector3).distance_to(bot["spot"])
+	ok(bot["shot_tick"] == bot["spin_end"] and boff < 0.1, "a bot's press mid-spin shoots at its target as the spin ends (off by %.3f m)" % boff)
 
 
 ## A person's intent: the crosshair pointing `aim_way` (flat world direction), the camera behind and above `s`.
