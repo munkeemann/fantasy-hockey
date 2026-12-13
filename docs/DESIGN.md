@@ -155,6 +155,15 @@ puck:
   anyone in the logs.
 - **Crosshair anywhere else, stick centred**: as with the setting off (through the crosshair).
 
+Letting go of the stick and LT together (#67, the owner: "directional passing didn't work in practice mode"): the play
+log of that session showed the stick held fully right while LT was held and back in the middle on the very tick the
+puck left. A pad's stick springs back to the middle in a frame or two, faster than the trigger travels back past its
+threshold, so a person letting go of both at once always released with the stick centred. Now a firm push (the stick at
+least half way, `STICK_FIRM`) made while LT is held still steers the release for `STICK_GRACE` (0.2 s) after the stick
+let go; the latest firm push wins (`Match.stick_way`). A push made only before LT was pressed doesn't count, nor one
+let go longer ago, so centring the stick on purpose and then letting go still passes through the crosshair. The
+release's `pass` event carries `stick: true` when it went the stick's way.
+
 What counts as "aimed at the goal" is what the crosshair is on by `Aim.resolve`, the same test every release uses:
 its kind "net", that is the ray meets a net (the mouth, the posts and bar, the cage) or a goalie's body before
 anything else. Everything else gives way to the stick: a teammate (the words say "not aimed at the goal", so a
@@ -164,8 +173,10 @@ over the bar (a high shot held with the stick becomes a pass). `Match.stick_pass
 Claude's choices, for the owner to overrule: either net and either goalie count as "the goal" (that is Aim's "net", the
 skater's own net included); a teammate under the crosshair gives way to the stick, as the words say (the owner may
 prefer a pass to the teammate there); a one-timer is a release too, so it follows the same rule; the pass speed is the
-meter's pass speed; the setting is per PC, so everyone on a couch plays with the same one; in practice's Shooting drill
-the left stick is off, so releases there always go to the crosshair. Bots never use it (they give a target, not a
+meter's pass speed; the setting is per PC, so everyone on a couch plays with the same one; the 0.2 s grace after the
+stick is let go (#67). In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a
+release (`Intent.stick`, #67), and the drill follows a pass like a shot (its arc, then everyone back on the spot) without
+counting it as a shot; before, a pass there left the shooter on the spot without the puck. Bots never use it (they give a target, not a
 crosshair). Online, every intent carries its person's setting to the host, whose match decides the release from it
 (`scripts/net/net.gd`, online version 3), so a client with it on plays exactly as on the host. The Developer page says
 under the rows what it does as set; the play log's start line says whether it was on. `--dir-pass` turns it on for one

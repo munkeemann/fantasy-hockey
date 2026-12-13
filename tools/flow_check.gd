@@ -8,7 +8,7 @@ extends SceneTree
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
-## in practice goes the way the left stick is held), and bots-only. Prints one line a step and "flow_check: N steps,
+## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), and bots-only. Prints one line a step and "flow_check: N steps,
 ## M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -202,8 +202,34 @@ func _dir_pass_checks(menus: Menus) -> void:
 			and absf(m.puck.vel.y) < 0.05, "crosshair on %s (%s, the puck %.0f deg from it); along the stick %.4f, %.1f m/s (%s)"
 			% [on if on != "" else "nothing found", game.humans[me], rad_to_deg(v.angle_to(cross)), along, v.length(),
 			"a pass" if passed else "no pass"])
+	# #67, the owner: "directional passing didn't work in practice mode". They let go of the stick and LT together, and
+	# a pad's stick is back in the middle before its trigger is up: the stick let go 3 ticks before LT, frames drawn
+	# in between as in a real game. The puck still goes the way the stick was pushed.
+	_run(0.5)
+	m.give_puck(s)
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_run(0.4)
+	var pushed: Vector3 = pc.ground_axes()[0]   # the stick's way (right, turned by the camera) as it was let go
+	var aim_on := String(Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())["kind"])
 	_key(KEY_D, false)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
+	for i in 3:
+		game.step_tick(DT)
+		game.step_frame(DT)
+	var held_late := s.has_puck
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	game.step_tick(DT)
+	var stick_ev := false
+	for e in m.events:
+		if e.kind == "pass" and e.who == me and e.get("stick", false):
+			stick_ev = true
+	var v2 := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
+	_ok("directional passing (#67): the stick let go 3 ticks before LT, as a pad does: still the stick's way",
+			held_late and stick_ev and aim_on != "net" and v2.normalized().dot(pushed) > 0.999,
+			"crosshair on %s, along the stick %.4f, the pass event marked stick: %s" % [aim_on,
+			v2.normalized().dot(pushed), stick_ev])
 	Settings.put("dir_pass", false)
 	game.apply_settings()
 	game.pause()
