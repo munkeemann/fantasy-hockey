@@ -26,7 +26,7 @@ const MENU_TEXT := {
 	"practice": "Alone on the ice with the puck and both goalies. No clock.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
-	"settings": "Display, camera sensitivity, invert Y, volume, the online port.",
+	"settings": "Display, camera sensitivity, invert Y, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
 

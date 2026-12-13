@@ -3,7 +3,8 @@ extends SceneTree
 ## menu, the join screen (two devices take cards, pick team and class with the cards staying put, swap factions, walk
 ## their own cursors onto the button row; a last round starts a match with down + A on START), a match played to the end by
 ## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
-## pause and back), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
+## pause and back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is
+## held, #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
 ## to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
 ## step and "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
@@ -52,6 +53,78 @@ func _pad_y(down: bool) -> void:
 	e.pressed = down
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
+
+
+## The first gamepad's stick or trigger, for real (Input holds it; Controls reads it as from a pad).
+func _pad_axis(axis: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## How fast the first gamepad's right stick, pushed all the way right, turns the camera (radians a second) with LT at
+## `lt`, after `frames` frames of it (30: well past the slow-down's ease).
+func _rs_rate(c: Controls, lt: float, frames: int = 30) -> float:
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, lt)
+	_pad_axis(JOY_AXIS_RIGHT_X, 1.0)
+	var d := Vector2.ZERO
+	for i in frames:
+		d = c.look(DT)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	for i in 30:
+		c.look(DT)   # let go of both: back to full speed
+	return d.x / DT
+
+
+## The smallest window shows the game's 1600 x 900 (wider or taller ones show more): a panel, centred, must clear the
+## footer's prompts (the bottom 58 px) and the same at the top.
+func _fits(row: Control) -> String:
+	var panel := row.get_parent().get_parent() as Control
+	var room := float(ProjectSettings.get_setting("display/window/size/viewport_height")) - 2.0 * 58.0
+	var need := panel.get_combined_minimum_size().y
+	return "" if need <= room else "the panel is %.0f px tall, room for %.0f" % [need, room]
+
+
+## The Developer page (#33): DEVELOPER on the settings screen opens it, both panels fit the window; the shooting mode
+## switches to Precision, where a real gamepad's right stick turns the camera at "precise_aim" of its speed while LT is
+## held (eased in, not a jump) and at full speed otherwise; Classic keeps the full speed with LT held; back, back.
+func _developer_checks(menus: Menus) -> void:
+	menus.press("settings")
+	var rows: Dictionary = menus._setting_rows
+	_ok("settings fit the smallest window", _fits(rows["display"]) == "", _fits(rows["display"]))
+	menus.press("settings_dev")
+	_ok("DEVELOPER opens its page on the shooting mode", menus.screen == "developer"
+			and menus.state().focus == "set_shot_mode" and Settings.text_of("shot_mode") == "Classic", menus.state().focus)
+	_ok("the Developer page fits the smallest window", _fits(rows["shot_mode"]) == "", _fits(rows["shot_mode"]))
+	var c: Controls = game.controls["pad0"]
+	var full := _rs_rate(c, 0.0)
+	var classic := _rs_rate(c, 1.0)
+	_ok("Classic: LT held, the right stick turns as fast", full > 2.0 and is_equal_approx(classic, full),
+			"%.2f / %.2f rad/s" % [classic, full])
+	(rows["shot_mode"] as UiOption).stepped.emit(1)
+	_ok("shooting mode steps to Precision", Settings.text_of("shot_mode") == "Precision" and is_equal_approx(c.precise, 0.4),
+			"%s, %.2f" % [Settings.text_of("shot_mode"), c.precise])
+	var slow := _rs_rate(c, 1.0)
+	var free := _rs_rate(c, 0.0)
+	var first := _rs_rate(c, 1.0, 1)
+	_ok("Precision: LT held, the right stick turns at 40%", is_equal_approx(slow, full * 0.4) and is_equal_approx(free, full),
+			"%.2f with LT, %.2f without" % [slow, free])
+	_ok("Precision: the slow-down eases in", first < full * 0.95 and first > slow * 1.05, "%.2f the first frame" % first)
+	(rows["precise_aim"] as UiOption).stepped.emit(-1)
+	var slower := _rs_rate(c, 1.0)
+	_ok("precision aim speed steps down to 35%", is_equal_approx(slower, full * 0.35), "%.2f rad/s" % slower)
+	_ok("the page says what Precision does", menus._shot_mode_text.text.begins_with("Hold LT"), menus._shot_mode_text.text)
+	Settings.put("shot_mode", 1)
+	Settings.put("precise_aim", 0.4)
+	game.apply_settings()
+	menus.back()
+	_ok("back from Developer to settings", menus.screen == "settings")
+	menus.back()
+	_ok("and back to the front menu, Classic again", menus.screen == "front" and is_equal_approx(c.precise, 1.0))
 
 
 ## A Y press and release on the first gamepad, one shell tick each.
@@ -216,6 +289,8 @@ func _main() -> void:
 	_ok("settings back to front", menus.screen == "front")
 	# Join screen: the keyboard and a gamepad take cards, pick, swap factions.
 	game.controls["pad0"] = Controls.new("pad0")
+	game.apply_settings()
+	_developer_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	_press("kb1", ["join"])
@@ -310,8 +385,10 @@ func _main() -> void:
 	_ok("paused: the clock holds", is_equal_approx(m.clock, t0), "%.2f %.2f" % [m.clock, t0])
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
+	menus.press("settings_dev")
 	menus.back()
-	_ok("back to pause", menus.screen == "pause")
+	menus.back()
+	_ok("back to pause (by way of the Developer page)", menus.screen == "pause")
 	menus.press("resume")
 	_ok("resume", game.mode == game.Mode.MATCH and menus.screen == "")
 	# Play it out (the clock cut to 20 s; in overtime past 60 s a goal is put in by hand: sudden death can run long).

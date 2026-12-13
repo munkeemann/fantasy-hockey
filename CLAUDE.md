@@ -110,7 +110,9 @@ variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
 it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
 sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
-mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause.
+mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause. Settings, DEVELOPER
+(#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
+default); see `docs/DESIGN.md`, Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
 to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:

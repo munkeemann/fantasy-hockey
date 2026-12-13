@@ -223,6 +223,7 @@ func apply_settings() -> void:
 		var c := controls[k] as Controls
 		c.sens = float(Settings.val("cam_sens"))
 		c.invert_y = bool(Settings.val("invert_y"))
+		c.precise = float(Settings.val("precise_aim")) if int(Settings.val("shot_mode")) == 2 else 1.0
 	var vol := float(Settings.val("master_vol"))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.0001)))
 	AudioServer.set_bus_mute(0, vol <= 0.001)
