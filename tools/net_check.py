@@ -11,9 +11,10 @@ What runs (about two minutes; the games run at below-normal priority):
                                                                              match has a goal); 30 s matches; it quits
                                                                              3 s after the final score
      client  --join=127.0.0.1 --humans=1 --net-test --net-hand=left           one stand-in person on the client's couch
-                                                                             (a bot's play, with a camera): it takes a
+             --dir-pass                                                      (a bot's play, with a camera): it takes a
                                                                              card through the host, having picked to
                                                                              shoot left (as if saved on the client),
+                                                                             with Directional passing on (#52),
                                                                              sprints to its own end for 1.5 s after the
                                                                              first puck drop, plays the match to the end
                                                                              and stays until the host goes
@@ -32,6 +33,8 @@ Checks:
   hand        (#44) the side the client's person picked (left; their card, a Bruiser, usually shoots right) reaches
               the host with its join: the host's match gives that skater it, the client builds its match from the
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
+  dir pass    (#52) the client's Directional passing setting (on) reaches the host with its person's intents: the
+              host's Match decides their releases from it
   input       the client's sprint moves its skater on the host (more than 3 m toward its own end)
   mirror      the client's skaters, puck, score, phase and clock match the host's at the same host tick (within 2 cm)
   goal        the host's goals reach the client at the same host ticks
@@ -228,7 +231,7 @@ def main():
     host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8",
                           "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
-    client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
+    client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left", "--dir-pass",
                             "--quit-after=%d" % (LIMIT - 20)] + common, logs["client"])
     wait_for(logs["client"], "match 1 start", 30)
     socks = sockets(family(host.pid) + family(client.pid))
@@ -281,6 +284,12 @@ def main():
           % (picked.group(1) if picked else "?", sid, "right" if usual == "R" else "left",
              picked.group(2) if picked else "?", hh.group(1) if hh else "-", ch.group(1) if ch else "-",
              hend.group(1) if hend else "-", cend.group(1) if cend else "-"))
+
+    # dir pass (#52): the client runs with Directional passing on; its person's intents carry it to the host
+    dp = find_all(H, r"skater (\d+) directional passing (on|off)")
+    check("dir pass", sid >= 0 and [(int(m.group(1)), m.group(2)) for m in dp] == [(sid, "on")],
+          "the host has skater %d's setting from its intents: %s" % (sid, ", ".join("skater %s %s" % m.groups() for m in dp)
+                                                                     or "never arrived"))
 
     # input
     test = find(C, r"test: skater (\d+) sprints to its own end \(z ([+-]\d)\), host ticks (\d+) to (\d+)")

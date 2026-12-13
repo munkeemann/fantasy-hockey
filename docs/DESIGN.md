@@ -141,6 +141,33 @@ make small adjustments"). Settings, DEVELOPER, Shooting mode:
 The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
 as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
 
+**Directional passing** (#52, the owner: "make a developer setting for directional passing. if the crosshairs are not
+aimed at the goal and there is input on LS, make the puck travel in the LS direction."). Settings, DEVELOPER,
+Directional passing, Off (the default) or On, saved like the others. With it on, when a person lets go of LT with the
+puck:
+- **Crosshair on the goal**: a shot exactly where the crosshair is, as always. The exact-crosshair rule doesn't change.
+- **Crosshair anywhere else, left stick pushed past its deadzone**: the puck slides along the ice the way the stick
+  points (the same world direction the stick steers the skater, so it turns with the camera), at the speed the meter
+  gives a pass (9 to 24 m/s, as a pass to a spot on the ice at that power). It's a pass, never lifted, and not "to"
+  anyone in the logs.
+- **Crosshair anywhere else, stick centred**: as with the setting off (through the crosshair).
+
+What counts as "aimed at the goal" is what the crosshair is on by `Aim.resolve`, the same test every release uses:
+its kind "net", that is the ray meets a net (the mouth, the posts and bar, the cage) or a goalie's body before
+anything else. Everything else gives way to the stick: a teammate (the words say "not aimed at the goal", so a
+teammate under the crosshair is overridden too), an opponent, the ice, the boards and glass, and open air, even just
+over the bar (a high shot held with the stick becomes a pass). `Match.stick_pass` decides it.
+
+Claude's choices, for the owner to overrule: either net and either goalie count as "the goal" (that is Aim's "net", the
+skater's own net included); a teammate under the crosshair gives way to the stick, as the words say (the owner may
+prefer a pass to the teammate there); a one-timer is a release too, so it follows the same rule; the pass speed is the
+meter's pass speed; the setting is per PC, so everyone on a couch plays with the same one; in practice's Shooting drill
+the left stick is off, so releases there always go to the crosshair. Bots never use it (they give a target, not a
+crosshair). Online, every intent carries its person's setting to the host, whose match decides the release from it
+(`scripts/net/net.gd`, online version 3), so a client with it on plays exactly as on the host. The Developer page says
+under the rows what it does as set; the play log's start line says whether it was on. `--dir-pass` turns it on for one
+run without saving (with `--quick`, say).
+
 **Left or right hand** (#44, the owner: "Let players choose if they want to be left or right handed in the pregame
 screen. And make the in game handedness reflect that."). On the join screen X (gamepad) or H (keyboard) switches the
 side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same

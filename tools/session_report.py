@@ -50,6 +50,8 @@ def report(path, rows):
     if start.get("shot_mode"):   # #33: which shooting mode the people played (logs from before it have none)
         print("shooting mode %s%s" % (start["shot_mode"], " (right stick at %d%% with LT held)"
                                       % round(start.get("precise_aim", 0) * 100) if start["shot_mode"] == "Precision" else ""))
+    if start.get("dir_pass") == "On":   # #52: Directional passing (the left stick steers releases off the goal)
+        print("directional passing On")
     if end:
         print("final %s, phase %s" % (end["score"], end["phase"]))
     last_pos = {}

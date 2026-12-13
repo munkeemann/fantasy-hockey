@@ -44,6 +44,7 @@ var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#
 var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
+var _dir_pass_text: Label      # ... and what Directional passing, off or on, does (#52)
 var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev, hand, key}
 var _faction_heads: Array[Label] = []
 var _lobby_hint: Label
@@ -701,7 +702,8 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 
 
 ## The Developer page (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
-## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen.
+## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen. Directional passing
+## (#52) is the third row; a line under the rows says what each of the two settings does as set.
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
@@ -715,6 +717,10 @@ func _build_developer() -> void:
 	_shot_mode_text.custom_minimum_size.x = 640
 	_shot_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(_shot_mode_text)
+	_dir_pass_text = _title("", "Dim")
+	_dir_pass_text.custom_minimum_size.x = 640
+	_dir_pass_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_dir_pass_text)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("dev_back", "BACK", 240))
@@ -732,6 +738,7 @@ func _refresh_settings() -> void:
 		(_setting_rows[k] as UiOption).show_value(Settings.text_of(k), Settings.fraction(k))
 	var mode := clampi(int(Settings.val("shot_mode")) - 1, 0, Settings.SHOT_MODE_TEXT.size() - 1)
 	_shot_mode_text.text = Settings.SHOT_MODE_TEXT[mode]
+	_dir_pass_text.text = Settings.DIR_PASS_TEXT[1 if Settings.val("dir_pass") else 0]
 
 
 func _setting_step(dir: int, key: String) -> void:
