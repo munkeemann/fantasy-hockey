@@ -95,6 +95,24 @@ func _hands() -> void:
 			{2: -1.0, 3: 2.5})
 	ok(_sides(o) == [1.0, -1.0, -1.0, 1.0, -1.0, 1.0] and o.skaters[6].stick_side == 1.0,
 			"hands go by skater, the usual by line slot whatever the class; any positive number is right (%s)" % str(_sides(o)))
+	# ... and keep it: a deke either way moves the puck across on the blade, never the stick to the other hand
+	var d := _empty_match()
+	var s := d.skaters[0]
+	s.stick_side = -1.0
+	s.vel = s.forward() * 8.0
+	d.give_puck(s)
+	var far := [-0.35, -0.35]   # the furthest the puck got from where it sits, skater's right +, deke right then left
+	for k in 2:
+		Match.start_deke(s, 1.0 if k == 0 else -1.0)
+		for i in 30:
+			s.skate(Intent.new(), Match.DT, [])
+			var lat := (s.blade() - s.pos).dot(s.right())   # + the skater's right; a left shot's puck sits at -0.35
+			far[k] = lat if absf(lat + 0.35) > absf(far[k] + 0.35) else far[k]
+		s.cooldown = 0.0
+	ok(s.stick_side == -1.0, "a left shot is still a left shot after a deke each way (%+.0f)" % s.stick_side)
+	ok(absf(far[0] - Match.DEKE_BACK) < 0.02 and absf(far[1] + 0.35 + Match.DEKE_REACH) < 0.02,
+			"a left shot's deke: right, the puck across to the backhand, %+.2f m; left, out wide on the forehand, %+.2f m"
+			% far)
 
 
 func _exact_shot() -> void:

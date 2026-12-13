@@ -137,15 +137,15 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `51 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `57 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
-| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across) |
+| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (14 of 14) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (15 of 15) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |

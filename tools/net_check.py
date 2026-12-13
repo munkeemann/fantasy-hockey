@@ -269,12 +269,13 @@ def main():
     ch = find(C, r"match 1 built with hands (\S+ v \S+)")
     letters = (hh.group(1).replace(" v ", "") if hh else "")
     usual = "R" if (sid % 3) % 2 == 0 else "L"
-    # ... and at the final score the client's mirror has the host's sides (the snapshots carry Skater.stick_side)
+    # ... and at the final score the client's mirror has the host's sides (the snapshots carry Skater.stick_side), the
+    # same as at the start: nobody changes hands in a match, dekes included
     hend = find(H, r"test: final score shown: \d+-\d+; hands (\S+ v \S+)")
     cend = find(C, r"test: final score shown: \d+-\d+; hands (\S+ v \S+)")
     check("hand", sid >= 0 and picked is not None and picked.group(2) == "left" and len(letters) == 6
           and letters[sid] == "L" and ch is not None and ch.group(1) == hh.group(1) and hend is not None
-          and cend is not None and hend.group(1) == cend.group(1),
+          and cend is not None and hend.group(1) == cend.group(1) and hend.group(1) == hh.group(1),
           "the client's %s (skater %d, usually %s) shoots %s on the host; all six at the start: host %s, client built "
           "%s; at the final score: host %s, client %s"
           % (picked.group(1) if picked else "?", sid, "right" if usual == "R" else "left",
