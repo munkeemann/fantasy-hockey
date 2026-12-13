@@ -62,7 +62,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `pin` | `who` (the checker), `target`, `pos`, `normal` (the boards' inward normal there), `time` (s), `puck` (it had it) | a body check pins its target to the boards (#76): `target` is PINNED for `time` |
 | `stick` | `who`, `dir` (the way on the ice, `Skater.stick_dir`) | a stick check starts (#77; `Skater.State.STICK`) |
 | `stick_hit` | `who`, `from` (the carrier, -1 for a loose puck), `pos`, `vel` (the puck's, after) | the stick check's blade touches the puck and pops it away (#77) |
-| `respawn` | `who`, `pos` | back from a head-off or an explode, whole, at centre ice (or beside the dot) |
+| `respawn` | `who`, `pos` | back from a head-off or an explode (a check's or an arrow's), whole, on an end-zone dot in its own zone (#131; the other dot, or a step toward the middle, when one is taken) |
 | `over` | `winner` | the match ends |
 
 ## Skater views (scripts/view/skater_view.gd, branch `skaters`)

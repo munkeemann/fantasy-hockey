@@ -9,7 +9,8 @@ extends SceneTree
 ## mid-session (a "set" line); the screens (pause, the menu); the
 ## Shooting drill's shots, results and resets; practice's puck back (#85); snapshots and states. Then a 60 s bot match
 ## with skater 1 marked as a person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does), and
-## practice's Checking drill (#87: a hit on a dummy, the dummies on the end line), and last a match with icing and
+## practice's Checking drill (#87: a hit on a dummy, the dummies on the end line; #131: a burst dummy logged coming back
+## on its own end-zone dot), and last a match with icing and
 ## offside on (#107: the rules on the start line, an icing call logged). Prints a line a step,
 ## "log_check: N steps, M failed" and the log's path (python tools/session_report.py <that folder>).
 ##
@@ -326,6 +327,14 @@ func _main() -> void:
 	game.step_tick(DT)
 	_key(KEY_V, false)
 	_run(1.5)
+	# #131: a burst skater's way back in the log: the lap dummy burst (by the sim straight, as a check or an arrow
+	# would; between ticks, so no burst line) comes back BURST_TIME later on an end-zone dot in its own zone, on the
+	# side of the ice where it fell.
+	var la := dm.dummy(m4, DummyDrill.Kind.LAP)
+	var la_dot := Vector3((1.0 if la.pos.x >= 0.0 else -1.0) * Rink.END_DOT.x, 0.0,
+			-Rink.attack_sign(la.team) * Rink.END_DOT.y)
+	m4._explode(s4, la, Vector3(1.0, 0.0, 0.0))
+	_run(Match.BURST_TIME + 0.3)
 	game.pause()
 	menus.press("leave")
 	await process_frame
@@ -566,6 +575,12 @@ func _main() -> void:
 			and arrows4.size() == 1 and ahits4.size() == 1 and int(ahits4[0].target) == ce.id
 			and ahits4[0].tier == "stumble" and ahits4[0].has("@p"),
 			"crosshair on it %s; bows %d, arrows %d, hits %s" % [on_ce, bows4.size(), arrows4.size(), str(ahits4)])
+	var backs4 := m4l.filter(func(d): return d.kind == "respawn" and int(d.who) == la.id)
+	var bp: Array = backs4[0].pos if backs4.size() == 1 else []
+	_ok("a respawn (#131): the burst lap dummy's way back is logged on its own end-zone dot %s, on the side where it fell (the log rounds to 1 cm)"
+			% str(la_dot), bp.size() == 3
+			and Vector2(float(bp[0]) - la_dot.x, float(bp[2]) - la_dot.z).length() < 0.05 and backs4[0].has("@p"),
+			"respawns %s" % str(backs4))
 	# #107: the rules on the start line, the call as a whistle line, the counts in the end line's stats.
 	var st5: Dictionary = starts[4] if starts.size() > 4 else {}
 	var end5: Dictionary = ends[4] if ends.size() > 4 else {}

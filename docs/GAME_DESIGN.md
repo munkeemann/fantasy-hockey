@@ -284,8 +284,8 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
 - **In review, [PR 61]** (Sean): the hit gets its own button, X / E. The owner (ticket 54): "Make hitting a separate
   button from a poke check".
 - **Planned, [ticket 75]:** the body check moves to LB, with five outcomes by force and size difference: nothing
-  (bounces off), stumble, knocked back (the puck jarred loose), knocked down, or exploded (a cartoon puff, back at
-  centre ice a second later). The owner: "give advantage to heavier characters, so for example a light can never
+  (bounces off), stumble, knocked back (the puck jarred loose), knocked down, or exploded (a cartoon puff, back on
+  the ice a second later: at centre ice at first, on a dot in its own zone since ticket 131). The owner: "give advantage to heavier characters, so for example a light can never
   explode a heavy, and a heavy knocks down a light for an average impact."
 - **Planned, [ticket 76]:** a check into the boards pins the skater for a while and the puck squirts loose. A Bruiser
   pins a Dangler longest. The owner: "body checking someone into the boards ties them up, again giving advantage to
@@ -329,12 +329,19 @@ Nobody can stick check a carrier in the middle of a deke.
   shooting an enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow
   travels fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies." Y draws an arrow
   from the quiver and raises the bow-stick (0.45 s, turning to the aim), then looses it at 45 m/s exactly toward the
-  crosshair (a bot: at a puck carrier, leading him). On an opponent: a light skater bursts and is back at centre ice
-  after a second (the same respawn as a head-off); a medium one is knocked down; a heavy one staggers (slowed, a
+  crosshair (a bot: at a puck carrier, leading him). On an opponent: a light skater bursts and is back on an
+  end-zone dot in its own zone after a second (the same respawn as a head-off, ticket 131); a medium one is knocked down; a heavy one staggers (slowed, a
   wobble, keeps the puck). It passes teammates; a goalie's pads stop it, no harm done (Claude's choice: goalies stay
   out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
   Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot
   leaves at 42 m/s, faster than the Sniper's 38; anywhere else it's the Ranger's own 34 m/s or less.
+- **In review** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
+  from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
+  A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
+  on the side of the ice where it fell (Claude's choice: easy to predict, and you come back near the play you left).
+  If someone stands on that dot, the other one; if both are taken, a spot beside one, toward the middle. A person's
+  camera goes behind them there at once, as at a faceoff. Before, it was the centre dot. So a big hit or a head-off
+  now costs the victim the trip back up the ice, and puts a defender back in front of his own net.
 - **Planned:** the other characters' abilities. None are filed yet.
 
 ### Goalies
@@ -730,7 +737,9 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] V is the keyboard's class ability key ([PR 72]).
 - [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
 - [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
-  swing while carrying the puck; the victim comes back on the centre dot, or beside it if someone is there.
+  swing while carrying the puck; the victim comes back on an end-zone dot in his own zone (ticket 131).
+- [ ] Respawns (ticket 131): on the own end-zone dot on the side of the ice where the skater fell (not the one away from
+  the puck); the other dot if someone is on it; the camera turns to face up the ice at once.
 
 **Arenas and screens**
 

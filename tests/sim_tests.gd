@@ -43,6 +43,7 @@ func _init() -> void:
 	_lt_shoots()
 	_swing()
 	_ranger()
+	_respawn_dots()
 	_a_pass_letgo()
 	_a_pass_drill()
 	_on_target()
@@ -1145,7 +1146,7 @@ func _body_cap() -> void:
 
 
 ## #75: an exploded skater is out of play like a headless one (can't act, nothing bumps it, the puck goes on along the
-## hit), the burst event says who and where, and it respawns at centre ice BURST_TIME later.
+## hit), the burst event says who and where, and it respawns on an own end-zone dot BURST_TIME later (#131).
 func _body_explode() -> void:
 	var m := _empty_match()
 	var h := m.skaters[0]
@@ -1179,8 +1180,10 @@ func _body_explode() -> void:
 			break
 	ok(burst >= 0 and int(ev.get("target", -1)) == t.id and int(ev.get("who", -1)) == h.id and bool(ev.get("puck", false))
 			and out and m.puck.holder != t.id, "the explode: a burst event, out of play, the puck gone from him (%s)" % str(ev))
-	ok(back - burst == roundi(Match.BURST_TIME * 60.0) and t.pos.distance_to(Vector3.ZERO) < 0.3
-			and t.state == Skater.State.SKATE, "he's back at centre ice %d ticks later (at %s)" % [back - burst, str(t.pos)])
+	var dot := _own_dot(t.team, 1.0)      # he fell on the line down the middle (x 0): the +x dot (#131)
+	ok(back - burst == roundi(Match.BURST_TIME * 60.0) and t.pos.distance_to(dot) < 0.3
+			and t.state == Skater.State.SKATE, "he's back on his own end-zone dot %s %d ticks later (at %s)" % [str(dot),
+			back - burst, str(t.pos)])
 
 
 ## A goalie (team 1's, in its net) with a loose puck at `at` sliding at `vel`, last touched by an attacker. Runs up to
@@ -1758,9 +1761,9 @@ func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := fa
 
 func _swing() -> void:
 	var dt := 1.0 / 60.0
-	var away := Vector3(0.0, 0.0, -12.0)        # out from centre ice, so the respawn has the dot to itself
+	var away := Vector3(0.0, 0.0, -12.0)        # out from centre ice
 	# In reach, straight ahead, with the puck: the head comes off as the stick passes in front (half way through the
-	# swing), the puck drops where it was on his stick, and he's back at centre ice a second later.
+	# swing), the puck drops where it was on his stick, and he's back on his own end-zone dot a second later (#131).
 	var r := _swing_run(away, 4, Vector3(0.0, 0.0, 1.5), 140, true)
 	var m: Match = r.m
 	var v := m.skaters[4]
@@ -1775,9 +1778,10 @@ func _swing() -> void:
 	ok(Vector2(pa.x - ba.x, pa.z - ba.z).length() < 0.05 and pv.length() < 0.01,
 			"the victim drops the puck where it was on his stick, still (%.2f m off, %.2f m/s)" % [Vector2(pa.x - ba.x, pa.z - ba.z).length(), pv.length()])
 	var rp: Vector3 = r.get("respawn_pos", Vector3.INF)
-	ok(r.respawn - r.head == 60 and rp.is_equal_approx(Vector3.ZERO) and v.pos.distance_to(Vector3.ZERO) < 0.3
+	var vd := _own_dot(v.team, 1.0 if rp.x >= 0.0 else -1.0)
+	ok(r.respawn - r.head == 60 and rp.is_equal_approx(vd) and v.pos.distance_to(vd) < 0.3
 			and v.state == Skater.State.SKATE and v.forward().z < -0.99,
-			"the victim respawns on the centre dot 1.0 s later (%d ticks), facing the net he attacks (at %s, %s)"
+			"the victim respawns on his own end-zone dot 1.0 s later (%d ticks), facing the net he attacks (at %s, %s)"
 			% [r.respawn - r.head, str(rp), Skater.State.keys()[v.state]])
 	ok(not v.has_puck and m.puck.holder != 4 and int(m.stats["heads"][0]) == 1 and int(m.stats["swings"][0]) == 1,
 			"he doesn't take the puck with him; the stats count the swing and the head (%s, %s)" % [m.stats["swings"], m.stats["heads"]])
@@ -1787,12 +1791,6 @@ func _swing() -> void:
 	v = m.skaters[4]
 	ok(v.state == Skater.State.HEADLESS and not v.can_act() and m.puck.holder < 0,
 			"headless, he's out of play (state %s, puck holder %d)" % [Skater.State.keys()[v.state], m.puck.holder])
-	# Two respawns don't stack: someone on the dot sends him beside it, on the red line.
-	m = _empty_match()
-	m.skaters[5].pos = Vector3.ZERO
-	var spot := m.respawn_spot(m.skaters[4])
-	ok(absf(spot.z) < 0.001 and absf(absf(spot.x) - Match.RESPAWN_GAP) < 0.001,
-			"with someone on the centre dot he respawns beside it on the red line (%s)" % str(spot))
 	# Contact all round the arc: his stick side, ahead, the far side, a hair inside reach; misses out of reach and behind.
 	var cases := [["his stick side", Vector3(1.4, 0.0, 0.2), true], ["the far side", Vector3(-1.4, 0.0, 0.2), true],
 			["ahead at the edge of reach", Vector3(0.0, 0.0, Match.SWING_REACH - 0.05), true],
@@ -2808,6 +2806,79 @@ func _arrow_run(m: Match, at: Vector3, ticks: int, hold := false) -> Dictionary:
 	return seen
 
 
+## Team `team`'s end-zone faceoff dot on side `side` (+1 the +x one) in the zone it defends: where #131 respawns.
+func _own_dot(team: int, side: float) -> Vector3:
+	return Vector3(side * Rink.END_DOT.x, 0.0, -Rink.attack_sign(team) * Rink.END_DOT.y)
+
+
+## #131 (the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"): every
+## way out of play (the barbarian's head-off, the body check's burst, the Ranger's arrow that bursts a light skater)
+## brings the skater back on an end-zone dot in the zone his team defends, on the side of the ice where he fell, for
+## both teams; the respawn event says where; with that dot taken the other one, with both taken a spot along their
+## line toward the middle; goalies and skaters out of play never block a dot.
+func _respawn_dots() -> void:
+	for team in [0, 1]:
+		for cause in ["head", "burst", "arrow"]:
+			for side in [1.0, -1.0]:
+				var m := _empty_match()
+				var v: Skater = null
+				var foe: Skater = null
+				for s in m.skaters:
+					if s.is_goalie():
+						continue
+					if s.team == team and v == null:
+						v = s
+					elif s.team != team and foe == null:
+						foe = s
+				v.role = "light"
+				v.pos = Vector3(side * 5.0, 0.0, 3.0 * Rink.attack_sign(team))   # out in the other half
+				foe.pos = v.pos - Vector3(0.0, 0.0, 1.2)
+				match cause:
+					"head":
+						m._behead(foe, v, Vector3(0.0, 0.0, 1.0))
+					"burst":
+						m._explode(foe, v, Vector3(0.0, 0.0, 1.0))
+					"arrow":
+						foe.arrow_vel = Vector3(0.0, 0.0, 40.0)
+						m._arrow_hit(foe, v, v.pos + Vector3.UP)
+				var out := v.out_of_play()
+				var at := Vector3.INF
+				for k in 120:
+					m.step(_intents(m))
+					for e in m.events:
+						if e.kind == "respawn" and int(e.who) == v.id:
+							at = e.pos
+					if at != Vector3.INF:
+						break
+				var want := _own_dot(team, side)
+				ok(out and at.is_equal_approx(want) and v.pos.distance_to(want) < 0.01 and v.state == Skater.State.SKATE
+						and v.forward().z * Rink.attack_sign(team) > 0.99,
+						"#131: team %d, %s on the %s side: back on its own end-zone dot %s facing up the ice (at %s)"
+						% [team, cause, "+x" if side > 0.0 else "-x", str(want), str(at)])
+	# Never inside another skater: a skater on the near dot sends him to the other one; both taken, a step in from the
+	# near one; a goalie or a skater still out of play there doesn't count.
+	var m2 := _empty_match()
+	var w := m2.skaters[4]
+	w.pos = Vector3(3.0, 0.0, 0.0)
+	var near := _own_dot(w.team, 1.0)
+	var far := _own_dot(w.team, -1.0)
+	m2.skaters[0].pos = near + Vector3(0.4, 0.0, 0.3)
+	var s1 := m2.respawn_spot(w)
+	m2.skaters[1].pos = far
+	var s2 := m2.respawn_spot(w)
+	var step := near - Vector3(Match.RESPAWN_GAP, 0.0, 0.0)
+	var clear2 := true
+	for o in m2.skaters:
+		if o != w and Vector2(o.pos.x - s2.x, o.pos.z - s2.z).length() < Match.RESPAWN_GAP - 0.05:
+			clear2 = false
+	ok(s1.is_equal_approx(far) and s2.is_equal_approx(step) and clear2,
+			"#131: someone on the near dot: the far dot (%s); both taken: a step in from the near one (%s), clear of everyone"
+			% [str(s1), str(s2)])
+	m2.skaters[0].set_state(Skater.State.EXPLODED)
+	var s3 := m2.respawn_spot(w)
+	ok(s3.is_equal_approx(near), "#131: a skater still out of play on the dot doesn't block it (%s)" % str(s3))
+
+
 func _ranger() -> void:
 	# The class: medium weight, its numbers between the Sniper's and the Dangler's, an arrow on Y for both factions.
 	var rs: Dictionary = Skater.ROLES["ranger"]
@@ -2844,7 +2915,8 @@ func _ranger() -> void:
 	var pm := Match.meter(Match.FILL - 0.03)
 	ok(pm >= Match.FULL_POWER and Match.meter(Match.FILL - 0.1) < Match.FULL_POWER,
 			"a person hits the top by letting go within about %.0f ms of the meter's top" % (Match.FILL * (1.0 - Match.FULL_POWER) * 1000.0))
-	# The arrow on each weight: a light explodes (respawns at centre ice), a medium goes down, a heavy stumbles.
+	# The arrow on each weight: a light explodes (respawns on its own end-zone dot, #131), a medium goes down, a heavy
+	# stumbles.
 	var want := {5: ["explode", Skater.State.EXPLODED], 4: ["down", Skater.State.DOWN], 3: ["stumble", Skater.State.SKATE]}
 	for id in want:
 		var m := _ranger_match()
@@ -2864,8 +2936,10 @@ func _ranger() -> void:
 				(loose_t + 1) / 60.0, tier, fly, Skater.State.keys()[o.state]])
 		if id == 5:
 			var back := _arrow_run(m, Vector3.ZERO, int(Match.BURST_TIME * 60.0) + 5)
-			ok(back.has("respawn") and o.state == Skater.State.SKATE and Vector2(o.pos.x, o.pos.z).length() < 2.0,
-					"the exploded light skater is back at centre ice after %.1f s, as after a head-off" % Match.BURST_TIME)
+			var od := _own_dot(o.team, 1.0)     # hit at x 1.0: the +x dot
+			ok(back.has("respawn") and o.state == Skater.State.SKATE and o.pos.distance_to(od) < 0.3,
+					"the exploded light skater is back on his own end-zone dot %s after %.1f s, as after a head-off (at %s)"
+					% [str(od), Match.BURST_TIME, str(o.pos)])
 		if id == 4:
 			var r := m.skaters[1]
 			ok(r.arrow_in == id and r.arrow_stuck >= 0.0, "the arrow stays in the knocked-down skater")
