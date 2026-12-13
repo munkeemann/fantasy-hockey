@@ -175,6 +175,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
+| class balance (#78; after balance changes) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
@@ -369,7 +370,24 @@ Godot gotchas that cost time here:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
 - **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
-  `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above.
+  `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above. To see whether a
+  class is stronger rather than just different (#78, the owner: "we want to make sure there's similar balance and the
+  difference is playstyle rather than strength"), run `tools/balance_check.gd`. It plays the single-class teams against
+  each other (HHH v MMM, HHH v LLL, MMM v LLL; H Bruiser, M Sniper, L Dangler), the usual line-up against each, and
+  every two-of-one-plus-one line-up (HHM ... LLM) against the usual one. Each pairing is played from both ends and with
+  the factions both ways: only the Realm's Bruiser, the barbarian, has a class ability (the swing), so the factions
+  matter for him alone. It prints the strength per match-up (wins, win share and goal difference with 95% intervals;
+  LOPSIDED when the win-share interval lies wholly outside 40-60% or the goal-difference interval wholly beyond 1 goal
+  a game, "leans" when an interval only misses 50% or 0), the style per class, the swing's edge and a `VERDICT` line,
+  and writes `build/balance/*.json`. `--only=HHH,MMM` runs one match-up; also `--games=N`, `--seed=N`,
+  `--factions=greenskins` (nobody swings: the classes alone) or `realm`.
+  Baseline (13 Dec, master with the poke button, the bigger rink and the swing; `--quick`, seed 1): strength even, no
+  match-up lopsided, 3 lean (LLL beat MMM 70%, HML beat MMM 70%, HML beat HHM 60% by 1.6 goals a game). By line-up,
+  LLL 60% down to MMM 33%. The swing's edge: +0 points [-18, +18]. Style: the classes differ on 14 of 20 stats. The
+  Dangler has the most shots, pokes and steals, wins 72% of its faceoffs and is fastest. The Sniper scores the best share
+  of its shots (31%), dekes most and never dashes. The Bruiser gives 3.8 knockdowns a game (the others 0.2-0.6) and is
+  hardly ever knocked down. A quick run's intervals are wide (about +-20 points); use `--long` (50 games from each end)
+  before deciding a tuning question.
 
 ## Tickets and what they cost in tokens
 
