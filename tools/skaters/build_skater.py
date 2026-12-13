@@ -1006,7 +1006,7 @@ def fit_stick_model(path):
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(path))
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == "MESH"]
-    # a model may name its own landmarks (glTF extras; tools/skaters/make_bow_stick.py does): a bow is not a sword
+    # a model may name its own landmarks (glTF extras; tools/skaters/prep_bow_stick.py names them): a bow is not a sword
     marks = {k: float(o[k]) for o in new for k in o.keys() if k.startswith("fb_")}
     for o in meshes:
         o.data.transform(o.matrix_world)
@@ -1097,6 +1097,8 @@ def fit_stick_model(path):
     z_top, z_bot = zmin + 0.55 * H, z_b + 0.03 * H
     h_min = min(p.dot(up) for p in P_all) * k
     grow = (STICK_LEN * math.sin(LIE) + h_min) / math.sin(LIE) / k        # along the shaft, in model units
+    if marks.get("fb_fit_ice"):     # a bow is not a sword (#122): sized whole to touch the ice, its limbs unstretched
+        grow = 0.0
     for i, (v, p) in enumerate(zip(V, P_all)):
         f = 1.0 if v.z <= z_bot else (0.0 if v.z >= z_top else (z_top - v.z) / (z_top - z_bot))
         P_all[i] = p + Vector((0, grow * f, 0))
@@ -1134,17 +1136,23 @@ def fit_stick_model(path):
         lp = {vi: P_all[vi] * k for vi in sv}
         y0, y1 = min(p.y for p in lp.values()), max(p.y for p in lp.values())
         yn = (y0 + y1) * 0.5 - 0.04 * S
+        if "fb_grip_z" in marks:      # the bow grip named by the model (#122): the arrow rests on the bow hand there
+            yn = (z_hand - marks["fb_grip_z"]) * k - 0.07 * S
         BOW_NOCK.x, BOW_NOCK.y = 0.0, yn
         BOW_NOCK.z = sum(p.z for p in lp.values()) / len(lp)
-        P.bow_nock, P.bow_grip, P.bow_brace = yn, yn + 0.07 * S, BOW_NOCK.z
+        # a string on the far side from the blade (#122, the owner: "the bow string beneath the stick"): the raised
+        # stick turns half round instead (skate_poses.bow), so the string still faces the archer, the blade away
+        P.bow_nock, P.bow_grip, P.bow_brace = yn, yn + 0.07 * S, abs(BOW_NOCK.z)
+        P.bow_under = BOW_NOCK.z < 0.0
         gs, gstr = ob.vertex_groups["fb_stick"], ob.vertex_groups.new(name="fb_string")
         for vi, p in lp.items():
             w = (p.y - y0) / max(yn - y0, 1e-4) if p.y < yn else (y1 - p.y) / max(y1 - yn, 1e-4)
             w = max(0.0, min(1.0, w))
             gs.add([vi], 1.0 - w, "REPLACE")
             gstr.add([vi], w, "REPLACE")
-        print("BOW string %.2f m, nock %.2f m down the shaft, %.2f m off it; the bow hand at %.2f m" % (
-            y1 - y0, yn, BOW_NOCK.z, P.bow_grip))
+        print("BOW string %.2f m, nock %.2f m down the shaft, %.2f m off it (%s); the bow hand at %.2f m" % (
+            y1 - y0, yn, BOW_NOCK.z, "under: the bow turns half round" if P.bow_under else "on the blade's side",
+            P.bow_grip))
 
 
 if STICK_MODEL and not GOALIE:

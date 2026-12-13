@@ -48,19 +48,24 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Bruiser (heavy) | barbarian | orc warlord |
 | Sniper (medium) | fighter | orc |
 | Dangler (light) | rogue | goblin |
-| Ranger (medium; ticket 115) | elf ranger | orc huntress (Claude's pick, for the owner to confirm) |
+| Ranger (medium; ticket 115) | elf ranger | orc huntress (the owner kept her, ticket 122) |
 | Goalie (AI, or a person: ticket 103) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
 - One team plays in blue, the other in orange (each side's faction is picked on the join screen, ticket 114). The colour is shading on
   each skater's own uniform, plus a ring on the ice, the stick's tape and a goalie's pad stripes. The owner (ticket
   50): "if anything, color should be shading on the uniforms, not blobs."
-- The barbarian carries a war-cleaver with a hockey blade (ticket 27); the Rangers a bow-stick, a hockey stick with a
-  bow lashed along its shaft and a string (ticket 115); everyone else a wooden stick.
+- The barbarian carries a war-cleaver with a hockey blade (ticket 27); the Rangers a bow-stick (ticket 115): since
+  ticket 122 a hunter's-yew bow that is itself the stick, its lower limb running down into the hockey blade, with "the
+  bow string beneath the stick rather than above it" (the owner's pick of the concepts: `docs/concept/ranger_bow_realm.jpg`,
+  a pale carved elven bow with a blue string; `ranger_bow_greenskins.jpg`, a dark rune-cut orc bow with claws, feathers
+  and rag wraps); everyone else a wooden stick. Raised to shoot, the bow turns half round so the string faces the
+  archer and the blade points at the target.
 - The Ranger (ticket 115, the owner: "I want the Ranger to be an elf with a cloak"): the Realm's is the D&D game's wood
   elf ranger, her own hooded cloak and quiver, her greens turned the Realm's blue. The Greenskins had no ranger, so
   Claude picked the D&D game's orc woman (a lean huntress in a leather jerkin: nothing like the bare-chested orc Sniper
-  or the goblin) and the build gives her a hooded cloak and a quiver. The owner decides later.
+  or the goblin) and the build gives her a hooded cloak and a quiver. The owner kept her (ticket 122: "keep the orc
+  huntress").
 - Bots play the usual three classes; the Ranger plays when a person picks it.
 
 ## 3. The classes

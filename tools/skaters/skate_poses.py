@@ -593,13 +593,15 @@ def swing(t, P):
 # ---------------------------------------------------------------- the Ranger's arrow (#115)
 BOW_ROLL = -50.0     # degrees the bow-stick turns about its shaft when raised: its blade out to the bow arm's side, not
 #                      into the body (the string still faces the skater enough to be drawn to the cheek)
+BOW_ROLL_UNDER = 180.0   # a bow-stick strung on the far side from its blade (#122): half round, the string toward the
+#                          skater and the blade toward the target, clear of the body
 BOW_REACH, BOW_NOCKED, BOW_FULL, BOW_LOOSE, BOW_TIME = 0.15, 0.28, 0.40, 0.45, 0.75   # Match.BOW_LOOSE, BOW_TIME
 
 
 def bow(t, P):
     """The Ranger's class ability, on Y (#115, the owner: "Their active is drawing an arrow from their quiver and shooting
-    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (tools/skaters/make_bow_stick.py:
-    a bow lashed along the shaft, its string on the side the blade bends to), held by the top hand at its middle. The
+    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (#122, tools/skaters/prep_bow_stick.py:
+    the stick itself the bow, strung on the side away from the blade), held by the top hand at its bow grip. The
     sim looses the arrow at BOW_LOOSE (Match.BOW_LOOSE) and the view draws its flight; the arrow in the hands (the
     fb_arrow bone, build_skater.py) shows from BOW_REACH to the loose.
     0-0.15 s the bottom hand lets go and reaches back over its shoulder to the quiver; the chest starts to turn.
@@ -626,6 +628,7 @@ def bow(t, P):
     cheek = (0.055 * s, 0.07 * s, shz + 0.17 * s)
     grip = getattr(P, "bow_grip", 0.55 * getattr(P, "stick_len", 1.5))
     brace = getattr(P, "bow_brace", 0.11 * s)
+    roll = BOW_ROLL_UNDER if getattr(P, "bow_under", False) else BOW_ROLL
     nock_y = getattr(P, "bow_nock", grip - 0.07 * s)
     d_bow = aim_dir(180, -80)                              # butt to blade: down, the top leaning toward the target
     T_bow = add(G, scale(d_bow, -grip))
@@ -653,11 +656,11 @@ def bow(t, P):
     lift = add(lerp(T0, T_bow, 0.5), (0.0, 0.0, 0.15 * s))
     st = keyed(t, [
         (0.0, {"T": T0, "aim": (yaw0, el0), "slide": 0.0, "carry": 1.0, "roll": 0.0}),
-        (0.15, {"T": lift, "aim": (110, -55), "slide": grip * 0.6, "carry": 0.0, "roll": BOW_ROLL * 0.6}),
-        (0.28, {"T": T_bow, "aim": (180, -80), "slide": grip, "carry": 0.0, "roll": BOW_ROLL}),
-        (0.45, {"T": T_bow, "aim": (180, -80), "slide": grip, "carry": 0.0, "roll": BOW_ROLL}),
+        (0.15, {"T": lift, "aim": (110, -55), "slide": grip * 0.6, "carry": 0.0, "roll": roll * 0.6}),
+        (0.28, {"T": T_bow, "aim": (180, -80), "slide": grip, "carry": 0.0, "roll": roll}),
+        (0.45, {"T": T_bow, "aim": (180, -80), "slide": grip, "carry": 0.0, "roll": roll}),
         (0.55, {"T": add(T_bow, (0.0, -0.03 * s, -0.06 * s)), "aim": (180, -78), "slide": grip, "carry": 0.0,
-                "roll": BOW_ROLL}),
+                "roll": roll}),
         (BOW_TIME, {"T": T0, "aim": (yaw0, el0), "slide": 0.0, "carry": 1.0, "roll": 0.0}),
     ])
     pose["stick_roll"] = st["roll"]
