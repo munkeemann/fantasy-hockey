@@ -535,6 +535,71 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Models.** A paladin and a monk need new models (Meshy, paid), and the sorcerer could use the wizard.
 - **Bots** will need to know when to use every active.
 
+### Skill moves: more shots and dangles (ticket 108)
+
+The owner (13 Dec): "come up with some ideas for snap shots, wrist shots, and "dangles" as well as the existing dekes
+and slapshots. It feels like there's a lot of skill expression from real hockey we're missing here".
+
+**Ideas, Claude's, for the owner to pick from (nothing built yet).** Every one keeps the crosshair rule: a person's
+puck goes exactly where the crosshair is. So shot types can't differ by accuracy. They differ by **how fast the puck
+leaves, how hard it is, and how much warning the goalie gets**. The goalie's reaction starts when it can read the
+shot, so a quick release beats a hard one from far out, and a big wind-up gives the goalie time.
+
+**Today's controls, for reference:** LT shoots (the meter), A passes, X dekes with the puck, Y is the class ability,
+LB body checks, B stops, RT sprints. **RB is free**, and L3 is the puck cam.
+
+#### Three shots from one button (LT), by how it is held
+
+| Shot | How | What it does | Why pick it |
+|---|---|---|---|
+| **Snap shot** | Tap LT and let go within 0.15 s | Leaves at once, mid power (about 70% of full), no wind-up the goalie can read | Beats a goalie who isn't set, off a pass or out of a deke |
+| **Wrist shot** | Hold LT and let go part way up the meter, as today | The meter's power; the skater keeps skating at full speed while it charges | Shoot in stride, keep the play moving |
+| **Slap shot** | Hold LT to the top of the meter while gliding or standing | A visible wind-up, the hardest puck (the class's top speed), the skater slows | Power from the point; the goalie sees it coming, so it needs a screen or a tip |
+
+- **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
+  it almost none, a slap shot the most. This is what makes the three different.
+- **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes
+  standing in front of the net worth something.
+- **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
+  The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip.
+- **Backhand:** a shot at a crosshair on the skater's backhand side is a little softer but just as exact.
+- **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
+
+#### Dangles: the puck moving round the body (RB, the free button)
+
+The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
+where the checker's stick isn't.
+
+| Dangle | How | What it does |
+|---|---|---|
+| **Toe drag** | RB with the left stick pointing back | Pulls the puck back in close: a stick check aimed at where it was misses |
+| **Puck across** | RB with the stick to the side | Moves the puck forehand to backhand (or back) in front of the skates, quicker than a deke but no skating step |
+| **Puck shield** | Hold RB | Carries the puck on the far side of the body: slower, but stick checks from that side can't reach it. Pairs with a heavy class |
+| **Between the legs** | RB with the stick forward (the Dangler only) | Kicks the puck through the skater's legs past a defender's stick; a short loose moment |
+| **Fake shot into a dangle** | The meter's bottom fake, then RB | Today's fake gets a follow-up: the goalie or defender bites, the puck moves |
+
+- **Dekes stay on X** with the puck. A deke moves the whole skater. A dangle moves only the puck, so the two chain:
+  deke right, puck across left, shoot.
+- **Reach:** each class's dangles follow its stick, so the Dangler's reach widest. That keeps the classes different
+  in style, not strength.
+
+#### Passing skill (A)
+
+- **Saucer pass:** hold A past the meter's top and the pass lifts over sticks on the ice, landing a few metres on.
+  That beats a stick check across the lane.
+- **Drop pass:** A with the left stick straight back leaves the puck where it is for a trailing teammate.
+
+#### Also worth a look
+
+- **Shooting in stride on the off foot:** a shot timed with the skating stride (the stride event exists) comes off a
+  bit harder. A small reward for rhythm.
+- **Lacrosse-style "Michigan" goal** as a Y ability for a light class, from behind the net.
+- **Rebounds:** goalies already give rebounds on hard shots. A HUD tick for "rebound" would teach crashing the net.
+
+**A suggested order** if building: snap / wrist / slap with the goalie's read first (no new buttons), then screens and
+tips, then the RB dangles (toe drag and puck across first), then the saucer pass. Each is its own ticket. The goalie
+tickets (103-106) change the goalie's reactions, so the read-time idea should land after them.
+
 ## 13. Decided by Claude, not yet confirmed by the owner
 
 Claude makes sensible default choices instead of stopping to ask, and says which were its own. These still wait for a
