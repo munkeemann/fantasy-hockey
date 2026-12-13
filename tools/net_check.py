@@ -353,7 +353,11 @@ def main():
     pauses, gaps, seen_c = [], 0, 0
     for g, _ in hg:
         ks = sorted(k for k in hp if k >= g and hp[k][0] == 2)   # GOAL (Match.Phase)
-        run = [k for i, k in enumerate(ks) if i == 0 or ks[i - 1] + 10 == k]   # (the first pause's ticks only)
+        run = ks[:1]
+        for k in ks[1:]:
+            if k != run[-1] + 10:
+                break   # (this goal's pause only, not a later one's)
+            run.append(k)
         if run:
             pauses.append((run[-1] - g + 10) / 60.0)
             gaps += sum(1 for k in range(run[0], run[-1] + 1, 10) if k not in hp)

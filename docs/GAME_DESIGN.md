@@ -320,6 +320,12 @@ Nobody can poke a carrier in the middle of a deke, a spin-o-rama or the Bruiser'
 person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
 handed in the pregame screen."
 
+**Goal replays.** The owner (ticket 89): "for goals, add a brief replay with slow mo near the end". After a goal the
+GOAL! banner shows on the live ice for a moment, then a replay of the three seconds before the goal from a camera low
+on the side of the ice, following the puck; it slows to a third of the speed for the last second as the puck goes in.
+"REPLAY" shows in the corner, and any button skips it. The score and clock stand still; the faceoff follows. In split
+screen everyone watches the one replay; online each PC shows its own. Not in practice.
+
 ### Practice
 
 **In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink) or
@@ -542,6 +548,10 @@ yes or a no: tick what you're happy with and say what to change.
   played ([PR 79]).
 - [ ] The tavern's raw Meshy models (17 MB) are kept in the repo so they can be rebuilt for free ([PR 79]).
 - [ ] The practice columns leave out the shooting hand, which can't change during play ([PR 60]).
+- [ ] Goal replays (ticket 89): 1.2 s of the live goal first; 3 s of play before the goal and 0.4 s after, the last 0.9 s
+  at 0.3 speed (about 5.8 s on screen; the goal's pause is 7.3 s instead of 3.5); a side camera inside the boards;
+  every goal, the overtime winner too; any button but pause skips it (offline straight to the faceoff, online only
+  your own screen's replay); the sound effects stay quiet during it (no replayed sounds; the crowd and music go on).
 
 **Open questions the tickets leave unanswered**
 
