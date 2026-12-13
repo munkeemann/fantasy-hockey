@@ -25,6 +25,21 @@ extends RefCounted
 ##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck (#62: no longer Y)
 ##   pause     Esc                     Start (or Back; in practice Start only)
 ##   puck      G                       Back (Select)       practice only (#85): the puck onto your stick wherever you are
+## In goal (#103, the owner: "add a goalie mode where the user can play as the goalie"; `goalie`, set by Game for a
+## person playing a goalie; Goalie.person_step does what they mean):
+##   slide     W A S D                 left stick          in and round the crease (camera behind the net: up is up-ice)
+##   glove     Q                       right stick flicked up-left       (top left)
+##   blocker   E                       right stick flicked up-right      (top right)
+##   left pad  Z                       right stick flicked down-left     (bottom left)
+##   right pad C                       right stick flicked down-right    (bottom right)
+##   five-hole X                       right stick flicked straight down, or LT + RT together
+##   cover     F                       X                   cover a loose puck in reach / freeze the one you hold
+##   pass      Space                   A                   with the puck: hold and let go, the left stick's way (up-ice
+##                                                         when centred); a slow loose puck in reach: onto your stick
+##   clear     left mouse or R         LT                  with the puck: a hard lifted clear the left stick's way
+##   pause     Esc                     Start
+##   A flick fires once, past FLICK_FIRE; the stick must come back inside FLICK_REARM before the next. The goalie's left
+##   is the screen's left (the camera is behind it). The camera doesn't turn: no aim, no crosshair, no quick turn.
 ## Join screen:
 ##   join      Space                   A
 ##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / LB: body check)
@@ -54,6 +69,8 @@ const PRECISE_EASE := 0.08     # seconds for the right stick to slow down (LT pr
 const FLICK_MIN := 4.0         # px of mouse motion in a tick (decaying, FLICK_KEEP) before it aims a stick check (#77)
 const FLICK_FULL := 16.0       # px: a flick this big is the stick pushed all the way
 const FLICK_KEEP := 0.5        # of the flick kept to the next tick (a flick spreads over a few ticks)
+const SAVE_FIRE := 0.6         # #103, in goal: the right stick pushed this far is a save move's flick ...
+const SAVE_REARM := 0.3        # ... and it must come back inside this before the next one fires
 
 var device := "kb1"
 var pad := -1
@@ -69,6 +86,8 @@ var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't ca
 var aim_hold := false          # the stick check is waiting for its aim or sweeping (#77): the camera holds still
 var since_check := 9.0         # s since X / right mouse went down (#77: Game holds the camera from the press, even online)
 var _flick := Vector2.ZERO     # recent mouse motion, decaying: the keyboard's right stick for the stick check (#77)
+var goalie := false            # #103: this device's person plays a goalie (Game sets it): fill() reads the goalie's controls
+var _save_armed := true        # #103: the right stick is back near the middle, so the next flick fires a save move
 
 
 func _init(dev: String) -> void:
@@ -127,6 +146,14 @@ func held() -> Dictionary:
 		h.hand = _key(KEY_H)
 		h.quick_turn = _key(KEY_R) or _mouse_btn(MOUSE_BUTTON_MIDDLE)
 		h.puck_cam = _key(KEY_F)
+		# #103, in goal (Q / E / Z / C / X: the corners of the net as they sit on the keyboard, X the middle):
+		h.g_glove = _key(KEY_Q)
+		h.g_blocker = _key(KEY_E)
+		h.g_pad_l = _key(KEY_Z)
+		h.g_pad_r = _key(KEY_C)
+		h.g_five = _key(KEY_X)
+		h.g_cover = _key(KEY_F)
+		h.g_clear = _mouse_btn(MOUSE_BUTTON_LEFT) or _key(KEY_R)
 	else:
 		var st := _stick()
 		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
@@ -154,6 +181,10 @@ func held() -> Dictionary:
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
 		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
+		# #103, in goal: X covers / freezes, LT clears, LT + RT together the five-hole (the right stick's flicks: fill).
+		h.g_cover = _btn(JOY_BUTTON_X)
+		h.g_clear = h.shoot
+		h.g_five = h.shoot and h.sprint
 	for k in _hold_off.keys():
 		if h.get(k, false):
 			h[k] = false
@@ -269,6 +300,9 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	var h := held()
 	it.clear()
 	it.move = stick_move(stick(), right, forward)
+	if goalie:
+		_fill_goalie(it, h, pressed)
+		return
 	it.sprint = h.sprint
 	it.shoot = h.shoot
 	it.stop = h.stop
@@ -279,3 +313,52 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.pass_held = h.pass_btn
 	it.ability = "ability" in pressed
 	it.fetch = "fetch" in pressed
+
+
+## A person in goal (#103): the left stick slides (it.move, already set), A passes, LT clears, X / F covers, and a save
+## move from its key or the right stick's flick (flick_move).
+func _fill_goalie(it: Intent, h: Dictionary, pressed: Array[String]) -> void:
+	it.shoot = bool(h.get("g_clear", false))
+	it.pass_held = bool(h.get("pass_btn", false))
+	it.cover = "g_cover" in pressed
+	var mv := Goalie.Move.NONE
+	for pair in [["g_glove", Goalie.Move.GLOVE], ["g_blocker", Goalie.Move.BLOCKER], ["g_pad_l", Goalie.Move.PAD_L],
+			["g_pad_r", Goalie.Move.PAD_R], ["g_five", Goalie.Move.FIVE]]:
+		if String(pair[0]) in pressed:
+			mv = int(pair[1])
+	if pad >= 0:
+		var rs := shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
+				AIM_DEADZONE)
+		var f := flick(rs)
+		if f != Goalie.Move.NONE:
+			mv = f
+	it.save = mv
+	since_check += Match.DT
+
+
+## The right stick's save move (#103): fires once when pushed past SAVE_FIRE (flick_move), again only after it came
+## back inside SAVE_REARM.
+func flick(rs: Vector2) -> int:
+	if rs.length() < SAVE_REARM:
+		_save_armed = true
+		return Goalie.Move.NONE
+	if not _save_armed or rs.length() < SAVE_FIRE:
+		return Goalie.Move.NONE
+	_save_armed = false
+	return flick_move(rs)
+
+
+## Which save move a right stick flick `rs` (x right, y down) means (#103): up-left the glove (top left), up-right the
+## blocker (top right), down-left the left pad, down-right the right pad, straight down (within 25 degrees) the
+## five-hole; straight up (within 20 degrees) nothing. The goalie's left is the screen's left.
+static func flick_move(rs: Vector2) -> int:
+	if rs.length() < 0.01:
+		return Goalie.Move.NONE
+	var a := rad_to_deg(atan2(rs.x, -rs.y))   # 0 up, +90 right, +-180 down
+	if absf(a) < 20.0:
+		return Goalie.Move.NONE
+	if absf(a) > 155.0:
+		return Goalie.Move.FIVE
+	if a > 0.0:
+		return Goalie.Move.BLOCKER if a <= 90.0 else Goalie.Move.PAD_R
+	return Goalie.Move.GLOVE if a >= -90.0 else Goalie.Move.PAD_L

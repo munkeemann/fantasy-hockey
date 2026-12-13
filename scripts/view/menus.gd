@@ -43,6 +43,8 @@ var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
+var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
+var _controls_goalie := false
 var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
@@ -518,8 +520,8 @@ func _build_lobby() -> void:
 		head.add_theme_font_size_override("font_size", 40)
 		_faction_heads.append(head)
 		col.add_child(head)
-		for slot in 3:
-			col.add_child(_slot_card())
+		for slot in 4:
+			col.add_child(_slot_card(slot == 0))   # the goalie on top (#103: Game.CARD_ORDER), then the three skaters
 		cols.add_child(col)
 		if team == 0:
 			var vs := _title("vs", "H2")
@@ -543,10 +545,10 @@ func _build_lobby() -> void:
 			["Hand", "H", "X"], ["Swap factions", "F", "Y"], ["Start", "Enter", "Start"], ["Leave / back", "Esc", "B"]])
 
 
-func _slot_card() -> PanelContainer:
+func _slot_card(goalie := false) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.theme_type_variation = "Card"
-	p.custom_minimum_size = Vector2(660, 104)
+	p.custom_minimum_size = Vector2(660, 84 if goalie else 104)
 	var h := UiTheme.hbox(14)
 	p.add_child(h)
 	var left := UiTheme.vbox(0)
@@ -587,7 +589,7 @@ func _slot_card() -> PanelContainer:
 	return p
 
 
-## rows: six dictionaries in team-then-slot order {role, tag ("" for a bot), device, here (the person's cursor is on
+## rows: eight dictionaries in team-then-card order (the goalie, #103, then Bruiser, Sniper, Dangler: Game.CARD_ORDER) {role ("goalie" too), tag ("" for a bot), device, here (the person's cursor is on
 ## this card, not on the button row), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or
 ## "")}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, ARENA, BACK) the people whose cursor
 ## is on it, [{tag, team}].
@@ -598,22 +600,22 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 	for i in mini(rows.size(), _slots.size()):
 		var r: Dictionary = rows[i]
 		var s: Dictionary = _slots[i]
-		var team := i / 3
+		var team := i / 4
 		var on: bool = r.tag != ""
 		people += int(on)
 		var role := String(r.role)
 		(s.name as Label).text = UiText.class_name_of(role)
 		(s.sub as Label).text = "%s  -  %s" % [UiText.class_info(role).weight, UiText.look_name(String(factions[team]), role)]
 		(s.line as Label).text = String(UiText.class_info(role).line)
-		(s.who as Label).text = r.tag if on else "BOT"
+		(s.who as Label).text = r.tag if on else ("AI" if role == "goalie" else "BOT")
 		(s.who as Label).add_theme_color_override("font_color", UiTheme.team(team) if on else Color(UiTheme.DIM, 0.6))
 		(s.dev as Label).text = r.device if on else ""
 		# #44: a person's hand and the button that switches it (a bot's card leaves it out).
 		var hand_l := s.hand as Label
-		hand_l.visible = on
+		hand_l.visible = on and role != "goalie"
 		hand_l.text = "Shoots: %s" % ("LEFT" if float(r.get("hand", 1.0)) < 0.0 else "RIGHT")
 		var key := s.key as HBoxContainer
-		var k := String(r.get("key", "")) if on else ""
+		var k := String(r.get("key", "")) if on and role != "goalie" else ""
 		if String(key.get_meta("k", "")) != k:
 			key.set_meta("k", k)
 			for old in key.get_children():
@@ -779,7 +781,7 @@ func _build_pause() -> void:
 	_footer("pause", [["Resume", "Esc", "Start"], ["Select", "Enter", "A"]])
 
 
-## The controls, keyboard + mouse and gamepad side by side (UiText.CONTROLS).
+## The controls, keyboard + mouse and gamepad side by side (UiText.CONTROLS; a goalie's, #103, set_goalie_controls).
 func _controls_card() -> Control:
 	var p := PanelContainer.new()
 	p.theme_type_variation = "Card"
@@ -788,15 +790,31 @@ func _controls_card() -> Control:
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 8)
 	p.add_child(g)
-	for head in ["CONTROLS", "KEYBOARD + MOUSE", "GAMEPAD"]:
+	_controls_grid = g
+	_fill_controls(false)
+	return p
+
+
+## The pause card's controls: a skater's, or a goalie's for a person in goal (#103; Game calls it as a match starts).
+func set_goalie_controls(goalie: bool) -> void:
+	if _controls_grid != null and goalie != _controls_goalie:
+		_fill_controls(goalie)
+
+
+func _fill_controls(goalie: bool) -> void:
+	_controls_goalie = goalie
+	var g := _controls_grid
+	for c in g.get_children():
+		g.remove_child(c)
+		c.queue_free()
+	for head in ["GOALIE CONTROLS" if goalie else "CONTROLS", "KEYBOARD + MOUSE", "GAMEPAD"]:
 		g.add_child(UiTheme.label(head, "Head"))
-	for row in UiText.CONTROLS:
+	for row in (UiText.GOALIE_CONTROLS if goalie else UiText.CONTROLS):
 		var what := UiTheme.label(row[0], "", UiTheme.TEXT)
 		what.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
 		g.add_child(what)
 		g.add_child(UiTheme.keycaps(row[1]))
 		g.add_child(UiTheme.keycaps(row[2], true))
-	return p
 
 
 func _build_over() -> void:

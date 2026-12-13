@@ -40,6 +40,7 @@ extends Node3D
 ##                           --practice  skip the menus into practice (keyboard + mouse, a Sniper)
 ##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Sniper)
 ##                           --checking  skip the menus into practice's Checking drill (#87: three dummies)
+##                           --goalie    skip the menus into practice's Goalie drill (#103: you in goal, shots coming)
 ##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
 ##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
@@ -60,6 +61,12 @@ extends Node3D
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
 const ROLES := ["heavy", "medium", "light"]
+## The join screen's cards per team (#103): the three skaters, then the goalie (skater 6 + team; empty: the AI plays it).
+## A joining person takes the first free one in this order (the goalie last) ...
+const CARDS := ["heavy", "medium", "light", "goalie"]
+## ... and on screen the goalie's card is on top of its team's column (up from the Bruiser), so down past the Dangler is
+## still the button row (#14) and nobody passes through the goalie on their way to START.
+const CARD_ORDER := ["goalie", "heavy", "medium", "light"]
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
 const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51)
@@ -111,6 +118,7 @@ var _parked: Array[int] = []   # practice without the sim's own practice mode: t
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
+var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Sniper shooting
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
@@ -221,6 +229,9 @@ func _ready() -> void:
 	elif "--checking" in args:
 		Settings.put("drill", 3)
 		start_practice("kb1", "medium")
+	elif "--goalie" in args:
+		Settings.put("drill", 4)
+		start_practice("kb1", "goalie")
 	elif "--practice" in args:
 		start_practice("kb1", "medium")
 	else:
@@ -471,7 +482,8 @@ func online_info() -> Dictionary:
 func start_practice(dev: String, role: String = "medium") -> void:
 	practice_role = role if role in ROLES else "medium"
 	var d := dev if controls.has(dev) else "kb1"
-	joined = [{"device": d, "team": 0, "role": practice_role, "tag": "P1", "hand": Settings.hand(d)}]
+	var card := "goalie" if int(Settings.val("drill")) == 4 else practice_role   # #103: the Goalie drill puts you in goal
+	joined = [{"device": d, "team": 0, "role": card, "tag": "P1", "hand": Settings.hand(d)}]
 	_start_match(true)
 
 
@@ -562,20 +574,20 @@ func _person(dev: String) -> Dictionary:
 	return {}
 
 
-## Who holds card `slot` (its place in ROLES: 0 Bruiser, 1 Sniper, 2 Dangler) on `team`, other than `skip`; {} if
-## nobody does.
+## Who holds card `slot` (its place in CARDS: 0 Bruiser, 1 Sniper, 2 Dangler, 3 the goalie, #103) on `team`, other than
+## `skip`; {} if nobody does.
 func _holder(team: int, slot: int, skip: Dictionary = {}) -> Dictionary:
 	for j in joined:
-		if j.team == team and ROLES.find(j.role) == slot and not is_same(j, skip):
+		if j.team == team and CARDS.find(j.role) == slot and not is_same(j, skip):
 			return j
 	return {}
 
 
 ## A card on `team` nobody (but `skip`) holds: `prefer` if it's free, else the first free one top down; -1 if none is.
 func _free_card(team: int, prefer: int = 0, skip: Dictionary = {}) -> int:
-	if prefer >= 0 and prefer < ROLES.size() and _holder(team, prefer, skip).is_empty():
+	if prefer >= 0 and prefer < CARDS.size() and _holder(team, prefer, skip).is_empty():
 		return prefer
-	for slot in ROLES.size():
+	for slot in CARDS.size():
 		if _holder(team, slot, skip).is_empty():
 			return slot
 	return -1
@@ -599,7 +611,7 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": ROLES[slot], "tag": tag, "btn": -1, "hand": saved_hand(device)})
+	joined.append({"device": device, "team": team, "role": CARDS[slot], "tag": tag, "btn": -1, "hand": saved_hand(device)})
 
 
 ## The side a device's person last picked to shoot from (#44): +1.0 right, -1.0 left, 0.0 never picked. This PC's
@@ -633,35 +645,36 @@ func _switch_hand(me: Dictionary) -> void:
 func _to_team(me: Dictionary, team: int) -> bool:
 	if team == int(me.team):
 		return false
-	var slot := _free_card(team, ROLES.find(me.role), me)
+	var slot := _free_card(team, CARDS.find(me.role), me)
 	if slot < 0:
 		return false
 	me.team = team
-	me.role = ROLES[slot]
+	me.role = CARDS[slot]
 	return true
 
 
 ## A person moves to the next card up (dir -1) or down (+1) their team's column, past the cards other people hold. The
 ## cards themselves stay where they are. False when there's no free card that way.
 func _step_card(me: Dictionary, dir: int) -> bool:
-	var slot := ROLES.find(me.role) + dir
-	while slot >= 0 and slot < ROLES.size():
-		if _holder(int(me.team), slot, me).is_empty():
-			me.role = ROLES[slot]
+	var at := CARD_ORDER.find(me.role) + dir
+	while at >= 0 and at < CARD_ORDER.size():
+		if _holder(int(me.team), CARDS.find(CARD_ORDER[at]), me).is_empty():
+			me.role = CARD_ORDER[at]
 			return true
-		slot += dir
+		at += dir
 	return false
 
 
 ## Both teams' line-ups and who plays each card. The cards stay in place: every team is ROLES (Bruiser, Sniper,
-## Dangler, skaters t * 3 + 0..2), each person plays the card they hold and bots the rest. Returns {lines, people}:
-## lines [[3 roles], [3 roles]], people [[joined entry or null] x3] x2.
+## Dangler, skaters t * 3 + 0..2) and the goalie card (#103: skater 6 + t), each person plays the card they hold and
+## bots (the AI in goal) the rest. Returns {lines, people}: lines [[3 roles], [3 roles]], people [[joined entry or
+## null] x4] x2 (CARDS order).
 func lineups() -> Dictionary:
 	var lines := [ROLES.duplicate(), ROLES.duplicate()]
-	var people := [[null, null, null], [null, null, null]]
+	var people := [[null, null, null, null], [null, null, null, null]]
 	var extra := []
 	for j in joined:
-		var slot := ROLES.find(j.role)
+		var slot := CARDS.find(j.role)
 		if slot >= 0 and people[j.team][slot] == null:
 			people[j.team][slot] = j
 		else:
@@ -768,9 +781,10 @@ func _refresh_lobby() -> void:
 	var lu := lineups()
 	var rows := []
 	for t in 2:
-		for slot in 3:
+		for role in CARD_ORDER:
+			var slot := CARDS.find(role)
 			var j: Variant = lu.people[t][slot]
-			rows.append({"role": lu.lines[t][slot], "tag": j.tag if j != null else "",
+			rows.append({"role": role, "tag": j.tag if j != null else "",
 					"device": device_label(String(j.device)) if j != null else "",
 					"here": j == null or int(j.get("btn", -1)) < 0,
 					"hand": hand_of(j) if j != null else Match.usual_hand(slot), "key": _hand_key(j)})
@@ -866,6 +880,7 @@ func _leave_match() -> void:
 	_charge_was.clear()
 	drill = null
 	dummies = null
+	gdrill = null
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
@@ -884,17 +899,17 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		var lu := lineups()
 		lines = lu.lines
 		for t in 2:
-			for slot in 3:
+			for slot in CARDS.size():
 				var j: Variant = lu.people[t][slot]
 				if j != null:
-					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
+					match_people[6 + t if slot == 3 else t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
 							"index": joined.find(j), "hand": float(j.get("hand", 0.0))}
 	else:
 		lines = setup.lines
 		var ppl: Dictionary = setup.get("people", {})
 		for id in ppl:
 			var e: Dictionary = ppl[id]
-			if int(id) >= 0 and int(id) < 6:
+			if int(id) >= 0 and int(id) < 8:   # (6, 7: the goalies, #103)
 				match_people[int(id)] = {"device": String(e.get("device", "")), "tag": String(e.get("tag", "")),
 						"index": int(e.get("index", 0)), "hand": float(e.get("hand", 0.0))}
 	var person := {}
@@ -924,10 +939,15 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		if int(Settings.val("drill")) == 3 and not players.is_empty():
 			dummies = DummyDrill.new(int(players[0].id))
 			mine = m.skaters[dummies.who].team
+		if not players.is_empty() and m.skaters[int(players[0].id)].is_goalie():
+			gdrill = GoalieDrill.new(int(players[0].id))   # #103: the person in goal, the other team's Sniper shooting
+			gdrill.begin(m)
 		for s in m.skaters:
+			if gdrill != null and s.id == gdrill.shooter:
+				continue
 			if not s.is_goalie() and not humans.has(s.id) and not (mine >= 0 and s.team != mine):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
-	if practice and not players.is_empty():
+	if practice and not players.is_empty() and gdrill == null:
 		# #35: every practice follows the person's shots and draws their arcs; the Shooting drill also puts them on
 		# the spot between the dots, and back there after each shot.
 		drill = ShotDrill.new(int(players[0].id), int(Settings.val("drill")) == 2)
@@ -973,11 +993,16 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	mode = Mode.MATCH
 	hud.show_mode("match")
 	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1",
-			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "")
+			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "",
+			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
+	menus.set_goalie_controls(not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
 	menus.show_screen("")
 	if practice:
 		var shooting := drill != null and drill.resets
-		if dummies != null:
+		if gdrill != null:
+			hud.drill_text = gdrill.text()
+			hud.banner("GOALIE", UiTheme.GOLD, "Shots from all over: stop them", UiTheme.TEXT, 2.2)
+		elif dummies != null:
 			hud.drill_text = "CHECKING"   # the HUD names the drill where the clock is (#87)
 			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
 		else:
@@ -1099,12 +1124,12 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		var it: Intent
 		if humans.has(s.id):
 			it = _person_intent(s.id, presses)
-		elif s.is_goalie() or practice:
+		elif practice:
 			it = Intent.new()
 		else:
-			it = net.host_intent(s.id)   # hosting: the skaters other PCs play (null: a bot plays it for now)
-			if it == null:
-				it = Bot.think(m, s.id)
+			it = net.host_intent(s.id)   # hosting: the skaters (and goalies, #103) other PCs play (null: a bot plays it
+			if it == null:               # for now; a goalie the AI, Goalie.step, from an intent without aim)
+				it = Intent.new() if s.is_goalie() else Bot.think(m, s.id)
 		intents.append(it)
 	_mark_prev()
 	_hold_practice()
@@ -1112,6 +1137,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		drill.before_step(m, intents)
 	if dummies != null:
 		dummies.before_step(m, intents)   # the dummies only skate: to their places, or the lap (#87)
+	if gdrill != null:
+		gdrill.before_step(m, intents)    # the shooter (#103)
 	m.step(intents, dt)
 	if dummies != null:
 		dummies.after_step(m, dt)
@@ -1120,6 +1147,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 	_hold_practice()
 	if drill != null:
 		_drill_tick(dt)
+	if gdrill != null:
+		_goalie_drill_tick(dt)
 	net.host_step(m.events)   # hosting: the snapshot and these events to every PC
 	_after_tick(dt, m.events)
 
@@ -1139,20 +1168,36 @@ func _drill_tick(dt: float) -> void:
 		_mark_prev()
 
 
-## A person's intent on this PC: their device and camera (a --humans stand-in: a bot's).
+## Practice's Goalie drill after a tick (#103): the count on the HUD, and how each shot ended.
+func _goalie_drill_tick(dt: float) -> void:
+	var before := gdrill.saves + gdrill.goals + gdrill.wide
+	gdrill.after_step(m, dt)
+	hud.drill_text = gdrill.text()
+	if gdrill.saves + gdrill.goals + gdrill.wide != before:
+		match gdrill.result:
+			"save":
+				hud.toast("SAVE", UiTheme.GOLD, 0.8)
+			"goal":
+				hud.toast("GOAL", UiTheme.EMBER, 0.8)
+			_:
+				hud.toast("WIDE", UiTheme.TEXT, 0.8)
+
+
+## A person's intent on this PC: their device and camera (a --humans stand-in: a bot's; in goal, the AI's, #103).
 func _person_intent(id: int, presses: Dictionary) -> Intent:
 	var dev: String = humans[id]
 	if dev.begins_with("fake"):
 		# A stand-in plays a bot's game.
-		return Bot.think(m, id)
+		return Intent.new() if m.skaters[id].is_goalie() else Bot.think(m, id)
 	var it := Intent.new()
 	var c: Controls = controls.get(dev)
 	var pc: PlayerCam = split.cams.get(id)
 	if c != null:
+		c.goalie = m.skaters[id].is_goalie()   # #103: the goalie's controls
 		var pr: Array[String] = []
 		if presses.has(dev):
 			pr = presses[dev]
-		if pc != null:
+		if pc != null and not c.goalie:
 			_camera_presses(id, pc, pr)
 		var axes := pc.ground_axes() if pc != null else cam.ground_axes()
 		c.fill(it, pr, axes[0], axes[1])

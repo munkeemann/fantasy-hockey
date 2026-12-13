@@ -525,6 +525,142 @@ func _checking_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## Ticket 103 (the owner: "add a goalie mode where the user can play as the goalie"): the keyboard's person takes the
+## goalie's card (up from the Bruiser), plays the match in goal with the goalie camera and the goalie's keys: a save
+## move (Q, the glove), the slide (D), a cover (F), a loose puck onto the stick and a pass (Space), a clear (R); then
+## practice's Goalie drill.
+func _goalie_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	menus.press("play")
+	_press("kb1", ["join"])
+	_press("kb1", ["up"])
+	var me: Dictionary = game.joined[0]
+	var slots: Array = menus.state().slots
+	_ok("goalie card: up from the Bruiser is the goalie's card on top of the column; an empty one says AI (#103)",
+			me.role == "goalie" and _tag_on(menus, "P1") == 0 and slots[4].who == "AI" and slots[0].name == "GOALIE"
+			and slots[0].hand == "", "%s on card %d; the other team's: %s" % [me.role, _tag_on(menus, "P1"), slots[4].who])
+	_press("kb1", ["start"])
+	var m: Match = game.m
+	var g := m.goalie(0)
+	var pc: PlayerCam = game.split.cams.get(6)
+	var hair: CrossHair = game.split.hairs.get(6)
+	_ok("goalie match: P1 plays goalie 6 (bots the skaters), the goalie camera, no crosshair, the goalie's pause card",
+			m != null and g.human == 0 and m.skaters[0].human < 0 and pc != null and pc.goalie_team == 0 and hair != null
+			and not hair.marks and menus._controls_goalie and game.controls["kb1"].goalie == false,
+			"goalie human %d, cam %s, marks %s, pause card %s" % [g.human, pc.goalie_team if pc else -9,
+			hair.marks if hair else "-", menus._controls_goalie])
+	_run(2.6)
+	_ok("goalie match: play on, the person's goalie played by the person (Goalie.person_step)", m.phase == Match.Phase.PLAY
+			and g.played and game.controls["kb1"].goalie, "%s, played %s" % [Match.Phase.keys()[m.phase], g.played])
+	# The camera: behind and above the net, the goalie low in the picture, the slot and the blue line in it.
+	var vs: Vector2 = pc.get_viewport().get_visible_rect().size
+	var goal := Rink.own_goal(0)
+	var at_g := pc.unproject_position(g.pos + Vector3(0.0, 0.8, 0.0))
+	var at_slot := pc.unproject_position(goal + Vector3(0.0, 0.0, 9.0))
+	var at_blue := pc.unproject_position(Vector3(Rink.HALF_W * 0.6, 0.0, -Rink.BLUE_Z))
+	_ok("goalie camera: behind and over the net, the goalie in the lower half, the slot and the points in the picture",
+			pc.global_position.z < goal.z and pc.global_position.y > 2.5 and at_g.y > vs.y * 0.55 and at_g.y < vs.y
+			and at_slot.y > 0.0 and at_slot.y < at_g.y and at_blue.y > 0.0 and at_blue.x > 0.0 and at_blue.x < vs.x,
+			"camera %s; on screen %s: goalie %s, slot %s, the point %s" % [str(pc.global_position), str(vs), str(at_g),
+			str(at_slot), str(at_blue)])
+	# Keep the bots out of it for the next few steps.
+	var park := func() -> void:
+		for s in m.team_skaters(0) + m.team_skaters(1):
+			s.pos = Vector3(s.id * 2.0 - 5.0, 0.0, 20.0)
+			s.vel = Vector3.ZERO
+			s.no_pick = 2.0
+	park.call()
+	m.puck.holder = -1
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.pos = Vector3(0.0, Rink.PUCK_H * 0.5, 15.0)
+	m.puck.vel = Vector3.ZERO
+	var saves_before := int(game.event_counts.get("save_move", 0))
+	_tap_key(KEY_Q)
+	_ok("goalie: Q starts the glove save (an event for it)", g.save_move == Goalie.Move.GLOVE and g.move_t >= 0.0
+			and int(game.event_counts.get("save_move", 0)) == saves_before + 1, "move %d" % g.save_move)
+	_ok("goalie: the right stick's flicks name the corners (up-left glove ... straight down the five-hole)",
+			Controls.flick_move(Vector2(-0.7, -0.7)) == Goalie.Move.GLOVE and Controls.flick_move(Vector2(0.7, -0.7))
+			== Goalie.Move.BLOCKER and Controls.flick_move(Vector2(-0.7, 0.7)) == Goalie.Move.PAD_L
+			and Controls.flick_move(Vector2(0.7, 0.7)) == Goalie.Move.PAD_R and Controls.flick_move(Vector2(0.0, 1.0))
+			== Goalie.Move.FIVE and Controls.flick_move(Vector2(0.0, -1.0)) == Goalie.Move.NONE)
+	_run(0.7)
+	var x0 := g.pos.x
+	_key(KEY_D, true)
+	for k in 30:
+		park.call()
+		game.step_tick(DT)
+	_key(KEY_D, false)
+	_ok("goalie: D slides it to the screen's right (the goalie's right), kept by the post", g.pos.x < x0 - 0.5
+			and g.pos.x >= -(Rink.NET_W * 0.5 + Goalie.PERSON_WIDE) - 0.01, "x %.2f to %.2f" % [x0, g.pos.x])
+	_run(0.3)
+	park.call()
+	m.puck.pos = g.pos + g.forward() * 0.7 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	_tap_key(KEY_F)
+	_ok("goalie: F covers the loose puck in front of it: the whistle", m.phase == Match.Phase.WHISTLE
+			and int(game.event_counts.get("cover", 0)) >= 1, Match.Phase.keys()[m.phase])
+	for k in 600:
+		if m.phase == Match.Phase.PLAY:
+			break
+		game.step_tick(DT)
+	park.call()
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = g.pos + g.forward() * 0.6 + Vector3(0.2, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	var passes := int(m.stats["passes"][0])
+	_key(KEY_SPACE, true)
+	game.step_tick(DT)
+	var got := g.has_puck
+	game.step_tick(DT)
+	_key(KEY_SPACE, false)
+	game.step_tick(DT)
+	_key(KEY_SPACE, true)
+	for k in 20:
+		park.call()
+		game.step_tick(DT)
+	var charged := g.pass_charge
+	_key(KEY_SPACE, false)
+	game.step_tick(DT)
+	_ok("goalie: Space takes a loose puck onto the stick (no whistle), then charges and lets go of a pass",
+			got and m.phase == Match.Phase.PLAY and charged > Match.PASS_TAP and not g.has_puck
+			and int(m.stats["passes"][0]) == passes + 1, "took it %s, meter %.2f, passes %d to %d" % [got, charged, passes,
+			int(m.stats["passes"][0])])
+	_run(0.5)
+	park.call()
+	m.puck.holder = -1
+	m.puck.pos = g.pos + g.forward() * 0.6 + Vector3(-0.2, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	_tap_key(KEY_SPACE)
+	var held := g.has_puck
+	_tap_key(KEY_R)
+	_ok("goalie: R clears the puck high up the ice", held and not g.has_puck and m.puck.vel.z > 15.0
+			and m.puck.pos.y > Rink.PUCK_H, "held %s, puck v %s" % [held, str(m.puck.vel)])
+	game.pause()
+	_ok("goalie: the pause card lists the goalie's controls", menus.screen == "pause" and menus._controls_goalie)
+	menus.press("leave")
+	# Practice's Goalie drill: the Drill row's fourth choice; any class card puts you in goal.
+	menus.press("practice")
+	while Settings.text_of("drill") != "Goalie":
+		(menus._drill_row as UiOption).stepped.emit(1)
+	menus.press("practice_medium")
+	m = game.m
+	var gd: GoalieDrill = game.gdrill
+	_ok("goalie drill: you in goal, the other team's Sniper shooting, the HUD counts saves and goals",
+			gd != null and game.humans.has(6) and m.goalie(0).human == 0 and hud.match_state().clock.begins_with("SAVES")
+			and game.skater_views[gd.shooter].visible and not game.skater_views[0].visible,
+			"drill %s, HUD %s" % [gd != null, hud.match_state().clock])
+	_run(10.0)
+	_ok("goalie drill: shots keep coming from different spots", gd != null and gd.shots >= 3
+			and gd.saves + gd.goals + gd.wide >= 2, "shots %d, saves %d, goals %d, wide %d" % [gd.shots, gd.saves, gd.goals,
+			gd.wide])
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
 ## A Y press and release on the first gamepad, one shell tick each.
 func _tap_y() -> void:
 	_pad_y(true)
@@ -998,7 +1134,7 @@ func _practice_hand_checks(menus: Menus) -> void:
 			Settings.hand("kb1")])
 
 
-## The join screen's six cards as drawn, team then top down.
+## The join screen's eight cards as drawn, team then top down.
 func _card_names(menus: Menus) -> Array:
 	var out := []
 	for s in menus.state().slots:
@@ -1006,15 +1142,15 @@ func _card_names(menus: Menus) -> Array:
 	return out
 
 
-## The cards drawn in their fixed places: Bruiser, Sniper, Dangler on both teams.
+## The cards drawn in their fixed places: the goalie (#103), Bruiser, Sniper, Dangler on both teams.
 func _cards_in_order(menus: Menus) -> bool:
 	var want := []
-	for i in 6:
-		want.append(UiText.class_name_of(GAME.ROLES[i % 3]))
+	for i in 8:
+		want.append(UiText.class_name_of(GAME.CARD_ORDER[i % 4]))   # (#103: the goalie's card on top of each column)
 	return _card_names(menus) == want
 
 
-## Which drawn card (0-5) shows this person's tag; -1 if none does.
+## Which drawn card (0-7) shows this person's tag; -1 if none does.
 func _tag_on(menus: Menus, tag: String) -> int:
 	var slots: Array = menus.state().slots
 	for i in slots.size():
@@ -1285,28 +1421,29 @@ func _main() -> void:
 	# card leaves it out. (Nobody picks until the last round, so the matches in between play as they always have.)
 	var cards: Array = menus.state().slots
 	_ok("join screen: each person's card says the side they shoot from and the button that switches it (#44)",
-			cards[0].hand == "Shoots: RIGHT" and cards[0].key == "H" and cards[3].hand == "Shoots: RIGHT"
-			and cards[3].key == "X" and cards[1].hand == "" and cards[1].key == "",
-			"%s; %s; a bot's: %s" % [_card_text(cards[0]), _card_text(cards[3]), _card_text(cards[1])])
+			cards[1].hand == "Shoots: RIGHT" and cards[1].key == "H" and cards[5].hand == "Shoots: RIGHT"
+			and cards[5].key == "X" and cards[2].hand == "" and cards[2].key == "",
+			"%s; %s; a bot's: %s" % [_card_text(cards[1]), _card_text(cards[5]), _card_text(cards[2])])
 	# The owner (#13): "moving up or down on LS rearranges the order of the classes rather than keeping the order the
 	# same and selecting the one below". The cards stay Bruiser, Sniper, Dangler; up / down moves the person's tag.
 	var p2: Dictionary = game.joined[1]
 	var walk := []
 	var order_kept := true
-	for step in [["down", "medium", 4], ["down", "light", 5], ["up", "medium", 4], ["up", "heavy", 3], ["up", "heavy", 3],
-			["down", "medium", 4]]:
+	# (#103: each column has the goalie's card on top, so a team's cards are 0 goalie, 1-3 Bruiser .. Dangler)
+	for step in [["down", "medium", 6], ["down", "light", 7], ["up", "medium", 6], ["up", "heavy", 5], ["up", "goalie", 4],
+			["up", "goalie", 4], ["down", "heavy", 5], ["down", "medium", 6]]:
 		_press("pad0", [step[0]])
 		walk.append("%s>%s" % [step[0], p2.role])
 		order_kept = order_kept and p2.role == step[1] and _cards_in_order(menus) and _tag_on(menus, "P2") == step[2]
 	_ok("up / down keeps the card order and moves the cursor", order_kept and p2.team == 1,
 			"%s; cards %s" % [" ".join(walk), str(_card_names(menus))])
 	_ok("join screen: a person who hasn't picked shows their card's usual side (P2 on the Sniper: left)",
-			menus.state().slots[4].hand == "Shoots: LEFT" and float(p2.hand) == 0.0, _card_text(menus.state().slots[4]))
+			menus.state().slots[6].hand == "Shoots: LEFT" and float(p2.hand) == 0.0, _card_text(menus.state().slots[6]))
 	# The owner (#14): "Make it so instead I can move down and click A on the start button". Down past the last card is
 	# the button row, on START; left / right walk along it (no team change there); up goes back to the card.
 	_press("pad0", ["down"])
 	_press("pad0", ["down"])
-	var on_start: bool = p2.btn == 0 and p2.role == "light" and _tag_on(menus, "P2") == 5 \
+	var on_start: bool = p2.btn == 0 and p2.role == "light" and _tag_on(menus, "P2") == 7 \
 			and menus.state().marks.lobby_start == ["P2"] and String(menus.state().hint).contains("START")
 	_press("pad0", ["right"])
 	var on_swap: bool = p2.btn == 1 and p2.team == 1 and menus.state().marks.lobby_swap == ["P2"] \
@@ -1323,21 +1460,24 @@ func _main() -> void:
 			on_back, to_card, str(menus.state().marks)])
 	_press("pad0", ["up"])
 	_press("pad0", ["team_prev"])
-	_ok("team pick keeps the card if free", p2.team == 0 and p2.role == "medium" and _tag_on(menus, "P2") == 1,
+	_ok("team pick keeps the card if free", p2.team == 0 and p2.role == "medium" and _tag_on(menus, "P2") == 2,
 			"team %d %s" % [p2.team, p2.role])
-	# A second person can't move onto a card someone holds: up from the Sniper is the Bruiser, P1's; P1 going down
-	# jumps over P2's Sniper to the Dangler, and back up over it to the Bruiser.
+	# A second person can't move onto a card someone holds: up from the Sniper is the Bruiser, P1's, so P2 jumps over it
+	# to the goalie's card (#103) and back down over it to the Sniper; P1 going down jumps over P2's Sniper to the
+	# Dangler, and back up over it to the Bruiser.
 	var p1: Dictionary = game.joined[0]
 	_press("pad0", ["up"])
-	var blocked: bool = p2.role == "medium" and p1.role == "heavy"
+	var blocked: bool = p2.role == "goalie" and p1.role == "heavy" and _tag_on(menus, "P2") == 0
+	_press("pad0", ["down"])
+	blocked = blocked and p2.role == "medium"
 	_press("kb1", ["down"])
 	var jumped: bool = p1.role == "light" and p2.role == "medium"
 	_press("kb1", ["up"])
 	var back_up: bool = p1.role == "heavy" and p2.role == "medium"
 	var lu: Dictionary = game.lineups()
 	_ok("nobody moves onto a card someone holds", blocked and jumped and back_up and lu.people[0][0] == p1
-			and lu.people[0][1] == p2 and lu.people[0][2] == null and _tag_on(menus, "P1") == 0
-			and _tag_on(menus, "P2") == 1, "blocked %s, jumped %s, back %s, P1 card %d, P2 card %d" % [blocked, jumped,
+			and lu.people[0][1] == p2 and lu.people[0][2] == null and _tag_on(menus, "P1") == 1
+			and _tag_on(menus, "P2") == 2, "blocked %s, jumped %s, back %s, P1 card %d, P2 card %d" % [blocked, jumped,
 			back_up, _tag_on(menus, "P1"), _tag_on(menus, "P2")])
 	_press("pad0", ["team_next"])
 	_ok("team pick", p2.team == 1 and p2.role == "medium", "team %d %s" % [p2.team, p2.role])
@@ -1354,8 +1494,8 @@ func _main() -> void:
 			and game.factions == ["greenskins", "realm"] and game.mode == game.Mode.LOBBY, "%s, then %s" % [once, game.factions])
 	menus.last_dev = dev_was
 	lu = game.lineups()
-	_ok("bots fill the cards nobody holds", lu.lines == [GAME.ROLES, GAME.ROLES] and lu.people[0] == [p1, null, null]
-			and lu.people[1] == [null, p2, null] and _cards_in_order(menus), str(lu.lines))
+	_ok("bots fill the cards nobody holds", lu.lines == [GAME.ROLES, GAME.ROLES] and lu.people[0] == [p1, null, null, null]
+			and lu.people[1] == [null, p2, null, null] and _cards_in_order(menus), str(lu.lines))
 	_press("kb1", ["start"])
 	_ok("match starts, split for two", game.mode == game.Mode.MATCH and game.split.cams.size() == 2 and game.split.is_split(),
 			"cams %d" % game.split.cams.size())
@@ -1460,6 +1600,7 @@ func _main() -> void:
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
 	await _checking_checks(menus, hud)
+	await _goalie_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	_replay_checks()
@@ -1482,7 +1623,7 @@ func _main() -> void:
 	# #44 for real: H on the keyboard and X on the gamepad (in a match X is the check) switch each person's side, both
 	# on a Bruiser (usually right): both left, kept for that device (the settings file would keep it; this run writes
 	# none). The match below gives their Danglers (usually right too) that side.
-	var before := "%s; %s" % [_card_text(menus.state().slots[0]), _card_text(menus.state().slots[3])]
+	var before := "%s; %s" % [_card_text(menus.state().slots[1]), _card_text(menus.state().slots[5])]
 	var dev_before: String = menus.last_dev
 	game.step_tick(DT)   # (nothing held: the Play button's press is spent)
 	_tap_key(KEY_H)
@@ -1490,10 +1631,10 @@ func _main() -> void:
 	menus.last_dev = dev_before
 	var cards_lr: Array = menus.state().slots
 	_ok("join screen: H switches the keyboard person's side, X the gamepad's (#44)", before.count("Shoots: RIGHT") == 2
-			and cards_lr[0].hand == "Shoots: LEFT" and cards_lr[3].hand == "Shoots: LEFT" and game.joined[0].hand == -1.0
+			and cards_lr[1].hand == "Shoots: LEFT" and cards_lr[5].hand == "Shoots: LEFT" and game.joined[0].hand == -1.0
 			and game.joined[1].hand == -1.0 and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0
 			and game.mode == game.Mode.LOBBY and game.joined[0].btn == -1 and game.joined[1].btn == -1,
-			"before: %s; after H and X: %s; %s" % [before, _card_text(cards_lr[0]), _card_text(cards_lr[3])])
+			"before: %s; after H and X: %s; %s" % [before, _card_text(cards_lr[1]), _card_text(cards_lr[5])])
 	for i in 3:
 		_press("kb1", ["down"])
 		_press("pad0", ["down"])
@@ -1564,10 +1705,10 @@ func _main() -> void:
 	reread.parse(text)
 	Settings.read_hands(reread)
 	_ok("each device's side is kept: the join screen again, and the settings file's [hands] section; no file written",
-			again[0].hand == "Shoots: LEFT" and again[3].hand == "Shoots: LEFT" and Settings.hands.size() == 2
+			again[1].hand == "Shoots: LEFT" and again[5].hand == "Shoots: LEFT" and Settings.hands.size() == 2
 			and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0 and Settings.saves == 0
-			and not Settings.keeps_file(), "%s; %s; the file would say %s; written %d times" % [_card_text(again[0]),
-			_card_text(again[3]), text.strip_edges().replace("\n", "  "), Settings.saves])
+			and not Settings.keeps_file(), "%s; %s; the file would say %s; written %d times" % [_card_text(again[1]),
+			_card_text(again[5]), text.strip_edges().replace("\n", "  "), Settings.saves])
 	# Practice, the keyboard's person (left, from the join screen): the Shoots row, H, and the skater it gives.
 	game.enter_menu()
 	menus.last_dev = "kb1"

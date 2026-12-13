@@ -32,6 +32,7 @@ var falling := false           # the meter is past full, on its way back down
 var stamina := 1.0
 var tank := 1.0
 var tags: NameTags
+var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
 var _top_inset := 0.0          # the tag starts this far down (SplitScreen: the score panel is over this cell's corner)
 
@@ -51,6 +52,7 @@ func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Di
 	cam = p_cam
 	skater_id = s.id
 	team = s.team
+	marks = not s.is_goalie()
 	split = p_split
 	_tag.text = "%s  %s" % [tag, UiText.class_name_of(s.role)]
 	_tag.add_theme_color_override("font_color", UiTheme.team(team))
@@ -146,13 +148,14 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 	var gap := 7.0 * k
 	var tick := 11.0 * k
 	var dirs := [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]
-	if with_shadow:
+	if with_shadow and marks:
 		for dir in dirs:
 			out.append({"line": [c + dir * gap, c + dir * (gap + tick)], "color": SHADOW, "width": 5.0 * k})
 		out.append({"dot": c, "r": 3.6 * k, "color": SHADOW})
 	for dir in dirs:
-		out.append({"line": [c + dir * gap, c + dir * (gap + tick)], "color": color, "width": 2.4 * k})
-	if with_shadow:
+		if marks:
+			out.append({"line": [c + dir * gap, c + dir * (gap + tick)], "color": color, "width": 2.4 * k})
+	if with_shadow and marks:
 		out.append({"dot": c, "r": 2.0 * k, "color": color})
 	if power >= 0.0:
 		var r := _power_rect()
@@ -168,4 +171,5 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 
 ## For tools: what is drawn now.
 func debug_state() -> Dictionary:
-	return {"power": power, "falling": falling, "stamina": stamina, "tag": _tag.text, "tag_visible": _tag.visible}
+	return {"power": power, "falling": falling, "stamina": stamina, "tag": _tag.text, "tag_visible": _tag.visible,
+			"marks": marks}

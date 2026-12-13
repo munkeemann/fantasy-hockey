@@ -179,7 +179,8 @@ static func usual_hand(slot: int) -> float:
 	return 1.0 if slot % 2 == 0 else -1.0
 
 
-## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index};
+## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index}
+## (6 and 7: the goalies, #103);
 ## hands: {skater index: +1.0 shoots right / -1.0 left}, the people's own choice (#44); the rest shoot usual_hand.
 func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
 		humans := {}, seed_value := 1, hands := {}) -> void:
@@ -204,6 +205,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.look = "%s_goalie" % factions[t]
 		g.name = "Goalie"
 		g.state = Skater.State.GOALIE
+		g.human = int(humans.get(g.id, -1))   # #103: a person in goal (ids 6, 7)
 		skaters.append(g)
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
