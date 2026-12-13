@@ -186,6 +186,13 @@ const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
 # at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
 # than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
 const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
+# The Paladin's class ability (#123, the owner: "For his ability lets make him smite the area around him, knocking
+# people back and knocking light players down."): Smite. Timed on its clip (tools/skaters/skate_poses.py smite()): the
+# stick comes up overhead in both hands (the wind-up anyone can read), slams blade-first onto the ice at SMITE_WINDUP,
+# stays down a moment and comes back to the carry by SMITE_TIME. At the strike a ring of holy light bursts out round
+# him (_smite_strike). Numbers chosen by Claude.
+const SMITE_WINDUP := 0.4      # s from Y to the stick hitting the ice (the strike)
+const SMITE_TIME := 0.85       # s: the whole move
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
