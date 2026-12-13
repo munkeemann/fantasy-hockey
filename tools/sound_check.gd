@@ -341,7 +341,8 @@ func _check_game() -> void:
 			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
 			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
 			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == int(ev.get("pass", 0))
-			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) == int(ev.get("steal", 0)))
+			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) >= int(ev.get("steal", 0))
+			and int(counts.get("steal", 0)) <= int(ev.get("steal", 0)) + int(ev.get("stick_hit", 0)))   # (a stick check's blade on a loose puck clacks too)
 	var strides: int = counts.get("stride", 0)
 	var secs := ticks / 60.0
 	_report("strides thinned: %d heard of %d strides in %.0f s (at most one every %.2f s)" % [strides,
