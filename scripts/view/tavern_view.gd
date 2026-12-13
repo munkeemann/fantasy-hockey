@@ -5,7 +5,7 @@ extends RinkView
 ## as the castle (RinkView's ice, boards, glass and nets, every size from Rink) in the middle of a giant timber hall.
 ## docs/concept/tavern_3.jpg is the look; docs/rink/README.md has the plan and the pictures.
 ##
-##   ground floor  flagstones; a clear aisle WALK wide round the boards (the player camera's room, as in the castle);
+##   ground floor  floorboards; a clear aisle WALK wide round the boards (the player camera's room, as in the castle);
 ##                 then long tables with benches all round, patrons standing on the rink-side benches; serving maids
 ##                 with trays of tankards; the bard on a barrel at centre ice on the near (-x, broadcast) side; a bar of
 ##                 planks on barrels in each corner with an innkeeper behind it; barrel racks, kegs and crates against
@@ -44,9 +44,9 @@ const STAIR_W := 1.6
 const FOG := Color(0.32, 0.22, 0.15)
 const FOG_D := 0.0055
 const LIGHTS := 6
-const WOOD_DARK := Color(0.42, 0.31, 0.24)
-const WOOD_MID := Color(0.66, 0.52, 0.40)
-const WOOD_FLOOR := Color(0.78, 0.63, 0.50)
+const WOOD_DARK := Color(0.56, 0.41, 0.32)    # tints of assets/rink/tavern/floor.jpg
+const WOOD_MID := Color(0.88, 0.69, 0.53)
+const WOOD_FLOOR := Color(1.0, 0.84, 0.67)
 
 const CROWD_KINDS := ["human_m", "human_f", "dwarf_m", "dwarf_f", "elf_m", "elf_f", "orc_m", "orc_f", "goblin_m",
 		"halfling_f", "gnome_m", "tiefling_f", "tiefling_m", "dragonborn", "villager_m", "bandit", "guard", "cleric"]
@@ -131,7 +131,7 @@ func build() -> void:
 	_ground(wood, iron, fires, crowd)
 	_corners(fires)
 	_walls_stock()
-	_lanterns(iron)
+	_lanterns(iron, near)
 	_torches(fires)
 	_gallery_crowd(crowd)
 	_hearths(stone, fires)
@@ -179,12 +179,12 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			m.vertex_color_use_as_albedo = true
 			match key:
-				"wood":
-					m.albedo_texture = _tex("boards.jpg")
+				"wood":     # floorboards (tools/rink/make_rink_textures.py), tinted per piece
+					m.albedo_texture = _tav_tex("floor.jpg")
 					m.roughness = 0.8
 				"floor":
-					m.albedo_texture = _tex("flags.jpg")
-					m.roughness = 0.85
+					m.albedo_texture = _tav_tex("floor.jpg")
+					m.roughness = 0.75
 				"tcrowd":
 					m.albedo_texture = _tav_tex("crowd.png")
 					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -220,7 +220,7 @@ func set_wall_fade(on: bool) -> void:
 			sh.code = CUTAWAY_SHADER
 			var m := ShaderMaterial.new()
 			m.shader = sh
-			m.set_shader_parameter("albedo_tex", _tex("boards.jpg"))
+			m.set_shader_parameter("albedo_tex", _tav_tex("floor.jpg"))
 			m.set_shader_parameter("hall", Vector2(HALL_X, HALL_Z))
 			_mats["cutaway"] = m
 		nt.material_override = _mats["cutaway"] if on else null
@@ -292,15 +292,15 @@ func _environment() -> void:
 
 # --- the building ------------------------------------------------------------------------------------------------------
 
-## Flagstones under the whole hall, a hair under the ice (the ice and the boards cover the middle).
+## Floorboards under the whole hall, a hair under the ice (the ice and the boards cover the middle).
 func _floor() -> void:
 	var p := Pack.new()
-	var c := Color(0.86, 0.76, 0.66)
+	var c := Color(0.92, 0.86, 0.8)
 	var q := [Vector3(-HALL_X, -0.01, -HALL_Z), Vector3(HALL_X, -0.01, -HALL_Z), Vector3(HALL_X, -0.01, HALL_Z),
 			Vector3(-HALL_X, -0.01, HALL_Z)]
 	var t := []
 	for v: Vector3 in q:
-		t.append(Vector2(v.x, v.z) / 5.0)
+		t.append(Vector2(v.x, v.z) / 4.0)
 	p.quad(q, Vector3.UP, t, c)
 	_emit(p, "floor", "Floor")
 
@@ -324,7 +324,7 @@ func _walls(wood: Pack, stone: Pack) -> void:
 		var y0 := Vector3(0, foot, 0)
 		var y1 := Vector3(0, EAVE, 0)
 		wood.quad([a + y0, b + y0, b + y1, a + y1], n,
-				[Vector2(0, (EAVE - foot) / 1.1), Vector2(ln / 4.0, (EAVE - foot) / 1.1), Vector2(ln / 4.0, 0), Vector2(0, 0)], WOOD_MID)
+				[Vector2(0, (EAVE - foot) / 4.0), Vector2(ln / 4.0, (EAVE - foot) / 4.0), Vector2(ln / 4.0, 0), Vector2(0, 0)], WOOD_MID)
 		# timber posts every BAY and plates at the gallery floor and the top (flat strips just in front)
 		var k := int(round(ln / BAY))
 		for j in k + 1:
@@ -428,7 +428,7 @@ func _gallery(wood: Pack) -> void:
 				p3 = Vector3(x0, y, hi.y)
 			var uv := []
 			for q: Vector3 in [p0, p1, p2, p3]:
-				uv.append(Vector2(q.z if not long_z else q.x, q.x if not long_z else q.z) * Vector2(1.0 / 4.0, 1.0 / 1.1))
+				uv.append(Vector2(q.z if not long_z else q.x, q.x if not long_z else q.z) / 4.0)
 			wood.quad([p0, p1, p2, p3], Vector3.UP, uv, WOOD_FLOOR)
 			var dn := Vector3(0, -0.3, 0)
 			wood.quad([p0 + dn, p1 + dn, p2 + dn, p3 + dn], Vector3.DOWN, uv, WOOD_DARK.darkened(0.2))
@@ -679,7 +679,7 @@ func _round_table(at: Vector3) -> void:
 
 ## Iron lanterns on chains from the tie beams: over the near wall's floor, over the far half of the ice, over the
 ## far tables and the far gallery (the broadcast camera, outside the near wall, sees the rink past them).
-func _lanterns(iron: Pack) -> void:
+func _lanterns(iron: Pack, near: Pack) -> void:
 	var n := int(round(HALL_Z * 2.0 / BAY))
 	for j in n + 1:
 		var z := -HALL_Z + HALL_Z * 2.0 * j / n
@@ -691,7 +691,8 @@ func _lanterns(iron: Pack) -> void:
 				hang = _rng.randf_range(7.8, 8.6)
 			var at := Vector3(x + _rng.randf_range(-0.3, 0.3), hang, z + _rng.randf_range(-0.4, 0.4))
 			_prop("lantern", "Lanterns", at, _rng.randf() * TAU, 0.95)
-			iron.tube(at + Vector3(0, 0.9, 0), Vector3(at.x, EAVE + 0.0, at.z), 0.018, 5, IRON, false)
+			# the chain up to the tie beam (on the near half it goes with the beam: CUTAWAY)
+			(near if at.x < 0.0 else iron).tube(at + Vector3(0, 0.9, 0), Vector3(at.x, EAVE, at.z), 0.018, 5, IRON, false)
 
 
 ## Wall torches on the gallery posts (facing the rink) and along the near wall, each with a flame.
