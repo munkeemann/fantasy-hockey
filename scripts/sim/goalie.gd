@@ -16,7 +16,9 @@ extends RefCounted
 ## cross its crease (`shot_line`) and squares up to it, facing back along the puck's path, instead of following the
 ## puck and turning to keep facing it (which turned its side to a puck sliding past its pad). Otherwise it faces out
 ## from the middle of its net toward the puck, so it never spins round as a puck goes by close. Its slide speed is the
-## limit: a slow or far shot gives it time to get across, a hard one from close in beats it.
+## limit: a slow or far shot gives it time to get across, a hard one from close in beats it. A hard shot from far out
+## it sometimes reads late (`late_read`, rolled once per shot in Match._let_go: Sean agreed long shots should sometimes go
+## in), sliding and reaching LATE_T later, so a hard one to a corner from the point can still beat it.
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
@@ -38,6 +40,10 @@ const COVER_ZONE := 3.0        # ... no further than this from the middle of the
 const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net
 const POST_IN := 0.3           # m: hugging a post, its middle is this far inside the post
 const POST_OUT := 0.35         # m: and this far out in front of the goal line
+const LATE_MAX := 0.6          # #99: the most likely it is to read a shot late (a hard one from far out) ...
+const LATE_FAR := Vector2(8.0, 20.0)    # ... m from the net: never late from closer than the first, most from the second
+const LATE_HARD := Vector2(18.0, 34.0)  # ... m/s: never late below the first, most from the second
+const LATE_T := 0.3            # ... and how late, s on top of REACT before it slides to the shot
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 
 
@@ -103,7 +109,7 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 ## (as far out as it would stand for a puck there, at least SQUARE_MIN), "face": back along the path}; {} otherwise.
 static func shot_line(m: Match, g: Skater) -> Dictionary:
 	var pk := m.puck
-	if not pk.loose() or pk.in_goal >= 0 or pk.shot_by < 0 or pk.flight_t < REACT:
+	if not pk.loose() or pk.in_goal >= 0 or pk.shot_by < 0 or pk.flight_t < REACT + pk.read_late:
 		return {}
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)
@@ -122,6 +128,14 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 	var t := (ahead - depth) / come         # s until the puck is that far out
 	var at := Vector3(pk.pos.x + v.x * t, 0.0, goal.z + out * depth)
 	return {"at": at, "face": -v}
+
+
+## The chance the goalie reads a shot from `dist` m out at `speed` m/s late (#99): none from close in or for a soft
+## shot, up to LATE_MAX for a hard one from far out.
+static func late_read(dist: float, speed: float) -> float:
+	var far := clampf((dist - LATE_FAR.x) / (LATE_FAR.y - LATE_FAR.x), 0.0, 1.0)
+	var hard := clampf((speed - LATE_HARD.x) / (LATE_HARD.y - LATE_HARD.x), 0.0, 1.0)
+	return LATE_MAX * far * hard
 
 
 ## A loose puck coming at the net low and fast enough to get there within half a second.
@@ -173,7 +187,7 @@ static func covers(g: Skater, pk: Puck) -> Dictionary:
 	var h := FLY_H if fly else BODY_H
 	var extra := 0.22
 	if pk.shot_by >= 0:
-		extra = clampf((pk.flight_t - REACT) * REACH_RATE, 0.0, REACH_MAX)
+		extra = clampf((pk.flight_t - REACT - pk.read_late) * REACH_RATE, 0.0, REACH_MAX)   # a late read reaches late too (#99)
 	var d := pk.pos - g.pos
 	var fw := g.forward()
 	var lx := d.dot(g.right())

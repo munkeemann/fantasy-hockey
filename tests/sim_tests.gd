@@ -35,6 +35,7 @@ func _init() -> void:
 	_goalie_covers()
 	_goalie_gap()
 	_goal_grid()
+	_long_shots()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_dir_pass()
@@ -1238,8 +1239,10 @@ func _goalie_covers() -> void:
 ## matter how slow the puck is going or from how far away"): a team 1 goalie settled in its crease, a shot from
 ## `from` (x across, metres out from the goal line) at (target x, height) on the goal line at `speed`. Returns "goal",
 ## "save", "cover" or "none".
-func _gap_shot(from: Vector2, tx: float, ty: float, speed: float) -> String:
+func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 0) -> String:
 	var m := _empty_match()
+	if seed_value != 0:
+		m.rng.seed = seed_value
 	var s := m.skaters[1]
 	s.pos = Vector3(from.x, 0.0, Rink.GOAL_Z - from.y)
 	m.give_puck(s)
@@ -1270,6 +1273,30 @@ func _goalie_gap() -> void:
 	ok(let_in == 0, "a shot along the ice beside the goalie's pad, 6-16 m/s from 6-20 m: %d of %d go in (18 before the fix)" % [let_in, tried])
 	ok(_gap_shot(Vector2(0.0, 6.0), 1.05, 1.4, 30.0) == "goal", "a hard shot from the slot to the top corner still beats him")
 	ok(_gap_shot(Vector2(0.0, 6.0), 1.1, 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
+
+
+## Ticket 99: the goalie sometimes reads a hard shot from far out late (Goalie.late_read; Sean agreed long shots should
+## sometimes go in). 40 hard shots (32 m/s) from the point to each top and bottom corner: some go in, most don't. A soft
+## one from there (16 m/s) never does, and the chance is none from close in.
+func _long_shots() -> void:
+	var goals := 0
+	var n := 0
+	for k in 40:
+		var tx := 1.05 if k % 2 == 0 else -1.05
+		var ty := 1.35 if (k / 2) % 2 == 0 else 0.1
+		n += 1
+		if _gap_shot(Vector2(0.0, 16.0), tx, ty, 32.0, 1000 + k) == "goal":
+			goals += 1
+	var share := float(goals) / float(n)
+	print("long shots: %d of %d hard corner shots from the point went in (%.0f%%)" % [goals, n, share * 100.0])
+	ok(share > 0.05 and share < 0.6, "a hard corner shot from the point goes in sometimes, not always (%d of %d)" % [goals, n])
+	var soft := 0
+	for k in 20:
+		if _gap_shot(Vector2(0.0, 16.0), 1.05 if k % 2 == 0 else -1.05, 0.1, 16.0, 2000 + k) == "goal":
+			soft += 1
+	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
+	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
+			"the late read: never from close in or for a soft shot, often for a hard one from far out")
 
 
 ## Ticket 99, Sean: "shoot the puck at different areas of the goal at different speeds so we can catch other 100% scoring

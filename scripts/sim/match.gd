@@ -823,6 +823,8 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	if is_shot:
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
+		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
+		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		stats["shots"][s.team] += 1
 		var on_target := Puck.would_score(puck.pos, v) == 1 - s.team
 		if on_target:
