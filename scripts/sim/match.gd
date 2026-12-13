@@ -44,6 +44,7 @@ const DEKE_COOLDOWN := 0.8
 const SPIN_TIME := 0.4
 const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
 const SPIN_COOLDOWN := 1.3
+const SPIN_SHOT_FLOOR := 0.5   # a shot queued in a spin-o-rama has at least this much power, a snap shot (#29)
 const POKE_TIME := 0.25
 const POKE_REACH := 1.9
 const POKE_COOLDOWN := 0.9
@@ -161,6 +162,11 @@ static func meter(t: float) -> float:
 
 func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
+	if s.state != Skater.State.SPIN:
+		s.spin_shot = false
+	elif s.has_puck and phase == Phase.PLAY:
+		_spin_press(s, it, person, dt)
+		return
 	var free := s.can_act() and phase != Phase.OVER
 	# Shoot: the meter, the release, the fake; without the puck, the call for a pass / the one-timer.
 	if it.shoot and free and phase != Phase.GOAL:
@@ -244,6 +250,48 @@ func _spin(s: Skater, it: Intent) -> void:
 	s.deke_dir = -s.stick_side       # turns away from its stick side, the puck trailing on the blade (Skater.spin_turn)
 	s.set_state(Skater.State.SPIN)
 	s.special_cd = SPIN_COOLDOWN
+
+
+## #29, the owner: "When the dangler does a spin-o-rama he should be able to shoot the puck at the end if he presses
+## the shoot button mid way." Shoot pressed at any point in the spin queues a shot (spin_shot) for the spin's end
+## (_spin_end); the time it is held fills the meter as usual (no fake inside the spin). A bot's target and power are
+## kept from its press.
+func _spin_press(s: Skater, it: Intent, person: bool, dt: float) -> void:
+	s.one_timer = false
+	if not it.shoot:
+		s.faked = false
+	elif not s.faked:
+		if not s.spin_shot or s.charge_t < 0.0:
+			s.spin_shot = true
+			s.charge_t = maxf(s.charge_t, 0.0)
+		else:
+			s.charge_t += dt
+		if not person and it.target != Vector3.ZERO:
+			s.spin_target = it.target
+			s.spin_power = it.power
+	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
+
+
+## The spin is over with a shot queued: it leaves the stick now, out of the spin, where the crosshair points (a bot: its
+## target), with at least SPIN_SHOT_FLOOR of power. A person still holding shoot keeps filling the meter instead, and
+## the shot goes on release as usual (_actions).
+func _spin_end(s: Skater) -> void:
+	s.spin_shot = false
+	var it: Intent = _its[s.id] if s.id < _its.size() and _its[s.id] != null else Intent.new()
+	if s.has_puck and phase == Phase.PLAY:
+		if it.aim != Vector3.ZERO:
+			if it.shoot:
+				return
+			_release_intent(s, it, maxf(meter(maxf(s.charge_t, 0.0)), SPIN_SHOT_FLOOR), false)
+		elif s.spin_target != Vector3.ZERO:
+			var bi := Intent.new()
+			bi.target = s.spin_target
+			_release_intent(s, bi, maxf(s.spin_power, SPIN_SHOT_FLOOR), false)
+		if not s.has_puck and not events.is_empty() and events[-1].get("who", -1) == s.id:
+			events[-1]["spin"] = true       # the shot (or pass) event: it came out of a spin
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.spin_target = Vector3.ZERO
 
 
 func _poke(s: Skater, it: Intent) -> void:
@@ -377,6 +425,8 @@ func _timers(s: Skater) -> void:
 		Skater.State.SPIN:
 			if s.state_t >= SPIN_TIME:
 				s.set_state(Skater.State.SKATE)
+				if s.spin_shot:
+					_spin_end(s)
 		Skater.State.POKE:
 			if s.state_t >= POKE_TIME:
 				if not s.hit_any:

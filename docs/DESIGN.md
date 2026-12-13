@@ -18,7 +18,10 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   light fast + fragile, medium between with the best shot):
   - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
   - **medium** (Sniper): the hardest, longest shot; shoulder check that knocks the puck loose.
-  - **light** (Dangler): fastest, most stamina, poke check (steal), spin-o-rama deke.
+  - **light** (Dangler): fastest, most stamina, poke check (steal), spin-o-rama deke. Shoot pressed during the spin
+    shoots out of it (the owner, #29: "he should be able to shoot the puck at the end if he presses the shoot button
+    mid way"): the shot leaves on the tick the spin ends, where the crosshair points, with at least half power (a
+    snap shot); still held at the end, the meter keeps filling and it goes on release. No fake inside the spin.
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
   Checks and poke checks go where the left stick (WASD) points, straight ahead with the stick centred; the crosshair

@@ -26,6 +26,9 @@ func _init() -> void:
 	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var goal_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var last_shot := -1
+	var spin_shots := 0            # shots out of a spin-o-rama (#29), and how many went in
+	var spin_goals := 0
+	var spin_open := false
 	var outcome := "" 
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
@@ -47,6 +50,8 @@ func _init() -> void:
 					last_shot = int(Vector3(sh.pos.x, 0, sh.pos.z).distance_to(Rink.target_goal(sh.team)) / 4.0)
 					shot_d[mini(last_shot, 7)] += 1
 					outcome = "open"
+					spin_open = e.get("spin", false)
+					spin_shots += 1 if spin_open else 0
 				elif e["kind"] == "save" and outcome == "open":
 					saved_d[mini(last_shot, 7)] += 1
 					outcome = "saved"
@@ -56,6 +61,7 @@ func _init() -> void:
 				elif e["kind"] == "goal" and last_shot >= 0:
 					goal_d[mini(last_shot, 7)] += 1
 					last_shot = -1
+					spin_goals += 1 if spin_open else 0
 			if m.phase == Match.Phase.PLAY:
 				if m.puck.loose() and m.puck.vel.length() < 0.3:
 					still += Match.DT
@@ -98,4 +104,5 @@ func _init() -> void:
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1], problems])
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
+	print("shots out of a spin-o-rama: %d, %d scored" % [spin_shots, spin_goals])
 	quit(0)

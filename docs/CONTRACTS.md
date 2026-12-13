@@ -29,8 +29,8 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `faceoff` | `pos` | the puck drops |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer` | a shot leaves the stick |
-| `pass` | `who`, `to` (-1 if not at anyone) | a pass leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29) | a shot leaves the stick |
+| `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`) | a pass leaves the stick |
 | `receive` | `who` | someone takes the puck on their stick |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
