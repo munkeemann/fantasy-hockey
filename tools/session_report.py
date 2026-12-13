@@ -16,7 +16,8 @@ side; every release by a person: what the crosshair was on, how the puck went (t
 crosshair's), each directional-passing release that went the crosshair's way with the stick pushed and why (setting
 off, crosshair on a goal, no stick), the stick against the puck ("pushed X, went Y"); the inputs (presses, wind-ups
 lost, the left stick); every goal with the possession that led to it; possessions; how the rink was used (zones by
-the blue lines, lanes across, spread, pass directions). Version 1 logs (before #68) are read too, with what they can't
+the blue lines, lanes across, spread, pass directions); each goalie's save % on on-target shots (#55, the owner's
+target: about 75%). Version 1 logs (before #68) are read too, with what they can't
 tell said so.
 """
 import bisect
@@ -37,8 +38,14 @@ STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "ge
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal",
-              "goal", "over", "block", "goal_line"}
+              "goal", "over", "block", "goal_line", "shot_end"}
 GAIN = ("receive", "cover")
+
+
+def save_pct(saved, goals):
+    """Save % on on-target shots a goalie faced (blocked and other ones left out), or '-' with none (#55)."""
+    return "%.1f" % (100.0 * saved / (saved + goals)) if saved + goals else "-"
+
 SNAP_V1 = 1.0   # version 1 wrote everyone once a second ("all")
 
 
@@ -796,6 +803,30 @@ class Match:
             print("  goalies: " + "; ".join("%s %s: %d saves (%d covered, held for a whistle), %d goals against of %d shots"
                                             % (g.faction.capitalize(), g.cls(), g.saves, g.covers, goals[g.team], shots[g.team])
                                             for g in sorted(gs, key=lambda g: g.team)))
+        # #55, the owner: "keep track of the goalie's save percentage vs shots as part of the testing report" (target
+        # about 75%): on-target shots against each goalie, from the sim's shot_end events (logs from before it have none).
+        ends = [e for e in self.ev if e.get("kind") == "shot_end" and e.get("on_target")]
+        if gs and ends:
+            tot = {"save": 0, "goal": 0}
+            for g in sorted(gs, key=lambda g: g.team):
+                f = {"save": 0, "goal": 0, "block": 0, "other": 0, "people_save": 0, "people_goal": 0}
+                for e in ends:
+                    if 1 - e.get("team", 0) != g.team:
+                        continue
+                    res = e.get("result", "other")
+                    f[res if res in f else "other"] += 1
+                    shooter = self.players.get(e.get("who"))
+                    if shooter is not None and shooter.person and res in ("save", "goal"):
+                        f["people_" + res] += 1
+                tot["save"] += f["save"]
+                tot["goal"] += f["goal"]
+                print("  %s %s save %%: %s (on-target shots against %d: saved %d, goals %d, blocked %d, other %d; target "
+                      "about 75%%); people's shots: saved %d, goals %d"
+                      % (g.faction.capitalize(), g.cls(), save_pct(f["save"], f["goal"]),
+                         f["save"] + f["goal"] + f["block"] + f["other"], f["save"], f["goal"], f["block"], f["other"],
+                         f["people_save"], f["people_goal"]))
+            print("  both goalies: save %% %s (saved %d, goals %d; target about 75%%)"
+                  % (save_pct(tot["save"], tot["goal"]), tot["save"], tot["goal"]))
 
     # --- releases: what each person did as the puck left, and where it went ---
 

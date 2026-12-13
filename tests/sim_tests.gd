@@ -30,6 +30,7 @@ func _init() -> void:
 	_swing()
 	_dir_pass_letgo()
 	_dir_pass_drill()
+	_on_target()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1192,3 +1193,74 @@ func _dir_pass_drill() -> void:
 	ok(d.reset_count == was + 1 and result == "pass" and s.has_puck and s.pos.distance_to(spot) < 0.05 and d.shots == 0,
 			"#67: Shooting drill: after the pass is over (\"%s\") the shooter is back on the spot with the puck; shots still %d"
 			% [result, d.shots])
+
+
+## #55: a shot is on target when, with nobody on the ice, it would cross the goal line inside the net mouth; the save %
+## counts how each on-target shot ended (save, goal, block).
+func _shot_at(m: Match, spot: Vector3, speed := 30.0) -> Dictionary:
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 14.0)
+	s.facing = 0.0
+	m.give_puck(s)
+	m.events.clear()
+	m.release(s, spot, speed, true)
+	return _find(m.events, "shot")
+
+
+func _ended(m: Match, ticks: int) -> Dictionary:
+	for k in ticks:
+		m.step(_intents(m))
+		var e := _find(m.events, "shot_end")
+		if not e.is_empty():
+			return e
+	return {}
+
+
+func _on_target() -> void:
+	var gz := Rink.GOAL_Z
+	ok(bool(_shot_at(_empty_match(), Vector3(0.0, 0.5, gz)).get("on_target", false)), "a shot through the middle of the net is on target")
+	ok(bool(_shot_at(_empty_match(), Vector3(0.6, 0.0, gz)).get("on_target", false)), "a shot along the ice inside the post is on target")
+	ok(not bool(_shot_at(_empty_match(), Vector3(Rink.NET_W * 0.5 + 0.3, 0.3, gz)).get("on_target", true)), "a shot wide of the post is not on target")
+	ok(not bool(_shot_at(_empty_match(), Vector3(0.0, Rink.NET_H + 0.3, gz)).get("on_target", true)), "a shot over the bar is not on target")
+	ok(Puck.would_score(Vector3(0.0, Rink.PUCK_H * 0.5, -14.0), Vector3(0.0, 0.0, -30.0)) == 0, "a shot at the other net is on target for that net")
+	# A pulled goalie: the on-target shot ends as a goal.
+	var m := _empty_match()
+	m.goalie(1).pos = Vector3(-6.0, 0.0, gz - 1.0)
+	_shot_at(m, Vector3(0.3, 0.4, gz))
+	var e := _ended(m, 90)
+	ok(e.get("result", "") == "goal" and e.get("on_target", false) and m.stats["ot_goals"][1] == 1, "an on-target shot into an empty net ends as a goal (%s)" % str(e))
+	# Into the goalie's chest: a save.
+	var m2 := _empty_match()
+	m2.goalie(1).pos = Vector3(0.0, 0.0, gz - 0.8)
+	m2.goalie(1).facing = PI
+	_shot_at(m2, Vector3(0.0, 1.0, gz))   # high: caught
+	var e2 := _ended(m2, 90)
+	ok(e2.get("result", "") == "save" and m2.stats["ot_saved"][1] == 1 and m2.stats["ot_goals"][1] == 0, "an on-target shot the goalie catches is a save (%s)" % str(e2))
+	# A defender in the way along the ice: blocked, neither a save nor a goal.
+	var m3 := _empty_match()
+	m3.goalie(1).pos = Vector3(-6.0, 0.0, gz - 1.0)
+	var d := m3.skaters[4]
+	d.pos = Vector3(0.0, 0.0, 19.0)
+	d.facing = PI
+	_shot_at(m3, Vector3(0.0, 0.0, gz))
+	var e3 := _ended(m3, 90)
+	ok(e3.get("result", "") == "block" and m3.stats["ot_blocked"][1] == 1 and m3.score[0] == 0, "an on-target shot a defender stops is blocked (%s)" % str(e3))
+	# Bot games: every goal ends an on-target shot.
+	var goals := 0
+	var from_target := 0
+	for g in 2:
+		var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 11 + g)
+		bm.clock = 90.0
+		var ticks := 0
+		while bm.phase != Match.Phase.OVER and ticks < 60 * 200:
+			var its: Array = []
+			for i in bm.skaters.size():
+				its.append(Bot.think(bm, i))
+			bm.step(its)
+			ticks += 1
+			var ended := _find(bm.events, "shot_end")
+			if not _find(bm.events, "goal").is_empty():
+				goals += 1
+				if ended.get("result", "") == "goal" and ended.get("on_target", false):
+					from_target += 1
+	ok(goals > 0 and from_target == goals, "every goal in two bot games came from an on-target shot (%d of %d)" % [from_target, goals])
