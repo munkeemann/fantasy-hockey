@@ -186,6 +186,41 @@ const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
 # at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
 # than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
 const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
+# The Sorcerer's class ability (#126, the owner: "I like ice wall for the active. Make sure it's not long rang though."):
+# the staff raised and swept down (CAST_AT s, the cast clip: tools/skaters/skate_poses.py cast()), and a short wall of
+# jagged ice rises across the way she faces, WALL_NEAR..WALL_FAR ahead (a person: WALL_DIST along the left stick's way,
+# straight ahead centred; a bot: toward its point). It stands WALL_LIFE s and shatters; it stops skaters (they bump off,
+# no harm) and the puck (it bounces off) below WALL_H. It never rises in a skater, near the boards, the net or the crease,
+# nor near another wall (_raise_wall clips it to the longest clear stretch, WALL_GAP of room left everywhere, so a skater
+# always fits round both ends and nobody is trapped or the crease sealed); too little left (under WALL_MIN_LEN), it
+# fizzles and most of the cooldown comes back. Numbers chosen by Claude.
+const CAST_AT := 0.35          # s from Y to the staff striking the ice and the wall rising
+const CAST_TIME := 0.7         # s: the whole move
+const CAST_COOLDOWN := 10.0    # s from one wall to the next (as the Ranger's arrow)
+const CAST_FIZZLE_CD := 1.0    # s of cooldown left when the wall had no room to rise
+const CAST_TURN := 6.0         # rad/s she turns through the cast to face where the wall rises
+const CAST_DRAG := 2.5         # m/s/s: she slows a little through the cast, gliding on
+const WALL_DIST := 2.2         # m: a person's wall rises this far ahead of her middle ...
+const WALL_NEAR := 1.5         # ... a bot's between these (toward its point); never further: not a long-range move
+const WALL_FAR := 3.0
+const WALL_LEN := 3.0          # m end to end
+const WALL_MIN_LEN := 1.2      # m: a clipped wall shorter than this fizzles
+const WALL_HALF := 0.25        # m: half its thickness at the foot (its spikes stand on this)
+const WALL_H := 1.2            # m: a lifted puck higher than this flies over it
+const WALL_LIFE := 2.0         # s it stands, then it shatters
+const WALL_GAP := 1.0          # m of room left between it and the boards, a net, the crease, any skater or another wall
+const WALL_BOUNCE := 0.55      # the puck keeps this much of its speed into the wall ...
+const WALL_SLIDE := 0.85       # ... and this much along it
+const WALL_SAMPLES := 31       # points along a wall tested for room (10 cm apart)
+# The Sorcerer's passive (#126, the owner: "let's make her have a longer range for picking up the puck (with magic
+# attraction)"): a loose puck on the ice within her reach (Skater.ROLES "attract", 2.75 m from her blade; everyone's
+# is PICK_BLADE 0.6 from the blade or PICK_BODY 0.7 from the body) and slower than ATTRACT_MAX slides to her blade at
+# ATTRACT_SPEED (turning to it at ATTRACT_TURN), then she takes it as anyone does (_pickups). Never a puck on a stick
+# or in a goalie's hold (only a loose one), nor one in a crease (the goalie's to cover), nor while she can't play it.
+# Claude's numbers.
+const ATTRACT_SPEED := 5.5     # m/s toward her blade (on top of her own speed): 2.75 m in about half a second
+const ATTRACT_TURN := 30.0     # m/s/s: how fast the puck's way bends to the pull
+const ATTRACT_MAX := 9.0       # m/s: a faster puck (a pass, a shot) goes by
 # The Paladin's class ability (#123, the owner: "For his ability lets make him smite the area around him, knocking
 # people back and knocking light players down."): Smite. Timed on its clip (tools/skaters/skate_poses.py smite()): the
 # stick comes up overhead in both hands (the wind-up anyone can read), slams blade-first onto the ice at SMITE_WINDUP,
@@ -306,7 +341,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
-			"smite_loose", "braces", "roots", "roots_trips", "roots_loose", "roots_none", "thorns"]:
+			"smite_loose", "braces", "walls", "wall_fizzles", "wall_bumps", "wall_pucks", "attracts", "roots", "roots_trips",
+			"roots_loose", "roots_none", "thorns"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -364,6 +400,7 @@ func step(intents: Array, dt := DT) -> void:
 		var g := goalie(t)
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
 	_move_bodies(dt)
+	_walls(dt)
 	_swings(dt)
 	_arrows(dt)
 	for s in skaters:
@@ -379,6 +416,7 @@ func step(intents: Array, dt := DT) -> void:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
 	_sticks()
 	_contacts()
+	_attract(dt)
 	_puck(dt)
 	_rules()
 
@@ -451,6 +489,10 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	# The Ranger's arrow (#115): the stick is the bow, so not with the puck either (Claude's choice).
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "arrow" and not s.has_puck:
 		_bow(s, it)
+		return
+	# The Sorcerer's ice wall (#126): the stick is the staff, so not with the puck either (Claude's choice).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "wall" and not s.has_puck:
+		_cast(s, it)
 		return
 	# The Paladin's smite (#123): with the puck too (the owner's brief: he keeps it), the stick slammed down where it is.
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smite":
@@ -588,11 +630,11 @@ func _move_dir(s: Skater, it: Intent) -> Vector3:
 
 ## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
 static func poke_reach(s: Skater) -> float:
-	return POKE_REACH if s.role == "light" else POKE_REACH_OTHER
+	return POKE_REACH if Skater.weight_of(s.role) == "light" else POKE_REACH_OTHER   # (#126: the Sorcerer too)
 
 
 static func poke_cooldown(s: Skater) -> float:
-	return POKE_COOLDOWN if s.role == "light" else POKE_COOLDOWN_OTHER
+	return POKE_COOLDOWN if Skater.weight_of(s.role) == "light" else POKE_COOLDOWN_OTHER
 
 
 ## The stick check starts (#77): the right stick `rs` gives its way (stick_aim); _sticks moves the blade each tick.
@@ -681,6 +723,227 @@ func _sticks() -> void:
 		puck.last_team = s.team
 		events.append({"kind": "stick_hit", "who": s.id, "from": c.id if c != null else -1, "pos": puck.pos,
 				"vel": puck.vel})
+
+
+# --- The Sorcerer (#126) ----------------------------------------------------------------------------------------
+
+## The ice wall's cast starts (#126): the staff comes up, she turns toward where the wall will rise (cast_dir), and at
+## CAST_AT _raise_wall puts it up. A person's: WALL_DIST along the left stick's way (straight ahead centred); a bot's:
+## toward Intent.target, WALL_NEAR..WALL_FAR out.
+func _cast(s: Skater, it: Intent) -> void:
+	var person := it.aim != Vector3.ZERO
+	var dir := _move_dir(s, it)
+	var dist := WALL_DIST
+	if not person and it.target != Vector3.ZERO:
+		var to := Vector3(it.target.x - s.pos.x, 0.0, it.target.z - s.pos.z)
+		if to.length() > 0.3:
+			dir = to.normalized()
+			dist = clampf(to.length(), WALL_NEAR, WALL_FAR)
+	s.cast_dir = dir
+	s.cast_dist = dist
+	s.set_state(Skater.State.CAST)
+	s.ability_cd = CAST_COOLDOWN
+	s.charge_t = -1.0
+	s.pass_t = -1.0
+	events.append({"kind": "cast", "who": s.id, "dir": dir, "dist": dist})
+
+
+## The wall rises (#126): across cast_dir, cast_dist ahead of her middle (WALL_NEAR..WALL_FAR), WALL_LEN long, clipped to
+## the longest clear stretch (wall_room). With less than WALL_MIN_LEN clear it fizzles ("wall_fizzle"; the cooldown
+## mostly back). A loose puck it rises on is pushed off to the side it was on. "wall" event: pos, dir, len.
+func _raise_wall(s: Skater) -> void:
+	var dir := s.cast_dir if s.cast_dir != Vector3.ZERO else s.forward()
+	var across := Vector3(dir.z, 0.0, -dir.x)
+	var mid := s.pos + dir * clampf(s.cast_dist, WALL_NEAR, WALL_FAR)
+	mid.y = 0.0
+	var run := wall_room(mid, across, s)
+	if float(run[1]) < WALL_MIN_LEN:
+		s.ability_cd = minf(s.ability_cd, CAST_FIZZLE_CD)
+		events.append({"kind": "wall_fizzle", "who": s.id, "pos": mid})
+		stats["wall_fizzles"][s.team] += 1
+		return
+	s.wall_pos = run[0]
+	s.wall_dir = across
+	s.wall_len = run[1]
+	s.wall_t = 0.0
+	if puck.holder < 0:
+		_wall_push_puck(s, false)
+	events.append({"kind": "wall", "who": s.id, "pos": s.wall_pos, "dir": across, "len": s.wall_len})
+	stats["walls"][s.team] += 1
+
+
+## The longest stretch of a WALL_LEN wall centred on `mid` along `across` with room all round (#126): every point of it
+## at least WALL_GAP (plus its own half thickness) from the boards, from any skater on the ice (goalies too; anyone out
+## of play doesn't count), from another standing wall, and clear of both nets and creases by WALL_GAP. Returns
+## [the stretch's middle, its length] (length 0: no room at all).
+func wall_room(mid: Vector3, across: Vector3, caster: Skater = null) -> Array:
+	var best_a := 0
+	var best_n := 0
+	var start := -1
+	for k in WALL_SAMPLES + 1:
+		var ok := k < WALL_SAMPLES and _wall_spot_clear(mid + across * WALL_LEN * (float(k) / float(WALL_SAMPLES - 1) - 0.5), caster)
+		if ok and start < 0:
+			start = k
+		if not ok and start >= 0:
+			if k - start > best_n:
+				best_n = k - start
+				best_a = start
+			start = -1
+	if best_n < 2:
+		return [mid, 0.0]
+	var step := WALL_LEN / float(WALL_SAMPLES - 1)
+	var u0 := float(best_a) * step - WALL_LEN * 0.5
+	var u1 := float(best_a + best_n - 1) * step - WALL_LEN * 0.5
+	return [mid + across * (u0 + u1) * 0.5, u1 - u0]
+
+
+func _wall_spot_clear(p: Vector3, caster: Skater) -> bool:
+	if Rink.board_sd(p) > -(WALL_HALF + WALL_GAP):
+		return false
+	for t in 2:
+		var g := Rink.own_goal(t)
+		if Vector2(p.x - g.x, p.z - g.z).length() < Rink.CREASE_R + WALL_HALF + WALL_GAP:
+			return false
+		var box := Rink.net_box(g)
+		var lo: Vector3 = box[0]
+		var hi: Vector3 = box[1]
+		var dx := maxf(maxf(lo.x - p.x, p.x - hi.x), 0.0)
+		var dz := maxf(maxf(lo.z - p.z, p.z - hi.z), 0.0)
+		if Vector2(dx, dz).length() < WALL_HALF + WALL_GAP:
+			return false
+	for o in skaters:
+		if o.out_of_play():
+			continue
+		var r := Rink.GOALIE_R if o.is_goalie() else Rink.SKATER_R
+		if Vector2(p.x - o.pos.x, p.z - o.pos.z).length() < r + WALL_HALF + WALL_GAP * 0.5:
+			return false
+	for w in skaters:
+		if w != caster and w.wall_t >= 0.0 and wall_dist(w, p) < WALL_HALF * 2.0 + WALL_GAP:
+			return false
+	return true
+
+
+## How far `p` is (on the ice) from the middle line of `w`'s wall (#126): from the nearest point between its two ends.
+static func wall_dist(w: Skater, p: Vector3) -> float:
+	return Vector2(p.x - wall_near(w, p).x, p.z - wall_near(w, p).z).length()
+
+
+## The point on `w`'s wall's middle line nearest `p` (#126).
+static func wall_near(w: Skater, p: Vector3) -> Vector3:
+	var u := clampf((p - w.wall_pos).dot(w.wall_dir), -w.wall_len * 0.5, w.wall_len * 0.5)
+	return w.wall_pos + w.wall_dir * u
+
+
+## The walls this tick (#126), after everyone moved: each stands WALL_LIFE s, then shatters ("wall_end", where
+## "shatter"); skaters it touches (anyone on the ice but goalies, who never come near one) are put back outside it and
+## lose their speed into it, bouncing a little, as off the boards ("wall_bump" when it was a real bump, 2 m/s or more).
+func _walls(dt: float) -> void:
+	for w in skaters:
+		if w.wall_t < 0.0:
+			continue
+		w.wall_t += dt
+		if w.wall_t >= WALL_LIFE:
+			_wall_end(w, "shatter")
+			continue
+		for o in skaters:
+			if o.is_goalie() or o.out_of_play():
+				continue
+			var near := wall_near(w, o.pos)
+			var d := Vector3(o.pos.x - near.x, 0.0, o.pos.z - near.z)
+			var r := Rink.SKATER_R + WALL_HALF
+			if d.length() >= r:
+				continue
+			var n := d.normalized() if d.length() > 1e-4 else Vector3(w.wall_dir.z, 0.0, -w.wall_dir.x)
+			o.pos = Vector3(near.x, 0.0, near.z) + n * r
+			var into := o.vel.dot(n)
+			if into < 0.0:
+				o.vel -= n * into * 1.2
+				if into < -2.0:
+					events.append({"kind": "wall_bump", "who": o.id, "wall": w.id, "speed": -into})
+					stats["wall_bumps"][o.team] += 1
+
+
+func _wall_end(w: Skater, why: String) -> void:
+	events.append({"kind": "wall_end", "who": w.id, "pos": w.wall_pos, "where": why})
+	w.wall_t = -1.0
+
+
+## The loose puck against the walls (#126), every puck sub-step: below WALL_H, inside a wall's thickness it is put back
+## out and bounces (WALL_BOUNCE into it, WALL_SLIDE along it) ("wall_puck" event when it came in at 1 m/s or more).
+func _wall_puck() -> void:
+	if puck.holder >= 0 or puck.pos.y > WALL_H:
+		return
+	for w in skaters:
+		if w.wall_t >= 0.0:
+			_wall_push_puck(w, true)
+
+
+func _wall_push_puck(w: Skater, bounce: bool) -> void:
+	var near := wall_near(w, puck.pos)
+	var d := Vector3(puck.pos.x - near.x, 0.0, puck.pos.z - near.z)
+	var r := WALL_HALF + Rink.PUCK_R
+	if d.length() >= r:
+		return
+	var n := d.normalized() if d.length() > 1e-4 else Vector3(w.wall_dir.z, 0.0, -w.wall_dir.x)
+	puck.pos = Vector3(near.x, puck.pos.y, near.z) + n * r
+	var into := puck.vel.dot(n)
+	if into < 0.0:
+		var along := puck.vel - n * into
+		puck.vel = along * WALL_SLIDE - n * into * WALL_BOUNCE
+		puck.vel.y = maxf(puck.vel.y, 0.0) if puck.pos.y > 0.05 else 0.0
+		if bounce and into < -1.0:
+			events.append({"kind": "wall_puck", "who": w.id, "pos": puck.pos, "speed": -into})
+			stats["wall_pucks"][w.team] += 1
+
+
+## The Sorcerer's magic attraction (#126), once a tick while the puck is loose in play: of the Sorcerers who could take
+## it (on their feet, free, not barred from it by no_pick) the nearest with the puck on the ice within its reach of
+## her blade (Skater.ROLES "attract") draws it: its way bends toward her blade at ATTRACT_TURN until it slides there at
+## ATTRACT_SPEED (plus her own speed). Not a puck faster than ATTRACT_MAX (passes and shots go by), in the air (over
+## PICK_HIGH), in a net, or in a crease. pull_t counts up while she draws it (the view's ribbon); "attract" event as a
+## pull starts. She takes it in _pickups once it reaches her stick, as anyone would.
+func _attract(dt: float) -> void:
+	var best: Skater = null
+	var best_d := INF
+	if puck.holder < 0 and phase == Phase.PLAY and puck.in_goal < 0 and puck.pos.y <= PICK_HIGH \
+			and Vector2(puck.vel.x, puck.vel.z).length() <= ATTRACT_MAX and not _in_crease(puck.pos):
+		for s in skaters:
+			var reach := float(s.stats().get("attract", 0.0))
+			if reach <= 0.0 or s.no_pick > 0.0 or not s.can_act():
+				continue
+			var b := s.blade()
+			var d := Vector2(puck.pos.x - b.x, puck.pos.z - b.z).length()
+			if d <= reach and d < best_d:
+				best_d = d
+				best = s
+	for s in skaters:
+		if s != best:
+			s.pull_t = -1.0
+	if best == null:
+		return
+	if best.pull_t < 0.0:
+		best.pull_t = 0.0
+		events.append({"kind": "attract", "who": best.id, "pos": puck.pos})
+		stats["attracts"][best.team] += 1
+	else:
+		best.pull_t += dt
+	var b2 := best.blade()
+	var to := Vector3(b2.x - puck.pos.x, 0.0, b2.z - puck.pos.z)
+	if to.length() < 0.01:
+		return
+	var want := to.normalized() * ATTRACT_SPEED + Vector3(best.vel.x, 0.0, best.vel.z)
+	var flat := Vector3(puck.vel.x, 0.0, puck.vel.z).move_toward(want, ATTRACT_TURN * dt)
+	puck.vel = Vector3(flat.x, minf(puck.vel.y, 0.0), flat.z)
+
+
+## Is `p` inside either goalie's crease (#126: the half circle CREASE_R out from the goal line, the goalie's to cover)?
+static func _in_crease(p: Vector3) -> bool:
+	for t in 2:
+		var g := Rink.own_goal(t)
+		var out := (p.z - g.z) * -signf(g.z)
+		if out > -0.2 and Vector2(p.x - g.x, p.z - g.z).length() < Rink.CREASE_R:
+			return true
+	return false
 
 
 ## The barbarian's bat swing starts (#63): it faces where the left stick points (straight ahead when centred), as
@@ -906,7 +1169,7 @@ func _smite(s: Skater, it: Intent) -> void:
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
-			"roots": ROOTS_COOLDOWN}.get(ability, 0.0))
+			"wall": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN}.get(ability, 0.0))
 
 
 ## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
@@ -1442,6 +1705,11 @@ func _timers(s: Skater) -> void:
 				_loose(s)
 			if s.state_t >= BOW_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
+		Skater.State.CAST:
+			if s.state_t >= CAST_AT - 0.0001 and s.state_t - DT < CAST_AT - 0.0001 and phase == Phase.PLAY:
+				_raise_wall(s)
+			if s.state_t >= CAST_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
 		Skater.State.HEADLESS:
 			if s.state_t >= HEAD_TIME - 0.0001:
 				_respawn(s)
@@ -1785,6 +2053,7 @@ func _puck(dt: float) -> void:
 				stats["posts"][maxi(puck.last_team, 0)] += 1
 		if puck.in_goal >= 0 or phase != Phase.PLAY:
 			continue
+		_wall_puck()
 		if _saves() or _pickups():
 			return
 
@@ -2063,6 +2332,10 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	faceoff_pos = Vector3(spot.x, 0.0, spot.z)
 	puck = Puck.new()
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
+	for s in skaters:
+		if s.wall_t >= 0.0:
+			_wall_end(s, "faceoff")      # the ice is cleared for the faceoff (#126)
+		s.pull_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

@@ -5,6 +5,7 @@ extends SceneTree
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
+##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
@@ -69,6 +70,12 @@ func _cell(what: String) -> Array:
 		"bow_full": return ["bow: full draw 0.43 s", Skater.State.BOW, {"state_t": 0.43}]
 		"bow_loose": return ["bow: loosed 0.50 s", Skater.State.BOW, {"state_t": 0.50}]
 		"bow_follow": return ["bow: follow-through 0.62 s", Skater.State.BOW, {"state_t": 0.62}]
+		# the Sorcerer's ice wall (#126): skate_poses.cast, timed to Match.CAST_AT 0.35 s and CAST_TIME 0.7 s
+		"cast_raise": return ["cast: raising 0.12 s", Skater.State.CAST, {"state_t": 0.12}]
+		"cast_up": return ["cast: staff up 0.25 s", Skater.State.CAST, {"state_t": 0.25}]
+		"cast_sweep": return ["cast: sweeping 0.31 s", Skater.State.CAST, {"state_t": 0.31}]
+		"cast_strike": return ["cast: strikes the ice 0.36 s", Skater.State.CAST, {"state_t": 0.36}]
+		"cast_back": return ["cast: back 0.55 s", Skater.State.CAST, {"state_t": 0.55}]
 		# the Paladin's smite (#123): skate_poses.smite, timed to Match.SMITE_WINDUP 0.4 s and SMITE_TIME 0.85 s
 		"smite_raise": return ["smite: raising 0.16 s", Skater.State.SMITE, {"state_t": 0.16}]
 		"smite_top": return ["smite: overhead 0.32 s", Skater.State.SMITE, {"state_t": 0.32}]
@@ -94,6 +101,10 @@ func _cell(what: String) -> Array:
 		"g_pad_r": return ["bottom right: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25, "save_dir": 1.0}]
 		"g_five": return ["five-hole", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}]
 		"g_glove_out": return ["glove 0.05 s", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.05, "save_dir": -1.0}]
+	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
+	if what.begins_with("smite@"):
+		var at := float(what.get_slice("@", 1))
+		return ["smite %.2f s" % at, Skater.State.SMITE, {"state_t": at}]
 	return [what, Skater.State.SKATE, {}]
 
 

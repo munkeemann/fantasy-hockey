@@ -46,6 +46,7 @@ func _init() -> void:
 	_swing()
 	_ranger()
 	_paladin()
+	_sorcerer()
 	_druid()
 	_respawn_dots()
 	_a_pass_letgo()
@@ -1923,10 +1924,11 @@ func _swing() -> void:
 		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
 			none.append(r.m.skaters[id].look)
 	var swapped := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["greenskins", "realm"])
-	var others_ok := true     # (#115: the Rangers' arrow, #123: the Paladins' smite; neither is a swing)
+	var others_ok := true     # (#115: the Rangers' arrow, #123: the Paladins' smite, #126: the Sorcerers' wall, #141: the Druids' roots; none a swing)
 	for k in Skater.ABILITIES:
 		if String(k) != "realm_heavy" and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
 				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")) \
+				and not (Skater.ABILITIES[k] == "wall" and String(k).ends_with("_sorcerer")) \
 				and not (Skater.ABILITIES[k] == "roots" and String(k).ends_with("_druid")):
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
@@ -2865,6 +2867,305 @@ func _offside() -> void:
 
 ## A match with a Paladin in team 0's first place (skater 0) at (0, 0, 5) facing +z, everyone else far out of the way
 ## (each at least 8 m from the next), team 1 the usual Bruiser (3), Sniper (4), Dangler (5).
+func _sorc_match(faction := "realm") -> Match:
+	var m := Match.new([["sorcerer", "medium", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-12.0 + (s.id % 4) * 8.0, 0.0, -22.0 if s.id < 4 else 22.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	for g in [m.goalie(0), m.goalie(1)]:
+		g.pos = Rink.own_goal(g.team) + Vector3(0.0, 0.0, -signf(Rink.own_goal(g.team).z) * 0.8)
+	var p := m.skaters[0]
+	p.pos = Vector3(0.0, 0.0, 5.0)
+	p.facing = 0.0
+	m.puck.pos = Vector3(-9.0, Rink.PUCK_H * 0.5, -12.0)
+	m.puck.vel = Vector3.ZERO
+	return m
+
+
+## Runs `ticks`; Y for the Sorcerer (skater 0) on the ticks in `y_on` (a person's Y, aim set, unless `bot_to` is a point:
+## then a bot's, toward it); every tick `each` (if valid) gets (m, tick). The events by kind, each with its tick.
+func _sorc_run(m: Match, ticks: int, y_on := [0], bot_to := Vector3.ZERO, each := Callable()) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		if y_on.has(k) or y_on.has(-1):
+			var it := its[0] as Intent
+			it.ability = true
+			if bot_to == Vector3.ZERO:
+				it.aim = m.skaters[0].forward()
+			else:
+				it.target = bot_to
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+		if each.is_valid():
+			each.call(m, k)
+	return seen
+
+
+## Every point along `w`'s wall has the room the brief asks for (#126): clear of the boards, both creases and nets by
+## WALL_GAP, and of every skater on the ice. Returns "" or what was wrong.
+func _wall_room_ok(m: Match, w: Skater) -> String:
+	for k in 21:
+		var p := w.wall_pos + w.wall_dir * w.wall_len * (k / 20.0 - 0.5)
+		if Rink.board_sd(p) > -(Match.WALL_HALF + Match.WALL_GAP) + 0.01:
+			return "boards %.2f at %s" % [Rink.board_sd(p), str(p)]
+		for t in 2:
+			var g := Rink.own_goal(t)
+			if Vector2(p.x - g.x, p.z - g.z).length() < Rink.CREASE_R + Match.WALL_HALF + Match.WALL_GAP - 0.01:
+				return "crease %d at %s" % [t, str(p)]
+		for o in m.skaters:
+			if o.out_of_play():
+				continue
+			var r := Rink.GOALIE_R if o.is_goalie() else Rink.SKATER_R
+			if Vector2(p.x - o.pos.x, p.z - o.pos.z).length() < r + Match.WALL_HALF + Match.WALL_GAP * 0.5 - 0.01:
+				return "skater %d at %s" % [o.id, str(p)]
+	return ""
+
+
+## #126, the owner: "Next class is sorcerer, it's a light gnome", "I like ice wall for the active. Make sure it's not
+## long rang though. For passive let's make her have a longer range for picking up the puck (with magic attraction)".
+## The class; the wall's place (WALL_NEAR..WALL_FAR ahead, across her way), its life and the cooldown; it stops skaters
+## (no harm) and the puck (a bounce), not a puck lifted over it; it never rises in anyone, by the boards, a net or a
+## crease (so nobody is trapped and no crease sealed), and fizzles when there's no room; not with the puck. Her pull:
+## a loose puck within her reach slides to her (a glide, not a jump), not one further, on a stick, in a goalie's hold,
+## in a crease, or going fast. And it all goes online (the snapshot carries it).
+func _sorcerer() -> void:
+	var ss: Dictionary = Skater.ROLES["sorcerer"]
+	ok(int(ss.size) == 0 and Skater.weight_of("sorcerer") == "light" and float(ss.get("attract", 0.0)) >= 2.5
+			and float(ss.get("attract", 0.0)) <= 3.0 and Skater.ABILITIES.get("realm_sorcerer") == "wall"
+			and Skater.ABILITIES.get("greenskins_sorcerer") == "wall"
+			and Match.new([["sorcerer", "medium", "light"], ["sorcerer", "medium", "light"]]).skaters[3].look == "greenskins_sorcerer"
+			and UiText.ROLE_ORDER.has("sorcerer") and Match.ability_cooldown("wall") == Match.CAST_COOLDOWN,
+			"#126 the Sorcerer: a light (size 0), a pull reach of %.2f m (2.5..3), an ice wall on Y on both sides" % float(ss.get("attract", 0.0)))
+	ok(Match.WALL_NEAR >= 1.5 and Match.WALL_FAR <= 3.0 and Match.WALL_DIST >= Match.WALL_NEAR and Match.WALL_DIST <= Match.WALL_FAR
+			and Match.WALL_LEN >= 2.5 and Match.WALL_LEN <= 3.5 and Match.WALL_LIFE >= 1.5 and Match.WALL_LIFE <= 2.5
+			and Match.CAST_COOLDOWN >= 8.0 and Match.CAST_COOLDOWN <= 12.0,
+			"#126: the brief's numbers: %.1f..%.1f m ahead, %.1f m long, %.1f s, %.0f s cooldown" % [Match.WALL_NEAR, Match.WALL_FAR,
+			Match.WALL_LEN, Match.WALL_LIFE, Match.CAST_COOLDOWN])
+	# A person's Y: the staff comes up, and at CAST_AT the wall rises WALL_DIST ahead, across her way, full length.
+	var m := _sorc_match()
+	var p := m.skaters[0]
+	var fwd := p.forward()
+	var seen := _sorc_run(m, int(Match.CAST_AT * 60.0) + 2)
+	var wl: Array = seen.get("wall", [])
+	var raise_t: int = int(wl[0].tick) if wl.size() == 1 else -1
+	var ahead := (p.wall_pos - p.pos).dot(fwd)
+	ok(seen.has("cast") and int(seen["cast"][0].tick) == 0 and absi(raise_t + 1 - int(round(Match.CAST_AT * 60.0))) <= 1
+			and p.state == Skater.State.CAST and p.wall_t >= 0.0,
+			"#126: Y starts the cast; the wall rises %.2f s later (want %.2f)" % [(raise_t + 1) / 60.0, Match.CAST_AT])
+	ok(absf(ahead - Match.WALL_DIST) < 0.1 and absf(p.wall_dir.dot(fwd)) < 0.01 and absf(p.wall_len - Match.WALL_LEN) < 0.01
+			and absf((p.wall_pos - p.pos).dot(p.wall_dir)) < 0.05,
+			"#126: a person's wall: %.2f m ahead (want %.1f), across her way, %.2f m long" % [ahead, Match.WALL_DIST, p.wall_len])
+	ok(p.ability_cd > Match.CAST_COOLDOWN - 0.5, "#126: the cooldown starts with the cast (%.2f s left)" % p.ability_cd)
+	# It stands WALL_LIFE, then shatters; the cast itself is over long before.
+	var seen2 := _sorc_run(m, int(Match.WALL_LIFE * 60.0) + 2, [])
+	var ends: Array = seen2.get("wall_end", [])
+	var life := (int(ends[0].tick) + 1 + (int(Match.CAST_AT * 60.0) + 2) - (raise_t + 1)) / 60.0 if ends.size() == 1 else -1.0
+	ok(ends.size() == 1 and String(ends[0].where) == "shatter" and absf(life - Match.WALL_LIFE) < 0.04 and p.wall_t < 0.0
+			and p.state == Skater.State.SKATE,
+			"#126: the wall stands %.2f s (want %.1f) and shatters" % [life, Match.WALL_LIFE])
+	# The cooldown: Y held for CAST_COOLDOWN + 1 s casts twice, CAST_COOLDOWN apart.
+	var mc := _sorc_match()
+	var sc := _sorc_run(mc, int((Match.CAST_COOLDOWN + 1.0) * 60.0), [-1])
+	var casts: Array = sc.get("cast", [])
+	ok(casts.size() == 2 and absi(int(casts[1].tick) - int(casts[0].tick) - int(Match.CAST_COOLDOWN * 60.0)) <= 2,
+			"#126: Y held: a wall every %.0f s, no sooner (%d casts, %s apart)" % [Match.CAST_COOLDOWN, casts.size(),
+			str((int(casts[1].tick) - int(casts[0].tick)) / 60.0) if casts.size() == 2 else "-"])
+	# A bot's: toward its point, never nearer than WALL_NEAR nor further than WALL_FAR (not a long-range move).
+	for case in [[10.0, Match.WALL_FAR], [0.8, Match.WALL_NEAR], [2.0, 2.0]]:
+		var mb := _sorc_match()
+		var pb := mb.skaters[0]
+		var side := pb.right()
+		var to := pb.pos + side * float(case[0])
+		var sb := _sorc_run(mb, int(Match.CAST_AT * 60.0) + 2, [0], to)
+		var away := (pb.wall_pos - pb.pos).dot(side)
+		ok(sb.has("wall") and absf(float(sb["cast"][0].dist) - float(case[1])) < 0.01 and absf(away - float(case[1])) < 0.15
+				and absf(pb.wall_dir.dot(side)) < 0.05,
+				"#126: a bot's wall toward a point %.1f m off rises %.2f m out (want %.1f), across the way" % [float(case[0]), away, float(case[1])])
+	# It stops a skater (bump, no harm): an opponent coming at it at 8 m/s stays on its side, on its feet.
+	var ms := _sorc_match()
+	var ps := ms.skaters[0]
+	_sorc_run(ms, int(Match.CAST_AT * 60.0) + 2)
+	var lt := ms.skaters[5]
+	lt.pos = ps.wall_pos + fwd * 2.5
+	lt.vel = -fwd * 8.0
+	lt.facing = ps.facing + PI
+	var box := {"closest": INF}   # (a lambda gets copies of locals: it writes into this)
+	var sk := _sorc_run(ms, 40, [], Vector3.ZERO, func(mm: Match, _k: int) -> void:
+		box.closest = minf(box.closest, (mm.skaters[5].pos - mm.skaters[0].wall_pos).dot(fwd)))
+	var closest: float = box.closest
+	ok(sk.has("wall_bump") and closest > Rink.SKATER_R + Match.WALL_HALF - 0.02 and lt.vel.dot(-fwd) < 1.0
+			and lt.state == Skater.State.SKATE and lt.stun <= 0.0,
+			"#126: a skater at 8 m/s bumps the wall and stays on its side, on its feet (nearest %.2f m)" % closest)
+	# It stops the puck: a loose puck at 15 m/s bounces back off it; one lifted over WALL_H goes over.
+	var mp := _sorc_match()
+	var pp := mp.skaters[0]
+	_sorc_run(mp, int(Match.CAST_AT * 60.0) + 2)
+	pp.no_pick = 5.0
+	mp.puck.pos = pp.wall_pos + fwd * 4.0 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	mp.puck.vel = -fwd * 15.0
+	box.pclose = INF
+	var spk := _sorc_run(mp, 30, [], Vector3.ZERO, func(mm: Match, _k: int) -> void:
+		box.pclose = minf(box.pclose, (mm.puck.pos - mm.skaters[0].wall_pos).dot(fwd)))
+	var pclose: float = box.pclose
+	ok(spk.has("wall_puck") and pclose > Match.WALL_HALF + Rink.PUCK_R - 0.02 and mp.puck.vel.dot(fwd) > 3.0,
+			"#126: a loose puck at 15 m/s bounces off the wall (back at %.1f m/s, nearest %.2f m)" % [mp.puck.vel.dot(fwd), pclose])
+	var ml := _sorc_match()
+	var pl := ml.skaters[0]
+	_sorc_run(ml, int(Match.CAST_AT * 60.0) + 2)
+	pl.no_pick = 5.0
+	ml.puck.pos = pl.wall_pos + fwd * 4.0 + Vector3(0.0, 1.9, 0.0)
+	ml.puck.vel = -fwd * 15.0
+	var sl := _sorc_run(ml, 20, [])
+	ok(not sl.has("wall_puck") and (ml.puck.pos - pl.wall_pos).dot(fwd) < -0.5,
+			"#126: a puck lifted over %.1f m flies over the wall" % Match.WALL_H)
+	# Never in anyone, by the boards, a net or a crease: 400 random casts, skaters scattered round her; every wall that
+	# rises has the room, and some don't rise (a fizzle: most of the cooldown back).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 126
+	box.bad = ""
+	var risen := 0
+	var fizzled := 0
+	var fizz_cd_ok := true
+	for n in 400:
+		var mr := _sorc_match()
+		var pr := mr.skaters[0]
+		for tries in 50:
+			pr.pos = Vector3(rng.randf_range(-Rink.HALF_W, Rink.HALF_W), 0.0, rng.randf_range(-Rink.HALF_L, Rink.HALF_L))
+			if Rink.board_sd(pr.pos) < -1.0 and not Match._in_crease(pr.pos) \
+					and Rink.own_goal(0).distance_to(pr.pos) > 2.0 and Rink.own_goal(1).distance_to(pr.pos) > 2.0:
+				break
+		pr.facing = rng.randf_range(-PI, PI)
+		for o in mr.skaters:
+			if o == pr or o.is_goalie() or rng.randf() < 0.4:
+				continue
+			o.pos = pr.pos + Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-4.0, 4.0))
+			if Rink.board_sd(o.pos) > -0.6 or o.pos.distance_to(pr.pos) < 1.2:
+				o.pos = Vector3(-12.0 + (o.id % 4) * 8.0, 0.0, -22.0 if o.id < 4 else 22.0)
+		var tgt := pr.pos + Vector3(rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-5.0, 5.0))
+		var y := [0]
+		var rr := _sorc_run(mr, int(Match.CAST_AT * 60.0) + 2, y, tgt if n % 2 == 0 else Vector3.ZERO,
+				func(mm: Match, _k: int) -> void:
+					for e in mm.events:
+						if e.kind == "wall" and box.bad == "":
+							box.bad = _wall_room_ok(mm, mm.skaters[0]))
+		if rr.has("wall"):
+			risen += 1
+		if rr.has("wall_fizzle"):
+			fizzled += 1
+			fizz_cd_ok = fizz_cd_ok and pr.ability_cd <= Match.CAST_FIZZLE_CD + 0.01 and pr.wall_t < 0.0
+	var bad: String = box.bad
+	ok(bad == "" and risen > 100 and fizzled > 10 and fizz_cd_ok,
+			"#126: 400 random walls: %d rose, every one with room (%s), %d fizzled (cooldown back)" % [risen,
+			"ok" if bad == "" else bad, fizzled])
+	# Facing her own net from just outside the crease, the wall can't seal it: it fizzles or rises clear of it.
+	for t in 2:
+		var mn := _sorc_match()
+		var pn := mn.skaters[0]
+		var g := Rink.own_goal(t)
+		var outward := -signf(g.z)
+		pn.pos = g + Vector3(0.6, 0.0, outward * (Rink.CREASE_R + 1.0))
+		pn.facing = 0.0 if outward < 0.0 else PI
+		var sn := _sorc_run(mn, int(Match.CAST_AT * 60.0) + 2)
+		ok(sn.has("wall_fizzle") or (sn.has("wall") and _wall_room_ok(mn, pn) == ""),
+				"#126: facing net %d from the crease's edge: %s, the crease open" % [t, "it fizzles" if sn.has("wall_fizzle") else "the wall stands clear"])
+	# Not with the puck: the stick is the staff.
+	var mh := _sorc_match()
+	mh.give_puck(mh.skaters[0])
+	var sh := _sorc_run(mh, 10)
+	ok(not sh.has("cast") and mh.skaters[0].state == Skater.State.SKATE and mh.skaters[0].ability_cd <= 0.0,
+			"#126: Y does nothing while she has the puck")
+	# Her pull: a still puck just inside her reach slides to her blade and she has it, a glide not a jump.
+	var reach := float(ss.attract)
+	var ma := _sorc_match()
+	var pa := ma.skaters[0]
+	ma.puck.pos = pa.blade() + fwd * (reach - 0.15)
+	box.step_max = 0.0
+	box.last = ma.puck.pos
+	box.got = -1
+	var sa := _sorc_run(ma, 60, [], Vector3.ZERO, func(mm: Match, k: int) -> void:
+		if mm.puck.holder < 0:
+			box.step_max = maxf(box.step_max, mm.puck.pos.distance_to(box.last))
+		box.last = mm.puck.pos
+		if box.got < 0 and mm.puck.holder == 0:
+			box.got = k)
+	var step_max: float = box.step_max
+	var got: int = box.got
+	ok(sa.has("attract") and got > 0 and got < 45 and step_max < (Match.ATTRACT_SPEED + 1.0) / 60.0 + 0.01,
+			"#126: a loose puck %.2f m from her blade slides to her (she has it after %.2f s, at most %.2f m a tick)" % [
+			reach - 0.15, (got + 1) / 60.0, step_max])
+	# ... not one just outside it.
+	var mo := _sorc_match()
+	var po := mo.skaters[0]
+	mo.puck.pos = po.blade() + fwd * (reach + 0.2)
+	var at0 := mo.puck.pos
+	var so := _sorc_run(mo, 30, [])
+	ok(not so.has("attract") and mo.puck.pos.distance_to(at0) < 0.01 and mo.puck.holder < 0,
+			"#126: a puck %.2f m from her blade stays put" % (reach + 0.2))
+	# ... never off a stick: an opponent with the puck right by her keeps it.
+	var mk := _sorc_match()
+	var pk := mk.skaters[0]
+	var op := mk.skaters[4]
+	op.pos = pk.pos + fwd * 2.2
+	op.facing = pk.facing + PI
+	mk.give_puck(op)
+	var sk2 := _sorc_run(mk, 20, [])
+	ok(not sk2.has("attract") and mk.puck.holder == op.id and pk.pull_t < 0.0,
+			"#126: a puck on an opponent's stick in her reach stays on it")
+	# ... nor out of a goalie's hold, nor in a crease.
+	var mg := _sorc_match()
+	var pg := mg.skaters[0]
+	var gk := mg.goalie(1)
+	var inward := -signf(Rink.own_goal(1).z)
+	pg.pos = gk.pos + Vector3(0.0, 0.0, inward * 2.6)
+	pg.facing = 0.0 if inward < 0.0 else PI
+	mg.give_puck(gk)
+	var sg := _sorc_run(mg, 10, [])
+	ok(not sg.has("attract") and mg.puck.holder == gk.id, "#126: a puck in the goalie's hold stays there")
+	var mz := _sorc_match()
+	var pz := mz.skaters[0]
+	var gz := mz.goalie(1)
+	pz.pos = gz.pos + Vector3(0.0, 0.0, inward * 3.2)
+	pz.facing = 0.0 if inward < 0.0 else PI
+	gz.pos += Vector3(1.0, 0.0, 0.0)
+	mz.puck.pos = Rink.own_goal(1) + Vector3(-0.8, Rink.PUCK_H * 0.5, inward * 1.4)
+	var z0 := mz.puck.pos
+	var near_blade := Vector2(z0.x - pz.blade().x, z0.z - pz.blade().z).length()
+	var sz := _sorc_run(mz, 10, [])
+	ok(Match._in_crease(z0) and near_blade < reach and not sz.has("attract") and mz.skaters[0].pull_t < 0.0,
+			"#126: a loose puck in the crease %.2f m from her blade is the goalie's (no pull)" % near_blade)
+	# ... nor a pass or a shot going by (faster than ATTRACT_MAX).
+	var mf := _sorc_match()
+	var pf := mf.skaters[0]
+	mf.puck.pos = pf.blade() + pf.right() * 2.0 - fwd * 1.5
+	mf.puck.vel = fwd * 14.0
+	var sf := _sorc_run(mf, 12, [])
+	ok(not sf.has("attract") and absf(mf.puck.vel.normalized().dot(fwd)) > 0.999,
+			"#126: a puck going by at 14 m/s (over %.0f) isn't bent toward her" % Match.ATTRACT_MAX)
+	# Online: the wall's and the pull's fields are in the snapshot, and a mirror built from one shows the same.
+	var names: Array = NetSnap.fields()["skater"]
+	var has_all := true
+	for f in ["cast_dir", "cast_dist", "wall_t", "wall_pos", "wall_dir", "wall_len", "pull_t"]:
+		has_all = has_all and names.has(f)
+	var mw := _sorc_match()
+	_sorc_run(mw, int(Match.CAST_TIME * 60.0) + 2)
+	mw.puck.pos = mw.skaters[0].blade() + mw.skaters[0].right() * -2.0
+	_sorc_run(mw, 3, [])
+	var mirror := _sorc_match()
+	NetSnap.apply(mirror, NetSnap.grab(mw))
+	var a := mw.skaters[0]
+	var b := mirror.skaters[0]
+	ok(has_all and a.wall_t >= 0.0 and a.pull_t >= 0.0 and is_equal_approx(a.wall_t, b.wall_t) and a.wall_pos.is_equal_approx(b.wall_pos)
+			and a.wall_dir.is_equal_approx(b.wall_dir) and is_equal_approx(a.wall_len, b.wall_len) and is_equal_approx(a.pull_t, b.pull_t),
+			"#126: the wall and the pull go online (snapshot fields; a mirror shows the same wall and pull)")
+
+
 func _paladin_match(faction := "realm") -> Match:
 	var m := Match.new([["paladin", "medium", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
 	m.phase = Match.Phase.PLAY

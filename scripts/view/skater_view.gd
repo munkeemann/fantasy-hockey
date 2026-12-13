@@ -21,6 +21,10 @@ extends Node3D
 ## The Ranger's arrow (#115): the bow clip (the nocked arrow and the drawn string are in the model, on the fb_arrow and
 ## fb_string bones); once loosed, the archer's view draws its arrow from the archer's arrow_* fields (_arrow): a
 ## shaft with a steel head and team-coloured fletching, a faint streak behind it in flight, stuck where it stopped.
+## The Sorcerer (#126): the cast clip (the staff raised, then swept down to the ice); her ice wall (IceWallView, from her
+## wall_* fields) and her magic attraction's ribbon from the puck to her blade (AttractRibbonView, while pull_t >= 0;
+## the puck's drawn position is SkaterView.puck_at, set by whoever draws the frame) are view pieces of their own,
+## children of her view placed in its frame (_sorcery), so another look can be swapped in.
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -103,6 +107,9 @@ var _head_p0 := Vector3.ZERO           # where the head's middle was as it came 
 var _head_b0 := Basis.IDENTITY         # and how it was turned
 var _arrow_node: Node3D               # the Ranger's arrow once loosed (#115), placed back into this view's frame
 var _streak: MeshInstance3D            # its streak, shown in flight only
+var _wall_view: IceWallView            # the Sorcerer's ice wall (#126), built the first time she raises one
+var _ribbon_view: AttractRibbonView    # her magic attraction's ribbon (#126), built the first time she draws a puck
+static var puck_at := Vector3.ZERO     # the puck where it is drawn this frame (Game, the picture tools): the ribbon's end
 var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: scripts/view/smite_fx.gd), a child while it shows
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
@@ -125,6 +132,8 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 		c.queue_free()
 	_arrow_node = null
 	_streak = null
+	_wall_view = null
+	_ribbon_view = null
 	_smite_fx = null
 	_roots_fx = null
 	_thorns_fx = null
@@ -191,6 +200,7 @@ func sync(s: Skater, dt: float) -> void:
 		_lean_node.rotation.z += PIN_SHAKE * left * sin(s.state_t * PIN_HZ)
 	_update_ring(s)
 	_arrow(s)
+	_sorcery(s)
 	_smite(s)
 	_druid_fx(s)
 	if s.state != _last_state:
@@ -262,6 +272,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.BOW:
 			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
 			at = _fit(action, s.state_t, Match.BOW_TIME)
+		Skater.State.CAST:
+			action = "cast"    # the Sorcerer's ice wall (#126): the staff up, swept down to the ice
+			at = _fit(action, s.state_t, Match.CAST_TIME)
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)
@@ -834,6 +847,23 @@ func _arrow(s: Skater) -> void:
 	var world := Transform3D(Basis.looking_at(d, up), s.arrow_pos)
 	_arrow_node.transform = Transform3D(Basis(Vector3.UP, s.facing), s.pos).affine_inverse() * world
 	_streak.visible = s.arrow_stuck < 0.0 and s.arrow_vel.length() > Match.ARROW_SPEED * 0.5
+
+
+# ---------------------------------------------------------------- the Sorcerer (#126)
+## Each frame: her ice wall while it stands (wall_t >= 0) and her attraction's ribbon while she draws the puck
+## (pull_t >= 0), placed in this view's frame (as the arrow: the pictures' GLB export keeps local transforms only).
+func _sorcery(s: Skater) -> void:
+	var inv := Transform3D(Basis(Vector3.UP, s.facing), s.pos).affine_inverse()
+	if s.wall_t >= 0.0 and _wall_view == null:
+		_wall_view = IceWallView.new()
+		add_child(_wall_view)
+	if _wall_view != null:
+		_wall_view.place(s.wall_t, inv * s.wall_pos, inv.basis * s.wall_dir, s.wall_len)
+	if s.pull_t >= 0.0 and _ribbon_view == null:
+		_ribbon_view = AttractRibbonView.new()
+		add_child(_ribbon_view)
+	if _ribbon_view != null:
+		_ribbon_view.place(s.pull_t, inv * puck_at, inv * s.blade())
 
 
 ## The arrow: looking along -z (Basis.looking_at), its tip at the origin, the shaft behind it along +z.
