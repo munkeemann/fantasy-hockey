@@ -182,7 +182,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `252 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `268 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -249,6 +249,11 @@ with Sean's squaring up) in brackets: save % 76.1 / 77.6 (75.4 / 78.8), goals a 
 games: 80.7 (83.1). The goalie is out (more than 1.5 m in front of its goal line) about 20 times a game, 4% of play
 time, 2.3-2.4 m at its deepest; no goal went in while it was out. selfplay prints this as its `goalies out` line. Out
 to 2.8 m it covers nearly every shot (save % 83): keep `CUT_MAX` below about 2.5 m unless save % should go up.
+Goalies leave their net for a loose puck nobody else will reach first (#106, `Goalie.roam_plan`; `docs/DESIGN.md`,
+Goalies). It is rare in bot matches, where bots crowd every loose puck: 106 games (seeds 100 and 200, 20 each; 300, 60;
+3, 6) had 11 trips out, 7 pucks played (4 passed to a teammate, 3 covered), 4 turned back, no goal against within 5 s
+of one; save % 76.0 / 77.7 on seeds 100 / 200, as with #105 alone. selfplay's `goalies skate out` line counts them,
+session_report lists them per goalie (`goalie_out`, `goalie_play` events).
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -382,8 +387,10 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
-  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; swing: a head
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
+  angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
+  its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
   `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with

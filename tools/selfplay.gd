@@ -54,6 +54,8 @@ func _init() -> void:
 	var plays := {}                # the goalie's plays of a loose puck (#106): "how" -> count
 	var play_goals := 0            # goals against the goalie's team within 5 s of one
 	var last_play := [-1000, -1000]
+	var roams := 0                 # skated out for a loose puck (#106: goalie_out events)
+	var roam_far: Array = []       # ... how far from the middle of its goal line it met the puck
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -66,6 +68,7 @@ func _init() -> void:
 		var held := [0.0, 0.0]
 		var stuck_max := 0.0
 		var deep := [0.0, 0.0]         # this outing's deepest point, per goalie (0: in)
+		last_play = [-1000, -1000]
 		while m.phase != Match.Phase.OVER and ticks < int((length + 120.0) * 60.0):
 			var intents: Array = []
 			for i in m.skaters.size():
@@ -117,8 +120,12 @@ func _init() -> void:
 					outings.append(deep[gt])
 					deep[gt] = 0.0
 			for e in m.events:
+				if e["kind"] == "goalie_out":
+					roams += 1
 				if e["kind"] == "goalie_play":
 					plays[e["how"]] = int(plays.get(e["how"], 0)) + 1
+					var gp: Vector3 = e["pos"]
+					roam_far.append(Vector3(gp.x, 0.0, gp.z).distance_to(Rink.own_goal(m.skaters[int(e["who"])].team)))
 					last_play[m.skaters[int(e["who"])].team] = ticks
 				if e["kind"] == "goal":
 					var net := 1 - int(e["team"])
@@ -234,7 +241,8 @@ func _init() -> void:
 	print("goalies out (more than %.1f m in front of the goal line, #105): %d times (%.1f a game), %.1f%% of play time, deepest %s, goals against while out %d" % [
 			OUT_AT, outings.size(), outings.size() / float(maxi(games, 1)), 100.0 * out_t / maxf(play_t * 2.0, 1.0),
 			_spread(outings), out_goals])
-	print("goalie plays a loose puck (#106): %s, goals against within 5 s of one %d" % [str(plays), play_goals])
+	print("goalies skate out for a loose puck (#106): %d times, played it %s (met it %s m out), goals against within 5 s of a play %d" % [
+			roams, str(plays), _spread(roam_far), play_goals])
 	if args.has("misses"):
 		for line in misses:
 			print("  off-target shot: " + line)

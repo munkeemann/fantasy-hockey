@@ -25,6 +25,12 @@ extends RefCounted
 ## could get back from to face a pass across to an open shooter (the pass, his catch and shot against its slide), nor
 ## than it could track a carrier skating across, nor within CUT_GAP of him. So it shuffles back in as the carrier
 ## closes, skates by or passes (the puck no longer on his stick, it goes back to its usual depth).
+## Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
+## ice. they choose to do this when no other players are near."): a loose puck sliding slow into its end that it would
+## reach before any skater, an opponent with ROAM_SAFE to spare (`roam_plan`, times to reach along the puck's path), it
+## skates out for (ROAM_SPEED, slower than any skater) and plays (`_roam_play`): covers it if an opponent is close, else
+## leaves it dead for a teammate close by, else passes it to an open one, else covers it. Then it skates straight back
+## (Match.goalie_roam 2). If an opponent closes in on the way out it turns back. A shot on its way ends all that.
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
@@ -63,6 +69,21 @@ const CUT_SHOT := 0.15         # ... s on top: the receiver's catch and shot (a 
 const CUT_OPEN := 14.0         # m: an opponent this close to its net, in front of it, is a shooter a pass could reach
 const CUT_LANE := 1.4          # m: a teammate this close to the pass's line blocks it (Bot.LANE_CLEAR)
 const CUT_TRACK := 0.8         # of SPEED: it may need at most this to follow a carrier skating across
+# Out for a loose puck (#106; Claude's numbers, see docs/DESIGN.md "Goalies"):
+const ROAM_SPEED := 6.5        # m/s skating out and back (skaters: 9-11, 11-14 sprinting)
+const ROAM_ACCEL := 14.0
+const ROAM_START := 0.3        # s: getting going, on top of the skate there
+const ROAM_R := 12.0           # m: it meets the puck no further than this from the middle of its goal line ...
+const ROAM_CAGE := 1.0         # ... and this far clear of its net's cage (behind the goal line too: a rim, a dump-in)
+const ROAM_PUCK := 10.0        # m/s: the puck no faster than this where it meets it
+const ROAM_SAFE := 0.7         # s: it goes only when it gets there this much before any opponent could ...
+const ROAM_KEEP := 0.35        # ... and turns back when that falls under this
+const ROAM_REACH := 1.0        # m: the puck this close to its middle, it plays it
+const ROAM_PRESS := 0.9        # s: an opponent this close to the puck (time to it) and it covers instead
+const ROAM_LEAVE := 6.0        # m: a teammate this close who gets there before any opponent: the puck is left for him
+const ROAM_PASS := Vector2(5.0, 28.0)   # m: a teammate this far away with a clear lane gets a pass
+const ROAM_HOME := 1.6         # m: skating back, it is home this close to its spot in the crease (or within CUT_MAX)
+const SKATER_START := 0.25     # s: a skater's turn and push before it skates to the puck at its sprint speed
 
 
 static func step(m: Match, g: Skater, dt: float) -> void:
@@ -73,6 +94,10 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	if g.has_puck:
 		g.hold_t += dt
 		g.vel = Vector3.ZERO
+		return
+	if m.phase != Match.Phase.PLAY:
+		m.goalie_roam[g.team] = 0
+	elif _roam(m, g, dt):
 		return
 	var tgt: Vector3
 	var behind := (p.z - goal.z) * out <= BEHIND
@@ -123,6 +148,218 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	var want_state := Skater.State.BUTTERFLY if low else Skater.State.GOALIE
 	if g.state != want_state:
 		g.set_state(want_state)
+
+
+## Out for a loose puck and back (#106). Returns true when it moved the goalie this tick (else step() goes on as usual).
+static func _roam(m: Match, g: Skater, dt: float) -> bool:
+	var mode: int = m.goalie_roam[g.team]
+	if not shot_line(m, g).is_empty():
+		m.goalie_roam[g.team] = 0                # a shot on its way: square up to it from wherever it is
+		return false
+	var plan := roam_plan(m, g)
+	if mode == 1 and (plan.is_empty() or float(plan["rival"]) - float(plan["t"]) < ROAM_KEEP):
+		mode = 2                                 # an opponent closing in, or the puck gone: back to the net
+	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE:
+		mode = 1
+		m.events.append({"kind": "goalie_out", "who": g.id, "pos": plan["at"]})
+	m.goalie_roam[g.team] = mode
+	if mode == 0:
+		return false
+	var goal := Rink.own_goal(g.team)
+	var p := m.puck.pos
+	var tgt: Vector3
+	if mode == 1:
+		var flat := Vector3(p.x, 0.0, p.z)
+		if g.pos.distance_to(flat) < ROAM_REACH and p.y < 0.3:
+			_roam_play(m, g)
+			return true
+		tgt = plan["at"]
+	else:
+		var dir := Vector3(p.x, 0.0, p.z) - goal
+		tgt = goal + dir.normalized() * home_depth(dir.length())
+		if (g.pos.z - goal.z) * Rink.attack_sign(g.team) > 0.3 and (g.pos.distance_to(tgt) < ROAM_HOME or g.pos.distance_to(goal) < CUT_MAX):
+			m.goalie_roam[g.team] = 0
+			return false
+	var to := _waypoint(g.pos, tgt, goal) - g.pos
+	to.y = 0.0
+	var want := to.normalized() * minf(ROAM_SPEED, to.length() * 4.0) if to.length() > 0.01 else Vector3.ZERO
+	var was := g.vel.length()
+	g.vel = g.vel.move_toward(want, ROAM_ACCEL * dt)
+	g.pos += g.vel * dt
+	g.pos.y = 0.0
+	var look := Vector3(p.x - g.pos.x, 0.0, p.z - g.pos.z) if mode == 1 else g.vel
+	if look.length() > 0.2:
+		g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 8.0 * dt)
+	# The views skate it: the skater's clips (a goalie's look has them) by stride and push.
+	if g.state != Skater.State.SKATE:
+		g.set_state(Skater.State.SKATE)
+	var sp := g.vel.length()
+	g.push = clampf((0.9 if sp > was + 0.01 or sp < ROAM_SPEED * 0.8 else 0.25), 0.0, 1.0)
+	g.stride = fmod(g.stride + dt * 1.4 * clampf(sp / ROAM_SPEED, 0.3, 1.0), 1.0)
+	g.lean = 0.0
+	return true
+
+
+## Out for a loose puck (#106): should team g.team's goalie skate out for it? {} when not (no loose puck sliding slow
+## in its end clear of its net, a shot or a puck going into its net, or it is not first to it), else
+## {"at": where it meets the puck, "t": s until it gets there, "rival": s until the first opponent could, "mate": s until
+## the first teammate could, "speed": the puck's speed there}. Times to reach: along the puck's path (ice friction,
+## boards ignored: it is asked again every tick), each skater at its sprint speed after SKATER_START, the goalie at
+## ROAM_SPEED after ROAM_START. Not in the crease (COVER_ZONE: there it covers a slow puck, #7). It goes only when no teammate gets there first; how much before any opponent is the
+## caller's (ROAM_SAFE, ROAM_KEEP). Pure: a person's goalie (a later ticket) can ask it too.
+static func roam_plan(m: Match, g: Skater) -> Dictionary:
+	var pk := m.puck
+	if m.phase != Match.Phase.PLAY or not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or g.has_puck:
+		return {}
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	var sp := v.length()
+	var p0 := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	if p0.distance_to(goal) > ROAM_R + sp * 2.5 + 2.0:
+		return {}                                # nowhere near its end
+	var u := v / sp if sp > 0.01 else Vector3.ZERO
+	# The puck's path, every 0.1 s for 3 s: slowing on the ice, stopped once it stops or reaches the boards.
+	var pts: Array = []
+	var p := p0
+	var s := sp
+	for k in 31:
+		pts.append([k * 0.1, p, s])
+		var slow := (Puck.ICE_DRAG + Puck.AIR_DRAG * s * s) * 0.1
+		var nxt := maxf(s - slow, 0.0)
+		var np := p + u * (s + nxt) * 0.05
+		if Rink.board_sd(np) > -0.3:
+			break
+		if (p.z - goal.z) * out > 0.0 and (np.z - goal.z) * out <= 0.05 and absf(np.x - goal.x) < Rink.NET_W * 0.5 + 0.2:
+			return {}                            # going into its net (or at it): a save's, not a skate out
+		if Rink.in_net(np + Vector3(0.0, Rink.PUCK_H, 0.0), goal) or _by_cage(np, goal) and (np.z - goal.z) * out < 0.0:
+			break                                # into the cage's outside: it stops there (near enough)
+		p = np
+		s = nxt
+	var best := {}
+	var best_t := INF
+	for pt in pts:
+		var at: Vector3 = pt[1]
+		if _by_cage(at, goal) or at.distance_to(goal) > ROAM_R or at.distance_to(goal) <= COVER_ZONE or float(pt[2]) > ROAM_PUCK:
+			continue
+		var tg := maxf(float(pt[0]), _path_len(g.pos, at, goal) / ROAM_SPEED + ROAM_START)
+		if tg < best_t:
+			best_t = tg
+			best = {"at": at, "t": tg, "speed": pt[2]}
+	if best.is_empty():
+		return {}
+	var rival := INF
+	var mate := INF
+	for o in m.skaters:
+		if o.is_goalie() or o.out_of_play():
+			continue
+		var late := SKATER_START + (0.8 if o.tied_up() else 0.0)
+		var top := o.top_speed(true)
+		var first := INF
+		for pt in pts:
+			first = minf(first, maxf(float(pt[0]), maxf((o.pos - (pt[1] as Vector3)).length() - 0.6, 0.0) / top + late))
+		if o.team == g.team:
+			mate = minf(mate, first)
+		else:
+			rival = minf(rival, first)
+	if mate <= best_t:
+		return {}                                # a teammate's puck
+	best["rival"] = rival
+	best["mate"] = mate
+	return best
+
+
+## Is `p` too close to the net at `goal` to skate to (within ROAM_CAGE of its cage, or in front of it within
+## ROAM_CAGE of the goal line between the posts: that's the crease's, #7)?
+static func _by_cage(p: Vector3, goal: Vector3) -> bool:
+	var out := -signf(goal.z)
+	var ahead := (p.z - goal.z) * out
+	return ahead < ROAM_CAGE and ahead > -Rink.NET_DEPTH - ROAM_CAGE and absf(p.x - goal.x) < Rink.NET_W * 0.5 + ROAM_CAGE
+
+
+## Where to skate next from `a` toward `b` without going through the net: round the post on a's side when the straight
+## line would cross the cage (one end behind the goal line, the other in front, both near the middle).
+static func _waypoint(a: Vector3, b: Vector3, goal: Vector3) -> Vector3:
+	var out := -signf(goal.z)
+	var aa := (a.z - goal.z) * out
+	var ba := (b.z - goal.z) * out
+	if (aa > 0.3) == (ba > 0.3):
+		return b
+	var wide := Rink.NET_W * 0.5 + Rink.GOALIE_R + 0.3
+	var t := clampf(aa / maxf(aa - ba, 0.01), 0.0, 1.0)
+	var cross_x := lerpf(a.x, b.x, t)              # where the line crosses the goal line
+	if absf(cross_x - goal.x) > wide:
+		return b
+	var side := signf(a.x - goal.x) if absf(a.x - goal.x) > 0.2 else (signf(b.x - goal.x) if absf(b.x - goal.x) > 0.2 else 1.0)
+	var w := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))
+	if a.distance_to(w) < 0.4:
+		return Vector3(goal.x + side * wide, 0.0, goal.z + out * (-0.5 if aa > 0.3 else 0.5))
+	return w
+
+
+## How far it skates from `a` to `b`, round the net when it has to.
+static func _path_len(a: Vector3, b: Vector3, goal: Vector3) -> float:
+	var w := _waypoint(a, b, goal)
+	return a.distance_to(b) if w == b else a.distance_to(w) + w.distance_to(b)
+
+
+## At the puck (#106): cover it if pressed; else leave it dead for a teammate close by, or pass it to an open one; else
+## cover it. Then back to the net.
+static func _roam_play(m: Match, g: Skater) -> void:
+	var pk := m.puck
+	var at := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	var rival := INF
+	for o in m.team_skaters(1 - g.team):
+		if not o.out_of_play():
+			rival = minf(rival, maxf(o.pos.distance_to(at) - 0.6, 0.0) / o.top_speed(true) + (0.8 if o.tied_up() else 0.0))
+	var near: Skater = null
+	var open: Skater = null
+	var open_v := -INF
+	for o in m.team_skaters(g.team):
+		if o.out_of_play() or o.tied_up():
+			continue
+		var d := o.pos.distance_to(at)
+		var t := maxf(d - 0.6, 0.0) / o.top_speed(true) + SKATER_START
+		if d < ROAM_LEAVE and t < rival - 0.3 and (near == null or d < near.pos.distance_to(at)):
+			near = o
+		if d >= ROAM_PASS.x and d <= ROAM_PASS.y and not _lane_blocked(m, 1 - g.team, at, o.pos):
+			var val := (o.pos.z - at.z) * Rink.attack_sign(g.team) - d * 0.2   # up the ice, not too far
+			if val > open_v:
+				open_v = val
+				open = o
+	var how := "cover"
+	var to := -1
+	if rival < ROAM_PRESS:
+		how = "cover"
+	elif near != null:
+		how = "leave"
+		to = near.id
+	elif open != null:
+		how = "pass"
+		to = open.id
+	m.events.append({"kind": "goalie_play", "who": g.id, "how": how, "to": to, "pos": pk.pos})
+	m.goalie_roam[g.team] = 2
+	g.vel *= 0.3
+	match how:
+		"cover":
+			m.goalie_roam[g.team] = 0
+			_cover(m, g)
+		"leave":
+			# stopped dead on the ice in front of it, for him (it isn't picked up: a goalie never carries the puck)
+			m._shot_touch(g, false)
+			pk.vel = Vector3.ZERO
+			pk.spin = 0.0
+			pk.flight_t = 0.0
+			pk.shot_by = -1
+			pk.last_touch = g.id
+			pk.last_team = g.team
+		"pass":
+			var mate := m.skaters[to]
+			var lead := mate.vel * clampf(mate.pos.distance_to(at) / 18.0, 0.1, 0.6)
+			var aim := Vector3(mate.pos.x + lead.x, 0.0, mate.pos.z + lead.z)
+			g.facing = atan2(aim.x - g.pos.x, aim.z - g.pos.z)
+			m.give_puck(g)
+			m.release(g, aim, clampf(6.0 + 0.6 * at.distance_to(aim), Match.PASS_MIN, 18.0), false, to)
 
 
 ## A shot on its way to the goalie's net, once it has had REACT to read it: {"at": where on the shot's path to stand
