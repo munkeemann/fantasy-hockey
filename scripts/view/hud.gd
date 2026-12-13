@@ -3,7 +3,8 @@ extends CanvasLayer
 ## What's drawn flat over the match, once over the whole window (above the split-screen views and their crosshairs):
 ## the score with each team's faction name in its colour, the clock (OT in overtime, PRACTICE in practice), the
 ## faceoff countdown, the GOAL banner with the scorer, short toasts (SAVE, POST, BIG HIT ...), and in practice the
-## controls in two columns down the left and right edges (#57). Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
+## controls in two columns down the left and right edges (#57), and during a goal's replay (#89) a REPLAY mark in the top
+## left corner with what skips it along the bottom. Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
 ## their own view. The menus are Menus'. The look is UiTheme's.
 
 const BANNER_DY := -236.0      # the banner's top, from the middle of the screen
@@ -32,6 +33,9 @@ var _strip_ability := ""       # the practice skater's class ability (Skater.abi
 var _strip_words: Array[String] = []   # what the strip's prompts say (tools)
 var practice := false
 var drill_text := ""           # practice's Shooting drill: the count of shots, shown where the clock is (#35)
+var _replay: Label             # the goal replay's mark (#89) ...
+var _replay_hint: Label        # ... and what skips it
+var _replay_t := 0.0           # (the mark's red dot blinks)
 
 
 func _ready() -> void:
@@ -51,6 +55,7 @@ func _ready() -> void:
 	_count = _centre_label(UiTheme.F_BANNER + 20, BANNER_DY - 10.0, BANNER_H + 20.0, 600, true)
 	_count.add_theme_color_override("font_color", UiTheme.GOLD)
 	_toast = _centre_label(UiTheme.F_TOAST, TOAST_DY, TOAST_H, 900, true)
+	_build_replay()
 	_build_strip()
 	show_mode("menu")
 
@@ -87,6 +92,35 @@ func _build_score() -> void:
 	row.add_child(_clock)
 	row.add_child(_scores[1])
 	row.add_child(_names[1])
+
+
+## The goal replay's mark, top left, and its hint along the bottom (#89).
+func _build_replay() -> void:
+	_replay = UiTheme.over("REPLAY", UiTheme.F_H1, UiTheme.EMBER, true)
+	_replay.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_replay.position = Vector2(36.0, 22.0)
+	_replay.visible = false
+	_match_ui.add_child(_replay)
+	_replay_hint = UiTheme.over("Any button skips", UiTheme.F_SMALL, UiTheme.DIM, false)
+	_replay_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_replay_hint.offset_left = -300.0
+	_replay_hint.offset_right = 300.0
+	_replay_hint.offset_top = -64.0
+	_replay_hint.offset_bottom = -30.0
+	_replay_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_replay_hint.visible = false
+	_match_ui.add_child(_replay_hint)
+
+
+## The goal replay is on or off (#89): its mark and hint; the GOAL banner fades out quickly as it starts.
+func show_replay(on: bool) -> void:
+	_replay.visible = on
+	_replay_hint.visible = on
+	_replay_t = 0.0
+	_replay.modulate.a = 1.0
+	if on:
+		_banner_t = minf(_banner_t, 0.3)
+		_count.visible = false
 
 
 ## An outlined line of text across the middle of the screen, `dy` from the centre.
@@ -185,6 +219,7 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 		_names[t].text = UiText.faction_name(String(factions[t]))
 	_banner_t = 0.0
 	_toast_t = 0.0
+	show_replay(false)
 	_banner.visible = false
 	_banner_sub.visible = false
 	_toast.visible = false
@@ -240,6 +275,9 @@ func _process(dt: float) -> void:
 
 ## The banner and toast fade (tools step it by hand).
 func tick(dt: float) -> void:
+	if _replay.visible:
+		_replay_t += dt
+		_replay.modulate.a = 1.0 if fmod(_replay_t, 1.2) < 0.85 else 0.45   # a slow blink, like a broadcast's
 	if _banner_t > 0.0:
 		_banner_t -= dt
 		var a := clampf(_banner_t * 2.0, 0.0, 1.0)
@@ -261,7 +299,8 @@ func match_state() -> Dictionary:
 			"score": [_scores[0].text, _scores[1].text], "clock": _clock.text, "banner": _banner.text if _banner.visible else "",
 			"sub": _banner_sub.text if _banner_sub.visible else "", "count": _count.text if _count.visible else "",
 			"toast": _toast.text if _toast.visible else "", "strip": _sides[0].visible and _sides[1].visible,
-			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad}
+			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad,
+			"replay": _replay.visible, "replay_hint": _replay_hint.text if _replay_hint.visible else ""}
 
 
 ## For tools: practice's two control columns, left then right, in canvas units.
@@ -290,7 +329,8 @@ func side_lines() -> Array:
 ## For tools: the other HUD pieces on screen now (the score panel, and the banner, count and toast while up).
 func piece_rects() -> Dictionary:
 	var out := {"score": (_names[0].get_parent().get_parent() as Control).get_global_rect()}
-	for it in [["banner", _banner], ["sub", _banner_sub], ["count", _count], ["toast", _toast]]:
+	for it in [["banner", _banner], ["sub", _banner_sub], ["count", _count], ["toast", _toast], ["replay", _replay],
+			["replay_hint", _replay_hint]]:
 		if (it[1] as Control).visible:
 			out[it[0]] = (it[1] as Control).get_global_rect()
 	return out

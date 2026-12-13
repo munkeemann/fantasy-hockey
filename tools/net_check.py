@@ -41,6 +41,9 @@ Checks:
   input       the client's sprint moves its skater on the host (more than 3 m toward its own end)
   mirror      the client's skaters, puck, score, phase and clock match the host's at the same host tick (within 2 cm)
   goal        the host's goals reach the client at the same host ticks
+  replay      (#89) both PCs play every goal's replay through to its end, each its own; the host's goal pause is the
+              replay's length (GOAL_TIME + the hold) and it never stops stepping meanwhile: its snapshots keep
+              reaching the client through every pause, and both keep the same score, phase and clock (mirror)
   events      every event of the host's match reached the client, once (the same counts by kind)
   final       the match ran to its end on both: the same final tick, score and picture, and the client shows the final
               score
@@ -344,6 +347,32 @@ def main():
     hg = [(int(m.group(1)), m.group(2)) for m in find_all(H, r"event goal at host tick (\d+): .*\"team\": (\d)")]
     cg = [(int(m.group(1)), m.group(2)) for m in find_all(C, r"event goal at host tick (\d+): .*\"team\": (\d)")]
     check("goal", len(hg) >= 1 and cg == hg, "host goals (tick, team) %s, client goals %s" % (hg, cg))
+
+    # replay (#89)
+    rs = r"test: replay start at ([\d.]+) s into the goal's pause, score (\d+)-(\d+), hold ([\d.]+)"
+    re_ = r"test: replay end \((\w+)\)"
+    hrs, crs = find_all(H, rs), find_all(C, rs)
+    hre, cre = [m.group(1) for m in find_all(H, re_)], [m.group(1) for m in find_all(C, re_)]
+    hold = float(hrs[0].group(4)) if hrs else 0.0
+    pauses, gaps, seen_c = [], 0, 0
+    for g, _ in hg:
+        ks = sorted(k for k in hp if k >= g and hp[k][0] == 2)   # GOAL (Match.Phase)
+        run = ks[:1]
+        for k in ks[1:]:
+            if k != run[-1] + 10:
+                break   # (this goal's pause only, not a later one's)
+            run.append(k)
+        if run:
+            pauses.append((run[-1] - g + 10) / 60.0)
+            gaps += sum(1 for k in range(run[0], run[-1] + 1, 10) if k not in hp)
+            seen_c += sum(1 for k in run if k in cp)
+    want = 3.5 + hold
+    check("replay", len(hg) >= 1 and len(hrs) == len(crs) == len(hg) and hre == ["done"] * len(hg)
+          and cre == ["done"] * len(hg) and hold > 1.0 and pauses and all(abs(p - want) <= 0.25 for p in pauses)
+          and gaps == 0 and seen_c >= 0.9 * sum(int(p * 6) for p in pauses),
+          "%d goals: replays started on the host %d, on the client %d; ended host %s, client %s; the host's pauses %s s "
+          "(want %.2f), %d host ticks missing in them, the client mirrored %d of them"
+          % (len(hg), len(hrs), len(crs), hre, cre, ", ".join("%.2f" % p for p in pauses), want, gaps, seen_c))
 
     # events
     hs, cs = find(H, r"smoke: .*"), find(C, r"smoke: .*")

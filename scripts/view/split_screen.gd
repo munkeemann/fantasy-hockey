@@ -9,7 +9,8 @@ extends CanvasLayer
 ##
 ## Contract with Game: setup(m, players, broadcast, tag_texts) when a match starts (players: [{id, tag}] in cell
 ## order), update(skaters, dt) every rendered frame after turning the cameras (skaters: the drawn ones, interpolated),
-## clear() when the match is left.
+## clear() when the match is left. A goal's replay (#89): show_replay(its camera) puts that one camera full screen for
+## everyone on this PC (the cells, crosshairs and tags hidden), end_replay() puts the views back.
 
 const SCORE_HALF_W := 300.0     # Hud's score panel: half its width and its height, with some room
 const SCORE_H := 86.0
@@ -20,6 +21,7 @@ var broadcast: BroadcastCam
 var _cells: Array[Dictionary] = []   # {id (-1: broadcast), cam, box (SubViewportContainer or null), vp, hair, tags}
 var _split := false
 var _bcast_tags: NameTags      # bots only: the broadcast camera's tags, full screen
+var replaying := false         # a goal's replay is on screen (show_replay)
 
 
 func _ready() -> void:
@@ -239,7 +241,46 @@ func kick_near(at: Vector3, amount: float) -> void:
 			pc.kick(amount * k)
 
 
+## A goal's replay (#89): its camera full screen on the main window, every cell and overlay hidden (in split screen the
+## main window draws the scene again while it's on).
+func show_replay(replay_cam: Camera3D) -> void:
+	replaying = true
+	if _split:
+		get_viewport().disable_3d = false
+	for cell in _cells:
+		for key in ["box", "hair", "tags"]:
+			if cell[key] != null:
+				(cell[key] as CanvasItem).visible = false
+		if cell.vp != null:
+			(cell.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED   # (not drawn meanwhile)
+	if _bcast_tags != null:
+		_bcast_tags.visible = false
+	replay_cam.make_current()
+
+
+## The replay is over: the views as they were.
+func end_replay() -> void:
+	if not replaying:
+		return
+	replaying = false
+	for cell in _cells:
+		for key in ["box", "hair", "tags"]:
+			if cell[key] != null and is_instance_valid(cell[key]):
+				(cell[key] as CanvasItem).visible = true
+		if cell.vp != null and is_instance_valid(cell.vp):
+			(cell.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _bcast_tags != null:
+		_bcast_tags.visible = true
+	if _split:
+		get_viewport().disable_3d = true
+	elif _cells.size() == 1:
+		(_cells[0].cam as Camera3D).make_current()
+	elif broadcast != null and broadcast.is_inside_tree():
+		broadcast.make_current()
+
+
 func clear() -> void:
+	replaying = false
 	for cell in _cells:
 		for key in ["hair", "tags", "box", "cam"]:
 			var n: Node = cell[key]
