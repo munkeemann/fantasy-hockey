@@ -9,8 +9,9 @@ extends SceneTree
 ## practice (its Shoots row and H; alone: the others off the ice, no clock; its controls in two columns down the
 ## edges, #57; the hit and the poke check on their own real buttons, #54; the body check on LB / E, #75; the stick check
 ## on X aimed by the right stick, the camera still meanwhile, #77), practice's Shooting drill (a real shot
-## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
-## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), the class ability
+## with Q, its arc, back on the spot after it; #35), the pass on A (#86: no Directional passing row on the Developer
+## page; in practice A / Space goes the way the left stick is held, LT / Q exactly at the crosshair whatever the
+## stick; #67: also with the stick let go just before A), the class ability
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
 ## nothing; Y in a match is no longer the puck cam, L3 is), and bots-only. The arena (#51): Settings' Arena steps to the
 ## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
@@ -176,12 +177,6 @@ func _developer_checks(menus: Menus) -> void:
 	_ok("and back to the front menu, Classic again", menus.screen == "front" and is_equal_approx(c.precise, 1.0))
 
 
-## #52, Directional passing (the owner: "make a developer setting for directional passing. if the crosshairs are not
-## aimed at the goal and there is input on LS, make the puck travel in the LS direction."): the Developer page's row,
-## Off by default, steps to On and says what it does (and the settings file would keep it); then in practice (Free
-## skate) with the puck, the crosshair on the ice ahead (off the goal), the left stick held right for real (D, and the
-## gamepad's stick) while shoot is held and let go (Q, and LT): the puck slides off the way the stick points, the
-## camera's right, not to the crosshair. Off again after.
 func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var f0: Array = game.factions.duplicate()
 	game.factions = ["realm", "greenskins"]
@@ -191,8 +186,8 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var me: Skater = game.m.skaters[game.humans.keys()[0]]
 	_ability_ready(me)
 	var words: Array = hud.match_state().strip_words
-	_ok("practice as the barbarian: the strip says Dash and Bat swing (#62, #63)", me.look == "realm_heavy"
-			and "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
+	_ok("practice as the barbarian: the strip says Pass and Bat swing, no Dash (#62, #63, #86)", me.look == "realm_heavy"
+			and "Pass (hold)" in words and not "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
 	var pc: PlayerCam = game.split.cams[me.id]
 	var n0 := int(game.event_counts.get("swing", 0))
 	_tap_pad(JOY_BUTTON_Y)
@@ -245,29 +240,20 @@ func _ability_ready(s: Skater) -> void:
 	game.step_tick(DT)
 
 
-func _dir_pass_checks(menus: Menus) -> void:
+## #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS input. LT is now only to shoot and
+## takes no input from LS." The Developer page has no Directional passing row any more. In practice (Free skate) with
+## the puck and the crosshair on the ice ahead: the left stick held right for real (D, and the gamepad's stick) with
+## A / Space held and let go: the puck slides off to the skater's right, a pass. The same with LT / Q instead: a shot
+## exactly at the crosshair, the stick ignored. #67: the stick let go 3 ticks before A, as a pad does: still its way.
+func _pass_checks(menus: Menus) -> void:
 	menus.press("settings")
 	menus.press("settings_dev")
 	var rows: Dictionary = menus._setting_rows
-	var row := rows["dir_pass"] as UiOption
-	var was := "%s; %s" % [Settings.text_of("dir_pass"), menus._dir_pass_text.text]
-	row.stepped.emit(1)
-	var now := "%s; %s" % [Settings.text_of("dir_pass"), menus._dir_pass_text.text]
-	_ok("Developer page: Directional passing Off by default, steps to On, the page says what it does",
-			was.begins_with("Off; Directional passing off") and now.begins_with("On; Directional passing on")
-			and Settings.val("dir_pass") == true and _fits(row) == "", "%s -> %s %s" % [was, now, _fits(row)])
-	# The settings file: what Settings.save writes for every key, read back as Settings.begin does (in memory: with
-	# user args no file is written).
-	var cf := ConfigFile.new()
-	for k in Settings.SPEC:
-		cf.set_value(Settings.SPEC[k].section, k, Settings.val(k))
-	var text := cf.encode_to_text()
-	var reread := ConfigFile.new()
-	reread.parse(text)
-	var back: Variant = Settings._fit("dir_pass", reread.get_value("developer", "dir_pass", false))
-	_ok("Directional passing is kept in the settings file's [developer] section and reads back On", back == true
-			and text.contains("dir_pass=true") and Settings.saves == 0, "reads back %s; written %d times" % [back,
-			Settings.saves])
+	var dev_keys := []
+	for it in Settings.DEVELOPER:
+		dev_keys.append(String(it[0]))
+	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
@@ -286,61 +272,80 @@ func _dir_pass_checks(menus: Menus) -> void:
 		if String(hit["kind"]) == "ice" and (hit["point"] as Vector3).distance_to(s.pos) > 4.0:
 			on = "the ice %.1f m ahead" % (hit["point"] as Vector3).distance_to(s.pos)
 			break
-	# Hold the stick right and shoot (both devices: whichever the practice player is on), one tick at a time (no
-	# frames: the camera stays where it was aimed), then let go of shoot with the stick still held.
+	# Hold the stick right and A (both devices: whichever the practice player is on), one tick at a time (no frames:
+	# the camera stays where it was aimed), then let go of A with the stick still held.
 	_key(KEY_D, true)
 	_pad_axis(JOY_AXIS_LEFT_X, 1.0)
+	_key(KEY_SPACE, true)
+	_pad_btn(JOY_BUTTON_A, true)
+	for i in 24:
+		game.step_tick(DT)
+	var right: Vector3 = s.right()   # #70: the stick right sends it to the skater's right, as the puck leaves
+	var held := s.has_puck
+	var meter := s.pass_charge
+	_key(KEY_SPACE, false)
+	_pad_btn(JOY_BUTTON_A, false)
+	game.step_tick(DT)
+	var passed := false
+	for e in m.events:
+		if e.kind == "pass" and e.who == me and e.get("stick", false):
+			passed = true
+	var v := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
+	var along := v.normalized().dot(right)
+	_ok("the pass (#86): the stick held right, A / Space held and let go: the puck slides to the skater's right",
+			on != "" and held and meter > 0.5 and passed and m.puck.holder < 0 and along > 0.999
+			and v.length() > Match.PASS_MIN and absf(m.puck.vel.y) < 0.05,
+			"crosshair on %s (%s); along the stick %.4f, %.1f m/s, meter %.2f (%s)" % [on if on != "" else "nothing found",
+			game.humans[me], along, v.length(), meter, "a pass" if passed else "no pass"])
+	# LT / Q with the stick held right: a shot exactly at the crosshair's spot.
+	_run(0.5)
+	m.give_puck(s)
+	for i in 3:
+		game.step_tick(DT)
 	_key(KEY_Q, true)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	for i in 24:
 		game.step_tick(DT)
-	var right: Vector3 = s.right()   # #70: the stick right sends it to the skater's right, as the puck leaves
-	var cross := Vector3(pc.aim_dir().x, 0.0, pc.aim_dir().z).normalized()
-	var held := s.has_puck
+	var hit2 := Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())
+	var from := m.blade_spot(s)
 	_key(KEY_Q, false)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	game.step_tick(DT)
-	var passed := false
+	var shot := false
 	for e in m.events:
-		if e.kind == "pass" and e.who == me:
-			passed = true
-	var v := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
-	var along := v.normalized().dot(right)
-	_ok("directional passing: crosshair on the ice, the stick held right, shoot let go: the puck slides to the skater's right",
-			on != "" and held and passed and m.puck.holder < 0 and along > 0.999 and v.length() > Match.PASS_MIN - 1.0
-			and absf(m.puck.vel.y) < 0.05, "crosshair on %s (%s, the puck %.0f deg from it); along the stick %.4f, %.1f m/s (%s)"
-			% [on if on != "" else "nothing found", game.humans[me], rad_to_deg(v.angle_to(cross)), along, v.length(),
-			"a pass" if passed else "no pass"])
-	# #67, the owner: "directional passing didn't work in practice mode". They let go of the stick and LT together, and
-	# a pad's stick is back in the middle before its trigger is up: the stick let go 3 ticks before LT, frames drawn
+		if e.kind == "shot" and e.who == me:
+			shot = true
+	var p2: Vector3 = hit2["point"]
+	var to_spot := Vector3(p2.x - from.x, 0.0, p2.z - from.z).normalized()
+	var v3 := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
+	_ok("LT only shoots (#86): the stick held right, LT / Q let go: a shot exactly at the crosshair, not the stick's way",
+			shot and v3.normalized().dot(to_spot) > 0.9999 and v3.normalized().dot(s.right()) < 0.9,
+			"%s on %s, to the crosshair's spot %.4f" % ["a shot" if shot else "no shot", hit2["kind"], v3.normalized().dot(to_spot)])
+	# #67: a pad's stick is back in the middle before its button is up: the stick let go 3 ticks before A, frames drawn
 	# in between as in a real game. The puck still goes the way the stick was pushed.
 	_run(0.5)
 	m.give_puck(s)
-	_key(KEY_Q, true)
-	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_key(KEY_SPACE, true)
+	_pad_btn(JOY_BUTTON_A, true)
 	_run(0.4)
-	var aim_on := String(Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())["kind"])
 	_key(KEY_D, false)
 	_pad_axis(JOY_AXIS_LEFT_X, 0.0)
 	for i in 3:
 		game.step_tick(DT)
 		game.step_frame(DT)
 	var held_late := s.has_puck
-	var pushed: Vector3 = s.right()   # the stick was pushed right: the skater's right as the puck leaves (#70)
-	_key(KEY_Q, false)
-	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	var pushed: Vector3 = s.right()
+	_key(KEY_SPACE, false)
+	_pad_btn(JOY_BUTTON_A, false)
 	game.step_tick(DT)
 	var stick_ev := false
 	for e in m.events:
 		if e.kind == "pass" and e.who == me and e.get("stick", false):
 			stick_ev = true
 	var v2 := Vector3(m.puck.vel.x, 0.0, m.puck.vel.z)
-	_ok("directional passing (#67): the stick let go 3 ticks before LT, as a pad does: still the stick's way",
-			held_late and stick_ev and aim_on != "net" and v2.normalized().dot(pushed) > 0.999,
-			"crosshair on %s, along the stick %.4f, the pass event marked stick: %s" % [aim_on,
-			v2.normalized().dot(pushed), stick_ev])
-	Settings.put("dir_pass", false)
-	game.apply_settings()
+	_ok("the pass (#67, #86): the stick let go 3 ticks before A, as a pad does: still the stick's way",
+			held_late and stick_ev and v2.normalized().dot(pushed) > 0.999,
+			"along the stick %.4f, the pass event marked stick: %s" % [v2.normalized().dot(pushed), stick_ev])
 	game.pause()
 	menus.press("leave")
 
@@ -523,9 +528,9 @@ func _practice_sides(hud: Hud) -> void:
 	for rect in st2.sides:
 		if not view.encloses(rect) or (rect as Rect2).intersects(marks):
 			fits = false
-	var want := ["Space: Dash", "Shift: Sprint"] if was_pad else ["A: Dash", "RT: Sprint"]
+	var want := ["Space: Pass (hold)", "Shift: Sprint"] if was_pad else ["A: Pass (hold)", "RT: Sprint"]
 	_ok("practice: the columns follow the device (keyboard / gamepad buttons)", st2.pad != was_pad and fits
-			and want[0] in other[1] and want[1] in other[0],
+			and want[0] in other[0] and want[1] in other[0],
 			"left %s; right %s" % [other[0], other[1]])
 	hud.begin(game.m.factions, true, "pad0" if was_pad else "kb1", ability)
 
@@ -941,7 +946,7 @@ func _camera_checks(m: Match) -> void:
 			held.append(String(k))
 	var it := Intent.new()
 	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
-	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.body or it.special or it.shoot or it.sprint
+	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.body or it.pass_held or it.shoot or it.sprint
 			or it.stop)
 	game.step_tick(DT)
 	var on := pc3.puck_cam
@@ -1173,8 +1178,9 @@ func _main() -> void:
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
-	_ok("practice: the controls strip says Dash, and no ability row for a skater without one (#62)",
-			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
+	_ok("practice: the controls strip says Shoot and Pass, no Dash, and no ability row for a skater without one (#62, #86)",
+			hud.match_state().strip and "Pass (hold)" in words and "Shoot (hold)" in words and not "Dash" in words
+			and not "Class move" in words and not UiText.ABILITY_ROW in words
 			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)
 	_body_stick_buttons()
@@ -1183,7 +1189,7 @@ func _main() -> void:
 	game.pause()
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
-	_dir_pass_checks(menus)
+	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	# Bots only.
 	game.joined.clear()

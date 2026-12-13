@@ -824,7 +824,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
-		if String(e.get("kind", "")) in ["goal", "over", "faceoff"]:
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) == "call"):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
 	if test and m.phase == Match.Phase.OVER:
 		game.quit_soon(TEST_QUIT)
@@ -1131,7 +1131,8 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 
 
 ## --net-test: for 1.5 s from 0.2 s after the first puck drop, the client's first skater sprints toward its own end (no
-## bot would: they all go for the puck), so the host's log shows the client's input moving it.
+## bot would: they all go for the puck), so the host's log shows the client's input moving it. Then it holds A for 0.1 s
+## (#86: away from the puck, a call for a pass), so the host's log shows A's held flag arriving.
 func _test_input(id: int, it: Intent) -> void:
 	if _test_move.is_empty() or int(_test_move.id) != id:
 		return
@@ -1147,6 +1148,9 @@ func _test_input(id: int, it: Intent) -> void:
 		it.clear()
 		it.move = Vector3(0, 0, -Rink.attack_sign(m.skaters[id].team))
 		it.sprint = true
+	elif _rt > int(_test_move.to) and _rt <= int(_test_move.to) + 6:
+		it.clear()
+		it.pass_held = true
 
 
 func _log_pos(m: Match, k: int) -> void:
