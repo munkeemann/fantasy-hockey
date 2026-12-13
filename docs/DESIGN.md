@@ -406,10 +406,11 @@ The choice is saved:
   toward the middle once 7 m short of the goal line (the turn carries it to about the goal line; 13.7 m/s on the
   straights); the Bruiser stands 3 m past the red line, facing the person. The person starts on their own blue line
   with the puck. Dummies get only a skating intent (to their place, or along the lap) and `no_pick` every tick: no
-  checks, pokes, dashes or pickups. To the sim they are ordinary skaters, so any check lands on them; a shove moves a
-  standing dummy and it skates back, a knockdown slides it, and once up it returns (the lap dummy to its line). The
+  checks, pokes, dashes or pickups. To the sim they are ordinary skaters, so any check lands on them (the body check, #75; the stick
+  check, #77); a shove moves a standing dummy and it skates back, a body check into the boards pins the boards dummy
+  (#76), a knockdown slides one, a burst sends it to centre ice, and once free it returns (the lap dummy to its line). The
   HUD's clock reads CHECKING; name tags say Dummy. The play log's start line names the drill and the end line carries
-  `dummies` {ids, knockdowns, turns}. Places and speeds are Claude's picks, constants at the top of the file.
+  `dummies` {ids, knockdowns, pins, turns}. Places and speeds are Claude's picks, constants at the top of the file.
 - **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,
   Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
   (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the

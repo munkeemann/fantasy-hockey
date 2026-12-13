@@ -171,8 +171,9 @@ three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Ga
 ShotDrill): the Sniper with its back to the right-hand side boards in the zone the person attacks, the Dangler
 sprinting flat out (stamina kept full) down a line on the left half, end zone to end zone, turning toward the middle
 at each end, and the Bruiser just past centre ice facing the person. No AI: they only skate, never check or poke, and
-never take the puck (`no_pick`); the sim hits them like anyone (X / E, RB / right mouse, and later checks), and once
-up they skate back to their place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
+never take the puck (`no_pick`); the sim hits them like anyone (the body check on LB / E, the stick check on X /
+right mouse; a body check into the boards pins the boards dummy there, #76), and once free they skate back to their
+place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
 places are Claude's pick (constants at the top of `dummy_drill.gd`). Under it a Shoots
 row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
 they pick it shows the usual side of the class card in focus. Back / G brings the puck back in every drill

@@ -5,10 +5,11 @@ extends RefCounted
 ## rink in a line. have one dummy stationary near center ice."
 ##
 ## Three of the other team's skaters stay on the ice as dummies; the person has the puck and both goalies are in.
-## Dummies have no AI: they never chase, check, poke or take the puck (it slides through them, as past anyone who
-## can't pick it up). They are ordinary skaters to the sim, so the hit (X / E), the poke (RB / right mouse) and anything
-## else that hits a skater lands on them: a shove moves them, a hard hit knocks them down, and once they are up they
-## skate back to their place (the lap dummy back onto its line). Where they are, for the person attacking +z (it all
+## Dummies have no AI: they never chase, check or take the puck (it slides through them, as past anyone who can't pick
+## it up). They are ordinary skaters to the sim, so the body check (LB / E), the stick check (X / right mouse) and
+## anything else that hits a skater lands on them: a shove moves them, a hard check knocks them down (or bursts them:
+## they come back at centre ice), a check into the boards pins the boards dummy there (#76), and once they are free
+## they skate back to their place (the lap dummy back onto its line). Where they are, for the person attacking +z (it all
 ## turns round for the other way):
 ##   BOARDS  the Sniper, standing with its back against the right-hand side boards (+x) in the zone the person attacks,
 ##           facing centre ice: hit it and it goes into the glass
@@ -41,7 +42,8 @@ var lap_dir := 1.0             # the lap dummy's way along its line: +1 up the i
 var turns := 0                 # how many times the lap dummy has turned round at an end
 var lap_lo := INF              # the lowest and highest z the lap dummy reached (tests: end to end)
 var lap_hi := -INF
-var knockdowns := 0            # times a dummy was knocked down (the HUD's count)
+var knockdowns := 0            # times a dummy was knocked down (or burst)
+var pins := 0                  # times a dummy was pinned to the boards (#76)
 
 
 func _init(person: int) -> void:
@@ -146,8 +148,11 @@ func _lap(d: Skater, it: Intent) -> void:
 ## After the match's tick: the standing dummies settle in their places facing their way; knockdowns counted.
 func after_step(m: Match, dt: float) -> void:
 	for e in m.events:
-		if e["kind"] == "check" and bool(e["down"]) and is_dummy(int(e["target"])):
-			knockdowns += 1
+		if e["kind"] == "check" and is_dummy(int(e["target"])):
+			if bool(e["down"]) or String(e.get("tier", "")) == "explode":
+				knockdowns += 1
+			elif String(e.get("tier", "")) == "pin":
+				pins += 1
 	for k in 3:
 		var d := dummy(m, k)
 		if d == null:
@@ -157,7 +162,7 @@ func after_step(m: Match, dt: float) -> void:
 			lap_hi = maxf(lap_hi, d.pos.z)
 			continue
 		if d.state != Skater.State.SKATE:
-			continue   # down, getting up: the ice has it
+			continue   # down, getting up, pinned, out of play: the ice (or the sim) has it
 		var to: Vector3 = spots[k] - d.pos
 		to.y = 0.0
 		if to.length() < HOME_NEAR:

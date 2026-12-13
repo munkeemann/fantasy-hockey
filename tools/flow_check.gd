@@ -441,8 +441,8 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 ## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary near
 ## center ice."), from the practice screen: the Drill row steps on to Checking; three dummies of the other team are on
 ## the ice (seen), the HUD says CHECKING; the lap dummy goes end to end; the person skates at the boards
-## dummy and hits it with their real hit button: it goes down against the boards and gets back up in its place; the
-## puck back (#85) works here too.
+## dummy and body checks it with their real button (LB / E, #75): it's pinned to the boards (#76) or floored there,
+## and once free it's back in its place; the puck back (#85) works here too.
 func _checking_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("practice")
 	(menus._drill_row as UiOption).stepped.emit(1)
@@ -468,7 +468,7 @@ func _checking_checks(menus: Menus, hud: Hud) -> void:
 	_ok("checking drill: the lap dummy goes end to end and turns at each end", dm.lap_lo < -DummyDrill.LAP_END + 0.3
 			and dm.lap_hi > DummyDrill.LAP_END - 0.3 and dm.turns >= 2 and dm.dummy(m, DummyDrill.Kind.BOARDS).pos.distance_to(
 			dm.spots[DummyDrill.Kind.BOARDS]) < 0.3, "z %.1f to %.1f, %d turns" % [dm.lap_lo, dm.lap_hi, dm.turns])
-	# The hit into the boards with the person's real button (X or E), skating at the dummy.
+	# The body check into the boards with the person's real button (LB or E), skating at the dummy.
 	var bo := dm.dummy(m, DummyDrill.Kind.BOARDS)
 	var at: Vector3 = dm.spots[DummyDrill.Kind.BOARDS]
 	var dev: String = game.humans[me]
@@ -483,22 +483,23 @@ func _checking_checks(menus: Menus, hud: Hud) -> void:
 	s.facing = PI * 0.5
 	s.cooldown = 0.0
 	s.set_state(Skater.State.SKATE)
-	var downs := dm.knockdowns
-	_press_real(pad, true, JOY_BUTTON_X, KEY_E, MOUSE_BUTTON_NONE)
-	_press_real(pad, false, JOY_BUTTON_X, KEY_E, MOUSE_BUTTON_NONE)
-	var down := false
+	var downs := dm.knockdowns + dm.pins
+	_press_real(pad, true, JOY_BUTTON_LEFT_SHOULDER, KEY_E, MOUSE_BUTTON_NONE)
+	_press_real(pad, false, JOY_BUTTON_LEFT_SHOULDER, KEY_E, MOUSE_BUTTON_NONE)
+	var down := ""
 	var lowest := INF
 	for k in 30:
 		game.step_tick(DT)
-		down = down or bo.state == Skater.State.DOWN
+		if bo.state == Skater.State.DOWN or bo.state == Skater.State.PINNED:
+			down = "pinned" if bo.state == Skater.State.PINNED else "down"
 		lowest = minf(lowest, Rink.HALF_W - bo.pos.x)
-	_ok("checking drill: the %s's hit knocks the boards dummy down into the boards" % ("gamepad X" if pad else "keyboard E"),
-			down and dm.knockdowns == downs + 1 and lowest < Rink.SKATER_R + 0.1, "down %s, %.2f m from the boards"
-			% [down, lowest])
+	_ok("checking drill: the %s's body check drives the boards dummy into the boards" % ("gamepad LB" if pad else "keyboard E"),
+			down != "" and dm.knockdowns + dm.pins == downs + 1 and lowest < Rink.SKATER_R + 0.1, "%s, %.2f m from the boards"
+			% [down if down != "" else "still up", lowest])
 	s.pos = Vector3(4.0, 0.0, -10.0 * dm.sg)
 	s.vel = Vector3.ZERO
 	_run(5.0)
-	_ok("checking drill: the dummy is up again and back in its place on the boards", bo.state == Skater.State.SKATE
+	_ok("checking drill: the dummy is free again and back in its place on the boards", bo.state == Skater.State.SKATE
 			and bo.pos.distance_to(at) < DummyDrill.HOME_NEAR, "%.2f m off" % bo.pos.distance_to(at))
 	# The puck back (#85) in this drill too.
 	s.has_puck = false

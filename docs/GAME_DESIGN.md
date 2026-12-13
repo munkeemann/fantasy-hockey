@@ -334,8 +334,9 @@ only once each shot is over.
 I can practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
 have one dummy stationary near center ice." One dummy stands with its back to the side boards in the zone you attack;
 one sprints flat out up and down the rink on a line, turning round at each end; one stands just past centre ice facing
-you. Dummies only skate: they never chase, check or take the puck. Hit them with the check or the poke check like
-anyone else; a dummy knocked down gets back up and skates back to its place. The HUD says CHECKING.
+you. Dummies only skate: they never chase, check or take the puck. Hit them with the body check or the stick check like
+anyone else; a body check into the boards pins the boards dummy there; a dummy knocked down, pinned or burst gets
+free and skates back to its place. The HUD says CHECKING.
 
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,

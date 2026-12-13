@@ -272,7 +272,8 @@ func _main() -> void:
 		log3.tick(m3, its)
 	if log3 != null:
 		log3.close(m3)
-	# Match 4: practice's Checking drill (#87): the person (no puck) skates into the boards dummy with E: it goes down.
+	# Match 4: practice's Checking drill (#87): the person (no puck) body checks the boards dummy with E (#75) into the
+	# boards: pinned there (#76) or down.
 	Settings.put("drill", 3)
 	await process_frame
 	game.start_practice("kb1", "medium")
@@ -428,10 +429,12 @@ func _main() -> void:
 			and e3.has("stats") and int(e3.get("winner", -2)) >= -1, "%s" % str(e3.get("score")))
 	var st4: Dictionary = starts[3] if starts.size() > 3 else {}
 	var e4: Dictionary = ends[3] if ends.size() > 3 else {}
-	var hits4 := _match_lines(lines, 4).filter(func(d): return d.kind == "check" and int(d.target) == bo.id and d.down == true)
-	_ok("the Checking drill (#87): the start line names it, the hit on the boards dummy is logged, the end line has the "
-			+ "dummies and the knockdown", st4.get("practice") == true and st4.get("drill") == "Checking" and hits4.size() == 1
-			and e4.has("dummies") and int(e4.dummies.knockdowns) == 1 and (e4.dummies.ids as Array).has(float(bo.id)),
+	var on_bo := func(d): return d.kind == "check" and int(d.target) == bo.id and (d.down == true or d.tier == "pin")
+	var hits4 := _match_lines(lines, 4).filter(on_bo)
+	_ok("the Checking drill (#87): the start line names it, the check on the boards dummy is logged, the end line has the "
+			+ "dummies and the pin or knockdown", st4.get("practice") == true and st4.get("drill") == "Checking" and hits4.size() == 1
+			and e4.has("dummies") and int(e4.dummies.knockdowns) + int(e4.dummies.pins) == 1
+			and (e4.dummies.ids as Array).has(float(bo.id)),
 			"%s; %d hits; %s" % [st4.get("drill"), hits4.size(), str(e4.get("dummies"))])
 	var size := FileAccess.get_file_as_bytes(path).size()
 	var secs := 0.0

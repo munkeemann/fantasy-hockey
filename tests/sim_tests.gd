@@ -1903,7 +1903,7 @@ func _dummy_run(m: Match, d: DummyDrill, ticks: int, pit: Intent = null) -> Dict
 		d.after_step(m, Match.DT)
 		if pit != null:
 			pit.check = false
-			pit.poke = false
+			pit.body = false
 		var lap := d.dummy(m, DummyDrill.Kind.LAP)
 		top = maxf(top, Vector2(lap.vel.x, lap.vel.z).length())
 		if absf(lap.pos.z) < DummyDrill.LAP_END - 8.0 and lap.state == Skater.State.SKATE:
@@ -1916,8 +1916,9 @@ func _dummy_run(m: Match, d: DummyDrill, ticks: int, pit: Intent = null) -> Dict
 ## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
 ## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary
 ## near center ice."): three of the other team's skaters in their places, the person with the puck; the lap dummy flat
-## out end to end on its line, turning at each end; the standing ones stay put; none takes the puck; a hit knocks the
-## boards dummy into the boards and down, and it gets up and goes back; a poke check near one does nothing odd.
+## out end to end on its line, turning at each end; the standing ones stay put; none takes the puck; a body check (#75)
+## drives the boards dummy into the boards (pinned there, #76, or down), and once free it goes back; a stick check (#77)
+## at the centre dummy does nothing odd.
 func _dummies() -> void:
 	var m := Match.new()
 	m.practice = true
@@ -1950,8 +1951,8 @@ func _dummies() -> void:
 	p.pos = Vector3(-10.0, 0.0, -20.0)
 	var r2 := _dummy_run(m, d, 90)
 	ok(not r2.took and m.puck.holder == -1, "dummies: a loose puck at a dummy's feet isn't taken")
-	# The hit into the boards: the person (no puck) skating at the boards dummy hits it; it goes down against the boards,
-	# then gets up and back to its place.
+	# The body check into the boards: the person (no puck) skating at the boards dummy checks it; it's pinned to the
+	# boards (or down against them), then free again and back in its place.
 	var at: Vector3 = d.spots[DummyDrill.Kind.BOARDS]
 	p.pos = at + Vector3(-2.2, 0.0, 0.0)
 	p.vel = Vector3(10.0, 0.0, 0.0)
@@ -1960,7 +1961,7 @@ func _dummies() -> void:
 	p.set_state(Skater.State.SKATE)
 	var pit := Intent.new()
 	pit.move = Vector3(1.0, 0.0, 0.0)
-	pit.check = true
+	pit.body = true
 	var hit := {}
 	var down := false
 	var lowest := INF
@@ -1970,21 +1971,22 @@ func _dummies() -> void:
 		d.before_step(m, its)
 		m.step(its)
 		d.after_step(m, Match.DT)
-		pit.check = false
+		pit.body = false
 		pit.move = Vector3.ZERO
 		var e := _find(m.events, "check")
 		if not e.is_empty() and int(e["target"]) == bo.id:
 			hit = e
-		down = down or bo.state == Skater.State.DOWN
+		down = down or bo.state == Skater.State.DOWN or bo.state == Skater.State.PINNED
 		lowest = minf(lowest, Rink.HALF_W - bo.pos.x)
-	ok(not hit.is_empty() and bool(hit["down"]) and down and d.knockdowns == 1 and lowest < Rink.SKATER_R + 0.1,
-			"dummies: the hit knocks the boards dummy down into the boards (%s, %.2f m from the boards)" % [str(hit), lowest])
+	ok(not hit.is_empty() and (bool(hit["down"]) or hit["tier"] == "pin") and down and d.knockdowns + d.pins == 1
+			and lowest < Rink.SKATER_R + 0.1, "dummies: the body check drives the boards dummy into the boards (%s, %.2f m from the boards)"
+			% [str(hit), lowest])
 	p.pos = Vector3(-10.0, 0.0, -20.0)
 	p.vel = Vector3.ZERO
 	_dummy_run(m, d, 60 * 5)
 	ok(bo.state == Skater.State.SKATE and bo.pos.distance_to(at) < DummyDrill.HOME_NEAR and absf(wrapf(bo.facing - d.faces[DummyDrill.Kind.BOARDS], -PI, PI)) < 0.2,
 			"dummies: up again and back in its place on the boards, facing centre ice (%.2f m off)" % bo.pos.distance_to(at))
-	# A poke check at the centre dummy (no puck anywhere near): a poke, nothing taken, the dummy stays.
+	# A stick check at the centre dummy (no puck anywhere near): the stick goes out, nothing taken, the dummy stays.
 	p.pos = ce.pos + Vector3(0.0, 0.0, -1.5 * d.sg)
 	p.vel = Vector3.ZERO
 	p.facing = 0.0 if d.sg > 0.0 else PI
@@ -1995,7 +1997,8 @@ func _dummies() -> void:
 	m.puck.vel = Vector3.ZERO
 	var pk := Intent.new()
 	pk.move = Vector3(0.0, 0.0, d.sg)
-	pk.poke = true
+	pk.check = true
+	pk.rs = Vector2(0.0, -1.0)
 	var poked := false
 	for k in 20:
 		var its := _intents(m)
@@ -2003,12 +2006,12 @@ func _dummies() -> void:
 		d.before_step(m, its)
 		m.step(its)
 		d.after_step(m, Match.DT)
-		poked = poked or p.state == Skater.State.POKE
-		pk.poke = false
+		poked = poked or p.state == Skater.State.STICK
+		pk.check = false
 		pk.move = Vector3.ZERO
 	_dummy_run(m, d, 120)
 	ok(poked and ce.pos.distance_to(d.spots[DummyDrill.Kind.CENTRE]) < DummyDrill.HOME_NEAR and ce.state == Skater.State.SKATE,
-			"dummies: a poke check at the centre dummy pokes; it stays in its place")
+			"dummies: a stick check at the centre dummy goes out; it stays in its place")
 	# The other way round (a person on team 1, attacking -z): the dummies mirror.
 	var m2 := Match.new()
 	m2.practice = true
