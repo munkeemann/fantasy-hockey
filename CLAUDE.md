@@ -182,7 +182,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `220 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `230 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -232,6 +232,10 @@ three: explodes 0.2 / 0.1 a game, pins 1.6 / 1.9, stick checks 13.9 / 13.8 a gam
 loose), steals 240 / 237 (master 253 / 279), knockdowns 98 / 99 (master 141 / 136). Seed 3, 6 games: 8.7 goals a
 game, save % 65.3. A goal now and then ends no shot (a pass or a knocked puck sliding in, often an own goal): selfplay's
 "goals by their shot" counts them.
+The pass on A (#86; no Dash, LT only shoots), 13 Dec, 20 games on seeds 100 / 200, against the stick check's numbers
+above: goals a game 8.4 / 8.2 (was 7.5 / 7.2), 34% / 30% of shots scored (29% / 30%), save % 63.6 / 67.3 (66.1 /
+66.6), passes 581 / 608 with 91% / 98% received (623 / 582, 94% / 92%), steals 280 / 251 (240 / 237), knockdowns 28 /
+35 (98 / 99: most were the Bruiser's hip check, gone with the Dash). Seed 3, 6 games: 8.3 goals a game, save % 67.6.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

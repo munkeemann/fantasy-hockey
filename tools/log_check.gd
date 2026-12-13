@@ -331,9 +331,9 @@ func _main() -> void:
 	var rel := _of(played, "release")
 	var mine := rel.filter(func(d): return int(d.who) == me)
 	var rel3 := _of(_match_lines(lines, 3), "release")
-	_ok("a release record for each scripted release (6), and for the bot-driven person's (shots: no aim; passes on A, #86: "
-			+ "the stick's way or ahead)", mine.size() == 6 and rel.size() == 6 and not rel3.is_empty()
-			and rel3.all(func(d): return d.why == "no aim" if d.ev == "shot" else (d.via == "pass" and d.how in ["stick", "ahead"])),
+	_ok("a release record for each scripted release (6), and for the bot-driven person's (no aim; a pass through its "
+			+ "target, #86)", mine.size() == 6 and rel.size() == 6 and not rel3.is_empty()
+			and rel3.all(func(d): return d.why == "no aim" and d.how == ("target" if d.ev == "pass" else "crosshair")),
 			"%d releases, %s; bot-driven %d" % [rel.size(), mine.map(func(d): return "%s/%s" % [d.ev, d.how]), rel3.size()])
 	var a: Dictionary = mine[0] if mine.size() > 0 else {}
 	_ok("release 1 (%s, the stick held right, Space held and let go, #86): a pass along the stick" % r_stick,

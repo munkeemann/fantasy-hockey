@@ -45,8 +45,8 @@ extends RefCounted
 ##            stick was last pushed firmly with A held, Match.STICK_FIRM; null never), aim, aim_from, yaw, pitch, on
 ##            {kind (net / skater / ice / wall / air; none: no aim), who, point}, how ("crosshair": shoot, exactly at
 ##            the crosshair; "stick": a pass on A the left stick's way; "ahead": a pass on A with the stick centred,
-##            straight ahead), why ("shoot only shoots" for every crosshair release, "no aim" without one; a pass:
-##            "stick pushed" / "stick centred"), v (the puck after the tick), speed, hd (the puck's heading), stick_hd
+##            straight ahead; "target": a pass with no aim, a bot's through its target), why ("shoot only shoots" for
+##            every crosshair release, "no aim" without one; a pass: "stick pushed" / "stick centred", "no aim"), v (the puck after the tick), speed, hd (the puck's heading), stick_hd
 ##            (the way the pass was sent: Match.pass_way), aim_hd (from the blade to the crosshair's point; the ray's
 ##            for air), off (degrees between the puck's heading and the one `how` says; null when the puck was stopped or taken in the same tick),
 ##            taken, to, lifted; ls (the left stick, as in ls lines), facing (the skater's heading as it let go), ls_rel
@@ -379,7 +379,9 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 	var way := Vector3.ZERO
 	var how := "crosshair"
 	var why := "shoot only shoots" if it.aim != Vector3.ZERO else "no aim"
-	if is_pass:
+	if is_pass and it.aim == Vector3.ZERO:   # no aim: Match takes it as a bot's, a pass through its target (#86)
+		how = "target"
+	elif is_pass:
 		way = _m.pass_way(s, it).rotated(Vector3.UP, float(w.facing) - s.facing)
 		how = "stick" if stick_way != Vector3.ZERO else "ahead"
 		why = "stick pushed" if how == "stick" else "stick centred"
