@@ -299,6 +299,25 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 			and int(game.event_counts.get("swing", 0)) == n0 + 1, "state %s" % Skater.State.keys()[me.state])
 	game.pause()
 	menus.press("leave")
+	# The Ranger (#115): picked in practice (and its Checking drill), V draws and looses an arrow; the strip names it.
+	for drill in [1, 3]:
+		Settings.put("drill", drill)
+		game.start_practice("kb1", "ranger")
+		_run(3.0)
+		me = game.m.skaters[game.humans.keys()[0]]
+		_ability_ready(me)
+		var na := int(game.event_counts.get("arrow", 0))
+		_tap_key(KEY_V)
+		var drew := me.state == Skater.State.BOW
+		_run(0.6)
+		words = hud.match_state().strip_words
+		_ok("practice (%s) as the Ranger (%s): V draws (BOW) and looses an arrow, \"Bow shot\" on the strip" % [
+				Settings.text_of("drill"), me.look], me.role == "ranger" and drew
+				and int(game.event_counts.get("arrow", 0)) == na + 1 and "Bow shot" in words,
+				"drew %s, arrows %d, %s" % [drew, int(game.event_counts.get("arrow", 0)) - na, ", ".join(words)])
+		game.pause()
+		menus.press("leave")
+	Settings.put("drill", 1)
 	# Anyone else (the Dangler here): V and Y do nothing.
 	game.start_practice("kb1", "light")
 	_run(3.0)     # (past the faceoff: abilities are for play)
@@ -455,8 +474,8 @@ func _practice_dpad(menus: Menus) -> void:
 	var drill_was := Settings.text_of("drill")
 	var hand_was := str(menus.state().practice_hand)
 	var walk: Array[String] = []
-	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT,
-			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT,
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
 		for down in [true, false]:
 			var e := InputEventJoypadButton.new()
 			e.device = 0
@@ -466,8 +485,9 @@ func _practice_dpad(menus: Menus) -> void:
 			Input.flush_buffered_events()
 			await process_frame
 		walk.append(str(menus.state().focus))
-	var want: Array[String] = ["practice_light", "practice_light", "practice_medium", "practice_heavy", "practice_heavy",
-			"set_hand", "practice_medium"]
+	# (four cards since the Ranger, #115: Bruiser, Sniper, Dangler, Ranger)
+	var want: Array[String] = ["practice_light", "practice_ranger", "practice_ranger", "practice_light", "practice_medium",
+			"practice_heavy", "practice_heavy", "set_hand", "practice_medium"]
 	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
 			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
 			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])

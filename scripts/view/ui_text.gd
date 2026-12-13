@@ -62,6 +62,7 @@ const PRACTICE_CONTROLS := [
 ## Each class ability's name on screen (Skater.ability()).
 const ABILITY_NAMES := {
 	"swing": "Bat swing",   # the barbarian's (#63)
+	"arrow": "Bow shot",    # the Ranger's (#115)
 }
 
 
