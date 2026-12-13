@@ -1,6 +1,6 @@
 # The Sorcerer (light)
 
-**Starting** (ticket 126). Only the body is decided. [All classes](README.md)
+**In progress** (ticket 126): the bodies, the stick and both abilities are decided; numbers to confirm when ticket 126 lands. [All classes](README.md)
 
 ## The owner's words
 
@@ -9,6 +9,8 @@
 > "Next class is sorcerer, it's a light gnome" (ticket 126)
 
 > "Light goblin for greenskins" (ticket 126)
+
+> "2 and 1 respectively. I like ice wall for the active. Make sure it's not long rang though. For passive let's make her have a longer range for picking up the puck (with magic attraction)" (ticket 126)
 
 ## Weight
 
@@ -19,25 +21,29 @@ for reference: top 11 / sprint 14 m/s, turn 3.6, weight 0.7, shot 31 m/s, stamin
 
 | The Realm | The Greenskins |
 |---|---|
-| a gnome (the owner) | a goblin (the owner: "Light goblin for greenskins"); taken as the goblin shaman model, sized as a light, the same size as the gnome. Not confirmed |
+| a gnome sorceress (the owner says "her"; today's gnome body is male, so a stand-in until a Meshy gnome sorceress is decided) | a female light goblin (the owner: "Light goblin for greenskins"), sized as a light |
 
 ## The stick
 
-Not designed yet. Ticket 126 asks for concept art first (Gemini, paid: confirm the cost with the owner) for the stick
-and the ability's magic, then a Meshy model of the pick.
+The owner picked from two concept sheets: for the Realm, a twisting pale-wood staff holding an ice orb in brass coils,
+with an ice blade (`docs/concept/sorcerer_stick_realm.jpg` once ticket 126 lands); for the Greenskins, crooked wood
+with a glowing green ice shard on top and an ice blade (`docs/concept/sorcerer_stick_greenskins.jpg`). Meshy models
+to come.
 
 ## Active (Y)
 
-Not decided. **Suggestion, not decided** (Claude's, section 12): frost wall, a short wall of ice that blocks a lane for
-two seconds.
+**Ice wall** (the owner's pick): a short wall of jagged ice rises close in front of her (about 1.5-3 m ahead, never
+long range), about 3 m long, for about 2 s, blocking skaters and the puck; it can never trap anyone or seal the crease.
+About a 10 s cooldown. Numbers to confirm when ticket 126 lands.
 
 ## Passive
 
-Not decided. **Suggestion, not decided** (Claude's, section 12): blink, a quick turn also slides a metre sideways.
+**Magic attraction** (the owner's): a longer pickup reach, about 2.5-3 m; a loose puck slides to her stick along a
+glowing ribbon. Loose pucks only, never off another stick or out of the goalie's hold.
 
 ## How bots use it
 
-Not designed yet: depends on the ability.
+They raise the wall to cut a passing lane or block a skater rushing past (ticket 126).
 
 ## Effect and sound
 
