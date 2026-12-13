@@ -592,11 +592,11 @@ func _move_dir(s: Skater, it: Intent) -> Vector3:
 
 ## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
 static func poke_reach(s: Skater) -> float:
-	return POKE_REACH if s.role == "light" else POKE_REACH_OTHER
+	return POKE_REACH if Skater.weight_of(s.role) == "light" else POKE_REACH_OTHER   # (#126: the Sorcerer too)
 
 
 static func poke_cooldown(s: Skater) -> float:
-	return POKE_COOLDOWN if s.role == "light" else POKE_COOLDOWN_OTHER
+	return POKE_COOLDOWN if Skater.weight_of(s.role) == "light" else POKE_COOLDOWN_OTHER
 
 
 ## The stick check starts (#77): the right stick `rs` gives its way (stick_aim); _sticks moves the blade each tick.

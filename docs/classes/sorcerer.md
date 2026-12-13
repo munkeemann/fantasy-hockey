@@ -1,6 +1,7 @@
 # The Sorcerer (light)
 
-**In progress** (ticket 126): the bodies, the stick and both abilities are decided; numbers to confirm when ticket 126 lands. [All classes](README.md)
+**In review** (ticket 126): built on its own branch, waiting for the owner's review. A person picks it on the join
+screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
 
@@ -14,52 +15,127 @@
 
 ## Weight
 
-Light (size 0), the Dangler's weight: fastest, trickiest, fragile. Its own numbers are not set yet. Today's light body,
-for reference: top 11 / sprint 14 m/s, turn 3.6, weight 0.7, shot 31 m/s, stamina 1.7 (about 6 s of sprint).
+Light: its own entry, `Skater.ROLES["sorcerer"]`, size 0 and weight 0.7 (as the Dangler), a touch slower and
+softer-shooting than the Dangler.
+
+| Top / sprint | Push | Turn | Weight | Shot | Stamina | Size | Pull reach |
+|---|---|---|---|---|---|---|---|
+| 10.7 / 13.6 m/s | 13.5 m/s/s | 3.4 | 0.7 | 30 m/s | 1.6 (about 5.3 s of sprint) | 0 | 2.75 m from her blade |
+
+Her hockey stop brakes at 19 m/s/s. Light-only rules (the light's longer, quicker poke, a heavy bot hunting a light
+carrier, a light dodging a bigger skater head-on) go by `Skater.weight_of`, so they hold for her too.
 
 ## Bodies per faction
 
 | The Realm | The Greenskins |
 |---|---|
-| a gnome sorceress (the owner says "her"; today's gnome body is male, so a stand-in until a Meshy gnome sorceress is decided) | a female light goblin (the owner: "Light goblin for greenskins"), sized as a light |
+| a gnome sorceress made for the game (Meshy, rigged by Meshy; `realm_sorcerer`, 1.3 m on the ice): a blue hooded robe and cape, white braids, leather gloves and boots, star and gear charms. The robe takes the team colour | the D&D game's female goblin (`greenskins_sorcerer`, 1.3 m), the owner's "light goblin"; her purple tunic takes the team colour |
+| ![The Realm's gnome sorceress](../concept/sorcerer_gnome_realm.jpg) | |
+
+Both have the ice wall and the pull: they are the class's, not one character's.
 
 ## The stick
 
-The owner picked from two concept sheets: for the Realm, a twisting pale-wood staff holding an ice orb in brass coils,
-with an ice blade (`docs/concept/sorcerer_stick_realm.jpg` once ticket 126 lands); for the Greenskins, crooked wood
-with a glowing green ice shard on top and an ice blade (`docs/concept/sorcerer_stick_greenskins.jpg`). Meshy models
-to come.
+Each carries a Meshy staff-stick, the owner's picks of the concept art, fitted by
+`tools/skaters/prep_sorcerer_stick.py` (stood on the blade, textures cut to 1024 px).
 
-## Active (Y)
+| The Realm: a twisting pale-wood staff, an ice orb in brass coils at the top, an ice blade | The Greenskins: crooked dark wood, a green-white ice shard on top, an ice blade |
+|---|---|
+| ![The Realm's staff-stick](../concept/sorcerer_stick_realm.jpg) | ![The Greenskins' staff-stick](../concept/sorcerer_stick_greenskins.jpg) |
 
-**Ice wall** (the owner's pick): a short wall of jagged ice rises close in front of her (about 1.5-3 m ahead, never
-long range), about 3 m long, for about 2 s, blocking skaters and the puck; it can never trap anyone or seal the crease.
-About a 10 s cooldown. Numbers to confirm when ticket 126 lands.
+## Active (Y): Ice wall
 
-## Passive
+Numbers from `scripts/sim/match.gd` (`CAST_*`, `WALL_*`).
 
-**Magic attraction** (the owner's): a longer pickup reach, about 2.5-3 m; a loose puck slides to her stick along a
-glowing ribbon. Loose pucks only, never off another stick or out of the goalie's hold.
+- **Y** (V), only without the puck (the stick is the staff).
+- **The move:** the staff comes up in both hands and sweeps down to strike the ice ahead of her 0.35 s after Y
+  (the `cast` clip); 0.7 s in all. She turns toward where the wall will rise (6 rad/s) and slows a little (2.5 m/s
+  every second), gliding on.
+- **Where:** across her way, close in front, never long range. A person's rises 2.2 m ahead along the left stick
+  (straight ahead with it centred); a bot's toward its point, 1.5 to 3 m out.
+- **The wall:** 3 m long, 1.2 m high, 0.5 m thick at the foot. It stands 2 s, then shatters.
+- **It blocks:** a skater bumps off it (no harm: no fall, no stun; the speed into it is lost, a little bounce), and the
+  puck bounces off it (55% of its speed into the wall back, 85% along it). A puck lifted over 1.2 m flies over.
+- **Room, always:** every point of the wall keeps 1 m from the boards, both nets and both creases, from any other wall,
+  and from every skater on the ice, goalies included (0.5 m past their bodies). Where something is in the way the wall
+  is cut to the longest clear stretch, so a skater always fits round both ends and the crease is never sealed. With
+  less than 1.2 m clear it fizzles: a puff of ice, and the cooldown drops to 1 s.
+- **Cooldown:** 10 s (as the Ranger's arrow and the Paladin's smite). A thin gold bar under the crosshair fills while
+  it recharges (the Paladin's bar, ticket 123).
+
+Measured in the sim tests: the wall rises 0.35 s after Y, 2.20 m ahead and 3.00 m long, and stands 2.00 s; a bot's
+toward a point 10 m off rises 3.0 m out, toward one 0.8 m off 1.5 m out; Y held casts every 10.0 s; a skater at 8 m/s
+stops against it on its feet; a puck at 15 m/s comes back at 7.8 m/s; 400 random walls (by the boards, the nets, among
+skaters): 305 rose, every one with its room, 95 fizzled.
+
+## Passive: magic attraction
+
+A longer reach for the puck: a loose puck on the ice within 2.75 m of her blade (everyone else's is 0.6 m from the
+blade or 0.7 m from the body) slides to her stick. Its way bends toward her blade (30 m/s every second) until it glides
+there at 5.5 m/s plus her own speed, then she takes it as anyone does: from 2.6 m out she has it in about half a
+second, never more than 9 cm a frame. A gentle pull, not a jump.
+
+- **Loose pucks only:** never off a stick, never out of a goalie's hold.
+- **Not** a puck in either crease (the goalie's to cover), one in the air (over 0.55 m), one going faster than 9 m/s
+  (passes and shots go by), or while she can't play it (down, mid-move, or just lost it).
+- Two Sorcerers in reach: the nearer blade draws it.
+
+It all runs in the sim, so it is the same on every screen online, in bot matches and in replays.
 
 ## How bots use it
 
-They raise the wall to cut a passing lane or block a skater rushing past (ticket 126).
+A Sorcerer bot plays as a Dangler and, with the wall ready and an opponent skater carrying the puck, now and then
+(6% of ticks) raises it:
+
+- **a rush:** the carrier 3.5 to 7.5 m away and closing on her at 3 m/s or more, or
+- **a passing lane:** she stands within 1 m of the line from the carrier to one of its teammates, the carrier 3.5 m or
+  more away.
+
+The wall rises half way to the carrier, 1.5 to 3 m out. The pull needs nothing from the bot: it's how she picks up.
+Bots play the usual three classes; the Sorcerer plays when a person picks it, or a tool's line-up asks (selfplay
+`--lineup=hls,hsl`).
+
+In bot matches (4 games, seed 3, problems 0): a Sorcerer on each side (HLS v HSL) 8.8 goals a game, save % 69.3, 12.8
+walls a game (8 of 51 fizzled), 70 skaters bumped, 13.8 pucks drawn a game; one Sorcerer against the usual three (HLS
+v HML) 5.5 goals, save % 74.4, 7.3 walls, 8 pucks drawn. Two lights a side (HLL v HLL) on the same seed: 7.0 goals; the
+usual three (HML v HML): 5.5.
 
 ## Effect and sound
 
-Not designed yet.
+The owner's picks, look 2 of both concepts:
+
+![Ice wall and magic attraction: the concepts](../concept/sorcerer_effects.jpg)
+
+- **The wall** (`scripts/view/ice_wall_view.gd`, its own piece): jagged ice spikes with cracks, rising out of the ice in
+  0.14 s and shattering into falling shards over the last 0.22 s. The HUD says ICE WALL! for a person's, with a
+  small camera kick.
+- **The pull** (`scripts/view/attract_ribbon_view.gd`, its own piece): a swirling, wavy ribbon of pale blue magic with
+  sparkles, curving from the puck to her blade, two strands twisting round each other, the waves travelling toward
+  her. It is drawn over the ice, not added to it (an added glow hardly shows on white ice).
+- **Sound** (free synth, `tools/synth_ice.py`): her skates dig in as the staff comes up (the hockey stop's scrape, low
+  and soft); the wall bursts up with a crack and grind and shatters with a glassy crash and tinkles (a fizzle, a
+  smaller one); a skater bumping it is the boards' thud, softer, and the puck off it a light knock; her magic drawing
+  a puck is a rising shimmer.
 
 ## Counters: what beats it
 
-Not designed yet. For the frost wall suggestion: going round it, or waiting out its two seconds.
+- **Go round it.** 3 m long with room at both ends, always; or wait out its 2 s.
+- **The cast** (0.35 s, the staff up): read it and change lanes.
+- **Lift the puck over it**, or pass hard: a puck over 9 m/s goes past her pull.
+- **Keep it on your stick:** the pull never takes a carried puck. And she can't raise a wall while she has the puck.
+- **She's a light:** a body check knocks her about, a hard one floors her.
+- **The cooldown** (10 s).
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 126: the class.
+- Ticket 126: the class (in review).
+- Ticket 123: the Paladin, whose ability bar and Meshy body path she shares.
 
 ## Open questions
 
-- The active and the passive.
-- The Greenskins' body: the goblin shaman, or another goblin? (The Rogue's Greenskins body today is the goblin too.)
+- All numbers above, once the owner has played it.
+- Two Sorcerers a side push scoring up in bot matches (8.8 goals a game against 5.5): the walls hold defenders off
+  and the pull wins loose pucks. Shorter reach, a longer cooldown, or fine as it is?
+- Should her own wall stop her pull (today a puck on the far side of her wall is drawn into it and bounces)?
 - Section 12 once suggested the wizard model for the sorcerer; the owner's gnome replaces that.

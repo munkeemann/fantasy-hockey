@@ -19,6 +19,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   or a tool's line-up asks (selfplay `--lineup=hrl,hrl`, balance_check's R). See "The Ranger" under Pipelines.
   A fifth, the Paladin (#123; a heavy; the Realm's Meshy plate knight, the Greenskins' orc berserker), the same way
   (`Skater.ROLES["paladin"]`, selfplay's `p`: `--lineup=pml,pml`). See "The Paladin" under Pipelines.
+  A sixth, the Sorcerer (#126; a light; the Realm's Meshy gnome sorceress, the Greenskins' goblin), the same way
+  (`Skater.ROLES["sorcerer"]`, selfplay's `s`: `--lineup=hls,hsl`). See "The Sorcerer" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -145,7 +147,10 @@ passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/
 the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
-apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); a gold
+apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); the
+Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m ahead 0.35 s after Y, 3 m long, for
+2 s, stopping skaters and the puck, never in anyone, by the boards, a net or a crease, 10 s apart, not with the puck,
+#126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
@@ -232,7 +237,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `391 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `415 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -531,6 +536,24 @@ Godot gotchas that cost time here:
   `match_shot.gd -- <out> --moment=smite [--after=0.12] [--faction=greenskins]` (the player camera behind him;
   `smite.json` from the side, `smite_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Paladin's
   smite", and `docs/classes/paladin.md`.
+- **The Sorcerer** (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"):
+  `realm_sorcerer` is a Meshy gnome sorceress made for the game (the owner's pick,
+  `docs/concept/sorcerer_gnome_realm.jpg`; `assets/characters/gnome_sorceress_anims.glb`, as the Paladin's knight,
+  `LOOKS` 1.3 m); `greenskins_sorcerer` the D&D game's female goblin (`body_goblin_f`, 1.3 m). Each carries a Meshy
+  staff-stick with an ice blade (`assets/sticks/realm_sorcerer_stick_meshy.glb`, `greenskins_sorcerer_stick_meshy.glb`,
+  the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_sorcerer_stick.py`
+  (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
+  0.7 s; its strike at 0.35 s must match `Match.CAST_AT` / `CAST_TIME`) raises the staff in both hands and sweeps it
+  down to the ice ahead. The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate
+  view pieces: `scripts/view/ice_wall_view.gd` (jagged ice spikes with cracks) and
+  `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
+  `SkaterView.puck_at`, set before the views sync). The sounds are free synth: `python tools/synth_ice.py`, then
+  `python tools/make_sfx.py --set=ice_rise:1,2,3,4`, `--set=ice_shatter:1,2,3,4` and `--set=magic_pull:1,2,3,4`
+  (one `--set` a run). Pictures: `scene_shot.gd -- <out> --look=realm_sorcerer
+  --cells=cast_raise,cast_up,cast_sweep,cast_strike,cast_back --cols=5 --view=side`, and in a match
+  `match_shot.gd -- <out> --moment=wall|attract [--after=0.8|0.15] [--faction=greenskins]` (the player camera behind
+  her; `wall.json` and `attract.json` closer, from her stick side). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  Sorcerer's ice wall and magic attraction", and `docs/classes/sorcerer.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -539,7 +562,8 @@ Godot gotchas that cost time here:
   built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
-  the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`);
+  the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
+  `prep_sorcerer_stick.py`);
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>

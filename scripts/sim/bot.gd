@@ -401,7 +401,7 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 ## How far `s` is from pressing `c`: the distance (a Bruiser's to a Dangler shorter: it hunts them, #75), or far for one
 ## out of play for a second (#63, #75).
 static func _press_d(s: Skater, c: Skater) -> float:
-	var d := s.pos.distance_to(c.pos) * (HUNT_PRESS if Skater.weight_of(s.role) == "heavy" and c.role == "light" else 1.0)
+	var d := s.pos.distance_to(c.pos) * (HUNT_PRESS if Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light" else 1.0)
 	return d + (100.0 if s.out_of_play() else 0.0)
 
 
@@ -452,10 +452,10 @@ static func _rs_at(s: Skater, p: Vector3) -> Vector2:
 ## fast (a Bruiser on a Dangler: closer in, slower), not a Dangler into a bigger skater coming at it head-on, and the
 ## tier Match.hit_tier would give at the expected contact (the lunge on top of its run) knocks the puck loose.
 static func _hit_worth(s: Skater, c: Skater, dir: Vector3, dist: float, closing: float) -> bool:
-	var hunt := Skater.weight_of(s.role) == "heavy" and c.role == "light"
+	var hunt := Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light"
 	if dist >= (HUNT_REACH if hunt else 2.6) or closing <= (HUNT_CLOSING if hunt else HIT_CLOSING):
 		return false
-	if s.size() < c.size() and s.role == "light" and -c.vel.dot(dir) > HEAD_ON:
+	if s.size() < c.size() and Skater.weight_of(s.role) == "light" and -c.vel.dot(dir) > HEAD_ON:
 		return false
 	return expected_tier(s, c, dir) >= HIT_WANT or expected_pin(s, c, dir) >= PIN_WANT
 
