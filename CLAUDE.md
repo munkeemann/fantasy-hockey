@@ -159,6 +159,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
+| play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (17 of 17) |
@@ -198,9 +199,16 @@ Godot gotchas that cost time here:
   is on), `match.gd` (rules, contacts, events), `bot.gd`. Views never change the sim; they read it.
 - `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
-- `scripts/play_log.gd`: when a person plays (a real window), each session is logged to
-  `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`. `python tools/session_report.py` summarises
-  the newest one (puck time, shots, passes, checks, fakes per person). Read it after the person plays.
+- `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
+  `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
+  and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
+  every release by a person at its tick (what the crosshair was on, the stick, the meter, which way the puck went
+  and why: the left stick's way or the crosshair's), fakes, checks, dekes, every skater's state changes, everyone
+  every 0.25 s, practice's drill, screens, pauses and focus. About 3 KB a second. Tool runs log only with `--log`
+  or `--log-dir=PATH`. `python tools/session_report.py` summarises the newest session (`--list`, `--all`, a name or
+  folder, `--releases` for every release): per person and per class, the releases (stick or crosshair, each
+  directional pass that went the crosshair's way with the stick pushed, and why), inputs, goals with the possession
+  before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
   quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".

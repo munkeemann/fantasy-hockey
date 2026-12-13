@@ -80,3 +80,16 @@ node "Rink"; online a client builds the host's (LOBBY and START carry "arena"). 
 `scripts/game.gd` (main scene), `controls.gd` (devices -> Intent), `view/player_cam.gd`, `view/cross_hair.gd`,
 `view/split_screen.gd`, `view/hud.gd`, `view/menus.gd`, `view/ui_theme.gd`, `settings.gd`. Adapted from Slampipe
 (the Slampipe repo, `../slampipe` beside this one). Controls in docs/DESIGN.md.
+
+## Play log (scripts/play_log.gd, #68)
+
+`game.gd` calls three things and the log finds the rest itself: `PlayLog.open(m, people, practice)` as a match starts
+(after the drill is set up; null when nothing is logged), `log.tick(m, intents)` after every `Match.step`, with the
+intents the step used, and `log.close(m)` when the match ends or is left. One file per launch of the game,
+`user://sessions/<time>/log.jsonl`, every match in it; only with a person playing, and in tool runs only with `--log`,
+`--log-dir=PATH` or `PlayLog.log_dir`. It reads, never writes: the match (skaters, puck, events, `stats`), the
+intents, `Aim.resolve` (re-run with the skaters where they stood as the tick began), the game node's `drill`,
+`menus.screen`, `mode` and cameras, the devices' sticks through `Input`, and `Settings`. If the sim marks a pass that
+went the left stick's way (`"stick": true` on the event, the directional passing ticket), the release record copies
+it. The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
+`tools/log_check.gd -- --check` checks them.
