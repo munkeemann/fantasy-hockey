@@ -1,6 +1,6 @@
 # Frostbreak: game design
 
-What Frostbreak is, how it plays, and where each part stands. It is written for people: the owner, his friend Sean,
+What Frostbreak is, how it plays, and where each part stands. It is written for people: the owner, the owner's friend Sean,
 who files many of the tickets, and anyone who joins. How things are built (numbers, code, how the parts talk) is in
 [DESIGN.md](DESIGN.md) and [CONTRACTS.md](CONTRACTS.md); how we work and how to run the game is in
 [CLAUDE.md](../CLAUDE.md).
@@ -68,7 +68,7 @@ than strength."
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s |
 | Hardest shot | 30 m/s | 38 m/s | 31 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest |
-| Dash (A) without the puck | hip check: hits everyone close round him | a short burst of speed | poke check |
+| Dash (A) without the puck | hip check: hits everyone close by | a short burst of speed | poke check |
 | Dash (A) with the puck | power stride: can't be poked or knocked down for 0.6 s | a short burst of speed | spin-o-rama |
 | Class ability (Y) | the barbarian's bat swing (in review, [PR 73]); the orc warlord: none yet | none yet | none yet |
 | Shoots from, until the person picks | right | left | right |
@@ -165,7 +165,7 @@ random spread.
 
 **In the game.**
 
-- The same button passes: put the crosshair on a teammate, or on the ice ahead of him, and let go.
+- The same button passes: put the crosshair on a teammate, or on the ice ahead of them, and let go.
 - Hold LT without the puck to call for a pass; your stick comes up. When the puck reaches you it goes at once, where
   the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
 
@@ -184,8 +184,8 @@ A Developer setting, off by default.
 
 ### Body checks
 
-- **In the game.** X / RB without the puck: a lunge where the left stick points. The force is your speed into him,
-  less his speed away, weighed by size. A big hit sends him sprawling; a light one bumps. A miss leaves you sluggish.
+- **In the game.** X / RB without the puck: a lunge where the left stick points. The force is your speed into the other skater,
+  less their speed away, weighed by size. A big hit sends them sprawling; a light one bumps. A miss leaves you sluggish.
 - **In review, [PR 61]** (Sean): the hit gets its own button, X / E. The owner (ticket 54): "Make hitting a separate
   button from a poke check".
 - **Planned, [ticket 75]:** the body check moves to LB, with five outcomes by force and size difference: nothing
