@@ -118,9 +118,18 @@ default); see `docs/DESIGN.md`, Controls.
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
 to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:
 left / right along them, A presses, up or B back to the card); Q E / LB RB change team; Y / F swaps the factions;
+X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
+the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
+"Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
+`hands`). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
+Sniper left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
+`[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
+the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
 Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink) or Shooting (from between the faceoff
-dots in front of the net, put back there with the puck after every shot; the HUD counts the shots). Both draw each
+dots in front of the net, put back there with the puck after every shot; the HUD counts the shots). Under it a Shoots
+row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
+they pick it shows the usual side of the class card in focus. Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
 

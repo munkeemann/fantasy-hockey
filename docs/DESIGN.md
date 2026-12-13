@@ -126,6 +126,15 @@ make small adjustments"). Settings, DEVELOPER, Shooting mode:
 The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
 as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
 
+**Left or right hand** (#44, the owner: "Let players choose if they want to be left or right handed in the pregame
+screen. And make the in game handedness reflect that."). On the join screen X (gamepad) or H (keyboard) switches the
+side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
+choice as a Shoots row under the Drill row (X / H work there too). The match gives that person's skater the side they
+picked for the whole match (`Skater.stick_side`: the side the puck is carried on). A person who never picks shoots
+their card's usual side, as before: the Bruiser and the Dangler right, the Sniper left; bots always do. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
+between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
+on the join screen and in practice; kept per device; the usual side until a person picks).
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each
