@@ -1,6 +1,8 @@
 class_name PlayerCam
 extends Camera3D
-## One person's third-person camera: over the right shoulder of their skater, turned by their mouse or right stick.
+## One person's third-person camera: over the shoulder of their skater's stick side (#88, the owner: "if the skater is
+## left handed, the camera should be over the left shoulder instead": `side`, from Skater.stick_side, the right shoulder
+## for a right shot), turned by their mouse or right stick.
 ## yaw / pitch are the person's aim and go straight onto the camera (no smoothing: aim must feel direct). The crosshair
 ## is the middle of the picture, so the aim ray (aim_dir from aim_from: Game copies it into Intent.aim / aim_from
 ## every tick) passes exactly through it. No aim help of any kind.
@@ -11,7 +13,8 @@ extends Camera3D
 ## stands (no further out than the walkway).
 ##
 ## Two helpers, both only turning yaw / pitch (the aim is still exactly the crosshair):
-##   quick turn  (R3 / R or middle mouse) swings the view 180 degrees in QT_TIME with an ease in and out.
+##   quick turn  (R3 / R or middle mouse) swings the view 180 degrees in QT_TIME with an ease in and out, turning
+##               toward the shoulder the camera is over (to the right over the right shoulder, to the left over the left).
 ##   puck cam    (L3 / F) a toggle: the view glides onto the puck (or onto whoever carries it) by itself. Turning the
 ##               camera yourself takes over at once; TRACK_IDLE s after you let go it glides back onto the puck. It
 ##               leaves the view alone while you carry the puck yourself or the puck is right by you. Only its own
@@ -19,8 +22,8 @@ extends Camera3D
 ##               puck cam again"); a quick turn pauses it like the stick does, then it glides back.
 
 const DIST := 5.4              # boom length, metres
-const SHOULDER := 1.0          # boom starts this far right of the head...
-const RISE := 0.65             # ...and this far above it (the skater sits low left, the aim point stays clear)
+const SHOULDER := 1.0          # boom starts this far to the side of the head (right, or left for a left shot: side)...
+const RISE := 0.65             # ...and this far above it (the skater sits low on the other side, the aim point clear)
 const HEAD := 1.55             # the point it orbits: this high over the ice
 const PITCH_MIN := -0.8        # about -46 degrees: looking down
 const PITCH_MAX := 0.62        # about 35 degrees up (lifted shots)
@@ -56,6 +59,7 @@ const TRACK_EASE := 0.4        # s to ease back in
 const LOOK_EPS := 0.0005       # rad: any turn bigger than this in a frame counts as the player turning
 
 var skater_id := -1
+var side := 1.0                # +1 over the right shoulder, -1 over the left: the skater's stick_side (#88)
 var yaw := 0.0                 # 0 looks down +z; turning right lowers it
 var pitch := PITCH_START       # up is positive
 var pivot := Vector3.ZERO      # the smoothed orbit point
@@ -120,10 +124,13 @@ func set_look(p_yaw: float, p_pitch: float) -> void:
 
 
 ## Start a quick turn: half a circle in QT_TIME. Ignored while one is running. Puck cam stays on: it pauses for the
-## turn and TRACK_IDLE s after, like after the player turned the camera, then glides back onto the puck.
-func quick_turn(dir: float = 1.0) -> void:
+## turn and TRACK_IDLE s after, like after the player turned the camera, then glides back onto the puck. dir: +1 to the
+## right, -1 to the left; 0 (the button) toward the camera's shoulder, so a left shot's turn is the mirror of a right's.
+func quick_turn(dir: float = 0.0) -> void:
 	if _qt_t >= 0.0:
 		return
+	if dir == 0.0:
+		dir = side
 	_qt_t = 0.0
 	_qt_dir = 1.0 if dir >= 0.0 else -1.0
 	_manual = QT_TIME + TRACK_IDLE
@@ -184,8 +191,19 @@ func steer(d: Vector2, dt: float, target: Variant = null) -> void:
 	set_look(yaw + step_y, pitch + step_p)
 
 
+## Which shoulder: over the left for a left shot (stick_side < 0), else the right (#88).
+func set_hand(stick_side: float) -> void:
+	side = -1.0 if stick_side < 0.0 else 1.0
+
+
+## The boom's start beside the head: SHOULDER to the camera's side, RISE up (yaw as now).
+func shoulder_offset() -> Vector3:
+	return Vector3(-cos(yaw), 0.0, sin(yaw)) * SHOULDER * side + Vector3.UP * RISE
+
+
 ## A faceoff: behind the skater, looking down the ice the way its team attacks; the next follow() jumps there.
 func reset_behind(s: Skater) -> void:
+	set_hand(s.stick_side)
 	set_look(yaw_for_team(s.team), PITCH_START)
 	_qt_t = -1.0
 	_manual = 0.0
@@ -223,9 +241,8 @@ func place(dt: float) -> void:
 	var f := forward()
 	var bp := pitch if pitch <= BOOM_UP else BOOM_UP + (pitch - BOOM_UP) * BOOM_FOLLOW
 	var back := Vector3(sin(yaw) * cos(bp), sin(bp), cos(yaw) * cos(bp))
-	var right := Vector3(-cos(yaw), 0.0, sin(yaw))
 	var head := pivot + lead
-	var anchor := safe(head + right * SHOULDER + Vector3.UP * RISE)
+	var anchor := safe(head + shoulder_offset())
 	var s0 := head.distance_to(anchor)
 	var total := s0 + DIST
 	var free := total

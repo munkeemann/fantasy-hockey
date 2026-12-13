@@ -193,8 +193,10 @@ LB, and X becomes the stick check, which frees RB.
 
 ### The camera and the puck
 
-**In the game.** The camera sits behind the right shoulder with a crosshair in the middle. Quick turn swings it round
-to follow a play, and the puck cam keeps the puck in view (Sean, ticket 3; the owner, ticket 15: "have Y mapped to
+**In the game.** The camera sits behind the shoulder of the side you shoot from, with a crosshair in the middle: the
+right shoulder for a right shot, the left for a left one (the owner, ticket 88: "if the skater is left handed, the
+camera should be over the left should instead"). Either way the puck goes exactly where the crosshair is. Quick turn
+swings it round (toward that shoulder: to the right for a right shot, to the left for a left one) to follow a play, and the puck cam keeps the puck in view (Sean, ticket 3; the owner, ticket 15: "have Y mapped to
 "focus on puck", which will help track the puck"). A camera against the boards passes through them and the wall in
 front fades (ticket 5). The puck is drawn bigger than real, with a marker that moves to whoever carries it (ticket 2).
 

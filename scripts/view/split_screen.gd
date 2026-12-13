@@ -204,7 +204,9 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 	for cell in _cells:
 		if cell.id >= 0:
 			var s: Skater = skaters[cell.id]
-			(cell.cam as PlayerCam).follow(s.pos, s.vel, dt)
+			var pc := cell.cam as PlayerCam
+			pc.set_hand(s.stick_side)    # over the stick side's shoulder (#88; practice's Shoots row can change it)
+			pc.follow(s.pos, s.vel, dt)
 			if cell.hair != null:
 				var hair := cell.hair as CrossHair
 				# The shot's meter (LT), or the pass's (A, #86: it fills and stays full, never falling).

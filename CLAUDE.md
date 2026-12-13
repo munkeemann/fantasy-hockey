@@ -128,7 +128,7 @@ straight ahead; touching the puck pops it loose, the checker doesn't win it; the
 the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
-R3 or R / middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
+R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
 Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
 a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
@@ -153,7 +153,9 @@ left / right along them, A presses, up or B back to the card); Q E / LB RB chang
 X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
 the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
 "Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
-`hands`). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
+`hands`), and their camera goes over that shoulder (#88, the owner: "if the skater is left handed, the camera should
+be over the left should instead": `PlayerCam.side`, mirrored with its quick turn; the crosshair stays the middle of the
+picture and the aim ray, so the puck still goes exactly there; flow_check checks both hands). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
 Sniper left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
@@ -337,7 +339,8 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`; swing: a head
+  --moment=carry|shot|faceoff|swing|burst|pin|stick [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
   `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`) exports the scene and three cameras; then
