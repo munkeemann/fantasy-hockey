@@ -15,7 +15,7 @@ extends Node3D
 ## (#104: Skater.save_move at move_t), and the barbarian's swing (#63).
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
 ## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
-## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back at centre ice.
+## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back on an own end-zone dot (#131).
 ## Pinned to the boards (#76): leaning into them (the check's pose, held), shoved against them, shaking.
 ## The stick check (#77): the poke's jab, the body turned part way toward where the stick goes (STICK_TURN).
 ## The Ranger's arrow (#115): the bow clip (the nocked arrow and the drawn string are in the model, on the fb_arrow and
@@ -34,7 +34,7 @@ const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "
 		"goalie_blocker": "goalie_glove", "goalie_pad_l": "goalie_pad_r", "goalie_pad_r": "goalie_pad_l"}
 const RING_R := {"heavy": 0.62, "medium": 0.58, "light": 0.52, "goalie": 0.9}
 # The flying head (#63; Claude's numbers): it pops up off the shoulders and away along Skater.head_dir, tumbling end
-# over end, bounces on the ice and shrinks away just before the skater is back, head on, at centre ice. Cartoon, no
+# over end, bounces on the ice and shrinks away just before the skater is back, head on, on a dot. Cartoon, no
 # blood: the neck is left bare.
 const HEAD_UP := 4.2                   # m/s up as it comes off (up some 0.6 m, at 0.3 s)
 const HEAD_OUT := 3.8                  # m/s along the swing
@@ -535,7 +535,7 @@ func _head_mesh() -> Dictionary:
 
 ## Head off (#63), each frame after the clips: HEADLESS shrinks the head bone to nothing (the neck is left) and the
 ## flying copy goes up and away along Skater.head_dir from where the head was, tumbling; it shrinks away just before
-## the respawn, and the skater is back at centre ice, head on, standing, in a puff of snow. All from state_t and the
+## the respawn, and the skater is back on an own end-zone dot (#131), head on, standing, in a puff of snow. All from state_t and the
 ## VIEW fields, so a client and the picture tools see the same.
 func _head(s: Skater) -> void:
 	if _head_bone < 0:
@@ -631,7 +631,7 @@ func _burst(s: Skater) -> void:
 		_puffs.clear()
 		_lean_node.scale = Vector3.ONE
 		if _tree != null:
-			_w.act = 0.0                 # standing at once at centre ice, not getting up from a fall
+			_w.act = 0.0                 # standing at once on its dot, not getting up from a fall
 			_tree.set("parameters/out/blend_amount", 0.0)
 			_tree.advance(0.0)
 		if _spray != null:
