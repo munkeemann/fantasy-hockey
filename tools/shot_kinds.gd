@@ -24,6 +24,7 @@ const LANE := 2.0
 const TURN := 0.52             # rad (30 degrees)
 const SET_SPEED := 1.0         # m/s across the puck's line
 const SET_FACE := 0.26         # rad (15 degrees)
+const OWN_SET := 0.3            # Goalie.SET_TIME (spelt out so the tool also runs on code from before #130)
 const KINDS := ["rebound", "pass", "deke", "breakaway", "point", "other"]
 
 var t := 0.0
@@ -124,7 +125,7 @@ func _shot(m: Match, e: Dictionary) -> void:
 	var gv := Vector3(g.vel.x, 0.0, g.vel.z)
 	var across := (gv - look.normalized() * gv.dot(look.normalized())).length() if look.length() > 0.2 else gv.length()
 	var gset := across < SET_SPEED and face < SET_FACE
-	var own := float(g.get("set_t")) >= Goalie.SET_TIME if g.get("set_t") != null else false   # the goalie's own read (#130)
+	var own := float(g.get("set_t")) >= OWN_SET if g.get("set_t") != null else false   # the goalie's own quick read (#130)
 	shots.append({"kind": kind, "react": t - change_t, "set": gset, "own": own, "speed": m.puck.shot_speed, "dist": dist,
 		"open": open, "goal": false, "one_timer": e.get("one_timer", false)})
 

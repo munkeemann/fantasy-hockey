@@ -226,7 +226,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `363 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `373 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -308,6 +308,22 @@ box's width, 58% of the net open straight on). 13 Dec, after #102, #105, #106, 2
 74.8 (master 78.9 / 78.3); seed 3, 6 games: 71.4, problems 0. MOVE_REACT is the knob: 0.165 gave 76.3 / 77.4, 0.15 74.8 /
 80.3. sim_tests' `_save_moves`: each corner open standing, covered by its move once out (not at its start), not by the
 other way; the AI picks the right move; a glove-side shot is saved by the AI and goes in with the blocker thrown.
+What makes the goals (#130, the owner: "Make low-power shots faster, and reduce reaction time of goalies slightly. right
+now most of the goals are either scored off of rebounds, or slap shots on a breakaway. we want to reward players for
+putting goalies in a position with little time to react."): selfplay ends with the GOAL KINDS table
+(`tools/shot_kinds.gd`): every shot is a rebound (2 s after a save or post), pass (a one-timer, or 1 s after taking a
+teammate's pass), deke (1 s after the shooter's), breakaway (nobody of theirs within 2 m of the line to the net),
+point (12 m+) or other; per kind goals, shots, the goalie's time since the puck last changed owner or way, and how
+often it was set. Changes: a tap on the meter leaves at 22 m/s (`Match.SHOT_MIN`, 14 before; the top as it was,
+`shot_speed_for`); a goalie set as the shot leaves (`Goalie.set_t`: still across the puck's line, squared, 0.3 s)
+reads it at `MOVE_REACT_SET` 0.13 / `REACT_SET` 0.12 s, one still moving at 0.17 / 0.165 (0.175 / 0.17 before) with
+`READ_ERR_MOVING` 0.2 m; a save move gives way to a new one `RECOVER` 0.3 s in; rebounds go wider (`REBOUND_*`).
+Shortening `MOVE_HOLD` / `MOVE_BACK` instead let more rebounds in (the held limb covers many). 13 Dec, 20 games on
+seeds 100 / 200, master in brackets: save % 79.0 / 75.3 (76.4 / 73.8), goals a game 4.2 / 5.0 (5.5 / 6.3); of all
+goals rebounds 20% (38%), pass and deke 17% (14%), breakaway 57% (46%: as many as before, the rest went down). The
+breakaway goals left are bots' full-power shots from about 7 m (0.18 s to the goalie, inside any reaction); bots
+shoot with no wind-up (the online review, ticket 129). sim_tests' `_goalie_set`: 48 slot and angle shots beat a set
+goalie 3 times, a sliding one 12 (master: 6 and 12).
 
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master

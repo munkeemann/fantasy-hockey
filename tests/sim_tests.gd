@@ -529,6 +529,10 @@ func _save_moves() -> void:
 		for k in 90:
 			if wrong and g2.move_t < 0.0 and m2.puck.flight_t > 0.05:
 				Goalie.start_move(g2, Goalie.Move.BLOCKER)
+				# #130: no second read of the same shot once RECOVER into the wrong move, and the slide at 0.17 s as before:
+				# this puck passes a few cm off the torso, so 5 ms more slide (REACT 0.165) and the body takes it instead
+				g2.read_at = -1.0
+				g2.react_at = 0.17
 			m2.step(_intents(m2))
 			if g2.save_move != Goalie.Move.NONE and mv < 0:
 				mv = g2.save_move
