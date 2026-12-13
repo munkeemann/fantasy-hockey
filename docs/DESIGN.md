@@ -247,6 +247,39 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
   baseline of about 5 (Claude's choice, the owner can overrule). Passes caught went from about 93% to 85-87%; any
   wider box (0.54-0.55 standing, 0.70-0.73 butterfly) lands at 85-93%, noisy from seed to seed, so watch it in play.
 
+### A wider net and goalies that fill it (issue #102)
+
+Sean: "it seems like the size of the goal and the size of the goalie are not right. Also I think the greenskin team
+goalie is significantly larger than the realm goalie. The net should extend to about 6 inches from the edge of the
+goal crease. The height of the goal seems okay." With an NHL goalie's photo and the NHL net's dimensions, and "Don't
+worry about using the exact dimensions since I think our rink size was increased to be larger than regulation
+anyway." He picked "meet in the middle" of three options:
+
+- The net is **3.0 m** wide (`Rink.NET_W`, 2.35 before), still 1.55 m tall. The crease takes the NHL's shape: straight
+  sides 15 cm (about 6 in) outside each post (`Rink.CREASE_SIDE`, 1.65 m from the middle) up to the arc of 2.35 m, so
+  it is 3.3 m across instead of 4.7 m (the ice texture, `layout.json` and rink_check follow).
+- Both goalies are built one height, **2.05 m** (`GOALIE_H` in `tools/skaters/build_all.py`; the knight was 2.3, the
+  troll 2.55): the head about 1.2 times the crossbar, as in the photo. The pads are wider (`PAD_W` 0.55), the glove
+  and blocker bigger, the stance and the butterfly wider (`skate_poses.py`).
+- Measured straight on (`tools/skaters/goalie_cover.py`; picture `docs/match/goalie_net_before_after.png`):
+
+| open share of the 3.0 m net | standing | butterfly | head |
+|---|---|---|---|
+| knight before (2.3 m, in the 2.35 m net) | 57% | 57% | 1.35 x the bar |
+| troll before (2.55 m, in the 2.35 m net) | 49% | 38% | 1.48 x the bar |
+| knight now | 57% | 61% | 1.20 x the bar |
+| troll now | 54% | 56% | 1.19 x the bar |
+
+  The two now differ by 3-5 points (8-19 before). The sim's box (BODY_W 0.72 x 1.86 standing, FLY_W 0.93 x 1.2 in the
+  butterfly) leaves 52% open standing and 52% in the butterfly (NHL 55 / 51).
+- Play: a wider net is, to the goalie, every shooter standing closer. With the old goalie moves the bots scored on
+  85% of their shots (save % 10-16), nearly all hard ones just inside a post from 4-8 m. So the goalie slides and
+  reaches 3.0 / 2.35 times faster and further (`Goalie.NET_GREW`), plays 1.45 times further out from its goal line
+  (`OUT_MORE`, cutting the angle as NHL goalies do at the top of the crease), and the bots aim the same share of the
+  way to the post (0.28 m inside it, not 0.22). 20 games on seeds 100 / 200 (the 2.35 m net in brackets): save % 78.4 /
+  78.8 (74.2 / 79.9), goals a game 5.7 / 5.2 (6.0 / 5.2), passes caught 95 / 97%. Claude's tuning; the owner can
+  overrule.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |

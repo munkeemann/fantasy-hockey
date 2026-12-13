@@ -241,6 +241,13 @@ the puck's path (`Goalie.shot_line`). 13 Dec, 20 games on seeds 100 / 200, maste
 (66.1 / 66.6), goals a game 6.3 / 5.1 (7.5 / 7.2), no goals from beyond 8 m (9 / 3). sim_tests' goal grid
 (`_goal_grid`: five shooting spots, 15 spots on the goal, 8-38 m/s; `--say` prints the map) fails on any spot that
 scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all. A hard shot from far out it sometimes reads late (Sean agreed long shots should sometimes go in: `Goalie.late_read`, up to 60% for 34 m/s from 20 m, none from inside 8 m or under 18 m/s; it then slides and reaches 0.3 s later): `_long_shots` wants some, not all, of 40 hard corner shots from the point in (12 today). With it: save % 74.2 / 79.9, goals 6.0 / 5.2 a game.
+A wider net and goalies that fill it (#102, Sean: "the size of the goal and the size of the goalie are not right ...
+the greenskin team goalie is significantly larger than the realm goalie. The net should extend to about 6 inches from
+the edge of the goal crease"): the net is 3.0 m wide (2.35), the crease the NHL's shape, 15 cm outside each post
+(`Rink.CREASE_SIDE`), both goalies built 2.05 m tall with bigger pads and a wider stance, and the goalie slides,
+reaches and plays further out to match (`Goalie.NET_GREW`, `OUT_MORE`; `docs/DESIGN.md`, "A wider net"). 20 games on
+seeds 100 / 200: save % 78.4 / 78.8, goals 5.7 / 5.2 a game, passes caught 95 / 97%. sim_tests aims at shares of the
+way to the post (`_post`), so the goal grid follows the net's width.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -330,6 +337,11 @@ Godot gotchas that cost time here:
   palm eases back off the shaft and the fingers wrap round it toward the palm, up to 290 degrees (`curl_hand`;
   squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's catching glove is a padded mitt
   in the pad colour with the hand squeezed inside (`GLOVE`); its blocker hand grips like a skater's under the board.
+  Goalies (#102): both are built `GOALIE_H` tall (2.05 m); `tools/skaters/goalie_cover.py` (background Blender, then
+  `--report` with Pillow) measures how much of the net each leaves open, straight on, standing and in the butterfly,
+  and the box that covers as much. Blender 5.3's glTF export adds a colour profile (an APP2 block) to the embedded
+  JPEG that Godot 4.7 can't read (the skater draws white); `build_all.py` runs `glb_jpeg_fix.py` on every build to
+  turn it into a comment block.
   The build's `REACH` line lists the
   clips where a hand still stops short of the stick (none today) and `INSIDE` those where the shaft goes through
   the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of

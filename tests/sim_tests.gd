@@ -1261,18 +1261,24 @@ func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 
 	return "none"
 
 
+## `share` of the way from the middle of the goal out to the post (the spots the shot tests aim at follow the net's
+## width, #102: 1.05 m was just inside the post of the 2.35 m net, share 0.89).
+func _post(share: float) -> float:
+	return Rink.NET_W * 0.5 * share
+
+
 func _goalie_gap() -> void:
 	var let_in := 0
 	var tried := 0
 	for dist in [6.0, 12.0, 20.0]:
 		for speed in [6.0, 10.0, 16.0]:
-			for tx in [0.85, 1.0, -1.0]:
+			for tx in [_post(0.72), _post(0.85), -_post(0.85)]:
 				tried += 1
 				if _gap_shot(Vector2(0.0, dist), tx, 0.1, speed) == "goal":
 					let_in += 1
 	ok(let_in == 0, "a shot along the ice beside the goalie's pad, 6-16 m/s from 6-20 m: %d of %d go in (18 before the fix)" % [let_in, tried])
-	ok(_gap_shot(Vector2(0.0, 6.0), 1.05, 1.4, 30.0) == "goal", "a hard shot from the slot to the top corner still beats him")
-	ok(_gap_shot(Vector2(0.0, 6.0), 1.1, 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
+	ok(_gap_shot(Vector2(0.0, 6.0), _post(0.89), 1.4, 30.0) == "goal", "a hard shot from the slot to the top corner still beats him")
+	ok(_gap_shot(Vector2(0.0, 6.0), _post(0.94), 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
 
 
 ## Ticket 99: the goalie sometimes reads a hard shot from far out late (Goalie.late_read; Sean agreed long shots should
@@ -1282,7 +1288,7 @@ func _long_shots() -> void:
 	var goals := 0
 	var n := 0
 	for k in 40:
-		var tx := 1.05 if k % 2 == 0 else -1.05
+		var tx := _post(0.89) if k % 2 == 0 else -_post(0.89)
 		var ty := 1.35 if (k / 2) % 2 == 0 else 0.1
 		n += 1
 		if _gap_shot(Vector2(0.0, 16.0), tx, ty, 32.0, 1000 + k) == "goal":
@@ -1292,7 +1298,7 @@ func _long_shots() -> void:
 	ok(share > 0.05 and share < 0.6, "a hard corner shot from the point goes in sometimes, not always (%d of %d)" % [goals, n])
 	var soft := 0
 	for k in 20:
-		if _gap_shot(Vector2(0.0, 16.0), 1.05 if k % 2 == 0 else -1.05, 0.1, 16.0, 2000 + k) == "goal":
+		if _gap_shot(Vector2(0.0, 16.0), _post(0.89) if k % 2 == 0 else -_post(0.89), 0.1, 16.0, 2000 + k) == "goal":
 			soft += 1
 	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
 	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
@@ -1307,7 +1313,7 @@ func _long_shots() -> void:
 ## Prints the map with --say or when a check fails: one cell per spot, one letter per speed, G a goal.
 const GRID_FROM := {"close": Vector2(0.0, 5.0), "slot": Vector2(0.0, 8.0), "left": Vector2(-6.0, 7.0),
 		"right": Vector2(6.0, 7.0), "point": Vector2(0.0, 16.0)}
-const GRID_X := [-1.05, -0.85, 0.0, 0.85, 1.05]
+const GRID_X := [-0.89, -0.72, 0.0, 0.72, 0.89]   # shares of the way out to the post (#102: any net width)
 const GRID_Y := [1.35, 0.7, 0.1]
 const GRID_SPEED := [8.0, 16.0, 24.0, 32.0, 38.0]
 
@@ -1322,7 +1328,8 @@ func _goal_grid() -> void:
 		map.append(" from %s %s" % [f, from])
 		for y in GRID_Y:
 			var row := "  under %.2f m " % y
-			for x in GRID_X:
+			for xs: float in GRID_X:
+				var x := _post(xs)
 				var cell := ""
 				for sp in GRID_SPEED:
 					cell += "G" if _gap_shot(from, x, y, sp) == "goal" else "."

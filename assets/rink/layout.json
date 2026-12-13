@@ -4,6 +4,8 @@
  "BLUE_Z": 9.5625,
  "GOAL_Z": 29.25,
  "CREASE_R": 2.35,
+ "CREASE_SIDE": 1.65,
+ "NET_W": 3.0,
  "FACEOFF_R": 5.0625,
  "END_DOT": [
   7.875,

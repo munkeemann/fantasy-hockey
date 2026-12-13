@@ -218,7 +218,7 @@ func _arena(rink: RinkView, pre: String, props: Array) -> void:
 	var lay = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rink/layout.json"))
 	var same: bool = lay is Dictionary and is_equal_approx(lay["HALF_W"], Rink.HALF_W) and is_equal_approx(lay["HALF_L"], Rink.HALF_L) \
 			and is_equal_approx(lay["BLUE_Z"], Rink.BLUE_Z) and is_equal_approx(lay["GOAL_Z"], Rink.GOAL_Z) \
-			and is_equal_approx(lay["CREASE_R"], Rink.CREASE_R) and is_equal_approx(lay["FACEOFF_R"], Rink.FACEOFF_R) \
+			and is_equal_approx(lay["CREASE_R"], Rink.CREASE_R) and is_equal_approx(float(lay.get("CREASE_SIDE", 0.0)), Rink.CREASE_SIDE) and is_equal_approx(lay["FACEOFF_R"], Rink.FACEOFF_R) \
 			and is_equal_approx(lay["END_DOT"][0], Rink.END_DOT.x) and is_equal_approx(lay["END_DOT"][1], Rink.END_DOT.y)
 	_check_in(pre, same, "ice markings painted from Rink's constants (assets/rink/layout.json; if not, run tools/rink/make_rink_textures.py)")
 
