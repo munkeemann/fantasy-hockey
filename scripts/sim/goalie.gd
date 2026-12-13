@@ -47,8 +47,8 @@ const REACT := 0.17            # s before it moves for a shot (#104: its save mo
 # the middle of its skates. Standing they leave about the NHL's share of the net open, as the one box did before
 # (issue #11; docs/DESIGN.md, "The net"); the glove is on its left (both goalies catch left: the clips hold it there).
 const STAND := {
-	"glove": [-0.74, -0.36, 0.70, 1.15], "blocker": [0.36, 0.64, 0.55, 1.00], "torso": [-0.34, 0.34, 0.55, 1.70],
-	"pad_l": [-0.62, -0.07, 0.0, 0.62], "pad_r": [0.07, 0.62, 0.0, 0.62], "stick": [-0.15, 0.30, 0.0, 0.10],
+	"glove": [-0.64, -0.34, 0.70, 1.15], "blocker": [0.34, 0.58, 0.55, 1.00], "torso": [-0.34, 0.34, 0.55, 1.70],
+	"pad_l": [-0.55, -0.07, 0.0, 0.62], "pad_r": [0.07, 0.55, 0.0, 0.62], "stick": [-0.15, 0.30, 0.0, 0.10],
 }
 const FLY := {                 # dropped in the butterfly (behind its net, covering): wide pads on the ice, lower
 	"glove": [-0.75, -0.38, 0.50, 1.00], "blocker": [0.38, 0.68, 0.38, 0.82], "torso": [-0.38, 0.38, 0.38, 1.25],
@@ -60,11 +60,11 @@ const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (
 # the top corners; a pad kicks out flat along the ice to the post, the body dropping that way; the five-hole drop
 # closes the pads in the middle and brings the shoulders down.
 const OUT := {
-	Move.GLOVE: {"glove": [-1.10, -0.42, 0.70, 1.60], "torso": [-0.44, 0.30, 0.55, 1.70]},
-	Move.BLOCKER: {"blocker": [0.42, 1.05, 0.62, 1.55], "torso": [-0.30, 0.44, 0.55, 1.70]},
-	Move.PAD_L: {"pad_l": [-1.15, -0.05, 0.0, 0.48], "pad_r": [0.05, 0.50, 0.0, 0.50], "torso": [-0.44, 0.30, 0.45, 1.50],
+	Move.GLOVE: {"glove": [-0.98, -0.42, 0.70, 1.55], "torso": [-0.44, 0.30, 0.55, 1.70]},
+	Move.BLOCKER: {"blocker": [0.42, 0.95, 0.62, 1.50], "torso": [-0.30, 0.44, 0.55, 1.70]},
+	Move.PAD_L: {"pad_l": [-1.02, -0.05, 0.0, 0.45], "pad_r": [0.05, 0.50, 0.0, 0.50], "torso": [-0.44, 0.30, 0.45, 1.50],
 		"glove": [-0.80, -0.40, 0.55, 1.00]},
-	Move.PAD_R: {"pad_r": [0.05, 1.15, 0.0, 0.48], "pad_l": [-0.50, -0.05, 0.0, 0.50], "torso": [-0.30, 0.44, 0.45, 1.50],
+	Move.PAD_R: {"pad_r": [0.05, 1.02, 0.0, 0.45], "pad_l": [-0.50, -0.05, 0.0, 0.50], "torso": [-0.30, 0.44, 0.45, 1.50],
 		"blocker": [0.40, 0.72, 0.45, 0.88]},
 	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.0, 0.42], "pad_r": [-0.02, 0.85, 0.0, 0.42], "torso": [-0.38, 0.38, 0.35, 1.30],
 		"glove": [-0.72, -0.38, 0.52, 1.00], "blocker": [0.38, 0.66, 0.40, 0.84], "stick": [-0.20, 0.20, 0.0, 0.10]},
@@ -73,9 +73,9 @@ const MOVE_OUT := 0.1         # s from the start of a move to the limb all the w
 const MOVE_HOLD := 0.45        # ... held out until this long after the start ...
 const MOVE_BACK := 0.2         # ... then back to the stance over this
 const MOVE_SLIDE := [1.0, 0.6, 0.6, 0.35, 0.35, 0.3]   # of SPEED it can still slide during each move (none first)
-const MOVE_REACT := 0.155        # s after a shot before the AI starts its save move (a reflex: quicker than its slide, REACT) ...
+const MOVE_REACT := 0.15        # s after a shot before the AI starts its save move (a reflex: quicker than its slide, REACT) ...
 const READ_JITTER := 0.04      # ... give or take this, a fresh roll each shot
-const READ_ERR := 0.05         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll)
+const READ_ERR := 0.12         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll)
 const HIGH_Y := 0.55           # m: the AI goes with a hand for a shot crossing it higher than this ...
 const MIDDLE_X := 0.3          # ... unless it's this close to its middle (the chest takes it) ...
 const FIVE_X := 0.18           # ... and with the pads closed for a low one this close to its middle
@@ -675,11 +675,12 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	var pk := m.puck
 	var sp := pk.vel.length()
 	var part: String = hit.get("part", "torso")
-	if g.move_t < 0.0:
+	var reflex := g.move_t < 0.0
+	if reflex:
 		start_move(g, move_for(float(hit["x"]), float(hit["y"])), MOVE_OUT * 0.8)
 	g.set_state(Skater.State.SAVE)
 	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
-			"move": MOVE_NAMES[g.save_move]})
+			"move": MOVE_NAMES[g.save_move], "reflex": reflex})
 	if sp < 7.0 or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX):
 		m.give_puck(g)
 		g.hold_t = 0.0
