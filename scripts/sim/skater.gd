@@ -17,7 +17,7 @@ enum State {
 	GETUP,      # getting back up
 	GOALIE,     # a goalie in its stance (crouch, pads together)
 	BUTTERFLY,  # a goalie dropped to its knees, pads out (low shots)
-	SAVE,       # a goalie's lunge for a save (save_dir: -1 its left, +1 its right, 0 straight; save_high: glove side up)
+	SAVE,       # a goalie's save move (#104: save_move, move_t; save_dir -1 its left, +1 its right, 0 middle; save_high: a hand)
 	CELEBRATE,  # after a goal, the scorer's team
 	SWING,      # the barbarian's class ability (#63): a slow, hard bat swing (Match.SWING_*), no puck
 	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns at centre ice
@@ -70,6 +70,9 @@ var stamina := 1.0             # VIEW: 0..1
 var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
+var save_move := 0             # VIEW: goalies: the save move under way (#104: Goalie.Move, 0 none; SAVE while it lasts)
+var move_t := -1.0             # VIEW: goalies: s since that move began, -1 none (Goalie.move_k: how far out the limb is)
+var read_at := -1.0            # goalies (AI): the shot's flight_t at which it moves for it, -1 nothing to read (#104)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)

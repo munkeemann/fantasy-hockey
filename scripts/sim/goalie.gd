@@ -2,9 +2,17 @@ class_name Goalie
 extends RefCounted
 ## The goalies (bots, never people in the first build). A goalie slides across its crease to stay between the puck and
 ## the net, at a limited speed, so moving the puck beats it: a pass across the slot and a one-timer arrive before it gets
-## over. Its body stops what hits it (Match.saves sweeps the puck against it): standing it covers BODY_W either side and
-## BODY_H up; dropped into the butterfly (for low shots coming at it) wider and lower. Given time after a shot (REACT) it
-## reaches further with a pad or the glove (REACH_RATE), up to REACH_MAX: a quick shot from close in gets less.
+## over. What stops the puck is where its body and limbs really are (#104, the owner: "goalies can try to make saves top
+## right, bottom right, top left, bottom left, or "5 hole" by moving their limbs in that direction"): Match._saves
+## sweeps the puck against its parts (`parts`: the torso, the two pads, the glove, the blocker and the stick's paddle,
+## rectangles seen straight on), standing (STAND) or dropped in the butterfly (FLY). A save move (Move: the glove high
+## on its left, the blocker high on its right, a pad kicked out low on either side, or the pads closed on the five-hole)
+## swings one limb out that way over MOVE_OUT, holds it to MOVE_HOLD and brings it back over MOVE_BACK (`move_k`), and
+## the others give way (a kicked pad drops the body; the five-hole drop opens the top corners). It can't start another
+## until it's done, so a wrong guess is a goal. The AI picks its move toward where it reads the shot will cross it
+## (`ai_move`), REACT (plus a little either way, READ_JITTER) after the shot and with READ_ERR of error in its read, so
+## a quick shot from close in or one to a corner it misjudges still goes in. The glove catches (CATCH_MAX), the chest
+## smothers a softer one (CHEST_MAX); the blocker and the pads only stop.
 ## With the puck behind its net (issue #1) it never turns round to the back boards: it drops low (the butterfly, a
 ## reverse-VH), hugs the post on the puck's side, keeps facing up-ice (turned at most POST_TURN toward the puck) and
 ## slides along the goal line to track the puck side to side, ready for a wraparound or a pass out front.
@@ -22,17 +30,46 @@ extends RefCounted
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
-# The box is the goalies as drawn (issue #11): the dark knight's and the troll's silhouettes, straight on, averaged
-# (each box covers as much as they do below its top), then 1 to 3 cm wider, which leaves the NHL's share of the net
-# open and keeps bot scoring near the baseline (docs/DESIGN.md, "The net"). One box for both; the troll fills more
-# of it, the knight less.
-const BODY_W := 0.54           # half widths: standing ...
-const FLY_W := 0.73            # ... in the butterfly
-const BODY_H := 1.7            # standing: over the crossbar (their shoulders)
-const FLY_H := 1.2             # the butterfly: where the shoulders and the glove stop
-const REACT := 0.17            # s before it starts reaching for a shot
-const REACH_RATE := 2.78       # m/s of reach after that (these two grew with the net's width too: 2.6, 0.38)
-const REACH_MAX := 0.41
+const REACT := 0.17            # s before it moves for a shot (#104: its save move; #99: it slides to the shot)
+# The goalie's parts (#104), seen straight on: {name: [x from, x to, y from, y to]}, x to its right, y up, metres from
+# the middle of its skates. Standing they leave about the NHL's share of the net open, as the one box did before
+# (issue #11; docs/DESIGN.md, "The net"); the glove is on its left (both goalies catch left: the clips hold it there).
+const STAND := {
+	"glove": [-0.74, -0.36, 0.70, 1.15], "blocker": [0.36, 0.64, 0.55, 1.00], "torso": [-0.34, 0.34, 0.55, 1.70],
+	"pad_l": [-0.55, -0.07, 0.0, 0.62], "pad_r": [0.07, 0.55, 0.0, 0.62], "stick": [-0.15, 0.30, 0.0, 0.10],
+}
+const FLY := {                 # dropped in the butterfly (behind its net, covering): wide pads on the ice, lower
+	"glove": [-0.75, -0.38, 0.50, 1.00], "blocker": [0.38, 0.68, 0.38, 0.82], "torso": [-0.38, 0.38, 0.38, 1.25],
+	"pad_l": [-0.90, 0.0, 0.0, 0.38], "pad_r": [0.0, 0.90, 0.0, 0.38], "stick": [-0.15, 0.30, 0.0, 0.10],
+}
+enum Move { NONE, GLOVE, BLOCKER, PAD_L, PAD_R, FIVE }
+const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (play logs, events)
+# Each move's parts at full stretch (the parts it doesn't name stay where they stand). The glove and the blocker reach
+# the top corners; a pad kicks out flat along the ice to the post, the body dropping that way; the five-hole drop
+# closes the pads in the middle and brings the shoulders down.
+const OUT := {
+	Move.GLOVE: {"glove": [-1.10, -0.42, 0.70, 1.60], "torso": [-0.44, 0.30, 0.55, 1.70]},
+	Move.BLOCKER: {"blocker": [0.42, 1.05, 0.62, 1.55], "torso": [-0.30, 0.44, 0.55, 1.70]},
+	Move.PAD_L: {"pad_l": [-1.15, -0.05, 0.0, 0.48], "pad_r": [0.05, 0.50, 0.0, 0.50], "torso": [-0.44, 0.30, 0.45, 1.50],
+		"glove": [-0.80, -0.40, 0.55, 1.00]},
+	Move.PAD_R: {"pad_r": [0.05, 1.15, 0.0, 0.48], "pad_l": [-0.50, -0.05, 0.0, 0.50], "torso": [-0.30, 0.44, 0.45, 1.50],
+		"blocker": [0.40, 0.72, 0.45, 0.88]},
+	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.0, 0.42], "pad_r": [-0.02, 0.85, 0.0, 0.42], "torso": [-0.38, 0.38, 0.35, 1.30],
+		"glove": [-0.72, -0.38, 0.52, 1.00], "blocker": [0.38, 0.66, 0.40, 0.84], "stick": [-0.20, 0.20, 0.0, 0.10]},
+}
+const MOVE_OUT := 0.12         # s from the start of a move to the limb all the way out ...
+const MOVE_HOLD := 0.45        # ... held out until this long after the start ...
+const MOVE_BACK := 0.2         # ... then back to the stance over this
+const MOVE_SLIDE := [1.0, 0.6, 0.6, 0.35, 0.35, 0.3]   # of SPEED it can still slide during each move (none first)
+const READ_JITTER := 0.05      # s: the AI's reaction is REACT give or take this, a fresh roll each shot
+const READ_ERR := 0.10         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll)
+const HIGH_Y := 0.55           # m: the AI goes with a hand for a shot crossing it higher than this ...
+const MIDDLE_X := 0.3          # ... unless it's this close to its middle (the chest takes it) ...
+const FIVE_X := 0.18           # ... and with the pads closed for a low one this close to its middle
+const CATCH_MAX := 33.0        # m/s: the glove catches a shot slower than this (any part a puck slower than 7) ...
+const CHEST_MAX := 33.0        # ... and one into its chest (higher than CHEST_Y) slower than this is smothered there
+const CHEST_Y := 0.85
+const LOOSE_GROW := 0.15       # m: a puck that isn't a shot (a rebound, a pass) is stopped this much wider of its parts
 const COVER_SPEED := 2.5       # m/s: a loose puck on the ice slower than this can be covered (#7) ...
 const COVER_REACH := 1.1       # ... when it is this close to the goalie's middle (its body and a pad or glove) ...
 const COVER_GO := 1.9          # ... and it goes for one this close, if the puck is in front of the net ...
@@ -49,6 +86,11 @@ const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from 
 
 static func step(m: Match, g: Skater, dt: float) -> void:
 	g.state_t += dt
+	if g.move_t >= 0.0:
+		g.move_t += dt
+		if g.move_t >= MOVE_HOLD + MOVE_BACK:
+			g.move_t = -1.0
+			g.save_move = Move.NONE
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)        # +z for team 0: out from its net toward centre ice
 	var p := m.puck.pos
@@ -80,8 +122,9 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 		tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
 	var want := (tgt - g.pos) * 8.0
 	want.y = 0.0
-	if want.length() > SPEED:
-		want = want.normalized() * SPEED
+	var top := SPEED * (float(MOVE_SLIDE[g.save_move]) if g.move_t >= 0.0 else 1.0)
+	if want.length() > top:
+		want = want.normalized() * top
 	g.vel = g.vel.move_toward(want, ACCEL * dt)
 	g.pos += g.vel * dt
 	g.pos.y = 0.0
@@ -95,11 +138,13 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	elif look.length() > 0.2:
 		g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 10.0 * dt)
 	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
-	if g.state == Skater.State.SAVE and g.state_t < 0.45:
+	if m.phase == Match.Phase.PLAY:
+		ai_move(m, g)
+	if g.move_t >= 0.0:
 		return
 	if g.state == Skater.State.CELEBRATE:
 		return
-	var low := _low_shot_coming(m, g, goal) or (behind and m.phase == Match.Phase.PLAY)
+	var low := behind and m.phase == Match.Phase.PLAY
 	var want_state := Skater.State.BUTTERFLY if low else Skater.State.GOALIE
 	if g.state != want_state:
 		g.set_state(want_state)
@@ -138,18 +183,6 @@ static func late_read(dist: float, speed: float) -> float:
 	return LATE_MAX * far * hard
 
 
-## A loose puck coming at the net low and fast enough to get there within half a second.
-static func _low_shot_coming(m: Match, g: Skater, goal: Vector3) -> bool:
-	var pk := m.puck
-	if not pk.loose() or pk.in_goal >= 0:
-		return false
-	var to := goal - pk.pos
-	to.y = 0.0
-	var dist := to.length()
-	var sp := Vector3(pk.vel.x, 0.0, pk.vel.z).dot(to / maxf(dist, 0.01))
-	return sp > 9.0 and dist / sp < 0.55 and pk.pos.y < 0.6 and pk.flight_t > 0.12
-
-
 ## A loose puck the goalie can cover from `reach` m away: on the ice, slow, out in front of its goal line and near the
 ## net.
 static func coverable(m: Match, g: Skater, reach: float) -> bool:
@@ -177,47 +210,140 @@ static func _cover(m: Match, g: Skater) -> void:
 	m.whistle(g, "cover")
 
 
-## The goalie's box for a puck at `p` (local: x to the goalie's right, y up, z ahead): is it a save?
-## Returns {} or {"x": local x, "y": height}.
+## The AI's save move (#104): REACT (give or take READ_JITTER) after a shot it reads where the puck will cross it, off
+## by READ_ERR, and starts the move toward there (`move_for`), once a shot. A shot it reads late (#99) it moves for late.
+static func ai_move(m: Match, g: Skater) -> void:
+	var pk := m.puck
+	if g.human >= 0 or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
+		g.read_at = -1.0
+		return
+	if pk.flight_t <= 0.0:
+		g.read_at = REACT + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)   # a new shot
+		return
+	if g.read_at < 0.0 or pk.flight_t < g.read_at or g.move_t >= 0.0:
+		return
+	g.read_at = -1.0
+	var at := cross(g, pk)
+	if at.x == INF:
+		return
+	at += Vector2(m.rng.randfn(0.0, READ_ERR), m.rng.randfn(0.0, READ_ERR))
+	var mv := move_for(at.x, at.y)
+	if mv != Move.NONE:
+		start_move(g, mv)
+
+
+## Where a puck flying on (gravity, no drag) crosses the goalie's front, in its own terms (x to its right, y up), or
+## Vector2(INF, INF) when it isn't coming at it.
+static func cross(g: Skater, pk: Puck) -> Vector2:
+	var fw := g.forward()
+	var ahead := (pk.pos - g.pos).dot(fw)
+	var come := -pk.vel.dot(fw)
+	if come < 2.0 or ahead < -0.2:
+		return Vector2(INF, INF)
+	var t := maxf(ahead, 0.0) / come
+	var at := pk.pos + pk.vel * t
+	if pk.airborne() or pk.vel.y > 0.5:
+		at.y = maxf(pk.pos.y + pk.vel.y * t - 0.5 * Puck.GRAVITY * t * t, pk.rest_y())
+	return Vector2((at - g.pos).dot(g.right()), at.y)
+
+
+## The move for a puck crossing at (x, y): a hand high, a pad low, the five-hole low in the middle; none for one at the
+## chest.
+static func move_for(x: float, y: float) -> int:
+	if y > HIGH_Y:
+		if absf(x) < MIDDLE_X:
+			return Move.NONE
+		return Move.GLOVE if x < 0.0 else Move.BLOCKER
+	if absf(x) < FIVE_X:
+		return Move.FIVE
+	return Move.PAD_L if x < 0.0 else Move.PAD_R
+
+
+## Starts save move `mv` (`at` s into it), unless one is under way. Returns whether it did.
+static func start_move(g: Skater, mv: int, at := 0.0) -> bool:
+	if g.move_t >= 0.0 or mv <= Move.NONE or mv > Move.FIVE or g.has_puck:
+		return false
+	g.save_move = mv
+	g.move_t = at
+	g.save_dir = -1.0 if mv in [Move.GLOVE, Move.PAD_L] else (1.0 if mv in [Move.BLOCKER, Move.PAD_R] else 0.0)
+	g.save_high = mv in [Move.GLOVE, Move.BLOCKER]
+	g.set_state(Skater.State.SAVE)
+	return true
+
+
+## How far out a move's limb is `t` s into it: 0 (in the stance) .. 1 (all the way out).
+static func move_k(t: float) -> float:
+	if t < 0.0 or t >= MOVE_HOLD + MOVE_BACK:
+		return 0.0
+	if t < MOVE_OUT:
+		return smoothstep(0.0, 1.0, t / MOVE_OUT)
+	if t < MOVE_HOLD:
+		return 1.0
+	return 1.0 - smoothstep(0.0, 1.0, (t - MOVE_HOLD) / MOVE_BACK)
+
+
+## The goalie's parts now: {name: [x from, x to, y from, y to]} (STAND or FLY, a move's limbs part way out).
+static func parts(g: Skater) -> Dictionary:
+	var base: Dictionary = FLY if g.state == Skater.State.BUTTERFLY and g.move_t < 0.0 else STAND
+	var k := move_k(g.move_t)
+	var to: Dictionary = OUT.get(g.save_move, {}) if k > 0.0 else {}
+	var out := {}
+	for n in base:
+		var a: Array = base[n]
+		if to.has(n):
+			var b: Array = to[n]
+			out[n] = [lerpf(a[0], b[0], k), lerpf(a[1], b[1], k), lerpf(a[2], b[2], k), lerpf(a[3], b[3], k)]
+		else:
+			out[n] = a
+	return out
+
+
+## Is the puck at a part of the goalie (local: x to the goalie's right, y up, z ahead)? Returns {} or {"x": local x,
+## "y": height, "part": which}. A puck that isn't a shot is stopped LOOSE_GROW wider.
 static func covers(g: Skater, pk: Puck) -> Dictionary:
 	if g.has_puck:
 		return {}
-	var fly := g.state == Skater.State.BUTTERFLY
-	var w := FLY_W if fly else BODY_W
-	var h := FLY_H if fly else BODY_H
-	var extra := 0.22
-	if pk.shot_by >= 0:
-		extra = clampf((pk.flight_t - REACT - pk.read_late) * REACH_RATE, 0.0, REACH_MAX)   # a late read reaches late too (#99)
 	var d := pk.pos - g.pos
-	var fw := g.forward()
 	var lx := d.dot(g.right())
-	var lz := d.dot(fw)
+	var lz := d.dot(g.forward())
 	if lz < -0.25 or lz > 0.45:
 		return {}
-	if absf(lx) > w + extra or pk.pos.y > h + extra * 0.6:
-		return {}
-	return {"x": lx, "y": pk.pos.y}
+	var grow := 0.0 if pk.shot_by >= 0 else LOOSE_GROW
+	var y := pk.pos.y
+	var ps := parts(g)
+	for n in ps:
+		var r: Array = ps[n]
+		if lx >= float(r[0]) - grow and lx <= float(r[1]) + grow and y >= float(r[2]) and y <= float(r[3]) + grow:
+			return {"x": lx, "y": y, "part": n}
+	return {}
 
 
-## Stops the puck: a high, not too hard shot or a slow puck is caught (held: the whistle), the rest rebound.
+## Stops the puck: the glove catches a shot slower than CATCH_MAX, the chest smothers one slower than CHEST_MAX, any
+## part holds a puck slower than 7 m/s (held: the whistle); the rest rebound: off the blocker out to its side, off the pads and the body out in front. A save with
+## no move under way swings the limb that took it (only the look: the puck is already stopped).
 static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	var pk := m.puck
 	var sp := pk.vel.length()
-	var high := float(hit["y"]) > 0.85
+	var part: String = hit.get("part", "torso")
+	if g.move_t < 0.0:
+		start_move(g, move_for(float(hit["x"]), float(hit["y"])), MOVE_OUT * 0.8)
 	g.set_state(Skater.State.SAVE)
-	g.save_dir = signf(float(hit["x"])) if absf(float(hit["x"])) > 0.15 else 0.0
-	g.save_high = high
-	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp})
-	if sp < 7.0 or (high and sp < 33.0):
+	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
+			"move": MOVE_NAMES[g.save_move]})
+	if sp < 7.0 or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX):
 		m.give_puck(g)
 		g.hold_t = 0.0
 		m.whistle(g, "catch")
 		return
 	var out := g.forward()
-	var spread := m.rng.randf_range(-1.0, 1.0)
-	var dir := out.rotated(Vector3.UP, spread)
+	var side := 0.0
+	if part == "blocker":
+		side = 1.3                          # turned away to the corner on its right
+	elif part in ["pad_l", "pad_r", "glove"]:
+		side = 0.6 * signf(float(hit["x"]))
+	var dir := (out + g.right() * (side + m.rng.randf_range(-0.6, 0.6))).normalized()
 	pk.vel = dir * sp * 0.28 + Vector3(0.0, m.rng.randf_range(0.0, 2.5), 0.0)
-	pk.pos = g.pos + out * 0.55 + Vector3(float(hit["x"]) * 0.5, maxf(pk.pos.y, Rink.PUCK_H), 0.0)
+	pk.pos = g.pos + out * 0.55 + g.right() * float(hit["x"]) * 0.5 + Vector3(0.0, maxf(pk.pos.y, Rink.PUCK_H), 0.0)
 	pk.flight_t = 0.0
 	pk.shot_by = -1
 	pk.last_touch = g.id

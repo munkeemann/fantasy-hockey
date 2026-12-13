@@ -1361,6 +1361,9 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		g.vel = Vector3.ZERO
 		g.facing = 0.0 if sg > 0.0 else PI
 		g.has_puck = false
+		g.save_move = Goalie.Move.NONE
+		g.move_t = -1.0
+		g.read_at = -1.0
 		g.set_state(Skater.State.GOALIE)
 
 
