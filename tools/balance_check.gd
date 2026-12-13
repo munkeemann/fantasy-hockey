@@ -9,13 +9,23 @@ extends SceneTree
 ##
 ## Flags: --quick (10 games from each end per match-up, the default) or --long (50); --games=N (per end); --seed=N (game
 ## k of every match-up, from both ends, uses seed N + k); --set=all|single|mix; --only=HHH,MMM (one match-up: H Bruiser
-## (heavy), M Sniper (medium), L Dangler (light)); --length=SECONDS (regulation, default Match.LENGTH); --ot-max=SECONDS
-## (overtime play before a game counts as a draw, default 120); --out=FILE (the JSON summary; default
-## res://build/balance/balance_<run>_seed<N>.json, which git ignores); --game-lines (a line per game).
+## (heavy), M Sniper (medium), L Dangler (light)); --factions=swap|greenskins|realm (below); --length=SECONDS
+## (regulation, default Match.LENGTH); --ot-max=SECONDS (overtime play before a game counts as a draw, default 120);
+## --out=FILE (the JSON summary; default res://build/balance/balance_<run>_seed<N>.json, which git ignores);
+## --game-lines (a line per game).
 ##
 ## Line-ups: a code names the three skaters; they take the line's slots in the order heavy, medium, light, so the slots'
 ## usual hands (Match.usual_hand: right, left, right) are the usual line-up's. Goalies are as always. Every pairing is
 ## played from both ends with the same seeds: A as team 0, then A as team 1 (side and faceoff ties cancel).
+##
+## Factions: they pick the models, and one thing more: a class ability belongs to the character (Skater.ABILITIES), and
+## only the Realm's Bruiser, the barbarian, has one, the bat swing that takes heads off (#63); the Greenskins' Bruiser,
+## the orc warlord, has none. --factions=swap (the default) plays the game as it is, Realm v Greenskins, with A's
+## faction alternating from seed to seed (even k: A is the Realm), so each match-up is played both ways and the swing's
+## effect is its own number: A's win share as the Realm and as the Greenskins, and the Realm's win share by how many
+## barbarians its line-up has. --factions=greenskins makes both teams Greenskins (nobody can swing: the classes alone);
+## --factions=realm both Realm (every Bruiser swings). Before the match-ups, two games are played twice with the factions
+## swapped and compared (score, stats, every position every tick): without a Bruiser they must come out the same.
 ##
 ## Strength, per match-up, from line-up A's side: wins, losses and draws; A's win share (a draw counts half) with its
 ## 95% Wilson interval; goals for and against a game and the goal difference a game with its 95% interval; shots a game
@@ -25,20 +35,20 @@ extends SceneTree
 ##   leans     not lopsided, but the win-share interval misses 50% or the goal-difference interval misses 0;
 ##   even      otherwise.
 ## Style, per class, over every skater of that class in every line-up (a skater's match is the unit): shots, % scored,
-## passes made, caught by a teammate and received, checks landed, knockdowns given and taken, dekes, class moves,
-## steals, faceoffs won (the centre at the drop), puck time, average speed and distance (in play only). All of it is
-## counted from the match's events and state each tick; the sim is not changed. The classes should differ here; the
-## verdict counts the stats where the class with the most has 25% more than the class with the least.
-## Factions only pick the models: before the match-ups, two games are played twice with the factions swapped, and the
-## tool says whether everything (score, stats, every position every tick) came out the same.
+## passes made, caught by a teammate and received, checks landed, knockdowns given and taken, dekes, dashes (A: the
+## class's quick move), steals, faceoffs won (the centre at the drop), puck time, average speed and distance (in play
+## only); the barbarian and the orc warlord also apart. All of it is counted from the match's events and state each
+## tick; the sim is not changed. The classes should differ here; the verdict counts the stats where the class with the
+## most has 25% more than the class with the least.
 
 const CODE := {"H": "heavy", "M": "medium", "L": "light"}
 const CLASSES := ["heavy", "medium", "light"]
+const GROUPS := ["heavy", "medium", "light", "heavy_realm", "heavy_greenskins"]
 const SINGLE := [["HHH", "MMM"], ["HHH", "LLL"], ["MMM", "LLL"]]
 const MIX := [["HML", "HHH"], ["HML", "MMM"], ["HML", "LLL"], ["HHM", "HML"], ["HHL", "HML"], ["MMH", "HML"],
 	["MML", "HML"], ["LLH", "HML"], ["LLM", "HML"]]
 const KEYS := ["games", "shots", "goals", "passes", "caught", "received", "checks", "knockdowns", "knocked", "dekes",
-	"moves", "steals", "stolen", "fo_taken", "fo_won", "puck_t", "play_t", "dist"]
+	"moves", "steals", "stolen", "fo_taken", "fo_won", "puck_t", "play_t", "dist", "swings", "heads", "headless"]
 # Style rows: label, count, per (games: a skater's match), scale, format.
 const ROWS := [
 	["shots a game", "shots", "games", 1.0, "%.2f"],
@@ -51,13 +61,18 @@ const ROWS := [
 	["knockdowns given a game", "knockdowns", "games", 1.0, "%.2f"],
 	["knocked down a game", "knocked", "games", 1.0, "%.2f"],
 	["dekes a game", "dekes", "games", 1.0, "%.2f"],
-	["class moves a game", "moves", "games", 1.0, "%.2f"],
+	["dashes (A) a game", "moves", "games", 1.0, "%.2f"],
 	["steals a game", "steals", "games", 1.0, "%.2f"],
 	["puck lost to steals a game", "stolen", "games", 1.0, "%.2f"],
 	["% of faceoffs won", "fo_won", "fo_taken", 100.0, "%.1f"],
 	["puck time a game (s)", "puck_t", "games", 1.0, "%.1f"],
 	["average speed (m/s)", "dist", "play_t", 1.0, "%.2f"],
 	["distance a game (m)", "dist", "games", 1.0, "%.0f"],
+]
+const SWING_ROWS := [
+	["bat swings a game", "swings", "games", 1.0, "%.2f"],
+	["heads taken off a game", "heads", "games", 1.0, "%.2f"],
+	["own head lost a game", "headless", "games", 1.0, "%.2f"],
 ]
 const WIN_BAND := 0.1          # lopsided: the win-share interval wholly outside 50% +- this
 const GD_BAND := 1.0           # ... or the goal-difference interval wholly beyond this many goals a game
@@ -81,6 +96,13 @@ func _init() -> void:
 	length = float(args.get("length", str(Match.LENGTH)))
 	ot_max = float(args.get("ot-max", "120"))
 	game_lines = args.has("game-lines")
+	var fmode := str(args.get("factions", "swap"))
+	if not fmode in ["swap", "greenskins", "realm"]:
+		print("--factions is swap, greenskins or realm")
+		quit(2)
+		return
+	if fmode != "swap":
+		run = "%s_%s" % [fmode, run]
 	var list: Array = []
 	if args.has("only"):
 		var codes := str(args["only"]).to_upper().replace(":", ",").replace("-", ",").replace("V", ",").split(",", false)
@@ -99,21 +121,21 @@ func _init() -> void:
 		if which != "all":
 			run = "%s_%s" % [which, run]
 	var t0 := Time.get_ticks_msec()
-	print("BALANCE CHECK (%s): %d match-ups, %d games from each end (%d in all), seeds %d-%d, %.0f s matches, overtime up to %.0f s" % [
-		run, list.size(), games, list.size() * games * 2, seed0, seed0 + games - 1, length, ot_max])
+	print("BALANCE CHECK (%s): %d match-ups, %d games from each end (%d in all), seeds %d-%d, %.0f s matches, overtime up to %.0f s, factions: %s" % [
+		run, list.size(), games, list.size() * games * 2, seed0, seed0 + games - 1, length, ot_max,
+		{"swap": "Realm v Greenskins, A's faction alternating by seed", "greenskins": "both Greenskins (nobody swings)",
+		"realm": "both Realm (every Bruiser swings)"}[fmode]])
 
-	# Factions are looks only: the same games with the factions swapped must come out exactly the same.
+	# Factions: the same games with the factions swapped.
 	var fc := _faction_check(seed0)
-	var looks_only: bool = fc["identical"] == fc["pairs"] and fc["telling"]
-	print("factions: %d of %d games identical with the factions swapped (score, stats, every position every tick)%s" % [
-		fc["identical"], fc["pairs"], ": looks only" if looks_only else (": NOT looks only, the sim reads them"
-		if fc["telling"] else ": the check can't tell games apart")])
+	print("factions: %s" % fc["line"])
 
 	var cls := {}
-	for c in CLASSES:
+	for c in GROUPS:
 		cls[c] = _blank()
 	var results: Array = []
 	var team_tot := {}               # line-up code -> [win share sum, games]
+	var realm_by := {}               # the Realm's barbarians (0-3) -> [win share sum, games, goal diffs] (swap only)
 	var ot_times: Array = []
 	var ends := [0, 0, 0]            # team 0 won, team 1 won, drawn
 	var played := 0
@@ -123,18 +145,22 @@ func _init() -> void:
 		var ra := _roles(a)
 		var rb := _roles(b)
 		var r := {"a": a, "b": b, "games": 0, "w": 0, "l": 0, "d": 0, "ot": 0, "gf": 0, "ga": 0, "sf": 0, "sa": 0,
-			"gd": [], "cls": {}}
+			"gd": [], "cls": {}, "by_faction": {"realm": [0.0, 0], "greenskins": [0.0, 0]}}
 		for c in CLASSES:
 			r["cls"][c] = _blank()
 		var tm := Time.get_ticks_msec()
 		for k in games:
+			var fa := "realm" if fmode == "realm" or (fmode == "swap" and k % 2 == 0) else "greenskins"
+			var fb := fa if fmode != "swap" else ("greenskins" if fa == "realm" else "realm")
 			for end in 2:
 				var lineup: Array = [ra, rb] if end == 0 else [rb, ra]
-				var g := _game(lineup, ["realm", "greenskins"], seed0 + k)
+				var facs: Array = [fa, fb] if end == 0 else [fb, fa]
+				var g := _game(lineup, facs, seed0 + k)
 				var sc: Array = g["score"]
 				var gf: int = sc[end]
 				var ga: int = sc[1 - end]
 				var shots: Array = g["shots"]
+				var res := 0.5 if g["draw"] else (1.0 if gf > ga else 0.0)
 				played += 1
 				r["games"] += 1
 				r["gf"] += gf
@@ -142,6 +168,16 @@ func _init() -> void:
 				r["sf"] += int(shots[end])
 				r["sa"] += int(shots[1 - end])
 				r["gd"].append(gf - ga)
+				r["by_faction"][fa][0] += res
+				r["by_faction"][fa][1] += 1
+				if fmode == "swap":
+					var rl: Array = ra if fa == "realm" else rb
+					var nb := rl.count("heavy")
+					if not realm_by.has(nb):
+						realm_by[nb] = [0.0, 0, []]
+					realm_by[nb][0] += res if fa == "realm" else 1.0 - res
+					realm_by[nb][1] += 1
+					realm_by[nb][2].append(gf - ga if fa == "realm" else ga - gf)
 				if g["ot"]:
 					r["ot"] += 1
 					ot_times.append(g["ot_t"])
@@ -159,9 +195,11 @@ func _init() -> void:
 				for i in 6:
 					_add_into(cls[roles[i]], per[i])
 					_add_into(r["cls"][roles[i]], per[i])
+					if roles[i] == "heavy":
+						_add_into(cls["heavy_" + str(facs[0 if i < 3 else 1])], per[i])
 				if game_lines:
-					print("  %s v %s, %s as team %d, seed %d: %d-%d%s%s" % [a, b, a, end, seed0 + k, gf, ga,
-						" OT" if g["ot"] else "", " (draw)" if g["draw"] else ""])
+					print("  %s v %s, %s as team %d (%s), seed %d: %d-%d%s%s, heads off %d" % [a, b, a, end, fa,
+						seed0 + k, gf, ga, " OT" if g["ot"] else "", " (draw)" if g["draw"] else "", g["heads"]])
 		_sum_up(r)
 		for side in [[a, r["share"]], [b, 1.0 - float(r["share"])]]:
 			if not team_tot.has(side[0]):
@@ -169,15 +207,15 @@ func _init() -> void:
 			team_tot[side[0]][0] += float(side[1]) * r["games"]
 			team_tot[side[0]][1] += r["games"]
 		results.append(r)
-		print("%s   (%.0f s)" % [_row(r), (Time.get_ticks_msec() - tm) / 1000.0])
+		print("%s   (%.0f s)" % [_row(r, fmode == "swap"), (Time.get_ticks_msec() - tm) / 1000.0])
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
 
 	# --- Strength --------------------------------------------------------------------------------------------------
 	print("")
 	print("STRENGTH per match-up, from line-up A's side (a draw counts half; [95%% intervals]; %s)" % _rule())
-	print(_header())
+	print(_header(fmode == "swap"))
 	for r in results:
-		print(_row(r))
+		print(_row(r, fmode == "swap"))
 	var lop: Array = []
 	var lean: Array = []
 	for r in results:
@@ -197,20 +235,23 @@ func _init() -> void:
 	var ot_long: float = ot_times[-1] if not ot_times.is_empty() else 0.0
 	print("overtime (sudden death): %d of %d games (%.0f%%), ended by the next goal after a median %.0f s of play, longest %.0f s; draws (no goal in %.0f s of overtime) %d" % [
 		ot_times.size(), played, 100.0 * ot_times.size() / maxf(played, 1), ot_med, ot_long, ot_max, ends[2]])
-	print("ends: team 0 won %d, team 1 won %d, drawn %d" % ends)
+	print("ends: team 0 won %d, team 1 won %d, drawn %d (team 0 %.0f%% of the decided games; both ends are played, so this cancels out above)" % [
+		ends[0], ends[1], ends[2], 100.0 * ends[0] / maxf(ends[0] + ends[1], 1)])
 
 	# --- Style ------------------------------------------------------------------------------------------------------
 	print("")
-	print("STYLE per class, a skater's match, over every line-up (* : the most is %d%%+ above the least)" % roundi((STYLE_DIFF - 1.0) * 100.0))
-	print("%-28s %9s %9s %9s   %s" % ["", "Bruiser", "Sniper", "Dangler", "most/least"])
-	print("%-28s %9d %9d %9d" % ["skater-matches", cls["heavy"]["games"], cls["medium"]["games"], cls["light"]["games"]])
+	print("STYLE per class, a skater's match, over every line-up (* : the most is %d%%+ above the least; the Bruiser also as each faction's)" % roundi((STYLE_DIFF - 1.0) * 100.0))
+	var fmt := "%-28s %9s %9s %9s   %-12s | %9s %9s"
+	print(fmt % ["", "Bruiser", "Sniper", "Dangler", "most/least", "barbarian", "warlord"])
+	print(fmt % ["skater-matches", cls["heavy"]["games"], cls["medium"]["games"], cls["light"]["games"], "",
+		cls["heavy_realm"]["games"], cls["heavy_greenskins"]["games"]])
 	var style := {}
 	var differ: Array = []
 	for row in ROWS:
 		var vals: Array = []
-		for c in CLASSES:
+		for c in GROUPS:
 			vals.append(_rate(cls[c], row))
-		var sp := _spread(vals)
+		var sp := _spread(vals.slice(0, 3))
 		var cells: Array = []
 		for v in vals:
 			cells.append(row[4] % v if float(v) >= 0.0 else "-")
@@ -218,9 +259,80 @@ func _init() -> void:
 		if sp >= STYLE_DIFF:
 			mark = " *"
 			differ.append([row[0], sp])
-		print("%-28s %9s %9s %9s   %s%s" % [row[0], cells[0], cells[1], cells[2], _spread_s(sp), mark])
-		style[row[0]] = {"heavy": vals[0], "medium": vals[1], "light": vals[2], "most_over_least": sp if sp < INF else -1.0}
+		print(fmt % [row[0], cells[0], cells[1], cells[2], _spread_s(sp) + mark, cells[3], cells[4]])
+		style[row[0]] = {"heavy": vals[0], "medium": vals[1], "light": vals[2], "barbarian": vals[3], "warlord": vals[4],
+			"most_over_least": sp if sp < INF else -1.0}
 	differ.sort_custom(func(x: Array, y: Array) -> bool: return float(x[1]) > float(y[1]))
+
+	# --- The barbarian's swing ----------------------------------------------------------------------------------
+	print("")
+	print("THE BARBARIAN'S BAT SWING (only the Realm's Bruiser has a class ability)")
+	var fmt2 := "%-28s %9s %9s %9s %9s"
+	print(fmt2 % ["", "barbarian", "warlord", "Sniper", "Dangler"])
+	var swing := {}
+	for row in SWING_ROWS:
+		var cells: Array = []
+		var one := {}
+		for c in ["heavy_realm", "heavy_greenskins", "medium", "light"]:
+			var v := _rate(cls[c], row)
+			cells.append(row[4] % v if v >= 0.0 else "-")
+			one[c] = v
+		swing[row[0]] = one
+		print(fmt2 % [row[0], cells[0], cells[1], cells[2], cells[3]])
+	var realm_s: Array = []
+	var realm_j := {}
+	var keys: Array = realm_by.keys()
+	keys.sort()
+	for nb in keys:
+		var n: int = realm_by[nb][1]
+		var p: float = realm_by[nb][0] / maxf(n, 1)
+		var ci := _wilson(p, n)
+		var gd := _mean_ci(realm_by[nb][2])
+		realm_s.append("%d: %.1f%% [%.1f-%.1f], goal diff %+.2f [%+.2f, %+.2f] (%d games)" % [nb, 100.0 * p,
+			100.0 * ci[0], 100.0 * ci[1], gd[0], gd[1], gd[2], n])
+		realm_j[str(nb)] = {"games": n, "win_share": p, "win_share_95": ci, "goal_diff": gd[0], "goal_diff_95": [gd[1], gd[2]]}
+	var swing_line := ""
+	var edge := {}
+	if fmode == "swap":
+		print("the Realm's win share by how many barbarians its line-up has (opponents vary): " + "; ".join(PackedStringArray(realm_s)))
+		# The swing's edge: in the match-ups where only one line-up has Bruisers, that line-up's win share with them as
+		# barbarians (it is the Realm) against with them as orc warlords (it is the Greenskins); same opponents, same seeds.
+		var w := [0.0, 0]
+		var wo := [0.0, 0]
+		var used: Array = []
+		for r in results:
+			var ha := _roles(r["a"]).has("heavy")
+			var hb := _roles(r["b"]).has("heavy")
+			if ha == hb:
+				continue
+			used.append("%s v %s" % [r["a"], r["b"]])
+			var rr: Array = r["by_faction"]["realm"]
+			var gg: Array = r["by_faction"]["greenskins"]
+			if ha:
+				w[0] += rr[0]
+				w[1] += rr[1]
+				wo[0] += gg[0]
+				wo[1] += gg[1]
+			else:
+				w[0] += gg[1] - gg[0]
+				w[1] += gg[1]
+				wo[0] += rr[1] - rr[0]
+				wo[1] += rr[1]
+		if w[1] > 0 and wo[1] > 0:
+			var p1: float = w[0] / float(w[1])
+			var p0: float = wo[0] / float(wo[1])
+			var c1 := _wilson(p1, w[1])
+			var c0 := _wilson(p0, wo[1])
+			var se := sqrt(p1 * (1.0 - p1) / w[1] + p0 * (1.0 - p0) / wo[1])
+			edge = {"matchups": used, "with_barbarians": {"games": w[1], "win_share": p1, "win_share_95": c1},
+				"with_warlords": {"games": wo[1], "win_share": p0, "win_share_95": c0}, "edge": p1 - p0,
+				"edge_95": [p1 - p0 - 1.96 * se, p1 - p0 + 1.96 * se]}
+			swing_line = "the swing: where only one line-up has Bruisers, it won %.1f%% [%.1f-%.1f] with barbarians and %.1f%% [%.1f-%.1f] with orc warlords, an edge of %+.1f points [%+.1f, %+.1f] (%d match-ups, %d games each way)" % [
+				100.0 * p1, 100.0 * c1[0], 100.0 * c1[1], 100.0 * p0, 100.0 * c0[0], 100.0 * c0[1], 100.0 * (p1 - p0),
+				100.0 * (p1 - p0 - 1.96 * se), 100.0 * (p1 - p0 + 1.96 * se), used.size(), w[1]]
+			print(swing_line + ": " + ", ".join(PackedStringArray(used)))
+	else:
+		print("(factions %s: no Realm-v-Greenskins split)" % fmode)
 
 	# --- Verdict ----------------------------------------------------------------------------------------------------
 	var sv: String
@@ -237,9 +349,10 @@ func _init() -> void:
 		top.append("%s %s" % [d[0], _spread_s(d[1])])
 	var stv := "style: the classes differ on %d of %d stats%s" % [differ.size(), ROWS.size(),
 		" (most: %s)" % ", ".join(PackedStringArray(top)) if not top.is_empty() else ""]
+	var vline := "%s. %s.%s" % [sv, stv, (" " + swing_line + ".") if swing_line != "" else ""]
 	print("")
-	print("VERDICT %s. %s." % [sv, stv])
-	print("%d games in %.0f s (%.1f s a game)" % [played + fc["pairs"] * 2, secs, secs / maxf(played + fc["pairs"] * 2, 1)])
+	print("VERDICT " + vline)
+	print("%d games in %.0f s (%.1f s a game)" % [played + fc["games"], secs, secs / maxf(played + fc["games"], 1)])
 
 	# --- JSON -------------------------------------------------------------------------------------------------------
 	var out_rows: Array = []
@@ -248,24 +361,30 @@ func _init() -> void:
 		for c in CLASSES:
 			if r["cls"][c]["games"] > 0:
 				var one := {}
-				for row in ROWS:
+				for row in ROWS + SWING_ROWS:
 					one[row[0]] = _rate(r["cls"][c], row)
 				cs[c] = one
+		var byf := {}
+		for f in ["realm", "greenskins"]:
+			if r["by_faction"][f][1] > 0:
+				byf["a_as_" + f] = {"games": r["by_faction"][f][1], "win_share": r["by_faction"][f][0] / r["by_faction"][f][1]}
 		out_rows.append({"a": r["a"], "b": r["b"], "games": r["games"], "wins": r["w"], "losses": r["l"],
 			"draws": r["d"], "overtime": r["ot"], "win_share": r["share"], "win_share_95": r["share_ci"],
 			"goals_for_a_game": r["gf"] / float(r["games"]), "goals_against_a_game": r["ga"] / float(r["games"]),
 			"goal_diff_a_game": r["gd_ci"][0], "goal_diff_95": [r["gd_ci"][1], r["gd_ci"][2]],
 			"shots_for_a_game": r["sf"] / float(r["games"]), "shots_against_a_game": r["sa"] / float(r["games"]),
 			"scored_for": r["gf"] / maxf(r["sf"], 1), "scored_against": r["ga"] / maxf(r["sa"], 1),
-			"verdict": r["verdict"], "style": cs})
-	var summary := {"tool": "balance_check", "run": run, "games_per_end": games, "seed": seed0, "length": length,
-		"ot_max": ot_max, "seconds": secs, "rule": _rule(), "factions": fc, "matchups": out_rows,
-		"lineup_win_share": team_tot, "style": style, "skater_matches": {"heavy": cls["heavy"]["games"],
-		"medium": cls["medium"]["games"], "light": cls["light"]["games"]},
+			"by_faction": byf, "verdict": r["verdict"], "style": cs})
+	var summary := {"tool": "balance_check", "run": run, "factions_mode": fmode, "games_per_end": games, "seed": seed0,
+		"length": length, "ot_max": ot_max, "seconds": secs, "rule": _rule(), "faction_check": fc,
+		"matchups": out_rows, "lineup_win_share": team_tot, "style": style, "swing": swing,
+		"realm_by_barbarians": realm_j, "swing_edge": edge, "skater_matches": {"heavy": cls["heavy"]["games"],
+		"medium": cls["medium"]["games"], "light": cls["light"]["games"], "barbarian": cls["heavy_realm"]["games"],
+		"warlord": cls["heavy_greenskins"]["games"]},
 		"overtime": {"games": ot_times.size(), "median_s": ot_med, "longest_s": ot_long, "draws": ends[2]},
 		"ends": {"team0_won": ends[0], "team1_won": ends[1], "drawn": ends[2]},
 		"verdict": {"lopsided": lop.size(), "lean": lean.size(), "matchups": results.size(),
-			"style_differs": differ.size(), "style_stats": ROWS.size(), "line": "%s. %s." % [sv, stv]}}
+			"style_differs": differ.size(), "style_stats": ROWS.size(), "line": vline}}
 	var out := str(args.get("out", "res://build/balance/balance_%s_seed%d.json" % [run, seed0]))
 	var path := ProjectSettings.globalize_path(out) if out.begins_with("res://") or out.begins_with("user://") else out
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -296,6 +415,7 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 	var ticks := 0
 	var backstop := int((length + ot_max + 900.0) * 60.0)
 	var draw := false
+	var heads := 0
 	while m.phase != Match.Phase.OVER:
 		if m.overtime and m.phase == Match.Phase.PLAY:
 			ot_t += Match.DT
@@ -341,6 +461,12 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 					_bump(per, who, "steals")
 					_bump(per, int(e["from"]), "stolen")
 					pass_from = -1
+				"swing":
+					_bump(per, who, "swings")
+				"head_off":
+					_bump(per, who, "heads")
+					_bump(per, int(e["target"]), "headless")
+					heads += 1
 				"block", "save":
 					pass_from = -1
 				"whistle":
@@ -370,23 +496,36 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 		roles.append(m.skaters[i].role)
 	return {"score": [m.score[0], m.score[1]], "ot": m.overtime, "ot_t": ot_t, "draw": draw,
 		"shots": [m.stats["shots"][0], m.stats["shots"][1]], "per": per, "roles": roles, "sig": sig,
-		"stats": str(m.stats)}
+		"stats": str(m.stats), "heads": heads}
 
 
-## The same two games with the factions one way and then the other.
+## The same games with the factions one way and then the other: one pairing without a Bruiser (must come out exactly
+## the same: factions are looks only there) and one with (the barbarian's swing: expected to differ).
 func _faction_check(seed0: int) -> Dictionary:
-	var pairs := [["HML", "HML"], ["HHL", "LLM"]]
-	var same := 0
+	var pairs := [["MML", "LLM"], ["HML", "HML"]]
+	var same: Array = []
 	var sigs: Array = []
+	var heads: Array = []
 	for k in pairs.size():
 		var lineup: Array = [_roles(pairs[k][0]), _roles(pairs[k][1])]
 		var g1 := _game(lineup, ["realm", "greenskins"], seed0 + 7000 + k)
 		var g2 := _game(lineup, ["greenskins", "realm"], seed0 + 7000 + k)
-		if g1["sig"] == g2["sig"] and g1["score"] == g2["score"] and g1["stats"] == g2["stats"]:
-			same += 1
+		same.append(g1["sig"] == g2["sig"] and g1["score"] == g2["score"] and g1["stats"] == g2["stats"])
 		sigs.append(g1["sig"])
-	# The positions' sum tells games apart (else "identical" would prove nothing): the two pairs' must differ.
-	return {"pairs": pairs.size(), "identical": same, "telling": sigs[0] != sigs[1]}
+		heads.append(int(g1["heads"]) + int(g2["heads"]))
+	# The positions' sum tells games apart (else "the same" would prove nothing): the two pairings' must differ.
+	var telling: bool = sigs[0] != sigs[1]
+	var line: String
+	if not telling:
+		line = "the check can't tell games apart"
+	elif same[0]:
+		line = "looks only without a Bruiser (MML v LLM: the same game with the factions swapped, every position every tick); %s" % (
+			"with one they differ (HML v HML, %d heads off in the two games): the Realm's Bruiser, the barbarian, has the bat swing (Skater.ABILITIES)" % heads[1]
+			if not same[1] else "with one too (HML v HML came out the same: no swing landed or was tried)")
+	else:
+		line = "NOT looks only: MML v LLM came out differently with the factions swapped, so the sim reads them beyond the Bruiser's ability"
+	return {"games": pairs.size() * 2, "no_bruiser_same": same[0], "bruiser_same": same[1], "telling": telling,
+		"heads_off": heads[1], "line": line}
 
 
 func _sum_up(r: Dictionary) -> void:
@@ -413,23 +552,28 @@ func _rule() -> String:
 		roundi((0.5 - WIN_BAND) * 100.0), roundi((0.5 + WIN_BAND) * 100.0), GD_BAND]
 
 
-func _header() -> String:
-	return "%-10s %5s  %-9s %-18s %-12s %-22s %-12s %-12s %3s  %s" % ["A v B", "games", "A W-L-D", "A win % [95%]",
-		"goals A-B/g", "goal diff/g [95%]", "shots A-B/g", "scored A/B", "OT", "verdict"]
+func _header(split: bool) -> String:
+	return "%-10s %5s  %-9s %-18s %-12s %-22s %-12s %-10s %3s  %s%s" % ["A v B", "games", "A W-L-D", "A win % [95%]",
+		"goals A-B/g", "goal diff/g [95%]", "shots A-B/g", "scored A/B", "OT", "A as R / G  " if split else "", "verdict"]
 
 
-func _row(r: Dictionary) -> String:
+func _row(r: Dictionary, split: bool) -> String:
 	var n: int = r["games"]
 	var ci: Array = r["share_ci"]
 	var gd: Array = r["gd_ci"]
-	return "%-10s %5d  %-9s %-18s %-12s %-22s %-12s %-12s %3d  %s" % ["%s v %s" % [r["a"], r["b"]], n,
+	var fs := ""
+	if split:
+		var rr: Array = r["by_faction"]["realm"]
+		var gg: Array = r["by_faction"]["greenskins"]
+		fs = "%-12s " % ("%.0f%% / %.0f%%" % [100.0 * rr[0] / maxf(rr[1], 1), 100.0 * gg[0] / maxf(gg[1], 1)])
+	return "%-10s %5d  %-9s %-18s %-12s %-22s %-12s %-10s %3d  %s%s" % ["%s v %s" % [r["a"], r["b"]], n,
 		"%d-%d-%d" % [r["w"], r["l"], r["d"]],
 		"%.1f [%.1f-%.1f]" % [100.0 * float(r["share"]), 100.0 * float(ci[0]), 100.0 * float(ci[1])],
 		"%.2f-%.2f" % [r["gf"] / float(n), r["ga"] / float(n)],
 		"%+.2f [%+.2f, %+.2f]" % [gd[0], gd[1], gd[2]],
 		"%.1f-%.1f" % [r["sf"] / float(n), r["sa"] / float(n)],
 		"%.0f%%/%.0f%%" % [100.0 * r["gf"] / maxf(r["sf"], 1), 100.0 * r["ga"] / maxf(r["sa"], 1)],
-		r["ot"], r["verdict"]]
+		r["ot"], fs, r["verdict"]]
 
 
 static func _wilson(p: float, n: int) -> Array:
