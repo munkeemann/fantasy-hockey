@@ -946,7 +946,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	_mouse_hold = false
 	mode = Mode.MATCH
 	hud.show_mode("match")
-	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1")
+	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1",
+			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "")
 	menus.show_screen("")
 	if practice:
 		var shooting := drill != null and drill.resets
@@ -1180,7 +1181,8 @@ func _client_tick(dt: float, presses: Dictionary, away: bool) -> void:
 		_show_over()   # (it ended while this PC was in its pause menu)
 
 
-## A player's camera buttons: R3 / R / middle mouse quick turn, L3 / F puck cam (PlayerCam does the turning).
+## A player's camera buttons: R3 / R / middle mouse quick turn, L3 / F puck cam (PlayerCam does the turning; #62: not
+## Y any more, which is the class ability in a match).
 func _camera_presses(id: int, pc: PlayerCam, pr: Array[String]) -> void:
 	var who := (String(tags[id]) + "  ") if tags.has(id) and players.size() > 1 else ""
 	if "quick_turn" in pr:

@@ -26,7 +26,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
   Checks and poke checks go where the left stick (WASD) points, straight ahead with the stick centred; the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
-  crosshairs"). The Bruiser's big hit (class move) hits everyone close round it.
+  crosshairs"). The Bruiser's big hit (Dash without the puck) hits everyone close round it.
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey
@@ -137,10 +137,21 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Sprint | RT | Shift |
 | Check (no puck; where the left stick points) / deke (with puck) | X or RB | Right mouse or E |
 | Hockey stop | B | Ctrl or C |
-| Spin-o-rama / poke check (class move) | A | Space |
+| Dash: the class's quick move (spin-o-rama / poke check, dash, hip check / power stride) | A | Space |
+| Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
-| Puck cam on / off (the camera follows the puck) | Y or L3 (left stick click) | F |
+| Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
 | Pause | Start | Esc |
+
+**Dash, class ability, puck cam** (#62, the owner: "next up i want to remove focus on puck from Y, keep it on L3. and
+rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and
+be more like a fantasy ability."). A / Space is called Dash wherever a player reads it (the controls on the pause card
+and the practice strip, the docs); in the code it is still `Intent.special` / `special_cd`. Y / V is the class
+ability: each character's own (`Skater.ABILITIES`, by look), and Y does nothing in a match for a skater without one.
+On the join screen Y still swaps the factions. The puck cam is L3 / F only. Claude's choices: V on the keyboard (free,
+between C and Space, melee in many shooters; the check ticket's planned buttons X / E and RB / right mouse stay
+untouched); the practice strip shows the ability's row, named for it, only for a skater that has one. Online, INTENT
+carries the ability press as a third counter, like the check and the dash (online version 4).
 
 **Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
@@ -214,7 +225,7 @@ The choice is saved:
 - **Free skate**: alone on the whole rink with the puck and both goalies, as before.
 - **Shooting**: the skater stands with the puck on the spot between the two end-zone faceoff dots of the end it
   attacks (6 m out from the goal line), facing the net, with the goalie in it. Aiming and shooting work as usual;
-  skating, sprint, checks, dekes and class moves are off. A shot ends when it goes in, is saved, hits the boards, is
+  skating, sprint, checks, dekes, dashes and class abilities are off. A shot ends when it goes in, is saved, hits the boards, is
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.

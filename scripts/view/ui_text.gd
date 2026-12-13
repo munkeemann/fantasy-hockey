@@ -30,7 +30,11 @@ const MENU_TEXT := {
 	"quit": "Close the game.",
 }
 
-## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and the practice strip use them).
+const ABILITY_ROW := "Class ability"   # the pause card's row; the practice strip names the skater's own ability instead,
+                                       # and leaves the row out for a skater without one (#62)
+## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and the practice strip use them). #62, the
+## owner: "rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will
+## go to Y", and the puck cam is L3 only.
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
@@ -38,11 +42,21 @@ const CONTROLS := [
 	["Sprint", "Shift", "RT"],
 	["Check / deke", "RMB|E", "X|RB"],
 	["Hockey stop", "Ctrl|C", "B"],
-	["Class move", "Space", "A"],
+	["Dash", "Space", "A"],
+	[ABILITY_ROW, "V", "Y"],
 	["Quick turn", "R|MMB", "R3"],
-	["Puck cam", "F", "Y|L3"],
+	["Puck cam", "F", "L3"],
 	["Pause", "Esc", "Start"],
 ]
+## Each class ability's name on screen (Skater.ability()).
+const ABILITY_NAMES := {}
+
+
+## What the controls strip calls a skater's class ability ("" for none: the row is left out).
+static func ability_name(ability: String) -> String:
+	if ability == "":
+		return ""
+	return String(ABILITY_NAMES.get(ability, ability.capitalize()))
 
 
 ## The class's name on screen: BRUISER, SNIPER, DANGLER (the sim's own names, upper case).

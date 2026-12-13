@@ -529,9 +529,10 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam: a quick turn in a match leaves it on", pc.puck_cam)
 	game._camera_presses(0, pc, ["puck_cam"] as Array[String])
 	_ok("puck cam off", not pc.puck_cam)
-	# #15, the owner: "have Y mapped to "focus on puck"". Y on the gamepad, for real: P2's puck cam on, then off. Y does
-	# nothing else in a match: held, it is only factions (the join screen's) and puck cam, it fills no intent, and the
-	# factions, the mode and P1's camera stay. P2 plays whichever skater their card is (#13: the cards stay put).
+	# #62, the owner: "remove focus on puck from Y, keep it on L3. ... "Class ability" will go to Y". Y on the gamepad,
+	# for real: held, it is only factions (the join screen's) and the class ability; it fills the ability press and
+	# nothing else, the puck cam stays off, and the factions, the mode and P1's camera stay. P2 plays whichever skater
+	# their card is (#13: the cards stay put): here the Sniper, who has no class ability, so Y does nothing at all.
 	var p2_id := -1
 	for id in game.humans:
 		if game.humans[id] == "pad0":
@@ -539,23 +540,33 @@ func _camera_checks(m: Match) -> void:
 	var pc3: PlayerCam = game.split.cams[p2_id]
 	var c3: Controls = game.controls["pad0"]
 	var f0: Array = game.factions.duplicate()
+	var p2s: Skater = m.skaters[p2_id]
 	_pad_y(true)
 	var held := []
 	for k in c3.held():
 		if c3.held()[k]:
 			held.append(String(k))
 	var it := Intent.new()
-	c3.fill(it, ["factions", "puck_cam"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
-	var idle := it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
+	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
+	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.special or it.shoot or it.sprint or it.stop)
 	game.step_tick(DT)
 	var on := pc3.puck_cam
 	var toast: String = game.hud.match_state().toast
 	_pad_y(false)
 	game.step_tick(DT)
-	_tap_y()
-	_ok("Y on a gamepad: puck cam on, then off", on and toast.contains("PUCK CAM ON") and not pc3.puck_cam, "%s, %s" % [on, toast])
-	_ok("Y in a match does nothing else", held == ["factions", "puck_cam"] and idle and game.factions == f0
-			and game.mode == game.Mode.MATCH and not pc.puck_cam, "held %s, intent idle %s, factions %s" % [held, idle, game.factions])
+	_ok("Y on a gamepad no longer turns the puck cam on (#62)", not on and not toast.contains("PUCK CAM ON"),
+			"puck cam %s, toast \"%s\"" % [on, toast])
+	_ok("Y in a match is the class ability press and nothing else; the %s has none (%s)" % [p2s.name, p2s.look],
+			held == ["ability", "factions"] and only and p2s.ability() == "" and game.factions == f0
+			and game.mode == game.Mode.MATCH and not pc.puck_cam,
+			"held %s, intent: ability only %s, factions %s" % [held, only, game.factions])
+	# L3 for real still toggles it: on, then off.
+	_tap_pad(JOY_BUTTON_LEFT_STICK)
+	var l3_on := pc3.puck_cam
+	var l3_toast: String = game.hud.match_state().toast
+	_tap_pad(JOY_BUTTON_LEFT_STICK)
+	_ok("L3 on a gamepad: puck cam on, then off (#15, #62)", l3_on and l3_toast.contains("PUCK CAM ON")
+			and not pc3.puck_cam, "%s, %s" % [l3_on, l3_toast])
 	# Out through the boards: a skater by the side boards, the camera looking at centre ice from behind it.
 	var cam := PlayerCam.new()
 	root.add_child(cam)
@@ -765,7 +776,10 @@ func _main() -> void:
 	var c0: float = m.clock
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
-	_ok("practice: the controls strip", hud.match_state().strip)
+	var words: Array = hud.match_state().strip_words
+	_ok("practice: the controls strip says Dash, and no ability row for a skater without one (#62)",
+			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
+			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()

@@ -48,8 +48,8 @@ func begin(m: Match) -> void:
 		reset(m)
 
 
-## Before the match's tick: the shooter stays on the spot (skating, sprint, checks, dekes and class moves are off;
-## aiming and shooting are theirs).
+## Before the match's tick: the shooter stays on the spot (skating, sprint, checks, dekes, dashes and class abilities
+## are off; aiming and shooting are theirs).
 func before_step(m: Match, intents: Array) -> void:
 	if not resets or who < 0 or who >= intents.size() or intents[who] == null:
 		return
@@ -60,6 +60,7 @@ func before_step(m: Match, intents: Array) -> void:
 	it.check = false
 	it.stop = false
 	it.special = false
+	it.ability = false
 
 
 ## After the match's tick: follow the shot (its path, how it ended), and in the drill put everyone back after it.

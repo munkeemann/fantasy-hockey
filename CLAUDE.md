@@ -115,8 +115,14 @@ variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
 Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
 it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
-sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
-mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause. Settings, DEVELOPER
+sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
+the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
+#62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y);
+R3 or R / middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
+Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
+currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
+a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
+practice strip shows the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
 default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
 crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by

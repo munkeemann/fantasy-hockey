@@ -9,8 +9,10 @@ var shoot := false             # held (LT / left mouse / Q): charge a shot or pa
                                # calls for a pass, and a pass arriving while held is one-timed.
 var stop := false              # held (B / Ctrl / C): hockey stop
 var check := false             # pressed (X / RB / right mouse / E): body check without the puck, deke with it
-var special := false           # pressed (A / Space): the class move (light: poke check / spin-o-rama; medium: shoulder
-                               # / quick release; heavy: big hit / power stride) - see Skater.SPECIALS
+var special := false           # pressed (A / Space): Dash, the class's quick move (#62; "class move" before): light:
+                               # poke check / spin-o-rama; medium: a dash; heavy: hip check / power stride (Match._actions)
+var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
+                               # (Skater.ability(): the barbarian's bat swing, #63); nothing for a skater without one
 # A person's aim: the ray from their camera through the crosshair. aim == ZERO means "not aiming" (bots): then the
 # fields below say what to do.
 var aim := Vector3.ZERO        # unit world direction
@@ -32,6 +34,7 @@ func clear() -> void:
 	stop = false
 	check = false
 	special = false
+	ability = false
 	aim = Vector3.ZERO
 	aim_from = Vector3.ZERO
 	dir_pass = false
