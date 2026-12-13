@@ -695,6 +695,77 @@ def bow(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Paladin's smite (#123)
+SMITE_TOP, SMITE_HELD, SMITE_STRIKE, SMITE_DOWN, SMITE_TIME = 0.30, 0.34, 0.40, 0.55, 0.85   # Match.SMITE_WINDUP, SMITE_TIME
+
+
+def smite(t, P):
+    """The Paladin's class ability (#123): the stick raised overhead in both hands and slammed blade-first on the ice in
+    front, a ring of holy light going out from the strike (the view's). The sim strikes at SMITE_STRIKE
+    (Match.SMITE_WINDUP) and the move lasts SMITE_TIME (Match.SMITE_TIME).
+    0-0.30 s the wind-up anyone can read: both hands bring the stick up in front of the face and on over the head, the
+    blade high behind it, the body rising out of its crouch and arching back a little; held to 0.34 s.
+    0.34-0.40 s the slam: the stick comes over and down hard in front, the knees bending deep and the chest pitched
+    over, the blade hitting the ice at 0.40 s a little ahead of the puck's spot.
+    0.40-0.55 s held down there, the blade on the ice. 0.55-0.85 s back up to the glide and the carry.
+    The stick turns in the skater's own fore-and-aft plane: its elevation goes from the carry's (down at the ice) up
+    through straight up to over the head (past 90 degrees: pointing back), then back down through the front."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= SMITE_TIME:
+        return g
+    L, W, s = P.L, P.W, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head, fl, fr):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": {"pos": fl[0], "rot": fl[1], "pole": fl[2]}, "foot_r": {"pos": fr[0], "rot": fr[1], "pole": fr[2]}}
+
+    # feet planted wide for the slam, the stick side's skate a little back
+    fl = ((W + 0.16 * L, -0.06 * L, 0.0), (0, 0, 12), (0.3, 1, 0))
+    fr = ((-W - 0.16 * L, 0.06 * L, 0.0), (0, 0, -10), (-0.3, 1, 0))
+    up = body((0, -0.04 * L, -0.06 * L), (2, 0, 0), (-5, 0, 0), (-6, 0, 0), (2, 0, 0), fl, fr)       # risen, arched
+    down = body((0, 0.03 * L, -0.36 * L), (40, 0, -4), (16, 0, -2), (14, 0, -2), (-40, 0, 4), fl, fr)  # knees deep, over
+    pose = keyed(t, [
+        (0.0, gf),
+        (0.16, body((0, -0.05 * L, -0.12 * L), (10, 0, 0), (2, 0, 0), (0, 0, 0), (-12, 0, 0), fl, fr)),
+        (SMITE_TOP, up),
+        (SMITE_HELD, body((0, -0.045 * L, -0.05 * L), (1, 0, 0), (-6, 0, 0), (-7, 0, 0), (3, 0, 0), fl, fr)),
+        (SMITE_STRIKE, down),
+        (SMITE_DOWN, body((0, 0.03 * L, -0.35 * L), (39, 0, -4), (15, 0, -2), (13, 0, -2), (-39, 0, 4), fl, fr)),
+        (SMITE_TIME, gf),
+    ])
+    # the stick: the top hand's place and the way the stick points from it (turn, elevation; past 90 degrees it points
+    # back over the head); the bottom hand a short way below the top, as on a hammer
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    top = (0.04 * s, 0.20 * s, P.sh_z + 0.40 * s)            # above the brow, a little in front
+    # the strike: the top hand out in front at the chest, the blade on the ice ahead (its elevation from the length)
+    Tk = (0.06 * s, 0.34 * s, 0.0)
+    Bk = (0.24 * s, 0.98 * s)
+    hz = math.hypot(Bk[0] - Tk[0], Bk[1] - Tk[1])
+    tz = math.sqrt(max(0.04, P.stick_len ** 2 - hz * hz)) + 0.01
+    Tk = (Tk[0], Tk[1], tz)
+    yaw_k = math.degrees(math.atan2(Bk[0] - Tk[0], Bk[1] - Tk[1]))
+    el_k = -math.degrees(math.asin(min(0.99, (tz - 0.01) / P.stick_len)))
+    st = keyed(t, [
+        (0.0, {"T": T0, "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+        (0.16, {"T": (0.05 * s, 0.30 * s, P.sh_z - 0.02 * s), "aim": (6, 62), "carry": 0.0, "gap": 0.22}),
+        (SMITE_TOP, {"T": top, "aim": (4, 136), "carry": 0.0, "gap": 0.20}),
+        (SMITE_HELD, {"T": add(top, (0.0, -0.01 * s, 0.02 * s)), "aim": (4, 140), "carry": 0.0, "gap": 0.20}),
+        (SMITE_STRIKE, {"T": Tk, "aim": (yaw_k, el_k), "carry": 0.0, "gap": 0.24}),
+        (SMITE_DOWN, {"T": add(Tk, (0.0, -0.01 * s, -0.01 * s)), "aim": (yaw_k, el_k), "carry": 0.0, "gap": 0.24}),
+        # coming back the hands stay out in front until the blade is near the carry's (else the shaft cuts the chest)
+        (0.70, {"T": add(lerp(Tk, T0, 0.5), (0.0, 0.06 * s, 0.0)), "aim": (lerp(yaw_k, yaw0, 0.5), lerp(el_k, el0, 0.5)),
+                "carry": 0.5, "gap": 0.30}),
+        (SMITE_TIME, {"T": T0, "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+    ])
+    pose["stick"] = {"T": st["T"], "B": add(st["T"], aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["grip"] = "both"
+    pose["grip_gap"] = st["gap"]
+    return pose
+
+
 # ---------------------------------------------------------------- goalies
 def goalie_body(P, hz):
     return {"hips": (0, -0.06 * P.L, hz), "hips_rot": (24, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0), "head": (-30, 0, 0)}
@@ -904,6 +975,7 @@ CLIPS = {
     "celebrate": (celebrate, 1.2, True),
     "swing": (swing, 1.0, False),
     "bow": (bow, BOW_TIME, False),
+    "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),
