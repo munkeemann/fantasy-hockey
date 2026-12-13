@@ -79,4 +79,6 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(3) as pool:
         done = sum(pool.map(build, looks))
     print("%d/%d looks built" % (done, len(looks)))
+    # each side's uniform texture from the new bodies (team colour as shading on the uniforms)
+    subprocess.run([sys.executable, os.path.join(HERE, "team_shade.py")] + looks)
     sys.exit(0 if done == len(looks) else 1)
