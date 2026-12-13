@@ -44,6 +44,7 @@ HEIGHT = float(opt("--height", "1.8"))
 GOALIE = "--goalie" in argv
 TEX = int(opt("--tex", "1024"))
 RECOLOR = opt("--recolor")
+STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
 FPS = 30
 
@@ -650,7 +651,121 @@ def stick_geo():
         box(R @ frame(o, Vector((1, 0, 0)), toe), (0.014 * S, bl, hgt), "fb_team", "fb_stick")
 
 
-stick_geo()
+def fit_stick_model(path):
+    """Puts a modelled stick (a Meshy GLB: standing on its blade, Z up, the shaft straight down from the hilt, the
+    hockey blade bending toward +X, thin in Y) on fb_stick (#27). The top hand holds the hilt's grip at the bone's head;
+    the hockey blade is bent a little more or less so it lies flat on the ice at this body's lie; the size is set so its
+    bottom touches the ice where the built stick's heel does. One mesh skinned to fb_stick, its own texture."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.abspath(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    for o in meshes:
+        o.data.transform(o.matrix_world)
+    me = meshes[0].data
+    if len(meshes) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in meshes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.join()
+        me = meshes[0].data
+    for o in new:
+        if o is not meshes[0]:
+            bpy.data.objects.remove(o, do_unlink=True)
+    ob = meshes[0]
+    ob.parent = None
+    ob.matrix_world = Matrix()
+    V = [v.co.copy() for v in me.vertices]
+    zs = [v.z for v in V]
+    zmin, zmax = min(zs), max(zs)
+    H = zmax - zmin
+
+    def slice_(z0, z1):
+        return [v for v in V if z0 <= v.z < z1]
+
+    mid = slice_(zmin + 0.30 * H, zmin + 0.55 * H)
+    xc = (min(v.x for v in mid) + max(v.x for v in mid)) * 0.5
+    yc = (min(v.y for v in mid) + max(v.y for v in mid)) * 0.5
+    half_w = (max(v.x for v in mid) - min(v.x for v in mid)) * 0.5
+    # the crossguard: the widest slice of the upper part; the top hand a little above it, on the grip
+    n = 60
+    dz = H / n
+    best, z_guard = -1.0, zmax
+    for i in range(n):
+        z0 = zmin + i * dz
+        if z0 < zmin + 0.6 * H:
+            continue
+        sl = slice_(z0, z0 + dz)
+        if sl:
+            wd = max(v.x for v in sl) - min(v.x for v in sl)
+            if wd > best:
+                best, z_guard = wd, z0 + dz
+    z_hand = z_guard + 0.55 * (zmax - z_guard)
+    # where the shaft starts to bend: going down, the first slice whose middle leaves the shaft's line
+    z_b = zmin + 0.30 * H
+    for i in range(n, 0, -1):
+        z0 = zmin + (i - 1) * dz
+        if z0 > zmin + 0.30 * H:
+            continue
+        sl = slice_(z0, z0 + dz)
+        if sl and abs((max(v.x for v in sl) + min(v.x for v in sl)) * 0.5 - xc) > 0.25 * half_w:
+            z_b = z0 + dz
+            break
+    ramp = 0.06 * H
+    toe = Vector((0, math.cos(LIE), math.sin(LIE)))
+    up = Vector((0, -math.sin(LIE), math.cos(LIE)))
+
+    def place(v, bend):
+        u, w = v.x - xc, v.z - z_b
+        if w < 0:
+            f = min(1.0, -w / ramp)
+            a = bend * f * f * (3 - 2 * f)          # eased in over the first few centimetres of the bend
+            u, w = u * math.cos(a) - w * math.sin(a), u * math.sin(a) + w * math.cos(a)
+        # mesh -> stick frame: down the shaft (-z) is +Y, the bend (+x) is +Z, the thickness (y) is -X
+        return Vector((-(v.y - yc), (z_hand - z_b) - w, u))
+
+    blade = [v for v in V if v.z < z_b - 0.02 * H]
+
+    def flatness(bend):
+        ps = [place(v, bend) for v in blade]
+        ts = [p.dot(toe) for p in ps]
+        t0, t1 = min(ts), max(ts)
+        lo_a = min(p.dot(up) for p, t in zip(ps, ts) if t < t0 + (t1 - t0) * 0.5)
+        lo_b = min(p.dot(up) for p, t in zip(ps, ts) if t >= t0 + (t1 - t0) * 0.5)
+        return abs(lo_a - lo_b)
+
+    bend = min((math.radians(d * 0.5) for d in range(-50, 81)), key=flatness)
+    P_all = [place(v, bend) for v in V]
+    h_min = min(p.dot(up) for p in P_all)
+    k = STICK_LEN * math.sin(LIE) / -h_min
+    lows = [p * k for p in P_all if (p * k).dot(up) < -STICK_LEN * math.sin(LIE) + 0.01]
+    print("STICKMODEL %s scale %.3f bend %+.1f deg, grip at %.2f of the hilt, bend from %.2f; blade on the ice %.2f..%.2f m"
+          " along the toe from the heel; crossguard %.2f m wide" % (os.path.basename(path), k, math.degrees(bend),
+          (z_hand - z_guard) / (zmax - z_guard), (z_b - zmin) / H, min(p.dot(toe) for p in lows) - STICK_LEN * math.cos(LIE),
+          max(p.dot(toe) for p in lows) - STICK_LEN * math.cos(LIE), best * k))
+    R = STICK_REST
+    inv = skins[0].matrix_world.inverted()
+    for v, p in zip(me.vertices, P_all):
+        v.co = inv @ (R @ (p * k))
+    me.update()
+    ob.name = me.name = "Stick"
+    for m in me.materials:
+        m.name = "fb_stick_model"
+        for nd in m.node_tree.nodes if m.node_tree else []:
+            if nd.type == "TEX_IMAGE" and nd.image:
+                nd.image.name = "fb_stick_model"
+    ob.parent = rig
+    ob.matrix_world = skins[0].matrix_world.copy()
+    ob.vertex_groups.clear()
+    ob.vertex_groups.new(name="fb_stick").add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    ob.modifiers.new("Armature", "ARMATURE").object = rig
+
+
+if STICK_MODEL and not GOALIE:
+    fit_stick_model(STICK_MODEL)
+else:
+    stick_geo()
 
 gear_me = bpy.data.meshes.new("Gear")
 body0 = skins[0]
@@ -733,7 +848,8 @@ for img in bpy.data.images:
 if RECOLOR:
     import recolor
     for img in bpy.data.images:
-        if img.type == "IMAGE" and img.size[0] > 0:     # (not the compositor's Viewer Node)
+        if img.type == "IMAGE" and img.size[0] > 0 and not img.name.startswith("fb_stick"):   # (not the compositor's
+            # Viewer Node, nor a modelled stick's texture)
             print("RECOLOR %s %s: %.1f%% of pixels moved" % (img.name, RECOLOR, recolor.recolor_image(img, RECOLOR) * 100))
 set_action(rig, bpy.data.actions[made[0]])
 bpy.context.scene.frame_set(0)

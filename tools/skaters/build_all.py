@@ -27,6 +27,10 @@ LOOKS = {
     "greenskins_light": ("mon_goblin", 1.3, False, ""),
     "greenskins_goalie": ("mon_troll", 2.55, True, ""),
 }
+# look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
+STICK_MODELS = {
+    "realm_heavy": "war_cleaver_meshy.glb",     # the owner's pick of three concepts (docs/concept/heavy_stick_2.jpg)
+}
 
 
 def build(look):
@@ -34,7 +38,8 @@ def build(look):
     src = os.path.join(SR, name + "_anims.glb")
     out = os.path.join(OUT, look + ".glb")
     cmd = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "build_skater.py"), "--", src, out,
-           "--height", str(h)] + (["--goalie"] if goalie else []) + (["--recolor", rule] if rule else [])
+           "--height", str(h)] + (["--goalie"] if goalie else []) + (["--recolor", rule] if rule else []) + \
+        (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
     lines = [l for l in p.stdout.splitlines() if l.startswith(("BODY", "STICK", "GEAR", "HEEL", "RECOLOR"))]

@@ -182,6 +182,14 @@ Godot gotchas that cost time here:
   (background Blender), then `--import` and the skater check. Skating clips are authored as poses in
   `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
   `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`.
+- **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
+  from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
+  `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
+  `tools/skaters/build_all.py` and rebuild the look. The build stands it on the `fb_stick` bone by itself: the top
+  hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
+  built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
+  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
+  the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot [--seed=N]` exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
