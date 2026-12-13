@@ -271,7 +271,8 @@ Godot gotchas that cost time here:
   selfplay), set by the PC that steps the match; offline a skip sets it so the faceoff comes 0.3 s later. Online each PC
   replays its own recording during the host's pause (a client's skip ends only its own replay; the host never stops
   stepping). Split screen: the replay camera full screen, the cells paused. The ice's sounds are hushed meanwhile
-  (`Audio.replay_quiet`); the crowd and music go on. Never in practice. Checks: flow_check's `replay:` steps,
+  (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
+  `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
 - `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start

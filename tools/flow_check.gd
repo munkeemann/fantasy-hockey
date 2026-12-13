@@ -657,6 +657,26 @@ func _replay_checks() -> void:
 	_ok("replay: a button (Q) skips it, and the faceoff comes %.2f s later" % after, skipped and m.phase
 			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1 and m.score == [2, 0], "started %s, skipped %s, score %s"
 			% [started, skipped, str(m.score)])
+	# Practice (#85, #87): a goal there, and G putting the puck back on the stick after it, start no replay.
+	game.enter_menu()
+	game.start_practice("kb1", "medium")
+	m = game.m
+	_run(2.5)
+	_slide_in(m)
+	var scored := false
+	var any_replay := false
+	for i in 120:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		scored = scored or m.phase == Match.Phase.GOAL or m.score != [0, 0]
+		any_replay = any_replay or rp.active or rp.pending
+	_tap_key(KEY_G)
+	for i in 120:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		any_replay = any_replay or rp.active or rp.pending
+	_ok("replay: none in practice, after a goal or G (puck back)", scored and not any_replay and m.goal_hold == 0.0
+			and not game.split.replaying, "scored %s, a replay %s, hold %.2f" % [scored, any_replay, m.goal_hold])
 	game.enter_menu()
 
 
