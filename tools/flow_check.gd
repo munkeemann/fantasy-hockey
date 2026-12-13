@@ -1603,6 +1603,7 @@ func _main() -> void:
 	_press("pad0", ["right"])
 	_ok("class step: left / right walk all %d classes round, the card shows each one's name, weight, race and line"
 			% classes.size(), shown_ok and wrapped and p2.role == classes[0] and game.joined[0].team == 0
+			and walk.has(UiText.class_name_of("ranger")) and classes.find("ranger") < classes.find("goalie")     # (#115: the Ranger, before the goalie)
 			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
 	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
 	# Bruiser it starts on.
