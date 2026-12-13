@@ -1189,9 +1189,9 @@ func blade_spot(s: Skater) -> Vector3:
 ## Practice (#85, the owner: "in practice tool, pressing select brings the puck back to you"): Back on the pad, G on
 ## the keyboard (Intent.fetch; Match.step does it only in practice) puts the puck on `s`'s stick wherever it is: out of
 ## a goalie's glove, off another stick, out of the net. Play goes on from a faceoff, a whistle or a goal too. Not for a
-## goalie or a skater without its head (#63). The "fetch" event; returns whether it did.
+## goalie or a skater out of play (headless, #63, or burst, #75). The "fetch" event; returns whether it did.
 func fetch_puck(s: Skater) -> bool:
-	if s.is_goalie() or s.state == Skater.State.HEADLESS:
+	if s.is_goalie() or s.out_of_play():
 		return false
 	if puck.holder >= 0 and puck.holder != s.id:
 		var h := skaters[puck.holder]
