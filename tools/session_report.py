@@ -1,8 +1,9 @@
 """Summarises play logs (scripts/play_log.gd): python tools/session_report.py [session folder or log.jsonl ...]
 
 No argument: the newest session in Godot's user folder for Frostbreak. --all: every session there.
-Per person: time with the puck, shots (power, distance, what happened), passes (caught by a teammate or not), checks
-thrown and landed, times knocked down, fakes, one-timers, stops, sprint use, top speed. Then the match's totals.
+Per person: time with the puck, shots (power, distance, on target or not, what happened), passes (caught by a teammate
+or not), checks thrown and landed, times knocked down, fakes, one-timers, stops, sprint use, top speed. Then each
+goalie's save % on on-target shots (#55, the owner's target: about 75%) and the match's totals.
 """
 import json
 import math
@@ -59,6 +60,10 @@ def report(path, rows):
     open_shot = None
     open_pass = None
     prev_charge = {}
+    # #55: on-target shots against each goalie (by the goalie's team), from the sim's shot_end events; "people" counts
+    # the ones a person shot. Logs from before #55 have no shot_end lines.
+    faced = {t: {"save": 0, "goal": 0, "block": 0, "other": 0, "people_save": 0, "people_goal": 0} for t in (0, 1)}
+    has_ends = False
     for r in rows:
         k = r.get("kind")
         t = r.get("t", 0)
@@ -87,7 +92,7 @@ def report(path, rows):
             goal = [0, 0, GOAL_Z if team == 0 else -GOAL_Z]
             d = dist(last_pos.get(i, [0, 0, 0]), goal)
             open_shot = {"who": i, "t": t, "power": r.get("power", 0), "dist": d, "lifted": r.get("lifted"),
-                         "one_timer": r.get("one_timer"), "result": "missed"}
+                         "one_timer": r.get("one_timer"), "on_target": r.get("on_target"), "result": "missed"}
             stat[i]["shots"].append(open_shot)
             if r.get("one_timer"):
                 stat[i]["one_timers"] += 1
@@ -116,6 +121,14 @@ def report(path, rows):
             if open_shot and t - open_shot["t"] < 4:
                 open_shot["result"] = "GOAL"
             open_shot = None
+        elif k == "shot_end":
+            has_ends = True
+            if r.get("on_target"):
+                res = r.get("result", "other")
+                f = faced[1 - r["team"]]
+                f[res if res in f else "other"] += 1
+                if r["who"] in people and res in ("save", "goal"):
+                    f["people_" + res] += 1
         elif k == "check":
             h = r["who"]
             stat[h]["landed"] += 1
@@ -141,10 +154,13 @@ def report(path, rows):
         caught = sum(1 for p in s["passes"] if p["result"] == "caught")
         print("  passes %d, caught by a teammate %d, picked off %d" % (
             len(s["passes"]), caught, sum(1 for p in s["passes"] if p["result"] == "picked off")))
+        if any(sh["on_target"] is not None for sh in s["shots"]):
+            print("  shots on target %d of %d" % (sum(1 for sh in s["shots"] if sh["on_target"]), len(s["shots"])))
         for sh in s["shots"]:
-            print("    shot at %5.1f s from %4.1f m, power %.2f%s%s: %s" % (
+            ot = "" if sh["on_target"] is None else (", on target" if sh["on_target"] else ", off target")
+            print("    shot at %5.1f s from %4.1f m, power %.2f%s%s%s: %s" % (
                 sh["t"], sh["dist"], sh["power"], ", lifted" if sh["lifted"] else "", ", one-timer" if sh["one_timer"] else "",
-                sh["result"]))
+                ot, sh["result"]))
     # Bots for comparison.
     bots = [i for i in lineup if i not in people and lineup[i]["role"] != "goalie"]
     if bots:
@@ -154,8 +170,28 @@ def report(path, rows):
         caught = sum(1 for i in bots for p in stat[i]["passes"] if p["result"] == "caught")
         print("-" * 100)
         print("bots (%d): shots %d, goals %d, passes %d (%d caught)" % (len(bots), shots, goals, passes, caught))
+    if has_ends:
+        print("-" * 100)
+        looks = {lineup[i]["team"]: lineup[i]["look"] for i in lineup if lineup[i]["role"] == "goalie"}
+        tot = {"save": 0, "goal": 0}
+        for g in (0, 1):
+            f = faced[g]
+            tot["save"] += f["save"]
+            tot["goal"] += f["goal"]
+            n = f["save"] + f["goal"] + f["block"] + f["other"]
+            print("goalie team %d (%s): on-target shots against %d, saved %d, goals %d, blocked %d, other %d, save %% %s"
+                  " (target about 75%%); people's shots: saved %d, goals %d" % (
+                      g, looks.get(g, "?"), n, f["save"], f["goal"], f["block"], f["other"], pct(f["save"], f["goal"]),
+                      f["people_save"], f["people_goal"]))
+        print("both goalies: save %% %s (saved %d, goals %d; target about 75%%)" % (
+            pct(tot["save"], tot["goal"]), tot["save"], tot["goal"]))
     if end:
         print("match stats:", json.dumps(end["stats"]))
+
+
+def pct(saved, goals):
+    """Save % on on-target shots the goalie faced (blocked and other ones left out), or '-' with none."""
+    return "%.1f" % (100.0 * saved / (saved + goals)) if saved + goals else "-"
 
 
 def main():

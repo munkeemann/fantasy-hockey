@@ -137,7 +137,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `119 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `128 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -157,6 +157,16 @@ After the wider deke (#42) bots get past the defender with the puck more often a
 question run 20 games on two fresh seeds (`--games=20 --seed=100`, `--seed=200`): 7.2 goals a game before the deke
 change, 9.3 after. selfplay also prints what happens in the second after each deke (past the defender with the puck,
 passed, shot, lost it, knocked down).
+Goalie save % on on-target shots (#55, the owner: "Going forward keep track of the goalie's save percentage vs shots as
+part of the testing report. I am currently thinking that trying to maintain the goalie having around a 75% save chance
+makes sense"): target about 75%. A shot is on target when, with the goalie (and everyone else) taken away, it would
+cross the goal line between the posts and under the bar ("a on target puck that would go in if the goalie is not in
+the way"); save % = saved / (saved + goals), and shots a skater blocks first are counted apart (the shot event's
+`on_target`, the `shot_end` event and the `ot_*` stats: `docs/CONTRACTS.md`). Measured 13 Dec, `--games=12` on seeds
+3 / 4 / 5: 68.2% / 68.2% / 66.8% (team 0's goalie 69.0 / 68.6 / 67.3, team 1's 67.5 / 68.0 / 66.3); about 95% of the
+bots' shots are on target and every goal came from an on-target shot. Every gameplay change reports save % from now
+on: selfplay prints it per goalie and in total (the `SAVE %` line), and `tools/session_report.py` per goalie for a
+person's session.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
