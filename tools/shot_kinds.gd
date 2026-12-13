@@ -124,7 +124,8 @@ func _shot(m: Match, e: Dictionary) -> void:
 	var gv := Vector3(g.vel.x, 0.0, g.vel.z)
 	var across := (gv - look.normalized() * gv.dot(look.normalized())).length() if look.length() > 0.2 else gv.length()
 	var gset := across < SET_SPEED and face < SET_FACE
-	shots.append({"kind": kind, "react": t - change_t, "set": gset, "speed": m.puck.shot_speed, "dist": dist,
+	var own := float(g.get("set_t")) >= Goalie.SET_TIME if g.get("set_t") != null else false   # the goalie's own read (#130)
+	shots.append({"kind": kind, "react": t - change_t, "set": gset, "own": own, "speed": m.puck.shot_speed, "dist": dist,
 		"open": open, "goal": false, "one_timer": e.get("one_timer", false)})
 
 
@@ -135,7 +136,7 @@ func report(games: int) -> String:
 	var goals := 0
 	for sh in shots:
 		goals += 1 if sh["goal"] else 0
-	out.append("GOAL KINDS (#130; %d games, %d goals from shots, %d with no shot): kind | goals (share) | shots (scored) | goalie time median s, goals / all | goalie set %%, goals / all | shot m/s" % [
+	out.append("GOAL KINDS (#130; %d games, %d goals from shots, %d with no shot): kind | goals (share) | shots (scored) | goalie time median s, goals / all | goalie set %%, goals / all | its quick read %%, all | shot m/s" % [
 		games, goals, no_shot_goals])
 	for k in KINDS:
 		var g_n := 0
@@ -145,6 +146,7 @@ func report(games: int) -> String:
 		var g_set := 0
 		var s_set := 0
 		var sp := 0.0
+		var own := 0
 		for sh in shots:
 			if sh["kind"] != k:
 				continue
@@ -152,13 +154,14 @@ func report(games: int) -> String:
 			s_t.append(sh["react"])
 			s_set += 1 if sh["set"] else 0
 			sp += float(sh["speed"])
+			own += 1 if sh["own"] else 0
 			if sh["goal"]:
 				g_n += 1
 				g_t.append(sh["react"])
 				g_set += 1 if sh["set"] else 0
-		out.append("  %-9s | %3d (%4.1f%%) | %4d (%4.1f%%) | %4.2f / %4.2f | %3.0f%% / %3.0f%% | %4.1f" % [k, g_n,
+		out.append("  %-9s | %3d (%4.1f%%) | %4d (%4.1f%%) | %4.2f / %4.2f | %3.0f%% / %3.0f%% | %3.0f%% | %4.1f" % [k, g_n,
 			100.0 * g_n / maxf(goals, 1), s_n, 100.0 * g_n / maxf(s_n, 1), _median(g_t), _median(s_t),
-			100.0 * g_set / maxf(g_n, 1), 100.0 * s_set / maxf(s_n, 1), sp / maxf(s_n, 1)])
+			100.0 * g_set / maxf(g_n, 1), 100.0 * s_set / maxf(s_n, 1), 100.0 * own / maxf(s_n, 1), sp / maxf(s_n, 1)])
 	var quick := 0
 	var g_all: Array = []
 	var s_all: Array = []
