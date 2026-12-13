@@ -198,6 +198,13 @@ Godot gotchas that cost time here:
   the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of
   anything new there. Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and a look that
   still reads hunched stands taller with `UPRIGHT` in `build_all.py` (the barbarian, 20 degrees).
+  The barbarian carries the stick low (#38, the owner's photo: "I want them to hold the stick like this"): `CARRY`
+  "low" in `build_all.py` puts the top hand out at the side of the hip at the belt, and while the stick is carried
+  the chest turns toward it, the bottom hand's shoulder drops and the knees bend more (`skate_poses.carry_body`).
+  His arms were too short to reach a stick held that low (a quarter of his height; a person's are a third), so
+  `ARM_SCALE` stretches them 30% before anything is measured (its `ARMS` line); the `CARRY low` line says how far
+  above the hips the top hand ended up. The other seven looks keep the lifted carry.
+  `docs/skaters/carry_before_after.jpg` shows the change.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

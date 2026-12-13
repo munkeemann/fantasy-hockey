@@ -67,9 +67,43 @@ def feet(P, xl, xr, yl=0.0, yr=0.0, zl=0.0, zr=0.0, rl=(0, 0, 0), rr=(0, 0, 0), 
 
 
 def carry(P, hz, dx=0.0, dy=0.0, dz=0.0, at=None):
-    """The stick carried with its blade on the ice at the puck: the top hand in front of the belly."""
-    T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + 0.06 * P.s + dz * P.s + getattr(P, "lift", 0.0))
-    return {"stick": {"T": T, "B": heel(P, at), "anchor": "blade"}, "grip": "both"}
+    """The stick carried with its blade on the ice at the puck: the top hand in front of the belly or, for a body
+    built with a low carry (P.carry "low", #38), down at the side of the hip. The stick is marked as carried, so
+    carry_body() can set the body for it."""
+    rise = P.low_z if getattr(P, "carry", "") == "low" else 0.06 * P.s + getattr(P, "lift", 0.0)
+    T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + rise + dz * P.s)
+    return {"stick": {"T": T, "B": heel(P, at), "anchor": "blade", "carry": 1.0}, "grip": "both"}
+
+
+def carry_weight(st):
+    """How much a pose's stick is the carry (0..1): a blend between the carry and a shot counts part way."""
+    if "blend" in st:
+        a, b, u = st["blend"]
+        return (1 - u) * carry_weight(a) + u * carry_weight(b)
+    return st.get("carry", 0.0)
+
+
+# The low carry (#38). The owner, with a photo of a skater: "Idk why they're hunched over like that. I want them to hold
+# the stick like this": chest up, the top hand low at the hip, the bottom arm long down the shaft, the blade out front.
+# A skater carrying like that turns the chest toward the stick and drops the bottom hand's shoulder (which is also how
+# these short arms reach the shaft), and bends the knees more instead of the back.
+LOW_YAW = -20        # the chest turns this far, bringing the bottom hand's shoulder forward (- turns it to its right)
+LOW_ROLL = 8         # and tips that shoulder down
+LOW_CROUCH = 0.10    # deeper knees, of the leg's length
+
+
+def carry_body(pose, P, w):
+    """A body with the low carry sets its chest and knees for the stick while it carries it (w: carry_weight)."""
+    if w <= 0.0 or getattr(P, "carry", "") != "low":
+        return pose
+    out = dict(pose)
+    p, r, y = out.get("chest", (0, 0, 0))
+    out["chest"] = (p, r + LOW_ROLL * w, y + LOW_YAW * w)
+    hp, hr, hy = out.get("head", (0, 0, 0))
+    out["head"] = (hp, hr - LOW_ROLL * w, hy - LOW_YAW * w)        # the eyes stay on the play
+    x, yy, z = out.get("hips", (0, 0, 0))
+    out["hips"] = (x, yy, z - LOW_CROUCH * P.L * w)
+    return out
 
 
 BACK = 0.45      # how much of a pose's forward bend in the spine and chest is kept (#31: "hunched over while gliding")

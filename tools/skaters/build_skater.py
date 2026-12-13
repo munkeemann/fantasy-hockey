@@ -45,6 +45,8 @@ GOALIE = "--goalie" in argv
 TEX = int(opt("--tex", "1024"))
 RECOLOR = opt("--recolor")
 UPRIGHT = float(opt("--upright", "0"))   # degrees less forward lean for a body that reads hunched (#31)
+ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too short in the arm to carry low (#38)
+CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
 FPS = 30
@@ -94,6 +96,53 @@ for pb in rig.pose.bones:
     pb.rotation_quaternion = Quaternion()
     pb.location = Vector()
 bpy.context.view_layer.update()
+
+
+def stretch_arms(k):
+    """Longer arms (#38): each upper arm and forearm is stretched along its own length by k (the hand and fingers keep
+    their size), the stretched mesh is kept as the character's own and the pose becomes its rest pose."""
+    def arm_len():
+        H = {b.name: rig.matrix_world @ b.head_local for b in rig.data.bones}
+        return [(H[BONES["up_" + s]] - H[BONES["lo_" + s]]).length + (H[BONES["lo_" + s]] - H[BONES["hand_" + s]]).length
+                for s in ("l", "r")]
+    before = arm_len()
+    keep = {}
+    for s in ("l", "r"):
+        for n in (BONES["lo_" + s], BONES["hand_" + s]):
+            keep[n] = rig.data.bones[n].inherit_scale
+            rig.data.bones[n].inherit_scale = "NONE"
+        for n in (BONES["up_" + s], BONES["lo_" + s]):
+            rig.pose.bones[n].scale = (1.0, k, 1.0)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in skins:
+        if o.data.shape_keys:
+            raise SystemExit("ARMS can't stretch a mesh with shape keys: " + o.name)
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        co = [v.co.copy() for v in me.vertices]
+        ev.to_mesh_clear()
+        if len(co) != len(o.data.vertices):
+            raise SystemExit("ARMS the evaluated mesh changed its vertex count: " + o.name)
+        for v, c in zip(o.data.vertices, co):
+            v.co = c
+        o.data.update()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.select_all(action="SELECT")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for n, v in keep.items():
+        rig.data.bones[n].inherit_scale = v
+    for pb in rig.pose.bones:
+        pb.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+    print("ARMS stretched x%.2f: %s m -> %s m (before the body is sized)" % (
+        k, "/".join("%.3f" % a for a in before), "/".join("%.3f" % a for a in arm_len())))
+
+
+if ARM_SCALE != 1.0:
+    stretch_arms(ARM_SCALE)
 
 
 def mesh_bounds():
@@ -162,6 +211,9 @@ P.top_x = -0.10 * S
 P.upright = UPRIGHT
 P.sh_x = (head("up_l").x - head("up_r").x) * 0.5
 P.top_y = 0.30 * S
+P.carry = CARRY
+if CARRY == "low":         # the top hand out at the side of the hip, a little ahead of it, at the belt (#38)
+    P.top_x, P.top_y, P.low_z = -0.20 * S, 0.08 * S, 0.10 * S
 print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
                                                                                          P.ank_z, P.sh_z, P.arm))
 
@@ -278,6 +330,8 @@ def solve_in_reach(pose):
     spin = pose.get("spin", 0.0)
     qs = Quaternion((0, 0, 1), math.radians(spin))
     full = STICK_LEN if not GOALIE else 1.0
+    pose = dict(pose)
+    pose["carry_w"] = SP.carry_weight(st)          # kept while the stick below is moved to where the hands reach
     want_gap = pose.get("grip_gap", 0.36) * full
     sol, td = solve(pose)
     top_tries = 0
@@ -350,6 +404,7 @@ def solve_in_reach(pose):
 def solve(pose):
     """-> {bone: (world head, world rotation)} for every bone."""
     pose = SP.flat_back(pose, P)
+    pose = SP.carry_body(pose, P, pose.get("carry_w", SP.carry_weight(pose.get("stick", {}))))
     spin = pose.get("spin", 0.0)
     qs = Quaternion((0, 0, 1), math.radians(spin))
 
@@ -488,7 +543,10 @@ P.lift = 0.0
 if not GOALIE:
     R0["fb_stick"] = Quaternion()
     for i in range(36):
-        P.lift = i * 0.02 * S
+        if CARRY == "low":       # the low carry rises from the belt only as far as the hands need (#38)
+            P.low_z = 0.10 * S + i * 0.02 * S
+        else:
+            P.lift = i * 0.02 * S
         T_ref, B_ref = stick_ref()
         STICK_LEN = (T_ref - B_ref).length
         probe = dict(SP.glide(0, P))
@@ -500,6 +558,9 @@ if not GOALIE:
     STICK_LEN = (T_ref - B_ref).length
     LIE = math.asin((T_ref.z - B_ref.z) / STICK_LEN)
     P.stick_len = STICK_LEN
+    if CARRY == "low":
+        print("CARRY low: the top hand %.2f m above the hips, %.2f m to the side; reach %s" % (
+            P.low_z, -P.top_x, {k: round(v[0], 3) for k, v in REACH.items()}))
     print("CARRY the stick's top lifted %.2f m for these arms: stick length %.3f lie %.1f deg" % (P.lift, STICK_LEN,
                                                                                                 math.degrees(LIE)))
 
