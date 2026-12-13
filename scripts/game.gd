@@ -1324,7 +1324,7 @@ func _on_event(e: Dictionary) -> void:
 		"post":
 			hud.toast("POST!", UiTheme.GOLD, 0.8)
 		"check":
-			if bool(e.get("down", false)):
+			if bool(e.get("down", false)) and String(e.get("tier", "")) != "explode":   # an explode says BOOM! (burst)
 				var by := int(e.get("who", 0))
 				hud.toast("BIG HIT!", UiTheme.team(m.skaters[by].team), 0.8)
 				var target := int(e.get("target", by))
@@ -1332,7 +1332,7 @@ func _on_event(e: Dictionary) -> void:
 				cam.kick(0.25)
 		"steal":
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
-				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) == "hit" else "STOLEN!"   # a hit or a poke (#54)
+				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) in ["hit", "stick"] else "STOLEN!"   # #54, #77
 				hud.toast(word, UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"head_off":
 			# the barbarian's bat swing connects (#63): the head flies, the victim is back at centre ice in a second
@@ -1340,6 +1340,17 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
 			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
 			cam.kick(0.3)
+		"pin":
+			# checked into the boards and held there (#76)
+			var by4 := int(e.get("who", 0))
+			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8)
+			split.kick_near(m.skaters[int(e.get("target", by4))].pos, 0.4)
+		"burst":
+			# a body check big enough explodes its target (#75): a cartoon burst, back at centre ice in a second
+			var by3 := int(e.get("who", 0))
+			hud.toast("BOOM!", UiTheme.team(m.skaters[by3].team), 1.0)
+			split.kick_near(m.skaters[int(e.get("target", by3))].pos, 0.7)
+			cam.kick(0.35)
 
 
 ## The final score.
@@ -1390,7 +1401,13 @@ func step_frame(dt: float) -> void:
 		for p in players:
 			var pc: PlayerCam = split.cams.get(p.id)
 			if pc != null and controls.has(p.device):
-				pc.steer((controls[p.device] as Controls).look(dt), dt, cam_target(p.id))
+				var ctl: Controls = controls[p.device]
+				var sk: Skater = m.skaters[p.id]
+				# the stick check's aim and sweep (#77): the right stick aims it, so it holds the camera; from the press
+				# (online the host's skater hears of it a little later)
+				ctl.aim_hold = sk.stick_wait >= 0.0 or sk.state == Skater.State.STICK or (not sk.has_puck
+						and sk.poke_cd <= 0.0 and ctl.since_check < Match.STICK_WINDOW + Match.STICK_SWEEP)
+				pc.steer(ctl.look(dt), dt, cam_target(p.id))
 	else:
 		(controls["kb1"] as Controls).reset_look()
 	split.update(_draw, dt, falling)

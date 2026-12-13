@@ -115,14 +115,20 @@ test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
-Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
-it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
-sprint; X or E hit (a body check; with the puck a deke); RB or right mouse poke check (every class, the Dangler's
-reaches furthest; #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
+Controls (pad / keyboard): left stick or WASD skate (body checks and the Dangler's poke go where it points, straight
+ahead when it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
+sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
+knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
+into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
+and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it (#77, the owner: "X
+becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
+puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
+straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
+`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
 the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
-R3 or R / middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
+R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
 Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
 a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
@@ -147,7 +153,9 @@ left / right along them, A presses, up or B back to the card); Q E / LB RB chang
 X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
 the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
 "Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
-`hands`). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
+`hands`), and their camera goes over that shoulder (#88, the owner: "if the skater is left handed, the camera should
+be over the left should instead": `PlayerCam.side`, mirrored with its quick turn; the crosshair stays the middle of the
+picture and the aim ray, so the puck still goes exactly there; flow_check checks both hands). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
 Sniper left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
@@ -163,7 +171,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `177 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `206 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -206,6 +214,13 @@ The bigger rink (#56, 12.5%) means more skating between chances: seeds 3 / 4 / 5
 10.3 goals and 36 / 36 / 34 shots a game to 8.0 / 7.9 / 8.0 goals and 28 / 28 / 29 shots, the same 28-29% scored.
 With the barbarian's swing and the save % report merged in (13 Dec), seed 3, 6 games: 6.8 goals a game, 30 shots, save %
 75.2. The bigger hall has room for more animated patrons than the tavern allows: `TavernView.MAX_REAL` caps them at 50.
+The body check (#75), the pins (#76) and the stick check (#77), 13 Dec, 20 games on seeds 100 / 200 (master with the
+bigger rink, the poke button and save % first): goals a game 8.0 / 7.7, then 7.6 / 7.8 with the body check, 6.5 / 6.0
+with the pins, 7.5 / 7.2 with the stick check; save % 69.1 / 68.3, 67.3 / 67.1, 70.1 / 72.3, 66.1 / 66.6. With all
+three: explodes 0.2 / 0.1 a game, pins 1.6 / 1.9, stick checks 13.9 / 13.8 a game (155 / 163 knocked a carrier's puck
+loose), steals 240 / 237 (master 253 / 279), knockdowns 98 / 99 (master 141 / 136). Seed 3, 6 games: 8.7 goals a
+game, save % 65.3. A goal now and then ends no shot (a pass or a knocked puck sliding in, often an own goal): selfplay's
+"goals by their shot" counts them.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -324,8 +339,11 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`; swing: a head coming
-  off, with a close side camera `swing.json`) exports the scene and three cameras; then
+  --moment=carry|shot|faceoff|swing|burst|pin|stick [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; swing: a head
+  coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
+  `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
+  Dangler's puck loose, #77, with `stick.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the

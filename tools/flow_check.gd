@@ -7,7 +7,8 @@ extends SceneTree
 ## back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is held,
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock; its controls in two columns down the
-## edges, #57; the hit and the poke check on their own real buttons, #54), practice's Shooting drill (a real shot
+## edges, #57; the hit and the poke check on their own real buttons, #54; the body check on LB / E, #75; the stick check
+## on X aimed by the right stick, the camera still meanwhile, #77), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
 ## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), the class ability
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
@@ -643,68 +644,142 @@ func _practice_sides(hud: Hud) -> void:
 	hud.begin(game.m.factions, true, "pad0" if was_pad else "kb1", ability)
 
 
-## #54, the owner: "Make hitting a separate button from a poke check". In practice, the person's real buttons: with the
-## puck the hit button (X / E) still dekes; without it the poke button (RB / right mouse) jabs the stick (POKE) and the
-## hit button throws a body check (CHECK). Then the other device's buttons, read for real by its Controls: X / E is
-## the hit only, RB / right mouse the poke only.
-func _hit_poke_buttons() -> void:
+## #75: "change LB to body check"; #77: "X becomes stick check. when you click x, use RS input to move the stick in that
+## direction." In practice, the person's real buttons: with the puck X / right mouse dekes and LB / E does nothing;
+## without it X / right mouse is the stick check, aimed by the right stick (the pad: pushed right as X goes down, it
+## goes right at once; the keyboard: a flick of the mouse to the left just after the press, it goes left) while the
+## camera holds still (it turns again after); RB does nothing now; LB / E throws a body check (CHECK). Then the other
+## device's buttons, read for real by its Controls: LB / E the body check, X / right mouse the stick, RB nothing, and its
+## right stick / mouse flick as the stick check's aim.
+func _body_stick_buttons() -> void:
 	var m: Match = game.m
 	var me: int = game.humans.keys()[0]
 	var s: Skater = m.skaters[me]
 	var dev: String = game.humans[me]
 	var pad := dev.begins_with("pad")
-	var hit_btn := JOY_BUTTON_X
-	var poke_btn := JOY_BUTTON_RIGHT_SHOULDER
+	var pc: PlayerCam = game.split.cams[me]
+	var kb: Controls = game.controls["kb1"]
+	var body_btn := JOY_BUTTON_LEFT_SHOULDER
+	var x_btn := JOY_BUTTON_X
+	var rb_btn := JOY_BUTTON_RIGHT_SHOULDER
 	# Right mouse counts only while the mouse is captured, as in a match; headless Godot can't capture it.
-	(game.controls["kb1"] as Controls).captured_for_tests = true
+	kb.captured_for_tests = true
+	var was_cam := pc.puck_cam
+	pc.puck_cam = false   # (the puck cam would turn it by itself)
 	_run(1.0)
 	if not s.has_puck:
 		m.give_puck(s)
 	s.cooldown = 0.0
-	_press_real(pad, true, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	_press_real(pad, true, body_btn, KEY_E, MOUSE_BUTTON_NONE)
+	var no_body := s.state == Skater.State.SKATE and s.has_puck
+	_press_real(pad, false, body_btn, KEY_E, MOUSE_BUTTON_NONE)
+	_run(0.3)
+	_press_real(pad, true, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
 	var deke := s.state == Skater.State.DEKE and s.has_puck
-	_press_real(pad, false, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	_press_real(pad, false, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
 	_run(1.0)
-	# The puck away out of reach, then the poke button, then (after the poke) the hit button.
+	# The puck away out of reach, then the stick check aimed right (the pad) or left (the keyboard).
 	s.has_puck = false
 	m.puck.holder = -1
 	m.puck.pos = Vector3(s.pos.x, 0.0, -s.pos.z * 0.5 if absf(s.pos.z) > 8.0 else s.pos.z + 12.0 * signf(-s.pos.z + 0.01))
 	m.puck.vel = Vector3.ZERO
 	s.vel = Vector3.ZERO
 	_run(0.5)
-	_press_real(pad, true, poke_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
-	var poked := s.state == Skater.State.POKE
-	_press_real(pad, false, poke_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
-	_run(1.0)
-	_press_real(pad, true, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
+	var yaw0 := pc.yaw
+	var waited := false
+	if pad:
+		_pad_axis(JOY_AXIS_RIGHT_X, 1.0)        # pushed right as X goes down: it goes at once
+	_press_real(pad, true, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
+	var side := s.right() if pad else -s.right()
+	if not pad:
+		waited = s.state == Skater.State.SKATE and s.stick_wait >= 0.0
+		game.step_frame(DT)
+		game.step_tick(DT)
+		kb.add_mouse(Vector2(-40.0, 3.0))       # a flick to the left, two ticks after the press
+	var turned := 0.0
+	var went := false
+	var aimed := 0.0
+	for i in 40:                                  # the window and the sweep, the right stick / the mouse still going
+		game.step_tick(DT)
+		if s.state == Skater.State.STICK and not went:
+			went = true
+			aimed = s.stick_dir.dot(side)
+		if went and s.state != Skater.State.STICK:
+			break
+		game.step_frame(DT)
+		if not pad:
+			kb.add_mouse(Vector2(-6.0, 0.0))
+		turned = maxf(turned, absf(angle_difference(yaw0, pc.yaw)))
+	_press_real(pad, false, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
+	var yaw1 := pc.yaw
+	for i in 20:                                  # after it: the stick / the mouse turns the camera again
+		game.step_tick(DT)
+		game.step_frame(DT)
+		if not pad:
+			kb.add_mouse(Vector2(-6.0, 0.0))
+	var after := absf(angle_difference(yaw1, pc.yaw))
+	if pad:
+		_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	_run(1.5)
+	var rb := true
+	if pad:
+		_press_real(pad, true, rb_btn, KEY_NONE, MOUSE_BUTTON_NONE)
+		rb = s.state == Skater.State.SKATE and s.stick_wait < 0.0
+		_press_real(pad, false, rb_btn, KEY_NONE, MOUSE_BUTTON_NONE)
+		_run(0.5)
+	_press_real(pad, true, body_btn, KEY_E, MOUSE_BUTTON_NONE)
 	var hit := s.state == Skater.State.CHECK
-	_press_real(pad, false, hit_btn, KEY_E, MOUSE_BUTTON_NONE)
-	_ok("practice (%s): with the puck the hit button dekes; without it the poke button pokes and the hit button hits" % (
-			"gamepad X / RB" if pad else "keyboard E / right mouse"), deke and poked and hit,
-			"deke %s, poke %s, hit %s" % [deke, poked, hit])
+	_press_real(pad, false, body_btn, KEY_E, MOUSE_BUTTON_NONE)
+	_ok("practice (%s): with the puck LB does nothing and X dekes; without it X is the stick check, aimed %s, the camera"
+			% ["gamepad LB / X / RB" if pad else "keyboard E / right mouse", "right by the right stick" if pad else
+			"left by a flick of the mouse after the press"] + " still meanwhile; %s LB throws a body check" % ["RB does nothing,"
+			if pad else ""], no_body and deke and went and aimed > 0.9 and (pad or waited) and turned < 0.01
+			and after > 0.05 and rb and hit, "LB with the puck did nothing %s, deke %s, stick check %s aimed %.2f (waited %s),"
+			% [no_body, deke, went, aimed, waited] + " camera turned %.3f rad meanwhile, %.3f after; RB nothing %s, body check %s"
+			% [turned, after, rb, hit])
+	pc.puck_cam = was_cam
 	# The other device, through its own Controls.
 	var other: Controls = game.controls["kb1" if pad else "pad0"]
 	var got := []
-	for which in ["hit", "poke"]:
+	for which in ["body", "x", "rb"]:
+		if pad and which == "rb":
+			continue        # (the keyboard has no RB)
 		var it := Intent.new()
 		other.presses()
 		if pad:   # the other is the keyboard
-			if which == "hit":
+			if which == "body":
 				_key(KEY_E, true)
 			else:
 				_mouse(MOUSE_BUTTON_RIGHT, true)
 		else:
-			_pad_btn(JOY_BUTTON_X if which == "hit" else JOY_BUTTON_RIGHT_SHOULDER, true)
+			_pad_btn({"body": JOY_BUTTON_LEFT_SHOULDER, "x": JOY_BUTTON_X, "rb": JOY_BUTTON_RIGHT_SHOULDER}[which], true)
 		other.fill(it, other.presses(), Vector3.RIGHT, Vector3.FORWARD)
-		got.append("%s: check %s poke %s" % [which, it.check, it.poke])
+		got.append("%s: body %s check %s" % [which, it.body, it.check])
 		_key(KEY_E, false)
 		_mouse(MOUSE_BUTTON_RIGHT, false)
+		_pad_btn(JOY_BUTTON_LEFT_SHOULDER, false)
 		_pad_btn(JOY_BUTTON_X, false)
 		_pad_btn(JOY_BUTTON_RIGHT_SHOULDER, false)
 		other.presses()
-	_ok("the %s's buttons: %s is the hit, %s the poke" % ["keyboard" if pad else "gamepad", "E" if pad else "X",
-			"right mouse" if pad else "RB"], got == ["hit: check true poke false", "poke: check false poke true"], ", ".join(got))
-	(game.controls["kb1"] as Controls).captured_for_tests = false
+	# Its right stick (the keyboard's: a flick of the mouse) as the stick check's aim: up and to the left.
+	var it2 := Intent.new()
+	if pad:
+		other.add_mouse(Vector2(-30.0, -30.0))
+	else:
+		_pad_axis(JOY_AXIS_RIGHT_X, -0.7)
+		_pad_axis(JOY_AXIS_RIGHT_Y, -0.7)
+	other.fill(it2, other.presses(), Vector3.RIGHT, Vector3.FORWARD)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	_pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	other.fill(Intent.new(), other.presses(), Vector3.RIGHT, Vector3.FORWARD)
+	var want := ["body: body true check false", "x: body false check true"]
+	if not pad:
+		want.append("rb: body false check false")
+	var rs_ok := it2.rs.x < -0.5 and it2.rs.y < -0.5 and it2.rs.length() <= 1.001
+	_ok("the %s's buttons: %s; its %s aims the stick check (%s)" % ["keyboard" if pad else "gamepad",
+			"E the body check, right mouse the stick" if pad else "LB the body check, X the stick, RB nothing",
+			"mouse flick" if pad else "right stick", str(it2.rs)], got == want and rs_ok, ", ".join(got))
+	kb.captured_for_tests = false
 
 
 ## One of the practice person's buttons, pressed (down) or let go, for real, and a shell tick.
@@ -786,6 +861,111 @@ func _tag_on(menus: Menus, tag: String) -> int:
 		if slots[i].who == tag:
 			return i
 	return -1
+
+
+## #88, the owner: "if the skater is left handed, the camera should be over the left should instead". Every person's
+## camera in the game now: over the shoulder of their skater's stick side (right of the head, as the camera looks, for
+## a right shot; left for a left one), and the middle of its picture, where the crosshair is drawn, still exactly the
+## aim ray (Intent.aim / aim_from), so the puck goes where the crosshair is for either hand.
+func _camera_side_checks(where: String) -> void:
+	game.step_frame(DT)
+	var parts: Array[String] = []
+	var good: bool = game.split.cams.size() > 0
+	for id in game.split.cams:
+		var pc: PlayerCam = game.split.cams[id]
+		var s: Skater = game.m.skaters[id]
+		var off := (pc.global_position - pc.pivot - pc.lead).dot(Vector3(-cos(pc.yaw), 0.0, sin(pc.yaw)))
+		var mid := pc.get_viewport().get_visible_rect().size * 0.5
+		var ray := pc.project_ray_normal(mid)
+		var ray_off := rad_to_deg(ray.angle_to(pc.aim_dir()))
+		var from_off := pc.project_ray_origin(mid).distance_to(pc.aim_from())
+		good = good and off * s.stick_side > 0.5 and mid.x > 1.0 and ray_off < 0.01 and from_off < 0.001
+		parts.append("skater %d shoots %s: camera %.2f m %s of the head, the picture's middle %.4f deg / %.4f m off the aim"
+				% [id, "left" if s.stick_side < 0.0 else "right", absf(off), "left" if off < 0.0 else "right", ray_off,
+				from_off])
+	_ok("%s: each camera over its skater's stick-side shoulder, the crosshair on the aim ray (#88)" % where, good,
+			"; ".join(parts))
+
+
+## #88: a pass along the ice with the crosshair on the ice ahead (a right or a left shot, as the skater is now): the
+## camera over that shoulder, the puck held, shoot (Q / LT) held and let go with the camera left where it was aimed.
+## The puck's path along the ice goes through the crosshair's spot (no aim help either way).
+func _hand_aim_check(s: Skater, pc: PlayerCam) -> void:
+	var m: Match = game.m
+	m.give_puck(s)
+	game.step_frame(DT)
+	var spot := Vector3.INF
+	for k in 120:
+		pc.set_look(pc.yaw, PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0)
+		game.step_frame(0.0)      # (the camera put on its boom for this pitch, as a drawn frame does)
+		var hit := Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())
+		if String(hit["kind"]) == "ice" and (hit["point"] as Vector3).distance_to(s.pos) > 5.0:
+			spot = hit["point"]
+			break
+	var off := (pc.global_position - pc.pivot - pc.lead).dot(Vector3(-cos(pc.yaw), 0.0, sin(pc.yaw)))
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	for i in 18:
+		game.step_tick(DT)
+	var held := s.has_puck
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	var near := 99.0
+	var last := m.puck.pos
+	for i in 90:
+		game.step_tick(DT)
+		var a := Vector2(last.x, last.z)
+		var b := Vector2(m.puck.pos.x, m.puck.pos.z)
+		var q := Vector2(spot.x, spot.z) if spot != Vector3.INF else Vector2.INF
+		if spot != Vector3.INF:
+			near = minf(near, (Geometry2D.get_closest_point_to_segment(q, a, b) - q).length())
+		last = m.puck.pos
+	var side := "left" if s.stick_side < 0.0 else "right"
+	_ok("a %s shot: the puck goes exactly through the crosshair's spot on the ice (#88: no aim help)" % side,
+			spot != Vector3.INF and held and off * s.stick_side > 0.5 and near < 0.02,
+			"camera %.2f m %s of the head; the crosshair on the ice %.1f m ahead; the puck passed %.3f m from it"
+			% [absf(off), "left" if off < 0.0 else "right", s.pos.distance_to(spot) if spot != Vector3.INF else -1.0, near])
+
+
+## #88: the camera alone (no match), the same skater and look, a right shot and a left one: mirror images of each other
+## about the line the camera looks along (the same height and distance behind, the other side), each looking exactly
+## along its aim; a quick turn swings toward the camera's shoulder (right shot: to the right, left shot: to the left),
+## a half circle both ways.
+func _camera_mirror_checks() -> void:
+	var cams: Array[PlayerCam] = []
+	for hand in [1.0, -1.0]:
+		var c := PlayerCam.new()
+		root.add_child(c)
+		c.set_hand(hand)
+		c.set_look(0.7, PlayerCam.PITCH_START)
+		c.follow(Vector3(2.0, 0.0, -3.0), Vector3.ZERO, 0.0)
+		cams.append(c)
+	var r := Vector3(-cos(0.7), 0.0, sin(0.7))
+	var head := cams[0].pivot
+	var d0 := cams[0].global_position - head
+	var d1 := cams[1].global_position - head
+	var mirrored := (d0 - r * 2.0 * d0.dot(r)).distance_to(d1)
+	var look_ok := true
+	for c in cams:
+		look_ok = look_ok and (-c.global_transform.basis.z).angle_to(c.aim_dir()) < 0.0001
+	_ok("camera: a left shot's is the right shot's mirrored, over the other shoulder (#88)", d0.dot(r) > 0.5
+			and d1.dot(r) < -0.5 and mirrored < 0.001 and look_ok, "right shot %.2f m right, left shot %.2f m left, %.4f m from a mirror image"
+			% [d0.dot(r), -d1.dot(r), mirrored])
+	var first: Array[float] = []
+	var total: Array[float] = []
+	for c in cams:
+		var y0 := c.yaw
+		c.quick_turn()
+		c.steer(Vector2.ZERO, 0.05, null)
+		first.append(wrapf(c.yaw - y0, -PI, PI))
+		for i in 60:
+			c.steer(Vector2.ZERO, 1.0 / 60.0, null)
+		total.append(absf(wrapf(c.yaw - y0, -PI, PI)))
+		c.queue_free()
+	_ok("quick turn: toward the camera's shoulder, right for a right shot, left for a left one, 180 degrees (#88)",
+			first[0] < -0.01 and first[1] > 0.01 and absf(total[0] - PI) < 0.03 and absf(total[1] - PI) < 0.03,
+			"right shot %+.0f deg after 0.05 s, left shot %+.0f deg; %.0f and %.0f in all" % [rad_to_deg(first[0]),
+			rad_to_deg(first[1]), rad_to_deg(total[0]), rad_to_deg(total[1])])
 
 
 ## Quick turn: about 180 degrees in about QT_TIME, eased (part way at half time). Puck cam: the puck (or its carrier)
@@ -875,7 +1055,7 @@ func _camera_checks(m: Match) -> void:
 			held.append(String(k))
 	var it := Intent.new()
 	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
-	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.poke or it.special or it.shoot or it.sprint
+	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.body or it.special or it.shoot or it.sprint
 			or it.stop)
 	game.step_tick(DT)
 	var on := pc3.puck_cam
@@ -1035,6 +1215,8 @@ func _main() -> void:
 	var moved := m.skaters[1].pos.distance_to(Vector3(-6.5 * 1.0, 0, -4.0)) > 0.5 or m.skaters[2].vel.length() > 0.1
 	_ok("bots skate", moved, str(m.skaters[1].pos))
 	_camera_checks(m)
+	_camera_side_checks("the match, split screen (a right shot and a left one)")
+	_camera_mirror_checks()
 	# Pause, settings from pause, back, resume.
 	game.pause()
 	_ok("pause", game.mode == game.Mode.PAUSE and menus.screen == "pause" and menus.state().focus == "resume")
@@ -1109,7 +1291,7 @@ func _main() -> void:
 			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
 			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)
-	_hit_poke_buttons()
+	_body_stick_buttons()
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
@@ -1228,6 +1410,14 @@ func _main() -> void:
 	me = game.humans.keys()[0] if game.humans.size() == 1 else -1
 	_ok("practice: the Dangler shoots left, as picked (its usual: right; #44)", game.practice and me == 2
 			and m.skaters[me].stick_side == -1.0, "skater %d, %+.0f" % [me, m.skaters[me].stick_side if me >= 0 else 0.0])
+	if me >= 0:
+		_camera_side_checks("practice, a left shot")
+		_run(2.5)   # the puck drops
+		_hand_aim_check(m.skaters[me], game.split.cams[me])
+		m.skaters[me].stick_side = 1.0      # (as if the Shoots row said Right: the camera follows the skater's hand)
+		_run(0.5)
+		_camera_side_checks("practice, the same person shooting right")
+		_hand_aim_check(m.skaters[me], game.split.cams[me])
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame

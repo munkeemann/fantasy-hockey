@@ -34,8 +34,8 @@ CONTROLS          Keyboard + mouse          Gamepad
   aim / camera    mouse                     right stick
   shoot / pass    left mouse or Q (hold)    LT (hold)
   sprint          Shift                     RT
-  hit / deke      E                         X
-  poke check      right mouse               RB
+  body check      E                         LB
+  stick check     right mouse + flick       X + right stick (with the puck: deke)
   hockey stop     Ctrl or C                 B
   dash            Space                     A
   class ability   V                         Y

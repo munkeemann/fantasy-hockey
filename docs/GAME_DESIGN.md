@@ -79,6 +79,62 @@ than strength."
 The Sniper takes the faceoffs. A hard hit from a Sniper or a Bruiser knocks the puck loose. The planned checking
 tickets give heavier players the edge in every hit.
 
+### How even they are (ticket 90)
+
+The owner (13 Dec): "for balance, leave it alone for now since they're near even. just add the numbers to the design
+doc". No numbers were tuned for this.
+
+`tools/balance_check.gd` (ticket 78) has bots play one-class teams against each other, then mixed teams against a
+one-of-each team (HML). Every pairing is played from both ends and as both factions. Measured on master after the
+poke button and the bigger rink (13 Dec, quick run: 20 games a match-up, so each win % is give or take about 20
+points):
+
+| A v B | A won-lost-drawn | A's win % [95%] | goals a game, A minus B | verdict |
+|---|---|---|---|---|
+| HHH v MMM | 12-8-0 | 60 [39-78] | +0.60 | even |
+| HHH v LLL | 11-9-0 | 55 [34-74] | -0.15 | even |
+| MMM v LLL | 6-14-0 | 30 [15-52] | -1.20 | leans LLL |
+| HML v HHH | 9-11-0 | 45 [26-66] | -0.55 | even |
+| HML v MMM | 14-6-0 | 70 [48-86] | +1.15 | leans HML |
+| HML v LLL | 7-13-0 | 35 [18-57] | -0.60 | even |
+| HHM v HML | 8-12-0 | 40 [22-61] | -1.60 | leans HML |
+| HHL v HML | 11-9-0 | 55 | +0.15 | even |
+| MMH v HML | 9-10-1 | 47.5 | -0.65 | even |
+| MML v HML | 8-12-0 | 40 | -0.05 | even |
+| LLH v HML | 9-11-0 | 45 | -0.45 | even |
+| LLM v HML | 10-10-0 | 50 | +0.65 | even |
+
+(H heavy / Bruiser, M medium / Sniper, L light / Dangler.)
+
+- **Strength: even.** No match-up is lopsided (a win share sure to be outside 40-60%, or a goal difference sure to be
+  over 1 a game); three lean by 1 to 1.6 goals a game. Over all their games the all-Dangler team won 60%, the
+  all-Bruiser team 57%, the all-Sniper team 33%, the weakest.
+- **The barbarian's swing:** no edge now (+0 points, give or take 18). Before the poke button it was +27.
+- **Style: the classes play differently**, by 25% or more on 14 of 20 stats. Per skater a game:
+
+| | Bruiser | Sniper | Dangler |
+|---|---|---|---|
+| Shots / % scored | 3.0 / 26% | 3.7 / 31% | 5.8 / 24% |
+| Goals | 0.77 | 1.15 | 1.38 |
+| Passes / % caught | 6.0 / 74% | 7.0 / 69% | 6.7 / 65% |
+| Checks landed | 6.6 | 5.9 | 2.6 |
+| Knockdowns given / taken | 3.8 / 0.2 | 0.6 / 2.0 | 0.2 / 2.5 |
+| Dekes | 4.1 | 7.7 | 1.1 |
+| Pokes / steals | 0.3 / 1.6 | 1.6 / 2.8 | 9.5 / 3.5 |
+| Faceoffs won | 16% | 49% | 72% |
+| Average speed | 6.4 m/s | 7.1 m/s | 7.7 m/s |
+
+**Leads for later, not acted on** (things that make a class stronger, not only different):
+- Bots never use the Sniper's Dash, and the all-Sniper team is the weakest.
+- The barbarian bot swings at the other centre at a faceoff instead of taking the draw: he wins 6.5% of them.
+- Faceoffs are a race to the dropped puck, so the quickest starter wins them (the Dangler 72%, the Bruiser 16%).
+- The Bruiser's hip check (A without the puck) can't miss and floors a lighter skater nearly every time.
+- The Dangler's poke reaches further and comes back sooner than the others'.
+- The Sniper's 38 m/s shot is faster than a goalie can catch high, so it rebounds instead of being frozen.
+
+Planned changes move some of these anyway: the Dash goes (ticket 86), body checks move to LB (ticket 75).
+Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 minutes) after them.
+
 ## 4. Controls
 
 ### Today (on master)
@@ -137,8 +193,10 @@ LB, and X becomes the stick check, which frees RB.
 
 ### The camera and the puck
 
-**In the game.** The camera sits behind the right shoulder with a crosshair in the middle. Quick turn swings it round
-to follow a play, and the puck cam keeps the puck in view (Sean, ticket 3; the owner, ticket 15: "have Y mapped to
+**In the game.** The camera sits behind the shoulder of the side you shoot from, with a crosshair in the middle: the
+right shoulder for a right shot, the left for a left one (the owner, ticket 88: "if the skater is left handed, the
+camera should be over the left should instead"). Either way the puck goes exactly where the crosshair is. Quick turn
+swings it round (toward that shoulder: to the right for a right shot, to the left for a left one) to follow a play, and the puck cam keeps the puck in view (Sean, ticket 3; the owner, ticket 15: "have Y mapped to
 "focus on puck", which will help track the puck"). A camera against the boards passes through them and the wall in
 front fades (ticket 5). The puck is drawn bigger than real, with a marker that moves to whoever carries it (ticket 2).
 
@@ -285,8 +343,8 @@ bots. Setup: the README, "Playing online".
   every change.
 - **In the game** (ticket 68): logs as complete as Slampipe's. The owner: "make sure there's
   logging like we have in the basketball game if it doesn't yet exist."
-- **Planned, [ticket 78]:** a class balance checker: one-class bot teams against each other, then mixes. The owner:
-  "So 3 teams of all one class vs each other, then different mixes."
+- **In the game, [ticket 78]:** a class balance checker: one-class bot teams against each other, then mixes. The
+  owner: "So 3 teams of all one class vs each other, then different mixes." Its numbers: section 3, "How even they are".
 
 ## 7. Arenas
 
@@ -337,14 +395,19 @@ that the game downloads the latest version when out of date with github".
 
 | | What | Status |
 |---|---|---|
-| [PR 58] | Goalie save % in the testing report (Sean) | in review |
-| [PR 59] | A 12.5% bigger rink, solid faceoff dots (Sean) | in review |
-| [PR 60] | Practice controls in two columns (Sean) | in review |
-| [PR 61] | Hit and poke check on separate buttons (Sean) | in review |
+| [PR 58] | Goalie save % in the testing report (Sean) | in the game |
+| [PR 59] | A 12.5% bigger rink, solid faceoff dots (Sean) | in the game |
+| [PR 60] | Practice controls in two columns (Sean) | in the game |
+| [PR 61] | Hit and poke check on separate buttons (Sean) | in the game |
 | [ticket 75] | Body check on LB, five outcomes by size and force | planned |
 | [ticket 76] | A check into the boards ties the skater up | planned |
 | [ticket 77] | Stick check on X, swept with the right stick | planned |
-| [ticket 78] | A class balance checker | planned |
+| [ticket 78] | A class balance checker | in the game |
+| ticket 85 | Practice: Select brings the puck back | in progress |
+| ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | planned, after 75-77 |
+| ticket 87 | Practice: a checking drill with three dummies | in progress |
+| ticket 88 | Left-handed skaters: the camera over the left shoulder | in progress |
+| ticket 89 | A goal replay, slow motion near the end | in progress |
 
 ## 12. Bigger ideas for later
 
