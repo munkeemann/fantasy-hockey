@@ -66,7 +66,8 @@ extends RefCounted
 ##   end      a match ended: n, how (over / left: to the menu or a rematch / quit: the game closed), score, winner (-1
 ##            a draw), dur (s of match), clock, overtime, real (s it took, pauses in), wall, possession [team 0's s,
 ##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; practice: drill {shots, goals,
-##            results {result: count}}
+##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
+##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}
 ##   quit     the game closed: how (window closed / exit), wall, date
 ## "wall": real seconds since the session began. Lines are flushed at least once a second and when a match ends.
 
@@ -219,6 +220,9 @@ func close(m: Match) -> void:
 			"possession": _poss, "held": held, "stats": m.stats, "phase": _pname(m.phase)}
 	if not _drill.is_empty():
 		d["drill"] = {"shots": _drill.get("shots", 0), "goals": _drill.get("goals", 0), "results": _results}
+	var dm: Variant = _prop(_game_node(), "dummies", null)
+	if dm != null:   # the Checking drill (#87): which skaters were the dummies, how often they went down, lap turns
+		d["dummies"] = {"ids": dm.ids, "knockdowns": int(dm.knockdowns), "pins": int(dm.pins), "turns": int(dm.turns)}
 	_write(d)
 	_flush()
 

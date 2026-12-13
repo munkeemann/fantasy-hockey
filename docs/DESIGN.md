@@ -397,6 +397,20 @@ The choice is saved:
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
+- **Checking** (#87, the owner: "make a practice scenario for testing. Put one enemy dummy against the boards so I can
+  practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
+  have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies
+  (`scripts/sim/dummy_drill.gd`; Game calls its begin, before_step and after_step round `Match.step`). For a person
+  attacking +z: the Sniper stands with its back against the right-hand side boards (+x) 5 m inside the blue line,
+  facing centre ice; the Dangler sprints (its stamina kept full) along x = -45% of the half width, turning round
+  toward the middle once 7 m short of the goal line (the turn carries it to about the goal line; 13.7 m/s on the
+  straights); the Bruiser stands 3 m past the red line, facing the person. The person starts on their own blue line
+  with the puck. Dummies get only a skating intent (to their place, or along the lap) and `no_pick` every tick: no
+  checks, pokes, dashes or pickups. To the sim they are ordinary skaters, so any check lands on them (the body check, #75; the stick
+  check, #77); a shove moves a standing dummy and it skates back, a body check into the boards pins the boards dummy
+  (#76), a knockdown slides one, a burst sends it to centre ice, and once free it returns (the lap dummy to its line). The
+  HUD's clock reads CHECKING; name tags say Dummy. The play log's start line names the drill and the end line carries
+  `dummies` {ids, knockdowns, pins, turns}. Places and speeds are Claude's picks, constants at the top of the file.
 - **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,
   Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
   (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the
