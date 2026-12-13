@@ -14,7 +14,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 # Godot (console build): $GODOT, else where it is on the first dev PC
 GODOT = os.environ.get("GODOT") or os.path.expanduser("~/OneDrive/Documents/Godot/Godot_v4.7.1-stable_win64_console.exe")
 BLENDER = os.environ.get("BLENDER", r"E:/Blender/blender-5.2.2-windows-x64/blender.exe")
-CAMS = ["broadcast", "behind", "skater", "skater_back", "net", "puck", "corner"]
+CAMS = ["broadcast", "behind", "skater", "skater_back", "net", "puck", "corner", "top", "circle"]
 LOW = 0x00004000 if os.name == "nt" else 0       # BELOW_NORMAL_PRIORITY_CLASS
 
 

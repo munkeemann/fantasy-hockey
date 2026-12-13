@@ -169,7 +169,7 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 		if o == s or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP:
 			continue
 		var d := o.pos.distance_to(s.pos)
-		if d < 4.0 or d > 28.0:
+		if d < 4.0 or d > 28.0 * Rink.SCALE:
 			continue
 		if not _lane_clear(m, s, s.blade(), o.blade(), false):
 			continue
@@ -187,8 +187,8 @@ static func _spot_value(m: Match, s: Skater) -> float:
 	var open := 99.0
 	for o in m.team_skaters(1 - s.team):
 		open = minf(open, o.pos.distance_to(s.pos))
-	var central := 1.0 - clampf(absf(s.pos.x) / 10.0, 0.0, 1.0)
-	return (1.0 - clampf(d / 30.0, 0.0, 1.0)) * 1.5 + central * 0.5 + clampf(open / 6.0, 0.0, 1.0)
+	var central := 1.0 - clampf(absf(s.pos.x) / (10.0 * Rink.SCALE), 0.0, 1.0)
+	return (1.0 - clampf(d / (30.0 * Rink.SCALE), 0.0, 1.0)) * 1.5 + central * 0.5 + clampf(open / 6.0, 0.0, 1.0)
 
 
 static func _nearest_opponent(m: Match, s: Skater) -> Skater:
@@ -210,13 +210,16 @@ static func _support(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var g := Rink.target_goal(s.team)
 	var sg := Rink.attack_sign(s.team)
 	var side := -signf(c.pos.x) if absf(c.pos.x) > 1.0 else (1.0 if s.id % 2 == 0 else -1.0)
-	var deep := (g.z - c.pos.z) * sg < 18.0
+	# Places on the ice grow with the rink (Rink.SCALE, #56); the one by the net is the net's size and doesn't.
+	var k := Rink.SCALE
+	var deep := (g.z - c.pos.z) * sg < 18.0 * k
 	var spots: Array
 	if deep:
-		spots = [Vector3(side * 5.5, 0.0, g.z - sg * 7.5), Vector3(side * (Rink.NET_W * 0.5 + 1.1), 0.0, g.z - sg * 3.2)]
+		spots = [Vector3(side * 5.5 * k, 0.0, g.z - sg * 7.5 * k), Vector3(side * (Rink.NET_W * 0.5 + 1.1), 0.0, g.z - sg * 3.2)]
 	else:
-		var zf := clampf(c.pos.z + sg * 10.0, -g.z + 4.0, g.z - 6.0) if sg > 0.0 else clampf(c.pos.z + sg * 10.0, g.z + 6.0, -g.z - 4.0)
-		spots = [Vector3(side * 7.0, 0.0, zf), Vector3(-side * 6.0, 0.0, c.pos.z + sg * 4.0)]
+		var zf := clampf(c.pos.z + sg * 10.0 * k, -g.z + 4.0 * k, g.z - 6.0 * k) if sg > 0.0 \
+				else clampf(c.pos.z + sg * 10.0 * k, g.z + 6.0 * k, -g.z - 4.0 * k)
+		spots = [Vector3(side * 7.0 * k, 0.0, zf), Vector3(-side * 6.0 * k, 0.0, c.pos.z + sg * 4.0 * k)]
 	var mates: Array = []
 	for o in m.team_skaters(s.team):
 		if o != c:
@@ -276,7 +279,7 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		var p := mark.pos + (own - mark.pos).normalized() * 1.6
 		_arrive(it, s, p, 1.0)
 	else:
-		_arrive(it, s, own + Vector3(0.0, 0.0, sg * 8.0), 1.0)
+		_arrive(it, s, own + Vector3(0.0, 0.0, sg * 8.0 * Rink.SCALE), 1.0)
 
 
 static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
@@ -319,7 +322,7 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 	else:
 		var own := Rink.own_goal(s.team)
 		var sg := Rink.attack_sign(s.team)
-		var spot := own + Vector3((-3.0 if s.id % 2 == 0 else 3.0), 0.0, sg * 7.0)
+		var spot := own + Vector3((-3.0 if s.id % 2 == 0 else 3.0), 0.0, sg * 7.0) * Rink.SCALE
 		_arrive(it, s, spot.lerp(pk.pos, 0.25), 1.0)
 
 

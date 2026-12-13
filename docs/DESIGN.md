@@ -49,8 +49,23 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the Bruiser, 1.8 m for the Sniper, 1.9 m for the Dangler (`tools/skate_check.gd` prints it). It was 25 degrees and
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
-- **The rink.** Roughly NHL proportions, 60 x 26 m, 8.5 m round corners, boards and glass all round (the puck and
-  the skaters bounce off them), nets 4 m in from each end. No offside, no icing (arcade).
+- **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
+  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade).
+  Its size is one number (#56, the owner: "The rink seems a bit small compared to the skater's speed. I like the
+  speed, but maybe scale up the whole rink by around 10% or 15%" / "We can continue to refine this as development
+  continues"): `Rink.SCALE` in `scripts/sim/rink.gd`, 1.125 (Claude's pick, between 10 and 15%), times the first
+  build's 60 x 26 m. It scales the length, width, corners, blue lines, goal lines, faceoff circles and dots and
+  everything placed from them: faceoff line-ups, the shooting drill's spot, bots' places on the ice (not their shooting
+  range: the net didn't grow), the broadcast camera, the arena (boards, glass, stands, banners, braziers, towers) and
+  the ice texture (`python tools/rink/make_rink_textures.py --only=ice` after a change). The nets, creases, goalies and
+  skaters keep their size. Nothing in the views hard-codes the rink's size, so another arena round the same rink (the
+  tavern, #51) picks it up from `Rink`.
+  The markings follow the NHL's (#56, the owner: "Fill in the red dots fully, and make the separation of the inner
+  hash marks closer together", with https://www.thefaceoff.net/history-of-the-rink as the reference): the faceoff
+  dots are solid red; the L marks round each end-zone dot have their 4 ft legs along the rink, 18 in apart either
+  side of the dot (they were turned across the rink, 1.2 m apart), and the hash marks outside the circles are 5 ft 7 in
+  apart, as in the NHL since 2014-15 (they were 3 ft). Their layout grows with SCALE; line widths don't.
+  `docs/rink/top.jpg` and `docs/rink/circle.jpg` show them.
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. Not playable in the first build.

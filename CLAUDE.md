@@ -20,7 +20,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
-  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
+  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
+  number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
 
 ## How the owner works with Claude
 
@@ -157,6 +158,8 @@ After the wider deke (#42) bots get past the defender with the puck more often a
 question run 20 games on two fresh seeds (`--games=20 --seed=100`, `--seed=200`): 7.2 goals a game before the deke
 change, 9.3 after. selfplay also prints what happens in the second after each deke (past the defender with the puck,
 passed, shot, lost it, knocked down).
+The bigger rink (#56, 12.5%) means more skating between chances: seeds 3 / 4 / 5 at 12 games went from 10.1 / 10.1 /
+10.3 goals and 36 / 36 / 34 shots a game to 8.0 / 7.9 / 8.0 goals and 28 / 28 / 29 shots, the same 28-29% scored.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

@@ -21,7 +21,7 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
 
 - **Ice**: one rounded rectangle at y = 0 with `assets/rink/ice.jpg` (2048 x 4096, painted by
   `tools/rink/make_rink_textures.py` from `scripts/sim/rink.gd`'s constants): red centre line, blue lines, goal lines,
-  blue creases, faceoff circles with hash and L marks, neutral-zone dots, goalie trapezoids, the crest at centre ice
+  blue creases, faceoff circles with hash and L marks (NHL style, #56), solid red faceoff dots, goalie trapezoids, the crest at centre ice
   (turned to read from the broadcast side, -x). Fine scratches up close through a tiling detail texture.
 - **Boards**: oak planks on Rink's outline (board_sd = 0) up to BOARD_H, a dark wooden cap; kick plates in the
   defending team's colour (blue in the -z half, orange in the +z half, changing at the centre line).
@@ -54,6 +54,8 @@ Deck needs it), 16 materials, 5 lights; build() takes ~0.35 s.
 | `net.jpg` | close to the +z net |
 | `puck.jpg` | a puck at rest and a lifted shot in flight (its shadow on the ice below it) |
 | `corner.jpg` | from the walkway in a corner: boards, glass, posts, braziers, stands |
+| `top.jpg` | straight down over centre ice: the whole rink's markings, boards and stands (#56) |
+| `circle.jpg` | straight down over an end-zone faceoff circle: the solid dot, the hash marks and the L marks (#56) |
 
 Not reproduced by the renders (Godot only): the ice's scratch detail texture, glow, additive flames, the flame
 flicker, alpha-to-coverage on the netting.

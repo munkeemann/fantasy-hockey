@@ -41,13 +41,30 @@ TEAM = [(51, 140, 255), (255, 115, 26)]     # Color(0.2, 0.55, 1.0) and Color(1.
 
 
 def rink_constants():
-    """Reads the `const NAME := number` and Vector2 lines from scripts/sim/rink.gd."""
+    """Reads the `const NAME := ...` lines of numbers and Vector2s from scripts/sim/rink.gd, working out expressions
+    such as `13.0 * SCALE` or `Vector2(7.0, 20.0) * SCALE` from the constants above them (#56)."""
     src = open(os.path.join(ROOT, "scripts", "sim", "rink.gd"), encoding="utf-8").read()
     c = {}
-    for m in re.finditer(r"^const (\w+) := ([-\d.]+)", src, re.M):
-        c[m.group(1)] = float(m.group(2))
-    for m in re.finditer(r"^const (\w+) := Vector2\(([-\d.]+), ([-\d.]+)\)", src, re.M):
-        c[m.group(1)] = [float(m.group(2)), float(m.group(3))]
+
+    def vec2(x, y):
+        return (float(x), float(y))
+
+    for m in re.finditer(r"^const (\w+) := ([^#\n]+)", src, re.M):
+        expr = m.group(2).strip()
+        if not re.fullmatch(r"[\w\s.*/+()\-,]+", expr):
+            continue
+        v = re.match(r"Vector2\(([^)]*)\)\s*(?:\*\s*(.+))?$", expr)
+        try:
+            if v:
+                x, y = (eval(a, {"__builtins__": {}}, dict(c)) for a in v.group(1).split(","))
+                k = eval(v.group(2), {"__builtins__": {}}, dict(c)) if v.group(2) else 1.0
+                c[m.group(1)] = [float(x) * k, float(y) * k]
+            else:
+                val = eval(expr, {"__builtins__": {}}, dict(c))
+                if isinstance(val, (int, float)):
+                    c[m.group(1)] = float(val)
+        except Exception:
+            pass
     return c
 
 
@@ -91,6 +108,7 @@ def ice():
     W, H = 2048, 4096
     S = 2                                   # markings drawn at twice the size, then scaled down (smooth edges)
     HW, HL = R["HALF_W"], R["HALF_L"]
+    K = R.get("SCALE", 1.0)                 # the rink's scale (#56): the markings' layout grows with it, line widths don't
     sx, sy = W * S / (2 * HW), H * S / (2 * HL)
 
     def px(x, z):
@@ -107,7 +125,7 @@ def ice():
             cz = rng.uniform(-HL, HL)
         else:
             cx = rng.gauss(0, 5)
-            cz = rng.choice([-1, 1]) * rng.uniform(15, 27)
+            cz = rng.choice([-1, 1]) * rng.uniform(15, 27) * K
         r = rng.uniform(1.5, 9.0)
         a0 = rng.uniform(0, 360)
         a1 = a0 + rng.uniform(15, 70)
@@ -164,31 +182,39 @@ def ice():
         for szn in (-1, 1):
             cx, cz = sxn * ex, szn * ez
             ring(cx, cz, FR, THIN, RED)
-            disc(cx, cz, 0.32, RED)
-            disc(cx, cz, 0.20, (255, 255, 255))
-            rect(cx - 0.32, cz - 0.07, cx + 0.32, cz + 0.07, RED)
-            # Hash marks off both sides of the circle (along z), 0.6 m long, 0.9 m apart.
+            # The dot, filled in fully (#56, the owner: "Fill in the red dots fully"): 2 ft (0.61 m) across in the NHL.
+            disc(cx, cz, 0.32 * K, RED)
+            # Hash marks off both sides of the circle (toward the side boards and toward the middle), running across
+            # the rink: 2 ft (0.61 m) long and, as in the NHL since 2014-15 (thefaceoff.net, "History of the Rink"),
+            # 5 ft 7 in (1.70 m) apart between their inside edges.
             for side in (-1, 1):
                 xr = cx + side * FR
-                for dz in (-0.45, 0.45):
-                    rect(xr, cz + dz - THIN / 2, xr + side * 0.6, cz + dz + THIN / 2, RED)
-            # L marks round the dot.
+                for qz in (-1, 1):
+                    zc = cz + qz * (0.85 * K + THIN / 2)
+                    rect(xr, zc - THIN / 2, xr + side * 0.61 * K, zc + THIN / 2, RED)
+            # The inner hash marks (the L marks round the dot), as in the NHL rink diagrams (#56, the owner: "make the
+            # separation of the inner hash marks closer together"): the long legs, 4 ft (1.22 m), run along the rink
+            # either side of the dot, their inside edges 18 in (0.46 m) apart, from 2 ft (0.61 m) to 6 ft out along z;
+            # the short legs, 3 ft (0.91 m) less the long leg's width, run across the rink, out from the long legs'
+            # inner ends. (Before #56 they were turned the other way: 1.2 m apart across the rink.)
             for qx in (-1, 1):
                 for qz in (-1, 1):
-                    x0, z0 = cx + qx * 0.6, cz + qz * 0.25
-                    rect(x0, z0 - THIN / 2 * qz, x0 + qx * 1.2, z0 + THIN / 2 * qz, RED)
-                    rect(x0 - THIN / 2 * qx, z0, x0 + THIN / 2 * qx, z0 + qz * 0.9, RED)
-    # Neutral zone dots, 1.5 m inside the blue lines.
+                    xl = cx + qx * (0.23 * K + THIN / 2)          # the long leg's centre line
+                    z0 = cz + qz * 0.61 * K
+                    rect(xl - THIN / 2, z0, xl + THIN / 2, z0 + qz * 1.22 * K, RED)
+                    rect(xl, z0 - THIN / 2 * qz, xl + qx * 0.91 * K, z0 + THIN / 2 * qz, RED)
+    # Neutral zone dots (Rink.NEUTRAL_DOT), filled in, the size of the end-zone ones.
+    nx, nz = R["NEUTRAL_DOT"]
     for sxn in (-1, 1):
         for szn in (-1, 1):
-            disc(sxn * ex, szn * (R["BLUE_Z"] - 1.5), 0.30, RED)
+            disc(sxn * nx, szn * nz, 0.32 * K, RED)
     # The crest over the centre line, the centre dot in its middle.
     crest_path = os.path.join(OUT, "crest.png")
     if not os.path.exists(crest_path):
         crest()
     # Turned so its top points to +x: it reads upright from the broadcast side (-x), as centre-ice logos do.
     cimg = Image.open(crest_path).convert("RGBA").transpose(Image.Transpose.ROTATE_270)
-    CD = 3.9
+    CD = 3.9 * K
     cw, ch = int(CD * sx), int(CD * sy)
     cimg = cimg.resize((cw, ch), Image.LANCZOS)
     c0 = px(-CD / 2, -CD / 2)

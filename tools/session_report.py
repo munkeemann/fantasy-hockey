@@ -13,7 +13,21 @@ ROOT = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~/.local/share
                     "Frostbreak", "sessions")
 if not os.path.isdir(ROOT):
     ROOT = os.path.expanduser("~/.local/share/godot/app_userdata/Frostbreak/sessions")
-GOAL_Z = 26.0
+
+
+def _goal_z():
+    """The goal lines' |z| from scripts/sim/rink.gd: `GOAL_Z := 26.0 * SCALE` (#56); 26 m times 1.125 if it can't be read."""
+    import re
+    try:
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "sim", "rink.gd"),
+                   encoding="utf-8").read()
+        scale = float(re.search(r"^const SCALE := ([\d.]+)", src, re.M).group(1))
+        return float(re.search(r"^const GOAL_Z := ([\d.]+)", src, re.M).group(1)) * scale
+    except (OSError, AttributeError, ValueError):
+        return 26.0 * 1.125
+
+
+GOAL_Z = _goal_z()
 
 
 def load(path):
