@@ -163,7 +163,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `168 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `177 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -189,6 +189,8 @@ goals (9.1 before), 3.2 swings and 1.7 heads off a game.
 After the poke check got its own button (#54; `--games=12`, seeds 3 / 4 / 5, master in brackets): 9.5 / 9.6 / 9.6
 goals a game (10.1 / 10.1 / 10.3), steals 176 / 172 / 194 (88 / 90 / 94; of them pokes 103 / 101 / 111), knockdowns
 143 / 143 / 140 (96 / 95 / 94): bots poke a carrier in reach and only hit when coming in fast, so hits are harder.
+With the poke button, the bigger rink and the swing all on master (13 Dec), seed 3, 6 games: 8.0 goals a game, 28%
+scored, 56 steals (38 pokes), 54 hits that jarred the puck loose, save % 69.0 (75.2 before the poke button).
 Goalie save % on on-target shots (#55, the owner: "Going forward keep track of the goalie's save percentage vs shots as
 part of the testing report. I am currently thinking that trying to maintain the goalie having around a 75% save chance
 makes sense"): target about 75%. A shot is on target when, with the goalie (and everyone else) taken away, it would
