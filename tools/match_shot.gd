@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern]
 ## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
@@ -14,6 +14,9 @@ extends SceneTree
 ## swing: --after seconds (0.3 by default) after team 0's barbarian takes a head off with his bat swing (#63): the head
 ##   in the air, the body on the ice (the camera behind him, the way he swung; --max 180 by default). Also writes
 ##   swing.json: close, side on to him and the one who lost his head.
+## burst: --after seconds (0.25 by default) after a body check explodes its target (#75), staged: once the match is in
+##   play past --min (3 s by default), team 0's Bruiser is put 1.6 m from team 1's Dangler at 10 m/s and presses LB (a
+##   lunge of 13 m/s, a score of 24: an explode). The camera behind him; burst.json: close, side on to the two.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -41,9 +44,9 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://match_shots"
 	var moment := _flag("moment", "carry")
-	var min_t := float(_flag("min", "6"))
+	var min_t := float(_flag("min", "3" if moment == "burst" else "6"))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
-	var after := float(_flag("after", "0.3" if moment == "swing" else "0.12"))
+	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25"}.get(moment, "0.12")))
 	var m := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {},
 			int(_flag("seed", "3")))
 	var world := Node3D.new()
@@ -84,6 +87,7 @@ func _run() -> void:
 	var shot_at := -1.0
 	var t := 0.0
 	var found := false
+	var staged := false
 	var arcs: ShotArc = null
 	if moment == "drill":
 		who = 1
@@ -119,6 +123,26 @@ func _run() -> void:
 		var intents: Array = []
 		for s in m.skaters:
 			intents.append(Bot.think(m, s.id))
+		if moment == "burst" and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+			staged = true
+			var h: Skater = m.team_skaters(0)[0]
+			var l: Skater = m.team_skaters(1)[2]
+			h.pos = Vector3(-4.0, 0.0, 3.0)
+			h.vel = Vector3(0.0, 0.0, 10.0)
+			h.facing = 0.0
+			h.cooldown = 0.0
+			l.pos = h.pos + Vector3(0.0, 0.0, 1.6)
+			l.vel = Vector3.ZERO
+			l.facing = PI * 0.5
+			who = h.id
+			for o in m.skaters:          # everyone else well clear, for a clean picture
+				if o != h and o != l and not o.is_goalie():
+					o.pos = Vector3(6.0 + 2.5 * o.id, 0.0, -12.0)
+					o.vel = Vector3.ZERO
+			var ih: Intent = intents[h.id]
+			ih.clear()
+			ih.body = true
+			ih.move = Vector3(0.0, 0.0, 1.0)
 		m.step(intents, DT)
 		t += DT
 		for i in m.skaters.size():
@@ -141,6 +165,20 @@ func _run() -> void:
 			if m.phase == Match.Phase.FACEOFF and not m.faceoff_pos.is_zero_approx() and m.faceoff_t < 1.0:
 				who = m.centre(0).id
 				cam.reset_behind(m.skaters[who])
+				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
+				found = true
+				break
+			continue
+		if moment == "burst":
+			if shot_at < 0.0:
+				for e in m.events:
+					if e.kind == "burst":
+						shot_at = t
+						who = int(e.who)
+						victim = int(e.target)
+			elif t - shot_at >= after:
+				cam.reset_behind(m.skaters[who])
+				cam.set_look(m.skaters[who].facing, PlayerCam.PITCH_START)
 				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
 				found = true
 				break
@@ -254,7 +292,8 @@ func _run() -> void:
 		var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
 		if (mid + across).length() > mid.length():
 			across = -across     # (from the middle of the rink's side, not from against the boards)
-		cams["swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0), mid + Vector3(0.0, 1.2, 0.0), 50.0]
+		cams["burst" if moment == "burst" else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
+				mid + Vector3(0.0, 1.2, 0.0), 50.0]
 	for nm in cams:
 		var c: Array = cams[nm]
 		var p: Vector3 = c[0]

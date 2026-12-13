@@ -1247,7 +1247,7 @@ func _on_event(e: Dictionary) -> void:
 		"post":
 			hud.toast("POST!", UiTheme.GOLD, 0.8)
 		"check":
-			if bool(e.get("down", false)):
+			if bool(e.get("down", false)) and String(e.get("tier", "")) != "explode":   # an explode says BOOM! (burst)
 				var by := int(e.get("who", 0))
 				hud.toast("BIG HIT!", UiTheme.team(m.skaters[by].team), 0.8)
 				var target := int(e.get("target", by))
@@ -1263,6 +1263,12 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
 			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
 			cam.kick(0.3)
+		"burst":
+			# a body check big enough explodes its target (#75): a cartoon burst, back at centre ice in a second
+			var by3 := int(e.get("who", 0))
+			hud.toast("BOOM!", UiTheme.team(m.skaters[by3].team), 1.0)
+			split.kick_near(m.skaters[int(e.get("target", by3))].pos, 0.7)
+			cam.kick(0.35)
 
 
 ## The final score.

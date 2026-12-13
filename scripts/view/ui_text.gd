@@ -34,14 +34,15 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
                                        # and leave the row out for a skater without one (#62)
 ## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them). #62, the
 ## owner: "rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will
-## go to Y", and the puck cam is L3 only.
+## go to Y", and the puck cam is L3 only. #75: "change LB to body check": the body check on LB / E; X / right mouse dekes
+## with the puck and pokes without it, as RB does.
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
 	["Shoot / pass (hold)", "LMB|Q", "LT"],
 	["Sprint", "Shift", "RT"],
-	["Hit / deke", "E", "X"],
-	["Poke check", "RMB", "RB"],
+	["Body check", "E", "LB"],
+	["Deke / poke check", "RMB", "X|RB"],
 	["Hockey stop", "Ctrl|C", "B"],
 	["Dash", "Space", "A"],
 	[ABILITY_ROW, "V", "Y"],
@@ -67,7 +68,7 @@ static func ability_name(ability: String) -> String:
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure).
 const PRACTICE_SIDES := [
 	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim"],
-	["Hit / deke", "Poke check", "Dash", ABILITY_ROW, "Quick turn", "Puck cam", "Pause"],
+	["Body check", "Deke / poke check", "Dash", ABILITY_ROW, "Quick turn", "Puck cam", "Pause"],
 ]
 
 

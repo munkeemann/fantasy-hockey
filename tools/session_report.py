@@ -36,7 +36,7 @@ RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 
 STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "getup", "goalie", "butterfly", "save",
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
-SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal",
+SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst",
               "goal", "over", "block", "goal_line"}
 GAIN = ("receive", "cover")
 SNAP_V1 = 1.0   # version 1 wrote everyone once a second ("all")
@@ -933,6 +933,7 @@ class Match:
                     continue
                 lost += 1   # pressed with the puck, let go without a release or a fake: knocked off it, or play stopped
             ck = [d for d in ins if d.get("k") == "check"]
+            bd = [d for d in ins if d.get("k") == "body"]   # LB / E, the body check (#75; before it, the check button)
             sp = [d for d in ins if d.get("k") == "special"]
             did = {}
             for d in sp:
@@ -950,9 +951,12 @@ class Match:
             print("    %s" % p.name())
             print("      shoot pressed %d (%d with the puck), held %s s on average; fakes %d; wind-ups lost (no release, "
                   "no fake) %d" % (len(downs), sum(1 for d in downs if d.get("puck")), avg(held, 2), len(fakes_t), lost))
-            print("      check button %d: dekes %d, checks %d, nothing (cooldown) %d; class move %d: %s" % (
+            print("      check button %d: dekes %d, checks %d, pokes %d, nothing (cooldown) %d; body check %d (thrown %d); "
+                  "class move %d: %s" % (
                 len(ck), sum(1 for d in ck if d.get("did") == "deke"), sum(1 for d in ck if d.get("did") == "check"),
-                sum(1 for d in ck if not d.get("did")), len(sp), ", ".join("%s %d" % kv for kv in did.items()) or "-"))
+                sum(1 for d in ck if d.get("did") == "poke"), sum(1 for d in ck if not d.get("did")), len(bd),
+                sum(1 for d in bd if d.get("did") == "check"), len(sp),
+                ", ".join("%s %d" % kv for kv in did.items()) or "-"))
             print("      sprint held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns %d; left stick "
                   "lines %d" % (sprint, sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),
                                 sum(1 for d in ins if d.get("k") == "puck_cam"),

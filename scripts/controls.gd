@@ -9,8 +9,9 @@ extends RefCounted
 ##   aim       mouse                   right stick
 ##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot or pass
 ##   sprint    Shift                   RT
-##   hit       E                       X                   a body check (with the puck: a deke; #54)
-##   poke      right mouse             RB                  a poke check: the stick takes a carrier's puck (#54)
+##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
+##   stick     right mouse             X                   with the puck a deke; without it a poke check (#75)
+##   poke      -                       RB                  a poke check: the stick takes a carrier's puck (#54)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   dash      Space                   A                   Dash: the class's quick move (#62: it was "class move")
 ##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
@@ -20,10 +21,10 @@ extends RefCounted
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
-##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / RB: hit / poke)
+##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / LB: body check, RB: poke)
 ##   class     W / S                   stick or d-pad up / down
 ##   factions  F                       Y                   swap the teams' factions (in a match F: puck cam, Y: ability)
-##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: hit)
+##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: deke / poke)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -90,8 +91,8 @@ func held() -> Dictionary:
 	if device == "kb1":
 		h.shoot = _key(KEY_Q) or _mouse_btn(MOUSE_BUTTON_LEFT)
 		h.sprint = _key(KEY_SHIFT)
-		h.check = _key(KEY_E)
-		h.poke = _mouse_btn(MOUSE_BUTTON_RIGHT)
+		h.body = _key(KEY_E)                        # #75: the body check (E was Sean's hit)
+		h.check = _mouse_btn(MOUSE_BUTTON_RIGHT)    # #75: as X: the deke with the puck, a poke without it
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
 		h.dash = _key(KEY_SPACE)
 		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space (dash); V is melee in many games
@@ -113,7 +114,8 @@ func held() -> Dictionary:
 		var st := _stick()
 		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
 		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
-		h.check = _btn(JOY_BUTTON_X)
+		h.body = _btn(JOY_BUTTON_LEFT_SHOULDER)     # #75, the owner: "change LB to body check"
+		h.check = _btn(JOY_BUTTON_X)                # the deke with the puck; without it a poke (#75)
 		h.poke = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.stop = _btn(JOY_BUTTON_B)
 		h.dash = _btn(JOY_BUTTON_A)
@@ -130,7 +132,7 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
-		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is the hit
+		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X dekes / pokes
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
 		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
@@ -234,6 +236,7 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.sprint = h.sprint
 	it.shoot = h.shoot
 	it.stop = h.stop
+	it.body = "body" in pressed
 	it.check = "check" in pressed
 	it.poke = "poke" in pressed
 	it.special = "dash" in pressed

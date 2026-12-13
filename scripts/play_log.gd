@@ -30,7 +30,8 @@ extends RefCounted
 ##            pitch (the aim ray, degrees), move (the left stick on the ice as the sim got it), stick ([x, y]: the
 ##            device's stick after its deadzone, screen space, x right, y down; the keyboard's WASD) and raw (its length
 ##            before the deadzone); let go: meter (the meter as last shown; -1 none), falling (past full) and held (s
-##            since the press). check: did (deke / check; "": nothing, on its cooldown), dir. poke (RB, the poke check,
+##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, on its cooldown or with the
+##            puck), dir. check (X / right mouse): did (deke / poke; "": nothing), dir. poke (RB, the poke check,
 ##            #54): did (poke; "": nothing, on its cooldown or with the puck), dir. special: did (spin / poke / dash /
 ##            power / hip; ""), dir.
 ##   release  a person's shot or pass, at its tick (after its event): ev (shot / pass), via (press: shoot let go;
@@ -51,7 +52,7 @@ extends RefCounted
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
 ##   act      a skater's state changed: who, s (skate, stop, shoot, check, deke, spin, poke, down, getup, goalie,
 ##            butterfly, save, celebrate), was, for (s in the old one), puck; dekes and spins side (-1 left, +1 right)
-##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, R sprint, B stop held; X check, P poke (#54), A special (Dash), Y ability
+##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, R sprint, B stop held; L body check (#75), X check, P poke (#54), A special (Dash), Y ability
 ##            pressed that tick), stick (the device's), cam (puck cam on)
 ##   snap     every 0.25 s: ph (phase), clk, sc, ot, k {p, v (speed), h (holder)}, r: a row per skater by id [x, z,
 ##            speed, state, puck (0 / 1), stamina, meter (-1 none), sprinting (0 / 1), winded (0 / 1)]
@@ -289,10 +290,15 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			var d2 := {"kind": "in", "t": t, "who": id, "k": k, "on": bool(it.get(k))}
 			d2.merge(base)
 			_write(d2)
+	if it.body:   # LB / E, the body check (#75)
+		var db := {"kind": "in", "t": t, "who": id, "k": "body", "dir": [it.move.x, it.move.z],
+				"did": "check" if s.state == Skater.State.CHECK and s.state != int(w.state) else ""}
+		db.merge(base)
+		_write(db)
 	if it.check:
 		var did := ""
 		if s.state != int(w.state):
-			did = {Skater.State.DEKE: "deke", Skater.State.CHECK: "check"}.get(s.state, "")
+			did = {Skater.State.DEKE: "deke", Skater.State.POKE: "poke"}.get(s.state, "")
 		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z]}
 		d3.merge(base)
 		_write(d3)
@@ -566,6 +572,7 @@ func _snap(intents: Array, t: float, g: Node) -> void:
 		b += "S" if it2.shoot else ""
 		b += "R" if it2.sprint else ""
 		b += "B" if it2.stop else ""
+		b += "L" if it2.body else ""      # the body check (#75)
 		b += "X" if it2.check else ""
 		b += "P" if it2.poke else ""      # the poke check (#54)
 		b += "A" if it2.special else ""   # Dash (#62)

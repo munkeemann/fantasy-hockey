@@ -28,9 +28,10 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
   crosshairs"). The Bruiser's big hit (Dash without the puck) hits everyone close round it.
 - Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
-  currently called "steal")"). The **hit** (X / E) is the body check above; with the puck the same button dekes. A
-  hit that lands on the carrier still jars the puck loose (a knockdown always, a Sniper's or Bruiser's hard hit
-  without one), but the puck is then anyone's. The **poke check** (RB / right mouse) is for every class: a quick jab
+  currently called "steal")"). The **hit** (LB / E since #75; X / E before) is the body check below; with the puck X
+  dekes. A
+  hit that lands on the carrier still jars the puck loose (a knock-back or more, #75), but the puck is then anyone's.
+  The **poke check** (RB, or X / right mouse without the puck since #75) is for every class: a quick jab
   of the stick where the left stick points that takes the puck off a carrier in reach in front, without hitting
   him; the poker usually picks it up. Reach and wait between pokes: the Dangler 1.9 m / 0.9 s (and its Dash
   without the puck is the same poke, on its own cooldown), the Sniper and the Bruiser 1.5 m / 1.3 s. A carrier in a
@@ -39,6 +40,47 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   its `check`. Stats: `pokes` (pokes that took the puck), `jarred` (hits that knocked it loose), `steals` (both, as
   before). Bots poke a carrier whose puck is in reach in front of them, and hit when they come at him fast (3 m/s).
   Online the poke is INTENT's fourth press counter (hit, dash, ability, poke; online version 5).
+- **The body check** (#75, the owner: "change LB to body check. body checking someone can do nothing, cause them to
+  stumble, knock them back, knock them to the ground, or even cause them to explode based on the difference size and
+  the force of the impact. give advantage to heavier characters, so for example a light can never explode a heavy, and
+  a heavy knocks down a light for an average impact."). LB / E (`Intent.body`): the lunge of the hit above, where the
+  left stick points; with the puck LB does nothing (Claude's choice: the stick is busy). X / right mouse keeps the
+  deke with the puck and pokes without it, as RB does, until the stick check ticket aims it.
+  - The impact (`Match.hit_closing`): the closing speed along the hit, the checker's own speed in full, the target's
+    going away in full and its coming at the checker only half (`TARGET_SHARE`): sprinting into the lunge counts most.
+    The score (`hit_score`): impact x (checker's weight / target's)^0.75 (`Skater.ROLES` weight 1.6 / 1.0 / 0.7: heavy
+    on light x1.86, heavy on medium x1.42, medium on light x1.31, equal x1, light on medium x0.77, medium on heavy
+    x0.70, light on heavy x0.54). A target in a spin-o-rama takes half, a Bruiser in a power stride with the puck 0.4.
+  - The tiers (`hit_tier`, score thresholds, Claude's numbers): under 3 nothing (it bounces off: the checker comes
+    away, the target hardly moves); 3 a stumble (slowed 0.6 s with a small wobble, keeps the puck); 6 knocked back
+    (pushed away, slowed 0.8 s with a big wobble, the puck jarred loose: a steal "by" the hit); 11 knocked down (as
+    before, the puck jarred loose); 20 explodes. The hard cap: a checker smaller than its target (`Skater.size`:
+    light 0, medium 1, heavy 2) never explodes it, at most a knockdown, whatever the force ("a light can never explode
+    a heavy"; Claude extended it to every smaller-on-bigger pair). The Bruiser's hip check (Dash) uses the same tiers,
+    at most a knockdown.
+  - Calibrated on bot matches (20 games each on seeds 100 and 200, with these bots): the median body check landed in
+    play closes at 7.3 / 7.8 m/s (`HIT_MEDIAN` 7.5; p10 2.5-3.3, p25 4.8-5.7, p75 9.3-9.6, p90 11.1-11.2, max 15.6),
+    leaving out the centres' clinch in the 1.5 s after a puck drop (median 4.7). At the median hit: a heavy floors a
+    light (score 13.9), equal sizes knock each other back (7.5), a heavy knocks back a medium and a medium a light,
+    and a smaller skater only stumbles a bigger one. A knockdown between equals needs 11 m/s (about one hit in ten);
+    an explode between equals 20 m/s, only a full sprint into a skater charging back at it (never in those 40
+    games); a heavy explodes a light from 10.8 m/s.
+  - The explode: a cartoon burst, no gore. The target is gone (`Skater.State.EXPLODED`, out of play like a headless
+    skater: no pickups, nothing bumps it, bots count it out), a puff of snow balloons where it stood and bits of its
+    kit (the stick in two, the blade, gloves, skates, a scrap of uniform in its team colour) fly off along the hit,
+    bounce and lie on the ice, all shrinking away before it respawns at centre ice 1 s later (`BURST_TIME`,
+    `_respawn`, shared with the head-off). The puck squirts on along the hit. The HUD says BOOM! in the checker's team
+    colour with a camera kick; the sounds are the game's own (the check's crack and thud, a second deeper thud, the
+    crowd's gasp and a cheer). A knockdown still says BIG HIT!; a stumble or a knock-back rocks the body
+    (`Skater.wobble`, the view tilts it back and forth).
+  - Events: the `check` event carries `tier` (nothing / stumble / back / down / explode), `closing` and `by` ("body"
+    or "hip"); an explode also sends `burst`. Stats: `bounces`, `stumbles`, `knockbacks`, `knockdowns`, `explodes`
+    (and `checks`, all of them). Picture: `tools/match_shot.gd -- <out> --moment=burst` (`docs/match/burst_*.jpg`).
+  - Bots body check only when they expect a knock-back or more (`Bot.expected_tier`, from their lunge and the
+    target's speed): a light never hits a bigger skater coming at it head-on; a Bruiser goes after a Dangler carrier
+    sooner (it counts as nearer when choosing whom to press), from further and slower, and hits a Dangler racing it
+    to a loose puck when it expects to floor it.
+  - Online: LB is INTENT's fifth press counter (hit, dash, ability, poke, body; online version 6).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey
@@ -147,8 +189,8 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Aim / camera | Right stick | Mouse |
 | Shoot / pass (hold for power) | LT | Left mouse or Q |
 | Sprint | RT | Shift |
-| Hit, a body check (no puck; where the left stick points) / deke (with puck) | X | E |
-| Poke check (no puck; where the left stick points; #54) | RB | Right mouse |
+| Body check (no puck; where the left stick points; #75) | LB | E |
+| Deke (with the puck) / poke check (no puck; where the left stick points; #54) | X, or RB for the poke | Right mouse |
 | Hockey stop | B | Ctrl or C |
 | Dash: the class's quick move (spin-o-rama / poke check, dash, hip check / power stride) | A | Space |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
@@ -295,8 +337,8 @@ The choice is saved:
 - **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
   screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
   screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
-  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (hit / deke,
-  poke check, class move, quick turn, puck cam, pause). They show the keyboard's or the gamepad's buttons, whichever the person plays
+  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (body check,
+  deke / poke check, dash, the class ability, quick turn, puck cam, pause; #75 put the body check first). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Not in the first build
