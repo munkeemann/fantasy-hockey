@@ -105,8 +105,32 @@ static func class_name_of(role: String) -> String:
 	return String(r["name"]).to_upper()
 
 
+## Every class a skater can be, in the sim's own order (Skater.ROLES, the goalie left out): the join screen's class
+## picker (#114) walks this list, so a class added to Skater.ROLES shows up there by itself.
+static func classes() -> Array[String]:
+	var out: Array[String] = []
+	for r in Skater.ROLES:
+		if String(r) != "goalie":
+			out.append(String(r))
+	return out
+
+
+## A class's weight and line. A class with no entry in CLASSES yet gets its weight from its size (Skater.ROLES) and
+## no line, rather than another class's words.
 static func class_info(role: String) -> Dictionary:
-	return CLASSES.get(role, CLASSES["medium"])
+	if CLASSES.has(role):
+		return CLASSES[role]
+	var size := int(Skater.ROLES.get(role, {}).get("size", 1))
+	return {"weight": ["Light", "Medium", "Heavy"][clampi(size, 0, 2)], "line": "", "move": ""}
+
+
+## The factions a side can pick on the join screen (#114), in FACTIONS' order. Today the Realm and the Greenskins; a
+## new faction is a new FACTIONS entry (and its skaters' looks, Looks in docs/CONTRACTS.md).
+static func faction_ids() -> Array[String]:
+	var out: Array[String] = []
+	for f in FACTIONS:
+		out.append(String(f))
+	return out
 
 
 static func faction_name(f: String) -> String:

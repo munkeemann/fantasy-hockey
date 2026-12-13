@@ -154,16 +154,28 @@ held still counts for 0.2 s after the stick is let go (#67: a pad's stick is bac
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
-Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
-to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / ARENA / BACK (#14:
-left / right along them, A presses, up or B back to the card); Q E / LB RB change team; Y / F swaps the factions;
-X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
+Join screen (#114, the owner: "Let each player choose the team they're on, then after they hit A they get to go left or
+right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."): each person walks
+their own steps on their own pad. A / Space joins (on the side with fewer people); the team step, left / right (or Q E /
+LB RB) moves their card to a side, A on; the class step, left / right walks every class in `Skater.ROLES` (the goalie
+left out: `UiText.classes()`, so a new class shows up by itself), the card showing its name, weight, race (the faction's
+look) and line, A confirms; ready, down (or A) moves their cursor to START / ARENA / BACK (#14: left / right along them,
+A presses, up or B back to the card). B goes back a step (from the team step it gives up the card); Start / Enter starts
+at once from any step. A side holds any mix of classes, two the same too; bots take the places left, on the usual
+line-up's classes nobody there has, so with nobody joined it is Bruiser, Sniper, Dangler a side (`Game.lineups`: the
+match's line is sorted by the class list, people before bots on a class). Each side's faction is a picker, "<  REALM  >"
+(the owner: "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later
+we'll want to add more factions"): its arrows with the mouse, or up from a card and left / right; the sides are never
+the same faction, and with the two there are a step swaps them, so SWAP FACTIONS and Y / F went (`Game.step_faction`;
+a new faction is a new `UiText.FACTIONS` entry plus its looks). Online version 10 (LOBBY's steps, PRESS's
+`faction0_prev` ... `faction1_next`).
+X / H switches the side you shoot from, at any step (#44, the owner: "Let players choose if they want to be left or right handed in
 the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
 "Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
 `hands`), and their camera goes over that shoulder (#88, the owner: "if the skater is left handed, the camera should
 be over the left should instead": `PlayerCam.side`, mirrored with its quick turn; the crosshair stays the middle of the
-picture and the aim ray, so the puck still goes exactly there; flow_check checks both hands). Until a person picks, they shoot their card's usual side (`Match.usual_hand`: Bruiser and Dangler right,
-Sniper left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
+picture and the aim ray, so the puck still goes exactly there; flow_check checks both hands). Until a person picks, they shoot their class's usual side (#114: `Match.class_hand`, the Sniper
+left, the rest right; bots keep `Match.usual_hand` by place), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
 Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, SETTINGS.

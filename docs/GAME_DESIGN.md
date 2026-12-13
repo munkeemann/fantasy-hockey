@@ -51,7 +51,7 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Goalie (AI) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
-- One team plays in blue, the other in orange (SWAP FACTIONS on the join screen swaps them). The colour is shading on
+- One team plays in blue, the other in orange (each side's faction is picked on the join screen, ticket 114). The colour is shading on
   each skater's own uniform, plus a ring on the ice, the stick's tape and a goalie's pad stripes. The owner (ticket
   50): "if anything, color should be shading on the uniforms, not blobs."
 - The barbarian carries a war-cleaver with a hockey blade (ticket 27); everyone else a wooden stick.
@@ -175,8 +175,14 @@ LB, and X becomes the stick check, which frees RB.
 ### Menus
 
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
-- **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
-  shooting hand. Start / Enter starts.
+- **Join screen** (ticket 114, the owner: "Let each player choose the team they're on, then after they hit A they get
+  to go left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."):
+  A / Space joins. Left / right picks your team, A. Left / right picks your class (its name, weight, race and what
+  it's good at on your card), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
+  hold any mix of classes, two of the same too; bots fill the places left. Each side's faction is a picker (the owner:
+  "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
+  FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
   ticket 86), and the Arena: the castle or the tavern.
@@ -346,7 +352,7 @@ Nobody can stick check a carrier in the middle of a deke.
 
 ### Match
 
-**In the game.** Everyone at the PC takes a card on the join screen, the screen splits, and bots play the rest. Each
+**In the game.** Everyone at the PC joins on the join screen and picks a team and a class, the screen splits, and bots play the rest. Each
 person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
 handed in the pregame screen."
 
