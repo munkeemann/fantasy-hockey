@@ -51,6 +51,15 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** Roughly NHL proportions, 60 x 26 m, 8.5 m round corners, boards and glass all round (the puck and
   the skaters bounce off them), nets 4 m in from each end. No offside, no icing (arcade).
+- **Arenas** (#51). The same rink stands in one of two arenas: the castle (a frozen courtyard in a mountain fortress,
+  the first one and the default) or the tavern, the Rowdy Alehouse (the owner: "Next, let's make a new arena. this is
+  a rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."): a
+  timber hall with a gallery on three sides, tables, bars, barrels, lanterns, 50 animated patrons and a painted crowd
+  (`docs/rink/README.md`). The arena is a setting, not part of the sim: Settings' Arena row (Castle, Tavern) or the
+  join screen's ARENA button picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
+  until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
+  version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
+  may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. Not playable in the first build.

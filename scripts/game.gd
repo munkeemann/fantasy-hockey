@@ -15,8 +15,9 @@ extends Node3D
 ## (the side with fewer people), then picks its team (Q / E, LB / RB, or left / right: the same card there if it's
 ## free) and its card (W / S, up / down: the next card up or down that no other person holds). F / Y swaps the teams'
 ## factions. Bots take the cards nobody holds. Start / Enter plays. Each person has a cursor of their own: down past
-## their last free card takes it to the button row (START, SWAP FACTIONS, BACK; the owner: "I can move down and click
-## A on the start button"), where left / right walk along the row, A / Space presses and up or B goes back to the card.
+## their last free card takes it to the button row (START, SWAP FACTIONS, ARENA, BACK; the owner: "I can move down and
+## click A on the start button"), where left / right walk along the row, A / Space presses and up or B goes back to
+## the card.
 ## X / H switches the side a person shoots from (#44, the owner: "Let players choose if they want to be left or right
 ## handed in the pregame screen. And make the in game handedness reflect that."): their card says "Shoots: RIGHT" or
 ## "Shoots: LEFT", Settings keeps it for that device, and the match gives their skater that stick side (Match's hands).
@@ -24,7 +25,9 @@ extends Node3D
 ## Practice has the same choice (a Shoots row, or X / H).
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
-## their own branches; loaded by path so this runs without them), else StandIn's.
+## their own branches; loaded by path so this runs without them), else StandIn's. The arena (#51) is Settings' "arena":
+## the castle (rink_view.gd) or the tavern (tavern_view.gd, a RinkView); build_arena puts it up behind the menus, and a
+## match is played in the one standing when it starts (a client: the host's, from LOBBY and START).
 ##
 ## Online (scripts/net/net.gd): one PC hosts and runs everything as above; a joined PC's devices are "net<peer>:<dev>"
 ## in its joined list (a cursor and a card each, like a local person's; Start is the host's) and their skaters get their
@@ -42,6 +45,8 @@ extends Node3D
 ##                           --length=S  matches of S seconds (this run's; a host's go to its clients)
 ##                           --quit-after=S  quit after S seconds
 ##                           --dir-pass  Directional passing on for this run (the Developer setting, #52; not saved)
+##                           --arena=castle|tavern  this run's arena (Settings "arena", not saved; online the host's
+##                                       goes to its clients)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
 ## F11 / Alt+Enter: full screen, anywhere.
@@ -51,11 +56,14 @@ enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 const ROLES := ["heavy", "medium", "light"]
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
+const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51)
 const PUCK_VIEW := "res://scripts/view/puck_view.gd"
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid)
 
 var mode := Mode.MENU
-var rink_view: Node3D
+var rink_view: Node3D          # the arena standing (build_arena)
+var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern; 0 before the first)
+var host_arena := 1            # a client: the host's arena (its LOBBY and START)
 var cam: BroadcastCam
 var split: SplitScreen
 var hud: Hud
@@ -120,12 +128,13 @@ func _ready() -> void:
 	Settings.begin()
 	_menu_keys()
 	var args := flags()
-	rink_view = _make_view(RINK_VIEW, StandIn.RinkStandIn)
-	rink_view.name = "Rink"
-	add_child(rink_view)
-	rink_view.call("build")
-	if rink_view.has_method("set_wall_fade"):
-		rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
+	for a in args:
+		if a.begins_with("--arena="):
+			var pick := Settings.ARENA_NAMES.find(a.substr(8).capitalize()) + 1
+			if pick < 1:
+				push_warning("--arena: castle or tavern, not \"%s\"" % a.substr(8))
+			Settings.put("arena", maxi(pick, 1))   # this run's (never saved: runs with user args keep no file)
+	build_arena(_arena_wanted())
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
 	add_child(cam)
@@ -231,6 +240,31 @@ func _make_view(path: String, fallback) -> Node3D:
 	return fallback.new()
 
 
+## The arena that should stand: a client's is the host's, everyone else's the setting.
+func _arena_wanted() -> int:
+	return host_arena if net != null and net.is_client() else int(Settings.val("arena"))
+
+
+## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern; #51) in place of the one standing, unless it's that one
+## already. The tavern falls back to the castle while its script is missing.
+func build_arena(a: int) -> void:
+	a = clampi(a, 1, ARENA_VIEWS.size())
+	if a == arena and rink_view != null:
+		return
+	if rink_view != null:
+		remove_child(rink_view)   # (out of the tree now: one WorldEnvironment, and the name is free)
+		rink_view.queue_free()
+	arena = a
+	var path: String = ARENA_VIEWS[a - 1]
+	rink_view = _make_view(path if ResourceLoader.exists(path) else RINK_VIEW, StandIn.RinkStandIn)
+	rink_view.name = "Rink"
+	add_child(rink_view)
+	move_child(rink_view, 0)
+	rink_view.call("build")
+	if rink_view.has_method("set_wall_fade"):
+		rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
+
+
 # --- settings ---
 
 ## Reads the settings into everything they steer (at the start, and after any change).
@@ -252,6 +286,11 @@ func setting_changed(key: String) -> void:
 	apply_settings()
 	if key == "display":
 		Settings.apply_display()
+	elif key == "arena":
+		if m == null:
+			build_arena(_arena_wanted())   # behind the menus now; a match on keeps its arena until the next
+		if mode == Mode.LOBBY:
+			_refresh_lobby()
 
 
 func toggle_fullscreen() -> void:
@@ -287,6 +326,7 @@ func enter_menu(screen: String = "front") -> void:
 		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
 	net.stop()
 	_leave_match()
+	build_arena(_arena_wanted())   # (back from a client's: this PC's own again)
 	mode = Mode.MENU
 	hud.show_mode("menu")
 	menus.show_screen(screen)
@@ -352,7 +392,7 @@ func net_lost(why: String) -> void:
 	menus.notice("DISCONNECTED", why)
 
 
-## Net (a client): the host's join screen as it is now: {joined, factions}.
+## Net (a client): the host's join screen as it is now: {joined, factions, arena}.
 func net_lobby(d: Dictionary) -> void:
 	joined = (d.get("joined", []) as Array).duplicate(true)
 	for j in joined:
@@ -363,19 +403,22 @@ func net_lobby(d: Dictionary) -> void:
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
+	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51: the host's arena stands here too
 	if mode != Mode.LOBBY:
 		enter_lobby()
 	else:
+		build_arena(host_arena)
 		_refresh_lobby()
 
 
-## Net (a client): the host started a match: {n, lines, factions, people, roster, tick, key}; state is its keyframe,
-## decoded. The mirror is set up as the host's and the keyframe written into it.
+## Net (a client): the host started a match: {n, lines, factions, arena, people, roster, tick, key}; state is its
+## keyframe, decoded. The mirror is set up as the host's and the keyframe written into it, in the host's arena.
 func net_start(d: Dictionary, state: Array) -> void:
 	joined = (d.get("roster", []) as Array).duplicate(true)
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
+	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # (a host without arenas had the castle)
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
@@ -446,6 +489,7 @@ func rematch() -> void:
 
 func enter_lobby() -> void:
 	_leave_match()
+	build_arena(_arena_wanted())
 	if practice:
 		joined.clear()   # the practice player isn't waiting on the join screen
 	practice = false
@@ -477,6 +521,15 @@ func swap_factions() -> void:
 	factions = [factions[1], factions[0]]
 	if mode == Mode.LOBBY:
 		_refresh_lobby()
+
+
+## The join screen's ARENA button (#51): the next arena, saved as the settings screen's change is, and put up behind
+## the menus. A client's does nothing: the host picks.
+func step_arena() -> void:
+	if net.is_client():
+		return
+	if Settings.change("arena", Settings.stepped("arena", 1)):
+		setting_changed("arena")
 
 
 func _team_count(team: int) -> int:
@@ -645,7 +698,8 @@ func _lobby_input(presses: Dictionary) -> void:
 			if "up" in p or "back" in p or "cancel" in p:
 				me["btn"] = -1
 			elif "join" in p and String(dev).begins_with("net"):
-				# Someone on another PC: START is the host's, BACK gives up their card (it never leaves the screen).
+				# Someone on another PC: START and ARENA are the host's, BACK gives up their card (it never leaves
+				# the screen).
 				match String(Menus.LOBBY_BUTTONS[int(me.btn)]):
 					"lobby_swap":
 						swap_factions()
@@ -720,6 +774,7 @@ func _refresh_lobby() -> void:
 			pads += 1
 	menus.update_online(online_info())   # first: the join screen's hint depends on it
 	menus.update_lobby(rows, factions, pads, marks)
+	menus.update_arena(_arena_wanted(), net.is_client())
 	net.lobby_changed()
 
 
@@ -804,6 +859,7 @@ func _leave_match() -> void:
 ## {lines, people} (net_start). Online, a skater someone plays on another PC gets no camera here.
 func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	_leave_match()
+	build_arena(_arena_wanted())   # #51: the setting's (a client: the host's, from START)
 	practice = p_practice
 	var lines: Array
 	match_people = {}

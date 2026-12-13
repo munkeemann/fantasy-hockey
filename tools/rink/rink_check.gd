@@ -7,7 +7,10 @@ extends SceneTree
 ## round Rink.posts() / NET_H with radius POST_R, and the white frame and netting fill Rink.net_box; the painted
 ## markings were made from these same constants (assets/rink/layout.json); the Spoken Realms props loaded; the puck's
 ## bottom sits on the ice, its shadow stays on the ice when it flies, the streak shows only at speed.
-## Prints CHECK lines, a STATS line (what the arena costs to draw), and exits 1 if anything failed.
+## Then the same rink checks for the tavern (TavernView, #51; its lines start "tavern"), its props and patrons, and
+## that it keeps the player camera's aisle round the boards clear, as the castle's walkway does.
+## Prints CHECK lines, a STATS line per arena (what it costs to draw: draws are mesh surfaces, each skinned patron one
+## of them; shadows add the boards and nets again), and exits 1 if anything failed.
 
 var _ok := true
 
@@ -72,6 +75,47 @@ func _init() -> void:
 	rink.build()
 	var ms := Time.get_ticks_msec() - t0
 	await process_frame
+	_arena(rink, "", ["Braziers", "Towers", "Keep", "Gatehouse"])
+	_stats(rink, ms, "castle")
+	root.remove_child(rink)
+	rink.free()
+
+	t0 = Time.get_ticks_msec()
+	var tav := TavernView.new()
+	root.add_child(tav)
+	tav.build()
+	ms = Time.get_ticks_msec() - t0
+	await process_frame
+	_arena(tav, "tavern ", TavernView.PROP_NODES)
+	_tavern(tav)
+	_stats(tav, ms, "tavern")
+	root.remove_child(tav)
+	tav.free()
+
+	# Puck.
+	var pv := PuckView.new()
+	root.add_child(pv)
+	var puck := Puck.new()
+	pv.sync(puck, 1.0 / 60.0)
+	var body := pv.get_node("PuckBody") as MeshInstance3D
+	var bottom := pv.position.y + body.position.y + body.get_aabb().position.y
+	var shadow := pv.get_node("PuckShadow") as Node3D
+	var streak := pv.get_node("PuckStreak") as Node3D
+	var rest_ok := absf(bottom) < 1e-4 and not streak.visible
+	puck.pos = Vector3(3, 1.2, 10)
+	puck.vel = Vector3(0, 4, 30)
+	puck.spin = 20.0
+	pv.sync(puck, 1.0 / 60.0)
+	var shadow_y := pv.position.y + shadow.position.y
+	_check(rest_ok and absf(shadow_y - 0.004) < 1e-4 and streak.visible,
+			"puck: bottom on the ice at rest (%.5f), shadow on the ice when lifted (y %.4f), streak at 30 m/s only" % [bottom, shadow_y])
+
+	print("CHECKS %s" % ("ALL PASS" if _ok else "FAILED"))
+	quit(0 if _ok else 1)
+
+
+## The checks every arena shares (the rink is RinkView's in both), their lines prefixed with `pre`, and its props.
+func _arena(rink: RinkView, pre: String, props: Array) -> void:
 	var node := func(n: String) -> MeshInstance3D: return rink.get_node_or_null(n) as MeshInstance3D
 
 	# Ice.
@@ -85,7 +129,7 @@ func _init() -> void:
 	var R := Rink.CORNER_R + 0.06
 	var want := (2.0 * (Rink.HALF_W + 0.06)) * (2.0 * (Rink.HALF_L + 0.06)) - (4.0 - PI) * R * R
 	var got := _tri_area(ice) if ice != null else 0.0
-	_check(ice != null and worst_out < 0.061 and worst_out > 0.059 and worst_y < 1e-6 and absf(got - want) / want < 0.003,
+	_check_in(pre, ice != null and worst_out < 0.061 and worst_out > 0.059 and worst_y < 1e-6 and absf(got - want) / want < 0.003,
 			"ice: flat on y = 0, reaches %.3f m under the boards (want 0.06), %.1f m2 of %.1f m2" % [worst_out, got, want])
 
 	# Boards: the inward-facing part of the planks and the kick plates lies on the outline, ice to BOARD_H.
@@ -110,10 +154,10 @@ func _init() -> void:
 				top = maxf(top, p.y)
 				low = minf(low, p.y)
 		if nm == "Boards":
-			_check(on_face > 100 and off < 1e-4 and absf(top - Rink.BOARD_H) < 1e-4 and absf(low - RinkView.KICK_H) < 1e-4,
+			_check_in(pre, on_face > 100 and off < 1e-4 and absf(top - Rink.BOARD_H) < 1e-4 and absf(low - RinkView.KICK_H) < 1e-4,
 					"boards: %d inner-face corners, %.5f m off Rink's outline, planks from %.3f to %.3f m (BOARD_H %.2f)" % [on_face, off, low, top, Rink.BOARD_H])
 		else:
-			_check(on_face > 100 and off < 0.0015 and low < 1e-4 and wrong_team == 0,
+			_check_in(pre, on_face > 100 and off < 0.0015 and low < 1e-4 and wrong_team == 0,
 					"kick plates: from the ice (%.3f m) on the outline (%.4f m off), %d corners in the wrong team's colour" % [low, off, wrong_team])
 
 	# Glass.
@@ -125,7 +169,7 @@ func _init() -> void:
 		g_off = maxf(g_off, absf(Rink.board_sd(p) - RinkView.GLASS_O))
 		g_lo = minf(g_lo, p.y)
 		g_hi = maxf(g_hi, p.y)
-	_check(gv[0].size() > 100 and g_off < 1e-4 and g_lo >= Rink.BOARD_H and absf(g_hi - Rink.GLASS_H) < 1e-4,
+	_check_in(pre, gv[0].size() > 100 and g_off < 1e-4 and g_lo >= Rink.BOARD_H and absf(g_hi - Rink.GLASS_H) < 1e-4,
 			"glass: %.3f m behind the boards' face (%.5f off), from %.2f to %.2f m (GLASS_H %.2f)" % [RinkView.GLASS_O, g_off, g_lo, g_hi, Rink.GLASS_H])
 
 	# Nets.
@@ -161,13 +205,13 @@ func _init() -> void:
 						seen[k] += 1                              # each tube's skin is at POST_R...
 				red_off = maxf(red_off, best - Rink.POST_R)       # ...and nothing red sticks out past it
 				red_top = maxf(red_top, p.y)
-		_check(red > 0 and red_off < 1e-4 and seen[0] > 0 and seen[1] > 0 and seen[2] > 0 and absf(red_top - (Rink.NET_H + Rink.POST_R)) < 1e-3,
+		_check_in(pre, red > 0 and red_off < 1e-4 and seen[0] > 0 and seen[1] > 0 and seen[2] > 0 and absf(red_top - (Rink.NET_H + Rink.POST_R)) < 1e-3,
 				"net %s: posts and crossbar skins at POST_R round Rink.posts()/NET_H (%d/%d/%d corners, %.5f m past), bar top %.3f m (want %.3f)" % [
 				tag, seen[0], seen[1], seen[2], maxf(red_off, 0.0), red_top, Rink.NET_H + Rink.POST_R])
 		var nv: Array = _verts(node.call("Netting" + tag))
 		for p: Vector3 in nv[0]:
 			out_box = maxf(out_box, _box_out(p, bmin, bmax))
-		_check(out_box < 1e-3 and back < 1e-3 and nv[0].size() > 0,
+		_check_in(pre, out_box < 1e-3 and back < 1e-3 and nv[0].size() > 0,
 				"net %s: frame and netting inside Rink.net_box (%.4f m out), the frame reaches the back (%.4f m short)" % [tag, out_box, back])
 
 	# Markings painted from the same constants.
@@ -176,42 +220,77 @@ func _init() -> void:
 			and is_equal_approx(lay["BLUE_Z"], Rink.BLUE_Z) and is_equal_approx(lay["GOAL_Z"], Rink.GOAL_Z) \
 			and is_equal_approx(lay["CREASE_R"], Rink.CREASE_R) and is_equal_approx(lay["FACEOFF_R"], Rink.FACEOFF_R) \
 			and is_equal_approx(lay["END_DOT"][0], Rink.END_DOT.x) and is_equal_approx(lay["END_DOT"][1], Rink.END_DOT.y)
-	_check(same, "ice markings painted from Rink's constants (assets/rink/layout.json; if not, run tools/rink/make_rink_textures.py)")
+	_check_in(pre, same, "ice markings painted from Rink's constants (assets/rink/layout.json; if not, run tools/rink/make_rink_textures.py)")
 
 	# Props.
-	for nm in ["Braziers", "Towers", "Keep", "Gatehouse"]:
+	for nm in props:
 		var mi: MeshInstance3D = node.call(nm)
 		var tris := 0
 		if mi != null and mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
 				tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		_check(mi != null and tris > 1000 and mi.get_aabb().position.y > -0.05,
+		_check_in(pre, mi != null and tris > 1000 and mi.get_aabb().position.y > -0.05,
 				"prop %s: %d triangles, standing on y = %.2f" % [nm, tris, mi.get_aabb().position.y if mi != null else 0.0])
 
-	# Puck.
-	var pv := PuckView.new()
-	root.add_child(pv)
-	var puck := Puck.new()
-	pv.sync(puck, 1.0 / 60.0)
-	var body := pv.get_node("PuckBody") as MeshInstance3D
-	var bottom := pv.position.y + body.position.y + body.get_aabb().position.y
-	var shadow := pv.get_node("PuckShadow") as Node3D
-	var streak := pv.get_node("PuckStreak") as Node3D
-	var rest_ok := absf(bottom) < 1e-4 and not streak.visible
-	puck.pos = Vector3(3, 1.2, 10)
-	puck.vel = Vector3(0, 4, 30)
-	puck.spin = 20.0
-	pv.sync(puck, 1.0 / 60.0)
-	var shadow_y := pv.position.y + shadow.position.y
-	_check(rest_ok and absf(shadow_y - 0.004) < 1e-4 and streak.visible,
-			"puck: bottom on the ice at rest (%.5f), shadow on the ice when lifted (y %.4f), streak at 30 m/s only" % [bottom, shadow_y])
 
-	_stats(rink, ms)
-	print("CHECKS %s" % ("ALL PASS" if _ok else "FAILED"))
-	quit(0 if _ok else 1)
+func _check_in(pre: String, good: bool, what: String) -> void:
+	_check(good, pre + what)
 
 
-func _stats(rink: Node, ms: int) -> void:
+## The tavern's own: its patrons (how many, looping, no shadows), the aisle round the boards (the player camera's room:
+## nothing within RinkView.WALK of the boards below a camera's height but the rink itself), the hall round the
+## broadcast camera (it must stand outside, where the one-sided walls vanish), few lights.
+func _tavern(tav: TavernView) -> void:
+	var n := tav.patrons.size()
+	var looping := 0
+	var shadows := 0
+	var too_close := 1e9
+	for pt in tav.patrons:
+		var aps := pt.find_children("*", "AnimationPlayer", true, false)
+		if not aps.is_empty():
+			var ap := aps[0] as AnimationPlayer
+			if ap.is_playing() and ap.get_animation(ap.current_animation).loop_mode == Animation.LOOP_LINEAR:
+				looping += 1
+		for mi in pt.find_children("*", "GeometryInstance3D", true, false):
+			if (mi as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				shadows += 1
+		too_close = minf(too_close, Rink.board_sd(pt.position))
+	_check(n >= 30 and n <= 50 and looping == n and shadows == 0,
+			"tavern patrons: %d animated (want 30 to 50), %d looping, %d meshes casting shadows" % [n, looping, shadows])
+	var rink_parts := ["Ice", "Boards", "BoardTrim", "Glass", "GlassPosts", "NetFrameMinus", "NetFramePlus", "NettingMinus",
+			"NettingPlus", "Floor"]
+	var cam_top := 6.5
+	var worst := 1e9
+	var worst_at := ""
+	for c in tav.get_children():
+		if not c is MeshInstance3D or rink_parts.has(String(c.name)):
+			continue
+		var mi := c as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			for p: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				if p.y < cam_top and Rink.board_sd(p) < worst:
+					worst = Rink.board_sd(p)
+					worst_at = "%s at (%.1f, %.1f, %.1f)" % [c.name, p.x, p.y, p.z]
+	_check(worst >= RinkView.WALK and too_close >= RinkView.WALK,
+			"tavern aisle: nothing within %.1f m of the boards below %.1f m (closest %.2f m: %s; patrons %.2f m)" % [
+			RinkView.WALK, cam_top, worst, worst_at, too_close])
+	var bc := Vector3(BroadcastCam.BACK, BroadcastCam.HEIGHT, 0.0)
+	var lights := tav.find_children("*", "Light3D", true, false).size()
+	var crowd := tav.get_node_or_null("Crowd") as MeshInstance3D
+	var sprites := 0
+	if crowd != null:
+		sprites = (crowd.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 4
+	var near := tav.get_node_or_null("NearTimber") as MeshInstance3D
+	var near_x := -1e9
+	if near != null:
+		for p: Vector3 in near.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			near_x = maxf(near_x, p.x)
+	_check(absf(bc.x) > TavernView.HALL_X and lights <= 8 and sprites > 200 and near != null and near_x < 0.3,
+			"tavern hall: broadcast camera outside the near wall (x %.0f, wall %.0f), %d lights, %d painted patrons, near roof timbers to x %.2f" % [
+			bc.x, -TavernView.HALL_X, lights, sprites, near_x])
+
+
+func _stats(rink: Node, ms: int, tag: String) -> void:
 	var meshes := 0
 	var tris := 0
 	var mats := {}
@@ -226,4 +305,13 @@ func _stats(rink: Node, ms: int) -> void:
 			if m:
 				mats[m] = true
 	var lights := rink.find_children("*", "Light3D", true, false)
-	print("STATS %d mesh nodes, %d triangles, %d materials, %d lights, built in %d ms" % [meshes, tris, mats.size(), lights.size(), ms])
+	var skinned := 0
+	var surfaces := 0
+	for n in rink.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh != null:
+			surfaces += mi.mesh.get_surface_count()
+			if mi.skin != null or mi.get_parent() is Skeleton3D:
+				skinned += 1
+	print("STATS %s: %d mesh nodes, %d surfaces (draws, before shadows), %d of them skinned, %d triangles, %d materials, %d lights, built in %d ms" % [
+			tag, meshes, surfaces, skinned, tris, mats.size(), lights.size(), ms])
