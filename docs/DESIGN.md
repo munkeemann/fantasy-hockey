@@ -51,6 +51,15 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** Roughly NHL proportions, 60 x 26 m, 8.5 m round corners, boards and glass all round (the puck and
   the skaters bounce off them), nets 4 m in from each end. No offside, no icing (arcade).
+- **Arenas** (#51). The same rink stands in one of two arenas: the castle (a frozen courtyard in a mountain fortress,
+  the first one and the default) or the tavern, the Rowdy Alehouse (the owner: "Next, let's make a new arena. this is
+  a rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."): a
+  timber hall with a gallery on three sides, tables, bars, barrels, lanterns, 50 animated patrons and a painted crowd
+  (`docs/rink/README.md`). The arena is a setting, not part of the sim: Settings' Arena row (Castle, Tavern) or the
+  join screen's ARENA button picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
+  until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
+  version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
+  may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. Not playable in the first build.
@@ -160,11 +169,26 @@ aimed at the goal and there is input on LS, make the puck travel in the LS direc
 Directional passing, Off (the default) or On, saved like the others. With it on, when a person lets go of LT with the
 puck:
 - **Crosshair on the goal**: a shot exactly where the crosshair is, as always. The exact-crosshair rule doesn't change.
-- **Crosshair anywhere else, left stick pushed past its deadzone**: the puck slides along the ice the way the stick
-  points (the same world direction the stick steers the skater, so it turns with the camera), at the speed the meter
+- **Crosshair anywhere else, left stick pushed past its deadzone**: the puck slides along the ice exactly the way the
+  stick points relative to the skater (#70, the owner: "i want it to go in the direction of LS exactly, relative to the
+  character"): stick up is the way the skater faces as the puck leaves, right its right, and every angle in between.
+  (Before #70 it was the stick's way relative to the camera. While LT is held the body turns to face the crosshair at
+  `Skater.BODY_TURN`, so the two only differ in a quick release, while the body is still turning.) The match reads the
+  raw stick back from the intent (`Match.left_stick`: `move` is the stick turned by the camera, whose heading is the
+  crosshair ray's along the ice), so a client's releases go the same way on the host with no change online. The play
+  log records the raw stick as `ls`. The speed is what the meter
   gives a pass (9 to 24 m/s, as a pass to a spot on the ice at that power). It's a pass, never lifted, and not "to"
   anyone in the logs.
 - **Crosshair anywhere else, stick centred**: as with the setting off (through the crosshair).
+
+Letting go of the stick and LT together (#67, the owner: "directional passing didn't work in practice mode"): the play
+log of that session showed the stick held fully right while LT was held and back in the middle on the very tick the
+puck left. A pad's stick springs back to the middle in a frame or two, faster than the trigger travels back past its
+threshold, so a person letting go of both at once always released with the stick centred. Now a firm push (the stick at
+least half way, `STICK_FIRM`) made while LT is held still steers the release for `STICK_GRACE` (0.2 s) after the stick
+let go; the latest firm push wins (`Match.stick_way`). A push made only before LT was pressed doesn't count, nor one
+let go longer ago, so centring the stick on purpose and then letting go still passes through the crosshair. The
+release's `pass` event carries `stick: true` when it went the stick's way.
 
 What counts as "aimed at the goal" is what the crosshair is on by `Aim.resolve`, the same test every release uses:
 its kind "net", that is the ray meets a net (the mouth, the posts and bar, the cage) or a goalie's body before
@@ -175,8 +199,10 @@ over the bar (a high shot held with the stick becomes a pass). `Match.stick_pass
 Claude's choices, for the owner to overrule: either net and either goalie count as "the goal" (that is Aim's "net", the
 skater's own net included); a teammate under the crosshair gives way to the stick, as the words say (the owner may
 prefer a pass to the teammate there); a one-timer is a release too, so it follows the same rule; the pass speed is the
-meter's pass speed; the setting is per PC, so everyone on a couch plays with the same one; in practice's Shooting drill
-the left stick is off, so releases there always go to the crosshair. Bots never use it (they give a target, not a
+meter's pass speed; the setting is per PC, so everyone on a couch plays with the same one; the 0.2 s grace after the
+stick is let go (#67). In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a
+release (`Intent.stick`, #67), and the drill follows a pass like a shot (its arc, then everyone back on the spot) without
+counting it as a shot; before, a pass there left the shooter on the spot without the puck. Bots never use it (they give a target, not a
 crosshair). Online, every intent carries its person's setting to the host, whose match decides the release from it
 (`scripts/net/net.gd`, online version 3), so a client with it on plays exactly as on the host. The Developer page says
 under the rows what it does as set; the play log's start line says whether it was on. `--dir-pass` turns it on for one

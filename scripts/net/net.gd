@@ -7,9 +7,9 @@ extends Node
 ## The host (Game, with this node as its child "Net"):
 ##   - takes joins on its join screen: a joining PC's devices take a card and move their own cursor like local ones
 ##     ("net<peer>:kb1", "net<peer>:pad0", ...; Start is the host's), and every change goes out as LOBBY (the join
-##     screen's people, their cursors and the factions);
-##   - at a match's start sends START (both line-ups, the factions, who plays which skater, a keyframe of the whole
-##     match);
+##     screen's people, their cursors, the factions and the arena);
+##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
+##     whole match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot and
 ##     stop as held, the camera's aim ray, their Directional passing setting (#52), and the one-tick presses (check,
 ##     dash, class ability) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its last
@@ -42,6 +42,9 @@ extends Node
 ## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: Directional passing (#52):
 ## INTENT's flags byte carries each person's Developer setting (16), and the host's Match steers their release by it;
 ## a host of version 2 would drop the bit and play a client's passes to the crosshair, so the two must not meet.
+## The arena (#51) didn't bump it: LOBBY and START carry an "arena" (1 Castle, 2 Tavern), a new key in the same
+## dictionary that a client reads with a default (the castle, all a host had before it); HELLO's build check already
+## keeps both ends on the same build, and nothing in the sim depends on the arena.
 ## 4: the class ability button (#62): INTENT carries a third press counter (check, dash, ability), so each person is
 ## PERSON_BYTES 30, not 29.
 const PROTO := 4
@@ -465,8 +468,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 			Msg.REFUSE:
 				_fail(String(d.get("why", "The host refused.")))
 			Msg.LOBBY:
-				_log("lobby: %d joined" % (d.get("joined", []) as Array).size())
 				game.net_lobby(d)
+				_log("lobby: %d joined, arena %s" % [(d.get("joined", []) as Array).size(), arena_text(game.arena)])
 				_test_join(d.get("joined", []))
 			Msg.START:
 				_on_start(d)
@@ -580,7 +583,8 @@ func _on_disconnected(id: int) -> void:
 func lobby_changed() -> void:
 	if role != Role.HOST:
 		return
-	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate()}
+	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate(),
+			"arena": int(game.arena)}
 	var key := var_to_str(d)
 	if key == _last_lobby:
 		return
@@ -721,9 +725,9 @@ func match_started() -> void:
 	for id in _remote:
 		roster.append("skater %d <- %s (%s, %s, shoots %s)" % [id, _remote[id].dev, game.tags.get(id, ""),
 				game.m.skaters[id].role, "left" if game.m.skaters[id].stick_side < 0.0 else "right"])
-	_log("match %d start, line-ups %s, factions %s, clock %.0f, %d people online: %s" % [_match_n,
-			lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), game.m.clock, _remote.size(),
-			", ".join(roster)])
+	_log("match %d start, line-ups %s, factions %s, arena %s, clock %.0f, %d people online: %s" % [_match_n,
+			lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena), game.m.clock,
+			_remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
 
 
@@ -733,9 +737,14 @@ func _start_msg() -> Dictionary:
 	for s in game.m.skaters:
 		if not s.is_goalie():
 			lines[s.team].append(s.role)
-	return {"n": _match_n, "lines": lines, "factions": (game.m.factions as Array).duplicate(),
+	return {"n": _match_n, "lines": lines, "factions": (game.m.factions as Array).duplicate(), "arena": int(game.arena),
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
 			"tick": _tick, "key": key}
+
+
+## The arena for the log (#51): "castle", "tavern".
+static func arena_text(a: int) -> String:
+	return String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_lower()
 
 
 ## The line-ups for the log: "heavy,medium,light v heavy,medium,light".
@@ -950,8 +959,9 @@ func _on_start(d: Dictionary) -> void:
 	var mine := []
 	for p in game.players:
 		mine.append(p.id)
-	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, clock %.0f" % [_match_n, first,
-			str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), game.m.clock])
+	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, clock %.0f" % [_match_n, first,
+			str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena),
+			game.m.clock])
 	if test and not mine.is_empty():
 		_test_move = {"id": mine[0], "from": -1, "to": -1}
 	if _leave_after > 0.0 and _left_at < 0.0:

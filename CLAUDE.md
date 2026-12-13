@@ -19,6 +19,9 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   The same button passes when the crosshair is on a teammate. LT without the puck calls for a pass / readies a one-timer.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
+- Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
+  rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
+  Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
   Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
 
@@ -103,7 +106,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--host` /
+(practice's Shooting drill), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -124,13 +127,18 @@ practice strip shows the ability's row only for a skater that has one. Settings,
 default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
 crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
 default: on, a release with the crosshair anywhere but a goal (Aim's "net": either net or either goalie) and the left
-stick pushed slides the puck along the ice the way the stick points, at the meter's pass speed; on a goal, or with the
+stick pushed slides the puck along the ice exactly the way the stick points relative to the skater (#70, the owner:
+"i want it to go in the direction of LS exactly, relative to the character": up is the way it faces, right its right),
+at the meter's pass speed; on a goal, or with the
 stick centred, the puck goes exactly where the crosshair is, as ever (`Match.stick_pass`; bots never; online each
-intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). See `docs/DESIGN.md`,
+intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). A firm push of the stick
+(half way or more) while LT is held still counts for 0.2 s after the stick is let go (#67, the owner: "directional
+passing didn't work in practice mode": a pad's stick is back in the middle before its trigger is up, so letting go of
+both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
-to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:
+to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / ARENA / BACK (#14:
 left / right along them, A presses, up or B back to the card); Q E / LB RB change team; Y / F swaps the factions;
 X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
 the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
@@ -151,15 +159,16 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `126 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `139 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
+| play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (16 of 16) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (17 of 17) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -196,9 +205,16 @@ Godot gotchas that cost time here:
   is on), `match.gd` (rules, contacts, events), `bot.gd`. Views never change the sim; they read it.
 - `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
-- `scripts/play_log.gd`: when a person plays (a real window), each session is logged to
-  `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`. `python tools/session_report.py` summarises
-  the newest one (puck time, shots, passes, checks, fakes per person). Read it after the person plays.
+- `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
+  `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
+  and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
+  every release by a person at its tick (what the crosshair was on, the stick, the meter, which way the puck went
+  and why: the left stick's way or the crosshair's), fakes, checks, dekes, every skater's state changes, everyone
+  every 0.25 s, practice's drill, screens, pauses and focus. About 3 KB a second. Tool runs log only with `--log`
+  or `--log-dir=PATH`. `python tools/session_report.py` summarises the newest session (`--list`, `--all`, a name or
+  folder, `--releases` for every release): per person and per class, the releases (stick or crosshair, each
+  directional pass that went the crosshair's way with the stick pushed, and why), inputs, goals with the possession
+  before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
   quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".
@@ -207,7 +223,11 @@ Godot gotchas that cost time here:
   new build. Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
-- `assets/rink/`: arena textures and props. `docs/`: design, contracts, reference pictures (`docs/match`,
+- `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
+  ice, boards, glass and nets) builds the tavern; `Game.build_arena` puts up the one Settings asks for (online, the
+  host's: LOBBY and START carry it). The arena is a view only: the sim never knows which.
+- `assets/rink/`: arena textures and props; `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
+  (`tools/rink/tavern_assets.py` makes them). `docs/`: design, contracts, reference pictures (`docs/match`,
   `docs/rink`, `docs/skaters`).
 
 ## Pipelines
@@ -275,7 +295,15 @@ Godot gotchas that cost time here:
   --moment=carry|shot|faceoff [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
-  each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`.
+  each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
+  tavern (its pictures: `docs/rink/tavern_*.png`).
+- **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
+  (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
+  props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated
+  (`slim_prop.py`); 22 Spoken Realms characters made lean as patrons (`build_patron.py`: 3000 triangles, 512 px, eight
+  clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
+  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks both arenas (the tavern keeps
+  the player camera's aisle round the boards clear, 30-50 animated patrons).
 - **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
   as `build_stamp.txt`; privacy checks run on every build. Publishing is the owner's call: a release tagged
