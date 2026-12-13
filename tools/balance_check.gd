@@ -668,7 +668,7 @@ static func _valid(code: String) -> bool:
 ## A line-up code's roles in slot order: heavy, medium, light.
 static func _roles(code: String) -> Array:
 	var out: Array = []
-	for ch in "HML":
+	for ch in "HRML":     # (the line's order: the Ranger in the medium place, before a Sniper, #115)
 		for c in code:
 			if c == ch:
 				out.append(CODE[ch])
