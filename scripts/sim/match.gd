@@ -46,10 +46,64 @@ const CHECK_MAX := 16.0
 const CHECK_COOLDOWN := 1.0
 const CHECK_MISS := 0.35       # sluggish after a whiff
 const HEAVY_REACH := 0.35      # the heavy's check reaches this much further
-const KNOCKDOWN := 10.0        # a hit's force (closing speed x (hitter's weight / target's)^0.75) that floors someone
-const STRIP := 6.0             # a hit this hard by a medium or heavy pops the puck loose
 const DOWN_TIME := 0.9
 const GETUP_TIME := 0.45
+# The body check (#75, the owner: "change LB to body check. body checking someone can do nothing, cause them to
+# stumble, knock them back, knock them to the ground, or even cause them to explode based on the difference size and
+# the force of the impact. give advantage to heavier characters, so for example a light can never explode a heavy, and
+# a heavy knocks down a light for an average impact."). A landed check's score is its closing speed along the hit
+# (hit_closing: the checker's own speed in full, the target's coming at it TARGET_SHARE, its going away in full) times
+# the size factor (checker's weight / target's)^0.75 (Skater.ROLES: heavy on light x1.86, equal x1, light on heavy
+# x0.54); the score picks the tier (hit_tier). A checker smaller than its target never explodes it, whatever the
+# speed. Numbers chosen by Claude on bot matches: the median landed hit closes at HIT_MEDIAN m/s, and at that a heavy
+# floors a light, equal sizes knock each other back, a light only stumbles a heavy.
+enum Hit { NOTHING, STUMBLE, BACK, DOWN, EXPLODE }
+const HIT_NAMES := ["nothing", "stumble", "back", "down", "explode"]   # the check event's "tier"
+const HIT_STATS := ["bounces", "stumbles", "knockbacks", "knockdowns", "explodes"]
+const TARGET_SHARE := 0.5      # of the target's own speed toward the checker that counts (the checker's counts most)
+const HIT_MEDIAN := 7.5        # m/s: the median landed hit's closing speed in bot matches, in play (DESIGN.md)
+const STUMBLE_AT := 3.0        # score: below it the check bounces off
+const BACK_AT := 6.0           # a knock-back: pushed away, the puck jarred loose (Sean's strip was 6 too)
+const KNOCKDOWN := 11.0        # floored, as before the tiers
+const EXPLODE_AT := 20.0       # a cartoon burst, out of play, back at centre ice after BURST_TIME
+const STUMBLE_TIME := 0.6      # s slowed (Skater.stun) ...
+const STUMBLE_WOBBLE := 0.18   # ... wobbling this much (radians, the view)
+const KNOCKBACK_TIME := 0.8
+const KNOCKBACK_WOBBLE := 0.4
+const BURST_TIME := 1.0        # s gone after an explode (the owner's "after a second" for the head-off, #63, too)
+# Pinned to the boards (#76, the owner: "body checking someone into the boards ties them up, again giving advantage to
+# heaver players."): a check that lands as a stumble, a knock-back or a knockdown while its target is within PIN_NEAR of
+# the boards and drives it into them (the hit within 60 degrees of straight in, PIN_DOT) pins it instead: PINNED,
+# carried into the boards and held there, it can't skate or play the puck for PIN_PER s a point of the check's score
+# over PIN_FROM (the score already weighs size: at the median hit a heavy pins a light 2 s, equals 1 s, a light a heavy
+# half a second), at most PIN_MAX; a weaker check (a bounce) pins nothing. An explode still explodes. A puck on its
+# stick squirts away along the boards (PIN_SQUIRT); the checker bounces off, free to skate away. Claude's numbers.
+const PIN_NEAR := 1.4          # m from the target's middle to the boards (Rink.board_sd >= -PIN_NEAR)
+const PIN_DOT := 0.5           # the hit's way against the boards' inward normal: cos 60 degrees or more
+const PIN_FROM := 1.0
+const PIN_PER := 0.155         # s a point of score over PIN_FROM
+const PIN_MIN := 0.25          # s: shorter is no pin
+const PIN_MAX := 2.5
+const PIN_PUSH := 4.0          # m/s it's carried into the boards
+const PIN_DRAG := 10.0         # m/s/s: how fast that stops (Skater.skate)
+const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
+# The stick check (#77, the owner: "X becomes stick check. when you click x, use RS input to move the stick in that
+# direction. making contact with the puck will knock it loose."): X / right mouse without the puck (with it, the deke).
+# The right stick aims it relative to the skater, as the left stick aims directional passes (#70): up straight ahead,
+# right its right, centred straight ahead (stick_aim). Pushed firmly (RS_FIRM) as X goes down, it goes at once; else
+# it waits up to STICK_WINDOW for a flick of the stick, then goes the way the stick points. The blade is pushed from
+# where it is that way until it's at the poke's reach from the body (poke_reach: the Dangler 1.9 m, the others 1.5 m),
+# over STICK_SWEEP (sweep_at); a puck it passes within STICK_R of, loose or on an opponent's stick, pops loose along the
+# push at STICK_POP, and the checker can't take it for STICK_NO_PICK: it knocks the puck loose, it doesn't win it.
+# Bodies it touches: nothing. Again after poke_cooldown (the Dangler 0.9 s, the others 1.3 s); a miss stumbles like a
+# missed poke. Claude's numbers.
+const STICK_WINDOW := 0.12     # s
+const RS_FIRM := 0.5           # the right stick pushed this far: the stick check goes now
+const STICK_SWEEP := 0.2       # s for the blade to reach the end of its push
+const STICK_TIME := 0.32       # s the move lasts (the push, then back)
+const STICK_R := 0.3           # m: a puck this close to the blade's path is hit
+const STICK_POP := 7.0         # m/s the puck pops away
+const STICK_NO_PICK := 0.4     # s the checker can't pick it up
 # The deke (#42, the owner: "It feels like the angle and distance are too low"): an NHL deke is a jog to the side, the
 # shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up 1.5-2 m over and carries on
 # the way it was going, the puck pulled out wide on the blade toward the move. Skater.skate() steers the path back.
@@ -153,7 +207,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.state = Skater.State.GOALIE
 		skaters.append(g)
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "pokes", "jarred", "blocks",
-			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads"]:
+			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
+			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -210,6 +265,7 @@ func step(intents: Array, dt := DT) -> void:
 		Goalie.step(self, goalie(t), dt)
 	_move_bodies(dt)
 	_swings(dt)
+	_sticks()
 	_contacts()
 	_puck(dt)
 
@@ -254,32 +310,48 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	s.one_timer = it.shoot and not s.has_puck and free
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	if not free or phase != Phase.PLAY:
+		s.stick_wait = -1.0
 		return
+	# A stick check waiting for the right stick's aim (#77, below): nothing else starts meanwhile; the puck coming to the
+	# stick calls it off.
+	if s.stick_wait >= 0.0:
+		if s.has_puck:
+			s.stick_wait = -1.0
+		else:
+			s.stick_wait += dt
+			if it.rs.length() >= RS_FIRM or s.stick_wait + dt * 0.5 >= STICK_WINDOW:
+				_stick_check(s, it.rs)
+			return
 	# The class ability (#62, Y / V): the character's own move, if it has one. The barbarian's swing (#63) needs the
 	# stick free: not with the puck (Claude's choice).
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
 		_swing(s, it)
 		return
-	# The poke check (#54): its own button, any class, without the puck.
-	if it.poke and s.poke_cd <= 0.0 and not s.has_puck:
-		_poke(s, it)
-		s.poke_cd = poke_cooldown(s)
+	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
+	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
+	if it.body and s.cooldown <= 0.0 and not s.has_puck:
+		var dir := _move_dir(s, it)
+		var run := s.vel.dot(dir)
+		s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
+		s.facing = atan2(dir.x, dir.z)
+		s.hit_any = false
+		s.set_state(Skater.State.CHECK)
+		s.cooldown = CHECK_COOLDOWN
 		return
-	# The hit: a body check, or with the puck a deke.
-	if it.check and s.cooldown <= 0.0:
-		if s.has_puck:
-			var side := signf(it.move.dot(s.right()))
-			if absf(it.move.dot(s.right())) < 0.25:
-				side = -s.stick_side
-			start_deke(s, side)
+	# The stick check (#77): X / right mouse without the puck, aimed by the right stick; waiting for it (stick_wait) up to
+	# STICK_WINDOW when it wasn't pushed firmly as X went down. (Sean's poke check on RB, #54, gave way to it.)
+	if it.check and s.poke_cd <= 0.0 and not s.has_puck:
+		if it.rs.length() >= RS_FIRM:
+			_stick_check(s, it.rs)
 		else:
-			var dir := _move_dir(s, it)
-			var run := s.vel.dot(dir)
-			s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
-			s.facing = atan2(dir.x, dir.z)
-			s.hit_any = false
-			s.set_state(Skater.State.CHECK)
-			s.cooldown = CHECK_COOLDOWN
+			s.stick_wait = 0.0
+		return
+	# X / right mouse with the puck: the deke.
+	if it.check and s.cooldown <= 0.0 and s.has_puck:
+		var side := signf(it.move.dot(s.right()))
+		if absf(it.move.dot(s.right())) < 0.25:
+			side = -s.stick_side
+		start_deke(s, side)
 		return
 	# The dash (A / Space; "the class move" before #62).
 	if it.special and s.special_cd <= 0.0:
@@ -392,6 +464,81 @@ func poke_reaches(s: Skater, dir: Vector3) -> bool:
 	return along > 0.0 and along < poke_reach(s) and side < POKE_SIDE
 
 
+## The stick check starts (#77): the right stick `rs` gives its way (stick_aim); _sticks moves the blade each tick.
+func _stick_check(s: Skater, rs: Vector2) -> void:
+	s.stick_wait = -1.0
+	s.stick_dir = stick_aim(s, rs)
+	s.sweep_from = s.blade() - s.pos
+	s.sweep_from.y = 0.0
+	s.sweep_f = 0.0
+	s.hit_any = false
+	s.set_state(Skater.State.STICK)
+	s.poke_cd = poke_cooldown(s)
+	stats["sticks"][s.team] += 1
+	events.append({"kind": "stick", "who": s.id, "dir": s.stick_dir})
+
+
+## The stick check's way on the ice (#77): the right stick `rs` (x right, y down) relative to the skater, as #70's rule
+## for the left stick: up is the way it faces, right its right, every angle in between; straight ahead when centred.
+static func stick_aim(s: Skater, rs: Vector2) -> Vector3:
+	if rs.length() < 0.05:
+		return s.forward()
+	return (s.right() * rs.x + s.forward() * -rs.y).normalized()
+
+
+## Where the stick check's blade is `f` (0..1) through its push (#77), from the skater's middle: from where it started
+## (sweep_from) straight along stick_dir until it's poke_reach from the middle, eased out (fast, then slowing).
+static func sweep_at(s: Skater, f: float) -> Vector3:
+	var from := s.sweep_from
+	var along := from.dot(s.stick_dir)
+	var reach := poke_reach(s)
+	var gap := along * along - from.length_squared() + reach * reach
+	var length := maxf(-along + sqrt(maxf(gap, 0.0)), 0.0)
+	var e := 1.0 - (1.0 - clampf(f, 0.0, 1.0)) * (1.0 - clampf(f, 0.0, 1.0))
+	return from + s.stick_dir * length * e
+
+
+## Each tick, every stick check's blade (#77): its path this tick (sweep_at, last tick's point to this one's). A puck it
+## passes within STICK_R of, on the ice (not up in the air), loose or on an opponent's stick (not a goalie's), pops
+## loose along the push; the checker can't take it for STICK_NO_PICK. Bodies: nothing.
+func _sticks() -> void:
+	for s in skaters:
+		if s.state != Skater.State.STICK:
+			continue
+		var f0 := s.sweep_f
+		var f1 := clampf(s.state_t / STICK_SWEEP, 0.0, 1.0)
+		s.sweep_f = f1
+		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH:
+			continue
+		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
+		if c != null and (c.team == s.team or c.is_goalie()):
+			continue
+		var p0 := s.pos + sweep_at(s, f0)
+		var p1 := s.pos + sweep_at(s, f1)
+		var q := Vector2(puck.pos.x, puck.pos.z)
+		var near := Geometry2D.get_closest_point_to_segment(q, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z))
+		if q.distance_to(near) > STICK_R:
+			continue
+		s.hit_any = true
+		s.no_pick = STICK_NO_PICK
+		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+		way = (way.normalized() * 0.7 + s.stick_dir * 0.3).normalized() if way.length() > 0.001 else s.stick_dir
+		var v := way * STICK_POP
+		if c != null:
+			_knock_loose(c, v + c.vel * 0.3)
+			events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "stick"})
+			stats["steals"][s.team] += 1
+			stats["stick_loose"][s.team] += 1
+		else:
+			puck.vel = Vector3(v.x, puck.vel.y, v.z)
+			puck.shot_by = -1
+			stats["stick_touch"][s.team] += 1
+		puck.last_touch = s.id
+		puck.last_team = s.team
+		events.append({"kind": "stick_hit", "who": s.id, "from": c.id if c != null else -1, "pos": puck.pos,
+				"vel": puck.vel})
+
+
 ## A poke check: the stick jabs out where the skater is going (Match._move_dir); a carrier in reach loses the puck,
 ## nobody is hit. From the poke button (any class) or the Dangler's class move.
 func _poke(s: Skater, it: Intent) -> void:
@@ -415,14 +562,14 @@ func _hip(s: Skater) -> void:
 	s.special_cd = HIP_COOLDOWN
 	s.cooldown = maxf(s.cooldown, 0.5)
 	for o in skaters:
-		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.state == Skater.State.HEADLESS:
+		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.out_of_play():
 			continue
 		var d := o.pos - s.pos
 		d.y = 0.0
 		if d.length() < HIP_RADIUS and d.length() > 0.01:
 			var n := d.normalized()
 			var impact := 5.0 + maxf(s.vel.dot(n), 0.0) + maxf(-o.vel.dot(n), 0.0)
-			_hit(s, o, n, impact)
+			_hit(s, o, n, impact, true)      # the tiers as a body check's, at most a knockdown (#75)
 
 
 ## The barbarian's bat swing starts (#63): it faces where the left stick points (straight ahead when centred), as
@@ -462,7 +609,7 @@ func _swings(dt: float) -> void:
 		var fwd := s.forward()
 		var side := s.right() * s.stick_side
 		for o in skaters:
-			if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.state == Skater.State.HEADLESS:
+			if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.out_of_play():
 				continue
 			var d := o.pos - s.pos
 			d.y = 0.0
@@ -487,19 +634,39 @@ func _behead(s: Skater, o: Skater, sweep: Vector3) -> void:
 	o.head_dir = (sweep * 0.8 + out * 0.5).normalized()
 	o.vel = o.vel * 0.3 + o.head_dir * 2.5
 	o.down_dir = o.head_dir
-	o.set_state(Skater.State.HEADLESS)
+	_take_out(o, Skater.State.HEADLESS)
+	events.append({"kind": "head_off", "who": s.id, "target": o.id, "pos": o.pos, "dir": o.head_dir, "puck": had})
+	stats["heads"][s.team] += 1
+
+
+## A body check big enough explodes its target (#75): a cartoon burst, no gore (the view: a puff of snow and bits of
+## kit flying along the hit). The puck squirts on along the hit; the skater is out of play like a headless one (#63)
+## and _respawn puts it back at centre ice after BURST_TIME.
+func _explode(h: Skater, t: Skater, n: Vector3) -> void:
+	var had := t.has_puck
+	if had:
+		_knock_loose(t, n * 4.0 + t.vel * 0.3)
+	t.down_dir = n
+	t.vel = Vector3.ZERO
+	_take_out(t, Skater.State.EXPLODED)
+	events.append({"kind": "burst", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": had})
+
+
+## Out of play until _respawn (HEADLESS #63, EXPLODED #75): whatever it was doing stops.
+func _take_out(o: Skater, state: Skater.State) -> void:
+	o.set_state(state)
 	o.charge_t = -1.0
 	o.charge = -1.0
 	o.one_timer = false
 	o.burst = 0.0
 	o.spin_shot = false
-	events.append({"kind": "head_off", "who": s.id, "target": o.id, "pos": o.pos, "dir": o.head_dir, "puck": had})
-	stats["heads"][s.team] += 1
+	o.stun = 0.0
+	o.wobble = 0.0
 
 
-## Back from a head-off (#63, the owner: "they respawn at center ice after one second"): head on, on the centre dot,
-## or beside it along the red line when another skater stands there (two respawns never stack); standing still, facing
-## the net it attacks.
+## Back from a head-off (#63, the owner: "they respawn at center ice after one second") or an explode (#75): whole
+## again, on the centre dot, or beside it along the red line when another skater stands there (two respawns never
+## stack); standing still, facing the net it attacks.
 func _respawn(s: Skater) -> void:
 	var spot := respawn_spot(s)
 	s.pos = spot
@@ -519,7 +686,7 @@ func respawn_spot(s: Skater) -> Vector3:
 		var p := Vector3(RESPAWN_GAP * floorf((k + 1) * 0.5) * (1.0 if k % 2 == 1 else -1.0), 0.0, 0.0)
 		var clear := true
 		for o in skaters:
-			if o != s and not o.is_goalie() and o.state != Skater.State.HEADLESS \
+			if o != s and not o.is_goalie() and not o.out_of_play() \
 					and Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < RESPAWN_GAP - 0.05:
 				clear = false
 				break
@@ -717,6 +884,11 @@ func _timers(s: Skater) -> void:
 				s.set_state(Skater.State.SKATE)
 				if s.spin_shot:
 					_spin_end(s)
+		Skater.State.STICK:
+			if s.state_t >= STICK_TIME:
+				if not s.hit_any:
+					s.stun = CHECK_MISS
+				s.set_state(Skater.State.SKATE)
 		Skater.State.POKE:
 			if s.state_t >= POKE_TIME:
 				if not s.hit_any:
@@ -734,6 +906,12 @@ func _timers(s: Skater) -> void:
 		Skater.State.HEADLESS:
 			if s.state_t >= HEAD_TIME - 0.0001:
 				_respawn(s)
+		Skater.State.EXPLODED:
+			if s.state_t >= BURST_TIME - 0.0001:
+				_respawn(s)
+		Skater.State.PINNED:
+			if s.state_t >= s.hold_t - 0.0001:
+				s.set_state(Skater.State.SKATE)
 
 
 # --- Bodies --------------------------------------------------------------------------------------------------------
@@ -781,11 +959,11 @@ func _contacts() -> void:
 	var n_all := skaters.size()
 	for i in n_all:
 		var a := skaters[i]
-		if a.state == Skater.State.HEADLESS:
-			continue      # out of play (#63): nothing bumps it
+		if a.out_of_play():
+			continue      # out of play (#63, #75): nothing bumps it
 		for j in range(i + 1, n_all):
 			var b := skaters[j]
-			if b.state == Skater.State.HEADLESS:
+			if b.out_of_play():
 				continue
 			var ra := Rink.GOALIE_R if a.is_goalie() else Rink.SKATER_R
 			var rb := Rink.GOALIE_R if b.is_goalie() else Rink.SKATER_R
@@ -800,10 +978,10 @@ func _contacts() -> void:
 			var n := d / dist
 			if a.team != b.team and not a.is_goalie() and not b.is_goalie():
 				if a.state == Skater.State.CHECK and not a.hit_any:
-					_hit(a, b, n, (a.vel - b.vel).dot(n))
+					_hit(a, b, n, hit_closing(a, b, n))
 					continue
 				if b.state == Skater.State.CHECK and not b.hit_any:
-					_hit(b, a, -n, (b.vel - a.vel).dot(-n))
+					_hit(b, a, -n, hit_closing(b, a, -n))
 					continue
 			if dist >= ra + rb:
 				continue
@@ -822,41 +1000,156 @@ func _contacts() -> void:
 					b.vel += n * imp / wb
 
 
-## A check lands: `h` hits `t` along `n` with closing speed `impact`.
-func _hit(h: Skater, t: Skater, n: Vector3, impact: float) -> void:
-	h.hit_any = true
-	if t.state == Skater.State.DOWN:
-		return
-	var force := maxf(impact, 0.0) * pow(h.weight() / t.weight(), 0.75)
+## How fast a check closes on its target along `n` (from h to t), for the body check's score (#75): the checker's own
+## speed in full; the target's going away from it in full, its coming at it only TARGET_SHARE (the checker's own speed
+## matters most).
+static func hit_closing(h: Skater, t: Skater, n: Vector3) -> float:
+	var tv := t.vel.dot(n)
+	return maxf(h.vel.dot(n) - (tv if tv > 0.0 else tv * TARGET_SHARE), 0.0)
+
+
+## A landed check's score (#75): its closing speed times the size factor, (checker's weight / target's)^0.75. A target
+## in a spin-o-rama takes half; a Bruiser in a power stride with the puck 0.4 of it.
+static func hit_score(h: Skater, t: Skater, closing: float) -> float:
+	var score := maxf(closing, 0.0) * pow(h.weight() / t.weight(), 0.75)
 	if t.state == Skater.State.SPIN:
-		force *= 0.5
+		score *= 0.5
 	if t.burst > 0.0 and t.role == "heavy" and t.has_puck:
-		force *= 0.4
-	var down := force >= KNOCKDOWN
-	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": force, "down": down}
+		score *= 0.4
+	return score
+
+
+## The body check's outcome (Hit) for a score: nothing, a stumble, a knock-back, a knockdown or an explode. The hard cap
+## (#75, "a light can never explode a heavy"): a checker smaller than its target (Skater.size) never explodes it.
+static func hit_tier(h: Skater, t: Skater, score: float) -> int:
+	var tier := Hit.NOTHING
+	if score >= EXPLODE_AT:
+		tier = Hit.EXPLODE
+	elif score >= KNOCKDOWN:
+		tier = Hit.DOWN
+	elif score >= BACK_AT:
+		tier = Hit.BACK
+	elif score >= STUMBLE_AT:
+		tier = Hit.STUMBLE
+	if tier == Hit.EXPLODE and h.size() < t.size():
+		tier = Hit.DOWN
+	return tier
+
+
+## A check lands (#75): `h` hits `t` along `n` (from h to t), closing at `closing` m/s (hit_closing). By hit_tier: it
+## bounces off; the target stumbles (slowed, a wobble, keeps the puck); is knocked back (pushed away, the puck jarred
+## loose); is knocked down (the puck jarred loose); or explodes (_explode). The Bruiser's hip check (hip) is at most a
+## knockdown. Into the boards a stumble, knock-back or knockdown pins instead (#76, _pin).
+func _hit(h: Skater, t: Skater, n: Vector3, closing: float, hip := false) -> void:
+	h.hit_any = true
+	if t.state == Skater.State.DOWN or t.state == Skater.State.PINNED or t.out_of_play():
+		return
+	var score := hit_score(h, t, closing)
+	var tier := mini(hit_tier(h, t, score), Hit.DOWN if hip else Hit.EXPLODE)
+	var pin := pin_time(score) if tier >= Hit.STUMBLE and tier <= Hit.DOWN and pins(t, n) else 0.0
+	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": score, "down": tier >= Hit.DOWN and pin <= 0.0,
+			"tier": HIT_NAMES[tier] if pin <= 0.0 else "pin", "closing": closing, "by": "hip" if hip else "body"}
 	events.append(ev)
 	stats["checks"][h.team] += 1
-	h.vel *= 0.55
-	if down:
-		stats["knockdowns"][h.team] += 1
-		if t.has_puck:
-			_knock_loose(t, t.vel * 0.6 + n * 3.0)
-			ev["loose"] = true          # the hit jarred the puck loose (#54): not a steal, the puck is anyone's
-			stats["jarred"][h.team] += 1
-		t.vel = t.vel * 0.3 + n * minf(force * 0.55, 12.0)
-		t.down_dir = n
-		t.set_state(Skater.State.DOWN)
-		t.hold_t = DOWN_TIME + minf(force * 0.02, 0.5)
-		t.charge_t = -1.0
-		t.burst = 0.0
-	else:
-		t.vel += n * force * 0.45
-		if t.has_puck and force >= STRIP and (h.role == "medium" or h.role == "heavy"):
-			_knock_loose(t, t.vel * 0.5 + n * 3.0)
-			ev["loose"] = true
-			events.append({"kind": "steal", "who": h.id, "from": t.id, "by": "hit"})
-			stats["steals"][h.team] += 1
-			stats["jarred"][h.team] += 1
+	if pin > 0.0:
+		ev["pin"] = pin
+		ev["would"] = HIT_NAMES[tier]   # (what it would have been in open ice)
+		stats["pins"][h.team] += 1
+		_pin(h, t, n, pin, ev)
+		return
+	stats[HIT_STATS[tier]][h.team] += 1
+	var had := t.has_puck
+	match tier:
+		Hit.NOTHING:
+			# It bounces off: the checker comes away, the target hardly moves.
+			h.vel = h.vel * 0.3 - n * minf(closing * 0.2, 2.0)
+			t.vel += n * score * 0.1
+		Hit.STUMBLE:
+			h.vel *= 0.5
+			t.vel += n * score * 0.3
+			t.stun = maxf(t.stun, STUMBLE_TIME)
+			t.wobble = STUMBLE_TIME
+			t.wobble_amp = STUMBLE_WOBBLE
+		Hit.BACK:
+			h.vel *= 0.55
+			t.vel = t.vel * 0.4 + n * minf(score * 0.5, 9.0)
+			t.stun = maxf(t.stun, KNOCKBACK_TIME)
+			t.wobble = KNOCKBACK_TIME
+			t.wobble_amp = KNOCKBACK_WOBBLE
+			t.burst = 0.0
+			if had:
+				_knock_loose(t, t.vel * 0.5 + n * 3.0)
+				ev["loose"] = true          # jarred loose (#54): the puck is anyone's
+				events.append({"kind": "steal", "who": h.id, "from": t.id, "by": "hit"})
+				stats["steals"][h.team] += 1
+				stats["jarred"][h.team] += 1
+		Hit.DOWN:
+			h.vel *= 0.55
+			if had:
+				_knock_loose(t, t.vel * 0.6 + n * 3.0)
+				ev["loose"] = true
+				stats["jarred"][h.team] += 1
+			t.vel = t.vel * 0.3 + n * minf(score * 0.55, 12.0)
+			t.down_dir = n
+			t.set_state(Skater.State.DOWN)
+			t.hold_t = DOWN_TIME + minf(score * 0.02, 0.5)
+			t.charge_t = -1.0
+			t.burst = 0.0
+			t.wobble = 0.0
+		Hit.EXPLODE:
+			h.vel *= 0.5
+			if had:
+				ev["loose"] = true
+				stats["jarred"][h.team] += 1
+			_explode(h, t, n)
+
+
+## Whether a check on `t` along `n` drives it into the boards (#76): its middle within PIN_NEAR of them and `n` within
+## 60 degrees (PIN_DOT) of straight into them.
+static func pins(t: Skater, n: Vector3) -> bool:
+	if Rink.board_sd(t.pos) < -PIN_NEAR:
+		return false
+	return Vector3(n.x, 0.0, n.z).normalized().dot(-Rink.board_normal(t.pos)) >= PIN_DOT
+
+
+## How long a check of `score` pins its target to the boards (#76), 0 for no pin.
+static func pin_time(score: float) -> float:
+	var p := minf((score - PIN_FROM) * PIN_PER, PIN_MAX)
+	return p if p >= PIN_MIN else 0.0
+
+
+## `h` pins `t` to the boards for `secs` (#76): t is carried into them, faces them and is held there (PINNED); a puck on
+## its stick squirts away along the boards, the way the hit was going along them (or t was), and is anyone's; the
+## checker bounces off, free. A `pin` event for the views and sounds.
+func _pin(h: Skater, t: Skater, n: Vector3, secs: float, ev: Dictionary) -> void:
+	var inward := Rink.board_normal(t.pos)
+	var along := Vector3(-inward.z, 0.0, inward.x)
+	var way := n.dot(along)
+	if absf(way) < 0.05:
+		way = t.vel.dot(along)
+	if absf(way) < 0.05:
+		way = -t.pos.dot(along)      # (straight in, standing: toward the middle of that board)
+	along *= 1.0 if way >= 0.0 else -1.0
+	var had := t.has_puck
+	if had:
+		_knock_loose(t, along * PIN_SQUIRT + inward * 0.6)
+		t.no_pick = secs + 0.2
+		ev["loose"] = true
+		stats["jarred"][h.team] += 1
+	h.vel = h.vel * 0.35 + inward * 1.0
+	t.vel = -inward * PIN_PUSH
+	t.facing = atan2(-inward.x, -inward.z)
+	t.set_state(Skater.State.PINNED)
+	t.hold_t = secs
+	t.charge_t = -1.0
+	t.charge = -1.0
+	t.one_timer = false
+	t.burst = 0.0
+	t.spin_shot = false
+	t.wobble = 0.0
+	t.down_dir = -inward
+	events.append({"kind": "pin", "who": h.id, "target": t.id, "pos": t.pos, "normal": inward, "time": secs,
+			"puck": had})
 
 
 func _knock_loose(c: Skater, v: Vector3) -> void:
@@ -1045,7 +1338,7 @@ func _goal(team_net: int) -> void:
 	phase_t = 0.0
 	events.append({"kind": "goal", "team": scoring, "who": last_scorer})
 	for s in skaters:
-		if s.team == scoring and not s.is_goalie() and s.state != Skater.State.HEADLESS:
+		if s.team == scoring and not s.is_goalie() and not s.out_of_play():
 			s.set_state(Skater.State.CELEBRATE)
 		s.charge_t = -1.0
 

@@ -5,7 +5,7 @@ extends SceneTree
 ## record for every scripted shot and pass with what the crosshair was on, the meter, the left stick (as the sim got it
 ## and as the keyboard had it) and how the puck went (the stick's way or the crosshair's, and why: setting off,
 ## crosshair on a goal, no stick), the puck's heading agreeing with it; the input edges at their ticks; a fake, a deke,
-## a check, sprinting; Directional passing switched off mid-session (a "set" line); the screens (pause, the menu); the
+## a body check, sprinting; Directional passing switched off mid-session (a "set" line); the screens (pause, the menu); the
 ## Shooting drill's shots, results and resets; snapshots and states. Last a 60 s bot match with skater 1 marked as a
 ## person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does). Prints a line a step,
 ## "log_check: N steps, M failed" and the log's path (python tools/session_report.py <that folder>).
@@ -37,6 +37,15 @@ func _key(k: Key, down: bool) -> void:
 	e.physical_keycode = k
 	e.keycode = k
 	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _mouse(b: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = b
+	e.pressed = down
+	e.button_mask = MOUSE_BUTTON_MASK_RIGHT if down and b == MOUSE_BUTTON_RIGHT else 0
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
@@ -198,14 +207,17 @@ func _main() -> void:
 	_ticks(100)
 	_key(KEY_Q, false)
 	_ticks(5)
-	# A deke (the check button with the puck, the stick right) and a check without it.
+	# A deke (right mouse, the stick's button, with the puck and the stick right) and a body check (E, #75) without it.
+	# Right mouse counts only while the mouse is captured, as in a match; headless Godot can't capture it.
+	(game.controls["kb1"] as Controls).captured_for_tests = true
 	_take(m, s)
 	_ticks(30)
 	_key(KEY_D, true)
-	_key(KEY_E, true)
+	_mouse(MOUSE_BUTTON_RIGHT, true)
 	game.step_tick(DT)
-	_key(KEY_E, false)
+	_mouse(MOUSE_BUTTON_RIGHT, false)
 	_key(KEY_D, false)
+	(game.controls["kb1"] as Controls).captured_for_tests = false
 	_ticks(70)
 	s.has_puck = false
 	s.no_pick = 3.0
@@ -355,9 +367,10 @@ func _main() -> void:
 	var fakes := _of(played, "fake").filter(func(d): return int(d.who) == me)
 	_ok("a fake: the meter ran out with the puck, about 1.5 s after the press", fakes.size() == 1 and fakes[0].puck == true
 			and absf(float(fakes[0].held) - Match.FILL * 2.0) < 0.05, str(fakes))
-	var checks := ins.filter(func(d): return d.k == "check")
-	_ok("the check button: a deke with the puck, a check without it", checks.size() == 2 and checks[0].did == "deke"
-			and checks[0].puck == true and checks[1].did == "check" and checks[1].puck == false
+	var checks := ins.filter(func(d): return d.k == "check" or d.k == "body")
+	_ok("the stick's button dekes with the puck, the body check (#75) checks without it", checks.size() == 2
+			and checks[0].k == "check" and checks[0].did == "deke" and checks[0].puck == true and checks[1].k == "body"
+			and checks[1].did == "check" and checks[1].puck == false
 			and _of(lines, "act").any(func(d): return int(d.who) == me and d.s == "deke"), str(checks))
 	var sets := _of(lines, "set")
 	_ok("settings changed mid-session: Directional passing off (match 1), on and the drill (between matches)",
