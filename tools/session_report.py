@@ -33,7 +33,7 @@ else:
     BASE = os.path.join(os.path.expanduser("~"), ".local", "share", "godot", "app_userdata", APP, "sessions")
 
 # Fallbacks for logs without a session line (version 1); read from it otherwise.
-RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 2.35}
+RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 3.0}
 STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "getup", "goalie", "butterfly", "save",
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}

@@ -881,7 +881,7 @@ for s in "lr":
     wr = H0[hb]
     if GOALIE and s == "l":
         # the catching glove: a big padded mitt with a web and a cuff, the hand squeezed inside it
-        mitt = (mitt[0] * 1.9, mitt[1] * 1.1, mitt[2] * 2.0)
+        mitt = (mitt[0] * 2.8, mitt[1] * 1.1, mitt[2] * 2.9)   # x1.9 / x2.0 before #102's bigger gear
         m = frame(ctr + F * (0.01 * S), Pm.cross(F), F)        # local y along the fingers
         blob(m, (mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2), "fb_pad", hb)
         web = frame(ctr + F * (mitt[0] * 0.35) + side3 * (mitt[2] * 0.15), Pm.cross(F), F)
@@ -903,9 +903,10 @@ for s in "lr":
         print("GRIP %s: %d hand vertices closed round the shaft (the fingers %.0f deg round it, %.1f cm out)" % (
             s, n, deg, rc * 100))
     if GOALIE and s == "r":     # the blocker: a board on the back of the hand
-        box(frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.22 * S, 0.34 * S, 0.035 * S), "fb_pad", hb)
+        box(frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.38 * S, 0.54 * S, 0.035 * S), "fb_pad", hb)   # 0.22 x 0.34 before #102
 
-# goalie pads on the shins (and over the knees)
+# goalie pads on the shins (and over the knees); #102 made them wider, as in Sean's photo (0.30 before)
+PAD_W = 0.55
 if GOALIE:
     for s in "lr":
         sb = BONES["sh_" + s]
@@ -915,12 +916,12 @@ if GOALIE:
         ax.normalize()
         ctr = an.lerp(kn, 0.5) + FWD * 0.06 * S
         m = frame(ctr + ax * 0.05 * S, Vector((1, 0, 0)), ax)
-        box(m, (0.30 * S, ln * 1.25 + 0.10 * S, 0.17 * S), "fb_pad", sb)
+        box(m, (PAD_W * S, ln * 1.25 + 0.10 * S, 0.17 * S), "fb_pad", sb)
         for j, f in enumerate((-0.32, 0.0, 0.32)):
             box(frame(ctr + ax * (0.05 * S + f * ln) + FWD * 0.09 * S, Vector((1, 0, 0)), ax),
-                (0.31 * S, 0.06 * S, 0.02 * S), "fb_team", sb)
+                ((PAD_W + 0.01) * S, 0.06 * S, 0.02 * S), "fb_team", sb)
         th = BONES["th_" + s]
-        box(frame(kn + ax * 0.12 * S + FWD * 0.08 * S, Vector((1, 0, 0)), ax), (0.27 * S, 0.22 * S, 0.12 * S), "fb_pad", th)
+        box(frame(kn + ax * 0.12 * S + FWD * 0.08 * S, Vector((1, 0, 0)), ax), ((PAD_W - 0.03) * S, 0.22 * S, 0.12 * S), "fb_pad", th)
 
 
 # the stick, in fb_stick's rest frame: +Y down the shaft from the butt (0) to the heel (L)

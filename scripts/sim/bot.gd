@@ -208,7 +208,7 @@ static func _shot_spot(m: Match, s: Skater) -> Vector3:
 	var best := Vector3.ZERO
 	var best_gap := -INF
 	for side in [-1.0, 1.0]:
-		var corner := Vector3(side * (Rink.NET_W * 0.5 - 0.22), 0.0, g.z)
+		var corner := Vector3(side * (Rink.NET_W * 0.5 - 0.22 * Goalie.NET_GREW), 0.0, g.z)   # #102: as far in, for the net's width
 		var to_c := (corner - s.pos).normalized()
 		var to_k := (gk.pos - s.pos).normalized()
 		var gap := absf(to_c.signed_angle_to(to_k, Vector3.UP))
