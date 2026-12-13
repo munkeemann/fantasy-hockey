@@ -224,6 +224,13 @@ static func usual_hand(slot: int) -> float:
 	return 1.0 if slot % 2 == 0 else -1.0
 
 
+## The side a person on class `role` shoots from until they choose (#44, #114: the join screen lets a team hold any
+## mix of classes, so a person's usual side goes by their class, not their place in the line): the Sniper left, every
+## other class right. Bots keep usual_hand by place (the same sides in the usual line-up).
+static func class_hand(role: String) -> float:
+	return -1.0 if role == "medium" else 1.0
+
+
 ## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index};
 ## hands: {skater index: +1.0 shoots right / -1.0 left}, the people's own choice (#44); the rest shoot usual_hand.
 func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
