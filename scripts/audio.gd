@@ -628,4 +628,4 @@ func tick(_dt: float) -> void:
 
 ## Heavier skaters sound lower.
 static func _pitch(s: Skater) -> float:
-	return float(PITCH.get(s.role, 1.0))
+	return float(PITCH.get(Skater.weight_of(s.role), 1.0))   # by weight (#115)

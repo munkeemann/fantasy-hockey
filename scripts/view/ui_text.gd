@@ -3,7 +3,7 @@ extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
 ## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light"]
+const ROLE_ORDER := ["heavy", "medium", "light", "ranger"]   # practice's class cards (#115: the Ranger)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -12,11 +12,13 @@ const CLASSES := {
 		"move": "SHOULDER"},
 	"light": {"weight": "Light", "line": "Fastest, most stamina. The longest stick check.",
 		"move": "STICK CHECK"},
+	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. A full-power shot flies fastest.",
+		"move": "ARROW"},
 }
 
 const FACTIONS := {
-	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "goalie": "Guard"}},
-	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin",
+	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "goalie": "Guard"}},
+	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
 		"goalie": "Troll"}},
 }
 

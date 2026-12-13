@@ -485,7 +485,7 @@ func online_info() -> Dictionary:
 
 ## Practice alone: this device plays team 0's `role`, with the puck and both goalies, no clock.
 func start_practice(dev: String, role: String = "medium") -> void:
-	practice_role = role if role in ROLES else "medium"
+	practice_role = role if role in UiText.classes() else "medium"   # any class (#115: the Ranger too)
 	var d := dev if controls.has(dev) else "kb1"
 	joined = [{"device": d, "team": 0, "role": practice_role, "tag": "P1", "hand": Settings.hand(d)}]
 	_start_match(true)

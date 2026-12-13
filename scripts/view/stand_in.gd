@@ -138,7 +138,7 @@ class SkaterStandIn extends Node3D:
 
 	func setup(look: String, team: int, color: Color) -> void:
 		var role := look.get_slice("_", look.get_slice_count("_") - 1)
-		size = {"heavy": 1.15, "medium": 1.0, "light": 0.88, "goalie": 1.35}.get(role, 1.0)
+		size = {"heavy": 1.15, "medium": 1.0, "light": 0.88, "goalie": 1.35}.get(Skater.weight_of(role), 1.0)
 		body = Node3D.new()
 		add_child(body)
 		var cap := CapsuleMesh.new()

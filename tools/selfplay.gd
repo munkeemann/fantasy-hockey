@@ -1,6 +1,6 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
-## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light), --trace (a line a second),
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 
 func _init() -> void:
@@ -13,7 +13,7 @@ func _init() -> void:
 	var length := float(args.get("length", str(Match.LENGTH)))
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
-		var codes := {"h": "heavy", "m": "medium", "l": "light"}
+		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger"}
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -34,6 +34,8 @@ func _init() -> void:
 	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var goal_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var last_shot := -1
+	var arrow_tiers := {}          # the Ranger's arrows that hit (#115), by outcome; and where the misses ended
+	var arrow_ends := {}
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
 	var head_goals := 0
 	var last_head := [-1000, -1000]
@@ -169,6 +171,10 @@ func _init() -> void:
 						pins[pp] = []
 					(pins[pp] as Array).append(float(e["time"]))
 					pin_loose += 1 if e.get("puck", false) else 0
+				if e["kind"] == "arrow_hit":
+					arrow_tiers[e["tier"]] = int(arrow_tiers.get(e["tier"], 0)) + 1
+				if e["kind"] == "arrow_end":
+					arrow_ends[e["where"]] = int(arrow_ends.get(e["where"], 0)) + 1
 				if e["kind"] == "head_off":
 					head_puck += 1 if e.get("puck", false) else 0
 					last_head[m.skaters[int(e["who"])].team] = ticks
@@ -275,6 +281,10 @@ func _init() -> void:
 	var hd: int = total["heads"][0] + total["heads"][1]
 	print("bat swings %d (%.1f a game), heads off %d (%.1f a game, %d of them took the puck), goals by the swinger's team within 5 s of a head-off %d" % [
 			sw, sw / float(maxi(games, 1)), hd, hd / float(maxi(games, 1)), head_puck, head_goals])
+	var ar: int = total["arrows"][0] + total["arrows"][1]
+	var ah: int = total["arrow_hits"][0] + total["arrow_hits"][1]
+	print("arrows %d (%.1f a game), hits %d (%.0f%%) %s, misses ended %s, full-power shots %d" % [ar, ar / float(maxi(games, 1)),
+			ah, 100.0 * ah / maxf(ar, 1.0), str(arrow_tiers), str(arrow_ends), total["full_shots"][0] + total["full_shots"][1]])
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []

@@ -786,7 +786,7 @@ static func team_material(c: Color) -> StandardMaterial3D:
 
 func _build_ring() -> void:
 	var role := look.get_slice("_", 1) if look.contains("_") else "medium"
-	var r: float = RING_R.get(role, 0.58)
+	var r: float = RING_R.get(Skater.weight_of(role), 0.58)   # by weight (#115)
 	var tm := TorusMesh.new()
 	tm.inner_radius = r - 0.07
 	tm.outer_radius = r

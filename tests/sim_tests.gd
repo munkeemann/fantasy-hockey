@@ -41,6 +41,7 @@ func _init() -> void:
 	_a_pass()
 	_lt_shoots()
 	_swing()
+	_ranger()
 	_a_pass_letgo()
 	_a_pass_drill()
 	_on_target()
@@ -1763,9 +1764,13 @@ func _swing() -> void:
 		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
 			none.append(r.m.skaters[id].look)
 	var swapped := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["greenskins", "realm"])
-	ok(none.is_empty() and Skater.ABILITIES.keys() == ["realm_heavy"] and swapped.skaters[3].ability() == "swing"
-			and swapped.skaters[0].ability() == "",
-			"only the barbarian has a class ability, on either side (others that swung: %s)" % str(none))
+	var others_ok := true     # (#115: the Rangers' arrow is the only other ability, and it is no swing)
+	for k in Skater.ABILITIES:
+		if String(k) != "realm_heavy" and (Skater.ABILITIES[k] != "arrow" or not String(k).ends_with("_ranger")):
+			others_ok = false
+	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
+			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
+			"only the barbarian swings, on either side, and no one in the usual line-up has another ability (others that swung: %s)" % str(none))
 ## #67 (then on LT, since #86 on A): on a pad the stick springs back before the button is up, so letting go of both
 ## together must not read as no stick. One person's pass (skater 1 at (0, 0, 8), the camera looking at `aim_to`) with
 ## the stick at `pre` for each tick before A is pressed, `held` for each tick A is held, and `at_release` on the tick
@@ -2558,3 +2563,158 @@ func _offside() -> void:
 		var evs6 := _run_rules(m5, 120, c5.id, go5)
 		ok(_call_of(evs6, "offside").is_empty() and m5.phase == Match.Phase.PLAY,
 				"offside: %s, carried in with a teammate over the line: play on" % ["the rule off", "practice"][k])
+
+
+# --- The Ranger (#115) -------------------------------------------------------------------------------------------------
+
+## A match with a Ranger in team 0's middle place (skater 1) on `faction`, everyone else out of the way.
+func _ranger_match(faction := "realm") -> Match:
+	var m := Match.new([["heavy", "ranger", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	var r := m.skaters[1]
+	r.pos = Vector3(0.0, 0.0, -5.0)
+	r.facing = 0.0
+	return m
+
+
+## Y for the Ranger (skater 1) aimed by a bot's target at `at`; steps up to `ticks`; returns the events by kind (lists).
+func _arrow_run(m: Match, at: Vector3, ticks: int, hold := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		if k == 0 or hold:
+			(its[1] as Intent).ability = true
+			(its[1] as Intent).target = at
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+func _ranger() -> void:
+	# The class: medium weight, its numbers between the Sniper's and the Dangler's, an arrow on Y for both factions.
+	var rs: Dictionary = Skater.ROLES["ranger"]
+	var sn: Dictionary = Skater.ROLES["medium"]
+	var dg: Dictionary = Skater.ROLES["light"]
+	ok(int(rs.size) == 1 and Skater.weight_of("ranger") == "medium" and float(rs.top) >= float(sn.top)
+			and float(rs.top) <= float(dg.top) and float(rs.shot) < float(sn.shot) and float(rs.shot) > float(dg.shot)
+			and Skater.ABILITIES.get("realm_ranger") == "arrow" and Skater.ABILITIES.get("greenskins_ranger") == "arrow",
+			"the Ranger: a medium (size 1), between the Sniper and the Dangler, an arrow on Y on both sides")
+	# The passive: a full-power shot (meter at its top) leaves faster than anyone's full-power shot; below it, its own.
+	var speeds := {}
+	for case in [["ranger", 1.0], ["ranger", Match.FULL_POWER], ["ranger", 0.9], ["medium", 1.0], ["light", 1.0], ["heavy", 1.0]]:
+		var m := Match.new([[case[0], "medium", "light"], ["heavy", "medium", "light"]])
+		m.phase = Match.Phase.PLAY
+		for o in m.skaters:
+			o.pos = Vector3(-10.0 + o.id * 2.5, 0.0, -20.0)
+		var s := m.skaters[0]
+		s.pos = Vector3(0.0, 0.0, 0.0)
+		s.facing = 0.0
+		m.give_puck(s)
+		var its := _intents(m)
+		(its[0] as Intent).shoot = true
+		(its[0] as Intent).target = s.pos + Vector3(0.0, 0.0, 15.0)
+		(its[0] as Intent).power = case[1]
+		m.step(its)
+		speeds["%s %.2f" % case] = m.puck.vel.length()
+	var top: float = speeds["ranger 1.00"]
+	ok(absf(top - float(rs.full_shot)) < 0.3 and absf(float(speeds["ranger 0.95"]) - top) < 0.01
+			and top > float(speeds["medium 1.00"]) + 3.0 and top > float(speeds["light 1.00"]) and top > float(speeds["heavy 1.00"])
+			and float(speeds["ranger 0.90"]) < float(sn.shot),
+			"the Ranger's passive: a full-power shot %.1f m/s (the Sniper's %.1f), the meter's top 5%% counts; at 90%% %.1f m/s" % [
+			top, float(speeds["medium 1.00"]), float(speeds["ranger 0.90"])])
+	# A person's meter: held to the top (FILL s) the shot is the fast one; a little early it isn't.
+	var pm := Match.meter(Match.FILL - 0.03)
+	ok(pm >= Match.FULL_POWER and Match.meter(Match.FILL - 0.1) < Match.FULL_POWER,
+			"a person hits the top by letting go within about %.0f ms of the meter's top" % (Match.FILL * (1.0 - Match.FULL_POWER) * 1000.0))
+	# The arrow on each weight: a light explodes (respawns at centre ice), a medium goes down, a heavy stumbles.
+	var want := {5: ["explode", Skater.State.EXPLODED], 4: ["down", Skater.State.DOWN], 3: ["stumble", Skater.State.SKATE]}
+	for id in want:
+		var m := _ranger_match()
+		var o := m.skaters[id]
+		o.pos = Vector3(1.0, 0.0, 10.0)
+		var seen := _arrow_run(m, o.pos + Vector3(0.0, 1.0, 0.0), 50)
+		var hit: Array = seen.get("arrow_hit", [])
+		var tier: String = hit[0].tier if hit.size() == 1 else "none"
+		var loose_t: int = seen["arrow"][0].tick if seen.has("arrow") else -1
+		var fly: int = int(hit[0].tick) - loose_t if hit.size() == 1 else -1
+		var extra := true
+		if id == 3:
+			extra = o.stun > 0.0 and o.wobble > 0.0
+		ok(seen.has("bow") and loose_t == int(round(Match.BOW_LOOSE * 60.0)) - 1 and tier == want[id][0]
+				and o.state == want[id][1] and extra and fly >= 18 and fly <= 22,
+				"an arrow at a %s (%s) from 15 m: loosed after %.2f s, %s in %d ticks (state %s)" % [o.role, o.look,
+				(loose_t + 1) / 60.0, tier, fly, Skater.State.keys()[o.state]])
+		if id == 5:
+			var back := _arrow_run(m, Vector3.ZERO, int(Match.BURST_TIME * 60.0) + 5)
+			ok(back.has("respawn") and o.state == Skater.State.SKATE and Vector2(o.pos.x, o.pos.z).length() < 2.0,
+					"the exploded light skater is back at centre ice after %.1f s, as after a head-off" % Match.BURST_TIME)
+		if id == 4:
+			var r := m.skaters[1]
+			ok(r.arrow_in == id and r.arrow_stuck >= 0.0, "the arrow stays in the knocked-down skater")
+	# The greenskins' Ranger does the same; a teammate in the way is passed through; a goalie stops it unharmed.
+	var mg := _ranger_match("greenskins")
+	var friend := mg.skaters[0]
+	friend.pos = Vector3(0.3, 0.0, 3.0)
+	var lt := mg.skaters[5]
+	lt.pos = Vector3(1.0, 0.0, 10.0)
+	var sg := _arrow_run(mg, lt.pos + Vector3(0.0, 0.8, 0.0), 50)
+	ok(mg.skaters[1].look == "greenskins_ranger" and sg.has("arrow_hit") and int(sg["arrow_hit"][0].target) == 5
+			and friend.state == Skater.State.SKATE, "the orc Ranger's arrow flies past a teammate and explodes the light skater")
+	var mk := _ranger_match()
+	var gk := mk.goalie(1)
+	var goal := Rink.own_goal(1)
+	var inward := -signf(goal.z)
+	gk.pos = goal + Vector3(0.0, 0.0, inward * 1.0)
+	mk.skaters[1].pos = gk.pos + Vector3(0.5, 0.0, inward * 12.0)
+	mk.skaters[1].facing = 0.0 if inward < 0.0 else PI
+	var gs := _arrow_run(mk, gk.pos + Vector3(0.0, 1.0, 0.0), 50)
+	var ge: Array = gs.get("arrow_end", [])
+	ok(not gs.has("arrow_hit") and ge.size() >= 1 and ge[0].where == "goalie" and gk.state == Skater.State.GOALIE,
+			"an arrow at a goalie: stopped by the pads, the goalie unharmed")
+	# A miss: into the boards, stuck there ARROW_STUCK s, then gone.
+	var mm := _ranger_match()
+	var ms := _arrow_run(mm, Vector3(Rink.HALF_W + 1.0, 1.2, -5.0), 60)
+	var me: Array = ms.get("arrow_end", [])
+	var ar := mm.skaters[1]
+	ok(not ms.has("arrow_hit") and me.size() == 1 and me[0].where == "boards" and ar.arrow_stuck >= 0.0
+			and absf(absf(ar.arrow_pos.x) - Rink.HALF_W) < 1.0, "a miss sticks in the side boards")
+	_arrow_run(mm, Vector3.ZERO, int(Match.ARROW_STUCK * 60.0) + 2)
+	ok(ar.arrow_t < 0.0, "and is gone %.1f s later" % Match.ARROW_STUCK)
+	# The cooldown: Y held down draws again only BOW_COOLDOWN s after the first.
+	var mc := _ranger_match()
+	var cs := _arrow_run(mc, Vector3(0.0, 1.2, 20.0), int(Match.BOW_COOLDOWN * 60.0) + 30, true)
+	var bows: Array = cs.get("bow", [])
+	ok(bows.size() == 2 and absi(int(bows[1].tick) - int(Match.BOW_COOLDOWN * 60.0)) <= 2,
+			"the cooldown: Y held down draws again %.2f s after the first (want %.1f)" % [
+			(int(bows[1].tick) if bows.size() > 1 else -60) / 60.0, Match.BOW_COOLDOWN])
+	# Not with the puck; and a person's arrow goes through the crosshair.
+	var mp := _ranger_match()
+	var rp := mp.skaters[1]
+	mp.give_puck(rp)
+	var ps := _arrow_run(mp, Vector3(0.0, 1.0, 10.0), 2)
+	ok(not ps.has("bow") and rp.has_puck, "with the puck, the Ranger's Y does nothing")
+	var mh := _ranger_match()
+	var rh := mh.skaters[1]
+	var tg := mh.skaters[4]
+	tg.pos = Vector3(-3.0, 0.0, 9.0)
+	var its2 := _intents(mh)
+	var it2 := its2[1] as Intent
+	it2.ability = true
+	it2.aim_from = rh.pos + Vector3(0.6, 2.2, -3.0)
+	it2.aim = (tg.pos + Vector3(0.0, 1.2, 0.0) - it2.aim_from).normalized()
+	var hs := {}
+	for k in 50:
+		mh.step(its2)
+		its2[1].ability = false
+		for e in mh.events:
+			hs[e.kind] = e
+	ok(hs.has("arrow_hit") and int(hs["arrow_hit"].target) == 4 and tg.state == Skater.State.DOWN,
+			"a person's arrow goes where the crosshair is, turning to it through the draw (hit %s)" % str(hs.get("arrow_hit", {}).get("target", -1)))

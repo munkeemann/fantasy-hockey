@@ -59,7 +59,9 @@ extends Node
 ## screen's steps (#114): LOBBY's people carry their "step" (team, class, ready) and any class (two the same on a side
 ## too), a cursor of -2 is on the side's faction picker, and PRESS has "faction0_prev" ... "faction1_next" (a click on
 ## a faction picker's arrows) in place of "factions" (SWAP FACTIONS went).
-const PROTO := 10
+## 11: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
+## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events.
+const PROTO := 11
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

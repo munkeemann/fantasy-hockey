@@ -756,7 +756,7 @@ func _arrow_gone(s: Skater, where: String) -> void:
 func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 	var n := Vector3(s.arrow_vel.x, 0.0, s.arrow_vel.z).normalized()
 	var had := o.has_puck
-	var tier := ["explode", "down", "stumble"][clampi(o.size(), 0, 2)]
+	var tier: String = ["explode", "down", "stumble"][clampi(o.size(), 0, 2)]
 	s.arrow_pos = at
 	stats["arrow_hits"][s.team] += 1
 	if tier == "explode":
@@ -1699,7 +1699,7 @@ func goalie(t: int) -> Skater:
 func centre(t: int) -> Skater:
 	for r in ["medium", "light", "heavy"]:
 		for s in team_skaters(t):
-			if s.role == r:
+			if Skater.weight_of(s.role) == r:   # (#115: a Ranger is a medium)
 				return s
 	return team_skaters(t)[0]
 
