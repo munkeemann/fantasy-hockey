@@ -9,7 +9,8 @@ extends RefCounted
 ##   aim       mouse                   right stick
 ##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot or pass
 ##   sprint    Shift                   RT
-##   check     right mouse or E        X or RB             (with the puck: a deke)
+##   hit       E                       X                   a body check (with the puck: a deke; #54)
+##   poke      right mouse             RB                  a poke check: the stick takes a carrier's puck (#54)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   dash      Space                   A                   Dash: the class's quick move (#62: it was "class move")
 ##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
@@ -19,10 +20,10 @@ extends RefCounted
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
-##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right)
+##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / RB: hit / poke)
 ##   class     W / S                   stick or d-pad up / down
 ##   factions  F                       Y                   swap the teams' factions (in a match F: puck cam, Y: ability)
-##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: check)
+##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: hit)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -50,6 +51,7 @@ var _slow := 1.0               # the right stick's speed now (eases toward `prec
 var _was := {}                 # control name -> held last tick, for presses
 var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
+var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
 
 
 func _init(dev: String) -> void:
@@ -79,7 +81,7 @@ func _trigger(axis: JoyAxis) -> bool:
 
 
 func _mouse_btn(b: MouseButton) -> bool:
-	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(b)
+	return (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or captured_for_tests) and Input.is_mouse_button_pressed(b)
 
 
 ## Raw held state of each named control.
@@ -88,7 +90,8 @@ func held() -> Dictionary:
 	if device == "kb1":
 		h.shoot = _key(KEY_Q) or _mouse_btn(MOUSE_BUTTON_LEFT)
 		h.sprint = _key(KEY_SHIFT)
-		h.check = _key(KEY_E) or _mouse_btn(MOUSE_BUTTON_RIGHT)
+		h.check = _key(KEY_E)
+		h.poke = _mouse_btn(MOUSE_BUTTON_RIGHT)
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
 		h.dash = _key(KEY_SPACE)
 		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space (dash); V is melee in many games
@@ -110,7 +113,8 @@ func held() -> Dictionary:
 		var st := _stick()
 		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
 		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
-		h.check = _btn(JOY_BUTTON_X) or _btn(JOY_BUTTON_RIGHT_SHOULDER)
+		h.check = _btn(JOY_BUTTON_X)
+		h.poke = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.stop = _btn(JOY_BUTTON_B)
 		h.dash = _btn(JOY_BUTTON_A)
 		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
@@ -126,7 +130,7 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
-		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is check
+		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is the hit
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
 		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
@@ -231,5 +235,6 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.shoot = h.shoot
 	it.stop = h.stop
 	it.check = "check" in pressed
+	it.poke = "poke" in pressed
 	it.special = "dash" in pressed
 	it.ability = "ability" in pressed

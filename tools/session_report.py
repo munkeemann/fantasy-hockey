@@ -56,7 +56,7 @@ def report(path, rows):
         print("final %s, phase %s" % (end["score"], end["phase"]))
     last_pos = {}
     stat = {i: {"held": 0.0, "shots": [], "passes": [], "checks": 0, "landed": 0, "downs_given": 0, "downed": 0,
-                "fakes": 0, "one_timers": 0, "stops": 0, "sprint": 0.0, "top": 0.0, "goals": 0, "steals": 0,
+                "fakes": 0, "one_timers": 0, "stops": 0, "sprint": 0.0, "top": 0.0, "goals": 0, "steals": 0, "pokes": 0,
                 "lost": 0} for i in lineup}
     open_shot = None
     open_pass = None
@@ -126,6 +126,8 @@ def report(path, rows):
                 stat[r["target"]]["downed"] += 1
         elif k == "steal":
             stat[r["who"]]["steals"] += 1
+            if r.get("by") == "poke":  # #54: a poke check, not a hit
+                stat[r["who"]]["pokes"] += 1
             stat[r["from"]]["lost"] += 1
         elif k == "stop":
             stat[r["who"]]["stops"] += 1
@@ -136,8 +138,8 @@ def report(path, rows):
         who = "%s (team %d %s, %s)" % (people[i], lineup[i]["team"], lineup[i]["role"], lineup[i]["look"])
         print("-" * 100)
         print(who)
-        print("  puck %.0f s, goals %d, top speed %.1f m/s, sprinting %.0f s, stops %d, steals %d, lost the puck %d" % (
-            s["held"], s["goals"], s["top"], s["sprint"], s["stops"], s["steals"], s["lost"]))
+        print("  puck %.0f s, goals %d, top speed %.1f m/s, sprinting %.0f s, stops %d, steals %d (pokes %d), lost the puck %d" % (
+            s["held"], s["goals"], s["top"], s["sprint"], s["stops"], s["steals"], s["pokes"], s["lost"]))
         print("  checks landed %d (floored %d), floored %d times, fakes %d, one-timers %d" % (
             s["landed"], s["downs_given"], s["downed"], s["fakes"], s["one_timers"]))
         caught = sum(1 for p in s["passes"] if p["result"] == "caught")

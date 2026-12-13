@@ -160,6 +160,8 @@ func _init() -> void:
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
 		total["covers"][0] + total["covers"][1], problems])
+	if total.has("pokes"):   # #54: of the steals, pokes; hits that knocked the puck loose (a knockdown or a strip)
+		print("pokes %d, hits that jarred the puck loose %d" % [total["pokes"][0] + total["pokes"][1], total["jarred"][0] + total["jarred"][1]])
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
 	print("shots out of a spin-o-rama: %d, %d scored" % [spin_shots, spin_goals])
 	print("1 s after a deke: past with the puck %d, has it not past %d, passed %d, shot %d, lost it %d, knocked down %d" % beat)

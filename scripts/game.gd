@@ -1199,7 +1199,8 @@ func _on_event(e: Dictionary) -> void:
 				cam.kick(0.25)
 		"steal":
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
-				hud.toast("STOLEN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+				var word := "KNOCKED LOOSE!" if String(e.get("by", "")) == "hit" else "STOLEN!"   # a hit or a poke (#54)
+				hud.toast(word, UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"head_off":
 			# the barbarian's bat swing connects (#63): the head flies, the victim is back at centre ice in a second
 			var by2 := int(e.get("who", 0))

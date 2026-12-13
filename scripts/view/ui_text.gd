@@ -10,7 +10,7 @@ const CLASSES := {
 		"move": "BIG HIT"},
 	"medium": {"weight": "Medium", "line": "The hardest, longest shot. A shoulder check that strips the puck.",
 		"move": "SHOULDER"},
-	"light": {"weight": "Light", "line": "Fastest, most stamina. Poke checks and the spin-o-rama.",
+	"light": {"weight": "Light", "line": "Fastest, most stamina. The best poke check and the spin-o-rama.",
 		"move": "SPIN-O-RAMA"},
 }
 
@@ -30,9 +30,9 @@ const MENU_TEXT := {
 	"quit": "Close the game.",
 }
 
-const ABILITY_ROW := "Class ability"   # the pause card's row; the practice strip names the skater's own ability instead,
-                                       # and leaves the row out for a skater without one (#62)
-## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and the practice strip use them). #62, the
+const ABILITY_ROW := "Class ability"   # the pause card's row; practice's columns name the skater's own ability instead,
+                                       # and leave the row out for a skater without one (#62)
+## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them). #62, the
 ## owner: "rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will
 ## go to Y", and the puck cam is L3 only.
 const CONTROLS := [
@@ -40,7 +40,8 @@ const CONTROLS := [
 	["Aim", "Mouse", "R stick"],
 	["Shoot / pass (hold)", "LMB|Q", "LT"],
 	["Sprint", "Shift", "RT"],
-	["Check / deke", "RMB|E", "X|RB"],
+	["Hit / deke", "E", "X"],
+	["Poke check", "RMB", "RB"],
 	["Hockey stop", "Ctrl|C", "B"],
 	["Dash", "Space", "A"],
 	[ABILITY_ROW, "V", "Y"],
@@ -59,6 +60,23 @@ static func ability_name(ability: String) -> String:
 	if ability == "":
 		return ""
 	return String(ABILITY_NAMES.get(ability, ability.capitalize()))
+
+
+## Practice's two columns of controls (#57, the owner: "List buttons actions during practice mode along the left and
+## right side of the screen instead of along the bottom."): CONTROLS rows by name. Left: moving and the stick; right:
+## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure).
+const PRACTICE_SIDES := [
+	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim"],
+	["Hit / deke", "Poke check", "Dash", ABILITY_ROW, "Quick turn", "Puck cam", "Pause"],
+]
+
+
+## The CONTROLS row called `what` ([] when there's none).
+static func control(what: String) -> Array:
+	for row in CONTROLS:
+		if row[0] == what:
+			return row
+	return []
 
 
 ## The class's name on screen: BRUISER, SNIPER, DANGLER (the sim's own names, upper case).

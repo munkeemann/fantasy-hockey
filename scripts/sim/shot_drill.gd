@@ -55,6 +55,7 @@ func before_step(m: Match, intents: Array) -> void:
 	it.move = Vector3.ZERO
 	it.sprint = false
 	it.check = false
+	it.poke = false
 	it.stop = false
 	it.special = false
 	it.ability = false

@@ -61,9 +61,15 @@ const SPIN_TIME := 0.4
 const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
 const SPIN_COOLDOWN := 1.3
 const SPIN_SHOT_FLOOR := 0.5   # a shot queued in a spin-o-rama has at least this much power, a snap shot (#29)
+# The poke check (#54, the owner: "Make hitting a separate button from a poke check"): its own button (RB / right mouse)
+# for every class, a quick jab of the stick that takes the puck off a carrier in reach in front without hitting him.
+# The Dangler's is the best (it pokes with its class move too); the others reach less and wait longer between pokes.
 const POKE_TIME := 0.25
-const POKE_REACH := 1.9
+const POKE_REACH := 1.9        # m in front: the Dangler's
 const POKE_COOLDOWN := 0.9
+const POKE_REACH_OTHER := 1.5  # the Sniper's and the Bruiser's
+const POKE_COOLDOWN_OTHER := 1.3
+const POKE_SIDE := 0.6         # m either side of the stick's line
 const DASH_TIME := 0.25
 const DASH_COOLDOWN := 1.5
 const HIP_RADIUS := 2.4        # the heavy's hip check (class move without the puck): everyone this close
@@ -138,8 +144,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.name = "Goalie"
 		g.state = Skater.State.GOALIE
 		skaters.append(g)
-	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts", "covers",
-			"swings", "heads"]:
+	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "pokes", "jarred", "blocks",
+			"posts", "covers", "swings", "heads"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -240,7 +246,12 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
 		_swing(s, it)
 		return
-	# The check button: a body check, or with the puck a deke.
+	# The poke check (#54): its own button, any class, without the puck.
+	if it.poke and s.poke_cd <= 0.0 and not s.has_puck:
+		_poke(s, it)
+		s.poke_cd = poke_cooldown(s)
+		return
+	# The hit: a body check, or with the puck a deke.
 	if it.check and s.cooldown <= 0.0:
 		if s.has_puck:
 			var side := signf(it.move.dot(s.right()))
@@ -264,6 +275,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 					_spin(s, it)
 				else:
 					_poke(s, it)
+					s.special_cd = POKE_COOLDOWN
 			"medium":
 				s.burst = DASH_TIME
 				s.burst_dir = _move_dir(s, it)
@@ -340,28 +352,47 @@ func _spin_end(s: Skater) -> void:
 	s.spin_target = Vector3.ZERO
 
 
-func _poke(s: Skater, it: Intent) -> void:
-	var dir := _move_dir(s, it)
-	s.facing = atan2(dir.x, dir.z)
-	s.set_state(Skater.State.POKE)
-	s.special_cd = POKE_COOLDOWN
-	s.hit_any = false
+## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
+static func poke_reach(s: Skater) -> float:
+	return POKE_REACH if s.role == "light" else POKE_REACH_OTHER
+
+
+static func poke_cooldown(s: Skater) -> float:
+	return POKE_COOLDOWN if s.role == "light" else POKE_COOLDOWN_OTHER
+
+
+## Whether a poke by s along dir would reach the puck on an opponent's stick now (in front, within poke_reach, at most
+## POKE_SIDE either side), and that carrier can be poked (not spinning, deking or in a power stride). Bots ask too.
+func poke_reaches(s: Skater, dir: Vector3) -> bool:
 	if puck.holder < 0:
-		return
+		return false
 	var c := skaters[puck.holder]
 	if c.team == s.team or c.is_goalie() or c.state == Skater.State.SPIN or c.state == Skater.State.DEKE:
-		return
+		return false
 	if c.burst > 0.0 and c.role == "heavy":
-		return
+		return false
 	var d := puck.pos - s.pos
 	d.y = 0.0
 	var along := d.dot(dir)
 	var side := absf(d.dot(Vector3(dir.z, 0.0, -dir.x)))
-	if along > 0.0 and along < POKE_REACH and side < 0.6:
-		s.hit_any = true
-		_knock_loose(c, (s.pos - puck.pos).normalized() * 3.0 + c.vel * 0.3)
-		events.append({"kind": "steal", "who": s.id, "from": c.id})
-		stats["steals"][s.team] += 1
+	return along > 0.0 and along < poke_reach(s) and side < POKE_SIDE
+
+
+## A poke check: the stick jabs out where the skater is going (Match._move_dir); a carrier in reach loses the puck,
+## nobody is hit. From the poke button (any class) or the Dangler's class move.
+func _poke(s: Skater, it: Intent) -> void:
+	var dir := _move_dir(s, it)
+	s.facing = atan2(dir.x, dir.z)
+	s.set_state(Skater.State.POKE)
+	s.hit_any = false
+	if not poke_reaches(s, dir):
+		return
+	var c := skaters[puck.holder]
+	s.hit_any = true
+	_knock_loose(c, (s.pos - puck.pos).normalized() * 3.0 + c.vel * 0.3)
+	events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "poke"})
+	stats["steals"][s.team] += 1
+	stats["pokes"][s.team] += 1
 
 
 func _hip(s: Skater) -> void:
@@ -705,13 +736,16 @@ func _hit(h: Skater, t: Skater, n: Vector3, impact: float) -> void:
 	if t.burst > 0.0 and t.role == "heavy" and t.has_puck:
 		force *= 0.4
 	var down := force >= KNOCKDOWN
-	events.append({"kind": "check", "who": h.id, "target": t.id, "force": force, "down": down})
+	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": force, "down": down}
+	events.append(ev)
 	stats["checks"][h.team] += 1
 	h.vel *= 0.55
 	if down:
 		stats["knockdowns"][h.team] += 1
 		if t.has_puck:
 			_knock_loose(t, t.vel * 0.6 + n * 3.0)
+			ev["loose"] = true          # the hit jarred the puck loose (#54): not a steal, the puck is anyone's
+			stats["jarred"][h.team] += 1
 		t.vel = t.vel * 0.3 + n * minf(force * 0.55, 12.0)
 		t.down_dir = n
 		t.set_state(Skater.State.DOWN)
@@ -722,8 +756,10 @@ func _hit(h: Skater, t: Skater, n: Vector3, impact: float) -> void:
 		t.vel += n * force * 0.45
 		if t.has_puck and force >= STRIP and (h.role == "medium" or h.role == "heavy"):
 			_knock_loose(t, t.vel * 0.5 + n * 3.0)
-			events.append({"kind": "steal", "who": h.id, "from": t.id})
+			ev["loose"] = true
+			events.append({"kind": "steal", "who": h.id, "from": t.id, "by": "hit"})
 			stats["steals"][h.team] += 1
+			stats["jarred"][h.team] += 1
 
 
 func _knock_loose(c: Skater, v: Vector3) -> void:
