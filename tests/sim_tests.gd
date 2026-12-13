@@ -27,6 +27,8 @@ func _init() -> void:
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_dir_pass()
+	_dir_pass_letgo()
+	_dir_pass_drill()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -896,3 +898,121 @@ func _dir_pass() -> void:
 			break
 	ok(went != Vector3.ZERO and _flat_dir(went).dot(back) > 0.9999,
 			"directional passing on: a one-timer with the crosshair off the goal goes the stick's way (%s)" % str(went))
+
+
+## #67, the owner after #52 was merged: "directional passing didn't work in practice mode". The play log showed the left
+## stick held right up to the release and back in the middle on the tick the puck left: on a pad the stick springs back
+## before the trigger is up, so letting go of both together read as no stick. One person's release (as _dir_release:
+## skater 1 18 m out, the crosshair on the ice ahead on its left, the setting on) with the stick at `pre` for each tick
+## before LT is pressed, `held` for each tick LT is held, and `at_release` on the tick it's let go.
+func _dir_seq(pre: Array, held: Array, at_release: Vector3) -> Dictionary:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 8.0)
+	s.facing = 0.0
+	m.give_puck(s)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+	it.aim = (Vector3(6.0, 0.0, 11.0) - it.aim_from).normalized()
+	it.dir_pass = true
+	for v in pre:
+		it.move = v
+		m.step(its)
+	it.shoot = true
+	for v in held:
+		it.move = v
+		m.step(its)
+	var res := Aim.resolve(m, s, it.aim_from, it.aim)
+	var from := m.blade_spot(s)
+	it.shoot = false
+	it.move = at_release
+	m.step(its)
+	var ev := {}
+	for e in m.events:
+		if e["kind"] in ["pass", "shot"] and e["who"] == s.id:
+			ev = e
+	var to_spot := _flat_dir((res["point"] as Vector3) - from)
+	return {"vel": m.puck.vel, "ev": ev, "kind": res["kind"], "to_spot": _flat_dir(m.puck.vel).dot(to_spot)}
+
+
+## n ticks of the stick at v.
+func _ticks(v: Vector3, n: int) -> Array:
+	var a: Array = []
+	for k in n:
+		a.append(v)
+	return a
+
+
+func _dir_pass_letgo() -> void:
+	var right := Vector3(-1.0, 0.0, 0.0)   # skater 1 faces +z: its right is -x
+	var r := _dir_seq([], _ticks(right, 40), Vector3.ZERO)
+	ok(r.kind == "ice" and r.ev.get("kind", "") == "pass" and r.ev.get("stick", false) and _flat_dir(r.vel).dot(right) > 0.9999,
+			"#67: the stick held right, then centred on the very tick LT is let go: the pass still goes the stick's way (%s, %.4f)"
+			% [str(r.ev), _flat_dir(r.vel).dot(right)])
+	r = _dir_seq([], _ticks(right, 34) + _ticks(Vector3.ZERO, 6), Vector3.ZERO)
+	ok(r.ev.get("stick", false) and _flat_dir(r.vel).dot(right) > 0.9999,
+			"#67: the stick centred 0.1 s before LT is up (inside the %.2f s grace): the stick's way (%.4f)"
+			% [Match.STICK_GRACE, _flat_dir(r.vel).dot(right)])
+	r = _dir_seq([], _ticks(right, 40), right * -0.3)
+	ok(r.ev.get("stick", false) and _flat_dir(r.vel).dot(right) > 0.9999,
+			"#67: the stick springing back a little past the middle as LT is let go: still the way it was pushed (%.4f)"
+			% _flat_dir(r.vel).dot(right))
+	r = _dir_seq([], _ticks(right, 20) + _ticks(Vector3.ZERO, 20), Vector3.ZERO)
+	ok(r.ev.get("kind", "") == "pass" and not r.ev.get("stick", false) and r.to_spot > 0.9999,
+			"#67: the stick centred 0.35 s before LT is up (past the grace): to the crosshair's spot (%s, %.4f)"
+			% [str(r.ev), r.to_spot])
+	r = _dir_seq(_ticks(right, 30), _ticks(Vector3.ZERO, 5), Vector3.ZERO)
+	ok(r.ev.get("kind", "") == "pass" and not r.ev.get("stick", false) and r.to_spot > 0.9999,
+			"#67: the stick pushed only before LT was pressed, then centred: to the crosshair's spot (%.4f)" % r.to_spot)
+	var left := -right
+	r = _dir_seq([], _ticks(right, 30) + _ticks(left, 10), Vector3.ZERO)
+	ok(r.ev.get("stick", false) and _flat_dir(r.vel).dot(left) > 0.9999,
+			"#67: the stick pushed right, then left, then let go with LT: the last push wins (%.4f)" % _flat_dir(r.vel).dot(left))
+
+
+## #67: practice's Shooting drill keeps the shooter on its spot by zeroing the stick's skating; directional passing
+## still reads the stick (Intent.stick), and a pass is followed like a shot so the drill puts everyone back after it
+## (before, a pass there left the shooter on the spot with no puck), without counting it as a shot.
+func _dir_pass_drill() -> void:
+	var m := Match.new()
+	var d := ShotDrill.new(1, true)
+	d.begin(m)
+	var s := m.skaters[1]
+	var spot := s.pos
+	var right := s.right()
+	var its := _intents(m)
+	var it: Intent = its[1]
+	it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+	it.aim = ((s.pos + s.forward() * 5.0 - s.right() * 3.0) - it.aim_from).normalized()
+	it.dir_pass = true
+	it.shoot = true
+	for k in 30:
+		it.move = right
+		d.before_step(m, its)
+		m.step(its)
+		d.after_step(m, Match.DT)
+	it.shoot = false
+	it.move = Vector3.ZERO
+	d.before_step(m, its)
+	m.step(its)
+	d.after_step(m, Match.DT)
+	var v := m.puck.vel
+	ok(not s.has_puck and _flat_dir(v).dot(right) > 0.9999 and s.pos.distance_to(spot) < 0.05 and d.shots == 0
+			and d.state == ShotDrill.State.FLYING,
+			"#67: Shooting drill, directional passing on, the stick held right and let go with LT: the pass goes the stick's way, the shooter stays on the spot, not a shot (%.4f, %.2f m, shots %d)"
+			% [_flat_dir(v).dot(right), s.pos.distance_to(spot), d.shots])
+	var was := d.reset_count
+	var result := ""
+	for k in 600:
+		var e := _intents(m)
+		d.before_step(m, e)
+		m.step(e)
+		d.after_step(m, Match.DT)
+		if d.state == ShotDrill.State.OVER:
+			result = d.result
+		if d.reset_count > was:
+			break
+	ok(d.reset_count == was + 1 and result == "pass" and s.has_puck and s.pos.distance_to(spot) < 0.05 and d.shots == 0,
+			"#67: Shooting drill: after the pass is over (\"%s\") the shooter is back on the spot with the puck; shots still %d"
+			% [result, d.shots])

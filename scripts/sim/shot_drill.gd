@@ -23,11 +23,13 @@ var state := State.READY
 var shots := 0
 var goals := 0
 var result := ""               # the last shot: "goal", "save", "post" (off the post and out), "wide" (the boards),
-                               # "short" (stopped on the ice), "kept" (picked up), "" (none yet, or still flying)
+                               # "short" (stopped on the ice), "kept" (picked up), "pass" (the Shooting drill: a
+                               # pass, over; #67), "" (none yet, or still flying)
 var arc := PackedVector3Array()   # the last (or flying) shot's path: the puck's centre each tick
 var arc_id := 0                # counts the shots: a new number means a new arc
 var reset_count := 0           # how many times the drill put everyone back (the cameras go behind the shooter)
 var _t := 0.0                  # seconds in this state
+var _passing := false          # the Shooting drill: what's flying is a pass, not a shot (#67)
 
 
 func _init(skater: int, p_resets: bool) -> void:
@@ -52,6 +54,7 @@ func before_step(m: Match, intents: Array) -> void:
 	if not resets or who < 0 or who >= intents.size() or intents[who] == null:
 		return
 	var it: Intent = intents[who]
+	it.stick = it.move   # (Directional passing still reads the stick, #67)
 	it.move = Vector3.ZERO
 	it.sprint = false
 	it.check = false
@@ -63,10 +66,13 @@ func before_step(m: Match, intents: Array) -> void:
 func after_step(m: Match, dt: float) -> void:
 	_t += dt
 	for e in m.events:
-		if e["kind"] == "shot" and int(e["who"]) == who:
+		var passed: bool = e["kind"] == "pass" and resets   # the Shooting drill follows a pass too, to put them back
+		if (e["kind"] == "shot" or passed) and int(e["who"]) == who:   # after it (#67), but it isn't a shot
 			state = State.FLYING
 			_t = 0.0
-			shots += 1
+			if not passed:
+				shots += 1
+			_passing = passed
 			arc_id += 1
 			result = ""
 			arc = PackedVector3Array([m.puck.pos])
@@ -76,7 +82,7 @@ func after_step(m: Match, dt: float) -> void:
 			arc.append(m.puck.pos)
 			var end := _ended(m)
 			if end != "":
-				result = end
+				result = "pass" if _passing and end != "goal" else end
 				if end == "goal":
 					goals += 1
 				state = State.OVER
