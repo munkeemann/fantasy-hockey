@@ -8,8 +8,9 @@ extends SceneTree
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
-## in practice goes the way the left stick is held), and bots-only. Prints one line a step and "flow_check: N steps,
-## M failed"; exits 1 on any failure.
+## in practice goes the way the left stick is held), the class ability (#62, #63: Y on a real gamepad and V on the
+## keyboard swing the barbarian's bat in practice; a skater without one does nothing; Y in a match is no longer the puck
+## cam, L3 is), and bots-only. Prints one line a step and "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
 
@@ -136,6 +137,69 @@ func _developer_checks(menus: Menus) -> void:
 ## skate) with the puck, the crosshair on the ice ahead (off the goal), the left stick held right for real (D, and the
 ## gamepad's stick) while shoot is held and let go (Q, and LT): the puck slides off the way the stick points, the
 ## camera's right, not to the crosshair. Off again after.
+func _ability_checks(menus: Menus, hud: Hud) -> void:
+	var f0: Array = game.factions.duplicate()
+	game.factions = ["realm", "greenskins"]
+	# The barbarian (the Realm's Bruiser) in practice on a gamepad: the strip has his ability; Y for real swings.
+	game.start_practice("pad0", "heavy")
+	_run(3.0)     # (past the faceoff: abilities are for play)
+	var me: Skater = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	var words: Array = hud.match_state().strip_words
+	_ok("practice as the barbarian: the strip says Dash and Bat swing (#62, #63)", me.look == "realm_heavy"
+			and "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
+	var pc: PlayerCam = game.split.cams[me.id]
+	var n0 := int(game.event_counts.get("swing", 0))
+	_tap_pad(JOY_BUTTON_Y)
+	_ok("practice as the barbarian: Y on a gamepad swings the bat (#63)", me.state == Skater.State.SWING
+			and int(game.event_counts.get("swing", 0)) == n0 + 1 and not pc.puck_cam,
+			"state %s, swing events %d, puck cam %s" % [Skater.State.keys()[me.state], int(game.event_counts.get("swing", 0)) - n0, pc.puck_cam])
+	_run(1.2)
+	_tap_pad(JOY_BUTTON_Y)
+	_ok("the swing's cooldown: Y again a second later does nothing", me.state != Skater.State.SWING and me.ability_cd > 0.0,
+			"state %s, %.1f s to go" % [Skater.State.keys()[me.state], me.ability_cd])
+	game.pause()
+	menus.press("leave")
+	# On the keyboard: V.
+	game.start_practice("kb1", "heavy")
+	_run(3.0)     # (past the faceoff: abilities are for play)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	n0 = int(game.event_counts.get("swing", 0))
+	_tap_key(KEY_V)
+	_ok("practice as the barbarian: V on the keyboard swings the bat", me.state == Skater.State.SWING
+			and int(game.event_counts.get("swing", 0)) == n0 + 1, "state %s" % Skater.State.keys()[me.state])
+	game.pause()
+	menus.press("leave")
+	# Anyone else (the Dangler here): V and Y do nothing.
+	game.start_practice("kb1", "light")
+	_run(3.0)     # (past the faceoff: abilities are for play)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	var was := me.state
+	n0 = int(game.event_counts.get("swing", 0))
+	_tap_key(KEY_V)
+	words = hud.match_state().strip_words
+	_ok("practice as the %s: V does nothing, and no ability on the strip" % me.look, me.ability() == "" and me.state == was
+			and int(game.event_counts.get("swing", 0)) == n0 and not "Bat swing" in words and not UiText.ABILITY_ROW in words,
+			"state %s, %s" % [Skater.State.keys()[me.state], ", ".join(words)])
+	game.pause()
+	menus.press("leave")
+	game.factions = f0
+
+
+## Practice's skater ready for the class ability: the puck off his stick (the swing needs it free) and far away.
+func _ability_ready(s: Skater) -> void:
+	var m: Match = game.m
+	if s.has_puck:
+		s.has_puck = false
+		m.puck.holder = -1
+	m.puck.pos = s.pos + Vector3(8.0, 0.0, 8.0)
+	m.puck.vel = Vector3.ZERO
+	s.vel = Vector3.ZERO
+	game.step_tick(DT)
+
+
 func _dir_pass_checks(menus: Menus) -> void:
 	menus.press("settings")
 	menus.press("settings_dev")
@@ -706,6 +770,7 @@ func _main() -> void:
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
 	_dir_pass_checks(menus)
+	_ability_checks(menus, hud)
 	# Bots only.
 	game.joined.clear()
 	game._start_match()

@@ -114,7 +114,8 @@ Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go w
 it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
 sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
 the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
-#62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y);
+#62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
+the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
 R3 or R / middle mouse quick turn (camera 180 degrees); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
 Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
@@ -151,7 +152,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `126 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `143 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -170,7 +171,9 @@ After the wider deke (#42) bots get past the defender with the puck more often a
 9.0 / 9.2 / 8.7 goals, 28% of shots scored. Those three overlap (each seed starts one game later), so for a balance
 question run 20 games on two fresh seeds (`--games=20 --seed=100`, `--seed=200`): 7.2 goals a game before the deke
 change, 9.3 after. selfplay also prints what happens in the second after each deke (past the defender with the puck,
-passed, shot, lost it, knocked down).
+passed, shot, lost it, knocked down), and the barbarian's bat swings (#63): swings and heads off a game. With the swing
+(13 Dec): seed 3, 6 games, 9.8 goals a game (10.8 before), 2.7 swings and 1.3 heads off; seed 100, 20 games, 9.6
+goals (9.1 before), 3.2 swings and 1.7 heads off a game.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -263,6 +266,12 @@ Godot gotchas that cost time here:
   ways. The deke moves the puck, not the hands: skater_check's `DEKE` line measures the drawn blade against
   `Skater.blade()` through a deke both ways (it fails past 0.32 m), and the backhand goes only as far across as the
   arms reach (`DEKE_BACK`).
+  Class ability clips (#63): `swing` (the barbarian's bat swing) is in `skate_poses.CLIPS`, so every look gets it at
+  its next rebuild, but only looks with that ability need it (`Skater.ABILITIES`; skater_check asks for it only
+  there). Only `realm_heavy` was rebuilt with it. A new ability's clip: add it to `CLIPS`, time the sim on the clip's
+  own numbers, rebuild that look and add a cell to `scene_shot.gd` to look at it. Pictures: `scene_shot.gd -- <out>
+  --look=realm_heavy --cells=swing_windup,swing_start,swing_contact,swing_end,swing_follow --cols=5`, and a victim's
+  head coming off with `--look=<any> --cells=glide,headless,headless2`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -272,7 +281,8 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`) exports the scene and three cameras; then
+  --moment=carry|shot|faceoff|swing [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`; swing: a head coming
+  off, with a close side camera `swing.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`.

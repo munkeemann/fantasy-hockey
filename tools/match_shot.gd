@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing]
 ##       [--min=6] [--max=90] [--after=0.12]
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
@@ -10,6 +10,9 @@ extends SceneTree
 ##   the ice, a wrist shot high, one lifted over the bar); the picture is as the third ends, the three arcs drawn
 ##   (scripts/view/shot_arc.gd). Also writes side.json: from the side of the slot, how high each flew.
 ## faceoff: an end-zone line-up after a goalie froze the puck (#28), a second before the drop (the camera on team 0's centre).
+## swing: --after seconds (0.3 by default) after team 0's barbarian takes a head off with his bat swing (#63): the head
+##   in the air, the body on the ice (the camera behind him, the way he swung; --max 180 by default). Also writes
+##   swing.json: close, side on to him and the one who lost his head.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -38,8 +41,8 @@ func _run() -> void:
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://match_shots"
 	var moment := _flag("moment", "carry")
 	var min_t := float(_flag("min", "6"))
-	var max_t := float(_flag("max", "90"))
-	var after := float(_flag("after", "0.12"))
+	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
+	var after := float(_flag("after", "0.3" if moment == "swing" else "0.12"))
 	var m := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {},
 			int(_flag("seed", "3")))
 	var world := Node3D.new()
@@ -70,6 +73,7 @@ func _run() -> void:
 	world.add_child(cam)
 	cam.fit_aspect(16.0 / 9.0)
 	var who := 0
+	var victim := -1
 	var shot_at := -1.0
 	var t := 0.0
 	var found := false
@@ -130,6 +134,22 @@ func _run() -> void:
 			if m.phase == Match.Phase.FACEOFF and not m.faceoff_pos.is_zero_approx() and m.faceoff_t < 1.0:
 				who = m.centre(0).id
 				cam.reset_behind(m.skaters[who])
+				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
+				found = true
+				break
+			continue
+		if moment == "swing":
+			if shot_at < 0.0:
+				for s in m.team_skaters(0):
+					if s.ability() == "swing":
+						who = s.id
+				for e in m.events:
+					if e.kind == "head_off" and int(e.who) == who and t >= min_t:
+						shot_at = t
+						victim = int(e.target)
+			elif t - shot_at >= after:
+				cam.reset_behind(m.skaters[who])
+				cam.set_look(m.skaters[who].facing, PlayerCam.PITCH_START)   # behind him, the way he swung
 				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
 				found = true
 				break
@@ -220,6 +240,14 @@ func _run() -> void:
 		"own_net": [Rink.own_goal(0) + Vector3(1.6, 1.5, Rink.attack_sign(0) * 7.0),
 				Rink.own_goal(0) + Vector3(0.0, 0.9, -Rink.attack_sign(0) * 0.2), 45.0],
 	}
+	if victim >= 0:
+		var a := m.skaters[who].pos
+		var b := m.skaters[victim].pos
+		var mid := (a + b) * 0.5
+		var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
+		if (mid + across).length() > mid.length():
+			across = -across     # (from the middle of the rink's side, not from against the boards)
+		cams["swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0), mid + Vector3(0.0, 1.2, 0.0), 50.0]
 	for nm in cams:
 		var c: Array = cams[nm]
 		var p: Vector3 = c[0]

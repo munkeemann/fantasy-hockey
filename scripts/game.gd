@@ -1200,6 +1200,12 @@ func _on_event(e: Dictionary) -> void:
 		"steal":
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
 				hud.toast("STOLEN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"head_off":
+			# the barbarian's bat swing connects (#63): the head flies, the victim is back at centre ice in a second
+			var by2 := int(e.get("who", 0))
+			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
+			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
+			cam.kick(0.3)
 
 
 ## The final score.

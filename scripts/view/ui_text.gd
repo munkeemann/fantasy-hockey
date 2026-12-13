@@ -49,7 +49,9 @@ const CONTROLS := [
 	["Pause", "Esc", "Start"],
 ]
 ## Each class ability's name on screen (Skater.ability()).
-const ABILITY_NAMES := {}
+const ABILITY_NAMES := {
+	"swing": "Bat swing",   # the barbarian's (#63)
+}
 
 
 ## What the controls strip calls a skater's class ability ("" for none: the row is left out).
