@@ -347,12 +347,12 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 	var on := _aim(s, it, via != "one_timer")
 	var kind := String(on.kind)
 	var how := "stick" if bool(e.get("stick", false)) else "crosshair"
-	var way := Vector3(it.move.x, 0.0, it.move.z)
-	if _m.has_method("stick_way"):
-		way = _m.call("stick_way", s, it) if it.dir_pass else _stick_of(it)
-	elif e["kind"] == "pass" and it.aim != Vector3.ZERO:
-		# A sim from before the directional passing fix (#67) doesn't mark its passes: its own rule, then.
-		how = "stick" if bool(_m.call("stick_pass", it, kind)) else "crosshair"
+	# The stick's way as Match took it (#70: in the skater's own frame, with the grace after letting go). Match turns it
+	# by the skater's facing now; a release on letting go was made with the facing the tick began with, before the body
+	# turned, so turn it back to that one (else up to BODY_TURN / 60, about 7 degrees, off).
+	var way := _m.stick_way(s, it)
+	if via == "press":
+		way = way.rotated(Vector3.UP, float(w.facing) - s.facing)
 	var why := ""
 	var firm_ago: Variant = (t - float(w.firm_t)) if float(w.firm_t) >= 0.0 else null
 	if how == "crosshair":
@@ -446,27 +446,19 @@ func _remember(id: int, intents: Array, t: float, g: Node) -> void:
 
 
 ## The left stick on the ice: Intent.stick where something holds the skater still (practice's Shooting drill), else
-## move (Match.stick_of, after the directional passing fix).
+## move, as Match.left_stick reads it.
 static func _stick_of(it: Intent) -> Vector3:
-	var st: Variant = it.get("stick")
-	var v: Vector3 = st if st is Vector3 and st != Vector3.ZERO else it.move
+	var v: Vector3 = it.stick if it.stick != Vector3.ZERO else it.move
 	return Vector3(v.x, 0.0, v.z)
 
 
-## A person's left stick in Godot's stick axes ([x, y]: x right, y down, up -1), worked back from the intent: `move`
-## is the stick turned by the camera, and the crosshair is the middle of the picture, so the aim's flat way is the
-## camera's forward. Works on the host for a client's skater too. Mirrors Match.left_stick (the directional passing
-## ticket's; switch to it once both are merged). null without an aim (bots).
+## A person's left stick in Godot's stick axes ([x, y]: x right, y down, up -1), worked back from the intent
+## (Match.left_stick: `move` is the stick turned by the camera, and the crosshair is the middle of the picture, so the
+## aim's flat way is the camera's forward). Works on the host for a client's skater too. null without an aim (bots).
 static func left_stick(it: Intent) -> Variant:
-	if it == null or it.aim == Vector3.ZERO:
+	if it == null or Vector2(it.aim.x, it.aim.z).length() < 1e-4:
 		return null
-	var cam_f := Vector3(it.aim.x, 0.0, it.aim.z)
-	if cam_f.length() < 1e-4:
-		return null
-	cam_f = cam_f.normalized()
-	var cam_r := cam_f.cross(Vector3.UP)
-	var mv := _stick_of(it)
-	return Vector2(mv.dot(cam_r), -mv.dot(cam_f))
+	return Match.left_stick(it)
 
 
 ## What the crosshair is on (Aim.resolve, as the sim worked it out): with `pre`, from where everyone stood as the

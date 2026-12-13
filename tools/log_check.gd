@@ -79,6 +79,33 @@ func _aim_at(kind: String) -> String:
 	return found
 
 
+## With the puck, the camera turned 1 rad (57 degrees) off the skater's heading and the crosshair on the ice there, the
+## left stick held right and shoot held only 3 ticks and let go: the body is still turning toward the crosshair as the
+## puck leaves, so the skater's frame and the camera's differ. The directional passing ticket's rule (70) is the
+## skater's frame as the release was made; the record has to say the same, to the degree.
+func _release_turning() -> String:
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var pc: PlayerCam = game.split.cams[me]
+	var k := 0
+	while m.phase != Match.Phase.PLAY and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_take(m, s)
+	game.step_tick(DT)
+	pc.set_look(s.facing + 1.0, pc.pitch)
+	var on := _aim_at("ice")
+	_key(KEY_D, true)
+	_key(KEY_Q, true)
+	_ticks(3)
+	_key(KEY_Q, false)
+	game.step_tick(DT)
+	_key(KEY_D, false)
+	_ticks(30)
+	return on
+
+
 ## With the puck, the crosshair on `kind`, the left stick held right (D) or not, shoot held `hold` ticks and let go.
 func _release(kind: String, stick: bool, hold: int = 24) -> String:
 	var m: Match = game.m
@@ -157,6 +184,7 @@ func _main() -> void:
 	_run(2.5)   # the puck drops
 	var r_stick := _release("ice", true)
 	var r_none := _release("ice", false)
+	var r_turn := _release_turning()
 	_key(KEY_SHIFT, true)
 	_key(KEY_W, true)
 	_ticks(30)
@@ -250,8 +278,8 @@ func _main() -> void:
 	var rel := _of(played, "release")
 	var mine := rel.filter(func(d): return int(d.who) == me)
 	var rel3 := _of(_match_lines(lines, 3), "release")
-	_ok("a release record for each scripted release (5), and for the bot-driven person's (no aim)", mine.size() == 5
-			and rel.size() == 5 and not rel3.is_empty() and rel3.all(func(d): return d.why == "no aim"),
+	_ok("a release record for each scripted release (6), and for the bot-driven person's (no aim)", mine.size() == 6
+			and rel.size() == 6 and not rel3.is_empty() and rel3.all(func(d): return d.why == "no aim"),
 			"%d releases, %s; bot-driven %d" % [rel.size(), mine.map(func(d): return "%s/%s" % [d.ev, d.how]), rel3.size()])
 	var a: Dictionary = mine[0] if mine.size() > 0 else {}
 	_ok("release 1 (%s, the stick held right, Directional passing on): a pass along the stick" % r_stick,
@@ -278,19 +306,29 @@ func _main() -> void:
 	_ok("release 2 (%s, the stick centred): the crosshair's way, why \"no stick\", the puck where the crosshair is" % r_none,
 			b.get("how") == "crosshair" and b.get("why") == "no stick" and b.get("off") != null and float(b.off) < 3.0
 			and b.get("move") == [0.0, 0.0] and b.get("ls") == [0.0, 0.0] and b.get("ls_rel") == null, _rel_text(b))
-	var c: Dictionary = mine[2] if mine.size() > 2 else {}
-	_ok("release 3 (%s, the stick held, Directional passing switched off mid-session): \"setting off\"" % r_off,
+	var tr: Dictionary = mine[2] if mine.size() > 2 else {}
+	var turned: Variant = absf(wrapf(float(tr.facing) - float(tr.yaw), -180.0, 180.0)) if tr.has("facing") and tr.has("yaw") \
+			else null
+	_ok("release 3 (%s, the camera 57 degrees off the skater, LT held 3 ticks so the body is still turning, the stick " % r_turn
+			+ "right): the skater's right as it let go (70), the stick's heading within 0.5 degrees of the puck's",
+			tr.get("how") == "stick" and tr.get("hd") != null and tr.get("stick_hd") != null
+			and absf(wrapf(float(tr.hd) - float(tr.stick_hd), -180.0, 180.0)) < 0.5 and tr.get("ls_rel") != null
+			and absf(float(tr.ls_rel) - 90.0) < 0.5 and tr.get("ls_off") != null and float(tr.ls_off) < 0.5
+			and turned != null and float(turned) > 10.0,
+			"%s; the skater %s deg off the camera" % [_rel_text(tr), turned])
+	var c: Dictionary = mine[3] if mine.size() > 3 else {}
+	_ok("release 4 (%s, the stick held, Directional passing switched off mid-session): \"setting off\"" % r_off,
 			c.get("how") == "crosshair" and c.get("why") == "setting off" and c.get("dir_pass") == false
 			and float(c.get("raw", 0)) > 0.9 and c.get("off") != null and float(c.off) < 3.0, _rel_text(c))
-	var d4: Dictionary = mine[3] if mine.size() > 3 else {}
-	_ok("release 4 (Shooting drill, %s, the stick held): a shot, \"crosshair on a goal\"" % r_net, d4.get("ev") == "shot"
+	var d4: Dictionary = mine[4] if mine.size() > 4 else {}
+	_ok("release 5 (Shooting drill, %s, the stick held): a shot, \"crosshair on a goal\"" % r_net, d4.get("ev") == "shot"
 			and d4.get("how") == "crosshair" and d4.get("why") == "crosshair on a goal" and d4.get("on", {}).get("kind") == "net"
 			and float(d4.get("raw", 0)) > 0.9, _rel_text(d4))
-	var e5: Dictionary = mine[4] if mine.size() > 4 else {}
-	_ok("release 5 (Shooting drill, %s, the stick held; the drill keeps the skater still): the device's stick logged, "
-			% r_drill + "how agreeing with the puck", e5.get("ev") == "pass" and float(e5.get("raw", 0)) > 0.9
-			and e5.get("move") == [0.0, 0.0] and (e5.get("how") == "stick" or e5.get("why") == "no stick")
-			and e5.get("off") != null and float(e5.off) < 3.0, _rel_text(e5))
+	var e5: Dictionary = mine[5] if mine.size() > 5 else {}
+	_ok("release 6 (Shooting drill, %s, the stick held; the drill keeps the skater still): along the stick, read from "
+			% r_drill + "Intent.stick (ls right), the device's stick logged", e5.get("ev") == "pass"
+			and float(e5.get("raw", 0)) > 0.9 and e5.get("move") == [0.0, 0.0] and e5.get("how") == "stick"
+			and e5.get("ls") == [1.0, 0.0] and e5.get("off") != null and float(e5.off) < 0.5, _rel_text(e5))
 	var ins := _of(played, "in").filter(func(d): return int(d.who) == me)
 	var shoot_in := ins.filter(func(d): return d.k == "shoot")
 	var up_at_release := true
