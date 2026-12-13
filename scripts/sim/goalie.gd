@@ -8,6 +8,9 @@ extends RefCounted
 ## With the puck behind its net (issue #1) it never turns round to the back boards: it drops low (the butterfly, a
 ## reverse-VH), hugs the post on the puck's side, keeps facing up-ice (turned at most POST_TURN toward the puck) and
 ## slides along the goal line to track the puck side to side, ready for a wraparound or a pass out front.
+## A loose puck lying slow in front of it (a soft rebound, a dribbler; #7, the owner: "the goalie should try to cover the
+## puck if they stop it and it is slow enough to be within reach") it goes for and covers: drops on it and holds it.
+## A held puck goes out as a soft, short pass to a near open teammate (#7: "throws the puck way too far after a catch").
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
@@ -23,7 +26,13 @@ const REACT := 0.17            # s before it starts reaching for a shot
 const REACH_RATE := 2.78       # m/s of reach after that (these two grew with the net's width too: 2.6, 0.38)
 const REACH_MAX := 0.41
 const HOLD := 0.8              # s it holds a covered puck before passing it out
-const OUTLET_SPEED := 17.0
+const OUTLET_MIN := 8.0        # m/s: the outlet is a soft pass, quicker the further it goes (it was 17 m/s flat, #7) ...
+const OUTLET_MAX := 12.0       # ... up to this
+const OUTLET_RANGE := 14.0     # m: teammates further away than this are only passed to when nobody is nearer
+const COVER_SPEED := 2.5       # m/s: a loose puck on the ice slower than this can be covered (#7) ...
+const COVER_REACH := 1.1       # ... when it is this close to the goalie's middle (its body and a pad or glove) ...
+const COVER_GO := 1.9          # ... and it goes for one this close, if the puck is in front of the net ...
+const COVER_ZONE := 3.0        # ... no further than this from the middle of the goal line (the crease and a bit)
 const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net
 const POST_IN := 0.3           # m: hugging a post, its middle is this far inside the post
 const POST_OUT := 0.35         # m: and this far out in front of the goal line
@@ -43,7 +52,13 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 		return
 	var tgt: Vector3
 	var behind := (p.z - goal.z) * out <= BEHIND
-	if not behind:
+	var go := m.phase == Match.Phase.PLAY and coverable(m, g, COVER_GO)
+	if go and g.pos.distance_to(Vector3(p.x, 0.0, p.z)) < COVER_REACH and not (g.state == Skater.State.SAVE and g.state_t < 0.2):
+		_cover(m, g)
+		return
+	if go:
+		tgt = Vector3(p.x, 0.0, p.z) - (Vector3(p.x, 0.0, p.z) - goal).normalized() * 0.4   # its body over the puck
+	elif not behind:
 		var dir := Vector3(p.x, 0.0, p.z) - goal
 		var dist := dir.length()
 		dir /= maxf(dist, 0.01)
@@ -52,7 +67,8 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	else:
 		var post_x := Rink.NET_W * 0.5 - POST_IN
 		tgt = goal + Vector3(clampf(p.x, -post_x, post_x), 0.0, out * POST_OUT)
-	tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
+	if not go:
+		tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
 	var want := (tgt - g.pos) * 8.0
 	want.y = 0.0
 	if want.length() > SPEED:
@@ -88,6 +104,32 @@ static func _low_shot_coming(m: Match, g: Skater, goal: Vector3) -> bool:
 	var dist := to.length()
 	var sp := Vector3(pk.vel.x, 0.0, pk.vel.z).dot(to / maxf(dist, 0.01))
 	return sp > 9.0 and dist / sp < 0.55 and pk.pos.y < 0.6 and pk.flight_t > 0.12
+
+
+## A loose puck the goalie can cover from `reach` m away: on the ice, slow, out in front of its goal line and near the
+## net.
+static func coverable(m: Match, g: Skater, reach: float) -> bool:
+	var pk := m.puck
+	if g.has_puck or not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3:
+		return false
+	if Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= COVER_SPEED:
+		return false
+	var goal := Rink.own_goal(g.team)
+	var flat := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	if (flat.z - goal.z) * Rink.attack_sign(g.team) <= BEHIND or flat.distance_to(goal) > COVER_ZONE:
+		return false
+	return g.pos.distance_to(flat) < reach
+
+
+## Drops on a slow loose puck and holds it (then, after HOLD, the outlet).
+static func _cover(m: Match, g: Skater) -> void:
+	var pk := m.puck
+	m.events.append({"kind": "cover", "who": g.id, "pos": pk.pos})
+	m.stats["covers"][g.team] += 1
+	g.set_state(Skater.State.BUTTERFLY)
+	g.vel = Vector3.ZERO
+	m.give_puck(g)
+	g.hold_t = 0.0
 
 
 ## The goalie's box for a puck at `p` (local: x to the goalie's right, y up, z ahead): is it a save?
@@ -136,7 +178,7 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	pk.last_team = g.team
 
 
-## Passes a held puck out to the most open teammate.
+## Passes a held puck out, softly, to an open teammate nearby (one in OUTLET_RANGE if there is one).
 static func _outlet(m: Match, g: Skater) -> void:
 	var best: Skater = null
 	var best_score := -INF
@@ -146,11 +188,14 @@ static func _outlet(m: Match, g: Skater) -> void:
 		var open := 99.0
 		for o in m.team_skaters(1 - g.team):
 			open = minf(open, o.pos.distance_to(s.pos))
-		var sc := minf(open, 8.0) - 0.05 * s.pos.distance_to(g.pos)
+		var d := s.pos.distance_to(g.pos)
+		var sc := minf(open, 6.0) - 0.3 * d - (100.0 if d > OUTLET_RANGE else 0.0)
 		if sc > best_score:
 			best_score = sc
 			best = s
 	if best == null:
 		return
-	var to := best.blade() + best.vel * 0.35
-	m.release(g, to, OUTLET_SPEED, false)
+	var to := best.blade() + best.vel * 0.25
+	to.y = 0.0
+	var dist := Vector3(to.x - g.pos.x, 0.0, to.z - g.pos.z).length()
+	m.release(g, to, clampf(4.0 + dist * 0.6, OUTLET_MIN, OUTLET_MAX), false)

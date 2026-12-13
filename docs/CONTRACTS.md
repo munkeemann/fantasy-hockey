@@ -35,6 +35,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |
+| `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
 | `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
 | `steal` | `who`, `from` | a poke check / strip takes the puck |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |

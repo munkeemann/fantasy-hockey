@@ -37,6 +37,11 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. Not playable in the first build.
+  It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
+  try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
+  of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Then, after 0.8 s, a soft
+  short pass (8-12 m/s) to an open teammate within 14 m (#7: "throws the puck way too far after a catch"; it was 17
+  m/s to the most open teammate anywhere). Numbers chosen by Claude.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.

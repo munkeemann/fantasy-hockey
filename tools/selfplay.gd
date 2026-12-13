@@ -91,11 +91,12 @@ func _init() -> void:
 			total[k][1] += st[k][1]
 	var shots: int = total["shots"][0] + total["shots"][1]
 	var goals: int = total["goals"][0] + total["goals"][1]
-	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, problems %d" % [
+	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, covers %d, problems %d" % [
 		games, (Time.get_ticks_msec() - t0) / 1000.0, goals, goals / float(games), shots, shots / float(games),
 		100.0 * goals / maxf(shots, 1), total["saves"][0] + total["saves"][1], total["passes"][0] + total["passes"][1],
 		100.0 * (total["received"][0] + total["received"][1]) / maxf(total["passes"][0] + total["passes"][1], 1),
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
-		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1], problems])
+		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
+		total["covers"][0] + total["covers"][1], problems])
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
 	quit(0)

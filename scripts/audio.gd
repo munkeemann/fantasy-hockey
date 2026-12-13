@@ -70,7 +70,7 @@ const HOOKS := {
 	"faceoff": ["faceoff"], "stride": ["stride"], "stop": ["stop"],
 	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
-	"save": ["save", "ooh"], "block": ["save"],
+	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
 	"check": ["check", "knockdown"], "steal": ["steal"],
 	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
@@ -517,6 +517,9 @@ func event(e: Dictionary) -> void:
 			play_at("save", at, lerpf(-7.0, 0.0, clampf((sp - 6.0) / 20.0, 0.0, 1.0)), randf_range(0.94, 1.04))
 			if sp >= OOH_SAVE:
 				_ooh()
+		"cover":
+			# the goalie drops on a loose puck (#7): a soft pad thud, lower
+			play_at("save", at, -6.0, 0.85)
 		"block":
 			# a shot off a skater's shins: the pad thud, higher and smaller
 			play_at("save", at, -4.0, 1.25)

@@ -20,6 +20,8 @@ func _init() -> void:
 	_checks_follow_stick()
 	_pokes_follow_stick()
 	_open_net()
+	_goalie_covers()
+	_soft_outlet()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -409,3 +411,90 @@ func _pokes_follow_stick() -> void:
 				stole = true
 		ok(s.state == Skater.State.POKE and stole == case[2], "a person's poke, stick %s and the carrier %s: steals %s (state %s, stole %s)"
 				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])
+
+
+## A goalie (team 1's, in its net) with a loose puck at `at` sliding at `vel`, last touched by an attacker. Runs up to
+## `ticks` steps; returns whether it covered the puck.
+func _cover_try(m: Match, at: Vector3, vel: Vector3, ticks: int) -> bool:
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	m.puck.pos = at
+	m.puck.vel = vel
+	m.puck.last_touch = 1
+	m.puck.last_team = 0
+	for k in ticks:
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "cover":
+				return g.has_puck and m.puck.holder == g.id and g.state == Skater.State.BUTTERFLY
+	return false
+
+
+## Issue #7: a slow loose puck in front of the net within the goalie's reach is covered; a fast one or a far one isn't.
+func _goalie_covers() -> void:
+	# a soft rebound lying just off the goalie's pad
+	var m := _empty_match()
+	ok(_cover_try(m, Vector3(0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(0.6, 0.0, -0.8), 60),
+			"a slow rebound in reach is covered")
+	ok(m.stats["covers"][1] == 1, "the cover is counted")
+	# a real rebound: a soft shot into the pads comes off slow, and the goalie drops on it
+	var m2 := _empty_match()
+	var s := m2.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 14.0)
+	m2.give_puck(s)
+	var g2 := m2.goalie(1)
+	g2.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g2.facing = PI
+	m2.release(s, Vector3(0.4, 0.0, Rink.GOAL_Z), 8.5, true)
+	var covered := false
+	var rebounded := false
+	for k in 120:
+		m2.step(_intents(m2))
+		for e in m2.events:
+			rebounded = rebounded or e["kind"] == "save"
+			covered = covered or e["kind"] == "cover"
+	ok(rebounded and covered and g2.has_puck, "a soft shot's rebound is covered (save %s, cover %s)" % [rebounded, covered])
+	# a quick puck through the crease: not covered
+	var m3 := _empty_match()
+	ok(not _cover_try(m3, Vector3(-2.0, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.2), Vector3(7.0, 0.0, 0.0), 40),
+			"a fast puck through the crease isn't covered")
+	# a slow puck out in the slot, far from the goalie: not covered, and the goalie stays home
+	var m4 := _empty_match()
+	ok(not _cover_try(m4, Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 6.0), Vector3(0.0, 0.0, 0.3), 90),
+			"a slow puck out of reach isn't covered")
+	ok(m4.goalie(1).pos.z > Rink.GOAL_Z - 1.5, "the goalie doesn't leave its net for it (z %.2f)" % m4.goalie(1).pos.z)
+
+
+## Issue #7: after a catch the goalie passes it out softly to a near open teammate, not the length of the rink.
+func _soft_outlet() -> void:
+	var m := _empty_match()
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	m.skaters[3].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 6.0)     # near and open
+	m.skaters[4].pos = Vector3(0.0, 0.0, 0.0)                   # far up the ice, open
+	m.skaters[5].pos = Vector3(-6.0, 0.0, -12.0)                # further still
+	m.give_puck(g)
+	g.hold_t = 0.0
+	var passed := false
+	var speed := 0.0
+	var aim := Vector3.ZERO
+	for k in 90:
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "pass" and e["who"] == g.id:
+				passed = true
+				speed = Vector3(m.puck.vel.x, 0.0, m.puck.vel.z).length()
+				aim = Vector3(m.puck.vel.x, 0.0, m.puck.vel.z).normalized()
+		if passed:
+			break
+	var to3 := m.skaters[3].pos - g.pos
+	to3.y = 0.0
+	ok(passed and speed <= Goalie.OUTLET_MAX + 0.01, "the outlet is soft (%.1f m/s, at most %.0f)" % [speed, Goalie.OUTLET_MAX])
+	ok(passed and aim.dot(to3.normalized()) > 0.95, "the outlet goes to the near open teammate")
+	var got := false
+	for k in 120:
+		m.step(_intents(m))
+		got = got or m.skaters[3].has_puck
+	ok(got, "the near teammate takes the outlet")
