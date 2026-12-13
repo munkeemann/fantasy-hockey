@@ -134,6 +134,17 @@ SOUNDS = {
                     "inf": 0.7, "kind": "hit", "ring": 0.3, "br": (300, 5000),
                     "text": "An arrow striking a wooden board: one sharp woody thock and a short buzz of the quivering "
                             "shaft." + FX},
+    # #126: the Sorcerer. Free: tools/synth_ice.py writes their takes (a paid take from these prompts can replace one).
+    "ice_rise": {"when": "the Sorcerer's ice wall bursts up out of the ice", "s": 0.7, "max": 0.65, "lk": -14, "inf": 0.7,
+                 "kind": "hit", "ring": 0.5, "br": (300, 6000),
+                 "text": "A wall of jagged ice bursting up out of a frozen lake: a deep cracking grind and splintering ice "
+                         "crystals." + FX},
+    "ice_shatter": {"when": "the ice wall shatters at the end of its two seconds", "s": 0.7, "max": 0.65, "lk": -16,
+                    "inf": 0.7, "kind": "hit", "ring": 0.5, "br": (800, 8000),
+                    "text": "A thin wall of ice shattering: a bright glassy crash and tinkling shards falling on ice." + FX},
+    "magic_pull": {"when": "the Sorcerer's magic draws a loose puck to her stick", "s": 0.7, "max": 0.65, "lk": -18,
+                   "inf": 0.7, "kind": "long", "atk": 40, "br": (800, 7000),
+                   "text": "A soft magical shimmer: a rising glassy chime glissando with sparkles." + FX},
     # #123: the Paladin's smite. Free: tools/synth_smite.py writes its takes (a paid take from this prompt can replace one).
     "smite": {"when": "the Paladin's stick slams the ice: the smite's holy blast", "s": 1.3, "max": 1.2, "lk": -12,
               "inf": 0.7, "kind": "boom", "ring": 1.0, "br": (150, 5000),

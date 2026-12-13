@@ -17,7 +17,7 @@ changes in the same commit.
 | [Fighter](fighter.md) | medium | body in the game (the Realm's Sniper), class not started (ticket 124) | the hardest shot; ability and passive still to decide |
 | [Monk](monk.md) | medium | not started (ticket 125) | no body yet; ability and passive still to decide |
 | [Ranger](ranger.md) | medium | in the game (tickets 115, 122) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
-| [Sorcerer](sorcerer.md) | light | starting (ticket 126) | a light gnome (the Realm); ability and passive still to decide |
+| [Sorcerer](sorcerer.md) | light | in review (ticket 126) | Ice wall: a short wall of jagged ice rises across her way 1.5-3 m ahead for 2 s, stopping skaters and the puck, never trapping anyone or sealing the crease; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
 | [Rogue](rogue.md) | light | body in the game (the Realm's Dangler), class not started (ticket 127) | the fastest and trickiest; ability and passive still to decide |
 | [Cleric](cleric.md) | light | not started (ticket 128) | ability and passive still to decide |
 
@@ -41,6 +41,7 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 | `light` (Dangler) | 11.0 / 14.0 | 14.0 | 3.6 | 0.7 | 31 | 1.7 | 0 |
 | `ranger` | 10.4 / 13.0 | 12.5 | 3.1 | 0.9 | 34 (42 at the meter's top) | 1.4 | 1 |
 | `paladin` (ticket 123) | 8.8 / 10.8 | 9.0 | 2.3 | 1.6 | 30 | 1.1 | 2 |
+| `sorcerer` (ticket 126) | 10.7 / 13.6 | 13.5 | 3.4 | 0.7 | 30 | 1.6 | 0 |
 
 (Push: the stride's mean thrust, m/s/s. Stamina: the tank; a sprint drains 0.3 a second divided by it, so a Bruiser
 sprints about 3 s from full, a Dangler about 6.)

@@ -68,7 +68,10 @@ extends Node
 ## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events. 13: the Paladin (#123): a class "paladin",
 ## Skater.State.SMITE and the smite's skater fields (smite_t, smite_at, smite_c); "smite", "smite_strike", "smite_hit"
 ## events and the check event's tier "brace".
-const PROTO := 13
+## 14: the Sorcerer (#126): a class "sorcerer", Skater.State.CAST and the ice wall's and the pull's skater fields
+## (cast_*, wall_*, pull_t) in the snapshots; "cast", "wall", "wall_fizzle", "wall_end", "wall_bump", "wall_puck",
+## "attract" events.
+const PROTO := 14
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

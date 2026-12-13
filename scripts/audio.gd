@@ -51,6 +51,9 @@ const SOUNDS := {
 	"whistle": {"db": -2.0, "max": 1},   # #107: the referee (tools/synth_whistle.py)
 	"bowstring": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},   # #115: the Ranger's arrow (tools/synth_bow.py)
 	"arrow_thunk": {"db": -1.0, "max": 3, "pv": 0.06, "dv": 1.0},
+	"ice_rise": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},     # #126: the Sorcerer (tools/synth_ice.py)
+	"ice_shatter": {"db": -2.0, "max": 2, "pv": 0.06, "dv": 1.0},
+	"magic_pull": {"db": -4.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"smite": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},       # #123: the Paladin's smite (tools/synth_smite.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
@@ -81,6 +84,8 @@ const HOOKS := {
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
 	"arrow_end": ["arrow_thunk"],
+	"cast": ["stop"], "wall": ["ice_rise"], "wall_end": ["ice_shatter"], "wall_fizzle": ["ice_shatter"],
+	"wall_bump": ["boards"], "wall_puck": ["boards"], "attract": ["magic_pull"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
@@ -595,6 +600,27 @@ func event(e: Dictionary) -> void:
 		"arrow_end":
 			if String(e.get("where", "")) != "far" and String(e.get("where", "")) != "over":
 				play_at("arrow_thunk", at, -2.0, 1.0 if String(e.get("where", "")) == "boards" else 0.8)
+		# The Sorcerer (#126): her skates dig in as the staff comes up (the hockey stop's scrape, low and soft); the wall
+		# bursts up with a crack and grind (synth) and shatters with a glassy crash and tinkles (synth; a fizzle, a smaller
+		# one); a skater bumping it is the boards' thud, softer, and the puck off it a light knock; her magic drawing a
+		# loose puck is a rising shimmer (synth).
+		"cast":
+			if who != null:
+				play_at("stop", who.pos, -9.0, 1.1)
+		"wall":
+			play_at("ice_rise", at, 0.0, randf_range(0.96, 1.04))
+		"wall_end":
+			if String(e.get("where", "")) == "shatter":
+				play_at("ice_shatter", at, 0.0, randf_range(0.97, 1.03))
+		"wall_fizzle":
+			play_at("ice_shatter", at, -8.0, 1.3)
+		"wall_bump":
+			play_at("boards", who.pos if who != null else at, -4.0, 1.15)
+		"wall_puck":
+			play_at("boards", at, -6.0, 1.35)
+		"attract":
+			if who != null:
+				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))
 		# The Paladin's smite (#123): his skates dig in as the stick goes up (the hockey stop's scrape, low); the strike is
 		# its own boom, crack and bell (synth); each skater it floors thuds down; a big one (two or more) gets the gasp.
 		"smite":

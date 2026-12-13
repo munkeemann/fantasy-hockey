@@ -70,6 +70,12 @@ func _cell(what: String) -> Array:
 		"bow_full": return ["bow: full draw 0.43 s", Skater.State.BOW, {"state_t": 0.43}]
 		"bow_loose": return ["bow: loosed 0.50 s", Skater.State.BOW, {"state_t": 0.50}]
 		"bow_follow": return ["bow: follow-through 0.62 s", Skater.State.BOW, {"state_t": 0.62}]
+		# the Sorcerer's ice wall (#126): skate_poses.cast, timed to Match.CAST_AT 0.35 s and CAST_TIME 0.7 s
+		"cast_raise": return ["cast: raising 0.12 s", Skater.State.CAST, {"state_t": 0.12}]
+		"cast_up": return ["cast: staff up 0.25 s", Skater.State.CAST, {"state_t": 0.25}]
+		"cast_sweep": return ["cast: sweeping 0.31 s", Skater.State.CAST, {"state_t": 0.31}]
+		"cast_strike": return ["cast: strikes the ice 0.36 s", Skater.State.CAST, {"state_t": 0.36}]
+		"cast_back": return ["cast: back 0.55 s", Skater.State.CAST, {"state_t": 0.55}]
 		# the Paladin's smite (#123): skate_poses.smite, timed to Match.SMITE_WINDUP 0.4 s and SMITE_TIME 0.85 s
 		"smite_raise": return ["smite: raising 0.16 s", Skater.State.SMITE, {"state_t": 0.16}]
 		"smite_top": return ["smite: overhead 0.32 s", Skater.State.SMITE, {"state_t": 0.32}]

@@ -51,6 +51,7 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Dangler (light) | rogue | goblin |
 | Ranger (medium; ticket 115) | elf ranger | orc huntress (the owner kept her, ticket 122) |
 | Paladin (heavy; ticket 123) | a white-and-gold plate knight (Meshy, made for the game) | orc berserker |
+| Sorcerer (light; ticket 126) | a gnome sorceress in a blue hooded robe (Meshy, made for the game) | goblin woman |
 | Goalie (AI, or a person: ticket 103) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
@@ -73,7 +74,13 @@ hockey tournament with the throne as the prize. More in section 12, with the own
   pick, until the owner says otherwise). Each carries a Meshy hammer-stick: the Realm's white steel and gold, a
   sun-marked warhammer head above the blade (`docs/concept/paladin_stick_realm.jpg`); the Greenskins' a bronze-plated
   shaft with a war hammer on top (`paladin_stick_greenskins.jpg`).
-- Bots play the usual three classes; the Ranger and the Paladin play when a person picks them.
+- The Sorcerer (ticket 126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"):
+  the Realm's is a Meshy gnome sorceress, a blue hooded robe and cape, white braids, star charms (the owner's pick,
+  `docs/concept/sorcerer_gnome_realm.jpg`); the Greenskins' the D&D game's goblin woman, sized as a light. Each
+  carries a Meshy staff-stick with an ice blade: the Realm's a twisting pale-wood staff with an ice orb in brass coils
+  (`docs/concept/sorcerer_stick_realm.jpg`); the Greenskins' crooked dark wood with a green-white ice shard on top
+  (`sorcerer_stick_greenskins.jpg`).
+- Bots play the usual three classes; the Ranger, the Paladin and the Sorcerer play when a person picks them.
 
 ## 3. The classes
 
@@ -82,17 +89,17 @@ than strength."
 
 **In the game**, apart from what's marked otherwise:
 
-| | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) |
-|---|---|---|---|---|---|
-| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards |
-| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s |
-| Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Bruiser |
-| Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s |
-| Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s |
-| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser |
-| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) |
-| Shoots from, until the person picks | right | left | right | right | right |
+| | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) |
+|---|---|---|---|---|---|---|
+| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | an ice wall on Y; loose pucks slide to her stick |
+| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s | 10.7 / 13.6 m/s |
+| Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Bruiser | a touch wider than the Dangler |
+| Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s | about 5.3 s |
+| Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s |
+| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser | a light, as the Dangler |
+| A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same | the same | the same |
+| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the ice wall (both factions) |
+| Shoots from, until the person picks | right | left | right | right | right | right |
 
 The Sniper takes the faceoffs. A body check that knocks the carrier back or harder jars the puck loose. Since the
 checking tickets (75 and 76) heavier players have the edge in every hit and pin lighter ones to the boards longer.
@@ -360,6 +367,20 @@ Nobody can stick check a carrier in the middle of a deke.
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
+- **In review** (ticket 126): the Sorcerer's ice wall and magic attraction. The owner: "I like ice wall for the
+  active. Make sure it's not long rang though. For passive let's make her have a longer range for picking up the puck
+  (with magic attraction)". Y (only without the puck) raises the staff and sweeps it down to the ice, and 0.35 s after Y
+  a wall of jagged ice spikes rises across her way, close in front: 2.2 m ahead along the left stick for a person,
+  1.5 to 3 m out for a bot, never further. It is 3 m long and 1.2 m high, stands 2 s, then shatters (the owner's pick,
+  look 2 of `docs/concept/sorcerer_effects.jpg`). Skaters bump off it, no harm done; the puck bounces off it; a puck
+  lifted over it flies over. It never rises in a skater or by the boards, a net or a crease: it keeps 1 m of room
+  everywhere, is cut short where something is in the way, so a skater always fits round both ends and nobody is
+  trapped or the crease sealed, and fizzles if less than 1.2 m is clear (the cooldown mostly back). 10 s between
+  walls. Bots raise it in front of a carrier rushing at them or across a passing lane they stand in. Its passive:
+  a loose puck on the ice within 2.75 m of her blade (everyone else's reach is 0.6 m) slides to her stick along a wavy
+  ribbon of pale blue magic with sparkles (the owner's pick, look 2), gently, in about half a second; never a puck on
+  a stick or in a goalie's hold, nor one in a crease, in the air or going faster than 9 m/s (passes and shots go by).
+  All numbers are Claude's.
 - **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
@@ -367,8 +388,7 @@ Nobody can stick check a carrier in the middle of a deke.
   If someone stands on that dot, the other one; if both are taken, a spot beside one, toward the middle. A person's
   camera goes behind them there at once, as at a faceoff. Before ticket 131 it was the centre dot. So a big hit or a head-off
   now costs the victim the trip back up the ice, and puts a defender back in front of his own net.
-- **Planned** (tickets 123 to 128, one a class): the other classes' abilities; the Paladin and the Sorcerer are being
-  built.
+- **Planned** (tickets 124, 125, 127 and 128, one a class): the other classes' abilities.
 
 ### Goalies
 
@@ -552,7 +572,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in progress |
 | ticket 124 | The Fighter (medium, today's Sniper): stick, ability, passive | planned |
 | ticket 125 | The Monk (medium): stick, ability, passive | planned |
-| ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in progress |
+| ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in review |
 | ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | planned |
 | ticket 128 | The Cleric (light): stick, ability, passive | planned |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | planned |
@@ -580,7 +600,7 @@ that the game downloads the latest version when out of date with github".
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
 | Medium | fighter, monk, ranger | the fighter and the ranger (both in the game, ticket 115); none yet for a monk |
-| Light | sorcerer, rogue, cleric | the rogue (in the game) and the cleric; the Sorcerer is to be a gnome, with a goblin for the Greenskins (the owner, ticket 126) |
+| Light | sorcerer, rogue, cleric | the rogue (in the game), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
   are today's three classes' numbers (section 3), and the body check (ticket 75) makes size count in every hit.
@@ -602,7 +622,7 @@ that the game downloads the latest version when out of date with github".
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
-| [Sorcerer](classes/sorcerer.md) | to decide | to decide |
+| [Sorcerer](classes/sorcerer.md) | ice wall: a short wall of jagged ice rises across her way 1.5-3 m ahead for 2 s, stopping skaters and the puck, never trapping anyone or sealing the crease (in review, ticket 126) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in review, ticket 126) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
 | [Cleric](classes/cleric.md) | to decide | to decide |
 
@@ -617,8 +637,9 @@ crosshair is, and what an action does must be visible.
   off his stick.
 - **Ranger** (the owner picked his own in ticket 115, above; this was Claude's first idea). Active: hunter's mark, an opponent glows for everyone on the team (through walls) for a few seconds.
   Passive: long shot, a shot keeps its speed over any distance.
-- **Sorcerer.** Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick
-  turn also slides a metre sideways.
+- **Sorcerer** (the owner kept Claude's frost wall as the ice wall and picked her own passive in ticket 126, above).
+  Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick turn also slides
+  a metre sideways.
 - **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
   stick check that touches the puck puts it on the rogue's stick (everyone else's only knocks it loose).
 - **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of on its
@@ -645,8 +666,8 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Names.** Do heavy / medium / light replace Bruiser / Sniper / Dangler, or do those stay as the weights' names?
 - **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today the
   Greenskins' skaters are an orc warlord, an orc and a goblin: kinds of creature, not classes.
-- **Models.** A monk needs a new model (Meshy, paid); the paladin got his (ticket 123). The Sorcerer is to be a
-  gnome, with a goblin for the Greenskins (the owner, ticket 126).
+- **Models.** A monk needs a new model (Meshy, paid); the paladin got his (ticket 123), the sorcerer her gnome
+  (ticket 126; the Greenskins' is the D&D game's goblin).
 - **Bots** will need to know when to use every active.
 
 ### Skill moves: more shots and dangles (ticket 108)

@@ -35,6 +35,12 @@ LOOKS = {
     # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, mon_orc, nor
     # the goblin Dangler), with a hooded cloak and a quiver modelled onto her (CLOAK)
     "greenskins_ranger": ("body_orc_f", 1.95, False, ""),
+    # the Sorcerer (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"): both
+    # sized as lights, the goblin Dangler's 1.3 m. The Realm's is a gnome sorceress in a blue hooded robe, a Meshy model
+    # made for it (assets/characters/gnome_sorceress_anims.glb, rigged by Meshy like the D&D game's bodies; the owner's
+    # pick, docs/concept/sorcerer_gnome_realm.jpg); the Greenskins' the D&D game's female goblin
+    "realm_sorcerer": ("gnome_sorceress", 1.3, False, ""),
+    "greenskins_sorcerer": ("body_goblin_f", 1.3, False, ""),
     # the Paladin (#123), a heavy. The Realm's is a Meshy knight made for it (assets/characters/paladin_knight_anims.glb,
     # rigged by Meshy like the D&D game's bodies; docs/concept/paladin_knight_realm.jpg): white-and-gold plate, a
     # helmet, a blue tabard with a gold sun
@@ -50,6 +56,10 @@ STICK_MODELS = {
     # tools/skaters/prep_bow_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
     "realm_ranger": "elf_bow_stick.glb",
     "greenskins_ranger": "orc_bow_stick.glb",
+    # #126: the owner's staff-sticks, an ice blade on each (Meshy; fitted by tools/skaters/prep_sorcerer_stick.py;
+    # docs/concept/sorcerer_stick_realm.jpg, sorcerer_stick_greenskins.jpg)
+    "realm_sorcerer": "realm_sorcerer_stick.glb",
+    "greenskins_sorcerer": "greenskins_sorcerer_stick.glb",
     # #123, the Paladins' hammer-sticks (Meshy, from docs/concept/paladin_stick_realm.jpg, paladin_stick_greenskins.jpg;
     # fitted by tools/skaters/prep_paladin_stick.py): the Realm's white steel and gold, a sun-marked warhammer head
     # above the blade; the Greenskins' a bronze-plated shaft with a war hammer on top

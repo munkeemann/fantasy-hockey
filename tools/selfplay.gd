@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
-## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123), --trace (a line a second),
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123,
+## s sorcerer, #126), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -16,7 +17,7 @@ func _init() -> void:
 	var length := float(args.get("length", str(Match.LENGTH)))
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
-		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin"}
+		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer"}
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -299,6 +300,12 @@ func _init() -> void:
 	var ah: int = total["arrow_hits"][0] + total["arrow_hits"][1]
 	print("arrows %d (%.1f a game), hits %d (%.0f%%) %s, misses ended %s, full-power shots %d" % [ar, ar / float(maxi(games, 1)),
 			ah, 100.0 * ah / maxf(ar, 1.0), str(arrow_tiers), str(arrow_ends), total["full_shots"][0] + total["full_shots"][1]])
+	# #126: the Sorcerer's ice walls and her magic attraction
+	var wl: int = total["walls"][0] + total["walls"][1]
+	print("ice walls %d (%.1f a game), fizzled %d, skaters bumped %d, pucks turned %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [
+			wl, wl / float(maxi(games, 1)), total["wall_fizzles"][0] + total["wall_fizzles"][1],
+			total["wall_bumps"][0] + total["wall_bumps"][1], total["wall_pucks"][0] + total["wall_pucks"][1],
+			total["attracts"][0] + total["attracts"][1], (total["attracts"][0] + total["attracts"][1]) / float(maxi(games, 1))])
 	var smn: int = total["smites"][0] + total["smites"][1]
 	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
 			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],

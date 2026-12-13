@@ -60,6 +60,14 @@ const SMITE_CHANCE_CROWD := 0.04   # a tick, with two or more in reach
 const SMITE_CHANCE_PUCK := 0.02    # a tick, with the puck to free
 const SMITE_NEAR_PUCK := 2.5   # m: a loose puck this close to him is one to free
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
+# The Sorcerer's ice wall (#126). Claude's numbers: across the way of a puck carrier coming at her, or across a passing
+# lane she stands in, between the carrier and the teammate it would pass to.
+const WALL_CHANCE := 0.06      # a tick, while one is lined up
+const WALL_RUSH_NEAR := 3.5    # m: a carrier this far (to WALL_RUSH_FAR) ...
+const WALL_RUSH_FAR := 7.5
+const WALL_CLOSING := 3.0      # m/s: ... coming at her at least this fast: the wall goes up between them
+const WALL_LANE_OFF := 1.0     # m: she is this close to the line from the carrier to a teammate of its ...
+const WALL_LANE_MIN := 3.5     # ... the carrier at least this far from her: the wall goes up across the lane
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -137,6 +145,8 @@ static func _think(m: Match, i: int) -> Intent:
 	if _swing_at(m, s, it):
 		return it
 	if _arrow_at(m, s, it):
+		return it
+	if _wall_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
@@ -391,7 +401,7 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 ## How far `s` is from pressing `c`: the distance (a Bruiser's to a Dangler shorter: it hunts them, #75), or far for one
 ## out of play for a second (#63, #75).
 static func _press_d(s: Skater, c: Skater) -> float:
-	var d := s.pos.distance_to(c.pos) * (HUNT_PRESS if Skater.weight_of(s.role) == "heavy" and c.role == "light" else 1.0)
+	var d := s.pos.distance_to(c.pos) * (HUNT_PRESS if Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light" else 1.0)
 	return d + (100.0 if s.out_of_play() else 0.0)
 
 
@@ -442,10 +452,10 @@ static func _rs_at(s: Skater, p: Vector3) -> Vector2:
 ## fast (a Bruiser on a Dangler: closer in, slower), not a Dangler into a bigger skater coming at it head-on, and the
 ## tier Match.hit_tier would give at the expected contact (the lunge on top of its run) knocks the puck loose.
 static func _hit_worth(s: Skater, c: Skater, dir: Vector3, dist: float, closing: float) -> bool:
-	var hunt := Skater.weight_of(s.role) == "heavy" and c.role == "light"
+	var hunt := Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light"
 	if dist >= (HUNT_REACH if hunt else 2.6) or closing <= (HUNT_CLOSING if hunt else HIT_CLOSING):
 		return false
-	if s.size() < c.size() and s.role == "light" and -c.vel.dot(dir) > HEAD_ON:
+	if s.size() < c.size() and Skater.weight_of(s.role) == "light" and -c.vel.dot(dir) > HEAD_ON:
 		return false
 	return expected_tier(s, c, dir) >= HIT_WANT or expected_pin(s, c, dir) >= PIN_WANT
 
@@ -597,6 +607,38 @@ static func _arrow_at(m: Match, s: Skater, it: Intent) -> bool:
 		it.ability = true
 		return true
 	return false
+
+
+## The Sorcerer's ice wall (#126): when it's ready and an opponent skater has the puck, now and then (WALL_CHANCE a
+## tick) she raises it between them when the carrier comes at her (WALL_RUSH_NEAR..WALL_RUSH_FAR away, closing at
+## WALL_CLOSING or more: a skater rushing past), or across a passing lane she stands in (within WALL_LANE_OFF of the line
+## from the carrier to one of its teammates, the carrier WALL_LANE_MIN or more away). The wall rises across the way to
+## the carrier, half way or Match.WALL_FAR at most (Intent.target; Match._cast keeps it WALL_NEAR..WALL_FAR).
+static func _wall_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "wall" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	if pk.holder < 0:
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team == s.team or c.is_goalie():
+		return false
+	var to := Vector3(c.pos.x - s.pos.x, 0.0, c.pos.z - s.pos.z)
+	var d := to.length()
+	if d < 0.1:
+		return false
+	var closing := -Vector3(c.vel.x, 0.0, c.vel.z).dot(to / d)
+	var lined := d >= WALL_RUSH_NEAR and d <= WALL_RUSH_FAR and closing >= WALL_CLOSING
+	if not lined and d >= WALL_LANE_MIN:
+		for f in m.team_skaters(c.team):
+			if f != c and not f.out_of_play() and _off_line(c.pos, f.pos, s.pos) < WALL_LANE_OFF:
+				lined = true
+				break
+	if not lined or m.rng.randf() >= WALL_CHANCE:
+		return false
+	it.target = s.pos + to / d * clampf(d * 0.5, Match.WALL_NEAR, Match.WALL_FAR)
+	it.ability = true
+	return true
 
 
 ## The Paladin's smite (#123): when it's ready and, at the strike (Match.SMITE_WINDUP from now, everyone skating on), two

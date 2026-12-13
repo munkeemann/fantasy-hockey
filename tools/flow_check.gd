@@ -350,6 +350,42 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
+	# The Sorcerer (#126): picked in practice (Free skate and the Checking drill, its dummies sent down the ice), V
+	# raises the staff (CAST) and an ice wall rises ahead of her, "Ice wall" on the strip, the ability bar showing; then
+	# a loose puck set inside her reach slides to her stick (her magic attraction) and she has it.
+	for drill in [1, 3]:
+		Settings.put("drill", drill)
+		game.start_practice("kb1", "sorcerer")
+		_run(3.0)
+		me = game.m.skaters[game.humans.keys()[0]]
+		for o in game.m.team_skaters(1 - me.team):
+			if not o.is_goalie():
+				o.pos = Vector3(-6.0 + 12.0 * float(o.id % 2), 0.0, -signf(me.pos.z + 0.01) * 18.0)
+				o.vel = Vector3.ZERO
+		_ability_ready(me)
+		var nw := int(game.event_counts.get("wall", 0))
+		_tap_key(KEY_V)
+		var cast := me.state == Skater.State.CAST
+		_run(0.6)
+		var cl2: Array[Dictionary] = game.split.cells()
+		var hair2: CrossHair = cl2[0]["hair"] if cl2.size() > 0 else null
+		var bar2 := hair2 != null and float(hair2.debug_state().get("ability", -1.0)) >= 0.0
+		words = hud.match_state().strip_words
+		var walled := int(game.event_counts.get("wall", 0)) == nw + 1 and me.wall_t >= 0.0
+		_run(Match.WALL_LIFE)
+		me.vel = Vector3.ZERO
+		game.m.puck.pos = me.blade() + me.forward() * 2.2
+		game.m.puck.pos.y = Rink.PUCK_H * 0.5
+		game.m.puck.vel = Vector3.ZERO
+		var na2 := int(game.event_counts.get("attract", 0))
+		_run(1.0)
+		var drawn := int(game.event_counts.get("attract", 0)) == na2 + 1 and me.has_puck
+		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), an ice wall rises, \"Ice wall\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
+				% [Settings.text_of("drill"), me.look], me.role == "sorcerer" and cast and walled and "Ice wall" in words
+				and bar2 and drawn, "cast %s, wall %s, bar %s, drawn %s, %s" % [cast, walled, bar2, drawn, ", ".join(words)])
+		game.pause()
+		menus.press("leave")
+	Settings.put("drill", 1)
 	# #131: a person burst (by the sim straight, as a body check or an arrow would) is back BURST_TIME later on the
 	# end-zone dot of its own zone on the side where it fell, and its camera goes behind it there, facing up the ice.
 	game.start_practice("kb1", "light")
@@ -1658,6 +1694,7 @@ func _main() -> void:
 			% classes.size(), shown_ok and wrapped and p2.role == classes[0] and game.joined[0].team == 0
 			and walk.has(UiText.class_name_of("ranger")) and classes.find("ranger") < classes.find("goalie")     # (#115: the Ranger, before the goalie)
 			and walk.has(UiText.class_name_of("paladin")) and classes.find("paladin") < classes.find("goalie")   # (#123)
+			and walk.has(UiText.class_name_of("sorcerer")) and classes.find("sorcerer") < classes.find("goalie")   # (#126)
 			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
 	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
 	# Bruiser it starts on.

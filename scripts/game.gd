@@ -1555,6 +1555,12 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast({"explode": "BOOM!", "down": "ARROW!", "stumble": "STAGGERED!"}.get(tier5, "ARROW!"),
 					UiTheme.team(m.skaters[by5].team), 0.9)
 			split.kick_near(m.skaters[int(e.get("target", by5))].pos, 0.6 if tier5 == "explode" else 0.4)
+		"wall":
+			# the Sorcerer's ice wall rises (#126)
+			var by6 := int(e.get("who", 0))
+			if tags.has(by6):
+				hud.toast("ICE WALL!", UiTheme.team(m.skaters[by6].team), 0.7)
+			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.2)
 		"smite_strike":
 			# the Paladin's smite lands (#123): the pillar and the crack are the view's; a word when it reaches someone
 			var by6 := int(e.get("who", 0))
@@ -1613,6 +1619,7 @@ func step_frame(dt: float) -> void:
 	if replay.active and _replay_frame(dt if live else 0.0):
 		return
 	_build_draw(alpha)
+	SkaterView.puck_at = _draw_puck.pos      # (#126: the Sorcerer's ribbon ends at the puck)
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
@@ -1643,6 +1650,7 @@ func _replay_frame(dt: float) -> bool:
 		_end_replay()
 		return false
 	replay.pose(_draw, _draw_puck)
+	SkaterView.puck_at = _draw_puck.pos
 	var vdt := dt * replay.speed
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], vdt)

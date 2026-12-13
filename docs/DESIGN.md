@@ -635,6 +635,57 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   replays; events `smite`, `smite_strike`, `smite_hit`, the check event's tier `brace`; online version 13. The play log
   writes those events; `session_report.py` prints a smite line per Paladin; selfplay prints a `smites` line.
 
+**The Sorcerer's ice wall and magic attraction** (#126, the owner: "Next class is sorcerer, it's a light gnome",
+"Light goblin for greenskins", "I like ice wall for the active. Make sure it's not long rang though. For passive let's
+make her have a longer range for picking up the puck (with magic attraction)"). The Sorcerer is a sixth class,
+`Skater.ROLES["sorcerer"]`: a light (size 0, weight 0.7, as the Dangler), a touch slower (top 10.7 / sprint 13.6 m/s,
+push 13.5, turn 3.4, stamina 1.6, shot 30 m/s), `"attract": 2.75`. Both factions' Sorcerers (`realm_sorcerer`, the
+Meshy gnome sorceress; `greenskins_sorcerer`, the D&D game's female goblin) have the wall (`Skater.ABILITIES`).
+Light-only rules (the light's poke, a heavy bot hunting a light, a light dodging head-on) go by `Skater.weight_of`. All
+numbers are Claude's (`Match.CAST_*`, `WALL_*`, `ATTRACT_*`, `Bot.WALL_*`):
+- The cast (`Skater.State.CAST`, `cast` clip, `CAST_TIME` 0.7 s): Y / V, only without the puck (the stick is the
+  staff). The staff comes up in both hands and sweeps down to strike the ice ahead at `CAST_AT` 0.35 s, when the wall
+  rises; she turns toward it at 6 rad/s and slows 2.5 m/s every second. Where (`cast_dir`, `cast_dist`): a person's
+  `WALL_DIST` 2.2 m along the left stick's way (straight ahead centred); a bot's toward `Intent.target`, clamped to
+  `WALL_NEAR`..`WALL_FAR`, 1.5..3 m. Never further: it is not a long-range move.
+- The wall (`Match._raise_wall`, in play only): across `cast_dir`, `WALL_LEN` 3 m long, `WALL_HALF` 0.25 m half
+  thick, `WALL_H` 1.2 m high, standing `WALL_LIFE` 2 s, then it shatters (`wall_end`, where `shatter`; a faceoff
+  clears it, where `faceoff`). One at a time: it lives on her (`wall_t`, `wall_pos`, `wall_dir`, `wall_len`).
+- Room (`Match.wall_room`, `_wall_spot_clear`): 31 points along it are tested; every point must keep `WALL_GAP` 1 m
+  (past its half thickness) from the boards, from both goals' creases and net boxes, from another standing wall, and
+  half of it past the body from every skater on the ice (goalies too). The wall keeps the longest clear run; under
+  `WALL_MIN_LEN` 1.2 m it fizzles (`wall_fizzle`) and the cooldown drops to `CAST_FIZZLE_CD` 1 s. So it never rises in
+  anyone, a skater always fits round both ends, and no crease is sealed.
+- What it stops (`Match._walls`, after everyone moved; `_wall_puck`, every puck sub-step): a skater (not a goalie)
+  inside it is put back outside and loses its speed into it, with a little bounce (`wall_bump` at 2 m/s or more; no
+  fall, no stun); a loose puck under `WALL_H` bounces off it, `WALL_BOUNCE` 0.55 of its speed into it and `WALL_SLIDE`
+  0.85 along it (`wall_puck` at 1 m/s or more). A loose puck it rises on is pushed off to the side it was on.
+- The cost: 10 s from one wall to the next (`CAST_COOLDOWN`). The HUD's gold bar fills meanwhile.
+- The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
+  the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`) and no faster than `ATTRACT_MAX`
+  9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who could take it
+  (`can_act`, `no_pick` 0) draws it: its flat velocity turns toward `ATTRACT_SPEED` 5.5 m/s at her blade plus her own
+  velocity, at `ATTRACT_TURN` 30 m/s every second, never upward; she takes it as anyone does (`_pickups`). Never a
+  puck on a stick or in a goalie's hold. `pull_t` counts up while she draws it (the ribbon); `attract` as a pull starts.
+- What you see and hear (the owner's picks, look 2 of both in `docs/concept/sorcerer_effects.jpg`): the wall is
+  `scripts/view/ice_wall_view.gd` (`IceWallView`: jagged translucent ice spikes with cracks, rising in 0.14 s and
+  shattering over the last 0.22 s); the pull `scripts/view/attract_ribbon_view.gd` (`AttractRibbonView`: a wavy
+  two-strand ribbon of pale blue magic with sparkles, from the puck to her blade, the waves travelling toward her,
+  drawn mixed over the ice, since an added glow hardly shows on white ice). Separate pieces, so either look can be
+  swapped; `SkaterView._sorcery` places them, the ribbon ending on the drawn puck (`SkaterView.puck_at`, set by the
+  game and the picture tools). The HUD says ICE WALL! for a person's wall. Sounds (free synth,
+  `python tools/synth_ice.py`, then `make_sfx.py --set=ice_rise:1,2,3,4`, `ice_shatter`, `magic_pull`, one set a run):
+  the skates' scrape as the staff comes up; `ice_rise` as it rises; `ice_shatter` when it shatters (a fizzle, smaller
+  and higher); the boards' thud, softer, for a bump or the puck off it; `magic_pull` as a pull starts.
+- Bots (`Bot._wall_at`): with the wall ready and an opponent skater carrying the puck, 6% a tick (`WALL_CHANCE`) when
+  the carrier is `WALL_RUSH_NEAR`..`WALL_RUSH_FAR` 3.5..7.5 m away closing at `WALL_CLOSING` 3 m/s or more, or when she
+  stands within `WALL_LANE_OFF` 1 m of the line from the carrier to one of its teammates (the carrier
+  `WALL_LANE_MIN` 3.5 m or more away); the wall rises half way to the carrier, 1.5..3 m out.
+- Online: the wall and the pull live on her (`cast_dir`, `cast_dist`, `wall_*`, `pull_t`), so they go out in the
+  snapshots and into goal replays; events `cast`, `wall`, `wall_fizzle`, `wall_end`, `wall_bump`, `wall_puck`,
+  `attract`; online version 14. The play log writes those events; `session_report.py` prints a sorcery line per
+  Sorcerer; selfplay prints an `ice walls` line.
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each
