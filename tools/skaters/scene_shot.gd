@@ -43,6 +43,8 @@ func _cell(what: String) -> Array:
 				"lean": -0.9, "crossover": true}]
 		"stop": return ["hockey stop", Skater.State.STOP, {"state_t": 0.3}]
 		"windup": return ["wind-up charge 1", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
+		"windup_start": return ["wind-up charge 0.1", Skater.State.SKATE, {"has_puck": true, "charge": 0.1}]
+		"windup_half": return ["wind-up charge 0.4", Skater.State.SKATE, {"has_puck": true, "charge": 0.4}]
 		"one_timer": return ["one-timer ready", Skater.State.SKATE, {"one_timer": true}]
 		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1}]
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]

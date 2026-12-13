@@ -11,7 +11,7 @@ Units: metres, seconds, radians. Ice is y = 0. x across, z along. Team 0 defends
 ## Match (scripts/sim/match.gd)
 
 ```
-var m := Match.new(lineup, factions, humans)   # lineup [[3 roles], [3 roles]], factions ["realm","greenskins"], humans {skater index: person}
+var m := Match.new(lineup, factions, humans, seed, hands)   # lineup [[3 roles], [3 roles]], factions ["realm","greenskins"], humans {skater index: person}, hands {skater index: +1 right / -1 left} (#44; the rest Match.usual_hand)
 m.step(intents: Array[Intent], dt := 1/60)      # fixed 60 Hz; intents indexed like m.skaters
 m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 team 0's goalie, 7 team 1's goalie
 m.puck: Puck

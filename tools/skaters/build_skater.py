@@ -45,6 +45,8 @@ GOALIE = "--goalie" in argv
 TEX = int(opt("--tex", "1024"))
 RECOLOR = opt("--recolor")
 UPRIGHT = float(opt("--upright", "0"))   # degrees less forward lean for a body that reads hunched (#31)
+ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too short in the arm to carry low (#38)
+CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
 FPS = 30
@@ -94,6 +96,53 @@ for pb in rig.pose.bones:
     pb.rotation_quaternion = Quaternion()
     pb.location = Vector()
 bpy.context.view_layer.update()
+
+
+def stretch_arms(k):
+    """Longer arms (#38): each upper arm and forearm is stretched along its own length by k (the hand and fingers keep
+    their size), the stretched mesh is kept as the character's own and the pose becomes its rest pose."""
+    def arm_len():
+        H = {b.name: rig.matrix_world @ b.head_local for b in rig.data.bones}
+        return [(H[BONES["up_" + s]] - H[BONES["lo_" + s]]).length + (H[BONES["lo_" + s]] - H[BONES["hand_" + s]]).length
+                for s in ("l", "r")]
+    before = arm_len()
+    keep = {}
+    for s in ("l", "r"):
+        for n in (BONES["lo_" + s], BONES["hand_" + s]):
+            keep[n] = rig.data.bones[n].inherit_scale
+            rig.data.bones[n].inherit_scale = "NONE"
+        for n in (BONES["up_" + s], BONES["lo_" + s]):
+            rig.pose.bones[n].scale = (1.0, k, 1.0)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in skins:
+        if o.data.shape_keys:
+            raise SystemExit("ARMS can't stretch a mesh with shape keys: " + o.name)
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        co = [v.co.copy() for v in me.vertices]
+        ev.to_mesh_clear()
+        if len(co) != len(o.data.vertices):
+            raise SystemExit("ARMS the evaluated mesh changed its vertex count: " + o.name)
+        for v, c in zip(o.data.vertices, co):
+            v.co = c
+        o.data.update()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.select_all(action="SELECT")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for n, v in keep.items():
+        rig.data.bones[n].inherit_scale = v
+    for pb in rig.pose.bones:
+        pb.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+    print("ARMS stretched x%.2f: %s m -> %s m (before the body is sized)" % (
+        k, "/".join("%.3f" % a for a in before), "/".join("%.3f" % a for a in arm_len())))
+
+
+if ARM_SCALE != 1.0:
+    stretch_arms(ARM_SCALE)
 
 
 def mesh_bounds():
@@ -162,6 +211,9 @@ P.top_x = -0.10 * S
 P.upright = UPRIGHT
 P.sh_x = (head("up_l").x - head("up_r").x) * 0.5
 P.top_y = 0.30 * S
+P.carry = CARRY
+if CARRY == "low":         # the top hand out at the side of the hip, a little ahead of it, at the belt (#38)
+    P.top_x, P.top_y, P.low_z = -0.20 * S, 0.08 * S, 0.10 * S
 print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
                                                                                          P.ank_z, P.sh_z, P.arm))
 
@@ -264,22 +316,32 @@ def resolve_stick(st):
 
 # ---------------------------------------------------------------- solve a pose
 REACH = {}     # filled by solve(): per arm (how far the wrist target is beyond the arm's reach, shoulder, target, on stick)
+LET_GO = [False]   # set by solve_in_reach() when the bottom hand let go of a stick the pose holds in both hands (#38)
 
 
-def solve_in_reach(pose):
+def solve_in_reach(pose, force_go=False):
     """solve(), with both hands on the stick where these arms reach it (#31). The poses put the hands where a person's
     would be (the top hand on the butt, the bottom hand a third of the way down the shaft); these characters' arms are
     shorter than a person's, and their hands used to stop short and hang off the stick. So, per frame: the bottom hand
     slides up the shaft to a grip it reaches; the top hand slides down from the butt; if the top hand still can't reach,
     a stick resting on the ice tilts about its blade toward the shoulder (the blade stays on the puck) and a stick held
-    up moves toward the shoulders. -> (solution, (T, d), what is still out of reach in metres: {arm: m})."""
+    up moves toward the shoulders. force_go: the bottom hand lets go whether or not it reaches (see the bake loop).
+    -> (solution, (T, d), what is still out of reach in metres: {arm: m})."""
     st = pose.get("stick", {})
     held = st.get("anchor") in ("hand", "reach")         # a stick in the air, or fired out in a poke: it moves
     spin = pose.get("spin", 0.0)
     qs = Quaternion((0, 0, 1), math.radians(spin))
     full = STICK_LEN if not GOALIE else 1.0
+    pose = dict(pose)
+    pose["carry_w"] = SP.carry_weight(st)          # kept while the stick below is moved to where the hands reach
     want_gap = pose.get("grip_gap", 0.36) * full
+    LET_GO[0] = False
     sol, td = solve(pose)
+    bot = REACH.get("l")
+    if force_go and bot and bot[3] and pose.get("grip", "both") == "both" and "hand_l" not in pose:
+        pose = dict(pose)
+        _let_go(pose, bot, qs)
+        sol, td = solve(pose)
     top_tries = 0
     for _ in range(18):
         T, d = td
@@ -319,13 +381,19 @@ def solve_in_reach(pose):
             cd = C.dot(d)
             disc = cd * cd - C.length_squared + (R * 0.985) ** 2
             lo = pose.get("top_slide", 0.0) + 0.14 * full        # the hands a fist or two apart at least
+            # carrying the puck, closer still (a fist apart) before letting go (#38: the barbarian's bottom hand came off
+            # once a stride); a stop or a goalie keeps letting go where it always did
+            near = (pose.get("top_slide", 0.0) + 0.10 * full if pose.get("carry_w", 0.0) > 0.0 and not GOALIE
+                    and not pose.get("lets_go") else lo)
             g_hi = -cd + math.sqrt(disc) if disc >= 0 else None   # the lowest grip it reaches
             if g_hi is not None and g_hi >= lo:
                 g = min(want_gap, g_hi)
+            elif g_hi is not None and g_hi >= near:
+                g = g_hi
             else:
                 g = max(lo, min(want_gap, -cd))
-            if abs(g - g0) < 0.003 or g_hi is None or g_hi < lo:
-                can_go = (g_hi is None or g_hi < lo) and pose.get("grip", "both") == "both" and "hand_l" not in pose
+            if abs(g - g0) < 0.003 or g_hi is None or g_hi < near:
+                can_go = (g_hi is None or g_hi < near) and pose.get("grip", "both") == "both" and "hand_l" not in pose
                 if held and not (can_go and d.z < -0.3):
                     # a stick held up moves toward the shoulder; one still pointing down at the ice (the start of a
                     # windup) doesn't: pulling it up put the top hand at the chin
@@ -334,12 +402,7 @@ def solve_in_reach(pose):
                 elif can_go:
                     # it can't reach the shaft at all: the bottom hand lets go and rests at the side, as a player
                     # stands holding the stick in the top hand, instead of reaching into the air
-                    fw = qs @ c2b((0.0, 1.0, 0.0))
-                    rest = S0 + Vector((0, 0, -1)) * (R * 0.88) + fw * (0.10 * S)
-                    v = qs.inverted() @ rest
-                    pose["grip"] = "top"
-                    pose["hand_l"] = {"pos": (v.x, -v.y, v.z), "f": (0.05, 0.25, -1.0), "p": (-1.0, 0.0, 0.0),
-                                      "pole": (0.4, -1.0, -0.2)}
+                    _let_go(pose, bot, qs)
                 else:
                     break
             pose["grip_gap_m"] = g
@@ -347,9 +410,23 @@ def solve_in_reach(pose):
     return sol, td, {a: r[0] for a, r in REACH.items() if r[3] and r[0] > 0.005}
 
 
+def _let_go(pose, bot, qs):
+    """The bottom hand off the stick, resting at the side below its shoulder (bot: REACH["l"])."""
+    e, S0, W, _ = bot
+    R = (W - S0).length - e
+    fw = qs @ c2b((0.0, 1.0, 0.0))
+    rest = S0 + Vector((0, 0, -1)) * (R * 0.88) + fw * (0.10 * S)
+    v = qs.inverted() @ rest
+    LET_GO[0] = True
+    pose["grip"] = "top"
+    pose["hand_l"] = {"pos": (v.x, -v.y, v.z), "f": (0.05, 0.25, -1.0), "p": (-1.0, 0.0, 0.0),
+                      "pole": (0.4, -1.0, -0.2)}
+
+
 def solve(pose):
     """-> {bone: (world head, world rotation)} for every bone."""
     pose = SP.flat_back(pose, P)
+    pose = SP.carry_body(pose, P, pose.get("carry_w", SP.carry_weight(pose.get("stick", {}))))
     spin = pose.get("spin", 0.0)
     qs = Quaternion((0, 0, 1), math.radians(spin))
 
@@ -488,7 +565,10 @@ P.lift = 0.0
 if not GOALIE:
     R0["fb_stick"] = Quaternion()
     for i in range(36):
-        P.lift = i * 0.02 * S
+        if CARRY == "low":       # the low carry rises from the belt only as far as the hands need (#38)
+            P.low_z = 0.10 * S + i * 0.02 * S
+        else:
+            P.lift = i * 0.02 * S
         T_ref, B_ref = stick_ref()
         STICK_LEN = (T_ref - B_ref).length
         probe = dict(SP.glide(0, P))
@@ -500,6 +580,9 @@ if not GOALIE:
     STICK_LEN = (T_ref - B_ref).length
     LIE = math.asin((T_ref.z - B_ref.z) / STICK_LEN)
     P.stick_len = STICK_LEN
+    if CARRY == "low":
+        print("CARRY low: the top hand %.2f m above the hips, %.2f m to the side; reach %s" % (
+            P.low_z, -P.top_x, {k: round(v[0], 3) for k, v in REACH.items()}))
     print("CARRY the stick's top lifted %.2f m for these arms: stick length %.3f lie %.1f deg" % (P.lift, STICK_LEN,
                                                                                                 math.degrees(LIE)))
 
@@ -981,6 +1064,7 @@ def stick_in_body(sol, td):
 made = []
 worst = {}
 inside = {}
+let_go = {}
 for name, (fn, secs, loop) in clips.items():
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
@@ -988,9 +1072,22 @@ for name, (fn, secs, loop) in clips.items():
     for pb in rig.pose.bones:
         pb.rotation_quaternion = Quaternion()
     nfr = max(2, int(round(secs * FPS)))
+    frames = []
     for f in range(nfr + 1):
         t = f / nfr * secs if loop else min(secs, f / FPS)
-        sol, _, short = solve_in_reach(fn(t, P))
+        frames.append((t, solve_in_reach(fn(t, P)), LET_GO[0]))
+    gone = [f for f, fr in enumerate(frames) if fr[2]]
+    if gone and not loop and not GOALIE:
+        # in a move, once the bottom hand lets go it stays off until its last let-go frame: a hand that takes hold
+        # for a few frames in between reads as popping off and on in a match (#42: the barbarian's wide deke); and a
+        # short let-go late in the move stays off to the end, the hand taking hold again as the move blends out
+        last = nfr if gone[-1] - gone[0] < 2 and gone[0] >= nfr // 2 else gone[-1]
+        for f in range(gone[0], last + 1):
+            if not frames[f][2]:
+                frames[f] = (frames[f][0], solve_in_reach(fn(frames[f][0], P), force_go=True), True)
+    for f, (t, (sol, _, short), gone_f) in enumerate(frames):
+        if gone_f:
+            let_go.setdefault(name, []).append(f)
         for a, e in short.items():
             worst[(name, a)] = max(worst.get((name, a), 0.0), e)
         sb = stick_in_body(sol, _)
@@ -1001,6 +1098,8 @@ for name, (fn, secs, loop) in clips.items():
     print("CLIP", name, "frames", nfr + 1, "loop" if loop else "once")
 print("REACH hands short of their grip on the stick:", ", ".join("%s %s %.0f cm" % (c, a, e * 100) for (c, a), e in
                                                                  sorted(worst.items())) or "none")
+print("LETGO the bottom hand lets go, out of reach of the shaft (frames):", ", ".join(
+    "%s %s" % (c, ",".join(str(f) for f in fs)) for c, fs in sorted(let_go.items())) or "none")
 print("INSIDE the stick through the body (deepest, at frame):", ", ".join("%s %.0f cm @%d" % (c, e * 100, fr) for c, (e, fr)
                                                                          in sorted(inside.items())) or "none")
 
