@@ -1650,9 +1650,12 @@ func _on_target() -> void:
 	_shot_at(m3, Vector3(0.0, 0.0, gz))
 	var e3 := _ended(m3, 90)
 	ok(e3.get("result", "") == "block" and m3.stats["ot_blocked"][1] == 1 and m3.score[0] == 0, "an on-target shot a defender stops is blocked (%s)" % str(e3))
-	# Bot games: every goal ends an on-target shot.
+	# Bot games: every goal that ends a shot ends an on-target one. (Not every goal ends a shot: since the body check,
+	# #75, and the pins, #76, a puck now and then slides in off a pass or a knock, often an own goal; selfplay's "goals
+	# by their shot" counts them as "no shot". Seed 12 has one: a pass to nobody that slid into its own net.)
 	var goals := 0
 	var from_target := 0
+	var no_shot := 0
 	for g in 2:
 		var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 11 + g)
 		bm.clock = 90.0
@@ -1665,7 +1668,12 @@ func _on_target() -> void:
 			ticks += 1
 			var ended := _find(bm.events, "shot_end")
 			if not _find(bm.events, "goal").is_empty():
+				if ended.is_empty():
+					no_shot += 1
+					continue
 				goals += 1
 				if ended.get("result", "") == "goal" and ended.get("on_target", false):
 					from_target += 1
-	ok(goals > 0 and from_target == goals, "every goal in two bot games came from an on-target shot (%d of %d)" % [from_target, goals])
+	ok(goals > 0 and from_target == goals and no_shot * 4 <= goals,
+			"every goal off a shot in two bot games came from an on-target shot (%d of %d; %d more with no shot)" % [
+			from_target, goals, no_shot])
