@@ -27,12 +27,19 @@ extends Node
 ## go back to the menu and say so.
 ## Not here: prediction, lag compensation, NAT punch-through, relays (see README, Playing online).
 ##
+## Each person's hand (#44): a client's device takes a card with the side its person picked last time (PRESS "hand",
+## from the client's Settings); the host keeps it in that person's joined entry, where X / H switches it, and LOBBY
+## shows it to every PC (a client keeps its own people's for next time, Game.net_lobby). START's people carry it, so
+## every PC builds the same Match (Match's hands); the snapshots carry Skater.stick_side from then on.
+##
 ## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
 ## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
-## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only).
+## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
+## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved).
 
-## 1: the first online play (12 Dec 2026).
-const PROTO := 1
+## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
+## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it.
+const PROTO := 2
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -59,7 +66,8 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
 ## device's, but START on the button row does nothing for them and BACK there only gives up their card: the host starts,
 ## and only the host leaves the screen).
-const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "factions", "back", "cancel"]
+const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "factions", "hand", "back",
+		"cancel"]
 
 var game: Node                   # scripts/game.gd
 var role := Role.OFF
@@ -83,6 +91,7 @@ var _snap := NetSnap.new()
 # host
 var _peers := {}                 # peer id -> {ok, build, kick: msec or -1}
 var _presses := {}               # remote device -> Array of press batches (the join screen; one batch a tick)
+var _hands := {}                 # remote device -> the side its person picked (+1.0 / -1.0; #44), from its PRESS
 var _remote := {}                # skater id -> {peer, dev, got, has, seq, move, sprint, shoot, stop, away, aim, from,
 								 #   target, power, cnt, pend, botted, gone}
 var _tick := 0                   # ticks stepped this match
@@ -114,6 +123,7 @@ var _fakes_sent := false
 var _leave_after := -1.0         # --leave-after: seconds into the first match
 var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
+var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
 var _over_logged := false
 var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
 var _t := 0.0
@@ -141,6 +151,8 @@ func _ready() -> void:
 			_goal_at = float(a.substr(14))
 		elif a.begins_with("--bind="):
 			bind_ip = a.substr(7)
+		elif a.begins_with("--net-hand="):
+			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
 
 
 func _exit_tree() -> void:
@@ -189,6 +201,7 @@ func host(p: int) -> String:
 	my_id = 1
 	_peers.clear()
 	_presses.clear()
+	_hands.clear()
 	_remote.clear()
 	_last_lobby = ""
 	_hold = true
@@ -262,6 +275,7 @@ func stop(why: String = "The host left the game.") -> void:
 	_connecting = -1.0
 	_peers.clear()
 	_presses.clear()
+	_hands.clear()
 	_remote.clear()
 	_clear_mirror()
 
@@ -421,6 +435,9 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 			Msg.PRESS:
 				if _peers.has(from) and _peers[from].ok:
 					var dev := "net%d:%s" % [from, String(d.get("dev", ""))]
+					var h: Variant = d.get("hand", 0.0)
+					if (h is float or h is int) and absf(float(h)) > 0.5:
+						_hands[dev] = signf(float(h))   # (with a join: the side its person picked last time)
 					var p := []
 					for x in d.get("p", []):
 						if String(x) in LOBBY_PRESSES:
@@ -475,7 +492,10 @@ func _test_join(list: Array) -> void:
 			return
 	_fakes_sent = true
 	for k in game.fake_humans:
-		send_press("fake%d" % k, ["join"])
+		var dev := "fake%d" % k
+		if _test_hand != 0.0:
+			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
+		send_press(dev, ["join"], Settings.hand(dev))
 
 
 # --- host: joining ---
@@ -533,6 +553,9 @@ func _on_disconnected(id: int) -> void:
 	for dev in _presses.keys():
 		if String(dev).begins_with(pre):
 			_presses.erase(dev)
+	for dev in _hands.keys():
+		if String(dev).begins_with(pre):
+			_hands.erase(dev)
 	var gone := []
 	for sid in _remote:
 		var r: Dictionary = _remote[sid]
@@ -586,10 +609,25 @@ func take_presses() -> Dictionary:
 	return out
 
 
-## Client: this PC's device pressed these on the join screen (the host does them).
-func send_press(dev: String, p: Array) -> void:
+## Client: this PC's device pressed these on the join screen (the host does them). hand: taking a card, the side its
+## person picked last time (+1.0 / -1.0; 0.0 never picked: not sent).
+func send_press(dev: String, p: Array, hand: float = 0.0) -> void:
 	if role == Role.CLIENT and _connecting < 0.0:
-		_send(1, Msg.PRESS, {"dev": dev, "p": p})
+		var d := {"dev": dev, "p": p}
+		if hand != 0.0:
+			d["hand"] = signf(hand)
+		_send(1, Msg.PRESS, d)
+
+
+## Host: the side another PC's device ("net<peer>:<dev>") said its person picked (0.0: none).
+func remote_hand(dev: String) -> float:
+	return float(_hands.get(dev, 0.0))
+
+
+## Host: that person switched sides on the join screen (kept should they leave their card and take one again).
+func set_remote_hand(dev: String, side: float) -> void:
+	if role == Role.HOST and side != 0.0:
+		_hands[dev] = signf(side)
 
 
 ## Host: how many joined PCs are connected.
@@ -675,10 +713,12 @@ func match_started() -> void:
 	_broadcast(Msg.START, _start_msg())
 	var roster := []
 	for id in _remote:
-		roster.append("skater %d <- %s (%s, %s)" % [id, _remote[id].dev, game.tags.get(id, ""), game.m.skaters[id].role])
+		roster.append("skater %d <- %s (%s, %s, shoots %s)" % [id, _remote[id].dev, game.tags.get(id, ""),
+				game.m.skaters[id].role, "left" if game.m.skaters[id].stick_side < 0.0 else "right"])
 	_log("match %d start, line-ups %s, factions %s, clock %.0f, %d people online: %s" % [_match_n,
 			lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), game.m.clock, _remote.size(),
 			", ".join(roster)])
+	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
 
 
 func _start_msg() -> Dictionary:
@@ -699,6 +739,15 @@ static func lineup_text(m: Match) -> String:
 		if not s.is_goalie():
 			lines[s.team].append(s.role)
 	return "%s v %s" % [",".join(PackedStringArray(lines[0])), ",".join(PackedStringArray(lines[1]))]
+
+
+## The side each skater shoots from, for the log (#44): "RLR v RLR" (team 0's three, then team 1's; R right, L left).
+static func hands_text(m: Match) -> String:
+	var t := ["", ""]
+	for s in m.skaters:
+		if not s.is_goalie():
+			t[s.team] += "L" if s.stick_side < 0.0 else "R"
+	return "%s v %s" % t
 
 
 ## Host, before Match.step: the intent of skater id, played from another PC; null while a bot plays it (its PC is

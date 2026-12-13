@@ -20,6 +20,7 @@ extends RefCounted
 ##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right)
 ##   class     W / S                   stick or d-pad up / down
 ##   factions  F                       Y                   swap the teams' factions (in a match F / Y: puck cam)
+##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: check)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -99,6 +100,7 @@ func held() -> Dictionary:
 		h.team_prev = _key(KEY_Q)
 		h.team_next = _key(KEY_E)
 		h.factions = _key(KEY_F)
+		h.hand = _key(KEY_H)
 		h.quick_turn = _key(KEY_R) or _mouse_btn(MOUSE_BUTTON_MIDDLE)
 		h.puck_cam = _key(KEY_F)
 	else:
@@ -120,6 +122,7 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
+		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is check
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# Y as well as L3: the owner (#15), "have Y mapped to \"focus on puck\"". On the join screen Y is factions.
 		h.puck_cam = _btn(JOY_BUTTON_Y) or _btn(JOY_BUTTON_LEFT_STICK)

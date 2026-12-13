@@ -81,9 +81,16 @@ var _last_by_team := [-1, -1]  # who on each team touched the puck last (the sco
 var _its: Array = []
 
 
-## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index}.
+## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
+## the third: Bruiser, Dangler), -1 left (the second: Sniper).
+static func usual_hand(slot: int) -> float:
+	return 1.0 if slot % 2 == 0 else -1.0
+
+
+## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index};
+## hands: {skater index: +1.0 shoots right / -1.0 left}, the people's own choice (#44); the rest shoot usual_hand.
 func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
-		humans := {}, seed_value := 1) -> void:
+		humans := {}, seed_value := 1, hands := {}) -> void:
 	factions = team_factions
 	rng.seed = seed_value
 	for t in 2:
@@ -95,7 +102,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			s.look = "%s_%s" % [factions[t], s.role]
 			s.name = Skater.ROLES[s.role]["name"]
 			s.human = int(humans.get(s.id, -1))
-			s.stick_side = 1.0 if i % 2 == 0 else -1.0
+			s.stick_side = signf(float(hands[s.id])) if float(hands.get(s.id, 0.0)) != 0.0 else usual_hand(i)
 			skaters.append(s)
 	for t in 2:
 		var g := Skater.new()
