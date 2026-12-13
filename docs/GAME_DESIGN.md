@@ -36,6 +36,9 @@ quoted with their ticket. Choices Claude made that the owner hasn't confirmed ar
 
 Mechanics come before polish: feel first, then art and menus.
 
+**The story** (the owner's, ticket 82): the realm is rife with conflict, and instead of waging war its factions play a
+hockey tournament with the throne as the prize. More in section 12, with the owner's plans for weights and classes.
+
 ## 2. The teams
 
 **In the game.** Two factions, each with one skater per class and a goalie:
@@ -343,7 +346,80 @@ that the game downloads the latest version when out of date with github".
 | [ticket 77] | Stick check on X, swept with the right stick | planned |
 | [ticket 78] | A class balance checker | planned |
 
-## 12. Decided by Claude, not yet confirmed by the owner
+## 12. Bigger ideas for later
+
+**Future ideas, the owner's (ticket 82, 13 Dec).** Not planned work yet: tickets come when a piece is picked up.
+
+### The story: a tournament for the throne
+
+> "The lore and story of this game is that the realm is rife with conflict, with multiple factions vying for power.
+> but instead of waging war and losing lives, each faction will participate in a hockey tournament with the throne as
+> the ultimate prize."
+
+- Every match is a game in that tournament. Today's two teams, the Realm and the Greenskins, are its first two
+  factions; more factions bring more teams.
+- It points toward a tournament mode one day: a bracket of factions, with the throne for the winner of the final.
+
+### Three weights, and classes within them
+
+> "I want 3 weights (heavy, medium, light) and within differnet classes. Heavy will be barbarian and paladin to start.
+> medium will be fighter, monk, and ranger. light will be sorcerer, rogue, and cleric."
+
+| Weight | Classes, to start | A model in `assets/characters` today |
+|---|---|---|
+| Heavy | barbarian, paladin | the barbarian (in the game); none yet for a paladin |
+| Medium | fighter, monk, ranger | the fighter (in the game) and the ranger; none yet for a monk |
+| Light | sorcerer, rogue, cleric | the rogue (in the game) and the cleric; the wizard could be the sorcerer |
+
+- **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
+  are today's three classes' numbers (section 3), and the body check ticket (75) makes size count in every hit.
+- **The class is what a skater can do:** one active ability and one passive. Two skaters of the same weight play
+  differently because of their class, not their strength. That's the balance rule (ticket 78): "the difference is
+  playstyle rather than strength."
+
+### Every class: one active ability (Y) and one passive
+
+> "Each will have a unique active and passive class ability. for example barbarian's active is beheading with his
+> sword-stick, and his passive is he can't be exploded. we still need to figure out the rest."
+
+| Class | Active (Y) | Passive |
+|---|---|---|
+| Barbarian | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded (the body check ticket, 75, brings exploding) |
+| Paladin | to decide | to decide |
+| Fighter | to decide | to decide |
+| Monk | to decide | to decide |
+| Ranger | to decide | to decide |
+| Sorcerer | to decide | to decide |
+| Rogue | to decide | to decide |
+| Cleric | to decide | to decide |
+
+**Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
+crosshair is, and what an action does must be visible.
+
+- **Paladin.** Active: a holy charge, a straight rush that runs through stick checks and lands a full-force body
+  check. Passive: steadfast, can't be pinned against the boards.
+- **Fighter.** Active: second wind, stamina refilled at once. Passive: shield arm, a hit from the same weight or
+  lighter only makes him stumble.
+- **Monk.** Active: flurry, three quick stick checks in a row. Passive: sure hands, a stick check can't knock the puck
+  off his stick.
+- **Ranger.** Active: hunter's mark, an opponent glows for everyone on the team (through walls) for a few seconds.
+  Passive: long shot, a shot keeps its speed over any distance.
+- **Sorcerer.** Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick
+  turn also slides a metre sideways.
+- **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
+  stick check that touches the puck puts it on the rogue's stick (everyone else's only knocks it loose).
+- **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of at centre
+  ice. Passive: blessing, teammates close by get their stamina back faster.
+
+### Open questions
+
+- **Names.** Do heavy / medium / light replace Bruiser / Sniper / Dangler, or do those stay as the weights' names?
+- **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today the
+  Greenskins' skaters are an orc warlord, an orc and a goblin: kinds of creature, not classes.
+- **Models.** A paladin and a monk need new models (Meshy, paid), and the sorcerer could use the wizard.
+- **Bots** will need to know when to use every active.
+
+## 13. Decided by Claude, not yet confirmed by the owner
 
 Claude makes sensible default choices instead of stopping to ask, and says which were its own. These still wait for a
 yes or a no: tick what you're happy with and say what to change.
