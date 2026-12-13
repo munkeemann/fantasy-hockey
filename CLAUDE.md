@@ -92,8 +92,9 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
 - One clear idea per object; no random scatter of props. What an action does must be visible: a check visibly lands,
   a shot looks like a shot.
-- Characters come from the D&D game (`assets/characters`); keep their soft, hand-painted look. Team colour comes
-  from the rings, gloves, armbands and shoulder pads (the `fb_team` material), and green belongs to the Greenskins.
+- Characters come from the D&D game (`assets/characters`); keep their soft, hand-painted look. Team colour is shading
+  on each skater's own uniform (#50, the owner: "if anything, color should be shading on the uniforms, not blobs"),
+  plus the ring under each skater and the stick tape (the `fb_team` material); green belongs to the Greenskins.
 - Concept art (image generation) at the start of a big visual change helps both sides agree on a direction.
 
 ## Running it
@@ -200,7 +201,15 @@ Godot gotchas that cost time here:
 
 - **New or changed skater**: add or edit a look in `LOOKS` in `tools/skaters/build_all.py` (character, height on
   the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), run `python tools/skaters/build_all.py <look>`
-  (background Blender), then `--import` and the skater check. Skating clips are authored as poses in
+  (background Blender), then `--import` and the skater check. At the end the build runs
+  `tools/skaters/team_shade.py`, which writes each look's uniform in both team colours (`assets/skaters/<look>_team0.jpg`
+  blue, `_team1.jpg` orange; #50): it finds the uniform in the character's painted texture by colour (a rule per look in
+  its `UNIFORM`: the fighter's tabard, the rogue's cloak, the orc's trousers, the warlord's plate...) and shades it
+  toward the team colour, keeping the painted light and dark; cloth the same colour as the skin (the barbarian's fur
+  cape) is picked by whole pieces of the model instead (`uv_islands.py`). `skater_view.gd` puts the side's texture on
+  the body, so swapping factions puts the Realm in orange. After changing a rule: `team_shade.py <look> --preview=<dir>`
+  writes the masks, then `--import` and render both sides (`scene_shot.gd ... --swap=1` for the other colour). Skating
+  clips are authored as poses in
   `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
   `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`; for close-ups of chosen moments,
   `tools/skaters/scene_shot.gd` takes `--cells=glide,celebrate --res=W,H --ortho=m --h=m --cols=N`.

@@ -51,6 +51,7 @@ var _last_state := -1
 var _last_action := ""
 
 static var _team_mats := {}
+static var _uniform_mats := {}
 
 
 ## Builds the model, stick, skates and team colour for look ("realm_heavy", "greenskins_goalie" ...).
@@ -292,14 +293,43 @@ func _build_tree() -> void:
 # ---------------------------------------------------------------- dressing
 func _tint(root: Node) -> void:
 	var mat := team_material(color)
+	var side := RinkView.TEAM_COLORS.find(color)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
-			if m != null and m.resource_name == "fb_team":
+			if m == null:
+				continue
+			if m.resource_name == "fb_team":
 				mi.set_surface_override_material(i, mat)
+			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
+					and not m.resource_name.begins_with("fb_"):
+				var u := uniform_material(look, side, m as BaseMaterial3D)
+				if u != null:
+					mi.set_surface_override_material(i, u)
+
+
+## The character's own body material with its painted texture swapped for the side's (#50, the owner: "if anything,
+## color should be shading on the uniforms, not blobs"): tools/skaters/team_shade.py shades the uniform's cloth
+## toward each team colour and keeps its painted light and dark; the colour belongs to the side, not the faction,
+## so swapping factions puts the Realm in orange. Null when the look has no team textures. Shared per look and side.
+static func uniform_material(p_look: String, side: int, body: BaseMaterial3D) -> BaseMaterial3D:
+	var key := "%s_team%d" % [p_look, side]
+	if not _uniform_mats.has(key):
+		var path := DIR + key + ".jpg"
+		var u: BaseMaterial3D = null
+		if ResourceLoader.exists(path):
+			# mipmapped here: a plain imported picture has none, and the body is seen small across the rink
+			var img := (load(path) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.generate_mipmaps()
+			u = body.duplicate() as BaseMaterial3D
+			u.albedo_texture = ImageTexture.create_from_image(img)
+		_uniform_mats[key] = u
+	return _uniform_mats[key]
 
 
 ## The team colour, a little lit from within so it reads in shade (shared by every skater of that colour).

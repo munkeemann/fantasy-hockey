@@ -49,7 +49,9 @@ func sync(s: Skater, dt: float) -> void                      # every rendered fr
 ```
 
 Looks (`Skater.look`): `<faction>_<role>`, factions `realm` and `greenskins`, roles `heavy`, `medium`, `light`,
-`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange).
+`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
+(`RinkView.TEAM_COLORS`). `setup` shades the uniform only for those two colours (each has its own texture, #50); any
+other colour tints only the ring and the stick tape.
 
 The skater's model faces +z at facing = 0 (Godot's Node3D faces -z: the view rotates by `facing` so that
 `Vector3(sin(facing), 0, cos(facing))` is where it looks). The puck on a stick sits at `Skater.blade()` (0.85 m
