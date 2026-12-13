@@ -972,7 +972,7 @@ func _hold_practice() -> void:
 		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
 		if drill != null and drill.resets:
 			sz = -Rink.attack_sign(m.skaters[drill.who].team)   # the Shooting drill: all at the far end, out of the way
-		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0)
+		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0) * Rink.SCALE   # in the corners, wherever the rink's size puts them (#56)
 		s.vel = Vector3.ZERO
 		if "no_pick" in s:
 			s.set("no_pick", 1.0)

@@ -23,7 +23,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
-  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
+  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
+  number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
 
 ## How the owner works with Claude
@@ -198,6 +199,10 @@ the way"); save % = saved / (saved + goals), and shots a skater blocks first are
 bots' shots are on target and every goal came from an on-target shot. Every gameplay change reports save % from now
 on: selfplay prints it per goalie and in total (the `SAVE %` line), and `tools/session_report.py` per goalie for a
 person's session.
+The bigger rink (#56, 12.5%) means more skating between chances: seeds 3 / 4 / 5 at 12 games went from 10.1 / 10.1 /
+10.3 goals and 36 / 36 / 34 shots a game to 8.0 / 7.9 / 8.0 goals and 28 / 28 / 29 shots, the same 28-29% scored.
+With the barbarian's swing and the save % report merged in (13 Dec), seed 3, 6 games: 6.8 goals a game, 30 shots, save %
+75.2. The bigger hall has room for more animated patrons than the tavern allows: `TavernView.MAX_REAL` caps them at 50.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

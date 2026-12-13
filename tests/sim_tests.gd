@@ -759,7 +759,7 @@ func _goalie_covers() -> void:
 	# a real rebound: a soft shot into the pads comes off slow, and the goalie drops on it
 	var m2 := _empty_match()
 	var s := m2.skaters[1]
-	s.pos = Vector3(0.0, 0.0, 14.0)
+	s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 12.0)   # 12 m out, at any rink size (#56)
 	m2.give_puck(s)
 	var g2 := m2.goalie(1)
 	g2.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
