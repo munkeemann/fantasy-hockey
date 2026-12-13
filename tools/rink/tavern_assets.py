@@ -7,7 +7,8 @@ PATH, else the first dev PC's); the Spoken Realms folder comes from --sr, $SPOKE
 
 --props    the Spoken Realms props (tables, benches, bar counters, barrels, kegs, crates, fireplace ...) and the five
            Meshy props bought for this arena (assets/rink/tavern/src, kept as Meshy made them; Godot ignores that
-           folder), copied into props/ with their textures made smaller (they are seen from 5 m and more).
+           folder), copied into props/ with their textures made smaller (they are seen from 5 m and more), and
+           the ones placed many times decimated to the triangle count given (tools/rink/slim_prop.py).
 --patrons  the patrons in PATRONS below: Spoken Realms characters (assets/characters) made lean by
            tools/rink/build_patron.py (about 3000 triangles, a 512 px texture, the clips in CLIPS), into patrons/.
            The maids carry a tray of tankards (their clip "tray"), the bard a lute ("lute").
@@ -28,21 +29,22 @@ MESHY = os.path.join(OUT, "src")
 CHARS = os.path.join(ROOT, "assets", "characters")
 LOW = 0x00004000 if os.name == "nt" else 0       # BELOW_NORMAL_PRIORITY_CLASS
 
-# name in props/ -> (file under the Spoken Realms assets folder, or "meshy:<file in src/>", texture size)
+# name in props/ -> (file under the Spoken Realms assets folder, or "meshy:<file in src/>", texture size,
+#                    triangles to decimate to or 0 to keep them all)
 PROPS = {
-    "bar_counter": ("meshy/prop_bar_counter.glb", 512),
-    "barrels": ("meshy/prop_barrels.glb", 512),
-    "keg": ("meshy/prop_keg.glb", 512),
-    "crates": ("meshy/prop_crates.glb", 512),
-    "long_table": ("meshy/prop_long_table.glb", 512),
-    "table": ("meshy/prop_table.glb", 512),
-    "bench": ("meshy/prop_bench.glb", 256),
-    "chair": ("meshy/prop_chair.glb", 256),
-    "fireplace": ("meshy/prop_fireplace.glb", 512),
-    "mug": ("diorama/mug.glb", 0),
-    "lantern": ("meshy:lantern_meshy.glb", 512),           # Meshy, #51: hung on chains from the beams
-    "barrel_rack": ("meshy:barrel_rack_meshy.glb", 1024),  # Meshy, #51: stacked high against the walls
-    "sconce": ("meshy:sconce_meshy.glb", 512),             # Meshy, #51: torches on the posts and walls
+    "bar_counter": ("meshy/prop_bar_counter.glb", 512, 0),
+    "barrels": ("meshy/prop_barrels.glb", 512, 0),
+    "keg": ("meshy/prop_keg.glb", 512, 0),
+    "crates": ("meshy/prop_crates.glb", 512, 1200),
+    "long_table": ("meshy/prop_long_table.glb", 512, 1500),
+    "table": ("meshy/prop_table.glb", 512, 1500),
+    "bench": ("meshy/prop_bench.glb", 256, 700),
+    "chair": ("meshy/prop_chair.glb", 256, 800),
+    "fireplace": ("meshy/prop_fireplace.glb", 512, 0),
+    "mug": ("diorama/mug.glb", 0, 0),
+    "lantern": ("meshy:lantern_meshy.glb", 512, 1000),           # Meshy, #51: hung on chains from the beams
+    "barrel_rack": ("meshy:barrel_rack_meshy.glb", 1024, 2500),  # Meshy, #51: stacked high against the walls
+    "sconce": ("meshy:sconce_meshy.glb", 512, 1000),             # Meshy, #51: torches on the posts and walls
 }
 # patron -> (character in assets/characters, extra build_patron.py arguments)
 PATRONS = {
@@ -78,7 +80,8 @@ def spoken_realms():
 def props():
     sr = None
     os.makedirs(os.path.join(OUT, "props"), exist_ok=True)
-    for name, (src, size) in PROPS.items():
+    slim = []
+    for name, (src, size, tris) in PROPS.items():
         if src.startswith("meshy:"):
             path = os.path.join(MESHY, src[6:])
         else:
@@ -90,13 +93,23 @@ def props():
         dst = os.path.join(OUT, "props", name + ".glb")
         write_glb(dst, doc, binc)
         print("%-12s %6d KB  <- %s" % (name, os.path.getsize(dst) // 1024, src))
+        if tris > 0:
+            slim.append((dst, tris))
+    with ThreadPoolExecutor(3) as pool:
+        jobs = [pool.submit(blender, [os.path.join(HERE, "slim_prop.py"), "--", d, d, str(t)], os.path.basename(d))
+                for d, t in slim]
+        for j in jobs:
+            tag, code, lines = j.result()
+            print("\n".join(lines) if lines else "%s: no output (exit %d)" % (tag, code))
+            if code != 0:
+                sys.exit("slimming %s failed" % tag)
 
 
 def blender(args, tag):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python"] + args, cwd=ROOT, creationflags=LOW,
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = (r.stdout + r.stderr).splitlines()
-    keep = [l for l in lines if l.startswith(("PATRON", "CROWD")) or "Error" in l or "Traceback" in l]
+    keep = [l for l in lines if l.startswith(("PATRON", "CROWD", "SLIM")) or "Error" in l or "Traceback" in l]
     if r.returncode != 0:
         keep += lines[-12:]
     return tag, r.returncode, keep
