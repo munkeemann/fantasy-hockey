@@ -217,6 +217,52 @@ their card's usual side, as before: the Bruiser and the Dangler right, the Snipe
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
 
+## Class abilities
+
+The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
+Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
+and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
+skater that has one). Only the barbarian (`realm_heavy`) has one so far; the orc warlord, the other Bruiser, will get
+his own later.
+
+**The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
+baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
+second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`; the clip is `swing` in
+`tools/skaters/skate_poses.py`, timed on the same numbers):
+- 0 to 0.45 s, the wind-up: both hands up by the butt, the stick loaded back over his shoulder, the hips coiled. Slow
+  and big on purpose, so everyone sees it coming and can get out of the way. He can still turn toward where the left
+  stick points at 3 rad/s (`SWING_TURN`), then he's committed; he glides on, slowing 3 m/s every second.
+- 0.45 to 0.65 s, the swing (`SWING_HIT` 0.2 s): the stick sweeps round level at about head height, from 93 degrees
+  to his stick side to 93 degrees to the other side (`SWING_ARC` 1.62 rad; the clip measures +93 to -89), straight
+  ahead at 0.55 s, its far end about 1.7 m out.
+- 0.65 to 1.0 s, the follow-through, the stick wrapping over the other shoulder, and back to skating (`SWING_TIME` 1.0).
+- 7 s from one swing's start to the next (`SWING_COOLDOWN`): rare enough to be an event, often enough to matter in a
+  3-minute match.
+- Contact: each tick of the swing, the part of the arc the stick went through that tick; an opponent skater whose
+  middle it passed within 1.9 m (`SWING_REACH`, middle to middle: the stick's 1.7 m plus a head; the arc widened by
+  his body's width) loses his head. Never a teammate, never a goalie (Claude's choice: a headless goalie would hand
+  over a goal), never one already down or headless; only in play.
+- The puck: he can't swing while he has it (the swing needs the stick free; Y with the puck does nothing) and can't
+  pick it up mid-swing (Claude's choice). A victim with the puck drops it where it was on his stick, still and loose.
+- The victim: lies headless on the ice for 1 s (`HEAD_TIME`, `Skater.State.HEADLESS`), sliding as a knocked-down
+  skater does, out of play (no pickups, nothing bumps into him, bots count him out), then respawns with his head back,
+  standing still on the centre dot facing the net he attacks, or beside it on the red line (1.3 m apart,
+  `RESPAWN_GAP`) when someone stands there, so two respawns never stack. Faceoffs, goals and the whistle reset him
+  like anyone else.
+- What you see and hear: his head flies up and away along the swing, tumbling, bounces once on the ice and shrinks
+  away just before he's back, in a puff of snow at centre ice (cartoon: the neck is left bare, no blood;
+  `skater_view.gd` `_head`). The HUD says HEAD OFF! in the swinger's team colour with a camera kick. Sounds are the
+  game's own: the hockey stop's scrape low as he digs in, a big low whoosh as the stick comes round, the big check's
+  crack and thud with the crowd's gasp and a cheer on a hit, a soft menu ping at the respawn.
+- Bots: a barbarian bot with the swing ready swings now and then (a 25% chance a tick while lined up,
+  `Bot.SWING_CHANCE`) at an opponent who has the puck or is within 3 m of it (`SWING_NEAR_PUCK`), when that opponent
+  will be within reach in front of him 0.55 s from now (the wind-up plus half the swing, both skating on). Over 20
+  games (seed 100): 3.2 swings and 1.7 heads off a game; 9.6 goals a game (9.1 before), shots and passing about the
+  same, about a tenth fewer checks (he swings some of the times he'd have checked).
+- Online: Y travels in INTENT as a third press counter (online version 4); the new states and `ability_cd` /
+  `head_dir` go out in the snapshots like every other skater field, and the swing, head_off and respawn events like
+  every other event.
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each

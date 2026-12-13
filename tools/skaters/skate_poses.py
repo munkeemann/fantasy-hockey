@@ -468,6 +468,128 @@ def celebrate(t, P):
                   "hand_l": {"pos": fist, "f": (0.25, 0.1, 1.0), "p": (0.0, 1.0, 0.0), "pole": (0.7, -0.3, -1.0)}})
 
 
+# ---------------------------------------------------------------- the barbarian's swing (#63)
+def smooth_keys(t, keys):
+    """A smooth curve through keys [(t, value), ...] that never overshoots them (monotone cubic: a key where the curve
+    turns back, and the first and last keys, are held for a moment); held flat outside them."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    i = next(j for j in range(len(keys) - 1) if t <= keys[j + 1][0])
+
+    def slope(j):
+        if j <= 0 or j >= len(keys) - 1:
+            return 0.0
+        (ta, va), (tb, vb), (tc, vc) = keys[j - 1], keys[j], keys[j + 1]
+        h0, h1 = tb - ta, tc - tb
+        d0, d1 = (vb - va) / h0, (vc - vb) / h1
+        if d0 * d1 <= 0.0:
+            return 0.0
+        return 3 * (h0 + h1) / ((2 * h1 + h0) / d0 + (h1 + 2 * h0) / d1)
+    (t0, v0), (t1, v1) = keys[i], keys[i + 1]
+    h = t1 - t0
+    u = (t - t0) / h
+    u2, u3 = u * u, u * u * u
+    return ((2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * h * slope(i) + (-2 * u3 + 3 * u2) * v1
+            + (u3 - u2) * h * slope(i + 1))
+
+
+def keyed(t, keys):
+    """Poses keyed in time [(t, pose), ...], every number in them along its own smooth_keys curve (the poses must have
+    the same parts; text, like "both", is taken from the first)."""
+    times = [k[0] for k in keys]
+
+    def walk(vals):
+        v0 = vals[0]
+        if isinstance(v0, dict):
+            return {k: walk([v[k] for v in vals]) for k in v0}
+        if isinstance(v0, (tuple, list)):
+            return tuple(walk([v[i] for v in vals]) for i in range(len(v0)))
+        if isinstance(v0, (int, float)) and not isinstance(v0, bool):
+            return smooth_keys(t, list(zip(times, vals)))
+        return v0
+    return walk([k[1] for k in keys])
+
+
+def aim_dir(yaw, el):
+    """A direction from its turn round the vertical (degrees: 0 straight ahead, + to its left) and its elevation."""
+    y, e = math.radians(yaw), math.radians(el)
+    return (math.cos(e) * math.sin(y), math.cos(e) * math.cos(y), math.sin(e))
+
+
+SWING_START, SWING_HIT, SWING_END = 0.45, 0.55, 0.65     # s into "swing": the sweep starts, passes ahead, is past
+
+
+def swing(t, P):
+    """The barbarian's class ability, on Y (#63, the owner: "take a slow, hard swing with it's stick like a baseball bat"):
+    a two-handed level swing with the hips turning, as a left-handed batter swings (the stick on its left, as in
+    every clip; the view mirrors it for the other hand). The sim times its hits on the same numbers (SWING_*):
+    0-0.45 s the wind-up, slow and big so others see it coming: both hands come up together by the butt, as a bat is
+    held, and load the stick back over the left shoulder, its end up behind the head; the hips and chest coil to the
+    left, the weight goes onto the back (left) skate and the front one lifts.
+    0.45-0.65 s the swing (0.2 s): the front skate plants, the hips whip round to the right with the chest after them,
+    and the stick sweeps round level at shoulder height, the arms reaching out: its far end points to the left at
+    0.45 s, passes straight ahead at 0.55 s (the moment of contact, some 1.7 m out in front, about head high) and
+    points to the right at 0.65 s.
+    0.65-1.0 s (0.35 s): the follow-through wraps the stick up over the right shoulder, the chest turned right (to
+    0.8 s), then everything comes back to the glide, the blade down at the puck, for the game's short fade to skating.
+    The stick is keyed by where the top hand is and which way the stick points; the body by its angles."""
+    if t <= 0.0 or t >= 1.0:
+        return glide(0, P)
+    g = glide(0, P)
+    L, W, s = P.L, P.W, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head, fl, fr):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": {"pos": fl[0], "rot": fl[1], "pole": fl[2]}, "foot_r": {"pos": fr[0], "rot": fr[1], "pole": fr[2]}}
+
+    back = (W + 0.26 * L, -0.06 * L, 0.0)        # the left skate, the back foot, takes the weight in the wind-up
+    front = (-W - 0.34 * L, 0.06 * L, 0.0)       # the right skate steps out to here as the swing starts
+    pl, pr = (0.30, 1, 0), (-0.30, 1, 0)
+    pose = keyed(t, [
+        (0.0, gf),
+        (0.32, body((0.10 * L, -0.04 * L, -0.25 * L), (16, 4, 24), (6, 0, 10), (4, 4, 16), (-22, -4, -44),
+                    (back, (0, 0, 22), pl), ((-W - 0.08 * L, 0.04 * L, 0.07 * L), (10, 0, -8), pr))),
+        (0.40, body((0.11 * L, -0.04 * L, -0.26 * L), (16, 5, 28), (6, 0, 12), (4, 5, 18), (-22, -5, -50),
+                    (back, (0, 0, 22), pl), ((-W - 0.16 * L, 0.06 * L, 0.06 * L), (6, 0, -10), pr))),
+        (0.45, body((0.04 * L, -0.03 * L, -0.28 * L), (16, 2, 12), (6, 0, 10), (4, 2, 16), (-22, -2, -34),
+                    (back, (4, 0, 14), pl), (front, (0, 0, -12), pr))),
+        (0.55, body((-0.06 * L, -0.01 * L, -0.28 * L), (16, -4, -32), (6, 0, 0), (4, -4, 6), (-22, 4, 22),
+                    (add(back, (-0.02 * L, 0, 0.02 * L)), (14, 0, -20), (-0.2, 1, 0)), (front, (0, 0, -28), pr))),
+        (0.65, body((-0.09 * L, 0.0, -0.27 * L), (16, -5, -50), (6, 0, -6), (4, -5, -8), (-22, 5, 50),
+                    (add(back, (-0.04 * L, 0.02 * L, 0.03 * L)), (18, 0, -34), (-0.4, 1, 0)), (front, (0, 0, -34), pr))),
+        (0.80, body((-0.09 * L, -0.01 * L, -0.25 * L), (16, -4, -55), (6, 0, -12), (4, -4, -18), (-20, 4, 60),
+                    (add(back, (-0.04 * L, 0.02 * L, 0.03 * L)), (18, 0, -36), (-0.4, 1, 0)), (front, (0, 0, -34), pr))),
+        (1.0, gf),
+    ])
+    # the stick: the top hand (at the butt) round the body (its turn, its distance out from the middle, its height) and
+    # the way the stick points from it (turn, elevation); the bottom hand just below it, as on a bat
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    psi0, r0 = math.degrees(math.atan2(T0[0], T0[1])), math.hypot(T0[0], T0[1])
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    st = keyed(t, [
+        (0.0, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+        (0.16, {"hand": (10, 0.42, lerp(T0[2], P.sh_z - 0.12 * s, 0.5)), "aim": (lerp(yaw0, 142, 0.5), lerp(el0, 48, 0.5)),
+                "carry": 0.0, "gap": 0.20}),
+        (0.32, {"hand": (86, 0.35, P.sh_z - 0.12 * s), "aim": (142, 48), "carry": 0.0, "gap": 0.14}),
+        (0.40, {"hand": (90, 0.35, P.sh_z - 0.10 * s), "aim": (148, 52), "carry": 0.0, "gap": 0.14}),
+        (0.45, {"hand": (48, 0.35, P.sh_z - 0.15 * s), "aim": (90, 14), "carry": 0.0, "gap": 0.14}),
+        (0.55, {"hand": (-15, 0.44, P.sh_z - 0.17 * s), "aim": (0, 7), "carry": 0.0, "gap": 0.14}),
+        (0.65, {"hand": (-55, 0.40, P.sh_z - 0.16 * s), "aim": (-90, 10), "carry": 0.0, "gap": 0.14}),
+        (0.80, {"hand": (-88, 0.34, P.sh_z - 0.10 * s), "aim": (-158, 48), "carry": 0.0, "gap": 0.14}),
+        (1.0, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+    ])
+    psi, r, z = st["hand"]
+    T = (r * math.sin(math.radians(psi)), r * math.cos(math.radians(psi)), z)
+    pose["stick"] = {"T": T, "B": add(T, aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["grip"] = "both"
+    pose["grip_gap"] = st["gap"]
+    return pose
+
+
 # ---------------------------------------------------------------- goalies
 def goalie_body(P, hz):
     return {"hips": (0, -0.06 * P.L, hz), "hips_rot": (24, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0), "head": (-30, 0, 0)}
@@ -589,6 +711,7 @@ CLIPS = {
     "fall": (fall, 0.9, False),
     "getup": (getup, 0.8, False),
     "celebrate": (celebrate, 1.2, True),
+    "swing": (swing, 1.0, False),
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

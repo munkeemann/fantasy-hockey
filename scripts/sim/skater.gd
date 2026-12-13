@@ -19,7 +19,9 @@ enum State {
 	BUTTERFLY,  # a goalie dropped to its knees, pads out (low shots)
 	SAVE,       # a goalie's lunge for a save (save_dir: -1 its left, +1 its right, 0 straight; save_high: glove side up)
 	CELEBRATE,  # after a goal, the scorer's team
-}
+	SWING,      # the barbarian's class ability (#63): a slow, hard bat swing (Match.SWING_*), no puck
+	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns at centre ice
+}               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits).
 const ROLES := {
@@ -35,7 +37,9 @@ const ROLES := {
 
 # Class abilities (#62, Y / V; the owner: ""Class ability" will go to Y and be more like a fantasy ability"): look ->
 # its ability. An ability belongs to the character, not the class (the orc warlord gets his own, not the barbarian's).
-const ABILITIES := {}
+const ABILITIES := {
+	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off
+}
 
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
@@ -64,6 +68,8 @@ var save_high := false         # VIEW: goalies (SAVE)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction)
 var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: the shot leaves as it ends (#29)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
+var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
+var head_dir := Vector3.ZERO   # VIEW: HEADLESS: the way its head flew off (along the swing and out; #63)
 
 var cooldown := 0.0            # until the check / special can be used again
 var special_cd := 0.0          # until the dash (A / Space; "class move" before #62) can be used again
@@ -123,6 +129,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	state_t += dt
 	cooldown = maxf(cooldown - dt, 0.0)
 	special_cd = maxf(special_cd - dt, 0.0)
+	ability_cd = maxf(ability_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
 	var st := stats()
@@ -135,7 +142,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		amount = 0.0
 	else:
 		want = want.normalized()
-	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE:
+	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or state == State.HEADLESS:
 		amount = 0.0
 	# Sprinting and stamina.
 	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE
@@ -163,13 +170,22 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		_turn_body(_face_target(it, heading, want, amount), dt)
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		return
-	if state == State.DOWN:
-		# Sliding on the ice after a hit.
+	if state == State.DOWN or state == State.HEADLESS:
+		# Sliding on the ice after a hit (or headless, #63).
 		v = maxf(v - 6.0 * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		return
 	if state == State.GETUP:
 		vel = vel.move_toward(Vector3.ZERO, 8.0 * dt)
+		return
+	if state == State.SWING:
+		# The bat swing (#63): the ice carries it on, slowing; in the wind-up it can still turn toward the stick, slowly
+		# (Match.SWING_TURN), then it's committed to where it swings.
+		v = maxf(v - Match.SWING_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		if state_t < Match.SWING_WINDUP and amount > 0.0:
+			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
 		return
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE:
 		# Match set the move's velocity when it began; the ice carries it.

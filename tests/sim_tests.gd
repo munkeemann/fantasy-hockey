@@ -27,6 +27,7 @@ func _init() -> void:
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_dir_pass()
+	_swing()
 	_dir_pass_letgo()
 	_dir_pass_drill()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
@@ -923,6 +924,135 @@ func _dir_pass() -> void:
 			"directional passing on: a one-timer with the crosshair off the goal goes the stick's way (%s)" % str(went))
 
 
+
+## The barbarian's bat swing (#63), skater 0 (realm_heavy) by default: set up a match with him at `at` facing up the
+## ice and `who` (a skater id, or -1 for nobody) `off` from him in his own frame (x his stick side, z ahead); he presses
+## Y once. Runs `ticks` steps; returns the swing's events and the moments they came.
+func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := false, barb := 0) -> Dictionary:
+	var m := _empty_match()
+	var b := m.skaters[barb]
+	b.pos = at
+	b.facing = 0.0 if b.team == 0 else PI
+	var side := b.right() * b.stick_side
+	var v: Skater = null
+	if who >= 0:
+		v = m.skaters[who]
+		v.pos = at + side * off.x + b.forward() * off.z
+		v.facing = b.facing + PI
+		if with_puck:
+			m.give_puck(v)
+	var its := _intents(m)
+	(its[barb] as Intent).ability = true
+	var out := {"m": m, "swing": -1, "head": -1, "respawn": -1, "target": -1, "state1": -1, "puck_at": Vector3.INF,
+			"blade_at": Vector3.INF, "puck_vel": Vector3.INF}
+	for k in ticks:
+		var blade := m.blade_spot(v) if v != null else Vector3.ZERO
+		m.step(its)
+		(its[barb] as Intent).ability = false
+		if k == 0:
+			out.state1 = b.state
+		for e in m.events:
+			match String(e.kind):
+				"swing":
+					out.swing = k
+				"head_off":
+					out.head = k
+					out.target = int(e.target)
+					out.puck_at = m.puck.pos
+					out.blade_at = blade
+					out.puck_vel = m.puck.vel
+				"respawn":
+					out.respawn = k
+					out.respawn_pos = e.pos
+	return out
+
+
+func _swing() -> void:
+	var dt := 1.0 / 60.0
+	var away := Vector3(0.0, 0.0, -12.0)        # out from centre ice, so the respawn has the dot to itself
+	# In reach, straight ahead, with the puck: the head comes off as the stick passes in front (half way through the
+	# swing), the puck drops where it was on his stick, and he's back at centre ice a second later.
+	var r := _swing_run(away, 4, Vector3(0.0, 0.0, 1.5), 140, true)
+	var m: Match = r.m
+	var v := m.skaters[4]
+	var hit_t := (int(r.head) + 1) * dt
+	ok(r.state1 == Skater.State.SWING and r.swing == 0 and r.target == 4
+			and hit_t >= Match.SWING_WINDUP and hit_t <= Match.SWING_WINDUP + Match.SWING_HIT,
+			"the barbarian's Y swings; an opponent straight ahead in reach loses his head as the stick comes round (at %.2f s; state %s, target %d)"
+			% [hit_t, Skater.State.keys()[int(r.state1)], r.target])
+	var pa: Vector3 = r.puck_at
+	var ba: Vector3 = r.blade_at
+	var pv: Vector3 = r.puck_vel
+	ok(Vector2(pa.x - ba.x, pa.z - ba.z).length() < 0.05 and pv.length() < 0.01,
+			"the victim drops the puck where it was on his stick, still (%.2f m off, %.2f m/s)" % [Vector2(pa.x - ba.x, pa.z - ba.z).length(), pv.length()])
+	var rp: Vector3 = r.get("respawn_pos", Vector3.INF)
+	ok(r.respawn - r.head == 60 and rp.is_equal_approx(Vector3.ZERO) and v.pos.distance_to(Vector3.ZERO) < 0.3
+			and v.state == Skater.State.SKATE and v.forward().z < -0.99,
+			"the victim respawns on the centre dot 1.0 s later (%d ticks), facing the net he attacks (at %s, %s)"
+			% [r.respawn - r.head, str(rp), Skater.State.keys()[v.state]])
+	ok(not v.has_puck and m.puck.holder != 4 and int(m.stats["heads"][0]) == 1 and int(m.stats["swings"][0]) == 1,
+			"he doesn't take the puck with him; the stats count the swing and the head (%s, %s)" % [m.stats["swings"], m.stats["heads"]])
+	# Headless, he's out of play: no pickups, nobody bumps into him.
+	r = _swing_run(away, 4, Vector3(0.0, 0.0, 1.5), 50, true)
+	m = r.m
+	v = m.skaters[4]
+	ok(v.state == Skater.State.HEADLESS and not v.can_act() and m.puck.holder < 0,
+			"headless, he's out of play (state %s, puck holder %d)" % [Skater.State.keys()[v.state], m.puck.holder])
+	# Two respawns don't stack: someone on the dot sends him beside it, on the red line.
+	m = _empty_match()
+	m.skaters[5].pos = Vector3.ZERO
+	var spot := m.respawn_spot(m.skaters[4])
+	ok(absf(spot.z) < 0.001 and absf(absf(spot.x) - Match.RESPAWN_GAP) < 0.001,
+			"with someone on the centre dot he respawns beside it on the red line (%s)" % str(spot))
+	# Contact all round the arc: his stick side, ahead, the far side, a hair inside reach; misses out of reach and behind.
+	var cases := [["his stick side", Vector3(1.4, 0.0, 0.2), true], ["the far side", Vector3(-1.4, 0.0, 0.2), true],
+			["ahead at the edge of reach", Vector3(0.0, 0.0, Match.SWING_REACH - 0.05), true],
+			["ahead out of reach", Vector3(0.0, 0.0, Match.SWING_REACH + 0.3), false],
+			["behind", Vector3(0.0, 0.0, -1.2), false], ["behind, to the stick side", Vector3(0.9, 0.0, -0.9), false]]
+	for c in cases:
+		r = _swing_run(away, 4, c[1], 70)
+		ok((r.target == 4) == c[2], "an opponent %s: %s (head off at tick %d)" % [c[0], "hit" if c[2] else "missed", r.head])
+	# A teammate and a goalie straight ahead are never hit.
+	r = _swing_run(away, 1, Vector3(0.0, 0.0, 1.4), 70)
+	ok(r.swing == 0 and r.head < 0, "a teammate straight ahead in reach keeps his head")
+	r = _swing_run(away, 7, Vector3(0.0, 0.0, 1.4), 70)
+	ok(r.swing == 0 and r.head < 0 and r.m.skaters[7].state == Skater.State.GOALIE, "a goalie straight ahead in reach keeps his head")
+	# The cooldown: once he's swung, Y does nothing for SWING_COOLDOWN s from the press; then it swings again.
+	r = _swing_run(away, -1, Vector3.ZERO, 80)
+	m = r.m
+	var b := m.skaters[0]
+	var its := _intents(m)
+	var again := -1
+	var again_state := -1
+	for k in int(Match.SWING_COOLDOWN * 60.0) + 10:
+		(its[0] as Intent).ability = true
+		m.step(its)
+		for e in m.events:
+			if e.kind == "swing" and again < 0:
+				again = k + 80   # (ticks since the first press: the first run took 80)
+				again_state = b.state
+	ok(r.swing == 0 and again >= int(Match.SWING_COOLDOWN * 60.0) - 1 and again <= int(Match.SWING_COOLDOWN * 60.0) + 2
+			and again_state == Skater.State.SWING,
+			"the cooldown: held down, Y swings again only %.2f s after the first press (want %.1f)" % [again / 60.0, Match.SWING_COOLDOWN])
+	# Not with the puck (Claude's choice): he needs the stick free.
+	m = _empty_match()
+	b = m.skaters[0]
+	b.pos = away
+	m.give_puck(b)
+	its = _intents(m)
+	(its[0] as Intent).ability = true
+	m.step(its)
+	ok(b.state != Skater.State.SWING and b.has_puck, "with the puck, Y does nothing (state %s)" % Skater.State.keys()[b.state])
+	# Only the barbarian has it: Y does nothing for every other skater (the orc warlord too), whichever side he's on.
+	var none := []
+	for id in [1, 2, 3, 4, 5]:
+		r = _swing_run(away, -1, Vector3.ZERO, 5, false, id)
+		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
+			none.append(r.m.skaters[id].look)
+	var swapped := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["greenskins", "realm"])
+	ok(none.is_empty() and Skater.ABILITIES.keys() == ["realm_heavy"] and swapped.skaters[3].ability() == "swing"
+			and swapped.skaters[0].ability() == "",
+			"only the barbarian has a class ability, on either side (others that swung: %s)" % str(none))
 ## #67, the owner after #52 was merged: "directional passing didn't work in practice mode". The play log showed the left
 ## stick held right up to the release and back in the middle on the tick the puck left: on a pad the stick springs back
 ## before the trigger is up, so letting go of both together read as no stick. One person's release (as _dir_release:

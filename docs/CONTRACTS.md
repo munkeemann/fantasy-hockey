@@ -41,6 +41,9 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
 | `steal` | `who`, `from` | a poke check / strip takes the puck |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
+| `swing` | `who` | the barbarian's bat swing starts (#63; `Skater.State.SWING`) |
+| `head_off` | `who` (the swinger), `target`, `pos`, `dir` (the way the head flies, `Skater.head_dir`), `puck` (he had it) | a swing connects: `target` is HEADLESS for `Match.HEAD_TIME` |
+| `respawn` | `who`, `pos` | back from a head-off, head on, at centre ice (or beside the dot) |
 | `over` | `winner` | the match ends |
 
 ## Skater views (scripts/view/skater_view.gd, branch `skaters`)
