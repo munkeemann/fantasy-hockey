@@ -2,8 +2,8 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing]
-##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|replay]
+##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--at=-0.15]
 ## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
@@ -14,6 +14,9 @@ extends SceneTree
 ## swing: --after seconds (0.3 by default) after team 0's barbarian takes a head off with his bat swing (#63): the head
 ##   in the air, the body on the ice (the camera behind him, the way he swung; --max 180 by default). Also writes
 ##   swing.json: close, side on to him and the one who lost his head.
+## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
+##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
+##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -85,6 +88,16 @@ func _run() -> void:
 	var t := 0.0
 	var found := false
 	var arcs: ShotArc = null
+	var rp: Replay = null
+	var replay_cam := []
+	if moment == "replay":
+		rp = Replay.new()
+		world.add_child(rp)
+		var props: Array[String] = []
+		for prop in Skater.new().get_property_list():
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				props.append(String(prop.name))
+		rp.setup(props)
 	if moment == "drill":
 		who = 1
 		var d := ShotDrill.new(who, true)
@@ -124,6 +137,18 @@ func _run() -> void:
 		for i in m.skaters.size():
 			views[i].sync(m.skaters[i], DT)
 		pv.sync(m.puck, DT)
+		if rp != null:
+			rp.record(m)
+			if shot_at < 0.0 and t >= min_t:
+				for e in m.events:
+					if e.kind == "goal":
+						shot_at = t
+						rp.mark_goal()
+			if shot_at >= 0.0 and m.phase_t >= Replay.LEAD and rp.ready_to_start():
+				replay_cam = _replay_to(rp, views, pv, float(_flag("at", "-0.15")))
+				found = true
+				break
+			continue
 		# who the camera follows: team 0's carrier, else team 0's skater nearest the puck (until the moment is chosen)
 		if shot_at < 0.0:
 			var best := 1e9
@@ -224,6 +249,9 @@ func _run() -> void:
 	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(vfov) * 0.5) * 16.0 / 9.0))
 	world.remove_child(cam)
 	cam.free()
+	if rp != null:
+		world.remove_child(rp)
+		rp.free()
 	var doc := GLTFDocument.new()
 	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
 	var state := GLTFState.new()
@@ -255,6 +283,8 @@ func _run() -> void:
 		if (mid + across).length() > mid.length():
 			across = -across     # (from the middle of the rink's side, not from against the boards)
 		cams["swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0), mid + Vector3(0.0, 1.2, 0.0), 50.0]
+	if not replay_cam.is_empty():
+		cams["replay"] = replay_cam
 	for nm in cams:
 		var c: Array = cams[nm]
 		var p: Vector3 = c[0]
@@ -270,6 +300,32 @@ func _run() -> void:
 	nf.store_string(note + "\n")
 	nf.close()
 	quit(0 if err == OK else 1)
+
+
+## A goal's replay (#89) played through the views up to `at` seconds of play from the goal; its camera there as
+## [place, a point it looks at, horizontal fov].
+func _replay_to(rp: Replay, views: Array[SkaterView], pv: PuckView, at: float) -> Array:
+	var draw: Array[Skater] = []
+	for i in views.size():
+		draw.append(Skater.new())
+	var puck := Puck.new()
+	rp.start()
+	rp.pose(draw, puck)
+	rp.place_cam(puck.pos, 0.0)
+	while rp.u < at:
+		if not rp.advance(DT):
+			break
+		rp.pose(draw, puck)
+		for i in views.size():
+			views[i].sync(draw[i], DT * rp.speed)
+		pv.sync(puck, DT * rp.speed)
+		rp.place_cam(puck.pos, DT)
+	var c := rp.cam
+	print("REPLAY at %.2f s from the goal, speed %.2f, %.0f%% through; puck (%.2f, %.2f, %.2f); camera (%.1f, %.1f, %.1f)"
+			% [rp.u, rp.speed, rp.progress() * 100.0, puck.pos.x, puck.pos.y, puck.pos.z, c.global_position.x,
+			c.global_position.y, c.global_position.z])
+	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(c.fov) * 0.5) * 16.0 / 9.0))
+	return [c.global_position, c.global_position - c.global_basis.z * 10.0, hfov]
 
 
 ## One tick of the drill moment: the match (nobody pushes a stick), the drill, the views, the camera behind the shooter.

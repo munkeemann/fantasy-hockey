@@ -50,6 +50,12 @@ extends Node3D
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
 ## F11 / Alt+Enter: full screen, anywhere.
+##
+## Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): Replay (scripts/view/
+## replay.gd) records what the views draw every tick; Replay.LEAD s into a goal's pause the views play the last few
+## seconds before it back through a replay camera, slowing down as the puck goes in, while the sim waits in its GOAL
+## phase (Match.goal_hold, set here on the PC that steps the match). Any button but pause skips it (offline, straight on
+## to the faceoff; online only this PC's replay, the match keeps the host's time). Not in practice.
 
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
@@ -69,6 +75,7 @@ var split: SplitScreen
 var hud: Hud
 var menus: Menus
 var audio: Audio               # the music, the crowd and the sound effects (scripts/audio.gd)
+var replay: Replay             # the goal replay (#89): the recording and its camera
 var puck_view: Node3D
 var skater_views: Array[Node3D] = []
 var m: Match
@@ -112,6 +119,7 @@ var _length := -1.0            # --length=S: this run's match length
 var _quit_at := -1.0           # --quit-after=S, or a test run that's done (quit_soon)
 var _run_t := 0.0              # seconds of ticks since the start
 var _paused_note := -99.0      # a client: when it last said the host paused
+var _goals_seen := 0           # the score's total at the last tick (a goal: it went up; #89)
 
 
 ## The flags the game was started with: after `--` (our tools and checks) or straight on the command line (play.bat
@@ -164,6 +172,10 @@ func _ready() -> void:
 	for prop in Skater.new().get_property_list():
 		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			_skater_props.append(String(prop.name))
+	replay = Replay.new()
+	replay.name = "Replay"
+	add_child(replay)
+	replay.setup(_skater_props)
 	net = Net.new()
 	net.name = "Net"
 	net.game = self
@@ -836,6 +848,8 @@ func _notification(what: int) -> void:
 ## Takes the match off the screen.
 func _leave_match() -> void:
 	_close_log()
+	_end_replay()
+	replay.reset()
 	m = null
 	for v in skater_views:
 		v.queue_free()
@@ -938,6 +952,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	_prev_puck = m.puck.pos
 	_last_phase = -1
 	_last_ot = false
+	_goals_seen = 0
 	var tag_texts := {}
 	for s in m.skaters:
 		if not s.is_goalie() and not s.id in _parked:
@@ -1019,6 +1034,8 @@ func step_tick(dt: float) -> void:
 				if "pause" in presses[dev] and (dev == "kb1" or humans.values().has(dev) or humans.is_empty()):
 					pause()
 					return
+			if replay.active and _skip_pressed(presses):
+				_end_replay(true)
 			_play_tick(dt, presses)
 		Mode.PAUSE:
 			if net.is_client() and m != null:
@@ -1147,6 +1164,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 		audio.event(e)
 	audio.tick(dt)
 	_track_charge()
+	_replay_tick()
 	if m.phase != _last_phase:
 		if m.phase == Match.Phase.FACEOFF:
 			split.reset_behind(m)
@@ -1156,6 +1174,65 @@ func _after_tick(dt: float, evs: Array) -> void:
 	_last_ot = m.overtime
 	if m.phase == Match.Phase.OVER and not practice and mode == Mode.MATCH:
 		_show_over()
+
+
+## The goal replay after a tick (#89): record it; a goal (the score went up) marks it, and on the PC that steps the
+## match makes the pause long enough for the replay; Replay.LEAD s into the pause the replay starts; it ends with the
+## pause (the faceoff line-up, the final score) if it hasn't already. Never in practice.
+func _replay_tick() -> void:
+	var goals: int = m.score[0] + m.score[1]
+	var scored := goals > _goals_seen
+	_goals_seen = goals
+	if practice:
+		return
+	replay.record(m)
+	if scored and m.phase == Match.Phase.GOAL:
+		replay.mark_goal()
+		if not net.is_client():
+			m.goal_hold = Replay.hold()
+	if m.phase != Match.Phase.GOAL:
+		if replay.active:
+			_end_replay()
+		replay.pending = false
+	elif replay.pending and mode == Mode.MATCH and m.phase_t >= Replay.LEAD and replay.ready_to_start():
+		_start_replay()
+
+
+func _start_replay() -> void:
+	replay.start()
+	replay.pose(_draw, _draw_puck)
+	replay.place_cam(_draw_puck.pos, 0.0)
+	split.show_replay(replay.cam)
+	hud.show_replay(true)
+	audio.replay_quiet = true
+	if net.test:
+		net.say("test: replay start at %.2f s into the goal's pause, score %d-%d, hold %.2f" % [m.phase_t, m.score[0],
+				m.score[1], Replay.hold()])
+
+
+## The replay is over (its end, the pause's end, leaving the match), or skipped: then, offline, the faceoff comes
+## Replay.TAIL s from now (online the host's pause goes on: only this PC's replay ends).
+func _end_replay(skipped: bool = false) -> void:
+	var was := replay.active
+	if was and net.test:
+		net.say("test: replay end (%s) at %.2f s into the goal's pause, phase %s" % ["skipped" if skipped else ("done"
+				if replay.u >= Replay.AFTER else "cut"), m.phase_t if m != null else -1.0, Match.Phase.keys()[m.phase]
+				if m != null else "-"])
+	replay.stop()
+	split.end_replay()
+	hud.show_replay(false)
+	audio.replay_quiet = false
+	if skipped and was and not net.online() and m != null and m.phase == Match.Phase.GOAL:
+		m.goal_hold = m.phase_t + Replay.TAIL - Match.GOAL_TIME   # (less than none when skipped early)
+
+
+## Any button skips a replay (not pause, and not a stick or WASD nudge: those are moves, not presses).
+static func _skip_pressed(presses: Dictionary) -> bool:
+	for dev in presses:
+		for p in presses[dev]:
+			if not String(p) in ["pause", "left", "right", "up", "down"]:
+				return true
+	return false
 
 
 ## A client's tick of a match: the next host tick drawn into the mirror (its events to the HUD and sounds, like the
@@ -1300,6 +1377,8 @@ func step_frame(dt: float) -> void:
 	var live := mode == Mode.MATCH
 	if not live:
 		alpha = 1.0
+	if replay.active and _replay_frame(dt if live else 0.0):
+		return
 	_build_draw(alpha)
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
@@ -1316,6 +1395,23 @@ func step_frame(dt: float) -> void:
 		(controls["kb1"] as Controls).reset_look()
 	split.update(_draw, dt, falling)
 	hud.update_match(m)
+
+
+## A frame of a goal's replay (#89): the views posed from the recording, their clips stepped at its speed, its camera.
+## False when it just ended (the frame is drawn live instead).
+func _replay_frame(dt: float) -> bool:
+	if not replay.advance(dt):
+		_end_replay()
+		return false
+	replay.pose(_draw, _draw_puck)
+	var vdt := dt * replay.speed
+	for i in skater_views.size():
+		skater_views[i].call("sync", _draw[i], vdt)
+	puck_view.call("sync", _draw_puck, vdt)
+	replay.place_cam(_draw_puck.pos, dt)
+	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)
+	hud.update_match(m)
+	return true
 
 
 ## The drawn skaters and puck: the sim's, with position and facing interpolated between the last two ticks.

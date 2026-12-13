@@ -13,7 +13,9 @@ extends SceneTree
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
 ## nothing; Y in a match is no longer the puck cam, L3 is), and bots-only. The arena (#51): Settings' Arena steps to the
 ## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
-## the join screen's ARENA button steps it too (an online person's press does nothing). Prints one line a step and
+## the join screen's ARENA button steps it too (an online person's press does nothing). Goal replays (#89), in split
+## screen: a goal starts one, it shows the seconds before the goal and ends on the puck in the net, slowing down near
+## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. Prints one line a step and
 ## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -460,6 +462,118 @@ func _tap_key(k: Key) -> void:
 	game.step_tick(DT)
 	_key(k, false)
 	game.step_tick(DT)
+
+
+## The puck put just in front of team 1's goal line, sliding in, last touched by team 0's first skater (as Net's
+## --net-goal-at does): a goal on the next tick or two.
+func _slide_in(m: Match) -> void:
+	if m.puck.holder >= 0:
+		m.skaters[m.puck.holder].has_puck = false
+		m.puck.holder = -1
+	var goal := Rink.target_goal(0)
+	var s := signf(goal.z)
+	m.puck.pos = Vector3(0.3, m.puck.rest_y(), goal.z - s * 0.03)
+	m.puck.vel = Vector3(0.0, 0.0, s * 5.0)
+	m.puck.in_goal = -1
+	m.puck.last_touch = 0
+	m.puck.last_team = 0
+	m._last_by_team[0] = 0
+
+
+## Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"), two people in split
+## screen: a frame drawn every tick.
+func _replay_checks() -> void:
+	game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1", "btn": -1, "hand": 0.0},
+			{"device": "pad0", "team": 1, "role": "medium", "tag": "P2", "btn": -1, "hand": 0.0}]
+	game._start_match()
+	var m: Match = game.m
+	var rp: Replay = game.replay
+	var vp: Viewport = game.get_viewport()
+	_run(2.5)
+	var seen: Array[Vector3] = []   # a bot's place after every tick (skater 1)
+	for i in 300:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		seen.append(m.skaters[1].pos)
+	_slide_in(m)
+	var goal_i := -1
+	for i in 30:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		seen.append(m.skaters[1].pos)
+		if m.phase == Match.Phase.GOAL:
+			goal_i = seen.size() - 1
+			break
+	_ok("replay: a goal (the puck slid in), its pause held for the replay", goal_i >= 0 and is_equal_approx(m.goal_hold,
+			Replay.hold()) and rp.pending and not rp.active, "goal %s, hold %.2f s (the pause %.2f s)" % [goal_i >= 0,
+			m.goal_hold, Match.GOAL_TIME + m.goal_hold])
+	var waited := 0
+	while not rp.active and waited < 240:
+		game.step_tick(DT)
+		waited += 1
+	var hs: Dictionary = game.hud.match_state()
+	var first: Vector3 = game._draw[1].pos
+	var want: Vector3 = seen[goal_i - roundi(Replay.BEFORE * 60.0)]
+	_ok("replay: starts %.1f s into the goal's pause, full screen in split screen, REPLAY on the HUD" % Replay.LEAD,
+			rp.active and absf(m.phase_t - Replay.LEAD) < 0.05 and game.split.replaying and vp.get_camera_3d() == rp.cam
+			and not vp.disable_3d and hs.replay and hs.replay_hint != "", "after %.2f s; camera %s; %s" % [m.phase_t,
+			vp.get_camera_3d().name if vp.get_camera_3d() else "none", hs.replay_hint])
+	_ok("replay: from %.1f s before the goal (a bot where it was then)" % Replay.BEFORE, rp.u <= -Replay.BEFORE + 0.01
+			and first.distance_to(want) < 0.1, "at %.2f s, %.2f m from where it was" % [rp.u, first.distance_to(want)])
+	var score: Array = [hs.score, hs.clock]
+	var t := 0.0
+	var slow_t := 0.0
+	var speeds: Array[float] = []
+	var puck_end := Vector3.ZERO
+	var still := true
+	while rp.active and t < 15.0:
+		speeds.append(rp.speed)
+		game.step_tick(DT)
+		game.step_frame(DT)
+		t += DT
+		if rp.active:
+			puck_end = game._draw_puck.pos
+			if rp.u > Replay.SLOW_AT:
+				slow_t += DT
+			var now: Dictionary = game.hud.match_state()
+			still = still and [now.score, now.clock] == score
+	var in_net := Rink.in_net(puck_end, Rink.target_goal(0))
+	_ok("replay: ends on the puck in the net, %.1f s after the goal" % Replay.AFTER, in_net and not rp.active,
+			"the drawn puck at (%.2f, %.2f, %.2f), in the net %s" % [puck_end.x, puck_end.y, puck_end.z, in_net])
+	_ok("replay: slows down near the end (%.1f s of play in %.1f s), full speed before" % [Replay.AFTER - Replay.SLOW_AT,
+			slow_t], speeds.size() > 10 and is_equal_approx(speeds[0], 1.0) and absf(speeds[-1] - Replay.SLOW) < 0.01
+			and slow_t > (Replay.AFTER - Replay.SLOW_AT) / Replay.SLOW * 0.9 and absf(t - Replay.length()) < 0.1,
+			"%.2f s in all (%.2f s planned), speed %.2f at the start, %.2f at the end" % [t, Replay.length(), speeds[0],
+			speeds[-1]])
+	_ok("replay: the score and the clock stand still meanwhile", still and m.phase == Match.Phase.GOAL, "%s" % str(score))
+	var back: bool = not game.split.replaying and vp.disable_3d and not game.hud.match_state().replay
+	var after := 0.0
+	while m.phase == Match.Phase.GOAL and after < 3.0:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		after += DT
+	_ok("replay: the views come back and the faceoff follows (%.2f s later)" % after, back and m.phase
+			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1, "views back %s, %s" % [back, Match.Phase.keys()[m.phase]])
+	# A second goal: a key skips its replay, and (offline) the faceoff comes straight after.
+	_run(3.0)
+	_slide_in(m)
+	waited = 0
+	while not rp.active and waited < 240:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		waited += 1
+	var started := rp.active
+	_run(0.5)
+	_tap_key(KEY_Q)
+	var skipped: bool = started and not rp.active and not game.split.replaying and not game.hud.match_state().replay
+	after = 0.0
+	while m.phase == Match.Phase.GOAL and after < 10.0:
+		game.step_tick(DT)
+		after += DT
+	_ok("replay: a button (Q) skips it, and the faceoff comes %.2f s later" % after, skipped and m.phase
+			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1 and m.score == [2, 0], "started %s, skipped %s, score %s"
+			% [started, skipped, str(m.score)])
+	game.enter_menu()
 
 
 ## The skaters' stick sides, team 0's three then team 1's (+1 right, -1 left).
@@ -1003,6 +1117,7 @@ func _main() -> void:
 	await _shooting_checks(menus, hud)
 	_dir_pass_checks(menus)
 	_ability_checks(menus, hud)
+	_replay_checks()
 	# Bots only.
 	game.joined.clear()
 	game._start_match()

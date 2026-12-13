@@ -111,6 +111,8 @@ var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an 
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
+var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: Game's goal replay; 0 in tools, less
+                               # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
@@ -177,7 +179,7 @@ func step(intents: Array, dt := DT) -> void:
 					else:
 						_end()
 		Phase.GOAL:
-			if phase_t >= GOAL_TIME:
+			if phase_t >= GOAL_TIME + goal_hold:
 				if not practice and (overtime or clock <= 0.0) and score[0] != score[1]:
 					_end()
 				else:

@@ -91,6 +91,7 @@ const DUCK_DB := -8.0          # a goal: the World bus dips this far ...
 const DUCK_SECS := 1.8         # ... for this long, then comes back up
 const DUCK_IN := 90.0          # dB a second down
 const DUCK_OUT := 14.0         # and back up
+const REPLAY_DB := -60.0       # a goal's replay (#89): the World bus (the ice's sounds) this far down meanwhile
 const STRIDE_NEAR := -8.0      # dB: strides from further than this (about 24 m) aren't heard
 const STRIDE_GAP := 0.08       # s between any two strides (a person's own skater always)
 const OOH_GAP := 8.0           # s: the crowd gasps at most this often
@@ -125,6 +126,8 @@ var _was_state := []               # skater id -> its state last tick
 var _was_burst := []               # skater id -> its burst last tick
 var _was_swing_t := []             # skater id -> how far into a bat swing it was last tick, -1 when not swinging (#63)
 var _count := -1                   # the faceoff count last shown (2, 1)
+var replay_quiet := false          # a goal's replay is on (#89): its moments make no sound and the live ice is hushed
+                                   # (the crowd, the horn and the music on SFX and Music go on)
 
 
 func _ready() -> void:
@@ -399,8 +402,10 @@ func _process(dt: float) -> void:
 		play(String(it[1]), float(it[2]), float(it[3]))
 	var wi := AudioServer.get_bus_index("World")
 	if wi >= 0:
-		var to := DUCK_DB if _clock < _duck_until else 0.0
+		var to := REPLAY_DB if replay_quiet else (DUCK_DB if _clock < _duck_until else 0.0)
 		var now := AudioServer.get_bus_volume_db(wi)
+		if not replay_quiet and now < DUCK_DB:
+			now = DUCK_DB   # (straight back from a replay's hush, #89)
 		AudioServer.set_bus_volume_db(wi, move_toward(now, to, (DUCK_IN if to < now else DUCK_OUT) * dt))
 	var mode := _mode()
 	if music != null:
