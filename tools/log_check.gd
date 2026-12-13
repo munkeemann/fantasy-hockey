@@ -736,13 +736,13 @@ func _main() -> void:
 	# #141: the Druid in the log: the start line has the Druid; V with nobody in the crosshair is a roots_none (its in
 	# line did nothing), V on the centre dummy started ROOTS (roots_cast) and the roots tripped it; a stick check that
 	# knocked her puck loose is a thorns line on the boards dummy.
-	var m8l := _match_lines(lines, 9)
+	var m9l := _match_lines(lines, 9)
 	var st9: Dictionary = starts[8] if starts.size() > 8 else {}
-	var in9 := m8l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
-	var none9 := m8l.filter(func(d): return d.kind == "roots_none")
-	var cast9 := m8l.filter(func(d): return d.kind == "roots_cast")
-	var r9 := m8l.filter(func(d): return d.kind == "roots")
-	var th9 := m8l.filter(func(d): return d.kind == "thorns")
+	var in9 := m9l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
+	var none9 := m9l.filter(func(d): return d.kind == "roots_none")
+	var cast9 := m9l.filter(func(d): return d.kind == "roots_cast")
+	var r9 := m9l.filter(func(d): return d.kind == "roots")
+	var th9 := m9l.filter(func(d): return d.kind == "thorns")
 	_ok("the Druid's roots and thorns (#141): the start line has the Druid; V on nothing logged roots_none and no cast; V on "
 			+ "the centre dummy logged the cast and the roots tripping it (%.1f s down); the stick check's thorns" % float(r9[0].time if r9.size() > 0 else 0.0),
 			on_ce9 and str(st9.get("people", st9)).contains("druid") and in9.size() == 2 and in9[0].get("did", "") == ""
