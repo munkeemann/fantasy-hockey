@@ -273,7 +273,8 @@ func _project(game, cam: Camera3D, cell: Rect2) -> Array:
 		var crease := []
 		for k in 17:
 			var a := PI * k / 16.0
-			crease.append(Vector3(cos(a) * Rink.CREASE_R, 0.0, s * (Rink.GOAL_Z - sin(a) * Rink.CREASE_R)))
+			crease.append(Vector3(clampf(cos(a) * Rink.CREASE_R, -Rink.CREASE_SIDE, Rink.CREASE_SIDE), 0.0,
+					s * (Rink.GOAL_Z - sin(a) * Rink.CREASE_R)))
 		_poly(shapes, cam, cell, crease, Color(0.55, 0.75, 1.0, 0.6), Color(0.85, 0.12, 0.12))
 	# Boards and glass: a band per segment.
 	for i in outline.size():

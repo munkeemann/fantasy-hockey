@@ -32,19 +32,26 @@ extends RefCounted
 ## leaves it dead for a teammate close by, else passes it to an open one, else covers it. Then it skates straight back
 ## (Match.goalie_roam 2). If an opponent closes in on the way out it turns back. A shot on its way ends all that.
 
-const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
+# #102 (Sean: "the size of the goal and the size of the goalie are not right"): the net is 3.0 m wide (2.35 before) and
+# both goalies are built one height (2.05 m: the head 1.2 times the crossbar, as in his photo) with wider pads and
+# stance. Measured straight on with tools/skaters/goalie_cover.py (knight / troll): standing 0.70 / 0.73 m either side
+# up to 1.86 m, butterfly 0.66 / 0.73 up to 1.45 m, the pads reaching 1.0-1.1 m either side along the ice. A wider net
+# is, to the goalie, every shooter standing closer: the bots' hard shots just inside the posts went in nearly every
+# time (save % 10). So it slides and reaches NET_GREW times faster and further, and plays OUT_MORE times further out
+# from its goal line (the top of its crease, cutting the angle as an NHL goalie does): save % 78 (docs/DESIGN.md,
+# "The net").
+const NET_GREW := 3.0 / 2.35   # the net's width against #11's
+const OUT_MORE := 1.45         # how much further out than before it plays in front of its net (Claude's tuning, #102)
+const SPEED := 5.55 * NET_GREW # m/s across the crease (5.2 before #11's net; x1.07 with its width, then x NET_GREW)
 const ACCEL := 32.0
-# The box is the goalies as drawn (issue #11): the dark knight's and the troll's silhouettes, straight on, averaged
-# (each box covers as much as they do below its top), then 1 to 3 cm wider, which leaves the NHL's share of the net
-# open and keeps bot scoring near the baseline (docs/DESIGN.md, "The net"). One box for both; the troll fills more
-# of it, the knight less.
-const BODY_W := 0.54           # half widths: standing ...
-const FLY_W := 0.73            # ... in the butterfly
-const BODY_H := 1.7            # standing: over the crossbar (their shoulders)
-const FLY_H := 1.2             # the butterfly: where the shoulders and the glove stop
+# The box is the goalies as drawn (#11; #102 measured again): their silhouettes straight on, one box for both.
+const BODY_W := 0.72           # half widths: standing (0.54 in the 2.35 m net) ...
+const FLY_W := 0.93            # ... in the butterfly, the pads flared (0.73)
+const BODY_H := 1.86           # standing: the top of the head, over the crossbar (1.7)
+const FLY_H := 1.2             # the butterfly: where the shoulders and the glove stop (the head 1.45)
 const REACT := 0.17            # s before it starts reaching for a shot
-const REACH_RATE := 2.78       # m/s of reach after that (these two grew with the net's width too: 2.6, 0.38)
-const REACH_MAX := 0.41
+const REACH_RATE := 2.78 * NET_GREW   # m/s of reach after that (these two grew with the net's width: 2.6, 0.38 before #11)
+const REACH_MAX := 0.41 * NET_GREW
 const COVER_SPEED := 2.5       # m/s: a loose puck on the ice slower than this can be covered (#7) ...
 const COVER_REACH := 1.1       # ... when it is this close to the goalie's middle (its body and a pad or glove) ...
 const COVER_GO := 1.9          # ... and it goes for one this close, if the puck is in front of the net ...
@@ -383,7 +390,7 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 	var dist := Vector3(pk.pos.x - goal.x, 0.0, ahead).length()
 	var depth := minf(home_depth(dist), ahead)
 	var now := (g.pos.z - goal.z) * out
-	if now > 1.4:
+	if now > maxf(1.4, home_depth(dist) + 0.1):   # (#102: home is deeper now; past it, not at it)
 		depth = minf(now, ahead)              # out cutting the angle (#105): it squares up where it is
 	var t := (ahead - depth) / come         # s until the puck is that far out
 	var at := Vector3(pk.pos.x + v.x * t, 0.0, goal.z + out * depth)
@@ -392,7 +399,7 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 
 ## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.
 static func home_depth(dist: float) -> float:
-	return clampf(0.45 + 0.05 * dist, 0.5, 1.3)
+	return clampf(0.45 + 0.05 * dist, 0.5, 1.3) * OUT_MORE   # #102: further out in front of the wider net
 
 
 ## Cutting the angle (#105): where team g.team's goalie should stand against the opponent carrying the puck, or {} when
