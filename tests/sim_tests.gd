@@ -8,6 +8,7 @@ var passes := 0
 
 func _init() -> void:
 	_meter()
+	_meter_speeds()
 	_hands()
 	_exact_shot()
 	_exact_pass()
@@ -35,6 +36,7 @@ func _init() -> void:
 	_goalie_gap()
 	_goal_grid()
 	_long_shots()
+	_goalie_set()
 	_cut_angle()
 	_roam()
 	_freeze_faceoffs()
@@ -95,6 +97,28 @@ func _fly_to_z(m: Match, z_at: float) -> Vector3:
 			var f := (z_at - prev.z) / (m.puck.pos.z - prev.z)
 			return prev.lerp(m.puck.pos, f)
 	return Vector3(INF, INF, INF)
+
+
+## #130, the owner: "Make low-power shots faster". A tap (MIN_POWER) leaves at about SHOT_MIN (22 m/s, 14 before) for
+## every class; the top of the meter is as it was (each class's "shot", the Ranger's 42 m/s full_shot); the speed rises
+## with the meter all the way, and the bottom is a smaller step down from the top than before.
+func _meter_speeds() -> void:
+	var top := {"heavy": 30.0, "medium": 38.0, "light": 31.0, "ranger": 34.0}
+	for r in top:
+		var st: Dictionary = Skater.ROLES[r]
+		var tap := Match.shot_speed_for(st, Match.MIN_POWER)
+		var old_tap := lerpf(14.0, float(top[r]), Match.MIN_POWER)
+		var rising := true
+		var last := 0.0
+		for k in 20:
+			var v := Match.shot_speed_for(st, lerpf(Match.MIN_POWER, 0.94, k / 19.0))
+			rising = rising and v > last
+			last = v
+		ok(tap >= 22.0 and tap > old_tap + 6.0 and is_equal_approx(Match.shot_speed_for(st, 0.94), lerpf(Match.SHOT_MIN, float(top[r]), 0.94))
+				and rising and tap / float(top[r]) > 0.6,
+				"#130 %s: a tap leaves at %.1f m/s (%.1f before), up to %.1f at the top, rising all the way" % [r, tap, old_tap, float(top[r])])
+	ok(is_equal_approx(Match.shot_speed_for(Skater.ROLES["ranger"], 1.0), 42.0) and is_equal_approx(Match.shot_speed_for(Skater.ROLES["medium"], 1.0), 38.0),
+			"#130: the meter's top unchanged (the Sniper 38 m/s, the Ranger's passive 42)")
 
 
 func _meter() -> void:
@@ -505,6 +529,10 @@ func _save_moves() -> void:
 		for k in 90:
 			if wrong and g2.move_t < 0.0 and m2.puck.flight_t > 0.05:
 				Goalie.start_move(g2, Goalie.Move.BLOCKER)
+				# #130: no second read of the same shot once RECOVER into the wrong move, and the slide at 0.17 s as before:
+				# this puck passes a few cm off the torso, so 5 ms more slide (REACT 0.165) and the body takes it instead
+				g2.read_at = -1.0
+				g2.react_at = 0.17
 			m2.step(_intents(m2))
 			if g2.save_move != Goalie.Move.NONE and mv < 0:
 				mv = g2.save_move
@@ -1246,7 +1274,7 @@ func _goalie_covers() -> void:
 ## matter how slow the puck is going or from how far away"): a team 1 goalie settled in its crease, a shot from
 ## `from` (x across, metres out from the goal line) at (target x, height) on the goal line at `speed`. Returns "goal",
 ## "save", "cover" or "none".
-func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 0) -> String:
+func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 0, moving := false) -> String:
 	var m := _empty_match()
 	if seed_value != 0:
 		m.rng.seed = seed_value
@@ -1259,6 +1287,8 @@ func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 
 	for k in 90:
 		m.step(_intents(m))
 	s.vel = Vector3.ZERO
+	if moving:
+		g.vel = g.right() * 4.0      # #130: still sliding across as the shot leaves (not set)
 	m.release(s, Vector3(tx, ty, Rink.GOAL_Z), speed, true)
 	for k in 400:
 		m.step(_intents(m))
@@ -1310,6 +1340,60 @@ func _long_shots() -> void:
 	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
 	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
 			"the late read: never from close in or for a soft shot, often for a hard one from far out")
+
+
+## #130, the owner: "reduce reaction time of goalies slightly ... we want to reward players for putting goalies in a
+## position with little time to react". A goalie set as the shot leaves (still across the puck's line, squared, for
+## SET_TIME) reads it at MOVE_REACT_SET / REACT_SET; one still sliding at MOVE_REACT / REACT, with READ_ERR_MOVING. So the
+## same shots beat a sliding goalie more often than a set one. A save move can give way to a new one once RECOVER into
+## it (a rebound).
+func _goalie_set() -> void:
+	ok(Goalie.MOVE_REACT_SET < Goalie.MOVE_REACT and Goalie.MOVE_REACT < 0.175 and Goalie.REACT_SET < Goalie.REACT and Goalie.REACT < 0.17,
+			"#130: quicker than before (0.175 / 0.17 s), quickest when set (%.3f / %.3f set, %.3f / %.3f not)" % [
+			Goalie.MOVE_REACT_SET, Goalie.REACT_SET, Goalie.MOVE_REACT, Goalie.REACT])
+	for moving in [false, true]:
+		var m := _empty_match()
+		var s := m.skaters[1]
+		s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 10.0)
+		m.give_puck(s)
+		var g := m.goalie(1)
+		g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+		g.facing = PI
+		for k in 60:
+			m.step(_intents(m))
+		var was := g.set_t
+		s.vel = Vector3.ZERO
+		if moving:
+			g.vel = g.right() * 4.0
+		m.release(s, Vector3(1.0, 0.1, Rink.GOAL_Z), 24.0, true)
+		m.step(_intents(m))
+		var base := Goalie.MOVE_REACT if moving else Goalie.MOVE_REACT_SET
+		ok(was >= Goalie.SET_TIME and absf(g.read_at - base) <= Goalie.READ_JITTER + 0.001
+				and is_equal_approx(g.react_at, Goalie.REACT if moving else Goalie.REACT_SET),
+				"#130: a goalie %s as the shot leaves reads it %.3f s in (want %.3f give or take %.2f), slides at %.3f s (set %.2f s before)" % [
+				"still sliding" if moving else "set", g.read_at, base, Goalie.READ_JITTER, g.react_at, was])
+	# The same shots (the slot and both angles, the four corners, 24 and 32 m/s, two rolls each) at a set goalie and a sliding one
+	var goals := [0, 0]
+	var n := 0
+	for from in [Vector2(0.0, 8.0), Vector2(-5.0, 9.0), Vector2(5.0, 9.0)]:
+		for tx in [_post(0.8), -_post(0.8)]:
+			for ty in [0.15, 1.2]:
+				for sp in [24.0, 32.0]:
+					for r in 2:
+						n += 1
+						for mv in 2:
+							if _gap_shot(from, tx, ty, sp, 3000 + n * 2 + r, mv == 1) == "goal":
+								goals[mv] += 1
+	print("goalie set or sliding (#130): %d of %d shots beat the set goalie, %d the sliding one" % [goals[0], n, goals[1]])
+	ok(goals[1] > goals[0], "#130: the same shots beat a goalie still sliding more often than a set one (%d v %d of %d)" % [goals[1], goals[0], n])
+	# A rebound: a move under way gives way to a new one once RECOVER into it, not before.
+	var g2 := _empty_match().goalie(1)
+	Goalie.start_move(g2, Goalie.Move.PAD_L)
+	g2.move_t = Goalie.RECOVER - 0.05
+	var early := Goalie.start_move(g2, Goalie.Move.GLOVE)
+	g2.move_t = Goalie.RECOVER + 0.01
+	ok(not early and Goalie.start_move(g2, Goalie.Move.GLOVE) and g2.save_move == Goalie.Move.GLOVE and g2.move_t == 0.0,
+			"#130: a save move can give way to a new one %.2f s into it (a rebound), not before" % Goalie.RECOVER)
 
 
 ## Ticket 99, Sean: "shoot the puck at different areas of the goal at different speeds so we can catch other 100% scoring
@@ -1637,7 +1721,7 @@ func _lt_shoots() -> void:
 	for c in [[ice, "ice"], [mate, "skater"], [mouth, "net"]]:
 		var r := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40, right)
 		var still := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40)
-		var shot_speed := lerpf(Match.SHOT_MIN, float(Skater.ROLES["medium"]["shot"]), maxf(float(r.meter), Match.MIN_POWER))
+		var shot_speed := Match.shot_speed_for(Skater.ROLES["medium"], maxf(float(r.meter), Match.MIN_POWER))
 		var v: Vector3 = r.vel
 		var to_point := _flat_dir((r.point as Vector3) - (r.from as Vector3))
 		var exact := _flat_dir(v).dot(to_point) > 0.9999

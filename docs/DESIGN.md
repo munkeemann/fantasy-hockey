@@ -189,10 +189,12 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   up): `Goalie.STAND` standing, `FLY` in the butterfly (behind its net, covering). A move (`Goalie.Move`, `start_move`)
   replaces some parts with `OUT`'s, blended by `move_k(move_t)`: out by `MOVE_OUT` 0.1 s, held to `MOVE_HOLD` 0.45 s,
   back by 0.65 s; the others give way (a kicked pad drops the body; FIVE opens the top corners). One at a time:
-  a wrong guess is a goal. GLOVE reaches the top corner on its left (-1.27 m, up to 1.55), BLOCKER the right (1.23),
+  a wrong guess is a goal, though from `RECOVER` 0.3 s into a move a new one may start (#130: a rebound). GLOVE reaches the top corner on its left (-1.27 m, up to 1.55), BLOCKER the right (1.23),
   PAD_L / PAD_R lie flat to 1.33 m along the ice, FIVE closes the pads in the middle. The AI (`ai_move`): on a shot it
-  rolls `MOVE_REACT` 0.175 s give or take `READ_JITTER` 0.04 (plus #99's late read), then predicts where the puck
-  crosses its front (`cross`: gravity, no drag), adds a normal error of `READ_ERR` 0.12 m and picks (`move_for`): above
+  rolls `MOVE_REACT` 0.17 s give or take `READ_JITTER` 0.04 (plus #99's late read; #130: `MOVE_REACT_SET` 0.13 s when
+  it was set as the shot left: still across the puck's line and squared to it for `SET_TIME` 0.3 s, `set_t`), then
+  predicts where the puck crosses its front (`cross`: gravity, no drag), adds a normal error of `READ_ERR` 0.12 m
+  (`READ_ERR_MOVING` 0.2 m when it wasn't set) and picks (`move_for`): above
   `HIGH_Y` 0.55 m a hand, unless within `MIDDLE_X` 0.4 m of its middle (the chest); below, the five-hole within
   `FIVE_X` 0.23, else a pad. A puck that hits a part with no move under way swings that limb (the look only; the
   `save` event's `reflex`). Catches: the glove under `CATCH_MAX` 33 m/s, the chest (above 0.85 m) under `CHEST_MAX`, any

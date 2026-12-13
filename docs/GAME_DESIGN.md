@@ -241,7 +241,9 @@ front fades (ticket 5). The puck is drawn bigger than real, with a marker that m
 
 **In the game.**
 
-- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. Let go to shoot at that power.
+- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. Let go to shoot at that power: 22 m/s at the
+  bottom (a tap) up to the class's hardest shot at the top (ticket 130, the owner: "Make low-power shots faster"; 14 m/s
+  at the bottom before).
 - Hold it to the bottom and nothing leaves the stick: a fake. You keep the puck.
 - **Precision aim** (a Developer setting): while LT is held the right stick aims slower, 40% by default. The owner
   (ticket 33): "holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments".

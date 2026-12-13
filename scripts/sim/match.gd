@@ -48,7 +48,8 @@ const DROP_H := 1.1            # the puck drops from this high at a faceoff
 const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
 const PASS_MIN := 9.0          # m/s along the ice at the meter's bottom and top
 const PASS_MAX := 24.0
-const SHOT_MIN := 14.0         # a shot: up to the class's "shot" speed
+const SHOT_MIN := 22.0         # a shot at the meter's bottom, up to the class's "shot" speed at its top (shot_speed;
+                               # #130, the owner: "Make low-power shots faster": 14 before)
 const MIN_POWER := 0.12
 const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
 const PASS_TAP := 0.4          # the pass (A, #86): a tap passes at this much of the meter (15 m/s) ...
@@ -329,6 +330,16 @@ func step(intents: Array, dt := DT) -> void:
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------
+
+## A shot's speed for a class's stats (Skater.ROLES) at `power` (the meter, MIN_POWER..1): SHOT_MIN at the bottom up to
+## the class's "shot" at the top, in a straight line (#130: the bottom raised from 14 to 22 m/s, the top as it was, so a
+## tap leaves fast and the low end is flatter); the Ranger's full_shot at FULL_POWER or more (#115).
+static func shot_speed_for(st: Dictionary, power: float) -> float:
+	power = clampf(power, MIN_POWER, 1.0)
+	if power >= FULL_POWER and st.has("full_shot"):
+		return float(st["full_shot"])
+	return lerpf(SHOT_MIN, float(st["shot"]), power)
+
 
 ## The meter's value for a button held `t` s: up for FILL s, down for FILL s.
 static func meter(t: float) -> float:
@@ -914,9 +925,8 @@ func _respawn_clear(s: Skater, p: Vector3) -> bool:
 
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
 	power = clampf(power, MIN_POWER, 1.0)
-	var shot_speed := lerpf(SHOT_MIN, float(s.stats()["shot"]), power)
+	var shot_speed := shot_speed_for(s.stats(), power)
 	if power >= FULL_POWER and s.stats().has("full_shot"):
-		shot_speed = float(s.stats()["full_shot"])     # the Ranger's passive (#115): faster at the meter's top
 		stats["full_shots"][s.team] += 1
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
@@ -1753,6 +1763,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		g.save_move = Goalie.Move.NONE
 		g.move_t = -1.0
 		g.read_at = -1.0
+		g.react_at = -1.0
+		g.set_t = 0.0
 		g.set_state(Skater.State.GOALIE)
 
 
