@@ -181,7 +181,24 @@ Godot gotchas that cost time here:
   the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), run `python tools/skaters/build_all.py <look>`
   (background Blender), then `--import` and the skater check. Skating clips are authored as poses in
   `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
-  `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`.
+  `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`; for close-ups of chosen moments,
+  `tools/skaters/scene_shot.gd` takes `--cells=glide,celebrate --res=W,H --ortho=m --h=m --cols=N`.
+  The poses are written for a person's long arms; these characters' arms are short (#31: "he loses his hands"). So
+  the build carries the stick higher for each body (its `CARRY` line: how much, and the stick's length and lie that
+  follow), slides the hands along the shaft to grips they reach, lets the bottom hand go when it can't reach the
+  shaft at all (standing, hockey stop), and squeezes each hand inside its mitt (`GLOVE`). Its `REACH` line lists the
+  clips where a hand still stops short of the stick (none today) and `INSIDE` those where the shaft goes through
+  the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of
+  anything new there. Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and a look that
+  still reads hunched stands taller with `UPRIGHT` in `build_all.py` (the barbarian, 20 degrees).
+- **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
+  from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
+  `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
+  `tools/skaters/build_all.py` and rebuild the look. The build stands it on the `fb_stick` bone by itself: the top
+  hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
+  built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
+  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
+  the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
   --moment=carry|shot [--seed=N]` exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
