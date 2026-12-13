@@ -95,10 +95,10 @@ The wall rises half way to the carrier, 1.5 to 3 m out. The pull needs nothing f
 Bots play the usual three classes; the Sorcerer plays when a person picks it, or a tool's line-up asks (selfplay
 `--lineup=hls,hsl`).
 
-In bot matches (4 games, seed 3, problems 0): a Sorcerer on each side (HLS v HSL) 8.8 goals a game, save % 69.3, 12.8
-walls a game (8 of 51 fizzled), 70 skaters bumped, 13.8 pucks drawn a game; one Sorcerer against the usual three (HLS
-v HML) 5.5 goals, save % 74.4, 7.3 walls, 8 pucks drawn. Two lights a side (HLL v HLL) on the same seed: 7.0 goals; the
-usual three (HML v HML): 5.5.
+In bot matches (4 games, seed 3, problems 0): a Sorcerer on each side (HLS v HSL) 6.8 goals a game, save % 72.3, 13.8
+walls a game (5 of 55 fizzled), 55 skaters bumped, 22.8 pucks drawn a game; one Sorcerer against the usual three (HLS
+v HML) 7.3 goals, save % 71.8, 9.5 walls, 10.5 pucks drawn. Two lights a side (HLL v HLL) on the same seed: 7.0 goals;
+the usual three (HML v HML): 5.5, save % 74.7.
 
 ## Effect and sound
 
@@ -135,7 +135,8 @@ The owner's picks, look 2 of both concepts:
 ## Open questions
 
 - All numbers above, once the owner has played it.
-- Two Sorcerers a side push scoring up in bot matches (8.8 goals a game against 5.5): the walls hold defenders off
-  and the pull wins loose pucks. Shorter reach, a longer cooldown, or fine as it is?
+- Line-ups with a Sorcerer score more in bot matches (about 7 goals a game against 5.5 for the usual three; two lights
+  a side score 7.0 too): the walls hold defenders off and the pull wins loose pucks. Shorter reach, a longer
+  cooldown, or fine as it is?
 - Should her own wall stop her pull (today a puck on the far side of her wall is drawn into it and bounces)?
 - Section 12 once suggested the wizard model for the sorcerer; the owner's gnome replaces that.
