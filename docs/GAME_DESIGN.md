@@ -304,6 +304,12 @@ Nobody can stick check a carrier in the middle of a deke.
 - A goalie slides across its crease to stay between the puck and the net, at a limited speed: move the puck to score.
 - Shots hit its body and rebound. It drops into the butterfly for low shots and reaches with a pad or the glove.
 - With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
+- **In review** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
+  towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m
+  out, it comes out along the line from the puck to the middle of its net, up to the crease's edge (2.4 m out), most
+  from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
+  skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
+  passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
 - It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same

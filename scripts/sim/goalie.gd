@@ -19,6 +19,12 @@ extends RefCounted
 ## limit: a slow or far shot gives it time to get across, a hard one from close in beats it. A hard shot from far out
 ## it sometimes reads late (`late_read`, rolled once per shot in Match._let_go: Sean agreed long shots should sometimes go
 ## in), sliding and reaching LATE_T later, so a hard one to a corner from the point can still beat it.
+## Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the angle
+## where beneficial"): with an opponent carrying the puck in shooting range, it steps out along the line from the puck to
+## the middle of its net (`cut_angle`), up to CUT_MAX, further the more that line is the threat: no further than it
+## could get back from to face a pass across to an open shooter (the pass, his catch and shot against its slide), nor
+## than it could track a carrier skating across, nor within CUT_GAP of him. So it shuffles back in as the carrier
+## closes, skates by or passes (the puck no longer on his stick, it goes back to its usual depth).
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
@@ -45,6 +51,18 @@ const LATE_FAR := Vector2(8.0, 20.0)    # ... m from the net: never late from cl
 const LATE_HARD := Vector2(18.0, 34.0)  # ... m/s: never late below the first, most from the second
 const LATE_T := 0.3            # ... and how late, s on top of REACT before it slides to the shot
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
+# Cutting the angle (#105; Claude's numbers, see docs/DESIGN.md "Goalies"):
+const CUT_MAX := 2.4           # m out from the middle of the goal line at most: to the crease's edge (2.35); 2.8 or
+                               # more covers every shot and lifts save % to 83 (docs/DESIGN.md, "Goalies")
+const CUT_NEAR := 4.0          # m: a carrier closer than this gets no step out (he would walk round it) ...
+const CUT_FULL := Vector2(7.0, 12.0)    # ... the full step from the first to the second ...
+const CUT_FAR := 16.0          # ... none from further out than this (time to get set again)
+const CUT_GAP := 2.2           # m: it stays at least this far off the carrier
+const CUT_PASS := 18.0         # m/s: the pass across it must get back from (a bot's pass is about 18) ...
+const CUT_SHOT := 0.15         # ... s on top: the receiver's catch and shot (a one-timer goes at once)
+const CUT_OPEN := 14.0         # m: an opponent this close to its net, in front of it, is a shooter a pass could reach
+const CUT_LANE := 1.4          # m: a teammate this close to the pass's line blocks it (Bot.LANE_CLEAR)
+const CUT_TRACK := 0.8         # of SPEED: it may need at most this to follow a carrier skating across
 
 
 static func step(m: Match, g: Skater, dt: float) -> void:
@@ -63,20 +81,22 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 		_cover(m, g)
 		return
 	var line := {} if go or behind else shot_line(m, g)
+	var cut := {} if go or behind or not line.is_empty() else cut_angle(m, g)
 	if go:
 		tgt = Vector3(p.x, 0.0, p.z) - (Vector3(p.x, 0.0, p.z) - goal).normalized() * 0.4   # its body over the puck
 	elif not line.is_empty():
 		tgt = line["at"]
+	elif not cut.is_empty():
+		tgt = cut["at"]
 	elif not behind:
 		var dir := Vector3(p.x, 0.0, p.z) - goal
 		var dist := dir.length()
 		dir /= maxf(dist, 0.01)
-		var depth := clampf(0.45 + 0.05 * dist, 0.5, 1.3)
-		tgt = goal + dir * depth
+		tgt = goal + dir * home_depth(dist)
 	else:
 		var post_x := Rink.NET_W * 0.5 - POST_IN
 		tgt = goal + Vector3(clampf(p.x, -post_x, post_x), 0.0, out * POST_OUT)
-	if not go:
+	if not go and cut.is_empty():
 		tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
 	var want := (tgt - g.pos) * 8.0
 	want.y = 0.0
@@ -124,10 +144,102 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 	if absf(cross_x - goal.x) > Rink.NET_W * 0.5 + 0.6:
 		return {}                           # going wide
 	var dist := Vector3(pk.pos.x - goal.x, 0.0, ahead).length()
-	var depth := minf(clampf(0.45 + 0.05 * dist, 0.5, 1.3), ahead)
+	var depth := minf(home_depth(dist), ahead)
+	var now := (g.pos.z - goal.z) * out
+	if now > 1.4:
+		depth = minf(now, ahead)              # out cutting the angle (#105): it squares up where it is
 	var t := (ahead - depth) / come         # s until the puck is that far out
 	var at := Vector3(pk.pos.x + v.x * t, 0.0, goal.z + out * depth)
 	return {"at": at, "face": -v}
+
+
+## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.
+static func home_depth(dist: float) -> float:
+	return clampf(0.45 + 0.05 * dist, 0.5, 1.3)
+
+
+## Cutting the angle (#105): where team g.team's goalie should stand against the opponent carrying the puck, or {} when
+## it should stay at home (nobody of theirs has it, he is out of range or too close, or he is behind the goal line).
+## {"at": the spot, "depth": m out along the line from the middle of the goal line to the puck, "home": its usual depth
+## there, "limit": what held it back ("full", "pass", "track", "gap")}. Pure: a person's goalie (a later ticket) can ask
+## it too.
+static func cut_angle(m: Match, g: Skater) -> Dictionary:
+	var pk := m.puck
+	if m.phase != Match.Phase.PLAY or pk.holder < 0:
+		return {}
+	var c := m.skaters[pk.holder]
+	if c.team == g.team or c.is_goalie():
+		return {}
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var at_c := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	if (at_c.z - goal.z) * out < 1.5:
+		return {}                               # at the goal line or behind it: the post (step())
+	var dir := at_c - goal
+	var dist := dir.length()
+	dir /= dist
+	if dist < CUT_NEAR or dist > CUT_FAR:
+		return {}
+	var home := home_depth(dist)
+	var ramp := minf(clampf((dist - CUT_NEAR) / (CUT_FULL.x - CUT_NEAR), 0.0, 1.0),
+		clampf((CUT_FAR - dist) / (CUT_FAR - CUT_FULL.y), 0.0, 1.0))
+	var want := lerpf(home, CUT_MAX, ramp)
+	var limit := "full"
+	if want > dist - CUT_GAP:
+		want = dist - CUT_GAP
+		limit = "gap"
+	# A carrier skating across: at depth d it has to slide d / dist times his speed across to stay on his line.
+	var across := (c.vel - dir * c.vel.dot(dir)).length()
+	var track := CUT_TRACK * SPEED * dist / maxf(across, 0.1)
+	if want > track:
+		want = track
+		limit = "track"
+	# A pass across to an open shooter: from out there it must get to where it would stand for him in time.
+	var d := want
+	while d > home:
+		if _back_in_time(m, g, c, goal, dir, d):
+			break
+		d -= 0.1
+		limit = "pass"
+	d = maxf(d, home)
+	if d <= home + 0.05:
+		return {}
+	return {"at": goal + dir * d, "depth": d, "home": home, "limit": limit}
+
+
+## From `depth` out on the carrier's line, can the goalie get to its spot for each open opponent a pass could reach before
+## that pass arrives and he shoots?
+static func _back_in_time(m: Match, g: Skater, c: Skater, goal: Vector3, dir: Vector3, depth: float) -> bool:
+	var out := Rink.attack_sign(g.team)
+	var from := goal + dir * depth
+	for o in m.team_skaters(c.team):
+		if o == c or o.out_of_play() or o.tied_up():
+			continue
+		var op := Vector3(o.pos.x, 0.0, o.pos.z)
+		if (op.z - goal.z) * out < 1.0 or op.distance_to(goal) > CUT_OPEN:
+			continue
+		if _lane_blocked(m, g.team, c.pos, op):
+			continue
+		var od := op.distance_to(goal)
+		var spot := goal + (op - goal) / od * home_depth(od)
+		var need := from.distance_to(spot) / SPEED + SPEED / ACCEL
+		if need > c.pos.distance_to(op) / CUT_PASS + CUT_SHOT:
+			return false
+	return true
+
+
+## Is one of team `team`'s skaters within CUT_LANE of the line from a to b (on the ice)?
+static func _lane_blocked(m: Match, team: int, a: Vector3, b: Vector3) -> bool:
+	var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var l2 := ab.length_squared()
+	for s in m.team_skaters(team):
+		if s.out_of_play() or s.tied_up():
+			continue
+		var ap := Vector3(s.pos.x - a.x, 0.0, s.pos.z - a.z)
+		var t := clampf(ap.dot(ab) / maxf(l2, 0.01), 0.0, 1.0)
+		if (ap - ab * t).length() < CUT_LANE:
+			return true
+	return false
 
 
 ## The chance the goalie reads a shot from `dist` m out at `speed` m/s late (#99): none from close in or for a soft
