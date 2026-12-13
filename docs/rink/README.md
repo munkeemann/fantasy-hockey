@@ -89,7 +89,8 @@ smoky light, dark beams overhead; blue banners at the -z end (team 0), orange at
 
 - **The rink** is RinkView's, untouched: ice, boards, kick plates, glass, nets (every size from `Rink`), so the game
   plays the same in both arenas.
-- **The hall** (built in code, merged by material): flagstones; plank walls on a stone footing with timber posts and
+- **The hall** (built in code, merged by material): a floor of nailed floorboards (`assets/rink/tavern/floor.jpg`,
+  painted by `make_rink_textures.py`'s `tavern_floor`; the same planks, tinted, make the walls and timbers); plank walls on a stone footing with timber posts and
   plates, 48 x 82 m inside (11 m out from the boards all round), 10.5 m to the eaves, 16 m to the ridge; trusses every
   6 m (tie beam, king post, rafters, struts, braces), purlins and a ridge beam; a **gallery** 4.2 m up on three sides
   (the far +x side and both ends, 4.5 m deep) on rough leaning posts with braces, an uneven plank floor, two raised
