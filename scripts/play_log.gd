@@ -69,7 +69,8 @@ func tick(m: Match, intents: Array) -> void:
 				b += "R" if it.sprint else ""
 				b += "B" if it.stop else ""
 				b += "X" if it.check else ""
-				b += "A" if it.special else ""
+				b += "A" if it.special else ""     # Dash (#62)
+				b += "Y" if it.ability else ""     # the class ability (#62)
 				row["btn"] = b
 			_line(row)
 	if _tick % EVERY_ALL == 0:

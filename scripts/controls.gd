@@ -11,15 +11,17 @@ extends RefCounted
 ##   sprint    Shift                   RT
 ##   check     right mouse or E        X or RB             (with the puck: a deke)
 ##   stop      Ctrl or C               B                   hockey stop
-##   special   Space                   A                   the class move
+##   dash      Space                   A                   Dash: the class's quick move (#62: it was "class move")
+##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
+##                                                         own (the barbarian's bat swing, #63; the others none yet)
 ##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
-##   puck cam  F                       Y or L3             toggle: the camera follows the puck (L3: left stick in)
+##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck (#62: no longer Y)
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
 ##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right)
 ##   class     W / S                   stick or d-pad up / down
-##   factions  F                       Y                   swap the teams' factions (in a match F / Y: puck cam)
+##   factions  F                       Y                   swap the teams' factions (in a match F: puck cam, Y: ability)
 ##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: check)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
@@ -88,7 +90,8 @@ func held() -> Dictionary:
 		h.sprint = _key(KEY_SHIFT)
 		h.check = _key(KEY_E) or _mouse_btn(MOUSE_BUTTON_RIGHT)
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
-		h.special = _key(KEY_SPACE)
+		h.dash = _key(KEY_SPACE)
+		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space (dash); V is melee in many games
 		h.pause = _key(KEY_ESCAPE)
 		h.back = _key(KEY_ESCAPE)
 		h.start = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
@@ -109,7 +112,8 @@ func held() -> Dictionary:
 		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
 		h.check = _btn(JOY_BUTTON_X) or _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.stop = _btn(JOY_BUTTON_B)
-		h.special = _btn(JOY_BUTTON_A)
+		h.dash = _btn(JOY_BUTTON_A)
+		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
 		h.pause = _btn(JOY_BUTTON_START) or _btn(JOY_BUTTON_BACK)
 		h.start = _btn(JOY_BUTTON_START)
 		h.back = _btn(JOY_BUTTON_BACK)
@@ -124,8 +128,8 @@ func held() -> Dictionary:
 		h.factions = _btn(JOY_BUTTON_Y)
 		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is check
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
-		# Y as well as L3: the owner (#15), "have Y mapped to \"focus on puck\"". On the join screen Y is factions.
-		h.puck_cam = _btn(JOY_BUTTON_Y) or _btn(JOY_BUTTON_LEFT_STICK)
+		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
+		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
 	for k in _hold_off.keys():
 		if h.get(k, false):
 			h[k] = false
@@ -227,4 +231,5 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.shoot = h.shoot
 	it.stop = h.stop
 	it.check = "check" in pressed
-	it.special = "special" in pressed
+	it.special = "dash" in pressed
+	it.ability = "ability" in pressed

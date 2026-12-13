@@ -33,6 +33,10 @@ const ROLES := {
 		"stamina": 1.0},
 }
 
+# Class abilities (#62, Y / V; the owner: ""Class ability" will go to Y and be more like a fantasy ability"): look ->
+# its ability. An ability belongs to the character, not the class (the orc warlord gets his own, not the barbarian's).
+const ABILITIES := {}
+
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
 var role := "medium"           # VIEW: heavy, medium, light or goalie
@@ -62,7 +66,7 @@ var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: th
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 
 var cooldown := 0.0            # until the check / special can be used again
-var special_cd := 0.0          # until the class move can be used again
+var special_cd := 0.0          # until the dash (A / Space; "class move" before #62) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
 var faked := false             # the meter ran out: no throw until the button is let go
 var spin_target := Vector3.ZERO  # a bot's spin_shot: where it goes, and how hard (Match._spin_press)
@@ -302,6 +306,11 @@ func spin_turn() -> float:
 		return 0.0
 	var u := clampf(state_t / Match.SPIN_TIME, 0.0, 1.0)
 	return -deke_dir * TAU * (u - SPIN_EASE / TAU * sin(TAU * u))
+
+
+## This skater's class ability (Y / V; #62): "" for none (then Y does nothing).
+func ability() -> String:
+	return String(ABILITIES.get(look, ""))
 
 
 func is_goalie() -> bool:

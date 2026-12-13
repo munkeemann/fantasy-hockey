@@ -11,7 +11,7 @@ extends Node
 ##   - at a match's start sends START (both line-ups, the factions, who plays which skater, a keyframe of the whole
 ##     match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot and
-##     stop as held, the camera's aim ray, and the one-tick presses (check, class move) as counters, so a lost packet
+##     stop as held, the camera's aim ray, and the one-tick presses (check, dash, class ability) as counters, so a lost packet
 ##     loses no press. A skater whose PC goes quiet keeps its last intent for SILENT_HOLD, then a bot plays it until
 ##     its intents come back; a PC that leaves hands its skaters to bots for good;
 ##   - after every step sends a snapshot (scripts/net/snap.gd: the state as it changed, unreliable) and that step's
@@ -38,8 +38,9 @@ extends Node
 ## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
-## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it.
-const PROTO := 2
+## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: the class ability button (#62):
+## INTENT carries a third press counter (check, dash, ability), so each person is PERSON_BYTES 30, not 29.
+const PROTO := 3
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -58,7 +59,7 @@ const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
-const PERSON_BYTES := 29         # INTENT: one person's (u8 id, u8 flags, 2 press counters, s16 x2 move, s16 x3 aim,
+const PERSON_BYTES := 30         # INTENT: one person's (u8 id, u8 flags, 3 press counters, s16 x2 move, s16 x3 aim,
                                  # 7-byte aim_from, 7-byte target, u8 power)
 
 enum Role { OFF, HOST, CLIENT }
@@ -112,7 +113,7 @@ var _rt := -1                    # the host tick drawn now
 var _delay := DELAY_START
 var _calm := 0
 var _filling := true             # waiting for the buffer to fill (the start, after a stall)
-var _cnt := {}                   # skater id -> press counters [check, special]
+var _cnt := {}                   # skater id -> press counters [check, special (dash), ability]
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
 var host_paused := false
@@ -687,8 +688,8 @@ func remote_player(id: int, dev: String) -> void:
 	var peer := int(dev.substr(3).get_slice(":", 0))
 	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
-			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0]),
-			"pend": PackedInt32Array([0, 0]), "botted": false, "gone": not _peers.has(peer)}
+			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0]),
+			"pend": PackedInt32Array([0, 0, 0]), "botted": false, "gone": not _peers.has(peer)}
 
 
 ## Host: whether another PC plays skater id.
@@ -778,7 +779,8 @@ func host_intent(id: int) -> Intent:
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.special = pend[1] > 0
-	for k in 2:
+	it.ability = pend[2] > 0
+	for k in 3:
 		pend[k] = maxi(pend[k] - 1, 0)
 	r.pend = pend
 	return it
@@ -855,7 +857,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 			return
 		var id := b.get_u8()
 		var flags := b.get_u8()
-		var cnt: PackedByteArray = b.get_data(2)[1]
+		var cnt: PackedByteArray = b.get_data(3)[1]
 		var mv := Vector3(b.get_16() / 10000.0, 0.0, b.get_16() / 10000.0)
 		var aim := Vector3(b.get_16() / 30000.0, b.get_16() / 30000.0, b.get_16() / 30000.0)
 		var from_v := NetSnap.get_v3(b)
@@ -878,7 +880,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.away = flags & 8 != 0
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
-		for k in 2:
+		for k in 3:
 			var d := (cnt[k] - last[k]) & 255
 			if d > 0 and d < 128:
 				pend[k] = mini(pend[k] + d, 3)
@@ -1070,12 +1072,14 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	for id in intents:
 		var it: Intent = intents[id]
 		_test_input(id, it)
-		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0]))
+		var c: PackedByteArray = _cnt.get(id, PackedByteArray([0, 0, 0]))
 		if not away:
 			if it.check:
 				c[0] = (c[0] + 1) & 255
 			if it.special:
 				c[1] = (c[1] + 1) & 255
+			if it.ability:
+				c[2] = (c[2] + 1) & 255
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0)
 		b.put_u8(id)
