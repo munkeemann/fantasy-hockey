@@ -404,6 +404,9 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "burst", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false}, ["knockdown"]],
 		[{"kind": "pin", "who": 0, "target": 3, "pos": near, "normal": Vector3(-1, 0, 0), "time": 1.0, "puck": false},
 				["boards"]],
+		[{"kind": "stick", "who": 0, "dir": Vector3(1, 0, 0)}, []],   # the stick check (#77): its whoosh is the state's
+		[{"kind": "stick_hit", "who": 0, "from": -1, "pos": near, "vel": Vector3(7, 0, 0)}, ["steal"]],   # a loose puck
+		[{"kind": "stick_hit", "who": 0, "from": 3, "pos": near, "vel": Vector3(7, 0, 0)}, []],   # a carrier's: the steal
 	]
 	var wrong := []
 	for c in cases:
@@ -479,5 +482,9 @@ func _check_moments(game, au, m: Match) -> void:
 	au.tick(DT)
 	b.set_state(Skater.State.SKATE)
 	au.tick(DT)
-	_report("moves without an event whoosh: a deke and a check lunge (%d)" % (int(au.plays.get("deke", 0)) - d0),
-			int(au.plays.get("deke", 0)) - d0 == 2)
+	b.set_state(Skater.State.STICK)
+	au.tick(DT)
+	b.set_state(Skater.State.SKATE)
+	au.tick(DT)
+	_report("moves without an event whoosh: a deke, a check lunge and a stick check (#77) (%d)" % (int(au.plays.get("deke",
+			0)) - d0), int(au.plays.get("deke", 0)) - d0 == 3)

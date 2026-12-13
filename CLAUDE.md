@@ -115,13 +115,16 @@ test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
-Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
-it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
+Controls (pad / keyboard): left stick or WASD skate (body checks and the Dangler's poke go where it points, straight
+ahead when it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
 into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
-and "Pinned to the boards"); X or right mouse deke with the puck, a poke check without it; RB poke check
-(every class, the Dangler's reaches furthest; #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
+and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it (#77, the owner: "X
+becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
+puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
+straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
+`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space dash (the class's quick move:
 the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check and power stride; "class move" before
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
@@ -166,7 +169,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `200 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `206 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

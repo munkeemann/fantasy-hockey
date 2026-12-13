@@ -7,7 +7,8 @@ extends SceneTree
 ## back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is held,
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock; its controls in two columns down the
-## edges, #57; the hit and the poke check on their own real buttons, #54; the body check on LB / E, #75), practice's Shooting drill (a real shot
+## edges, #57; the hit and the poke check on their own real buttons, #54; the body check on LB / E, #75; the stick check
+## on X aimed by the right stick, the camera still meanwhile, #77), practice's Shooting drill (a real shot
 ## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
 ## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), the class ability
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
@@ -529,22 +530,28 @@ func _practice_sides(hud: Hud) -> void:
 	hud.begin(game.m.factions, true, "pad0" if was_pad else "kb1", ability)
 
 
-## #54, the owner: "Make hitting a separate button from a poke check"; #75: "change LB to body check". In practice, the
-## person's real buttons: with the puck X / right mouse dekes and LB / E does nothing; without it LB / E throws a body
-## check (CHECK) where the left stick points, RB (the pad) and X / right mouse jab the stick (POKE). Then the other
-## device's buttons, read for real by its Controls: LB / E is the body check only, X / right mouse the stick's button,
-## RB the poke.
-func _hit_poke_buttons() -> void:
+## #75: "change LB to body check"; #77: "X becomes stick check. when you click x, use RS input to move the stick in that
+## direction." In practice, the person's real buttons: with the puck X / right mouse dekes and LB / E does nothing;
+## without it X / right mouse is the stick check, aimed by the right stick (the pad: pushed right as X goes down, it
+## goes right at once; the keyboard: a flick of the mouse to the left just after the press, it goes left) while the
+## camera holds still (it turns again after); RB does nothing now; LB / E throws a body check (CHECK). Then the other
+## device's buttons, read for real by its Controls: LB / E the body check, X / right mouse the stick, RB nothing, and its
+## right stick / mouse flick as the stick check's aim.
+func _body_stick_buttons() -> void:
 	var m: Match = game.m
 	var me: int = game.humans.keys()[0]
 	var s: Skater = m.skaters[me]
 	var dev: String = game.humans[me]
 	var pad := dev.begins_with("pad")
+	var pc: PlayerCam = game.split.cams[me]
+	var kb: Controls = game.controls["kb1"]
 	var body_btn := JOY_BUTTON_LEFT_SHOULDER
 	var x_btn := JOY_BUTTON_X
-	var poke_btn := JOY_BUTTON_RIGHT_SHOULDER
+	var rb_btn := JOY_BUTTON_RIGHT_SHOULDER
 	# Right mouse counts only while the mouse is captured, as in a match; headless Godot can't capture it.
-	(game.controls["kb1"] as Controls).captured_for_tests = true
+	kb.captured_for_tests = true
+	var was_cam := pc.puck_cam
+	pc.puck_cam = false   # (the puck cam would turn it by itself)
 	_run(1.0)
 	if not s.has_puck:
 		m.give_puck(s)
@@ -557,36 +564,72 @@ func _hit_poke_buttons() -> void:
 	var deke := s.state == Skater.State.DEKE and s.has_puck
 	_press_real(pad, false, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
 	_run(1.0)
-	# The puck away out of reach, then the stick's button (a poke), then (after it) LB / E with the left stick pushed.
+	# The puck away out of reach, then the stick check aimed right (the pad) or left (the keyboard).
 	s.has_puck = false
 	m.puck.holder = -1
 	m.puck.pos = Vector3(s.pos.x, 0.0, -s.pos.z * 0.5 if absf(s.pos.z) > 8.0 else s.pos.z + 12.0 * signf(-s.pos.z + 0.01))
 	m.puck.vel = Vector3.ZERO
 	s.vel = Vector3.ZERO
 	_run(0.5)
+	var yaw0 := pc.yaw
+	var waited := false
+	if pad:
+		_pad_axis(JOY_AXIS_RIGHT_X, 1.0)        # pushed right as X goes down: it goes at once
 	_press_real(pad, true, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
-	var poked := s.state == Skater.State.POKE
+	var side := s.right() if pad else -s.right()
+	if not pad:
+		waited = s.state == Skater.State.SKATE and s.stick_wait >= 0.0
+		game.step_frame(DT)
+		game.step_tick(DT)
+		kb.add_mouse(Vector2(-40.0, 3.0))       # a flick to the left, two ticks after the press
+	var turned := 0.0
+	var went := false
+	var aimed := 0.0
+	for i in 40:                                  # the window and the sweep, the right stick / the mouse still going
+		game.step_tick(DT)
+		if s.state == Skater.State.STICK and not went:
+			went = true
+			aimed = s.stick_dir.dot(side)
+		if went and s.state != Skater.State.STICK:
+			break
+		game.step_frame(DT)
+		if not pad:
+			kb.add_mouse(Vector2(-6.0, 0.0))
+		turned = maxf(turned, absf(angle_difference(yaw0, pc.yaw)))
 	_press_real(pad, false, x_btn, KEY_NONE, MOUSE_BUTTON_RIGHT)
+	var yaw1 := pc.yaw
+	for i in 20:                                  # after it: the stick / the mouse turns the camera again
+		game.step_tick(DT)
+		game.step_frame(DT)
+		if not pad:
+			kb.add_mouse(Vector2(-6.0, 0.0))
+	var after := absf(angle_difference(yaw1, pc.yaw))
+	if pad:
+		_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
 	_run(1.5)
 	var rb := true
 	if pad:
-		_press_real(pad, true, poke_btn, KEY_NONE, MOUSE_BUTTON_NONE)
-		rb = s.state == Skater.State.POKE
-		_press_real(pad, false, poke_btn, KEY_NONE, MOUSE_BUTTON_NONE)
-		_run(1.5)
+		_press_real(pad, true, rb_btn, KEY_NONE, MOUSE_BUTTON_NONE)
+		rb = s.state == Skater.State.SKATE and s.stick_wait < 0.0
+		_press_real(pad, false, rb_btn, KEY_NONE, MOUSE_BUTTON_NONE)
+		_run(0.5)
 	_press_real(pad, true, body_btn, KEY_E, MOUSE_BUTTON_NONE)
 	var hit := s.state == Skater.State.CHECK
 	_press_real(pad, false, body_btn, KEY_E, MOUSE_BUTTON_NONE)
-	_ok("practice (%s): with the puck LB does nothing and X dekes; without it %s and LB throws a body check" % [
-			"gamepad LB / X / RB" if pad else "keyboard E / right mouse", "X and RB poke" if pad else "X pokes"],
-			no_body and deke and poked and rb and hit, "LB with the puck did nothing %s, deke %s, poke %s, RB %s, body check %s"
-			% [no_body, deke, poked, rb, hit])
+	_ok("practice (%s): with the puck LB does nothing and X dekes; without it X is the stick check, aimed %s, the camera"
+			% ["gamepad LB / X / RB" if pad else "keyboard E / right mouse", "right by the right stick" if pad else
+			"left by a flick of the mouse after the press"] + " still meanwhile; %s LB throws a body check" % ["RB does nothing,"
+			if pad else ""], no_body and deke and went and aimed > 0.9 and (pad or waited) and turned < 0.01
+			and after > 0.05 and rb and hit, "LB with the puck did nothing %s, deke %s, stick check %s aimed %.2f (waited %s),"
+			% [no_body, deke, went, aimed, waited] + " camera turned %.3f rad meanwhile, %.3f after; RB nothing %s, body check %s"
+			% [turned, after, rb, hit])
+	pc.puck_cam = was_cam
 	# The other device, through its own Controls.
 	var other: Controls = game.controls["kb1" if pad else "pad0"]
 	var got := []
 	for which in ["body", "x", "rb"]:
 		if pad and which == "rb":
-			continue        # (the keyboard has no poke of its own: right mouse is X)
+			continue        # (the keyboard has no RB)
 		var it := Intent.new()
 		other.presses()
 		if pad:   # the other is the keyboard
@@ -597,19 +640,32 @@ func _hit_poke_buttons() -> void:
 		else:
 			_pad_btn({"body": JOY_BUTTON_LEFT_SHOULDER, "x": JOY_BUTTON_X, "rb": JOY_BUTTON_RIGHT_SHOULDER}[which], true)
 		other.fill(it, other.presses(), Vector3.RIGHT, Vector3.FORWARD)
-		got.append("%s: body %s check %s poke %s" % [which, it.body, it.check, it.poke])
+		got.append("%s: body %s check %s" % [which, it.body, it.check])
 		_key(KEY_E, false)
 		_mouse(MOUSE_BUTTON_RIGHT, false)
 		_pad_btn(JOY_BUTTON_LEFT_SHOULDER, false)
 		_pad_btn(JOY_BUTTON_X, false)
 		_pad_btn(JOY_BUTTON_RIGHT_SHOULDER, false)
 		other.presses()
-	var want := ["body: body true check false poke false", "x: body false check true poke false"]
+	# Its right stick (the keyboard's: a flick of the mouse) as the stick check's aim: up and to the left.
+	var it2 := Intent.new()
+	if pad:
+		other.add_mouse(Vector2(-30.0, -30.0))
+	else:
+		_pad_axis(JOY_AXIS_RIGHT_X, -0.7)
+		_pad_axis(JOY_AXIS_RIGHT_Y, -0.7)
+	other.fill(it2, other.presses(), Vector3.RIGHT, Vector3.FORWARD)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	_pad_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	other.fill(Intent.new(), other.presses(), Vector3.RIGHT, Vector3.FORWARD)
+	var want := ["body: body true check false", "x: body false check true"]
 	if not pad:
-		want.append("rb: body false check false poke true")
-	_ok("the %s's buttons: %s" % ["keyboard" if pad else "gamepad", "E the body check, right mouse the stick" if pad
-			else "LB the body check, X the stick, RB the poke"], got == want, ", ".join(got))
-	(game.controls["kb1"] as Controls).captured_for_tests = false
+		want.append("rb: body false check false")
+	var rs_ok := it2.rs.x < -0.5 and it2.rs.y < -0.5 and it2.rs.length() <= 1.001
+	_ok("the %s's buttons: %s; its %s aims the stick check (%s)" % ["keyboard" if pad else "gamepad",
+			"E the body check, right mouse the stick" if pad else "LB the body check, X the stick, RB nothing",
+			"mouse flick" if pad else "right stick", str(it2.rs)], got == want and rs_ok, ", ".join(got))
+	kb.captured_for_tests = false
 
 
 ## One of the practice person's buttons, pressed (down) or let go, for real, and a shell tick.
@@ -780,7 +836,7 @@ func _camera_checks(m: Match) -> void:
 			held.append(String(k))
 	var it := Intent.new()
 	c3.fill(it, ["ability", "factions"] as Array[String], Vector3.RIGHT, Vector3.FORWARD)
-	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.poke or it.special or it.shoot or it.sprint
+	var only := it.ability and it.move == Vector3.ZERO and not (it.check or it.body or it.special or it.shoot or it.sprint
 			or it.stop)
 	game.step_tick(DT)
 	var on := pc3.puck_cam
@@ -1014,7 +1070,7 @@ func _main() -> void:
 			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
 			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)
-	_hit_poke_buttons()
+	_body_stick_buttons()
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()

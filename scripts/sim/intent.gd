@@ -10,8 +10,11 @@ var shoot := false             # held (LT / left mouse / Q): charge a shot or pa
 var stop := false              # held (B / Ctrl / C): hockey stop
 var body := false              # pressed (LB / E): the body check (#75; Sean's hit, moved from X), without the puck;
                                # nothing with it. Where the left stick points; the outcome by size and force (Match._hit)
-var check := false             # pressed (X / right mouse): a deke with the puck; without it a poke check, as RB (#75)
-var poke := false              # pressed (RB): a poke check, the stick jabs at a carrier in front (#54)
+var check := false             # pressed (X / right mouse): a deke with the puck; without it the stick check (#77),
+                               # aimed by `rs` (Match._actions). RB is free since #77 (it was the poke check, #54)
+var rs := Vector2.ZERO         # the right stick (#77): x right, y down (up is -1), 0..1 past its deadzone; the keyboard:
+                               # the mouse's flick (Controls.fill). Only the stick check reads it: its aim, relative to
+                               # the skater (Match.stick_aim)
 var special := false           # pressed (A / Space): Dash, the class's quick move (#62; "class move" before): light:
                                # poke check / spin-o-rama; medium: a dash; heavy: hip check / power stride (Match._actions)
 var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
@@ -37,7 +40,7 @@ func clear() -> void:
 	stop = false
 	body = false
 	check = false
-	poke = false
+	rs = Vector2.ZERO
 	special = false
 	ability = false
 	aim = Vector3.ZERO

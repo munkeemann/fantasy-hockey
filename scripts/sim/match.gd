@@ -87,6 +87,23 @@ const PIN_MAX := 2.5
 const PIN_PUSH := 4.0          # m/s it's carried into the boards
 const PIN_DRAG := 10.0         # m/s/s: how fast that stops (Skater.skate)
 const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
+# The stick check (#77, the owner: "X becomes stick check. when you click x, use RS input to move the stick in that
+# direction. making contact with the puck will knock it loose."): X / right mouse without the puck (with it, the deke).
+# The right stick aims it relative to the skater, as the left stick aims directional passes (#70): up straight ahead,
+# right its right, centred straight ahead (stick_aim). Pushed firmly (RS_FIRM) as X goes down, it goes at once; else
+# it waits up to STICK_WINDOW for a flick of the stick, then goes the way the stick points. The blade is pushed from
+# where it is that way until it's at the poke's reach from the body (poke_reach: the Dangler 1.9 m, the others 1.5 m),
+# over STICK_SWEEP (sweep_at); a puck it passes within STICK_R of, loose or on an opponent's stick, pops loose along the
+# push at STICK_POP, and the checker can't take it for STICK_NO_PICK: it knocks the puck loose, it doesn't win it.
+# Bodies it touches: nothing. Again after poke_cooldown (the Dangler 0.9 s, the others 1.3 s); a miss stumbles like a
+# missed poke. Claude's numbers.
+const STICK_WINDOW := 0.12     # s
+const RS_FIRM := 0.5           # the right stick pushed this far: the stick check goes now
+const STICK_SWEEP := 0.2       # s for the blade to reach the end of its push
+const STICK_TIME := 0.32       # s the move lasts (the push, then back)
+const STICK_R := 0.3           # m: a puck this close to the blade's path is hit
+const STICK_POP := 7.0         # m/s the puck pops away
+const STICK_NO_PICK := 0.4     # s the checker can't pick it up
 # The deke (#42, the owner: "It feels like the angle and distance are too low"): an NHL deke is a jog to the side, the
 # shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up 1.5-2 m over and carries on
 # the way it was going, the puck pulled out wide on the blade toward the move. Skater.skate() steers the path back.
@@ -191,7 +208,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		skaters.append(g)
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "pokes", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
-			"stumbles", "knockbacks", "explodes", "pins"]:
+			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -244,6 +261,7 @@ func step(intents: Array, dt := DT) -> void:
 		Goalie.step(self, goalie(t), dt)
 	_move_bodies(dt)
 	_swings(dt)
+	_sticks()
 	_contacts()
 	_puck(dt)
 
@@ -288,7 +306,18 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	s.one_timer = it.shoot and not s.has_puck and free
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	if not free or phase != Phase.PLAY:
+		s.stick_wait = -1.0
 		return
+	# A stick check waiting for the right stick's aim (#77, below): nothing else starts meanwhile; the puck coming to the
+	# stick calls it off.
+	if s.stick_wait >= 0.0:
+		if s.has_puck:
+			s.stick_wait = -1.0
+		else:
+			s.stick_wait += dt
+			if it.rs.length() >= RS_FIRM or s.stick_wait + dt * 0.5 >= STICK_WINDOW:
+				_stick_check(s, it.rs)
+			return
 	# The class ability (#62, Y / V): the character's own move, if it has one. The barbarian's swing (#63) needs the
 	# stick free: not with the puck (Claude's choice).
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
@@ -305,11 +334,13 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		s.set_state(Skater.State.CHECK)
 		s.cooldown = CHECK_COOLDOWN
 		return
-	# The poke check (#54): RB, any class, without the puck; X / right mouse without the puck pokes too (#75: X is the
-	# stick's button now, and the stick check ticket aims it).
-	if (it.poke or it.check) and s.poke_cd <= 0.0 and not s.has_puck:
-		_poke(s, it)
-		s.poke_cd = poke_cooldown(s)
+	# The stick check (#77): X / right mouse without the puck, aimed by the right stick; waiting for it (stick_wait) up to
+	# STICK_WINDOW when it wasn't pushed firmly as X went down. (Sean's poke check on RB, #54, gave way to it.)
+	if it.check and s.poke_cd <= 0.0 and not s.has_puck:
+		if it.rs.length() >= RS_FIRM:
+			_stick_check(s, it.rs)
+		else:
+			s.stick_wait = 0.0
 		return
 	# X / right mouse with the puck: the deke.
 	if it.check and s.cooldown <= 0.0 and s.has_puck:
@@ -427,6 +458,81 @@ func poke_reaches(s: Skater, dir: Vector3) -> bool:
 	var along := d.dot(dir)
 	var side := absf(d.dot(Vector3(dir.z, 0.0, -dir.x)))
 	return along > 0.0 and along < poke_reach(s) and side < POKE_SIDE
+
+
+## The stick check starts (#77): the right stick `rs` gives its way (stick_aim); _sticks moves the blade each tick.
+func _stick_check(s: Skater, rs: Vector2) -> void:
+	s.stick_wait = -1.0
+	s.stick_dir = stick_aim(s, rs)
+	s.sweep_from = s.blade() - s.pos
+	s.sweep_from.y = 0.0
+	s.sweep_f = 0.0
+	s.hit_any = false
+	s.set_state(Skater.State.STICK)
+	s.poke_cd = poke_cooldown(s)
+	stats["sticks"][s.team] += 1
+	events.append({"kind": "stick", "who": s.id, "dir": s.stick_dir})
+
+
+## The stick check's way on the ice (#77): the right stick `rs` (x right, y down) relative to the skater, as #70's rule
+## for the left stick: up is the way it faces, right its right, every angle in between; straight ahead when centred.
+static func stick_aim(s: Skater, rs: Vector2) -> Vector3:
+	if rs.length() < 0.05:
+		return s.forward()
+	return (s.right() * rs.x + s.forward() * -rs.y).normalized()
+
+
+## Where the stick check's blade is `f` (0..1) through its push (#77), from the skater's middle: from where it started
+## (sweep_from) straight along stick_dir until it's poke_reach from the middle, eased out (fast, then slowing).
+static func sweep_at(s: Skater, f: float) -> Vector3:
+	var from := s.sweep_from
+	var along := from.dot(s.stick_dir)
+	var reach := poke_reach(s)
+	var gap := along * along - from.length_squared() + reach * reach
+	var length := maxf(-along + sqrt(maxf(gap, 0.0)), 0.0)
+	var e := 1.0 - (1.0 - clampf(f, 0.0, 1.0)) * (1.0 - clampf(f, 0.0, 1.0))
+	return from + s.stick_dir * length * e
+
+
+## Each tick, every stick check's blade (#77): its path this tick (sweep_at, last tick's point to this one's). A puck it
+## passes within STICK_R of, on the ice (not up in the air), loose or on an opponent's stick (not a goalie's), pops
+## loose along the push; the checker can't take it for STICK_NO_PICK. Bodies: nothing.
+func _sticks() -> void:
+	for s in skaters:
+		if s.state != Skater.State.STICK:
+			continue
+		var f0 := s.sweep_f
+		var f1 := clampf(s.state_t / STICK_SWEEP, 0.0, 1.0)
+		s.sweep_f = f1
+		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH:
+			continue
+		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
+		if c != null and (c.team == s.team or c.is_goalie()):
+			continue
+		var p0 := s.pos + sweep_at(s, f0)
+		var p1 := s.pos + sweep_at(s, f1)
+		var q := Vector2(puck.pos.x, puck.pos.z)
+		var near := Geometry2D.get_closest_point_to_segment(q, Vector2(p0.x, p0.z), Vector2(p1.x, p1.z))
+		if q.distance_to(near) > STICK_R:
+			continue
+		s.hit_any = true
+		s.no_pick = STICK_NO_PICK
+		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+		way = (way.normalized() * 0.7 + s.stick_dir * 0.3).normalized() if way.length() > 0.001 else s.stick_dir
+		var v := way * STICK_POP
+		if c != null:
+			_knock_loose(c, v + c.vel * 0.3)
+			events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "stick"})
+			stats["steals"][s.team] += 1
+			stats["stick_loose"][s.team] += 1
+		else:
+			puck.vel = Vector3(v.x, puck.vel.y, v.z)
+			puck.shot_by = -1
+			stats["stick_touch"][s.team] += 1
+		puck.last_touch = s.id
+		puck.last_team = s.team
+		events.append({"kind": "stick_hit", "who": s.id, "from": c.id if c != null else -1, "pos": puck.pos,
+				"vel": puck.vel})
 
 
 ## A poke check: the stick jabs out where the skater is going (Match._move_dir); a carrier in reach loses the puck,
@@ -774,6 +880,11 @@ func _timers(s: Skater) -> void:
 				s.set_state(Skater.State.SKATE)
 				if s.spin_shot:
 					_spin_end(s)
+		Skater.State.STICK:
+			if s.state_t >= STICK_TIME:
+				if not s.hit_any:
+					s.stun = CHECK_MISS
+				s.set_state(Skater.State.SKATE)
 		Skater.State.POKE:
 			if s.state_t >= POKE_TIME:
 				if not s.hit_any:

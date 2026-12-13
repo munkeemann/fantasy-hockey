@@ -21,7 +21,10 @@ func _init() -> void:
 	_spin_shot()
 	_checks_follow_stick()
 	_pokes_follow_stick()
-	_poke_button()
+	_stick_button()
+	_stick_aim()
+	_stick_contact()
+	_bot_sticks()
 	_hit_button()
 	_body_tiers()
 	_body_cap()
@@ -646,53 +649,202 @@ func _poke_setup(role: String, puck_at: float) -> Match:
 	return m
 
 
-## #54: the poke check's own button, for every class: it takes the puck off a carrier in reach in front without
-## hitting him (the event says "poke"), and misses one out of reach; the Dangler's reaches further than the others'.
-func _poke_button() -> void:
-	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 1.75, false],
-			["light", 1.75, true], ["heavy", 2.6, false], ["light", 2.6, false]]:
+## #77 (Sean's poke check on RB, #54, gave way to it): X without the puck, the right stick aimed at the carrier's puck
+## (as a person would push it), knocks it loose when it's in the stick's reach (the Dangler's 1.9 m, the others 1.5 m,
+## plus the blade's STICK_R) without hitting him (no check event, he stays up); the checker doesn't get the puck.
+func _stick_button() -> void:
+	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 2.0, false],
+			["light", 2.0, true], ["heavy", 2.6, false], ["light", 2.6, false]]:
 		var m := _poke_setup(case[0], case[1])
 		var s := m.skaters[0]
 		var c := m.skaters[3]
 		var along := m.puck.pos.z - s.pos.z
 		var its := _intents(m)
 		var it: Intent = its[0]
-		it.poke = true
-		it.move = Vector3(0, 0, 1)
-		m.step(its)
+		it.check = true
+		it.rs = Bot._rs_at(s, m.puck.pos)
 		var by := ""
 		var hit := false
-		for e in m.events:
-			if e.kind == "steal" and e.who == s.id:
-				by = String(e.get("by", ""))
-			if e.kind == "check":
-				hit = true
-		var took := by == "poke" and not c.has_puck
-		ok(s.state == Skater.State.POKE and took == case[2] and not hit and c.state != Skater.State.DOWN
-				and m.stats["pokes"][0] == (1 if case[2] else 0),
-				"%s pokes a carrier, the puck %.2f m in front: takes it %s (state %s, took %s, hit %s, pokes %s)" % [case[0],
-				along, str(case[2]), Skater.State.keys()[s.state], str(took), str(hit), str(m.stats["pokes"])])
-	# The poke waits its cooldown (the Dangler's shorter), and with the puck the poke button does nothing.
+		var had := false
+		for k in 20:
+			m.step(its)
+			it.check = false
+			for e in m.events:
+				if e.kind == "steal" and e.who == s.id:
+					by = String(e.get("by", ""))
+				if e.kind == "check":
+					hit = true
+			had = had or s.has_puck
+		var took := by == "stick" and not c.has_puck
+		ok(took == case[2] and not hit and c.state != Skater.State.DOWN and not had
+				and m.stats["stick_loose"][0] == (1 if case[2] else 0) and m.stats["sticks"][0] == 1,
+				"%s stick checks a carrier's puck %.2f m in front: knocks it loose %s, never has it (took %s, hit %s, had %s)"
+				% [case[0], along, str(case[2]), str(took), str(hit), str(had)])
+	# The stick check waits the poke's cooldown (the Dangler's shorter).
 	var m := _poke_setup("medium", 1.2)
 	var s := m.skaters[0]
 	var its := _intents(m)
-	(its[0] as Intent).poke = true
-	(its[0] as Intent).move = Vector3(0, 0, 1)
+	(its[0] as Intent).check = true
+	(its[0] as Intent).rs = Vector2(0, -1)
 	m.step(its)
-	ok(absf(s.poke_cd - Match.POKE_COOLDOWN_OTHER) < 0.05 and Match.poke_cooldown(m.skaters[2]) < s.poke_cd
-			and Match.poke_reach(m.skaters[2]) > Match.poke_reach(s),
-			"a Sniper's poke waits %.1f s, the Dangler's %.1f s and reaches %.1f m (the Sniper's %.1f m)" % [s.poke_cd,
+	ok(s.state == Skater.State.STICK and absf(s.poke_cd - Match.POKE_COOLDOWN_OTHER) < 0.05
+			and Match.poke_cooldown(m.skaters[2]) < s.poke_cd and Match.poke_reach(m.skaters[2]) > Match.poke_reach(s),
+			"a Sniper's stick check waits %.1f s, the Dangler's %.1f s and reaches %.1f m (the Sniper's %.1f m)" % [s.poke_cd,
 			Match.poke_cooldown(m.skaters[2]), Match.poke_reach(m.skaters[2]), Match.poke_reach(s)])
+
+
+## #77: the right stick aims the stick check relative to the skater (the owner's rule for the left stick, #70): up
+## straight ahead, right its right, down behind, in between in between, whichever way it faces; centred straight ahead.
+## Pushed firmly as X goes down it goes at once; else it waits STICK_WINDOW for a flick (taken the tick it comes), then
+## goes the way the stick points.
+func _stick_aim() -> void:
+	var bad := []
+	for facing in [0.0, PI * 0.5, -2.0]:
+		for rs in [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(-0.7, -0.7)]:
+			var m := _empty_match()
+			var s := m.skaters[1]
+			s.pos = Vector3.ZERO
+			s.facing = facing
+			m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)   # (well away)
+			var want: Vector3 = (s.right() * rs.x + s.forward() * -rs.y).normalized()
+			var its := _intents(m)
+			(its[1] as Intent).check = true
+			(its[1] as Intent).rs = rs
+			m.step(its)
+			if s.state != Skater.State.STICK or s.stick_dir.dot(want) < 0.999:
+				bad.append("facing %.1f rs %s: %s %s" % [facing, str(rs), Skater.State.keys()[s.state], str(s.stick_dir)])
+	ok(bad.is_empty(), "the right stick aims it relative to the skater, at once when pushed (%s)" % str(bad))
+	# Centred as X goes down, a flick 3 ticks later: it waits, then goes the flick's way that tick.
 	var m2 := _empty_match()
-	var p := m2.skaters[1]
-	p.pos = Vector3.ZERO
-	m2.give_puck(p)
-	m2.step(_intents(m2))
+	var s2 := m2.skaters[1]
+	s2.pos = Vector3.ZERO
+	m2.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)
+	var left := -s2.right()
 	var its2 := _intents(m2)
-	(its2[1] as Intent).poke = true
+	var it2: Intent = its2[1]
+	it2.check = true
+	var waited := 0
+	for k in 3:
+		m2.step(its2)
+		it2.check = false
+		waited += 1 if s2.state == Skater.State.SKATE and s2.stick_wait >= 0.0 else 0
+	it2.rs = Vector2(-1, 0)
 	m2.step(its2)
-	ok(p.has_puck and p.state != Skater.State.POKE, "the poke button with the puck does nothing (state %s)"
-			% Skater.State.keys()[p.state])
+	ok(waited == 3 and s2.state == Skater.State.STICK and s2.stick_dir.dot(left) > 0.999,
+			"centred, then flicked left 3 ticks later: waited %d ticks, then went left (%s)" % [waited, str(s2.stick_dir)])
+	# Centred all along: it goes straight ahead once the window is up.
+	var m3 := _empty_match()
+	var s3 := m3.skaters[1]
+	s3.pos = Vector3.ZERO
+	s3.facing = 1.0
+	var ahead := s3.forward()
+	m3.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)
+	var its3 := _intents(m3)
+	(its3[1] as Intent).check = true
+	var at := -1
+	for k in 20:
+		m3.step(its3)
+		(its3[1] as Intent).check = false
+		if at < 0 and s3.state == Skater.State.STICK:
+			at = k
+	ok(at >= 0 and absf(at / 60.0 - Match.STICK_WINDOW) <= 1.5 / 60.0 and s3.stick_dir.dot(ahead) > 0.999,
+			"centred all along: straight ahead after the window (%.3f s)" % (at / 60.0))
+
+
+## #77: a bot pressing a carrier whose puck is in its stick's reach stick checks it, the right stick aimed at the puck
+## (as a person would push it), and knocks it loose.
+func _bot_sticks() -> void:
+	var m := _poke_setup("medium", 1.2)
+	var s := m.skaters[0]
+	var first: Intent = Bot.think(m, 0)
+	var to := m.puck.pos - s.blade()
+	to.y = 0.0
+	var aimed := Match.stick_aim(s, first.rs).dot(to.normalized())
+	var loose := false
+	var its := _intents(m)
+	its[0] = first
+	for k in 30:
+		m.step(its)
+		for e in m.events:
+			if e.kind == "steal" and e.who == 0 and String(e.get("by", "")) == "stick":
+				loose = true
+		if loose:
+			break
+		its = _intents(m)
+		its[0] = Bot.think(m, 0)
+	ok(first.check and first.rs.length() > 0.9 and aimed > 0.95 and loose and not s.has_puck,
+			"a bot stick checks a carrier's puck in reach: X %s, aimed %.2f at the puck, knocked loose %s" % [
+			str(first.check), aimed, str(loose)])
+
+
+## #77: "making contact with the puck will knock it loose": a carrier on the checker's right, the stick pushed right:
+## the puck pops loose along the push and the checker doesn't take it; a loose puck on its left, pushed left: it's sent
+## on its way left. Bodies do nothing: an opponent without the puck right where the stick goes isn't hit, slowed or
+## floored.
+func _stick_contact() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	var c := m.skaters[4]
+	s.pos = Vector3.ZERO
+	c.pos = s.right() * 1.9
+	c.facing = atan2(-s.right().x, -s.right().z)    # facing the checker: his puck about 1 m to its right
+	m.give_puck(c)
+	m.step(_intents(m))
+	var its := _intents(m)
+	(its[1] as Intent).check = true
+	(its[1] as Intent).rs = Bot._rs_at(s, m.puck.pos)
+	var pv := Vector3.ZERO
+	var had := false
+	var hit_at := -1
+	for k in 40:
+		m.step(its)
+		(its[1] as Intent).check = false
+		for e in m.events:
+			if e.kind == "stick_hit":
+				pv = e.vel
+				hit_at = k
+		had = had or s.has_puck
+	ok(hit_at >= 0 and pv.dot(s.right()) > 3.0 and not had and m.stats["stick_loose"][0] == 1,
+			"a carrier on the right, the stick pushed right: the puck pops loose to the right (v %s) and the checker never has it"
+			% str(pv))
+	var m2 := _empty_match()
+	var s2 := m2.skaters[1]
+	s2.pos = Vector3.ZERO
+	var lt := -s2.right()
+	m2.puck.pos = s2.blade() + lt * 0.6
+	m2.puck.pos.y = Rink.PUCK_H * 0.5
+	m2.puck.vel = Vector3.ZERO
+	m2.puck.holder = -1
+	var its2 := _intents(m2)
+	(its2[1] as Intent).check = true
+	(its2[1] as Intent).rs = Vector2(-1, 0)
+	var touched := false
+	for k in 20:
+		m2.step(its2)
+		(its2[1] as Intent).check = false
+		touched = touched or m2.stats["stick_touch"][0] == 1
+	ok(touched and m2.puck.vel.dot(lt) > 4.0 and not s2.has_puck,
+			"a loose puck on the left, the stick pushed left: it goes left (v %s)" % str(m2.puck.vel))
+	var m3 := _empty_match()
+	var s3 := m3.skaters[1]
+	var o := m3.skaters[4]
+	s3.pos = Vector3.ZERO
+	m3.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)
+	o.pos = s3.right() * 1.1
+	var its3 := _intents(m3)
+	(its3[1] as Intent).check = true
+	(its3[1] as Intent).rs = Vector2(1, 0)
+	var any := false
+	for k in 25:
+		m3.step(its3)
+		(its3[1] as Intent).check = false
+		for e in m3.events:
+			if e.kind in ["check", "steal", "stick_hit", "pin"]:
+				any = true
+	ok(not any and o.state == Skater.State.SKATE and o.vel.length() < 0.5,
+			"an opponent's body where the stick goes: nothing (events %s, state %s, speed %.2f)" % [str(any),
+			Skater.State.keys()[o.state], o.vel.length()])
+
 
 
 ## #54, #75: the body check (LB / E): a big hit floors the carrier and jars the puck loose (the check says so, it counts
@@ -751,10 +903,14 @@ func _hit_button() -> void:
 	var m3 := _empty_match()
 	var s3 := m3.skaters[1]
 	s3.pos = Vector3.ZERO
+	m3.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)   # (well away)
 	var its3 := _intents(m3)
 	(its3[1] as Intent).check = true
 	m3.step(its3)
-	ok(s3.state == Skater.State.POKE, "X without the puck pokes (state %s)" % Skater.State.keys()[s3.state])
+	(its3[1] as Intent).check = false
+	for k in 10:
+		m3.step(its3)
+	ok(s3.state == Skater.State.STICK, "X without the puck: the stick check (#77; state %s)" % Skater.State.keys()[s3.state])
 
 
 ## A body check into the side boards through the real LB press (#76): `tr` (team 1) stands `gap` m (its middle) off the

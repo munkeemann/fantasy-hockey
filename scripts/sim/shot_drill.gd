@@ -59,7 +59,7 @@ func before_step(m: Match, intents: Array) -> void:
 	it.sprint = false
 	it.body = false
 	it.check = false
-	it.poke = false
+	it.rs = Vector2.ZERO
 	it.stop = false
 	it.special = false
 	it.ability = false

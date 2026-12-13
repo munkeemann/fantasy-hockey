@@ -6,8 +6,8 @@ extends RefCounted
 ##   A dangler near the net sometimes spins round a defender and shoots out of the spin (#29).
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
-## - they have it: the nearest presses the carrier (a poke check when his puck is in reach in front, a body check on LB
-##   when coming at him fast and it would knock the puck loose; #54, #75), the next guards the slot, the last marks the
+## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
+##   on LB when coming at him fast and it would knock the puck loose; #54, #75), the next guards the slot, the last marks the
 ##   most dangerous opponent. Body checks go by the odds (#75, Match.hit_tier): a Bruiser hunts Danglers (it presses a
 ##   Dangler carrier first and hits him from less speed), a Dangler never hits a bigger skater coming at it head-on.
 ##   A carrier along the boards: a Bruiser comes at him from the ice side, and any bot checks him when it would pin him
@@ -31,6 +31,7 @@ const HUNT_CLOSING := 1.5      # m/s: a Bruiser hits a Dangler coming in this fa
 const HUNT_REACH := 3.0        # m: and from this far (others 2.6)
 const HEAD_ON := 1.0           # m/s: a bigger skater coming at a Dangler this fast is head-on: it doesn't hit him
 const PIN_WANT := 0.8          # s (#76): a bot body checks a carrier into the boards if it would pin him this long
+const STICK_LEAD := 0.1        # s (#77): a bot stick checks where the carrier's puck will be this long from now
 const PIN_LOOK := 1.0          # m: a Bruiser pressing a carrier this much further from the boards than Match.PIN_NEAR ...
 const PIN_SIDE := 1.2          # ... comes at him from the ice side, this far off him (and so drives him into them)
 # The barbarian's swing (#63). Claude's numbers: often enough to be seen a few times a match, rarely enough that the
@@ -335,8 +336,30 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		it.special = true
 	elif s.cooldown <= 0.0 and _hit_worth(s, c, d / maxf(dist, 0.01), dist, closing):
 		it.body = true
-	elif s.poke_cd <= 0.0 and m.poke_reaches(s, it.move):
-		it.poke = true
+	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
+		it.check = true      # the stick check (#77), aimed at his puck
+		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+
+
+## Whether a stick check now would reach `c`'s puck (#77): it on his stick, in reach of `s` (Match.poke_reach) where it
+## will be STICK_LEAD s from now, and not right under `s`.
+static func _stick_reaches(m: Match, s: Skater, c: Skater) -> bool:
+	if m.puck.holder != c.id or c.is_goalie():
+		return false
+	var at := m.puck.pos + (c.vel - s.vel) * STICK_LEAD - s.pos
+	at.y = 0.0
+	return at.length() < Match.poke_reach(s) - 0.1 and at.length() > 0.4
+
+
+## The right stick (x right, y down) that aims a stick check from `s` at `p` (#77): pushed all the way, the way from
+## the blade to p relative to the skater (Match.stick_aim's reverse).
+static func _rs_at(s: Skater, p: Vector3) -> Vector2:
+	var d := p - s.blade()
+	d.y = 0.0
+	if d.length() < 0.01:
+		return Vector2(0.0, -1.0)
+	d = d.normalized()
+	return Vector2(d.dot(s.right()), -d.dot(s.forward()))
 
 
 ## Whether a body check on `c` (at `dist` along `dir`, closing at `closing`) is worth it (#75): in reach and coming in

@@ -23,6 +23,7 @@ enum State {
 	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns at centre ice
 	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns at centre ice
 	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
+	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -72,6 +73,11 @@ var save_high := false         # VIEW: goalies (SAVE)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)
+var stick_dir := Vector3.ZERO  # VIEW: STICK (#77): the way the stick check goes on the ice (unit)
+var stick_wait := -1.0         # VIEW: the stick check's window (#77): s since X went down, waiting for the right stick;
+                               # -1 none (Match.STICK_WINDOW). The camera holds still meanwhile (Controls.aim_hold)
+var sweep_from := Vector3.ZERO # STICK: where the blade started, from the skater's middle (Match.sweep_at)
+var sweep_f := 0.0             # STICK: how far through the sweep it was at the last tick (0..1)
 var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: the shot leaves as it ends (#29)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
@@ -207,7 +213,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		if state_t < Match.SWING_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
 		return
-	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE:
+	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK:
 		# Match set the move's velocity when it began; the ice carries it.
 		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
 		if state == State.DEKE and state_t > Match.DEKE_TIME * Match.DEKE_OUT and deke_head != Vector3.ZERO:
