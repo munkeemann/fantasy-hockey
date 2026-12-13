@@ -58,6 +58,7 @@ var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction)
+var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 
 var cooldown := 0.0            # until the check / special can be used again
 var special_cd := 0.0          # until the class move can be used again
@@ -166,9 +167,13 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE:
 		# Match set the move's velocity when it began; the ice carries it.
 		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
+		if state == State.DEKE and state_t > Match.DEKE_TIME * Match.DEKE_OUT and deke_head != Vector3.ZERO:
+			# The jog's second half: the path comes back to the way it was going, straight by the end (#42).
+			var left := maxf(Match.DEKE_TIME - state_t, dt)
+			heading = heading.rotated(Vector3.UP, heading.signed_angle_to(deke_head, Vector3.UP) * minf(1.0, dt / left))
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		push = 0.6 if state == State.CHECK else 0.3
-		if state != State.SPIN:
+		if state != State.SPIN and state != State.DEKE:     # the deke keeps the shoulders square up the ice
 			_turn_body(heading, dt)
 		return
 	# A burst (dash, power stride) drives along its own way.
@@ -267,9 +272,19 @@ func right() -> Vector3:
 ## blade goes round with the body (spin_turn), so the puck sweeps round on it and ends where it started.
 func blade() -> Vector3:
 	var off := forward() * 0.85 + right() * 0.35 * stick_side
+	if state == State.DEKE:
+		off += right() * deke_dir * Match.DEKE_REACH * deke_out()
 	if state == State.SPIN:
 		off = off.rotated(Vector3.UP, spin_turn())
 	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+
+
+## DEKE: how far out the puck is on the blade, 0..1..0, toward deke_dir: out and back over the deke, as the deke clip
+## pulls it (tools/skaters/skate_poses.py deke(): its 0.45 s clip peaks at 0.21 s and is back by 0.42 s; #42).
+func deke_out() -> float:
+	if state != State.DEKE:
+		return 0.0
+	return sin(PI * minf(1.0, state_t / Match.DEKE_TIME * 0.45 / 0.42))
 
 
 ## SPIN: how far the body has turned so far, radians (+ to its left): one full turn toward deke_dir (away from the stick

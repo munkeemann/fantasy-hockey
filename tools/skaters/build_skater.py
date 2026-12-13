@@ -319,13 +319,14 @@ REACH = {}     # filled by solve(): per arm (how far the wrist target is beyond 
 LET_GO = [False]   # set by solve_in_reach() when the bottom hand let go of a stick the pose holds in both hands (#38)
 
 
-def solve_in_reach(pose):
+def solve_in_reach(pose, force_go=False):
     """solve(), with both hands on the stick where these arms reach it (#31). The poses put the hands where a person's
     would be (the top hand on the butt, the bottom hand a third of the way down the shaft); these characters' arms are
     shorter than a person's, and their hands used to stop short and hang off the stick. So, per frame: the bottom hand
     slides up the shaft to a grip it reaches; the top hand slides down from the butt; if the top hand still can't reach,
     a stick resting on the ice tilts about its blade toward the shoulder (the blade stays on the puck) and a stick held
-    up moves toward the shoulders. -> (solution, (T, d), what is still out of reach in metres: {arm: m})."""
+    up moves toward the shoulders. force_go: the bottom hand lets go whether or not it reaches (see the bake loop).
+    -> (solution, (T, d), what is still out of reach in metres: {arm: m})."""
     st = pose.get("stick", {})
     held = st.get("anchor") in ("hand", "reach")         # a stick in the air, or fired out in a poke: it moves
     spin = pose.get("spin", 0.0)
@@ -336,6 +337,11 @@ def solve_in_reach(pose):
     want_gap = pose.get("grip_gap", 0.36) * full
     LET_GO[0] = False
     sol, td = solve(pose)
+    bot = REACH.get("l")
+    if force_go and bot and bot[3] and pose.get("grip", "both") == "both" and "hand_l" not in pose:
+        pose = dict(pose)
+        _let_go(pose, bot, qs)
+        sol, td = solve(pose)
     top_tries = 0
     for _ in range(18):
         T, d = td
@@ -396,18 +402,25 @@ def solve_in_reach(pose):
                 elif can_go:
                     # it can't reach the shaft at all: the bottom hand lets go and rests at the side, as a player
                     # stands holding the stick in the top hand, instead of reaching into the air
-                    fw = qs @ c2b((0.0, 1.0, 0.0))
-                    rest = S0 + Vector((0, 0, -1)) * (R * 0.88) + fw * (0.10 * S)
-                    v = qs.inverted() @ rest
-                    LET_GO[0] = True
-                    pose["grip"] = "top"
-                    pose["hand_l"] = {"pos": (v.x, -v.y, v.z), "f": (0.05, 0.25, -1.0), "p": (-1.0, 0.0, 0.0),
-                                      "pole": (0.4, -1.0, -0.2)}
+                    _let_go(pose, bot, qs)
                 else:
                     break
             pose["grip_gap_m"] = g
         sol, td = solve(pose)
     return sol, td, {a: r[0] for a, r in REACH.items() if r[3] and r[0] > 0.005}
+
+
+def _let_go(pose, bot, qs):
+    """The bottom hand off the stick, resting at the side below its shoulder (bot: REACH["l"])."""
+    e, S0, W, _ = bot
+    R = (W - S0).length - e
+    fw = qs @ c2b((0.0, 1.0, 0.0))
+    rest = S0 + Vector((0, 0, -1)) * (R * 0.88) + fw * (0.10 * S)
+    v = qs.inverted() @ rest
+    LET_GO[0] = True
+    pose["grip"] = "top"
+    pose["hand_l"] = {"pos": (v.x, -v.y, v.z), "f": (0.05, 0.25, -1.0), "p": (-1.0, 0.0, 0.0),
+                      "pole": (0.4, -1.0, -0.2)}
 
 
 def solve(pose):
@@ -1059,10 +1072,21 @@ for name, (fn, secs, loop) in clips.items():
     for pb in rig.pose.bones:
         pb.rotation_quaternion = Quaternion()
     nfr = max(2, int(round(secs * FPS)))
+    frames = []
     for f in range(nfr + 1):
         t = f / nfr * secs if loop else min(secs, f / FPS)
-        sol, _, short = solve_in_reach(fn(t, P))
-        if LET_GO[0]:
+        frames.append((t, solve_in_reach(fn(t, P)), LET_GO[0]))
+    gone = [f for f, fr in enumerate(frames) if fr[2]]
+    if gone and not loop and not GOALIE:
+        # in a move, once the bottom hand lets go it stays off until its last let-go frame: a hand that takes hold
+        # for a few frames in between reads as popping off and on in a match (#42: the barbarian's wide deke); and a
+        # short let-go late in the move stays off to the end, the hand taking hold again as the move blends out
+        last = nfr if gone[-1] - gone[0] < 2 and gone[0] >= nfr // 2 else gone[-1]
+        for f in range(gone[0], last + 1):
+            if not frames[f][2]:
+                frames[f] = (frames[f][0], solve_in_reach(fn(frames[f][0], P), force_go=True), True)
+    for f, (t, (sol, _, short), gone_f) in enumerate(frames):
+        if gone_f:
             let_go.setdefault(name, []).append(f)
         for a, e in short.items():
             worst[(name, a)] = max(worst.get((name, a), 0.0), e)

@@ -32,6 +32,18 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   follow the same phase), gliding keeps speed with little friction, turns carve (the faster you go, the wider the
   turn; a tight turn at speed costs speed and does crossovers), and B / Ctrl is a **hockey stop** (spray of snow,
   stops in about 0.6 s; a heavy takes longer). RT / Shift is a sprint (harder strides, uses stamina).
+- **The deke** (X / RB with the puck; #42, the owner: "Look at how dekes work in the nhl with respect to angle and
+  distance. Then replicate that in this game. It feels like the angle and distance are too low"). An NHL deke is a
+  jog to the side with the shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up
+  some 1.5-2 m over and carries on the way it was going, the puck pulled across and out wide on the blade (no one
+  has published measured numbers; these are worked out from rink and body sizes and coaching descriptions: "go
+  wide", "use the backhand for reach", "keep it in front"). The game's deke: the path cuts out at 40 degrees toward
+  the side the left stick points (away from the stick side when it's centred) and comes back straight over the last
+  40% of the move, 0.38 s in all, with 5% more speed; the body stays square, the puck moves 1.2 m across the body
+  (0.5 m out on the blade at the peak) and can't be poked away during the move. At full speed that is 1.6 m over for
+  the Bruiser, 1.8 m for the Sniper, 1.9 m for the Dangler (`tools/skate_check.gd` prints it). It was 25 degrees and
+  1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
+  `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** Roughly NHL proportions, 60 x 26 m, 8.5 m round corners, boards and glass all round (the puck and
   the skaters bounce off them), nets 4 m in from each end. No offside, no icing (arcade).
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the

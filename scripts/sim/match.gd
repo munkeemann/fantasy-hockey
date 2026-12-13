@@ -38,8 +38,15 @@ const KNOCKDOWN := 10.0        # a hit's force (closing speed x (hitter's weight
 const STRIP := 6.0             # a hit this hard by a medium or heavy pops the puck loose
 const DOWN_TIME := 0.9
 const GETUP_TIME := 0.45
-const DEKE_TIME := 0.28
-const DEKE_KICK := 4.0
+# The deke (#42, the owner: "It feels like the angle and distance are too low"): an NHL deke is a jog to the side, the
+# shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up 1.5-2 m over and carries on
+# the way it was going, the puck pulled out wide on the blade toward the move. Skater.skate() steers the path back.
+const DEKE_TIME := 0.38
+const DEKE_ANGLE := 0.70       # radians (40 degrees) the path cuts out toward the side at once
+const DEKE_OUT := 0.6          # of DEKE_TIME going out at that angle; over the rest the path comes back straight
+const DEKE_PUSH := 1.05        # the push to the side adds a little speed
+const DEKE_SPEED := 6.0        # m/s at least: a slow skater still gets out of the way
+const DEKE_REACH := 0.50       # m the puck goes out on the blade toward the move, mid-deke (Skater.blade)
 const DEKE_COOLDOWN := 0.8
 const SPIN_TIME := 0.4
 const SPIN_SWING := 2.356      # up to 135 degrees toward the stick
@@ -190,11 +197,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			var side := signf(it.move.dot(s.right()))
 			if absf(it.move.dot(s.right())) < 0.25:
 				side = -s.stick_side
-			s.deke_dir = side
-			s.vel += s.right() * side * DEKE_KICK
-			s.stick_side = -s.stick_side
-			s.set_state(Skater.State.DEKE)
-			s.cooldown = DEKE_COOLDOWN
+			start_deke(s, side)
 		else:
 			var dir := _move_dir(s, it)
 			var run := s.vel.dot(dir)
@@ -515,6 +518,22 @@ func _knock_loose(c: Skater, v: Vector3) -> void:
 
 
 # --- The puck --------------------------------------------------------------------------------------------------------
+
+## Starts a deke toward `side` (+1 the skater's right, -1 its left); Match ends it after DEKE_TIME. Static so
+## tools/skate_check.gd can measure it (#42).
+static func start_deke(s: Skater, side: float) -> void:
+	s.deke_dir = side
+	var v := Vector2(s.vel.x, s.vel.z).length()
+	var head := Vector3(s.vel.x, 0.0, s.vel.z) / v if v > 0.5 else s.forward()
+	var lat := s.right() * side
+	lat -= head * lat.dot(head)
+	lat = lat.normalized() if lat.length() > 0.1 else s.right() * side
+	s.deke_head = head
+	s.vel = (head * cos(DEKE_ANGLE) + lat * sin(DEKE_ANGLE)) * maxf(v * DEKE_PUSH, DEKE_SPEED)
+	s.stick_side = -s.stick_side
+	s.set_state(Skater.State.DEKE)
+	s.cooldown = DEKE_COOLDOWN
+
 
 ## Where the puck sits on `s`'s stick, kept off the boards (a skater along the boards with its stick side to them).
 func blade_spot(s: Skater) -> Vector3:

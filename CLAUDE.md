@@ -134,7 +134,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
-| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class |
+| skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (14 of 14) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
@@ -143,6 +143,11 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 Bot-match baseline (12 Dec, evening: after #1-#5 and the bigger net, #11; seeds 3 / 4 / 5): about 5 goals a match
 (5.5 / 5.3 / 5.0), 20% of shots scored, 85-87% of passes caught. Compare against it after any gameplay change.
+After the wider deke (#42) bots get past the defender with the puck more often and score more: seeds 3 / 4 / 5 give
+9.0 / 9.2 / 8.7 goals, 28% of shots scored. Those three overlap (each seed starts one game later), so for a balance
+question run 20 games on two fresh seeds (`--games=20 --seed=100`, `--seed=200`): 7.2 goals a game before the deke
+change, 9.3 after. selfplay also prints what happens in the second after each deke (past the defender with the puck,
+passed, shot, lost it, knocked down).
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -210,8 +215,11 @@ Godot gotchas that cost time here:
   and takes hold again reads as the hand popping off in a match (#38: once every stride), so look at that line after
   any pose change: whole clips (idle, crossover, hockey stop) are fine, isolated frames are not. While carrying the
   puck the hands may close to a fist apart before the bottom one lets go; a pose marked `lets_go` (the hockey stop)
-  and goalies keep the wider gap. In the game (`skater_view.gd`) a new action that starts after the last one faded
-  out fades in from the skating, not through the old clip's last frame (a deke after a shot lifted the blade).
+  and goalies keep the wider gap. In a one-off move (not a loop) of a skater, once the bottom hand lets go it stays
+  off until its last let-go frame, and a let-go of a frame or two in the move's second half stays off to the end
+  (#42: the wide deke): the hand takes hold again as the move blends back into skating. In the game
+  (`skater_view.gd`) a new action that starts after the last one faded out fades in from the skating, not through
+  the old clip's last frame (a deke after a shot lifted the blade).
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
