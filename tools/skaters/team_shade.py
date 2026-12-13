@@ -29,8 +29,8 @@ TEAMS = [(0.2, 0.55, 1.0), (1.0, 0.45, 0.1)]     # keep equal to rink_view.gd TE
 LIFT = [0.10, 0.26]  # per team: dark cloth brightened this far toward white, so orange reads orange, not brown
 SAT_PULL = 0.65      # how far uniform pixels' saturation moves toward the team colour's
 
-# look -> its uniform: colour bands (hue from, hue to, saturation from, value from, value to[, saturation to]; hues
-# wrap, 335..8),
+# look -> its uniform: colour bands (hue from, hue to, saturation from, value from, value to[, saturation to[, weight]];
+# hues wrap, 335..8),
 # how far those pixels go toward the team's shade, and how soft the hue edge is (degrees; narrow where skin is near).
 # "islands" adds whole pieces of the model (UV islands, tools/skaters/uv_islands.py) whose average colour falls in a
 # hue range above a saturation, at their own strength: for cloth the same colour as the skin around it.
@@ -60,10 +60,11 @@ UNIFORM = {
     # the orc huntress's leather jerkin, and the cloak and hood the build cuts from the same painted leather (her
     # boots and belts are the same hue, darker: value keeps them out)
     "greenskins_ranger": {"bands": [(14, 40, 0.35, 0.40, 0.85)], "strength": 0.85, "edge": 6.0},
-    # the Paladin (#123): the dwarf cleric's white surcoat (any hue, bright and nearly grey: a band's sixth number caps
-    # the saturation, so his peach skin, red beard and gold trim stay out), tinted lightly so it stays pale under its
-    # gold sun and trim
-    "realm_paladin": {"bands": [(0, 360, 0.0, 0.80, 1.0, 0.16)], "strength": 0.8, "edge": 1.0},
+    # the Paladin (#123): the knight's blue tabard and cloth, as the fighter's; and his white plate, any hue but nearly
+    # grey (a band's sixth number caps the saturation, so the gold trim and the face stay out), a third as strongly
+    # (its seventh) so it reads white steel touched with the team colour
+    "realm_paladin": {"bands": [(195, 240, 0.35, 0.08, 1.0), (0, 360, 0.0, 0.45, 1.0, 0.18, 0.35)], "strength": 0.85,
+                      "edge": 10.0},
     # the orc berserker's blackened plate (a purple-grey; his green skin and bone spikes left alone), enamelled lightly
     # as the warlord's is, and his dark red-brown leather kilt and straps
     "greenskins_paladin": {"bands": [(215, 295, 0.05, 0.12, 0.80), (352, 28, 0.25, 0.10, 0.50)], "strength": 0.55,
@@ -143,11 +144,13 @@ def mask(im, rule):
     for band in rule["bands"]:
         lo, hi, s0, v0, v1 = band[:5]
         s1 = band[5] if len(band) > 5 else 1.0      # a saturation cap (#123: white cloth, any hue)
+        wt = band[6] if len(band) > 6 else 1.0      # this band shaded less than the rule's strength (#123: white plate)
         mh = h.point([int(255 * _hue_in(i * 360.0 / 256.0, lo, hi, rule["edge"])) for i in range(256)])
         ms = s.point([int(255 * min(1.0, max(0.0, (i / 255.0 - s0) / EDGE_SV + 1.0),
                                     max(0.0, (s1 - i / 255.0) / EDGE_SV + 1.0))) for i in range(256)])
         mv = v.point([int(255 * _ramp(i / 255.0, v0, v1, EDGE_SV)) for i in range(256)])
-        out = ImageChops.lighter(out, ImageChops.multiply(ImageChops.multiply(mh, ms), mv))
+        mb = ImageChops.multiply(ImageChops.multiply(mh, ms), mv)
+        out = ImageChops.lighter(out, mb if wt >= 1.0 else mb.point(lambda x: int(x * wt)))
     # open up speckle (single pixels of the right hue in skin or steel), then soften the edge
     out = out.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
     return out.point(lambda x: int(x * rule["strength"]))

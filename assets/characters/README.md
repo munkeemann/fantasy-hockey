@@ -1,6 +1,6 @@
 # Characters
 
-Every animated character from the user's D&D game (Spoken Realms), copied here so the whole cast is in this repo for whoever works on Frostbreak next, whether or not a team uses it yet. 61 characters, each one file `<name>_anims.glb`: the Meshy model (about 10k triangles, one 2048 px texture), rigged on Meshy's humanoid skeleton, with the KayKit Rig_Medium clips retargeted onto it (idle, walk, run, attacks, emotes...).
+Every animated character from the user's D&D game (Spoken Realms), copied here so the whole cast is in this repo for whoever works on Frostbreak next, whether or not a team uses it yet. 61 characters (and one made for Frostbreak, at the end), each one file `<name>_anims.glb`: the Meshy model (about 10k triangles, one 2048 px texture), rigged on Meshy's humanoid skeleton, with the KayKit Rig_Medium clips retargeted onto it (idle, walk, run, attacks, emotes...).
 
 - **Godot ignores this folder** (the `.gdignore` file), so the 140 MB of models don't slow the editor's import. The game uses the skaters built from them in `assets/skaters/`. To look at one in Godot, copy it somewhere outside this folder (or delete `.gdignore` for a while).
 - **Make a new skater** from any of them: add a look to `LOOKS` in `tools/skaters/build_all.py` (character name, height on the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), then `python tools/skaters/build_all.py <look>` and `godot --headless --import`. It runs Blender in the background (set `BLENDER` to your blender.exe if it isn't on the PATH). Humanoids work best; beasts have other skeletons.
@@ -12,7 +12,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | file | height | in Frostbreak | description |
 |---|---|---|---|
 | `hero_barbarian_anims.glb` | 1.95 | realm_heavy (recoloured: human skin) | Half-orc barbarian hero with green skin, fur shoulder mantle, leather kilt, tribal tattoos, black topknot, bare muscular arms, small tusks |
-| `hero_cleric_anims.glb` | 1.40 | realm_paladin (a stand-in, arms 25% longer) | Dwarf cleric hero in chainmail with a white and gold surcoat bearing a sun symbol, braided red beard, sturdy boots, holy pendant |
+| `hero_cleric_anims.glb` | 1.40 |  | Dwarf cleric hero in chainmail with a white and gold surcoat bearing a sun symbol, braided red beard, sturdy boots, holy pendant |
 | `hero_fighter_anims.glb` | 1.80 | realm_medium | Human fighter hero in polished steel plate armor with a blue tabard and a short cape, short brown hair, determined face, longsword sheathed at the hip |
 | `hero_ranger_anims.glb` | 1.80 | realm_ranger (recoloured: blue cloak) | Wood elf ranger hero in green and brown leather with a short hooded cape, quiver of arrows on the back, bracers, braided hair |
 | `hero_rogue_anims.glb` | 1.75 | realm_light (recoloured: blue cloak) | Half-elf rogue hero in dark leather armor with a deep green hooded cloak, hood down, belt of pouches, two dagger sheaths at the hips, sly grin |
@@ -97,3 +97,11 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 |---|---|---|---|
 | `drowned_pilot_anims.glb` | 1.85 |  | Drowned harbour pilot risen from the sea, the leader of the drowned, an undead man but not a skeleton: grey-green waterlogged skin, pale clouded eyes, a grizzled wet beard, a long dark navy double-breasted pilot's coat with tarnished brass buttons reaching below the knees, a flat-topped peaked pilot's cap, a small brass whistle hanging on a cord round the neck, seaweed draped over the shoulders, sea-worn boots. Eerie and stern, not gory, no blood, no wounds |
 | `drowned_sailor_anims.glb` | 1.78 |  | Drowned fisherman risen from the sea, an undead man but not a skeleton: grey-green waterlogged swollen skin, pale clouded eyes, lank wet dark hair, a torn yellow-ochre oilskin coat over a ragged knitted jumper, strands of seaweed and a few barnacles on the shoulders, sea-worn leather boots. Eerie and sad, not gory, no blood, no wounds |
+
+## Made for Frostbreak (1)
+
+Not from the D&D game: Meshy models rigged by Meshy on the same skeleton, so the skater build takes them like the rest.
+
+| file | height | in Frostbreak | description |
+|---|---|---|---|
+| `paladin_knight_anims.glb` | 1.95 | realm_paladin | Paladin knight in white steel plate with gold trim, an open-faced helmet, a blue tabard with a gold sun (#123; texture cut to 1024 px; its one clip is Meshy's, unused) |
