@@ -33,6 +33,9 @@ func _init() -> void:
 	var post_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var goal_d := [0, 0, 0, 0, 0, 0, 0, 0]
 	var last_shot := -1
+	var spin_shots := 0            # shots out of a spin-o-rama (#29), and how many went in
+	var spin_goals := 0
+	var spin_open := false
 	var outcome := "" 
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
@@ -90,6 +93,8 @@ func _init() -> void:
 					last_shot = int(Vector3(sh.pos.x, 0, sh.pos.z).distance_to(Rink.target_goal(sh.team)) / 4.0)
 					shot_d[mini(last_shot, 7)] += 1
 					outcome = "open"
+					spin_open = e.get("spin", false)
+					spin_shots += 1 if spin_open else 0
 				elif e["kind"] == "save" and outcome == "open":
 					saved_d[mini(last_shot, 7)] += 1
 					outcome = "saved"
@@ -103,6 +108,7 @@ func _init() -> void:
 				if e["kind"] == "goal" and last_shot >= 0:
 					goal_d[mini(last_shot, 7)] += 1
 					last_shot = -1
+					spin_goals += 1 if spin_open else 0
 			if m.phase == Match.Phase.PLAY:
 				if m.puck.loose() and m.puck.vel.length() < 0.3:
 					still += Match.DT
@@ -138,13 +144,15 @@ func _init() -> void:
 			total[k][1] += st[k][1]
 	var shots: int = total["shots"][0] + total["shots"][1]
 	var goals: int = total["goals"][0] + total["goals"][1]
-	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, problems %d" % [
+	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, covers %d, problems %d" % [
 		games, (Time.get_ticks_msec() - t0) / 1000.0, goals, goals / float(games), shots, shots / float(games),
 		100.0 * goals / maxf(shots, 1), total["saves"][0] + total["saves"][1], total["passes"][0] + total["passes"][1],
 		100.0 * (total["received"][0] + total["received"][1]) / maxf(total["passes"][0] + total["passes"][1], 1),
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
-		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1], problems])
+		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
+		total["covers"][0] + total["covers"][1], problems])
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
+	print("shots out of a spin-o-rama: %d, %d scored" % [spin_shots, spin_goals])
 	print("1 s after a deke: past with the puck %d, has it not past %d, passed %d, shot %d, lost it %d, knocked down %d" % beat)
 	print("dekes %d (%.1f a game), goals within 1.5 s of the scorer's deke %d, steals within 1.5 s of the carrier's deke %d" % [
 			dekes, dekes / float(maxi(games, 1)), deke_goals, deke_steals])
