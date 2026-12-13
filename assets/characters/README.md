@@ -14,7 +14,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `hero_barbarian_anims.glb` | 1.95 | realm_heavy (recoloured: human skin) | Half-orc barbarian hero with green skin, fur shoulder mantle, leather kilt, tribal tattoos, black topknot, bare muscular arms, small tusks |
 | `hero_cleric_anims.glb` | 1.40 |  | Dwarf cleric hero in chainmail with a white and gold surcoat bearing a sun symbol, braided red beard, sturdy boots, holy pendant |
 | `hero_fighter_anims.glb` | 1.80 | realm_medium | Human fighter hero in polished steel plate armor with a blue tabard and a short cape, short brown hair, determined face, longsword sheathed at the hip |
-| `hero_ranger_anims.glb` | 1.80 |  | Wood elf ranger hero in green and brown leather with a short hooded cape, quiver of arrows on the back, bracers, braided hair |
+| `hero_ranger_anims.glb` | 1.80 | realm_ranger (recoloured: blue cloak) | Wood elf ranger hero in green and brown leather with a short hooded cape, quiver of arrows on the back, bracers, braided hair |
 | `hero_rogue_anims.glb` | 1.75 | realm_light (recoloured: blue cloak) | Half-elf rogue hero in dark leather armor with a deep green hooded cloak, hood down, belt of pouches, two dagger sheaths at the hips, sly grin |
 | `hero_wizard_anims.glb` | 1.80 |  | Elf wizard hero in flowing purple robes with gold trim, tall pointed hat, long silver hair, belt with scroll cases and a small spellbook |
 
@@ -86,7 +86,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `body_halfling_f_anims.glb` | 1.20 |  | halfling f |
 | `body_human_f_anims.glb` | 1.70 |  | human f |
 | `body_human_m_anims.glb` | 1.80 |  | human m |
-| `body_orc_f_anims.glb` | 1.85 |  | orc f |
+| `body_orc_f_anims.glb` | 1.85 | greenskins_ranger (a hooded cloak and a quiver modelled on by the build) | orc f |
 | `body_orc_m_anims.glb` | 1.95 |  | orc m |
 | `body_tiefling_f_anims.glb` | 1.75 |  | tiefling f |
 | `body_tiefling_m_anims.glb` | 1.82 |  | tiefling m |

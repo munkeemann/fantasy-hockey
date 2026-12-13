@@ -3,10 +3,15 @@ in its own hands, and every skating clip of skate_poses.py solved on its own ske
 
 blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
         [--rig meshy|kaykit] [--goalie] [--tex 1024] [--recolor green>skin] [--frames <dir> --clips a,b --at 0.25]
+        [--stick-model <glb>] [--bow] [--cloak]
 
 <in.glb>: the character's <name>_anims.glb (assets/characters, copied from Spoken Realms assets/meshy) or KayKit's
 Rig_Medium_General.glb (--rig kaykit: the mannequin the clips were authored on). Its old clips are dropped.
 --recolor: a rule of recolor.py for the character's texture (the Realm's barbarian and rogue lose their greens).
+--bow (#115, the Ranger): the stick model's string (material fb_bow_string) is skinned to an fb_string bone that the
+bow clip draws back to the bottom hand, and an arrow (the Gear's fb_arrow bone) is nocked; its scale is keyed to
+ARROW_HIDDEN in every frame but the draw. --cloak: a hooded cloak (in a patch of the character's own painted cloth, so
+team_shade.py shades it as the uniform) and a quiver modelled onto a body that has neither (make_cloak).
 
 How (an adaptation of Spoken Realms' tools/blender/retarget.py): retarget.py copies each KayKit bone's turn onto the
 Meshy bone; here the clips are poses written as where things go (skate_poses.py: the skates on the ice, the stick's
@@ -51,7 +56,12 @@ ARM_SCALE = float(opt("--arm-scale", "1"))     # longer arms, for a body too sho
 CARRY = opt("--carry")                  # "low": the top hand at the hip, the owner's photo (#38)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
+BOW = "--bow" in argv          # the Ranger (#115): fb_string and fb_arrow bones, the string drawn and an arrow nocked
+CLOAK = "--cloak" in argv      # a hooded cloak and a quiver modelled onto the body (#115: the Greenskins' ranger)
 FPS = 30
+STICK_BONES = ("fb_stick", "fb_string", "fb_arrow") if BOW else ("fb_stick",)
+BOW_NOCK = Vector((0.0, 0.6, 0.1))     # the string's nock point in fb_stick's frame (fit_stick_model measures it)
+ARROW_HIDDEN = 0.001           # the arrow bone's scale while no arrow is in the hand (every frame but the bow's draw)
 
 BONES = {
     "meshy": dict(hips="Hips", spine=["Spine02"], chest=["Spine01", "Spine"], neck="neck", head="Head",
@@ -363,7 +373,7 @@ def solve_in_reach(pose, force_go=False):
             C = T + off - S0
             cd = C.dot(d)
             disc = cd * cd - C.length_squared + (R * 0.985) ** 2
-            if disc >= 0 and -cd + math.sqrt(disc) >= 0 and -cd - math.sqrt(disc) <= 0.2 * L:
+            if not pose.get("bow_hold") and disc >= 0 and -cd + math.sqrt(disc) >= 0 and -cd - math.sqrt(disc) <= 0.2 * L:
                 pose["top_slide"] = max(0.0, -cd - math.sqrt(disc))
             elif held or (T + d * L - S0).length > L + R * 0.95:     # held up, or the blade too far to tilt about
                 T = T + (S0 - W).normalized() * (e + 0.012)
@@ -493,7 +503,7 @@ def solve(pose):
     out = {}
     for b in order:
         n = b.name
-        if n == "fb_stick":
+        if n in STICK_BONES:
             continue
         if n in out:
             continue
@@ -553,7 +563,24 @@ def solve(pose):
                     out[cb.name] = (Ev + Rf @ (H0[cb.name] - H0[c["lo"]]), Rf)
             out[c["end"]] = (Wn, Rend)
     # the stick bone
-    out["fb_stick"] = (T, stick_frame(T, d) @ R0["fb_stick"].inverted() @ R0["fb_stick"])
+    # a pose may turn the stick about its own shaft (degrees; the bow, #115: its blade out of the body)
+    Rst = Quaternion(d, math.radians(pose.get("stick_roll", 0.0))) @ stick_frame(T, d)
+    out["fb_stick"] = (T, Rst @ R0["fb_stick"].inverted() @ R0["fb_stick"])
+    if BOW:
+        # the bow-stick's string (#115): fb_string rests where fb_stick does and carries the string's middle; drawn
+        # (pose "draw" 0..1) it moves by how far the string's nock point goes toward the drawing (bottom) hand
+        rest_nock = T + Rst @ BOW_NOCK
+        hl = out[BONES["hand_l"]][0] + hands["l"]["f"] * HAND_OFF
+        nock = rest_nock.lerp(hl, max(0.0, min(1.0, pose.get("draw", 0.0))))
+        out["fb_string"] = (T + (nock - rest_nock), Rst)
+        # the nocked arrow (pose "arrow" 1): its nock in the drawing hand, pointing past the shaft beside the bow grip;
+        # otherwise shrunk to nothing on its bone
+        rest_on = T + Rst @ Vector((0.0, BOW_NOCK.y, 0.0))
+        aim = rest_on - hl
+        aim = aim.normalized() if aim.length > 1e-4 else Rst @ Vector((0, 0, -1))
+        Q = (Rst @ Vector((0, 0, -1))).rotation_difference(aim) @ Rst
+        out["fb_arrow"] = (hl - Q @ BOW_NOCK, Q)
+        out["_arrow_scale"] = 1.0 if pose.get("arrow", 0.0) > 0.5 else ARROW_HIDDEN
     return out, (T, d)
 
 
@@ -600,18 +627,25 @@ eb.head = AW_INV @ T0w
 eb.tail = AW_INV @ (T0w + d0w * max(STICK_LEN, 0.3))
 eb.align_roll(AW_ROT.inverted() @ (Rst @ Vector((0, 0, 1))))
 eb.use_deform = True
+for nm in STICK_BONES[1:]:       # the bow's string and arrow bones rest where the stick does (#115)
+    e2 = rig.data.edit_bones.new(nm)
+    e2.head, e2.tail, e2.roll = eb.head.copy(), eb.tail.copy(), eb.roll
+    e2.use_deform = True
 bpy.ops.object.mode_set(mode="OBJECT")
 bpy.context.view_layer.update()
 bones = rig.data.bones
 order = []
 for b in bones:
-    if b.parent is None and b.name != "fb_stick":
+    if b.parent is None and b.name not in STICK_BONES:
         _walk(b)
 stick_b = bones["fb_stick"]
 R0["fb_stick"] = AW_ROT @ stick_b.matrix_local.to_quaternion()
 H0["fb_stick"] = AW @ stick_b.head_local
 STICK_REST = Matrix.Translation(H0["fb_stick"]) @ R0["fb_stick"].to_matrix().to_4x4()      # world
 order.append(stick_b)
+for nm in STICK_BONES[1:]:
+    R0[nm], H0[nm] = R0["fb_stick"], H0["fb_stick"]
+    order.append(bones[nm])
 for pb in rig.pose.bones:
     pb.rotation_mode = "QUATERNION"
 
@@ -621,7 +655,7 @@ def key_pose(sol, frame):
     for b in order:
         n = b.name
         pos, D = sol[n]
-        if n == "fb_stick":
+        if n in STICK_BONES:
             q_world = D
         else:
             q_world = D @ R0[n]
@@ -640,9 +674,12 @@ def key_pose(sol, frame):
             q = -q
         pb.rotation_quaternion = q
         pb.keyframe_insert("rotation_quaternion", frame=frame)
-        if b.parent is None or n in (BONES["hips"], "fb_stick"):
+        if b.parent is None or n in (BONES["hips"],) + STICK_BONES:
             pb.location = loc
             pb.keyframe_insert("location", frame=frame)
+        if n == "fb_arrow":          # the nocked arrow shows only while the bow is drawn (#115)
+            pb.scale = (sol.get("_arrow_scale", ARROW_HIDDEN),) * 3
+            pb.keyframe_insert("scale", frame=frame)
 
 
 def set_action(obj, act):
@@ -669,7 +706,8 @@ def mat(name, color, metal=0.0, rough=0.6):
 
 MATS = [mat("fb_team", (0.92, 0.92, 0.92), 0.0, 0.55), mat("fb_wood", (0.42, 0.24, 0.10), 0.0, 0.6),
         mat("fb_grip", (0.10, 0.07, 0.05), 0.0, 0.8), mat("fb_steel", (0.80, 0.82, 0.86), 1.0, 0.25),
-        mat("fb_holder", (0.07, 0.07, 0.08), 0.0, 0.5), mat("fb_pad", (0.86, 0.82, 0.72), 0.0, 0.7)]
+        mat("fb_holder", (0.07, 0.07, 0.08), 0.0, 0.5), mat("fb_pad", (0.86, 0.82, 0.72), 0.0, 0.7),
+        mat("fb_leather", (0.30, 0.17, 0.08), 0.0, 0.75), mat("fb_feather", (0.80, 0.76, 0.66), 0.0, 0.8)]
 MI = {m.name: i for i, m in enumerate(MATS)}
 bm = bmesh.new()
 groups = []          # per face-run: bone name
@@ -967,6 +1005,8 @@ def fit_stick_model(path):
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(path))
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == "MESH"]
+    # a model may name its own landmarks (glTF extras; tools/skaters/make_bow_stick.py does): a bow is not a sword
+    marks = {k: float(o[k]) for o in new for k in o.keys() if k.startswith("fb_")}
     for o in meshes:
         o.data.transform(o.matrix_world)
     me = meshes[0].data
@@ -995,6 +1035,7 @@ def fit_stick_model(path):
     xc = (min(v.x for v in mid) + max(v.x for v in mid)) * 0.5
     yc = (min(v.y for v in mid) + max(v.y for v in mid)) * 0.5
     half_w = (max(v.x for v in mid) - min(v.x for v in mid)) * 0.5
+    xc, yc = marks.get("fb_shaft_x", xc), marks.get("fb_shaft_y", yc)
     # the crossguard: the widest slice of the upper part; the top hand a little above it, on the grip
     n = 60
     dz = H / n
@@ -1009,6 +1050,9 @@ def fit_stick_model(path):
             if wd > best:
                 best, z_guard = wd, z0 + dz
     z_hand = z_guard + 0.55 * (zmax - z_guard)
+    if "fb_hand_z" in marks:
+        best, z_hand = marks.get("fb_guard_w", best), marks["fb_hand_z"]
+        z_guard = min(z_hand - 0.01, zmax - 0.02)
     # where the shaft starts to bend: going down, the first slice whose middle leaves the shaft's line
     z_b = zmin + 0.30 * H
     for i in range(n, 0, -1):
@@ -1019,6 +1063,7 @@ def fit_stick_model(path):
         if sl and abs((max(v.x for v in sl) + min(v.x for v in sl)) * 0.5 - xc) > 0.25 * half_w:
             z_b = z0 + dz
             break
+    z_b = marks.get("fb_bend_z", z_b)
     ramp = 0.06 * H
     toe = Vector((0, math.cos(LIE), math.sin(LIE)))
     up = Vector((0, -math.sin(LIE), math.cos(LIE)))
@@ -1069,6 +1114,8 @@ def fit_stick_model(path):
     me.update()
     ob.name = me.name = "Stick"
     for m in me.materials:
+        if m.name.startswith("fb_"):      # fb_team (the tape: the game tints it) and a bow-stick's own parts keep theirs
+            continue
         m.name = "fb_stick_model"
         for nd in m.node_tree.nodes if m.node_tree else []:
             if nd.type == "TEX_IMAGE" and nd.image:
@@ -1078,12 +1125,48 @@ def fit_stick_model(path):
     ob.vertex_groups.clear()
     ob.vertex_groups.new(name="fb_stick").add(list(range(len(me.vertices))), 1.0, "REPLACE")
     ob.modifiers.new("Armature", "ARMATURE").object = rig
+    si = [i for i, m in enumerate(me.materials) if m.name.startswith("fb_bow_string")]
+    if BOW and si:
+        # the string (#115): its nock point a little above the middle (the arrow rests on the bow hand); fb_string
+        # carries it whole, fading to the ends, which stay on the stick, so a drawn string makes a V
+        sv = sorted({vi for p in me.polygons if p.material_index in si for vi in p.vertices})
+        lp = {vi: P_all[vi] * k for vi in sv}
+        y0, y1 = min(p.y for p in lp.values()), max(p.y for p in lp.values())
+        yn = (y0 + y1) * 0.5 - 0.04 * S
+        BOW_NOCK.x, BOW_NOCK.y = 0.0, yn
+        BOW_NOCK.z = sum(p.z for p in lp.values()) / len(lp)
+        P.bow_nock, P.bow_grip, P.bow_brace = yn, yn + 0.07 * S, BOW_NOCK.z
+        gs, gstr = ob.vertex_groups["fb_stick"], ob.vertex_groups.new(name="fb_string")
+        for vi, p in lp.items():
+            w = (p.y - y0) / max(yn - y0, 1e-4) if p.y < yn else (y1 - p.y) / max(y1 - yn, 1e-4)
+            w = max(0.0, min(1.0, w))
+            gs.add([vi], 1.0 - w, "REPLACE")
+            gstr.add([vi], w, "REPLACE")
+        print("BOW string %.2f m, nock %.2f m down the shaft, %.2f m off it; the bow hand at %.2f m" % (
+            y1 - y0, yn, BOW_NOCK.z, P.bow_grip))
 
 
 if STICK_MODEL and not GOALIE:
     fit_stick_model(STICK_MODEL)
 else:
     stick_geo()
+
+
+def arrow_geo(M, ln, bone, fletch="fb_team"):
+    """An arrow along local -Z from its nock at M's origin, `ln` long: a wooden shaft, a steel head, three vanes."""
+    a = Vector((0, 0, -1))
+    box(M @ frame(a * (ln * 0.5), Vector((1, 0, 0)), a), (0.009 * S, ln, 0.009 * S), "fb_wood", bone)
+    for x in (Vector((1, 0, 0)), Vector((0, 1, 0))):
+        box(M @ frame(a * (ln + 0.02 * S), x, a), (0.026 * S, 0.06 * S, 0.004 * S), "fb_steel", bone)
+    for ang in (0, 120, 240):
+        x = Vector((math.cos(math.radians(ang)), math.sin(math.radians(ang)), 0))
+        box(M @ frame(a * (0.07 * S) + x * 0.012 * S, x, a), (0.022 * S, 0.10 * S, 0.003 * S), fletch, bone)
+
+
+if BOW and not GOALIE:
+    # the nocked arrow (#115) on its own bone, built where it lies on the string at rest (fb_arrow rests where the stick
+    # does); shown only during the bow clip's draw, fletched in the team colour like the stick's tape
+    arrow_geo(STICK_REST @ Matrix.Translation(BOW_NOCK), 0.80 * S, "fb_arrow")
 
 gear_me = bpy.data.meshes.new("Gear")
 body0 = skins[0]
@@ -1110,6 +1193,232 @@ mod.object = rig
 for poly in gear_me.polygons:
     poly.use_smooth = False
 print("GEAR verts", len(gear_me.vertices))
+
+
+# ---------------------------------------------------------------- a hooded cloak and a quiver (#115)
+def make_cloak():
+    """A hooded cloak modelled onto the body (the Greenskins' ranger, the owner: "an elf with a cloak"; its orc
+    counterpart): a shell hanging from the shoulders behind the arms to mid-thigh and a hood round the back of the head,
+    both a little off the body's own surface (measured per direction), double-sided, skinned like the body under them
+    (the hood to the head and neck). Its texture is a patch of the character's own painted cloth, so team_shade.py's
+    uniform rule shades the cloak as the uniform. And a leather quiver of arrows on the back, on the chest bone.
+    -> (the cloak's mesh object, its back's distance behind the spine at the shoulder blades)."""
+    from mathutils.kdtree import KDTree
+    body = skins[0]
+    mw = body.matrix_world
+    me = body.data
+    gname = {g.index: g.name for g in body.vertex_groups}
+    arms = set(descendants(BONES["up_l"]) + descendants(BONES["up_r"]))
+    legs = set(descendants(BONES["th_l"]) + descendants(BONES["th_r"]))
+    headb = set(descendants(BONES["head"]))
+    W = [mw @ v.co for v in me.vertices]
+    wts = [{gname[g.group]: g.weight for g in v.groups if g.weight > 0.0} for v in me.vertices]
+
+    def share(i, names):
+        return sum(w for n, w in wts[i].items() if n in names)
+    torso = [i for i in range(len(W)) if share(i, arms | legs | headb) < 0.3]
+    head_v = [i for i in range(len(W)) if share(i, headb) >= 0.5]
+    hx, hy = H0[BONES["hips"]].x, H0[BONES["hips"]].y
+    kd = KDTree(len(torso))
+    for j, i in enumerate(torso):
+        kd.insert(W[i], j)
+    kd.balance()
+    # the patch of painted cloth: the biggest back-facing torso face whose colour is cloth (saturated, not skin-green,
+    # not too dark or light)
+    img = next((nd.image for m in me.materials if m and m.node_tree for nd in m.node_tree.nodes
+                if nd.type == "TEX_IMAGE" and nd.image), None)
+    uvl = me.uv_layers.active.data
+    import numpy as np
+    px = np.empty(img.size[0] * img.size[1] * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(img.size[1], img.size[0], 4)
+    tset = set(torso)
+    best, patch = -1.0, None
+    import colorsys
+    seen = []
+    for poly in me.polygons:
+        if not all(vi in tset for vi in poly.vertices) or (mw.to_3x3() @ poly.normal).normalized().y < 0.3:
+            continue
+        uvs = [uvl[li].uv.copy() for li in poly.loop_indices]
+        c = sum(uvs, Vector((0, 0))) / len(uvs)
+        r, g, b, _ = px[int(min(0.999, c.y % 1.0) * img.size[1]), int(min(0.999, c.x % 1.0) * img.size[0])]
+        h, sa, va = colorsys.rgb_to_hsv(float(r), float(g), float(b))
+        seen.append((round(h * 360), round(sa, 2), round(va, 2)))
+        if sa < 0.25 or not 0.15 < va < 0.8 or 55 < h * 360 < 175:
+            continue
+        area = abs((uvs[1] - uvs[0]).cross(uvs[2] - uvs[0]))
+        if area > best:
+            best, patch = area, (uvs[:3], c, (h * 360, sa, va))
+    if patch is None:
+        raise SystemExit("CLOAK found no cloth on the back to take its colour from; back faces (hue, sat, val): %s"
+                         % sorted(seen)[::max(1, len(seen) // 40)])
+    tri, cen, hsv = patch
+
+    def uv_at(u, v):
+        A, B, C = tri
+        return cen + ((A - cen) * ((1 - u) * (1 - v)) + (B - cen) * (u * (1 - v)) + (C - cen) * v) * 0.6
+    verts, faces, vw, uvs = [], [], [], []
+
+    def weights_near(p, blend=None):
+        _, j, _ = kd.find(p)
+        w = {n: x for n, x in wts[torso[j]].items() if n not in arms | legs | headb}
+        tot = sum(w.values())
+        return {n: x / tot for n, x in w.items()} if tot > 0 else {BONES["hips"]: 1.0}
+
+    def sheet(grid, wfn, uvfn, gap_in):
+        """grid[r][c]: world points (outer layer); adds it and an inner layer facing in, joined at the rim."""
+        R, C = len(grid), len(grid[0])
+        base = len(verts)
+        for layer in (0, 1):
+            for r in range(R):
+                for c in range(C):
+                    p = grid[r][c]
+                    if layer:
+                        p = p - gap_in(r, c)
+                    verts.append(p)
+                    vw.append(wfn(r, c, grid[r][c]))
+                    uvs.append(uvfn(r, c))
+        for layer in (0, 1):
+            o = base + layer * R * C
+            for r in range(R - 1):
+                for c in range(C - 1):
+                    q = (o + r * C + c, o + r * C + c + 1, o + (r + 1) * C + c + 1, o + (r + 1) * C + c)
+                    faces.append(q if layer else tuple(reversed(q)))
+
+    def reach(pts, cen_, dirv, cone):
+        """The farthest the body reaches from cen_ along dirv, among points within `cone` (cosine) of it."""
+        far = None
+        for q in pts:
+            dq = q - cen_
+            ln = dq.length
+            if ln > 1e-6 and dq.dot(dirv) / ln > cone:
+                far = dq.dot(dirv) if far is None else max(far, dq.dot(dirv))
+        return far
+
+    # the cloak: rows from the neck down to mid-thigh, columns round the back (+y is behind the character)
+    tw = [W[i] for i in torso]
+    z_top = H0[BONES["neck"]].z if BONES["neck"] else head("up_l").z + 0.05 * S
+    z_bot = P.hip_z - 0.42 * P.L
+    rows, cols = 16, 19
+    grid, prev = [], None
+    for r in range(rows):
+        f = r / (rows - 1)
+        z = z_top + (z_bot - z_top) * (f ** 0.85)
+        span = 112 - 42 * min(1.0, f / 0.3)            # over the shoulders at the top, behind the arms lower down
+        slab = [q for q in tw if abs(q.z - z) < 0.045 * S]
+        row = []
+        for c in range(cols):
+            ph = math.radians(-span + 2 * span * c / (cols - 1))
+            dv = Vector((math.sin(ph), math.cos(ph), 0.0))
+            far = reach(slab, Vector((hx, hy, z)), dv, math.cos(math.radians(14))) if slab else None
+            rad = (far if far is not None else 0.0) + 0.03 * S
+            if prev is not None:
+                rad = max(rad, prev[c] + 0.004 * S * (1.0 if r > 2 else 0.0))   # it drapes: never in under the row above
+            row.append(rad)
+        prev = row
+        grid.append([Vector((hx + math.sin(math.radians(-span + 2 * span * c / (cols - 1))) * row[c],
+                             hy + math.cos(math.radians(-span + 2 * span * c / (cols - 1))) * row[c], z))
+                     for c in range(cols)])
+    back = max(p.y for p in grid[rows // 3]) - hy
+    sheet(grid, lambda r, c, p: weights_near(p), lambda r, c: uv_at(c / (cols - 1), r / (rows - 1)),
+          lambda r, c: Vector((grid[r][c].x - hx, grid[r][c].y - hy, 0)).normalized() * 0.012 * S)
+    # the hood: round the back, top and sides of the head, open at the face
+    hc = sum((W[i] for i in head_v), Vector()) / len(head_v)
+    hw = [W[i] for i in head_v]
+    hrows, hcols = 11, 17
+    hgrid, rads = [], []
+    for r in range(hrows):
+        th = math.radians(4 + 121 * r / (hrows - 1))
+        row = []
+        for c in range(hcols):
+            ph = math.radians(-128 + 256 * c / (hcols - 1))
+            dv = Vector((math.sin(th) * math.sin(ph), math.sin(th) * math.cos(ph), math.cos(th)))
+            far = reach(hw, hc, dv, math.cos(math.radians(16)))
+            row.append((dv, far))
+        hgrid.append(row)
+    med = sorted(f for row in hgrid for _, f in row if f is not None)
+    med = med[len(med) // 2]
+    hg = [[hc + dv * (min(f if f is not None else med, med * 1.35) + 0.03 * S) for dv, f in row] for row in hgrid]
+    neck = BONES["neck"] or BONES["head"]
+
+    def hood_w(r, c, p):
+        th = 4 + 121 * r / (hrows - 1)
+        u = max(0.0, min(1.0, (th - 95) / 30))
+        return {BONES["head"]: 1 - u * 0.6, neck: u * 0.6} if neck != BONES["head"] else {neck: 1.0}
+    sheet(hg, hood_w, lambda r, c: uv_at(c / (hcols - 1), r / (hrows - 1)),
+          lambda r, c: (hg[r][c] - hc).normalized() * 0.010 * S)
+    cm = bpy.data.meshes.new("Cloak")
+    inv = mw.inverted()
+    cm.from_pydata([inv @ v for v in verts], [], faces)
+    cm.update()
+    uvd = cm.uv_layers.new(name=me.uv_layers.active.name).data
+    for poly in cm.polygons:
+        poly.use_smooth = True
+        for li in poly.loop_indices:
+            uvd[li].uv = uvs[cm.loops[li].vertex_index]
+    for m in me.materials:
+        cm.materials.append(m)
+    mi = next(i for i, m in enumerate(me.materials) if m and m.node_tree and any(nd.type == "TEX_IMAGE" and nd.image is img
+                                                                                for nd in m.node_tree.nodes))
+    for poly in cm.polygons:
+        poly.material_index = mi
+    ob = bpy.data.objects.new("Cloak", cm)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.parent = rig
+    ob.matrix_world = mw.copy()
+    groups = {}
+    for i, w in enumerate(vw):
+        for n, x in w.items():
+            if x <= 0:
+                continue
+            if n not in groups:
+                groups[n] = ob.vertex_groups.new(name=n)
+            groups[n].add([i], x, "REPLACE")
+    ob.modifiers.new("Armature", "ARMATURE").object = rig
+    skins.append(ob)
+    print("CLOAK %d verts (cloak to %.2f m above the ice, %.2f m behind the spine; hood %.2f m round the head); cloth "
+          "from the texture at hue %.0f sat %.2f val %.2f" % (len(verts), z_bot, back, med + 0.03 * S, *hsv))
+    return back, z_top
+
+
+if CLOAK and not GOALIE:
+    back, z_top = make_cloak()
+    # the quiver: a leather tube slung across the back over the cloak, its mouth behind the left shoulder (the drawing
+    # hand's), a few arrows' fletching out of it; on the highest spine bone
+    spines = [n for n in BONES["spine"] + BONES["chest"] if n in H0]
+    top = max(spines, key=lambda n: H0[n].z)
+    hx, hy = H0[BONES["hips"]].x, H0[BONES["hips"]].y
+    ax = Vector((0.30, 0.0, 1.0)).normalized()          # up and over toward its left (+x)
+    ql, qr = 0.46 * S, 0.042 * S
+    mouth = Vector((hx + 0.11 * S, hy + back + qr - 0.01 * S, z_top))
+    base = mouth - ax * ql
+    bm = bmesh.new()
+    vgroup_of = {}
+    M = frame(base, Vector((1, 0, 0)), ax) @ Matrix.Rotation(-math.pi / 2, 4, "X")     # local z along the axis
+    tube(M, qr * 0.9, ql, "fb_leather", top, seg=12, r2=qr, cap=True)
+    tube(M @ Matrix.Translation((0, 0, ql * 0.86)), qr * 1.08, 0.035 * S, "fb_grip", top, seg=12, cap=False)
+    tube(M @ Matrix.Translation((0, 0, ql * 0.15)), qr * 1.02, 0.03 * S, "fb_grip", top, seg=12, cap=False)
+    for j, (dx, dy) in enumerate(((0.0, 0.0), (0.45, 0.3), (-0.45, 0.25), (0.2, -0.45), (-0.25, -0.4))):
+        o = mouth + Vector((dx * qr, dy * qr, 0.0)) + ax * (0.10 * S + 0.012 * S * j)
+        ra = (ax + Vector((dx, dy, 0)) * 0.12).normalized()
+        xa = ra.orthogonal().normalized()
+        Mz = Matrix((xa, ra.cross(xa), ra)).transposed().to_4x4()     # local z along ra: the arrow points down into it
+        Mz.translation = o
+        arrow_geo(Mz @ Matrix.Rotation(math.radians(37 * j), 4, "Z"), 0.24 * S, top, fletch="fb_feather")
+    qm = bpy.data.meshes.new("Quiver")
+    for v in bm.verts:
+        v.co = inv @ v.co
+    bm.to_mesh(qm)
+    q = bpy.data.objects.new("Quiver", qm)
+    bpy.context.scene.collection.objects.link(q)
+    for m in MATS:
+        qm.materials.append(m)
+    q.parent = rig
+    q.matrix_world = body0.matrix_world.copy()
+    q.vertex_groups.new(name=top).add(list(range(len(qm.vertices))), 1.0, "REPLACE")
+    q.modifiers.new("Armature", "ARMATURE").object = rig
+    bm.free()
+    print("QUIVER on %s, %.2f m long, its mouth %.2f m above the ice" % (top, ql, mouth.z))
 
 # ---------------------------------------------------------------- bake the clips
 clips = dict(SP.CLIPS)

@@ -26,11 +26,23 @@ LOOKS = {
     "greenskins_medium": ("mon_orc", 2.02, False, ""),
     "greenskins_light": ("mon_goblin", 1.3, False, ""),
     "greenskins_goalie": ("mon_troll", 2.55, True, ""),
+    # the Ranger (#115, the owner: "I want the Ranger to be an elf with a cloak"): the D&D game's wood elf ranger, hooded
+    # cloak and quiver her own; her green cloak and leathers the Realm's blue
+    "realm_ranger": ("hero_ranger", 1.92, False, "green>blue"),
+    # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, mon_orc, nor
+    # the goblin Dangler), with a hooded cloak and a quiver modelled onto her (CLOAK)
+    "greenskins_ranger": ("body_orc_f", 1.95, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
     "realm_heavy": "war_cleaver_meshy.glb",     # the owner's pick of three concepts (docs/concept/heavy_stick_2.jpg)
+    "realm_ranger": "bow_stick.glb",            # #115: a bow lashed along the shaft (tools/skaters/make_bow_stick.py)
+    "greenskins_ranger": "bow_stick.glb",
 }
+# looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
+BOW = {"realm_ranger", "greenskins_ranger"}
+# looks given a hooded cloak and a quiver by the build (#115: the orc huntress has neither)
+CLOAK = {"greenskins_ranger"}
 # look -> degrees less forward lean (#31): the owner, "is hunched over while gliding" (the barbarian: his head sits low
 # between big shoulders under a fur collar, so the lean every skater shares read as a hunch on him)
 UPRIGHT = {
@@ -57,10 +69,11 @@ def build(look):
         (["--stick-model", os.path.join(ROOT, "assets", "sticks", STICK_MODELS[look])] if look in STICK_MODELS else []) + \
         (["--upright", str(UPRIGHT[look])] if look in UPRIGHT else []) + \
         (["--carry", CARRY[look]] if look in CARRY else []) + \
-        (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else [])
+        (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else []) + \
+        (["--bow"] if look in BOW else []) + (["--cloak"] if look in CLOAK else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
-    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO"))]
+    lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO", "BOW", "CLOAK", "QUIVER"))]
     print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
           flush=True)
     return ok
