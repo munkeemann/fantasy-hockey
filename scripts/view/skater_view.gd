@@ -18,6 +18,9 @@ extends Node3D
 ## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back at centre ice.
 ## Pinned to the boards (#76): leaning into them (the check's pose, held), shoved against them, shaking.
 ## The stick check (#77): the poke's jab, the body turned part way toward where the stick goes (STICK_TURN).
+## The Ranger's arrow (#115): the bow clip (the nocked arrow and the drawn string are in the model, on the fb_arrow and
+## fb_string bones); once loosed, the archer's view draws its arrow from the archer's arrow_* fields (_arrow): a
+## shaft with a steel head and team-coloured fletching, a faint streak behind it in flight, stuck where it stopped.
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -56,6 +59,9 @@ const WOOD := Color(0.55, 0.36, 0.18)
 const LEATHER := Color(0.25, 0.16, 0.1)
 const STEEL := Color(0.72, 0.74, 0.78)
 const SNOW := Color(0.94, 0.97, 1.0)
+const ARROW_LEN := 0.95                # m, tip to nock: a long arrow, so it reads at a distance (#115)
+const ARROW_R := 0.016                 # m: the shaft, thicker than a real one for the same reason
+const STREAK_LEN := 4.0                # m of faint streak behind it in flight (about a tick and a half at 45 m/s x 3)
 
 var look := ""
 var team := 0
@@ -95,6 +101,8 @@ var _head_fly: Node3D                  # the flying copy, its origin at the head
 var _head_off := false                 # the head is off now (HEADLESS)
 var _head_p0 := Vector3.ZERO           # where the head's middle was as it came off
 var _head_b0 := Basis.IDENTITY         # and how it was turned
+var _arrow_node: Node3D               # the Ranger's arrow once loosed (#115), placed back into this view's frame
+var _streak: MeshInstance3D            # its streak, shown in flight only
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
@@ -112,6 +120,8 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_head_off = false
 	for c in get_children():
 		c.queue_free()
+	_arrow_node = null
+	_streak = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -174,6 +184,7 @@ func sync(s: Skater, dt: float) -> void:
 		_lean_node.rotation.x += 0.12 + PIN_SHAKE * 0.5 * left * sin(s.state_t * PIN_HZ * 0.7)
 		_lean_node.rotation.z += PIN_SHAKE * left * sin(s.state_t * PIN_HZ)
 	_update_ring(s)
+	_arrow(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -234,6 +245,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SWING:
 			action = "swing"
 			at = _fit(action, s.state_t, Match.SWING_TIME)
+		Skater.State.BOW:
+			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
+			at = _fit(action, s.state_t, Match.BOW_TIME)
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)
@@ -740,6 +754,80 @@ func _flat_mat(c: Color) -> StandardMaterial3D:
 	return _flat_mats[c]
 
 
+# ---------------------------------------------------------------- the Ranger's arrow (#115)
+## Each frame: the arrow this skater loosed, while it's out (Skater.arrow_t >= 0): its tip at arrow_pos, pointing along
+## arrow_vel; in flight a streak behind it. It's this view's child, placed in the view's frame (the archer's). Built the first time this view's skater looses one.
+func _arrow(s: Skater) -> void:
+	var on := s.arrow_t >= 0.0 and s.arrow_vel.length_squared() > 0.0001
+	if not on:
+		if _arrow_node != null:
+			_arrow_node.visible = false
+		return
+	if _arrow_node == null:
+		_make_arrow()
+	_arrow_node.visible = true
+	var d := s.arrow_vel.normalized()
+	var up := Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT
+	# (in this view's own frame, not top_level: the pictures' GLB export keeps only local transforms; sync has just set
+	# this view's position and facing)
+	var world := Transform3D(Basis.looking_at(d, up), s.arrow_pos)
+	_arrow_node.transform = Transform3D(Basis(Vector3.UP, s.facing), s.pos).affine_inverse() * world
+	_streak.visible = s.arrow_stuck < 0.0 and s.arrow_vel.length() > Match.ARROW_SPEED * 0.5
+
+
+## The arrow: looking along -z (Basis.looking_at), its tip at the origin, the shaft behind it along +z.
+func _make_arrow() -> void:
+	_arrow_node = Node3D.new()
+	_arrow_node.name = "Arrow"
+	add_child(_arrow_node)
+	var shaft := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = ARROW_R
+	cyl.bottom_radius = ARROW_R
+	cyl.height = ARROW_LEN
+	cyl.radial_segments = 6
+	shaft.mesh = cyl
+	shaft.material_override = _flat_mat(WOOD.lightened(0.15))
+	shaft.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	shaft.position = Vector3(0.0, 0.0, ARROW_LEN * 0.5)
+	_arrow_node.add_child(shaft)
+	var head := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = ARROW_R * 2.8
+	cone.height = 0.11
+	cone.radial_segments = 6
+	head.mesh = cone
+	head.material_override = _flat_mat(STEEL)
+	head.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	head.position = Vector3(0.0, 0.0, 0.03)
+	_arrow_node.add_child(head)
+	for k in 3:
+		var vane := MeshInstance3D.new()
+		var q := BoxMesh.new()
+		q.size = Vector3(0.002, 0.07, 0.16)
+		vane.mesh = q
+		vane.material_override = _flat_mat(color)
+		vane.rotation = Vector3(0.0, 0.0, TAU * k / 3.0)
+		vane.position = Vector3(0.0, 0.0, ARROW_LEN - 0.1) + Vector3(0.0, 0.04, 0.0).rotated(Vector3.BACK, TAU * k / 3.0)
+		_arrow_node.add_child(vane)
+	_streak = MeshInstance3D.new()
+	var tail := CylinderMesh.new()
+	tail.top_radius = ARROW_R * 1.6
+	tail.bottom_radius = 0.0
+	tail.height = STREAK_LEN
+	tail.radial_segments = 6
+	_streak.mesh = tail
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(1.0, 1.0, 1.0, 0.35)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_streak.material_override = sm
+	_streak.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	_streak.position = Vector3(0.0, 0.0, ARROW_LEN + STREAK_LEN * 0.5)
+	_arrow_node.add_child(_streak)
+
+
 # ---------------------------------------------------------------- dressing
 func _tint(root: Node) -> void:
 	var mat := team_material(color)
@@ -798,7 +886,7 @@ static func team_material(c: Color) -> StandardMaterial3D:
 
 func _build_ring() -> void:
 	var role := look.get_slice("_", 1) if look.contains("_") else "medium"
-	var r: float = RING_R.get(role, 0.58)
+	var r: float = RING_R.get(Skater.weight_of(role), 0.58)   # by weight (#115)
 	var tm := TorusMesh.new()
 	tm.inner_radius = r - 0.07
 	tm.outer_radius = r

@@ -64,7 +64,9 @@ extends Node
 ## (#103): a client can take a goalie spot (people 6 and 7 in START), INTENT has five press counters (check, ability,
 ## body, cover, save) and a u8 save move after the right stick, so PERSON_BYTES is 35; the skaters' fields grew (played,
 ## lt_was, a_was), so the snapshots differ.
-const PROTO := 11
+## 12: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
+## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events.
+const PROTO := 12
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

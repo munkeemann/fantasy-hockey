@@ -24,6 +24,7 @@ enum State {
 	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns at centre ice
 	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
+	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -36,6 +37,11 @@ const ROLES := {
 		"stamina": 1.2, "size": 1},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
 		"stamina": 1.7, "size": 0},
+	# The Ranger (#115): a medium-weight class (size 1, as the Sniper), its numbers between the Sniper's and the
+	# Dangler's; a softer shot than the Sniper's, except at the top of the meter (full_shot, Match.full_power: its
+	# passive, faster than anyone's full-power shot). Claude's numbers.
+	"ranger": {"name": "Ranger", "top": 10.4, "sprint": 13.0, "push": 12.5, "turn": 3.1, "weight": 0.9, "shot": 34.0,
+		"full_shot": 42.0, "stamina": 1.4, "size": 1},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -44,6 +50,8 @@ const ROLES := {
 # its ability. An ability belongs to the character, not the class (the orc warlord gets his own, not the barbarian's).
 const ABILITIES := {
 	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off
+	"realm_ranger": "arrow",  # the Ranger (#115): an arrow off the bow-stick (both factions' Rangers: it's the class's)
+	"greenskins_ranger": "arrow",
 }
 
 var id := 0                    # VIEW: index in Match.skaters
@@ -91,6 +99,15 @@ var call_t := -1.0             # VIEW: s since this skater called for a pass (A 
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
 var head_dir := Vector3.ZERO   # VIEW: HEADLESS: the way its head flew off (along the swing and out; #63)
+# The Ranger's arrow (#115; Match._arrows): one at a time (the cooldown is longer than an arrow lasts), so it lives on
+# its archer and goes online and into replays with the skater's other fields.
+var bow_at := Vector3.ZERO     # VIEW: BOW: the point the arrow is aimed through (a person's crosshair, a bot's lead)
+var arrow_t := -1.0            # VIEW: s since the arrow was loosed; -1: no arrow out
+var arrow_pos := Vector3.ZERO  # VIEW: its tip
+var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it points
+var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
+var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
+var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -116,7 +133,7 @@ const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
 const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
-const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0}
+const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -138,6 +155,13 @@ func weight() -> float:
 ## The body check's size class (#75): heavy 2, medium 1, light 0.
 func size() -> int:
 	return int(ROLES[role]["size"])
+
+
+## The weight a class plays at (#115: classes within weights): "heavy", "medium", "light" (or "goalie"), from its size.
+static func weight_of(p_role: String) -> String:
+	if p_role == "goalie" or not ROLES.has(p_role):
+		return p_role
+	return ["light", "medium", "heavy"][clampi(int(ROLES[p_role]["size"]), 0, 2)]
 
 
 func top_speed(sprinting: bool) -> float:
@@ -216,6 +240,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SWING_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
+		return
+	if state == State.BOW:
+		# The Ranger's arrow (#115): the ice carries it on, slowing a little; it turns to face where it aims (bow_at).
+		v = maxf(v - Match.BOW_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var to := Vector3(bow_at.x - pos.x, 0.0, bow_at.z - pos.z)
+		if to.length() > 0.3:
+			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
 		return
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK:
 		# Match set the move's velocity when it began; the ice carries it.

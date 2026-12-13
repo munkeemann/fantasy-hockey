@@ -63,6 +63,12 @@ func _cell(what: String) -> Array:
 		"swing_contact": return ["swing: contact 0.55 s", Skater.State.SWING, {"state_t": 0.55}]
 		"swing_end": return ["swing 0.63 s", Skater.State.SWING, {"state_t": 0.63}]
 		"swing_follow": return ["follow-through 0.80 s", Skater.State.SWING, {"state_t": 0.80}]
+		# the Ranger's arrow (#115): skate_poses.bow, timed to Match.BOW_LOOSE 0.45 s and BOW_TIME 0.75 s
+		"bow_reach": return ["bow: to the quiver 0.13 s", Skater.State.BOW, {"state_t": 0.13}]
+		"bow_nock": return ["bow: nocked 0.28 s", Skater.State.BOW, {"state_t": 0.28}]
+		"bow_full": return ["bow: full draw 0.43 s", Skater.State.BOW, {"state_t": 0.43}]
+		"bow_loose": return ["bow: loosed 0.50 s", Skater.State.BOW, {"state_t": 0.50}]
+		"bow_follow": return ["bow: follow-through 0.62 s", Skater.State.BOW, {"state_t": 0.62}]
 		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
 		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]

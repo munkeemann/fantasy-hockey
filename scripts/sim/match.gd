@@ -164,6 +164,27 @@ const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
 const HEAD_TIME := 1.0         # s headless, out of play, before it's back at centre ice
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes beside the centre dot on the red line
+# The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
+# enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
+# fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). Timed on its clip
+# (tools/skaters/skate_poses.py bow()): the hand goes back to the quiver, the bow-stick comes up and the string is
+# drawn (BOW_LOOSE s), the arrow is loosed, then the follow-through back to the carry. Numbers chosen by Claude.
+const BOW_LOOSE := 0.45        # s from Y to the arrow leaving the string (the draw anyone can read)
+const BOW_TIME := 0.75         # s: the whole move
+const BOW_COOLDOWN := 10.0     # s from one arrow to the next (the swing's 7 s, longer: it reaches across the rink)
+const BOW_TURN := 6.0          # rad/s it turns through the draw to face where it aims
+const BOW_DRAG := 2.0          # m/s/s: it slows a little through the draw, gliding on
+const ARROW_SPEED := 45.0      # m/s: across the rink's width in about 0.6 s, faster than any shot
+const ARROW_H := 1.45          # m: loosed at the shoulder, ARROW_FWD in front of the body
+const ARROW_FWD := 0.5
+const ARROW_LIFE := 1.5        # s in flight at most (68 m: the rink's length), then it's gone
+const ARROW_STUCK := 1.0       # s it stays stuck in the boards, the ice or a skater that it stumbled or knocked down
+const ARROW_DOWN := 1.2        # s a medium skater stays down (a body check's knockdown: DOWN_TIME and up)
+const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
+# The Ranger's passive (#115, the owner: "Their passive is faster speed on max-strength shots."): a shot with the meter
+# at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
+# than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
+const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -241,7 +262,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
-			"offsides_delayed", "tag_ups"]:
+			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -300,6 +321,7 @@ func step(intents: Array, dt := DT) -> void:
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
 	_move_bodies(dt)
 	_swings(dt)
+	_arrows(dt)
 	_sticks()
 	_contacts()
 	_puck(dt)
@@ -317,6 +339,8 @@ static func meter(t: float) -> float:
 
 func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
+	if s.state == Skater.State.BOW and person and s.state_t < BOW_LOOSE:
+		s.bow_at = bow_aim(s, it)      # a person keeps aiming through the draw (#115)
 	if person:
 		_remember_stick(s, it, dt)
 	var free := s.can_act() and phase != Phase.OVER
@@ -358,6 +382,10 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	# stick free: not with the puck (Claude's choice).
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
 		_swing(s, it)
+		return
+	# The Ranger's arrow (#115): the stick is the bow, so not with the puck either (Claude's choice).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "arrow" and not s.has_puck:
+		_bow(s, it)
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
@@ -578,6 +606,195 @@ func _swing(s: Skater, it: Intent) -> void:
 	stats["swings"][s.team] += 1
 
 
+## The Ranger's arrow starts (#115): the hand goes to the quiver and the bow-stick comes up (BOW_LOOSE s), turning
+## to face where it aims (bow_at: a person's crosshair, kept up to date through the draw; a bot's point, Intent.target,
+## else ahead); then _loose sends the arrow.
+func _bow(s: Skater, it: Intent) -> void:
+	s.set_state(Skater.State.BOW)
+	s.ability_cd = BOW_COOLDOWN
+	s.charge_t = -1.0
+	s.pass_t = -1.0
+	if it.aim != Vector3.ZERO:
+		s.bow_at = bow_aim(s, it)
+	elif it.target != Vector3.ZERO:
+		s.bow_at = it.target
+	else:
+		s.bow_at = s.pos + _move_dir(s, it) * 20.0 + Vector3(0.0, ARROW_H, 0.0)
+	events.append({"kind": "bow", "who": s.id, "at": s.bow_at})
+
+
+## Where a person's arrow goes (#115): exactly through the crosshair's point, as a shot does (on a skater, where the
+## crosshair is on its body, not its stick), or along the ray on open air.
+func bow_aim(s: Skater, it: Intent) -> Vector3:
+	var res := Aim.resolve(self, s, it.aim_from, it.aim)
+	return it.aim_from + it.aim.normalized() * float(res["t"])
+
+
+## Where the arrow leaves the bow: shoulder height, in front of the archer.
+static func bow_spot(s: Skater) -> Vector3:
+	return s.pos + s.forward() * ARROW_FWD + Vector3(0.0, ARROW_H, 0.0)
+
+
+## The loose (#115): the arrow leaves the bow-stick straight at bow_at, at ARROW_SPEED. Aimed behind the archer (it
+## hasn't turned round yet) it goes along the way the archer faces, at bow_at's height.
+func _loose(s: Skater) -> void:
+	var from := bow_spot(s)
+	var d := s.bow_at - from
+	var flat := Vector3(d.x, 0.0, d.z)
+	if flat.length() < 0.5 or flat.normalized().dot(s.forward()) < 0.3:
+		d = s.forward() * maxf(flat.length(), 5.0) + Vector3(0.0, d.y, 0.0)
+	s.arrow_pos = from
+	s.arrow_vel = d.normalized() * ARROW_SPEED
+	s.arrow_t = 0.0
+	s.arrow_stuck = -1.0
+	s.arrow_in = -1
+	events.append({"kind": "arrow", "who": s.id, "pos": from, "vel": s.arrow_vel})
+	stats["arrows"][s.team] += 1
+
+
+## How tall a skater stands for the arrow (#115): the goblin is small, the warlord big (by size class).
+static func body_h(o: Skater) -> float:
+	if o.is_goalie():
+		return 2.0
+	return [1.4, 1.95, 2.15][clampi(o.size(), 0, 2)]
+
+
+## The arrows this tick (#115), after everyone moved. In flight: straight (an arrow this fast barely drops), the
+## stretch it flew this tick tested against every opponent skater's body (an upright cylinder, SKATER_R wide, body_h
+## tall; teammates and anyone down or out of play it passes): the first it meets is hit (_arrow_hit). A goalie's pads
+## stop it dead and it falls to the ice: no harm to the goalie (Claude's choice: goalies stay out of the class
+## abilities, as with the swing). The boards and glass (up to GLASS_H) or the ice stop it: it sticks there for
+## ARROW_STUCK, then it's gone; over the glass, or after ARROW_LIFE, it's gone at once ("arrow_end" event: where).
+## Stuck in a skater it rides along on it. Arrows fly on through a whistle or a goal but hit nobody outside play.
+func _arrows(dt: float) -> void:
+	for s in skaters:
+		if s.arrow_t < 0.0:
+			continue
+		s.arrow_t += dt
+		if s.arrow_stuck >= 0.0:
+			s.arrow_stuck += dt
+			if s.arrow_in >= 0:
+				var o := skaters[s.arrow_in]
+				if o.out_of_play():
+					_arrow_gone(s, "")
+					continue
+				s.arrow_pos = o.pos + o.right() * s.arrow_off.x + Vector3(0.0, s.arrow_off.y, 0.0) + o.forward() * s.arrow_off.z
+			if s.arrow_stuck >= ARROW_STUCK:
+				_arrow_gone(s, "")
+			continue
+		var p0 := s.arrow_pos
+		if s.arrow_vel.length() < ARROW_SPEED * 0.5:
+			s.arrow_vel.y -= Puck.GRAVITY * dt      # glanced off a goalie: falling
+		var p1 := p0 + s.arrow_vel * dt
+		var best := 2.0
+		var who: Skater = null
+		for o in skaters:
+			if o.team == s.team or o.state == Skater.State.DOWN or o.out_of_play() or s.arrow_vel.length() < ARROW_SPEED * 0.5:
+				continue
+			var f := seg_cylinder(p0, p1, o.pos, Rink.GOALIE_R if o.is_goalie() else Rink.SKATER_R, body_h(o))
+			if f >= 0.0 and f < best:
+				best = f
+				who = o
+		if who != null and (phase == Phase.PLAY or who.is_goalie()):
+			var at := p0.lerp(p1, best)
+			if who.is_goalie():
+				s.arrow_pos = at
+				s.arrow_vel = Vector3(-s.arrow_vel.x, 2.0, -s.arrow_vel.z).normalized() * 3.0
+				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie", "target": who.id})
+			else:
+				_arrow_hit(s, who, at)
+			continue
+		s.arrow_pos = p1
+		if p1.y <= 0.02:
+			s.arrow_pos.y = 0.02
+			_arrow_stick(s, "ice")
+		elif Rink.board_sd(p1) >= -0.02:
+			if p1.y < Rink.GLASS_H:
+				_arrow_stick(s, "boards")
+			else:
+				_arrow_gone(s, "over")
+		elif s.arrow_t >= ARROW_LIFE:
+			_arrow_gone(s, "far")
+
+
+## Where along p0 -> p1 (0..1) the segment first enters an upright cylinder standing on the ice at `base`; -1 if not.
+static func seg_cylinder(p0: Vector3, p1: Vector3, base: Vector3, r: float, h: float) -> float:
+	var d := Vector2(p1.x - p0.x, p1.z - p0.z)
+	var o := Vector2(p0.x - base.x, p0.z - base.z)
+	var a := d.dot(d)
+	var f := 0.0
+	if o.length() > r:
+		if a < 1e-9:
+			return -1.0
+		var b := 2.0 * o.dot(d)
+		var c := o.dot(o) - r * r
+		var disc := b * b - 4.0 * a * c
+		if disc < 0.0:
+			return -1.0
+		f = (-b - sqrt(disc)) / (2.0 * a)
+		if f < 0.0 or f > 1.0:
+			return -1.0
+	var y := lerpf(p0.y, p1.y, f)
+	return f if y >= 0.0 and y <= h else -1.0
+
+
+func _arrow_stick(s: Skater, where: String) -> void:
+	s.arrow_stuck = 0.0
+	s.arrow_in = -1
+	events.append({"kind": "arrow_end", "who": s.id, "pos": s.arrow_pos, "where": where})
+
+
+func _arrow_gone(s: Skater, where: String) -> void:
+	if where != "":
+		events.append({"kind": "arrow_end", "who": s.id, "pos": s.arrow_pos, "where": where})
+	s.arrow_t = -1.0
+	s.arrow_stuck = -1.0
+	s.arrow_in = -1
+
+
+## An arrow hits opponent `o` (#115, the owner: "if it hits it blows up small enemies, knocks down mediums, and stumbles
+## heavies"), by size class: a light one explodes (the body check's burst, out of play and back at centre ice after
+## BURST_TIME, as a head-off is after HEAD_TIME: the same respawn); a medium one is knocked down (ARROW_DOWN s, the puck
+## knocked loose); a heavy one stumbles (slowed and wobbling STUMBLE_TIME, keeps the puck). The arrow stays in a
+## skater it didn't explode until it gets up ("arrow_hit" event: tier "explode", "down" or "stumble").
+func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
+	var n := Vector3(s.arrow_vel.x, 0.0, s.arrow_vel.z).normalized()
+	var had := o.has_puck
+	var tier: String = ["explode", "down", "stumble"][clampi(o.size(), 0, 2)]
+	s.arrow_pos = at
+	stats["arrow_hits"][s.team] += 1
+	if tier == "explode":
+		if had:
+			_knock_loose(o, n * 4.0 + o.vel * 0.3)
+		o.down_dir = n
+		o.vel = Vector3.ZERO
+		_take_out(o, Skater.State.EXPLODED)
+		_arrow_gone(s, "")
+	else:
+		s.arrow_pos = at + n * 0.3       # the head buried in the body, not on the cylinder's skin
+		var rel := s.arrow_pos - o.pos
+		rel.y = 0.0
+		s.arrow_off = Vector3(rel.dot(o.right()), at.y, rel.dot(o.forward()))
+		s.arrow_stuck = 0.0
+		s.arrow_in = o.id
+		if tier == "down":
+			if had:
+				_knock_loose(o, o.vel * 0.6 + n * 3.0)
+			o.vel = o.vel * 0.3 + n * ARROW_PUSH
+			o.down_dir = n
+			o.set_state(Skater.State.DOWN)
+			o.hold_t = ARROW_DOWN
+			o.charge_t = -1.0
+			o.pass_t = -1.0
+			o.wobble = 0.0
+		else:
+			o.vel = o.vel * 0.6 + n * ARROW_PUSH * 0.5
+			o.stun = maxf(o.stun, STUMBLE_TIME)
+			o.wobble = STUMBLE_TIME
+			o.wobble_amp = STUMBLE_WOBBLE
+	events.append({"kind": "arrow_hit", "who": s.id, "target": o.id, "tier": tier, "pos": at, "dir": n, "puck": had})
+
+
 ## Where a swing's stick points t s into it: radians from straight ahead, + toward the stick side. Held at SWING_ARC
 ## through the wind-up, round to -SWING_ARC over SWING_HIT, held there through the follow-through.
 static func swing_angle(t: float) -> float:
@@ -689,6 +906,9 @@ func respawn_spot(s: Skater) -> Vector3:
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
 	power = clampf(power, MIN_POWER, 1.0)
 	var shot_speed := lerpf(SHOT_MIN, float(s.stats()["shot"]), power)
+	if power >= FULL_POWER and s.stats().has("full_shot"):
+		shot_speed = float(s.stats()["full_shot"])     # the Ranger's passive (#115): faster at the meter's top
+		stats["full_shots"][s.team] += 1
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
 		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray.
@@ -876,6 +1096,11 @@ func _timers(s: Skater) -> void:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.SWING:
 			if s.state_t >= SWING_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.BOW:
+			if s.arrow_t < 0.0 and s.state_t >= BOW_LOOSE - 0.0001 and phase == Phase.PLAY:
+				_loose(s)
+			if s.state_t >= BOW_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.HEADLESS:
 			if s.state_t >= HEAD_TIME - 0.0001:
@@ -1480,7 +1705,7 @@ func goalie(t: int) -> Skater:
 func centre(t: int) -> Skater:
 	for r in ["medium", "light", "heavy"]:
 		for s in team_skaters(t):
-			if s.role == r:
+			if Skater.weight_of(s.role) == r:   # (#115: a Ranger is a medium)
 				return s
 	return team_skaters(t)[0]
 

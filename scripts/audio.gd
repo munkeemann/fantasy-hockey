@@ -49,6 +49,8 @@ const SOUNDS := {
 	"save": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"faceoff": {"db": -3.0, "max": 1},
 	"whistle": {"db": -2.0, "max": 1},   # #107: the referee (tools/synth_whistle.py)
+	"bowstring": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},   # #115: the Ranger's arrow (tools/synth_bow.py)
+	"arrow_thunk": {"db": -1.0, "max": 3, "pv": 0.06, "dv": 1.0},
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -76,6 +78,8 @@ const HOOKS := {
 	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
+	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
+	"arrow_end": ["arrow_thunk"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -568,6 +572,27 @@ func event(e: Dictionary) -> void:
 			_after(0.35, "cheer", -2.0, randf_range(1.0, 1.06))
 		"respawn":
 			play("ui_select", -8.0, 1.15)
+		# The Ranger's arrow (#115): the arrow tapped onto the string as the draw starts (the receive's soft tap, low),
+		# the string's twang and the whoosh on the loose (synth), the thock where it strikes; a hit also floors (the
+		# knockdown's thud) or bursts its target (a deeper thud, the gasp and a cheer, as a body check's burst).
+		"bow":
+			if who != null:
+				play_at("receive", who.pos, -6.0, 0.75)
+		"arrow":
+			if who != null:
+				play_at("bowstring", who.pos, 0.0, randf_range(0.97, 1.03))
+		"arrow_hit":
+			var tier := String(e.get("tier", ""))
+			play_at("arrow_thunk", at, 1.0, 0.85)
+			if tier == "explode":
+				play_at("knockdown", at, 3.0, 0.7)
+				_ooh()
+				_after(0.3, "cheer", -1.0, randf_range(1.0, 1.06))
+			elif tier == "down":
+				play_at("knockdown", at, 0.0, 1.0)
+		"arrow_end":
+			if String(e.get("where", "")) != "far" and String(e.get("where", "")) != "over":
+				play_at("arrow_thunk", at, -2.0, 1.0 if String(e.get("where", "")) == "boards" else 0.8)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)
@@ -628,4 +653,4 @@ func tick(_dt: float) -> void:
 
 ## Heavier skaters sound lower.
 static func _pitch(s: Skater) -> float:
-	return float(PITCH.get(s.role, 1.0))
+	return float(PITCH.get(Skater.weight_of(s.role), 1.0))   # by weight (#115)

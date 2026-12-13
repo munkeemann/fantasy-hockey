@@ -44,6 +44,14 @@ const SWING_LEAD := 0.55       # s ahead it looks: the wind-up and half the swin
 const ONSIDE_GAP := 0.5        # m (#107): with offside on, a bot holds its middle this far short of the zone's edge ...
 const ONSIDE_LOOK := 0.6       # ... looking this many seconds ahead at its speed toward the line
 const SWING_NEAR_PUCK := 3.0   # m: an opponent this close to a loose puck (or a teammate's) is worth a swing too
+# The Ranger's arrow (#115). Claude's numbers: at the puck carrier (or whoever is about to have the puck), from far
+# enough that the draw is worth it, with no teammate near the line; it leads the target by the draw and the flight.
+const ARROW_CHANCE := 0.008    # a tick, while a target is lined up: a few arrows a match, not one every cooldown
+const ARROW_MIN := 5.0         # m: closer, a check or a stick check does the job
+const ARROW_MAX := 28.0        # m: further, the target has time to turn away
+const ARROW_CLEAR := 1.2       # m: a teammate this close to the line: hold
+const ARROW_CONE := 1.6        # rad either side of the way it faces it will turn to shoot (it turns in the draw)
+const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -118,6 +126,8 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if _swing_at(m, s, it):
 		return it
+	if _arrow_at(m, s, it):
+		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
 		if c.team == s.team:
@@ -154,6 +164,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 			it.shoot = true
 			it.target = spot
 			it.power = 1.0 if dist > 7.0 else 0.85
+			if s.stats().has("full_shot") and it.power >= 1.0 and m.rng.randf() >= TOP_CHANCE:
+				it.power = 0.9     # a Ranger misses the meter's top half the time, as a person would (#115)
 			return
 	# A person on the team calling for it (#86: A without the puck) gets it when the lane is clear.
 	if s.had_t > 0.15:
@@ -543,6 +555,48 @@ static func _swing_at(m: Match, s: Skater, it: Intent) -> bool:
 		it.ability = true
 		return true
 	return false
+
+
+## The Ranger's arrow (#115): when it's ready, at an opponent skater who has the puck (or is nearest a loose one within
+## SWING_NEAR_PUCK) ARROW_MIN to ARROW_MAX away, roughly in front, with no teammate near the line, now and then
+## (ARROW_CHANCE a tick). It aims where the target will be when the arrow gets there (the draw, then the flight) at
+## the middle of its body (Intent.target). Never at a goalie.
+static func _arrow_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "arrow" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	for o in m.team_skaters(1 - s.team):
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
+			continue
+		if not o.has_puck and (pk.holder >= 0 or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() > SWING_NEAR_PUCK):
+			continue
+		var now := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+		var dist := now.length()
+		if dist < ARROW_MIN or dist > ARROW_MAX or absf(s.forward().signed_angle_to(now, Vector3.UP)) > ARROW_CONE:
+			continue
+		var lead := Match.BOW_LOOSE + dist / Match.ARROW_SPEED
+		var aim := o.pos + Vector3(o.vel.x, 0.0, o.vel.z) * lead + Vector3(0.0, Match.body_h(o) * 0.55, 0.0)
+		var clear := true
+		for f in m.team_skaters(s.team):
+			if f != s and _off_line(s.pos, aim, f.pos) < ARROW_CLEAR:
+				clear = false
+				break
+		if not clear or m.rng.randf() >= ARROW_CHANCE:
+			return false
+		it.target = aim
+		it.ability = true
+		return true
+	return false
+
+
+## How far `p` is from the stretch a -> b on the ice (INF past either end).
+static func _off_line(a: Vector3, b: Vector3, p: Vector3) -> float:
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var ap := Vector2(p.x - a.x, p.z - a.z)
+	var u := ap.dot(ab) / maxf(ab.length_squared(), 0.001)
+	if u < 0.0 or u > 1.0:
+		return INF
+	return (ap - ab * u).length()
 
 
 ## Skate to a point and settle there (a hockey stop when arriving fast).

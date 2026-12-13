@@ -590,6 +590,108 @@ def swing(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Ranger's arrow (#115)
+BOW_ROLL = -50.0     # degrees the bow-stick turns about its shaft when raised: its blade out to the bow arm's side, not
+#                      into the body (the string still faces the skater enough to be drawn to the cheek)
+BOW_REACH, BOW_NOCKED, BOW_FULL, BOW_LOOSE, BOW_TIME = 0.15, 0.28, 0.40, 0.45, 0.75   # Match.BOW_LOOSE, BOW_TIME
+
+
+def bow(t, P):
+    """The Ranger's class ability, on Y (#115, the owner: "Their active is drawing an arrow from their quiver and shooting
+    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (tools/skaters/make_bow_stick.py:
+    a bow lashed along the shaft, its string on the side the blade bends to), held by the top hand at its middle. The
+    sim looses the arrow at BOW_LOOSE (Match.BOW_LOOSE) and the view draws its flight; the arrow in the hands (the
+    fb_arrow bone, build_skater.py) shows from BOW_REACH to the loose.
+    0-0.15 s the bottom hand lets go and reaches back over its shoulder to the quiver; the chest starts to turn.
+    0.15-0.40 s it brings an arrow forward while the top hand lifts the stick upright in front of the body, the arm out
+    straight ahead at shoulder height, the bow's string facing the skater; the arrow is nocked (0.28 s) and the string
+    drawn back to the cheek (0.40 s). 0.40-0.45 s held at full draw. 0.45 s the loose: the string snaps back, the
+    drawing hand springs back and open. 0.45-0.75 s the follow-through, then back to the glide, the bottom hand taking
+    the shaft again as the clip blends back into skating."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= BOW_TIME:
+        return g
+    L, W, s = P.L, P.W, P.s
+    sx = getattr(P, "sh_x", 0.2 * s)
+    arm = getattr(P, "arm", 0.55 * s)
+    crouch = -0.10 * L
+    shz = P.sh_z + crouch * 0.9
+    turn = 38.0                                           # the hips, spine and chest together turn the bow arm forward
+    # the bow hand: straight ahead of the drawing cheek, as far out as the arm reaches
+    srx, sry = -sx * math.cos(math.radians(turn)), sx * math.sin(math.radians(turn))
+    gx, gz = 0.03 * s, shz + 0.08 * s
+    out = 0.93 * arm + 0.065 * s
+    gy = sry + math.sqrt(max(0.04 * s * s, out * out - (gx - srx) ** 2 - (gz - shz) ** 2))
+    G = (gx, gy, gz)
+    cheek = (0.055 * s, 0.07 * s, shz + 0.17 * s)
+    grip = getattr(P, "bow_grip", 0.55 * getattr(P, "stick_len", 1.5))
+    brace = getattr(P, "bow_brace", 0.11 * s)
+    nock_y = getattr(P, "bow_nock", grip - 0.07 * s)
+    d_bow = aim_dir(180, -80)                              # butt to blade: down, the top leaning toward the target
+    T_bow = add(G, scale(d_bow, -grip))
+    string = (gx, gy - brace, gz + (grip - nock_y) * 0.98)  # the string's nock point at rest, in front of the face
+
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head, fl, fr):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": {"pos": fl[0], "rot": fl[1], "pole": fl[2]}, "foot_r": {"pos": fr[0], "rot": fr[1], "pole": fr[2]}}
+    fl = ((W + 0.12 * L, -0.10 * L, 0.0), (0, 0, 18), (0.3, 1, 0))
+    fr = ((-W - 0.10 * L, 0.10 * L, 0.0), (0, 0, -4), (-0.25, 1, 0))
+    aimed = body((0, -0.02 * L, crouch), (6, 0, 14), (4, 0, 10), (2, 0, 14), (-6, 0, -38), fl, fr)
+    pose = keyed(t, [
+        (0.0, gf),
+        (0.15, body((0, -0.03 * L, crouch), (8, 0, 8), (5, 0, 6), (3, 0, 8), (-8, 0, -22), fl, fr)),
+        (0.30, aimed),
+        (0.45, aimed),
+        (0.55, body((0, -0.03 * L, crouch), (6, 0, 12), (4, 0, 8), (0, 0, 12), (-4, 0, -32), fl, fr)),
+        (BOW_TIME, gf),
+    ])
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    lift = add(lerp(T0, T_bow, 0.5), (0.0, 0.0, 0.15 * s))
+    st = keyed(t, [
+        (0.0, {"T": T0, "aim": (yaw0, el0), "slide": 0.0, "carry": 1.0, "roll": 0.0}),
+        (0.15, {"T": lift, "aim": (110, -55), "slide": grip * 0.6, "carry": 0.0, "roll": BOW_ROLL * 0.6}),
+        (0.28, {"T": T_bow, "aim": (180, -80), "slide": grip, "carry": 0.0, "roll": BOW_ROLL}),
+        (0.45, {"T": T_bow, "aim": (180, -80), "slide": grip, "carry": 0.0, "roll": BOW_ROLL}),
+        (0.55, {"T": add(T_bow, (0.0, -0.03 * s, -0.06 * s)), "aim": (180, -78), "slide": grip, "carry": 0.0,
+                "roll": BOW_ROLL}),
+        (BOW_TIME, {"T": T0, "aim": (yaw0, el0), "slide": 0.0, "carry": 1.0, "roll": 0.0}),
+    ])
+    pose["stick_roll"] = st["roll"]
+    pose["stick"] = {"T": st["T"], "B": add(st["T"], aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["top_slide"] = st["slide"]
+    pose["bow_hold"] = 0.12 <= t <= 0.62
+    rest_l = (0.14 * s, 0.32 * s, P.sh_z - 0.30 * s)
+    quiver = (0.03 * s, -0.15 * s, shz + 0.26 * s)
+    hold = {"f": (-0.3, 1.0, 0.0), "p": (-1.0, 0.0, 0.0), "pole": (1.0, -0.6, 0.3)}
+    hand = keyed(t, [
+        (0.0, {"pos": rest_l, "f": (0.2, 0.6, -0.7), "p": (-0.5, 0.0, -0.5), "pole": (0.8, -0.4, -0.4)}),
+        (0.11, {"pos": quiver, "f": (-0.1, -0.5, 1.0), "p": (-0.3, -1.0, 0.0), "pole": (0.7, 0.4, 0.8)}),
+        (BOW_REACH, {"pos": add(quiver, (0.0, 0.0, 0.03 * s)), "f": (-0.1, -0.3, 1.0), "p": (-0.3, -1.0, 0.0),
+                     "pole": (0.7, 0.4, 0.8)}),
+        (0.22, {"pos": lerp(quiver, string, 0.6), "f": (-0.3, 0.8, 0.4), "p": (-1.0, 0.0, 0.0), "pole": (1.0, -0.3, 0.4)}),
+        (BOW_NOCKED, dict(hold, pos=string)),
+        (BOW_FULL, dict(hold, pos=cheek)),
+        (BOW_LOOSE, dict(hold, pos=add(cheek, (0.0, -0.01 * s, 0.0)))),
+        (0.52, {"pos": add(cheek, (0.12 * s, -0.12 * s, 0.03 * s)), "f": (0.5, 0.2, 0.7), "p": (1.0, 0.2, 0.0),
+                "pole": (1.0, -0.4, 0.0)}),
+        (BOW_TIME, {"pos": rest_l, "f": (0.2, 0.6, -0.7), "p": (-0.5, 0.0, -0.5), "pole": (0.8, -0.4, -0.4)}),
+    ])
+    pose["hand_l"] = hand
+    pose["grip"] = "top"
+    pose["draw"] = 0.0 if t < BOW_NOCKED or t >= BOW_LOOSE else ease((t - BOW_NOCKED) / (BOW_FULL - BOW_NOCKED))
+    pose["arrow"] = 1.0 if BOW_REACH <= t < BOW_LOOSE else 0.0
+    # in and out of the glide, the bottom hand leaving and taking the shaft
+    if t < 0.08:
+        return blend(g, pose, ease(t / 0.08))
+    if t > 0.62:
+        return blend(pose, g, ease((t - 0.62) / (BOW_TIME - 0.62)))
+    return pose
+
+
 # ---------------------------------------------------------------- goalies
 def goalie_body(P, hz):
     return {"hips": (0, -0.06 * P.L, hz), "hips_rot": (24, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0), "head": (-30, 0, 0)}
@@ -740,7 +842,7 @@ def goalie_move(pose_fn):
 
 
 # ---------------------------------------------------------------- blending
-BLEND_DEFAULT = {"top_slide": 0.0, "grip_gap": 0.36}     # what a pose without these keys means (build_skater.solve)
+BLEND_DEFAULT = {"top_slide": 0.0, "grip_gap": 0.36, "stick_roll": 0.0}     # what a pose without these keys means (build_skater.solve)
 
 
 def blend(a, b, u):
@@ -798,6 +900,7 @@ CLIPS = {
     "getup": (getup, 0.8, False),
     "celebrate": (celebrate, 1.2, True),
     "swing": (swing, 1.0, False),
+    "bow": (bow, BOW_TIME, False),
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

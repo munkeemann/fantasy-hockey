@@ -8,7 +8,7 @@ extends SceneTree
 ##   $GODOT --headless --path . --script res://tools/balance_check.gd -- --quick
 ##
 ## Flags: --quick (10 games from each end per match-up, the default) or --long (50); --games=N (per end); --seed=N (game
-## k of every match-up, from both ends, uses seed N + k); --set=all|single|mix; --only=HHH,MMM (one match-up: H Bruiser
+## k of every match-up, from both ends, uses seed N + k); --set=all|single|mix|ranger (#115: RANGER, the Ranger's four match-ups, R in a line-up); --only=HHH,MMM (one match-up: H Bruiser
 ## (heavy), M Sniper (medium), L Dangler (light)); --factions=swap|greenskins|realm (below); --length=SECONDS
 ## (regulation, default Match.LENGTH); --ot-max=SECONDS (overtime play before a game counts as a draw, default 120);
 ## --out=FILE (the JSON summary; default res://build/balance/balance_<run>_seed<N>.json, which git ignores);
@@ -42,12 +42,14 @@ extends SceneTree
 ## tick; the sim is not changed. The classes should differ here; the verdict counts the stats where the class with the
 ## most has 25% more than the class with the least.
 
-const CODE := {"H": "heavy", "M": "medium", "L": "light"}
-const CLASSES := ["heavy", "medium", "light"]
-const GROUPS := ["heavy", "medium", "light", "heavy_realm", "heavy_greenskins"]
+const CODE := {"H": "heavy", "M": "medium", "L": "light", "R": "ranger"}   # R: the Ranger (#115)
+const CLASSES := ["heavy", "medium", "light", "ranger"]
+const GROUPS := ["heavy", "medium", "light", "heavy_realm", "heavy_greenskins", "ranger"]
 const SINGLE := [["HHH", "MMM"], ["HHH", "LLL"], ["MMM", "LLL"]]
 const MIX := [["HML", "HHH"], ["HML", "MMM"], ["HML", "LLL"], ["HHM", "HML"], ["HHL", "HML"], ["MMH", "HML"],
 	["MML", "HML"], ["LLH", "HML"], ["LLM", "HML"]]
+# #115: the Ranger (a medium) against each class's team, and in the Sniper's place against the usual line-up
+const RANGER := [["RRR", "HHH"], ["RRR", "MMM"], ["RRR", "LLL"], ["HRL", "HML"]]
 const KEYS := ["games", "shots", "goals", "passes", "caught", "received", "checks", "knockdowns", "knocked", "dekes",
 	"steals", "stolen", "fo_taken", "fo_won", "puck_t", "play_t", "dist", "swings", "heads", "headless",
 	"on_target", "sticks", "stick_steals"]
@@ -111,17 +113,19 @@ func _init() -> void:
 	if args.has("only"):
 		var codes := str(args["only"]).to_upper().replace(":", ",").replace("-", ",").replace("V", ",").split(",", false)
 		if codes.size() != 2 or not _valid(codes[0]) or not _valid(codes[1]):
-			print("--only wants two line-ups of three letters H, M, L, e.g. --only=HHH,MMM")
+			print("--only wants two line-ups of three letters H, M, L, R, e.g. --only=HHH,MMM")
 			quit(2)
 			return
 		list.append([codes[0], codes[1]])
 		run = "only_%s_%s_%s" % [codes[0], codes[1], run]
 	else:
 		var which := str(args.get("set", "all"))
-		if which != "mix":
+		if which != "mix" and which != "ranger":
 			list.append_array(SINGLE)
-		if which != "single":
+		if which != "single" and which != "ranger":
 			list.append_array(MIX)
+		if which == "all" or which == "ranger":
+			list.append_array(RANGER)
 		if which != "all":
 			run = "%s_%s" % [which, run]
 	var t0 := Time.get_ticks_msec()
@@ -245,10 +249,10 @@ func _init() -> void:
 	# --- Style ------------------------------------------------------------------------------------------------------
 	print("")
 	print("STYLE per class, a skater's match, over every line-up (* : the most is %d%%+ above the least; the Bruiser also as each faction's)" % roundi((STYLE_DIFF - 1.0) * 100.0))
-	var fmt := "%-28s %9s %9s %9s   %-12s | %9s %9s"
-	print(fmt % ["", "Bruiser", "Sniper", "Dangler", "most/least", "barbarian", "warlord"])
+	var fmt := "%-28s %9s %9s %9s   %-12s | %9s %9s | %9s"
+	print(fmt % ["", "Bruiser", "Sniper", "Dangler", "most/least", "barbarian", "warlord", "Ranger"])
 	print(fmt % ["skater-matches", cls["heavy"]["games"], cls["medium"]["games"], cls["light"]["games"], "",
-		cls["heavy_realm"]["games"], cls["heavy_greenskins"]["games"]])
+		cls["heavy_realm"]["games"], cls["heavy_greenskins"]["games"], cls["ranger"]["games"]])
 	var style := {}
 	var differ: Array = []
 	for row in ROWS:
@@ -263,8 +267,9 @@ func _init() -> void:
 		if sp >= STYLE_DIFF:
 			mark = " *"
 			differ.append([row[0], sp])
-		print(fmt % [row[0], cells[0], cells[1], cells[2], _spread_s(sp) + mark, cells[3], cells[4]])
+		print(fmt % [row[0], cells[0], cells[1], cells[2], _spread_s(sp) + mark, cells[3], cells[4], cells[5]])
 		style[row[0]] = {"heavy": vals[0], "medium": vals[1], "light": vals[2], "barbarian": vals[3], "warlord": vals[4],
+			"ranger": vals[5],
 			"most_over_least": sp if sp < INF else -1.0}
 	differ.sort_custom(func(x: Array, y: Array) -> bool: return float(x[1]) > float(y[1]))
 
@@ -663,7 +668,7 @@ static func _valid(code: String) -> bool:
 ## A line-up code's roles in slot order: heavy, medium, light.
 static func _roles(code: String) -> Array:
 	var out: Array = []
-	for ch in "HML":
+	for ch in "HRML":     # (the line's order: the Ranger in the medium place, before a Sniper, #115)
 		for c in code:
 			if c == ch:
 				out.append(CODE[ch])

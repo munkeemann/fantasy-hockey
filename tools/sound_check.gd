@@ -399,6 +399,11 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "check", "who": 0, "target": 3, "force": 6.0, "down": false}, ["check"]],
 		[{"kind": "check", "who": 0, "target": 3, "force": 14.0, "down": true}, ["check", "knockdown"]],
 		[{"kind": "steal", "who": 3, "from": 0}, ["steal"]],
+		[{"kind": "bow", "who": 0, "at": near}, ["receive"]],   # #115: the Ranger's arrow
+		[{"kind": "arrow", "who": 0, "pos": near, "vel": Vector3(0, 0, 45)}, ["bowstring"]],
+		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "explode", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk", "knockdown"]],
+		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "stumble", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk"]],
+		[{"kind": "arrow_end", "who": 0, "pos": near, "where": "boards"}, ["arrow_thunk"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
 		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},

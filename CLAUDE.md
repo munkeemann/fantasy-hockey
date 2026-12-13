@@ -14,6 +14,9 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, fighter, rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc, goblin; troll in goal). Three classes per team, as in Slampipe: heavy (Bruiser: slow,
   hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, longest stick check).
+  A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
+  data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice; bots play the usual three unless a person
+  or a tool's line-up asks (selfplay `--lineup=hrl,hrl`, balance_check's R). See "The Ranger" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -136,7 +139,8 @@ along the ice exactly the way the left stick points relative to the skater, up s
 rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
-the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
+the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
+crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; see `docs/DESIGN.md`, "Class abilities");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or
 Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
 (#85, the owner: "in practice tool, pressing select brings the puck back to you"): `Intent.fetch`, `Match.fetch_puck`
@@ -219,7 +223,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `335 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `350 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -454,6 +458,26 @@ Godot gotchas that cost time here:
   own numbers, rebuild that look and add a cell to `scene_shot.gd` to look at it. Pictures: `scene_shot.gd -- <out>
   --look=realm_heavy --cells=swing_windup,swing_start,swing_contact,swing_end,swing_follow --cols=5`, and a victim's
   head coming off with `--look=<any> --cells=glide,headless,headless2`.
+- **The Ranger** (#115, the owner: "I want the Ranger to be an elf with a cloak ... their hockey stick, which is also a
+  bow"): `realm_ranger` is the D&D game's wood elf ranger (`hero_ranger`: her own hooded cloak and quiver, greens
+  recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
+  build (`CLOAK` in `build_all.py`, `build_skater.py --cloak`, its `CLOAK` and `QUIVER` lines). The cloak and hood are
+  shells measured off her own body, skinned like the body under them, and textured with a patch of her painted
+  leather, so her `team_shade.py` rule shades them as the uniform. Both carry the bow-stick: `python
+  tools/skaters/make_bow_stick.py` (background Blender) writes `assets/sticks/bow_stick.glb`, a stick with a horn bow
+  lashed along its shaft and a string. A modelled stick may name its own landmarks as glTF extras (`fb_hand_z`,
+  `fb_guard_w`, `fb_bend_z`, `fb_shaft_x/y`) instead of having them measured as a sword's; materials named `fb_*`
+  keep their names (`fb_team` is tinted). Looks in `BOW` build with `--bow`: the string (material `fb_bow_string`) is
+  skinned to an `fb_string` bone that the `bow` clip draws to the bottom hand, and a nocked arrow on an `fb_arrow`
+  bone shows only from 0.15 s to the loose (its scale is keyed to 0.001 in every other frame of every clip; its `BOW`
+  line). The `bow` clip (`skate_poses.bow`, 0.75 s) has the quiver reach to 0.15 s, the nock at 0.28 s, full draw at
+  0.40 s, the loose at 0.45 s (`Match.BOW_LOOSE`) and the follow-through; the raised stick turns 50 degrees about its
+  shaft (`stick_roll`) to keep its blade out of the body. The loosed arrow is the view's (`skater_view.gd` `_arrow`,
+  from the archer's `arrow_*` fields). Pictures: `scene_shot.gd -- <out> --look=realm_ranger
+  --cells=bow_reach,bow_nock,bow_full,bow_loose,bow_follow --cols=5 [--view=side]`, and in a match `match_shot.gd
+  --moment=arrow --at=draw|flight|hit --tier=explode|down|stumble [--faction=greenskins]` with `arrow.json`. Its two
+  sounds are free synth: `python tools/synth_bow.py`, then `python tools/make_sfx.py --set=bowstring:1,2,3,4` and
+  `--set=arrow_thunk:1,2,3,4`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -511,7 +535,9 @@ Godot gotchas that cost time here:
   LOPSIDED when the win-share interval lies wholly outside 40-60% or the goal-difference interval wholly beyond 1 goal
   a game, "leans" when an interval only misses 50% or 0), the style per class, the swing's edge and a `VERDICT` line,
   and writes `build/balance/*.json`. `--only=HHH,MMM` runs one match-up; also `--games=N`, `--seed=N`,
-  `--factions=greenskins` (nobody swings: the classes alone) or `realm`.
+  `--factions=greenskins` (nobody swings: the classes alone) or `realm`. The Ranger (#115, R): `RANGER`, four more
+  match-ups in the default set (RRR v HHH, MMM, LLL, and HRL v HML: the Ranger in the Sniper's place), alone with
+  `--set=ranger`; the style table has a Ranger column.
   Baseline (13 Dec, master with the poke button, the bigger rink and the swing; `--quick`, seed 1): strength even, no
   match-up lopsided, 3 lean (LLL beat MMM 70%, HML beat MMM 70%, HML beat HHM 60% by 1.6 goals a game). By line-up,
   LLL 60% down to MMM 33%. The swing's edge: +0 points [-18, +18]. Style: the classes differ on 14 of 20 stats. The

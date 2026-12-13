@@ -491,8 +491,8 @@ the hint over the cards follows the earliest step anyone is on. X / H switches t
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). Only the barbarian (`realm_heavy`) has one so far; the orc warlord, the other Bruiser, will get
-his own later.
+skater that has one). The barbarian (`realm_heavy`) has the bat swing and both Rangers the arrow (#115); the orc
+warlord, the other Bruiser, will get his own later.
 
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
@@ -531,6 +531,54 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
 - Online: Y travels in INTENT as a third press counter (online version 4); the new states and `ability_cd` /
   `head_dir` go out in the snapshots like every other skater field, and the swing, head_off and respawn events like
   every other event.
+
+**The Ranger's arrow** (#115, the owner: "Let's also start the next class. I want the Ranger to be an elf with a cloak.
+Their passive is faster speed on max-strength shots. Their active is drawing an arrow from their quiver and shooting an
+enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels fast,
+and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). The Ranger is a fourth class,
+`Skater.ROLES["ranger"]`: a medium (size 1, as the Sniper, weight 0.9), its numbers between the Sniper's and the
+Dangler's (top 10.4 / sprint 13 m/s, push 12.5, turn 3.1, stamina 1.4), its shot 34 m/s. Both factions' Rangers
+(`realm_ranger`, the elf; `greenskins_ranger`, the orc huntress) have the arrow (`Skater.ABILITIES`). Weight tables
+(the hockey stop, the ring, the skates' pitch, the centre at a faceoff) go by `Skater.weight_of`. All numbers are
+Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
+- The draw (`Skater.State.BOW`, `bow` clip): Y / V without the puck. 0 to 0.15 s the free hand goes back over the
+  shoulder to the quiver, the arrow is nocked at 0.28 s and drawn to the cheek by 0.40 s, held, loosed at 0.45 s
+  (`BOW_LOOSE`), then 0.3 s of follow-through (`BOW_TIME` 0.75). It glides on, slowing 2 m/s every second, and turns
+  toward its aim at 6 rad/s (`BOW_TURN`).
+- The aim (`Skater.bow_at`): a person's is exactly the crosshair's point (what the ray meets: a skater's body where the
+  crosshair is on it, the boards, the ice, or along the ray on open air; `Match.bow_aim`), followed until the loose.
+  A bot's is the point it gives (`Intent.target`). The arrow leaves 1.45 m up, 0.5 m in front (`bow_spot`), straight
+  at that point at 45 m/s (`ARROW_SPEED`: across the rink's width in 0.65 s; it doesn't drop). Aimed behind the archer
+  (it hadn't turned round yet), it goes the way the archer faces.
+- The flight (`Match._arrows`, after the bodies move): each tick's stretch against every opponent skater's body, an
+  upright cylinder `Rink.SKATER_R` wide and `Match.body_h` tall (1.4 m for a light skater, 1.95 a medium, 2.15 a
+  heavy); teammates, anyone down and anyone out of play it passes. The first body it meets is hit, in play only.
+- A hit, by the target's size class: a light skater explodes (the body check's burst, #75: out of play, back on the
+  centre dot after `BURST_TIME` 1 s, the same respawn as a head-off); a medium one is knocked down (1.2 s,
+  `ARROW_DOWN`, pushed 3 m/s along the arrow); a heavy one staggers (slowed and wobbling `STUMBLE_TIME`, the body
+  check's stumble; it keeps the puck). A light or medium carrier loses the puck. The arrow stays in a skater it floored
+  or staggered for `ARROW_STUCK` 1 s, riding along (`Skater.arrow_in`, `arrow_off`).
+- A goalie's pads stop it dead and it drops to the ice, no harm done (Claude's choice: goalies stay out of the class
+  abilities, as with the swing). The boards and glass (up to `GLASS_H`) or the ice hold it for 1 s; over the glass, or
+  after 1.5 s (`ARROW_LIFE`), it's gone.
+- The cost: 10 s from one arrow to the next (`BOW_COOLDOWN`; the swing's is 7, but the arrow reaches across the rink),
+  and never with the puck (the stick is the bow).
+- The passive: a shot let go with the meter at `FULL_POWER` (0.95) or more leaves at the class's `full_shot`, 42 m/s,
+  faster than anyone's full-power shot (the Sniper's 38); below it, the Ranger's own 34 m/s scale. A person hits it by
+  letting go within about 38 ms either side of the meter's top (75 ms in all); a Ranger bot's hard shot hits it half
+  the time (`Bot.TOP_CHANCE`). Stats `full_shots`.
+- What you see and hear: the bow clip (the string drawn to the hand, the nocked arrow in it); once loosed, the archer's
+  view draws its arrow (a 0.95 m shaft, steel head, team-coloured fletching, a faint 4 m streak in flight; stuck where
+  it stopped). The HUD says BOOM! (a light), ARROW! (a medium) or STAGGERED! (a heavy) in the archer's colour with a
+  camera kick. Sounds (free synth, `tools/synth_bow.py`): a soft low tap as the arrow is nocked, the string's twang and
+  whoosh on the loose (`bowstring`), a woody thock where it strikes (`arrow_thunk`); a burst adds the deep thud, the
+  gasp and a cheer, a knockdown the knockdown's thud.
+- Bots (`Bot._arrow_at`): with the arrow ready, at an opponent who has the puck (or is nearest a loose one), 5 to 28 m
+  away and within 90 degrees of the way it faces, with no teammate within 1.2 m of the line, now and then (0.8% a
+  tick while lined up), aimed where he'll be after the draw and the flight, at the middle of his body.
+- Online: the arrow lives on its archer (`bow_at`, `arrow_t`, `arrow_pos`, `arrow_vel`, `arrow_stuck`, `arrow_in`,
+  `arrow_off`), so it goes out in the snapshots with every other skater field and into goal replays; events `bow`,
+  `arrow`, `arrow_hit`, `arrow_end`; online version 12. The play log writes those events like every other.
 
 ## Practice drills
 

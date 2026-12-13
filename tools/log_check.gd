@@ -280,10 +280,10 @@ func _main() -> void:
 	if log3 != null:
 		log3.close(m3)
 	# Match 4: practice's Checking drill (#87): the person (no puck) body checks the boards dummy with E (#75) into the
-	# boards: pinned there (#76) or down.
+	# boards: pinned there (#76) or down. Played as the Ranger (#115), who then looses an arrow (V) at the centre dummy.
 	Settings.put("drill", 3)
 	await process_frame
-	game.start_practice("kb1", "medium")
+	game.start_practice("kb1", "ranger")
 	await process_frame
 	var m4: Match = game.m
 	var dm: DummyDrill = game.dummies
@@ -303,6 +303,29 @@ func _main() -> void:
 	game.step_tick(DT)
 	_key(KEY_E, false)
 	_run(2.0)
+	# #115: the arrow, at the centre dummy (the Bruiser: it stumbles), the crosshair on its body.
+	var ce := dm.dummy(m4, DummyDrill.Kind.CENTRE)
+	s4.pos = ce.pos + Vector3(0.0, 0.0, -10.0 * signf(ce.pos.z if ce.pos.z != 0.0 else 1.0))
+	s4.vel = Vector3.ZERO
+	s4.state = Skater.State.SKATE
+	s4.ability_cd = 0.0
+	var to4 := ce.pos - s4.pos
+	s4.facing = atan2(to4.x, to4.z)
+	var pc4: PlayerCam = game.split.cams[s4.id]
+	pc4.set_look(s4.facing, pc4.pitch)
+	_run(0.5)     # the camera catches up with the skater put there
+	var on_ce := false
+	for k in 600:
+		var p := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k % 60) / 59.0
+		pc4.set_look(s4.facing + (float(k / 60) - 4.5) * 0.02, p)
+		var hit4 := Aim.resolve(m4, s4, pc4.aim_from(), pc4.aim_dir())
+		if String(hit4["kind"]) == "skater" and int(hit4["who"]) == ce.id:
+			on_ce = true
+			break
+	_key(KEY_V, true)
+	game.step_tick(DT)
+	_key(KEY_V, false)
+	_run(1.5)
 	game.pause()
 	menus.press("leave")
 	await process_frame
@@ -533,6 +556,16 @@ func _main() -> void:
 			and e4.has("dummies") and int(e4.dummies.knockdowns) + int(e4.dummies.pins) == 1
 			and (e4.dummies.ids as Array).has(float(bo.id)),
 			"%s; %d hits; %s" % [st4.get("drill"), hits4.size(), str(e4.get("dummies"))])
+	# #115: the Ranger's arrow in the log: the draw, the loose (where from, how fast) and the hit on the centre dummy.
+	var m4l := _match_lines(lines, 4)
+	var bows4 := m4l.filter(func(d): return d.kind == "bow")
+	var arrows4 := m4l.filter(func(d): return d.kind == "arrow")
+	var ahits4 := m4l.filter(func(d): return d.kind == "arrow_hit")
+	_ok("the Ranger's arrow (#115): the start line has the Ranger, the draw, the loose and the hit (a stumble on the centre "
+			+ "dummy) are logged", on_ce and str(st4.get("people", st4)).contains("ranger") and bows4.size() == 1
+			and arrows4.size() == 1 and ahits4.size() == 1 and int(ahits4[0].target) == ce.id
+			and ahits4[0].tier == "stumble" and ahits4[0].has("@p"),
+			"crosshair on it %s; bows %d, arrows %d, hits %s" % [on_ce, bows4.size(), arrows4.size(), str(ahits4)])
 	# #107: the rules on the start line, the call as a whistle line, the counts in the end line's stats.
 	var st5: Dictionary = starts[4] if starts.size() > 4 else {}
 	var end5: Dictionary = ends[4] if ends.size() > 4 else {}
