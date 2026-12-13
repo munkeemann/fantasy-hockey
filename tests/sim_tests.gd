@@ -21,7 +21,8 @@ func _init() -> void:
 	_pokes_follow_stick()
 	_open_net()
 	_goalie_covers()
-	_soft_outlet()
+	_freeze_faceoffs()
+	_goal_faceoff()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -466,35 +467,100 @@ func _goalie_covers() -> void:
 	ok(m4.goalie(1).pos.z > Rink.GOAL_Z - 1.5, "the goalie doesn't leave its net for it (z %.2f)" % m4.goalie(1).pos.z)
 
 
-## Issue #7: after a catch the goalie passes it out softly to a near open teammate, not the length of the rink.
-func _soft_outlet() -> void:
-	var m := _empty_match()
-	var g := m.goalie(1)
-	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
-	g.facing = PI
-	m.skaters[3].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 6.0)     # near and open
-	m.skaters[4].pos = Vector3(0.0, 0.0, 0.0)                   # far up the ice, open
-	m.skaters[5].pos = Vector3(-6.0, 0.0, -12.0)                # further still
-	m.give_puck(g)
-	g.hold_t = 0.0
-	var passed := false
-	var speed := 0.0
-	var aim := Vector3.ZERO
-	for k in 90:
-		m.step(_intents(m))
-		for e in m.events:
-			if e["kind"] == "pass" and e["who"] == g.id:
-				passed = true
-				speed = Vector3(m.puck.vel.x, 0.0, m.puck.vel.z).length()
-				aim = Vector3(m.puck.vel.x, 0.0, m.puck.vel.z).normalized()
-		if passed:
+## Runs a match until it reaches phase `ph` (at most `ticks` steps); returns the events seen on the way.
+func _run_to(m: Match, ph: int, ticks: int) -> Array:
+	var seen: Array = []
+	for k in ticks:
+		if m.phase == ph:
 			break
-	var to3 := m.skaters[3].pos - g.pos
-	to3.y = 0.0
-	ok(passed and speed <= Goalie.OUTLET_MAX + 0.01, "the outlet is soft (%.1f m/s, at most %.0f)" % [speed, Goalie.OUTLET_MAX])
-	ok(passed and aim.dot(to3.normalized()) > 0.95, "the outlet goes to the near open teammate")
-	var got := false
-	for k in 120:
 		m.step(_intents(m))
-		got = got or m.skaters[3].has_puck
-	ok(got, "the near teammate takes the outlet")
+		seen.append_array(m.events)
+	return seen
+
+
+func _find(evs: Array, kind: String) -> Dictionary:
+	for e in evs:
+		if e["kind"] == kind:
+			return e
+	return {}
+
+
+## After a freeze: the line-up at `dot` (both centres at the dot on their own sides, wingers in the rink, goalies in
+## their nets), then the drop there.
+func _check_end_faceoff(m: Match, dot: Vector3, what: String) -> void:
+	ok(m.phase == Match.Phase.WHISTLE and m.puck.holder >= 6, "%s: the whistle, the goalie holds the puck" % what)
+	var clock := m.clock
+	var t0 := m.phase_t
+	_run_to(m, Match.Phase.FACEOFF, 200)
+	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos.is_equal_approx(dot), "%s: faceoff at %s (got %s)" % [what, dot, m.faceoff_pos])
+	ok(is_equal_approx(m.clock, clock), "%s: the clock stops for the whistle" % what)
+	var c0 := m.centre(0)
+	var c1 := m.centre(1)
+	ok(c0.pos.is_equal_approx(dot + Vector3(0.0, 0.0, -1.45)) and c1.pos.is_equal_approx(dot + Vector3(0.0, 0.0, 1.45)),
+			"%s: the centres take the draw at the dot (%s, %s)" % [what, c0.pos, c1.pos])
+	var inside := true
+	for s in m.skaters:
+		inside = inside and Rink.board_sd(s.pos) < -Rink.SKATER_R and not s.has_puck
+		if s.is_goalie():
+			inside = inside and s.pos.distance_to(Rink.own_goal(s.team)) < 1.0
+	ok(inside, "%s: everyone lined up in the rink, goalies in their nets, nobody holding the puck" % what)
+	ok(Vector2(m.puck.pos.x, m.puck.pos.z).is_equal_approx(Vector2(dot.x, dot.z)), "%s: the puck waits over the dot" % what)
+	var evs := _run_to(m, Match.Phase.PLAY, 200)
+	var fo := _find(evs, "faceoff")
+	ok(not fo.is_empty() and (fo["pos"] as Vector3).is_equal_approx(dot) and absf(m.puck.pos.x - dot.x) < 0.05
+			and absf(m.puck.pos.z - dot.z) < 0.05, "%s: the puck drops at the dot" % what)
+
+
+## Issue #28: a goalie's catch or cover stops play; the faceoff is at the end-zone dot in its zone, on the puck's side.
+func _freeze_faceoffs() -> void:
+	for team in 2:
+		for side in [-1.0, 1.0]:
+			var m := _empty_match()
+			for s in m.team_skaters(0) + m.team_skaters(1):
+				s.pos = Vector3(-8.0 + s.id * 3.0, 0.0, 0.0)
+			var g := m.goalie(team)
+			var goal := Rink.own_goal(team)
+			var out := Rink.attack_sign(team)
+			g.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+			g.facing = 0.0 if out > 0.0 else PI
+			var sh := m.team_skaters(1 - team)[1]
+			sh.pos = goal + Vector3(0.0, 0.0, out * 12.0)
+			m.give_puck(sh)
+			m.release(sh, goal + Vector3(side * 0.35, 1.2, 0.0), 20.0, true)
+			var evs := _run_to(m, Match.Phase.WHISTLE, 90)
+			var wh := _find(evs, "whistle")
+			var dot := Vector3(side * Rink.END_DOT.x, 0.0, -out * Rink.END_DOT.y)
+			ok(not _find(evs, "save").is_empty() and not wh.is_empty() and wh["why"] == "catch",
+					"team %d, side %d: a high shot is caught and the whistle goes" % [team, side])
+			ok(not wh.is_empty() and (wh["dot"] as Vector3).is_equal_approx(dot), "team %d, side %d: the whistle names the dot" % [team, side])
+			_check_end_faceoff(m, dot, "catch, team %d side %d" % [team, side])
+	# a cover (a slow rebound on the goalie's left, x < 0 for team 1 facing -z)
+	var m2 := _empty_match()
+	ok(_cover_try(m2, Vector3(-0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(-0.6, 0.0, -0.8), 60), "a cover freezes the puck")
+	_check_end_faceoff(m2, Vector3(-Rink.END_DOT.x, 0.0, Rink.END_DOT.y), "cover")
+	# the whistle lasts about a second
+	var m3 := _empty_match()
+	_cover_try(m3, Vector3(0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(0.6, 0.0, -0.8), 60)
+	var n := 0
+	while m3.phase == Match.Phase.WHISTLE and n < 300:
+		m3.step(_intents(m3))
+		n += 1
+	ok(absf(n / 60.0 - Match.WHISTLE_TIME) < 0.05, "the whistle stops play %.2f s" % (n / 60.0))
+
+
+## Issue #28: a goal still goes to centre ice.
+func _goal_faceoff() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 16.0)
+	m.give_puck(s)
+	m.goalie(1).pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 1.0)
+	m.release(s, Vector3(0.3, 0.4, Rink.GOAL_Z), 30.0, true)
+	_run_to(m, Match.Phase.GOAL, 90)
+	_run_to(m, Match.Phase.FACEOFF, 400)
+	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos == Vector3.ZERO and m.centre(0).pos.is_equal_approx(Vector3(0.0, 0.0, -1.45))
+			and m.centre(1).pos.is_equal_approx(Vector3(0.0, 0.0, 1.45)), "after a goal the faceoff is at centre ice")
+	var evs := _run_to(m, Match.Phase.PLAY, 200)
+	var fo := _find(evs, "faceoff")
+	ok(not fo.is_empty() and fo["pos"] == Vector3.ZERO and absf(m.puck.pos.x) < 0.05 and absf(m.puck.pos.z) < 0.05,
+			"after a goal the puck drops at centre ice")

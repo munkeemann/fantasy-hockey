@@ -10,7 +10,7 @@ extends RefCounted
 ## slides along the goal line to track the puck side to side, ready for a wraparound or a pass out front.
 ## A loose puck lying slow in front of it (a soft rebound, a dribbler; #7, the owner: "the goalie should try to cover the
 ## puck if they stop it and it is slow enough to be within reach") it goes for and covers: drops on it and holds it.
-## A held puck goes out as a soft, short pass to a near open teammate (#7: "throws the puck way too far after a catch").
+## A catch or a cover blows the whistle (Match.whistle): it holds the puck until the faceoff in its zone (#28).
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
@@ -25,10 +25,6 @@ const FLY_H := 1.2             # the butterfly: where the shoulders and the glov
 const REACT := 0.17            # s before it starts reaching for a shot
 const REACH_RATE := 2.78       # m/s of reach after that (these two grew with the net's width too: 2.6, 0.38)
 const REACH_MAX := 0.41
-const HOLD := 0.8              # s it holds a covered puck before passing it out
-const OUTLET_MIN := 8.0        # m/s: the outlet is a soft pass, quicker the further it goes (it was 17 m/s flat, #7) ...
-const OUTLET_MAX := 12.0       # ... up to this
-const OUTLET_RANGE := 14.0     # m: teammates further away than this are only passed to when nobody is nearer
 const COVER_SPEED := 2.5       # m/s: a loose puck on the ice slower than this can be covered (#7) ...
 const COVER_REACH := 1.1       # ... when it is this close to the goalie's middle (its body and a pad or glove) ...
 const COVER_GO := 1.9          # ... and it goes for one this close, if the puck is in front of the net ...
@@ -47,8 +43,6 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	if g.has_puck:
 		g.hold_t += dt
 		g.vel = Vector3.ZERO
-		if g.hold_t >= HOLD and m.phase == Match.Phase.PLAY:
-			_outlet(m, g)
 		return
 	var tgt: Vector3
 	var behind := (p.z - goal.z) * out <= BEHIND
@@ -121,7 +115,7 @@ static func coverable(m: Match, g: Skater, reach: float) -> bool:
 	return g.pos.distance_to(flat) < reach
 
 
-## Drops on a slow loose puck and holds it (then, after HOLD, the outlet).
+## Drops on a slow loose puck and holds it: the whistle.
 static func _cover(m: Match, g: Skater) -> void:
 	var pk := m.puck
 	m.events.append({"kind": "cover", "who": g.id, "pos": pk.pos})
@@ -130,6 +124,7 @@ static func _cover(m: Match, g: Skater) -> void:
 	g.vel = Vector3.ZERO
 	m.give_puck(g)
 	g.hold_t = 0.0
+	m.whistle(g, "cover")
 
 
 ## The goalie's box for a puck at `p` (local: x to the goalie's right, y up, z ahead): is it a save?
@@ -154,7 +149,7 @@ static func covers(g: Skater, pk: Puck) -> Dictionary:
 	return {"x": lx, "y": pk.pos.y}
 
 
-## Stops the puck: a high, not too hard shot is caught (held, then passed out), a slow puck is covered, the rest rebound.
+## Stops the puck: a high, not too hard shot or a slow puck is caught (held: the whistle), the rest rebound.
 static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	var pk := m.puck
 	var sp := pk.vel.length()
@@ -166,6 +161,7 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	if sp < 7.0 or (high and sp < 33.0):
 		m.give_puck(g)
 		g.hold_t = 0.0
+		m.whistle(g, "catch")
 		return
 	var out := g.forward()
 	var spread := m.rng.randf_range(-1.0, 1.0)
@@ -176,26 +172,3 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	pk.shot_by = -1
 	pk.last_touch = g.id
 	pk.last_team = g.team
-
-
-## Passes a held puck out, softly, to an open teammate nearby (one in OUTLET_RANGE if there is one).
-static func _outlet(m: Match, g: Skater) -> void:
-	var best: Skater = null
-	var best_score := -INF
-	for s in m.team_skaters(g.team):
-		if s.state == Skater.State.DOWN or s.state == Skater.State.GETUP:
-			continue
-		var open := 99.0
-		for o in m.team_skaters(1 - g.team):
-			open = minf(open, o.pos.distance_to(s.pos))
-		var d := s.pos.distance_to(g.pos)
-		var sc := minf(open, 6.0) - 0.3 * d - (100.0 if d > OUTLET_RANGE else 0.0)
-		if sc > best_score:
-			best_score = sc
-			best = s
-	if best == null:
-		return
-	var to := best.blade() + best.vel * 0.25
-	to.y = 0.0
-	var dist := Vector3(to.x - g.pos.x, 0.0, to.z - g.pos.z).length()
-	m.release(g, to, clampf(4.0 + dist * 0.6, OUTLET_MIN, OUTLET_MAX), false)

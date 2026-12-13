@@ -2,10 +2,11 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff]
 ##       [--min=6] [--max=90] [--after=0.12]
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
+## faceoff: an end-zone line-up after a goalie froze the puck (#28), a second before the drop (the camera on team 0's centre).
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -91,6 +92,14 @@ func _run() -> void:
 		var want := atan2(to.x, to.z)
 		cam.set_look(lerp_angle(cam.yaw, want, 1.0 - exp(-4.0 * DT)), PlayerCam.PITCH_START)
 		cam.follow(me.pos, me.vel, DT)
+		if moment == "faceoff":
+			if m.phase == Match.Phase.FACEOFF and not m.faceoff_pos.is_zero_approx() and m.faceoff_t < 1.0:
+				who = m.centre(0).id
+				cam.reset_behind(m.skaters[who])
+				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
+				found = true
+				break
+			continue
 		if t < min_t or (m.phase != Match.Phase.PLAY and shot_at < 0.0):
 			continue      # (once the shot is away, a goal still gets its picture, not the faceoff after it)
 		if moment == "shot":

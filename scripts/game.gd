@@ -1067,6 +1067,9 @@ func _on_event(e: Dictionary) -> void:
 			split.kick_near(m.puck.pos, 0.5)
 		"faceoff":
 			hud.toast("GO!", UiTheme.GOLD, 0.7)
+		"whistle":
+			# a goalie froze the puck (#28): play stops, a faceoff in its zone follows
+			hud.toast("WHISTLE", UiTheme.GOLD, 0.9)
 		"save":
 			hud.toast("SAVE!", UiTheme.team(m.skaters[int(e.get("who", 6))].team), 0.8)
 		"post":
