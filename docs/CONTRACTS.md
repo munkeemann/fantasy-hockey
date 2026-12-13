@@ -16,7 +16,8 @@ m.step(intents: Array[Intent], dt := 1/60)      # fixed 60 Hz; intents indexed l
 m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 team 0's goalie, 7 team 1's goalie
 m.puck: Puck
 m.score: [int, int]; m.clock: float (seconds left); m.overtime: bool
-m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER; m.phase_t; m.faceoff_t (seconds to the drop)
+m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceoff_t (seconds to the drop)
+m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice or an end-zone dot (#28)
 m.last_scorer: int
 m.events: Array[Dictionary]                      # this tick only
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
@@ -26,15 +27,17 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 
 | kind | fields | when |
 |---|---|---|
-| `faceoff` | `pos` | the puck drops |
+| `faceoff` | `pos` (centre ice or an end-zone dot) | the puck drops |
+| `whistle` | `who` (goalie), `why` ("catch" / "cover"), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck: play stops (WHISTLE), then the line-up at `dot` (#28) |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer` | a shot leaves the stick |
-| `pass` | `who`, `to` (-1 if not at anyone) | a pass leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29) | a shot leaves the stick |
+| `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`) | a pass leaves the stick |
 | `receive` | `who` | someone takes the puck on their stick |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |
+| `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
 | `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
 | `steal` | `who`, `from` | a poke check / strip takes the puck |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |

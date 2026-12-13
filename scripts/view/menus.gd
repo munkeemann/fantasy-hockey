@@ -400,8 +400,14 @@ func _build_practice() -> void:
 	for role in UiText.ROLE_ORDER:
 		row.add_child(_class_card(role))
 	inner.add_child(row)
-	for card in row.get_children():
-		(card as Control).focus_neighbor_top = (card as Control).get_path_to(_hand_row)
+	# Left / right walk the cards and stop at the ends; left alone, Godot picked the wide rows above (#45, the
+	# owner: "I cannot press left or right on the D pad to select which class I want to pick").
+	var cards := row.get_children()
+	for i in cards.size():
+		var card: Control = cards[i]
+		card.focus_neighbor_top = card.get_path_to(_hand_row)
+		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
+		card.focus_neighbor_right = card.get_path_to(cards[mini(i + 1, cards.size() - 1)])
 	_practice_text = _title("", "Dim")
 	_practice_text.custom_minimum_size = Vector2(900, 30)
 	inner.add_child(_practice_text)
