@@ -41,6 +41,7 @@ CONTROLS          Keyboard + mouse          Gamepad
   class ability   V                         Y
   puck cam        F                         L3
   pause           Esc                       Start
+  puck back       G                         Back (practice only)
 
   The puck goes exactly where the crosshair is. Hold to fill the power meter and let go; the
   meter fills then falls, and the bottom is a fake. With the crosshair on a teammate, the same

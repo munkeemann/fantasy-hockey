@@ -504,15 +504,15 @@ func _practice_sides(hud: Hud) -> void:
 	# Every row once; the class ability's row by the skater's own ability's name, or left out without one (#62).
 	var ability: String = game.m.skaters[game.humans.keys()[0]].ability()
 	var ab_name := UiText.ability_name(ability)
-	var every := names.size() == UiText.CONTROLS.size() - (0 if ab_name != "" else 1)
-	for row in UiText.CONTROLS:
+	var every := names.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - (0 if ab_name != "" else 1)
+	for row in UiText.CONTROLS + UiText.PRACTICE_CONTROLS:
 		var want_name: String = ab_name if row[0] == UiText.ABILITY_ROW else String(row[0])
 		if want_name != "" and names.count(want_name) != 1:
 			every = false
 	_ok("practice: controls in two columns down the edges, centred, inside the screen, clear of each other and the HUD",
 			st.strip and inside and edges and centred and clear and every,
 			"%s; left %s, right %s, screen %s, crosshair %s, HUD %s; left %s; right %s" % ["pad" if st.pad else "keyboard", l, r,
-			view.size, marks, pieces.keys(), lines[0], lines[1]])
+			view.size, marks, pieces, lines[0], lines[1]])
 	# The other kind of device: its own buttons, still inside and clear.
 	var was_pad: bool = st.pad
 	hud.begin(game.m.factions, true, "kb1" if was_pad else "pad0", ability)
@@ -666,6 +666,58 @@ func _body_stick_buttons() -> void:
 			"E the body check, right mouse the stick" if pad else "LB the body check, X the stick, RB nothing",
 			"mouse flick" if pad else "right stick", str(it2.rs)], got == want and rs_ok, ", ".join(got))
 	kb.captured_for_tests = false
+
+
+## Practice's puck back (#85, the owner: "in practice tool, pressing select brings the puck back to you"): with the
+## puck in the far goalie's glove, then loose down the ice, the person's own button (the gamepad's Back, or G) puts it
+## on their stick where they stand, and the game isn't paused; Back is no pause in practice, Start and Esc still are.
+func _puck_back() -> void:
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	_run(0.5)
+	var got := []
+	for k in 2:
+		# 0: in the far goalie's glove; 1: loose down the ice.
+		s.has_puck = false
+		m.puck.holder = -1
+		if k == 0:
+			var g := m.goalie(1 - s.team)
+			m.give_puck(g)
+		else:
+			m.puck.pos = Vector3(-s.pos.x * 0.5 + 3.0, Rink.PUCK_H * 0.5, -s.pos.z * 0.5 + 9.0)
+			m.puck.vel = Vector3(0.0, 0.0, 4.0)
+		s.no_pick = 0.5
+		_run(0.2)
+		var at := s.pos
+		var far := m.puck.pos.distance_to(at)
+		var use_pad := pad
+		if use_pad:
+			game.controls["pad0"].presses()   # (whatever the pad held before is spent)
+			_tap_pad(JOY_BUTTON_BACK)
+		else:
+			_tap_key(KEY_G)
+		got.append("%s %s: %.1f m away, then puck %s %.2f m from the blade, mode %s" % [["glove", "loose"][k],
+				"Back" if use_pad else "G", far, s.has_puck, m.puck.pos.distance_to(m.blade_spot(s)),
+				["menu", "lobby", "match", "pause", "over"][game.mode]])
+		if not (s.has_puck and m.puck.holder == me and far > 5.0 and game.mode == game.Mode.MATCH
+				and m.phase == Match.Phase.PLAY and m.puck.pos.distance_to(m.blade_spot(s)) < 0.3):
+			got.append("FAILED")
+	var back_is_puck: bool = not (game.controls["pad0"] as Controls).back_pauses
+	_ok("practice: the puck back (#85) on the %s's %s: out of the goalie's glove and from down the ice onto the stick, "
+			% ["gamepad" if pad else "keyboard", "Back" if pad else "G"] + "no pause",
+			not "FAILED" in got and back_is_puck, "; ".join(got))
+	# Start (the pad) and Esc (the keyboard) still pause practice.
+	if pad:
+		_tap_pad(JOY_BUTTON_START)
+	else:
+		_tap_key(KEY_ESCAPE)
+	var paused: bool = game.mode == game.Mode.PAUSE
+	game.resume()
+	game.step_tick(DT)
+	_ok("practice: %s still pauses (#85)" % ("Start" if pad else "Esc"), paused)
 
 
 ## One of the practice person's buttons, pressed (down) or let go, for real, and a shell tick.
@@ -1173,11 +1225,13 @@ func _main() -> void:
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
-	_ok("practice: the controls strip says Dash, and no ability row for a skater without one (#62)",
+	_ok("practice: the controls strip says Dash and Puck back (#85), and no ability row for a skater without one (#62)",
 			hud.match_state().strip and "Dash" in words and not "Class move" in words and not UiText.ABILITY_ROW in words
-			and words.size() == UiText.CONTROLS.size() - 1, ", ".join(words))
+			and "Puck back" in words and words.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - 1,
+			", ".join(words))
 	await _practice_sides(hud)
 	_body_stick_buttons()
+	_puck_back()
 	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
@@ -1190,6 +1244,11 @@ func _main() -> void:
 	game._start_match()
 	_run(3.0)
 	_ok("bots only: broadcast camera", game.split.cams.is_empty() and game.cam.current and game.m.phase == Match.Phase.PLAY)
+	# #85: outside practice the gamepad's Back still pauses, as before.
+	_tap_pad(JOY_BUTTON_BACK)
+	var back_paused: bool = game.mode == game.Mode.PAUSE and (game.controls["pad0"] as Controls).back_pauses
+	game.resume()
+	_ok("a match (not practice): the gamepad's Back still pauses (#85)", back_paused)
 	# The join screen once more (#14), two people: both cursors on the row at once, A on SWAP FACTIONS swaps, B goes back
 	# to the card, and down + A on START starts the match.
 	game.enter_menu()

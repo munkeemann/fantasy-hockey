@@ -129,7 +129,10 @@ the Dangler's poke and spin-o-rama, the Sniper's dash, the Bruiser's hip check a
 #62); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
-Esc pause. The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
+Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
+(#85, the owner: "in practice tool, pressing select brings the puck back to you"): `Intent.fetch`, `Match.fetch_puck`
+puts it on the person's stick wherever they are, out of a glove, the net or another stick, and play goes on (a matching
+`fetch` event); the sim does it only when `Match.practice` is on. G is Claude's pick: free, beside F and R; "get". The owner (#62): "next up i want to remove focus on puck from Y, keep it on L3. and rename what is
 currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and be more like
 a fantasy ability." V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
@@ -163,7 +166,8 @@ Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLA
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink) or Shooting (from between the faceoff
 dots in front of the net, put back there with the puck after every shot; the HUD counts the shots). Under it a Shoots
 row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
-they pick it shows the usual side of the class card in focus. Both drills draw each
+they pick it shows the usual side of the class card in focus. Back / G brings the puck back in every drill
+(#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
 
@@ -171,7 +175,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `206 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `212 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

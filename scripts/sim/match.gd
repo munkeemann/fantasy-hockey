@@ -242,6 +242,10 @@ func step(intents: Array, dt := DT) -> void:
 		Phase.WHISTLE:
 			if phase_t >= WHISTLE_TIME:
 				_line_up(faceoff_pos)
+	if practice:
+		for s in skaters:
+			if not s.is_goalie() and s.id < intents.size() and intents[s.id] != null and (intents[s.id] as Intent).fetch:
+				fetch_puck(s)
 	for s in skaters:
 		if s.is_goalie():
 			continue
@@ -1180,6 +1184,32 @@ func blade_spot(s: Skater) -> Vector3:
 	var p := s.blade()
 	var kept := Rink.keep_in(p, Rink.PUCK_R + 0.02)
 	return kept["pos"]
+
+
+## Practice (#85, the owner: "in practice tool, pressing select brings the puck back to you"): Back on the pad, G on
+## the keyboard (Intent.fetch; Match.step does it only in practice) puts the puck on `s`'s stick wherever it is: out of
+## a goalie's glove, off another stick, out of the net. Play goes on from a faceoff, a whistle or a goal too. Not for a
+## goalie or a skater out of play (headless, #63, or burst, #75). The "fetch" event; returns whether it did.
+func fetch_puck(s: Skater) -> bool:
+	if s.is_goalie() or s.out_of_play():
+		return false
+	if puck.holder >= 0 and puck.holder != s.id:
+		var h := skaters[puck.holder]
+		h.has_puck = false
+		if h.is_goalie():
+			h.hold_t = 0.0
+	_end_shot("other")
+	if phase != Phase.PLAY:
+		phase = Phase.PLAY
+		phase_t = 0.0
+		for o in skaters:
+			if o.state == Skater.State.CELEBRATE:
+				o.set_state(Skater.State.SKATE)
+	puck = Puck.new()
+	give_puck(s)
+	puck.pos = blade_spot(s)
+	events.append({"kind": "fetch", "who": s.id})
+	return true
 
 
 func give_puck(s: Skater) -> void:
