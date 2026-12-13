@@ -177,8 +177,9 @@ LB, and X becomes the stick check, which frees RB.
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 - **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
   shooting hand. Start / Enter starts.
-- **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a Developer page (shooting mode, precision aim speed,
-  directional passing until ticket 86), and the Arena: the castle or the tavern.
+- **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
+  ticket 86), and the Arena: the castle or the tavern.
 
 ## 5. How it plays
 
@@ -319,7 +320,14 @@ Nobody can stick check a carrier in the middle of a deke.
 - At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
   dot on the side the puck was frozen. The puck drops and the first stick to it wins.
 - 3-minute matches; a tie goes to sudden-death overtime.
-- No offside, no icing, no penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- No penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
+  arcade game. Turned on from the Developer page, they are the real rules made simple for 3v3. Icing: a puck shot or
+  passed from your own side of the red line that crosses the far goal line untouched; the faceoff is in your end.
+  Offside: carrying the puck over the blue line with a teammate already over it is called at once; passing or shooting
+  it in is a delayed offside, called if an attacker then touches it in the zone and waved off when everyone tags up
+  (skates back to the line); the faceoff is just outside that blue line. Never in practice; online, the host's
+  settings rule. The HUD says ICING or OFFSIDE and the referee's whistle blows. Bots hold at the line and tag up.
 
 ## 6. Modes
 
@@ -603,7 +611,13 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
   orc, goblin; troll in goal).
 - [ ] Team colours are blue and orange.
-- [ ] No offside and no icing.
+- [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
+  "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a
+  skater's middle 25 cm past the line); a delayed offside with tag-up for a puck passed or shot in, an immediate one
+  when carried in; in under a delayed offside is no goal; the faceoffs at the end-zone dot on the side the icing
+  came from, and the neutral-zone dot on the puck's side.
+- [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
+  the puck too.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 60 x 26 m today; [PR 59] makes it 12.5% bigger (you said 10 to 15%), without growing the nets,

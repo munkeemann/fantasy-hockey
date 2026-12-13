@@ -55,13 +55,19 @@ const SPEC := {
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 3},   # DRILL_NAMES (the practice screen)
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
+	# #107, the owner: "add icing and offsides as toggles in developer settings". Both off by default: the arcade game.
+	"icing": {"section": "developer", "def": false},
+	"offside": {"section": "developer", "def": false},
 }
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
-const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"]]
+const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
+		["offside", "Offside"]]
+## What the Developer page says under its rows about icing and offside (#107), as set.
+const RULES_TEXT := "Icing and offside: the real rules, simplified for 3v3 (never in practice; online, the host's)."
 ## Which side each person shoots from (#44, the owner: "Let players choose if they want to be left or right handed in
 ## the pregame screen"), by device: each device ("kb1", "pad0" ...) is a person. +1.0 right, -1.0 left; a device that
 ## never chose has no entry and plays each card's usual side (Match.usual_hand). The join screen and practice change it

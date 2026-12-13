@@ -193,6 +193,71 @@ func _developer_checks(menus: Menus) -> void:
 	_ok("and back to the front menu, Classic again", menus.screen == "front" and is_equal_approx(c.precise, 1.0))
 
 
+## Icing and offside (#107, the owner: "add icing and offsides as toggles in developer settings"): two rows on the
+## Developer page, both Off; stepped On there, a match plays by them and practice doesn't; a call shows its banner
+## (ICING / OFFSIDE, the offending team under it) and blows the whistle; a delayed offside and a tag-up say so. Off again
+## after (the matches later in this check play the arcade game).
+func _rules_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	_ok("the Developer page has Icing and Offside rows, both Off (#107)", rows.has("icing") and rows.has("offside")
+			and (rows["icing"] as UiOption).value_text() == "Off" and (rows["offside"] as UiOption).value_text() == "Off",
+			"%s / %s" % [Settings.text_of("icing"), Settings.text_of("offside")])
+	_ok("the Developer page still fits the smallest window with them", _fits(rows["icing"]) == "", _fits(rows["icing"]))
+	(rows["icing"] as UiOption).stepped.emit(1)
+	(rows["offside"] as UiOption).stepped.emit(1)
+	_ok("Icing and Offside step to On", (rows["icing"] as UiOption).value_text() == "On"
+			and (rows["offside"] as UiOption).value_text() == "On" and Settings.val("icing") == true
+			and Settings.val("offside") == true)
+	menus.back()
+	menus.back()
+	game.start_practice("kb1", "medium")
+	_run(0.5)
+	_ok("practice ignores icing and offside", game.practice and not game.m.icing and not game.m.offside)
+	game.pause()
+	menus.press("leave")
+	game.joined.clear()
+	game._start_match()   # (bots only)
+	_run(0.5)
+	var m: Match = game.m
+	_ok("a match plays by them (both On)", not game.practice and m.icing and m.offside)
+	# A call, as the sim makes it (Match._call), through Game's events: the banner and the whistle.
+	_run(2.5)   # (the puck drops)
+	var whistles := int(game.audio.plays.get("whistle", 0))
+	m._call("offside", 1, Match.offside_dot(1, 3.0))
+	for e in m.events:
+		game._on_event(e)
+		game.audio.event(e)
+	var st := hud.match_state()
+	_ok("an offside call: the banner says OFFSIDE and the offending team, the whistle blows", st.banner == "OFFSIDE"
+			and st.sub == UiText.faction_name(String(m.factions[1])) and int(game.audio.plays.get("whistle", 0)) == whistles + 1
+			and m.phase == Match.Phase.WHISTLE, "%s / %s, whistles %d" % [st.banner, st.sub,
+			int(game.audio.plays.get("whistle", 0)) - whistles])
+	_run(1.5)
+	_ok("then the faceoff at the neutral-zone dot outside that blue line", m.phase != Match.Phase.WHISTLE
+			and m.faceoff_pos.is_equal_approx(Match.offside_dot(1, 3.0)), str(m.faceoff_pos))
+	_run(2.5)
+	m._call("icing", 0, Match.end_dot(0, -3.0))
+	for e in m.events:
+		game._on_event(e)
+	st = hud.match_state()
+	_ok("an icing call: the banner says ICING", st.banner == "ICING" and st.sub == UiText.faction_name(String(m.factions[0])),
+			"%s / %s" % [st.banner, st.sub])
+	game._on_event({"kind": "offside_delayed", "team": 0, "pos": Vector3.ZERO})
+	var t1: String = hud.match_state().toast
+	game._on_event({"kind": "onside", "team": 0})
+	var t2: String = hud.match_state().toast
+	_ok("a delayed offside and a tag-up say so", t1 == "DELAYED OFFSIDE" and t2 == "TAGGED UP", "%s, %s" % [t1, t2])
+	game.pause()
+	menus.press("leave")
+	Settings.put("icing", false)
+	Settings.put("offside", false)
+	game.apply_settings()
+	_ok("back to the front menu, both Off again", menus.screen == "front" and not game.rules_wanted()["icing"]
+			and not game.rules_wanted()["offside"], menus.screen)
+
+
 func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var f0: Array = game.factions.duplicate()
 	game.factions = ["realm", "greenskins"]
@@ -275,7 +340,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
@@ -1323,6 +1388,7 @@ func _main() -> void:
 	game.controls["pad0"] = Controls.new("pad0")
 	game.apply_settings()
 	_developer_checks(menus)
+	_rules_checks(menus, hud)
 	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")

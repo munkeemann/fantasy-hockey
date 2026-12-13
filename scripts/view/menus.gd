@@ -720,7 +720,8 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 
 ## The Developer page (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 ## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen; a line under the
-## rows says what the shooting mode does as set. (Directional passing, #52, was a third row until #86.)
+## rows says what the shooting mode does as set. (Directional passing, #52, was a third row until #86.) Icing and
+## Offside (#107, the owner: "add icing and offsides as toggles in developer settings"): Off / On, off by default.
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
@@ -734,6 +735,10 @@ func _build_developer() -> void:
 	_shot_mode_text.custom_minimum_size.x = 640
 	_shot_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(_shot_mode_text)
+	var rules := _title(Settings.RULES_TEXT, "Dim")   # #107: what the Icing and Offside rows do
+	rules.custom_minimum_size.x = 640
+	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(rules)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("dev_back", "BACK", 240))
