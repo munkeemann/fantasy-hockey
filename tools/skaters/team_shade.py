@@ -54,6 +54,11 @@ UNIFORM = {
     "greenskins_light": {"bands": [(22, 44, 0.12, 0.45, 0.95)], "strength": 0.85, "edge": 5.0},
     # the troll's leather loincloth and straps (his skin is blue: left alone)
     "greenskins_goalie": {"bands": [(8, 38, 0.30, 0.12, 0.70)], "strength": 0.85, "edge": 6.0},
+    # the Ranger (#115): the elf's hooded cloak and leathers (recoloured blue by recolor.py; her brown leather left)
+    "realm_ranger": {"bands": [(192, 245, 0.30, 0.05, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the orc huntress's leather jerkin, and the cloak and hood the build cuts from the same painted leather (her
+    # boots and belts are the same hue, darker: value keeps them out)
+    "greenskins_ranger": {"bands": [(14, 40, 0.35, 0.40, 0.85)], "strength": 0.85, "edge": 6.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 
