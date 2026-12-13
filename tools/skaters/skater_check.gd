@@ -13,7 +13,8 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
 		"celebrate"]
-const GOALIE_CLIPS := ["goalie_stance", "goalie_butterfly", "goalie_save", "goalie_save_r"]
+const GOALIE_CLIPS := ["goalie_stance", "goalie_butterfly", "goalie_save", "goalie_save_r", "goalie_glove",
+		"goalie_blocker", "goalie_pad_l", "goalie_pad_r", "goalie_five"]   # the save moves: #104
 const DT := 1.0 / 60.0
 
 var fails := 0
@@ -188,6 +189,11 @@ func _check_look(root: Node3D, look: String) -> void:
 				["save+", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true}],
 				["save-", Skater.State.SAVE, {"save_dir": -1.0}],
 				["save0", Skater.State.SAVE, {"save_dir": 0.0}],
+				["glove", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.25}],   # #104
+				["blocker", Skater.State.SAVE, {"save_move": Goalie.Move.BLOCKER, "move_t": 0.25}],   # #104
+				["pad_l", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_L, "move_t": 0.25}],   # #104
+				["pad_r", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25}],   # #104
+				["five", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}],   # #104
 			]
 		for run in runs:
 			s.set_state(run[1])

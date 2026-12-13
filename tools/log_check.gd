@@ -271,7 +271,7 @@ func _main() -> void:
 	var m3 := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {1: 0}, 5)
 	m3.clock = 60.0
 	var log3 := PlayLog.open(m3, {1: "fake0"})
-	while log3 != null and m3.phase != Match.Phase.OVER and m3.phase_t < 200.0:
+	while log3 != null and m3.phase != Match.Phase.OVER and m3.phase_t < 600.0:   # (sudden death can run long: #104's goalies)
 		var its: Array = []
 		for i in m3.skaters.size():
 			its.append(Bot.think(m3, i))
