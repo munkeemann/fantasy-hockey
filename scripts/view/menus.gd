@@ -34,6 +34,7 @@ var _from := "front"           # where settings goes back to
 var _front_text: Label
 var _practice_text: Label
 var _practice_dev: Label
+var _drill_row: UiOption        # the practice screen's Drill: Free skate or Shooting (#35)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
 var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev}
@@ -90,6 +91,7 @@ func show_screen(name: String) -> void:
 		_refresh_settings()
 	elif name == "practice":
 		_practice_dev.text = _dev_line()
+		_drill_row.show_value(Settings.text_of("drill"), -1.0)
 	elif name == "join":
 		_refresh_join()
 	var f: Control = _first.get(name)
@@ -367,12 +369,19 @@ func _build_practice() -> void:
 	var v := _screen("practice")
 	var inner := UiTheme.vbox(14)
 	inner.add_child(_title("PRACTICE"))
-	inner.add_child(_title("Alone on the ice with the puck and both goalies. No clock. Pick your skater.", "Dim"))
+	inner.add_child(_title("Alone on the ice with the goalies. No clock. Pick a drill and your skater.", "Dim"))
+	_drill_row = UiOption.new("Drill", "drill", 640)
+	_drill_row.set_meta("id", "set_drill")
+	_drill_row.stepped.connect(_drill_step)
+	_drill_row.focus_entered.connect(func() -> void: _practice_text.text = _drill_line())
+	inner.add_child(_centered(_drill_row))
 	var row := UiTheme.hbox(18)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for role in UiText.ROLE_ORDER:
 		row.add_child(_class_card(role))
 	inner.add_child(row)
+	for card in row.get_children():
+		(card as Control).focus_neighbor_top = (card as Control).get_path_to(_drill_row)
 	_practice_text = _title("", "Dim")
 	_practice_text.custom_minimum_size = Vector2(900, 30)
 	inner.add_child(_practice_text)
@@ -381,7 +390,19 @@ func _build_practice() -> void:
 	inner.add_child(_centered(_button("back", "BACK", 260)))
 	v.add_child(_panel(inner))
 	_first["practice"] = _buttons["practice_medium"]
+	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_buttons["practice_medium"])
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Back", "Esc", "B"]])
+
+
+func _drill_line() -> String:
+	return Settings.DRILL_TEXT[clampi(int(Settings.val("drill")) - 1, 0, Settings.DRILL_TEXT.size() - 1)]
+
+
+func _drill_step(dir: int) -> void:
+	Audio.ui("move")
+	Settings.change("drill", Settings.stepped("drill", dir))
+	_drill_row.show_value(Settings.text_of("drill"), -1.0)
+	_practice_text.text = _drill_line()
 
 
 ## A class as a big button: its name, its weight, what it's good at.

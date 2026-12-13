@@ -30,6 +30,7 @@ extends Node3D
 ## Command line (after --):  --bots      skip the menus and watch six bots (the broadcast camera)
 ##                           --quick     skip the menus: keyboard + mouse plays team 0's Sniper, bots the rest
 ##                           --practice  skip the menus into practice (keyboard + mouse, a Sniper)
+##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Sniper)
 ##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
 ##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
@@ -85,6 +86,8 @@ var _last_phase := -1
 var _last_ot := false
 var _log: PlayLog = null       # the play log of a match people play (none in test runs)
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
+var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
+var shot_arc: ShotArc = null    # practice: the arcs drawn
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined)}: who plays the match on (Net's START)
 var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
@@ -182,6 +185,9 @@ func _ready() -> void:
 	elif "--quick" in args:
 		joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"}]
 		_start_match()
+	elif "--shooting" in args:
+		Settings.put("drill", 2)
+		start_practice("kb1", "medium")
 	elif "--practice" in args:
 		start_practice("kb1", "medium")
 	else:
@@ -728,6 +734,11 @@ func _leave_match() -> void:
 	_parked.clear()
 	falling.clear()
 	_charge_was.clear()
+	drill = null
+	if shot_arc != null:
+		shot_arc.queue_free()
+		shot_arc = null
+	hud.drill_text = ""
 
 
 ## A match from the join screen's people (or practice: the one person, alone). setup: a client's match, the host's
@@ -777,6 +788,14 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		for s in m.skaters:
 			if not s.is_goalie() and not humans.has(s.id):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
+	if practice and not players.is_empty():
+		# #35: every practice follows the person's shots and draws their arcs; the Shooting drill also puts them on
+		# the spot between the dots, and back there after each shot.
+		drill = ShotDrill.new(int(players[0].id), int(Settings.val("drill")) == 2)
+		drill.begin(m)
+		shot_arc = ShotArc.new()
+		shot_arc.name = "ShotArc"
+		add_child(shot_arc)
 	_hold_practice()
 	if not net.is_client():
 		var logged := humans.duplicate()
@@ -812,7 +831,9 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1")
 	menus.show_screen("")
 	if practice:
-		hud.banner("PRACTICE", UiTheme.GOLD, "", UiTheme.TEXT, 1.6)
+		var shooting := drill != null and drill.resets
+		hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
+				if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
 	_update_mouse()
 	step_frame(0.0)
 	net.match_started()
@@ -830,6 +851,8 @@ func _hold_practice() -> void:
 		var s := m.skaters[_parked[k]]
 		var sx := 1.0 if k % 2 == 0 else -1.0
 		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
+		if drill != null and drill.resets:
+			sz = -Rink.attack_sign(m.skaters[drill.who].team)   # the Shooting drill: all at the far end, out of the way
 		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0)
 		s.vel = Vector3.ZERO
 		if "no_pick" in s:
@@ -929,12 +952,31 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		intents.append(it)
 	_mark_prev()
 	_hold_practice()
+	if drill != null:
+		drill.before_step(m, intents)
 	m.step(intents, dt)
 	if _log:
 		_log.tick(m, intents)
 	_hold_practice()
+	if drill != null:
+		_drill_tick(dt)
 	net.host_step(m.events)   # hosting: the snapshot and these events to every PC
 	_after_tick(dt, m.events)
+
+
+## Practice's shots after a tick (#35): how the last one ended, the count on the HUD, and after a reset to the spot
+## the cameras behind the shooter (nothing drawn sliding there from where everyone was).
+func _drill_tick(dt: float) -> void:
+	var was := drill.state
+	var resets := drill.reset_count
+	drill.after_step(m, dt)
+	if drill.resets:
+		hud.drill_text = "%d SHOT%s" % [drill.shots, "" if drill.shots == 1 else "S"]
+	if was == ShotDrill.State.FLYING and drill.state != ShotDrill.State.FLYING and drill.result in ["wide", "short"]:
+		hud.toast("WIDE" if drill.result == "wide" else "SHORT", UiTheme.TEXT, 0.8)
+	if drill.reset_count != resets:
+		split.reset_behind(m)
+		_mark_prev()
 
 
 ## A person's intent on this PC: their device and camera (a --humans stand-in: a bot's).
@@ -1123,6 +1165,8 @@ func step_frame(dt: float) -> void:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
+	if shot_arc != null and drill != null:
+		shot_arc.sync(drill.arc, drill.arc_id)
 	cam.follow(_draw_puck.pos, dt)
 	if live:
 		for p in players:
