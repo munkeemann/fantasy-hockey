@@ -11,6 +11,12 @@ extends RefCounted
 ## A loose puck lying slow in front of it (a soft rebound, a dribbler; #7, the owner: "the goalie should try to cover the
 ## puck if they stop it and it is slow enough to be within reach") it goes for and covers: drops on it and holds it.
 ## A catch or a cover blows the whistle (Match.whistle): it holds the puck until the faceoff in its zone (#28).
+## A shot on its way (#99, Sean: "if you aim the puck at the space between his foot and the goal it will go in 100% of
+## the time, no matter how slow the puck is going or from how far away"): after REACT it slides to where the shot will
+## cross its crease (`shot_line`) and squares up to it, facing back along the puck's path, instead of following the
+## puck and turning to keep facing it (which turned its side to a puck sliding past its pad). Otherwise it faces out
+## from the middle of its net toward the puck, so it never spins round as a puck goes by close. Its slide speed is the
+## limit: a slow or far shot gives it time to get across, a hard one from close in beats it.
 
 const SPEED := 5.55            # m/s across the crease (5.2 before the net grew; x1.07 with its width, #11)
 const ACCEL := 32.0
@@ -50,8 +56,11 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	if go and g.pos.distance_to(Vector3(p.x, 0.0, p.z)) < COVER_REACH and not (g.state == Skater.State.SAVE and g.state_t < 0.2):
 		_cover(m, g)
 		return
+	var line := {} if go or behind else shot_line(m, g)
 	if go:
 		tgt = Vector3(p.x, 0.0, p.z) - (Vector3(p.x, 0.0, p.z) - goal).normalized() * 0.4   # its body over the puck
+	elif not line.is_empty():
+		tgt = line["at"]
 	elif not behind:
 		var dir := Vector3(p.x, 0.0, p.z) - goal
 		var dist := dir.length()
@@ -70,7 +79,9 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	g.vel = g.vel.move_toward(want, ACCEL * dt)
 	g.pos += g.vel * dt
 	g.pos.y = 0.0
-	var look := Vector3(p.x - g.pos.x, 0.0, p.z - g.pos.z)
+	var look := Vector3(p.x - goal.x, 0.0, p.z - goal.z)   # out from the net's middle toward the puck (#99)
+	if not line.is_empty():
+		look = line["face"]
 	if behind:
 		var up_ice := atan2(0.0, out)
 		var side := clampf((p.x - g.pos.x) / 1.5, -1.0, 1.0)
@@ -86,6 +97,31 @@ static func step(m: Match, g: Skater, dt: float) -> void:
 	var want_state := Skater.State.BUTTERFLY if low else Skater.State.GOALIE
 	if g.state != want_state:
 		g.set_state(want_state)
+
+
+## A shot on its way to the goalie's net, once it has had REACT to read it: {"at": where on the shot's path to stand
+## (as far out as it would stand for a puck there, at least SQUARE_MIN), "face": back along the path}; {} otherwise.
+static func shot_line(m: Match, g: Skater) -> Dictionary:
+	var pk := m.puck
+	if not pk.loose() or pk.in_goal >= 0 or pk.shot_by < 0 or pk.flight_t < REACT:
+		return {}
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	var come := -v.z * out                  # m/s toward the goal line
+	if come < 2.0:
+		return {}
+	var ahead := (pk.pos.z - goal.z) * out  # m out in front of the goal line
+	if ahead <= BEHIND:
+		return {}
+	var cross_x := pk.pos.x + v.x * ahead / come
+	if absf(cross_x - goal.x) > Rink.NET_W * 0.5 + 0.6:
+		return {}                           # going wide
+	var dist := Vector3(pk.pos.x - goal.x, 0.0, ahead).length()
+	var depth := minf(clampf(0.45 + 0.05 * dist, 0.5, 1.3), ahead)
+	var t := (ahead - depth) / come         # s until the puck is that far out
+	var at := Vector3(pk.pos.x + v.x * t, 0.0, goal.z + out * depth)
+	return {"at": at, "face": -v}
 
 
 ## A loose puck coming at the net low and fast enough to get there within half a second.

@@ -185,7 +185,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `220 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `226 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -235,6 +235,12 @@ three: explodes 0.2 / 0.1 a game, pins 1.6 / 1.9, stick checks 13.9 / 13.8 a gam
 loose), steals 240 / 237 (master 253 / 279), knockdowns 98 / 99 (master 141 / 136). Seed 3, 6 games: 8.7 goals a
 game, save % 65.3. A goal now and then ends no shot (a pass or a knocked puck sliding in, often an own goal): selfplay's
 "goals by their shot" counts them.
+The goalie squares up to a shot (#99, Sean: "if you aim the puck at the space between his foot and the goal it will go
+in 100% of the time"): after its reaction time it slides to where the shot will cross its crease and faces back along
+the puck's path (`Goalie.shot_line`). 13 Dec, 20 games on seeds 100 / 200, master in brackets: save % 75.0 / 78.8
+(66.1 / 66.6), goals a game 6.3 / 5.1 (7.5 / 7.2), no goals from beyond 8 m (9 / 3). sim_tests' goal grid
+(`_goal_grid`: five shooting spots, 15 spots on the goal, 8-38 m/s; `--say` prints the map) fails on any spot that
+scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
