@@ -182,7 +182,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
-  its body and rebound. Not playable in the first build.
+  its body and rebound. A person can play one (#103, below: "Playing the goalie").
   Save moves (#104, the owner: "goalies can try to make saves top right, bottom right, top left, bottom left, or "5
   hole" by moving their limbs in that direction"). `Match._saves` sweeps the puck (each sub-step, the goalie's front
   slab, -0.25 to 0.45 m) against the goalie's parts, rectangles seen straight on in its own terms (x to its right, y
@@ -197,7 +197,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   `FIVE_X` 0.23, else a pad. A puck that hits a part with no move under way swings that limb (the look only; the
   `save` event's `reflex`). Catches: the glove under `CATCH_MAX` 33 m/s, the chest (above 0.85 m) under `CHEST_MAX`, any
   part under 7 m/s; the blocker turns a rebound to its right, the pads out to their side, the body out in front. Sizes
-  are 1.3 times the first build's across (#102's wider net and goalies). A person's goalie (the goalie-mode ticket)
+  are 1.3 times the first build's across (#102's wider net and goalies). A person's goalie (#103, "Playing the goalie")
   starts the same moves from its controls. Numbers: Claude's, tuned to save % 75 with bots (CLAUDE.md, Checks).
   It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
@@ -576,9 +576,45 @@ The choice is saved:
   clear of the banner). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
+## Playing the goalie (#103)
+
+The owner: "add a goalie mode where the user can play as the goalie". A person in goal plays the same goalie the AI
+does: the same body, reach, save moves (the save-moves ticket's glove, blocker, pads and five-hole, `Goalie.MOVE_*`),
+catches, covers and rebounds. Only who decides changes. Everything below is Claude's pick, to be tried by the owner.
+
+- **Who is in goal.** A person's intent for a goalie carries the aim ray (as every person's does); `Goalie.step` takes
+  the goalie's intent and plays `person_step` when there is one with a ray (`Skater.played`), else the AI. No intent,
+  or a bot's, is the AI. Online a departed client's goalie goes back to the AI; selfplay is unchanged (no person).
+- **Moving.** The left stick slides the goalie across its crease at the AI's speed (`SPEED`, slowed during a save move
+  by `MOVE_SLIDE` as the AI is), kept inside the crease (`keep_in_crease`), facing the puck as the AI does.
+- **Saves.** A flick of the right stick (past 0.6, re-armed under 0.3: `Controls.SAVE_FIRE`, `SAVE_REARM`) toward a
+  corner starts a move: up-left glove, up-right blocker, down-left / down-right the pads, straight down the five-hole
+  (LT and RT together too). The keyboard has a key each: Q, E, Z, C, X. A move runs its course (out, hold, back) and
+  no new one starts until it ends, so a guess has a cost: a person who throws the glove early is beaten low. Shots hit
+  whatever is out where it is, through the same contact code as the AI's goalie (`Goalie.save`).
+- **The puck.** A shot it catches is held (no whistle, unlike the AI). Held: X / F freezes it (whistle, a faceoff in
+  that zone); A passes it (hold for power, the left stick's way, up-ice when it's centred: `person_way`); LT clears it
+  (26 m/s, lifted over sticks: `CLEAR_SPEED`, `CLEAR_LIFT`); after 3 s (`HOLD_MAX`) the whistle goes by itself. Loose:
+  X / F covers one slower than 2.5 m/s within reach (the AI's numbers, a whistle); A plays one slower than 4 m/s onto
+  the stick (`PLAY_SPEED`), to pass or clear.
+- **Camera.** Behind the own net and above it (2.6 m behind the goal line, 5.2 m up, about 30 degrees down: `G_BACK`,
+  `G_UP`, `G_PITCH` in `player_cam.gd`), sliding a little with the goalie, looking up the ice; no crosshair. The
+  right stick doesn't turn it. Picture: `match_shot.gd --moment=goalie`, then render `player.json`.
+- **Join screen.** Goalie is the last choice of the class step (the join screen's ticket's flow: team, class, ready),
+  after the classes (`UiText.picks()`), one a side (the class step skips it while someone else on the side has it).
+  That person's card stays among the side's cards, so a side with a person in goal shows four (the 4th card is hidden
+  otherwise); the three skater places go to its other people and bots. Nobody on it: the AI plays the goal. A person
+  joins on a skater class, so nobody lands in goal by accident.
+- **Practice: the Goalie drill** (`goalie_drill.gd`): the other team's Sniper carries the puck to one of ten spots
+  and shoots at a random place in the net at a random power; SAVES and GOALS on the HUD.
+- **Online.** Online version 11: the intent carries the save move and the cover press. The host runs the goalie like a
+  local person's.
+- **Checks.** sim_tests' `_person_goalie` (slide, each save, cover, catch and hold, pass, clear, the 3 s whistle, the
+  AI back without a person), flow_check's goalie steps, log_check's Goalie drill match, net_check's `goalie`.
+
 ## Not in the first build
 
-Online play, replays, set plays, playable goalies, more factions. (Sound and music came in on 12 Dec: four soundtrack
+Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack
 options and four takes of every sound, picked in Settings; see `docs/sound_board.html`.)
 
 ## Releases and updates

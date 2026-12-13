@@ -48,7 +48,7 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 | Bruiser (heavy) | barbarian | orc warlord |
 | Sniper (medium) | fighter | orc |
 | Dangler (light) | rogue | goblin |
-| Goalie (AI) | dark knight | troll |
+| Goalie (AI, or a person: ticket 103) | dark knight | troll |
 
 - The characters keep the D&D game's soft, hand-painted look.
 - One team plays in blue, the other in orange (each side's faction is picked on the join screen, ticket 114). The colour is shading on
@@ -158,6 +158,23 @@ Body checks, passes and dekes go where the left stick points (straight ahead whe
 aims shots (and the stick check). The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
 crosshairs."
 
+### In goal (ticket 103)
+
+| Action | Gamepad | Keyboard + mouse |
+|---|---|---|
+| Slide across the crease | Left stick | WASD |
+| Glove save | Right stick up-left | Q |
+| Blocker save | Right stick up-right | E |
+| Left pad / right pad | Right stick down-left / down-right | Z / C |
+| Five-hole (butterfly) | Right stick straight down, or LT + RT | X |
+| Cover a loose puck / freeze the held one | X | F |
+| Play a slow loose puck; pass (hold for power; the left stick's way) | A | Space |
+| Clear the held puck (lifted, hard) | LT | Left mouse or R |
+| Pause | Start | Esc |
+
+A flick of the right stick past halfway starts a save; let it come back to the middle before the next. The keyboard's
+saves are Claude's pick: Q E Z C sit round the WASD hand like the net's four corners, X in the middle.
+
 ### Once the open work lands
 
 Three buttons change. Everything else stays as today.
@@ -178,7 +195,7 @@ LB, and X becomes the stick check, which frees RB.
 - **Join screen** (ticket 114, the owner: "Let each player choose the team they're on, then after they hit A they get
   to go left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."):
   A / Space joins. Left / right picks your team, A. Left / right picks your class (its name, weight, race and what
-  it's good at on your card), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
+  it's good at on your card), or Goalie after the classes (ticket 103; one a side, else the AI plays it), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
   hold any mix of classes, two of the same too; bots fill the places left. Each side's faction is a picker (the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
   to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
@@ -305,7 +322,13 @@ Nobody can stick check a carrier in the middle of a deke.
 
 ### Goalies
 
-**In the game.** Goalies are always played by the computer.
+**In the game.** The computer plays any goal nobody took. A person can play goalie: the owner (ticket 103): "add a
+goalie mode where the user can play as the goalie". Pick Goalie in the join screen's class step (after the classes),
+or practice's Goalie drill. In goal you slide across the crease with the left stick and flick the right stick toward a
+corner for a save: glove, blocker, either pad or the five-hole. Cover a loose puck in reach for a whistle; with the
+puck held, pass it out (A) or clear it high and hard (LT), or freeze it for a faceoff. Hold it past 3 seconds and the
+whistle goes. The camera sits behind and above your own net. Online too; if a person in goal leaves, the computer takes
+the goal back. Controls: section 4, "In goal".
 
 - A goalie slides across its crease to stay between the puck and the net, at a limited speed: move the puck to score.
 - Shots hit its body and rebound. It saves with its limbs (ticket 104, the owner: "goalies can try to make saves top
@@ -386,6 +409,10 @@ you. Dummies only skate: they never chase, check or take the puck. Hit them with
 anyone else; a body check into the boards pins the boards dummy there; a dummy knocked down, pinned or burst gets
 free and skates back to its place. The HUD says CHECKING.
 
+**Goalie.** You in goal (ticket 103). The other team's Sniper carries the puck to one of ten spots round the zone and
+shoots at a random place in the net at a random power, then the next spot. The HUD counts saves and goals, and a
+word says SAVE, GOAL or WIDE after each shot. Not yet: a shooting drill against a person in the far net.
+
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,
 pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. Matches are
@@ -435,7 +462,7 @@ bots. Setup: the README, "Playing online".
 - **Concept art first** for a big visual change: the castle, the tavern and the barbarian's stick were each picked
   from three pictures.
 
-Not planned yet: playable goalies, more factions, replays, set plays.
+Not planned yet: more factions, replays, set plays.
 
 ## 9. Sound and music
 
@@ -633,7 +660,6 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
-- [ ] Goalies are AI only; nobody plays in goal.
 - [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
   orc, goblin; troll in goal).
 - [ ] Team colours are blue and orange.

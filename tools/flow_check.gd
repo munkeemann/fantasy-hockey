@@ -609,6 +609,146 @@ func _checking_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## Ticket 103 (the owner: "add a goalie mode where the user can play as the goalie"): the keyboard's person picks the
+## goalie in the class step (after the classes), plays the match in goal with the goalie camera and the goalie's keys: a save
+## move (Q, the glove), the slide (D), a cover (F), a loose puck onto the stick and a pass (Space), a clear (R); then
+## practice's Goalie drill.
+func _goalie_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	menus.press("play")
+	_press("kb1", ["join"])
+	_press("kb1", ["join"])   # the team step: team 0, A on
+	_press("kb1", ["left"])   # the class step: left from the Bruiser, round to the goalie (after the classes)
+	var me: Dictionary = game.joined[0]
+	var slots: Array = menus.state().slots
+	_ok("goalie: the class step's last choice is the goalie, the person's card says GOALIE, no hand; a 4th card on that "
+			+ "side only (#103)", me.role == "goalie" and slots.size() == 7 and slots[0].name == "GOALIE"
+			and slots[0].hand == "" and String(slots[0].step).contains("%d/%d" % [UiText.picks().size(),
+			UiText.picks().size()]) and _card_names(menus).slice(1, 4) == ["BRUISER", "SNIPER", "DANGLER"],
+			"%s; cards %s, step %s" % [me.role, str(_card_names(menus)), slots[0].step])
+	_press("kb1", ["join"])   # ready
+	_press("kb1", ["start"])
+	var m: Match = game.m
+	var g := m.goalie(0)
+	var pc: PlayerCam = game.split.cams.get(6)
+	var hair: CrossHair = game.split.hairs.get(6)
+	_ok("goalie match: P1 plays goalie 6 (bots the skaters), the goalie camera, no crosshair, the goalie's pause card",
+			m != null and g.human == 0 and m.skaters[0].human < 0 and pc != null and pc.goalie_team == 0 and hair != null
+			and not hair.marks and menus._controls_goalie and game.controls["kb1"].goalie == false,
+			"goalie human %d, cam %s, marks %s, pause card %s" % [g.human, pc.goalie_team if pc else -9,
+			hair.marks if hair else "-", menus._controls_goalie])
+	_run(2.6)
+	_ok("goalie match: play on, the person's goalie played by the person (Goalie.person_step)", m.phase == Match.Phase.PLAY
+			and g.played and game.controls["kb1"].goalie, "%s, played %s" % [Match.Phase.keys()[m.phase], g.played])
+	# The camera: behind and above the net, the goalie low in the picture, the slot and the blue line in it.
+	var vs: Vector2 = pc.get_viewport().get_visible_rect().size
+	var goal := Rink.own_goal(0)
+	var at_g := pc.unproject_position(g.pos + Vector3(0.0, 0.8, 0.0))
+	var at_slot := pc.unproject_position(goal + Vector3(0.0, 0.0, 9.0))
+	var at_blue := pc.unproject_position(Vector3(Rink.HALF_W * 0.6, 0.0, -Rink.BLUE_Z))
+	_ok("goalie camera: behind and over the net, the goalie in the lower half, the slot and the points in the picture",
+			pc.global_position.z < goal.z and pc.global_position.y > 2.5 and at_g.y > vs.y * 0.55 and at_g.y < vs.y
+			and at_slot.y > 0.0 and at_slot.y < at_g.y and at_blue.y > 0.0 and at_blue.x > 0.0 and at_blue.x < vs.x,
+			"camera %s; on screen %s: goalie %s, slot %s, the point %s" % [str(pc.global_position), str(vs), str(at_g),
+			str(at_slot), str(at_blue)])
+	# Keep the bots out of it for the next few steps.
+	var park := func() -> void:
+		for s in m.team_skaters(0) + m.team_skaters(1):
+			s.pos = Vector3(s.id * 2.0 - 5.0, 0.0, 20.0)
+			s.vel = Vector3.ZERO
+			s.no_pick = 2.0
+	park.call()
+	m.puck.holder = -1
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.pos = Vector3(0.0, Rink.PUCK_H * 0.5, 15.0)
+	m.puck.vel = Vector3.ZERO
+	var saves_before := int(game.event_counts.get("save_move", 0))
+	_tap_key(KEY_Q)
+	_ok("goalie: Q starts the glove save (an event for it)", g.save_move == Goalie.Move.GLOVE and g.move_t >= 0.0
+			and int(game.event_counts.get("save_move", 0)) == saves_before + 1, "move %d" % g.save_move)
+	_ok("goalie: the right stick's flicks name the corners (up-left glove ... straight down the five-hole)",
+			Controls.flick_move(Vector2(-0.7, -0.7)) == Goalie.Move.GLOVE and Controls.flick_move(Vector2(0.7, -0.7))
+			== Goalie.Move.BLOCKER and Controls.flick_move(Vector2(-0.7, 0.7)) == Goalie.Move.PAD_L
+			and Controls.flick_move(Vector2(0.7, 0.7)) == Goalie.Move.PAD_R and Controls.flick_move(Vector2(0.0, 1.0))
+			== Goalie.Move.FIVE and Controls.flick_move(Vector2(0.0, -1.0)) == Goalie.Move.NONE)
+	_run(0.7)
+	var x0 := g.pos.x
+	_key(KEY_D, true)
+	for k in 30:
+		park.call()
+		game.step_tick(DT)
+	_key(KEY_D, false)
+	_ok("goalie: D slides it to the screen's right (the goalie's right), kept by the post", g.pos.x < x0 - 0.5
+			and g.pos.x >= -(Rink.NET_W * 0.5 + Goalie.PERSON_WIDE) - 0.01, "x %.2f to %.2f" % [x0, g.pos.x])
+	_run(0.3)
+	park.call()
+	m.puck.pos = g.pos + g.forward() * 0.7 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	_tap_key(KEY_F)
+	_ok("goalie: F covers the loose puck in front of it: the whistle", m.phase == Match.Phase.WHISTLE
+			and int(game.event_counts.get("cover", 0)) >= 1, Match.Phase.keys()[m.phase])
+	for k in 600:
+		if m.phase == Match.Phase.PLAY:
+			break
+		game.step_tick(DT)
+	park.call()
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = g.pos + g.forward() * 0.6 + Vector3(0.2, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	var passes := int(m.stats["passes"][0])
+	_key(KEY_SPACE, true)
+	game.step_tick(DT)
+	var got := g.has_puck
+	game.step_tick(DT)
+	_key(KEY_SPACE, false)
+	game.step_tick(DT)
+	_key(KEY_SPACE, true)
+	for k in 20:
+		park.call()
+		game.step_tick(DT)
+	var charged := g.pass_charge
+	_key(KEY_SPACE, false)
+	game.step_tick(DT)
+	_ok("goalie: Space takes a loose puck onto the stick (no whistle), then charges and lets go of a pass",
+			got and m.phase == Match.Phase.PLAY and charged > Match.PASS_TAP and not g.has_puck
+			and int(m.stats["passes"][0]) == passes + 1, "took it %s, meter %.2f, passes %d to %d" % [got, charged, passes,
+			int(m.stats["passes"][0])])
+	_run(0.5)
+	park.call()
+	m.puck.holder = -1
+	m.puck.pos = g.pos + g.forward() * 0.6 + Vector3(-0.2, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	_tap_key(KEY_SPACE)
+	var held := g.has_puck
+	_tap_key(KEY_R)
+	_ok("goalie: R clears the puck high up the ice", held and not g.has_puck and m.puck.vel.z > 15.0
+			and m.puck.pos.y > Rink.PUCK_H, "held %s, puck v %s" % [held, str(m.puck.vel)])
+	game.pause()
+	_ok("goalie: the pause card lists the goalie's controls", menus.screen == "pause" and menus._controls_goalie)
+	menus.press("leave")
+	# Practice's Goalie drill: the Drill row's fourth choice; any class card puts you in goal.
+	menus.press("practice")
+	while Settings.text_of("drill") != "Goalie":
+		(menus._drill_row as UiOption).stepped.emit(1)
+	menus.press("practice_medium")
+	m = game.m
+	var gd: GoalieDrill = game.gdrill
+	_ok("goalie drill: you in goal, the other team's Sniper shooting, the HUD counts saves and goals",
+			gd != null and game.humans.has(6) and m.goalie(0).human == 0 and hud.match_state().clock.begins_with("SAVES")
+			and game.skater_views[gd.shooter].visible and not game.skater_views[0].visible,
+			"drill %s, HUD %s" % [gd != null, hud.match_state().clock])
+	_run(10.0)
+	_ok("goalie drill: shots keep coming from different spots", gd != null and gd.shots >= 3
+			and gd.saves + gd.goals + gd.wide >= 2, "shots %d, saves %d, goals %d, wide %d" % [gd.shots, gd.saves, gd.goals,
+			gd.wide])
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
 ## A Y press and release on the first gamepad, one shell tick each.
 func _tap_y() -> void:
 	_pad_y(true)
@@ -1423,10 +1563,10 @@ func _main() -> void:
 			and by_lb and left_card and p2.team == 1 and GAME.step_of(p2) == "team" and game.mode == game.Mode.LOBBY,
 			"left %s, right %s, LB %s, B left %s; again team %d" % [on_left, on_right, by_lb, left_card, p2.team])
 	# The class step: A on; left / right walk every class in the sim's class data (UiText.classes(): a new class, such
-	# as the ranger ticket's, shows up by itself), round and round, the card showing the class's name, weight, race and
-	# line. P1 is still at the team step meanwhile: each person has their own.
+	# as the ranger ticket's, shows up by itself) and then the goalie (#103: UiText.picks()), round and round, the card
+	# showing the class's name, weight, race and line. P1 is still at the team step meanwhile: each person has their own.
 	_press("pad0", ["join"])
-	var classes := UiText.classes()
+	var classes := UiText.picks()
 	var walk := []
 	var shown_ok := GAME.step_of(p2) == "class" and GAME.step_of(game.joined[0]) == "team"
 	for i in classes.size():
@@ -1614,6 +1754,7 @@ func _main() -> void:
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
 	await _checking_checks(menus, hud)
+	await _goalie_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	_replay_checks()

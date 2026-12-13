@@ -12,6 +12,9 @@ const CLASSES := {
 		"move": "SHOULDER"},
 	"light": {"weight": "Light", "line": "Fastest, most stamina. The longest stick check.",
 		"move": "STICK CHECK"},
+	# #103: the join screen's goalie card (empty: the AI plays it)
+	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
+		"move": "SAVE"},
 }
 
 const FACTIONS := {
@@ -51,6 +54,24 @@ const CONTROLS := [
 	["Quick turn", "R|MMB", "R3"],
 	["Puck cam", "F", "L3"],
 	["Pause", "Esc", "Start"],
+]
+## A person in goal (#103, the owner: "add a goalie mode where the user can play as the goalie"): shown instead of
+## CONTROLS in practice's columns and on the pause card while they play a goalie (Controls' header lists them too).
+const GOALIE_CONTROLS := [
+	["Slide", "W A S D", "L stick"],
+	["Glove (top left)", "Q", "RS up-left"],
+	["Blocker (top right)", "E", "RS up-right"],
+	["Left pad (low left)", "Z", "RS down-left"],
+	["Right pad (low right)", "C", "RS down-right"],
+	["Five-hole", "X", "RS down|LT+RT"],
+	["Cover / freeze", "F", "X"],
+	["Pass (hold)", "Space", "A"],
+	["Clear", "LMB|R", "LT"],
+	["Pause", "Esc", "Start"],
+]
+const GOALIE_SIDES := [
+	["Slide", "Cover / freeze", "Pass (hold)", "Clear", "Pause"],
+	["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"],
 ]
 ## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
 ## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).
@@ -93,7 +114,7 @@ const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings
 
 ## The CONTROLS row called `what` ([] when there's none).
 static func control(what: String) -> Array:
-	for row in CONTROLS + PRACTICE_CONTROLS:
+	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS:
 		if row[0] == what:
 			return row
 	return []
@@ -112,6 +133,13 @@ static func classes() -> Array[String]:
 	for r in Skater.ROLES:
 		if String(r) != "goalie":
 			out.append(String(r))
+	return out
+
+
+## The class step's choices (#103): the classes, then the goalie (a person in goal; nobody picks it: the AI plays it).
+static func picks() -> Array[String]:
+	var out := classes()
+	out.append("goalie")
 	return out
 
 

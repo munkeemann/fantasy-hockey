@@ -133,15 +133,29 @@ const ROAM_LEAVE := 6.0        # m: a teammate this close who gets there before 
 const ROAM_PASS := Vector2(5.0, 28.0)   # m: a teammate this far away with a clear lane gets a pass
 const ROAM_HOME := 1.6         # m: skating back, it is home this close to its spot in the crease (or within CUT_MAX)
 const SKATER_START := 0.25     # s: a skater's turn and push before it skates to the puck at its sprint speed
+# A person in goal (#103, the owner: "add a goalie mode where the user can play as the goalie"; person_step).
+const HOLD_MAX := 3.0          # s a person's goalie may hold a caught puck before the whistle goes by itself
+const PERSON_RANGE := 3.0      # m: how far from the middle of its goal line a person can take it ...
+const PERSON_WIDE := 0.6       # ... and how far past either post (x), always in front of the goal line ...
+const PERSON_AHEAD := 0.3      # ... by at least this much
+const CLEAR_SPEED := 26.0      # m/s: LT's clear, a hard lifted puck up the ice ...
+const CLEAR_LIFT := 0.22       # ... this many radians above the ice (about 13 degrees: under the glass, over sticks)
+const PLAY_SPEED := 4.0        # m/s: A takes a loose puck slower than this within COVER_REACH onto the stick
 
 
-static func step(m: Match, g: Skater, dt: float) -> void:
+static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	g.state_t += dt
 	if g.move_t >= 0.0:
 		g.move_t += dt
 		if g.move_t >= MOVE_HOLD + MOVE_BACK:
 			g.move_t = -1.0
 			g.save_move = Move.NONE
+	# #103: a person's goalie (an intent with an aim ray: a person's camera) plays from their intent; without one (a
+	# bot's goalie, a person gone or away online) the AI below plays it exactly as before.
+	g.played = g.human >= 0 and it != null and it.aim != Vector3.ZERO
+	if g.played:
+		person_step(m, g, dt, it)
+		return
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)        # +z for team 0: out from its net toward centre ice
 	var p := m.puck.pos
@@ -575,7 +589,7 @@ static func _cover(m: Match, g: Skater) -> void:
 ## by READ_ERR, and starts the move toward there (`move_for`), once a shot. A shot it reads late (#99) it moves for late.
 static func ai_move(m: Match, g: Skater) -> void:
 	var pk := m.puck
-	if g.human >= 0 or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
+	if g.played or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
 		g.read_at = -1.0
 		return
 	if pk.flight_t <= 0.0:
@@ -695,6 +709,9 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	if sp < 7.0 or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX):
 		m.give_puck(g)
 		g.hold_t = 0.0
+		if g.played:
+			g.pass_t = -1.0   # #103: a person holds the catch (person_step): pass, clear or freeze it, HOLD_MAX at most
+			return
 		m.whistle(g, "catch")
 		return
 	var out := g.forward()
@@ -710,3 +727,137 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	pk.shot_by = -1
 	pk.last_touch = g.id
 	pk.last_team = g.team
+
+# --- A person in goal (#103) -------------------------------------------------------------------------------------------
+
+## A person plays the goalie (#103, the owner: "add a goalie mode where the user can play as the goalie"): the left stick
+## (`it.move`, turned by their camera) slides it round its crease at SPEED (MOVE_SLIDE of it during a save move), kept in
+## front of its goal line, within PERSON_RANGE of the line's middle and PERSON_WIDE past the posts; it faces out from its
+## net toward the puck as the AI does. `it.save` (a Move) starts a save move; `it.cover` drops on a loose puck in reach
+## (the cover and the whistle, as the AI's) or freezes the one it holds. A catch is held (Goalie.save), not whistled:
+## A (pass_held) charges a pass the left stick's way (straight up the ice with it centred) on the skaters' meter, LT
+## (`it.shoot`, its press) clears it high up the ice that way, and after HOLD_MAX the whistle goes by itself. A on a slow
+## loose puck in reach takes it onto the stick, play on.
+static func person_step(m: Match, g: Skater, dt: float, it: Intent) -> void:
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var p := m.puck.pos
+	var play := m.phase == Match.Phase.PLAY
+	var lt_down := it.shoot and not g.lt_was
+	var a_down := it.pass_held and not g.a_was
+	g.lt_was = it.shoot
+	g.a_was = it.pass_held
+	if it.save > Move.NONE and start_move(g, it.save):
+		m.events.append({"kind": "save_move", "who": g.id, "move": MOVE_NAMES[it.save]})
+	if g.has_puck:
+		g.vel = Vector3.ZERO
+		if g.move_t < 0.0 and g.state == Skater.State.SAVE:
+			g.set_state(Skater.State.GOALIE)
+		if not play:
+			g.pass_t = -1.0
+			g.pass_charge = -1.0
+			return
+		g.hold_t += dt
+		var way := person_way(it, out)
+		g.facing = rotate_toward(g.facing, atan2(way.x, way.z), 8.0 * dt)
+		if it.cover:
+			m.events.append({"kind": "freeze", "who": g.id, "pos": p})
+			m.whistle(g, "cover")
+		elif lt_down:
+			clear_puck(m, g, way)
+		elif it.pass_held and (g.pass_t >= 0.0 or a_down):
+			g.pass_t = g.pass_t + dt if g.pass_t >= 0.0 else 0.0
+		elif not it.pass_held and g.pass_t >= 0.0:
+			m.pass_puck(g, way, Match.pass_meter(g.pass_t), it.move.length() > 0.3)
+			m.events[-1]["goalie"] = true
+			g.pass_t = -1.0
+		elif g.hold_t >= HOLD_MAX:
+			m.whistle(g, "held")
+		g.pass_charge = Match.pass_meter(g.pass_t) if g.has_puck and g.pass_t >= 0.0 else -1.0
+		return
+	g.pass_t = -1.0
+	g.pass_charge = -1.0
+	if play and (it.cover or a_down) and in_reach(m, g):
+		if it.cover:
+			_cover(m, g)
+		else:
+			m.give_puck(g)
+			g.hold_t = 0.0
+			m.events.append({"kind": "goalie_play", "who": g.id, "pos": p})
+		return
+	var top := SPEED * (float(MOVE_SLIDE[g.save_move]) if g.move_t >= 0.0 else 1.0)
+	var want := Vector3(it.move.x, 0.0, it.move.z).limit_length(1.0) * top
+	g.vel = g.vel.move_toward(want, ACCEL * dt)
+	g.pos += g.vel * dt
+	g.pos.y = 0.0
+	keep_in_crease(g)
+	var behind := (p.z - goal.z) * out <= BEHIND
+	if behind:
+		var side := clampf((p.x - g.pos.x) / 1.5, -1.0, 1.0)
+		g.facing = wrapf(rotate_toward(g.facing, atan2(0.0, out) + side * out * POST_TURN, 10.0 * dt), -PI, PI)
+	else:
+		var look := Vector3(p.x - goal.x, 0.0, p.z - goal.z)
+		if look.length() > 0.2:
+			g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 10.0 * dt)
+	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
+	if g.move_t >= 0.0 or g.state == Skater.State.CELEBRATE:
+		return
+	var want_state := Skater.State.BUTTERFLY if behind and play else Skater.State.GOALIE
+	if g.state != want_state:
+		g.set_state(want_state)
+
+
+## Keeps a person's goalie in its crease (#103): in front of its goal line by PERSON_AHEAD, no further than PERSON_WIDE
+## past either post, within PERSON_RANGE of the middle of the goal line. Its speed into a limit goes.
+static func keep_in_crease(g: Skater) -> void:
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var half := Rink.NET_W * 0.5 + PERSON_WIDE
+	if absf(g.pos.x - goal.x) > half:
+		g.pos.x = goal.x + signf(g.pos.x - goal.x) * half
+		g.vel.x = 0.0
+	if (g.pos.z - goal.z) * out < PERSON_AHEAD:
+		g.pos.z = goal.z + out * PERSON_AHEAD
+		g.vel.z = 0.0
+	var d := Vector3(g.pos.x - goal.x, 0.0, g.pos.z - goal.z)
+	if d.length() > PERSON_RANGE:
+		var n := d.normalized()
+		g.pos = goal + n * PERSON_RANGE
+		g.pos.y = 0.0
+		g.vel -= n * maxf(g.vel.dot(n), 0.0)
+
+
+## Which way a person's goalie passes or clears (#103): the left stick's way on the ice (`it.move`, already turned by
+## the camera behind the goalie: up is up the ice), straight up the ice when it's centred; never back at its own goal
+## line (turned to run along it at worst).
+static func person_way(it: Intent, out: float) -> Vector3:
+	var mv := Vector3(it.move.x, 0.0, it.move.z)
+	if mv.length() < 0.3:
+		return Vector3(0.0, 0.0, out)
+	mv = mv.normalized()
+	if mv.z * out < 0.15:
+		mv.z = 0.15 * out
+		mv = mv.normalized()
+	return mv
+
+
+## A loose puck a person's goalie can cover or play (#103): coverable from COVER_REACH, or any loose puck on the ice
+## slower than PLAY_SPEED within COVER_REACH of its middle.
+static func in_reach(m: Match, g: Skater) -> bool:
+	if coverable(m, g, COVER_REACH):
+		return true
+	var pk := m.puck
+	if not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= PLAY_SPEED:
+		return false
+	return g.pos.distance_to(Vector3(pk.pos.x, 0.0, pk.pos.z)) < COVER_REACH
+
+
+## LT with the puck (#103): a hard lifted clear `way` at CLEAR_SPEED, CLEAR_LIFT above the ice. The pass event with
+## "clear" and "goalie".
+static func clear_puck(m: Match, g: Skater, way: Vector3) -> void:
+	var v := way * CLEAR_SPEED * cos(CLEAR_LIFT) + Vector3(0.0, CLEAR_SPEED * sin(CLEAR_LIFT), 0.0)
+	m._let_go(g, v, false, -1, false, 1.0)
+	m.events[-1]["way"] = way
+	m.events[-1]["clear"] = true
+	m.events[-1]["goalie"] = true
+	g.pass_t = -1.0
