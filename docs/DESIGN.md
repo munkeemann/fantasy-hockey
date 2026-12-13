@@ -114,6 +114,23 @@ make small adjustments"). Settings, DEVELOPER, Shooting mode:
 The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
 as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
 
+## Practice drills
+
+The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each
+shot. In the practice mode also show the arc of the shot". The practice screen has a Drill row above the class cards.
+The choice is saved:
+- **Free skate**: alone on the whole rink with the puck and both goalies, as before.
+- **Shooting**: the skater stands with the puck on the spot between the two end-zone faceoff dots of the end it
+  attacks (6 m out from the goal line), facing the net, with the goalie in it. Aiming and shooting work as usual;
+  skating, sprint, checks, dekes and class moves are off. A shot ends when it goes in, is saved, hits the boards, is
+  picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
+  put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
+  the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
+- **The arc**: in both drills each shot's path is drawn once the puck has flown: a thin gold tube from the blade to
+  where the shot ended, with its shadow on the ice, so how high it flew reads from any camera. The newest arc is
+  bright and the two before it fade. Arcs are only drawn after the shot, never as a preview while aiming: the game
+  gives no aim help.
+
 ## Not in the first build
 
 Online play, replays, set plays, playable goalies, more factions. (Sound and music came in on 12 Dec: four soundtrack

@@ -6,6 +6,9 @@ extends SceneTree
 ##       [--min=6] [--max=90] [--after=0.12]
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
+## drill: practice's Shooting drill (#35): team 0's Sniper on the spot between the dots takes three shots (low along
+##   the ice, a wrist shot high, one lifted over the bar); the picture is as the third ends, the three arcs drawn
+##   (scripts/view/shot_arc.gd). Also writes side.json: from the side of the slot, how high each flew.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -69,6 +72,37 @@ func _run() -> void:
 	var shot_at := -1.0
 	var t := 0.0
 	var found := false
+	var arcs: ShotArc = null
+	if moment == "drill":
+		who = 1
+		var d := ShotDrill.new(who, true)
+		d.begin(m)
+		for s in m.skaters:
+			if s.id != who and not s.is_goalie():
+				s.pos = Vector3(-9.0 + 4.0 * s.id, 0.0, -27.0)   # at the far end, out of the picture
+				views[s.id].visible = false
+		arcs = ShotArc.new()
+		arcs.name = "ShotArc"
+		world.add_child(arcs)
+		cam.reset_behind(m.skaters[who])
+		var shots := [[Vector3(0.55, 0.05, Rink.GOAL_Z), 30.0], [Vector3(-0.75, 1.0, Rink.GOAL_Z), 26.0],
+				[Vector3(0.2, 1.9, Rink.GOAL_Z), 24.0]]
+		for k in shots.size():
+			var resets := d.reset_count
+			for tick in 30:   # a moment on the spot first
+				_drill_tick(m, d, views, pv, cam, arcs)
+			m.events.clear()
+			m.release(m.skaters[who], shots[k][0], shots[k][1], true)
+			d.after_step(m, 0.0)
+			for tick in 300:
+				_drill_tick(m, d, views, pv, cam, arcs)
+				if d.state == ShotDrill.State.OVER and k == shots.size() - 1:
+					break
+				if d.reset_count != resets:
+					break
+			print("DRILL shot %d: %s, %d points, top %.2f m" % [k + 1, d.result, d.arc.size(), _top(d.arc)])
+		found = true
+		t = max_t
 	while t < max_t:
 		var intents: Array = []
 		for s in m.skaters:
@@ -166,6 +200,8 @@ func _run() -> void:
 	var focus := s0.pos
 	var side := 1.0 if focus.x <= 0.0 else -1.0
 	var cams := {
+		"side": [Vector3(-9.0, 1.6, (ShotDrill.spot(0).z + Rink.GOAL_Z) * 0.5), Vector3(0.0, 0.7, (ShotDrill.spot(0).z
+				+ Rink.GOAL_Z) * 0.5 + 0.5), 50.0],
 		"player": [cp, look_at, hfov],
 		"broadcast": [Vector3(-25.0, 17.0, focus.z * 0.8), Vector3(0.0, 0.0, focus.z * 0.8), 55.0],
 		"end": [Vector3(focus.x + side * 5.0, 3.2, focus.z - Rink.attack_sign(0) * 9.0),
@@ -188,3 +224,27 @@ func _run() -> void:
 	nf.store_string(note + "\n")
 	nf.close()
 	quit(0 if err == OK else 1)
+
+
+## One tick of the drill moment: the match (nobody pushes a stick), the drill, the views, the camera behind the shooter.
+func _drill_tick(m: Match, d: ShotDrill, views: Array[SkaterView], pv: PuckView, cam: PlayerCam, arcs: ShotArc) -> void:
+	var its: Array = []
+	for s in m.skaters:
+		its.append(Intent.new())
+	d.before_step(m, its)
+	m.step(its, DT)
+	d.after_step(m, DT)
+	for i in m.skaters.size():
+		views[i].sync(m.skaters[i], DT)
+	pv.sync(m.puck, DT)
+	arcs.sync(d.arc, d.arc_id)
+	var me: Skater = m.skaters[d.who]
+	cam.set_look(PlayerCam.yaw_for_team(me.team), 0.02)
+	cam.follow(me.pos, me.vel, DT)
+
+
+func _top(arc: PackedVector3Array) -> float:
+	var top := 0.0
+	for p in arc:
+		top = maxf(top, p.y)
+	return top

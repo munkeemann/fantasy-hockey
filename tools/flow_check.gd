@@ -5,7 +5,8 @@ extends SceneTree
 ## the sim (people's skaters get empty intents, bots play the rest), the final score, rematch, pause (settings from
 ## pause and back), the Developer settings (the shooting mode; Precision slows a real gamepad's right stick while LT is
 ## held, #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit
-## to menu, practice (alone: the others off the ice, no clock), and bots-only. Prints one line a
+## to menu, practice (alone: the others off the ice, no clock), practice's Shooting drill (a real shot with Q, its arc,
+## back on the spot after it; #35), and bots-only. Prints one line a
 ## step and "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -125,6 +126,70 @@ func _developer_checks(menus: Menus) -> void:
 	_ok("back from Developer to settings", menus.screen == "settings")
 	menus.back()
 	_ok("and back to the front menu, Classic again", menus.screen == "front" and is_equal_approx(c.precise, 1.0))
+
+
+## A key of the keyboard, for real (Input holds it; Controls reads it as from kb1).
+func _key(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## Practice's Shooting drill (#35), from the practice screen: the Drill row steps to Shooting; the skater starts on the
+## spot between the dots with the puck; a real shot (the crosshair put on the net, Q held 0.45 s and let go) is
+## counted on the HUD and its arc drawn; a moment after it ends the skater is back on the spot with the puck.
+func _shooting_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: the Drill steps to Shooting", Settings.text_of("drill") == "Shooting"
+			and menus._practice_text.text.begins_with("From between the dots"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	_run(0.5)
+	var spot := ShotDrill.spot(s.team)
+	_ok("shooting drill: on the spot between the dots, the puck on the stick", game.drill.resets
+			and s.pos.distance_to(spot) < 0.1 and s.has_puck and hud.match_state().clock == "0 SHOTS",
+			"%.2f m off, puck %s, HUD %s" % [s.pos.distance_to(spot), s.has_puck, hud.match_state().clock])
+	var pc: PlayerCam = game.split.cams[me]
+	# The crosshair on the net mouth half a metre up (of the pitches that put it on the net, the nearest that height).
+	var aimed := ""
+	var best := 99.0
+	var best_p := pc.pitch
+	for k in 120:
+		var p := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0
+		pc.set_look(pc.yaw, p)
+		var hit := Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())
+		var y := (hit["point"] as Vector3).y
+		if String(hit["kind"]) == "net" and absf(y - 0.5) < best:
+			best = absf(y - 0.5)
+			best_p = p
+			aimed = "the net at %.2f m up" % y
+	pc.set_look(pc.yaw, best_p)
+	# Shoot with whatever the practice player is on: Q on the keyboard, LT on a gamepad.
+	var dev: String = game.humans[me]
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_run(0.45)
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	_run(0.3)
+	aimed += " (%s)" % dev
+	var st: Dictionary = game.shot_arc.state()
+	_ok("shooting drill: shoot held and let go with the crosshair on the net is a shot, its arc drawn", aimed != ""
+			and game.drill.shots == 1 and st.arcs == 1 and int(st.points) > 4 and hud.match_state().clock == "1 SHOT",
+			"%s; shots %d, arc %s, HUD %s" % [aimed, game.drill.shots, str(st), hud.match_state().clock])
+	_run(2.5)
+	_ok("shooting drill: back on the spot with the puck after the shot (%s)" % game.drill.result, game.drill.reset_count >= 2
+			and s.pos.distance_to(spot) < 0.1 and s.has_puck and game.shot_arc.state().arcs == 1,
+			"resets %d, %.2f m off, puck %s" % [game.drill.reset_count, s.pos.distance_to(spot), s.has_puck])
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
 
 
 ## A Y press and release on the first gamepad, one shell tick each.
@@ -440,8 +505,11 @@ func _main() -> void:
 	_run(2.0)
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	_ok("practice: the controls strip", hud.match_state().strip)
+	_ok("practice: shots followed and their arcs drawn (Free skate: no resets)", game.drill != null
+			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
 	menus.press("leave")
+	_shooting_checks(menus, hud)
 	# Bots only.
 	game.joined.clear()
 	game._start_match()

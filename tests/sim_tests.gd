@@ -20,6 +20,7 @@ func _init() -> void:
 	_checks_follow_stick()
 	_pokes_follow_stick()
 	_open_net()
+	_drill()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -172,6 +173,80 @@ func _goal_and_save() -> void:
 			if e["kind"] == "save":
 				saved = true
 	ok(saved and m2.score[0] == 0, "a shot into the goalie's chest is saved")
+
+
+## Ticks of the practice drill: the match stepped with empty intents, the drill around it (and the shooter's intent
+## `push`: the stick pushed, sprint held).
+func _drill_run(m: Match, d: ShotDrill, ticks: int, push := false) -> void:
+	for k in ticks:
+		var its := _intents(m)
+		if push:
+			(its[d.who] as Intent).move = Vector3(1.0, 0.0, 0.0)
+			(its[d.who] as Intent).sprint = true
+		d.before_step(m, its)
+		m.step(its)
+		d.after_step(m, Match.DT)
+
+
+## A shot the way a person's release makes it (inside a tick, so the drill sees its "shot" event).
+func _drill_shot(m: Match, d: ShotDrill, at: Vector3, speed: float) -> void:
+	m.events.clear()
+	m.release(m.skaters[d.who], at, speed, true)
+	d.after_step(m, 0.0)
+
+
+## Practice's Shooting drill (#35): the shooter starts between the dots with the puck and can't skate off; each shot's
+## path is kept from the blade to its end; after a goal, a save and a wide shot the shooter, the puck and the goalie are
+## back; free practice keeps the arcs but moves nobody.
+func _drill() -> void:
+	var m := Match.new()
+	var d := ShotDrill.new(1, true)
+	d.begin(m)
+	var s := m.skaters[1]
+	var spot := ShotDrill.spot(0)
+	ok(spot.distance_to(Vector3(0.0, 0.0, Rink.END_DOT.y)) < 0.01 and s.pos.distance_to(spot) < 0.01 and s.has_puck
+			and m.phase == Match.Phase.PLAY, "drill: the shooter starts between the dots with the puck, play on")
+	_drill_run(m, d, 60, true)
+	ok(s.pos.distance_to(spot) < 0.05 and s.has_puck, "drill: pushing the stick and sprint doesn't skate off the spot")
+	# A goal (the goalie pulled aside), then back on the spot.
+	var g := m.goalie(1)
+	g.pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 1.0)
+	_drill_shot(m, d, Vector3(0.3, 0.6, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, 30)
+	var top := 0.0
+	for p in d.arc:
+		top = maxf(top, p.y)
+	ok(d.result == "goal" and d.goals == 1 and d.arc.size() > 4 and d.arc[0].z < spot.z + 1.0
+			and d.arc[d.arc.size() - 1].z > Rink.GOAL_Z - 0.6 and top > 0.3,
+			"drill: a lifted goal's arc runs from the blade into the net (%s, %d points, %.2f m high)" % [d.result,
+			d.arc.size(), top])
+	_drill_run(m, d, int(ShotDrill.GOAL_WAIT * 60.0) + 2)
+	var home := Rink.own_goal(1) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(1))
+	ok(d.state == ShotDrill.State.READY and s.pos.distance_to(spot) < 0.01 and s.has_puck and m.phase == Match.Phase.PLAY
+			and g.pos.distance_to(home) < 0.5 and d.reset_count == 2, "drill: after the goal, back on the spot, the goalie in net")
+	# A save.
+	_drill_shot(m, d, Vector3(0.0, 0.8, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, 30)
+	ok(d.result == "save", "drill: a shot into the goalie is a save (%s)" % d.result)
+	_drill_run(m, d, int(ShotDrill.SETTLE * 60.0) + 2)
+	ok(s.has_puck and s.pos.distance_to(spot) < 0.01 and d.reset_count == 3, "drill: after the save, back on the spot")
+	# Wide: off the boards behind the net.
+	_drill_shot(m, d, Vector3(7.0, 0.3, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, 60)
+	ok(d.result == "wide", "drill: a shot wide of the net is wide (%s)" % d.result)
+	_drill_run(m, d, int(ShotDrill.SETTLE * 60.0) + 2)
+	ok(s.has_puck and d.reset_count == 4 and d.shots == 3 and d.goals == 1, "drill: after the miss, back; 1 goal from 3 shots")
+	# Free practice: the arc is kept, nobody is moved.
+	var m2 := _empty_match()
+	var d2 := ShotDrill.new(1, false)
+	d2.begin(m2)
+	var s2 := m2.skaters[1]
+	s2.pos = Vector3(0.0, 0.0, 14.0)
+	m2.give_puck(s2)
+	_drill_shot(m2, d2, Vector3(0.0, 0.8, Rink.GOAL_Z), 30.0)
+	_drill_run(m2, d2, 120)
+	ok(d2.shots == 1 and d2.arc.size() > 4 and d2.reset_count == 0 and d2.state == ShotDrill.State.READY
+			and s2.pos.distance_to(Vector3(0.0, 0.0, 14.0)) < 1.0, "free practice: the arc kept, nobody put back")
 
 
 func _checks() -> void:

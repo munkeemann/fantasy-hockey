@@ -27,6 +27,7 @@ var _strip: PanelContainer
 var _strip_row: HBoxContainer
 var _strip_pad := false
 var practice := false
+var drill_text := ""           # practice's Shooting drill: the count of shots, shown where the clock is (#35)
 
 
 func _ready() -> void:
@@ -154,7 +155,7 @@ func update_match(m: Match) -> void:
 	_scores[1].text = str(m.score[1])
 	var col := UiTheme.TEXT
 	if practice:
-		_clock.text = "PRACTICE"
+		_clock.text = drill_text if drill_text != "" else "PRACTICE"
 	elif m.overtime:
 		_clock.text = "OT"
 		col = UiTheme.GOLD

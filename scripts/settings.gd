@@ -19,6 +19,12 @@ const MUSIC_NAMES := ["Folk rock", "War drums", "Celtic punk", "Castle rock"]
 ## filling, or calling for a pass), the right stick turns the camera at "precise_aim" of its speed. The mouse is
 ## unchanged in both: it is already as fine as the hand.
 const SHOT_MODE_NAMES := ["Classic", "Precision"]
+## Practice's drills, "drill" 1-2 (#35; chosen on the practice screen, not the settings screen): 1 Free skate (the
+## whole rink, the puck, both goalies), 2 Shooting (from between the dots in front of the net, back there after each
+## shot). Both draw each shot's arc (scripts/view/shot_arc.gd).
+const DRILL_NAMES := ["Free skate", "Shooting"]
+const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc is drawn.",
+		"From between the dots in front of the net, back there after every shot. Each shot's arc is drawn."]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
 		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
 
@@ -34,6 +40,7 @@ const SPEC := {
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
+	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 2},   # DRILL_NAMES (the practice screen)
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
 }
 const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
@@ -165,6 +172,8 @@ static func text_of(key: String) -> String:
 			return "Set %d" % v
 		"shot_mode":
 			return SHOT_MODE_NAMES[clampi(int(v) - 1, 0, SHOT_MODE_NAMES.size() - 1)]
+		"drill":
+			return DRILL_NAMES[clampi(int(v) - 1, 0, DRILL_NAMES.size() - 1)]
 		"precise_aim":
 			return "%d%%" % roundi(v * 100.0)
 		"net_port":
