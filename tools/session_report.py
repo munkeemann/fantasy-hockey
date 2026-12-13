@@ -38,7 +38,7 @@ STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "ge
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
-              "goal", "over", "block", "goal_line", "shot_end"}
+              "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside"}
 GAIN = ("receive", "cover")
 
 
@@ -643,10 +643,10 @@ class Match:
         info = self.info
         text = info.get("text")
         if text:
-            keys = ["shot_mode", "precise_aim", "dir_pass", "cam_sens", "invert_y", "music", "sound_set", "master_vol",
+            keys = ["shot_mode", "precise_aim", "dir_pass", "icing", "offside", "cam_sens", "invert_y", "l3_puck_cam", "music", "sound_set", "master_vol",
                     "music_vol", "sfx_vol", "display"]
-            names = {"shot_mode": "shooting mode", "precise_aim": "precision aim", "dir_pass": "directional passing",
-                     "cam_sens": "camera", "invert_y": "invert Y", "music": "music", "sound_set": "sounds",
+            names = {"shot_mode": "shooting mode", "precise_aim": "precision aim", "dir_pass": "directional passing", "icing": "icing", "offside": "offside",
+                     "cam_sens": "camera", "invert_y": "invert Y", "l3_puck_cam": "puck cam on L3", "music": "music", "sound_set": "sounds",
                      "master_vol": "volume", "music_vol": "music vol", "sfx_vol": "effects vol", "display": "display"}
             print("  settings: " + ", ".join("%s %s" % (names[k], text[k]) for k in keys if k in text))
             if info.get("hands"):
@@ -807,6 +807,13 @@ class Match:
         for e in self.ev:
             if e.get("kind") == "goal":
                 goals[1 - e.get("team", 0)] += 1
+        # #107: icing and offside calls (whistles with why "icing" / "offside"), by the offending team
+        calls = [e for e in self.ev if e.get("kind") == "whistle" and e.get("why") in ("icing", "offside")]
+        if calls or any(e.get("kind") == "offside_delayed" for e in self.ev):
+            print("  rules: " + ", ".join("%s %d (team 0: %d, team 1: %d)" % (w, sum(1 for e in calls if e["why"] == w),
+                  sum(1 for e in calls if e["why"] == w and e.get("team") == 0), sum(1 for e in calls if e["why"] == w and e.get("team") == 1))
+                  for w in ("icing", "offside")) + "; delayed offsides %d, tag-ups %d" % (
+                  sum(1 for e in self.ev if e.get("kind") == "offside_delayed"), sum(1 for e in self.ev if e.get("kind") == "onside")))
         if gs:
             print("  goalies: " + "; ".join("%s %s: %d saves (%d covered, held for a whistle), %d goals against of %d shots"
                                             % (g.faction.capitalize(), g.cls(), g.saves, g.covers, goals[g.team], shots[g.team])

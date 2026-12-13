@@ -154,7 +154,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
-  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade).
+  the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade) unless the Developer page turns them on (#107,
+  "Icing and offside" below).
   Its size is one number (#56, the owner: "The rink seems a bit small compared to the skater's speed. I like the
   speed, but maybe scale up the whole rink by around 10% or 15%" / "We can continue to refine this as development
   continues"): `Rink.SCALE` in `scripts/sim/rink.gd`, 1.125 (Claude's pick, between 10 and 15%), times the first
@@ -201,6 +202,28 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the defending team's other winger stands in the slot, the attacking team's back at the point (choices by Claude).
   Pictures: `docs/match/faceoff_end_*.jpg`.
   3 minutes, golden-goal overtime on a tie.
+- **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
+  Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real
+  rules simplified for 3v3 (`Match._rules`, Claude's version; never in practice; online the host's, START carries them,
+  online version 9). The lines are the `Rink` constants: the red line at z 0, the blue lines at `BLUE_Z` (the zone
+  starts past the line's far edge, `Match.BLUE_HALF`), the goal lines at `GOAL_Z`.
+  - Icing: a skater's shot or pass from its own side of the red line crosses the opponents' goal line untouched (wide
+    of the net or over it; in the net it's a goal). Any touch on the way waves it off: a skater of either team or a
+    goalie. No hybrid icing race and no "could have played it" waiver. The whistle, then a faceoff at the end-zone dot
+    in the offending team's zone, on the side the puck was released from.
+  - Offside: the puck crosses a team's attacking blue line, brought in by that team, while a teammate is already over
+    it (both skates: its middle `OFFSIDE_IN`, 0.25 m, past the line). Carried in: the whistle at once. Passed or shot
+    in: a delayed offside (tag-up): "DELAYED OFFSIDE" on the HUD; the whistle when any attacker touches the puck in
+    the zone (or it goes into the net: no goal); waved off ("TAGGED UP") once every attacker is back to the line, or
+    when the puck leaves the zone. The faceoff at the neutral-zone dot outside that blue line, on the puck's side.
+  - The HUD's banner says ICING or OFFSIDE with the offending team under it; the referee's whistle blows (a new
+    sound, also for a goalie freezing the puck: `tools/synth_whistle.py` synthesises its four takes for free, then
+    `make_sfx.py --set=whistle:1,2,3,4` preps them). The play log has the rules on each start line and the calls as
+    whistle lines; selfplay's `--icing` / `--offside` measure them (its RULES line), session_report prints them.
+  - Bots (`Bot._onside`): with offside on, a bot without the puck holds at the blue line while the puck is outside
+    the zone, a carrier waits outside while a teammate is still over, and in a delayed offside everyone over skates
+    back out to tag up and leaves the puck. With icing on, a bot in its own half doesn't pass to a teammate over the
+    red line (missed, that pass ices); the icings left are missed short passes.
 
 ## The net (issue #11)
 
@@ -260,7 +283,7 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Hockey stop | B | Ctrl or C |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
-| Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
+| Puck cam on / off (the camera follows the puck) | L3 (left stick click), only with Settings' "Puck cam on L3" on (#109; off by default) | F (always) |
 | Pause | Start (or Back, except in practice) | Esc |
 | Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
@@ -273,6 +296,13 @@ On the join screen Y still swaps the factions. The puck cam is L3 / F only. Clau
 between C and Space, melee in many shooters; the check tickets' buttons X / E and RB / right mouse stay
 untouched; #77 left RB free); the practice strip shows the ability's row, named for it, only for a skater that has one. Online, INTENT
 carries the ability press as a third counter, like the check and the dash (online version 4).
+
+**Puck cam on L3** (#109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident."). A Settings row,
+"Puck cam on L3", On / Off, kept in the settings file (`l3_puck_cam`, section `controls`). Off by default (Claude's
+pick, since the owner hits L3 by accident): L3 then does nothing (`Controls.l3_cam`, set by `Game.apply_settings`); F
+on the keyboard toggles the puck cam either way. The pause card and practice's columns say "L3 off" in place of the
+button while it is off. The settings screen's rows are 48 px tall (54 before) so its eleven rows fit the smallest
+window.
 
 **Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
