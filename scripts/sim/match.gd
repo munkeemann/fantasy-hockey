@@ -853,6 +853,11 @@ func _smite(s: Skater, it: Intent) -> void:
 	stats["smites"][s.team] += 1
 
 
+## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
+static func ability_cooldown(ability: String) -> float:
+	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN}.get(ability, 0.0))
+
+
 ## Where the stick strikes the ice (#123): in front of him, a little to the stick side (the clip's blade, about 1.2 m
 ## out). The view's pillar of light rises there; the reach (SMITE_R) is measured from his middle.
 static func smite_spot(s: Skater) -> Vector3:

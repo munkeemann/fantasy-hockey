@@ -51,6 +51,7 @@ const SOUNDS := {
 	"whistle": {"db": -2.0, "max": 1},   # #107: the referee (tools/synth_whistle.py)
 	"bowstring": {"db": -1.0, "max": 2, "pv": 0.04, "dv": 1.0},   # #115: the Ranger's arrow (tools/synth_bow.py)
 	"arrow_thunk": {"db": -1.0, "max": 3, "pv": 0.06, "dv": 1.0},
+	"smite": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},       # #123: the Paladin's smite (tools/synth_smite.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -80,6 +81,7 @@ const HOOKS := {
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
 	"arrow_end": ["arrow_thunk"],
+	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -593,6 +595,19 @@ func event(e: Dictionary) -> void:
 		"arrow_end":
 			if String(e.get("where", "")) != "far" and String(e.get("where", "")) != "over":
 				play_at("arrow_thunk", at, -2.0, 1.0 if String(e.get("where", "")) == "boards" else 0.8)
+		# The Paladin's smite (#123): his skates dig in as the stick goes up (the hockey stop's scrape, low); the strike is
+		# its own boom, crack and bell (synth); each skater it floors thuds down; a big one (two or more) gets the gasp.
+		"smite":
+			if who != null:
+				play_at("stop", who.pos, -8.0, 0.75 * _pitch(who))
+		"smite_strike":
+			play_at("smite", at, 1.0, randf_range(0.97, 1.03))
+			if int(e.get("hits", 0)) >= 2:
+				_ooh()
+				_after(0.3, "cheer", -3.0, randf_range(1.0, 1.06))
+		"smite_hit":
+			if String(e.get("tier", "")) == "down":
+				play_at("knockdown", at, -1.0, 1.0)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)
