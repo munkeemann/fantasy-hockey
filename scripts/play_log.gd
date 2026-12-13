@@ -69,6 +69,7 @@ func tick(m: Match, intents: Array) -> void:
 				b += "R" if it.sprint else ""
 				b += "B" if it.stop else ""
 				b += "X" if it.check else ""
+				b += "P" if it.poke else ""
 				b += "A" if it.special else ""
 				row["btn"] = b
 			_line(row)

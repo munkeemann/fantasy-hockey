@@ -6,7 +6,8 @@ extends RefCounted
 ##   A dangler near the net sometimes spins round a defender and shoots out of the spin (#29).
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
-## - they have it: the nearest presses the carrier (checks, pokes), the next guards the slot, the last marks the
+## - they have it: the nearest presses the carrier (a poke check when his puck is in reach in front, a hit when coming
+##   at him fast; #54), the next guards the slot, the last marks the
 ##   most dangerous opponent.
 ## - loose: the quickest to it on each team chases, the others take shape.
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
@@ -15,6 +16,7 @@ const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const SPIN_SHOT_CHANCE := 0.4  # a dangler with a shot on and a defender close spins first this often (#29)
+const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -295,8 +297,10 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		it.special = true
 	elif s.role == "heavy" and s.special_cd <= 0.0 and dist < 2.0:
 		it.special = true
-	elif s.cooldown <= 0.0 and dist < 2.6 and closing > 1.5:
+	elif s.cooldown <= 0.0 and dist < 2.6 and closing > HIT_CLOSING:
 		it.check = true
+	elif s.poke_cd <= 0.0 and m.poke_reaches(s, it.move):
+		it.poke = true
 
 
 # --- Loose puck ------------------------------------------------------------------------------------------------------

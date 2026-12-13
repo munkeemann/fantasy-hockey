@@ -18,7 +18,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   light fast + fragile, medium between with the best shot):
   - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
   - **medium** (Sniper): the hardest, longest shot; shoulder check that knocks the puck loose.
-  - **light** (Dangler): fastest, most stamina, poke check (steal), spin-o-rama deke. Shoot pressed during the spin
+  - **light** (Dangler): fastest, most stamina, the best poke check, spin-o-rama deke. Shoot pressed during the spin
     shoots out of it (the owner, #29: "he should be able to shoot the puck at the end if he presses the shoot button
     mid way"): the shot leaves on the tick the spin ends, where the crosshair points, with at least half power (a
     snap shot); still held at the end, the meter keeps filling and it goes on release. No fake inside the spin.
@@ -27,6 +27,17 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Checks and poke checks go where the left stick (WASD) points, straight ahead with the stick centred; the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
   crosshairs"). The Bruiser's big hit (class move) hits everyone close round it.
+- Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
+  currently called "steal")"). The **hit** (X / E) is the body check above; with the puck the same button dekes. A
+  hit that lands on the carrier still jars the puck loose (a knockdown always, a Sniper's or Bruiser's hard hit
+  without one), but the puck is then anyone's. The **poke check** (RB / right mouse) is for every class: a quick jab
+  of the stick where the left stick points that takes the puck off a carrier in reach in front, without hitting
+  him; the poker usually picks it up. Reach and wait between pokes: the Dangler 1.9 m / 0.9 s (and its class move
+  without the puck is the same poke, on its own cooldown), the Sniper and the Bruiser 1.5 m / 1.3 s. A carrier in a
+  spin-o-rama, a deke or the Bruiser's power stride can't be poked; a missed poke stumbles like a missed hit.
+  Events: a poke's `steal` has `by: "poke"`, a hit's `by: "hit"`; a hit that jarred the puck loose has `loose` on
+  its `check`. Stats: `pokes` (pokes that took the puck), `jarred` (hits that knocked it loose), `steals` (both, as
+  before). Bots poke a carrier whose puck is in reach in front of them, and hit when they come at him fast (3 m/s).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey
@@ -123,7 +134,8 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Aim / camera | Right stick | Mouse |
 | Shoot / pass (hold for power) | LT | Left mouse or Q |
 | Sprint | RT | Shift |
-| Check (no puck; where the left stick points) / deke (with puck) | X or RB | Right mouse or E |
+| Hit, a body check (no puck; where the left stick points) / deke (with puck) | X | E |
+| Poke check (no puck; where the left stick points; #54) | RB | Right mouse |
 | Hockey stop | B | Ctrl or C |
 | Spin-o-rama / poke check (class move) | A | Space |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
@@ -169,8 +181,8 @@ The choice is saved:
 - **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
   screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
   screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
-  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (check, class
-  move, quick turn, puck cam, pause). They show the keyboard's or the gamepad's buttons, whichever the person plays
+  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (hit / deke,
+  poke check, class move, quick turn, puck cam, pause). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Not in the first build

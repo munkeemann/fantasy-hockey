@@ -12,7 +12,7 @@ enum State {
 	CHECK,      # a body-check lunge (no puck)
 	DEKE,       # a side-step with the puck (deke_dir says which way)
 	SPIN,       # spin-o-rama (light, with the puck)
-	POKE,       # poke check: the stick jabs out (light, no puck)
+	POKE,       # poke check: the stick jabs out (no puck; any class from the poke button, #54)
 	DOWN,       # knocked over, sliding along the ice
 	GETUP,      # getting back up
 	GOALIE,     # a goalie in its stance (crouch, pads together)
@@ -61,8 +61,9 @@ var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's
 var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: the shot leaves as it ends (#29)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 
-var cooldown := 0.0            # until the check / special can be used again
+var cooldown := 0.0            # until the hit (or the deke) can be used again
 var special_cd := 0.0          # until the class move can be used again
+var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
 var faked := false             # the meter ran out: no throw until the button is let go
 var spin_target := Vector3.ZERO  # a bot's spin_shot: where it goes, and how hard (Match._spin_press)
@@ -119,6 +120,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	state_t += dt
 	cooldown = maxf(cooldown - dt, 0.0)
 	special_cd = maxf(special_cd - dt, 0.0)
+	poke_cd = maxf(poke_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
 	var st := stats()

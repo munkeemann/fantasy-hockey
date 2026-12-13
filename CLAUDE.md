@@ -110,7 +110,8 @@ variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
 Controls (pad / keyboard): left stick or WASD skate (checks and poke checks go where it points, straight ahead when
 it's centred; #12); right stick or mouse aim (shots and passes); LT or left mouse / Q shoot and pass; RT or Shift
-sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
+sprint; X or E hit (a body check; with the puck a deke); RB or right mouse poke check (every class, the Dangler's
+reaches furthest; #54); B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
 mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
 default); see `docs/DESIGN.md`, Controls.
@@ -137,7 +138,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `119 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `131 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -157,6 +158,9 @@ After the wider deke (#42) bots get past the defender with the puck more often a
 question run 20 games on two fresh seeds (`--games=20 --seed=100`, `--seed=200`): 7.2 goals a game before the deke
 change, 9.3 after. selfplay also prints what happens in the second after each deke (past the defender with the puck,
 passed, shot, lost it, knocked down).
+After the poke check got its own button (#54; `--games=12`, seeds 3 / 4 / 5, master in brackets): 9.5 / 9.6 / 9.6
+goals a game (10.1 / 10.1 / 10.3), steals 176 / 172 / 194 (88 / 90 / 94; of them pokes 103 / 101 / 111), knockdowns
+143 / 143 / 140 (96 / 95 / 94): bots poke a carrier in reach and only hit when coming in fast, so hits are harder.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

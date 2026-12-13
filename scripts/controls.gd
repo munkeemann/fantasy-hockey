@@ -9,7 +9,8 @@ extends RefCounted
 ##   aim       mouse                   right stick
 ##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot or pass
 ##   sprint    Shift                   RT
-##   check     right mouse or E        X or RB             (with the puck: a deke)
+##   hit       E                       X                   a body check (with the puck: a deke; #54)
+##   poke      right mouse             RB                  a poke check: the stick takes a carrier's puck (#54)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   special   Space                   A                   the class move
 ##   turn      R or middle mouse       R3 (right stick in) quick turn: the camera swings round 180 degrees
@@ -17,10 +18,10 @@ extends RefCounted
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
-##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right)
+##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / RB: hit / poke)
 ##   class     W / S                   stick or d-pad up / down
 ##   factions  F                       Y                   swap the teams' factions (in a match F / Y: puck cam)
-##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: check)
+##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: hit)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -48,6 +49,7 @@ var _slow := 1.0               # the right stick's speed now (eases toward `prec
 var _was := {}                 # control name -> held last tick, for presses
 var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
+var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
 
 
 func _init(dev: String) -> void:
@@ -77,7 +79,7 @@ func _trigger(axis: JoyAxis) -> bool:
 
 
 func _mouse_btn(b: MouseButton) -> bool:
-	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(b)
+	return (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or captured_for_tests) and Input.is_mouse_button_pressed(b)
 
 
 ## Raw held state of each named control.
@@ -86,7 +88,8 @@ func held() -> Dictionary:
 	if device == "kb1":
 		h.shoot = _key(KEY_Q) or _mouse_btn(MOUSE_BUTTON_LEFT)
 		h.sprint = _key(KEY_SHIFT)
-		h.check = _key(KEY_E) or _mouse_btn(MOUSE_BUTTON_RIGHT)
+		h.check = _key(KEY_E)
+		h.poke = _mouse_btn(MOUSE_BUTTON_RIGHT)
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
 		h.special = _key(KEY_SPACE)
 		h.pause = _key(KEY_ESCAPE)
@@ -107,7 +110,8 @@ func held() -> Dictionary:
 		var st := _stick()
 		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
 		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
-		h.check = _btn(JOY_BUTTON_X) or _btn(JOY_BUTTON_RIGHT_SHOULDER)
+		h.check = _btn(JOY_BUTTON_X)
+		h.poke = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.stop = _btn(JOY_BUTTON_B)
 		h.special = _btn(JOY_BUTTON_A)
 		h.pause = _btn(JOY_BUTTON_START) or _btn(JOY_BUTTON_BACK)
@@ -122,7 +126,7 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
-		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is check
+		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is the hit
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# Y as well as L3: the owner (#15), "have Y mapped to \"focus on puck\"". On the join screen Y is factions.
 		h.puck_cam = _btn(JOY_BUTTON_Y) or _btn(JOY_BUTTON_LEFT_STICK)
@@ -227,4 +231,5 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.shoot = h.shoot
 	it.stop = h.stop
 	it.check = "check" in pressed
+	it.poke = "poke" in pressed
 	it.special = "special" in pressed

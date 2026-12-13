@@ -10,7 +10,7 @@ const CLASSES := {
 		"move": "BIG HIT"},
 	"medium": {"weight": "Medium", "line": "The hardest, longest shot. A shoulder check that strips the puck.",
 		"move": "SHOULDER"},
-	"light": {"weight": "Light", "line": "Fastest, most stamina. Poke checks and the spin-o-rama.",
+	"light": {"weight": "Light", "line": "Fastest, most stamina. The best poke check and the spin-o-rama.",
 		"move": "SPIN-O-RAMA"},
 }
 
@@ -36,7 +36,8 @@ const CONTROLS := [
 	["Aim", "Mouse", "R stick"],
 	["Shoot / pass (hold)", "LMB|Q", "LT"],
 	["Sprint", "Shift", "RT"],
-	["Check / deke", "RMB|E", "X|RB"],
+	["Hit / deke", "E", "X"],
+	["Poke check", "RMB", "RB"],
 	["Hockey stop", "Ctrl|C", "B"],
 	["Class move", "Space", "A"],
 	["Quick turn", "R|MMB", "R3"],
@@ -49,7 +50,7 @@ const CONTROLS := [
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure).
 const PRACTICE_SIDES := [
 	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim"],
-	["Check / deke", "Class move", "Quick turn", "Puck cam", "Pause"],
+	["Hit / deke", "Poke check", "Class move", "Quick turn", "Puck cam", "Pause"],
 ]
 
 
