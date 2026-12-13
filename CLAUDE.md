@@ -24,7 +24,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
-  Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
+  Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
+  rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
   number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
 
@@ -133,7 +134,7 @@ rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63, see `docs/DESIGN.md`, "Class abilities");
-R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62); Start or
+R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or
 Esc pause (Back pauses too, except in practice). In practice only, Back (the pad's Select) or G brings the puck back
 (#85, the owner: "in practice tool, pressing select brings the puck back to you"): `Intent.fetch`, `Match.fetch_puck`
 puts it on the person's stick wherever they are, out of a glove, the net or another stick, and play goes on (a matching
@@ -142,7 +143,13 @@ currently on A to "Dash", since that's what they are for the most part. "Class a
 a fantasy ability." (#86 then made A the pass.) V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default; the Directional passing setting, #52, went with #86). A firm push of the stick (half way or more) while A is
+default; the Directional passing setting, #52, went with #86); Icing and Offside (#107, the owner: "add icing and
+offsides as toggles in developer settings"), Off / On, both Off (the arcade game). On, the real rules simplified for
+3v3 (`Match._rules`; never in practice; online the host's, in START, online version 9): icing is a shot or pass from
+behind the red line over the far goal line untouched (faceoff in the offender's end); offside is the puck brought over
+the blue line with a teammate already over it, carried in at once, passed or shot in delayed with tag-up (faceoff at
+the neutral-zone dot). HUD banner ICING / OFFSIDE and the referee's whistle; bots hold at the line and tag up. Run
+flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside". A firm push of the stick (half way or more) while A is
 held still counts for 0.2 s after the stick is let go (#67: a pad's stick is back in the middle before its button is
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
@@ -182,7 +189,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `252 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `280 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -192,7 +199,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (18 of 18) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -249,6 +256,11 @@ with Sean's squaring up) in brackets: save % 76.1 / 77.6 (75.4 / 78.8), goals a 
 games: 80.7 (83.1). The goalie is out (more than 1.5 m in front of its goal line) about 20 times a game, 4% of play
 time, 2.3-2.4 m at its deepest; no goal went in while it was out. selfplay prints this as its `goalies out` line. Out
 to 2.8 m it covers nearly every shot (save % 83): keep `CUT_MAX` below about 2.5 m unless save % should go up.
+Icing and offside (#107, selfplay `--icing` / `--offside`; both off is the baseline above), 13 Dec: seed 3, 6 games:
+off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 delayed, 2 tag-ups) and 5.2 goals; both
+0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
+6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
+Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -410,7 +422,8 @@ Godot gotchas that cost time here:
   with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`.
 - **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
   (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
-  takes of every sound (`tools/make_sfx.py`), one per "sound set". In the game, Settings has Music 1-4, Sound set 1-4
+  takes of every sound (`tools/make_sfx.py`), one per "sound set". The referee's whistle (#107) is free: `python
+  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-4, Sound set 1-4
   and the two volumes; `scripts/audio.gd` plays everything from the match's events. `docs/sound_board.html` (open it
   straight from the repo) plays the four tracks and every sound's four sets side by side. Free changes:
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:

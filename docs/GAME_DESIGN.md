@@ -150,7 +150,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Hockey stop | B | Ctrl or C |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
-| Puck cam on / off | L3 | F |
+| Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
 | Pause | Start | Esc |
 | Puck back (practice only) | Back (Select) | G |
 
@@ -177,8 +177,9 @@ LB, and X becomes the stick check, which frees RB.
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
 - **Join screen:** A / Space takes a card. LB RB / Q E change team. Y / F swaps the factions. X / H switches your
   shooting hand. Start / Enter starts.
-- **Settings:** music, sound set, volumes, the online port, and a Developer page (shooting mode, precision aim speed,
-  directional passing until ticket 86), and the Arena: the castle or the tavern.
+- **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
+  ticket 86), and the Arena: the castle or the tavern.
 
 ## 5. How it plays
 
@@ -325,7 +326,14 @@ Nobody can stick check a carrier in the middle of a deke.
 - At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
   dot on the side the puck was frozen. The puck drops and the first stick to it wins.
 - 3-minute matches; a tie goes to sudden-death overtime.
-- No offside, no icing, no penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- No penalties. The puck never leaves the rink: netting above the glass keeps it in.
+- Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
+  arcade game. Turned on from the Developer page, they are the real rules made simple for 3v3. Icing: a puck shot or
+  passed from your own side of the red line that crosses the far goal line untouched; the faceoff is in your end.
+  Offside: carrying the puck over the blue line with a teammate already over it is called at once; passing or shooting
+  it in is a delayed offside, called if an attacker then touches it in the zone and waved off when everyone tags up
+  (skates back to the line); the faceoff is just outside that blue line. Never in practice; online, the host's
+  settings rule. The HUD says ICING or OFFSIDE and the referee's whistle blows. Bots hold at the line and tag up.
 
 ## 6. Modes
 
@@ -533,6 +541,71 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Models.** A paladin and a monk need new models (Meshy, paid), and the sorcerer could use the wizard.
 - **Bots** will need to know when to use every active.
 
+### Skill moves: more shots and dangles (ticket 108)
+
+The owner (13 Dec): "come up with some ideas for snap shots, wrist shots, and "dangles" as well as the existing dekes
+and slapshots. It feels like there's a lot of skill expression from real hockey we're missing here".
+
+**Ideas, Claude's, for the owner to pick from (nothing built yet).** Every one keeps the crosshair rule: a person's
+puck goes exactly where the crosshair is. So shot types can't differ by accuracy. They differ by **how fast the puck
+leaves, how hard it is, and how much warning the goalie gets**. The goalie's reaction starts when it can read the
+shot, so a quick release beats a hard one from far out, and a big wind-up gives the goalie time.
+
+**Today's controls, for reference:** LT shoots (the meter), A passes, X dekes with the puck, Y is the class ability,
+LB body checks, B stops, RT sprints. **RB is free**, and L3 is the puck cam.
+
+#### Three shots from one button (LT), by how it is held
+
+| Shot | How | What it does | Why pick it |
+|---|---|---|---|
+| **Snap shot** | Tap LT and let go within 0.15 s | Leaves at once, mid power (about 70% of full), no wind-up the goalie can read | Beats a goalie who isn't set, off a pass or out of a deke |
+| **Wrist shot** | Hold LT and let go part way up the meter, as today | The meter's power; the skater keeps skating at full speed while it charges | Shoot in stride, keep the play moving |
+| **Slap shot** | Hold LT to the top of the meter while gliding or standing | A visible wind-up, the hardest puck (the class's top speed), the skater slows | Power from the point; the goalie sees it coming, so it needs a screen or a tip |
+
+- **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
+  it almost none, a slap shot the most. This is what makes the three different.
+- **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes
+  standing in front of the net worth something.
+- **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
+  The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip.
+- **Backhand:** a shot at a crosshair on the skater's backhand side is a little softer but just as exact.
+- **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
+
+#### Dangles: the puck moving round the body (RB, the free button)
+
+The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
+where the checker's stick isn't.
+
+| Dangle | How | What it does |
+|---|---|---|
+| **Toe drag** | RB with the left stick pointing back | Pulls the puck back in close: a stick check aimed at where it was misses |
+| **Puck across** | RB with the stick to the side | Moves the puck forehand to backhand (or back) in front of the skates, quicker than a deke but no skating step |
+| **Puck shield** | Hold RB | Carries the puck on the far side of the body: slower, but stick checks from that side can't reach it. Pairs with a heavy class |
+| **Between the legs** | RB with the stick forward (the Dangler only) | Kicks the puck through the skater's legs past a defender's stick; a short loose moment |
+| **Fake shot into a dangle** | The meter's bottom fake, then RB | Today's fake gets a follow-up: the goalie or defender bites, the puck moves |
+
+- **Dekes stay on X** with the puck. A deke moves the whole skater. A dangle moves only the puck, so the two chain:
+  deke right, puck across left, shoot.
+- **Reach:** each class's dangles follow its stick, so the Dangler's reach widest. That keeps the classes different
+  in style, not strength.
+
+#### Passing skill (A)
+
+- **Saucer pass:** hold A past the meter's top and the pass lifts over sticks on the ice, landing a few metres on.
+  That beats a stick check across the lane.
+- **Drop pass:** A with the left stick straight back leaves the puck where it is for a trailing teammate.
+
+#### Also worth a look
+
+- **Shooting in stride on the off foot:** a shot timed with the skating stride (the stride event exists) comes off a
+  bit harder. A small reward for rhythm.
+- **Lacrosse-style "Michigan" goal** as a Y ability for a light class, from behind the net.
+- **Rebounds:** goalies already give rebounds on hard shots. A HUD tick for "rebound" would teach crashing the net.
+
+**A suggested order** if building: snap / wrist / slap with the goalie's read first (no new buttons), then screens and
+tips, then the RB dangles (toe drag and puck across first), then the saucer pass. Each is its own ticket. The goalie
+tickets (103-106) change the goalie's reactions, so the read-time idea should land after them.
+
 ## 13. Decided by Claude, not yet confirmed by the owner
 
 Claude makes sensible default choices instead of stopping to ask, and says which were its own. These still wait for a
@@ -544,7 +617,13 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
   orc, goblin; troll in goal).
 - [ ] Team colours are blue and orange.
-- [ ] No offside and no icing.
+- [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
+  "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a
+  skater's middle 25 cm past the line); a delayed offside with tag-up for a puck passed or shot in, an immediate one
+  when carried in; in under a delayed offside is no goal; the faceoffs at the end-zone dot on the side the icing
+  came from, and the neutral-zone dot on the puck's side.
+- [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
+  the puck too.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 60 x 26 m today; [PR 59] makes it 12.5% bigger (you said 10 to 15%), without growing the nets,
@@ -586,6 +665,7 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The stick check ([ticket 77]): on the keyboard it sweeps the way the mouse last moved; during the sweep the right
   stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
 - [ ] V is the keyboard's class ability key ([PR 72]).
+- [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
 - [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
   swing while carrying the puck; the victim comes back on the centre dot, or beside it if someone is there.
 

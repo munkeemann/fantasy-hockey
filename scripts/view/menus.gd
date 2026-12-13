@@ -45,6 +45,7 @@ var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shoot
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
 var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
+var _cam_pad_cell: HBoxContainer   # #109: the pause card's gamepad button for the puck cam (L3, or "L3 off")
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
 var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev, hand, key}
 var _faction_heads: Array[Label] = []
@@ -689,7 +690,9 @@ func _build_settings() -> void:
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
-		order.append(_setting_row(inner, it))
+		var o := _setting_row(inner, it)
+		o.custom_minimum_size.y = 48   # (#109: 54 until the Puck cam on L3 row; 11 rows still fit the smallest window)
+		order.append(o)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -717,7 +720,8 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 
 ## The Developer page (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 ## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen; a line under the
-## rows says what the shooting mode does as set. (Directional passing, #52, was a third row until #86.)
+## rows says what the shooting mode does as set. (Directional passing, #52, was a third row until #86.) Icing and
+## Offside (#107, the owner: "add icing and offsides as toggles in developer settings"): Off / On, off by default.
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
@@ -731,6 +735,10 @@ func _build_developer() -> void:
 	_shot_mode_text.custom_minimum_size.x = 640
 	_shot_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(_shot_mode_text)
+	var rules := _title(Settings.RULES_TEXT, "Dim")   # #107: what the Icing and Offside rows do
+	rules.custom_minimum_size.x = 640
+	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(rules)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("dev_back", "BACK", 240))
@@ -748,6 +756,7 @@ func _refresh_settings() -> void:
 		(_setting_rows[k] as UiOption).show_value(Settings.text_of(k), Settings.fraction(k))
 	var mode := clampi(int(Settings.val("shot_mode")) - 1, 0, Settings.SHOT_MODE_TEXT.size() - 1)
 	_shot_mode_text.text = Settings.SHOT_MODE_TEXT[mode]
+	_refresh_cam_pad()
 
 
 func _setting_step(dir: int, key: String) -> void:
@@ -795,8 +804,27 @@ func _controls_card() -> Control:
 		what.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
 		g.add_child(what)
 		g.add_child(UiTheme.keycaps(row[1]))
-		g.add_child(UiTheme.keycaps(row[2], true))
+		var pad := UiTheme.keycaps(row[2], true)
+		if row[0] == "Puck cam":
+			_cam_pad_cell = pad
+		g.add_child(pad)
+	_refresh_cam_pad()
 	return p
+
+
+## The pause card's puck cam row on a gamepad: L3, or "L3 off" while Settings has it off (#109).
+func _refresh_cam_pad() -> void:
+	if _cam_pad_cell == null:
+		return
+	for c in _cam_pad_cell.get_children():
+		_cam_pad_cell.remove_child(c)
+		c.queue_free()
+	var keys := UiText.pad_keys(UiText.control("Puck cam"))
+	if keys == "":
+		_cam_pad_cell.add_child(UiTheme.label(UiText.PAD_OFF, "Dim"))
+	else:
+		for part in keys.split("|", false):
+			_cam_pad_cell.add_child(UiTheme.keycap(part, true))
 
 
 func _build_over() -> void:
