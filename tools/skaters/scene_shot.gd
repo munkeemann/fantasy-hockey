@@ -5,6 +5,7 @@ extends SceneTree
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
+##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
 ## seen from the shooter's side.
@@ -56,6 +57,14 @@ func _cell(what: String) -> Array:
 		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
 		"getup": return ["getup 0.22 s", Skater.State.GETUP, {"state_t": 0.22}]
 		"celebrate": return ["celebrate", Skater.State.CELEBRATE, {"state_t": 0.3}]
+		# the barbarian's bat swing (#63): Match.SWING_* times it (wind-up to 0.45 s, the sweep to 0.65 s, then back)
+		"swing_windup": return ["swing: wind-up 0.40 s", Skater.State.SWING, {"state_t": 0.40}]
+		"swing_start": return ["swing 0.47 s", Skater.State.SWING, {"state_t": 0.47}]
+		"swing_contact": return ["swing: contact 0.55 s", Skater.State.SWING, {"state_t": 0.55}]
+		"swing_end": return ["swing 0.63 s", Skater.State.SWING, {"state_t": 0.63}]
+		"swing_follow": return ["follow-through 0.80 s", Skater.State.SWING, {"state_t": 0.80}]
+		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
+		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]
 		"g_butterfly": return ["butterfly", Skater.State.BUTTERFLY, {"state_t": 0.4}]
 		"g_save_l": return ["save dir +1 high", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true, "state_t": 0.19}]
@@ -145,6 +154,8 @@ func _run() -> void:
 		v.name = "cell_%d" % labels.size()
 		world.add_child(v)
 		var team := 0 if lk.begins_with("realm") else 1
+		if _flag("swap", "") != "":
+			team = 1 - team   # --swap=1: the factions in each other's colours (team shading, the uniforms ticket)
 		var col := Color(0.2, 0.55, 1.0) if team == 0 else Color(1.0, 0.45, 0.1)
 		v.setup(lk, team, col)
 		var s := Skater.new()

@@ -10,11 +10,18 @@ extends RefCounted
 ##   most dangerous opponent.
 ## - loose: the quickest to it on each team chases, the others take shape.
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
+## - the barbarian's bat swing (#63): now and then, when an opponent who has the puck, or is right by it, will be in
+##   reach in front of him as the stick comes round (_swing_at).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const SPIN_SHOT_CHANCE := 0.4  # a dangler with a shot on and a defender close spins first this often (#29)
+# The barbarian's swing (#63). Claude's numbers: often enough to be seen a few times a match, rarely enough that the
+# match stays hockey (he mostly checks and skates like any Bruiser).
+const SWING_CHANCE := 0.25     # a tick, while a target is lined up
+const SWING_LEAD := 0.55       # s ahead it looks: the wind-up and half the swing (Match.SWING_WINDUP + SWING_HIT / 2)
+const SWING_NEAR_PUCK := 3.0   # m: an opponent this close to a loose puck (or a teammate's) is worth a swing too
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -32,6 +39,8 @@ static func think(m: Match, i: int) -> Intent:
 	var pk := m.puck
 	if s.has_puck:
 		_carry(m, s, it)
+		return it
+	if _swing_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
@@ -166,7 +175,7 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 	var best: Skater = null
 	var best_v := -INF
 	for o in m.team_skaters(s.team):
-		if o == s or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP:
+		if o == s or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP or o.state == Skater.State.HEADLESS:
 			continue
 		var d := o.pos.distance_to(s.pos)
 		if d < 4.0 or d > 28.0 * Rink.SCALE:
@@ -195,7 +204,7 @@ static func _nearest_opponent(m: Match, s: Skater) -> Skater:
 	var best: Skater = null
 	var bd := INF
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN:
+		if o.state == Skater.State.DOWN or o.state == Skater.State.HEADLESS:
 			continue
 		var d := o.pos.distance_to(s.pos)
 		if d < bd:
@@ -255,7 +264,7 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var team := m.team_skaters(s.team)
 	# Who presses: the nearest to the carrier.
 	var order := team.duplicate()
-	order.sort_custom(func(a: Skater, b: Skater) -> bool: return a.pos.distance_to(c.pos) < b.pos.distance_to(c.pos))
+	order.sort_custom(func(a: Skater, b: Skater) -> bool: return _press_d(a, c) < _press_d(b, c))
 	var rank := order.find(s)
 	if rank == 0:
 		_press(m, s, c, it)
@@ -280,6 +289,11 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		_arrive(it, s, p, 1.0)
 	else:
 		_arrive(it, s, own + Vector3(0.0, 0.0, sg * 8.0 * Rink.SCALE), 1.0)
+
+
+## How far `s` is from pressing `c`: the distance, or far for one headless (out of play for a second, #63).
+static func _press_d(s: Skater, c: Skater) -> float:
+	return s.pos.distance_to(c.pos) + (100.0 if s.state == Skater.State.HEADLESS else 0.0)
 
 
 static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
@@ -330,7 +344,7 @@ static func _quickest_to_puck(m: Match, team: int) -> Skater:
 	var best: Skater = null
 	var bt := INF
 	for o in m.team_skaters(team):
-		if o.state == Skater.State.DOWN or o.state == Skater.State.GETUP:
+		if o.state == Skater.State.DOWN or o.state == Skater.State.GETUP or o.state == Skater.State.HEADLESS:
 			continue
 		var t := o.pos.distance_to(m.puck.pos) / maxf(o.top_speed(false), 1.0)
 		t -= o.vel.dot((m.puck.pos - o.pos).normalized()) * 0.08
@@ -338,6 +352,39 @@ static func _quickest_to_puck(m: Match, team: int) -> Skater:
 			bt = t
 			best = o
 	return best
+
+
+# --- The class ability ----------------------------------------------------------------------------------------------
+
+## The barbarian's bat swing (#63): when the ability is ready and an opponent skater who has the puck, or is near it,
+## will be within reach SWING_LEAD s from now (both skating on as they go; he slows in the wind-up), he sometimes
+## swings at him (SWING_CHANCE a tick): the swing faces the way the left stick points, so it points at him. Not with
+## the puck, and never at a goalie.
+static func _swing_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "swing" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	var me := s.pos + s.vel * (SWING_LEAD * 0.6)
+	for o in m.team_skaters(1 - s.team):
+		if o.state == Skater.State.DOWN or o.state == Skater.State.HEADLESS:
+			continue
+		var near_puck := o.has_puck or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() < SWING_NEAR_PUCK
+		if not near_puck:
+			continue
+		var d := o.pos + o.vel * SWING_LEAD - me
+		d.y = 0.0
+		if d.length() > Match.SWING_REACH or d.length() < 0.3:
+			continue
+		var now := o.pos - s.pos
+		now.y = 0.0
+		if now.length() > Match.SWING_REACH + 1.5 or d.normalized().dot(s.forward()) < 0.0:
+			continue      # in front of him, not behind (he'd have to spin round first)
+		if m.rng.randf() >= SWING_CHANCE:
+			return false
+		it.move = d.normalized()
+		it.ability = true
+		return true
+	return false
 
 
 ## Skate to a point and settle there (a hockey stop when arriving fast).

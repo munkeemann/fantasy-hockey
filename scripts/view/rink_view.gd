@@ -975,7 +975,15 @@ static func shot_info(world: Node) -> Dictionary:
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			no_shadow.append(String(g.name))
 	var c := FOG_COLOR
+	var density := FOG_DENSITY
 	var sky := TEX + "sky.jpg"
-	return {"sky": ProjectSettings.globalize_path(sky) if FileAccess.file_exists(sky) else "",
+	# Another arena (the tavern, #51) says its own: shot_env() -> {sky (a res:// path or ""), fog_color, fog_density}.
+	for n in world.find_children("*", "RinkView", true, false):
+		if n.has_method("shot_env"):
+			var e: Dictionary = n.call("shot_env")
+			sky = String(e.get("sky", ""))
+			c = e.get("fog_color", c)
+			density = float(e.get("fog_density", density))
+	return {"sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
 		"far": 500.0, "no_shadow": no_shadow,
-		"fog": {"color": [c.r, c.g, c.b], "density": FOG_DENSITY, "height": -1000.0, "height_density": 0.0}}
+		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0}}

@@ -50,6 +50,31 @@ func advance(dt: float, events: Array) -> void:
 	spin = move_toward(spin, 0.0, 2.0 * dt)
 
 
+## The on-target test for a shot (#55, the owner: "a on target puck that would go in if the goalie is not in the way"):
+## a copy of a puck let go at `from` with `v` flies on with the same physics as advance() (gravity, drag, the ice, the
+## posts and the crossbar) and nobody on the ice. Returns the team whose net it crosses the goal line into (between
+## the posts, under the bar), or -1: wide, over, off the boards first (a hard hit), or stopped or still out after
+## `max_t` s. Deterministic and cheap (at most max_t * 60 ticks).
+static func would_score(from: Vector3, v: Vector3, max_t := 3.0) -> int:
+	var p := Puck.new()
+	p.pos = from
+	p.vel = v
+	var ev: Array = []
+	var t := 0.0
+	while t < max_t:
+		ev.clear()
+		p.advance(1.0 / 60.0, ev)
+		t += 1.0 / 60.0
+		if p.in_goal >= 0:
+			return p.in_goal
+		for e in ev:
+			if e["kind"] == "boards":
+				return -1
+		if p.vel.length() < 0.5 and not p.airborne():
+			return -1
+	return -1
+
+
 func sub_step(h: float, events: Array) -> void:
 	var on_ice := not airborne() and absf(vel.y) < 0.5
 	if on_ice:

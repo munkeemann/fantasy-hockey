@@ -36,11 +36,17 @@ func _init() -> void:
 	var spin_shots := 0            # shots out of a spin-o-rama (#29), and how many went in
 	var spin_goals := 0
 	var spin_open := false
+	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
+	var head_goals := 0
+	var last_head := [-1000, -1000]
 	var outcome := "" 
+	var goal_from := {}            # how each goal's shot was classed (#55): "on target", "off target", "no shot"
+	var misses := []               # a few off-target shots, for spot checks (#55)
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
 		var ticks := 0
+		last_head = [-1000, -1000]
 		last_deke.clear()
 		pend.clear()
 		var still := 0.0
@@ -85,7 +91,21 @@ func _init() -> void:
 					beat[3] += 1
 				else:
 					beat[4] += 1
+			var ended := ""
 			for e in m.events:
+				if e["kind"] == "shot_end" and e["result"] == "goal":
+					ended = "on target" if e["on_target"] else "off target"
+				if e["kind"] == "goal":
+					goal_from[ended if ended != "" else "no shot"] = int(goal_from.get(ended if ended != "" else "no shot", 0)) + 1
+				if e["kind"] == "shot" and not e["on_target"] and misses.size() < 6 and (gi * 7 + ticks) % 5 == 0:
+					var sm: Skater = m.skaters[e["who"]]
+					misses.append("game %d t=%.1f %s from (%.1f, %.1f) vel (%.1f, %.1f, %.1f)" % [gi + 1, ticks / 60.0,
+						sm.role, m.puck.pos.x, m.puck.pos.z, m.puck.vel.x, m.puck.vel.y, m.puck.vel.z])
+				if e["kind"] == "head_off":
+					head_puck += 1 if e.get("puck", false) else 0
+					last_head[m.skaters[int(e["who"])].team] = ticks
+				elif e["kind"] == "goal" and ticks - int(last_head[int(e["team"])]) <= 300:
+					head_goals += 1
 				if (e["kind"] == "pass" or e["kind"] == "shot") and how.get(e["who"], "x") == "":
 					how[e["who"]] = e["kind"]
 				if e["kind"] == "shot":
@@ -151,9 +171,28 @@ func _init() -> void:
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
 		total["covers"][0] + total["covers"][1], problems])
+	# Goalie save % on on-target shots (#55; the owner's target: about 75%). ot_* are indexed by the goalie's team.
+	for t in 2:
+		var sv: int = total["ot_saved"][t]
+		var gl: int = total["ot_goals"][t]
+		print("goalie team %d: on-target shots against %d, saved %d, goals %d, blocked %d, other %d, save %% %.1f (target about 75%%)" % [
+			t, total["on_target"][1 - t], sv, gl, total["ot_blocked"][t], total["ot_other"][t], 100.0 * sv / maxf(sv + gl, 1)])
+	var sv_all: int = total["ot_saved"][0] + total["ot_saved"][1]
+	var gl_all: int = total["ot_goals"][0] + total["ot_goals"][1]
+	print("SAVE %%: on-target shots %d of %d shots, saved %d, goals %d, blocked %d, other %d, save %% %.1f (target about 75%%)" % [
+		total["on_target"][0] + total["on_target"][1], shots, sv_all, gl_all, total["ot_blocked"][0] + total["ot_blocked"][1],
+		total["ot_other"][0] + total["ot_other"][1], 100.0 * sv_all / maxf(sv_all + gl_all, 1)])
+	print("goals by their shot: %s" % str(goal_from))
+	if args.has("misses"):
+		for line in misses:
+			print("  off-target shot: " + line)
 	print("shots by distance (4 m bands): shots %s saved %s posts %s goals %s" % [shot_d, saved_d, post_d, goal_d])
 	print("shots out of a spin-o-rama: %d, %d scored" % [spin_shots, spin_goals])
 	print("1 s after a deke: past with the puck %d, has it not past %d, passed %d, shot %d, lost it %d, knocked down %d" % beat)
 	print("dekes %d (%.1f a game), goals within 1.5 s of the scorer's deke %d, steals within 1.5 s of the carrier's deke %d" % [
 			dekes, dekes / float(maxi(games, 1)), deke_goals, deke_steals])
+	var sw: int = total["swings"][0] + total["swings"][1]
+	var hd: int = total["heads"][0] + total["heads"][1]
+	print("bat swings %d (%.1f a game), heads off %d (%.1f a game, %d of them took the puck), goals by the swinger's team within 5 s of a head-off %d" % [
+			sw, sw / float(maxi(games, 1)), hd, hd / float(maxi(games, 1)), head_puck, head_goals])
 	quit(0)

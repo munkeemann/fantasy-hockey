@@ -24,7 +24,9 @@ extends CanvasLayer
 ## For tools: show_screen(name), press(id), state().
 
 const SCREENS := ["front", "practice", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
-const LOBBY_BUTTONS := ["lobby_start", "lobby_swap", "lobby_back"]   # the join screen's button row, left to right
+## The join screen's button row, left to right. ARENA (#51) steps Settings' "arena" (Castle, Tavern); a client's shows
+## the host's and does nothing (the host picks).
+const LOBBY_BUTTONS := ["lobby_start", "lobby_swap", "lobby_arena", "lobby_back"]
 const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
 
 var game: Node                 # scripts/game.gd
@@ -44,6 +46,7 @@ var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#
 var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
+var _dir_pass_text: Label      # ... and what Directional passing, off or on, does (#52)
 var _slots: Array[Dictionary] = []   # join screen, team-then-slot order: {panel, name, sub, line, who, dev, hand, key}
 var _faction_heads: Array[Label] = []
 var _lobby_hint: Label
@@ -170,6 +173,7 @@ func press(id: String) -> void:
 			Settings.reset()
 			game.apply_settings()
 			Settings.apply_display()
+			game.setting_changed("arena")   # #51: the castle back up behind the menus (a match on keeps its arena)
 			_refresh_settings()
 		"resume":
 			game.resume()
@@ -181,6 +185,8 @@ func press(id: String) -> void:
 			game.lobby_start(last_dev)
 		"lobby_swap":
 			game.swap_factions()
+		"lobby_arena":
+			game.step_arena()
 		_:
 			if id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
@@ -222,7 +228,8 @@ func state() -> Dictionary:
 			"over_score": _over_score.text, "online": _online.duplicate(),
 			"online_line": _lobby_online.text if _lobby_online.visible else "", "join_status": _join_status.text,
 			"notice": _notice_text.text, "buttons": {"lobby_start": (_buttons["lobby_start"] as Button).visible,
-			"lobby_back": (_buttons["lobby_back"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
+			"lobby_back": (_buttons["lobby_back"] as Button).text,
+			"lobby_arena": (_buttons["lobby_arena"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
 			"over_teams": (_buttons["over_teams"] as Button).visible, "over_menu": (_buttons["over_menu"] as Button).text,
 			"leave": (_buttons["leave"] as Button).text}}
 
@@ -522,7 +529,8 @@ func _build_lobby() -> void:
 			cols.add_child(vs)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
-	for it in [["lobby_start", "START", 300], ["lobby_swap", "SWAP FACTIONS", 300], ["lobby_back", "BACK", 240]]:
+	for it in [["lobby_start", "START", 300], ["lobby_swap", "SWAP FACTIONS", 300], ["lobby_arena", "ARENA: CASTLE", 300],
+			["lobby_back", "BACK", 240]]:
 		var col := UiTheme.vbox(4)
 		col.add_child(_button(it[0], it[1], it[2], false))
 		var marks := UiTheme.hbox(10)
@@ -582,8 +590,8 @@ func _slot_card() -> PanelContainer:
 
 ## rows: six dictionaries in team-then-slot order {role, tag ("" for a bot), device, here (the person's cursor is on
 ## this card, not on the button row), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or
-## "")}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, BACK) the people whose cursor is on
-## it, [{tag, team}].
+## "")}; factions: [team 0's, team 1's]; marks: per button (START, SWAP FACTIONS, ARENA, BACK) the people whose cursor
+## is on it, [{tag, team}].
 func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) -> void:
 	var people := 0
 	for t in 2:
@@ -637,8 +645,16 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = []) ->
 				people, pad_text]
 
 
-## The join screen button `i` (START, SWAP FACTIONS, BACK) with these people's cursors on it, [{tag, team}]: its edge in
-## their team's colour (gold when both teams' are on it) and their tags under it.
+## The join screen's ARENA button (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern). A client's shows the host's
+## and can't be pressed (like its START: the host decides).
+func update_arena(a: int, client: bool) -> void:
+	var b := _buttons["lobby_arena"] as Button
+	b.text = "ARENA: %s" % String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_upper()
+	b.disabled = client
+
+
+## The join screen button `i` (START, SWAP FACTIONS, ARENA, BACK) with these people's cursors on it, [{tag, team}]: its
+## edge in their team's colour (gold when both teams' are on it) and their tags under it.
 func _mark_button(i: int, on_it: Array) -> void:
 	var row := _lobby_marks[i]
 	for old in row.get_children():
@@ -669,7 +685,7 @@ func _mark_button(i: int, on_it: Array) -> void:
 
 func _build_settings() -> void:
 	var v := _screen("settings", 0.7)
-	var inner := UiTheme.vbox(8)
+	var inner := UiTheme.vbox(4)   # (#51: 8 before the Arena row; 4 keeps the panel inside the smallest window)
 	inner.add_child(_title("SETTINGS"))
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 460))
 	var order: Array[Control] = []
@@ -701,7 +717,8 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 
 
 ## The Developer page (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
-## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen.
+## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen. Directional passing
+## (#52) is the third row; a line under the rows says what each of the two settings does as set.
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
@@ -715,6 +732,10 @@ func _build_developer() -> void:
 	_shot_mode_text.custom_minimum_size.x = 640
 	_shot_mode_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(_shot_mode_text)
+	_dir_pass_text = _title("", "Dim")
+	_dir_pass_text.custom_minimum_size.x = 640
+	_dir_pass_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_dir_pass_text)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("dev_back", "BACK", 240))
@@ -732,6 +753,7 @@ func _refresh_settings() -> void:
 		(_setting_rows[k] as UiOption).show_value(Settings.text_of(k), Settings.fraction(k))
 	var mode := clampi(int(Settings.val("shot_mode")) - 1, 0, Settings.SHOT_MODE_TEXT.size() - 1)
 	_shot_mode_text.text = Settings.SHOT_MODE_TEXT[mode]
+	_dir_pass_text.text = Settings.DIR_PASS_TEXT[1 if Settings.val("dir_pass") else 0]
 
 
 func _setting_step(dir: int, key: String) -> void:

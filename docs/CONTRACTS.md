@@ -20,6 +20,10 @@ m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceof
 m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice or an end-zone dot (#28)
 m.last_scorer: int
 m.events: Array[Dictionary]                      # this tick only
+m.stats: {name: [team 0, team 1]}                # counts: shots, goals, saves, passes, ... (match.gd _init); #55: on_target by
+                                                 # the shooting team, ot_saved / ot_goals / ot_blocked / ot_other (how the
+                                                 # on-target shots ended) by the defending team: goalie t's save % is
+                                                 # ot_saved[t] / (ot_saved[t] + ot_goals[t])
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
 ```
 
@@ -31,8 +35,9 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `whistle` | `who` (goalie), `why` ("catch" / "cover"), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck: play stops (WHISTLE), then the line-up at `dot` (#28) |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29) | a shot leaves the stick |
-| `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`) | a pass leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `spin` (only when true: out of a spin-o-rama, #29), `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
+| `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
+| `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`), `stick` (only when true: it went the way the left stick pointed, Directional passing; #67) | a pass leaves the stick |
 | `receive` | `who` | someone takes the puck on their stick |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
@@ -41,6 +46,9 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `check` | `who`, `target`, `force`, `down` (bool) | a hit lands |
 | `steal` | `who`, `from` | a poke check / strip takes the puck |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
+| `swing` | `who` | the barbarian's bat swing starts (#63; `Skater.State.SWING`) |
+| `head_off` | `who` (the swinger), `target`, `pos`, `dir` (the way the head flies, `Skater.head_dir`), `puck` (he had it) | a swing connects: `target` is HEADLESS for `Match.HEAD_TIME` |
+| `respawn` | `who`, `pos` | back from a head-off, head on, at centre ice (or beside the dot) |
 | `over` | `winner` | the match ends |
 
 ## Skater views (scripts/view/skater_view.gd, branch `skaters`)
@@ -52,7 +60,9 @@ func sync(s: Skater, dt: float) -> void                      # every rendered fr
 ```
 
 Looks (`Skater.look`): `<faction>_<role>`, factions `realm` and `greenskins`, roles `heavy`, `medium`, `light`,
-`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange).
+`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
+(`RinkView.TEAM_COLORS`). `setup` shades the uniform only for those two colours (each has its own texture, #50); any
+other colour tints only the ring and the stick tape.
 
 The skater's model faces +z at facing = 0 (Godot's Node3D faces -z: the view rotates by `facing` so that
 `Vector3(sin(facing), 0, cos(facing))` is where it looks). The puck on a stick sits at `Skater.blade()` (0.85 m
@@ -64,12 +74,30 @@ where it started); the stick's blade should be drawn there.
 ```
 class_name RinkView extends Node3D
 func build() -> void            # ice + markings, boards, glass, nets, lights, the arena round it
+func set_wall_fade(on: bool)    # the game's shader overrides (boards and glass thin out near a camera outside them)
+class_name TavernView extends RinkView    # the tavern (#51): the same rink, another arena round it
 class_name PuckView extends Node3D
 func sync(p: Puck, dt: float) -> void
 ```
+
+`Game.build_arena(a)` puts up the arena Settings' "arena" names (1 Castle: RinkView, 2 Tavern: TavernView) as the
+node "Rink"; online a client builds the host's (LOBBY and START carry "arena"). The sim never sees which.
 
 ## Shell (branch `shell`)
 
 `scripts/game.gd` (main scene), `controls.gd` (devices -> Intent), `view/player_cam.gd`, `view/cross_hair.gd`,
 `view/split_screen.gd`, `view/hud.gd`, `view/menus.gd`, `view/ui_theme.gd`, `settings.gd`. Adapted from Slampipe
 (the Slampipe repo, `../slampipe` beside this one). Controls in docs/DESIGN.md.
+
+## Play log (scripts/play_log.gd, #68)
+
+`game.gd` calls three things and the log finds the rest itself: `PlayLog.open(m, people, practice)` as a match starts
+(after the drill is set up; null when nothing is logged), `log.tick(m, intents)` after every `Match.step`, with the
+intents the step used, and `log.close(m)` when the match ends or is left. One file per launch of the game,
+`user://sessions/<time>/log.jsonl`, every match in it; only with a person playing, and in tool runs only with `--log`,
+`--log-dir=PATH` or `PlayLog.log_dir`. It reads, never writes: the match (skaters, puck, events, `stats`), the
+intents, `Aim.resolve` (re-run with the skaters where they stood as the tick began), the game node's `drill`,
+`menus.screen`, `mode` and cameras, the devices' sticks through `Input`, and `Settings`. If the sim marks a pass that
+went the left stick's way (`"stick": true` on the event, the directional passing ticket), the release record copies
+it. The records are listed in the script's header; `tools/session_report.py` reads them (and version 1 logs) and
+`tools/log_check.gd -- --check` checks them.

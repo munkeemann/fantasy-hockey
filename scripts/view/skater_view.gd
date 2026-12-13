@@ -11,7 +11,8 @@ extends Node3D
 ## crossover_r (carving to its left / right), and one action at a time over the top (the state's clip, cross-faded):
 ## hockey_stop, shoot_windup (scrubbed by charge; also as a spin with a shot queued ends, #29), shoot_release,
 ## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate, goalie_stance, goalie_butterfly,
-## goalie_save / goalie_save_r.
+## goalie_save / goalie_save_r, and the barbarian's swing (#63).
+## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -24,6 +25,16 @@ const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
 		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save"}
 const RING_R := {"heavy": 0.62, "medium": 0.58, "light": 0.52, "goalie": 0.9}
+# The flying head (#63; Claude's numbers): it pops up off the shoulders and away along Skater.head_dir, tumbling end
+# over end, bounces on the ice and shrinks away just before the skater is back, head on, at centre ice. Cartoon, no
+# blood: the neck is left bare.
+const HEAD_UP := 4.2                   # m/s up as it comes off (up some 0.6 m, at 0.3 s)
+const HEAD_OUT := 3.8                  # m/s along the swing
+const HEAD_G := 14.0                   # m/s/s: more than real gravity, so it lands (about 0.8 s) and hops once in the second
+const HEAD_SPIN := 13.0                # rad/s end over end
+const HEAD_R := 0.14                   # m: it bounces with its middle this high off the ice
+const HEAD_BOUNCE := 0.45              # of its fall speed it keeps in the bounce
+const HEAD_GONE := 0.12                # s before the respawn it shrinks away
 
 var look := ""
 var team := 0
@@ -53,6 +64,16 @@ var _last_state := -1
 var _last_action := ""
 
 static var _team_mats := {}
+static var _uniform_mats := {}
+static var _heads := {}                # look -> its head as a mesh of its own (#63; _head_mesh), or {} if it has none
+
+var _skel: Skeleton3D
+var _head_bone := -1                   # the skeleton's head bone, -1 for none (goalies: nobody swings at them)
+var _head_fly: Node3D                  # the flying copy, its origin at the head's middle (placed in the world each frame;
+                                       # a child only while it flies: a hidden node breaks the picture tools' GLB import)
+var _head_off := false                 # the head is off now (HEADLESS)
+var _head_p0 := Vector3.ZERO           # where the head's middle was as it came off
+var _head_b0 := Basis.IDENTITY         # and how it was turned
 
 
 ## Builds the model, stick, skates and team colour for look ("realm_heavy", "greenskins_goalie" ...).
@@ -61,6 +82,10 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	team = p_team
 	color = p_color
 	_goalie = look.ends_with("goalie")
+	_skel = null
+	_head_bone = -1
+	_free_head()
+	_head_off = false
 	for c in get_children():
 		c.queue_free()
 	_lean_node = Node3D.new()
@@ -86,6 +111,7 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 		_len[String(clip)] = _player.get_animation(clip).length
 	_tint(_model)
 	_build_tree()
+	_build_head()
 
 
 ## Every rendered frame: where it is and what it is doing, from the sim's VIEW fields.
@@ -118,6 +144,7 @@ func sync(s: Skater, dt: float) -> void:
 		_fallback_pose(s)
 		return
 	_drive(s, dt, lean_x, sim_x)
+	_head(s)
 	if s.state == Skater.State.SPIN:
 		# The spin clip turns the body (and the stick) round by itself; while it is still fading in (or, with a shot
 		# queued, fading out under the wind-up: #29), the model turns the rest of the sim's spin_turn so the blade
@@ -161,9 +188,12 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.POKE:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.POKE_TIME)
-		Skater.State.DOWN:
+		Skater.State.DOWN, Skater.State.HEADLESS:
 			action = "fall"
 			at = s.state_t
+		Skater.State.SWING:
+			action = "swing"
+			at = _fit(action, s.state_t, Match.SWING_TIME)
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)
@@ -301,17 +331,256 @@ func _build_tree() -> void:
 	_tree.active = true
 
 
+# ---------------------------------------------------------------- head off (#63)
+## The flying head for this skater, from the look's head mesh (_head_mesh) with this skater's own materials.
+func _build_head() -> void:
+	_skel = _find(_model, "Skeleton3D") as Skeleton3D
+	if _skel == null or _goalie:
+		return
+	for b in _skel.get_bone_count():
+		if _skel.get_bone_name(b).to_lower() == "head":
+			_head_bone = b
+			break
+	if _head_bone < 0:
+		return
+	var h := _head_mesh()
+	if h.is_empty():
+		return
+	_head_fly = Node3D.new()
+	_head_fly.name = "FlyingHead"
+	var mi := MeshInstance3D.new()
+	mi.name = "Head"
+	mi.mesh = h.mesh
+	mi.position = -(h.centre as Vector3)
+	var src: Array = h.src
+	for i in src.size():
+		var from := _model.get_node_or_null(src[i][0]) as MeshInstance3D
+		if from != null:
+			mi.set_surface_override_material(i, from.get_active_material(int(src[i][1])))
+	_head_fly.add_child(mi)
+
+
+## The look's head as a plain mesh, in the head bone's space: every triangle of the skinned body whose corners hang
+## mostly (half their weight or more) on the head bone or the bones under it (jaw, hair, helmet). Made once per look.
+## {"mesh": ArrayMesh, "centre": the middle of the head, "src": [[the body part's path, its surface], ...] per surface}.
+func _head_mesh() -> Dictionary:
+	if _heads.has(look):
+		return _heads[look]
+	var under := {}
+	var stack: Array[int] = [_head_bone]
+	while not stack.is_empty():
+		var b: int = stack.pop_back()
+		under[b] = true
+		for c in _skel.get_bone_children(b):
+			stack.append(c)
+	var mesh := ArrayMesh.new()
+	var src := []
+	var sum := Vector3.ZERO
+	var count := 0
+	for n in _model.find_children("*", "MeshInstance3D", true, false):
+		var body := n as MeshInstance3D
+		if body.mesh == null or body.skin == null:
+			continue
+		var skin := body.skin
+		var on_head := PackedByteArray()
+		on_head.resize(skin.get_bind_count())
+		var bind := -1
+		for j in skin.get_bind_count():
+			var bone := skin.get_bind_bone(j)
+			if bone < 0:
+				bone = _skel.find_bone(skin.get_bind_name(j))
+			on_head[j] = 1 if under.has(bone) else 0
+			if bone == _head_bone:
+				bind = j
+		if bind < 0:
+			continue
+		var to_head := skin.get_bind_pose(bind)
+		for si in body.mesh.get_surface_count():
+			var a := body.mesh.surface_get_arrays(si)
+			var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			if a[Mesh.ARRAY_BONES] == null or a[Mesh.ARRAY_WEIGHTS] == null or pv.is_empty():
+				continue
+			var bones = a[Mesh.ARRAY_BONES]
+			var wts: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var per := int(bones.size() / float(pv.size()))
+			var keep := PackedByteArray()
+			keep.resize(pv.size())
+			for v in pv.size():
+				var w := 0.0
+				for k in per:
+					var bi := int(bones[v * per + k])
+					if bi >= 0 and bi < on_head.size() and on_head[bi] == 1:
+						w += wts[v * per + k]
+				keep[v] = 1 if w >= 0.5 else 0
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if idx.is_empty():
+				idx.resize(pv.size())
+				for v in pv.size():
+					idx[v] = v
+			var nrm: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+			var remap := PackedInt32Array()
+			remap.resize(pv.size())
+			remap.fill(-1)
+			var ov := PackedVector3Array()
+			var on := PackedVector3Array()
+			var ou := PackedVector2Array()
+			var oi := PackedInt32Array()
+			for t in range(0, idx.size() - 2, 3):
+				if keep[idx[t]] == 0 or keep[idx[t + 1]] == 0 or keep[idx[t + 2]] == 0:
+					continue
+				for k in 3:
+					var v := idx[t + k]
+					if remap[v] < 0:
+						remap[v] = ov.size()
+						var p := to_head * pv[v]
+						ov.append(p)
+						sum += p
+						count += 1
+						if not nrm.is_empty():
+							on.append((to_head.basis * nrm[v]).normalized())
+						if not uv.is_empty():
+							ou.append(uv[v])
+					oi.append(remap[v])
+			if oi.is_empty():
+				continue
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = ov
+			arr[Mesh.ARRAY_INDEX] = oi
+			if not on.is_empty():
+				arr[Mesh.ARRAY_NORMAL] = on
+			if not ou.is_empty():
+				arr[Mesh.ARRAY_TEX_UV] = ou
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			src.append([_model.get_path_to(body), si])
+	var h := {}
+	if count > 0:
+		h = {"mesh": mesh, "centre": sum / count, "src": src}
+	_heads[look] = h
+	return h
+
+
+## Head off (#63), each frame after the clips: HEADLESS shrinks the head bone to nothing (the neck is left) and the
+## flying copy goes up and away along Skater.head_dir from where the head was, tumbling; it shrinks away just before
+## the respawn, and the skater is back at centre ice, head on, standing, in a puff of snow. All from state_t and the
+## VIEW fields, so a client and the picture tools see the same.
+func _head(s: Skater) -> void:
+	if _head_bone < 0:
+		return
+	var off := s.state == Skater.State.HEADLESS
+	if off and not _head_off:
+		_head_off = true
+		var at := _skel.global_transform * _skel.get_bone_global_pose(_head_bone)
+		var hd: Dictionary = _heads.get(look, {})
+		var centre: Vector3 = hd.get("centre", Vector3.ZERO)
+		_head_p0 = at * centre
+		_head_b0 = at.basis
+	elif not off and _head_off:
+		_head_off = false
+		_skel.set_bone_pose_scale(_head_bone, Vector3.ONE)
+		_show_head(false)
+		_w.act = 0.0                     # standing at once, not getting up from the fall
+		_tree.set("parameters/out/blend_amount", 0.0)
+		_tree.advance(0.0)
+		if _spray != null:
+			_spray.amount = 40
+			_spray.restart()
+	if not _head_off:
+		return
+	_skel.set_bone_pose_scale(_head_bone, Vector3.ONE * 0.001)
+	if _head_fly == null:
+		return
+	var dir := s.head_dir
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length() > 0.01 else -s.forward()
+	var u := s.state_t
+	var k := clampf((Match.HEAD_TIME - u) / HEAD_GONE, 0.0, 1.0)
+	_show_head(k > 0.02)
+	var axis := Vector3.UP.cross(dir).normalized()
+	var world := Transform3D(Basis(axis, HEAD_SPIN * u) * _head_b0.scaled(Vector3.ONE * maxf(k, 0.02)),
+			head_flight(_head_p0, dir, u))
+	# (a child placed from the world each frame, not top_level: the GLB export of the picture tools keeps it right)
+	_head_fly.transform = global_transform.affine_inverse() * world
+
+
+func _show_head(on: bool) -> void:
+	if _head_fly == null or (_head_fly.get_parent() != null) == on:
+		return
+	if on:
+		add_child(_head_fly)
+	else:
+		remove_child(_head_fly)
+
+
+func _free_head() -> void:
+	if _head_fly != null and _head_fly.get_parent() == null:
+		_head_fly.free()
+	_head_fly = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_free_head()
+
+
+## Where the flying head's middle is t s after it came off at p0, thrown along dir (#63): up and out, falling, a
+## bounce on the ice.
+static func head_flight(p0: Vector3, dir: Vector3, t: float) -> Vector3:
+	var p := p0
+	var v := dir * HEAD_OUT + Vector3.UP * HEAD_UP
+	var left := t
+	while left > 0.0:
+		var h := minf(1.0 / 120.0, left)
+		v.y -= HEAD_G * h
+		p += v * h
+		if p.y < HEAD_R and v.y < 0.0:
+			p.y = HEAD_R
+			v = Vector3(v.x * 0.7, -v.y * HEAD_BOUNCE, v.z * 0.7)
+		left -= h
+	return p
+
+
 # ---------------------------------------------------------------- dressing
 func _tint(root: Node) -> void:
 	var mat := team_material(color)
+	var side := RinkView.TEAM_COLORS.find(color)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
-			if m != null and m.resource_name == "fb_team":
+			if m == null:
+				continue
+			if m.resource_name == "fb_team":
 				mi.set_surface_override_material(i, mat)
+			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
+					and not m.resource_name.begins_with("fb_"):
+				var u := uniform_material(look, side, m as BaseMaterial3D)
+				if u != null:
+					mi.set_surface_override_material(i, u)
+
+
+## The character's own body material with its painted texture swapped for the side's (#50, the owner: "if anything,
+## color should be shading on the uniforms, not blobs"): tools/skaters/team_shade.py shades the uniform's cloth
+## toward each team colour and keeps its painted light and dark; the colour belongs to the side, not the faction,
+## so swapping factions puts the Realm in orange. Null when the look has no team textures. Shared per look and side.
+static func uniform_material(p_look: String, side: int, body: BaseMaterial3D) -> BaseMaterial3D:
+	var key := "%s_team%d" % [p_look, side]
+	if not _uniform_mats.has(key):
+		var path := DIR + key + ".jpg"
+		var u: BaseMaterial3D = null
+		if ResourceLoader.exists(path):
+			# mipmapped here: a plain imported picture has none, and the body is seen small across the rink
+			var img := (load(path) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.generate_mipmaps()
+			u = body.duplicate() as BaseMaterial3D
+			u.albedo_texture = ImageTexture.create_from_image(img)
+		_uniform_mats[key] = u
+	return _uniform_mats[key]
 
 
 ## The team colour, a little lit from within so it reads in shade (shared by every skater of that colour).
