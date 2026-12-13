@@ -44,6 +44,7 @@ HEIGHT = float(opt("--height", "1.8"))
 GOALIE = "--goalie" in argv
 TEX = int(opt("--tex", "1024"))
 RECOLOR = opt("--recolor")
+UPRIGHT = float(opt("--upright", "0"))   # degrees less forward lean for a body that reads hunched (#31)
 STICK_MODEL = opt("--stick-model")     # a modelled stick (assets/sticks/*.glb) in place of the built one (#27)
 FRAMES = opt("--frames")
 FPS = 30
@@ -158,6 +159,8 @@ P.ank_z = (head("ft_l").z + head("ft_r").z) * 0.5
 P.sh_z = (head("up_l").z + head("up_r").z) * 0.5
 P.arm = (head("up_l") - head("lo_l")).length + (head("lo_l") - head("hand_l")).length
 P.top_x = -0.10 * S
+P.upright = UPRIGHT
+P.sh_x = (head("up_l").x - head("up_r").x) * 0.5
 P.top_y = 0.30 * S
 print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
                                                                                          P.ank_z, P.sh_z, P.arm))
@@ -240,6 +243,8 @@ def stick_frame(T, d):
 
 def resolve_stick(st):
     """-> (T world, shaft direction world)."""
+    if "placed" in st:                   # (T, d) in world, before the spin: see solve_in_reach()
+        return st["placed"][0].copy(), st["placed"][1].copy()
     if "blend" in st:
         a, b, u = st["blend"]
         Ta, da = resolve_stick(a)
@@ -257,36 +262,94 @@ def resolve_stick(st):
     return T, (B - T).normalized()
 
 
-# ---------------------------------------------------------------- add the stick bone
-bpy.context.view_layer.objects.active = rig
-rig.select_set(True)
-bpy.ops.object.mode_set(mode="EDIT")
-eb = rig.data.edit_bones.new("fb_stick")
-T0w, d0w = resolve_stick(SP.glide(0, P)["stick"] if not GOALIE else SP.goalie_stance(0, P)["stick"])
-Rst = stick_frame(T0w, d0w)
-eb.head = AW_INV @ T0w
-eb.tail = AW_INV @ (T0w + d0w * max(STICK_LEN, 0.3))
-eb.align_roll(AW_ROT.inverted() @ (Rst @ Vector((0, 0, 1))))
-eb.use_deform = True
-bpy.ops.object.mode_set(mode="OBJECT")
-bpy.context.view_layer.update()
-bones = rig.data.bones
-order = []
-for b in bones:
-    if b.parent is None and b.name != "fb_stick":
-        _walk(b)
-stick_b = bones["fb_stick"]
-R0["fb_stick"] = AW_ROT @ stick_b.matrix_local.to_quaternion()
-H0["fb_stick"] = AW @ stick_b.head_local
-STICK_REST = Matrix.Translation(H0["fb_stick"]) @ R0["fb_stick"].to_matrix().to_4x4()      # world
-order.append(stick_b)
-for pb in rig.pose.bones:
-    pb.rotation_mode = "QUATERNION"
-
-
 # ---------------------------------------------------------------- solve a pose
+REACH = {}     # filled by solve(): per arm (how far the wrist target is beyond the arm's reach, shoulder, target, on stick)
+
+
+def solve_in_reach(pose):
+    """solve(), with both hands on the stick where these arms reach it (#31). The poses put the hands where a person's
+    would be (the top hand on the butt, the bottom hand a third of the way down the shaft); these characters' arms are
+    shorter than a person's, and their hands used to stop short and hang off the stick. So, per frame: the bottom hand
+    slides up the shaft to a grip it reaches; the top hand slides down from the butt; if the top hand still can't reach,
+    a stick resting on the ice tilts about its blade toward the shoulder (the blade stays on the puck) and a stick held
+    up moves toward the shoulders. -> (solution, (T, d), what is still out of reach in metres: {arm: m})."""
+    st = pose.get("stick", {})
+    held = st.get("anchor") in ("hand", "reach")         # a stick in the air, or fired out in a poke: it moves
+    spin = pose.get("spin", 0.0)
+    qs = Quaternion((0, 0, 1), math.radians(spin))
+    full = STICK_LEN if not GOALIE else 1.0
+    want_gap = pose.get("grip_gap", 0.36) * full
+    sol, td = solve(pose)
+    top_tries = 0
+    for _ in range(18):
+        T, d = td
+        L = STICK_LEN if STICK_LEN > 0 else 1.0
+        top, bot = REACH.get("r"), REACH.get("l")
+        top_short = top and top[3] and top[0] > 0.002 and top_tries < 8     # the top hand gets 8 goes, then the bottom
+        bot_short = bot and bot[3] and bot[0] > 0.002
+        if not top_short and not bot_short:
+            break
+        pose = dict(pose)
+        if top_short:
+            top_tries += 1
+            e, S0, W, _ = top
+            R = (W - S0).length - e
+            off = W - (T + d * pose.get("top_slide", 0.0))       # the wrist sits off the shaft by this much
+            # slide down the shaft: the reachable grip nearest the butt (up to a fifth of the stick)
+            C = T + off - S0
+            cd = C.dot(d)
+            disc = cd * cd - C.length_squared + (R * 0.985) ** 2
+            if disc >= 0 and -cd + math.sqrt(disc) >= 0 and -cd - math.sqrt(disc) <= 0.2 * L:
+                pose["top_slide"] = max(0.0, -cd - math.sqrt(disc))
+            elif held or (T + d * L - S0).length > L + R * 0.95:     # held up, or the blade too far to tilt about
+                T = T + (S0 - W).normalized() * (e + 0.012)
+                pose["stick"] = {"placed": (qs.inverted() @ T, qs.inverted() @ d)}
+            else:
+                B = T + d * L                                     # keep the blade, tilt the butt toward the shoulder
+                aim = S0 + (W - S0).normalized() * R * 0.9 - off
+                dn = (B - aim).normalized()
+                dn = d.slerp(dn, 0.6) if hasattr(d, "slerp") else d.lerp(dn, 0.6).normalized()
+                T = B - dn * L
+                pose["stick"] = {"placed": (qs.inverted() @ T, qs.inverted() @ dn)}
+        else:
+            e, S0, W, _ = bot
+            R = (W - S0).length - e
+            g0 = pose.get("grip_gap_m", want_gap)
+            C = W - d * g0 - S0
+            cd = C.dot(d)
+            disc = cd * cd - C.length_squared + (R * 0.985) ** 2
+            lo = pose.get("top_slide", 0.0) + 0.14 * full        # the hands a fist or two apart at least
+            g_hi = -cd + math.sqrt(disc) if disc >= 0 else None   # the lowest grip it reaches
+            if g_hi is not None and g_hi >= lo:
+                g = min(want_gap, g_hi)
+            else:
+                g = max(lo, min(want_gap, -cd))
+            if abs(g - g0) < 0.003 or g_hi is None or g_hi < lo:
+                can_go = (g_hi is None or g_hi < lo) and pose.get("grip", "both") == "both" and "hand_l" not in pose
+                if held and not (can_go and d.z < -0.3):
+                    # a stick held up moves toward the shoulder; one still pointing down at the ice (the start of a
+                    # windup) doesn't: pulling it up put the top hand at the chin
+                    T = T + (S0 - W).normalized() * (e + 0.012)
+                    pose["stick"] = {"placed": (qs.inverted() @ T, qs.inverted() @ d)}
+                elif can_go:
+                    # it can't reach the shaft at all: the bottom hand lets go and rests at the side, as a player
+                    # stands holding the stick in the top hand, instead of reaching into the air
+                    fw = qs @ c2b((0.0, 1.0, 0.0))
+                    rest = S0 + Vector((0, 0, -1)) * (R * 0.88) + fw * (0.10 * S)
+                    v = qs.inverted() @ rest
+                    pose["grip"] = "top"
+                    pose["hand_l"] = {"pos": (v.x, -v.y, v.z), "f": (0.05, 0.25, -1.0), "p": (-1.0, 0.0, 0.0),
+                                      "pole": (0.4, -1.0, -0.2)}
+                else:
+                    break
+            pose["grip_gap_m"] = g
+        sol, td = solve(pose)
+    return sol, td, {a: r[0] for a, r in REACH.items() if r[3] and r[0] > 0.005}
+
+
 def solve(pose):
     """-> {bone: (world head, world rotation)} for every bone."""
+    pose = SP.flat_back(pose, P)
     spin = pose.get("spin", 0.0)
     qs = Quaternion((0, 0, 1), math.radians(spin))
 
@@ -314,7 +377,8 @@ def solve(pose):
     d = qs @ d if spin else d
     grip = pose.get("grip", "both")
     gb = pose.get("grip_blend")
-    gap = pose.get("grip_gap", 0.36) * (STICK_LEN if not GOALIE else 1.0)
+    gap = pose.get("grip_gap_m", pose.get("grip_gap", 0.36) * (STICK_LEN if not GOALIE else 1.0))
+    slide = pose.get("top_slide", 0.0)          # the top hand slid down from the butt (solve_in_reach)
     hands = {}
     side_r = Vector((-1, 0, 0))
 
@@ -322,9 +386,9 @@ def solve(pose):
         f = out_dir - d * out_dir.dot(d)
         f = f.normalized() if f.length > 1e-4 else d.orthogonal().normalized()
         p = (d.cross(f) if s == "l" else f.cross(d)).normalized()
-        return {"W": at - f * HAND_OFF, "f": f, "p": p}
+        return {"W": at - f * HAND_OFF, "f": f, "p": p, "on_stick": True}
 
-    hands["r"] = grip_hand(T, qs @ c2b((-0.35, 0.6, -0.6)), "r")
+    hands["r"] = grip_hand(T + d * slide, qs @ c2b((-0.35, 0.6, -0.6)), "r")
     both_hand = grip_hand(T + d * gap, qs @ c2b((0.3, 0.7, -0.6)), "l")
     free = None
     if "hand_l" in pose:
@@ -394,6 +458,9 @@ def solve(pose):
                     pole = qs @ c2b((0.6 if s == "l" else -0.6, -0.3, -0.7))
                 pole = pole.normalized()
                 Rend = frame_map(c["d0f"], c["palm0"], h["f"], h["p"])
+            if ch.startswith("arm"):
+                REACH[s] = ((W - S0).length - (c["a"] + c["b"]) * 0.9995, S0.copy(), W.copy(),
+                            bool(hands[s].get("on_stick")))
             Ev, Wn, ppv, dhat = ik(S0, W, c["a"], c["b"], pole)
             nrm = ppv.cross(dhat).normalized()
             Ru = frame_map(c["d0u"], c["h0"], (Ev - S0).normalized(), nrm)
@@ -409,6 +476,59 @@ def solve(pose):
     # the stick bone
     out["fb_stick"] = (T, stick_frame(T, d) @ R0["fb_stick"].inverted() @ R0["fb_stick"])
     return out, (T, d)
+
+
+# ---------------------------------------------------------------- carry the stick where these arms reach it (#31)
+# The skating poses carry the stick's top in front of the belly, where a person's would be; these characters' arms are
+# shorter than a person's, and their bottom hand hung off the stick. So the top of the stick is lifted for this body
+# (P.lift, used by skate_poses.carry) until, gliding, both hands reach it a hand's width or more apart; the stick's
+# length and lie are then measured from that glide, so its blade still lies flat.
+BLADE_PTS = {}
+P.lift = 0.0
+if not GOALIE:
+    R0["fb_stick"] = Quaternion()
+    for i in range(36):
+        P.lift = i * 0.02 * S
+        T_ref, B_ref = stick_ref()
+        STICK_LEN = (T_ref - B_ref).length
+        probe = dict(SP.glide(0, P))
+        probe["grip_gap"] = 0.22 * S / STICK_LEN       # two fists apart (a person holds it wider; these arms are short)
+        solve(probe)
+        if all(r[0] <= 0.0 for r in REACH.values() if r[3]):
+            break
+    T_ref, B_ref = stick_ref()
+    STICK_LEN = (T_ref - B_ref).length
+    LIE = math.asin((T_ref.z - B_ref.z) / STICK_LEN)
+    P.stick_len = STICK_LEN
+    print("CARRY the stick's top lifted %.2f m for these arms: stick length %.3f lie %.1f deg" % (P.lift, STICK_LEN,
+                                                                                                math.degrees(LIE)))
+
+
+# ---------------------------------------------------------------- add the stick bone
+bpy.context.view_layer.objects.active = rig
+rig.select_set(True)
+bpy.ops.object.mode_set(mode="EDIT")
+eb = rig.data.edit_bones.new("fb_stick")
+T0w, d0w = resolve_stick(SP.glide(0, P)["stick"] if not GOALIE else SP.goalie_stance(0, P)["stick"])
+Rst = stick_frame(T0w, d0w)
+eb.head = AW_INV @ T0w
+eb.tail = AW_INV @ (T0w + d0w * max(STICK_LEN, 0.3))
+eb.align_roll(AW_ROT.inverted() @ (Rst @ Vector((0, 0, 1))))
+eb.use_deform = True
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.context.view_layer.update()
+bones = rig.data.bones
+order = []
+for b in bones:
+    if b.parent is None and b.name != "fb_stick":
+        _walk(b)
+stick_b = bones["fb_stick"]
+R0["fb_stick"] = AW_ROT @ stick_b.matrix_local.to_quaternion()
+H0["fb_stick"] = AW @ stick_b.head_local
+STICK_REST = Matrix.Translation(H0["fb_stick"]) @ R0["fb_stick"].to_matrix().to_4x4()      # world
+order.append(stick_b)
+for pb in rig.pose.bones:
+    pb.rotation_mode = "QUATERNION"
 
 
 def key_pose(sol, frame):
@@ -584,6 +704,35 @@ for s in "lr":
     wr = H0[hb]
     tube(frame(wr - F * 0.09 * S, Pm, F) @ Matrix.Rotation(-math.pi / 2, 4, "X"),
          clamp(max(ext[1], ext[2]), 0.045, 0.06) * 1.25, 0.10 * S, "fb_team", hb, seg=10, r2=clamp(max(ext[1], ext[2]), 0.045, 0.06) * 1.1)
+    # the character's own hand squeezed inside the mitt (#31): the hands are open and have no finger bones, and big
+    # ones (the barbarian's) stuck out of the mitt beside the stick
+    semi = Vector((mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2)) * (0.5 * 0.82)
+    m_inv = m.inverted()
+    in_hand = set(descendants(hb))
+    moved = 0
+    for o in skins:
+        idx = {vg.index for vg in o.vertex_groups if vg.name in in_hand}
+        if not idx:
+            continue
+        mw, mwi = o.matrix_world, o.matrix_world.inverted()
+        keys = o.data.shape_keys.key_blocks if o.data.shape_keys else []
+        for v in o.data.vertices:
+            w = sum(g.weight for g in v.groups if g.group in idx)
+            if w <= 0.05:
+                continue
+            pw = mw @ v.co
+            if (pw - wr).dot(F) < -0.01 * S:         # the forearm side of the wrist: the cuff covers it
+                continue
+            q = m_inv @ pw
+            r = math.sqrt((q.x / semi.x) ** 2 + (q.y / semi.y) ** 2 + (q.z / semi.z) ** 2)
+            if r <= 1.0:
+                continue
+            delta = mwi @ pw.lerp(m @ (q / r), min(1.0, w)) - v.co
+            v.co += delta
+            for kb in keys:
+                kb.data[v.index].co += delta
+            moved += 1
+    print("GLOVE %s: %d hand vertices pulled inside the mitt (%.2f x %.2f x %.2f m)" % (s, moved, *(semi * (2 / 0.82))))
     if GOALIE and s == "r":     # the blocker: a board on the back of the hand
         box(frame(ctr - Pm * (mitt[1] * 0.75), F, Pm.cross(F)) if False else
             frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.22 * S, 0.34 * S, 0.035 * S), "fb_pad", hb)
@@ -737,8 +886,19 @@ def fit_stick_model(path):
 
     bend = min((math.radians(d * 0.5) for d in range(-50, 81)), key=flatness)
     P_all = [place(v, bend) for v in V]
-    h_min = min(p.dot(up) for p in P_all)
-    k = STICK_LEN * math.sin(LIE) / -h_min
+    # sized for the hands (the crossguard about two fists wide), then the sword's straight middle lengthened or
+    # shortened so its blade's bottom touches the ice where the built stick's heel does (#31: the stick is longer
+    # for short arms, and the whole sword scaled up with it looked oversized)
+    k = 0.25 * S / max(best, 1e-4)
+    z_top, z_bot = zmin + 0.55 * H, z_b + 0.03 * H
+    h_min = min(p.dot(up) for p in P_all) * k
+    grow = (STICK_LEN * math.sin(LIE) + h_min) / math.sin(LIE) / k        # along the shaft, in model units
+    for i, (v, p) in enumerate(zip(V, P_all)):
+        f = 1.0 if v.z <= z_bot else (0.0 if v.z >= z_top else (z_top - v.z) / (z_top - z_bot))
+        P_all[i] = p + Vector((0, grow * f, 0))
+    k_fix = STICK_LEN * math.sin(LIE) / -min(p.dot(up) for p in P_all)
+    print("STICKMODEL sword middle %+.2f m longer; size %.3f (a hair's correction %.4f)" % (grow * k, k, k_fix / k))
+    k = k_fix
     lows = [p * k for p in P_all if (p * k).dot(up) < -STICK_LEN * math.sin(LIE) + 0.01]
     print("STICKMODEL %s scale %.3f bend %+.1f deg, grip at %.2f of the hilt, bend from %.2f; blade on the ice %.2f..%.2f m"
           " along the toe from the heel; crossguard %.2f m wide" % (os.path.basename(path), k, math.degrees(bend),
@@ -801,8 +961,26 @@ if GOALIE:
                                                       "poke", "deke", "deke_l", "spin", "spin_r", "shoot_windup",
                                                       "one_timer_ready")}
     clips.update(SP.GOALIE_CLIPS)
+def stick_in_body(sol, td):
+    """How deep (metres) the shaft (butt to the blade's bend) goes inside the chest or the head, roughly: the chest a
+    capsule round the spine from above the belt to the neck, the head a ball; both sized from the shoulders (#31)."""
+    T, d = td
+    hp, hd = sol[BONES["hips"]][0], sol[BONES["head"]][0]
+    hp = hp + (hd - hp) * 0.3
+    ax = hd - hp
+    head_c = hd + ax.normalized() * (0.5 * P.sh_x)
+    rt, rh = 0.55 * P.sh_x, 0.45 * P.sh_x
+    deep = 0.0
+    for i in range(1, 17):
+        q = T + d * (STICK_LEN * 0.8 * i / 16)
+        u = max(0.0, min(1.0, (q - hp).dot(ax) / ax.length_squared))
+        deep = max(deep, rt - (q - (hp + ax * u)).length, rh - (q - head_c).length)
+    return deep
+
+
 made = []
 worst = {}
+inside = {}
 for name, (fn, secs, loop) in clips.items():
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
@@ -812,10 +990,19 @@ for name, (fn, secs, loop) in clips.items():
     nfr = max(2, int(round(secs * FPS)))
     for f in range(nfr + 1):
         t = f / nfr * secs if loop else min(secs, f / FPS)
-        sol, _ = solve(fn(t, P))
+        sol, _, short = solve_in_reach(fn(t, P))
+        for a, e in short.items():
+            worst[(name, a)] = max(worst.get((name, a), 0.0), e)
+        sb = stick_in_body(sol, _)
+        if sb > 0.01:
+            inside[name] = max(inside.get(name, (0.0, 0))[0], sb), f if sb >= inside.get(name, (0.0, 0))[0] else inside[name][1]
         key_pose(sol, f)
     made.append(name)
     print("CLIP", name, "frames", nfr + 1, "loop" if loop else "once")
+print("REACH hands short of their grip on the stick:", ", ".join("%s %s %.0f cm" % (c, a, e * 100) for (c, a), e in
+                                                                 sorted(worst.items())) or "none")
+print("INSIDE the stick through the body (deepest, at frame):", ", ".join("%s %.0f cm @%d" % (c, e * 100, fr) for c, (e, fr)
+                                                                         in sorted(inside.items())) or "none")
 
 # ---------------------------------------------------------------- check contacts (feet on the ice, blade at the puck)
 dg = bpy.context.evaluated_depsgraph_get()

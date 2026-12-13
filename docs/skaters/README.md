@@ -35,6 +35,16 @@ Godot `--headless --import`.
   like everyone's, though the sim keeps goalies in their own states); the view mirrors the model when
   `Skater.stick_side` puts the puck on the other side, so the blade always lies where the sim draws the puck. The stride runs half a cycle on in the mirror,
   so stride 0 is always the left skate's push; a spin-o-rama swaps the stick over halfway round.
+- Short arms (#31, the owner: "he loses his hands when celebrating and is hunched over while gliding"): the poses
+  are written for a person's arms and these characters' are shorter, so the build carries the stick's top higher
+  for each body (`CARRY`: the lift, then the stick's length and lie, measured from the glide so the blade lies flat),
+  slides the hands along the shaft to grips they reach, moves a stick held in the air toward the shoulders, and lets
+  the bottom hand go to the side when it can't reach the shaft at all (standing still, the hockey stop, the start of
+  a windup). `REACH` lists any clip where a hand still stops short of the stick and `INSIDE` any where the shaft
+  passes through the chest or head (a few centimetres in the check: the stick tucked in at the hip). Each hand is
+  squeezed inside its mitt (`GLOVE`). Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and
+  `UPRIGHT` in `build_all.py` stands a look taller (the barbarian, 20 degrees). The celebration raises the stick
+  high in the top hand with the other fist pumping: held across in both hands, short arms put the shaft over the face.
 - Clip lengths: the view plays each action clip over the sim's time for that state (`Match.CHECK_TIME`, `DEKE_TIME`,
   `SPIN_TIME`, `POKE_TIME`, `GETUP_TIME`, `SHOOT_TIME` after the blade meets the puck, 0.45 s for a save); the fall
   plays in real time and stays down for as long as the skater does.

@@ -21,7 +21,8 @@ where the blade lies; the view mirrors the model for the other side.
 
 P (the body, measured by build_skater.py): L leg length (hip joint to ankle), W half the distance between the hip
 joints, s the body's size against a 1.8 m person, hip_z the hip joints' height standing on skates, sh_z the
-shoulders', goalie (bool), BLADE (x, y) where the puck sits on the blade (Skater.blade()), stick_len.
+shoulders', goalie (bool), BLADE (x, y) where the puck sits on the blade (Skater.blade()), stick_len, lift (how
+much higher than a person this body carries its stick's top, so its shorter arms reach it with both hands; #31).
 """
 import math
 
@@ -67,8 +68,40 @@ def feet(P, xl, xr, yl=0.0, yr=0.0, zl=0.0, zr=0.0, rl=(0, 0, 0), rr=(0, 0, 0), 
 
 def carry(P, hz, dx=0.0, dy=0.0, dz=0.0, at=None):
     """The stick carried with its blade on the ice at the puck: the top hand in front of the belly."""
-    T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + 0.06 * P.s + dz * P.s)
+    T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + 0.06 * P.s + dz * P.s + getattr(P, "lift", 0.0))
     return {"stick": {"T": T, "B": heel(P, at), "anchor": "blade"}, "grip": "both"}
+
+
+BACK = 0.45      # how much of a pose's forward bend in the spine and chest is kept (#31: "hunched over while gliding")
+HINGE = 0.7      # of the bend taken out of the back, this much tips the hips forward instead: a flat back
+
+
+def flat_back(pose, P=None):
+    """The skater bends at the hips with a flat back instead of curling over: most of the spine's and chest's forward
+    bend moves to the hips, a little of it is dropped, and the head lifts by what was dropped so the eyes stay level.
+    A body with P.upright (degrees) also leans that much less, its head lowered to match (a skater whose model reads
+    hunched: the barbarian). Applied to every pose when it is solved (build_skater.solve)."""
+    out = dict(pose)
+    taken = 0.0
+    for k in ("spine", "chest"):
+        if k in out and out[k][0] > 0:
+            p, r, y = out[k]
+            out[k] = (p * BACK, r, y)
+            taken += p * (1 - BACK)
+    if taken:
+        hp, hr, hy = out.get("hips_rot", (0, 0, 0))
+        out["hips_rot"] = (hp + taken * HINGE, hr, hy)
+        hd = out.get("head", (0, 0, 0))
+        out["head"] = (hd[0] + taken * (1 - HINGE), hd[1], hd[2])
+    up = getattr(P, "upright", 0.0) if P is not None else 0.0
+    hp0 = out.get("hips_rot", (0, 0, 0))[0]
+    if up and hp0 > 0:
+        cut = min(up, hp0 * 0.8)
+        hp, hr, hy = out["hips_rot"]
+        out["hips_rot"] = (hp - cut, hr, hy)
+        hd = out.get("head", (0, 0, 0))
+        out["head"] = (hd[0] + cut, hd[1], hd[2])
+    return out
 
 
 def merge(*ds):
@@ -210,9 +243,11 @@ def windup_pose(P, a):
     """a 0: addressing the puck; 1: the slapshot's backswing, the blade up high behind its left shoulder."""
     hz = -lerp(0.18, 0.24, a) * P.L
     T0 = carry(P, hz)["stick"]["T"]
-    T1 = (0.02 * P.s, 0.16 * P.s, P.sh_z - 0.22 * P.s)
+    # the top hand low in front of the right of the belly, the shaft up across the chest and over the left shoulder
+    # (#31: with the top hand at the chest, the shaft ran through the left shoulder and the short bottom arm let go)
+    T1 = (0.05 * P.s, 0.45 * P.s, P.sh_z - 0.45 * P.s)
     B0 = heel(P)
-    B1 = (0.85 * P.s, -0.55 * P.s, P.sh_z + 0.75 * P.s)
+    B1 = (0.85 * P.s, -0.25 * P.s, P.sh_z + 0.75 * P.s)
     return merge({"hips": (lerp(0, 0.06, a) * P.L, -0.06 * P.L, hz), "hips_rot": (14, lerp(0, 6, a), lerp(0, 24, a)),
                   "spine": (10, 0, lerp(0, 14, a)), "chest": (lerp(9, 4, a), lerp(0, 6, a), lerp(0, 20, a)),
                   "head": (-24, 0, lerp(0, -40, a))},
@@ -358,12 +393,17 @@ def getup(t, P):
     """From its back to its knees (0.35 s), a skate under it, and up into a glide."""
     a = t / 0.8
     down = lying(P)
+    kT, kB = (-0.10 * P.s, 0.40 * P.s, P.hip_z - 0.50 * P.L + 0.25 * P.s), heel(P)
+    # the stick is longer than the hands-to-blade span here: the top hand grips it lower down, the butt standing up
+    # past the hand, instead of the hand going up to the butt beside the head (#31)
+    L = getattr(P, "stick_len", 1.0)
+    slide = max(0.0, L - math.dist(kT, kB))
     kneel = {"hips": (0, -0.02 * P.L, -(P.hip_z - 0.46 * P.L - 0.07 * P.s)), "hips_rot": (24, 0, 0), "spine": (10, 0, 0),
              "chest": (8, 0, 0), "head": (-20, 0, 0),
              "foot_l": {"pos": (P.W + 0.05 * P.L, 0.30 * P.L, 0.0), "rot": (0, 0, 0), "pole": (0.2, 1, 0.3)},
              "foot_r": {"pos": (-P.W - 0.02 * P.L, -0.55 * P.L, 0.10 * P.L), "rot": (70, 0, 0), "pole": (-0.1, 0.3, -1)},
-             "stick": {"T": (-0.10 * P.s, 0.40 * P.s, P.hip_z - 0.50 * P.L + 0.25 * P.s), "B": heel(P), "anchor": "blade"},
-             "grip": "both"}
+             "stick": {"T": kT, "B": kB, "anchor": "blade"},
+             "grip": "both", "top_slide": slide, "grip_gap": min(0.9, (slide + 0.24 * P.s) / L)}
     up = glide(0, P)
     if a < 0.45:
         return blend(down, kneel, ease(a / 0.45))
@@ -371,16 +411,20 @@ def getup(t, P):
 
 
 def celebrate(t, P):
-    """Gliding on, the stick pumped up over its head with both hands, twice."""
+    """Gliding on, the stick thrust up high in the top hand, out to that side, and the other fist pumped at the sky,
+    twice. (Held across over the head in both hands, these short arms put the shaft over the face; #31.)"""
     w = 2 * math.pi * t / 0.6
     pump = 0.5 - 0.5 * math.cos(w)
     hz = -0.12 * P.L
-    T = (-0.25 * P.s, 0.05 * P.s, P.sh_z + lerp(0.25, 0.55, pump) * P.s)
-    B = (0.9 * P.s, 0.25 * P.s, P.sh_z + lerp(0.55, 0.95, pump) * P.s)
+    sx = getattr(P, "sh_x", 0.2 * P.s)
+    T = (-(sx + 0.10 * P.s), 0.06 * P.s, P.sh_z + lerp(0.34, 0.46, pump) * P.s)
+    B = add(T, (-0.45 * P.s, 0.12 * P.s, 0.88 * P.s))
+    fist = (sx + 0.16 * P.s, 0.10 * P.s, P.sh_z + lerp(0.30, 0.44, pump) * P.s)
     return merge({"hips": (0, -0.02 * P.L, hz - 0.02 * P.L * pump), "hips_rot": (2, 0, 0), "spine": (-4, 0, 0),
-                  "chest": (-8, 0, 0), "head": (-22, 0, 0)},
+                  "chest": (-8, 0, 0), "head": (-18, 0, 0)},
                  feet(P, P.W * 0.95, -P.W * 0.95, yl=0.12 * P.L, yr=-0.08 * P.L),
-                 {"stick": {"T": T, "B": B, "anchor": "hand"}, "grip": "both", "grip_gap": 0.55})
+                 {"stick": {"T": T, "B": B, "anchor": "hand"}, "grip": "top",
+                  "hand_l": {"pos": fist, "f": (0.25, 0.1, 1.0), "p": (0.0, 1.0, 0.0), "pole": (0.7, -0.3, -1.0)}})
 
 
 # ---------------------------------------------------------------- goalies
@@ -447,6 +491,9 @@ def goalie_save(t, P, side=1):
 
 
 # ---------------------------------------------------------------- blending
+BLEND_DEFAULT = {"top_slide": 0.0, "grip_gap": 0.36}     # what a pose without these keys means (build_skater.solve)
+
+
 def blend(a, b, u):
     """Pose a toward pose b by u (positions lerp; the stick by its two ends)."""
     if u <= 0.0:
@@ -455,7 +502,7 @@ def blend(a, b, u):
         return b
     out = {}
     for k in set(a) | set(b):
-        va, vb = a.get(k), b.get(k)
+        va, vb = a.get(k, BLEND_DEFAULT.get(k)), b.get(k, BLEND_DEFAULT.get(k))
         if va is None or vb is None:
             out[k] = vb if u >= 0.5 and vb is not None else (va if va is not None else vb)
             continue
