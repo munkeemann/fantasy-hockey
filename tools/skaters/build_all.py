@@ -16,16 +16,19 @@ KAYKIT = os.path.join(SR, "kaykit", "Rig_Medium_General.glb")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "assets", "skaters")
 
+# Both goalies are built one height (#102, Sean: "the greenskin team goalie is significantly larger than the realm goalie"):
+# in their stance the top of the head stands about 1.2 times the crossbar, as in his photo (2.3 and 2.55 m before).
+GOALIE_H = 2.05
 # look -> (character in assets/characters, height on the ice in metres, goalie, recolor.py rule or "")
 LOOKS = {
     "realm_heavy": ("hero_barbarian", 2.0, False, "green>skin"),   # a green half-orc: a human tan, not a greenskin
     "realm_medium": ("hero_fighter", 1.88, False, ""),
     "realm_light": ("hero_rogue", 1.78, False, "green>blue"),      # green cloak and hood: the Realm's blue
-    "realm_goalie": ("mon_dark_knight", 2.3, True, ""),     # the guard is too slight to fill a net (see docs/skaters)
+    "realm_goalie": ("mon_dark_knight", GOALIE_H, True, ""),   # the guard is too slight to fill a net (see docs/skaters)
     "greenskins_heavy": ("mon_orc_warlord", 2.2, False, ""),
     "greenskins_medium": ("mon_orc", 2.02, False, ""),
     "greenskins_light": ("mon_goblin", 1.3, False, ""),
-    "greenskins_goalie": ("mon_troll", 2.55, True, ""),
+    "greenskins_goalie": ("mon_troll", GOALIE_H, True, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -60,6 +63,9 @@ def build(look):
         (["--arm-scale", str(ARM_SCALE[look])] if look in ARM_SCALE else [])
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=0x00004000)
     ok = "SKATER saved" in p.stdout
+    if ok:      # Blender 5.3 puts a colour profile in the JPEGs Godot 4.7 can't read (#102): make them comments
+        import glb_jpeg_fix
+        glb_jpeg_fix.fix(out)
     lines = [l for l in p.stdout.splitlines() if l.startswith(("ARMS", "BODY", "STICK", "GEAR", "HEEL", "RECOLOR", "REACH", "GLOVE", "GRIP", "CARRY", "INSIDE", "LETGO"))]
     print(("OK   " if ok else "FAIL ") + look, "\n   " + "\n   ".join(lines) if ok else (p.stdout + p.stderr)[-2500:],
           flush=True)

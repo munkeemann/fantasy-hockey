@@ -34,6 +34,8 @@ func _init() -> void:
 	_goalie_gap()
 	_goal_grid()
 	_long_shots()
+	_cut_angle()
+	_roam()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -294,7 +296,8 @@ func _drill() -> void:
 	_drill_run(m, d, int(ShotDrill.GOAL_WAIT * 60.0) + 2)
 	var home := Rink.own_goal(1) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(1))
 	ok(d.state == ShotDrill.State.READY and s.pos.distance_to(spot) < 0.01 and s.has_puck and m.phase == Match.Phase.PLAY
-			and g.pos.distance_to(home) < 0.5 and d.reset_count == 2, "drill: after the goal, back on the spot, the goalie in net")
+			and absf(g.pos.x - home.x) < 0.5 and g.pos.distance_to(Rink.own_goal(1)) < Goalie.CUT_MAX + 0.1 and d.reset_count == 2,
+			"drill: after the goal, back on the spot, the goalie in net (or out of it cutting the shooter's angle, #105)")
 	# A save.
 	_drill_shot(m, d, Vector3(0.0, 0.8, Rink.GOAL_Z), 30.0)
 	_drill_run(m, d, 30)
@@ -377,6 +380,8 @@ func _behind_net() -> void:
 			gk.facing = atan2(0.0, out)
 			m.puck.pos = goal + Vector3(side * 3.0, Rink.PUCK_H * 0.5, -out * 1.6)    # in the corner behind the net
 			m.puck.vel = Vector3.ZERO
+			# an opponent going in after it (with nobody near, the goalie would skate round for it, #106)
+			m.team_skaters(1 - team)[0].pos = goal + Vector3(side * 4.5, 0.0, -out * 0.5)
 			var worst := 0.0
 			for k in 90:
 				m.puck.pos = goal + Vector3(side * 3.0, Rink.PUCK_H * 0.5, -out * 1.6)
@@ -1146,10 +1151,13 @@ func _goalie_covers() -> void:
 	ok(rebounded and covered and g2.has_puck, "a soft shot's rebound is covered (save %s, cover %s)" % [rebounded, covered])
 	# a quick puck through the crease: not covered
 	var m3 := _empty_match()
+	m3.skaters[0].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 4.0)   # an opponent near (nobody near, it would skate out, #106)
 	ok(not _cover_try(m3, Vector3(-2.0, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.2), Vector3(7.0, 0.0, 0.0), 40),
 			"a fast puck through the crease isn't covered")
-	# a slow puck out in the slot, far from the goalie: not covered, and the goalie stays home
+	# a slow puck out in the slot, far from the goalie: not covered, and the goalie stays home (an opponent near it: with
+	# nobody near, it skates out for it, #106)
 	var m4 := _empty_match()
+	m4.skaters[0].pos = Vector3(2.5, 0.0, Rink.GOAL_Z - 7.0)
 	ok(not _cover_try(m4, Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 6.0), Vector3(0.0, 0.0, 0.3), 90),
 			"a slow puck out of reach isn't covered")
 	ok(m4.goalie(1).pos.z > Rink.GOAL_Z - 1.5, "the goalie doesn't leave its net for it (z %.2f)" % m4.goalie(1).pos.z)
@@ -1181,18 +1189,24 @@ func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 
 	return "none"
 
 
+## `share` of the way from the middle of the goal out to the post (the spots the shot tests aim at follow the net's
+## width, #102: 1.05 m was just inside the post of the 2.35 m net, share 0.89).
+func _post(share: float) -> float:
+	return Rink.NET_W * 0.5 * share
+
+
 func _goalie_gap() -> void:
 	var let_in := 0
 	var tried := 0
 	for dist in [6.0, 12.0, 20.0]:
 		for speed in [6.0, 10.0, 16.0]:
-			for tx in [0.85, 1.0, -1.0]:
+			for tx in [_post(0.72), _post(0.85), -_post(0.85)]:
 				tried += 1
 				if _gap_shot(Vector2(0.0, dist), tx, 0.1, speed) == "goal":
 					let_in += 1
 	ok(let_in == 0, "a shot along the ice beside the goalie's pad, 6-16 m/s from 6-20 m: %d of %d go in (18 before the fix)" % [let_in, tried])
-	ok(_gap_shot(Vector2(0.0, 6.0), 1.05, 1.4, 30.0) == "goal", "a hard shot from the slot to the top corner still beats him")
-	ok(_gap_shot(Vector2(0.0, 6.0), 1.1, 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
+	ok(_gap_shot(Vector2(0.0, 6.0), _post(0.89), 1.4, 30.0) == "goal", "a hard shot from the slot to the top corner still beats him")
+	ok(_gap_shot(Vector2(0.0, 6.0), _post(0.94), 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
 
 
 ## Ticket 99: the goalie sometimes reads a hard shot from far out late (Goalie.late_read; Sean agreed long shots should
@@ -1202,7 +1216,7 @@ func _long_shots() -> void:
 	var goals := 0
 	var n := 0
 	for k in 40:
-		var tx := 1.05 if k % 2 == 0 else -1.05
+		var tx := _post(0.89) if k % 2 == 0 else -_post(0.89)
 		var ty := 1.35 if (k / 2) % 2 == 0 else 0.1
 		n += 1
 		if _gap_shot(Vector2(0.0, 16.0), tx, ty, 32.0, 1000 + k) == "goal":
@@ -1212,7 +1226,7 @@ func _long_shots() -> void:
 	ok(share > 0.05 and share < 0.6, "a hard corner shot from the point goes in sometimes, not always (%d of %d)" % [goals, n])
 	var soft := 0
 	for k in 20:
-		if _gap_shot(Vector2(0.0, 16.0), 1.05 if k % 2 == 0 else -1.05, 0.1, 16.0, 2000 + k) == "goal":
+		if _gap_shot(Vector2(0.0, 16.0), _post(0.89) if k % 2 == 0 else -_post(0.89), 0.1, 16.0, 2000 + k) == "goal":
 			soft += 1
 	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
 	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
@@ -1227,7 +1241,7 @@ func _long_shots() -> void:
 ## Prints the map with --say or when a check fails: one cell per spot, one letter per speed, G a goal.
 const GRID_FROM := {"close": Vector2(0.0, 5.0), "slot": Vector2(0.0, 8.0), "left": Vector2(-6.0, 7.0),
 		"right": Vector2(6.0, 7.0), "point": Vector2(0.0, 16.0)}
-const GRID_X := [-1.05, -0.85, 0.0, 0.85, 1.05]
+const GRID_X := [-0.89, -0.72, 0.0, 0.72, 0.89]   # shares of the way out to the post (#102: any net width)
 const GRID_Y := [1.35, 0.7, 0.1]
 const GRID_SPEED := [8.0, 16.0, 24.0, 32.0, 38.0]
 
@@ -1242,7 +1256,8 @@ func _goal_grid() -> void:
 		map.append(" from %s %s" % [f, from])
 		for y in GRID_Y:
 			var row := "  under %.2f m " % y
-			for x in GRID_X:
+			for xs: float in GRID_X:
+				var x := _post(xs)
 				var cell := ""
 				for sp in GRID_SPEED:
 					cell += "G" if _gap_shot(from, x, y, sp) == "goal" else "."
@@ -2160,6 +2175,200 @@ func _dummies() -> void:
 	d2.begin(m2)
 	ok(d2.dummy(m2, DummyDrill.Kind.BOARDS).team == 0 and d2.dummy(m2, DummyDrill.Kind.BOARDS).pos.z < -Rink.BLUE_Z
 			and m2.skaters[4].pos.z > 0.0 and m2.skaters[4].has_puck, "dummies: for the other team, all mirrored")
+
+
+## Ticket 105 (the owner: "goalies can move further out of the paint towards the shooter to cut off the angle where
+## beneficial"): team 1's goalie against team 0's Sniper carrying the puck `out` m in front of the goal line at `x`,
+## standing still unless `vel`; `mate`: where team 0's Dangler is (x, m out; far away when INF), `block`: where team 1's
+## Bruiser is. Runs `ticks` and returns the goalie's {"depth": m out from the middle of the goal line, "off": m off the
+## line from the puck to the middle of the net, "cut": Goalie.cut_angle at the end}.
+func _cut_run(x: float, out: float, ticks := 60, vel := Vector3.ZERO, mate := Vector2(INF, 0), block := Vector2(INF, 0)) -> Dictionary:
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.pos = Vector3(x, 0.0, Rink.GOAL_Z - out)
+	c.facing = 0.0
+	m.give_puck(c)
+	if mate.x != INF:
+		m.skaters[2].pos = Vector3(mate.x, 0.0, Rink.GOAL_Z - mate.y)
+	if block.x != INF:
+		m.skaters[3].pos = Vector3(block.x, 0.0, Rink.GOAL_Z - block.y)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in ticks:
+		c.vel = vel
+		c.pos += vel * Match.DT
+		Goalie.step(m, g, Match.DT)
+		m.puck.pos = m.blade_spot(c)
+	return _cut_where(m, g)
+
+
+func _cut_where(m: Match, g: Skater) -> Dictionary:
+	var goal := Rink.own_goal(1)
+	var p := Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)
+	var dir := (p - goal).normalized()
+	var gp := g.pos - goal
+	return {"depth": gp.length(), "off": (gp - dir * gp.dot(dir)).length(), "cut": Goalie.cut_angle(m, g)}
+
+
+func _cut_angle() -> void:
+	var r := _cut_run(0.0, 9.0)
+	ok(r["depth"] > 2.2 and r["off"] < 0.1, "#105: a carrier alone 9 m out: the goalie steps out to cut the angle (%.2f m out, %.2f off the line)" % [r["depth"], r["off"]])
+	ok(r["depth"] < Goalie.CUT_MAX + 0.05, "#105: no further than CUT_MAX (%.2f)" % r["depth"])
+	r = _cut_run(4.5, 8.0)
+	ok(r["depth"] > 2.0 and r["off"] < 0.1, "#105: from an angle it steps out along the line from the puck to the middle of the net (%.2f out, %.2f off)" % [r["depth"], r["off"]])
+	r = _cut_run(0.0, 18.0)
+	ok(r["depth"] < Goalie.home_depth(18.0) + 0.05, "#105: a carrier far out: it stays home (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 3.5)
+	ok(r["depth"] < 1.35, "#105: a carrier right on top of it: it stays home, he'd walk round it (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 5.0)
+	ok(r["depth"] <= 5.0 - Goalie.CUT_GAP + 0.05, "#105: it keeps CUT_GAP off the carrier (%.2f out, carrier 5 m)" % r["depth"])
+	# a pass across: an open shooter on the other side close enough that it couldn't get back in time
+	var alone := _cut_run(2.0, 8.0)
+	r = _cut_run(2.0, 8.0, 60, Vector3.ZERO, Vector2(-2.0, 5.0))
+	ok(r["depth"] < alone["depth"] - 0.3 and str(r["cut"].get("limit", "home")) in ["pass", "home"],
+			"#105: an open man across: it comes out less, ready for the pass (%.2f against %.2f alone, %s)" % [r["depth"], alone["depth"], r["cut"].get("limit", "home")])
+	r = _cut_run(2.0, 8.0, 60, Vector3.ZERO, Vector2(-2.0, 5.0), Vector2(0.0, 6.5))
+	ok(r["depth"] > alone["depth"] - 0.1, "#105: the pass lane blocked by a defender: it steps out in full (%.2f)" % r["depth"])
+	r = _cut_run(0.0, 9.0, 60, Vector3.ZERO, Vector2(-9.0, 30.0))
+	ok(r["depth"] > 2.2, "#105: an opponent far from the net is no pass threat (%.2f)" % r["depth"])
+	# shuffles back: the carrier skates in on it, then passes
+	r = _cut_run(0.0, 10.0, 75, Vector3(0.0, 0.0, 6.0))
+	ok(r["depth"] < 1.35, "#105: the carrier skating in to 2.5 m: it is back in its crease (%.2f)" % r["depth"])
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+	m.give_puck(c)
+	m.skaters[2].pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 9.0)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	for k in 60:
+		m.step(_intents(m))
+		c.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+		c.vel = Vector3.ZERO
+	var before := _cut_where(m, g)
+	m.release(c, Vector3(-6.0, 0.0, Rink.GOAL_Z - 18.0), 9.0, false)   # a pass back to the point
+	for k in 30:
+		m.step(_intents(m))
+	var after := _cut_where(m, g)
+	ok(before["depth"] > 2.2 and after["depth"] < 1.5, "#105: the carrier passes: it shuffles back in (%.2f, then %.2f half a second later)" % [before["depth"], after["depth"]])
+	# a carrier skating across close in: it can't follow out there, so it stays nearer home
+	r = _cut_run(-6.0, 6.0, 40, Vector3(10.0, 0.0, 0.0))
+	ok(r["depth"] < 2.0, "#105: a carrier flying across the slot: it stays near its crease (%.2f)" % r["depth"])
+	# the decision is pure: asking it moves nobody (a person's goalie can use it, a later ticket)
+	var m2 := _empty_match()
+	m2.skaters[1].pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+	m2.give_puck(m2.skaters[1])
+	m2.puck.pos = m2.blade_spot(m2.skaters[1])
+	var g2 := m2.goalie(1)
+	g2.pos = Vector3(0.3, 0.0, Rink.GOAL_Z - 0.8)
+	var cut := Goalie.cut_angle(m2, g2)
+	ok(not cut.is_empty() and g2.pos == Vector3(0.3, 0.0, Rink.GOAL_Z - 0.8) and float(cut["depth"]) > 2.2,
+			"#105: Goalie.cut_angle answers without moving the goalie (%s)" % str(cut.get("depth", "-")))
+
+
+## Ticket 106 (the owner: "goalies can exit the paint briefly to collect a puck that was shot down the ice. they choose
+## to do this when no other players are near."): team 1's goalie and a loose puck at `at` (x, m in front of its goal
+## line; negative: behind it) sliding at `vel`; `place`: skater id -> (x, m out) (the rest stay far up the ice). Runs
+## `ticks`; returns {"out": its goalie_out events, "plays": its goalie_play events, "deep": the furthest it got from the
+## middle of its goal line, "cage": it went into its net's cage, "skated": it was in SKATE while out, "m": the match}.
+func _roam_run(at: Vector2, vel: Vector3, place: Dictionary, ticks: int, each := Callable()) -> Dictionary:
+	var m := _empty_match()
+	for id in place:
+		var q: Vector2 = place[id]
+		m.skaters[id].pos = Vector3(q.x, 0.0, Rink.GOAL_Z - q.y)
+	m.puck.pos = Vector3(at.x, Rink.PUCK_H * 0.5, Rink.GOAL_Z - at.y)
+	m.puck.vel = vel
+	m.puck.last_team = 0
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	var r := {"out": [], "plays": [], "deep": 0.0, "cage": false, "skated": false, "m": m, "back_t": -1}
+	var box := Rink.net_box(Rink.own_goal(1))
+	for k in ticks:
+		if each.is_valid():
+			each.call(m, k)
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "goalie_out" and int(e["who"]) == g.id:
+				r["out"].append(e)
+			if e["kind"] == "goalie_play" and int(e["who"]) == g.id:
+				r["plays"].append(e)
+		r["deep"] = maxf(r["deep"], g.pos.distance_to(Rink.own_goal(1)))
+		var lo: Vector3 = box[0]
+		var hi: Vector3 = box[1]
+		if g.pos.x > lo.x and g.pos.x < hi.x and g.pos.z > lo.z + 0.05 and g.pos.z < hi.z:
+			r["cage"] = true
+		if m.goalie_roam[1] == 1 and g.state == Skater.State.SKATE:
+			r["skated"] = true
+		if r["back_t"] < 0 and not r["plays"].is_empty() and m.goalie_roam[1] == 0:
+			r["back_t"] = k
+	return r
+
+
+func _roam() -> void:
+	ok(Goalie.ROAM_SPEED < float(Skater.ROLES["heavy"]["top"]), "#106: a goalie skates slower than any skater (%.1f m/s)" % Goalie.ROAM_SPEED)
+	# a puck dumped into its end, everyone up the ice, a teammate open on the wing: out, stop it, pass it to him, back
+	var r := _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {3: Vector2(-9.0, 16.0)}, 360)
+	var m: Match = r["m"]
+	var g := m.goalie(1)
+	var how := "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
+	ok(r["out"].size() >= 1 and how == "pass" and int(r["plays"][0]["to"]) == 3 and r["skated"],
+			"#106: a puck dumped in, nobody near: it skates out (%d), stops it and passes it to the open teammate (%s)" % [r["out"].size(), how])
+	ok(r["deep"] > 4.0 and r["deep"] <= Goalie.ROAM_R + 1.0, "#106: it went out for it (%.1f m from its goal line's middle)" % r["deep"])
+	ok(int(r["back_t"]) >= 0 and g.pos.distance_to(Rink.own_goal(1)) < Goalie.CUT_MAX and g.state != Skater.State.SKATE,
+			"#106: then it is back in its crease, in its stance (%.1f m out, home %.1f s into the run)" % [g.pos.distance_to(Rink.own_goal(1)), int(r["back_t"]) / 60.0])
+	ok(m.phase == Match.Phase.PLAY and m.score == [0, 0], "#106: play goes on, no goal")
+	# the same with nobody of its own to give it to: it covers it (the whistle)
+	r = _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 360)
+	how = "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
+	ok(how == "cover" and (r["m"] as Match).stats["covers"][1] == 1, "#106: nobody to give it to: it covers it (%s)" % how)
+	# the decision at the puck: a teammate close by and no opponent near: left dead for him; an opponent close: covered
+	for case in [["leave", {4: Vector2(4.0, 9.0)}], ["cover", {4: Vector2(4.0, 9.0), 0: Vector2(1.5, 9.0)}], ["pass", {3: Vector2(-8.0, 20.0)}]]:
+		var m2 := _empty_match()
+		for id in case[1]:
+			var q: Vector2 = case[1][id]
+			m2.skaters[id].pos = Vector3(q.x, 0.0, Rink.GOAL_Z - q.y)
+		var g2 := m2.goalie(1)
+		g2.pos = Vector3(0.5, 0.0, Rink.GOAL_Z - 7.0)
+		m2.puck.pos = Vector3(0.8, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 7.6)
+		m2.puck.vel = Vector3(0.0, 0.0, 3.0)
+		m2.goalie_roam[1] = 1
+		Goalie._roam_play(m2, g2)
+		var e := _find(m2.events, "goalie_play")
+		var fine: bool = str(e.get("how", "")) == case[0]
+		if case[0] == "leave":
+			fine = fine and m2.puck.loose() and m2.puck.vel.length() < 0.01 and m2.puck.last_team == 1 and m2.goalie_roam[1] == 2
+		ok(fine, "#106: at the puck with %s: %s (%s)" % [str(case[1]), case[0], e.get("how", "nothing")])
+	# don'ts: an opponent nearer the puck; a teammate who gets there first; a hard puck; a puck going in its net
+	r = _roam_run(Vector2(1.0, 10.0), Vector3(0.0, 0.0, 2.0), {0: Vector2(4.0, 14.0)}, 120)
+	ok(r["out"].is_empty() and r["deep"] < 2.0, "#106: an opponent near the puck: it stays home (%.1f)" % r["deep"])
+	r = _roam_run(Vector2(1.0, 10.0), Vector3(0.0, 0.0, 2.0), {4: Vector2(3.0, 12.0)}, 120)
+	ok(r["out"].is_empty() and r["deep"] < 2.0, "#106: a teammate gets there first: it leaves it to him (%.1f)" % r["deep"])
+	r = _roam_run(Vector2(1.5, 30.0), Vector3(0.0, 0.0, 22.0), {}, 120)
+	ok(r["plays"].is_empty() or str(r["plays"][0]["how"]) == "cover", "#106: a hard dump-in isn't skated out for (%s)" % str(r["plays"]))
+	ok(Goalie.roam_plan(_roam_run(Vector2(0.3, 9.0), Vector3(0.0, 0.0, 6.0), {}, 0)["m"], _empty_match().goalie(1)).is_empty(),
+			"#106: a puck sliding into its net isn't a skate out")
+	# out for it, then an opponent closes in: it turns back without reaching it
+	var rush := func(mm: Match, k: int) -> void:
+		if k == 40:
+			mm.skaters[0].pos = Vector3(mm.puck.pos.x + 3.0, 0.0, mm.puck.pos.z - 3.0)
+	r = _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 120, rush)
+	m = r["m"] as Match
+	ok(r["out"].size() >= 1 and r["plays"].is_empty() and m.goalie_roam[1] != 1,
+			"#106: out for it, an opponent closes in: it gets back (out %d, plays %d, mode %d)" % [r["out"].size(), r["plays"].size(), m.goalie_roam[1]])
+	# a rim behind its net: round the post, never through the cage
+	r = _roam_run(Vector2(9.0, -2.5), Vector3(-5.5, 0.0, 0.0), {3: Vector2(-9.0, 12.0)}, 300)
+	how = "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
+	ok(how != "" and not r["cage"], "#106: a puck round the boards behind its net: it goes round the post for it (%s, through the cage %s)" % [how, r["cage"]])
+	# the decision is pure
+	var m3 := _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 0)["m"] as Match
+	var g3 := m3.goalie(1)
+	var before := g3.pos
+	var plan := Goalie.roam_plan(m3, g3)
+	ok(not plan.is_empty() and g3.pos == before and m3.goalie_roam[1] == 0 and float(plan["rival"]) > float(plan["t"]),
+			"#106: Goalie.roam_plan answers without moving the goalie (%s)" % str(plan.get("t", "-")))
 
 
 # --- Icing and offside (#107) ---------------------------------------------------------------------------------------

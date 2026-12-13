@@ -196,6 +196,7 @@ var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: G
 var rng := RandomNumberGenerator.new()
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
+var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _firm_ls := {}             # The pass (#67, #86), by skater id: the last firm push of the left stick while A
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago

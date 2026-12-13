@@ -162,14 +162,19 @@ def ice():
     G = R["GOAL_Z"]
     for s in (-1, 1):
         rect(-HW, s * G - THIN / 2, HW, s * G + THIN / 2, RED)
-        # Crease: a half disc toward centre ice, light blue, red edge.
-        cr = R["CREASE_R"]
-        a, b = px(-cr, s * G - cr), px(cr, s * G + cr)
-        box = (a[0], a[1], b[0], b[1])
+        # Crease: a half disc toward centre ice cut by straight sides CREASE_SIDE out from the middle (the NHL's shape;
+        # #102: 6 in outside the posts), light blue, red edge. Drawn on its own layer, then cut to the sides.
+        cr, cs = R["CREASE_R"], R.get("CREASE_SIDE", R["CREASE_R"])
         start, end = (0, 180) if s < 0 else (180, 360)
-        d.pieslice(box, start, end, fill=RED + (255,))
-        a, b = px(-cr + THIN, s * G - cr + THIN), px(cr - THIN, s * G + cr - THIN)
-        d.pieslice((a[0], a[1], b[0], b[1]), start, end, fill=CREASE + (255,))
+        for inset, col in ((0.0, RED), (THIN, CREASE)):
+            cl = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+            dc = ImageDraw.Draw(cl)
+            a, b = px(-cr + inset, s * G - cr + inset), px(cr - inset, s * G + cr - inset)
+            dc.pieslice((a[0], a[1], b[0], b[1]), start, end, fill=col + (255,))
+            x0, x1 = int(round(px(-cs + inset, 0)[0])), int(round(px(cs - inset, 0)[0]))
+            cl.paste((0, 0, 0, 0), (0, 0, max(x0, 0), cl.size[1]))
+            cl.paste((0, 0, 0, 0), (min(x1, cl.size[0]), 0, cl.size[0], cl.size[1]))
+            lay.alpha_composite(cl)
         rect(-HW, s * G - THIN / 2, HW, s * G + THIN / 2, RED)
         # Goalie trapezoid behind the net: from the goal line out to the end boards.
         for side in (-1, 1):
@@ -232,6 +237,7 @@ def ice():
     out = ImageChops.subtract(out, Image.merge("RGB", (marks.point(lambda v: v // 2),) * 3))
     out.save(os.path.join(OUT, "ice.jpg"), quality=90, subsampling=0, optimize=True)
     json.dump({"HALF_W": HW, "HALF_L": HL, "BLUE_Z": R["BLUE_Z"], "GOAL_Z": G, "CREASE_R": R["CREASE_R"],
+               "CREASE_SIDE": R.get("CREASE_SIDE", 0.0), "NET_W": R["NET_W"],
                "FACEOFF_R": FR, "END_DOT": R["END_DOT"], "ice_size": [W, H], "line_w": LINE, "thin_w": THIN},
               open(os.path.join(OUT, "layout.json"), "w"), indent=1)
 
