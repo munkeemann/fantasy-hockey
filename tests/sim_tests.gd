@@ -18,10 +18,14 @@ func _init() -> void:
 	_boards()
 	_behind_net()
 	_spin_keeps_puck()
+	_spin_shot()
 	_checks_follow_stick()
 	_pokes_follow_stick()
 	_open_net()
 	_drill()
+	_goalie_covers()
+	_freeze_faceoffs()
+	_goal_faceoff()
 	_dir_pass()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -460,6 +464,82 @@ func _spin_keeps_puck() -> void:
 	ok(m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.01, "the dangler still has the puck on its blade after the spin")
 
 
+## #29, the owner: "When the dangler does a spin-o-rama he should be able to shoot the puck at the end if he presses
+## the shoot button mid way." A tap mid-spin: the puck stays on the blade through the spin and leaves on the tick the
+## spin ends, through the aimed spot, with at least a snap shot's power. No press: no shot. Held past the end: the
+## meter keeps filling and the shot goes on release. A bot's press mid-spin: its shot goes at its target.
+## `press`: spin ticks shoot is held (from, to; to -1: held on to the end and `hold_after` ticks beyond).
+func _spin_shot_run(press: Vector2i, hold_after: int, bot: bool) -> Dictionary:
+	var m := _empty_match()
+	var s := m.skaters[2]
+	s.pos = Vector3(1.0, 0.0, 8.0)
+	s.facing = 0.0
+	s.vel = Vector3(0.0, 0.0, 7.0)
+	m.give_puck(s)
+	var spot := Vector3(0.5, 0.6, Rink.GOAL_Z)
+	var its := _intents(m)
+	var it: Intent = its[2]
+	it.move = Vector3(0.0, 0.0, 1.0)
+	var out := {"on_blade": true, "shot_tick": -1, "spin_end": -1, "shots": 0, "charge_end": -1.0, "charge_late": -1.0,
+		"held_after": true, "spot": spot}
+	var spin_k := -1
+	for k in 120:
+		it.special = k == 0
+		var in_spin := s.state == Skater.State.SPIN
+		if in_spin:
+			spin_k += 1
+		var holding := press.x >= 0 and in_spin and spin_k >= press.x and (press.y < 0 or spin_k <= press.y)
+		holding = holding or (press.y < 0 and press.x >= 0 and spin_k >= press.x and not in_spin and out["spin_end"] >= 0
+			and k <= int(out["spin_end"]) + hold_after)
+		it.shoot = holding
+		if bot:
+			it.target = spot if holding else Vector3.ZERO
+			it.power = 1.0
+		else:
+			it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+			it.aim = (spot - it.aim_from).normalized()
+			out["spot"] = Aim.resolve(m, s, it.aim_from, it.aim)["point"]
+		m.step(its)
+		for e in m.events:
+			if e["kind"] == "shot" and e["who"] == s.id:
+				out["shots"] = int(out["shots"]) + 1
+				if int(out["shot_tick"]) < 0:
+					out["shot_tick"] = k
+		if in_spin and s.state != Skater.State.SPIN and int(out["spin_end"]) < 0:
+			out["spin_end"] = k
+			out["charge_end"] = s.charge
+		elif int(out["spin_end"]) >= 0 and k == int(out["spin_end"]) + hold_after - 1:
+			out["charge_late"] = s.charge
+			out["held_after"] = s.has_puck
+		if s.state == Skater.State.SPIN and k > 0:
+			var stuck := m.puck.holder == s.id and m.puck.pos.distance_to(m.blade_spot(s)) < 0.05
+			out["on_blade"] = bool(out["on_blade"]) and stuck
+		if int(out["shot_tick"]) >= 0:
+			out["hit"] = _fly_to_z(m, Rink.GOAL_Z)
+			out["speed"] = m.puck.shot_speed
+			break
+	return out
+
+
+func _spin_shot() -> void:
+	var tap := _spin_shot_run(Vector2i(6, 8), 0, false)
+	ok(bool(tap["on_blade"]), "a spin with shoot tapped keeps the puck on the blade until the spin ends")
+	ok(int(tap["shot_tick"]) >= 0 and tap["shot_tick"] == tap["spin_end"], "shoot tapped mid-spin shoots on the tick the spin ends (shot %d, end %d)" % [tap["shot_tick"], tap["spin_end"]])
+	var off: float = (tap.get("hit", Vector3(INF, INF, INF)) as Vector3).distance_to(tap["spot"])
+	ok(off < 0.1, "the shot out of the spin goes through the aimed spot (off by %.3f m)" % off)
+	var floor_speed := lerpf(Match.SHOT_MIN, float(Skater.ROLES["light"]["shot"]), Match.SPIN_SHOT_FLOOR)
+	ok(float(tap.get("speed", 0.0)) >= floor_speed - 0.01, "a tap in the spin still gives a snap shot's power (%.1f m/s)" % float(tap.get("speed", 0.0)))
+	var none := _spin_shot_run(Vector2i(-1, -1), 0, false)
+	ok(int(none["shots"]) == 0 and int(none["spin_end"]) >= 0, "a spin with no shoot press gives no shot")
+	var held := _spin_shot_run(Vector2i(4, -1), 20, false)
+	ok(int(held["spin_end"]) >= 0 and bool(held["held_after"]), "shoot still held as the spin ends: no shot yet, the puck stays on the stick")
+	ok(float(held["charge_late"]) > float(held["charge_end"]) and float(held["charge_end"]) > 0.0, "held past the spin's end, the meter keeps filling (%.2f -> %.2f)" % [held["charge_end"], held["charge_late"]])
+	ok(int(held["shot_tick"]) == int(held["spin_end"]) + 21, "and the shot goes on release (tick %d, spin ended %d)" % [held["shot_tick"], held["spin_end"]])
+	var bot := _spin_shot_run(Vector2i(3, 5), 0, true)
+	var boff: float = (bot.get("hit", Vector3(INF, INF, INF)) as Vector3).distance_to(bot["spot"])
+	ok(bot["shot_tick"] == bot["spin_end"] and boff < 0.1, "a bot's press mid-spin shoots at its target as the spin ends (off by %.3f m)" % boff)
+
+
 ## A person's intent: the crosshair pointing `aim_way` (flat world direction), the camera behind and above `s`.
 func _person_aim(it: Intent, s: Skater, aim_way: Vector3) -> void:
 	it.aim = (aim_way + Vector3(0.0, -0.15, 0.0)).normalized()
@@ -532,6 +612,156 @@ func _pokes_follow_stick() -> void:
 				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])
 
 
+## A goalie (team 1's, in its net) with a loose puck at `at` sliding at `vel`, last touched by an attacker. Runs up to
+## `ticks` steps; returns whether it covered the puck.
+func _cover_try(m: Match, at: Vector3, vel: Vector3, ticks: int) -> bool:
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	m.puck.pos = at
+	m.puck.vel = vel
+	m.puck.last_touch = 1
+	m.puck.last_team = 0
+	for k in ticks:
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "cover":
+				return g.has_puck and m.puck.holder == g.id and g.state == Skater.State.BUTTERFLY
+	return false
+
+
+## Issue #7: a slow loose puck in front of the net within the goalie's reach is covered; a fast one or a far one isn't.
+func _goalie_covers() -> void:
+	# a soft rebound lying just off the goalie's pad
+	var m := _empty_match()
+	ok(_cover_try(m, Vector3(0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(0.6, 0.0, -0.8), 60),
+			"a slow rebound in reach is covered")
+	ok(m.stats["covers"][1] == 1, "the cover is counted")
+	# a real rebound: a soft shot into the pads comes off slow, and the goalie drops on it
+	var m2 := _empty_match()
+	var s := m2.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 14.0)
+	m2.give_puck(s)
+	var g2 := m2.goalie(1)
+	g2.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g2.facing = PI
+	m2.release(s, Vector3(0.4, 0.0, Rink.GOAL_Z), 8.5, true)
+	var covered := false
+	var rebounded := false
+	for k in 120:
+		m2.step(_intents(m2))
+		for e in m2.events:
+			rebounded = rebounded or e["kind"] == "save"
+			covered = covered or e["kind"] == "cover"
+	ok(rebounded and covered and g2.has_puck, "a soft shot's rebound is covered (save %s, cover %s)" % [rebounded, covered])
+	# a quick puck through the crease: not covered
+	var m3 := _empty_match()
+	ok(not _cover_try(m3, Vector3(-2.0, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.2), Vector3(7.0, 0.0, 0.0), 40),
+			"a fast puck through the crease isn't covered")
+	# a slow puck out in the slot, far from the goalie: not covered, and the goalie stays home
+	var m4 := _empty_match()
+	ok(not _cover_try(m4, Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 6.0), Vector3(0.0, 0.0, 0.3), 90),
+			"a slow puck out of reach isn't covered")
+	ok(m4.goalie(1).pos.z > Rink.GOAL_Z - 1.5, "the goalie doesn't leave its net for it (z %.2f)" % m4.goalie(1).pos.z)
+
+
+## Runs a match until it reaches phase `ph` (at most `ticks` steps); returns the events seen on the way.
+func _run_to(m: Match, ph: int, ticks: int) -> Array:
+	var seen: Array = []
+	for k in ticks:
+		if m.phase == ph:
+			break
+		m.step(_intents(m))
+		seen.append_array(m.events)
+	return seen
+
+
+func _find(evs: Array, kind: String) -> Dictionary:
+	for e in evs:
+		if e["kind"] == kind:
+			return e
+	return {}
+
+
+## After a freeze: the line-up at `dot` (both centres at the dot on their own sides, wingers in the rink, goalies in
+## their nets), then the drop there.
+func _check_end_faceoff(m: Match, dot: Vector3, what: String) -> void:
+	ok(m.phase == Match.Phase.WHISTLE and m.puck.holder >= 6, "%s: the whistle, the goalie holds the puck" % what)
+	var clock := m.clock
+	var t0 := m.phase_t
+	_run_to(m, Match.Phase.FACEOFF, 200)
+	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos.is_equal_approx(dot), "%s: faceoff at %s (got %s)" % [what, dot, m.faceoff_pos])
+	ok(is_equal_approx(m.clock, clock), "%s: the clock stops for the whistle" % what)
+	var c0 := m.centre(0)
+	var c1 := m.centre(1)
+	ok(c0.pos.is_equal_approx(dot + Vector3(0.0, 0.0, -1.45)) and c1.pos.is_equal_approx(dot + Vector3(0.0, 0.0, 1.45)),
+			"%s: the centres take the draw at the dot (%s, %s)" % [what, c0.pos, c1.pos])
+	var inside := true
+	for s in m.skaters:
+		inside = inside and Rink.board_sd(s.pos) < -Rink.SKATER_R and not s.has_puck
+		if s.is_goalie():
+			inside = inside and s.pos.distance_to(Rink.own_goal(s.team)) < 1.0
+	ok(inside, "%s: everyone lined up in the rink, goalies in their nets, nobody holding the puck" % what)
+	ok(Vector2(m.puck.pos.x, m.puck.pos.z).is_equal_approx(Vector2(dot.x, dot.z)), "%s: the puck waits over the dot" % what)
+	var evs := _run_to(m, Match.Phase.PLAY, 200)
+	var fo := _find(evs, "faceoff")
+	ok(not fo.is_empty() and (fo["pos"] as Vector3).is_equal_approx(dot) and absf(m.puck.pos.x - dot.x) < 0.05
+			and absf(m.puck.pos.z - dot.z) < 0.05, "%s: the puck drops at the dot" % what)
+
+
+## Issue #28: a goalie's catch or cover stops play; the faceoff is at the end-zone dot in its zone, on the puck's side.
+func _freeze_faceoffs() -> void:
+	for team in 2:
+		for side in [-1.0, 1.0]:
+			var m := _empty_match()
+			for s in m.team_skaters(0) + m.team_skaters(1):
+				s.pos = Vector3(-8.0 + s.id * 3.0, 0.0, 0.0)
+			var g := m.goalie(team)
+			var goal := Rink.own_goal(team)
+			var out := Rink.attack_sign(team)
+			g.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+			g.facing = 0.0 if out > 0.0 else PI
+			var sh := m.team_skaters(1 - team)[1]
+			sh.pos = goal + Vector3(0.0, 0.0, out * 12.0)
+			m.give_puck(sh)
+			m.release(sh, goal + Vector3(side * 0.35, 1.2, 0.0), 20.0, true)
+			var evs := _run_to(m, Match.Phase.WHISTLE, 90)
+			var wh := _find(evs, "whistle")
+			var dot := Vector3(side * Rink.END_DOT.x, 0.0, -out * Rink.END_DOT.y)
+			ok(not _find(evs, "save").is_empty() and not wh.is_empty() and wh["why"] == "catch",
+					"team %d, side %d: a high shot is caught and the whistle goes" % [team, side])
+			ok(not wh.is_empty() and (wh["dot"] as Vector3).is_equal_approx(dot), "team %d, side %d: the whistle names the dot" % [team, side])
+			_check_end_faceoff(m, dot, "catch, team %d side %d" % [team, side])
+	# a cover (a slow rebound on the goalie's left, x < 0 for team 1 facing -z)
+	var m2 := _empty_match()
+	ok(_cover_try(m2, Vector3(-0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(-0.6, 0.0, -0.8), 60), "a cover freezes the puck")
+	_check_end_faceoff(m2, Vector3(-Rink.END_DOT.x, 0.0, Rink.END_DOT.y), "cover")
+	# the whistle lasts about a second
+	var m3 := _empty_match()
+	_cover_try(m3, Vector3(0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(0.6, 0.0, -0.8), 60)
+	var n := 0
+	while m3.phase == Match.Phase.WHISTLE and n < 300:
+		m3.step(_intents(m3))
+		n += 1
+	ok(absf(n / 60.0 - Match.WHISTLE_TIME) < 0.05, "the whistle stops play %.2f s" % (n / 60.0))
+
+
+## Issue #28: a goal still goes to centre ice.
+func _goal_faceoff() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 16.0)
+	m.give_puck(s)
+	m.goalie(1).pos = Vector3(-6.0, 0.0, Rink.GOAL_Z - 1.0)
+	m.release(s, Vector3(0.3, 0.4, Rink.GOAL_Z), 30.0, true)
+	_run_to(m, Match.Phase.GOAL, 90)
+	_run_to(m, Match.Phase.FACEOFF, 400)
+	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos == Vector3.ZERO and m.centre(0).pos.is_equal_approx(Vector3(0.0, 0.0, -1.45))
+			and m.centre(1).pos.is_equal_approx(Vector3(0.0, 0.0, 1.45)), "after a goal the faceoff is at centre ice")
+	var evs := _run_to(m, Match.Phase.PLAY, 200)
+	var fo := _find(evs, "faceoff")
+	ok(not fo.is_empty() and fo["pos"] == Vector3.ZERO and absf(m.puck.pos.x) < 0.05 and absf(m.puck.pos.z) < 0.05,
+			"after a goal the puck drops at centre ice")
 ## #52, Directional passing (the owner: "if the crosshairs are not aimed at the goal and there is input on LS, make the
 ## puck travel in the LS direction"). One person's release in a fresh match: skater 1 18 m out from the +z net, facing
 ## it, with the puck; LT held 40 ticks (the meter near the top) and let go, the crosshair at `aim_at` from a camera
