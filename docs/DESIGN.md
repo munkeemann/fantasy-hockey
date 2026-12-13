@@ -8,7 +8,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 
 - 3v3, couch first: the keyboard + mouse and every gamepad that joins each play one skater in third person (the screen
   splits), bots fill the other slots.
-- Third-person camera over the right shoulder, a crosshair in the middle of each view. No aim help in matches.
+- Third-person camera over the shoulder of the skater's stick side (the right for a right shot, the left for a left one;
+  #88), a crosshair in the middle of each view. No aim help in matches.
 - One button shoots or passes, decided by where you aim (Slampipe's throw): **LT held = shot power, RS = aim**.
   Crosshair on something (a teammate, the ice) = the puck goes exactly through that point (a pass along the ice, or a
   shot at the net mouth you can see). Crosshair on open air = a real lifted shot along the crosshair at the held power.
