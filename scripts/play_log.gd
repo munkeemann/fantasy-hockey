@@ -371,6 +371,7 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		power = s.charge if s.charge > 0.0 else 0.75
 	power = clampf(power, Match.MIN_POWER, 1.0)
 	var on := _aim(s, it, via != "one_timer")
+	var kind := String(on.kind)
 	# The pass's way as Match took it (#70, #86: in the skater's own frame, with the grace after letting go). Match turns
 	# it by the skater's facing now; a pass on letting go was made with the facing the tick began with, before the body
 	# turned, so turn it back to that one (else up to BODY_TURN / 60, about 7 degrees, off).

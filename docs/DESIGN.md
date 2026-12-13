@@ -429,9 +429,10 @@ The choice is saved:
 - **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
   screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
   screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
-  moving and the stick (skate, sprint, hockey stop, shoot, pass, aim, and practice's puck back, #85; #86 split shoot
-  and pass); right: the moves and the camera (body check, stick check / deke, the class ability, quick turn, puck cam,
-  pause; #75 put the body check first, #86 took the Dash out). They show the keyboard's or the gamepad's buttons, whichever the person plays
+  moving and the stick (skate, sprint, hockey stop, shoot, pass, aim; #86 split shoot and pass); right: the moves and
+  the camera (body check, stick check / deke, the class ability, quick turn, puck cam, practice's puck back, #85, then
+  pause; #75 put the body check first; #86 took the Dash out and moved the puck back right, to keep the left column
+  clear of the banner). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 
 ## Not in the first build

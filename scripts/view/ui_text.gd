@@ -75,8 +75,8 @@ static func ability_name(ability: String) -> String:
 ## practice's puck back, #85: on the shorter column, clear of the banner); right:
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure), and PRACTICE_CONTROLS'.
 const PRACTICE_SIDES := [
-	["Skate", "Sprint", "Hockey stop", "Shoot (hold)", "Pass (hold)", "Aim", "Puck back"],
-	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Pause"],
+	["Skate", "Sprint", "Hockey stop", "Shoot (hold)", "Pass (hold)", "Aim"],
+	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
 
 
