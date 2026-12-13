@@ -331,7 +331,14 @@ whistle goes. The camera sits behind and above your own net. Online too; if a pe
 the goal back. Controls: section 4, "In goal".
 
 - A goalie slides across its crease to stay between the puck and the net, at a limited speed: move the puck to score.
-- Shots hit its body and rebound. It drops into the butterfly for low shots and reaches with a pad or the glove.
+- Shots hit its body and rebound. It saves with its limbs (ticket 104, the owner: "goalies can try to make saves top
+  right, bottom right, top left, bottom left, or "5 hole" by moving their limbs in that direction"): five save moves,
+  the glove up to the top left, the blocker up to the top right, a pad kicked out along the ice to the bottom left or
+  right, and the pads closed on the five-hole. A save only happens where a limb (or the body) really is at that moment:
+  a move takes 0.1 s to get out, holds, then comes back, and it can't start another until it's done. The computer's
+  goalie starts its move a moment after the shot (about 0.18 s) toward where it reads the puck is going, and sometimes
+  misreads it, so a quick shot from close in, or one to the corner it guessed wrong, goes in. Only the glove catches
+  (and a high shot into its chest); the blocker turns a puck away to the corner. Bots' shots: about 75% saved.
 - With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
 - **In review** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
   towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m

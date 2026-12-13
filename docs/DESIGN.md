@@ -183,6 +183,22 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. A person can play one (#103, below: "Playing the goalie").
+  Save moves (#104, the owner: "goalies can try to make saves top right, bottom right, top left, bottom left, or "5
+  hole" by moving their limbs in that direction"). `Match._saves` sweeps the puck (each sub-step, the goalie's front
+  slab, -0.25 to 0.45 m) against the goalie's parts, rectangles seen straight on in its own terms (x to its right, y
+  up): `Goalie.STAND` standing, `FLY` in the butterfly (behind its net, covering). A move (`Goalie.Move`, `start_move`)
+  replaces some parts with `OUT`'s, blended by `move_k(move_t)`: out by `MOVE_OUT` 0.1 s, held to `MOVE_HOLD` 0.45 s,
+  back by 0.65 s; the others give way (a kicked pad drops the body; FIVE opens the top corners). One at a time:
+  a wrong guess is a goal. GLOVE reaches the top corner on its left (-1.27 m, up to 1.55), BLOCKER the right (1.23),
+  PAD_L / PAD_R lie flat to 1.33 m along the ice, FIVE closes the pads in the middle. The AI (`ai_move`): on a shot it
+  rolls `MOVE_REACT` 0.175 s give or take `READ_JITTER` 0.04 (plus #99's late read), then predicts where the puck
+  crosses its front (`cross`: gravity, no drag), adds a normal error of `READ_ERR` 0.12 m and picks (`move_for`): above
+  `HIGH_Y` 0.55 m a hand, unless within `MIDDLE_X` 0.4 m of its middle (the chest); below, the five-hole within
+  `FIVE_X` 0.23, else a pad. A puck that hits a part with no move under way swings that limb (the look only; the
+  `save` event's `reflex`). Catches: the glove under `CATCH_MAX` 33 m/s, the chest (above 0.85 m) under `CHEST_MAX`, any
+  part under 7 m/s; the blocker turns a rebound to its right, the pads out to their side, the body out in front. Sizes
+  are 1.3 times the first build's across (#102's wider net and goalies). A person's goalie (#103, "Playing the goalie")
+  starts the same moves from its controls. Numbers: Claude's, tuned to save % 75 with bots (CLAUDE.md, Checks).
   It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
