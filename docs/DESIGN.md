@@ -260,7 +260,7 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Hockey stop | B | Ctrl or C |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
-| Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
+| Puck cam on / off (the camera follows the puck) | L3 (left stick click), only with Settings' "Puck cam on L3" on (#109; off by default) | F (always) |
 | Pause | Start (or Back, except in practice) | Esc |
 | Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
@@ -273,6 +273,13 @@ On the join screen Y still swaps the factions. The puck cam is L3 / F only. Clau
 between C and Space, melee in many shooters; the check tickets' buttons X / E and RB / right mouse stay
 untouched; #77 left RB free); the practice strip shows the ability's row, named for it, only for a skater that has one. Online, INTENT
 carries the ability press as a third counter, like the check and the dash (online version 4).
+
+**Puck cam on L3** (#109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident."). A Settings row,
+"Puck cam on L3", On / Off, kept in the settings file (`l3_puck_cam`, section `controls`). Off by default (Claude's
+pick, since the owner hits L3 by accident): L3 then does nothing (`Controls.l3_cam`, set by `Game.apply_settings`); F
+on the keyboard toggles the puck cam either way. The pause card and practice's columns say "L3 off" in place of the
+button while it is off. The settings screen's rows are 48 px tall (54 before) so its eleven rows fit the smallest
+window.
 
 **Shooting modes** (#33, the owner: "Make a developer section in settings. In there, make a setting to switch between
 shooting modes. Then make a new one where holding LT slows down how quickly you aim with RS, which makes it easier to
