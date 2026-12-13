@@ -52,12 +52,13 @@ var crossover := false         # VIEW: carving hard enough to step over (crossov
 var has_puck := false          # VIEW
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
-var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left
+var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
 var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction)
+var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 
 var cooldown := 0.0            # until the check / special can be used again
 var special_cd := 0.0          # until the class move can be used again
@@ -166,9 +167,13 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE:
 		# Match set the move's velocity when it began; the ice carries it.
 		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
+		if state == State.DEKE and state_t > Match.DEKE_TIME * Match.DEKE_OUT and deke_head != Vector3.ZERO:
+			# The jog's second half: the path comes back to the way it was going, straight by the end (#42).
+			var left := maxf(Match.DEKE_TIME - state_t, dt)
+			heading = heading.rotated(Vector3.UP, heading.signed_angle_to(deke_head, Vector3.UP) * minf(1.0, dt / left))
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		push = 0.6 if state == State.CHECK else 0.3
-		if state != State.SPIN:
+		if state != State.SPIN and state != State.DEKE:     # the deke keeps the shoulders square up the ice
 			_turn_body(heading, dt)
 		return
 	# A burst (dash, power stride) drives along its own way.
@@ -267,9 +272,22 @@ func right() -> Vector3:
 ## blade goes round with the body (spin_turn), so the puck sweeps round on it and ends where it started.
 func blade() -> Vector3:
 	var off := forward() * 0.85 + right() * 0.35 * stick_side
+	if state == State.DEKE:
+		# Out on the blade toward the move and back (#44: the hand never changes, the puck does the moving): wide on the
+		# forehand, DEKE_REACH past the stick side, or across the body to the backhand, DEKE_BACK past the middle.
+		var far := deke_dir * (0.35 + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
+		off += right() * (far - 0.35 * stick_side) * deke_out()
 	if state == State.SPIN:
 		off = off.rotated(Vector3.UP, spin_turn())
 	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+
+
+## DEKE: how far the puck has gone toward its far spot on the blade, 0..1..0: out and back over the deke, as the deke
+## clip pulls it (tools/skaters/skate_poses.py deke(): its 0.45 s clip peaks at 0.21 s and is back by 0.42 s; #42).
+func deke_out() -> float:
+	if state != State.DEKE:
+		return 0.0
+	return sin(PI * minf(1.0, state_t / Match.DEKE_TIME * 0.45 / 0.42))
 
 
 ## SPIN: how far the body has turned so far, radians (+ to its left): one full turn toward deke_dir (away from the stick

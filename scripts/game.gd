@@ -17,6 +17,11 @@ extends Node3D
 ## factions. Bots take the cards nobody holds. Start / Enter plays. Each person has a cursor of their own: down past
 ## their last free card takes it to the button row (START, SWAP FACTIONS, BACK; the owner: "I can move down and click
 ## A on the start button"), where left / right walk along the row, A / Space presses and up or B goes back to the card.
+## X / H switches the side a person shoots from (#44, the owner: "Let players choose if they want to be left or right
+## handed in the pregame screen. And make the in game handedness reflect that."): their card says "Shoots: RIGHT" or
+## "Shoots: LEFT", Settings keeps it for that device, and the match gives their skater that stick side (Match's hands).
+## Until a person picks, they shoot their card's usual side (Match.usual_hand: Bruiser and Dangler right, Sniper left).
+## Practice has the same choice (a Shoots row, or X / H).
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's.
@@ -60,7 +65,8 @@ var skater_views: Array[Node3D] = []
 var m: Match
 var controls := {}             # device name -> Controls
 var joined: Array = []         # the join screen's people, in joining order: [{device, team, role (their card), tag,
-                               # btn (their cursor: -1 on their card, else on the button Menus.LOBBY_BUTTONS[btn])}]
+                               # btn (their cursor: -1 on their card, else on the button Menus.LOBBY_BUTTONS[btn]),
+                               # hand (+1.0 shoots right, -1.0 left, 0.0 not picked: the card's usual side; #44)}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
 var humans := {}               # skater id -> device
@@ -89,7 +95,8 @@ var _parked: Array[int] = []   # practice without the sim's own practice mode: t
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
-var match_people := {}         # skater id -> {device, tag, index (in joined)}: who plays the match on (Net's START)
+var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
+                               # on (Net's START)
 var fake_humans := 0           # --humans=N: stand-in people on this PC (tools)
 var _start_when := -1          # --start-when=N (a host, tools)
 var _length := -1.0            # --length=S: this run's match length
@@ -183,7 +190,7 @@ func _ready() -> void:
 		joined.clear()
 		_start_match()
 	elif "--quick" in args:
-		joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"}]
+		joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1", "hand": Settings.hand("kb1")}]
 		_start_match()
 	elif "--shooting" in args:
 		Settings.put("drill", 2)
@@ -345,6 +352,11 @@ func net_lost(why: String) -> void:
 ## Net (a client): the host's join screen as it is now: {joined, factions}.
 func net_lobby(d: Dictionary) -> void:
 	joined = (d.get("joined", []) as Array).duplicate(true)
+	for j in joined:
+		# This PC's people: the side the host has them shooting from (they switched it) is kept here for next time.
+		var mine := net.local_device(String(j.get("device", "")))
+		if mine != "" and float(j.get("hand", 0.0)) != 0.0:
+			Settings.set_hand(mine, float(j.hand))
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
@@ -365,6 +377,7 @@ func net_start(d: Dictionary, state: Array) -> void:
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
 	_start_match(false, {"lines": lines, "people": d.get("people", {})})
+	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
 	NetSnap.apply(m, state)
 	_mark_prev()
 	step_frame(0.0)
@@ -397,7 +410,8 @@ func online_info() -> Dictionary:
 ## Practice alone: this device plays team 0's `role`, with the puck and both goalies, no clock.
 func start_practice(dev: String, role: String = "medium") -> void:
 	practice_role = role if role in ROLES else "medium"
-	joined = [{"device": dev if controls.has(dev) else "kb1", "team": 0, "role": practice_role, "tag": "P1"}]
+	var d := dev if controls.has(dev) else "kb1"
+	joined = [{"device": d, "team": 0, "role": practice_role, "tag": "P1", "hand": Settings.hand(d)}]
 	_start_match(true)
 
 
@@ -515,7 +529,34 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": ROLES[slot], "tag": tag, "btn": -1})
+	joined.append({"device": device, "team": team, "role": ROLES[slot], "tag": tag, "btn": -1, "hand": saved_hand(device)})
+
+
+## The side a device's person last picked to shoot from (#44): +1.0 right, -1.0 left, 0.0 never picked. This PC's
+## devices: Settings; another PC's ("net<peer>:<dev>"): what that PC sent with its join (Net).
+func saved_hand(dev: String) -> float:
+	if dev.begins_with("net"):
+		return net.remote_hand(dev)
+	return Settings.hand(dev)
+
+
+## The side a joined person shoots from: their pick, else their card's usual side (Match.usual_hand).
+static func hand_of(j: Dictionary) -> float:
+	var h := float(j.get("hand", 0.0))
+	if h != 0.0:
+		return signf(h)
+	return Match.usual_hand(maxi(ROLES.find(String(j.get("role", ""))), 0))
+
+
+## X / H on the join screen (#44): the person switches to the other side from the one their card shows, kept for next
+## time (this PC's devices in Settings; another PC keeps its own when the join screen comes back, Game.net_lobby).
+func _switch_hand(me: Dictionary) -> void:
+	me["hand"] = -hand_of(me)
+	var dev := String(me.device)
+	if dev.begins_with("net"):
+		net.set_remote_hand(dev, float(me.hand))
+	else:
+		Settings.set_hand(dev, float(me.hand))
 
 
 ## A person changes team: onto the same card there if nobody holds it, else the first free one. False when it's full.
@@ -584,6 +625,8 @@ func _lobby_input(presses: Dictionary) -> void:
 		if "start" in p:
 			_start_match()
 			return
+		if "hand" in p:
+			_switch_hand(me)   # on the card or on the button row alike
 		var btn := int(me.get("btn", -1))
 		if btn >= 0:
 			# On the button row: left / right walk along it, A / Space presses the button (as a click would), up or
@@ -646,7 +689,8 @@ func _client_lobby_input(presses: Dictionary) -> void:
 			if x in Net.LOBBY_PRESSES:
 				send.append(x)
 		if not send.is_empty():
-			net.send_press(dev, send)
+			# Taking a card: the side this device's person picked last time goes with it (#44).
+			net.send_press(dev, send, Settings.hand(dev) if "join" in send else 0.0)
 
 
 func _refresh_lobby() -> void:
@@ -657,7 +701,8 @@ func _refresh_lobby() -> void:
 			var j: Variant = lu.people[t][slot]
 			rows.append({"role": lu.lines[t][slot], "tag": j.tag if j != null else "",
 					"device": device_label(String(j.device)) if j != null else "",
-					"here": j == null or int(j.get("btn", -1)) < 0})
+					"here": j == null or int(j.get("btn", -1)) < 0,
+					"hand": hand_of(j) if j != null else Match.usual_hand(slot), "key": _hand_key(j)})
 	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order.
 	var marks := []
 	for i in Menus.LOBBY_BUTTONS.size():
@@ -673,6 +718,17 @@ func _refresh_lobby() -> void:
 	menus.update_online(online_info())   # first: the join screen's hint depends on it
 	menus.update_lobby(rows, factions, pads, marks)
 	net.lobby_changed()
+
+
+## The button a joined person switches their hand with, for their card: "H" (keyboard), "X" (a gamepad), "" (a bot, a
+## stand-in). Another PC's devices by their own name.
+static func _hand_key(j: Variant) -> String:
+	if j == null:
+		return ""
+	var dev := String((j as Dictionary).device)
+	if dev.begins_with("net"):
+		dev = dev.get_slice(":", 1)
+	return "H" if dev == "kb1" else ("X" if dev.begins_with("pad") else "")
 
 
 # --- input ---
@@ -756,7 +812,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 				var j: Variant = lu.people[t][slot]
 				if j != null:
 					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
-							"index": joined.find(j)}
+							"index": joined.find(j), "hand": float(j.get("hand", 0.0))}
 	else:
 		lines = setup.lines
 		var ppl: Dictionary = setup.get("people", {})
@@ -764,11 +820,14 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			var e: Dictionary = ppl[id]
 			if int(id) >= 0 and int(id) < 6:
 				match_people[int(id)] = {"device": String(e.get("device", "")), "tag": String(e.get("tag", "")),
-						"index": int(e.get("index", 0))}
+						"index": int(e.get("index", 0)), "hand": float(e.get("hand", 0.0))}
 	var person := {}
+	var hands := {}   # #44: the people who picked a side shoot from it; the rest (bots too) their card's usual side
 	for id in match_people:
 		person[id] = match_people[id].index
-	m = Match.new(lines, factions.duplicate(), person)
+		if float(match_people[id].hand) != 0.0:
+			hands[id] = signf(float(match_people[id].hand))
+	m = Match.new(lines, factions.duplicate(), person, 1, hands)
 	if _length > 0.0 and not practice and not net.is_client():
 		m.clock = _length
 	net.before_match()
@@ -887,6 +946,8 @@ func step_tick(dt: float) -> void:
 				if "back" in presses[dev] or "cancel" in presses[dev]:
 					menus.back()
 					return
+				if "hand" in presses[dev] and menus.screen == "practice":
+					menus.switch_practice_hand(dev)   # X / H: the side this person shoots from (#44)
 		Mode.LOBBY:
 			if net.is_client():
 				_client_lobby_input(presses)
@@ -1141,7 +1202,7 @@ func _show_over() -> void:
 	menus.update_online(online_info())
 	menus.show_screen("over")
 	if net.test:
-		net.say("test: final score shown: %d-%d" % [m.score[0], m.score[1]])
+		net.say("test: final score shown: %d-%d; hands %s" % [m.score[0], m.score[1], Net.hands_text(m)])
 	_update_mouse()
 
 

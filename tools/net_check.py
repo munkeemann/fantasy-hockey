@@ -10,12 +10,13 @@ What runs (about two minutes; the games run at below-normal priority):
                                                                              match the puck is put into a net (so the
                                                                              match has a goal); 30 s matches; it quits
                                                                              3 s after the final score
-     client  --join=127.0.0.1 --humans=1 --net-test                           one stand-in person on the client's couch
+     client  --join=127.0.0.1 --humans=1 --net-test --net-hand=left           one stand-in person on the client's couch
                                                                              (a bot's play, with a camera): it takes a
-                                                                             card through the host, sprints to its own
-                                                                             end for 1.5 s after the first puck drop,
-                                                                             plays the match to the end and stays until
-                                                                             the host goes
+                                                                             card through the host, having picked to
+                                                                             shoot left (as if saved on the client),
+                                                                             sprints to its own end for 1.5 s after the
+                                                                             first puck drop, plays the match to the end
+                                                                             and stays until the host goes
   B  host    --host --start-when=1 --net-test --quit-after=48
      client  --join=127.0.0.1 --humans=1 --net-test --leave-after=10         leaves 10 s into the match
      build   --join=127.0.0.1 --net-build=0000000    (after the client)      a game of another build
@@ -28,6 +29,9 @@ Checks:
   connects    the client gets in (welcome) and the host lets it in (ok)
   card        the client's person took a card on the host's join screen, the host started, and the host plays that
               skater from the client's input while the client has it as its own (a camera)
+  hand        (#44) the side the client's person picked (left; their card, a Bruiser, usually shoots right) reaches
+              the host with its join: the host's match gives that skater it, the client builds its match from the
+              host's START with the same sides for all six, and at the final score its mirror has the host's sides
   input       the client's sprint moves its skater on the host (more than 3 m toward its own end)
   mirror      the client's skaters, puck, score, phase and clock match the host's at the same host tick (within 2 cm)
   goal        the host's goals reach the client at the same host ticks
@@ -38,7 +42,7 @@ Checks:
   leave       (B) the client leaving mid-match hands its skater to a bot on the host for good, and it plays on (moves)
   version     (B) the other build is turned away with "Update your game: the host has X, you have 0000000", and never
               gets a skater
-  protocol    (B) the other online version is turned away with "... online version 1, yours 99"
+  protocol    (B) the other online version is turned away with "... online version N, yours 99" (N: Net.PROTO)
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -224,8 +228,8 @@ def main():
     host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8",
                           "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
-    client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=%d" % (LIMIT - 20)] + common,
-                    logs["client"])
+    client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
+                            "--quit-after=%d" % (LIMIT - 20)] + common, logs["client"])
     wait_for(logs["client"], "match 1 start", 30)
     socks = sockets(family(host.pid) + family(client.pid))
     finish(host, LIMIT)
@@ -257,6 +261,26 @@ def main():
     check("card", len(mine) == 1 and mine == cl and hl is not None and cl2 is not None and hl.groups() == cl2.groups(),
           "host: skater %s plays for the client; client: its skaters %s; line-ups and factions host %s, client %s"
           % (mine, cl, hl.groups() if hl else "-", cl2.groups() if cl2 else "-"))
+
+    # hand (#44): the client's person took their card having picked left
+    sid = mine[0] if len(mine) == 1 else -1
+    picked = find(H, r"skater %d <- net%s:fake0 \([^,]*, (\w+), shoots (\w+)\)" % (sid, my_id))
+    hh = find(H, r"match 1 hands (\S+ v \S+)")
+    ch = find(C, r"match 1 built with hands (\S+ v \S+)")
+    letters = (hh.group(1).replace(" v ", "") if hh else "")
+    usual = "R" if (sid % 3) % 2 == 0 else "L"
+    # ... and at the final score the client's mirror has the host's sides (the snapshots carry Skater.stick_side), the
+    # same as at the start: nobody changes hands in a match, dekes included
+    hend = find(H, r"test: final score shown: \d+-\d+; hands (\S+ v \S+)")
+    cend = find(C, r"test: final score shown: \d+-\d+; hands (\S+ v \S+)")
+    check("hand", sid >= 0 and picked is not None and picked.group(2) == "left" and len(letters) == 6
+          and letters[sid] == "L" and ch is not None and ch.group(1) == hh.group(1) and hend is not None
+          and cend is not None and hend.group(1) == cend.group(1) and hend.group(1) == hh.group(1),
+          "the client's %s (skater %d, usually %s) shoots %s on the host; all six at the start: host %s, client built "
+          "%s; at the final score: host %s, client %s"
+          % (picked.group(1) if picked else "?", sid, "right" if usual == "R" else "left",
+             picked.group(2) if picked else "?", hh.group(1) if hh else "-", ch.group(1) if ch else "-",
+             hend.group(1) if hend else "-", cend.group(1) if cend else "-"))
 
     # input
     test = find(C, r"test: skater (\d+) sprints to its own end \(z ([+-]\d)\), host ticks (\d+) to (\d+)")
@@ -369,7 +393,9 @@ def main():
 
     # protocol
     prefused = find(PS, r"failed: (Update your game: .*)")
-    check("protocol", prefused is not None and "online version 1, yours 99" in prefused.group(1),
+    proto_n = re.search(r"const PROTO := (\d+)", open(os.path.join(ROOT, "scripts", "net", "net.gd"),
+                                                      encoding="utf-8").read()).group(1)
+    check("protocol", prefused is not None and "online version %s, yours 99" % proto_n in prefused.group(1),
           '"%s"' % prefused.group(1) if prefused else "the other online version was not turned away")
 
     # errors
