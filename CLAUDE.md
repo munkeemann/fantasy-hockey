@@ -94,7 +94,8 @@ a platformer). Follow it here unless the person you are working with says otherw
   a shot looks like a shot.
 - Characters come from the D&D game (`assets/characters`); keep their soft, hand-painted look. Team colour is shading
   on each skater's own uniform (#50, the owner: "if anything, color should be shading on the uniforms, not blobs"),
-  plus the ring under each skater and the stick tape (the `fb_team` material); green belongs to the Greenskins.
+  plus the rings on the ice, the stick's tape and the stripes on a goalie's pads (the `fb_team` material); never
+  blobs stuck on the body (#49), and green belongs to the Greenskins.
 - Concept art (image generation) at the start of a big visual change helps both sides agree on a direction.
 
 ## Running it
@@ -216,7 +217,13 @@ Godot gotchas that cost time here:
   The poses are written for a person's long arms; these characters' arms are short (#31: "he loses his hands"). So
   the build carries the stick higher for each body (its `CARRY` line: how much, and the stick's length and lie that
   follow), slides the hands along the shaft to grips they reach, lets the bottom hand go when it can't reach the
-  shaft at all (standing, hockey stop), and squeezes each hand inside its mitt (`GLOVE`). Its `REACH` line lists the
+  shaft at all (standing, hockey stop), and closes each character's own hand round the shaft (`GRIP`; #49 took off
+  the team-coloured mitts, wrist cuffs and shoulder caps: the owner, "players now have these weird colored blobs on
+  them ... please get rid of them"). The hands are open and have no finger bones, so the build bends the mesh: the
+  palm eases back off the shaft and the fingers wrap round it toward the palm, up to 290 degrees (`curl_hand`;
+  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's catching glove is a padded mitt
+  in the pad colour with the hand squeezed inside (`GLOVE`); its blocker hand grips like a skater's under the board.
+  The build's `REACH` line lists the
   clips where a hand still stops short of the stick (none today) and `INSIDE` those where the shaft goes through
   the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of
   anything new there. Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and a look that
