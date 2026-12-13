@@ -208,6 +208,12 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # check that would pin him to the boards (#76: pins) is shrugged off instead: he braces against them, wobbles, keeps
 # the puck and his speed, and the checker bounces off ("check" event tier "brace"). Out in open ice he takes checks as
 # any heavy does. Claude's reading of "pinned": the #76 pin, the only thing in the game that holds a skater on the boards.
+# The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): Entangling
+# Roots. Timed on its clip (tools/skaters/skate_poses.py roots()): the stick swings up to point at the target, then the
+# blade is stamped down on the ice at ROOTS_HIT, when glowing vines burst up under the target and trip it; back to the
+# carry by ROOTS_TIME. Numbers chosen by Claude.
+const ROOTS_HIT := 0.12        # s from Y to the stamp: the roots burst and the target goes down (the owner's "instantly")
+const ROOTS_TIME := 0.5        # s: the whole move
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()

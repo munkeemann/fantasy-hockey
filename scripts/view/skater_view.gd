@@ -251,6 +251,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SMITE:
 			action = "smite"   # the Paladin's smite (#123): overhead, the slam at Match.SMITE_WINDUP, back to the carry
 			at = _fit(action, s.state_t, Match.SMITE_TIME)
+		Skater.State.ROOTS:
+			action = "roots"   # the Druid's roots (#141): the stick pointed at the target, the blade stamped down at Match.ROOTS_HIT
+			at = _fit(action, s.state_t, Match.ROOTS_TIME)
 		Skater.State.BOW:
 			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
 			at = _fit(action, s.state_t, Match.BOW_TIME)

@@ -26,6 +26,7 @@ enum State {
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
+	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -47,6 +48,10 @@ const ROLES := {
 	# never pinned to the boards, Match.pins). Claude's numbers.
 	"paladin": {"name": "Paladin", "top": 8.8, "sprint": 10.8, "push": 9.0, "turn": 2.3, "weight": 1.6, "shot": 30.0,
 		"stamina": 1.1, "size": 2, "steadfast": true},
+	# The Druid (#141): a medium (size 1, as the Sniper and the Ranger), a touch quicker than the Sniper with a softer shot;
+	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
+	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
+		"stamina": 1.3, "size": 1, "thorns": true},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -59,6 +64,8 @@ const ABILITIES := {
 	"greenskins_ranger": "arrow",
 	"realm_paladin": "smite",   # the Paladin (#123): the stick slammed on the ice, a ring of holy light (both factions')
 	"greenskins_paladin": "smite",
+	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
+	"greenskins_druid": "roots",
 }
 
 var id := 0                    # VIEW: index in Match.skaters
@@ -148,7 +155,7 @@ const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0}
+	"paladin": 13.0, "druid": 17.5}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
