@@ -25,6 +25,7 @@ var in_goal := -1                                 # the team whose net it's in (
 var flight_t := 0.0                               # seconds since it was last shot, passed or knocked (goalies' reaction)
 var shot_by := -1                                 # who shot it last (-1: not a shot)
 var shot_speed := 0.0
+var read_late := 0.0                               # this shot: s the goalie is late reading it (#99: Goalie.late_read)
 
 
 func loose() -> bool:
