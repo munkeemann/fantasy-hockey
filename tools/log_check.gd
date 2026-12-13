@@ -6,8 +6,9 @@ extends SceneTree
 ## and as the keyboard had it) and how the puck went (the stick's way or the crosshair's, and why: setting off,
 ## crosshair on a goal, no stick), the puck's heading agreeing with it; the input edges at their ticks; a fake, a deke,
 ## a check, sprinting; Directional passing switched off mid-session (a "set" line); the screens (pause, the menu); the
-## Shooting drill's shots, results and resets; snapshots and states. Last a 60 s bot match with skater 1 marked as a
-## person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does). Prints a line a step,
+## Shooting drill's shots, results and resets; practice's puck back (#85); snapshots and states. Then a 60 s bot match
+## with skater 1 marked as a person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does), and
+## last practice's Checking drill (#87: a hit on a dummy, the dummies on the end line). Prints a line a step,
 ## "log_check: N steps, M failed" and the log's path (python tools/session_report.py <that folder>).
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/log_check.gd -- --check
@@ -259,6 +260,33 @@ func _main() -> void:
 		log3.tick(m3, its)
 	if log3 != null:
 		log3.close(m3)
+	# Match 4: practice's Checking drill (#87): the person (no puck) skates into the boards dummy with E: it goes down.
+	Settings.put("drill", 3)
+	await process_frame
+	game.start_practice("kb1", "medium")
+	await process_frame
+	var m4: Match = game.m
+	var dm: DummyDrill = game.dummies
+	var s4: Skater = m4.skaters[game.humans.keys()[0]]
+	_run(1.0)
+	var bo := dm.dummy(m4, DummyDrill.Kind.BOARDS)
+	s4.has_puck = false
+	m4.puck.holder = -1
+	m4.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m4.puck.vel = Vector3.ZERO
+	s4.no_pick = 2.0
+	s4.pos = bo.pos + Vector3(-2.2, 0.0, 0.0)
+	s4.vel = Vector3(10.0, 0.0, 0.0)
+	s4.facing = PI * 0.5
+	s4.cooldown = 0.0
+	_key(KEY_E, true)
+	game.step_tick(DT)
+	_key(KEY_E, false)
+	_run(2.0)
+	game.pause()
+	menus.press("leave")
+	await process_frame
+	Settings.put("drill", 1)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -269,9 +297,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 2 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("three matches in one session: starts 1-3 and their ends (left, left, over)", starts.size() == 3
-			and ends.size() == 3 and starts.map(func(d): return int(d.n)) == [1, 2, 3]
-			and ends.map(func(d): return d.how) == ["left", "left", "over"],
+	_ok("four matches in one session: starts 1-4 and their ends (left, left, over, left)", starts.size() == 4
+			and ends.size() == 4 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -385,6 +413,13 @@ func _main() -> void:
 	_ok("the bot match's end: score, winner, possession, time on the stick, stats", e3.get("how") == "over"
 			and e3.has("possession") and float(e3.possession[0]) + float(e3.possession[1]) > 20.0 and e3.has("held")
 			and e3.has("stats") and int(e3.get("winner", -2)) >= -1, "%s" % str(e3.get("score")))
+	var st4: Dictionary = starts[3] if starts.size() > 3 else {}
+	var e4: Dictionary = ends[3] if ends.size() > 3 else {}
+	var hits4 := _match_lines(lines, 4).filter(func(d): return d.kind == "check" and int(d.target) == bo.id and d.down == true)
+	_ok("the Checking drill (#87): the start line names it, the hit on the boards dummy is logged, the end line has the "
+			+ "dummies and the knockdown", st4.get("practice") == true and st4.get("drill") == "Checking" and hits4.size() == 1
+			and e4.has("dummies") and int(e4.dummies.knockdowns) == 1 and (e4.dummies.ids as Array).has(float(bo.id)),
+			"%s; %d hits; %s" % [st4.get("drill"), hits4.size(), str(e4.get("dummies"))])
 	var size := FileAccess.get_file_as_bytes(path).size()
 	var secs := 0.0
 	for d in ends:

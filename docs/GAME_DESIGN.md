@@ -265,11 +265,19 @@ handed in the pregame screen."
 
 ### Practice
 
-**In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink) or
-**Shooting**: shots from the spot between the end-zone dots, put back after each one, with a shot count. The owner
+**In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink),
+**Shooting**: shots from the spot between the end-zone dots, put back after each one, with a shot count, or
+**Checking**: three dummies of the other team to hit. The owner
 (ticket 35): "make a practice mode which is just shooting from a spot between the dots and you reset after each shot.
 In the practice mode also show the arc of the shot". In both drills a gold line traces the last three shots' flights,
 only once each shot is over.
+
+**Checking.** The owner (ticket 87): "make a practice scenario for testing. Put one enemy dummy against the boards so
+I can practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
+have one dummy stationary near center ice." One dummy stands with its back to the side boards in the zone you attack;
+one sprints flat out up and down the rink on a line, turning round at each end; one stands just past centre ice facing
+you. Dummies only skate: they never chase, check or take the puck. Hit them with the check or the poke check like
+anyone else; a dummy knocked down gets back up and skates back to its place. The HUD says CHECKING.
 
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,

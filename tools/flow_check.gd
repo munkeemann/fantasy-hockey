@@ -8,7 +8,9 @@ extends SceneTree
 ## #33), the camera helpers (quick turn, puck cam, passing out through the boards with the wall faded), quit to menu,
 ## practice (its Shoots row and H; alone: the others off the ice, no clock; its controls in two columns down the
 ## edges, #57; the hit and the poke check on their own real buttons, #54), practice's Shooting drill (a real shot
-## with Q, its arc, back on the spot after it; #35), Directional passing (#52: on from the Developer page, a release
+## with Q, its arc, back on the spot after it; #35), the Checking drill (#87: three dummies, the lap one end to end, a
+## real hit floors the boards one and it gets back up in place), the puck back (#85: Back / G in practice, no pause),
+## Directional passing (#52: on from the Developer page, a release
 ## in practice goes the way the left stick is held; #67: also with the stick let go just before LT), the class ability
 ## (#62, #63: Y on a real gamepad and V on the keyboard swing the barbarian's bat in practice; a skater without one does
 ## nothing; Y in a match is no longer the puck cam, L3 is), and bots-only. The arena (#51): Settings' Arena steps to the
@@ -429,6 +431,86 @@ func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	_ok("shooting drill: back on the spot with the puck after the shot (%s)" % game.drill.result, game.drill.reset_count >= 2
 			and s.pos.distance_to(spot) < 0.1 and s.has_puck and game.shot_arc.state().arcs == 1,
 			"resets %d, %.2f m off, puck %s" % [game.drill.reset_count, s.pos.distance_to(spot), s.has_puck])
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
+## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
+## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary near
+## center ice."), from the practice screen: the Drill row steps on to Checking; three dummies of the other team are on
+## the ice (seen), the HUD says CHECKING; the lap dummy goes end to end; the person skates at the boards
+## dummy and hits it with their real hit button: it goes down against the boards and gets back up in its place; the
+## puck back (#85) works here too.
+func _checking_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: the Drill steps on to Checking (#87)", Settings.text_of("drill") == "Checking"
+			and menus._practice_text.text.begins_with("Three dummies"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var dm: DummyDrill = game.dummies
+	_run(0.5)
+	var seen := []
+	for i in 6:
+		if game.skater_views[i].visible and m.skaters[i].team != s.team:
+			seen.append(m.skaters[i].role)
+	_ok("checking drill: three dummies of the other team on the ice, the person with the puck, the HUD says CHECKING",
+			dm != null and seen.size() == 3 and s.has_puck and hud.match_state().clock == "CHECKING"
+			and dm.dummy(m, DummyDrill.Kind.BOARDS).pos.distance_to(dm.spots[DummyDrill.Kind.BOARDS]) < 0.3
+			and dm.dummy(m, DummyDrill.Kind.CENTRE).pos.distance_to(dm.spots[DummyDrill.Kind.CENTRE]) < 0.3,
+			"on the ice %s, puck %s, HUD %s" % [str(seen), s.has_puck, hud.match_state().clock])
+	_run(12.0)
+	_ok("checking drill: the lap dummy goes end to end and turns at each end", dm.lap_lo < -DummyDrill.LAP_END + 0.3
+			and dm.lap_hi > DummyDrill.LAP_END - 0.3 and dm.turns >= 2 and dm.dummy(m, DummyDrill.Kind.BOARDS).pos.distance_to(
+			dm.spots[DummyDrill.Kind.BOARDS]) < 0.3, "z %.1f to %.1f, %d turns" % [dm.lap_lo, dm.lap_hi, dm.turns])
+	# The hit into the boards with the person's real button (X or E), skating at the dummy.
+	var bo := dm.dummy(m, DummyDrill.Kind.BOARDS)
+	var at: Vector3 = dm.spots[DummyDrill.Kind.BOARDS]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	s.no_pick = 2.0
+	s.pos = at + Vector3(-2.2, 0.0, 0.0)
+	s.vel = Vector3(10.0, 0.0, 0.0)
+	s.facing = PI * 0.5
+	s.cooldown = 0.0
+	s.set_state(Skater.State.SKATE)
+	var downs := dm.knockdowns
+	_press_real(pad, true, JOY_BUTTON_X, KEY_E, MOUSE_BUTTON_NONE)
+	_press_real(pad, false, JOY_BUTTON_X, KEY_E, MOUSE_BUTTON_NONE)
+	var down := false
+	var lowest := INF
+	for k in 30:
+		game.step_tick(DT)
+		down = down or bo.state == Skater.State.DOWN
+		lowest = minf(lowest, Rink.HALF_W - bo.pos.x)
+	_ok("checking drill: the %s's hit knocks the boards dummy down into the boards" % ("gamepad X" if pad else "keyboard E"),
+			down and dm.knockdowns == downs + 1 and lowest < Rink.SKATER_R + 0.1, "down %s, %.2f m from the boards"
+			% [down, lowest])
+	s.pos = Vector3(4.0, 0.0, -10.0 * dm.sg)
+	s.vel = Vector3.ZERO
+	_run(5.0)
+	_ok("checking drill: the dummy is up again and back in its place on the boards", bo.state == Skater.State.SKATE
+			and bo.pos.distance_to(at) < DummyDrill.HOME_NEAR, "%.2f m off" % bo.pos.distance_to(at))
+	# The puck back (#85) in this drill too.
+	s.has_puck = false
+	m.puck.holder = -1
+	m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0 * dm.sg)
+	m.puck.vel = Vector3.ZERO
+	s.no_pick = 0.3
+	game.step_tick(DT)
+	if pad:
+		_tap_pad(JOY_BUTTON_BACK)
+	else:
+		_tap_key(KEY_G)
+	_ok("checking drill: the puck back (#85) works here too", s.has_puck and game.mode == game.Mode.MATCH)
 	Settings.put("drill", 1)
 	game.pause()
 	menus.press("leave")
@@ -1055,6 +1137,7 @@ func _main() -> void:
 	game.pause()
 	menus.press("leave")
 	await _shooting_checks(menus, hud)
+	await _checking_checks(menus, hud)
 	_dir_pass_checks(menus)
 	_ability_checks(menus, hud)
 	# Bots only.
