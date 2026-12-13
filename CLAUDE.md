@@ -100,6 +100,12 @@ a platformer). Follow it here unless the person you are working with says otherw
   with a `Co-Authored-By:` line for Claude.
 - The owner pushes `master` after each round. With more than one person on the repo: pull before starting, work on a
   branch, open a pull request, never force-push `master`.
+- Pull requests are squash-merged and their branch on GitHub is deleted with the merge (#132, Sean: "branches are
+  squashed and deleted after a merge into master"; the repo's settings: squash merging only, the commit titled with
+  the pull request's title, "Automatically delete head branches"). master gets one commit per pull request; the
+  branch's own commits stay on the local branch, which `tools/tickets.py used` needs: keep it until the ticket is
+  measured, then `git branch -D <name>` (a squashed branch never shows as merged, so `-d` refuses it).
+  `git fetch --prune` drops the deleted branches' `origin/` copies.
 
 **Art direction**
 - Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
@@ -568,7 +574,7 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
   branches, and not merge commits: work that only led to a merge, such as reviewing, merging and resolving conflicts,
   is shown as shared work and counted toward no ticket; #25). Start Claude in the repo folder or the worktree it works
-  in, and keep the branch until it's measured. Any `#N` (or "issue N") in a commit message counts as naming that
+  in, and keep the local branch until it's measured (its GitHub copy goes with the merge, #132). Any `#N` (or "issue N") in a commit message counts as naming that
   ticket, so mention other tickets without it ("the updater ticket").
 - Now and then, `python tools/tickets.py calibrate` compares the real average call with the one the estimates use
   (`PER_CALL`), and shows finished helper tasks next to the size they would have been. Adjust `SIZES` or `PER_CALL`
