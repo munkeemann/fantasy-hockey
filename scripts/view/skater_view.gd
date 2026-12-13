@@ -16,6 +16,7 @@ extends Node3D
 ## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
 ## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back at centre ice.
 ## Pinned to the boards (#76): leaning into them (the check's pose, held), shoved against them, shaking.
+## The stick check (#77): the poke's jab, the body turned part way toward where the stick goes (STICK_TURN).
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -45,6 +46,7 @@ const WOBBLE_HZ := 17.0                # rad/s of the wobble after a stumble or 
 const PIN_POSE := 0.55                 # PINNED (#76): the check clip held this far through, shaking ...
 const PIN_SHAKE := 0.07                # ... this much (radians), at
 const PIN_HZ := 26.0                   # rad/s
+const STICK_TURN := 0.6                # of the angle to the stick check's way the body turns (#77), at most 75 degrees
 const BURST_SWELL := 0.04              # s: the body swells to 1.12 ...
 const BURST_GONE := 0.08               # ... and is gone by this
 const BURST_G := 12.0                  # m/s/s on the bits
@@ -160,6 +162,11 @@ func sync(s: Skater, dt: float) -> void:
 		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
 		_lean_node.rotation.x += w * 0.7
 		_lean_node.rotation.z += w
+	if s.state == Skater.State.STICK and s.stick_dir != Vector3.ZERO:
+		# the stick check (#77): the body turns part way toward the stick's way (the jab goes ahead of the body)
+		var rel := angle_difference(s.facing, atan2(s.stick_dir.x, s.stick_dir.z))
+		var k := clampf(minf(s.state_t, Match.STICK_TIME - s.state_t) / 0.06, 0.0, 1.0)
+		_lean_node.rotation.y = clampf(rel * STICK_TURN, -1.31, 1.31) * k
 	elif s.state == Skater.State.PINNED:
 		# pressed into the boards (#76): leaning in, shaking as it struggles, calming toward the end
 		var left := clampf((s.hold_t - s.state_t) / 0.5, 0.0, 1.0)
@@ -220,6 +227,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.POKE:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.POKE_TIME)
+		Skater.State.STICK:
+			action = "poke"
+			at = _fit(action, s.state_t, Match.STICK_TIME)
 		Skater.State.DOWN, Skater.State.HEADLESS, Skater.State.EXPLODED:
 			action = "fall"
 			at = s.state_t

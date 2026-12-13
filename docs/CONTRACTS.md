@@ -44,12 +44,14 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `save` | `who` (goalie), `pos` | a goalie stops it |
 | `cover` | `who` (goalie), `pos` | a goalie drops on a slow loose puck in front of its net and holds it (#7) |
 | `check` | `who`, `target`, `force` (the score, `Match.hit_score`), `down` (bool: a knockdown or an explode), `tier` ("nothing", "stumble", "back", "down", "explode"; #75; "pin": into the boards, #76, with `pin` (seconds) and `would` (the tier in open ice)), `closing` (m/s, `Match.hit_closing`), `by` ("body", or "hip": the Bruiser's Dash), `loose` (only when true) | a check lands (`loose`: it jarred the puck off its carrier, #54) |
-| `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54) |
+| `steal` | `who`, `from`, `by` | a poke check (`by` "poke") or a hit (`by` "hit") takes the puck off its carrier (#54); a stick check (`by` "stick", #77) knocks it loose (`who` didn't take it) |
 | `goal` | `team` (scoring team), `who` (scorer, -1 own goal) | the puck crosses the line |
 | `swing` | `who` | the barbarian's bat swing starts (#63; `Skater.State.SWING`) |
 | `head_off` | `who` (the swinger), `target`, `pos`, `dir` (the way the head flies, `Skater.head_dir`), `puck` (he had it) | a swing connects: `target` is HEADLESS for `Match.HEAD_TIME` |
 | `burst` | `who` (the checker), `target`, `pos`, `dir` (the hit's way; the bits fly along it, `Skater.down_dir`), `puck` (it had it) | a body check explodes its target (#75): `target` is EXPLODED for `Match.BURST_TIME` |
 | `pin` | `who` (the checker), `target`, `pos`, `normal` (the boards' inward normal there), `time` (s), `puck` (it had it) | a body check pins its target to the boards (#76): `target` is PINNED for `time` |
+| `stick` | `who`, `dir` (the way on the ice, `Skater.stick_dir`) | a stick check starts (#77; `Skater.State.STICK`) |
+| `stick_hit` | `who`, `from` (the carrier, -1 for a loose puck), `pos`, `vel` (the puck's, after) | the stick check's blade touches the puck and pops it away (#77) |
 | `respawn` | `who`, `pos` | back from a head-off or an explode, whole, at centre ice (or beside the dot) |
 | `over` | `winner` | the match ends |
 

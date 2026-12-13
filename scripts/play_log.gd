@@ -31,9 +31,9 @@ extends RefCounted
 ##            device's stick after its deadzone, screen space, x right, y down; the keyboard's WASD) and raw (its length
 ##            before the deadzone); let go: meter (the meter as last shown; -1 none), falling (past full) and held (s
 ##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, on its cooldown or with the
-##            puck), dir. check (X / right mouse): did (deke / poke; "": nothing), dir. poke (RB, the poke check,
-##            #54): did (poke; "": nothing, on its cooldown or with the puck), dir. special: did (spin / poke / dash /
-##            power / hip; ""), dir.
+##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77 / wait: it waits for the
+##            right stick; "": nothing, on its cooldown), dir, rs (the right stick: [x, y], x right, y down; the
+##            keyboard's mouse flick). special: did (spin / poke / dash / power / hip; ""), dir.
 ##   release  a person's shot or pass, at its tick (after its event): ev (shot / pass), via (press: shoot let go;
 ##            spin: out of a spin-o-rama; one_timer), meter, power (what the release used), falling, held, move, istick
 ##            (Intent.stick, when the Shooting drill held the skater still), stick, raw, firm_ago (s since the left
@@ -52,7 +52,7 @@ extends RefCounted
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
 ##   act      a skater's state changed: who, s (skate, stop, shoot, check, deke, spin, poke, down, getup, goalie,
 ##            butterfly, save, celebrate), was, for (s in the old one), puck; dekes and spins side (-1 left, +1 right)
-##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, R sprint, B stop held; L body check (#75), X check, P poke (#54), A special (Dash), Y ability
+##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, R sprint, B stop held; L body check (#75), X check, A special (Dash), Y ability
 ##            pressed that tick), stick (the device's), cam (puck cam on)
 ##   snap     every 0.25 s: ph (phase), clk, sc, ot, k {p, v (speed), h (holder)}, r: a row per skater by id [x, z,
 ##            speed, state, puck (0 / 1), stamina, meter (-1 none), sprinting (0 / 1), winded (0 / 1)]
@@ -298,15 +298,13 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 	if it.check:
 		var did := ""
 		if s.state != int(w.state):
-			did = {Skater.State.DEKE: "deke", Skater.State.POKE: "poke"}.get(s.state, "")
-		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z]}
+			did = {Skater.State.DEKE: "deke", Skater.State.STICK: "stick"}.get(s.state, "")
+		if did == "" and s.stick_wait >= 0.0 and s.stick_wait < float(Match.DT) * 1.5:
+			did = "wait"   # (#77: waiting for the right stick to aim it)
+		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z],
+				"rs": [it.rs.x, it.rs.y]}
 		d3.merge(base)
 		_write(d3)
-	if it.poke:   # RB, the poke check (#54)
-		var dk := {"kind": "in", "t": t, "who": id, "k": "poke", "dir": [it.move.x, it.move.z],
-				"did": "poke" if s.state == Skater.State.POKE and s.state != int(w.state) else ""}
-		dk.merge(base)
-		_write(dk)
 	if it.special:
 		var did2 := ""
 		if s.special_cd > float(w.scd) + 0.001:
@@ -574,7 +572,6 @@ func _snap(intents: Array, t: float, g: Node) -> void:
 		b += "B" if it2.stop else ""
 		b += "L" if it2.body else ""      # the body check (#75)
 		b += "X" if it2.check else ""
-		b += "P" if it2.poke else ""      # the poke check (#54)
 		b += "A" if it2.special else ""   # Dash (#62)
 		b += "Y" if it2.ability else ""   # the class ability (#62)
 		var d := {"kind": "p", "t": t, "id": int(id), "move": [it2.move.x, it2.move.z], "ls": left_stick(it2),

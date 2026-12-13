@@ -237,6 +237,10 @@ func _init() -> void:
 			tl.append("%s %d" % [k, int(body_tiers[pair].get(k, 0))])
 		print("  %s: %d in play, closing %s; all its tiers: %s" % [pair, (body[pair] as Array).size(), _spread(body[pair]),
 				", ".join(tl)])
+	# #77: stick checks, and what they hit
+	print("stick checks %d (%.1f a game): knocked a carrier's puck loose %d, hit a loose puck %d" % [
+			total["sticks"][0] + total["sticks"][1], (total["sticks"][0] + total["sticks"][1]) / g,
+			total["stick_loose"][0] + total["stick_loose"][1], total["stick_touch"][0] + total["stick_touch"][1]])
 	# #76: pins to the boards, how long, by who pinned whom
 	var all_p: Array = []
 	for pp in pins:

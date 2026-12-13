@@ -37,7 +37,7 @@ RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 
 STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "getup", "goalie", "butterfly", "save",
           "celebrate"]
 CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
-SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin",
+SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
               "goal", "over", "block", "goal_line", "shot_end"}
 GAIN = ("receive", "cover")
 
@@ -477,7 +477,7 @@ class Match:
                 p.dekes.append(self._after_deke(p.id, t))
             elif s == "spin":
                 p.spins += 1
-            elif s == "poke":
+            elif s in ("poke", "stick"):   # the poke (#54; the Dangler's Dash) and the stick check (#77)
                 p.pokes.append("steal" if any(e.get("who") == p.id and t - 0.02 <= e["t"] <= t + 0.35 for e in steals)
                                else "miss")
         if self.v < 2:   # no states: the checks that landed, by their events
@@ -751,7 +751,7 @@ class Match:
             ("dekes", cnt(lambda p: len(p.dekes))),
             ("  then kept / passed / shot / lost", " / ".join("%d" % dekes.count(o) for o in ("kept", "passed", "shot", "lost"))),
             ("spin-o-ramas / dashes", "%d / %d" % (tot(lambda p: p.spins), tot(lambda p: p.dashes))),
-            ("poke checks (took it)", "%d (%d)" % (len(pokes), pokes.count("steal"))),
+            ("poke / stick checks (puck won or knocked loose)", "%d (%d)" % (len(pokes), pokes.count("steal"))),
             ("steals / lost the puck", "%d / %d" % (tot(lambda p: p.steals), tot(lambda p: p.lost))),
             ("hockey stops", cnt(lambda p: p.stops)),
             ("sprinting", cnt(lambda p: p.sprint_t, 0) + " s  " + pct(tot(lambda p: p.sprint_t), tot(lambda p: p.play_t))),
@@ -982,10 +982,10 @@ class Match:
             print("    %s" % p.name())
             print("      shoot pressed %d (%d with the puck), held %s s on average; fakes %d; wind-ups lost (no release, "
                   "no fake) %d" % (len(downs), sum(1 for d in downs if d.get("puck")), avg(held, 2), len(fakes_t), lost))
-            print("      check button %d: dekes %d, checks %d, pokes %d, nothing (cooldown) %d; body check %d (thrown %d); "
+            print("      check button %d: dekes %d, checks %d, stick checks %d, nothing (cooldown) %d; body check %d (thrown %d); "
                   "class move %d: %s" % (
                 len(ck), sum(1 for d in ck if d.get("did") == "deke"), sum(1 for d in ck if d.get("did") == "check"),
-                sum(1 for d in ck if d.get("did") == "poke"), sum(1 for d in ck if not d.get("did")), len(bd),
+                sum(1 for d in ck if d.get("did") in ("poke", "stick", "wait")), sum(1 for d in ck if not d.get("did")), len(bd),
                 sum(1 for d in bd if d.get("did") == "check"), len(sp),
                 ", ".join("%s %d" % kv for kv in did.items()) or "-"))
             print("      sprint held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns %d; left stick "
