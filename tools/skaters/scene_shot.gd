@@ -4,6 +4,7 @@ extends SceneTree
 ## tools/scene_shot.gd does for its robots.
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
+##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
 ## seen from the shooter's side.
@@ -94,6 +95,8 @@ func _run() -> void:
 			var list: Array = SKATING.duplicate()
 			if look.ends_with("goalie"):
 				list += ["g_stance", "g_butterfly", "g_save_l", "g_save_r"]
+			if _flag("cells", "") != "":
+				list = Array(_flag("cells", "").split(","))
 			for w in list:
 				cells.append([look, w])
 			var view := _flag("view", "three")
@@ -101,6 +104,11 @@ func _run() -> void:
 					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2)}
 			cam = {"dir": dirs.get(view, dirs.three), "h": 0.95, "ortho": 3.8 if look.ends_with("goalie") else 3.0,
 					"cols": 6, "res": [400, 420]}
+			if _flag("res", "") != "":
+				cam.res = [int(_flag("res", "").get_slice(",", 0)), int(_flag("res", "").get_slice(",", 1))]
+			cam.ortho = float(_flag("ortho", str(cam.ortho)))
+			cam.h = float(_flag("h", str(cam.h)))
+			cam.cols = int(_flag("cols", str(cam.cols)))
 		"stride":
 			for i in 8:
 				cells.append([look, "stride%d" % i])
