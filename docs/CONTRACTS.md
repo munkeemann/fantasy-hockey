@@ -66,9 +66,14 @@ where it started); the stick's blade should be drawn there.
 ```
 class_name RinkView extends Node3D
 func build() -> void            # ice + markings, boards, glass, nets, lights, the arena round it
+func set_wall_fade(on: bool)    # the game's shader overrides (boards and glass thin out near a camera outside them)
+class_name TavernView extends RinkView    # the tavern (#51): the same rink, another arena round it
 class_name PuckView extends Node3D
 func sync(p: Puck, dt: float) -> void
 ```
+
+`Game.build_arena(a)` puts up the arena Settings' "arena" names (1 Castle: RinkView, 2 Tavern: TavernView) as the
+node "Rink"; online a client builds the host's (LOBBY and START carry "arena"). The sim never sees which.
 
 ## Shell (branch `shell`)
 

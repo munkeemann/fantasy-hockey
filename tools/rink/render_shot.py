@@ -210,6 +210,11 @@ for attr, val in (("taa_render_samples", 32), ("use_bloom", True), ("use_gtao", 
             pass
 for info_path, out in jobs:
     info = json.load(open(info_path))
+    # what the game hides from this camera (the tavern's near roof timbers from a camera outside the hall)
+    hide = {_base(n) for n in info.get("hide", [])}
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.hide_render = _base(o.name) in hide
     cam.location = conv(info["cam_pos"])
     cam.rotation_euler = (conv(info["cam_look"]) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.angle = info["fov"] * math.pi / 180.0

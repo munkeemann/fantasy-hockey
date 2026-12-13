@@ -3,9 +3,10 @@ every camera in one background Blender session (tools/rink/render_shot.py), both
 running on the same PC keeps its frames. Pictures go to docs/rink/<camera>.jpg (docs/rink has a .gdignore, so Godot
 neither imports nor exports them).
 
-    python tools/rink/render_all.py [--cams=broadcast,skater] [--out=docs/rink] [--small]
+    python tools/rink/render_all.py [--cams=broadcast,skater] [--out=docs/rink] [--small] [--arena=tavern]
 
---small renders at half size (quicker looks while iterating).
+--small renders at half size (quicker looks while iterating). --arena=tavern renders the tavern (#51) to
+docs/rink/tavern_<camera>.png (its own cameras by default: TAVERN_CAMS).
 """
 import os, shutil, subprocess, sys, tempfile
 
@@ -15,6 +16,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 GODOT = os.environ.get("GODOT") or os.path.expanduser("~/OneDrive/Documents/Godot/Godot_v4.7.1-stable_win64_console.exe")
 BLENDER = os.environ.get("BLENDER", r"E:/Blender/blender-5.2.2-windows-x64/blender.exe")
 CAMS = ["broadcast", "behind", "skater", "skater_back", "net", "puck", "corner"]
+TAVERN_CAMS = ["game_broadcast", "hall", "floor", "skater"]
 LOW = 0x00004000 if os.name == "nt" else 0       # BELOW_NORMAL_PRIORITY_CLASS
 
 
@@ -29,19 +31,25 @@ def run(cmd):
 
 
 def main():
-    cams = CAMS
+    cams = None
     out = os.path.join(ROOT, "docs", "rink")
     small = False
+    arena = "castle"
     for a in sys.argv[1:]:
-        if a.startswith("--cams="):
+        if a.startswith("--arena="):
+            arena = a[8:]
+        elif a.startswith("--cams="):
             cams = a[7:].split(",")
         elif a.startswith("--out="):
             out = os.path.abspath(a[6:])
         elif a == "--small":
             small = True
+    if cams is None:
+        cams = TAVERN_CAMS if arena == "tavern" else CAMS
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="rink_shot_")
-    run([GODOT, "--headless", "--path", ROOT, "--script", "res://tools/rink/rink_shot.gd", "--", tmp, "--cams=" + ",".join(cams)])
+    run([GODOT, "--headless", "--path", ROOT, "--script", "res://tools/rink/rink_shot.gd", "--", tmp, "--cams=" + ",".join(cams),
+         "--arena=" + arena])
     args = [BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "render_shot.py"), "--", os.path.join(tmp, "rink.glb")]
     for c in cams:
         args += [os.path.join(tmp, c + ".json"), os.path.join(tmp, c + ".png")]
@@ -55,8 +63,13 @@ def main():
         sys.exit("blender failed")
     from PIL import Image
     for c in cams:
-        dst = os.path.join(out, c + ".jpg")
-        Image.open(os.path.join(tmp, c + ".png")).convert("RGB").save(dst, quality=90, optimize=True)
+        im = Image.open(os.path.join(tmp, c + ".png")).convert("RGB")
+        if arena == "tavern":
+            dst = os.path.join(out, "tavern_" + c + ".png")
+            im.save(dst, optimize=True)
+        else:
+            dst = os.path.join(out, c + ".jpg")
+            im.save(dst, quality=90, optimize=True)
         print("wrote", dst)
     shutil.rmtree(tmp, ignore_errors=True)
 
