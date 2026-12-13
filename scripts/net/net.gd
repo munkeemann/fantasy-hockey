@@ -5,9 +5,9 @@ extends Node
 ## their skaters from their own PCs; every PC keeps its couch and its split screen.
 ##
 ## The host (Game, with this node as its child "Net"):
-##   - takes joins on its join screen: a joining PC's devices take a card and move their own cursor like local ones
-##     ("net<peer>:kb1", "net<peer>:pad0", ...; Start is the host's), and every change goes out as LOBBY (the join
-##     screen's people, their cursors, the factions and the arena);
+##   - takes joins on its join screen: a joining PC's devices join and walk their own steps (team, class, ready; #114)
+##     and cursors like local ones ("net<peer>:kb1", "net<peer>:pad0", ...; Start is the host's), and every change goes
+##     out as LOBBY (the join screen's people, their steps and cursors, the factions and the arena);
 ##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
 ##     whole match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot, pass
@@ -55,8 +55,11 @@ extends Node
 ## INTENT has three press counters (check, ability, body) and PERSON_BYTES is 32; the skaters' fields changed too (the
 ## pass's meter and the call for a pass in, the dash's and spin's out), so the snapshots differ. 9: icing and offside
 ## (#107): START carries the host's "rules" ({icing, offside}, from its Developer page), which every PC's match plays
-## by (a client's mirror only shows them: the host's sim makes the calls and sends the whistles as events).
-const PROTO := 9
+## by (a client's mirror only shows them: the host's sim makes the calls and sends the whistles as events). 10: the join
+## screen's steps (#114): LOBBY's people carry their "step" (team, class, ready) and any class (two the same on a side
+## too), a cursor of -2 is on the side's faction picker, and PRESS has "faction0_prev" ... "faction1_next" (a click on
+## a faction picker's arrows) in place of "factions" (SWAP FACTIONS went).
+const PROTO := 10
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -85,8 +88,8 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
 ## device's, but START on the button row does nothing for them and BACK there only gives up their card: the host starts,
 ## and only the host leaves the screen).
-const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "factions", "hand", "back",
-		"cancel"]
+const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
+		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next"]
 
 var game: Node                   # scripts/game.gd
 var role := Role.OFF

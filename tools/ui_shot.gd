@@ -16,7 +16,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud"]
 
 var _out := ""
@@ -100,14 +100,36 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"practice":
 			menus.press("practice")
 		"lobby":
+			# #114 mid-flow, four people each on their own step: P1 picking a class (the Sniper), P2 picking a team, P3
+			# ready on the Dangler with their cursor on START, P4 on their side's faction picker.
+			menus.press("play")
+			for d in ["kb1", "pad0", "pad1", "pad2"]:
+				game.join(d)
+			game._lobby_input({"kb1": ["join"]})
+			game._lobby_input({"kb1": ["right"]})
+			game._lobby_input({"pad1": ["join"]})
+			game._lobby_input({"pad1": ["right"]})
+			game._lobby_input({"pad1": ["join"]})
+			game._lobby_input({"pad1": ["down"]})
+			game._lobby_input({"pad2": ["join"]})
+			game._lobby_input({"pad2": ["join"]})
+			game._lobby_input({"pad2": ["up"]})
+		"lobby_dup":
+			# #114: any mix of classes: two Danglers on one side (the bot there takes the Bruiser), both ready, one on START.
 			menus.press("play")
 			game.join("kb1")
 			game.join("pad0")
-			game.joined[1].role = "light"
-			game._refresh_lobby()
+			for p in [{"pad0": ["left"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["right"]}, {"kb1": ["right"]},
+					{"pad0": ["right"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["down"]}]:
+				var typed := {}
+				for k in p:
+					var a: Array[String] = []
+					a.assign(p[k])
+					typed[k] = a
+				game._lobby_input(typed)
 		"lobby_empty":
 			menus.press("play")
-			game.swap_factions()
+			game.step_faction(0, 1)   # (two factions: the sides swap)
 		"settings":
 			menus.press("settings")
 		"pause", "over", "hud1", "hud1_goal", "faceoff":
