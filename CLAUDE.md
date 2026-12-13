@@ -23,9 +23,12 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
-- Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
+- Picked by Claude, not yet confirmed by the owner (ask before building on them): factions
   Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
   number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
+- A person can play goalie (#103, the owner: "add a goalie mode where the user can play as the goalie"): the goalie
+  card on the join screen, practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
+  in `docs/DESIGN.md`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
 
 ## How the owner works with Claude
@@ -109,7 +112,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -147,7 +150,18 @@ held still counts for 0.2 s after the stick is let go (#67: a pad's stick is bac
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
-Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
+In goal (#103; `Controls.goalie`, `Goalie.person_step`): left stick or WASD slides across the crease (the goalie
+stays in its crease); the right stick flicked (past 0.6, re-armed under 0.3) starts a save move: up-left glove,
+up-right blocker, down-left left pad, down-right right pad, straight down five-hole (LT and RT together too); the
+keyboard's Q glove, E blocker, Z left pad, C right pad, X five-hole. X or F covers a loose puck in reach (a whistle),
+or freezes the one held; A or Space plays a slow loose puck onto the stick, and with the puck held passes (hold and let
+go, the left stick's way, up-ice with it centred); LT or left mouse / R clears it (lifted, hard); holding it past 3 s
+is a whistle. The camera stays behind and above the own net (`PlayerCam.goalie_team`); no crosshair. The keys are
+Claude's pick: Q / E / Z / C round the WASD hand like the four corners, X the middle. The practice columns and the pause
+card list them.
+
+Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13), with a
+Goalie card on top (#103; up from the Bruiser; nobody on it: "AI", the usual goalie; join order still Bruiser first); up / down move
 to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / ARENA / BACK (#14:
 left / right along them, A presses, up or B back to the card); Q E / LB RB change team; Y / F swaps the factions;
 X / H switches the side you shoot from (#44, the owner: "Let players choose if they want to be left or right handed in
@@ -177,12 +191,16 @@ they pick it shows the usual side of the class card in focus. Back / G brings th
 (#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
+Goalie drill (#103): the person in goal; the other team's Sniper carries the puck to one of ten spots (shuffled) and
+shoots at a random place in the net at a random power, then the next (`scripts/sim/goalie_drill.gd`, `GoalieDrill`); the
+HUD counts saves and goals, a toast says SAVE / GOAL / WIDE. Not done: a shooting drill against a person in the other
+net.
 
 ## Checks (run before every commit that touches what they cover)
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `239 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `265 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -192,7 +210,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (18 of 18) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -375,12 +393,12 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|goalie [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
   `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
-  `replay.json`) exports the scene and three cameras; then
+  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the

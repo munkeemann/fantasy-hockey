@@ -59,9 +59,9 @@ const TRACK_EASE := 0.4        # s to ease back in
 const LOOK_EPS := 0.0005       # rad: any turn bigger than this in a frame counts as the player turning
 # A person in goal (#103): a fixed camera behind and above their net looking up the ice (the goalie and the crease low
 # in the picture, the slot and the points in it), sliding a little with the goalie side to side. It doesn't turn.
-const G_BACK := 3.4            # m behind the goal line (inside the end boards, over the back of the net)
-const G_UP := 3.6              # m above the ice
-const G_PITCH := -0.38         # rad (about 22 degrees) down
+const G_BACK := 2.6            # m behind the goal line (inside the end boards, over the back of the net) ...
+const G_UP := 5.2              # ... this high: the goalie's body clears the net's top in the picture
+const G_PITCH := -0.52         # rad (about 30 degrees) down: the crease low in the picture, the points near the top
 const G_SIDE := 0.45           # of the goalie's distance from the middle of its net the camera follows ...
 const G_EASE := 4.0            # ... easing at this rate (1/s)
 
