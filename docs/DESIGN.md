@@ -493,7 +493,7 @@ the hint over the cards follows the earliest step anyone is on. X / H switches t
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). The barbarian (`realm_heavy`) has the bat swing and both Rangers the arrow (#115); the orc
+skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123); the orc
 warlord, the other Bruiser, will get his own later.
 
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
@@ -594,6 +594,46 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
 - Online: the arrow lives on its archer (`bow_at`, `arrow_t`, `arrow_pos`, `arrow_vel`, `arrow_stuck`, `arrow_in`,
   `arrow_off`), so it goes out in the snapshots with every other skater field and into goal replays; events `bow`,
   `arrow`, `arrow_hit`, `arrow_end`; online version 12. The play log writes those events like every other.
+
+**The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
+back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
+weight 1.6, as the Bruiser), a touch slower (top 8.8 / sprint 10.8 m/s, push 9, turn 2.3, stamina 1.1, shot 30 m/s),
+`"steadfast": true`. Both factions' Paladins (`realm_paladin`, the Meshy knight; `greenskins_paladin`, the orc
+berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' Bruiser habits)
+go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_*`):
+- The wind-up (`Skater.State.SMITE`, `smite` clip, `SMITE_TIME` 0.85 s): Y / V, with or without the puck. The stick
+  comes up overhead in both hands by 0.30 s, held, then slammed blade-first on the ice at 0.40 s (`SMITE_WINDUP`, the
+  strike), held down to 0.55 s and back to the carry. He faces the left stick's way as Y goes down (straight ahead when
+  centred) and can still turn that way at 3 rad/s through the wind-up; he slows 4 m/s every second, feet planted.
+- The strike (`Match._smite_strike`, in play only): every opponent skater within `SMITE_R` 4 m of his middle (never a
+  goalie, never a teammate, nobody already down, getting up or out of play) is thrown straight away from him at
+  `smite_push`: 9 m/s at his feet falling to 5 at the edge, times 1 / 0.8 / 0.5 for a light / medium / heavy
+  (`SMITE_SIZE`). A light one is floored (`DOWN`, `SMITE_DOWN` 1.1 s, then up); a medium one knocked back (stunned and
+  wobbling as a body check's knock-back); a heavy one stumbles. Whatever they were doing ends (a pinned one is freed).
+- The puck: a floored skater always loses it; a medium or heavy one when thrown `SMITE_LOOSE` 5.5 m/s or harder (a
+  medium within about 2 m of him; a heavy never). It squirts away along the throw at 3 m/s. His own stays on his
+  stick through the smite.
+- The cost: 10 s from one smite to the next (`SMITE_COOLDOWN`, as the arrow). The HUD's thin gold bar under the
+  crosshair fills while any class ability recharges (`CrossHair.set_ability`, `Match.ability_cooldown`).
+- The passive, steadfast (`Match.steadfast`, `_brace`): a body check that would pin him to the boards (#76, `pins`) is
+  shrugged off: he braces, wobbles `STUMBLE_TIME`, keeps his speed (minus any push into the boards) and the puck; the
+  checker bounces off. The check event's tier is `brace` (with `would`: what it would have been); stats `braces`.
+  In open ice he takes checks like any heavy. "Pinned" means the #76 pin: nothing else holds a skater on the boards.
+- What you see and hear (the owner's pick, look 2 of `docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd`
+  (`SmiteFx`, a separate piece so the look can be swapped), driven by `Skater.smite_t` / `smite_at` / `smite_c` (the
+  strike point `Match.smite_spot`, 1.2 m ahead, and where he stood): a pillar of golden light 7 m up from the strike,
+  white at its core, gone in 0.5 s; a flash at the blade; a sun-shaped crack round where he stood, its rays reaching
+  the 4 m reach (`assets/fx/smite_crack.png`, `python tools/make_smite_crack.py`), spreading out in 0.14 s and fading
+  out by `SMITE_FX` 1.6 s; gold sparks and ice chips thrown up and falling back. The HUD says SMITE! when it reaches
+  someone, with a camera kick. Sounds: his skates dig in for the wind-up (the hockey stop's scrape, low); the strike is
+  `smite` (free synth, `python tools/synth_smite.py`, then `make_sfx.py --set=smite:1,2,3,4`: a deep falling boom, ice
+  crackle and a bell-like shimmer); a light floored adds the knockdown's thud; two or more reached, the gasp and a cheer.
+- Bots (`Bot._smite_at`): with the smite ready and, where everyone will be at the strike, two or more opponents
+  within 85% of the reach (4% a tick), or one who has the puck, or the puck loose by him with an opponent in reach
+  nearer it than any teammate (2% a tick; not while he has it), facing the carrier or the crowd's middle.
+- Online: the smite lives on him (`smite_t`, `smite_at`, `smite_c`), so it goes out in the snapshots and into goal
+  replays; events `smite`, `smite_strike`, `smite_hit`, the check event's tier `brace`; online version 13. The play log
+  writes those events; `session_report.py` prints a smite line per Paladin; selfplay prints a `smites` line.
 
 ## Practice drills
 

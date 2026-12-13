@@ -7,8 +7,8 @@ extends Control
 ## Under it, two plain bars: the shot's power while shoot is held (Skater.charge: it fills in 0.75 s, then empties
 ## again in another colour; let go any time), or the pass's while A is held with the puck (Skater.pass_charge: it fills
 ## and stays full; #86), and below that the sprint's stamina while it isn't full (its length is
-## the class's tank, Skater.ROLES[role].stamina), and under that the class ability's cooldown while it is coming back
-## (#126: a short frost bar that empties as Y comes back; Match.ability_cooldown).
+## the class's tank, Skater.ROLES[role].stamina). Under those, a skater with a class ability (Y) sees a thin gold bar
+## fill while it recharges (#123: Skater.ability_cd over Match.ability_cooldown); none when it's ready.
 
 const WHITE := Color(0.95, 0.98, 1.0)
 const SHADOW := Color(0, 0, 0, 0.7)
@@ -22,10 +22,10 @@ const STAMINA_H := 4.0
 const STAMINA_Y := 50.0
 const STAMINA_FILL := Color(0.95, 0.97, 1.0, 0.75)
 const STAMINA_BACK := Color(0, 0, 0, 0.45)
-const ABILITY_W := 40.0        # the ability's cooldown bar (#126)
+const ABILITY_W := 56.0        # the class ability's recharge bar (#123)
 const ABILITY_H := 3.0
 const ABILITY_Y := 58.0
-const ABILITY_FILL := Color(0.62, 0.86, 1.0, 0.8)
+const ABILITY_FILL := Color(1.0, 0.78, 0.36, 0.85)   # UiTheme.GOLD
 
 var cam: Camera3D
 var skater_id := -1
@@ -36,7 +36,7 @@ var power := -1.0              # 0..1 while shoot is held, else -1
 var falling := false           # the meter is past full, on its way back down
 var stamina := 1.0
 var tank := 1.0
-var ability_left := 0.0        # the class ability's cooldown still to go, 0..1 (#126; 0: ready, no bar)
+var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none): no bar
 var tags: NameTags
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
@@ -121,14 +121,6 @@ func set_power(p: float, p_falling: bool = false) -> void:
 		queue_redraw()
 
 
-## Every rendered frame: how much of the class ability's cooldown is left (0..1; #126).
-func set_ability(left: float) -> void:
-	left = clampf(left, 0.0, 1.0)
-	if absf(left - ability_left) > 0.002:
-		ability_left = left
-		queue_redraw()
-
-
 ## Every rendered frame: stamina (0..1) and the class's tank.
 func set_stamina(p_stamina: float, p_tank: float) -> void:
 	p_stamina = clampf(p_stamina, 0.0, 1.0)
@@ -137,6 +129,20 @@ func set_stamina(p_stamina: float, p_tank: float) -> void:
 		stamina = p_stamina
 		tank = p_tank
 		queue_redraw()
+
+
+## Every rendered frame: the class ability's recharge, 0..1 (-1: ready or none; #123).
+func set_ability(k: float) -> void:
+	k = -1.0 if k < 0.0 or k >= 0.999 else clampf(k, 0.0, 1.0)
+	if absf(k - ability) > 0.002:
+		ability = k
+		queue_redraw()
+
+
+func _ability_rect() -> Rect2:
+	var k := _scale()
+	var w := ABILITY_W * k
+	return Rect2(center() + Vector2(-w * 0.5, ABILITY_Y * k), Vector2(w, ABILITY_H * k))
 
 
 func _stamina_rect() -> Rect2:
@@ -180,15 +186,14 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 		var r := _stamina_rect()
 		out.append({"rect": r.grow(1.5 * k), "color": STAMINA_BACK})
 		out.append({"rect": Rect2(r.position, Vector2(r.size.x * stamina, r.size.y)), "color": STAMINA_FILL})
-	if ability_left > 0.0:
-		var aw := ABILITY_W * k
-		var ar := Rect2(c + Vector2(-aw * 0.5, ABILITY_Y * k), Vector2(aw, ABILITY_H * k))
-		out.append({"rect": ar.grow(1.5 * k), "color": STAMINA_BACK})
-		out.append({"rect": Rect2(ar.position, Vector2(ar.size.x * ability_left, ar.size.y)), "color": ABILITY_FILL})
+	if ability >= 0.0:
+		var r2 := _ability_rect()
+		out.append({"rect": r2.grow(1.5 * k), "color": STAMINA_BACK})
+		out.append({"rect": Rect2(r2.position, Vector2(r2.size.x * ability, r2.size.y)), "color": ABILITY_FILL})
 	return out
 
 
 ## For tools: what is drawn now.
 func debug_state() -> Dictionary:
-	return {"power": power, "falling": falling, "stamina": stamina, "ability_left": ability_left, "tag": _tag.text, "tag_visible": _tag.visible,
+	return {"power": power, "falling": falling, "stamina": stamina, "ability": ability, "tag": _tag.text, "tag_visible": _tag.visible,
 			"marks": marks}

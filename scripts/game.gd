@@ -1561,6 +1561,13 @@ func _on_event(e: Dictionary) -> void:
 			if tags.has(by6):
 				hud.toast("ICE WALL!", UiTheme.team(m.skaters[by6].team), 0.7)
 			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.2)
+		"smite_strike":
+			# the Paladin's smite lands (#123): the pillar and the crack are the view's; a word when it reaches someone
+			var by6 := int(e.get("who", 0))
+			if int(e.get("hits", 0)) > 0:
+				hud.toast("SMITE!", UiTheme.team(m.skaters[by6].team), 0.9)
+			split.kick_near(m.skaters[by6].pos, 0.5)
+			cam.kick(0.2)
 		"pin":
 			# checked into the boards and held there (#76)
 			var by4 := int(e.get("who", 0))

@@ -88,7 +88,7 @@ const HIT_MEDIAN := 7.5        # m/s: the median landed hit's closing speed in b
 const STUMBLE_AT := 3.0        # score: below it the check bounces off
 const BACK_AT := 6.0           # a knock-back: pushed away, the puck jarred loose (Sean's strip was 6 too)
 const KNOCKDOWN := 11.0        # floored, as before the tiers
-const EXPLODE_AT := 20.0       # a cartoon burst, out of play, back at centre ice after BURST_TIME
+const EXPLODE_AT := 20.0       # a cartoon burst, out of play, back on an own end-zone dot after BURST_TIME (#131)
 const STUMBLE_TIME := 0.6      # s slowed (Skater.stun) ...
 const STUMBLE_WOBBLE := 0.18   # ... wobbling this much (radians, the view)
 const KNOCKBACK_TIME := 0.8
@@ -221,6 +221,28 @@ const WALL_SAMPLES := 31       # points along a wall tested for room (10 cm apar
 const ATTRACT_SPEED := 5.5     # m/s toward her blade (on top of her own speed): 2.75 m in about half a second
 const ATTRACT_TURN := 30.0     # m/s/s: how fast the puck's way bends to the pull
 const ATTRACT_MAX := 9.0       # m/s: a faster puck (a pass, a shot) goes by
+# The Paladin's class ability (#123, the owner: "For his ability lets make him smite the area around him, knocking
+# people back and knocking light players down."): Smite. Timed on its clip (tools/skaters/skate_poses.py smite()): the
+# stick comes up overhead in both hands (the wind-up anyone can read), slams blade-first onto the ice at SMITE_WINDUP,
+# stays down a moment and comes back to the carry by SMITE_TIME. At the strike a ring of holy light bursts out round
+# him (_smite_strike). Numbers chosen by Claude.
+const SMITE_WINDUP := 0.4      # s from Y to the stick hitting the ice (the strike)
+const SMITE_TIME := 0.85       # s: the whole move
+const SMITE_COOLDOWN := 10.0   # s from one smite to the next (as the Ranger's arrow)
+const SMITE_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
+const SMITE_DRAG := 4.0        # m/s/s: it slows through the smite, feet planted for the slam
+const SMITE_R := 4.0           # m, his middle to theirs: who the light reaches (the crack on the ice shows it)
+const SMITE_PUSH_NEAR := 9.0   # m/s an opponent is thrown straight away from him, at his feet ...
+const SMITE_PUSH_FAR := 5.0    # ... falling to this at SMITE_R
+const SMITE_SIZE := [1.0, 0.8, 0.5]   # x that, by size class: a light flies furthest, a heavy is only shoved
+const SMITE_DOWN := 1.1        # s a light skater stays down (floored, the body check's DOWN; then GETUP)
+const SMITE_FX := 1.6         # s the strike's light shows (Skater.smite_t; the crack fades over it)
+const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder loses the puck (a floored one always):
+                               # a medium within about 2 m of him, never a heavy
+# The Paladin's passive (#123; docs/GAME_DESIGN.md section 12: "steadfast, can't be pinned against the boards"): a body
+# check that would pin him to the boards (#76: pins) is shrugged off instead: he braces against them, wobbles, keeps
+# the puck and his speed, and the checker bounces off ("check" event tier "brace"). Out in open ice he takes checks as
+# any heavy does. Claude's reading of "pinned": the #76 pin, the only thing in the game that holds a skater on the boards.
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -298,8 +320,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
-			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "walls",
-			"wall_fizzles", "wall_bumps", "wall_pucks", "attracts"]:
+			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
+			"smite_loose", "braces", "walls", "wall_fizzles", "wall_bumps", "wall_pucks", "attracts"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -360,6 +382,9 @@ func step(intents: Array, dt := DT) -> void:
 	_walls(dt)
 	_swings(dt)
 	_arrows(dt)
+	for s in skaters:
+		if s.smite_t >= 0.0:
+			s.smite_t = s.smite_t + dt if s.smite_t + dt < SMITE_FX else -1.0
 	_sticks()
 	_contacts()
 	_attract(dt)
@@ -439,6 +464,10 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	# The Sorcerer's ice wall (#126): the stick is the staff, so not with the puck either (Claude's choice).
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "wall" and not s.has_puck:
 		_cast(s, it)
+		return
+	# The Paladin's smite (#123): with the puck too (the owner's brief: he keeps it), the stick slammed down where it is.
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smite":
+		_smite(s, it)
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
@@ -646,11 +675,6 @@ func _sticks() -> void:
 
 
 # --- The Sorcerer (#126) ----------------------------------------------------------------------------------------
-
-## A class ability's whole cooldown (#126: the HUD's cooldown bar), by Skater.ability().
-static func ability_cooldown(ability: String) -> float:
-	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "wall": CAST_COOLDOWN}.get(ability, 10.0))
-
 
 ## The ice wall's cast starts (#126): the staff comes up, she turns toward where the wall will rise (cast_dir), and at
 ## CAST_AT _raise_wall puts it up. A person's: WALL_DIST along the left stick's way (straight ahead centred); a bot's:
@@ -1074,6 +1098,118 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 	events.append({"kind": "arrow_hit", "who": s.id, "target": o.id, "tier": tier, "pos": at, "dir": n, "puck": had})
 
 
+## The Paladin's smite starts (#123): it faces where the left stick points (straight ahead when centred), as the swing
+## does, and can still turn that way slowly through the wind-up (Skater.skate); _timers strikes at SMITE_WINDUP. A puck
+## on his stick stays there.
+func _smite(s: Skater, it: Intent) -> void:
+	var dir := _move_dir(s, it)
+	s.facing = atan2(dir.x, dir.z)
+	s.set_state(Skater.State.SMITE)
+	s.ability_cd = SMITE_COOLDOWN
+	s.hit_any = false
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.one_timer = false
+	s.pass_t = -1.0
+	events.append({"kind": "smite", "who": s.id, "puck": s.has_puck})
+	stats["smites"][s.team] += 1
+
+
+## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
+static func ability_cooldown(ability: String) -> float:
+	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
+			"wall": CAST_COOLDOWN}.get(ability, 0.0))
+
+
+## Where the stick strikes the ice (#123): in front of him, a little to the stick side (the clip's blade, about 1.2 m
+## out). The view's pillar of light rises there; the reach (SMITE_R) is measured from his middle.
+static func smite_spot(s: Skater) -> Vector3:
+	return s.pos + s.forward() * 1.2 + s.right() * 0.25 * s.stick_side
+
+
+## How hard the smite throws a skater of size class `size` standing `dist` m from the Paladin (m/s), 0 out of reach.
+static func smite_push(size: int, dist: float) -> float:
+	if dist > SMITE_R:
+		return 0.0
+	return lerpf(SMITE_PUSH_NEAR, SMITE_PUSH_FAR, clampf(dist / SMITE_R, 0.0, 1.0)) * float(SMITE_SIZE[clampi(size, 0, 2)])
+
+
+## The strike (#123, the owner: "smite the area around him, knocking people back and knocking light players down"):
+## every opponent skater within SMITE_R of his middle (never a goalie, never a teammate, nobody down or out of play) is
+## thrown straight away from him at smite_push (a light hardest, a heavy only shoved). A light one is floored (DOWN,
+## SMITE_DOWN s) and loses the puck; a medium is knocked back (slowed and wobbling as a body check's knock-back) and a
+## heavy stumbles; either loses the puck when thrown SMITE_LOOSE m/s or harder. One pinned to the boards is freed by it.
+## His own puck stays on his stick. Events: "smite_strike" (where, how many it reached) and a "smite_hit" for each.
+func _smite_strike(s: Skater) -> void:
+	var hits := 0
+	s.smite_t = 0.0
+	s.smite_at = smite_spot(s)
+	s.smite_c = s.pos
+	for o in skaters:
+		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP \
+				or o.out_of_play():
+			continue
+		var d := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+		var dist := d.length()
+		if dist > SMITE_R:
+			continue
+		var n := d / dist if dist > 0.05 else s.forward()
+		var push := smite_push(o.size(), dist)
+		var tier: String = ["down", "back", "push"][clampi(o.size(), 0, 2)]
+		var had := o.has_puck
+		var loose := had and (tier == "down" or push >= SMITE_LOOSE)
+		if loose:
+			_knock_loose(o, n * 3.0 + o.vel * 0.3)
+			stats["smite_loose"][s.team] += 1
+		if o.state != Skater.State.SKATE and o.state != Skater.State.STOP:
+			o.set_state(Skater.State.SKATE)    # whatever it was doing (a check, a deke, a swing, pinned) the blast ends it
+		o.vel = o.vel * 0.2 + n * push
+		o.charge_t = -1.0
+		o.charge = -1.0
+		o.pass_t = -1.0
+		if tier == "down":
+			o.down_dir = n
+			o.set_state(Skater.State.DOWN)
+			o.hold_t = SMITE_DOWN
+			o.one_timer = false
+			o.wobble = 0.0
+			stats["smite_downs"][s.team] += 1
+		elif tier == "back":
+			o.stun = maxf(o.stun, KNOCKBACK_TIME)
+			o.wobble = KNOCKBACK_TIME
+			o.wobble_amp = KNOCKBACK_WOBBLE
+		else:
+			o.stun = maxf(o.stun, STUMBLE_TIME)
+			o.wobble = STUMBLE_TIME
+			o.wobble_amp = STUMBLE_WOBBLE
+		hits += 1
+		stats["smite_hits"][s.team] += 1
+		events.append({"kind": "smite_hit", "who": s.id, "target": o.id, "tier": tier, "pos": o.pos, "dir": n,
+				"speed": push, "dist": dist, "puck": had, "loose": loose})
+	events.append({"kind": "smite_strike", "who": s.id, "pos": smite_spot(s), "centre": s.pos, "r": SMITE_R,
+			"hits": hits, "puck": s.has_puck})
+
+
+## Steadfast (#123): whether `t` can't be pinned to the boards (the Paladin's passive, Skater.ROLES "steadfast").
+static func steadfast(t: Skater) -> bool:
+	return bool(t.stats().get("steadfast", false))
+
+
+## A check that would pin a steadfast skater (#123) is shrugged off: he braces against the boards, wobbles a moment and
+## goes on, puck, speed and all; the checker bounces off him. A "check" event with tier "brace".
+func _brace(h: Skater, t: Skater, n: Vector3, score: float, closing: float) -> void:
+	events.append({"kind": "check", "who": h.id, "target": t.id, "force": score, "down": false, "tier": "brace",
+			"closing": closing, "by": "body", "would": HIT_NAMES[hit_tier(h, t, score)]})
+	stats["checks"][h.team] += 1
+	stats["braces"][h.team] += 1
+	h.vel = h.vel * 0.3 - n * minf(closing * 0.25, 2.5)
+	var into := t.vel.dot(n)
+	if into > 0.0:
+		t.vel -= n * into        # not pushed on into the boards
+	t.wobble = STUMBLE_TIME
+	t.wobble_amp = STUMBLE_WOBBLE
+
+
 ## Where a swing's stick points t s into it: radians from straight ahead, + toward the stick side. Held at SWING_ARC
 ## through the wind-up, round to -SWING_ARC over SWING_HIT, held there through the follow-through.
 static func swing_angle(t: float) -> float:
@@ -1384,6 +1520,13 @@ func _timers(s: Skater) -> void:
 		Skater.State.SWING:
 			if s.state_t >= SWING_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
+		Skater.State.SMITE:
+			if s.state_t >= SMITE_WINDUP - 0.0001 and not s.hit_any:
+				s.hit_any = true
+				if phase == Phase.PLAY:
+					_smite_strike(s)
+			if s.state_t >= SMITE_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
 		Skater.State.BOW:
 			if s.arrow_t < 0.0 and s.state_t >= BOW_LOOSE - 0.0001 and phase == Phase.PLAY:
 				_loose(s)
@@ -1459,7 +1602,8 @@ func _contacts() -> void:
 			var ra := Rink.GOALIE_R if a.is_goalie() else Rink.SKATER_R
 			var rb := Rink.GOALIE_R if b.is_goalie() else Rink.SKATER_R
 			var reach := 0.0
-			if a.state == Skater.State.CHECK and a.role == "heavy" or b.state == Skater.State.CHECK and b.role == "heavy":
+			if a.state == Skater.State.CHECK and Skater.weight_of(a.role) == "heavy" \
+					or b.state == Skater.State.CHECK and Skater.weight_of(b.role) == "heavy":
 				reach = HEAVY_REACH
 			var d := b.pos - a.pos
 			d.y = 0.0
@@ -1532,6 +1676,9 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 		return
 	var score := hit_score(h, t, closing)
 	var tier := hit_tier(h, t, score)
+	if steadfast(t) and tier >= Hit.STUMBLE and pins(t, n):
+		_brace(h, t, n, score, closing)
+		return
 	var pin := pin_time(score) if tier >= Hit.STUMBLE and tier <= Hit.DOWN and pins(t, n) else 0.0
 	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": score, "down": tier >= Hit.DOWN and pin <= 0.0,
 			"tier": HIT_NAMES[tier] if pin <= 0.0 else "pin", "closing": closing, "by": "body"}

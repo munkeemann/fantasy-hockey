@@ -54,6 +54,7 @@ const SOUNDS := {
 	"ice_rise": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},     # #126: the Sorcerer (tools/synth_ice.py)
 	"ice_shatter": {"db": -2.0, "max": 2, "pv": 0.06, "dv": 1.0},
 	"magic_pull": {"db": -4.0, "max": 2, "pv": 0.04, "dv": 1.0},
+	"smite": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},       # #123: the Paladin's smite (tools/synth_smite.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -85,6 +86,7 @@ const HOOKS := {
 	"arrow_end": ["arrow_thunk"],
 	"cast": ["stop"], "wall": ["ice_rise"], "wall_end": ["ice_shatter"], "wall_fizzle": ["ice_shatter"],
 	"wall_bump": ["boards"], "wall_puck": ["boards"], "attract": ["magic_pull"],
+	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -619,6 +621,19 @@ func event(e: Dictionary) -> void:
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))
+		# The Paladin's smite (#123): his skates dig in as the stick goes up (the hockey stop's scrape, low); the strike is
+		# its own boom, crack and bell (synth); each skater it floors thuds down; a big one (two or more) gets the gasp.
+		"smite":
+			if who != null:
+				play_at("stop", who.pos, -8.0, 0.75 * _pitch(who))
+		"smite_strike":
+			play_at("smite", at, 1.0, randf_range(0.97, 1.03))
+			if int(e.get("hits", 0)) >= 2:
+				_ooh()
+				_after(0.3, "cheer", -3.0, randf_range(1.0, 1.06))
+		"smite_hit":
+			if String(e.get("tier", "")) == "down":
+				play_at("knockdown", at, -1.0, 1.0)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

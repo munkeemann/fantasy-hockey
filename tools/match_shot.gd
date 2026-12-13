@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -79,7 +79,12 @@ func _run() -> void:
 	var tier := _flag("tier", "explode")
 	var at_what := _flag("at", "hit")
 	var fac0 := _flag("faction", "realm")
-	var m := Match.new([["heavy", "ranger" if moment == "arrow" else "medium", "light"], ["heavy", "medium", "light"]],
+	# smite (#123): the Paladin in team 0's first place smites the three of team 1 brought round him (the light 2 m to
+	# his right, the medium 2.8 m to his left, the heavy 3.4 m ahead); --after s past the strike (0.12: the pillar up,
+	# the crack spreading); --faction=greenskins puts the orc berserker on team 0. The player camera is behind him;
+	# smite.json from the side, smite_top.json from above.
+	var m := Match.new([["paladin" if moment == "smite" else "heavy", "ranger" if moment == "arrow" else "medium", "light"],
+			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
@@ -210,6 +215,49 @@ func _run() -> void:
 				elif t - shot_at >= (after if at_what == "hit" else 0.1):
 					found = true
 					break
+		if moment == "smite":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var pa: Skater = m.team_skaters(0)[0]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				m.puck.holder = -1
+				m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, -8.0)
+				m.puck.vel = Vector3.ZERO
+				pa.pos = Vector3(-2.0, 0.0, 2.0)
+				pa.facing = 0.0
+				pa.ability_cd = 0.0
+				var rows := [[2, Vector3(-2.0, 0.0, 0.6)], [1, Vector3(2.8, 0.0, 0.4)], [0, Vector3(0.3, 0.0, 3.4)]]
+				for r in rows:
+					var o2: Skater = m.team_skaters(1)[int(r[0])]
+					o2.pos = pa.pos + (r[1] as Vector3)
+					o2.facing = atan2(pa.pos.x - o2.pos.x, pa.pos.z - o2.pos.z)
+				who = pa.id
+				victim = m.team_skaters(1)[1].id
+				var ip: Intent = intents[pa.id]
+				ip.clear()
+				ip.ability = true
+				for o3 in m.team_skaters(1):
+					(intents[o3.id] as Intent).clear()
+				cam.reset_behind(pa)
+			elif staged:
+				var pa2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == "smite_strike":
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(pa2.facing, PlayerCam.PITCH_START)
+				cam.follow(pa2.pos, Vector3.ZERO, DT)
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -311,6 +359,8 @@ func _run() -> void:
 				found = true
 				break
 			continue
+		if moment == "smite":
+			continue     # (#123: staged above; the camera stays behind the Paladin)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
 			if shot_at < 0.0 and t >= min_t:
@@ -492,6 +542,10 @@ func _run() -> void:
 			cams["arrow"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 1.0, 0.0), 55.0]
 			cams["archer"] = [a + across * 3.2 + fw * 1.6 + Vector3(0.0, 1.6, 0.0), a + fw * 0.6 + Vector3(0.0, 1.3, 0.0), 45.0]
 			cams["target"] = [b + across * 3.5 - fw * 1.0 + Vector3(0.0, 1.5, 0.0), b + Vector3(0.0, 0.9, 0.0), 45.0]
+		if moment == "smite":    # #123: side on, the crack's whole reach in the picture, and from above
+			var pa3: Skater = m.skaters[who]
+			cams["smite"] = [a + Vector3(-8.5, 3.2, -2.5), pa3.smite_c + Vector3(0.0, 0.8, 0.5), 55.0]
+			cams["smite_top"] = [pa3.smite_c + Vector3(0.0, 13.0, -6.0), pa3.smite_c, 50.0]
 		if moment == "pin":
 			var inward := Rink.board_normal(b)
 			cams["pin"] = [b + inward * 6.0 + Vector3(0.0, 1.8, -2.5), b + Vector3(0.0, 0.9, 0.0), 45.0]

@@ -110,6 +110,7 @@ var _streak: MeshInstance3D            # its streak, shown in flight only
 var _wall_view: IceWallView            # the Sorcerer's ice wall (#126), built the first time she raises one
 var _ribbon_view: AttractRibbonView    # her magic attraction's ribbon (#126), built the first time she draws a puck
 static var puck_at := Vector3.ZERO     # the puck where it is drawn this frame (Game, the picture tools): the ribbon's end
+var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: scripts/view/smite_fx.gd), a child while it shows
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
@@ -131,6 +132,7 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_streak = null
 	_wall_view = null
 	_ribbon_view = null
+	_smite_fx = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -195,6 +197,7 @@ func sync(s: Skater, dt: float) -> void:
 	_update_ring(s)
 	_arrow(s)
 	_sorcery(s)
+	_smite(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -255,6 +258,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SWING:
 			action = "swing"
 			at = _fit(action, s.state_t, Match.SWING_TIME)
+		Skater.State.SMITE:
+			action = "smite"   # the Paladin's smite (#123): overhead, the slam at Match.SMITE_WINDUP, back to the carry
+			at = _fit(action, s.state_t, Match.SMITE_TIME)
 		Skater.State.BOW:
 			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
 			at = _fit(action, s.state_t, Match.BOW_TIME)
@@ -765,6 +771,23 @@ func _flat_mat(c: Color) -> StandardMaterial3D:
 		m.roughness = 0.9
 		_flat_mats[c] = m
 	return _flat_mats[c]
+
+
+# ---------------------------------------------------------------- the Paladin's smite (#123)
+## Each frame: while the smite's light shows (Skater.smite_t >= 0) a SmiteFx child draws it (the pillar, the crack, the
+## sparks; a separate piece so its look can be swapped), placed in this view's frame; dropped when it's done.
+func _smite(s: Skater) -> void:
+	var on := s.smite_t >= 0.0
+	if on and _smite_fx == null:
+		_smite_fx = SmiteFx.new()
+		_smite_fx.build(s.id)
+		add_child(_smite_fx)
+	elif not on and _smite_fx != null:
+		remove_child(_smite_fx)
+		_smite_fx.queue_free()
+		_smite_fx = null
+	if on:
+		_smite_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 # ---------------------------------------------------------------- the Ranger's arrow (#115)

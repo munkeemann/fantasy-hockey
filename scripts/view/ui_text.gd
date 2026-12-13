@@ -3,7 +3,7 @@ extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
 ## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "sorcerer"]   # practice's class cards (#115: the Ranger; #126: the Sorcerer)
+const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer"]   # practice's class cards (#115, #123, #126)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -16,15 +16,18 @@ const CLASSES := {
 		"move": "ARROW"},
 	"sorcerer": {"weight": "Light", "line": "Y: an ice wall rises in front of her. Loose pucks slide to her stick.",
 		"move": "ICE WALL"},
+	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
+		"move": "SMITE"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
 }
 
 const FACTIONS := {
-	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "sorcerer": "Gnome sorceress", "goalie": "Guard"}},
-	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress", "sorcerer": "Goblin sorceress",
-		"goalie": "Troll"}},
+	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
+		"sorcerer": "Gnome sorceress", "goalie": "Guard"}},
+	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
+		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "goalie": "Troll"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -87,6 +90,7 @@ const ABILITY_NAMES := {
 	"swing": "Bat swing",   # the barbarian's (#63)
 	"arrow": "Bow shot",    # the Ranger's (#115)
 	"wall": "Ice wall",     # the Sorcerer's (#126)
+	"smite": "Smite",       # the Paladin's (#123)
 }
 
 

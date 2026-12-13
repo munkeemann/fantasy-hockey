@@ -65,11 +65,13 @@ extends Node
 ## body, cover, save) and a u8 save move after the right stick, so PERSON_BYTES is 35; the skaters' fields grew (played,
 ## lt_was, a_was), so the snapshots differ.
 ## 12: the Ranger (#115): a class "ranger", Skater.State.BOW and the arrow's skater fields (bow_at, arrow_*) in the
-## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events.
-## 13: the Sorcerer (#126): a class "sorcerer", Skater.State.CAST and the ice wall's and the pull's skater fields
+## snapshots; "bow", "arrow", "arrow_hit", "arrow_end" events. 13: the Paladin (#123): a class "paladin",
+## Skater.State.SMITE and the smite's skater fields (smite_t, smite_at, smite_c); "smite", "smite_strike", "smite_hit"
+## events and the check event's tier "brace".
+## 14: the Sorcerer (#126): a class "sorcerer", Skater.State.CAST and the ice wall's and the pull's skater fields
 ## (cast_*, wall_*, pull_t) in the snapshots; "cast", "wall", "wall_fizzle", "wall_end", "wall_bump", "wall_puck",
 ## "attract" events.
-const PROTO := 13
+const PROTO := 14
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
