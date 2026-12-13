@@ -134,6 +134,11 @@ SOUNDS = {
                     "inf": 0.7, "kind": "hit", "ring": 0.3, "br": (300, 5000),
                     "text": "An arrow striking a wooden board: one sharp woody thock and a short buzz of the quivering "
                             "shaft." + FX},
+    # #123: the Paladin's smite. Free: tools/synth_smite.py writes its takes (a paid take from this prompt can replace one).
+    "smite": {"when": "the Paladin's stick slams the ice: the smite's holy blast", "s": 1.3, "max": 1.2, "lk": -12,
+              "inf": 0.7, "kind": "boom", "ring": 1.0, "br": (150, 5000),
+              "text": "A war hammer slammed down on thick ice: one deep booming crack of breaking ice and a bright "
+                      "ringing bell-like shimmer fading out." + FX},
     # ------------------------------------------------------------ bodies
     "check": {"when": "a body check landing (louder the harder)", "s": 0.7, "max": 0.6, "lk": -11, "inf": 0.65, "kind": "boom",
               "br": (200, 4000), "low": (0.05, 1.0), "core": True,

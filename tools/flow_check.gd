@@ -318,6 +318,38 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
+	# The Paladin (#123): picked in practice (Free skate and the Checking drill), V winds up and smites, the strike
+	# reaching the dummies put round him in the drill; "Smite" on the strip; the HUD's ability bar fills meanwhile.
+	for drill in [1, 3]:
+		Settings.put("drill", drill)
+		game.start_practice("kb1", "paladin")
+		_run(3.0)
+		me = game.m.skaters[game.humans.keys()[0]]
+		_ability_ready(me)
+		var near_n := 0
+		if game.dummies != null:
+			for o in game.m.team_skaters(1 - me.team):
+				o.pos = me.pos + Vector3(1.3 + 0.5 * near_n, 0.0, 0.0).rotated(Vector3.UP, 0.5 + near_n * 2.1)
+				o.vel = Vector3.ZERO
+				near_n += 1
+		var ns := int(game.event_counts.get("smite_strike", 0))
+		var nh := int(game.event_counts.get("smite_hit", 0))
+		_tap_key(KEY_V)
+		var wound := me.state == Skater.State.SMITE
+		_run(0.6)
+		var cl: Array[Dictionary] = game.split.cells()
+		var hair: CrossHair = cl[0]["hair"] if cl.size() > 0 else null
+		var bar := hair != null and float(hair.debug_state().get("ability", -1.0)) >= 0.0
+		words = hud.match_state().strip_words
+		var hits := int(game.event_counts.get("smite_hit", 0)) - nh
+		_ok("practice (%s) as the Paladin (%s): V winds up (SMITE) and strikes, reaching %d; \"Smite\" on the strip; the ability bar shows"
+				% [Settings.text_of("drill"), me.look, hits], me.role == "paladin" and wound
+				and int(game.event_counts.get("smite_strike", 0)) == ns + 1 and hits == near_n and "Smite" in words and bar,
+				"wound %s, strikes %d, hits %d of %d, bar %s, %s" % [wound, int(game.event_counts.get("smite_strike", 0)) - ns,
+				hits, near_n, bar, ", ".join(words)])
+		game.pause()
+		menus.press("leave")
+	Settings.put("drill", 1)
 	# #131: a person burst (by the sim straight, as a body check or an arrow would) is back BURST_TIME later on the
 	# end-zone dot of its own zone on the side where it fell, and its camera goes behind it there, facing up the ice.
 	game.start_practice("kb1", "light")
@@ -506,9 +538,9 @@ func _practice_dpad(menus: Menus) -> void:
 			Input.flush_buffered_events()
 			await process_frame
 		walk.append(str(menus.state().focus))
-	# (four cards since the Ranger, #115: Bruiser, Sniper, Dangler, Ranger)
-	var want: Array[String] = ["practice_light", "practice_ranger", "practice_ranger", "practice_light", "practice_medium",
-			"practice_heavy", "practice_heavy", "set_hand", "practice_medium"]
+	# (five cards since the Paladin, #123: Bruiser, Sniper, Dangler, Ranger, Paladin)
+	var want: Array[String] = ["practice_light", "practice_ranger", "practice_paladin", "practice_ranger", "practice_light",
+			"practice_medium", "practice_heavy", "set_hand", "practice_medium"]
 	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
 			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
 			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])
@@ -1625,6 +1657,7 @@ func _main() -> void:
 	_ok("class step: left / right walk all %d classes round, the card shows each one's name, weight, race and line"
 			% classes.size(), shown_ok and wrapped and p2.role == classes[0] and game.joined[0].team == 0
 			and walk.has(UiText.class_name_of("ranger")) and classes.find("ranger") < classes.find("goalie")     # (#115: the Ranger, before the goalie)
+			and walk.has(UiText.class_name_of("paladin")) and classes.find("paladin") < classes.find("goalie")   # (#123)
 			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
 	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
 	# Bruiser it starts on.

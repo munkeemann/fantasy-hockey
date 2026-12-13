@@ -248,6 +248,8 @@ class Match:
         self.samples = [d for d in lines if d.get("kind") == "p"]
         self.sets = [d for d in lines if d.get("kind") == "set"]
         self.outs = [d for d in lines if d.get("kind") in ("head_off", "burst", "arrow_hit", "respawn")]
+        self.smite_ev = [d for d in lines if d.get("kind") in ("smite_strike", "smite_hit")
+                         or (d.get("kind") == "check" and d.get("tier") == "brace")]
         ended = False
         for d in lines:
             ended = ended or d.get("kind") == "end"
@@ -631,6 +633,7 @@ class Match:
             self.class_table()
             self.goalies()
             self.taken_out()
+            self.smites()
         self.releases(show_all)
         self.inputs()
         if not self.practice:
@@ -818,6 +821,33 @@ class Match:
                 own += 1
         print("  taken out: %d heads off, %d burst by a check, %d burst by an arrow; %d back on the ice, %d of them on an own "
               "end-zone dot" % (how["head_off"], how["burst"], how["arrow_hit"], len(backs), own))
+
+    def smites(self):
+        """The Paladin's smite (#123): per Paladin, strikes, who they reached (floored / knocked back / shoved), pucks
+        knocked loose and strikes that reached nobody; and checks his steadfast passive shrugged off at the boards."""
+        if not self.smite_ev:
+            return
+        per = {}
+        for e in self.smite_ev:
+            if e["kind"] == "check":
+                who = e.get("target")
+                r = per.setdefault(who, {"strikes": 0, "empty": 0, "down": 0, "back": 0, "push": 0, "loose": 0, "braced": 0})
+                r["braced"] += 1
+                continue
+            r = per.setdefault(e.get("who"), {"strikes": 0, "empty": 0, "down": 0, "back": 0, "push": 0, "loose": 0,
+                                              "braced": 0})
+            if e["kind"] == "smite_strike":
+                r["strikes"] += 1
+                r["empty"] += 1 if int(e.get("hits", 0)) == 0 else 0
+            else:
+                r[e.get("tier", "push")] = r.get(e.get("tier", "push"), 0) + 1
+                r["loose"] += 1 if e.get("loose") else 0
+        for who, r in sorted(per.items(), key=lambda kv: kv[0] if kv[0] is not None else -1):
+            p = self.players.get(who)
+            name = ("%s %s" % (p.tag or ("bot" if not p.person else "?"), p.role)) if p else str(who)
+            print("  smite (%s): %d strikes (%d reached nobody), floored %d, knocked back %d, shoved %d, pucks knocked loose "
+                  "%d; checks braced at the boards %d" % (name, r["strikes"], r["empty"], r["down"], r["back"], r["push"],
+                                                          r["loose"], r["braced"]))
 
     def goalies(self):
         gs = [p for p in self.players.values() if p.role == "goalie"]

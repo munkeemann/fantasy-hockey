@@ -3,7 +3,7 @@ extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
 ## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light", "ranger"]   # practice's class cards (#115: the Ranger)
+const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin"]   # practice's class cards (#115, #123)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -14,15 +14,18 @@ const CLASSES := {
 		"move": "STICK CHECK"},
 	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. A full-power shot flies fastest.",
 		"move": "ARROW"},
+	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
+		"move": "SMITE"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
 }
 
 const FACTIONS := {
-	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "goalie": "Guard"}},
+	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
+		"goalie": "Guard"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
-		"goalie": "Troll"}},
+		"paladin": "Orc berserker", "goalie": "Troll"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -84,6 +87,7 @@ const PRACTICE_CONTROLS := [
 const ABILITY_NAMES := {
 	"swing": "Bat swing",   # the barbarian's (#63)
 	"arrow": "Bow shot",    # the Ranger's (#115)
+	"smite": "Smite",       # the Paladin's (#123)
 }
 
 

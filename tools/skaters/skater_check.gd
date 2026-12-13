@@ -9,7 +9,8 @@ extends SceneTree
 
 const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie",
-		"realm_ranger", "greenskins_ranger"]   # the Ranger (#115)
+		"realm_ranger", "greenskins_ranger",   # the Ranger (#115)
+		"realm_paladin", "greenskins_paladin"]   # the Paladin (#123)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
 		"celebrate"]
@@ -138,6 +139,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
 	if ability == "arrow":
 		want.append("bow")     # the Ranger's arrow off the bow-stick (#115)
+	if ability == "smite":
+		want.append("smite")   # the Paladin's overhead slam (#123)
 	var missing := []
 	for c in want:
 		if not v._len.has(c):
@@ -182,6 +185,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["swing", Skater.State.SWING, {}])
 		if ability == "arrow":
 			runs.insert(runs.size() - 2, ["bow", Skater.State.BOW, {}])
+		if ability == "smite":
+			runs.insert(runs.size() - 2, ["smite", Skater.State.SMITE, {}])
 		if goalie:
 			runs += [
 				["goalie", Skater.State.GOALIE, {}],

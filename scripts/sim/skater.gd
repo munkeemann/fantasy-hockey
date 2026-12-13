@@ -25,6 +25,7 @@ enum State {
 	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
+	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -42,6 +43,10 @@ const ROLES := {
 	# passive, faster than anyone's full-power shot). Claude's numbers.
 	"ranger": {"name": "Ranger", "top": 10.4, "sprint": 13.0, "push": 12.5, "turn": 3.1, "weight": 0.9, "shot": 34.0,
 		"full_shot": 42.0, "stamina": 1.4, "size": 1},
+	# The Paladin (#123): a heavy (size 2, as the Bruiser), a touch slower than him and steadier (steadfast: its passive,
+	# never pinned to the boards, Match.pins). Claude's numbers.
+	"paladin": {"name": "Paladin", "top": 8.8, "sprint": 10.8, "push": 9.0, "turn": 2.3, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.1, "size": 2, "steadfast": true},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -52,6 +57,8 @@ const ABILITIES := {
 	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off
 	"realm_ranger": "arrow",  # the Ranger (#115): an arrow off the bow-stick (both factions' Rangers: it's the class's)
 	"greenskins_ranger": "arrow",
+	"realm_paladin": "smite",   # the Paladin (#123): the stick slammed on the ice, a ring of holy light (both factions')
+	"greenskins_paladin": "smite",
 }
 
 var id := 0                    # VIEW: index in Match.skaters
@@ -110,6 +117,11 @@ var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it
 var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
 var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
 var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
+# The Paladin's smite (#123; Match._smite_strike): the strike's light lives on him, so it goes online and into replays
+# with his other fields (the view: scripts/view/smite_fx.gd).
+var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
+var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
+var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -135,7 +147,8 @@ const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
 const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
-const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0}
+const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
+	"paladin": 13.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -242,6 +255,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SWING_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
+		return
+	if state == State.SMITE:
+		# The Paladin's smite (#123): feet planted for the slam, the ice carries him on, slowing; in the wind-up he can
+		# still turn toward the stick, slowly (Match.SMITE_TURN).
+		v = maxf(v - Match.SMITE_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		if state_t < Match.SMITE_WINDUP and amount > 0.0:
+			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SMITE_TURN * dt), -PI, PI)
 		return
 	if state == State.BOW:
 		# The Ranger's arrow (#115): the ice carries it on, slowing a little; it turns to face where it aims (bow_at).

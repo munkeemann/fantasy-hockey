@@ -1555,6 +1555,13 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast({"explode": "BOOM!", "down": "ARROW!", "stumble": "STAGGERED!"}.get(tier5, "ARROW!"),
 					UiTheme.team(m.skaters[by5].team), 0.9)
 			split.kick_near(m.skaters[int(e.get("target", by5))].pos, 0.6 if tier5 == "explode" else 0.4)
+		"smite_strike":
+			# the Paladin's smite lands (#123): the pillar and the crack are the view's; a word when it reaches someone
+			var by6 := int(e.get("who", 0))
+			if int(e.get("hits", 0)) > 0:
+				hud.toast("SMITE!", UiTheme.team(m.skaters[by6].team), 0.9)
+			split.kick_near(m.skaters[by6].pos, 0.5)
+			cam.kick(0.2)
 		"pin":
 			# checked into the boards and held there (#76)
 			var by4 := int(e.get("who", 0))

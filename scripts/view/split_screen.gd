@@ -217,6 +217,8 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 				var p := s.charge if s.charge >= 0.0 else (s.pass_charge if s.pass_charge >= 0.0 else -1.0)
 				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)))
 				hair.set_stamina(s.stamina, float(s.stats().get("stamina", 1.0)))
+				var cd := Match.ability_cooldown(s.ability())   # #123: the class ability's bar while it recharges
+				hair.set_ability(1.0 - s.ability_cd / cd if cd > 0.0 else -1.0)
 				hair.tags.update(skaters)
 		else:
 			var cam := cell.cam as Camera3D

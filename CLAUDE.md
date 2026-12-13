@@ -17,6 +17,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice; bots play the usual three unless a person
   or a tool's line-up asks (selfplay `--lineup=hrl,hrl`, balance_check's R). See "The Ranger" under Pipelines.
+  A fifth, the Paladin (#123; a heavy; the Realm's Meshy plate knight, the Greenskins' orc berserker), the same way
+  (`Skater.ROLES["paladin"]`, selfplay's `p`: `--lineup=pml,pml`). See "The Paladin" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -141,7 +143,10 @@ rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
-crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; a skater beheaded or burst comes back a
+crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
+on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
+apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); a gold
+bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
@@ -227,7 +232,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `373 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `391 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -509,6 +514,23 @@ Godot gotchas that cost time here:
   --moment=arrow --at=draw|flight|hit --tier=explode|down|stumble [--faction=greenskins]` with `arrow.json`. Its two
   sounds are free synth: `python tools/synth_bow.py`, then `python tools/make_sfx.py --set=bowstring:1,2,3,4` and
   `--set=arrow_thunk:1,2,3,4`.
+- **The Paladin** (#123, the owner: "For his ability lets make him smite the area around him, knocking people back
+  and knocking light players down"): `realm_paladin` is a Meshy plate knight made for the game (the owner's pick,
+  `docs/concept/paladin_knight_realm.jpg`; `assets/characters/paladin_knight_anims.glb`, `LOOKS` 1.98 m);
+  `greenskins_paladin` the D&D game's orc berserker (`mon_orc_berserker`, 2.2 m). Each carries a Meshy hammer-stick
+  (`assets/sticks/realm_paladin_stick_meshy.glb`, `greenskins_paladin_stick_meshy.glb`, the owner's picks in
+  `docs/concept/paladin_stick_*.jpg`), stood up by `tools/skaters/prep_paladin_stick.py` (background Blender) into
+  the files `STICK_MODELS` names. `team_shade.py` bands take an optional 6th number (a saturation cap) and 7th (a
+  weight) for the knight's plate. The `smite` clip (`skate_poses`, 0.85 s; its strike at 0.40 s must match
+  `Match.SMITE_WINDUP` / `SMITE_TIME`) raises the stick overhead in both hands and slams the blade on the ice. The
+  effect is the owner's look 2 (`docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd` (a pillar of gold
+  light, a flash, sparks and ice chips) and the sun-shaped crack decal `assets/fx/smite_crack.png`
+  (`python tools/make_smite_crack.py`, Pillow). The sound is free synth: `python tools/synth_smite.py`, then
+  `python tools/make_sfx.py --set=smite:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_paladin
+  --cells=smite_raise,smite_top,smite_strike,smite_hold,smite_back --cols=5 [--view=side]`, and in a match
+  `match_shot.gd -- <out> --moment=smite [--after=0.12] [--faction=greenskins]` (the player camera behind him;
+  `smite.json` from the side, `smite_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Paladin's
+  smite", and `docs/classes/paladin.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -516,7 +538,8 @@ Godot gotchas that cost time here:
   hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
   built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
-  the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above);
+  the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
+  the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`);
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
