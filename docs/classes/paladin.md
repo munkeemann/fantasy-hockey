@@ -86,8 +86,8 @@ A Paladin bot plays as a Bruiser and, with the smite ready, smites when, where e
 It faces the carrier or the crowd's middle. Bots play the usual three classes; the Paladin plays when a person picks
 it, or a tool's line-up asks (selfplay `--lineup=pml,pml`).
 
-In bot matches (6 games, seed 3, problems 0): a Paladin on each side (PML v PML) 4.0 goals a game, save % 80.3,
-11.5 smites a game, a third of them reaching two or more; PRL v PHL 5.0 goals, save % 76.2. The usual three
+In bot matches (6 games, seed 3, problems 0): a Paladin on each side (PML v PML) 4.3 goals a game, save % 77.1,
+9 smites a game, half of them reaching two or more; PRL v PHL 6.2 goals, save % 72.7, 13.7 smites. The usual three
 (HML v HML) on the same seed: 5.2 goals, save % 76.3.
 
 ## Effect and sound
