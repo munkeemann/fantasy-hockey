@@ -9,8 +9,10 @@ extends RefCounted
 ##   aim       mouse                   right stick
 ##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot or pass
 ##   sprint    Shift                   RT
-##   hit       E                       X                   a body check (with the puck: a deke; #54)
-##   poke      right mouse             RB                  a poke check: the stick takes a carrier's puck (#54)
+##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
+##   stick     right mouse             X                   with the puck a deke; without it the stick check (#77),
+##                                                         aimed by the right stick / a flick of the mouse
+##   (RB is free: it was Sean's poke check, #54, until the stick check took its place, #77)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   dash      Space                   A                   Dash: the class's quick move (#62: it was "class move")
 ##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
@@ -20,10 +22,10 @@ extends RefCounted
 ##   pause     Esc                     Start (or Back)
 ## Join screen:
 ##   join      Space                   A
-##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / RB: hit / poke)
+##   team      Q / E (A / D)           LB / RB (stick or d-pad left / right; in a match E / LB: body check)
 ##   class     W / S                   stick or d-pad up / down
 ##   factions  F                       Y                   swap the teams' factions (in a match F: puck cam, Y: ability)
-##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: hit)
+##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: stick)
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -31,6 +33,9 @@ extends RefCounted
 ## goes along the crosshair (Game puts the camera's ray in Intent.aim / aim_from). No aim help of any kind.
 ## Shooting mode Precision (Settings "shot_mode" 2, #33): while LT is held the right stick turns the camera at
 ## `precise` of its speed, eased in and out over PRECISE_EASE, for small adjustments while the meter fills.
+## The stick check (#77): the right stick also aims it (Intent.rs, every tick); the keyboard's is a flick of the mouse
+## (FLICK_*). While it waits for that aim or sweeps (aim_hold, Game sets it from the skater), the right stick and the
+## mouse don't turn the camera.
 
 const DEADZONE := 0.2          # left stick, radial; rescaled so just past it is a slow glide
 const AIM_DEADZONE := 0.15     # right stick, radial
@@ -41,6 +46,9 @@ const AIM_PITCH_RATE := 1.8
 const MOUSE_SENS := 0.0025     # radians per pixel
 const TRIGGER_ON := 0.35
 const PRECISE_EASE := 0.08     # seconds for the right stick to slow down (LT pressed) or speed back up (let go)
+const FLICK_MIN := 4.0         # px of mouse motion in a tick (decaying, FLICK_KEEP) before it aims a stick check (#77)
+const FLICK_FULL := 16.0       # px: a flick this big is the stick pushed all the way
+const FLICK_KEEP := 0.5        # of the flick kept to the next tick (a flick spreads over a few ticks)
 
 var device := "kb1"
 var pad := -1
@@ -52,6 +60,9 @@ var _was := {}                 # control name -> held last tick, for presses
 var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
 var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
+var aim_hold := false          # the stick check is waiting for its aim or sweeping (#77): the camera holds still
+var since_check := 9.0         # s since X / right mouse went down (#77: Game holds the camera from the press, even online)
+var _flick := Vector2.ZERO     # recent mouse motion, decaying: the keyboard's right stick for the stick check (#77)
 
 
 func _init(dev: String) -> void:
@@ -90,8 +101,8 @@ func held() -> Dictionary:
 	if device == "kb1":
 		h.shoot = _key(KEY_Q) or _mouse_btn(MOUSE_BUTTON_LEFT)
 		h.sprint = _key(KEY_SHIFT)
-		h.check = _key(KEY_E)
-		h.poke = _mouse_btn(MOUSE_BUTTON_RIGHT)
+		h.body = _key(KEY_E)                        # #75: the body check (E was Sean's hit)
+		h.check = _mouse_btn(MOUSE_BUTTON_RIGHT)    # as X: the deke with the puck, the stick check without it (#77)
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
 		h.dash = _key(KEY_SPACE)
 		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space (dash); V is melee in many games
@@ -113,8 +124,8 @@ func held() -> Dictionary:
 		var st := _stick()
 		h.shoot = _trigger(JOY_AXIS_TRIGGER_LEFT)
 		h.sprint = _trigger(JOY_AXIS_TRIGGER_RIGHT)
-		h.check = _btn(JOY_BUTTON_X)
-		h.poke = _btn(JOY_BUTTON_RIGHT_SHOULDER)
+		h.body = _btn(JOY_BUTTON_LEFT_SHOULDER)     # #75, the owner: "change LB to body check"
+		h.check = _btn(JOY_BUTTON_X)                # the deke with the puck; without it the stick check (#77)
 		h.stop = _btn(JOY_BUTTON_B)
 		h.dash = _btn(JOY_BUTTON_A)
 		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
@@ -130,7 +141,7 @@ func held() -> Dictionary:
 		h.team_prev = _btn(JOY_BUTTON_LEFT_SHOULDER)
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
-		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X is the hit
+		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X: the stick
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
 		h.puck_cam = _btn(JOY_BUTTON_LEFT_STICK)
@@ -179,11 +190,28 @@ func stick() -> Vector2:
 ## Mouse motion (screen pixels) while the mouse is captured; Game forwards it from _input.
 func add_mouse(rel: Vector2) -> void:
 	_mouse += rel
+	_flick += rel
+
+
+## The right stick as the stick check reads it (#77): x right, y down, 0..1 past its deadzone; the keyboard's is the
+## mouse's recent flick (FLICK_*), straight up the screen being up the stick.
+func right_stick() -> Vector2:
+	if pad >= 0:
+		return shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
+				AIM_DEADZONE)
+	var f := _flick
+	_flick *= FLICK_KEEP
+	if f.length() < FLICK_MIN:
+		return Vector2.ZERO
+	return f / f.length() * clampf(f.length() / FLICK_FULL, 0.0, 1.0)
 
 
 ## How far to turn the camera this frame, in radians: x = yaw to the right, y = pitch up.
 func look(dt: float) -> Vector2:
 	var d := Vector2.ZERO
+	if aim_hold:
+		_mouse = Vector2.ZERO      # (the mouse's motion aims the stick check instead: _flick)
+		return d
 	if pad >= 0:
 		var v := shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
 				AIM_DEADZONE, AIM_OUTER)
@@ -204,6 +232,7 @@ func look(dt: float) -> Vector2:
 ## Drop mouse motion gathered while nobody was looking (pause, menus).
 func reset_look() -> void:
 	_mouse = Vector2.ZERO
+	_flick = Vector2.ZERO
 
 
 ## Names of the controls pressed this tick (held now, not held last tick).
@@ -234,7 +263,9 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.sprint = h.sprint
 	it.shoot = h.shoot
 	it.stop = h.stop
+	it.body = "body" in pressed
 	it.check = "check" in pressed
-	it.poke = "poke" in pressed
+	it.rs = right_stick()
+	since_check = 0.0 if it.check else since_check + Match.DT
 	it.special = "dash" in pressed
 	it.ability = "ability" in pressed

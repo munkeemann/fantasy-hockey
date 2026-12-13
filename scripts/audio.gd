@@ -74,6 +74,7 @@ const HOOKS := {
 	"check": ["check", "knockdown"], "steal": ["steal"],
 	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
+	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -559,6 +560,19 @@ func event(e: Dictionary) -> void:
 			_after(0.35, "cheer", -2.0, randf_range(1.0, 1.06))
 		"respawn":
 			play("ui_select", -8.0, 1.15)
+		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
+		"pin":
+			play_at("boards", at, 2.0, 0.7)
+		# The stick check's blade on a loose puck (#77): the steal's clack, lighter (a carrier's puck: the steal event's).
+		"stick_hit":
+			if int(e.get("from", -1)) < 0:
+				play_at("steal", at, -3.0, 1.15)
+		# A body check that explodes its target (#75): the check's own crack and thud came with its check event; on top
+		# a second, deeper thud, the crowd's gasp and a cheer (sounds the game has).
+		"burst":
+			play_at("knockdown", at, 3.0, 0.7)
+			_ooh()
+			_after(0.3, "cheer", -1.0, randf_range(1.0, 1.06))
 
 
 # --- read off the sim every tick ---
@@ -590,7 +604,7 @@ func tick(_dt: float) -> void:
 					play_at("deke", s.pos, 1.0, 0.92 * _pitch(s))
 				Skater.State.CHECK:
 					play_at("deke", s.pos, -4.0, 0.78 * _pitch(s))
-				Skater.State.POKE:
+				Skater.State.POKE, Skater.State.STICK:
 					play_at("deke", s.pos, -6.0, 1.3)
 		# the bat swing's whoosh (#63): as the stick starts round, big and low
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:
