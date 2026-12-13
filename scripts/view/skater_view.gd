@@ -11,7 +11,8 @@ extends Node3D
 ## crossover_r (carving to its left / right), and one action at a time over the top (the state's clip, cross-faded):
 ## hockey_stop, shoot_windup (scrubbed by charge; also as a spin with a shot queued ends, #29), shoot_release,
 ## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate, goalie_stance, goalie_butterfly,
-## goalie_save / goalie_save_r, and the barbarian's swing (#63).
+## goalie_save / goalie_save_r, the save moves goalie_glove, goalie_blocker, goalie_pad_l, goalie_pad_r and goalie_five
+## (#104: Skater.save_move at move_t), and the barbarian's swing (#63).
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
 ## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
 ## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back at centre ice.
@@ -26,7 +27,8 @@ const RELEASE_HIT := 0.14              # where shoot_release's blade meets the p
 const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
-		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save"}
+		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save", "goalie_glove": "goalie_blocker",
+		"goalie_blocker": "goalie_glove", "goalie_pad_l": "goalie_pad_r", "goalie_pad_r": "goalie_pad_l"}
 const RING_R := {"heavy": 0.62, "medium": 0.58, "light": 0.52, "goalie": 0.9}
 # The flying head (#63; Claude's numbers): it pops up off the shoulders and away along Skater.head_dir, tumbling end
 # over end, bounces on the ice and shrinks away just before the skater is back, head on, at centre ice. Cartoon, no
@@ -241,6 +243,19 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.BUTTERFLY:
 			action = "goalie_butterfly"
 			at = s.state_t
+		Skater.State.SAVE when s.save_move != Goalie.Move.NONE and _len.has("goalie_five"):
+			# the save moves (#104), at the sim's move_t: the clips are authored with the glove on the model's +x (its
+			# left), so a move to the sim's left is on +x unless the model is mirrored
+			var left := s.save_move in [Goalie.Move.GLOVE, Goalie.Move.PAD_L]
+			var plus := (-1.0 if left else 1.0) * sim_x * _mirror > 0.0
+			match s.save_move:
+				Goalie.Move.GLOVE, Goalie.Move.BLOCKER:
+					action = "goalie_glove" if plus else "goalie_blocker"
+				Goalie.Move.PAD_L, Goalie.Move.PAD_R:
+					action = "goalie_pad_l" if plus else "goalie_pad_r"
+				_:
+					action = "goalie_five"
+			at = clampf(maxf(s.move_t, 0.0), 0.0, _clip_len(action) - 0.001)
 		Skater.State.SAVE:
 			if absf(s.save_dir) < 0.3:
 				action = "goalie_butterfly"

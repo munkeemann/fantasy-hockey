@@ -27,6 +27,11 @@
   "goalie_stance",
   "goalie_butterfly",
   "goalie_save",
-  "goalie_save_r"
+  "goalie_save_r",
+  "goalie_glove",
+  "goalie_blocker",
+  "goalie_pad_l",
+  "goalie_pad_r",
+  "goalie_five"
  ]
 }

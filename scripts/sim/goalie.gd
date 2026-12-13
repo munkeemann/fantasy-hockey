@@ -36,7 +36,7 @@ const REACT := 0.17            # s before it moves for a shot (#104: its save mo
 # (issue #11; docs/DESIGN.md, "The net"); the glove is on its left (both goalies catch left: the clips hold it there).
 const STAND := {
 	"glove": [-0.74, -0.36, 0.70, 1.15], "blocker": [0.36, 0.64, 0.55, 1.00], "torso": [-0.34, 0.34, 0.55, 1.70],
-	"pad_l": [-0.55, -0.07, 0.0, 0.62], "pad_r": [0.07, 0.55, 0.0, 0.62], "stick": [-0.15, 0.30, 0.0, 0.10],
+	"pad_l": [-0.62, -0.07, 0.0, 0.62], "pad_r": [0.07, 0.62, 0.0, 0.62], "stick": [-0.15, 0.30, 0.0, 0.10],
 }
 const FLY := {                 # dropped in the butterfly (behind its net, covering): wide pads on the ice, lower
 	"glove": [-0.75, -0.38, 0.50, 1.00], "blocker": [0.38, 0.68, 0.38, 0.82], "torso": [-0.38, 0.38, 0.38, 1.25],
@@ -57,12 +57,13 @@ const OUT := {
 	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.0, 0.42], "pad_r": [-0.02, 0.85, 0.0, 0.42], "torso": [-0.38, 0.38, 0.35, 1.30],
 		"glove": [-0.72, -0.38, 0.52, 1.00], "blocker": [0.38, 0.66, 0.40, 0.84], "stick": [-0.20, 0.20, 0.0, 0.10]},
 }
-const MOVE_OUT := 0.12         # s from the start of a move to the limb all the way out ...
+const MOVE_OUT := 0.1         # s from the start of a move to the limb all the way out ...
 const MOVE_HOLD := 0.45        # ... held out until this long after the start ...
 const MOVE_BACK := 0.2         # ... then back to the stance over this
 const MOVE_SLIDE := [1.0, 0.6, 0.6, 0.35, 0.35, 0.3]   # of SPEED it can still slide during each move (none first)
-const READ_JITTER := 0.05      # s: the AI's reaction is REACT give or take this, a fresh roll each shot
-const READ_ERR := 0.10         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll)
+const MOVE_REACT := 0.15        # s after a shot before the AI starts its save move (a reflex: quicker than its slide, REACT) ...
+const READ_JITTER := 0.04      # ... give or take this, a fresh roll each shot
+const READ_ERR := 0.05         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll)
 const HIGH_Y := 0.55           # m: the AI goes with a hand for a shot crossing it higher than this ...
 const MIDDLE_X := 0.3          # ... unless it's this close to its middle (the chest takes it) ...
 const FIVE_X := 0.18           # ... and with the pads closed for a low one this close to its middle
@@ -218,7 +219,7 @@ static func ai_move(m: Match, g: Skater) -> void:
 		g.read_at = -1.0
 		return
 	if pk.flight_t <= 0.0:
-		g.read_at = REACT + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)   # a new shot
+		g.read_at = MOVE_REACT + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)   # a new shot
 		return
 	if g.read_at < 0.0 or pk.flight_t < g.read_at or g.move_t >= 0.0:
 		return

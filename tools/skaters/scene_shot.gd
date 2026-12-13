@@ -70,6 +70,13 @@ func _cell(what: String) -> Array:
 		"g_save_l": return ["save dir +1 high", Skater.State.SAVE, {"save_dir": 1.0, "save_high": true, "state_t": 0.19}]
 		"g_save_r": return ["save dir -1", Skater.State.SAVE, {"save_dir": -1.0, "state_t": 0.19}]
 		"g_save_0": return ["save dir 0", Skater.State.SAVE, {"save_dir": 0.0, "state_t": 0.3}]
+		# the save moves (#104), held out (0.25 s into the move)
+		"g_glove": return ["top left: glove", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.25, "save_dir": -1.0}]
+		"g_blocker": return ["top right: blocker", Skater.State.SAVE, {"save_move": Goalie.Move.BLOCKER, "move_t": 0.25, "save_dir": 1.0}]
+		"g_pad_l": return ["bottom left: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_L, "move_t": 0.25, "save_dir": -1.0}]
+		"g_pad_r": return ["bottom right: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25, "save_dir": 1.0}]
+		"g_five": return ["five-hole", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}]
+		"g_glove_out": return ["glove 0.05 s", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.05, "save_dir": -1.0}]
 	return [what, Skater.State.SKATE, {}]
 
 
@@ -105,7 +112,7 @@ func _run() -> void:
 		"poses":
 			var list: Array = SKATING.duplicate()
 			if look.ends_with("goalie"):
-				list += ["g_stance", "g_butterfly", "g_save_l", "g_save_r"]
+				list += ["g_stance", "g_butterfly", "g_glove", "g_blocker", "g_pad_l", "g_pad_r", "g_five"]
 			if _flag("cells", "") != "":
 				list = Array(_flag("cells", "").split(","))
 			for w in list:
@@ -128,9 +135,9 @@ func _run() -> void:
 					"ortho": 2.6 if not back else 2.4, "cols": 8, "res": [300, 340]}
 		"goalie":
 			for lk in ["realm_goalie", "greenskins_goalie"]:
-				for w in ["g_stance", "g_butterfly", "g_save_l", "g_save_r", "g_save_0"]:
+				for w in ["g_stance", "g_glove", "g_blocker", "g_pad_l", "g_pad_r", "g_five"]:
 					cells.append([lk, w])
-			cam = {"dir": Vector3(0.0, 0.22, 1.0), "h": 1.0, "ortho": 3.9, "cols": 5, "res": [460, 420]}
+			cam = {"dir": Vector3(0.0, 0.22, 1.0), "h": 1.0, "ortho": 3.9, "cols": 6, "res": [460, 420]}
 	for i in cells.size():
 		cells[i] = cells[i] + [i * 7.0, 0.0, 0.0]
 	var labels := []
