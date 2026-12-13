@@ -25,12 +25,18 @@ const SHOT_MODE_NAMES := ["Classic", "Precision"]
 const DRILL_NAMES := ["Free skate", "Shooting"]
 const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc is drawn.",
 		"From between the dots in front of the net, back there after every shot. Each shot's arc is drawn."]
+## The arenas, "arena" 1-2 (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern
+## with two levels"): 1 Castle (scripts/view/rink_view.gd), 2 Tavern, the Rowdy Alehouse (scripts/view/tavern_view.gd).
+## The ice, boards and nets are the same in both; only what stands round them changes. Game builds the chosen one
+## (Game.build_arena; online the host's), and --arena=castle|tavern picks one for a run.
+const ARENA_NAMES := ["Castle", "Tavern"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
 		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
 
 ## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
+	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 2},   # ARENA_NAMES: which arena the matches are played in
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -43,7 +49,7 @@ const SPEC := {
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 2},   # DRILL_NAMES (the practice screen)
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
 }
-const ORDER := [["display", "Display"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
@@ -212,6 +218,8 @@ static func text_of(key: String) -> String:
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
 		"sound_set":
 			return "Set %d" % v
+		"arena":
+			return ARENA_NAMES[clampi(int(v) - 1, 0, ARENA_NAMES.size() - 1)]
 		"shot_mode":
 			return SHOT_MODE_NAMES[clampi(int(v) - 1, 0, SHOT_MODE_NAMES.size() - 1)]
 		"drill":
