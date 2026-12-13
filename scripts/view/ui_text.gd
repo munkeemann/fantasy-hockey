@@ -26,7 +26,7 @@ const MENU_TEXT := {
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or the Shooting drill from between the dots.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
-	"settings": "Display, camera sensitivity, invert Y, volume, the online port. Developer: the shooting mode.",
+	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
 
@@ -78,6 +78,17 @@ const PRACTICE_SIDES := [
 	["Skate", "Sprint", "Hockey stop", "Shoot (hold)", "Pass (hold)", "Aim"],
 	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
+
+
+## A row's gamepad buttons as shown now: "" when that button is switched off in Settings (#109: the puck cam's L3 with
+## "Puck cam on L3" off). Where it's "", the pause card and practice's columns say PAD_OFF instead of a button.
+static func pad_keys(row: Array) -> String:
+	if String(row[0]) == "Puck cam" and not bool(Settings.val("l3_puck_cam")):
+		return ""
+	return String(row[2])
+
+
+const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings has it off
 
 
 ## The CONTROLS row called `what` ([] when there's none).

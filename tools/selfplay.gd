@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
-## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light), --trace (a line a second).
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light), --trace (a line a second),
+## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 
 func _init() -> void:
 	var args := {}
@@ -56,9 +57,13 @@ func _init() -> void:
 	var last_play := [-1000, -1000]
 	var roams := 0                 # skated out for a loose puck (#106: goalie_out events)
 	var roam_far: Array = []       # ... how far from the middle of its goal line it met the puck
+	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
+	var iced_by := {}              # #107: icings by what iced it ("pass", "shot")
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
+		m.icing = args.has("icing")      # #107
+		m.offside = args.has("offside")
 		var ticks := 0
 		last_head = [-1000, -1000]
 		last_deke.clear()
@@ -151,6 +156,13 @@ func _init() -> void:
 					var sm: Skater = m.skaters[e["who"]]
 					misses.append("game %d t=%.1f %s from (%.1f, %.1f) vel (%.1f, %.1f, %.1f)" % [gi + 1, ticks / 60.0,
 						sm.role, m.puck.pos.x, m.puck.pos.z, m.puck.vel.x, m.puck.vel.y, m.puck.vel.z])
+				if e["kind"] == "pass" or e["kind"] == "shot":
+					last_release = String(e["kind"])
+				if e["kind"] == "whistle" and e.get("why", "") == "icing":
+					iced_by[last_release] = int(iced_by.get(last_release, 0)) + 1
+					if args.has("trace"):
+						print("  icing by team %d at t=%.1f, a %s, crossing at (%.1f, %.1f)" % [int(e["team"]), ticks / 60.0,
+								last_release, (e["pos"] as Vector3).x, (e["pos"] as Vector3).z])
 				if e["kind"] == "pin":
 					var pp := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
 					if not pins.has(pp):
@@ -224,6 +236,15 @@ func _init() -> void:
 		total["checks"][0] + total["checks"][1], total["knockdowns"][0] + total["knockdowns"][1],
 		total["steals"][0] + total["steals"][1], total["blocks"][0] + total["blocks"][1], total["posts"][0] + total["posts"][1],
 		total["covers"][0] + total["covers"][1], problems])
+	# #107: icing and offside calls (with the rules on), and the delayed offsides and their tag-ups
+	var gm := float(maxi(games, 1))
+	var ic: int = total["icings"][0] + total["icings"][1]
+	var off: int = total["offsides"][0] + total["offsides"][1]
+	print("RULES icing %s offside %s: icings %d (%.1f a game), offsides %d (%.1f a game), delayed offsides %d, tag-ups %d, goals %.1f a game" % [
+			"on" if args.has("icing") else "off", "on" if args.has("offside") else "off", ic, ic / gm, off, off / gm,
+			total["offsides_delayed"][0] + total["offsides_delayed"][1], total["tag_ups"][0] + total["tag_ups"][1], goals / gm])
+	if ic > 0:
+		print("  icings by what iced it: %s" % str(iced_by))
 	# #54: hits that knocked the puck loose (a knockdown or a strip). (The Dash's pokes went with #86.)
 	print("hits that jarred the puck loose %d" % (total["jarred"][0] + total["jarred"][1]))
 	# Goalie save % on on-target shots (#55; the owner's target: about 75%). ot_* are indexed by the goalie's team.

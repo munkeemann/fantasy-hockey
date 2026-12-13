@@ -17,13 +17,17 @@ m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 tea
 m.puck: Puck
 m.score: [int, int]; m.clock: float (seconds left); m.overtime: bool
 m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceoff_t (seconds to the drop)
-m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice or an end-zone dot (#28)
+m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice, an end-zone dot (#28) or a
+                                                 # neutral-zone dot (#107: after an offside)
+m.icing, m.offside: bool                         # #107: the rules on (Game sets them from Settings; online the host's;
+                                                 # never in practice). m.delayed[t]: a delayed offside against team t
 m.last_scorer: int
 m.events: Array[Dictionary]                      # this tick only
 m.stats: {name: [team 0, team 1]}                # counts: shots, goals, saves, passes, ... (match.gd _init); #55: on_target by
                                                  # the shooting team, ot_saved / ot_goals / ot_blocked / ot_other (how the
                                                  # on-target shots ended) by the defending team: goalie t's save % is
-                                                 # ot_saved[t] / (ot_saved[t] + ot_goals[t])
+                                                 # ot_saved[t] / (ot_saved[t] + ot_goals[t]); #107: icings, offsides (by the
+                                                 # offending team), offsides_delayed, tag_ups
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
 ```
 
@@ -32,7 +36,9 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | kind | fields | when |
 |---|---|---|
 | `faceoff` | `pos` (centre ice or an end-zone dot) | the puck drops |
-| `whistle` | `who` (goalie), `why` ("catch" / "cover"), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck: play stops (WHISTLE), then the line-up at `dot` (#28) |
+| `whistle` | `who` (goalie; -1 for a rule's call), `why` ("catch" / "cover"; #107: "icing" / "offside", with `team`, the offending team), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck, or (#107) icing or offside was called: play stops (WHISTLE), then the line-up at `dot` (#28) |
+| `offside_delayed` | `team` (the attackers), `pos` | #107: the puck went into `team`'s attacking zone, passed or shot in, with one of them over the line: the whistle comes if one of them touches it in the zone |
+| `onside` | `team` | #107: every attacker tagged up (back to the blue line): the delayed offside is waved off |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
 | `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
