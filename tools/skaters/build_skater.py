@@ -316,6 +316,7 @@ def resolve_stick(st):
 
 # ---------------------------------------------------------------- solve a pose
 REACH = {}     # filled by solve(): per arm (how far the wrist target is beyond the arm's reach, shoulder, target, on stick)
+LET_GO = [False]   # set by solve_in_reach() when the bottom hand let go of a stick the pose holds in both hands (#38)
 
 
 def solve_in_reach(pose):
@@ -333,6 +334,7 @@ def solve_in_reach(pose):
     pose = dict(pose)
     pose["carry_w"] = SP.carry_weight(st)          # kept while the stick below is moved to where the hands reach
     want_gap = pose.get("grip_gap", 0.36) * full
+    LET_GO[0] = False
     sol, td = solve(pose)
     top_tries = 0
     for _ in range(18):
@@ -373,13 +375,19 @@ def solve_in_reach(pose):
             cd = C.dot(d)
             disc = cd * cd - C.length_squared + (R * 0.985) ** 2
             lo = pose.get("top_slide", 0.0) + 0.14 * full        # the hands a fist or two apart at least
+            # carrying the puck, closer still (a fist apart) before letting go (#38: the barbarian's bottom hand came off
+            # once a stride); a stop or a goalie keeps letting go where it always did
+            near = (pose.get("top_slide", 0.0) + 0.10 * full if pose.get("carry_w", 0.0) > 0.0 and not GOALIE
+                    and not pose.get("lets_go") else lo)
             g_hi = -cd + math.sqrt(disc) if disc >= 0 else None   # the lowest grip it reaches
             if g_hi is not None and g_hi >= lo:
                 g = min(want_gap, g_hi)
+            elif g_hi is not None and g_hi >= near:
+                g = g_hi
             else:
                 g = max(lo, min(want_gap, -cd))
-            if abs(g - g0) < 0.003 or g_hi is None or g_hi < lo:
-                can_go = (g_hi is None or g_hi < lo) and pose.get("grip", "both") == "both" and "hand_l" not in pose
+            if abs(g - g0) < 0.003 or g_hi is None or g_hi < near:
+                can_go = (g_hi is None or g_hi < near) and pose.get("grip", "both") == "both" and "hand_l" not in pose
                 if held and not (can_go and d.z < -0.3):
                     # a stick held up moves toward the shoulder; one still pointing down at the ice (the start of a
                     # windup) doesn't: pulling it up put the top hand at the chin
@@ -391,6 +399,7 @@ def solve_in_reach(pose):
                     fw = qs @ c2b((0.0, 1.0, 0.0))
                     rest = S0 + Vector((0, 0, -1)) * (R * 0.88) + fw * (0.10 * S)
                     v = qs.inverted() @ rest
+                    LET_GO[0] = True
                     pose["grip"] = "top"
                     pose["hand_l"] = {"pos": (v.x, -v.y, v.z), "f": (0.05, 0.25, -1.0), "p": (-1.0, 0.0, 0.0),
                                       "pole": (0.4, -1.0, -0.2)}
@@ -1042,6 +1051,7 @@ def stick_in_body(sol, td):
 made = []
 worst = {}
 inside = {}
+let_go = {}
 for name, (fn, secs, loop) in clips.items():
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
@@ -1052,6 +1062,8 @@ for name, (fn, secs, loop) in clips.items():
     for f in range(nfr + 1):
         t = f / nfr * secs if loop else min(secs, f / FPS)
         sol, _, short = solve_in_reach(fn(t, P))
+        if LET_GO[0]:
+            let_go.setdefault(name, []).append(f)
         for a, e in short.items():
             worst[(name, a)] = max(worst.get((name, a), 0.0), e)
         sb = stick_in_body(sol, _)
@@ -1062,6 +1074,8 @@ for name, (fn, secs, loop) in clips.items():
     print("CLIP", name, "frames", nfr + 1, "loop" if loop else "once")
 print("REACH hands short of their grip on the stick:", ", ".join("%s %s %.0f cm" % (c, a, e * 100) for (c, a), e in
                                                                  sorted(worst.items())) or "none")
+print("LETGO the bottom hand lets go, out of reach of the shaft (frames):", ", ".join(
+    "%s %s" % (c, ",".join(str(f) for f in fs)) for c, fs in sorted(let_go.items())) or "none")
 print("INSIDE the stick through the body (deepest, at frame):", ", ".join("%s %.0f cm @%d" % (c, e * 100, fr) for c, (e, fr)
                                                                          in sorted(inside.items())) or "none")
 

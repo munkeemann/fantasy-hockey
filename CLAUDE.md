@@ -204,7 +204,14 @@ Godot gotchas that cost time here:
   His arms were too short to reach a stick held that low (a quarter of his height; a person's are a third), so
   `ARM_SCALE` stretches them 30% before anything is measured (its `ARMS` line); the `CARRY low` line says how far
   above the hips the top hand ended up. The other seven looks keep the lifted carry.
-  `docs/skaters/carry_before_after.jpg` shows the change.
+  `docs/skaters/carry_before_after.jpg` shows the change. The D&D game's model has the same short arms (same file,
+  same bones); they only show once he holds a stick low with both hands.
+  The `LETGO` line lists, per clip, the frames where the bottom hand lets go. A clip that lets go for a frame or two
+  and takes hold again reads as the hand popping off in a match (#38: once every stride), so look at that line after
+  any pose change: whole clips (idle, crossover, hockey stop) are fine, isolated frames are not. While carrying the
+  puck the hands may close to a fist apart before the bottom one lets go; a pose marked `lets_go` (the hockey stop)
+  and goalies keep the wider gap. In the game (`skater_view.gd`) a new action that starts after the last one faded
+  out fades in from the skating, not through the old clip's last frame (a deke after a shot lifted the blade).
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

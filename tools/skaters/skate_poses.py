@@ -263,7 +263,8 @@ def hockey_stop(t, P):
                       yr=lerp(-0.05, 0.04, a) * P.L, rl=(0, lerp(0, -24, a), lerp(0, -85, a)),
                       rr=(0, lerp(0, -22, a), lerp(0, -82, a)), pl=(lerp(0.25, -1.0, a), lerp(1, 0.5, a), 0),
                       pr=(lerp(-0.25, -1.0, a), lerp(1, 0.5, a), 0)),
-                 carry(P, hz, dx=-0.05 * a, dz=0.08 * a, at=(PUCK[0] + 0.05 * a, PUCK[1] - 0.05 * a)))
+                 carry(P, hz, dx=-0.05 * a, dz=0.08 * a, at=(PUCK[0] + 0.05 * a, PUCK[1] - 0.05 * a)),
+                 {"lets_go": True})      # the bottom hand comes off for the whole stop, not part of it (#38)
 
 
 # ---------------------------------------------------------------- shooting
@@ -287,7 +288,7 @@ def windup_pose(P, a):
                   "head": (-24, 0, lerp(0, -40, a))},
                  shot_stance(P, hz),
                  {"stick": {"T": lerp(T0, T1, a), "B": lerp(B0, B1, a), "anchor": "blade" if a < 0.05 else "hand",
-                            "blade_on_ice": a < 0.05},
+                            "blade_on_ice": a < 0.05, "carry": 1.0 - a},     # starts from the carry, body and all (#38)
                   "grip": "both"})
 
 
