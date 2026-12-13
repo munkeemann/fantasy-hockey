@@ -24,6 +24,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): goalies are AI only; factions
   Realm v Greenskins; no offside or icing; 3-minute matches with sudden-death overtime; the rink is 60 x 26 m.
+- The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
 
 ## How the owner works with Claude
 
