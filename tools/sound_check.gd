@@ -341,7 +341,8 @@ func _check_game() -> void:
 			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
 			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
 			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == int(ev.get("pass", 0))
-			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) == int(ev.get("steal", 0)))
+			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) >= int(ev.get("steal", 0))
+			and int(counts.get("steal", 0)) <= int(ev.get("steal", 0)) + int(ev.get("stick_hit", 0)))   # (a stick check on a loose puck clacks too, #77)
 	var strides: int = counts.get("stride", 0)
 	var secs := ticks / 60.0
 	_report("strides thinned: %d heard of %d strides in %.0f s (at most one every %.2f s)" % [strides,
@@ -398,6 +399,11 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "check", "who": 0, "target": 3, "force": 6.0, "down": false}, ["check"]],
 		[{"kind": "check", "who": 0, "target": 3, "force": 14.0, "down": true}, ["check", "knockdown"]],
 		[{"kind": "steal", "who": 3, "from": 0}, ["steal"]],
+		[{"kind": "bow", "who": 0, "at": near}, ["receive"]],   # #115: the Ranger's arrow
+		[{"kind": "arrow", "who": 0, "pos": near, "vel": Vector3(0, 0, 45)}, ["bowstring"]],
+		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "explode", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk", "knockdown"]],
+		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "stumble", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk"]],
+		[{"kind": "arrow_end", "who": 0, "pos": near, "where": "boards"}, ["arrow_thunk"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
 		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},

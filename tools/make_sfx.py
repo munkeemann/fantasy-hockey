@@ -125,6 +125,15 @@ SOUNDS = {
     "whistle": {"when": "the referee's whistle: icing, offside, a goalie freezing the puck", "s": 0.8, "max": 0.75,
                 "lk": -17, "inf": 0.7, "kind": "long", "atk": 30, "br": (2000, 6000),
                 "text": "A referee's pea whistle blown once in an ice rink: one short shrill trilling blast." + FX},
+    # #115: the Ranger's arrow. Free: tools/synth_bow.py writes their takes (a paid take from these prompts can replace one).
+    "bowstring": {"when": "the Ranger looses an arrow off the bow-stick", "s": 0.6, "max": 0.5, "lk": -15, "inf": 0.7,
+                  "kind": "hit", "ring": 0.35, "br": (150, 4000),
+                  "text": "A longbow string released: one deep twanging thrum of the bow string and the swish of an arrow "
+                          "leaving." + FX},
+    "arrow_thunk": {"when": "an arrow striking: a skater, the boards, a goalie's pads", "s": 0.5, "max": 0.4, "lk": -14,
+                    "inf": 0.7, "kind": "hit", "ring": 0.3, "br": (300, 5000),
+                    "text": "An arrow striking a wooden board: one sharp woody thock and a short buzz of the quivering "
+                            "shaft." + FX},
     # ------------------------------------------------------------ bodies
     "check": {"when": "a body check landing (louder the harder)", "s": 0.7, "max": 0.6, "lk": -11, "inf": 0.65, "kind": "boom",
               "br": (200, 4000), "low": (0.05, 1.0), "core": True,

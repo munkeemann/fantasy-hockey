@@ -46,7 +46,7 @@ const ONSIDE_LOOK := 0.6       # ... looking this many seconds ahead at its spee
 const SWING_NEAR_PUCK := 3.0   # m: an opponent this close to a loose puck (or a teammate's) is worth a swing too
 # The Ranger's arrow (#115). Claude's numbers: at the puck carrier (or whoever is about to have the puck), from far
 # enough that the draw is worth it, with no teammate near the line; it leads the target by the draw and the flight.
-const ARROW_CHANCE := 0.04     # a tick, while a target is lined up (so it waits a moment, not always the first chance)
+const ARROW_CHANCE := 0.008    # a tick, while a target is lined up: a few arrows a match, not one every cooldown
 const ARROW_MIN := 5.0         # m: closer, a check or a stick check does the job
 const ARROW_MAX := 28.0        # m: further, the target has time to turn away
 const ARROW_CLEAR := 1.2       # m: a teammate this close to the line: hold

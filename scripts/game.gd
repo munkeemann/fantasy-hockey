@@ -1458,6 +1458,13 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
 			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
 			cam.kick(0.3)
+		"arrow_hit":
+			# the Ranger's arrow strikes (#115): a light bursts, a medium goes down, a heavy staggers
+			var by5 := int(e.get("who", 0))
+			var tier5 := String(e.get("tier", ""))
+			hud.toast({"explode": "BOOM!", "down": "ARROW!", "stumble": "STAGGERED!"}.get(tier5, "ARROW!"),
+					UiTheme.team(m.skaters[by5].team), 0.9)
+			split.kick_near(m.skaters[int(e.get("target", by5))].pos, 0.6 if tier5 == "explode" else 0.4)
 		"pin":
 			# checked into the boards and held there (#76)
 			var by4 := int(e.get("who", 0))
