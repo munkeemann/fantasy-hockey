@@ -16,8 +16,9 @@ extends RefCounted
 
 const ROT := 30
 const REPEAT := 3
-const MATCH_FIELDS := ["score0", "score1", "clock", "overtime", "phase", "phase_t", "faceoff_t", "last_scorer"]
-const MATCH_TYPES := [TYPE_INT, TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]
+const MATCH_FIELDS := ["score0", "score1", "clock", "overtime", "phase", "phase_t", "faceoff_t", "last_scorer",
+		"faceoff_pos"]
+const MATCH_TYPES := [TYPE_INT, TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT, TYPE_VECTOR3]
 const COPY_TYPES := [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3, TYPE_STRING, TYPE_STRING_NAME]
 const SKATERS := 8
 const OBJECTS := 2 + SKATERS
@@ -68,7 +69,8 @@ static func fields() -> Dictionary:
 static func grab(m: Match) -> Array:
 	_setup()
 	var out := []
-	out.append([m.score[0], m.score[1], m.clock, m.overtime, int(m.phase), m.phase_t, m.faceoff_t, m.last_scorer])
+	out.append([m.score[0], m.score[1], m.clock, m.overtime, int(m.phase), m.phase_t, m.faceoff_t, m.last_scorer,
+			m.faceoff_pos])
 	out.append(_read(m.puck, _names[Kind.PUCK]))
 	for i in SKATERS:
 		out.append(_read(m.skaters[i], _names[Kind.SKATER]))
@@ -100,6 +102,7 @@ static func apply(m: Match, st: Array) -> void:
 	m.phase_t = float(mv[5])
 	m.faceoff_t = float(mv[6])
 	m.last_scorer = int(mv[7])
+	m.faceoff_pos = mv[8]
 	_write(m.puck, _names[Kind.PUCK], st[1])
 	for i in mini(SKATERS, m.skaters.size()):
 		_write(m.skaters[i], _names[Kind.SKATER], st[2 + i])

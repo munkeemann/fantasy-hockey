@@ -5,6 +5,7 @@ extends SceneTree
 ##   Godot_console --headless --path . --script res://tools/skaters/scene_shot.gd -- <out_dir> --sheet=poses|stride|goalie
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
+##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
 ## seen from the shooter's side.
@@ -145,6 +146,8 @@ func _run() -> void:
 		v.name = "cell_%d" % labels.size()
 		world.add_child(v)
 		var team := 0 if lk.begins_with("realm") else 1
+		if _flag("swap", "") != "":
+			team = 1 - team   # --swap=1: the factions in each other's colours (team shading, the uniforms ticket)
 		var col := Color(0.2, 0.55, 1.0) if team == 0 else Color(1.0, 0.45, 0.1)
 		v.setup(lk, team, col)
 		var s := Skater.new()

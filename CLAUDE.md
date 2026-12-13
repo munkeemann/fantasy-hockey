@@ -92,8 +92,10 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
 - One clear idea per object; no random scatter of props. What an action does must be visible: a check visibly lands,
   a shot looks like a shot.
-- Characters come from the D&D game (`assets/characters`); keep their soft, hand-painted look. Team colour comes
-  from the rings, gloves, armbands and shoulder pads (the `fb_team` material), and green belongs to the Greenskins.
+- Characters come from the D&D game (`assets/characters`); keep their soft, hand-painted look. Team colour is shading
+  on each skater's own uniform (#50, the owner: "if anything, color should be shading on the uniforms, not blobs"),
+  plus the rings on the ice, the stick's tape and the stripes on a goalie's pads (the `fb_team` material); never
+  blobs stuck on the body (#49), and green belongs to the Greenskins.
 - Concept art (image generation) at the start of a big visual change helps both sides agree on a direction.
 
 ## Running it
@@ -113,7 +115,13 @@ it's centred; #12); right stick or mouse aim (shots and passes); LT or left mous
 sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
 mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default); see `docs/DESIGN.md`, Controls.
+default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
+crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
+default: on, a release with the crosshair anywhere but a goal (Aim's "net": either net or either goalie) and the left
+stick pushed slides the puck along the ice the way the stick points, at the meter's pass speed; on a goal, or with the
+stick centred, the puck goes exactly where the crosshair is, as ever (`Match.stick_pass`; bots never; online each
+intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). See `docs/DESIGN.md`,
+Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
 to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:
@@ -137,7 +145,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `57 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `126 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -145,7 +153,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (15 of 15) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (16 of 16) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -200,14 +208,28 @@ Godot gotchas that cost time here:
 
 - **New or changed skater**: add or edit a look in `LOOKS` in `tools/skaters/build_all.py` (character, height on
   the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), run `python tools/skaters/build_all.py <look>`
-  (background Blender), then `--import` and the skater check. Skating clips are authored as poses in
+  (background Blender), then `--import` and the skater check. At the end the build runs
+  `tools/skaters/team_shade.py`, which writes each look's uniform in both team colours (`assets/skaters/<look>_team0.jpg`
+  blue, `_team1.jpg` orange; #50): it finds the uniform in the character's painted texture by colour (a rule per look in
+  its `UNIFORM`: the fighter's tabard, the rogue's cloak, the orc's trousers, the warlord's plate...) and shades it
+  toward the team colour, keeping the painted light and dark; cloth the same colour as the skin (the barbarian's fur
+  cape) is picked by whole pieces of the model instead (`uv_islands.py`). `skater_view.gd` puts the side's texture on
+  the body, so swapping factions puts the Realm in orange. After changing a rule: `team_shade.py <look> --preview=<dir>`
+  writes the masks, then `--import` and render both sides (`scene_shot.gd ... --swap=1` for the other colour). Skating
+  clips are authored as poses in
   `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
   `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`; for close-ups of chosen moments,
   `tools/skaters/scene_shot.gd` takes `--cells=glide,celebrate --res=W,H --ortho=m --h=m --cols=N`.
   The poses are written for a person's long arms; these characters' arms are short (#31: "he loses his hands"). So
   the build carries the stick higher for each body (its `CARRY` line: how much, and the stick's length and lie that
   follow), slides the hands along the shaft to grips they reach, lets the bottom hand go when it can't reach the
-  shaft at all (standing, hockey stop), and squeezes each hand inside its mitt (`GLOVE`). Its `REACH` line lists the
+  shaft at all (standing, hockey stop), and closes each character's own hand round the shaft (`GRIP`; #49 took off
+  the team-coloured mitts, wrist cuffs and shoulder caps: the owner, "players now have these weird colored blobs on
+  them ... please get rid of them"). The hands are open and have no finger bones, so the build bends the mesh: the
+  palm eases back off the shaft and the fingers wrap round it toward the palm, up to 290 degrees (`curl_hand`;
+  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's catching glove is a padded mitt
+  in the pad colour with the hand squeezed inside (`GLOVE`); its blocker hand grips like a skater's under the board.
+  The build's `REACH` line lists the
   clips where a hand still stops short of the stick (none today) and `INSIDE` those where the shaft goes through
   the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of
   anything new there. Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and a look that
@@ -244,7 +266,7 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`); the other skaters keep the built wooden stick with team-coloured tape.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot [--seed=N]` exports the scene and three cameras; then
+  --moment=carry|shot|faceoff [--seed=N]` (faceoff: an end-zone line-up, add `--max=180`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`.

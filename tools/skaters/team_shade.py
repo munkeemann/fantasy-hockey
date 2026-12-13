@@ -1,0 +1,185 @@
+"""Team colour as shading on each skater's uniform (#50, the owner: "if anything, color should be shading on the
+uniforms, not blobs"). For every built skater it takes the character's own painted texture out of
+assets/skaters/<look>.glb, finds its uniform (the cloth: tunic, tabard, cloak, kilt, sash; never skin, hair, steel or
+the face) by colour, and writes one texture per team colour with that cloth shaded toward it:
+
+    assets/skaters/<look>_team0.jpg    the blue side's (scripts/view/rink_view.gd TEAM_COLORS[0])
+    assets/skaters/<look>_team1.jpg    the orange side's (TEAM_COLORS[1])
+
+Shading, not paint: each uniform pixel keeps its own brightness (the painted light and dark) and takes the team's hue,
+its saturation pulled toward the team's. skater_view.gd puts the side's texture on the body (team colour belongs to
+the side, not the faction: swap factions puts the Realm in orange). Pillow only.
+
+    python tools/skaters/team_shade.py [looks...]          all looks when none given
+    python tools/skaters/team_shade.py --preview=<dir>     also writes <dir>/<look>_mask.png and a side-by-side sheet
+
+Run it after tools/skaters/build_all.py (which calls it at the end). The cloth is picked per look in UNIFORM below:
+hue bands (degrees) with saturation and value ranges, and a strength; look at the preview masks and a render after
+changing one.
+"""
+import colorsys, io, json, os, shutil, struct, subprocess, sys, tempfile
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+SKATERS = os.path.join(ROOT, "assets", "skaters")
+# Blender (only for a look with an "islands" rule): $BLENDER, else on the PATH, else where it is on the first dev PC
+BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or r"E:\Blender\blender-5.2.2-windows-x64\blender.exe"
+TEAMS = [(0.2, 0.55, 1.0), (1.0, 0.45, 0.1)]     # keep equal to rink_view.gd TEAM_COLORS
+LIFT = [0.10, 0.26]  # per team: dark cloth brightened this far toward white, so orange reads orange, not brown
+SAT_PULL = 0.65      # how far uniform pixels' saturation moves toward the team colour's
+
+# look -> its uniform: colour bands (hue from, hue to, saturation from, value from, value to; hues wrap, 335..8),
+# how far those pixels go toward the team's shade, and how soft the hue edge is (degrees; narrow where skin is near).
+# "islands" adds whole pieces of the model (UV islands, tools/skaters/uv_islands.py) whose average colour falls in a
+# hue range above a saturation, at their own strength: for cloth the same colour as the skin around it.
+UNIFORM = {
+    # the barbarian's maroon kilt and loin straps (his tan skin sits just past 15 degrees: hard edge), and his fur
+    # cape: the same hue as his skin pixel by pixel, but every fur island averages a yellower, deeper brown (hue
+    # 26-30, saturation 0.49-0.63) than every skin island (hue 23-25, saturation 0.40-0.45); dyed lighter
+    "realm_heavy": {"bands": [(338, 6, 0.35, 0.04, 0.42)], "strength": 1.0, "edge": 5.0,
+                    "islands": {"hue": (25.5, 38.0), "sat": 0.47, "strength": 0.6}},
+    # the fighter's blue tabard, sleeves and greaves (his steel is a greyer blue: saturation keeps it out)
+    "realm_medium": {"bands": [(190, 240, 0.32, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the rogue's cloak and hood (recoloured blue by recolor.py)
+    "realm_light": {"bands": [(192, 245, 0.30, 0.05, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the dark knight's purple plate: all of him, so lighter
+    "realm_goalie": {"bands": [(222, 290, 0.22, 0.04, 1.0)], "strength": 0.6, "edge": 10.0},
+    # the warlord wears steel, not cloth: his plate enamelled in the team colour, lightly (green skin left alone)
+    "greenskins_heavy": {"bands": [(190, 260, 0.04, 0.10, 0.75)], "strength": 0.5, "edge": 10.0},
+    # the orc's dark purple vest and sash
+    "greenskins_medium": {"bands": [(285, 345, 0.15, 0.04, 0.55), (350, 22, 0.35, 0.04, 0.45)], "strength": 0.85,
+                          "edge": 6.0},   # and his red-brown trousers and straps (his skin is green: no clash)
+    # the goblin's undyed shirt and wraps (his yellow-green skin starts near 55 degrees: hard edge)
+    "greenskins_light": {"bands": [(22, 44, 0.12, 0.45, 0.95)], "strength": 0.85, "edge": 5.0},
+    # the troll's leather loincloth and straps (his skin is blue: left alone)
+    "greenskins_goalie": {"bands": [(8, 38, 0.30, 0.12, 0.70)], "strength": 0.85, "edge": 6.0},
+}
+EDGE_SV = 0.06       # saturation and value edges fade over this
+
+
+def texture(look):
+    """The character's painted texture (the GLB's first image: the body's Material_0)."""
+    b = open(os.path.join(SKATERS, look + ".glb"), "rb").read()
+    n = struct.unpack("<I", b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    body = 20 + n + 8
+    img = j["images"][0]
+    bv = j["bufferViews"][img["bufferView"]]
+    start = body + bv.get("byteOffset", 0)
+    return Image.open(io.BytesIO(b[start:start + bv["byteLength"]])).convert("RGB")
+
+
+def _ramp(x, lo, hi, edge):
+    """1 inside [lo, hi], fading to 0 over `edge` outside it."""
+    if x < lo:
+        return max(0.0, 1.0 - (lo - x) / edge)
+    if x > hi:
+        return max(0.0, 1.0 - (x - hi) / edge)
+    return 1.0
+
+
+def _hue_in(h, lo, hi, edge):
+    if lo <= hi:
+        return max(_ramp(h, lo, hi, edge), _ramp(h + 360.0, lo, hi, edge), _ramp(h - 360.0, lo, hi, edge))
+    return max(_ramp(h, lo, 360.0 + edge, edge), _ramp(h, -edge, hi, edge))   # wraps past 0
+
+
+def _read_islands(look):
+    """The look's body islands, read by Blender (tools/skaters/uv_islands.py)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "islands.json")
+        subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(ROOT, "tools", "skaters",
+                        "uv_islands.py"), "--", os.path.join(SKATERS, look + ".glb"), out], capture_output=True,
+                       creationflags=0x00004000 if os.name == "nt" else 0)
+        return json.load(open(out))["islands"]
+
+
+def _islands(look, im, rule):
+    """0..255 over the islands of the look's body whose average colour passes the rule, at the rule's strength."""
+    islands = _read_islands(look)
+    small = im.resize((256, 256))
+    w = im.size[0]
+    out = Image.new("L", im.size, 0)
+    draw = ImageDraw.Draw(out)
+    picked = 0
+    for isl in islands:
+        m = Image.new("L", (256, 256), 0)
+        d = ImageDraw.Draw(m)
+        for t in isl["tris"]:
+            d.polygon([(u * 256, (1 - v) * 256) for u, v in t], fill=255)
+        flat = lambda img: getattr(img, "get_flattened_data", img.getdata)()   # (Pillow 12 renamed it)
+        px = [p for p, k in zip(flat(small), flat(m)) if k]
+        if not px:
+            continue
+        r, g, b = (sum(p[c] for p in px) / len(px) / 255.0 for c in range(3))
+        h, s, _v = colorsys.rgb_to_hsv(r, g, b)
+        if rule["hue"][0] <= h * 360.0 <= rule["hue"][1] and s >= rule["sat"]:
+            picked += 1
+            for t in isl["tris"]:
+                draw.polygon([(u * w, (1 - v) * w) for u, v in t], fill=255)
+    print("ISLANDS %s: %d of %d islands" % (look, picked, len(islands)))
+    return out.point(lambda x: int(x * rule["strength"]))
+
+
+def mask(im, rule):
+    """0..255 where the uniform is (the bands' union), softened a little."""
+    h, s, v = im.convert("HSV").split()
+    out = Image.new("L", im.size, 0)
+    for lo, hi, s0, v0, v1 in rule["bands"]:
+        mh = h.point([int(255 * _hue_in(i * 360.0 / 256.0, lo, hi, rule["edge"])) for i in range(256)])
+        ms = s.point([int(255 * min(1.0, max(0.0, (i / 255.0 - s0) / EDGE_SV + 1.0))) for i in range(256)])
+        mv = v.point([int(255 * _ramp(i / 255.0, v0, v1, EDGE_SV)) for i in range(256)])
+        out = ImageChops.lighter(out, ImageChops.multiply(ImageChops.multiply(mh, ms), mv))
+    # open up speckle (single pixels of the right hue in skin or steel), then soften the edge
+    out = out.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+    return out.point(lambda x: int(x * rule["strength"]))
+
+
+def shade(im, m, rgb, lift):
+    """The image with masked pixels taking the team's hue at their own brightness (dark ones lifted a little)."""
+    team = Image.new("RGB", (1, 1), tuple(int(c * 255) for c in rgb)).convert("HSV").getpixel((0, 0))
+    h, s, v = im.convert("HSV").split()
+    h2 = Image.new("L", im.size, team[0])
+    s2 = s.point([int(i + (max(i, team[1]) - i) * SAT_PULL) for i in range(256)])
+    v2 = v.point([int(i + (255 - i) * lift) for i in range(256)])
+    tinted = Image.merge("HSV", (h2, s2, v2)).convert("RGB")
+    return Image.composite(tinted, im, m)
+
+
+def main(argv):
+    preview = ""
+    looks = []
+    for a in argv:
+        if a.startswith("--preview="):
+            preview = a.split("=", 1)[1]
+        else:
+            looks.append(a)
+    looks = looks or list(UNIFORM)
+    for look in looks:
+        if look not in UNIFORM or not os.path.exists(os.path.join(SKATERS, look + ".glb")):
+            print("SKIP %s (no rule or no model)" % look)
+            continue
+        im = texture(look)
+        m = mask(im, UNIFORM[look])
+        if "islands" in UNIFORM[look]:
+            m = ImageChops.lighter(m, _islands(look, im, UNIFORM[look]["islands"]))
+        share = sum(i * c for i, c in enumerate(m.histogram())) / (255.0 * im.size[0] * im.size[1])   # (by strength)
+        outs = []
+        for t, rgb in enumerate(TEAMS):
+            out = shade(im, m, rgb, LIFT[t])
+            out.save(os.path.join(SKATERS, "%s_team%d.jpg" % (look, t)), quality=90)
+            outs.append(out)
+        print("TEAMSHADE %s: uniform %.0f%% of the texture" % (look, share * 100.0))
+        if preview:
+            os.makedirs(preview, exist_ok=True)
+            m.save(os.path.join(preview, look + "_mask.png"))
+            w = 384
+            sheet = Image.new("RGB", (w * 4, w), (0, 0, 0))
+            for i, p in enumerate([im, m.convert("RGB")] + outs):
+                sheet.paste(p.resize((w, w)), (i * w, 0))
+            sheet.save(os.path.join(preview, look + "_shade.jpg"), quality=85)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

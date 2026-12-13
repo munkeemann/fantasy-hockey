@@ -9,8 +9,9 @@ extends Node3D
 ##
 ## Clips: idle, skate_glide and skate_stride (phase-locked to Skater.stride, blended in by push), crossover /
 ## crossover_r (carving to its left / right), and one action at a time over the top (the state's clip, cross-faded):
-## hockey_stop, shoot_windup (scrubbed by charge), shoot_release, one_timer_ready, check, deke / deke_l, spin / spin_r,
-## poke, fall, getup, celebrate, goalie_stance, goalie_butterfly, goalie_save / goalie_save_r.
+## hockey_stop, shoot_windup (scrubbed by charge; also as a spin with a shot queued ends, #29), shoot_release,
+## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate, goalie_stance, goalie_butterfly,
+## goalie_save / goalie_save_r.
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -18,6 +19,7 @@ const FADE := 9.0                      # blend weights move this fast (per secon
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
+const SPIN_WINDUP := 0.6               # a spin with a shot queued (#29) shows the wind-up from this far through it
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
 		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save"}
@@ -51,6 +53,7 @@ var _last_state := -1
 var _last_action := ""
 
 static var _team_mats := {}
+static var _uniform_mats := {}
 
 
 ## Builds the model, stick, skates and team colour for look ("realm_heavy", "greenskins_goalie" ...).
@@ -117,9 +120,13 @@ func sync(s: Skater, dt: float) -> void:
 		return
 	_drive(s, dt, lean_x, sim_x)
 	if s.state == Skater.State.SPIN:
-		# The spin clip turns the body (and the stick) round by itself; while it is still fading in, the model turns
-		# the rest of the sim's spin_turn so the blade stays on the puck.
-		var shown: float = _w.act * (_w.slot if _slot == 1 else 1.0 - _w.slot)
+		# The spin clip turns the body (and the stick) round by itself; while it is still fading in (or, with a shot
+		# queued, fading out under the wind-up: #29), the model turns the rest of the sim's spin_turn so the blade
+		# stays on the puck.
+		var shown := 0.0
+		for k in 2:
+			if _slot_clip[k] == "spin" or _slot_clip[k] == "spin_r":
+				shown += _w.act * (_w.slot if k == 1 else 1.0 - _w.slot)
 		rotation.y = s.facing + s.spin_turn() * (1.0 - shown)
 
 
@@ -146,6 +153,12 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SPIN:
 			action = "spin" if s.deke_dir * sim_x * _mirror > 0.0 else "spin_r"
 			at = _spin_at(action, s)
+			if s.spin_shot and s.state_t >= Match.SPIN_TIME * SPIN_WINDUP and s.has_puck:
+				# #29: a shot queued in the spin: the wind-up comes in as the spin finishes, so the shot (SHOOT,
+				# shoot_release) visibly comes out of it; sync() turns the model the rest of the way round.
+				action = "shoot_windup"
+				var power := s.charge if s.charge >= 0.0 else 0.8
+				at = clampf(maxf(power, Match.SPIN_SHOT_FLOOR), 0.0, 1.0) * _clip_len("shoot_windup") * 0.92
 		Skater.State.POKE:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.POKE_TIME)
@@ -292,14 +305,43 @@ func _build_tree() -> void:
 # ---------------------------------------------------------------- dressing
 func _tint(root: Node) -> void:
 	var mat := team_material(color)
+	var side := RinkView.TEAM_COLORS.find(color)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
-			if m != null and m.resource_name == "fb_team":
+			if m == null:
+				continue
+			if m.resource_name == "fb_team":
 				mi.set_surface_override_material(i, mat)
+			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
+					and not m.resource_name.begins_with("fb_"):
+				var u := uniform_material(look, side, m as BaseMaterial3D)
+				if u != null:
+					mi.set_surface_override_material(i, u)
+
+
+## The character's own body material with its painted texture swapped for the side's (#50, the owner: "if anything,
+## color should be shading on the uniforms, not blobs"): tools/skaters/team_shade.py shades the uniform's cloth
+## toward each team colour and keeps its painted light and dark; the colour belongs to the side, not the faction,
+## so swapping factions puts the Realm in orange. Null when the look has no team textures. Shared per look and side.
+static func uniform_material(p_look: String, side: int, body: BaseMaterial3D) -> BaseMaterial3D:
+	var key := "%s_team%d" % [p_look, side]
+	if not _uniform_mats.has(key):
+		var path := DIR + key + ".jpg"
+		var u: BaseMaterial3D = null
+		if ResourceLoader.exists(path):
+			# mipmapped here: a plain imported picture has none, and the body is seen small across the rink
+			var img := (load(path) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.generate_mipmaps()
+			u = body.duplicate() as BaseMaterial3D
+			u.albedo_texture = ImageTexture.create_from_image(img)
+		_uniform_mats[key] = u
+	return _uniform_mats[key]
 
 
 ## The team colour, a little lit from within so it reads in shade (shared by every skater of that colour).

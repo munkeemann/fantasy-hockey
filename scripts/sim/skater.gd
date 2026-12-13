@@ -58,12 +58,15 @@ var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction)
+var spin_shot := false         # VIEW: shoot was pressed in this spin-o-rama: the shot leaves as it ends (#29)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 
 var cooldown := 0.0            # until the check / special can be used again
 var special_cd := 0.0          # until the class move can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
 var faked := false             # the meter ran out: no throw until the button is let go
+var spin_target := Vector3.ZERO  # a bot's spin_shot: where it goes, and how hard (Match._spin_press)
+var spin_power := 0.0
 var no_pick := 0.0             # can't take the puck for this long (just released it, just lost it)
 var burst := 0.0               # a dash / power stride: seconds left
 var burst_dir := Vector3.ZERO

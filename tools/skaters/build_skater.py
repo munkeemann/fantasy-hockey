@@ -1,5 +1,5 @@
-"""Builds one Frostbreak skater (background Blender, no window): a Spoken Realms character on skates with a stick,
-gloves and armbands, and every skating clip of skate_poses.py solved on its own skeleton.
+"""Builds one Frostbreak skater (background Blender, no window): a Spoken Realms character on skates with a stick held
+in its own hands, and every skating clip of skate_poses.py solved on its own skeleton.
 
 blender -b --factory-startup --python tools/skaters/build_skater.py -- <in.glb> <out.glb> --height 1.95
         [--rig meshy|kaykit] [--goalie] [--tex 1024] [--recolor green>skin] [--frames <dir> --clips a,b --at 0.25]
@@ -16,9 +16,11 @@ arms and legs are bent by a two-bone solver (Spoken Realms' make_emotes.py) to r
 on this body. A goblin's skates stay on the ice and its hands on its stick as a troll's do.
 
 Out: the mesh and rig scaled to --height metres, a `fb_stick` bone (head at the top hand's grip, +Y down the shaft to
-the blade's heel) carrying the stick, and one `Gear` mesh skinned to the rig: skate blades under the boots, the stick,
-gloves, armbands (and for --goalie: pads, catching glove, blocker and a goalie stick). Its `fb_team` material is the
-team colour (the view tints it). Textures are shrunk to --tex and saved as JPEG.
+the blade's heel) carrying the stick, and one `Gear` mesh skinned to the rig: skate blades under the boots and the stick
+(for --goalie also leg pads, a catching glove, a blocker and a goalie stick). Its `fb_team` material is the team colour
+(the view tints it): only the stick's tape and the stripes on a goalie's pads. No mitts, cuffs or shoulder caps (#49,
+the owner: "if anything, color should be shading on the uniforms, not blobs"): each character's own hand is closed
+round the shaft (curl_hand); a goalie's gloves are in the pad colour. Textures are shrunk to --tex and saved as JPEG.
 """
 import bpy, bmesh, math, os, sys, json
 from mathutils import Matrix, Quaternion, Vector, Euler
@@ -764,7 +766,107 @@ for s in "lr":
     box(frame(Vector((cx, toe_y + 0.06 * S, BLADE_H + 0.005)), Vector((1, 0, 0)), Vector((0, 1, 0))),
         (0.075 * S, 0.11 * S, 0.02 * S), "fb_holder", ft)
 
-# gloves: a padded mitt round each hand, the cuff over the wrist (team colour); armbands on the upper arms
+def hand_verts(hb):
+    """The skin's vertices that ride the hand `hb` (weight over 0.05), past the wrist: (object, vertex, weight, world)."""
+    in_hand = set(descendants(hb))
+    out = []
+    for o in skins:
+        idx = {vg.index for vg in o.vertex_groups if vg.name in in_hand}
+        if not idx:
+            continue
+        mw = o.matrix_world
+        for v in o.data.vertices:
+            w = sum(g.weight for g in v.groups if g.group in idx)
+            pw = mw @ v.co
+            if w > 0.05 and (pw - H0[hb]).dot(CH["arm." + ("l" if hb == BONES["hand_l"] else "r")]["d0f"]) >= -0.01 * S:
+                out.append((o, v, w, pw))
+    return out
+
+
+def move_vert(o, v, w, pw, to):
+    """Moves a skin vertex (and its shape keys) from world pw toward `to` by its weight on the hand."""
+    delta = o.matrix_world.inverted() @ pw.lerp(to, min(1.0, w)) - v.co
+    v.co += delta
+    for kb in (o.data.shape_keys.key_blocks if o.data.shape_keys else []):
+        kb.data[v.index].co += delta
+
+
+def squeeze_hand(hb, m, semi):
+    """The character's own hand squeezed inside the ellipsoid of half-widths `semi` at world matrix m (#31: the hands
+    are open and have no finger bones; big ones stuck out beside the stick). -> vertices moved."""
+    m_inv = m.inverted()
+    moved = 0
+    for o, v, w, pw in hand_verts(hb):
+        q = m_inv @ pw
+        r = math.sqrt((q.x / semi.x) ** 2 + (q.y / semi.y) ** 2 + (q.z / semi.z) ** 2)
+        if r > 1.0:
+            move_vert(o, v, w, pw, m @ (q / r))
+            moved += 1
+    return moved
+
+
+CURL_MAX = math.radians(290)   # how far round the shaft the fingers go at most (long fingers are shortened to fit)
+SHAFT_R = 0.02 * S        # the shaft's half-thickness at the grip (stick_geo: the leather grip is 0.03 x 0.04 * S)
+
+
+def curl_hand(hb, F, Pm):
+    """The character's own open hand closed round the stick (#49): solve() puts the shaft across the palm, HAND_OFF
+    along the hand from the wrist (in the rest pose: the line through wrist + F * HAND_OFF along F x Pm). The palm
+    eases back off that line, and the hand past it (the fingers) wraps round it toward the palm side, up to CURL_MAX;
+    longer fingers are shortened to fit. A fist round the shaft. -> (vertices moved, the curl's radius, its angle)."""
+    wr = H0[hb]
+    A = F.cross(Pm)
+    hv = hand_verts(hb)
+    loc = [((pw - wr).dot(F), (pw - wr).dot(Pm), (pw - wr).dot(A)) for _, _, _, pw in hv]
+    core = [l for l, (_, _, w, _) in zip(loc, hv) if w >= 0.5]
+    u0 = HAND_OFF
+    fingers = [l for l in core if l[0] > u0]
+    if len(fingers) < 8:
+        return 0, 0.0, 0.0
+    tip = sorted(u for u, _, _ in core)[int(len(core) * 0.97)]
+    # the hand's middle (between its back and its palm) along its length, in steps of 2 cm (big hands are thick at the
+    # thumb and their fingers bend off the line of the palm)
+    bw = 0.02 * S
+    mids = {}
+    for u, v, _ in core:
+        mids.setdefault(int(math.floor(u / bw)), []).append(v)
+    mids = {i: sorted(vs)[len(vs) // 2] for i, vs in mids.items()}
+    keys = sorted(mids)
+
+    def mid_v(u):
+        x = u / bw - 0.5
+        i0 = max(keys[0], min(keys[-1], int(math.floor(x))))
+        a0 = mids.get(i0, mids[min(keys, key=lambda i: abs(i - i0))])
+        a1 = mids.get(i0 + 1, a0)
+        f = min(1.0, max(0.0, x - i0))
+        return a0 + (a1 - a0) * f
+    thick = sorted(abs(v - mid_v(u)) for u, v, _ in fingers)[int(len(fingers) * 0.75)]
+    thick = min(max(thick, 0.008 * S), 0.035 * S)
+    rc = SHAFT_R + thick              # the middle of the fingers, round the shaft
+    across = sorted(a for _, _, a in fingers)[len(fingers) // 2]
+    narrow = 0.8                      # spread fingers drawn together, as in a fist
+    k = min(1.0, CURL_MAX * rc / max(tip - u0, 1e-4))
+    G = wr + F * u0
+    for (o, v, w, pw), (u, pv, a) in zip(hv, loc):
+        c = mid_v(u)
+        dv = pv - c                   # + toward the palm side
+        if u <= u0:
+            t = min(1.0, max(0.0, (u - 0.2 * u0) / (0.8 * u0)))
+            ease = t * t * (3 - 2 * t)
+            to = wr + F * u + Pm * (pv - (rc + c) * ease) + A * a
+        else:
+            th = (u - u0) * k / rc
+            t = min(1.0, (u - u0) / (0.04 * S))
+            a2 = across + (a - across) * (1.0 - (1.0 - narrow) * t)
+            to = G + (-Pm * math.cos(th) + F * math.sin(th)) * max(rc - dv, 0.3 * rc) + A * a2
+        move_vert(o, v, w, pw, to)
+    return len(hv), rc, math.degrees((tip - u0) * k / rc)
+
+
+# hands (#49, the owner: "players now have these weird colored blobs on them and idk why they're there. if anything,
+# color should be shading on the uniforms, not blobs. please get rid of them."): no team-coloured mitts, wrist cuffs or
+# shoulder caps any more; each character's own hand closes round the stick. Goalies keep a catching glove (left) and a
+# blocker (right), in the pad colour.
 for s in "lr":
     hb = BONES["hand_" + s]
     c = CH["arm." + s]
@@ -774,61 +876,34 @@ for s in "lr":
     ctr = sum(vs, Vector()) / len(vs)
     side3 = F.cross(Pm)
     ext = [sorted(abs((v - ctr).dot(a)) for v in vs)[int(len(vs) * 0.9)] for a in (F, Pm, side3)]
-    big = GOALIE and s == "l"
     clamp = lambda x, a, b: min(max(x, a * S), b * S)
     mitt = (clamp(ext[0] * 2.2, 0.12, 0.19), clamp(ext[1] * 2.4, 0.08, 0.12), clamp(ext[2] * 2.2, 0.10, 0.155))
-    if big:
-        mitt = (mitt[0] * 1.9, mitt[1] * 1.1, mitt[2] * 2.0)
-    m = frame(ctr + F * (0.01 * S), Pm.cross(F), F)        # local y along the fingers
-    blob(m, (mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2), "fb_team", hb)
-    if big:      # the catching glove's web and its big cuff
-        box(frame(ctr + F * (mitt[0] * 0.35) + side3 * (mitt[2] * 0.15), Pm.cross(F), F),
-            (mitt[2] * 0.6, mitt[0] * 0.5, mitt[1] * 0.6), "fb_pad", hb)
     wr = H0[hb]
-    tube(frame(wr - F * 0.09 * S, Pm, F) @ Matrix.Rotation(-math.pi / 2, 4, "X"),
-         clamp(max(ext[1], ext[2]), 0.045, 0.06) * 1.25, 0.10 * S, "fb_team", hb, seg=10, r2=clamp(max(ext[1], ext[2]), 0.045, 0.06) * 1.1)
-    # the character's own hand squeezed inside the mitt (#31): the hands are open and have no finger bones, and big
-    # ones (the barbarian's) stuck out of the mitt beside the stick
-    semi = Vector((mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2)) * (0.5 * 0.82)
-    m_inv = m.inverted()
-    in_hand = set(descendants(hb))
-    moved = 0
-    for o in skins:
-        idx = {vg.index for vg in o.vertex_groups if vg.name in in_hand}
-        if not idx:
-            continue
-        mw, mwi = o.matrix_world, o.matrix_world.inverted()
-        keys = o.data.shape_keys.key_blocks if o.data.shape_keys else []
-        for v in o.data.vertices:
-            w = sum(g.weight for g in v.groups if g.group in idx)
-            if w <= 0.05:
-                continue
-            pw = mw @ v.co
-            if (pw - wr).dot(F) < -0.01 * S:         # the forearm side of the wrist: the cuff covers it
-                continue
-            q = m_inv @ pw
-            r = math.sqrt((q.x / semi.x) ** 2 + (q.y / semi.y) ** 2 + (q.z / semi.z) ** 2)
-            if r <= 1.0:
-                continue
-            delta = mwi @ pw.lerp(m @ (q / r), min(1.0, w)) - v.co
-            v.co += delta
-            for kb in keys:
-                kb.data[v.index].co += delta
-            moved += 1
-    print("GLOVE %s: %d hand vertices pulled inside the mitt (%.2f x %.2f x %.2f m)" % (s, moved, *(semi * (2 / 0.82))))
+    if GOALIE and s == "l":
+        # the catching glove: a big padded mitt with a web and a cuff, the hand squeezed inside it
+        mitt = (mitt[0] * 1.9, mitt[1] * 1.1, mitt[2] * 2.0)
+        m = frame(ctr + F * (0.01 * S), Pm.cross(F), F)        # local y along the fingers
+        blob(m, (mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2), "fb_pad", hb)
+        web = frame(ctr + F * (mitt[0] * 0.35) + side3 * (mitt[2] * 0.15), Pm.cross(F), F)
+        box(web, (mitt[2] * 0.6, mitt[0] * 0.5, mitt[1] * 0.6), "fb_pad", hb)
+        for j in (-1, 0, 1):        # leather lacing across the web, both faces: a glove, not a ball
+            for face in (-1, 1):
+                box(web @ Matrix.Translation((0, j * mitt[0] * 0.14, face * (mitt[1] * 0.3 + 0.004 * S))),
+                    (mitt[2] * 0.64, 0.014 * S, 0.008 * S), "fb_grip", hb)
+        r_cuff = clamp(max(ext[1], ext[2]), 0.045, 0.06)
+        tube(frame(wr - F * 0.09 * S, Pm, F) @ Matrix.Rotation(-math.pi / 2, 4, "X"), r_cuff * 1.25, 0.10 * S, "fb_pad",
+             hb, seg=10, r2=r_cuff * 1.1)
+        semi = Vector((mitt[2] * 1.15, mitt[0] * 1.15, mitt[1] * 1.2)) * (0.5 * 0.82)
+        print("GLOVE %s: %d hand vertices pulled inside the catching glove (%.2f x %.2f x %.2f m)" % (
+            s, squeeze_hand(hb, m, semi), *(semi * (2 / 0.82))))
+    else:
+        # the character's own hand closed round the stick; squeezing it into a ball as the mitt did (#31) read as
+        # a skin-coloured lump, a tighter squeeze as a smaller one
+        n, rc, deg = curl_hand(hb, F, Pm)
+        print("GRIP %s: %d hand vertices closed round the shaft (the fingers %.0f deg round it, %.1f cm out)" % (
+            s, n, deg, rc * 100))
     if GOALIE and s == "r":     # the blocker: a board on the back of the hand
-        box(frame(ctr - Pm * (mitt[1] * 0.75), F, Pm.cross(F)) if False else
-            frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.22 * S, 0.34 * S, 0.035 * S), "fb_pad", hb)
-    # shoulder pad: a team-coloured cap over the top of the upper arm, riding the arm
-    ub = BONES["up_" + s]
-    sh, el = H0[ub], H0[BONES["lo_" + s]]
-    ax = (el - sh).normalized()
-    vs = [v for v in bone_verts([ub], 0.5) if 0.0 < (v - sh).dot(ax) < 0.12 * S]
-    top = max((v.z for v in vs), default=sh.z + 0.05 * S)
-    out = max((abs(v.x) for v in vs), default=abs(sh.x) + 0.06 * S)
-    cx = math.copysign((abs(sh.x) + out) * 0.5 + 0.01 * S, sh.x)
-    blob(frame(Vector((cx, sh.y, top - 0.005 * S)), Vector((1, 0, -0.45 * (1 if sh.x > 0 else -1))), Vector((0, 1, 0))),
-         (0.15 * S, 0.17 * S, 0.075 * S), "fb_team", ub)
+        box(frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.22 * S, 0.34 * S, 0.035 * S), "fb_pad", hb)
 
 # goalie pads on the shins (and over the knees)
 if GOALIE:
