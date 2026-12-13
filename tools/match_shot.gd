@@ -3,7 +3,9 @@ extends SceneTree
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
 ##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick]
-##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern]
+##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right]
+## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
+##   class's usual hand).
 ## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
@@ -53,8 +55,13 @@ func _run() -> void:
 	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick"] else "6"))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1"}.get(moment, "0.12")))
+	var hands := {}
+	var hand := _flag("hand", "")
+	if hand != "":
+		for i in 3:
+			hands[i] = -1.0 if hand == "left" else 1.0
 	var m := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {},
-			int(_flag("seed", "3")))
+			int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
 	get_root().add_child(world)
@@ -189,6 +196,7 @@ func _run() -> void:
 		var to := Rink.target_goal(0) - me.pos
 		var want := atan2(to.x, to.z)
 		cam.set_look(lerp_angle(cam.yaw, want, 1.0 - exp(-4.0 * DT)), PlayerCam.PITCH_START)
+		cam.set_hand(me.stick_side)
 		cam.follow(me.pos, me.vel, DT)
 		if moment == "faceoff":
 			if m.phase == Match.Phase.FACEOFF and not m.faceoff_pos.is_zero_approx() and m.faceoff_t < 1.0:
@@ -358,6 +366,7 @@ func _drill_tick(m: Match, d: ShotDrill, views: Array[SkaterView], pv: PuckView,
 	arcs.sync(d.arc, d.arc_id)
 	var me: Skater = m.skaters[d.who]
 	cam.set_look(PlayerCam.yaw_for_team(me.team), 0.02)
+	cam.set_hand(me.stick_side)
 	cam.follow(me.pos, me.vel, DT)
 
 
