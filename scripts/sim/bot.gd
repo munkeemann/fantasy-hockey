@@ -8,6 +8,7 @@ extends RefCounted
 ## - they have it: the nearest presses the carrier (checks, pokes), the next guards the slot, the last marks the
 ##   most dangerous opponent.
 ## - loose: the quickest to it on each team chases, the others take shape.
+## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -21,6 +22,10 @@ static func think(m: Match, i: int) -> Intent:
 		return it
 	if m.phase == Match.Phase.GOAL:
 		_arrive(it, s, Vector3(s.pos.x * 0.6, 0.0, s.pos.z * 0.6), 0.5)
+		return it
+	if m.phase == Match.Phase.WHISTLE:
+		# play is stopped (a goalie froze the puck, #28): ease over toward the faceoff dot
+		_arrive(it, s, s.pos.lerp(m.faceoff_pos, 0.4), 0.4)
 		return it
 	var pk := m.puck
 	if s.has_puck:

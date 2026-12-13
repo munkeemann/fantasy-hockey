@@ -6,13 +6,19 @@ extends RefCounted
 ## Shooting is Slampipe's throw (docs/DESIGN.md): a person holds shoot for power (the meter fills in FILL s, then falls
 ## for FILL s; held to the bottom it's a fake) and lets go; where the crosshair is (Aim.resolve) makes it a pass or a
 ## shot. Bots give a target and a power instead.
+##
+## Faceoffs (#28, the owner: "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
+## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
+## catches or covers the puck the whistle goes (WHISTLE, WHISTLE_TIME s, play stopped), then at the end-zone dot in that
+## goalie's zone on the side of the net the puck was frozen.
 
-enum Phase { FACEOFF, PLAY, GOAL, OVER }
+enum Phase { FACEOFF, PLAY, GOAL, OVER, WHISTLE }   # (new ones go at the end: online snapshots send the number)
 
 const DT := 1.0 / 60.0
 const LENGTH := 180.0          # seconds of play
 const FACEOFF_TIME := 2.0      # the countdown before the puck drops
 const GOAL_TIME := 3.5         # the celebration before the next faceoff
+const WHISTLE_TIME := 1.0      # a goalie froze the puck: play stops this long before the line-up (#28)
 const DROP_H := 1.1            # the puck drops from this high at a faceoff
 
 const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
@@ -62,6 +68,7 @@ var overtime := false          # tied at 0:00: the next goal wins
 var phase := Phase.FACEOFF
 var phase_t := 0.0             # seconds since the phase began
 var faceoff_t := FACEOFF_TIME  # FACEOFF: seconds until the puck drops
+var faceoff_pos := Vector3.ZERO   # where the next (or this) faceoff is: centre ice or an end-zone dot (on the ice)
 var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an own goal
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
@@ -97,9 +104,9 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		g.name = "Goalie"
 		g.state = Skater.State.GOALIE
 		skaters.append(g)
-	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts"]:
+	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "blocks", "posts", "covers"]:
 		stats[k] = [0, 0]
-	_line_up()
+	_line_up(Vector3.ZERO)
 
 
 ## One tick. intents[i] is skaters[i]'s (goalies' entries are ignored: they play themselves).
@@ -127,7 +134,10 @@ func step(intents: Array, dt := DT) -> void:
 				else:
 					if clock <= 0.0 and not practice:
 						overtime = true
-					_line_up()
+					_line_up(Vector3.ZERO)
+		Phase.WHISTLE:
+			if phase_t >= WHISTLE_TIME:
+				_line_up(faceoff_pos)
 	for s in skaters:
 		if s.is_goalie():
 			continue
@@ -163,7 +173,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
 	var free := s.can_act() and phase != Phase.OVER
 	# Shoot: the meter, the release, the fake; without the puck, the call for a pass / the one-timer.
-	if it.shoot and free and phase != Phase.GOAL:
+	if it.shoot and free and phase != Phase.GOAL and phase != Phase.WHISTLE:
 		if s.charge_t < 0.0 and not s.faked:
 			s.charge_t = 0.0
 		elif s.charge_t >= 0.0:
@@ -650,6 +660,25 @@ func _goal(team_net: int) -> void:
 		s.charge_t = -1.0
 
 
+## A goalie caught or covered the puck (Goalie.save, Goalie._cover): the whistle. Play stops; the faceoff will be at the
+## end-zone dot in its zone on the side of the net where the puck was frozen (#28).
+func whistle(g: Skater, why: String) -> void:
+	if phase != Phase.PLAY:
+		return
+	phase = Phase.WHISTLE
+	phase_t = 0.0
+	faceoff_pos = end_dot(g.team, puck.pos.x)
+	events.append({"kind": "whistle", "who": g.id, "why": why, "pos": puck.pos, "dot": faceoff_pos})
+	for s in skaters:
+		s.charge_t = -1.0
+
+
+## The end-zone faceoff dot in team `team`'s zone on the side `x` is on (right of centre on a tie).
+static func end_dot(team: int, x: float) -> Vector3:
+	var side := -1.0 if x < 0.0 else 1.0
+	return Vector3(side * Rink.END_DOT.x, 0.0, signf(Rink.own_goal(team).z) * Rink.END_DOT.y)
+
+
 func _end() -> void:
 	phase = Phase.OVER
 	phase_t = 0.0
@@ -661,9 +690,9 @@ func _drop() -> void:
 	phase = Phase.PLAY
 	phase_t = 0.0
 	puck = Puck.new()
-	puck.pos = Vector3(0.0, DROP_H, 0.0)
+	puck.pos = Vector3(faceoff_pos.x, DROP_H, faceoff_pos.z)
 	puck.vel = Vector3(0.0, -1.0, 0.0)
-	events.append({"kind": "faceoff", "pos": Vector3.ZERO})
+	events.append({"kind": "faceoff", "pos": faceoff_pos})
 
 
 ## Skaters (not goalies) of a team.
@@ -688,22 +717,24 @@ func centre(t: int) -> Skater:
 	return team_skaters(t)[0]
 
 
-func _line_up() -> void:
+## Everyone to their places for a faceoff at `spot` (on the ice): centre ice (Vector3.ZERO) or an end-zone dot.
+func _line_up(spot := Vector3.ZERO) -> void:
 	phase = Phase.FACEOFF
 	phase_t = 0.0
 	faceoff_t = FACEOFF_TIME
+	faceoff_pos = Vector3(spot.x, 0.0, spot.z)
 	puck = Puck.new()
-	puck.pos = Vector3(0.0, DROP_H, 0.0)
-	var wings := [Vector3(-6.5, 0.0, -4.0), Vector3(6.0, 0.0, -9.0)]
+	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)
 		var k := 0
+		var spots := faceoff_spots(t, faceoff_pos)
 		for s in team_skaters(t):
-			var p: Vector3 = Vector3(0.0, 0.0, -1.45) if s == c else wings[mini(k, 1)]
+			var p: Vector3 = spots[0] if s == c else spots[1 + mini(k, 1)]
 			if s != c:
 				k += 1
-			s.pos = Vector3(p.x * sg, 0.0, p.z * sg)
+			s.pos = p
 			s.vel = Vector3.ZERO
 			s.facing = 0.0 if sg > 0.0 else PI
 			s.has_puck = false
@@ -717,3 +748,19 @@ func _line_up() -> void:
 		g.facing = 0.0 if sg > 0.0 else PI
 		g.has_puck = false
 		g.set_state(Skater.State.GOALIE)
+
+
+## Where team `t` lines up for a faceoff at `spot`: [the centre, two wingers]. Each stands on its own side of the dot
+## (toward its own net). Centre ice: the centre at the dot, one winger wide and one back. An end-zone dot (#28): a
+## winger on the boards side of the circle for each team; the defending team's other winger in front of its net (the
+## slot), the attacking team's back at the point (so a lost draw isn't a free rush the other way).
+static func faceoff_spots(t: int, spot: Vector3) -> Array:
+	var sg := Rink.attack_sign(t)
+	if spot.is_zero_approx():
+		return [Vector3(0.0, 0.0, -1.45 * sg), Vector3(-6.5 * sg, 0.0, -4.0 * sg), Vector3(6.0 * sg, 0.0, -9.0 * sg)]
+	var wall := signf(spot.x)                          # toward the near side boards
+	var defending := signf(spot.z) == signf(Rink.own_goal(t).z)
+	var own := -sg                                     # along z toward its own net
+	var inside := Vector3(spot.x - wall * 4.5, 0.0, spot.z + own * 2.6) if defending \
+			else Vector3(spot.x - wall * 5.0, 0.0, spot.z + own * 8.0)
+	return [spot + Vector3(0.0, 0.0, own * 1.45), Vector3(spot.x + wall * 3.6, 0.0, spot.z + own * 1.4), inside]

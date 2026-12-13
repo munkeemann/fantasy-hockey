@@ -37,11 +37,21 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. Not playable in the first build.
+  It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
+  try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
+  of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
+  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.
   Each team also wears its colour (a ring on the ice under each skater, the stick, name tags).
 - **Match.** Faceoff at centre ice to start and after every goal (the puck drops, first stick to it wins).
+  After a goalie catches or covers the puck (#28, the owner: "I want to add faceoffs that happen when one of these
+  things happen. A goal is scored, the goalie catches the puck, or the goalie covers the puck after a rebound."): the
+  whistle, play stops for 1 s (the clock too), then a faceoff at the end-zone dot in that goalie's zone on the side of
+  the net the puck was frozen on. The centres take the draw; each team has a winger on the boards side of the circle;
+  the defending team's other winger stands in the slot, the attacking team's back at the point (choices by Claude).
+  Pictures: `docs/match/faceoff_end_*.jpg`.
   3 minutes, golden-goal overtime on a tie.
 
 ## The net (issue #11)
