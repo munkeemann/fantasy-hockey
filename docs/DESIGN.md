@@ -81,6 +81,23 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     sooner (it counts as nearer when choosing whom to press), from further and slower, and hits a Dangler racing it
     to a loose puck when it expects to floor it.
   - Online: LB is INTENT's fifth press counter (hit, dash, ability, poke, body; online version 6).
+- **Pinned to the boards** (#76, the owner: "body checking someone into the boards ties them up, again giving
+  advantage to heaver players."). A check that would stumble, knock back or knock down its target pins it instead when
+  the target's middle is within 1.4 m of the boards (`PIN_NEAR`) and the hit drives it into them (within 60 degrees of
+  straight in, `PIN_DOT`; `Match.pins`). Pinned (`Skater.State.PINNED`): carried the last bit into the boards, facing
+  them, held there leaning in and shaking; it can't skate or play the puck. How long: 0.155 s a point of the check's
+  score over 1 (`pin_time`; the score already weighs size and force), at most 2.5 s, and under 0.25 s no pin. At the
+  median hit: a heavy pins a light 2.0 s, equal sizes 1.0 s, a light a heavy 0.47 s (a blink); a light's weak check on
+  a heavy (a bounce) pins nothing. Claude's numbers. An explode still explodes. A puck on its stick squirts away along
+  the boards at 6 m/s the way the hit was going along them, anyone's; the checker bounces off, free to skate away (and
+  often wins the puck). The HUD says PINNED! in the checker's colour; the sounds: the check's crack, then the boards
+  taking the body (the boards' thud, deep).
+  - Events: the `check` event says `tier` "pin", with `pin` (seconds) and `would` (the tier it would have been in open
+    ice); a `pin` event follows. Stats: `pins` (and `checks`, `jarred` when it had the puck; not counted as a
+    knockdown).
+  - Bots: a Bruiser pressing a carrier along the boards comes at him from the ice side (and so drives him into them),
+    and any bot body checks a carrier when it expects to pin him 0.8 s or more (`Bot.expected_pin`, `PIN_WANT`).
+  - Picture: `tools/match_shot.gd -- <out> --moment=pin` (`docs/match/pin_close.jpg`).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
 
 ## What's new for hockey

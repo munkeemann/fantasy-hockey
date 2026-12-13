@@ -1,6 +1,6 @@
 extends SceneTree
 ## Sim checks: shooting goes exactly where aimed, the meter and fakes, one-timers, goals, saves, checks, the boards.
-## godot --headless --path . --script tests/sim_tests.gd -- --check
+## godot --headless --path . --script tests/sim_tests.gd -- --check [--say: the passing checks too]
 
 var fails := 0
 var passes := 0
@@ -26,6 +26,7 @@ func _init() -> void:
 	_body_tiers()
 	_body_cap()
 	_body_explode()
+	_pins()
 	_open_net()
 	_drill()
 	_goalie_covers()
@@ -43,6 +44,8 @@ func _init() -> void:
 func ok(cond: bool, what: String) -> void:
 	if cond:
 		passes += 1
+		if "--say" in OS.get_cmdline_user_args():
+			print("ok: " + what)
 	else:
 		fails += 1
 		print("FAIL: " + what)
@@ -752,6 +755,125 @@ func _hit_button() -> void:
 	(its3[1] as Intent).check = true
 	m3.step(its3)
 	ok(s3.state == Skater.State.POKE, "X without the puck pokes (state %s)" % Skater.State.keys()[s3.state])
+
+
+## A body check into the side boards through the real LB press (#76): `tr` (team 1) stands `gap` m (its middle) off the
+## right-hand boards at centre ice, with the puck if `puck`; `hr` (team 0) comes at it from the ice side at `run` m/s,
+## `angle` degrees off straight into the boards (+ toward the far end), 1.4 m away. Up to 3 s: the check event, the pin
+## event, how long it stayed PINNED, the puck's velocity just after the pin, whether the checker was ever pinned or
+## the target played the puck while pinned, and the target's distance from the boards at the end of the pin.
+func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, gap: float) -> Dictionary:
+	var m := _empty_match()
+	var h := m.skaters[0]
+	var t := m.skaters[3]
+	h.role = hr
+	t.role = tr
+	t.pos = Vector3(Rink.HALF_W - gap, 0.0, 0.0)
+	t.facing = 0.0
+	if puck:
+		m.give_puck(t)
+	var dir := Vector3(cos(deg_to_rad(angle)), 0.0, sin(deg_to_rad(angle)))
+	h.pos = t.pos - dir * 1.4
+	h.facing = atan2(dir.x, dir.z)
+	h.vel = dir * run
+	var its := _intents(m)
+	var ih: Intent = its[0]
+	ih.body = true
+	ih.move = dir
+	var r := {"check": {}, "pin": {}, "pinned": 0, "puck_v": Vector3.ZERO, "h_pinned": false, "took": false,
+			"edge": 99.0, "m": m, "h_state": -1}
+	for k in 180:
+		m.step(its)
+		ih.body = false
+		ih.move = Vector3.ZERO
+		for e in m.events:
+			if e.kind == "check" and e.who == h.id:
+				r.check = e
+			if e.kind == "pin":
+				r.pin = e
+				r.puck_v = m.puck.vel
+		if t.state == Skater.State.PINNED:
+			r.pinned += 1
+			r.took = r.took or t.has_puck
+			r.edge = -Rink.board_sd(t.pos) - Rink.SKATER_R
+		r.h_pinned = r.h_pinned or h.state == Skater.State.PINNED
+		if k == 30:
+			r.h_state = h.state
+	return r
+
+
+## #76, the owner: "body checking someone into the boards ties them up, again giving advantage to heaver players". At
+## the median hit straight into the boards: a Bruiser pins a Dangler about 2 s, a Sniper a Sniper about 1 s, a Dangler
+## a Bruiser only a blink (about half a second), and a weak one (a bounce) not at all. An explode still explodes. A
+## carrier's puck squirts away along the boards, the way the hit went; the checker is free; the pinned one is held
+## against the boards and can't play the puck. Away from the boards, or along them, no pin. A Bruiser bot expects a
+## long pin from a Dangler carrier along the boards.
+func _pins() -> void:
+	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE
+	for case in [["heavy", "light", 1.8, 2.2], ["medium", "medium", 0.85, 1.15], ["light", "heavy", 0.3, 0.6]]:
+		var r := _board_hit(case[0], case[1], run, 0.0, false, 1.0)
+		var secs := float(r.pinned) / 60.0
+		ok(r.check.get("tier", "") == "pin" and secs >= case[2] and secs <= case[3]
+				and absf(secs - float(r.pin.get("time", -1.0))) < 0.05 and r.edge < 0.1,
+				"%s checks %s into the boards at the median hit: pinned %.2f s (want %.1f-%.1f), %.2f m off the boards (%s)"
+				% [case[0], case[1], secs, case[2], case[3], r.edge, str(r.check.get("tier", ""))])
+	var lh := Skater.new()
+	var hh := Skater.new()
+	lh.role = "light"
+	hh.role = "heavy"
+	var weak := Match.hit_score(lh, hh, 4.0)
+	ok(Match.pin_time(weak) == 0.0 and Match.hit_tier(lh, hh, weak) == Match.Hit.NOTHING,
+			"a light's weak check (4 m/s) on a heavy at the boards pins nothing (score %.1f)" % weak)
+	var rx := _board_hit("heavy", "light", 10.0, 0.0, false, 1.0)
+	ok(rx.check.get("tier", "") == "explode" and rx.pin.is_empty() and rx.pinned == 0,
+			"an explode at the boards still explodes (%s)" % str(rx.check.get("tier", "")))
+	var rp := _board_hit("heavy", "light", run, 35.0, true, 1.0)
+	var pv: Vector3 = rp.puck_v
+	ok(rp.check.get("tier", "") == "pin" and bool(rp.check.get("loose", false)) and pv.z > 3.0 and absf(pv.x) < pv.z * 0.4
+			and not rp.took and not rp.h_pinned and rp.h_state == Skater.State.SKATE,
+			"a carrier pinned: the puck squirts along the boards (v %s), he never plays it, the checker skates on (%s)"
+			% [str(pv), Skater.State.keys()[maxi(int(rp.h_state), 0)]])
+	var m: Match = rp.m
+	ok(m.stats["pins"][0] == 1 and m.stats["jarred"][0] == 1 and m.stats["checks"][0] == 1
+			and m.stats["knockdowns"][0] == 0, "it counts as a pin, not as a knockdown (pins %s, jarred %s)"
+			% [str(m.stats["pins"]), str(m.stats["jarred"])])
+	var ra := _board_hit("heavy", "light", run, 0.0, false, 3.0)
+	var rl := _board_hit("heavy", "light", run, 75.0, false, 1.0)
+	ok(ra.check.get("tier", "") == "down" and ra.pinned == 0 and rl.check.get("tier", "") != "pin" and rl.pinned == 0,
+			"3 m off the boards it's a knockdown (%s); along them, no pin (%s)" % [str(ra.check.get("tier", "")),
+			str(rl.check.get("tier", ""))])
+	# A pinned skater with the puck at its blade doesn't take it, and doesn't skate off.
+	var rq := _board_hit("medium", "medium", run, 0.0, false, 1.0)
+	var mq: Match = rq.m
+	var tq := mq.skaters[3]
+	ok(rq.pinned > 0 and tq.state == Skater.State.SKATE, "the pin wears off (%s)" % Skater.State.keys()[tq.state])
+	var m2 := _empty_match()
+	var t2 := m2.skaters[3]
+	t2.pos = Vector3(Rink.HALF_W - Rink.SKATER_R, 0.0, 0.0)
+	t2.facing = PI * 0.5
+	t2.set_state(Skater.State.PINNED)
+	t2.hold_t = 1.0
+	var its2 := _intents(m2)
+	(its2[3] as Intent).move = Vector3(-1, 0, 0)
+	var took := false
+	for k in 40:
+		m2.puck.pos = t2.blade()
+		m2.puck.pos.y = Rink.PUCK_H * 0.5
+		m2.puck.vel = Vector3.ZERO
+		m2.step(its2)
+		took = took or t2.has_puck
+	ok(not took and t2.pos.x > Rink.HALF_W - Rink.SKATER_R - 0.05 and not t2.can_act(),
+			"pinned: the puck at its blade isn't taken, pushing the stick away doesn't move it (x %.2f)" % t2.pos.x)
+	var bh := Skater.new()
+	var bl := Skater.new()
+	bh.role = "heavy"
+	bl.role = "light"
+	bl.pos = Vector3(Rink.HALF_W - 1.0, 0.0, 0.0)
+	bh.pos = bl.pos - Vector3(2.0, 0.0, 0.0)
+	bh.vel = Vector3(4.0, 0.0, 0.0)
+	var want := Bot.expected_pin(bh, bl, Vector3(1, 0, 0))
+	ok(want >= Bot.PIN_WANT and Bot.expected_pin(bh, bl, Vector3(0, 0, 1)) == 0.0,
+			"a Bruiser bot expects to pin a Dangler on the boards from the ice side (%.1f s), not along them" % want)
 
 
 ## A body check through the real button (#75): `hr` (team 0) runs at `run` m/s straight at `tr` (team 1) 1.4 m ahead,
@@ -1528,9 +1650,12 @@ func _on_target() -> void:
 	_shot_at(m3, Vector3(0.0, 0.0, gz))
 	var e3 := _ended(m3, 90)
 	ok(e3.get("result", "") == "block" and m3.stats["ot_blocked"][1] == 1 and m3.score[0] == 0, "an on-target shot a defender stops is blocked (%s)" % str(e3))
-	# Bot games: every goal ends an on-target shot.
+	# Bot games: every goal that ends a shot ends an on-target one. (Not every goal ends a shot: since the body check,
+	# #75, and the pins, #76, a puck now and then slides in off a pass or a knock, often an own goal; selfplay's "goals
+	# by their shot" counts them as "no shot". Seed 12 has one: a pass to nobody that slid into its own net.)
 	var goals := 0
 	var from_target := 0
+	var no_shot := 0
 	for g in 2:
 		var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 11 + g)
 		bm.clock = 90.0
@@ -1543,7 +1668,12 @@ func _on_target() -> void:
 			ticks += 1
 			var ended := _find(bm.events, "shot_end")
 			if not _find(bm.events, "goal").is_empty():
+				if ended.is_empty():
+					no_shot += 1
+					continue
 				goals += 1
 				if ended.get("result", "") == "goal" and ended.get("on_target", false):
 					from_target += 1
-	ok(goals > 0 and from_target == goals, "every goal in two bot games came from an on-target shot (%d of %d)" % [from_target, goals])
+	ok(goals > 0 and from_target == goals and no_shot * 4 <= goals,
+			"every goal off a shot in two bot games came from an on-target shot (%d of %d; %d more with no shot)" % [
+			from_target, goals, no_shot])

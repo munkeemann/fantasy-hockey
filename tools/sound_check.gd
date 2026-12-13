@@ -402,6 +402,8 @@ func _check_moments(game, au, m: Match) -> void:
 				["check", "knockdown"]],
 		[{"kind": "respawn", "who": 3, "pos": Vector3.ZERO}, ["ui_select"]],
 		[{"kind": "burst", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false}, ["knockdown"]],
+		[{"kind": "pin", "who": 0, "target": 3, "pos": near, "normal": Vector3(-1, 0, 0), "time": 1.0, "puck": false},
+				["boards"]],
 	]
 	var wrong := []
 	for c in cases:

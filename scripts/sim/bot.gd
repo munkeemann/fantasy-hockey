@@ -10,6 +10,8 @@ extends RefCounted
 ##   when coming at him fast and it would knock the puck loose; #54, #75), the next guards the slot, the last marks the
 ##   most dangerous opponent. Body checks go by the odds (#75, Match.hit_tier): a Bruiser hunts Danglers (it presses a
 ##   Dangler carrier first and hits him from less speed), a Dangler never hits a bigger skater coming at it head-on.
+##   A carrier along the boards: a Bruiser comes at him from the ice side, and any bot checks him when it would pin him
+##   there long enough (#76, PIN_WANT).
 ## - loose: the quickest to it on each team chases, the others take shape; a Bruiser body checks a Dangler racing it
 ##   for the puck (#75).
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
@@ -28,6 +30,9 @@ const HUNT_PRESS := 0.6        # a Bruiser's distance to a Dangler carrier count
 const HUNT_CLOSING := 1.5      # m/s: a Bruiser hits a Dangler coming in this fast (others HIT_CLOSING)
 const HUNT_REACH := 3.0        # m: and from this far (others 2.6)
 const HEAD_ON := 1.0           # m/s: a bigger skater coming at a Dangler this fast is head-on: it doesn't hit him
+const PIN_WANT := 0.8          # s (#76): a bot body checks a carrier into the boards if it would pin him this long
+const PIN_LOOK := 1.0          # m: a Bruiser pressing a carrier this much further from the boards than Match.PIN_NEAR ...
+const PIN_SIDE := 1.2          # ... comes at him from the ice side, this far off him (and so drives him into them)
 # The barbarian's swing (#63). Claude's numbers: often enough to be seen a few times a match, rarely enough that the
 # match stays hockey (he mostly checks and skates like any Bruiser).
 const SWING_CHANCE := 0.25     # a tick, while a target is lined up
@@ -186,7 +191,7 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 	var best: Skater = null
 	var best_v := -INF
 	for o in m.team_skaters(s.team):
-		if o == s or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP or o.out_of_play():
+		if o == s or o.tied_up() or o.out_of_play():
 			continue
 		var d := o.pos.distance_to(s.pos)
 		if d < 4.0 or d > 28.0 * Rink.SCALE:
@@ -215,7 +220,7 @@ static func _nearest_opponent(m: Match, s: Skater) -> Skater:
 	var best: Skater = null
 	var bd := INF
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN or o.out_of_play():
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
 			continue
 		var d := o.pos.distance_to(s.pos)
 		if d < bd:
@@ -312,6 +317,9 @@ static func _press_d(s: Skater, c: Skater) -> float:
 static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var own := Rink.own_goal(s.team)
 	var goal_side := c.pos + (own - c.pos).normalized() * 0.8 + c.vel * 0.25
+	if s.role == "heavy" and Rink.board_sd(c.pos) > -(Match.PIN_NEAR + PIN_LOOK):
+		# A Bruiser drives a carrier along the boards into them (#76): it comes at him from the ice side.
+		goal_side = c.pos + Rink.board_normal(c.pos) * PIN_SIDE + c.vel * 0.25
 	var d := c.pos - s.pos
 	d.y = 0.0
 	var dist := d.length()
@@ -340,16 +348,29 @@ static func _hit_worth(s: Skater, c: Skater, dir: Vector3, dist: float, closing:
 		return false
 	if s.size() < c.size() and s.role == "light" and -c.vel.dot(dir) > HEAD_ON:
 		return false
-	return expected_tier(s, c, dir) >= HIT_WANT
+	return expected_tier(s, c, dir) >= HIT_WANT or expected_pin(s, c, dir) >= PIN_WANT
 
 
 ## The body check's tier (Match.Hit) `s` would expect lunging at `c` along `dir` now: its run plus the lunge (as
 ## Match._actions), against c's speed along dir (Match.hit_closing).
 static func expected_tier(s: Skater, c: Skater, dir: Vector3) -> int:
+	return Match.hit_tier(s, c, _expected_score(s, c, dir))
+
+
+## How long a body check on `c` along `dir` now would pin it to the boards (#76; 0: no pin), as Match._hit would.
+static func expected_pin(s: Skater, c: Skater, dir: Vector3) -> float:
+	if not Match.pins(c, dir):
+		return 0.0
+	var score := _expected_score(s, c, dir)
+	var tier := Match.hit_tier(s, c, score)
+	return Match.pin_time(score) if tier >= Match.Hit.STUMBLE and tier <= Match.Hit.DOWN else 0.0
+
+
+static func _expected_score(s: Skater, c: Skater, dir: Vector3) -> float:
 	var lunge := clampf(s.vel.dot(dir) + Match.CHECK_LUNGE, Match.CHECK_MIN, Match.CHECK_MAX)
 	var tv := c.vel.dot(dir)
 	var closing := maxf(lunge - (tv if tv > 0.0 else tv * Match.TARGET_SHARE), 0.0)
-	return Match.hit_tier(s, c, Match.hit_score(s, c, closing))
+	return Match.hit_score(s, c, closing)
 
 
 # --- Loose puck ------------------------------------------------------------------------------------------------------
@@ -404,7 +425,7 @@ static func _quickest_to_puck(m: Match, team: int) -> Skater:
 	var best: Skater = null
 	var bt := INF
 	for o in m.team_skaters(team):
-		if o.state == Skater.State.DOWN or o.state == Skater.State.GETUP or o.out_of_play():
+		if o.tied_up() or o.out_of_play():
 			continue
 		var t := o.pos.distance_to(m.puck.pos) / maxf(o.top_speed(false), 1.0)
 		t -= o.vel.dot((m.puck.pos - o.pos).normalized()) * 0.08
@@ -426,7 +447,7 @@ static func _swing_at(m: Match, s: Skater, it: Intent) -> bool:
 	var pk := m.puck
 	var me := s.pos + s.vel * (SWING_LEAD * 0.6)
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN or o.out_of_play():
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
 			continue
 		var near_puck := o.has_puck or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() < SWING_NEAR_PUCK
 		if not near_puck:

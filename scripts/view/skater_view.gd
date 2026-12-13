@@ -15,6 +15,7 @@ extends Node3D
 ## Head off (#63): a HEADLESS skater's head is hidden and a copy of it flies off, tumbling (_head).
 ## Body checks (#75): a stumble or a knock-back rocks the body (Skater.wobble); an EXPLODED skater is gone in a cartoon
 ## burst, a puff of snow and bits of its kit flying along the hit (_burst), until it's back at centre ice.
+## Pinned to the boards (#76): leaning into them (the check's pose, held), shoved against them, shaking.
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -41,6 +42,9 @@ const HEAD_GONE := 0.12                # s before the respawn it shrinks away
 # where it stood and bits of its kit (the stick in two, the gloves, the skates, a scrap of its uniform) fly off along
 # the hit, tumbling, bounce and lie on the ice; all of it shrinks away just before the respawn.
 const WOBBLE_HZ := 17.0                # rad/s of the wobble after a stumble or a knock-back
+const PIN_POSE := 0.55                 # PINNED (#76): the check clip held this far through, shaking ...
+const PIN_SHAKE := 0.07                # ... this much (radians), at
+const PIN_HZ := 26.0                   # rad/s
 const BURST_SWELL := 0.04              # s: the body swells to 1.12 ...
 const BURST_GONE := 0.08               # ... and is gone by this
 const BURST_G := 12.0                  # m/s/s on the bits
@@ -156,6 +160,11 @@ func sync(s: Skater, dt: float) -> void:
 		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
 		_lean_node.rotation.x += w * 0.7
 		_lean_node.rotation.z += w
+	elif s.state == Skater.State.PINNED:
+		# pressed into the boards (#76): leaning in, shaking as it struggles, calming toward the end
+		var left := clampf((s.hold_t - s.state_t) / 0.5, 0.0, 1.0)
+		_lean_node.rotation.x += 0.12 + PIN_SHAKE * 0.5 * left * sin(s.state_t * PIN_HZ * 0.7)
+		_lean_node.rotation.z += PIN_SHAKE * left * sin(s.state_t * PIN_HZ)
 	_update_ring(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
@@ -214,6 +223,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.DOWN, Skater.State.HEADLESS, Skater.State.EXPLODED:
 			action = "fall"
 			at = s.state_t
+		Skater.State.PINNED:
+			action = "check"
+			at = _clip_len("check") * PIN_POSE
 		Skater.State.SWING:
 			action = "swing"
 			at = _fit(action, s.state_t, Match.SWING_TIME)

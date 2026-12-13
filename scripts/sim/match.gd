@@ -71,6 +71,22 @@ const STUMBLE_WOBBLE := 0.18   # ... wobbling this much (radians, the view)
 const KNOCKBACK_TIME := 0.8
 const KNOCKBACK_WOBBLE := 0.4
 const BURST_TIME := 1.0        # s gone after an explode (the owner's "after a second" for the head-off, #63, too)
+# Pinned to the boards (#76, the owner: "body checking someone into the boards ties them up, again giving advantage to
+# heaver players."): a check that lands as a stumble, a knock-back or a knockdown while its target is within PIN_NEAR of
+# the boards and drives it into them (the hit within 60 degrees of straight in, PIN_DOT) pins it instead: PINNED,
+# carried into the boards and held there, it can't skate or play the puck for PIN_PER s a point of the check's score
+# over PIN_FROM (the score already weighs size: at the median hit a heavy pins a light 2 s, equals 1 s, a light a heavy
+# half a second), at most PIN_MAX; a weaker check (a bounce) pins nothing. An explode still explodes. A puck on its
+# stick squirts away along the boards (PIN_SQUIRT); the checker bounces off, free to skate away. Claude's numbers.
+const PIN_NEAR := 1.4          # m from the target's middle to the boards (Rink.board_sd >= -PIN_NEAR)
+const PIN_DOT := 0.5           # the hit's way against the boards' inward normal: cos 60 degrees or more
+const PIN_FROM := 1.0
+const PIN_PER := 0.155         # s a point of score over PIN_FROM
+const PIN_MIN := 0.25          # s: shorter is no pin
+const PIN_MAX := 2.5
+const PIN_PUSH := 4.0          # m/s it's carried into the boards
+const PIN_DRAG := 10.0         # m/s/s: how fast that stops (Skater.skate)
+const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
 # The deke (#42, the owner: "It feels like the angle and distance are too low"): an NHL deke is a jog to the side, the
 # shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up 1.5-2 m over and carries on
 # the way it was going, the puck pulled out wide on the blade toward the move. Skater.skate() steers the path back.
@@ -175,7 +191,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 		skaters.append(g)
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "pokes", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
-			"stumbles", "knockbacks", "explodes"]:
+			"stumbles", "knockbacks", "explodes", "pins"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -778,6 +794,9 @@ func _timers(s: Skater) -> void:
 		Skater.State.EXPLODED:
 			if s.state_t >= BURST_TIME - 0.0001:
 				_respawn(s)
+		Skater.State.PINNED:
+			if s.state_t >= s.hold_t - 0.0001:
+				s.set_state(Skater.State.SKATE)
 
 
 # --- Bodies --------------------------------------------------------------------------------------------------------
@@ -905,17 +924,24 @@ static func hit_tier(h: Skater, t: Skater, score: float) -> int:
 ## A check lands (#75): `h` hits `t` along `n` (from h to t), closing at `closing` m/s (hit_closing). By hit_tier: it
 ## bounces off; the target stumbles (slowed, a wobble, keeps the puck); is knocked back (pushed away, the puck jarred
 ## loose); is knocked down (the puck jarred loose); or explodes (_explode). The Bruiser's hip check (hip) is at most a
-## knockdown.
+## knockdown. Into the boards a stumble, knock-back or knockdown pins instead (#76, _pin).
 func _hit(h: Skater, t: Skater, n: Vector3, closing: float, hip := false) -> void:
 	h.hit_any = true
-	if t.state == Skater.State.DOWN or t.out_of_play():
+	if t.state == Skater.State.DOWN or t.state == Skater.State.PINNED or t.out_of_play():
 		return
 	var score := hit_score(h, t, closing)
 	var tier := mini(hit_tier(h, t, score), Hit.DOWN if hip else Hit.EXPLODE)
-	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": score, "down": tier >= Hit.DOWN,
-			"tier": HIT_NAMES[tier], "closing": closing, "by": "hip" if hip else "body"}
+	var pin := pin_time(score) if tier >= Hit.STUMBLE and tier <= Hit.DOWN and pins(t, n) else 0.0
+	var ev := {"kind": "check", "who": h.id, "target": t.id, "force": score, "down": tier >= Hit.DOWN and pin <= 0.0,
+			"tier": HIT_NAMES[tier] if pin <= 0.0 else "pin", "closing": closing, "by": "hip" if hip else "body"}
 	events.append(ev)
 	stats["checks"][h.team] += 1
+	if pin > 0.0:
+		ev["pin"] = pin
+		ev["would"] = HIT_NAMES[tier]   # (what it would have been in open ice)
+		stats["pins"][h.team] += 1
+		_pin(h, t, n, pin, ev)
+		return
 	stats[HIT_STATS[tier]][h.team] += 1
 	var had := t.has_puck
 	match tier:
@@ -961,6 +987,54 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float, hip := false) -> voi
 				ev["loose"] = true
 				stats["jarred"][h.team] += 1
 			_explode(h, t, n)
+
+
+## Whether a check on `t` along `n` drives it into the boards (#76): its middle within PIN_NEAR of them and `n` within
+## 60 degrees (PIN_DOT) of straight into them.
+static func pins(t: Skater, n: Vector3) -> bool:
+	if Rink.board_sd(t.pos) < -PIN_NEAR:
+		return false
+	return Vector3(n.x, 0.0, n.z).normalized().dot(-Rink.board_normal(t.pos)) >= PIN_DOT
+
+
+## How long a check of `score` pins its target to the boards (#76), 0 for no pin.
+static func pin_time(score: float) -> float:
+	var p := minf((score - PIN_FROM) * PIN_PER, PIN_MAX)
+	return p if p >= PIN_MIN else 0.0
+
+
+## `h` pins `t` to the boards for `secs` (#76): t is carried into them, faces them and is held there (PINNED); a puck on
+## its stick squirts away along the boards, the way the hit was going along them (or t was), and is anyone's; the
+## checker bounces off, free. A `pin` event for the views and sounds.
+func _pin(h: Skater, t: Skater, n: Vector3, secs: float, ev: Dictionary) -> void:
+	var inward := Rink.board_normal(t.pos)
+	var along := Vector3(-inward.z, 0.0, inward.x)
+	var way := n.dot(along)
+	if absf(way) < 0.05:
+		way = t.vel.dot(along)
+	if absf(way) < 0.05:
+		way = -t.pos.dot(along)      # (straight in, standing: toward the middle of that board)
+	along *= 1.0 if way >= 0.0 else -1.0
+	var had := t.has_puck
+	if had:
+		_knock_loose(t, along * PIN_SQUIRT + inward * 0.6)
+		t.no_pick = secs + 0.2
+		ev["loose"] = true
+		stats["jarred"][h.team] += 1
+	h.vel = h.vel * 0.35 + inward * 1.0
+	t.vel = -inward * PIN_PUSH
+	t.facing = atan2(-inward.x, -inward.z)
+	t.set_state(Skater.State.PINNED)
+	t.hold_t = secs
+	t.charge_t = -1.0
+	t.charge = -1.0
+	t.one_timer = false
+	t.burst = 0.0
+	t.spin_shot = false
+	t.wobble = 0.0
+	t.down_dir = -inward
+	events.append({"kind": "pin", "who": h.id, "target": t.id, "pos": t.pos, "normal": inward, "time": secs,
+			"puck": had})
 
 
 func _knock_loose(c: Skater, v: Vector3) -> void:

@@ -1263,6 +1263,11 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast("HEAD OFF!", UiTheme.team(m.skaters[by2].team), 1.0)
 			split.kick_near(m.skaters[int(e.get("target", by2))].pos, 0.6)
 			cam.kick(0.3)
+		"pin":
+			# checked into the boards and held there (#76)
+			var by4 := int(e.get("who", 0))
+			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8)
+			split.kick_near(m.skaters[int(e.get("target", by4))].pos, 0.4)
 		"burst":
 			# a body check big enough explodes its target (#75): a cartoon burst, back at centre ice in a second
 			var by3 := int(e.get("who", 0))

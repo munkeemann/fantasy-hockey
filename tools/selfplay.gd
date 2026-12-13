@@ -45,6 +45,8 @@ func _init() -> void:
 	var clinch: Array = []         # ... of them, the ones in the 1.5 s after a puck drop (the centres clinching)
 	var goal_from := {}            # how each goal's shot was classed (#55): "on target", "off target", "no shot"
 	var misses := []               # a few off-target shots, for spot checks (#55)
+	var pins := {}                 # pins to the boards (#76): "<checker role>><target role>" -> [seconds]
+	var pin_loose := 0             # ... that knocked a carrier's puck loose
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -114,6 +116,12 @@ func _init() -> void:
 					var sm: Skater = m.skaters[e["who"]]
 					misses.append("game %d t=%.1f %s from (%.1f, %.1f) vel (%.1f, %.1f, %.1f)" % [gi + 1, ticks / 60.0,
 						sm.role, m.puck.pos.x, m.puck.pos.z, m.puck.vel.x, m.puck.vel.y, m.puck.vel.z])
+				if e["kind"] == "pin":
+					var pp := "%s>%s" % [m.skaters[int(e["who"])].role, m.skaters[int(e["target"])].role]
+					if not pins.has(pp):
+						pins[pp] = []
+					(pins[pp] as Array).append(float(e["time"]))
+					pin_loose += 1 if e.get("puck", false) else 0
 				if e["kind"] == "head_off":
 					head_puck += 1 if e.get("puck", false) else 0
 					last_head[m.skaters[int(e["who"])].team] = ticks
@@ -213,7 +221,7 @@ func _init() -> void:
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []
-	for k in Match.HIT_STATS:
+	for k in Match.HIT_STATS + ["pins"]:
 		tier_line.append("%s %.1f" % [k, (total[k][0] + total[k][1]) / g])
 	print("body check outcomes a game (body and hip checks): %s" % ", ".join(tier_line))
 	var all_c: Array = []
@@ -225,10 +233,20 @@ func _init() -> void:
 	pairs.sort()
 	for pair in pairs:
 		var tl := []
-		for k in Match.HIT_NAMES:
+		for k in Match.HIT_NAMES + ["pin"]:
 			tl.append("%s %d" % [k, int(body_tiers[pair].get(k, 0))])
 		print("  %s: %d in play, closing %s; all its tiers: %s" % [pair, (body[pair] as Array).size(), _spread(body[pair]),
 				", ".join(tl)])
+	# #76: pins to the boards, how long, by who pinned whom
+	var all_p: Array = []
+	for pp in pins:
+		all_p.append_array(pins[pp])
+	print("pins to the boards %d (%.1f a game, %d took the puck off its carrier), seconds: %s" % [all_p.size(),
+			all_p.size() / g, pin_loose, _spread(all_p)])
+	var pkeys := pins.keys()
+	pkeys.sort()
+	for pp in pkeys:
+		print("  %s: %d, seconds %s" % [pp, (pins[pp] as Array).size(), _spread(pins[pp])])
 	quit(0)
 
 
