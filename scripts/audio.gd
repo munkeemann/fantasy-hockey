@@ -73,6 +73,7 @@ const HOOKS := {
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
 	"check": ["check", "knockdown"], "steal": ["steal"],
 	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
+	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -122,6 +123,7 @@ var _stride_t := -1.0              # _clock of the last stride heard
 var _m: Object = null              # the match the skater memory below belongs to
 var _was_state := []               # skater id -> its state last tick
 var _was_burst := []               # skater id -> its burst last tick
+var _was_swing_t := []             # skater id -> how far into a bat swing it was last tick, -1 when not swinging (#63)
 var _count := -1                   # the faceoff count last shown (2, 1)
 
 
@@ -542,6 +544,21 @@ func event(e: Dictionary) -> void:
 		"over":
 			play("end_horn")
 			_after(0.6, "cheer", -1.0)
+		# The barbarian's bat swing (#63), all from sounds the game has: his skates dig in for the wind-up (the hockey
+		# stop's scrape, low); the swing whooshes (tick(), as the stick comes round); a hit is the big check's crack and
+		# thud, deep, with the crowd's gasp and a cheer; the head popping back on at centre ice is a soft menu ping.
+		"swing":
+			if who != null:
+				play_at("stop", who.pos, -7.0, 0.8 * _pitch(who))
+		"head_off":
+			var t2 := int(e.get("target", -1))
+			var hp: Vector3 = m.skaters[t2].pos if t2 >= 0 and t2 < m.skaters.size() else at
+			play_at("check", hp, 2.0, 0.8)
+			play_at("knockdown", hp, 0.0, 0.9)
+			_ooh()
+			_after(0.35, "cheer", -2.0, randf_range(1.0, 1.06))
+		"respawn":
+			play("ui_select", -8.0, 1.15)
 
 
 # --- read off the sim every tick ---
@@ -557,9 +574,11 @@ func tick(_dt: float) -> void:
 		_m = m
 		_was_state = []
 		_was_burst = []
+		_was_swing_t = []
 		for s in m.skaters:
 			_was_state.append(s.state)
 			_was_burst.append(s.burst)
+			_was_swing_t.append(-1.0)
 		_count = -1
 	for s in m.skaters:
 		var was := int(_was_state[s.id])
@@ -573,6 +592,10 @@ func tick(_dt: float) -> void:
 					play_at("deke", s.pos, -4.0, 0.78 * _pitch(s))
 				Skater.State.POKE:
 					play_at("deke", s.pos, -6.0, 1.3)
+		# the bat swing's whoosh (#63): as the stick starts round, big and low
+		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:
+			play_at("deke", s.pos, 3.0, 0.7 * _pitch(s))
+		_was_swing_t[s.id] = s.state_t if s.state == Skater.State.SWING else -1.0
 		if s.burst > 0.0 and float(_was_burst[s.id]) <= 0.0 and s.state == Skater.State.SKATE:
 			play_at("deke", s.pos, -3.0, 0.85 * _pitch(s))
 		_was_state[s.id] = s.state

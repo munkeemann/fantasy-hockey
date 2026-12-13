@@ -131,6 +131,9 @@ func _check_look(root: Node3D, look: String) -> void:
 	var want: Array = SKATER_CLIPS.duplicate()
 	if goalie:
 		want += GOALIE_CLIPS
+	var ability := String(Skater.ABILITIES.get(look, ""))
+	if ability == "swing":
+		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
 	var missing := []
 	for c in want:
 		if not v._len.has(c):
@@ -168,7 +171,11 @@ func _check_look(root: Node3D, look: String) -> void:
 			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
 			["getup", Skater.State.GETUP, {}],
 			["celebrate", Skater.State.CELEBRATE, {}],
+			["headless", Skater.State.HEADLESS, {"head_dir": Vector3(1, 0, 0)}],   # #63
+			["back on", Skater.State.SKATE, {}],
 		]
+		if ability == "swing":
+			runs.insert(runs.size() - 2, ["swing", Skater.State.SWING, {}])
 		if goalie:
 			runs += [
 				["goalie", Skater.State.GOALIE, {}],
@@ -208,6 +215,13 @@ func _check_look(root: Node3D, look: String) -> void:
 					if not (is_finite(o.x) and is_finite(o.y) and is_finite(o.z)):
 						_expect(false, "%s %s bone %s finite" % [look, run[0], skel.get_bone_name(b)])
 						break
+			if run[0] == "headless" and not goalie:
+				# #63: the head is off (its bone shrunk to nothing) and its copy is flying
+				_expect(v._head_bone >= 0 and v._head_fly != null and skel.get_bone_pose_scale(v._head_bone).x < 0.01
+						and v._head_fly.get_parent() == v, "%s side %+d: headless, the head is off and flying" % [look, int(side)])
+			if run[0] == "back on" and not goalie and v._head_bone >= 0:
+				_expect(skel.get_bone_pose_scale(v._head_bone).is_equal_approx(Vector3.ONE) and v._head_fly.get_parent() == null,
+						"%s side %+d: back on the ice, the head is back on" % [look, int(side)])
 			if run[0] in ["glide", "stride", "idle", "carve+", "carve-"] and not goalie:
 				var bp := skel.get_bone_global_pose(stick)
 				var gt := skel.global_transform

@@ -9,12 +9,18 @@ var shoot := false             # held (LT / left mouse / Q): charge a shot or pa
                                # calls for a pass, and a pass arriving while held is one-timed.
 var stop := false              # held (B / Ctrl / C): hockey stop
 var check := false             # pressed (X / RB / right mouse / E): body check without the puck, deke with it
-var special := false           # pressed (A / Space): the class move (light: poke check / spin-o-rama; medium: shoulder
-                               # / quick release; heavy: big hit / power stride) - see Skater.SPECIALS
+var special := false           # pressed (A / Space): Dash, the class's quick move (#62; "class move" before): light:
+                               # poke check / spin-o-rama; medium: a dash; heavy: hip check / power stride (Match._actions)
+var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
+                               # (Skater.ability(): the barbarian's bat swing, #63); nothing for a skater without one
 # A person's aim: the ray from their camera through the crosshair. aim == ZERO means "not aiming" (bots): then the
 # fields below say what to do.
 var aim := Vector3.ZERO        # unit world direction
 var aim_from := Vector3.ZERO   # where the ray starts (the camera)
+var dir_pass := false          # the person's Developer setting "Directional passing" (#52): a release with the crosshair
+                               # off the goal and the left stick pushed goes the stick's way on the ice (Match.stick_pass)
+var stick := Vector3.ZERO      # the left stick, for directional passing, where `move` can't carry it (practice's
+                               # Shooting drill zeroes `move` to keep the skater on its spot, #67); ZERO: it's `move`
 # Bots (and nothing else): where a pass or shot goes when released.
 var target := Vector3.ZERO     # a point to put the puck through (a teammate's stick, a spot in the net)
 var power := 0.0               # 0..1: the shot's power at release (bots don't hold the button for a meter)
@@ -28,8 +34,11 @@ func clear() -> void:
 	stop = false
 	check = false
 	special = false
+	ability = false
 	aim = Vector3.ZERO
 	aim_from = Vector3.ZERO
+	dir_pass = false
+	stick = Vector3.ZERO
 	target = Vector3.ZERO
 	power = 0.0
 	lift = 0.0

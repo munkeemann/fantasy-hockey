@@ -26,6 +26,8 @@ var _toast_t := 0.0
 var _strip: PanelContainer
 var _strip_row: HBoxContainer
 var _strip_pad := false
+var _strip_ability := ""       # the practice skater's class ability (Skater.ability(); "": none, its row left out; #62)
+var _strip_words: Array[String] = []   # what the strip's prompts say (tools)
 var practice := false
 var drill_text := ""           # practice's Shooting drill: the count of shots, shown where the clock is (#35)
 
@@ -113,16 +115,26 @@ func _build_strip() -> void:
 	_match_ui.add_child(_strip)
 	_strip_row = UiTheme.hbox(20)
 	_strip.add_child(_strip_row)
-	_fill_strip(false)
+	_fill_strip(false, "")
 
 
-func _fill_strip(pad: bool) -> void:
+## The strip's prompts: every control, the class ability's row named for the skater's own ability, or left out for a
+## skater without one (#62).
+func _fill_strip(pad: bool, ability: String) -> void:
 	_strip_pad = pad
+	_strip_ability = ability
+	_strip_words.clear()
 	for c in _strip_row.get_children():
 		_strip_row.remove_child(c)
 		c.queue_free()
 	for k in UiText.CONTROLS:
-		_strip_row.add_child(UiTheme.prompt(k[0], "" if pad else k[1], k[2] if pad else ""))
+		var what := String(k[0])
+		if what == UiText.ABILITY_ROW:
+			what = UiText.ability_name(ability)
+			if what == "":
+				continue
+		_strip_words.append(what)
+		_strip_row.add_child(UiTheme.prompt(what, "" if pad else k[1], k[2] if pad else ""))
 	_strip.offset_left = 0.0
 	_strip.offset_right = 0.0
 	_strip.offset_top = -12.0
@@ -135,8 +147,9 @@ func show_mode(mode: String) -> void:
 	_strip.visible = practice and mode == "match"
 
 
-## A match starts: the factions' names on the score, practice or not (device: whose controls the strip shows).
-func begin(factions: Array, p_practice: bool, device: String = "kb1") -> void:
+## A match starts: the factions' names on the score, practice or not (device: whose controls the strip shows; ability:
+## their skater's class ability, Skater.ability()).
+func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: String = "") -> void:
 	practice = p_practice
 	for t in 2:
 		_names[t].text = UiText.faction_name(String(factions[t]))
@@ -145,8 +158,8 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1") -> void:
 	_banner.visible = false
 	_banner_sub.visible = false
 	_toast.visible = false
-	if device.begins_with("pad") != _strip_pad:
-		_fill_strip(device.begins_with("pad"))
+	if device.begins_with("pad") != _strip_pad or ability != _strip_ability:
+		_fill_strip(device.begins_with("pad"), ability)
 	_strip.visible = practice
 
 
@@ -217,4 +230,4 @@ func match_state() -> Dictionary:
 	return {"visible": _match_ui.visible, "names": [_names[0].text, _names[1].text],
 			"score": [_scores[0].text, _scores[1].text], "clock": _clock.text, "banner": _banner.text if _banner.visible else "",
 			"sub": _banner_sub.text if _banner_sub.visible else "", "count": _count.text if _count.visible else "",
-			"toast": _toast.text if _toast.visible else "", "strip": _strip.visible}
+			"toast": _toast.text if _toast.visible else "", "strip": _strip.visible, "strip_words": _strip_words.duplicate()}
