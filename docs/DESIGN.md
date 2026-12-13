@@ -158,8 +158,14 @@ aimed at the goal and there is input on LS, make the puck travel in the LS direc
 Directional passing, Off (the default) or On, saved like the others. With it on, when a person lets go of LT with the
 puck:
 - **Crosshair on the goal**: a shot exactly where the crosshair is, as always. The exact-crosshair rule doesn't change.
-- **Crosshair anywhere else, left stick pushed past its deadzone**: the puck slides along the ice the way the stick
-  points (the same world direction the stick steers the skater, so it turns with the camera), at the speed the meter
+- **Crosshair anywhere else, left stick pushed past its deadzone**: the puck slides along the ice exactly the way the
+  stick points relative to the skater (#70, the owner: "i want it to go in the direction of LS exactly, relative to the
+  character"): stick up is the way the skater faces as the puck leaves, right its right, and every angle in between.
+  (Before #70 it was the stick's way relative to the camera. While LT is held the body turns to face the crosshair at
+  `Skater.BODY_TURN`, so the two only differ in a quick release, while the body is still turning.) The match reads the
+  raw stick back from the intent (`Match.left_stick`: `move` is the stick turned by the camera, whose heading is the
+  crosshair ray's along the ice), so a client's releases go the same way on the host with no change online. The play
+  log records the raw stick as `ls`. The speed is what the meter
   gives a pass (9 to 24 m/s, as a pass to a spot on the ice at that power). It's a pass, never lifted, and not "to"
   anyone in the logs.
 - **Crosshair anywhere else, stick centred**: as with the setting off (through the crosshair).

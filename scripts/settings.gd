@@ -39,7 +39,7 @@ const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not
 ## stick centred: the puck goes where the crosshair is, as in Off. One setting per PC: everyone on this couch plays with
 ## it (Game puts it in their intents; online the intents carry it to the host).
 const DIR_PASS_TEXT := ["Directional passing off: the puck always goes where the crosshair is.",
-		"Directional passing on: with the crosshair off the goal, the puck slides the way the left stick points as you let go."]
+		"Directional passing on: with the crosshair off the goal, the puck slides the way the left stick points, relative to your skater."]
 
 ## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
