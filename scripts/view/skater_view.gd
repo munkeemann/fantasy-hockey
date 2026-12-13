@@ -111,6 +111,8 @@ var _wall_view: IceWallView            # the Sorcerer's ice wall (#126), built t
 var _ribbon_view: AttractRibbonView    # her magic attraction's ribbon (#126), built the first time she draws a puck
 static var puck_at := Vector3.ZERO     # the puck where it is drawn this frame (Game, the picture tools): the ribbon's end
 var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: scripts/view/smite_fx.gd), a child while it shows
+var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
+var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
@@ -133,6 +135,8 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_wall_view = null
 	_ribbon_view = null
 	_smite_fx = null
+	_roots_fx = null
+	_thorns_fx = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -198,6 +202,7 @@ func sync(s: Skater, dt: float) -> void:
 	_arrow(s)
 	_sorcery(s)
 	_smite(s)
+	_druid_fx(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -261,6 +266,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SMITE:
 			action = "smite"   # the Paladin's smite (#123): overhead, the slam at Match.SMITE_WINDUP, back to the carry
 			at = _fit(action, s.state_t, Match.SMITE_TIME)
+		Skater.State.ROOTS:
+			action = "roots"   # the Druid's roots (#141): the stick pointed at the target, the blade stamped down at Match.ROOTS_HIT
+			at = _fit(action, s.state_t, Match.ROOTS_TIME)
 		Skater.State.BOW:
 			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
 			at = _fit(action, s.state_t, Match.BOW_TIME)
@@ -771,6 +779,36 @@ func _flat_mat(c: Color) -> StandardMaterial3D:
 		m.roughness = 0.9
 		_flat_mats[c] = m
 	return _flat_mats[c]
+
+
+# ---------------------------------------------------------------- the Druid's roots and thorns (#141)
+## Each frame: while the roots show (Skater.roots_t >= 0) a RootsFx child draws them round roots_at (the vines, the
+## cracked ice, the bits); while the thorns flicker (thorn_t >= 0) a ThornsFx child at thorn_at. Separate pieces so
+## their look can be swapped; placed in this view's frame, dropped when done.
+func _druid_fx(s: Skater) -> void:
+	var xf := Transform3D(Basis(Vector3.UP, s.facing), s.pos)
+	var on := s.roots_t >= 0.0
+	if on and _roots_fx == null:
+		_roots_fx = RootsFx.new()
+		_roots_fx.build(s.id)
+		add_child(_roots_fx)
+	elif not on and _roots_fx != null:
+		remove_child(_roots_fx)
+		_roots_fx.queue_free()
+		_roots_fx = null
+	if on:
+		_roots_fx.update(s, xf)
+	var th := s.thorn_t >= 0.0
+	if th and _thorns_fx == null:
+		_thorns_fx = ThornsFx.new()
+		_thorns_fx.build(s.id)
+		add_child(_thorns_fx)
+	elif not th and _thorns_fx != null:
+		remove_child(_thorns_fx)
+		_thorns_fx.queue_free()
+		_thorns_fx = null
+	if th:
+		_thorns_fx.update(s, xf)
 
 
 # ---------------------------------------------------------------- the Paladin's smite (#123)

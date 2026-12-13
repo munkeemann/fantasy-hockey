@@ -1568,6 +1568,20 @@ func _on_event(e: Dictionary) -> void:
 				hud.toast("SMITE!", UiTheme.team(m.skaters[by6].team), 0.9)
 			split.kick_near(m.skaters[by6].pos, 0.5)
 			cam.kick(0.2)
+		"roots":
+			# the Druid's roots trip a skater (#141): the vines are the view's; a word and a shake there
+			var by7 := int(e.get("who", 0))
+			if int(e.get("target", -1)) >= 0:
+				hud.toast("ROOTED!", UiTheme.team(m.skaters[by7].team), 0.9)
+				split.kick_near(m.skaters[int(e.get("target", by7))].pos, 0.4)
+		"roots_none":
+			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("NO TARGET", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"thorns":
+			# the Druid's thorns tangle a stick checker (#141)
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("target", -1))):
+				hud.toast("THORNS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
 		"pin":
 			# checked into the boards and held there (#76)
 			var by4 := int(e.get("who", 0))

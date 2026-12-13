@@ -11,7 +11,8 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie",
 		"realm_ranger", "greenskins_ranger",   # the Ranger (#115)
 		"realm_paladin", "greenskins_paladin",   # the Paladin (#123)
-		"realm_sorcerer", "greenskins_sorcerer"]   # the Sorcerer (#126)
+		"realm_sorcerer", "greenskins_sorcerer",   # the Sorcerer (#126)
+		"realm_druid", "greenskins_druid"]   # the Druid (#141)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
 		"celebrate"]
@@ -144,6 +145,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("cast")    # the Sorcerer's ice wall: the staff raised and swept down (#126)
 	if ability == "smite":
 		want.append("smite")   # the Paladin's overhead slam (#123)
+	if ability == "roots":
+		want.append("roots")   # the Druid's point and stamp (#141)
 	var missing := []
 	for c in want:
 		if not v._len.has(c):
@@ -192,6 +195,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["cast", Skater.State.CAST, {}])
 		if ability == "smite":
 			runs.insert(runs.size() - 2, ["smite", Skater.State.SMITE, {}])
+		if ability == "roots":
+			runs.insert(runs.size() - 2, ["roots", Skater.State.ROOTS, {}])
 		if goalie:
 			runs += [
 				["goalie", Skater.State.GOALIE, {}],

@@ -27,6 +27,7 @@ enum State {
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 	CAST,       # the Sorcerer's class ability (#126): the staff raised and swept down, an ice wall rising ahead (Match.CAST_*)
+	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -53,6 +54,10 @@ const ROLES := {
 	# Claude's numbers.
 	"sorcerer": {"name": "Sorcerer", "top": 10.7, "sprint": 13.6, "push": 13.5, "turn": 3.4, "weight": 0.7, "shot": 30.0,
 		"stamina": 1.6, "size": 0, "attract": 2.75},
+	# The Druid (#141): a medium (size 1, as the Sniper and the Ranger), a touch quicker than the Sniper with a softer shot;
+	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
+	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
+		"stamina": 1.3, "size": 1, "thorns": true},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -67,6 +72,8 @@ const ABILITIES := {
 	"greenskins_paladin": "smite",
 	"realm_sorcerer": "wall",  # the Sorcerer (#126): an ice wall rises in front of her (both factions': the class's)
 	"greenskins_sorcerer": "wall",
+	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
+	"greenskins_druid": "roots",
 }
 
 var id := 0                    # VIEW: index in Match.skaters
@@ -139,6 +146,15 @@ var pull_t := -1.0             # VIEW: s her passive has been drawing the loose 
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
 var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
+# The Druid's roots and thorns (#141; Match._roots_burst, Match._thorns): they live on her, so they go online and into
+# replays with her other fields (the view: scripts/view/roots_fx.gd).
+var roots_on := -1             # VIEW: ROOTS: the skater the roots are for (locked when Y was pressed); after, who they tripped
+var roots_at := Vector3.ZERO   # VIEW: ROOTS: where that skater is (she turns to it); after the burst, where they burst
+var roots_t := -1.0            # VIEW: s since the roots burst, -1: none showing (up to Match.ROOTS_FX)
+var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checker's stick, -1: none (up to Match.THORNS_FX)
+var thorn_on := -1             # VIEW: whose stick they tangled
+var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
+var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -165,7 +181,7 @@ const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0, "sorcerer": 19.0}
+	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -281,6 +297,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SMITE_WINDUP and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SMITE_TURN * dt), -PI, PI)
+		return
+	if state == State.ROOTS:
+		# The Druid's roots (#141): she glides on, slowing a little, and turns to face the skater she points at (roots_at).
+		v = maxf(v - Match.ROOTS_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var tr := Vector3(roots_at.x - pos.x, 0.0, roots_at.z - pos.z)
+		if tr.length() > 0.3:
+			facing = wrapf(rotate_toward(facing, atan2(tr.x, tr.z), Match.ROOTS_TURN * dt), -PI, PI)
 		return
 	if state == State.BOW:
 		# The Ranger's arrow (#115): the ice carries it on, slowing a little; it turns to face where it aims (bow_at).

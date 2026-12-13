@@ -82,6 +82,11 @@ func _cell(what: String) -> Array:
 		"smite_strike": return ["smite: strike 0.40 s", Skater.State.SMITE, {"state_t": 0.40}]
 		"smite_hold": return ["smite: held down 0.50 s", Skater.State.SMITE, {"state_t": 0.50}]
 		"smite_back": return ["smite: back up 0.68 s", Skater.State.SMITE, {"state_t": 0.68}]
+		# the Druid's roots (#141): skate_poses.roots, timed to Match.ROOTS_HIT 0.12 s and ROOTS_TIME 0.5 s
+		"roots_point": return ["roots: pointing 0.08 s", Skater.State.ROOTS, {"state_t": 0.08}]
+		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]
+		"roots_hold": return ["roots: held down 0.24 s", Skater.State.ROOTS, {"state_t": 0.24}]
+		"roots_back": return ["roots: back up 0.38 s", Skater.State.ROOTS, {"state_t": 0.38}]
 		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
 		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]

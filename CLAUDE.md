@@ -21,6 +21,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   (`Skater.ROLES["paladin"]`, selfplay's `p`: `--lineup=pml,pml`). See "The Paladin" under Pipelines.
   A sixth, the Sorcerer (#126; a light; the Realm's Meshy gnome sorceress, the Greenskins' goblin), the same way
   (`Skater.ROLES["sorcerer"]`, selfplay's `s`: `--lineup=hls,hsl`). See "The Sorcerer" under Pipelines.
+  A seventh, the Druid (#141, the owner's "9th class"; a medium; the Realm's elf, the Greenskins' orc), the same way
+  (`Skater.ROLES["druid"]`, selfplay's `d`: `--lineup=hdl,mdl`). See "The Druid" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -150,7 +152,11 @@ on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight aw
 apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m ahead 0.35 s after Y, 3 m long, for
 2 s, stopping skaters and the puck, never in anyone, by the boards, a net or a crease, 10 s apart, not with the puck,
-#126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); a gold
+#126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
+1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
+cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
+stumble); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
@@ -237,7 +243,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `415 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `441 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -558,6 +564,23 @@ Godot gotchas that cost time here:
   `match_shot.gd -- <out> --moment=wall|attract [--after=0.8|0.15] [--faction=greenskins]` (the player camera behind
   her; `wall.json` and `attract.json` closer, from her stick side). Rules, numbers and bots: `docs/DESIGN.md`, "The
   Sorcerer's ice wall and magic attraction", and `docs/classes/sorcerer.md`.
+- **The Druid** (#141, the owner: "Medium elf for the realm. Hockey stick isn't just a leafy staff with a hockey
+  blade. Active is roots that instantly trip player in crosshairs"): `realm_druid` is the D&D game's male elf
+  (`body_elf_m`, `LOOKS` 1.95 m; his white trim recoloured `white>bark`), `greenskins_druid` the male orc (`body_orc_m`,
+  2.0 m, `gold>moss`). Both wear the Ranger's build-made hooded cloak (`CLOAK`) in earth-brown cloth
+  (`CLOAK_CLOTH`, `build_skater.py --cloak-cloth earth`) and without its quiver (`NO_QUIVER`, `--no-quiver`). Each
+  carries a Meshy staff-stick (`assets/sticks/realm_druid_stick_meshy.glb`: birch and vine, the antler's main tine
+  flat on the ice as the blade; `greenskins_druid_stick_meshy.glb`: swamp wood, moss and mushrooms; the owner's picks
+  in `docs/concept/druid_stick_*.jpg`), stood up by `tools/skaters/prep_druid_stick.py` (background Blender;
+  `--preview` renders it) into the files `STICK_MODELS` names. The `roots` clip (`skate_poses`, 0.5 s: the stick
+  pointed at the target, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
+  the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_fx.gd` and
+  `scripts/view/thorns_fx.gd`. The roots' sound is free synth: `python tools/synth_roots.py`, then
+  `python tools/make_sfx.py --set=roots:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_druid
+  --cells=roots_point,roots_stamp,roots_hold,roots_back --cols=4 --view=side`, and in a match `match_shot.gd -- <out>
+  --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
+  `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
+  numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -567,7 +590,7 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
   the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
-  `prep_sorcerer_stick.py`);
+  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`);
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>

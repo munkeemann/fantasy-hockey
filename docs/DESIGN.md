@@ -686,6 +686,26 @@ numbers are Claude's (`Match.CAST_*`, `WALL_*`, `ATTRACT_*`, `Bot.WALL_*`):
   `attract`; online version 14. The play log writes those events; `session_report.py` prints a sorcery line per
   Sorcerer; selfplay prints an `ice walls` line.
 
+**The Druid's roots and thorns** (#141, the owner: "Let's do Druid next. Medium elf for the realm. Hockey stick isn't
+just a leafy staff with a hockey blade. Active is roots that instantly trip player in crosshairs. Passive idk"): a
+medium (`Skater.ROLES["druid"]`), the Realm's elf and the Greenskins' orc. Y (V), without the puck: `Match.roots_target`
+picks the first opponent skater (never a teammate, never a goalie, nobody down) whose body the crosshair's ray meets
+or passes within `ROOTS_SLACK` 0.35 m of, up to `ROOTS_RANGE` 18 m from him (a bot's: the opponent within 1.5 m of its
+`Intent.target`). Nobody there: nothing at all, no cooldown spent, a `roots_none` event and NO TARGET on the HUD.
+Someone: he goes into `State.ROOTS` (the `roots` clip: the stick pointed at the target, stamped down, `ROOTS_TIME`
+0.5 s), the target is locked, and at `ROOTS_HIT` (the 8th tick, 0.13 s) `_roots_burst` floors it (DOWN for
+`ROOTS_DOWN` 1.2 / 1.0 / 0.7 s by size, then the usual GETUP; `ROOTS_HOLD` 30% of its speed kept) and knocks its puck
+loose. Cooldown `ROOTS_COOLDOWN` 11 s. Events `roots_cast` (who, target, dist) and `roots` (who, target or -1 if it
+went down meanwhile, pos, time, puck); the skater's `roots_on`, `roots_at`, `roots_t` drive the view
+(`scripts/view/roots_fx.gd`: cracked glowing ice, vines wrapping the skates, leaf and ice bits; `ROOTS_FX` 1.7 s).
+His passive, thorns (Claude's; `ROLES`' `"thorns": true`): in `_sticks`, a stick check whose blade segment passes
+within `SKATER_R + THORNS_REACH` of him, or that knocks his puck loose, calls `_thorns` once a check: the checker is
+slowed to 60%, stumbles (`stun`, `wobble`) and can't pick up for `THORNS_TIME` 0.5 s; the puck still comes loose.
+Event `thorns` (who, target, pos); `thorn_t`, `thorn_on`, `thorn_at` drive `scripts/view/thorns_fx.gd`. Bots
+(`Bot._roots_at`): a carrier rushing their net in their own half (`ROOTS_RUSH` 3 m/s, `ROOTS_CHANCE_RUSH` a tick) or
+an opponent a moving pass of its team is about to reach (`ROOTS_CHANCE_PASS`), 2-17 m off and in front. Online
+version 15. The class page: `docs/classes/druid.md`.
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each

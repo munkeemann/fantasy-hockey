@@ -1,0 +1,32 @@
+{
+ "height": 2.0,
+ "stick_len": 1.3950256304796171,
+ "lie_deg": 67.3621359592288,
+ "L": 0.8045426503368118,
+ "W": 0.1340733766555786,
+ "hip_z": 1.0423244833946228,
+ "clips": [
+  "idle",
+  "skate_stride",
+  "skate_glide",
+  "crossover",
+  "crossover_r",
+  "hockey_stop",
+  "shoot_windup",
+  "shoot_release",
+  "one_timer_ready",
+  "check",
+  "deke",
+  "deke_l",
+  "spin",
+  "spin_r",
+  "poke",
+  "fall",
+  "getup",
+  "celebrate",
+  "swing",
+  "bow",
+  "smite",
+  "roots"
+ ]
+}

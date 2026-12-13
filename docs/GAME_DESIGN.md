@@ -599,7 +599,7 @@ that the game downloads the latest version when out of date with github".
 | Weight | Classes, to start | A model in `assets/characters` today |
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
-| Medium | fighter, monk, ranger | the fighter and the ranger (both in the game, ticket 115); none yet for a monk |
+| Medium | fighter, monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter and the ranger (both in the game, ticket 115); the druid (in review: the Realm's elf, the Greenskins' orc, ticket 141); none yet for a monk |
 | Light | sorcerer, rogue, cleric | the rogue (in the game), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
@@ -623,6 +623,7 @@ that the game downloads the latest version when out of date with github".
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
 | [Sorcerer](classes/sorcerer.md) | ice wall: a short wall of jagged ice rises across her way 1.5-3 m ahead for 2 s, stopping skaters and the puck, never trapping anyone or sealing the crease (in review, ticket 126) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in review, ticket 126) |
+| [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
 | [Cleric](classes/cleric.md) | to decide | to decide |
 

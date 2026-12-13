@@ -70,8 +70,10 @@ extends Node
 ## events and the check event's tier "brace".
 ## 14: the Sorcerer (#126): a class "sorcerer", Skater.State.CAST and the ice wall's and the pull's skater fields
 ## (cast_*, wall_*, pull_t) in the snapshots; "cast", "wall", "wall_fizzle", "wall_end", "wall_bump", "wall_puck",
-## "attract" events.
-const PROTO := 14
+## "attract" events. 15: the Druid (#141): a class "druid", Skater.State.ROOTS and the roots' and thorns' skater
+## fields (roots_on, roots_at, roots_t, thorn_t, thorn_on, thorn_at, tangled); "roots_cast", "roots", "roots_none",
+## "thorns" events.
+const PROTO := 15
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

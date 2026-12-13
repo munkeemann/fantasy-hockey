@@ -47,6 +47,7 @@ func _init() -> void:
 	_ranger()
 	_paladin()
 	_sorcerer()
+	_druid()
 	_respawn_dots()
 	_a_pass_letgo()
 	_a_pass_drill()
@@ -1923,11 +1924,12 @@ func _swing() -> void:
 		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
 			none.append(r.m.skaters[id].look)
 	var swapped := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["greenskins", "realm"])
-	var others_ok := true     # (#115: the Rangers' arrow, #123: the Paladins' smite, #126: the Sorcerers' wall; none a swing)
+	var others_ok := true     # (#115: the Rangers' arrow, #123: the Paladins' smite, #126: the Sorcerers' wall, #141: the Druids' roots; none a swing)
 	for k in Skater.ABILITIES:
 		if String(k) != "realm_heavy" and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
 				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")) \
-				and not (Skater.ABILITIES[k] == "wall" and String(k).ends_with("_sorcerer")):
+				and not (Skater.ABILITIES[k] == "wall" and String(k).ends_with("_sorcerer")) \
+				and not (Skater.ABILITIES[k] == "roots" and String(k).ends_with("_druid")):
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
 			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
@@ -3551,3 +3553,283 @@ func _ranger() -> void:
 			hs[e.kind] = e
 	ok(hs.has("arrow_hit") and int(hs["arrow_hit"].target) == 4 and tg.state == Skater.State.DOWN,
 			"a person's arrow goes where the crosshair is, turning to it through the draw (hit %s)" % str(hs.get("arrow_hit", {}).get("target", -1)))
+
+
+# --- The Druid (#141) --------------------------------------------------------------------------------------------------
+
+## A match with a Druid in team 0's middle place (skater 1) on `faction` at (0, 0, -5) facing +z, the rest out of the way
+## (the far end, spread along the boards).
+func _druid_match(faction := "realm") -> Match:
+	var m := Match.new([["heavy", "druid", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-12.0 + (s.id % 4) * 8.0, 0.0, -24.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	for g in [m.goalie(0), m.goalie(1)]:
+		g.pos = Rink.own_goal(g.team) + Vector3(0.0, 0.0, -signf(Rink.own_goal(g.team).z) * 0.8)
+	var d := m.skaters[1]
+	d.pos = Vector3(0.0, 0.0, -5.0)
+	d.facing = 0.0
+	return m
+
+
+## A person's crosshair ray for the Druid (skater 1): from a camera behind and above her through `at`.
+func _druid_aim(m: Match, it: Intent, at: Vector3) -> void:
+	var d := m.skaters[1]
+	it.aim_from = d.pos + Vector3(0.0, 2.6, -4.0)
+	it.aim = (at - it.aim_from).normalized()
+
+
+## Y for the Druid (skater 1) aimed through `at` by a person (bot: a bot's target instead); steps up to `ticks`; the
+## events by kind (lists, each with its tick).
+func _roots_run(m: Match, at: Vector3, ticks: int, hold := false, bot := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		if k == 0 or hold:
+			var it := its[1] as Intent
+			it.ability = true
+			if bot:
+				it.target = at
+			else:
+				_druid_aim(m, it, at)
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+## #141, the owner: "Active is roots that instantly trip player in crosshairs". The class; the crosshair picks the target
+## (and the no-target case: no cast, no cooldown); the range; the trip by weight; the puck lost; goalies immune and
+## teammates never targeted; the cooldown; Thorns, the passive; the roots' fields through a snapshot; bots.
+func _druid() -> void:
+	var ds: Dictionary = Skater.ROLES["druid"]
+	ok(int(ds.size) == 1 and Skater.weight_of("druid") == "medium" and bool(ds.get("thorns", false))
+			and Skater.ABILITIES.get("realm_druid") == "roots" and Skater.ABILITIES.get("greenskins_druid") == "roots"
+			and _druid_match("greenskins").skaters[1].look == "greenskins_druid",
+			"#141 the Druid: a medium (size 1), thorns, roots on Y on both sides")
+	# The crosshair on a light skater 13 m ahead: the stick points, the roots burst at ROOTS_HIT and it goes down for its
+	# weight's time, held where it stood.
+	var hit_ticks := int(round(Match.ROOTS_HIT * 60.0)) + 2
+	var want := {5: 0, 4: 1, 3: 2}
+	for id in want:
+		var m := _druid_match()
+		var o := m.skaters[id]
+		o.pos = Vector3(0.5, 0.0, 8.0)
+		o.vel = Vector3(0.0, 0.0, -8.0)
+		var seen := _roots_run(m, o.pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+		var r: Array = seen.get("roots", [])
+		var burst: int = int(r[0].tick) if r.size() == 1 else -1
+		var secs := float(Match.ROOTS_DOWN[want[id]])
+		ok(seen.has("roots_cast") and burst == int(ceil(Match.ROOTS_HIT * 60.0 - 0.01)) - 1 and int(r[0].target) == id
+				and o.state == Skater.State.DOWN and absf(o.hold_t - secs) < 0.001 and o.vel.length() < 8.0 * Match.ROOTS_HOLD + 0.1
+				and m.skaters[1].roots_t >= 0.0 and m.skaters[1].ability_cd > Match.ROOTS_COOLDOWN - 1.0,
+				"#141: the crosshair on a %s 13 m off: the roots burst %.2f s after Y and floor it for %.1f s (want %.1f), held (%.1f m/s)"
+				% [o.role, (burst + 1) / 60.0, o.hold_t, secs, o.vel.length()])
+		# Down that long, then up (GETUP) as any knockdown.
+		var down_for := int(round(o.state_t * 60.0)) - 1
+		for k in 200:
+			m.step(_intents(m))
+			if o.state != Skater.State.DOWN:
+				break
+			down_for += 1
+		ok(absi(down_for - int(round(secs * 60.0))) <= 2 and o.state == Skater.State.GETUP,
+				"#141: the %s stays down %.2f s, then gets up" % [o.role, down_for / 60.0])
+	# The aim is the crosshair's, honestly: just inside the slack round the body it's picked; a metre wide, nothing: no
+	# cast, no cooldown spent, a roots_none event; on open ice, nothing.
+	for case in [[Rink.SKATER_R + Match.ROOTS_SLACK - 0.1, true], [Rink.SKATER_R + Match.ROOTS_SLACK + 0.6, false]]:
+		var m := _druid_match()
+		var o := m.skaters[5]
+		o.pos = Vector3(0.0, 0.0, 8.0)
+		var seen := _roots_run(m, o.pos + Vector3(float(case[0]), 1.0, 0.0), hit_ticks)
+		var cast := seen.has("roots_cast")
+		ok(cast == bool(case[1]) and (o.state == Skater.State.DOWN) == bool(case[1])
+				and (m.skaters[1].ability_cd > 0.0) == bool(case[1]) and seen.has("roots_none") != bool(case[1]),
+				"#141 the honest aim: the crosshair %.2f m from its middle %s" % [float(case[0]),
+				"picks it" if case[1] else "picks nobody: no cast, no cooldown spent"])
+	var me := _druid_match()
+	var se := _roots_run(me, Vector3(3.0, 0.0, 6.0), hit_ticks)
+	ok(not se.has("roots_cast") and se.has("roots_none") and me.skaters[1].ability_cd == 0.0
+			and me.skaters[1].state == Skater.State.SKATE and me.stats["roots_none"][0] == 1,
+			"#141: the crosshair on open ice: no cast, no cooldown, she skates on")
+	# The range: just inside ROOTS_RANGE it casts, just outside nothing.
+	for case in [[Match.ROOTS_RANGE - 0.3, true], [Match.ROOTS_RANGE + 0.3, false]]:
+		var m := _druid_match()
+		var o := m.skaters[4]
+		o.pos = m.skaters[1].pos + Vector3(0.0, 0.0, float(case[0]))
+		var seen := _roots_run(m, o.pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+		ok(seen.has("roots_cast") == bool(case[1]) and (o.state == Skater.State.DOWN) == bool(case[1]),
+				"#141 the range: a skater %.1f m off is %s (range %.0f m)" % [float(case[0]), "rooted" if case[1] else "out of reach",
+				Match.ROOTS_RANGE])
+	# The puck: the tripped carrier loses it; it lies near its feet, anyone's.
+	var mp := _druid_match()
+	var cp := mp.skaters[4]
+	cp.pos = Vector3(0.0, 0.0, 6.0)
+	cp.vel = Vector3(0.0, 0.0, -9.0)
+	cp.facing = PI
+	mp.give_puck(cp)
+	_roots_run(mp, cp.pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+	for k in 30:
+		mp.step(_intents(mp))
+	ok(not cp.has_puck and mp.puck.holder != cp.id and mp.puck.pos.distance_to(cp.pos) < 3.0 and mp.stats["roots_loose"][0] == 1,
+			"#141: the tripped carrier loses the puck; it lies %.1f m from it" % mp.puck.pos.distance_to(cp.pos))
+	# Goalies are immune: the crosshair on the goalie, nothing (no cast, no cooldown).
+	var mg := _druid_match()
+	var gk := mg.goalie(1)
+	var dg := mg.skaters[1]
+	dg.pos = gk.pos + Vector3(0.0, 0.0, -signf(Rink.own_goal(1).z) * 8.0)
+	dg.facing = 0.0 if Rink.own_goal(1).z > 0.0 else PI
+	var sg := _roots_run(mg, gk.pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+	ok(not sg.has("roots_cast") and dg.ability_cd == 0.0 and gk.state != Skater.State.DOWN,
+			"#141: the crosshair on the goalie: goalies are immune, no cast")
+	# Teammates: one in the crosshair in front of an opponent is passed over (the opponent behind is rooted); one alone
+	# in it is never picked.
+	var mt := _druid_match()
+	var mate := mt.skaters[2]
+	var foe := mt.skaters[3]
+	mate.pos = Vector3(0.0, 0.0, 2.0)
+	foe.pos = Vector3(0.0, 0.0, 9.0)
+	var st := _roots_run(mt, foe.pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+	ok(st.has("roots_cast") and int(st["roots_cast"][0].target) == 3 and foe.state == Skater.State.DOWN
+			and mate.state == Skater.State.SKATE,
+			"#141: a teammate in the crosshair in front of an opponent is passed over; the opponent is rooted")
+	var mt2 := _druid_match()
+	mt2.skaters[2].pos = Vector3(0.0, 0.0, 4.0)
+	var st2 := _roots_run(mt2, mt2.skaters[2].pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+	ok(not st2.has("roots_cast") and mt2.skaters[2].state == Skater.State.SKATE, "#141: a teammate alone in the crosshair: no cast")
+	# The cooldown: Y held with the crosshair on a skater casts again ROOTS_COOLDOWN s after the first.
+	var mc := _druid_match()
+	var oc := mc.skaters[5]
+	oc.pos = Vector3(0.0, 0.0, 8.0)
+	var cd := _roots_run(mc, oc.pos + Vector3(0.0, 1.0, 0.0), int(Match.ROOTS_COOLDOWN * 60.0) + 30, true)
+	var casts: Array = cd.get("roots_cast", [])
+	ok(casts.size() == 2 and absi(int(casts[1].tick) - int(Match.ROOTS_COOLDOWN * 60.0)) <= 2,
+			"#141: the cooldown: Y held casts again %.2f s after the first (want %.1f)" % [
+			(int(casts[1].tick) if casts.size() > 1 else -60) / 60.0, Match.ROOTS_COOLDOWN])
+	# Not with the puck: the stick is busy.
+	var mh := _druid_match()
+	mh.give_puck(mh.skaters[1])
+	mh.skaters[5].pos = Vector3(0.0, 0.0, 8.0)
+	var sh := _roots_run(mh, mh.skaters[5].pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+	ok(not sh.has("roots_cast") and mh.skaters[1].has_puck, "#141: no roots while she carries the puck")
+	# A bot's target (a point) picks the opponent there.
+	var mb := _druid_match()
+	var ob := mb.skaters[4]
+	ob.pos = Vector3(2.0, 0.0, 6.0)
+	var sb := _roots_run(mb, ob.pos, hit_ticks, false, true)
+	ok(sb.has("roots") and ob.state == Skater.State.DOWN, "#141: a bot's target picks the opponent there")
+	# Thorns: a stick check that knocks the Druid's puck loose still does, but the checker stumbles and can't take it;
+	# the same check on a Sniper carrier: no thorns.
+	for role in ["druid", "medium"]:
+		var m := Match.new([["heavy", role, "light"], ["heavy", "medium", "light"]])
+		m.phase = Match.Phase.PLAY
+		for o in m.skaters:
+			if not o.is_goalie():
+				o.pos = Vector3(-12.0 + o.id * 3.0, 0.0, -24.0)
+		var d := m.skaters[1]
+		var c := m.skaters[4]
+		d.pos = Vector3.ZERO
+		d.facing = 0.0
+		m.give_puck(d)
+		var pk := d.blade()
+		c.pos = Vector3(pk.x, 0.0, pk.z) + d.right() * d.stick_side * 1.2
+		c.facing = atan2(-d.right().x * d.stick_side, -d.right().z * d.stick_side)
+		m.step(_intents(m))
+		var its := _intents(m)
+		(its[4] as Intent).check = true
+		(its[4] as Intent).rs = Bot._rs_at(c, m.puck.pos)
+		var th := []
+		var loose := false
+		var stun := 0.0
+		var nopick := 0.0
+		for k in 30:
+			m.step(its)
+			(its[4] as Intent).check = false
+			for e in m.events:
+				if e.kind == "thorns":
+					th.append(e)
+					stun = c.stun
+					nopick = c.no_pick
+				if e.kind == "stick_hit" and int(e.get("from", -1)) == 1:
+					loose = true
+		if role == "druid":
+			ok(loose and th.size() == 1 and int(th[0].target) == 4 and stun >= Match.THORNS_TIME - 0.02
+					and nopick >= Match.THORNS_TIME - 0.02 and d.thorn_on == 4 and m.stats["thorns"][0] == 1,
+					"#141 thorns: a stick check knocks the Druid's puck loose, and the checker stumbles %.2f s, can't take it %.2f s"
+					% [stun, nopick])
+		else:
+			ok(loose and th.is_empty(), "#141 thorns are the Druid's: the same stick check on a Sniper tangles nothing")
+	# The blade passing over her without a puck tangles it too, once a check.
+	var mn := Match.new([["heavy", "druid", "light"], ["heavy", "medium", "light"]])
+	mn.phase = Match.Phase.PLAY
+	for o in mn.skaters:
+		if not o.is_goalie():
+			o.pos = Vector3(-12.0 + o.id * 3.0, 0.0, -24.0)
+	var dn := mn.skaters[1]
+	var cn := mn.skaters[4]
+	dn.pos = Vector3.ZERO
+	cn.pos = Vector3(0.0, 0.0, 1.4)
+	cn.facing = PI
+	var itn := _intents(mn)
+	(itn[4] as Intent).check = true
+	(itn[4] as Intent).rs = Vector2(0, -1)
+	var tn := 0
+	for k in 30:
+		mn.step(itn)
+		(itn[4] as Intent).check = false
+		for e in mn.events:
+			tn += 1 if e.kind == "thorns" else 0
+	ok(tn == 1 and cn.wobble >= 0.0, "#141 thorns: a stick check sweeping over the Druid herself tangles once (%d)" % tn)
+	# Online: the roots' and thorns' fields go in a snapshot and come out the same.
+	var ms := _druid_match()
+	var os := ms.skaters[5]
+	os.pos = Vector3(0.0, 0.0, 8.0)
+	_roots_run(ms, os.pos + Vector3(0.0, 1.0, 0.0), hit_ticks)
+	ms.skaters[1].thorn_t = 0.2
+	ms.skaters[1].thorn_on = 4
+	var mirror := _druid_match()
+	NetSnap.apply(mirror, NetSnap.grab(ms))
+	var a := ms.skaters[1]
+	var b := mirror.skaters[1]
+	ok(b.state == Skater.State.ROOTS and b.roots_on == a.roots_on and absf(b.roots_t - a.roots_t) < 0.001
+			and b.roots_at.distance_to(a.roots_at) < 0.01 and b.thorn_on == 4 and absf(b.thorn_t - 0.2) < 0.001
+			and mirror.skaters[5].state == Skater.State.DOWN and NetSnap.fields()["skater"].has(&"roots_t"),
+			"#141 online: the cast, the roots and the thorns come through a snapshot")
+	# Bots: a Druid bot roots a carrier rushing its net in its own half, and an opponent a pass is about to reach; not a
+	# carrier skating away in the other half.
+	for case in ["rush", "pass", "away"]:
+		var mr := _druid_match()
+		var dr := mr.skaters[1]
+		var goal := Rink.own_goal(0)
+		var out := Vector3(0.0, 0.0, -signf(goal.z))
+		dr.pos = goal + out * 10.0
+		dr.facing = atan2(out.x, out.z)
+		var o := mr.skaters[4]
+		o.pos = dr.pos + out * 9.0
+		if case == "rush":
+			o.vel = -out * 8.0
+			mr.give_puck(o)
+		elif case == "pass":
+			var f := mr.skaters[5]
+			f.pos = o.pos + Vector3(8.0, 0.0, 0.0)
+			mr.puck.holder = -1
+			mr.puck.pos = f.pos + Vector3(-1.0, Rink.PUCK_H * 0.5, 0.0)
+			mr.puck.vel = Vector3(-18.0, 0.0, 0.0)
+			mr.puck.last_team = 1
+		else:
+			o.pos = Vector3(0.0, 0.0, signf(goal.z) * -8.0) + out * 6.0
+			dr.pos = o.pos - out * 9.0
+			o.vel = out * 6.0
+			mr.give_puck(o)
+		var fired := false
+		for k in (180 if case != "pass" else 12):
+			var it := Bot.think(mr, 1)
+			if it.ability:
+				fired = mr.roots_target(dr, it) == o
+				break
+		ok(fired == (case != "away"), "#141: a Druid bot %s" % {"rush": "roots a carrier rushing its net",
+				"pass": "roots an opponent a pass is about to reach", "away": "leaves a carrier skating away alone"}[case])

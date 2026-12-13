@@ -55,6 +55,7 @@ const SOUNDS := {
 	"ice_shatter": {"db": -2.0, "max": 2, "pv": 0.06, "dv": 1.0},
 	"magic_pull": {"db": -4.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"smite": {"db": 0.0, "max": 2, "pv": 0.04, "dv": 1.0},       # #123: the Paladin's smite (tools/synth_smite.py)
+	"roots": {"db": 0.0, "max": 2, "pv": 0.05, "dv": 1.0},       # #141: the Druid's roots (tools/synth_roots.py)
 	"check": {"db": 0.0, "max": 3, "pv": 0.04, "dv": 1.0},
 	"knockdown": {"db": -2.0, "max": 2, "pv": 0.04, "dv": 1.0},
 	"steal": {"db": -1.0, "max": 2, "pv": 0.05, "dv": 1.0},
@@ -87,6 +88,7 @@ const HOOKS := {
 	"cast": ["stop"], "wall": ["ice_rise"], "wall_end": ["ice_shatter"], "wall_fizzle": ["ice_shatter"],
 	"wall_bump": ["boards"], "wall_puck": ["boards"], "attract": ["magic_pull"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
+	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -634,6 +636,18 @@ func event(e: Dictionary) -> void:
 		"smite_hit":
 			if String(e.get("tier", "")) == "down":
 				play_at("knockdown", at, -1.0, 1.0)
+		# The Druid's roots (#141): the stick points (the receive's soft tap, low); the roots burst (synth: the ice
+		# cracking, the vines' groan, leaves) and the tripped skater thuds down. Thorns: a woody snap and a stick's clack.
+		"roots_cast":
+			if who != null:
+				play_at("receive", who.pos, -6.0, 0.7)
+		"roots":
+			play_at("roots", at, 1.0, randf_range(0.96, 1.04))
+			if int(e.get("target", -1)) >= 0:
+				play_at("knockdown", at, -1.0, 1.0)
+		"thorns":
+			play_at("arrow_thunk", at, -4.0, 1.35)
+			play_at("steal", at, -5.0, 0.8)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

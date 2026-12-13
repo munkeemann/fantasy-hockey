@@ -16,6 +16,12 @@ RULES = {
     "green>skin": {"lo": 62.0, "hi": 175.0, "hue": 24.0, "sat": (0.34, 0.18), "val": 1.08},
     # green cloth -> the Realm's blue (the fighter's tabard and greaves); teal trims too
     "green>blue": {"lo": 62.0, "hi": 200.0, "hue": 214.0, "sat": (0.12, 1.0), "val": 1.12},
+    # the Druids (#141): the orc's gold trim -> a dark moss (a hard edge: his brown leather sits below 24 degrees, his
+    # green skin from 56)
+    "gold>moss": {"lo": 24.0, "hi": 56.0, "edge": 6.0, "hue": 78.0, "sat": (0.25, 0.35), "val": 0.62},
+    # the elf's white trim -> a pale birch-bark tan: picked by brightness, not hue ("grey": saturation below the first
+    # number, value above the second), so his skin, purple tunic and grey-blue trousers stay out
+    "white>bark": {"grey": (0.16, 0.58), "hue": 32.0, "sat": (0.30, 0.0), "val": 0.82},
 }
 EDGE = 14.0            # degrees: the band fades in over this
 SAT_FROM = (0.07, 0.17)  # greyish pixels (steel, shadows) are left alone, fading in between these saturations
@@ -56,8 +62,12 @@ def recolor(rgb, rule):
     """rgb: float array (..., 3), 0..1, as stored (sRGB). Returns the recoloured array and the share of pixels moved."""
     p = RULES[rule]
     h, s, v = rgb_to_hsv(rgb)
-    band = np.clip(np.minimum(h - p["lo"], p["hi"] - h) / EDGE, 0.0, 1.0)
-    w = band * np.clip((s - SAT_FROM[0]) / (SAT_FROM[1] - SAT_FROM[0]), 0.0, 1.0)
+    if "grey" in p:      # white or grey cloth, any hue (#141)
+        s1, v0 = p["grey"]
+        w = np.clip((s1 - s) / 0.06, 0.0, 1.0) * np.clip((v - v0) / 0.08, 0.0, 1.0)
+    else:
+        band = np.clip(np.minimum(h - p["lo"], p["hi"] - h) / p.get("edge", EDGE), 0.0, 1.0)
+        w = band * np.clip((s - SAT_FROM[0]) / (SAT_FROM[1] - SAT_FROM[0]), 0.0, 1.0)
     base, k = p["sat"]
     ns = np.clip(base + s * k, 0.0, 1.0)
     nv = np.clip(v * p["val"], 0.0, 1.0)
