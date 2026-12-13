@@ -44,6 +44,7 @@ func _init() -> void:
 	_on_target()
 	_fetch()
 	_dummies()
+	_person_goalie()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -2158,3 +2159,139 @@ func _dummies() -> void:
 	d2.begin(m2)
 	ok(d2.dummy(m2, DummyDrill.Kind.BOARDS).team == 0 and d2.dummy(m2, DummyDrill.Kind.BOARDS).pos.z < -Rink.BLUE_Z
 			and m2.skaters[4].pos.z > 0.0 and m2.skaters[4].has_puck, "dummies: for the other team, all mirrored")
+
+## A person's goalie intent (#103): an aim ray (a person's camera behind the net), the rest blank.
+func _goalie_intent(team: int) -> Intent:
+	var it := Intent.new()
+	it.aim = Vector3(0.0, -0.3, Rink.attack_sign(team)).normalized()
+	it.aim_from = Rink.own_goal(team) + Vector3(0.0, 3.6, -3.4 * Rink.attack_sign(team))
+	return it
+
+
+## Steps m n ticks with the goalie of `team` played by `it` (the save, cover and presses only on the first tick);
+## returns every event.
+func _goalie_run(m: Match, team: int, it: Intent, n: int) -> Array:
+	var evs: Array = []
+	for k in n:
+		var its := _intents(m)
+		its[6 + team] = it
+		m.step(its)
+		evs.append_array(m.events)
+		it.save = 0
+		it.cover = false
+	return evs
+
+
+## Ticket 103 (the owner: "add a goalie mode where the user can play as the goalie"): a person plays the goalie.
+func _person_goalie() -> void:
+	for team in 2:
+		var m := _empty_match()
+		var g := m.goalie(team)
+		var goal := Rink.own_goal(team)
+		var out := Rink.attack_sign(team)
+		g.human = 0
+		g.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+		g.facing = 0.0 if out > 0.0 else PI
+		m.puck.pos = Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+		# A save move from the intent.
+		var it := _goalie_intent(team)
+		it.save = Goalie.Move.GLOVE
+		var evs := _goalie_run(m, team, it, 1)
+		var sm := _find(evs, "save_move")
+		ok(g.played and g.save_move == Goalie.Move.GLOVE and g.move_t >= 0.0 and sm.get("move", "") == "glove",
+				"person goalie %d: the glove from the intent (%s)" % [team, str(sm)])
+		_goalie_run(m, team, it, 60)
+		# The left stick slides it, kept in its crease: far to one side, never past the post + PERSON_WIDE.
+		it.move = Vector3(1.0, 0.0, 0.0)
+		_goalie_run(m, team, it, 120)
+		ok(absf(g.pos.x - (Rink.NET_W * 0.5 + Goalie.PERSON_WIDE)) < 0.01 and (g.pos.z - goal.z) * out >= Goalie.PERSON_AHEAD - 0.001,
+				"person goalie %d: slides to the edge of its crease and stops there (%s)" % [team, str(g.pos)])
+		it.move = Vector3(0.0, 0.0, out)
+		_goalie_run(m, team, it, 120)
+		ok(Vector3(g.pos.x, 0.0, g.pos.z - goal.z).length() <= Goalie.PERSON_RANGE + 0.01,
+				"person goalie %d: never further out than PERSON_RANGE (%s)" % [team, str(g.pos)])
+		it.move = Vector3.ZERO
+		g.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+		g.vel = Vector3.ZERO
+		g.facing = 0.0 if out > 0.0 else PI
+		# A soft shot into the chest is caught and held: no whistle, then A passes it the left stick's way.
+		var sh := m.team_skaters(1 - team)[1]
+		sh.pos = goal + Vector3(0.0, 0.0, out * 10.0)
+		m.give_puck(sh)
+		m.release(sh, g.pos + Vector3(0.0, 1.1, 0.0), 12.0, true)
+		evs = _goalie_run(m, team, it, 90)
+		ok(g.has_puck and m.phase == Match.Phase.PLAY and _find(evs, "whistle").is_empty(),
+				"person goalie %d: a catch is held, play on (phase %d)" % [team, m.phase])
+		it.pass_held = true
+		_goalie_run(m, team, it, 20)
+		ok(g.pass_charge > Match.PASS_TAP, "person goalie %d: A charges the pass (%.2f)" % [team, g.pass_charge])
+		it.pass_held = false
+		it.move = Vector3(1.0, 0.0, 0.0)
+		evs = _goalie_run(m, team, it, 1)
+		var ps := _find(evs, "pass")
+		ok(not ps.is_empty() and bool(ps.get("goalie", false)) and not g.has_puck and m.puck.vel.x > 3.0,
+				"person goalie %d: A's let-go passes the left stick's way (%s, v %s)" % [team, str(ps), str(m.puck.vel)])
+		# A slow loose puck in reach: A plays it onto the stick, then LT clears it high up the ice.
+		it.move = Vector3.ZERO
+		_goalie_run(m, team, it, 30)
+		m.puck = Puck.new()
+		m.puck.pos = g.pos + Vector3(0.4, Rink.PUCK_H * 0.5, out * 0.6)
+		it.pass_held = true
+		evs = _goalie_run(m, team, it, 1)
+		ok(g.has_puck and not _find(evs, "goalie_play").is_empty() and m.phase == Match.Phase.PLAY,
+				"person goalie %d: A takes a loose puck onto the stick" % team)
+		it.pass_held = false
+		it.shoot = true
+		evs = _goalie_run(m, team, it, 1)
+		var cl := _find(evs, "pass")
+		ok(bool(cl.get("clear", false)) and m.puck.vel.y > 3.0 and m.puck.vel.z * out > 20.0,
+				"person goalie %d: LT clears it high up the ice (v %s)" % [team, str(m.puck.vel)])
+		it.shoot = false
+		# Holding a catch too long: the whistle by itself.
+		_goalie_run(m, team, it, 30)
+		m.puck = Puck.new()
+		m.puck.pos = g.pos + Vector3(-0.3, Rink.PUCK_H * 0.5, out * 0.5)
+		it.pass_held = true
+		_goalie_run(m, team, it, 1)
+		it.pass_held = false
+		_goalie_run(m, team, it, int(Goalie.HOLD_MAX * 60.0) - 20)
+		ok(m.phase == Match.Phase.PLAY and g.has_puck, "person goalie %d: still holding before HOLD_MAX" % team)
+		evs = _goalie_run(m, team, it, 30)
+		var wh := _find(evs, "whistle")
+		ok(m.phase == Match.Phase.WHISTLE and wh.get("why", "") == "held", "person goalie %d: the whistle after HOLD_MAX (%s)" % [team, str(wh)])
+		# Cover: X on a slow loose puck in reach drops on it, the whistle.
+		var m2 := _empty_match()
+		var g2 := m2.goalie(team)
+		g2.human = 0
+		g2.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+		m2.puck.pos = g2.pos + Vector3(0.5, Rink.PUCK_H * 0.5, out * 0.5)
+		m2.puck.vel = Vector3(0.0, 0.0, out * 0.5)
+		var it2 := _goalie_intent(team)
+		it2.cover = true
+		evs = _goalie_run(m2, team, it2, 1)
+		ok(not _find(evs, "cover").is_empty() and m2.phase == Match.Phase.WHISTLE and m2.stats["covers"][team] == 1,
+				"person goalie %d: X covers a loose puck in reach, the whistle" % team)
+		# X while holding: the freeze.
+		var m3 := _empty_match()
+		var g3 := m3.goalie(team)
+		g3.human = 0
+		g3.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+		m3.give_puck(g3)
+		var it3 := _goalie_intent(team)
+		it3.cover = true
+		evs = _goalie_run(m3, team, it3, 1)
+		ok(not _find(evs, "freeze").is_empty() and _find(evs, "whistle").get("why", "") == "cover",
+				"person goalie %d: X with the puck freezes it" % team)
+		# Without an aim ray (a person gone online) the AI plays it: it catches and whistles.
+		var m4 := _empty_match()
+		var g4 := m4.goalie(team)
+		g4.human = 0
+		g4.pos = goal + Vector3(0.0, 0.0, out * 0.8)
+		g4.facing = 0.0 if out > 0.0 else PI
+		var sh4 := m4.team_skaters(1 - team)[1]
+		sh4.pos = goal + Vector3(0.0, 0.0, out * 10.0)
+		m4.give_puck(sh4)
+		m4.release(sh4, g4.pos + Vector3(0.0, 1.1, 0.0), 12.0, true)
+		evs = _goalie_run(m4, team, Intent.new(), 90)
+		ok(not g4.played and _find(evs, "whistle").get("why", "") == "catch",
+				"person goalie %d: an intent without aim leaves it to the AI (catch, whistle)" % team)

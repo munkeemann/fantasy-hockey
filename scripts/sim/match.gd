@@ -212,7 +212,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 	_line_up(Vector3.ZERO)
 
 
-## One tick. intents[i] is skaters[i]'s (goalies' entries are ignored: they play themselves).
+## One tick. intents[i] is skaters[i]'s. A goalie's is read only when a person plays it (#103: Goalie.step; with no
+## person, or an intent without an aim ray, the AI plays it).
 func step(intents: Array, dt := DT) -> void:
 	events.clear()
 	phase_t += dt
@@ -261,7 +262,8 @@ func step(intents: Array, dt := DT) -> void:
 		s.had_t = s.had_t + dt if s.has_puck else 0.0
 		_timers(s)
 	for t in 2:
-		Goalie.step(self, goalie(t), dt)
+		var g := goalie(t)
+		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
 	_move_bodies(dt)
 	_swings(dt)
 	_sticks()
