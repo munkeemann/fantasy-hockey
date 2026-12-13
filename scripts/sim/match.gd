@@ -767,7 +767,9 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 		_take_out(o, Skater.State.EXPLODED)
 		_arrow_gone(s, "")
 	else:
-		var rel := at - o.pos
+		s.arrow_pos = at + n * 0.3       # the head buried in the body, not on the cylinder's skin
+		var rel := s.arrow_pos - o.pos
+		rel.y = 0.0
 		s.arrow_off = Vector3(rel.dot(o.right()), at.y, rel.dot(o.forward()))
 		s.arrow_stuck = 0.0
 		s.arrow_in = o.id
