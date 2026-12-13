@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Shooting is Slampipe's throw (docs/DESIGN.md): a person holds shoot for power (the meter fills in FILL s, then falls
 ## for FILL s; held to the bottom it's a fake) and lets go; where the crosshair is (Aim.resolve) makes it a pass or a
-## shot. Bots give a target and a power instead.
+## shot. Bots give a target and a power instead. A person with the Developer setting Directional passing on (#52) can
+## steer a release off the goal with the left stick instead (stick_pass).
 
 enum Phase { FACEOFF, PLAY, GOAL, OVER }
 
@@ -306,7 +307,10 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 		var res := Aim.resolve(self, s, it.aim_from, it.aim)
 		var kind: String = res["kind"]
 		var point: Vector3 = res["point"]
-		if kind == "ice" or kind == "skater":
+		if stick_pass(it, kind):
+			var way := Vector3(it.move.x, 0.0, it.move.z).normalized()
+			_let_go(s, way * pass_speed, false, -1, one_timer, power)
+		elif kind == "ice" or kind == "skater":
 			var to: int = res["who"] if kind == "skater" else -1
 			release(s, Vector3(point.x, 0.0, point.z), pass_speed, false, to, one_timer)
 		elif kind == "air":
@@ -322,6 +326,16 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 			if o != s and o.blade().distance_to(tgt) < 2.5:
 				to2 = o.id
 		release(s, tgt, shot_speed if at_net else pass_speed, at_net, to2, one_timer)
+
+
+## Directional passing (#52, a Developer setting; the owner: "if the crosshairs are not aimed at the goal and there is
+## input on LS, make the puck travel in the LS direction"): a person's release goes along the ice the way the left
+## stick points, at the meter's pass speed, when their setting is on, the crosshair is not on a goal and the stick is
+## pushed past its deadzone (Controls leaves `move` at zero inside it). "On a goal" is Aim's "net": either net's mouth
+## or cage, or either goalie. Anything else (a teammate, an opponent, the ice, the boards, open air) gives way to the
+## stick. Bots never: they don't aim, and their intents leave it off.
+static func stick_pass(it: Intent, kind: String) -> bool:
+	return it.dir_pass and it.aim != Vector3.ZERO and kind != "net" and Vector2(it.move.x, it.move.z).length() > 0.001
 
 
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on

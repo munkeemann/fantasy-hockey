@@ -113,7 +113,13 @@ it's centred; #12); right stick or mouse aim (shots and passes); LT or left mous
 sprint; X / RB or right mouse / E check or deke; B or Ctrl / C hockey stop; A or Space class move; R3 or R / middle
 mouse quick turn (camera 180 degrees); Y / L3 or F puck cam on / off (#15); Start or Esc pause. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default); see `docs/DESIGN.md`, Controls.
+default); Directional passing Off / On (#52, the owner: "make a developer setting for directional passing. if the
+crosshairs are not aimed at the goal and there is input on LS, make the puck travel in the LS direction."), off by
+default: on, a release with the crosshair anywhere but a goal (Aim's "net": either net or either goalie) and the left
+stick pushed slides the puck along the ice the way the stick points, at the meter's pass speed; on a goal, or with the
+stick centred, the puck goes exactly where the crosshair is, as ever (`Match.stick_pass`; bots never; online each
+intent carries its person's setting, online version 3; `--dir-pass` turns it on for one run). See `docs/DESIGN.md`,
+Controls.
 
 Join screen: A / Space takes the first free card; each team's cards stay Bruiser, Sniper, Dangler (#13); up / down move
 to the next card nobody else holds; down past the last card moves your cursor to START / SWAP FACTIONS / BACK (#14:
@@ -137,7 +143,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `57 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `64 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -145,7 +151,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (15 of 15) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (16 of 16) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |

@@ -37,7 +37,7 @@ static func open(m: Match, people: Dictionary, practice := false) -> PlayLog:
 		build = FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges()
 	log._line({"kind": "start", "lineup": lineup, "factions": m.factions, "practice": practice, "build": build,
 		"length": m.clock, "shot_mode": Settings.text_of("shot_mode"), "precise_aim": Settings.val("precise_aim"),
-		"drill": Settings.text_of("drill") if practice else ""})
+		"dir_pass": Settings.text_of("dir_pass"), "drill": Settings.text_of("drill") if practice else ""})
 	return log
 
 

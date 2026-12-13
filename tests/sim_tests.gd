@@ -22,6 +22,7 @@ func _init() -> void:
 	_pokes_follow_stick()
 	_open_net()
 	_drill()
+	_dir_pass()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -529,3 +530,139 @@ func _pokes_follow_stick() -> void:
 				stole = true
 		ok(s.state == Skater.State.POKE and stole == case[2], "a person's poke, stick %s and the carrier %s: steals %s (state %s, stole %s)"
 				% [case[0], case[1], str(case[2]), Skater.State.keys()[s.state], str(stole)])
+
+
+## #52, Directional passing (the owner: "if the crosshairs are not aimed at the goal and there is input on LS, make the
+## puck travel in the LS direction"). One person's release in a fresh match: skater 1 18 m out from the +z net, facing
+## it, with the puck; LT held 40 ticks (the meter near the top) and let go, the crosshair at `aim_at` from a camera
+## behind and above it, the left stick at `stick` (world, already turned by the camera), the setting `on`. A teammate
+## stands ahead on its left (4, 13). Returns what the crosshair was on, where (Aim, the tick before: what the release
+## sees), the meter's power and the puck as it left: its velocity and its event.
+func _dir_release(on: bool, aim_at: Vector3, stick: Vector3) -> Dictionary:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 8.0)
+	s.facing = 0.0
+	m.skaters[0].pos = Vector3(4.0, 0.0, 13.0)
+	m.give_puck(s)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+	it.aim = (aim_at - it.aim_from).normalized()
+	it.move = stick
+	it.dir_pass = on
+	it.shoot = true
+	for k in 40:
+		m.step(its)
+	var power := s.charge
+	var res := Aim.resolve(m, s, it.aim_from, it.aim)
+	var from := m.blade_spot(s)
+	it.shoot = false
+	m.step(its)
+	var ev := ""
+	for e in m.events:
+		if e["kind"] in ["pass", "shot"] and e["who"] == s.id:
+			ev = e["kind"]
+	return {"m": m, "kind": res["kind"], "point": res["point"], "from": from, "power": power, "vel": m.puck.vel,
+		"ev": ev, "held": s.has_puck}
+
+
+## The flat direction of a velocity.
+func _flat_dir(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z).normalized()
+
+
+func _dir_pass() -> void:
+	var s0 := Match.new().skaters[1]
+	s0.facing = 0.0
+	var stick := s0.right()                               # the stick pushed to the skater's right
+	var ice := Vector3(6.0, 0.0, 11.0)                    # the crosshair on the ice ahead on its left
+	var mate := Vector3(4.0, 1.0, 13.0)                   # ... on the teammate there
+	var mouth := Vector3(0.4, 0.7, Rink.GOAL_Z)           # ... on the net mouth
+	# On, the crosshair off the goal, the stick pushed: along the ice the stick's way, at the meter's pass speed.
+	var r := _dir_release(true, ice, stick)
+	var want_speed := lerpf(Match.PASS_MIN, Match.PASS_MAX, maxf(float(r.power), Match.MIN_POWER))
+	var v: Vector3 = r.vel
+	ok(r.kind == "ice" and r.ev == "pass" and not r.held and _flat_dir(v).dot(stick) > 0.9999 and absf(v.y) < 0.05
+			and absf(Vector2(v.x, v.z).length() - want_speed) < want_speed * 0.02,
+			("directional passing on, crosshair on the ice, stick right: a pass along the ice the stick's way at the "
+			+ "meter's speed (%s on %s, along the stick %.4f, %.1f m/s up %.2f, want %.1f)")
+			% [r.ev, r.kind, _flat_dir(v).dot(stick), Vector2(v.x, v.z).length(), v.y, want_speed])
+	# The words say "not aimed at the goal": a teammate under the crosshair gives way to the stick too.
+	r = _dir_release(true, mate, stick)
+	ok(r.kind == "skater" and r.ev == "pass" and _flat_dir(r.vel).dot(stick) > 0.9999,
+			"directional passing on, crosshair on a teammate, stick right: along the stick (%s on %s, %.4f)"
+			% [r.ev, r.kind, _flat_dir(r.vel).dot(stick)])
+	# On, the crosshair on the goal: a shot exactly through the crosshair, the stick ignored.
+	r = _dir_release(true, mouth, stick)
+	var same: Dictionary = _dir_release(false, mouth, stick)
+	var hit := _fly_to_z(r.m, Rink.GOAL_Z)
+	var point: Vector3 = r.point
+	var r_vel: Vector3 = r.vel
+	ok(r.kind == "net" and r.ev == "shot" and hit.distance_to(point) < 0.06 and r_vel.is_equal_approx(same.vel),
+			("directional passing on, crosshair on the net, stick right: a shot exactly through the crosshair, as with it "
+			+ "off (%s on %s, off by %.3f m; %s v %s)")
+			% [r.ev, r.kind, hit.distance_to(point), str(r.vel), str(same.vel)])
+	# On, the stick centred: as before (the same puck as with the setting off, through the crosshair's spot on the ice).
+	r = _dir_release(true, ice, Vector3.ZERO)
+	var off := _dir_release(false, ice, Vector3.ZERO)
+	var r_from: Vector3 = r.from
+	r_vel = r.vel
+	var to_spot := _flat_dir(ice - r_from)
+	ok(r.ev == "pass" and r_vel.is_equal_approx(off.vel) and _flat_dir(r.vel).dot(to_spot) > 0.9999,
+			"directional passing on, stick centred: the pass goes to the crosshair as with it off (%s, %s v %s)"
+			% [r.ev, str(r.vel), str(off.vel)])
+	# Off: the stick changes nothing; the pass goes through the crosshair's spot.
+	off = _dir_release(false, ice, stick)
+	r_from = off.from
+	to_spot = _flat_dir(ice - r_from)
+	ok(off.ev == "pass" and _flat_dir(off.vel).dot(to_spot) > 0.9999 and _flat_dir(off.vel).dot(stick) < 0.0,
+			"directional passing off, stick right: the pass goes to the crosshair's spot, not the stick's way (%.4f)"
+			% _flat_dir(off.vel).dot(to_spot))
+	# Bots never: a bot's intent (no aim) with the setting on and its stick pushed still goes to its target.
+	var m := _empty_match()
+	var b := m.skaters[1]
+	b.pos = Vector3(0.0, 0.0, 8.0)
+	m.give_puck(b)
+	var its := _intents(m)
+	var bi: Intent = its[1]
+	bi.dir_pass = true
+	bi.move = stick
+	bi.target = ice
+	bi.power = 0.6
+	bi.shoot = true
+	var bfrom := m.blade_spot(b)
+	m.step(its)
+	var to_target := _flat_dir(m.puck.vel).dot(_flat_dir(ice - bfrom))
+	ok(not b.has_puck and to_target > 0.9999, "a bot's release ignores directional passing: to its target (%.4f)" % to_target)
+	# A one-timer is a release too: a pass arrives while LT is held, the crosshair on the ice, the stick pushed toward
+	# the skater's own end as it comes: the one-timer goes the stick's way.
+	m = _empty_match()
+	var a := m.skaters[0]
+	var p := m.skaters[1]
+	a.pos = Vector3(-8.0, 0.0, 14.0)
+	p.pos = Vector3(4.0, 0.0, 17.0)
+	p.facing = PI * 0.5
+	m.give_puck(a)
+	its = _intents(m)
+	var pit: Intent = its[1]
+	pit.aim_from = p.pos - p.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+	pit.aim = ((p.pos + p.forward() * 6.0) - pit.aim_from).normalized()
+	pit.dir_pass = true
+	pit.shoot = true
+	var back := Vector3(0.0, 0.0, -1.0)
+	m.release(a, p.blade(), 18.0, false, p.id)
+	var went := Vector3.ZERO
+	for k in 120:
+		if m.puck.pos.distance_to(p.blade()) < 3.0:
+			pit.move = back   # (pushed late, so the skater is still where the pass goes)
+		m.step(its)
+		var got := false
+		for e in m.events:
+			if e["kind"] == "pass" and e["who"] == p.id:
+				got = true
+		if got:
+			went = m.puck.vel
+			break
+	ok(went != Vector3.ZERO and _flat_dir(went).dot(back) > 0.9999,
+			"directional passing on: a one-timer with the crosshair off the goal goes the stick's way (%s)" % str(went))

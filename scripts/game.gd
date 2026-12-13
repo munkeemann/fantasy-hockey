@@ -41,6 +41,7 @@ extends Node3D
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
 ##                           --length=S  matches of S seconds (this run's; a host's go to its clients)
 ##                           --quit-after=S  quit after S seconds
+##                           --dir-pass  Directional passing on for this run (the Developer setting, #52; not saved)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
 ## F11 / Alt+Enter: full screen, anywhere.
@@ -175,6 +176,8 @@ func _ready() -> void:
 			port = int(a.substr(7))
 		elif a.begins_with("--join="):
 			join_to = a.substr(7)
+		elif a == "--dir-pass":
+			Settings.put("dir_pass", true)
 	net.verbose = "--host" in args or join_to != ""
 	if "--host" in args:
 		if host_game(port) != "":
@@ -1044,7 +1047,11 @@ func _drill_tick(dt: float) -> void:
 func _person_intent(id: int, presses: Dictionary) -> Intent:
 	var dev: String = humans[id]
 	if dev.begins_with("fake"):
-		return Bot.think(m, id)
+		# A stand-in plays a bot's game; it carries this PC's Directional passing like a person (sent online), which
+		# its releases ignore (no aim).
+		var stand_in := Bot.think(m, id)
+		stand_in.dir_pass = bool(Settings.val("dir_pass"))
+		return stand_in
 	var it := Intent.new()
 	var c: Controls = controls.get(dev)
 	var pc: PlayerCam = split.cams.get(id)
@@ -1060,6 +1067,9 @@ func _person_intent(id: int, presses: Dictionary) -> Intent:
 		# The aim: exactly the ray through the crosshair. No aim help of any kind.
 		it.aim = pc.aim_dir()
 		it.aim_from = pc.aim_from()
+	# Directional passing (#52): this PC's setting goes with every intent of its people (the host's Match decides the
+	# release from it, a client's included), the left stick already in `move`, turned by this person's camera.
+	it.dir_pass = bool(Settings.val("dir_pass"))
 	return it
 
 
