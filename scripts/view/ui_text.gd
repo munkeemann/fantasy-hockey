@@ -49,6 +49,11 @@ const CONTROLS := [
 	["Puck cam", "F", "L3"],
 	["Pause", "Esc", "Start"],
 ]
+## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
+## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).
+const PRACTICE_CONTROLS := [
+	["Puck back", "G", "Back"],
+]
 ## Each class ability's name on screen (Skater.ability()).
 const ABILITY_NAMES := {
 	"swing": "Bat swing",   # the barbarian's (#63)
@@ -63,17 +68,18 @@ static func ability_name(ability: String) -> String:
 
 
 ## Practice's two columns of controls (#57, the owner: "List buttons actions during practice mode along the left and
-## right side of the screen instead of along the bottom."): CONTROLS rows by name. Left: moving and the stick; right:
-## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure).
+## right side of the screen instead of along the bottom."): CONTROLS rows by name. Left: moving and the stick (and
+## practice's puck back, #85: on the shorter column, clear of the banner); right:
+## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure), and PRACTICE_CONTROLS'.
 const PRACTICE_SIDES := [
-	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim"],
+	["Skate", "Sprint", "Hockey stop", "Shoot / pass (hold)", "Aim", "Puck back"],
 	["Hit / deke", "Poke check", "Dash", ABILITY_ROW, "Quick turn", "Puck cam", "Pause"],
 ]
 
 
 ## The CONTROLS row called `what` ([] when there's none).
 static func control(what: String) -> Array:
-	for row in CONTROLS:
+	for row in CONTROLS + PRACTICE_CONTROLS:
 		if row[0] == what:
 			return row
 	return []

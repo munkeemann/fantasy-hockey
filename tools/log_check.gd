@@ -221,6 +221,12 @@ func _main() -> void:
 	Settings.put("dir_pass", false)
 	_ticks(2)
 	var r_off := _release("ice", true)
+	# Practice's puck back (#85): G with the puck away down the ice brings it to the stick.
+	_ticks(20)
+	_key(KEY_G, true)
+	game.step_tick(DT)
+	_key(KEY_G, false)
+	_ticks(5)
 	game.pause()
 	await process_frame
 	menus.press("leave")
@@ -341,6 +347,11 @@ func _main() -> void:
 			and shoot_in.filter(func(d): return d.down == false).all(func(d): return d.has("meter") and d.has("held"))
 			and shoot_in.all(func(d): return d.has("aim") and d.has("stick")), "%d shoot edges, kinds %s" % [shoot_in.size(),
 			ins.map(func(d): return d.k)])
+	var fetch_in := ins.filter(func(d): return d.k == "fetch")
+	var fetch_ev := _of(played, "fetch").filter(func(d): return int(d.who) == me)
+	_ok("practice's puck back (#85): G logged as an input edge that fetched, and the fetch event", fetch_in.size() == 1
+			and fetch_in[0].did == "fetch" and fetch_in[0].puck == false and fetch_ev.size() == 1
+			and is_equal_approx(float(fetch_ev[0].t), float(fetch_in[0].t)), "%s; %s" % [str(fetch_in), str(fetch_ev)])
 	var fakes := _of(played, "fake").filter(func(d): return int(d.who) == me)
 	_ok("a fake: the meter ran out with the puck, about 1.5 s after the press", fakes.size() == 1 and fakes[0].puck == true
 			and absf(float(fakes[0].held) - Match.FILL * 2.0) < 0.05, str(fakes))

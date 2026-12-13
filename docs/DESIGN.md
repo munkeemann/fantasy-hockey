@@ -169,7 +169,8 @@ reaches (goalie.gd's box: a rectangle, half width x height, centred on the goali
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
 | Puck cam on / off (the camera follows the puck) | L3 (left stick click) | F |
-| Pause | Start | Esc |
+| Pause | Start (or Back, except in practice) | Esc |
+| Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
 **Dash, class ability, puck cam** (#62, the owner: "next up i want to remove focus on puck from Y, keep it on L3. and
 rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will go to Y and
@@ -303,6 +304,11 @@ The choice is saved:
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
+- **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,
+  Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
+  (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the
+  goal's pause is cut short), another stick or loose anywhere; play goes on at once. Back no longer pauses in practice
+  (`Controls.back_pauses`, set by Game); Start and Esc do. In a match the sim ignores the press and Back pauses as before.
 - **The arc**: in both drills each shot's path is drawn once the puck has flown: a thin gold tube from the blade to
   where the shot ended, with its shadow on the ice, so how high it flew reads from any camera. The newest arc is
   bright and the two before it fade. Arcs are only drawn after the shot, never as a preview while aiming: the game
@@ -310,7 +316,7 @@ The choice is saved:
 - **The controls** (#57, the owner: "List buttons actions during practice mode along the left and right side of the
   screen instead of along the bottom. That space is currently over flowing and hard to read."): two columns down the
   screen's edges, centred up and down, one action a line (its button, then its name), in the HUD's panel style. Left:
-  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim); right: the moves and the camera (hit / deke,
+  moving and the stick (skate, sprint, hockey stop, shoot / pass, aim, and practice's puck back, #85); right: the moves and the camera (hit / deke,
   poke check, class move, quick turn, puck cam, pause). They show the keyboard's or the gamepad's buttons, whichever the person plays
   practice with. Pictures: `docs/ui/practice_controls_1920x1080.png`, `_1280x720.png` (before: `_before_1920x1080.png`).
 

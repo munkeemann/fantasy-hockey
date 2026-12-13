@@ -990,8 +990,11 @@ func step_tick(dt: float) -> void:
 		get_tree().quit()
 		return
 	net.begin_tick(dt)
+	# #85: in practice the pad's Back (Select) is the puck back, not pause (Start and Esc still pause); elsewhere both.
+	var back_pauses := not (practice and m != null and (mode == Mode.MATCH or mode == Mode.PAUSE))
 	var presses := {}
 	for dev in controls:
+		(controls[dev] as Controls).back_pauses = back_pauses
 		presses[dev] = (controls[dev] as Controls).presses()
 	if _swallow:
 		# A menu button was just used (by the same Enter, Space, A or click): those presses are spent, and what's

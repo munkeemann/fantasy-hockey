@@ -39,6 +39,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
 | `pass` | `who`, `to` (-1 if not at anyone), `spin` (as for `shot`), `stick` (only when true: it went the way the left stick pointed, Directional passing; #67) | a pass leaves the stick |
 | `receive` | `who` | someone takes the puck on their stick |
+| `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |
 | `post` | `pos` | the puck rings off a post or the crossbar |
 | `save` | `who` (goalie), `pos` | a goalie stops it |

@@ -96,6 +96,7 @@ tickets give heavier players the edge in every hit.
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
 | Puck cam on / off | L3 | F |
 | Pause | Start | Esc |
+| Puck back (practice only) | Back (Select) | G |
 
 Checks, pokes, dashes and dekes go where the left stick points (straight ahead when it's centred); the right stick
 aims only shots and passes. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
@@ -269,6 +270,11 @@ handed in the pregame screen."
 (ticket 35): "make a practice mode which is just shooting from a spot between the dots and you reset after each shot.
 In the practice mode also show the arc of the shot". In both drills a gold line traces the last three shots' flights,
 only once each shot is over.
+
+**Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
+goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,
+pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. Matches are
+unchanged (Back still pauses there).
 
 - **In review, [PR 60]** (Sean): the controls list moves from the bottom to two columns down the sides. The owner
   (ticket 57): "That space is currently over flowing and hard to read."

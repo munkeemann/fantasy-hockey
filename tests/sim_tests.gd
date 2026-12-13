@@ -33,6 +33,7 @@ func _init() -> void:
 	_dir_pass_letgo()
 	_dir_pass_drill()
 	_on_target()
+	_fetch()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1379,3 +1380,55 @@ func _on_target() -> void:
 				if ended.get("result", "") == "goal" and ended.get("on_target", false):
 					from_target += 1
 	ok(goals > 0 and from_target == goals, "every goal in two bot games came from an on-target shot (%d of %d)" % [from_target, goals])
+
+
+## Practice's puck back (#85, the owner: "in practice tool, pressing select brings the puck back to you"): Intent.fetch
+## puts the puck on the person's stick wherever they are: loose down the ice, in a goalie's glove after the whistle, in
+## the net after a goal, at a faceoff; play goes on. A match that isn't practice ignores it.
+func _fetch() -> void:
+	var m := _empty_match()
+	m.practice = true
+	var s := m.skaters[1]
+	s.pos = Vector3(3.0, 0.0, -4.0)
+	s.facing = 0.0
+	m.puck.pos = Vector3(-6.0, Rink.PUCK_H * 0.5, 15.0)
+	m.puck.vel = Vector3(2.0, 0.0, 5.0)
+	var its := _intents(m)
+	(its[1] as Intent).fetch = true
+	m.step(its)
+	ok(s.has_puck and m.puck.holder == 1 and m.puck.pos.distance_to(m.blade_spot(s)) < 0.3 and s.pos.distance_to(Vector3(3.0, 0.0, -4.0)) < 0.2
+			and not _find(m.events, "fetch").is_empty() and int(_find(m.events, "fetch")["who"]) == 1,
+			"fetch: a loose puck 20 m away comes to the stick where the skater stands")
+	# Out of the far goalie's glove after the whistle.
+	s.has_puck = false
+	m.puck.holder = -1
+	var g := m.goalie(1)
+	m.give_puck(g)
+	m.whistle(g, "cover")
+	ok(m.phase == Match.Phase.WHISTLE, "fetch: (the goalie covered, the whistle)")
+	m.step(its)
+	ok(s.has_puck and not g.has_puck and m.puck.holder == 1 and m.phase == Match.Phase.PLAY,
+			"fetch: out of the goalie's glove after the whistle, play on (%s)" % Match.Phase.keys()[m.phase])
+	# In the net after a goal (the celebration stops), and at a faceoff.
+	s.has_puck = false
+	m.puck = Puck.new()
+	m.puck.pos = Vector3(0.0, 0.2, Rink.GOAL_Z + 0.5)
+	m.puck.in_goal = 1
+	m.phase = Match.Phase.GOAL
+	m.phase_t = 0.0
+	s.set_state(Skater.State.CELEBRATE)
+	m.step(its)
+	ok(s.has_puck and m.puck.in_goal == -1 and m.phase == Match.Phase.PLAY and s.state != Skater.State.CELEBRATE,
+			"fetch: out of the net after a goal, play on")
+	m.phase = Match.Phase.FACEOFF
+	m.faceoff_t = Match.FACEOFF_TIME
+	s.has_puck = false
+	m.puck = Puck.new()
+	m.step(its)
+	ok(s.has_puck and m.phase == Match.Phase.PLAY, "fetch: at a faceoff, play on with the puck")
+	# Not practice: nothing.
+	var m2 := _empty_match()
+	m2.puck.pos = Vector3(-6.0, Rink.PUCK_H * 0.5, 15.0)
+	m2.step(its)
+	ok(not m2.skaters[1].has_puck and m2.puck.holder == -1 and _find(m2.events, "fetch").is_empty(),
+			"fetch: a match that isn't practice ignores it")
