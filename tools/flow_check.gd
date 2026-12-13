@@ -139,11 +139,37 @@ func _key(k: Key, down: bool) -> void:
 	Input.flush_buffered_events()
 
 
+## The practice screen with the first gamepad's real D-pad (#45, the owner: "I cannot press left or right on the D pad
+## to select which class I want to pick. Instead it just goes to which practice option I want."): left / right walk the
+## class cards and stop at the ends without touching the rows above; up reaches the Shoots row (#44), down comes back.
+func _practice_dpad(menus: Menus) -> void:
+	var drill_was := Settings.text_of("drill")
+	var hand_was := str(menus.state().practice_hand)
+	var walk: Array[String] = []
+	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT,
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		for down in [true, false]:
+			var e := InputEventJoypadButton.new()
+			e.device = 0
+			e.button_index = b
+			e.pressed = down
+			Input.parse_input_event(e)
+			Input.flush_buffered_events()
+			await process_frame
+		walk.append(str(menus.state().focus))
+	var want: Array[String] = ["practice_light", "practice_light", "practice_medium", "practice_heavy", "practice_heavy",
+			"set_hand", "practice_medium"]
+	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
+			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
+			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])
+
+
 ## Practice's Shooting drill (#35), from the practice screen: the Drill row steps to Shooting; the skater starts on the
 ## spot between the dots with the puck; a real shot (the crosshair put on the net, Q held 0.45 s and let go) is
 ## counted on the HUD and its arc drawn; a moment after it ends the skater is back on the spot with the puck.
 func _shooting_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("practice")
+	await _practice_dpad(menus)
 	(menus._drill_row as UiOption).stepped.emit(1)
 	_ok("practice: the Drill steps to Shooting", Settings.text_of("drill") == "Shooting"
 			and menus._practice_text.text.begins_with("From between the dots"), Settings.text_of("drill"))
@@ -583,7 +609,7 @@ func _main() -> void:
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
 	menus.press("leave")
-	_shooting_checks(menus, hud)
+	await _shooting_checks(menus, hud)
 	# Bots only.
 	game.joined.clear()
 	game._start_match()

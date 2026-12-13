@@ -9,8 +9,9 @@ extends Node3D
 ##
 ## Clips: idle, skate_glide and skate_stride (phase-locked to Skater.stride, blended in by push), crossover /
 ## crossover_r (carving to its left / right), and one action at a time over the top (the state's clip, cross-faded):
-## hockey_stop, shoot_windup (scrubbed by charge), shoot_release, one_timer_ready, check, deke / deke_l, spin / spin_r,
-## poke, fall, getup, celebrate, goalie_stance, goalie_butterfly, goalie_save / goalie_save_r.
+## hockey_stop, shoot_windup (scrubbed by charge; also as a spin with a shot queued ends, #29), shoot_release,
+## one_timer_ready, check, deke / deke_l, spin / spin_r, poke, fall, getup, celebrate, goalie_stance, goalie_butterfly,
+## goalie_save / goalie_save_r.
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -18,6 +19,7 @@ const FADE := 9.0                      # blend weights move this fast (per secon
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
+const SPIN_WINDUP := 0.6               # a spin with a shot queued (#29) shows the wind-up from this far through it
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
 		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save"}
@@ -118,9 +120,13 @@ func sync(s: Skater, dt: float) -> void:
 		return
 	_drive(s, dt, lean_x, sim_x)
 	if s.state == Skater.State.SPIN:
-		# The spin clip turns the body (and the stick) round by itself; while it is still fading in, the model turns
-		# the rest of the sim's spin_turn so the blade stays on the puck.
-		var shown: float = _w.act * (_w.slot if _slot == 1 else 1.0 - _w.slot)
+		# The spin clip turns the body (and the stick) round by itself; while it is still fading in (or, with a shot
+		# queued, fading out under the wind-up: #29), the model turns the rest of the sim's spin_turn so the blade
+		# stays on the puck.
+		var shown := 0.0
+		for k in 2:
+			if _slot_clip[k] == "spin" or _slot_clip[k] == "spin_r":
+				shown += _w.act * (_w.slot if k == 1 else 1.0 - _w.slot)
 		rotation.y = s.facing + s.spin_turn() * (1.0 - shown)
 
 
@@ -147,6 +153,12 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SPIN:
 			action = "spin" if s.deke_dir * sim_x * _mirror > 0.0 else "spin_r"
 			at = _spin_at(action, s)
+			if s.spin_shot and s.state_t >= Match.SPIN_TIME * SPIN_WINDUP and s.has_puck:
+				# #29: a shot queued in the spin: the wind-up comes in as the spin finishes, so the shot (SHOOT,
+				# shoot_release) visibly comes out of it; sync() turns the model the rest of the way round.
+				action = "shoot_windup"
+				var power := s.charge if s.charge >= 0.0 else 0.8
+				at = clampf(maxf(power, Match.SPIN_SHOT_FLOOR), 0.0, 1.0) * _clip_len("shoot_windup") * 0.92
 		Skater.State.POKE:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.POKE_TIME)
