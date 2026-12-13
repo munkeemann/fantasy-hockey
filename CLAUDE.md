@@ -201,7 +201,7 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `296 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `309 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -270,6 +270,19 @@ seeds 100 / 200: save % 78.4 / 78.8, goals 5.7 / 5.2 a game, passes caught 95 / 
 angle and roaming goalies (#105, #106; `home_depth` carries `OUT_MORE`, so the step out starts from the deeper home):
 save % 78.9 / 78.3, goals 5.6 / 5.7 (master 76.0 / 77.7, 6.2 / 5.6). sim_tests aims at shares of the way to the post
 (`_post`), so the goal grid follows the net's width.
+Save moves (#104, the owner: "goalies can try to make saves top right, bottom right, top left, bottom left, or "5 hole"
+by moving their limbs in that direction"): the goalie's box gave way to its parts (`Goalie.parts`: torso, two pads,
+glove, blocker, the stick's paddle; `STAND`, `FLY`), and the reach that grew by itself after a shot to five save moves
+(`Goalie.Move`: GLOVE top left, BLOCKER top right, PAD_L / PAD_R bottom left / right, FIVE the five-hole) that swing a
+limb out over `MOVE_OUT` 0.1 s, hold it to `MOVE_HOLD` and bring it back; one at a time. The AI starts its move
+`MOVE_REACT` (0.175 s, give or take `READ_JITTER`) after a shot, toward where it reads the puck will cross it, off by
+`READ_ERR` (`ai_move`, `cross`, `move_for`). Only the glove catches (and the chest smothers a high one); the blocker
+turns a puck away to its side. A puck that hits a part with no move under way swings that limb as it's stopped (the
+`save` event's `reflex`; most saves are these, so the stance's size is the big lever: `STAND` was trimmed to the old
+box's width, 58% of the net open straight on). 13 Dec, after #102, #105, #106, 20 games on seeds 100 / 200: save % 75.8 /
+74.8 (master 78.9 / 78.3); seed 3, 6 games: 71.4, problems 0. MOVE_REACT is the knob: 0.165 gave 76.3 / 77.4, 0.15 74.8 /
+80.3. sim_tests' `_save_moves`: each corner open standing, covered by its move once out (not at its start), not by the
+other way; the AI picks the right move; a glove-side shot is saved by the AI and goes in with the blocker thrown.
 
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master
@@ -382,6 +395,13 @@ Godot gotchas that cost time here:
   and the box that covers as much. Blender 5.3's glTF export adds a colour profile (an APP2 block) to the embedded
   JPEG that Godot 4.7 can't read (the skater draws white); `build_all.py` runs `glb_jpeg_fix.py` on every build to
   turn it into a comment block.
+  The save moves (#104): `goalie_glove`, `goalie_blocker`, `goalie_pad_l`, `goalie_pad_r`, `goalie_five` in
+  `skate_poses.GOALIE_CLIPS` (`save_glove`, `save_blocker`, `save_pad`, `save_five`, blended from the stance by
+  `move_k`, the sim's timing: keep `MOVE_OUT` / `MOVE_HOLD` / `MOVE_BACK` the same in both). Authored with the glove on
+  the model's +x; `skater_view.gd` picks the clip from `save_move` (mirrored like the other twins) and plays it at
+  `move_t`. Pictures: `scene_shot.gd -- <out> --sheet=goalie` (both goalies, stance and the five moves:
+  `docs/skaters/goalies.jpg`), or `--look=realm_goalie --cells=g_stance,g_glove_out,g_glove,g_blocker,g_pad_l,g_pad_r,g_five
+  --view=front --cols=7`.
   The build's `REACH` line lists the
   clips where a hand still stops short of the stick (none today) and `INSIDE` those where the shaft goes through
   the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of

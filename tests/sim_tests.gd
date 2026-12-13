@@ -29,6 +29,7 @@ func _init() -> void:
 	_body_explode()
 	_pins()
 	_open_net()
+	_save_moves()
 	_drill()
 	_goalie_covers()
 	_goalie_gap()
@@ -442,6 +443,79 @@ func _open_net() -> void:
 		ok(absf(share - nhl) < 0.05, "%s, the goalie leaves %.1f%% of the %.2f x %.2f m net open (an NHL goalie about %.0f%%)" % [
 				label, share * 100.0, Rink.NET_W, Rink.NET_H, nhl * 100.0])
 	print(line)
+
+
+## #104, the owner: "goalies can try to make saves top right, bottom right, top left, bottom left, or "5 hole" by
+## moving their limbs in that direction". Each corner: standing, the goalie doesn't cover it; with the move toward it
+## all the way out, the limb does (and the move away doesn't); the five-hole is open standing, shut by its move. The
+## limb is where the move's timing has it: not yet out at the start. The AI picks the move toward the shot. A shot
+## at a corner beats the goalie when its move goes the wrong way and is saved when it goes the right way.
+func _save_moves() -> void:
+	var m := _empty_match()
+	var g := m.goalie(1)
+	g.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
+	g.facing = PI
+	var pk := m.puck
+	pk.shot_by = 0
+	# the goalie's own corners (x to its right, y up), the move toward each, and the one away
+	var spots := [[Vector2(-0.95, 1.30), Goalie.Move.GLOVE, Goalie.Move.BLOCKER, "top left"],
+			[Vector2(0.90, 1.25), Goalie.Move.BLOCKER, Goalie.Move.GLOVE, "top right"],
+			[Vector2(-1.0, 0.15), Goalie.Move.PAD_L, Goalie.Move.PAD_R, "bottom left"],
+			[Vector2(1.0, 0.15), Goalie.Move.PAD_R, Goalie.Move.PAD_L, "bottom right"],
+			[Vector2(0.0, 0.25), Goalie.Move.FIVE, Goalie.Move.GLOVE, "five-hole"]]
+	for sp in spots:
+		var at: Vector2 = sp[0]
+		pk.pos = g.pos + g.right() * at.x + Vector3(0.0, at.y, 0.0)
+		g.move_t = -1.0
+		g.save_move = Goalie.Move.NONE
+		g.state = Skater.State.GOALIE
+		var open := Goalie.covers(g, pk).is_empty()
+		Goalie.start_move(g, sp[1], 0.0)
+		var early := Goalie.covers(g, pk).is_empty()
+		g.move_t = Goalie.MOVE_OUT + 0.05
+		var hit := Goalie.covers(g, pk)
+		g.move_t = -1.0
+		Goalie.start_move(g, sp[2], Goalie.MOVE_OUT + 0.05)
+		var wrong := Goalie.covers(g, pk).is_empty()
+		ok(open and early and not hit.is_empty() and wrong, "%s: open standing (%s), not yet at the move's start (%s), covered by %s out (%s), not by %s (%s)" % [
+				sp[3], open, early, Goalie.MOVE_NAMES[sp[1]], hit.get("part", "-"), Goalie.MOVE_NAMES[sp[2]], wrong])
+		ok(Goalie.move_for(at.x, at.y) == sp[1], "%s: the AI's pick for a puck there is %s (%s)" % [sp[3], Goalie.MOVE_NAMES[sp[1]],
+				Goalie.MOVE_NAMES[Goalie.move_for(at.x, at.y)]])
+	# a move can't be started on top of another, and it ends
+	g.move_t = -1.0
+	ok(Goalie.start_move(g, Goalie.Move.GLOVE) and not Goalie.start_move(g, Goalie.Move.PAD_R) and g.save_move == Goalie.Move.GLOVE,
+			"one move at a time")
+	# real shots at its top-left corner: the AI goes the right way and saves it; made to go the wrong way, a goal
+	for wrong in [false, true]:
+		var m2 := _empty_match()
+		var g2 := m2.goalie(1)
+		g2.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
+		g2.facing = PI
+		var sh := m2.skaters[1]
+		sh.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 9.0)
+		sh.facing = 0.0
+		m2.give_puck(sh)
+		var spot := Vector3(0.0, 1.3, Rink.GOAL_Z) - g2.right() * 1.0     # high on the goalie's left, inside the post
+		m2.release(sh, spot, 24.0, true)
+		var res := ""
+		var mv := -1
+		for k in 90:
+			if wrong and g2.move_t < 0.0 and m2.puck.flight_t > 0.05:
+				Goalie.start_move(g2, Goalie.Move.BLOCKER)
+			m2.step(_intents(m2))
+			if g2.save_move != Goalie.Move.NONE and mv < 0:
+				mv = g2.save_move
+			for e in m2.events:
+				if e["kind"] == "save" and res == "":
+					res = "save"
+				elif e["kind"] == "goal" and res == "":
+					res = "goal"
+			if res != "":
+				break
+		if wrong:
+			ok(res == "goal", "a shot high on the glove side with the blocker thrown the other way goes in (%s)" % res)
+		else:
+			ok(res == "save" and mv == Goalie.Move.GLOVE, "the AI gloves a shot high on its glove side (%s, %s)" % [res, Goalie.MOVE_NAMES[maxi(mv, 0)]])
 
 
 ## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,
