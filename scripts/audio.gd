@@ -75,7 +75,7 @@ const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "w
 ## (tick()), the crowd loop, or come from the menus (ui()). tools/sound_check.gd checks every sound here has its
 ## files, every file is here, every sound is used and every event is one the sim sends.
 const HOOKS := {
-	"faceoff": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
+	"draw_go": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
 	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
@@ -84,8 +84,9 @@ const HOOKS := {
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
-	"arrow_end": ["arrow_thunk"],
+	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"],
 	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
+	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
@@ -498,7 +499,8 @@ func event(e: Dictionary) -> void:
 		who = m.skaters[wi]
 	var at: Vector3 = e.get("pos", who.pos if who != null else m.puck.pos)
 	match String(e.get("kind", "")):
-		"faceoff":
+		"draw_go":
+			# #167: the dropped puck hits the ice: the clack is the centres' signal to tap X, heard rink-wide
 			play("faceoff")
 		"whistle":
 			# #107: the referee's whistle: icing, offside, and a goalie freezing the puck (#28), heard rink-wide
@@ -591,6 +593,11 @@ func event(e: Dictionary) -> void:
 		"arrow":
 			if who != null:
 				play_at("bowstring", who.pos, 0.0, randf_range(0.97, 1.03))
+		# The Ranger's rocket (ticket 162): the shot's own crack comes with its "shot" event; on top, the bowstring's
+		# whoosh, lower and louder (the puck as the arrow).
+		"rocket":
+			if who != null:
+				play_at("bowstring", who.pos, 2.0, randf_range(0.78, 0.84))
 		"arrow_hit":
 			var tier := String(e.get("tier", ""))
 			play_at("arrow_thunk", at, 1.0, 0.85)
@@ -615,6 +622,14 @@ func event(e: Dictionary) -> void:
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))
+		# Her mirrors (#163): her pull's shimmer, higher and quicker, as they slide out; a popped one is a small glassy
+		# crash (the thaw's, pitched up), the ones left vanishing at the end a softer one.
+		"mirrors":
+			play_at("magic_pull", at, 1.0, randf_range(1.3, 1.36))
+		"mirror_pop":
+			play_at("ice_shatter", at, -4.0, randf_range(1.45, 1.55))
+		"mirrors_end":
+			play_at("ice_shatter", at, -11.0, randf_range(1.6, 1.7))
 		# The Paladin's smite (#123): his skates dig in as the stick goes up (the hockey stop's scrape, low); the strike is
 		# its own boom, crack and bell (synth); each skater it floors thuds down; a big one (two or more) gets the gasp.
 		"smite":

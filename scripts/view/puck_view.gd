@@ -8,7 +8,7 @@ extends Node3D
 ## centre ice (the owner, issue #2: "Be larger (even though it might be a bit unrealistic, it makes it easier for
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
-## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen). A Sorcerer's freeze (#159) locks it in ice: a
+## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket). A Sorcerer's freeze (#159) locks it in ice: a
 ## FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160, Puck.blast) glows ember-orange.
 
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
@@ -16,6 +16,11 @@ const STREAK_FROM := 9.0         # m/s: no streak below...
 const STREAK_FULL := 24.0        # ...full strength from here
 const STREAK_SECONDS := 0.06     # the streak is as long as the puck travels in this time...
 const STREAK_MAX := 1.4          # ...up to this many metres
+# The Ranger's rocket (ticket 162: Puck.rocket): the same streak, longer, thicker and a bright fletching green.
+const ROCKET_COLOR := Color(0.55, 1.0, 0.35)
+const ROCKET_SECONDS := 0.1
+const ROCKET_MAX := 5.0
+const ROCKET_THICK := 2.2
 const TEX := "res://assets/rink/"
 
 var _body: MeshInstance3D
@@ -200,5 +205,9 @@ func sync(p: Puck, dt: float) -> void:
 		var y := z.cross(x)
 		_streak.basis = Basis(x, y, z)
 		_streak.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
-		_streak.scale = Vector3(minf(speed * STREAK_SECONDS, STREAK_MAX), 1, 1)
-		_streak_mat.albedo_color.a = 0.5 * k
+		if p.rocket:
+			_streak.scale = Vector3(minf(speed * ROCKET_SECONDS, ROCKET_MAX), ROCKET_THICK, ROCKET_THICK)
+			_streak_mat.albedo_color = Color(ROCKET_COLOR, 0.9 * k)
+		else:
+			_streak.scale = Vector3(minf(speed * STREAK_SECONDS, STREAK_MAX), 1, 1)
+			_streak_mat.albedo_color = Color(0.12, 0.13, 0.16, 0.5 * k)

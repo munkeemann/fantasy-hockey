@@ -154,6 +154,14 @@ var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame
 # The Sorcerer's freeze (#159; Match._freeze): the puck itself carries the freeze (Puck.frozen); she only turns to it.
 var cast_dir := Vector3.ZERO   # CAST: the way to the puck she froze (unit, on the ice)
 var pull_t := -1.0             # VIEW: s her passive has been drawing the loose puck to her blade (#126); -1: not pulling
+# The Sorcerer's mirrors (ticket 163; scripts/sim/mirrors.gd): plain data on her, so they go online and into replays
+# with her other fields (the view: scripts/view/mirror_view.gd). Spots across the row: -1 left, 0 middle, +1 right.
+var mirror_t := -1.0           # VIEW: s since the mirrors went up; -1: none showing (live or fading)
+var mirror_spot := 0           # VIEW: the real one's spot (the left stick at the cast)
+var mirror_side := Vector3.ZERO   # VIEW: the row's way, unit (her right as she faced the net at the cast)
+var mirror_live := 0           # VIEW: the mirrors still up, a bit per spot (Mirrors.bit)
+var mirror_pop := Vector3(-1.0, -1.0, -1.0)   # VIEW: s since the left / middle / right copy popped, -1: not fading
+var mirror_seed := 0           # bots' guesses at which one is real (Mirrors.chase_spot), new each cast
 # The Paladin's smite (#123; Match._smite_strike): the strike's light lives on him, so it goes online and into replays
 # with his other fields (the view: scripts/view/smite_fx.gd).
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)

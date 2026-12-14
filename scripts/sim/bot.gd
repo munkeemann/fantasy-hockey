@@ -15,6 +15,7 @@ extends RefCounted
 ##   there long enough (#76, PIN_WANT).
 ## - loose: the quickest to it on each team chases, the others take shape; a Bruiser body checks a Dangler racing it
 ##   for the puck (#75).
+## - a faceoff's draw (#167): a bot centre taps X (check) Match.draw_react s after the puck lands; the rest wait.
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
 ## - icing and offside (#107, when Match has them on): without the puck a bot stays onside: while the puck is outside its
 ##   attacking zone it holds at the blue line, and in a delayed offside it skates back out to tag up and leaves the puck
@@ -26,6 +27,8 @@ extends RefCounted
 ##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the Sorcerer's mirrors (#163): carrying into a defender close ahead, now and then, the stick to a side at random
+##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
 ## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
 ##   (Y with the puck), then shoots from the first good spot, through the traffic (_blast_at).
 
@@ -84,11 +87,20 @@ const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top t
 # then he charges the shot (Y) and then shoots through the traffic.
 const BLAST_CHANCE := 0.05     # a tick, while he's in range with the lane blocked
 const BLAST_RANGE := 3.0       # m beyond SHOOT_RANGE he may charge it, to shoot as he comes in
+# The Ranger's rocket (ticket 162: Y with the puck, Match._rocket). Claude's numbers: from distance, where a usual shot
+# has lost its sting and a bot would carry on in, with a lane and an angle, now and then while it's lined up.
+const ROCKET_MIN := 9.0        # m from the goal: closer, the usual shot
+const ROCKET_MAX := 21.0       # m: further, the goalie still has time
+const ROCKET_CHANCE := 0.04    # a tick, while lined up (about a second's look before it lets go)
 # The Sorcerer's freeze (#159). Claude's numbers: on an opponent's puck in her reach (Match.FREEZE_RANGE), now and then;
 # a loose one only when an opponent would get to it first.
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
 const FREEZE_LOOSE_CHANCE := 0.05   # a tick, on a loose puck an opponent is nearer than any of her team
 const FREEZE_LOOSE_NEAR := 2.0 # m: that opponent this close to it
+# The Sorcerer's mirrors (#163). Claude's numbers: carrying into a defender close ahead (before the deke would), now and
+# then; which spot she takes is a coin of three (the stick left, right or centred).
+const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
+const MIRRORS_CHANCE := 0.06   # a tick, while one is
 
 static func think(m: Match, i: int) -> Intent:
 	var it := _think(m, i)
@@ -147,7 +159,10 @@ static func _onside(m: Match, s: Skater, it: Intent) -> void:
 static func _think(m: Match, i: int) -> Intent:
 	var it := Intent.new()
 	var s := m.skaters[i]
-	if s.is_goalie() or m.phase == Match.Phase.FACEOFF or m.phase == Match.Phase.OVER:
+	if s.is_goalie() or m.phase == Match.Phase.OVER:
+		return it
+	if m.phase == Match.Phase.FACEOFF:
+		_draw_tap(m, s, it)
 		return it
 	if m.phase == Match.Phase.GOAL:
 		_arrive(it, s, Vector3(s.pos.x * 0.6, 0.0, s.pos.z * 0.6), 0.5)
@@ -182,6 +197,15 @@ static func _think(m: Match, i: int) -> Intent:
 	return it
 
 
+## The draw (#167): the centre taps once its reaction time since the landing is up (the tick that reaches it).
+static func _draw_tap(m: Match, s: Skater, it: Intent) -> void:
+	var t := s.team
+	if int(m.draw_c[t]) != s.id or m.draw_land_t < 0.0 or float(m.draw_react[t]) < 0.0:
+		return
+	if m.draw_land_t + Match.DT >= float(m.draw_react[t]) - 0.0001:
+		it.check = true
+
+
 # --- With the puck ---------------------------------------------------------------------------------------------------
 
 static func _carry(m: Match, s: Skater, it: Intent) -> void:
@@ -203,6 +227,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
 	if _blast_at(m, s, it, dist, in_front and angle_ok):
 		return
+	if _rocket_at(m, s, it, dist, in_front and angle_ok):
+		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
@@ -219,6 +245,9 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 					and o.pos.distance_to(s.pos) > 2.0 and _lane_clear(m, s, s.blade(), o.blade(), false):
 				_pass_to(s, o, it)
 				return
+	# A defender close ahead: the Sorcerer's mirrors (#163), now and then.
+	if near and ahead and near_d < MIRRORS_NEAR and _mirrors_at(m, s, it, to_g):
+		return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -250,7 +279,20 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	it.sprint = s.stamina > 0.45 and dist > 14.0
 
 
-## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.
+## The Ranger's rocket (ticket 162): Y with the puck at the open side of the net (_shot_spot), from ROCKET_MIN to
+## ROCKET_MAX out, with an angle and a lane (the goalie aside), the cooldown ready; ROCKET_CHANCE a tick.
+static func _rocket_at(m: Match, s: Skater, it: Intent, dist: float, placed: bool) -> bool:
+	if s.puck_ability() != "rocket" or s.ability_cd > 0.0 or not placed or s.had_t <= 0.15 \
+			or dist < ROCKET_MIN or dist > ROCKET_MAX or m.rng.randf() >= ROCKET_CHANCE:
+		return false
+	var spot := _shot_spot(m, s)
+	if not _lane_clear(m, s, s.blade(), spot, true):
+		return false
+	it.ability = true
+	it.target = spot
+	return true
+
+
 ## The barbarian's blast (#160): charged, he shoots from the first good spot in range, lane or no lane (that's what
 ## it's for); not charged, in range (and a little more) with an opponent skater in his lane, now and then he charges
 ## it (Y with the puck), skating on at the net.
@@ -275,6 +317,7 @@ static func _blast_at(m: Match, s: Skater, it: Intent, dist: float, spot_ok: boo
 	return true
 
 
+## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.
 static func _pass_to(s: Skater, mate: Skater, it: Intent) -> void:
 	var lead := mate.vel * clampf(mate.pos.distance_to(s.pos) / 18.0, 0.1, 0.8)
 	it.pass_held = true
@@ -455,6 +498,10 @@ static func _press_d(s: Skater, c: Skater) -> float:
 
 
 static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
+	var spot := Mirrors.chase_spot(c, s)
+	if spot != c.mirror_spot:
+		_press_mirror(m, s, c, spot, it)
+		return
 	var own := Rink.own_goal(s.team)
 	var goal_side := c.pos + (own - c.pos).normalized() * 0.8 + c.vel * 0.25
 	if Skater.weight_of(s.role) == "heavy" and Rink.board_sd(c.pos) > -(Match.PIN_NEAR + PIN_LOOK):
@@ -474,6 +521,39 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
 		it.check = true      # the stick check (#77), aimed at his puck
 		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+
+
+## The Sorcerer's mirrors (#163): `s` carries the puck into a defender close ahead; with the ability ready, now and
+## then it presses Y (Mirrors.cast), the stick left, right or ahead at random (which spot she takes), skating on at the net.
+static func _mirrors_at(m: Match, s: Skater, it: Intent, to_g: Vector3) -> bool:
+	if s.puck_ability() != "mirrors" or s.ability_cd > 0.0 or not s.can_act() or s.mirror_t >= 0.0 \
+			or m.phase != Match.Phase.PLAY or m.rng.randf() >= MIRRORS_CHANCE:
+		return false
+	var fwd := Vector3(to_g.x, 0.0, to_g.z).normalized()
+	var side := Vector3(-fwd.z, 0.0, fwd.x)     # her right as she faces the net (Skater.right)
+	var r := m.rng.randi() % 3
+	it.move = fwd if r == 0 else (side if r == 1 else -side)
+	it.ability = true
+	return true
+
+
+## A defender pressing a carrier with mirrors up (#163) who guessed a mirror (Mirrors.chase_spot): it goes for that
+## copy as it would the carrier, and checks it (the body check when it can, else the stick check at its puck).
+static func _press_mirror(m: Match, s: Skater, c: Skater, spot: int, it: Intent) -> void:
+	var at := Mirrors.spot_pos(c, spot)
+	var d := at - s.pos
+	d.y = 0.0
+	var dist := d.length()
+	if dist > 3.0:
+		_arrive(it, s, at + c.vel * 0.25, 1.0)
+		it.sprint = dist > 8.0 and s.stamina > 0.3
+		return
+	it.move = d.normalized()
+	if s.cooldown <= 0.0 and dist < 2.4:
+		it.body = true
+	elif s.poke_cd <= 0.0:
+		it.check = true
+		it.rs = _rs_at(s, m.puck.pos + (at - Vector3(c.pos.x, 0.0, c.pos.z)))
 
 
 ## Whether a stick check now would reach `c`'s puck (#77): it on his stick, in reach of `s` (Match.poke_reach) where it
