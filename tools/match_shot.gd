@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns|tracks]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -37,6 +37,10 @@ extends SceneTree
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
 ## goalie (#103): a person in team 0's goal (sliding with the puck side to side), the player's camera the goalie camera
 ##   behind and over its net; --after seconds (0.2 by default) after a team 1 shot leaves the stick, past --min.
+## tracks (#184): the skate tracks (scripts/view/skate_tracks.gd) after --min seconds of bot play (15 by default):
+##   --after seconds (0.3 by default) after a team 0 skater's hockey stop starts, the camera behind it. tracks.json:
+##   from behind and above the stopper; tracks_top.json: from high above. Every moment draws the tracks; the GLB gets
+##   them baked as a plain mesh (SkateTracks.bake: the exporter can't carry the game's MultiMesh and shader).
 ## --dev (#169): Settings' Developer overlays drawn on the camera's skater (with the puck): the pass arrow (the left
 ##   stick --stick=x,y, right-forward by default) and the shot's arc for LT held at --meter (0.75) at the crosshair.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
@@ -66,11 +70,11 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://match_shots"
 	var moment := _flag("moment", "carry")
-	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else "6"))
+	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else ("15" if moment == "tracks" else "6")))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1"}.get(moment, "0.12")))
+			"thorns": "0.1", "tracks": "0.3"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -124,6 +128,8 @@ func _run() -> void:
 		world.add_child(v)
 		v.setup(s.look, s.team, RinkView.team_color(s.team))
 		views.append(v)
+	var tracks := SkateTracks.new()   # #184
+	world.add_child(tracks)
 	var pv := PuckView.new()
 	pv.name = "Puck"
 	world.add_child(pv)
@@ -466,6 +472,7 @@ func _run() -> void:
 		for i in m.skaters.size():
 			views[i].sync(m.skaters[i], DT)
 		pv.sync(m.puck, DT)
+		tracks.sync(m.skaters, DT, rp == null or not rp.active)
 		if rp != null:
 			rp.record(m)
 			if shot_at < 0.0 and t >= min_t:
@@ -506,6 +513,18 @@ func _run() -> void:
 		cam.set_look(lerp_angle(cam.yaw, want, 1.0 - exp(-4.0 * DT)), PlayerCam.PITCH_START)
 		cam.set_hand(me.stick_side)
 		cam.follow(me.pos, me.vel, DT)
+		if moment == "tracks":
+			if t < min_t:
+				continue
+			if shot_at < 0.0:
+				for e in m.events:
+					if e.kind == "stop" and m.skaters[int(e.who)].team == 0 and not m.skaters[int(e.who)].is_goalie():
+						shot_at = t
+						who = int(e.who)
+			elif t - shot_at >= after:
+				found = true
+				break
+			continue
 		if moment == "faceoff":
 			if m.phase == Match.Phase.FACEOFF and not m.faceoff_pos.is_zero_approx() and m.faceoff_t < 1.0:
 				who = m.centre(0).id
@@ -648,6 +667,12 @@ func _run() -> void:
 	if rp != null:
 		world.remove_child(rp)
 		rp.free()
+	print("TRACKS: %d marks (%d laid in %.1f s), %d snow puffs" % [tracks.count(), tracks._laid, t, tracks.puffs_made])
+	var baked := tracks.bake()
+	world.remove_child(tracks)
+	tracks.free()
+	if baked != null:
+		world.add_child(baked)
 	var doc := GLTFDocument.new()
 	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
 	var state := GLTFState.new()
@@ -706,6 +731,10 @@ func _run() -> void:
 		if moment == "pin":
 			var inward := Rink.board_normal(b)
 			cams["pin"] = [b + inward * 6.0 + Vector3(0.0, 1.8, -2.5), b + Vector3(0.0, 0.9, 0.0), 45.0]
+	if moment == "tracks":                        # #184: behind and above the stopper, and from high above
+		var way := s0.vel.normalized() if s0.vel.length() > 0.5 else s0.forward()
+		cams["tracks"] = [s0.pos - way * 6.5 + Vector3(0.0, 4.5, 0.0), s0.pos + way * 1.5, 55.0]
+		cams["tracks_top"] = [s0.pos - way * 3.0 + Vector3(0.0, 14.0, 0.0), s0.pos - way * 1.0, 60.0]
 	if moment == "freeze":                        # #159: three-quarter on from her stick side, her and the frozen puck
 		var wr := s0.right() * s0.stick_side
 		cams["freeze"] = [s0.pos - s0.forward() * 1.5 + wr * 3.0 + Vector3(0.0, 1.8, 0.0), m.puck.pos + Vector3(0.0, 0.15, 0.0), 50.0]

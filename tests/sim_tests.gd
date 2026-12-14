@@ -59,6 +59,7 @@ func _init() -> void:
 	_icing()
 	_offside()
 	_dev_overlays()
+	_skate_tracks()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -4024,3 +4025,79 @@ func _dev_overlays() -> void:
 	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
 	ok(line == "Shot 30 m/s, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
+
+
+## #184: the skate tracks (a view only): marks laid behind a skating skater, wider ones in a hard turn and a hockey stop,
+## none while DOWN, faded out after LIFE, never more than CAP, and the skater's fields untouched.
+func _skate_tracks() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, -20.0)
+	s.facing = 0.0
+	var its := _intents(m)
+	var it: Intent = its[1]
+	var tr := SkateTracks.new()
+	var all: Array = m.skaters
+	var touched := false
+	var phase := {}
+	for k in 330:
+		if k < 150:
+			it.move = Vector3(0.0, 0.0, 1.0)
+			it.sprint = true
+		elif k < 240:
+			it.move = Vector3(1.0, 0.0, 0.0)     # a hard turn to the side
+		else:
+			it.move = Vector3.ZERO
+			it.stop = true                       # the hockey stop
+		m.step(its)
+		var before := [s.pos, s.vel, s.facing, s.state, s.stride, s.push, s.lean, s.state_t]
+		tr.sync(all, Match.DT)
+		touched = touched or before != [s.pos, s.vel, s.facing, s.state, s.stride, s.push, s.lean, s.state_t]
+		if k == 149 or k == 239 or k == 329:
+			phase[k] = tr.count()
+	var kinds := {}
+	var widest := {}
+	for mk in tr.marks():
+		var kd := int(mk["kind"])
+		kinds[kd] = int(kinds.get(kd, 0)) + 1
+		widest[kd] = maxf(float(widest.get(kd, 0.0)), float(mk["w"]))
+	ok(not touched, "#184: the tracks never change a skater's fields")
+	ok(int(phase[149]) >= 10 and int(kinds.get(1, 0)) > 0 and float(widest.get(0, 1.0)) < 0.05,
+			"#184: striding lays thin marks (%d in 2.5 s; push strokes %d; glide %.3f m wide)" % [phase[149],
+			int(kinds.get(1, 0)), float(widest.get(0, 0.0))])
+	ok(int(kinds.get(2, 0)) > 0 and float(widest.get(2, 0.0)) > float(widest.get(1, 0.0)),
+			"#184: a hard turn lays wider carve marks (%d, %.3f m) and puffs snow (%d)" % [int(kinds.get(2, 0)),
+			float(widest.get(2, 0.0)), tr.puffs_made])
+	ok(int(kinds.get(3, 0)) >= 2 and float(widest.get(3, 0.0)) >= 0.15,
+			"#184: a hockey stop lays wide scrapes (%d, %.2f m wide)" % [int(kinds.get(3, 0)), float(widest.get(3, 0.0))])
+	# DOWN: sliding on the ice leaves nothing
+	var n0 := tr.count()
+	s.state = Skater.State.DOWN
+	s.vel = Vector3(0.0, 0.0, 6.0)
+	for k in 60:
+		s.pos += s.vel * Match.DT
+		tr.sync(all, Match.DT)
+	ok(tr.count() == n0, "#184: no marks while knocked down (%d new)" % (tr.count() - n0))
+	# the fade: half way through LIFE fainter, gone after it; the replay (lay = false) keeps the clock
+	var a0 := float(tr.marks()[-1]["alpha"])
+	tr.sync(all, SkateTracks.LIFE * 0.5, false)
+	var a1 := float(tr.marks()[-1]["alpha"])
+	tr.sync(all, SkateTracks.LIFE * 0.5 + 0.1, false)
+	var a2 := 0.0
+	for mk in tr.marks():
+		a2 = maxf(a2, float(mk["alpha"]))
+	ok(a0 > 0.2 and a1 < a0 * 0.7 and a1 > 0.05 and a2 == 0.0, "#184: marks fade (%.2f, after %.1f s %.2f, after %.1f s %.2f)"
+			% [a0, SkateTracks.LIFE * 0.5, a1, SkateTracks.LIFE + 0.1, a2])
+	# the cap: a long fast skate round and round never makes more than CAP
+	s.state = Skater.State.SKATE
+	s.push = 0.0
+	s.lean = 0.0
+	for k in SkateTracks.CAP * 3:
+		var ang := float(k) * 0.02   # 0.16 m a step: a mark from each skate every few steps
+		s.pos = Vector3(sin(ang) * 8.0, 0.0, cos(ang) * 8.0)
+		s.vel = Vector3(cos(ang), 0.0, -sin(ang)) * 9.0
+		s.facing = atan2(s.vel.x, s.vel.z)
+		tr.sync(all, 0.05)
+	ok(tr.count() == SkateTracks.CAP and tr.marks().size() == SkateTracks.CAP,
+			"#184: never more than %d marks (%d)" % [SkateTracks.CAP, tr.count()])
+	tr.free()
