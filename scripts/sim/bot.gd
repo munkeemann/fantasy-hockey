@@ -33,7 +33,7 @@ extends RefCounted
 ## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
 ##   their own stick (think).
 ## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
-##   the puck, now and then her guided shot from range in front of the net instead of a shot (_guided_at). A Cleric
+##   the puck, now and then she arms her guided shot from range in front of the net and shoots it (_guided_at, #198). A Cleric
 ##   plays as a Dangler otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
 ## - the Monk (#173): the flurry on an opponent carrier whose puck is in the half circle in front of him (_flurry_at);
 ##   with the puck, the burst on a breakaway (_burst_at); his tips: with a teammate carrying the puck deep in the zone
@@ -44,6 +44,9 @@ extends RefCounted
 ## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
 ##   (Y with the puck), then shoots from the first good spot, through the traffic (_blast_at).
 ## - the Druid's penguin (ticket 164): with the puck, as he carries it over the offensive blue line (_penguin_at).
+## - the Ranger's rocket (ticket 162, #198): with the puck far out (ROCKET_MIN to ROCKET_MAX, an angle and a lane) she
+##   arms it now and then, and armed she shoots it from the first spot with a lane (_rocket_at). Defending a Ranger who
+##   carries it out at range with her rocket ready or armed, the presser closes on her flat out (_ranger_threat).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -102,11 +105,14 @@ const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top t
 # then he charges the shot (Y) and then shoots through the traffic.
 const BLAST_CHANCE := 0.05     # a tick, while he's in range with the lane blocked
 const BLAST_RANGE := 3.0       # m beyond SHOOT_RANGE he may charge it, to shoot as he comes in
-# The Ranger's rocket (ticket 162: Y with the puck, Match._rocket). Claude's numbers: from distance, where a usual shot
-# has lost its sting and a bot would carry on in, with a lane and an angle, now and then while it's lined up.
-const ROCKET_MIN := 9.0        # m from the goal: closer, the usual shot
-const ROCKET_MAX := 21.0       # m: further, the goalie still has time
-const ROCKET_CHANCE := 0.04    # a tick, while lined up (about a second's look before it lets go)
+# The Ranger's rocket (ticket 162; #198: Y with the puck arms her next shot, Match._rocket_arm). Claude's numbers: from
+# far out (about the blue line to beyond centre ice), where the deadeye pays, with a lane and an angle, now and then
+# while it's lined up; armed, she shoots as soon as she has a lane from there in.
+const ROCKET_MIN := 18.0       # m from the goal: closer, the usual shot (the rocket's edge is small in close)
+const ROCKET_MAX := 32.0       # m: centre ice is 29
+const ROCKET_CHANCE := 0.05    # a tick, while lined up (a moment's look before she arms it)
+# Defending a Ranger (#198): she is a threat from range, so the presser doesn't give her room out there.
+const RANGER_ROOM := 14.0      # m from our net: a Ranger carrying the puck further out than this is pressed hard
 # The Sorcerer's freeze (#159). Claude's numbers: on an opponent's puck in her reach (Match.FREEZE_RANGE), now and then;
 # a loose one only when an opponent would get to it first.
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
@@ -346,16 +352,22 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	it.sprint = s.stamina > 0.45 and dist > 14.0
 
 
-## The Ranger's rocket (ticket 162): Y with the puck at the open side of the net (_shot_spot), from ROCKET_MIN to
-## ROCKET_MAX out, with an angle and a lane (the goalie aside), the cooldown ready; ROCKET_CHANCE a tick.
+## The Ranger's rocket (ticket 162, #198): armed (Skater.rocket_armed), she shoots it at the open side of the net
+## (_shot_spot) from ROCKET_MAX in, with an angle and a lane (the goalie aside). Not armed, the cooldown ready, from
+## ROCKET_MIN to ROCKET_MAX out with an angle and a lane: Y arms it, ROCKET_CHANCE a tick (she shoots it on a later tick).
 static func _rocket_at(m: Match, s: Skater, it: Intent, dist: float, placed: bool) -> bool:
-	if s.puck_ability() != "rocket" or s.ability_cd > 0.0 or not placed or s.had_t <= 0.15 \
-			or dist < ROCKET_MIN or dist > ROCKET_MAX or m.rng.randf() >= ROCKET_CHANCE:
+	if s.puck_ability() != "rocket" or not placed or s.had_t <= 0.15 or dist > ROCKET_MAX or not s.can_act():
+		return false
+	if not s.rocket_armed and (s.ability_cd > 0.0 or dist < ROCKET_MIN or m.rng.randf() >= ROCKET_CHANCE):
 		return false
 	var spot := _shot_spot(m, s)
 	if not _lane_clear(m, s, s.blade(), spot, true):
 		return false
-	it.ability = true
+	if s.rocket_armed:
+		it.shoot = true
+		it.power = 1.0
+	else:
+		it.ability = true
 	it.target = spot
 	return true
 
@@ -579,6 +591,13 @@ static func _press_d(s: Skater, c: Skater) -> float:
 	return d + (100.0 if s.out_of_play() else 0.0)
 
 
+## A Ranger (#198) carrying the puck further than RANGER_ROOM from `own` (our net), with her rocket ready or armed: a
+## threat from out there (Match._rocket_shot's deadeye), so the presser closes on her flat out.
+static func _ranger_threat(c: Skater, own: Vector3) -> bool:
+	return c.puck_ability() == "rocket" and c.has_puck and (c.rocket_armed or c.ability_cd <= 0.0) \
+			and Vector3(c.pos.x - own.x, 0.0, c.pos.z - own.z).length() > RANGER_ROOM
+
+
 static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var spot := Mirrors.chase_spot(c, s)
 	if spot != c.mirror_spot:
@@ -595,6 +614,11 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	if dist > 3.0:
 		_arrive(it, s, goal_side, 1.0)
 		it.sprint = dist > 8.0 and s.stamina > 0.3
+		if _ranger_threat(c, own):
+			# #198: a Ranger out at range gets no room: straight at her, flat out
+			it.move = Vector3(goal_side.x - s.pos.x, 0.0, goal_side.z - s.pos.z).normalized()
+			it.stop = false
+			it.sprint = s.stamina > 0.1
 		return
 	it.move = d.normalized()
 	var closing := (s.vel - c.vel).dot(d / maxf(dist, 0.01))
@@ -1048,26 +1072,34 @@ static func _sneak_at(m: Match, s: Skater, it: Intent) -> void:
 			it.check = false
 
 
-## The Cleric's guided shot (#175): carrying the puck, ready, GUIDE_MIN to GUIDE_FAR in front of the net (not from a
-## sharp angle): now and then (GUIDE_CHANCE) Y instead of whatever _carry chose, at the corner _shot_spot picks
-## (Intent.target; Match._guided carries it to the nearest corner).
+## The Cleric's guided shot (#175, #198): carrying the puck GUIDE_MIN to GUIDE_FAR in front of the net (not from a
+## sharp angle): armed (Skater.guide_armed), she shoots it now at the corner _shot_spot picks (Intent.target;
+## Match._guided_shot carries it to the nearest corner), at Match.GUIDE_POWER; not armed and ready, now and then
+## (GUIDE_CHANCE) Y arms it instead of whatever _carry chose (she shoots it on a later tick).
 static func _guided_at(m: Match, s: Skater, it: Intent) -> bool:
-	if s.puck_ability() != "guided" or not s.has_puck or s.ability_cd > 0.0 or not s.can_act() or s.had_t < 0.2 \
+	if s.puck_ability() != "guided" or not s.has_puck or not s.can_act() or s.had_t < 0.2 \
 			or m.phase != Match.Phase.PLAY:
+		return false
+	if not s.guide_armed and s.ability_cd > 0.0:
 		return false
 	var g := Rink.target_goal(s.team)
 	var depth := (s.pos.z - g.z) * -Rink.attack_sign(s.team)
 	var dist := Vector2(s.pos.x - g.x, s.pos.z - g.z).length()
 	if depth < 3.0 or dist < GUIDE_MIN or dist > GUIDE_FAR or absf(s.pos.x - g.x) > depth * 1.2 + 2.0:
 		return false
-	if m.rng.randf() >= GUIDE_CHANCE:
+	if not s.guide_armed and m.rng.randf() >= GUIDE_CHANCE:
 		return false
-	it.shoot = false
 	it.pass_held = false
 	it.check = false
 	it.target = _shot_spot(m, s)
-	it.power = 0.0
-	it.ability = true
+	if s.guide_armed:
+		it.shoot = true
+		it.power = Match.GUIDE_POWER
+		it.ability = false
+	else:
+		it.shoot = false
+		it.power = 0.0
+		it.ability = true
 	return true
 
 

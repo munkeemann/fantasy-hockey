@@ -559,7 +559,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		menus.press("leave")
 	Settings.put("drill", 1)
 	# #175: the Cleric in practice's Free skate (alone: no teammate to shield). V without the puck: NO TEAMMATE, no
-	# cast, no cooldown; "Holy shield" on the strip. V with the puck: a guided shot, the puck steered (guide_t running).
+	# cast, no cooldown; "Holy shield" on the strip. V with the puck arms a guided shot (#198), Q shoots it.
 	game.start_practice("kb1", "cleric")
 	_run(3.0)
 	me = game.m.skaters[game.humans.keys()[0]]
@@ -575,9 +575,15 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var ng := int(game.event_counts.get("guided", 0))
 	_tap_key(KEY_V)
 	_run(0.1)
-	var guided: bool = int(game.event_counts.get("guided", 0)) == ng + 1 and not me.has_puck and me.ability_cd > 0.0
+	# #198: V arms her next shot (she keeps the puck); Q held and let go shoots it, guided
+	var armed: bool = me.guide_armed and me.has_puck and me.ability_cd > 0.0 and int(game.event_counts.get("guided", 0)) == ng
+	_key(KEY_Q, true)
+	_run(0.4)
+	_key(KEY_Q, false)
+	_run(0.1)
+	var guided: bool = armed and int(game.event_counts.get("guided", 0)) == ng + 1 and not me.has_puck and not me.guide_armed
 	words = hud.match_state().strip_words
-	_ok("practice (%s) as the Cleric (%s): V alone: no shield, no cooldown; V with the puck: a guided shot; \"Holy shield\" on the strip"
+	_ok("practice (%s) as the Cleric (%s): V alone: no shield, no cooldown; V with the puck, then Q: a guided shot; \"Holy shield\" on the strip"
 			% [Settings.text_of("drill"), me.look], me.role == "cleric" and no_shield and guided and "Holy shield" in words,
 			"no shield %s, guided %s (cooldown %.1f, %s), %s" % [no_shield, guided, me.ability_cd,
 			Skater.State.keys()[me.state], ", ".join(words)])

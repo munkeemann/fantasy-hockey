@@ -363,10 +363,13 @@ Nobody can stick check a carrier in the middle of a deke.
   out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
   Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot
   leaves at 42 m/s, faster than the Sniper's 38; anywhere else it's the Ranger's own 34 m/s or less.
-- **In review** (ticket 162): the Ranger's rocket, Y with the puck. The owner: "Ranger - Extremely fast shot that loses
-  less speed over time". It shoots at once through the crosshair at 54 m/s, and the puck keeps a fifth of its usual
-  drag till it is touched or bounces; a long green streak and a low bowstring whoosh. It spends the arrow's 10 s
-  cooldown. Goalies still save about half (Claude's numbers).
+- **In review** (tickets 162, 198): the Ranger's rocket, Y with the puck. The owner: "Ranger - Extremely fast shot that
+  loses less speed over time", then (#198) "make it power up the next shot rather than actually shooting ... I want
+  ranger to be the steph curry of this game; you get a body on her at center ice or she'll make you pay". Y arms her
+  next shot (a green glow on the blade; lost with the puck or a pass); that shot goes through the crosshair at up to
+  50 m/s, keeps a fifth of its usual drag till it is touched or bounces, and the further out she shoots it the likelier
+  the goalie reads it late: from 25-30 m about half score at a set goalie (a normal shot none), close in no more than
+  her full-power shot. It spends the arrow's 10 s cooldown (Claude's numbers).
 - **In review** (ticket 123): the Paladin's smite. The owner: "For his ability lets make him smite the area around
   him, knocking people back and knocking light players down." Y raises the stick overhead in both hands (0.4 s, a
   wind-up anyone can read; he can still turn toward the left stick in it) and slams it blade-first on the ice: a pillar
@@ -681,11 +684,11 @@ that the game downloads the latest version when out of date with github".
 | [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in review, ticket 161) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | flurry: nine quick jabs of the stick swept across the half circle in front of him, knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end); with the puck, a burst: 1.4 times his speed for 2 s (in review, ticket 173) | tips: a teammate's low shot passing within 0.9 m of his blade goes exactly to his crosshair on the net (in review, ticket 173) |
-| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y is the rocket: 54 m/s, a fifth of the drag (in review, ticket 162) |
+| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y arms the rocket for her next shot: up to 50 m/s, a fifth of the drag, deadly from centre ice (in review, tickets 162, 198) |
 | [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in review, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
 | [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141); with the puck, the penguin: 6 s as a penguin with 15% better speed, acceleration, turning, shot, stamina and weight (in review, ticket 164) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | smoke bomb: a cloud 4 m across for 2 s where the crosshair is (up to 15 m) hides the puck, and a shot through it is read later by the goalie; with the puck, sneak attack: the next shot is read a little later (about 60% goals on a sliding goalie, against 40%) if the goalie is sliding or just slid (in review, ticket 174) | pickpocket: beside or behind an opponent carrier, a 25% a second chance to lift its puck (in review, ticket 174) |
-| [Cleric](classes/cleric.md) | holy shield: the Paladin's holy light on a teammate (the one in her crosshair, else the nearest within 15 m) for 2 s; with the puck, a guided shot that curves to the opponents' net's corner nearest the crosshair, a golden trail behind it (in review, ticket 175) | silence: opponents within 4 m of her can't use Y (in review, ticket 175) |
+| [Cleric](classes/cleric.md) | holy shield: the Paladin's holy light on a teammate (the one in her crosshair, else the nearest within 15 m) for 2 s; with the puck, Y arms her next shot to curve to the opponents' net's corner nearest the crosshair, a golden trail behind it (in review, tickets 175, 198) | silence: opponents within 4 m of her can't use Y (in review, ticket 175) |
 
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
 crosshair is, and what an action does must be visible.

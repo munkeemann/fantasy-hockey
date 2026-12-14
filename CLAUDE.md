@@ -172,9 +172,13 @@ bumps into him is knocked back a little, on its feet, puck kept, #168; with the 
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
 80% of its speed; the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
 where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
-crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y is the rocket,
-#162: a shot at once exactly through the crosshair at 54 m/s that keeps a fifth of the usual drag till touched, on the
-arrow's cooldown, a long green streak; the Paladin's a smite, the stick slammed
+crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y arms the
+rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
+her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
+(her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
+deadeye: from 10 m out the goalie reads it later (up to 75% of the time 0.25 s late, from 26 m) and misreads it more
+(up to 0.15 m), so from 25-30 m about half score at a set goalie, against none of her full-power shots, and close in
+no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
 apart, without the puck, #123 (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
 knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
@@ -189,8 +193,9 @@ Entangling Roots, vines bursting through the ice that trip the opponent in the c
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
 stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
 crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
-with the puck a guided shot at 75% power that curves to the opponents' net's corner nearest the crosshair, a golden
-trail behind it, saveable; 10 s apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
+with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
+meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
+apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack: Y arms the next shot,
 read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if the goalie is sliding or slid within
@@ -710,7 +715,8 @@ Godot gotchas that cost time here:
   already made toward +X) into the files `STICK_MODELS` names. The `bless` clip (`skate_poses`, 0.6 s,
   `Match.BLESS_TIME`) raises the stick high toward the teammate and back. The effects are view pieces:
   `scripts/view/shield_fx.gd` (the gold bubble on a shielded skater), `cleric_fx.gd` (her faint 4 m silence ring and
-  the blessing's beam) and `guided_trail.gd` (the golden ribbon behind a guided puck, a PuckView child). No new sound
+  the blessing's beam) and `guided_trail.gd` (the golden ribbon behind a guided puck, a PuckView child); the armed
+  shot's gold glow on her blade (#198) is `charge_fx.gd`'s, as the Ranger's green one. No new sound
   files: the smite's bell, the Sorcerer's pull and the receive's tap, pitched. Pictures: `scene_shot.gd -- <out>
   --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded --cols=4`, and in a match `match_shot.gd --
   <out> --moment=guided [--after=0.25]` (`guided.json`, `guided_net.json`) or `--moment=shield` (`shield.json`). Rules,

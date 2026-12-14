@@ -29,6 +29,8 @@ extends Node3D
 ## child of her view made the first time they show; mirrors_up tells the puck marker and name tags to keep quiet.
 ## The barbarian's blast (#160): his charged shot's glow and sparks on the blade, and the fireball where it burst through
 ## a defender, a BlastFx child (scripts/view/blast_fx.gd) while either shows (_blast_view).
+## The Ranger's and the Cleric's armed next shot (#198: Skater.rocket_armed, guide_armed): a green or gold glow on the
+## blade, a ChargeFx child (scripts/view/charge_fx.gd) while it's armed (_charge_view).
 ## The Druid's penguin (ticket 164): while he is shifted (Skater.penguin_t > 0) the view rebuilds itself as his penguin
 ## look (Skater.drawn_look: realm_penguin, greenskins_penguin; _shape), and back after; a puff of leaves and feathers
 ## shows each way (ShiftPuffFx, from shift_t). `base_look` stays his own.
@@ -128,6 +130,7 @@ var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scrip
 var _rogue_fx: RogueFx                 # the Rogue's bomb, cloud and dagger glint (#174: scripts/view/rogue_fx.gd), a child while any shows
 var _monk_fx: MonkFx                   # the Monk's flurry, burst and tip (#173: scripts/view/monk_fx.gd), while one shows
 var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
+var _charge_fx: ChargeFx               # the Ranger's / the Cleric's armed shot (#198: scripts/view/charge_fx.gd)
 var _puff_fx: ShiftPuffFx              # the Druid's shape-shift puff (ticket 164: scripts/view/shift_puff_fx.gd), a child while it shows
 static var _shapes := {}               # look -> its PackedScene, loaded at setup for a look that can shift (no hitch mid-match)
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
@@ -169,6 +172,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_thorns_fx = null
 	_rogue_fx = null
 	_blast_fx = null
+	_charge_fx = null
 	_puff_fx = null
 	_burst_node = null
 	_bits.clear()
@@ -253,6 +257,7 @@ func sync(s: Skater, dt: float) -> void:
 	_rogue(s)
 	_puff(s)
 	_blast_view(s)
+	_charge_view(s)
 	_monk(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
@@ -926,6 +931,23 @@ func _blast_view(s: Skater) -> void:
 		_blast_fx = null
 	if on:
 		_blast_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
+
+
+# ---------------------------------------------------------------- the armed shot (#198)
+## Each frame: while the Ranger's rocket or the Cleric's guided shot is armed a ChargeFx child draws the glow on the
+## blade, placed in this view's frame; dropped once the shot is away or the charge is lost.
+func _charge_view(s: Skater) -> void:
+	var on := s.rocket_armed or s.guide_armed
+	if on and _charge_fx == null:
+		_charge_fx = ChargeFx.new()
+		_charge_fx.build(s.id)
+		add_child(_charge_fx)
+	elif not on and _charge_fx != null:
+		remove_child(_charge_fx)
+		_charge_fx.queue_free()
+		_charge_fx = null
+	if on:
+		_charge_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 # ---------------------------------------------------------------- the Paladin's smite (#123)
