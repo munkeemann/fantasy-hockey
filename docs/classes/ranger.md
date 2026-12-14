@@ -12,6 +12,10 @@
 > "yes keep her. also we're going to make her a custom meshy bow-stick. give me some concept art first" (ticket 122,
 > on the orc huntress)
 
+> "For "with puck" actives that power up the shot, make it power up the next shot rather than actually shooting. For
+> ranger specifically it feels weak, like a regular shot. I want ranger to be the steph curry of this game; you get a
+> body on her at center ice or she'll make you pay" (ticket 198)
+
 ## Weight
 
 Medium: its own entry, `Skater.ROLES["ranger"]`, size 1 (as the Sniper), its numbers between the Sniper's and the
@@ -65,19 +69,29 @@ Numbers from `scripts/sim/match.gd` (`BOW_*`, `ARROW_*`), all Claude's.
   boards or the ice for 1 s (in a skater it stumbled or floored, until it gets up); over the glass it's gone.
 - **Cooldown:** 10 s from one arrow to the next (longer than the swing's 7: it reaches across the rink).
 
-## With the puck (Y): the rocket
+## With the puck (Y): the rocket, the deadeye
 
-Ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time". Numbers from
-`scripts/sim/match.gd` (`ROCKET_SPEED`) and `scripts/sim/puck.gd` (`ROCKET_DRAG`), all Claude's.
+Ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"; ticket 198 made it arm the next
+shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKET_SPEED`, `RANGE_*`) and
+`scripts/sim/puck.gd` (`ROCKET_DRAG`), all Claude's.
 
-- **Y** (V) **with the puck** shoots at once, exactly through the crosshair's point as LT's shot does; the meter has no
-  say. (Claude's choice: a shot at once, not arming the next LT shot: Y stays one press, one action.)
-- **54 m/s** off the stick (her full-power shot 42, the Sniper's 38), and the puck keeps **0.2** of its usual drag till
-  anything touches it or it bounces: after 20 m about 53 m/s, where a 42 m/s shot is down to about 40.
+- **Y** (V) **with the puck** arms her next shot: no shot, a green glow on her blade, ROCKET READY on her HUD. The
+  cooldown is spent as she arms it. Losing the puck or passing it loses the charge (CHARGE LOST), as the barbarian's
+  blast.
+- **Her next shot** (LT, held and let go, exactly through the crosshair as always) is the rocket, whatever the meter
+  says: **50 m/s** from 26 m out (her full-power shot 42, the Sniper's 38), her full-power 42 m/s from 10 m in, in
+  between in a straight line. The puck keeps **0.2** of its usual drag till anything touches it or it bounces: after
+  20 m about 49 m/s, where a 42 m/s shot is down to about 40.
+- **The deadeye:** the further out she shoots it, the harder it is to read. From 10 m out it grows to all of it at
+  26 m: there the goalie reads it a quarter second late three times in four, and misreads where it crosses by 0.15 m
+  more. From 25-30 m at a goalie set in its net, about half her rockets score (the sim test: 49% of 144 corner shots;
+  her full-power shot from there: none). Close in (8 m) no edge: the same as her full-power shot (31 and 31 of 48).
+  The edge is in the puck, not the goalie's numbers, so it holds if the goalie's reactions are retuned (with them 30%
+  quicker it was still about 4 in 10).
 - **Cooldown:** the arrow's 10 s, one bar for both.
-- **Look and sound:** the puck's streak long, thick and bright green; the shot's crack and the bowstring's whoosh, low.
-- **Goalies** still save it: half the goal grid's rockets go in (as many as 38 m/s shots); in bot matches about two in
-  three were saved.
+- **Look and sound:** arming: a green glow round the blade with motes circling it, a soft high bowstring; the shot: the
+  puck's streak long, thick and bright green, the shot's crack and the bowstring's whoosh, low; DEADEYE! on her HUD
+  from about 18 m out.
 
 ## Passive: the full-power shot
 
@@ -94,8 +108,11 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
   the job; further, the target has time to turn); within 1.6 rad either side of the way it faces; no teammate within
   1.2 m of the line. It leads the target by the draw and the flight and aims at 55% of its height. Even lined up it
   shoots on only 0.8% of the ticks: a few arrows a match, not one every cooldown.
-- **The rocket** (`_rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a
-  lane, 4% of the ticks while lined up, at the open side of the net.
+- **The rocket** (`_rocket_at`): with the cooldown ready, 18 to 32 m out (about the blue line to beyond centre ice) in
+  front of the net with an angle and a lane, she arms it on 5% of the ticks while lined up; armed, she shoots it at the
+  open side of the net from the first spot within 32 m with an angle and a lane.
+- **Defending her** (`_ranger_threat`): a Ranger carrying the puck more than 14 m from their net with the rocket ready
+  or armed gets no room: the nearest defender skates straight at her, sprinting.
 - **The passive:** a bot's hard shot (from beyond 7 m) hits the meter's top half the time (`TOP_CHANCE`), as a person
   would; otherwise it lets go at 0.9.
 
@@ -116,8 +133,9 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
 - **Bodies in the way.** It hits the first opponent it meets: a teammate can take it for the carrier.
 - **The cooldown.** 10 s, and the Ranger can't shoot it while carrying the puck (Y with the puck is the rocket,
   which spends the same cooldown).
-- **The rocket** is a shot: the goalie still saves about half, a body in the lane blocks it, and a rocket spent leaves
-  no arrow for 10 s.
+- **The rocket** needs room: get a body on her at centre ice and she has to pass (losing the charge) or shoot it
+  through you. It is a shot: a body in the lane blocks it, the goalie still saves about half from range, and close in
+  it is only her full-power shot. A rocket armed leaves no arrow for 10 s.
 - **The goalie** blocks it with no harm.
 - **The passive** needs timing: miss the top 5% and the shot is a soft 34 m/s or less.
 
@@ -128,6 +146,7 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
 - Ticket 122: the hunter's-yew bow-sticks from concept art to Meshy; the orc huntress kept.
 - Ticket 131: the respawn on the own end-zone dots.
 - Ticket 162: the rocket, Y with the puck.
+- Ticket 198: the rocket arms the next shot; the deadeye from range; bots arm it far out and press her there.
 
 ## Open questions
 

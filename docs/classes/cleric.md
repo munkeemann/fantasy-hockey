@@ -11,6 +11,9 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > Holy magic guides the shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as
 > it curves. Passive - Silence: prevents nearby opponents from using active abilities" (ticket 175)
 
+> "For "with puck" actives that power up the shot, make it power up the next shot rather than actually shooting."
+> (ticket 198)
+
 ## Weight
 
 Light: its own entry, `Skater.ROLES["cleric"]`, size 0 and weight 0.7 (as the Dangler and the Sorcerer), a shade
@@ -53,15 +56,17 @@ Constants: `Match.SHIELD_RANGE`, `SHIELD_RANGE_AIM`, `SHIELD_SLACK`, `SHIELD_COO
 
 ## Active (Y), with the puck: the guided shot
 
-She shoots at once, at 75% of the meter (28 m/s), exactly at the crosshair as any shot. In flight the puck curves to
+Y arms her next shot (ticket 198): no shot, a gold glow on her blade, GUIDED SHOT READY on her HUD, the cooldown spent
+then; losing the puck or passing it loses the charge (CHARGE LOST). Her next shot (LT, held and let go, at the meter's
+speed, exactly at the crosshair as any shot) is guided. In flight the puck curves to
 the corner of the opponents' net nearest where the crosshair points (0.32 m inside the post and the bar; a low corner
 0.2 m off the ice), on a circle's arc from the way it left, held up against gravity so it arrives. A crosshair more than
 52 degrees off the corner's way is brought in to that. Any touch (a save, a block, a stick, the boards, a post), the
 goal line or 2 s ends the magic, and the puck flies on as any puck. Goalies read it by the corner it's bound for, 0.04 s
 later than a straight shot: it is saveable. The same cooldown as the shield (one cooldown for both).
 
-Constants: `Match.GUIDE_POWER`, `GUIDE_IN`, `GUIDE_LOW`, `GUIDE_OFF`, `GUIDE_MAX`, `GUIDE_LATE`; `Match.guide_corner`,
-`_guided`; `Puck.steer`, `Puck.guide_at`; `Goalie.read_vel`.
+Constants: `Match.GUIDE_POWER` (a bot's shot), `GUIDE_IN`, `GUIDE_LOW`, `GUIDE_OFF`, `GUIDE_MAX`, `GUIDE_LATE`;
+`Match.guide_corner`, `_guide_arm`, `_guided_shot`; `Puck.steer`, `Puck.guide_at`; `Goalie.read_vel`.
 
 ## Passive: silence
 
@@ -73,8 +78,8 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 
 - The shield: a teammate carrying the puck within 15 m with an opponent closing in on him (the Paladin's holy-light
   test), now and then (12% a tick).
-- The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick),
-  at the corner its usual shot would pick.
+- The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
+  she arms it, and armed there she shoots it (75% of the meter, 28 m/s) at the corner its usual shot would pick.
 - Otherwise she plays as a Dangler. A bot near an opponent Cleric doesn't press Y at all. Selfplay's `c`:
   `--lineup=hmc,hml`.
 
@@ -84,11 +89,13 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
   on the ice and a gold light; it flashes as it lands and flickers in its last half second. The Paladin's gold.
 - The blessing: `scripts/view/cleric_fx.gd`, a thin gold beam from her raised stick to the teammate for the first 0.4 s.
 - The silence: the same file, a faint pale-gold ring on the ice at her 4 m reach, hidden while she is down or out.
+- The armed shot: `scripts/view/charge_fx.gd`, a gold glow round her blade with motes circling it (the Ranger's is
+  green).
 - The guided shot: `scripts/view/guided_trail.gd`, a golden ribbon along the puck's path, brightest at the puck, fading
   behind it and fading out once the magic ends (the owner: "a golden trail as it curves").
 - Sounds (no new files): the shield rings the holy light's bell higher, the guided shot hums the Sorcerer's pull low, a
   silenced press is a dull muffled tap.
-- HUD words: HOLY SHIELD! / SHIELDED!, NO TEAMMATE, GUIDED!, SILENCED.
+- HUD words: HOLY SHIELD! / SHIELDED!, NO TEAMMATE, GUIDED SHOT READY, GUIDED!, CHARGE LOST, SILENCED.
 
 Pictures: `scene_shot.gd -- <out> --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded`, and in a match
 `match_shot.gd -- <out> --moment=guided [--after=0.25]` (`guided.json` the curve from the side, `guided_net.json`
@@ -98,7 +105,8 @@ behind her) or `--moment=shield` (`shield.json`).
 
 - The shield only helps the one teammate for 2 s, and a carrier can still lose the puck to a goalie, a pass picked off
   or a shot blocked.
-- The guided shot is softer (28 m/s) and the goalie still reads where it is going; a skater in the way ends the magic.
+- The guided shot is only her own soft shot (up to 30 m/s) and the goalie still reads where it is going; a skater in the
+  way ends the magic; armed, a check that takes her puck (or her pass) loses the charge.
 - The silence needs her within 4 m: a skater stays away from her before using Y, or knocks her down (then she
   silences nobody).
 
@@ -107,9 +115,10 @@ behind her) or `--moment=shield` (`shield.json`).
 - Ticket 82: the weights and classes.
 - Ticket 128: the class plan.
 - Ticket 175: the Cleric.
+- Ticket 198: Y with the puck arms the next shot instead of shooting.
 
 ## Open questions
 
 - Whether the guided shot should have a cooldown of its own (today it shares the shield's).
 - Whether the shield should reach further than 15 m with nobody in the crosshair.
-- The numbers: shield and guided shot cooldown 10 s, silence 4 m, guided shot 75% power.
+- The numbers: shield and guided shot cooldown 10 s, silence 4 m, a bot's guided shot 75% power.

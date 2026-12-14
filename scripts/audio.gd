@@ -84,7 +84,7 @@ const HOOKS := {
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
-	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"],
+	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"], "rocket_arm": ["bowstring"], "guide_arm": ["magic_pull"],
 	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
 	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
@@ -676,6 +676,14 @@ func event(e: Dictionary) -> void:
 		"smoke":
 			play_at("ice_shatter", at, -4.0, randf_range(0.55, 0.6))
 			play_at("stop", at, 0.0, randf_range(0.5, 0.55))
+		"rocket_arm", "guide_arm":
+			# #198: the Ranger's rocket or the Cleric's guided shot armed: the arrow tapped onto the string / the magic
+			# hum, soft (the shot's own sounds come with it)
+			if who != null:
+				if String(e.get("kind", "")) == "rocket_arm":
+					play_at("bowstring", who.pos, -8.0, 1.6)
+				else:
+					play_at("magic_pull", who.pos, -8.0, 1.3)
 		"sneak_armed":
 			if who != null:
 				play_at("post", who.pos, -10.0, 1.9)

@@ -1867,6 +1867,18 @@ func _on_event(e: Dictionary) -> void:
 			# Y with no teammate to shield in reach (#175): no cast, no cooldown
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"rocket_arm", "guide_arm":
+			# #198: the Ranger's rocket or the Cleric's guided shot armed for the next shot (the glow on the blade is the view's)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("ROCKET READY" if String(e.get("kind", "")) == "rocket_arm" else "GUIDED SHOT READY",
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"rocket":
+			# #198: her armed shot away; from range (the deadeye) a word for her
+			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:
+				hud.toast("DEADEYE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"charge_lost":
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
 		"guided":
 			# the Cleric's guided shot (#175): the golden trail is the puck view's
 			if tags.has(int(e.get("who", -1))):
