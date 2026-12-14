@@ -148,8 +148,12 @@ call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
-on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
-apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); the
+on the ice after a 0.4 s wind-up, 10 s apart, with or without the puck, #123; measured from where the stick hits
+(#155, Sean: "when you use it very close they are killed (similar to how the barbarian works), but if they are further
+away (within the boundary of where the marks are on the ground) they are knocked away and lose the puck"): within
+1.5 m an opponent's head comes off (the swing's head-off), out to the crack's rim, 4 m (`Match.SMITE_R`, the one
+number the sim and the crack share), every opponent is thrown straight away and loses the puck, a light floored (his
+passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m ahead 0.35 s after Y, 3 m long, for
 2 s, stopping skaters and the puck, never in anyone, by the boards, a net or a crease, 10 s apart, not with the puck,
 #126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
@@ -243,7 +247,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `441 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `449 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -540,10 +544,11 @@ Godot gotchas that cost time here:
   holds, then rises to the carry. Any moment: `scene_shot.gd --cells=smite@0.25,smite@0.40`. The
   effect is the owner's look 2 (`docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd` (a pillar of gold
   light, a flash, sparks and ice chips) and the sun-shaped crack decal `assets/fx/smite_crack.png`
-  (`python tools/make_smite_crack.py`, Pillow). The sound is free synth: `python tools/synth_smite.py`, then
+  (`python tools/make_smite_crack.py`, Pillow; its rim, `EDGE`, must match `SmiteFx.CRACK_EDGE`: that puts the marks'
+  edge exactly on `Match.SMITE_R`, #155; a faint ring shows `SMITE_KILL_R`). The sound is free synth: `python tools/synth_smite.py`, then
   `python tools/make_sfx.py --set=smite:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_paladin
   --cells=smite_raise,smite_top,smite_strike,smite_hold,smite_back --cols=5 [--view=side]`, and in a match
-  `match_shot.gd -- <out> --moment=smite [--after=0.12] [--faction=greenskins]` (the player camera behind him;
+  `match_shot.gd -- <out> --moment=smite [--after=0.12] [--tier=kill] [--faction=greenskins]` (the player camera behind him;
   `smite.json` from the side, `smite_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Paladin's
   smite", and `docs/classes/paladin.md`.
 - **The Sorcerer** (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"):

@@ -10,6 +10,10 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "For his ability lets make him smite the area around him, knocking people back and knocking light players down."
 > (ticket 123)
 
+Sean (ticket 155): "The Paladin's ability only seems to work at a very short range. Make it so that when you use it
+very close they are killed (similar to how the barbarian works), but if they are further away (within the boundary of
+where the marks are on the ground) they are knocked away and lose the puck."
+
 ## Weight
 
 Heavy: its own entry, `Skater.ROLES["paladin"]`, size 2 and weight 1.6 (as the Bruiser), a touch slower and
@@ -48,24 +52,39 @@ Numbers from `scripts/sim/match.gd` (`SMITE_*`).
 - **The move:** the stick comes up overhead in both hands (a wind-up anyone can read) and slams blade-first on the
   ice 0.4 s after Y; 0.85 s in all. He faces the left stick's way as Y goes down, can still turn that way slowly
   (3 rad/s) in the wind-up, and slows (4 m/s every second), feet planted.
-- **The reach:** 4 m, his middle to theirs; the crack on the ice shows it.
-- **A hit**, on every opponent skater in reach at the strike: thrown straight away from him at 9 m/s at his feet,
-  falling to 5 m/s at the edge, times 1.0 for a light, 0.8 for a medium, 0.5 for a heavy. Whatever they were doing
-  ends (one pinned to the boards is freed).
+- **Where it's measured from** (ticket 155): the strike point, where the stick hits the ice (1.2 m in front of him,
+  a little to his stick side), to the opponent's middle (where its skates are). The pillar of light rises there and
+  the crack is centred there.
+- **Close in, the kill ring: 1.5 m** (Claude's number, ticket 155). The head comes off, exactly as the barbarian's
+  swing does it: the puck dropped, out of play, back on an own end-zone dot after the head-off time. Every size. A
+  faint gold ring on the ice shows it.
+- **Out to the marks: 4 m**, the crack's edge (a thin rim crack that the long rays run into). The sim and the view
+  share the one number (`Match.SMITE_R`; `smite_fx.gd` lays the rim exactly there), so they can't drift. Everyone
+  between the kill ring and the rim is thrown straight away from the strike and **loses the puck**, every size: 10 m/s
+  just past the kill ring falling to 6 m/s at the rim, times 1.0 for a light, 0.8 for a medium, 0.5 for a heavy.
+  Whatever they were doing ends (one pinned to the boards is freed).
 
-  | Target | What happens | The puck |
-  |---|---|---|
-  | light | knocked down for 1.1 s | always lost |
-  | medium | knocked back (slowed and wobbling, as a body check's knock-back) | lost when thrown 5.5 m/s or harder: within about 2 m of him |
-  | heavy | stumbles | kept (never thrown that hard) |
+  | Target | Kill ring (to 1.5 m) | Out to the rim (1.5-4 m) | The puck |
+  |---|---|---|---|
+  | light | head off | knocked down for 1.1 s | always lost |
+  | medium | head off | knocked back (slowed and wobbling, as a body check's knock-back) | always lost |
+  | heavy | head off | stumbles | always lost |
 
-  A loose puck squirts away along the throw.
+  A puck knocked loose squirts away along the throw. Past the rim, nothing.
 - **Never** a goalie (goalies stay out of the class abilities), a teammate, or anyone already down, getting up or out
   of play.
 - **Cooldown:** 10 s (as the Ranger's arrow). A thin gold bar under the crosshair fills while it recharges.
 
-Measured in the sim tests: a light at 1.5 m thrown 6.2 m/s and floored, a medium 4.8, a heavy 3.0; a medium at 1.5 m
-loses the puck (6.0 m/s), at 3.6 m keeps it (4.3); a heavy at 1.5 m keeps it (3.8).
+Measured in the sim tests (distances from the strike point): every size 1 m out loses its head and the puck; a
+light 1.4 m out loses its head, 1.6 m out is floored, 3.9 m out floored, 4.1 m out untouched; 2.5 m out a light is
+thrown 8.1 m/s, 3 m out a medium 6.0 and a heavy 3.8; a heavy 3.8 m out still loses the puck (thrown 3.2 m/s). A
+goalie 0.8 m from the strike is untouched, and so is a teammate in the kill ring.
+
+Why it felt short-ranged before ticket 155 (measured): the reach was 4 m from his middle and the crack was drawn round
+his middle, but the long rays ran out at random lengths (half of them stopped at 2.5-3.4 m, the farthest mark at
+3.76 m), so the edge was hard to read, and the pillar of light, where the eye looks, was 1.2 m in front of him. And
+out there it hardly did anything: only a light lost the puck; a medium kept it beyond about 2 m and a heavy always
+did, and a heavy at the edge was only nudged at 2.5 m/s.
 
 ## Passive: steadfast
 
@@ -77,23 +96,32 @@ a Bruiser in the same spot is held 1.48 s; the Paladin isn't held at all.
 
 ## How bots use it
 
-A Paladin bot plays as a Bruiser and, with the smite ready, smites when, where everyone will be at the strike:
+A Paladin bot plays as a Bruiser and, with the smite ready, looks at where everyone will be at the strike and where
+the stick will land (it turns toward the way it smites), and smites when:
 
+- an opponent it can face will be well inside the kill ring (80% of it; 6% of ticks), facing that one, or
 - two or more opponents will be within 85% of the reach (4% of ticks; with or without the puck), or
 - one in reach has the puck, or the puck is loose by him with an opponent in reach nearer it than any of his
-  teammates (2% of ticks; not while he has it).
+  teammates (3% of ticks, was 2%: the smite always frees the puck now; not while he has it).
 
-It faces the carrier or the crowd's middle. Bots play the usual three classes; the Paladin plays when a person picks
+Otherwise it faces the carrier or the crowd's middle. Bots play the usual three classes; the Paladin plays when a person picks
 it, or a tool's line-up asks (selfplay `--lineup=pml,pml`).
 
 In bot matches (6 games, seed 3, problems 0): a Paladin on each side (PML v PML) 4.3 goals a game, save % 77.1,
 9 smites a game, half of them reaching two or more; PRL v PHL 6.2 goals, save % 72.7, 13.7 smites. The usual three
 (HML v HML) on the same seed: 5.2 goals, save % 76.3.
 
+After ticket 155 (PML v PML, 20 games, seeds 100 / 200, before in brackets): 30.1 / 29.6 smites a game (9.2 / 10.1),
+heads off 10.3 / 11.1 a game (none), knocked away 23.5 / 21.1 (hit 13.4 / 14.3), pucks knocked loose 137 / 155 (32 /
+37), goals 10.1 / 10.6 a game (9.8 / 11.2), save % 48.2 / 47.8 (51.6 / 47.9), problems 0. With a 1.5 m kill ring
+there is nearly always someone worth smiting, so the bots smite about every time it's ready (10 s): two Paladins
+take about 10 heads a game, against the barbarian's 1.7. Worth Sean's feel in play.
+
 ## Effect and sound
 
 The owner's pick, look 2 of the concept: a pillar of golden light shooting up from where the stick strikes, and a
-sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows the reach.
+sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows the reach. Since ticket 155 the long rays
+end on a thin rim crack at exactly 4 m from the strike point, and a faint gold ring marks the 1.5 m kill ring.
 
 ![Smite: the concepts](../concept/paladin_smite.jpg)
 
@@ -107,8 +135,8 @@ sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows th
 
 ## Counters: what beats it
 
-- **The wind-up** (0.4 s overhead): get out of the 4 m reach.
-- **Size.** A heavy is only shoved and keeps the puck; a medium out past about 2 m keeps it too.
+- **The wind-up** (0.4 s overhead): get out of the 4 m reach, and above all out of the 1.5 m in front of him.
+- **Size.** A heavy at the edge is only shoved (though it loses the puck).
 - **The cooldown** (10 s), and he's planted through the move.
 - **Open ice.** Steadfast only matters at the boards: in the middle he takes checks as any heavy.
 - **The goalie** is immune.
@@ -117,11 +145,14 @@ sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows th
 
 - Ticket 82: the weights and classes.
 - Ticket 123: the class (in review).
+- Ticket 155: the kill ring and the knock-away with the puck lost out to the marks; the reach measured from the
+  strike point and the crack's rim drawn exactly on it.
 - Ticket 76: the pin he can't be held by.
 
 ## Open questions
 
-- All numbers above, once the owner has played it.
+- All numbers above, once the owner has played it. The kill ring's 1.5 m (ticket 155) is Claude's, as is measuring
+  from the strike point rather than his middle.
 - Steadfast reads "pinned" as ticket 76's pin (Claude's reading). Is that what the owner meant?
 - The Greenskins' body (the orc berserker) is Claude's pick: keep it, or a Meshy orc paladin?
 - Can a smite stack with a teammate's body check or the barbarian's swing on a floored skater? (Today a floored

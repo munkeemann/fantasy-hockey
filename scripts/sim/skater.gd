@@ -145,7 +145,7 @@ var pull_t := -1.0             # VIEW: s her passive has been drawing the loose 
 # with his other fields (the view: scripts/view/smite_fx.gd).
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
-var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
+var smite_c := Vector3.ZERO    # VIEW: the crack's centre, the strike point (#155; it was his middle): its edge is SMITE_R out
 # The Druid's roots and thorns (#141; Match._roots_burst, Match._thorns): they live on her, so they go online and into
 # replays with her other fields (the view: scripts/view/roots_fx.gd).
 var roots_on := -1             # VIEW: ROOTS: the skater the roots are for (locked when Y was pressed); after, who they tripped

@@ -8,8 +8,11 @@ extends Node3D
 ##
 ## - the pillar: a column of golden light up from the strike point, bright white at its core, brief (PILLAR_TIME);
 ## - a flash where the blade hit, gone in FLASH_TIME;
-## - the crack: a sun of jagged rays cut into the ice round where he stood, reaching Match.SMITE_R, glowing gold in the
-##   cracks; it spreads out in SPREAD s and fades over Match.SMITE_FX (about 1.5 s);
+## - the crack: a sun of jagged rays cut into the ice round the strike point, glowing gold in the cracks, the long rays
+##   ending on a thin rim crack; it spreads out in SPREAD s and fades over Match.SMITE_FX (about 1.5 s). #155: the rim
+##   is laid exactly at Match.SMITE_R (CRACK_EDGE), the smite's reach, and centred where the sim measures from
+##   (smite_c, the strike point), so the marks on the ice are the reach;
+## - the kill ring (#155): a faint gold ring at Match.SMITE_KILL_R round the strike point, inside which heads come off;
 ## - sparks of gold and chips of ice thrown up from the strike, falling back (SPARK_TIME).
 ## Meshes only (the pictures' GLB export keeps meshes and local transforms), placed in the owner view's frame.
 
@@ -28,6 +31,9 @@ const CHIPS := 10
 const SPARK_TIME := 0.8
 const G := 9.8
 const CRACK := "res://assets/fx/smite_crack.png"
+const CRACK_EDGE := 0.96       # the crack's rim, a share of the texture's half-width (tools/make_smite_crack.py EDGE)
+const KILL_RING_W := 0.07      # m: the kill ring's width
+const KILL_RING_A := 0.55      # its strength (additive gold), fading with the crack
 
 static var _crack_tex: Texture2D
 
@@ -35,6 +41,7 @@ var _pillar: MeshInstance3D
 var _core: MeshInstance3D
 var _flash: MeshInstance3D
 var _crack: MeshInstance3D
+var _ring: MeshInstance3D
 var _light: OmniLight3D
 var _bits: Array = []          # [node, launch velocity (world), spin axis, life]
 var _mats: Array = []          # [material, base colour] to fade
@@ -48,10 +55,20 @@ func build(seed_id: int) -> void:
 	_crack = MeshInstance3D.new()
 	_crack.name = "Crack"
 	var q := PlaneMesh.new()
-	q.size = Vector2(Match.SMITE_R * 2.0, Match.SMITE_R * 2.0) * 1.04
+	q.size = Vector2.ONE * crack_size()
 	_crack.mesh = q
 	_crack.material_override = crack_mat
 	add_child(_crack)
+	_ring = MeshInstance3D.new()
+	_ring.name = "KillRing"
+	var tm := TorusMesh.new()
+	tm.inner_radius = Match.SMITE_KILL_R - KILL_RING_W * 0.5
+	tm.outer_radius = Match.SMITE_KILL_R + KILL_RING_W * 0.5
+	tm.rings = 48
+	tm.ring_segments = 4
+	_ring.mesh = tm
+	_ring.material_override = _mat(GOLD.lightened(0.2), true)
+	add_child(_ring)
 	_pillar = _cyl("Pillar", PILLAR_R, GOLD, true)
 	_core = _cyl("PillarCore", PILLAR_R * 0.4, CORE, true)
 	_flash = MeshInstance3D.new()
@@ -94,13 +111,16 @@ func update(s: Skater, owner_xf: Transform3D) -> void:
 	var inv := owner_xf.affine_inverse()
 	var at := s.smite_at
 	at.y = 0.0
-	# the crack, round where he stood, a hair over the ice
+	# the crack, round the strike point, a hair over the ice; its rim at SMITE_R
 	var grow := clampf(t / SPREAD, 0.0, 1.0)
 	grow = 1.0 - (1.0 - grow) * (1.0 - grow)
 	var fade := 1.0 if t < CRACK_HOLD else clampf((Match.SMITE_FX - t) / (Match.SMITE_FX - CRACK_HOLD), 0.0, 1.0)
 	var c := Vector3(s.smite_c.x, 0.012, s.smite_c.z)
 	_crack.transform = inv * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(grow, 0.02)), c)
 	_set_alpha(_crack, fade)
+	_ring.transform = inv * Transform3D(Basis.IDENTITY.scaled(Vector3(maxf(grow, 0.02), 0.15, maxf(grow, 0.02))),
+			c + Vector3(0.0, 0.004, 0.0))
+	_set_alpha(_ring, KILL_RING_A * fade)
 	# the pillar and its core, from the strike point up
 	var pk := clampf(1.0 - t / PILLAR_TIME, 0.0, 1.0)
 	var rise := clampf(t / 0.05, 0.05, 1.0)
@@ -128,6 +148,11 @@ func update(s: Skater, owner_xf: Transform3D) -> void:
 		var p := at + Vector3(0.0, 0.1, 0.0) + v * t + Vector3(0.0, -0.5 * G * t * t, 0.0)
 		p.y = maxf(p.y, 0.03)
 		n2.transform = inv * Transform3D(Basis(b[2], t * 12.0).scaled(Vector3.ONE * maxf(k, 0.01)), p)
+
+
+## The crack decal's side, m: its rim (CRACK_EDGE of the half-width) lands exactly on Match.SMITE_R (#155).
+static func crack_size() -> float:
+	return Match.SMITE_R * 2.0 / CRACK_EDGE
 
 
 ## The sun-shaped crack: assets/fx/smite_crack.png (tools/make_smite_crack.py: jagged rays out to the edge of the

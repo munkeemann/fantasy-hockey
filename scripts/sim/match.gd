@@ -231,14 +231,20 @@ const SMITE_TIME := 0.85       # s: the whole move
 const SMITE_COOLDOWN := 10.0   # s from one smite to the next (as the Ranger's arrow)
 const SMITE_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
 const SMITE_DRAG := 4.0        # m/s/s: it slows through the smite, feet planted for the slam
-const SMITE_R := 4.0           # m, his middle to theirs: who the light reaches (the crack on the ice shows it)
-const SMITE_PUSH_NEAR := 9.0   # m/s an opponent is thrown straight away from him, at his feet ...
-const SMITE_PUSH_FAR := 5.0    # ... falling to this at SMITE_R
+# #155 (Sean: "The Paladin's ability only seems to work at a very short range. Make it so that when you use it very
+# close they are killed (similar to how the barbarian works), but if they are further away (within the boundary of
+# where the marks are on the ground) they are knocked away and lose the puck."): everything is measured from the strike
+# point (smite_spot, where the stick hits, the light rises and the crack is centred), to the opponent's middle (its
+# skates). Close in, SMITE_KILL_R, the head comes off (the swing's head-off, #63); out to SMITE_R, the edge of the crack
+# on the ice (smite_fx.gd lays the crack's ray tips and its rim exactly at SMITE_R, so the two can't drift), it is
+# thrown straight away from the strike and loses the puck, every size.
+const SMITE_R := 4.0           # m, strike point to their middle: the crack's edge, the marks on the ice (#155)
+const SMITE_KILL_R := 1.5      # m, strike point to their middle: the head comes off (#155; Claude's number)
+const SMITE_PUSH_NEAR := 10.0  # m/s an opponent is thrown straight away from the strike, at SMITE_KILL_R ...
+const SMITE_PUSH_FAR := 6.0    # ... falling to this at SMITE_R
 const SMITE_SIZE := [1.0, 0.8, 0.5]   # x that, by size class: a light flies furthest, a heavy is only shoved
 const SMITE_DOWN := 1.1        # s a light skater stays down (floored, the body check's DOWN; then GETUP)
 const SMITE_FX := 1.6         # s the strike's light shows (Skater.smite_t; the crack fades over it)
-const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder loses the puck (a floored one always):
-                               # a medium within about 2 m of him, never a heavy
 # The Paladin's passive (#123; docs/GAME_DESIGN.md section 12: "steadfast, can't be pinned against the boards"): a body
 # check that would pin him to the boards (#76: pins) is shrugged off instead: he braces against them, wobbles, keeps
 # the puck and his speed, and the checker bounces off ("check" event tier "brace"). Out in open ice he takes checks as
@@ -340,7 +346,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 	for k in ["shots", "goals", "saves", "passes", "received", "checks", "knockdowns", "steals", "jarred", "blocks",
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
-			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
+			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs", "smite_kills",
 			"smite_loose", "braces", "walls", "wall_fizzles", "wall_bumps", "wall_pucks", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns"]:
 		stats[k] = [0, 0]
@@ -1290,43 +1296,70 @@ static func thorny(o: Skater) -> bool:
 
 
 ## Where the stick strikes the ice (#123): in front of him, a little to the stick side (the clip's blade, about 1.2 m
-## out). The view's pillar of light rises there; the reach (SMITE_R) is measured from his middle.
+## out). The view's pillar of light rises there and the crack is centred there; the reach (SMITE_R) and the kill
+## (SMITE_KILL_R) are measured from it (#155; it was his middle).
 static func smite_spot(s: Skater) -> Vector3:
-	return s.pos + s.forward() * 1.2 + s.right() * 0.25 * s.stick_side
+	return smite_spot_from(s.pos, s.forward(), s.right() * float(s.stick_side))
 
 
-## How hard the smite throws a skater of size class `size` standing `dist` m from the Paladin (m/s), 0 out of reach.
+## smite_spot for a skater at `pos` facing `fwd` with its stick side `side` (its right() x stick_side): bots use it to
+## see where a smite they start now will land.
+static func smite_spot_from(pos: Vector3, fwd: Vector3, side: Vector3) -> Vector3:
+	var p := pos + fwd * 1.2 + side * 0.25
+	p.y = 0.0
+	return p
+
+
+## How hard the smite throws a skater of size class `size` standing `dist` m from the strike point (m/s): 0 out of
+## reach (past SMITE_R); inside SMITE_KILL_R it is killed instead, the number is SMITE_PUSH_NEAR's.
 static func smite_push(size: int, dist: float) -> float:
 	if dist > SMITE_R:
 		return 0.0
-	return lerpf(SMITE_PUSH_NEAR, SMITE_PUSH_FAR, clampf(dist / SMITE_R, 0.0, 1.0)) * float(SMITE_SIZE[clampi(size, 0, 2)])
+	var u := clampf((dist - SMITE_KILL_R) / (SMITE_R - SMITE_KILL_R), 0.0, 1.0)
+	return lerpf(SMITE_PUSH_NEAR, SMITE_PUSH_FAR, u) * float(SMITE_SIZE[clampi(size, 0, 2)])
 
 
-## The strike (#123, the owner: "smite the area around him, knocking people back and knocking light players down"):
-## every opponent skater within SMITE_R of his middle (never a goalie, never a teammate, nobody down or out of play) is
-## thrown straight away from him at smite_push (a light hardest, a heavy only shoved). A light one is floored (DOWN,
-## SMITE_DOWN s) and loses the puck; a medium is knocked back (slowed and wobbling as a body check's knock-back) and a
-## heavy stumbles; either loses the puck when thrown SMITE_LOOSE m/s or harder. One pinned to the boards is freed by it.
-## His own puck stays on his stick. Events: "smite_strike" (where, how many it reached) and a "smite_hit" for each.
+## The strike (#123, the owner: "smite the area around him, knocking people back and knocking light players down";
+## #155, Sean: "when you use it very close they are killed ... if they are further away (within the boundary of where
+## the marks are on the ground) they are knocked away and lose the puck"). Every opponent skater (never a goalie, never
+## a teammate, nobody down or out of play) whose middle is within SMITE_R of the strike point (smite_spot):
+## - within SMITE_KILL_R: its head comes off, as the barbarian's swing does it (_behead: the puck dropped, HEADLESS, out
+##   of play, back on an own end-zone dot after HEAD_TIME); tier "head";
+## - further, to the crack's edge: thrown straight away from the strike at smite_push (harder nearer; a light hardest, a
+##   heavy only shoved) and the puck knocked off its stick along the throw, every size. A light is floored (DOWN,
+##   SMITE_DOWN s), a medium knocked back (slowed and wobbling as a body check's knock-back), a heavy stumbles. One
+##   pinned to the boards is freed by it.
+## His own puck stays on his stick. Events: "smite_strike" (where, how many it reached), a "smite_hit" for each (and
+## the swing's "head_off" for a kill).
 func _smite_strike(s: Skater) -> void:
 	var hits := 0
+	var c := smite_spot(s)
 	s.smite_t = 0.0
-	s.smite_at = smite_spot(s)
-	s.smite_c = s.pos
+	s.smite_at = c
+	s.smite_c = c
 	for o in skaters:
 		if o.team == s.team or o.is_goalie() or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP \
 				or o.out_of_play():
 			continue
-		var d := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+		var d := Vector3(o.pos.x - c.x, 0.0, o.pos.z - c.z)
 		var dist := d.length()
 		if dist > SMITE_R:
 			continue
 		var n := d / dist if dist > 0.05 else s.forward()
+		var had := o.has_puck
+		hits += 1
+		stats["smite_hits"][s.team] += 1
+		if dist <= SMITE_KILL_R:
+			_behead(s, o, n)
+			stats["smite_kills"][s.team] += 1
+			if had:
+				stats["smite_loose"][s.team] += 1
+			events.append({"kind": "smite_hit", "who": s.id, "target": o.id, "tier": "head", "pos": o.pos, "dir": n,
+					"speed": 0.0, "dist": dist, "puck": had, "loose": had})
+			continue
 		var push := smite_push(o.size(), dist)
 		var tier: String = ["down", "back", "push"][clampi(o.size(), 0, 2)]
-		var had := o.has_puck
-		var loose := had and (tier == "down" or push >= SMITE_LOOSE)
-		if loose:
+		if had:
 			_knock_loose(o, n * 3.0 + o.vel * 0.3)
 			stats["smite_loose"][s.team] += 1
 		if o.state != Skater.State.SKATE and o.state != Skater.State.STOP:
@@ -1350,11 +1383,9 @@ func _smite_strike(s: Skater) -> void:
 			o.stun = maxf(o.stun, STUMBLE_TIME)
 			o.wobble = STUMBLE_TIME
 			o.wobble_amp = STUMBLE_WOBBLE
-		hits += 1
-		stats["smite_hits"][s.team] += 1
 		events.append({"kind": "smite_hit", "who": s.id, "target": o.id, "tier": tier, "pos": o.pos, "dir": n,
-				"speed": push, "dist": dist, "puck": had, "loose": loose})
-	events.append({"kind": "smite_strike", "who": s.id, "pos": smite_spot(s), "centre": s.pos, "r": SMITE_R,
+				"speed": push, "dist": dist, "puck": had, "loose": had})
+	events.append({"kind": "smite_strike", "who": s.id, "pos": c, "centre": c, "r": SMITE_R, "kill_r": SMITE_KILL_R,
 			"hits": hits, "puck": s.has_puck})
 
 

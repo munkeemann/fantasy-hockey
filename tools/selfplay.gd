@@ -317,10 +317,12 @@ func _init() -> void:
 			total["wall_bumps"][0] + total["wall_bumps"][1], total["wall_pucks"][0] + total["wall_pucks"][1],
 			total["attracts"][0] + total["attracts"][1], (total["attracts"][0] + total["attracts"][1]) / float(maxi(games, 1))])
 	var smn: int = total["smites"][0] + total["smites"][1]
-	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
-			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],
-			total["smite_hits"][0] + total["smite_hits"][1], total["smite_loose"][0] + total["smite_loose"][1],
-			smite_puck_goals, total["braces"][0] + total["braces"][1]])
+	var smk: int = total["smite_kills"][0] + total["smite_kills"][1]
+	var smh: int = total["smite_hits"][0] + total["smite_hits"][1]
+	print("smites %d (%.1f a game), reached %s (by how many), heads off %d (%.1f a game), knocked away %d (%.1f a game), floored %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
+			smn, smn / float(maxi(games, 1)), str(smite_reach), smk, smk / float(maxi(games, 1)), smh - smk,
+			(smh - smk) / float(maxi(games, 1)), total["smite_downs"][0] + total["smite_downs"][1],
+			total["smite_loose"][0] + total["smite_loose"][1], smite_puck_goals, total["braces"][0] + total["braces"][1]])
 	var rtn: int = total["roots"][0] + total["roots"][1]
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),

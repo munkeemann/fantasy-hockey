@@ -431,6 +431,7 @@ func _main() -> void:
 	m7.puck.vel = Vector3.ZERO
 	s7.pos = Vector3(0.0, 0.0, 0.0)
 	s7.vel = Vector3.ZERO
+	s7.facing = 0.0      # #155: the strike lands 1.2 m ahead; both dummies out past the kill ring
 	s7.state = Skater.State.SKATE
 	s7.ability_cd = 0.0
 	var near7: Array[Skater] = [dm7.dummy(m7, DummyDrill.Kind.BOARDS), dm7.dummy(m7, DummyDrill.Kind.CENTRE)]

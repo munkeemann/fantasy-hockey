@@ -3203,28 +3203,34 @@ func _smite_run(m: Match, ticks: int, hold := false) -> Dictionary:
 
 
 ## #123, the owner: "For his ability lets make him smite the area around him, knocking people back and knocking light
-## players down." The class; the wind-up and the strike; the reach (SMITE_R); every opponent thrown straight away from
-## him; a light floored, a medium knocked back and a heavy only shoved; goalies and teammates untouched; the puck lost
-## when floored or thrown hard, kept by him; the cooldown; and his passive, steadfast: never pinned to the boards.
+## players down." #155, Sean: "when you use it very close they are killed (similar to how the barbarian works), but if
+## they are further away (within the boundary of where the marks are on the ground) they are knocked away and lose the
+## puck." The class; the wind-up and the strike, centred on the strike point; inside SMITE_KILL_R a head off (every
+## size), out to SMITE_R (the crack's edge) thrown straight away from the strike, a light floored, a medium knocked back
+## and a heavy shoved, the puck lost by all; nothing past the edge; goalies and teammates untouched; his own puck kept;
+## the cooldown; and his passive, steadfast: never pinned to the boards.
 func _paladin() -> void:
 	var ps: Dictionary = Skater.ROLES["paladin"]
 	ok(int(ps.size) == 2 and Skater.weight_of("paladin") == "heavy" and bool(ps.get("steadfast", false))
 			and Skater.ABILITIES.get("realm_paladin") == "smite" and Skater.ABILITIES.get("greenskins_paladin") == "smite"
 			and Match.new([["paladin", "medium", "light"], ["paladin", "medium", "light"]]).skaters[3].look == "greenskins_paladin",
 			"#123 the Paladin: a heavy (size 2), steadfast, a smite on Y on both sides")
-	# One of each weight round him, two teammates beside him.
+	# One of each weight round the strike point (smite_spot: in front of him; #155: the reach and the kill are measured
+	# from it, where the crack is centred), out between the kill ring and the crack's edge; two teammates by it, one
+	# inside the kill ring.
 	var m := _paladin_match()
 	var p := m.skaters[0]
+	var c0 := Match.smite_spot(p)
 	var hv := m.skaters[3]
 	var md := m.skaters[4]
 	var lt := m.skaters[5]
-	lt.pos = p.pos + Vector3(2.5, 0.0, 0.0)
-	md.pos = p.pos + Vector3(-3.0, 0.0, 0.0)
-	hv.pos = p.pos + Vector3(0.0, 0.0, 3.0)
+	lt.pos = c0 + Vector3(2.5, 0.0, 0.0)
+	md.pos = c0 + Vector3(-3.0, 0.0, 0.0)
+	hv.pos = c0 + Vector3(0.0, 0.0, 3.0)
 	var f1 := m.skaters[1]
 	var f2 := m.skaters[2]
-	f1.pos = p.pos + Vector3(1.5, 0.0, -1.5)
-	f2.pos = p.pos + Vector3(-1.5, 0.0, 1.5)
+	f1.pos = c0 + Vector3(0.6, 0.0, 0.6)
+	f2.pos = c0 + Vector3(-1.5, 0.0, 1.5)
 	var seen := _smite_run(m, int(Match.SMITE_WINDUP * 60.0) + 2)
 	var st: Array = seen.get("smite_strike", [])
 	var hits := {}
@@ -3232,61 +3238,97 @@ func _paladin() -> void:
 		hits[int(e.target)] = e
 	var strike_t: int = int(st[0].tick) if st.size() == 1 else -1
 	ok(seen.has("smite") and int(seen["smite"][0].tick) == 0 and strike_t == int(round(Match.SMITE_WINDUP * 60.0)) - 1
-			and int(st[0].hits) == 3 and p.state == Skater.State.SMITE,
-			"#123: Y winds up, the stick strikes %.2f s later (want %.2f) and reaches the three (%s)" % [
+			and int(st[0].hits) == 3 and p.state == Skater.State.SMITE and (st[0].pos as Vector3).distance_to(c0) < 0.05
+			and p.smite_c.distance_to(c0) < 0.05,
+			"#123: Y winds up, the stick strikes %.2f s later (want %.2f) and reaches the three (%s), centred on the strike point" % [
 			(strike_t + 1) / 60.0, Match.SMITE_WINDUP, str(st[0].hits) if st.size() == 1 else "none"])
 	ok(lt.state == Skater.State.DOWN and lt.vel.normalized().dot(Vector3(1, 0, 0)) > 0.98 and lt.vel.length() > 5.0
 			and hits.get(5, {}).get("tier", "") == "down",
-			"#123: the light is floored and thrown straight away from him (v %s)" % str(lt.vel))
+			"#155: the light 2.5 m out is floored and thrown straight away from the strike (v %s)" % str(lt.vel))
 	ok(md.state == Skater.State.SKATE and md.stun > 0.0 and md.vel.normalized().dot(Vector3(-1, 0, 0)) > 0.98
 			and md.vel.length() > 3.0 and hits.get(4, {}).get("tier", "") == "back",
-			"#123: the medium is knocked back, away from him, on its feet (v %s)" % str(md.vel))
-	ok(hv.state == Skater.State.SKATE and hv.vel.normalized().dot(Vector3(0, 0, 1)) > 0.98 and hv.vel.length() < md.vel.length()
-			and hits.get(3, {}).get("tier", "") == "push",
-			"#123: the heavy is only shoved, away from him, less than the medium (v %s)" % str(hv.vel))
+			"#155: the medium 3 m out is knocked back, away from the strike, on its feet (v %s)" % str(md.vel))
+	ok(hv.state == Skater.State.SKATE and hv.stun > 0.0 and hv.vel.normalized().dot(Vector3(0, 0, 1)) > 0.98
+			and hv.vel.length() > 2.0 and hv.vel.length() < md.vel.length() and hits.get(3, {}).get("tier", "") == "push",
+			"#155: the heavy 3 m out is shoved away and stumbles, less than the medium (v %s)" % str(hv.vel))
 	ok(f1.vel.length() < 0.01 and f2.vel.length() < 0.01 and f1.state == Skater.State.SKATE and f2.state == Skater.State.SKATE
-			and not hits.has(1) and not hits.has(2), "#123: his teammates beside him are untouched")
-	# The reach: just inside SMITE_R a light goes down, just outside it is untouched.
-	for case in [[Match.SMITE_R - 0.15, true], [Match.SMITE_R + 0.15, false]]:
+			and not hits.has(1) and not hits.has(2), "#155: his teammates, one inside the kill ring, are untouched")
+	# Harder nearer: the same light thrown faster just past the kill ring than near the edge.
+	ok(Match.smite_push(0, Match.SMITE_KILL_R + 0.1) > Match.smite_push(0, Match.SMITE_R - 0.1) + 2.0
+			and Match.smite_push(2, Match.SMITE_R + 0.01) == 0.0,
+			"#155: harder nearer (%.1f m/s just past the kill ring, %.1f at the edge), nothing past the edge" % [
+			Match.smite_push(0, Match.SMITE_KILL_R + 0.1), Match.smite_push(0, Match.SMITE_R - 0.1)])
+	# The kill (#155, Sean: "when you use it very close they are killed (similar to how the barbarian works)"): each
+	# size inside SMITE_KILL_R of the strike point loses its head as the swing's victims do; out of play, the puck dropped.
+	for k in [3, 4, 5]:
+		var mk := _paladin_match()
+		var pk0 := mk.skaters[0]
+		var v := mk.skaters[k]
+		v.pos = Match.smite_spot(pk0) + Vector3(0.4, 0.0, 0.8)
+		mk.give_puck(v)
+		var ks := _smite_run(mk, int(Match.SMITE_WINDUP * 60.0) + 2)
+		var heads: Array = ks.get("head_off", [])
+		var sh: Array = ks.get("smite_hit", [])
+		ok(v.state == Skater.State.HEADLESS and v.out_of_play() and not v.has_puck and mk.puck.holder < 0
+				and heads.size() == 1 and int(heads[0].target) == k and sh.size() == 1 and sh[0].tier == "head"
+				and mk.stats["heads"][0] == 1 and mk.stats["smite_kills"][0] == 1,
+				"#155: a %s %.1f m from the strike point loses its head and the puck (%s, heads %d)" % [v.role,
+				v.pos.distance_to(Match.smite_spot(pk0)), Skater.State.keys()[v.state], heads.size()])
+		if k == 5:
+			# ... and comes back on an own end-zone dot after HEAD_TIME, as the swing's victims do
+			var rs := _smite_run(mk, int(Match.HEAD_TIME * 60.0) + 5)
+			ok(rs.has("respawn") and v.state == Skater.State.SKATE and v.pos.distance_to(mk.respawn_spot(v)) < 2.5,
+					"#155: the beheaded light is back on an own end-zone dot %.1f s later" % Match.HEAD_TIME)
+	# The rings' edges, measured from the strike point: just inside the kill ring a head comes off, just outside it a
+	# light is floored (out to the side, clear of him); just inside the crack's edge floored, just outside untouched
+	# (behind him).
+	for case in [[Match.SMITE_KILL_R - 0.1, "head", Vector3(1, 0, 0)], [Match.SMITE_KILL_R + 0.1, "down", Vector3(1, 0, 0)],
+			[Match.SMITE_R - 0.1, "down", Vector3(0, 0, -1)], [Match.SMITE_R + 0.1, "none", Vector3(0, 0, -1)]]:
 		var mr := _paladin_match()
 		var l2 := mr.skaters[5]
-		l2.pos = mr.skaters[0].pos + Vector3(0.0, 0.0, -float(case[0]))
+		var way: Vector3 = case[2]
+		l2.pos = Match.smite_spot(mr.skaters[0]) + way * float(case[0])
 		_smite_run(mr, int(Match.SMITE_WINDUP * 60.0) + 2)
-		ok((l2.state == Skater.State.DOWN) == bool(case[1]) and (l2.vel.z < -3.0) == bool(case[1]),
-				"#123: a light %.2f m away is %s (radius %.1f m)" % [float(case[0]), "floored" if case[1] else "untouched", Match.SMITE_R])
-	# Goalies are immune: by the net, the goalie in reach stays in its stance; the skater beside it goes down.
+		var got := "head" if l2.state == Skater.State.HEADLESS else ("down" if l2.state == Skater.State.DOWN and l2.vel.dot(way) > 3.0
+				else ("none" if l2.state == Skater.State.SKATE and l2.vel.length() < 0.01 else "?"))
+		ok(got == case[1], "#155: a light %.2f m from the strike point: %s (want %s; kill ring %.1f m, edge %.1f m)" % [
+				float(case[0]), got, case[1], Match.SMITE_KILL_R, Match.SMITE_R])
+	# Goalies are immune: the Paladin smiting right at the goalie (inside the kill ring) leaves it in its stance; the
+	# skater beside it goes down.
 	var mg := _paladin_match()
 	var gk := mg.goalie(1)
 	var pg := mg.skaters[0]
 	var inward := -signf(Rink.own_goal(1).z)
-	pg.pos = gk.pos + Vector3(0.0, 0.0, inward * 2.5)
+	pg.pos = gk.pos + Vector3(0.0, 0.0, inward * 2.0)
 	pg.facing = 0.0 if inward < 0.0 else PI
 	var lg := mg.skaters[5]
-	lg.pos = pg.pos + Vector3(2.0, 0.0, 0.0)
+	lg.pos = Match.smite_spot(pg) + Vector3(2.5, 0.0, 0.0)
 	var gp := gk.pos
+	var gd0 := Match.smite_spot(pg).distance_to(Vector3(gk.pos.x, 0.0, gk.pos.z))
 	var gs := _smite_run(mg, int(Match.SMITE_WINDUP * 60.0) + 2)
 	var g_hit := false
 	for e in gs.get("smite_hit", []):
 		g_hit = g_hit or int(e.target) == gk.id
-	ok(not g_hit and gk.state in [Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.SAVE] and lg.state == Skater.State.DOWN,
-			"#123: the goalie 2.5 m away is untouched (%s; it only plays its angle, %.2f m), the light beside it floored"
-			% [Skater.State.keys()[gk.state], gk.pos.distance_to(gp)])
-	# The puck: floored, it's lost; knocked back hard (a medium close in), lost; a medium near the edge and a heavy close
-	# in keep it; his own stays on his stick.
-	for case in [[5, 3.0, false], [4, 1.5, false], [4, 3.6, true], [3, 1.5, true]]:
+	ok(not g_hit and gd0 < Match.SMITE_KILL_R and gk.state in [Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.SAVE]
+			and lg.state == Skater.State.DOWN,
+			"#155: the goalie %.1f m from the strike is untouched (%s; it only plays its angle, %.2f m), the light beside it floored"
+			% [gd0, Skater.State.keys()[gk.state], gk.pos.distance_to(gp)])
+	# The puck (#155: "knocked away and lose the puck"): every size between the kill ring and the edge loses it, the
+	# heavy near the edge too; his own stays on his stick.
+	for case in [[5, 3.5], [4, 3.5], [3, 3.8], [3, 2.0]]:
 		var mp := _paladin_match()
 		var c := mp.skaters[int(case[0])]
-		c.pos = mp.skaters[0].pos + Vector3(float(case[1]), 0.0, 0.0)
+		c.pos = Match.smite_spot(mp.skaters[0]) + Vector3(float(case[1]), 0.0, 0.0)
 		mp.give_puck(c)
 		var cs := _smite_run(mp, int(Match.SMITE_WINDUP * 60.0) + 2)
 		var e: Dictionary = cs["smite_hit"][0] if cs.has("smite_hit") else {}
-		ok(c.has_puck == bool(case[2]) and bool(e.get("loose", not case[2])) == not bool(case[2]),
-				"#123: a %s %.1f m away thrown %.1f m/s %s the puck" % [c.role, float(case[1]), float(e.get("speed", 0.0)),
-				"keeps" if case[2] else "loses"])
+		ok(not c.has_puck and bool(e.get("loose", false)) and mp.puck.holder < 0 and mp.puck.vel.x > 1.0,
+				"#155: a %s %.1f m out thrown %.1f m/s loses the puck, knocked on away (puck v %s)" % [c.role,
+				float(case[1]), float(e.get("speed", 0.0)), str(mp.puck.vel)])
 	var mo := _paladin_match()
 	var po := mo.skaters[0]
 	mo.give_puck(po)
-	mo.skaters[5].pos = po.pos + Vector3(2.0, 0.0, 0.0)
+	mo.skaters[5].pos = Match.smite_spot(po) + Vector3(2.0, 0.0, 0.0)
 	var os := _smite_run(mo, int(Match.SMITE_TIME * 60.0) + 2)
 	ok(os.has("smite_strike") and po.has_puck and mo.skaters[5].state == Skater.State.DOWN and po.state == Skater.State.SKATE,
 			"#123: smiting with the puck, he keeps it")
@@ -3327,6 +3369,33 @@ func _paladin() -> void:
 	for k in 120:
 		quiet = quiet and not Bot.think(mn, 0).ability
 	ok(fired and quiet, "#123: a Paladin bot smites two opponents beside him, and not with nobody near")
+	# #155: a bot smites an opponent close by to take its head (facing it: the strike lands on it), smites a carrier
+	# out in the ring to free the puck, and leaves a lone opponent out in the ring without the puck alone.
+	var bot_case := func(off: Vector3, puck: bool) -> Dictionary:
+		var mx := _paladin_match()
+		var px := mx.skaters[0]
+		var o := mx.skaters[4]
+		o.pos = px.pos + off
+		if puck:
+			mx.give_puck(o)
+		var fire := false
+		for k in 240:
+			var it := Bot.think(mx, 0)
+			if it.ability:
+				fire = true
+				var its := _intents(mx)
+				its[0] = it
+				mx.step(its)
+				for j in int(Match.SMITE_WINDUP * 60.0) + 2:
+					mx.step(_intents(mx))
+				break
+		return {"fired": fire, "state": o.state, "puck": o.has_puck}
+	var bk: Dictionary = bot_case.call(Vector3(1.2, 0.0, 1.6), false)
+	var bp: Dictionary = bot_case.call(Vector3(-1.0, 0.0, 4.0), true)
+	var bq: Dictionary = bot_case.call(Vector3(-1.0, 0.0, 4.0), false)
+	ok(bk.fired and bk.state == Skater.State.HEADLESS and bp.fired and not bp.puck and not bq.fired,
+			"#155: a Paladin bot beheads an opponent 2 m off (%s, %s), frees a carrier's puck 4 m off (%s, kept %s), leaves a lone one 4 m off without it (%s)"
+			% [bk.fired, Skater.State.keys()[bk.state], bp.fired, bp.puck, bq.fired])
 
 
 # --- The Ranger (#115) -------------------------------------------------------------------------------------------------
