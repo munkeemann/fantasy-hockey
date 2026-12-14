@@ -779,15 +779,13 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 			for c in cursors:
 				if int(c.team) != int(cursors[0].team):
 					cc = UiTheme.GOLD
-			p.add_theme_stylebox_override("panel", UiTheme.box(Color(cc.r * 0.12, cc.g * 0.12, cc.b * 0.12 + 0.04, 0.96),
-					cc, 3, 8, 14))
+			p.add_theme_stylebox_override("panel", _tinted_card(cc, true))
 		elif on:
 			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons or the
 			# faction picker.
 			var c := UiTheme.team_3d(team)
 			var here: bool = r.get("here", true)
-			p.add_theme_stylebox_override("panel", UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96),
-					c if here else Color(c, 0.4), 3 if here else 2, 8, 14))
+			p.add_theme_stylebox_override("panel", _tinted_card(c, here))
 		else:
 			p.remove_theme_stylebox_override("panel")
 	for i in _lobby_marks.size():
@@ -841,12 +839,22 @@ func _mark_button(i: int, on_it: Array) -> void:
 		l.add_theme_font_size_override("font_size", UiTheme.F_BODY + 2)   # readable from the couch
 		row.add_child(l)
 	var c: Color = UiTheme.team_3d(int(on_it[0].team)) if teams.size() == 1 else UiTheme.GOLD
-	var box := UiTheme.box(Color(c.r * 0.2, c.g * 0.2, c.b * 0.2 + 0.05, 0.97), c, 3)
-	box.shadow_color = Color(c, 0.45)
-	box.shadow_size = 8
+	# #222: the lit plank, tinted toward the cursor's team colour.
+	var box: StyleBox = UiTheme.wood("plank_lit", [80, 30, 80, 24], [26, 10, 26, 10], Color(c.lerp(Color.WHITE, 0.45), 1.0))
+	if box == null:
+		box = UiTheme.box(Color(c.r * 0.2, c.g * 0.2, c.b * 0.2 + 0.05, 0.97), c, 3)
 	for st in ["normal", "hover"]:
 		b.add_theme_stylebox_override(st, box)
 	b.add_theme_color_override("font_color", Color.WHITE)
+
+
+## A join-screen card in a person's team colour (#222): the oak card frame shaded toward it, stronger while their
+## cursor is on it; the flat box of before if the picture is missing.
+func _tinted_card(c: Color, here: bool) -> StyleBox:
+	var sb := UiTheme.card_box(c.lerp(Color.WHITE, 0.35 if here else 0.65))
+	if sb != null:
+		return sb
+	return UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96), c if here else Color(c, 0.4), 3 if here else 2, 8, 14)
 
 
 # --- settings ---
@@ -1149,9 +1157,8 @@ func _line_edit(width: int, placeholder: String, id: String) -> LineEdit:
 	e.add_theme_color_override("font_color", UiTheme.TEXT)
 	e.add_theme_color_override("font_placeholder_color", Color(UiTheme.DIM, 0.55))
 	e.add_theme_color_override("caret_color", UiTheme.FROST)
-	e.add_theme_stylebox_override("normal", UiTheme.box(Color(0.02, 0.035, 0.07, 0.96), Color(UiTheme.STEEL, 0.45), 2, 6, 12))
-	var glow := UiTheme.box(Color(0.02, 0.035, 0.07, 0.96), UiTheme.GOLD, 3, 6, 12)
-	e.add_theme_stylebox_override("focus", glow)
+	e.add_theme_stylebox_override("normal", UiTheme.field(false))
+	e.add_theme_stylebox_override("focus", UiTheme.field(true))
 	e.text_submitted.connect(func(_t: String) -> void: press("join_connect"))
 	e.focus_entered.connect(func() -> void: _type_into = e)
 	return e

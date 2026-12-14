@@ -1399,8 +1399,12 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
 - **Pictures.** `tools/ui_shot.gd` records a painted box (its picture and margins) and a bundled face, and
   `tools/ui_shot.py` stretches the same pictures the same way, so its PNGs show the wood. Every screen at 1600x900,
   1280x720 and 1280x800 has no layout problem but practice's footer, which already overlapped on master.
-- Not done: the HUD, the join screen's cards and keycaps keep the night-blue look; a sound on each move and buttons
-  that slide in (the next ideas from the same question).
+- **Every part (#222).** The owner, of the join screen: "update all parts of the menu UI to match the new style. this
+  is still out of place". Cards (the join screen's, practice's, the pause controls) are the oak frame at half size
+  (`assets/ui/card.png`, `UiTheme.card_box()`), a person's card shaded toward their team colour; the small buttons
+  (`Chip`: arrows, keypad) dark oak edged in iron, lit amber in focus; keycaps and gamepad caps oak; the HUD's panels
+  oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
+- Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
 
 ## Not in the first build
 
