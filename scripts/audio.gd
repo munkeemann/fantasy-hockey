@@ -88,6 +88,7 @@ const HOOKS := {
 	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"rebuff": ["check"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -645,6 +646,10 @@ func event(e: Dictionary) -> void:
 		"stick_hit":
 			if int(e.get("from", -1)) < 0:
 				play_at("steal", at, -3.0, 1.15)
+		# The barbarian's rebuff (#168): a light thud, the body check's crack low and soft.
+		"rebuff":
+			var tr := int(e.get("target", -1))
+			play_at("check", m.skaters[tr].pos if tr >= 0 and tr < m.skaters.size() else at, -9.0, 0.75)
 		# A body check that explodes its target (#75): the check's own crack and thud came with its check event; on top
 		# a second, deeper thud, the crowd's gasp and a cheer (sounds the game has).
 		"burst":

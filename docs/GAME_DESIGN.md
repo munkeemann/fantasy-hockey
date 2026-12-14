@@ -616,7 +616,7 @@ that the game downloads the latest version when out of date with github".
 
 | Class | Active (Y) | Passive |
 |---|---|---|
-| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded: no rule of his own in the code; he is safe because he is a heavy (a smaller checker never explodes a bigger one, ticket 75, and an arrow only staggers a heavy), so every heavy shares it, and another heavy could in theory |
+| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | rebuff: an opponent medium or light skater who bumps into him is knocked back a little, on its feet, puck kept (in review, ticket 168; it replaces "can't be exploded", which every heavy shares anyway) |
 | [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |

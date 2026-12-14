@@ -44,6 +44,7 @@ func _init() -> void:
 	_a_pass()
 	_lt_shoots()
 	_swing()
+	_rebuff()
 	_ranger()
 	_paladin()
 	_sorcerer()
@@ -1939,6 +1940,71 @@ func _swing() -> void:
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
 			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
 			"only the barbarian swings, on either side, and no one in the usual line-up has another ability (others that swung: %s)" % str(none))
+## #168, the owner: "barbarian passive is that he lightly knocks back any medium or light character that contacts him".
+## Skater `who` runs into the barbarian (skater 0, or `barb`) at `run` m/s; the rebuff events over `ticks` ticks (the
+## other skater held against him with `lean` so the pair stays in contact).
+func _rebuff_run(who: int, run: float, ticks: int, lean := false, barb := 0, puck := false) -> Dictionary:
+	var m := _empty_match()
+	var b := m.skaters[barb]
+	b.pos = Vector3(0.0, 0.0, -12.0)
+	b.facing = 0.0
+	var o := m.skaters[who]
+	o.pos = b.pos + Vector3(0.0, 0.0, Rink.SKATER_R * 2.0 - 0.05)
+	o.facing = PI
+	o.vel = Vector3(0.0, 0.0, -run)
+	if puck:
+		m.give_puck(o)
+	var out := {"m": m, "n": 0, "first": {}, "vel": Vector3.ZERO, "state": -1}
+	for k in ticks:
+		if lean and k > 0:
+			o.pos = b.pos + Vector3(0.0, 0.0, Rink.SKATER_R * 2.0 - 0.05)
+			o.vel = Vector3(0.0, 0.0, -run)
+		m.step(_intents(m))
+		for e in m.events:
+			if e.kind == "rebuff":
+				out.n += 1
+				if out.first.is_empty():
+					out.first = e
+					out.vel = o.vel
+					out.state = o.state
+	return out
+
+
+func _rebuff() -> void:
+	for c in [[5, "a light opponent (the goblin)"], [4, "a medium opponent (the orc)"]]:
+		var r := _rebuff_run(c[0], 3.0, 3, false, 0, true)
+		var m: Match = r.m
+		var o := m.skaters[c[0]]
+		var vz: float = (r.vel as Vector3).z
+		ok(r.n == 1 and int(r.first.who) == 0 and int(r.first.target) == c[0] and vz >= Match.REBUFF_SPEED * 0.9
+				and r.state == Skater.State.SKATE and o.has_puck and int(m.stats["rebuffs"][0]) == 1,
+				"#168: %s skating into the barbarian is knocked back from him (%.1f m/s away), on its feet, puck kept"
+				% [c[1], vz])
+	var none := {}
+	for c in [[3, "a heavy opponent (the orc warlord)"], [2, "his own light teammate"], [1, "his own medium teammate"]]:
+		var r := _rebuff_run(c[0], 3.0, 3)
+		none[c[1]] = r.n
+	ok(none.values().max() == 0, "#168: no rebuff for a heavy or a teammate (%s)" % str(none))
+	# Only the barbarian: the orc warlord (skater 3) doesn't rebuff the Realm's light (skater 2).
+	var rw := _rebuff_run(2, 3.0, 3, false, 3)
+	ok(rw.n == 0, "#168: the Greenskins' heavy has no rebuff")
+	# Leaning on him for a second: once each REBUFF_PAIR s, not every tick.
+	var rl := _rebuff_run(5, 1.0, 60, true)
+	ok(rl.n == int(ceil(1.0 / Match.REBUFF_PAIR)), "#168: leaned on for 1 s, he rebuffs once every %.1f s (%d times)"
+			% [Match.REBUFF_PAIR, rl.n])
+	# Floored, he rebuffs nobody; nor does a floored skater get rebuffed.
+	var m2 := _empty_match()
+	var b2 := m2.skaters[0]
+	b2.pos = Vector3(0.0, 0.0, -12.0)
+	b2.set_state(Skater.State.DOWN)
+	b2.hold_t = 2.0
+	var o2 := m2.skaters[5]
+	o2.pos = b2.pos + Vector3(0.0, 0.0, 0.85)
+	o2.vel = Vector3(0.0, 0.0, -3.0)
+	m2.step(_intents(m2))
+	ok(_count(m2.events, "rebuff") == 0, "#168: knocked down, the barbarian rebuffs nobody")
+
+
 ## #67 (then on LT, since #86 on A): on a pad the stick springs back before the button is up, so letting go of both
 ## together must not read as no stick. One person's pass (skater 1 at (0, 0, 8), the camera looking at `aim_to`) with
 ## the stick at `pre` for each tick before A is pressed, `held` for each tick A is held, and `at_release` on the tick
@@ -2254,6 +2320,9 @@ func _dummies() -> void:
 	var d := DummyDrill.new(1)
 	d.begin(m)
 	var p := m.skaters[1]
+	for k in [0, 2]:   # the person's teammates parked in the corners, as Game._hold_practice does (#168: the
+		m.skaters[k].pos = Vector3(9.0 if k == 0 else -9.0, 0.0, 27.0) * Rink.SCALE   # barbarian rebuffs a lap dummy
+		m.skaters[k].no_pick = 99.0                                                    # that runs into him)
 	var bo := d.dummy(m, DummyDrill.Kind.BOARDS)
 	var lap := d.dummy(m, DummyDrill.Kind.LAP)
 	var ce := d.dummy(m, DummyDrill.Kind.CENTRE)

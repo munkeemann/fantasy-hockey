@@ -547,6 +547,21 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   Checks: sim_tests' `_respawn_dots` (both teams, each cause, both sides, a dot taken, both taken), flow_check's
   "a burst (#131)" step (the person and the camera), log_check's "a respawn (#131)".
 
+**The barbarian's rebuff** (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: the barbarian, `realm_heavy`, only; the orc warlord
+hasn't it). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
+(`Skater.weight_of`; never a heavy, never a goalie) is knocked back from him (`Match.rebuffs`, `_rebuff`): its speed
+straight away from him is brought up to at least 3.5 m/s (`REBUFF_SPEED`), it is sluggish for 0.25 s (`REBUFF_STUN`,
+the stun a whiffed check gives) and rocks for 0.35 s (`REBUFF_WOBBLE`, 0.12 rad: a body check's stumble rocks 0.18).
+It stays on its feet and keeps the puck: "lightly" (Claude's reading: losing the puck on every bump would make him a
+steal machine). Once a pair every 0.6 s (`REBUFF_PAIR`), so a skater leaning on him isn't knocked every tick. Not while
+he is down, getting up, pinned or out of play, nor on a skater that is. A body check landing is still the check
+(`_hit`); a skater who has already landed one and stays on him is rebuffed. Teammates only get the usual shove
+(Claude's choice, `REBUFF_MATES` false: the owner's "any" could mean them too; a light winger bumping into his own
+barbarian and bouncing off seemed wrong). A `rebuff` event (`who` the barbarian, `target`, `pos`, `dir`, `puck`): a
+light thud, the body check's crack low and soft (`audio.gd`); no HUD word (it happens about 13 times a game).
+`stats.rebuffs`; selfplay prints them. Online version 17.
+
 **The Ranger's arrow** (#115, the owner: "Let's also start the next class. I want the Ranger to be an elf with a cloak.
 Their passive is faster speed on max-strength shots. Their active is drawing an arrow from their quiver and shooting an
 enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels fast,

@@ -75,6 +75,10 @@ const ABILITIES := {
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
 }
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
+# warlord, the Greenskins' heavy, hasn't it.
+const REBUFF_LOOKS := ["realm_heavy"]
 # The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
 # addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
 # without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its

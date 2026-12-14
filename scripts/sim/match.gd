@@ -165,6 +165,18 @@ const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
 const HEAD_TIME := 1.0         # s headless, out of play, before it is back on an own end-zone dot (#131)
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes to the other end-zone dot, or beside one (#131)
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): Rebuff. An opponent medium or light skater (Skater.weight_of; never a heavy, never a
+# goalie) whose body touches his (_contacts' shove) is knocked back a little, straight away from him: on its feet, a
+# short stagger, the puck kept ("lightly": a steal off every bump would be a lot more than that). Once a pair each
+# REBUFF_PAIR s, so a skater leaning on him isn't knocked every tick. Teammates only get the usual shove (Claude's
+# choice: REBUFF_MATES). Numbers chosen by Claude.
+const REBUFF_SPEED := 3.5      # m/s: it goes away from him at least this fast
+const REBUFF_STUN := 0.25      # s sluggish (Skater.stun): long enough that the knock-back shows, short of a stumble
+const REBUFF_WOBBLE := 0.35    # s rocking (Skater.wobble), at ...
+const REBUFF_AMP := 0.12       # ... this many radians (a body check's stumble rocks 0.18)
+const REBUFF_PAIR := 0.6       # s before the same two can rebuff again
+const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light winger bumping his own barbarian)
 # The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
 # enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
 # fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). Timed on its clip
@@ -282,6 +294,8 @@ var _firm_ls := {}             # The pass (#67, #86), by skater id: the last fir
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
 var _its: Array = []
+var _time := 0.0               # s since the match began (every tick): the rebuff's once-a-pair clock (#168)
+var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from which it can rebuff again
 
 
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
@@ -332,6 +346,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns"]:
 		stats[k] = [0, 0]
+	for k in ["rebuffs"]:   # the barbarian's (#168)
+		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
 
@@ -340,6 +356,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 func step(intents: Array, dt := DT) -> void:
 	events.clear()
 	phase_t += dt
+	_time += dt
 	_its = intents
 	match phase:
 		Phase.FACEOFF:
@@ -1392,6 +1409,38 @@ func _respawn_clear(s: Skater, p: Vector3) -> bool:
 	return true
 
 
+# --- The barbarian's rebuff (#168) ---------------------------------------------------------------------------------
+
+## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
+## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), and
+## the two haven't in the last REBUFF_PAIR s.
+func rebuffs(h: Skater, t: Skater) -> bool:
+	if not Skater.REBUFF_LOOKS.has(h.look) or h.is_goalie() or t.is_goalie() or (t.team == h.team and not REBUFF_MATES):
+		return false
+	if Skater.weight_of(t.role) == "heavy" or h.tied_up() or h.out_of_play() or t.tied_up() or t.out_of_play():
+		return false
+	return _time >= float(_rebuff_at.get(rebuff_key(h, t), -1.0))
+
+
+static func rebuff_key(h: Skater, t: Skater) -> int:
+	return h.id * 16 + t.id
+
+
+## The rebuff (#168): `t` is knocked back from barbarian `h` along `n` (from h to t): at least REBUFF_SPEED away from
+## him, a short stagger and a wobble, on its feet, puck and all. A "rebuff" event.
+func _rebuff(h: Skater, t: Skater, n: Vector3) -> void:
+	_rebuff_at[rebuff_key(h, t)] = _time + REBUFF_PAIR
+	var away := t.vel.dot(n)
+	if away < REBUFF_SPEED:
+		t.vel += n * (REBUFF_SPEED - away)
+	t.stun = maxf(t.stun, REBUFF_STUN)
+	if t.wobble < REBUFF_WOBBLE:
+		t.wobble = REBUFF_WOBBLE
+		t.wobble_amp = REBUFF_AMP
+	stats["rebuffs"][h.team] += 1
+	events.append({"kind": "rebuff", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": t.has_puck})
+
+
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
 	power = clampf(power, MIN_POWER, 1.0)
 	var shot_speed := shot_speed_for(s.stats(), power)
@@ -1701,6 +1750,11 @@ func _contacts() -> void:
 					a.vel -= n * imp / wa
 				if not b.is_goalie():
 					b.vel += n * imp / wb
+			# The barbarian's rebuff (#168): a medium or light opponent touching him is knocked back from him.
+			if rebuffs(a, b):
+				_rebuff(a, b, n)
+			elif rebuffs(b, a):
+				_rebuff(b, a, -n)
 
 
 ## How fast a check closes on its target along `n` (from h to t), for the body check's score (#75): the checker's own
