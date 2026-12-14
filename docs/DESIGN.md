@@ -185,7 +185,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   stands faintly mirrored), Worn (patchy skate cuts, snow at the boards and in the creases, matte), Frozen lake (deep
   blue-green water with cracks and bubbles under a clear layer, the lines on top). Both arenas. A view only, like the
   arena: a change lays the new ice at once, mid-match too (a material swap); online the host's ice (LOBBY and START,
-  online version 23; a client's own row doesn't change what it sees). `--ice=<key>` for a run. All four keep the lines,
+  online version 24; a client's own row doesn't change what it sees). `--ice=<key>` for a run. All four keep the lines,
   circles and crest painted last and crisp; the shader is five texture reads with no screen-space effects (Steam Deck).
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
