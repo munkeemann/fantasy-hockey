@@ -19,16 +19,20 @@ const MUSIC_NAMES := ["Folk rock", "War drums", "Celtic punk", "Castle rock"]
 ## filling, or calling for a pass), the right stick turns the camera at "precise_aim" of its speed. The mouse is
 ## unchanged in both: it is already as fine as the hand.
 const SHOT_MODE_NAMES := ["Classic", "Precision"]
-## Practice's drills, "drill" 1-4 (#35; chosen on the practice screen, not the settings screen): 1 Free skate (the
+## Practice's drills, "drill" 1-7 (#35; chosen on the practice screen, not the settings screen): 1 Free skate (the
 ## whole rink, the puck, both goalies), 2 Shooting (from between the dots in front of the net, back there after each
 ## shot), 3 Checking (#87: three dummies to hit, scripts/sim/dummy_drill.gd), 4 Goalie (#103: the person in goal, a
-## shooter firing from all over, scripts/sim/goalie_drill.gd). The skater drills draw each shot's arc
+## shooter firing from all over, scripts/sim/goalie_drill.gd), 5 Tip-ins, 6 Passing, 7 One-timers (#199: teammate
+## dummies, scripts/sim/skill_drill.gd). The skater drills draw each shot's arc
 ## (scripts/view/shot_arc.gd).
-const DRILL_NAMES := ["Free skate", "Shooting", "Checking", "Goalie"]
+const DRILL_NAMES := ["Free skate", "Shooting", "Checking", "Goalie", "Tip-ins", "Passing", "One-timers"]
 const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc is drawn.",
 		"From between the dots in front of the net, back there after every shot. Each shot's arc is drawn.",
 		"Three dummies to hit: one on the boards, one skating laps flat out, one at centre ice. They get back up.",
-		"You in goal: a shooter fires from all over the zone. Saves and goals are counted."]   # #103
+		"You in goal: a shooter fires from all over the zone. Saves and goals are counted.",   # #103
+		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips, LT one-times).",
+		"Two teammates move each rep: pass to the one marked TARGET. Catches, misses and the pass's speed.",
+		"A teammate passes across to you: hold LT as it comes to one-time it. Goals, saves and fumbles."]   # #199
 ## The arenas, "arena" 1-2 (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern
 ## with two levels"): 1 Castle (scripts/view/rink_view.gd), 2 Tavern, the Rowdy Alehouse (scripts/view/tavern_view.gd).
 ## The ice, boards and nets are the same in both; only what stands round them changes. Game builds the chosen one
@@ -61,7 +65,7 @@ const SPEC := {
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
-	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 4},   # DRILL_NAMES (the practice screen)
+	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 7},   # DRILL_NAMES (the practice screen)
 	"precise_aim": {"section": "developer", "def": 0.4, "lo": 0.1, "hi": 0.9, "step": 0.05},   # Precision: RS speed, LT held
 	# #107, the owner: "add icing and offsides as toggles in developer settings". Both off by default: the arcade game.
 	"icing": {"section": "developer", "def": false},

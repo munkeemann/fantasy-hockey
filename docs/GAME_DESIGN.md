@@ -533,6 +533,15 @@ free and skates back to its place. The HUD says CHECKING.
 shoots at a random place in the net at a random power, then the next spot. The HUD counts saves and goals, and a
 word says SAVE, GOAL or WIDE after each shot. Not yet: a shooting drill against a person in the far net.
 
+**Tip-ins, Passing, One-timers.** The owner (ticket 199): "make some quick practice modes for tip ins, passing, and
+one-timers. that will help me fine tune those parts of the game." Your own teammates stand in as dummies; each drill
+loops by itself with a count on the HUD and a word after every rep. **Tip-ins**: you stand in the slot; a teammate on
+the blue line winds up (SHOT COMING) and shoots low at your stick. The Monk tips it toward his crosshair; anyone
+holding LT one-times it. The HUD counts tips in, tips saved and misses. **Passing**: two teammates on new spots each
+time, one marked TARGET; pass to it with A. The HUD counts catches and misses and shows the pass's speed, and the
+target passes it back. **One-timers**: a teammate passes across to you from a new spot each time (PASS COMING); hold
+LT as it comes to one-time it. Goals, saves, wide and fumbles are counted.
+
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,
 pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. Matches are
@@ -619,6 +628,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 85 | Practice: Select brings the puck back | in the game |
 | ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in the game |
 | ticket 87 | Practice: a checking drill with three dummies | in the game |
+| ticket 199 | Practice: tip-in, passing and one-timer drills | in review |
 | ticket 88 | Left-handed skaters: the camera over the left shoulder | in the game |
 | ticket 89 | A goal replay, slow motion near the end | in the game |
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in progress |

@@ -72,6 +72,7 @@ func _init() -> void:
 	_draw()
 	_dev_overlays()
 	_skate_tracks()
+	_skill_drills()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -6502,3 +6503,159 @@ func _monk() -> void:
 	ok(km.state == Skater.State.FLURRY and km.flurry_dir.distance_to(kw.flurry_dir) < 0.01 and absf(km.burst_t - kw.burst_t) < 0.001
 			and absf(km.tip_t - kw.tip_t) < 0.001 and NetSnap.fields()["skater"].has(&"burst_t"),
 			"#173 online: the flurry, the burst and the tip's flash come through a snapshot")
+
+
+# --- Practice's skill drills (#199) ------------------------------------------------------------------------------------
+
+## A practice match for a skill drill: the person (skater 0) plays `role`, the other team's skaters out of the way.
+func _skill_match(mode: int, role := "medium") -> Array:
+	var m := Match.new([[role, "heavy", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"])
+	m.practice = true
+	var d := SkillDrill.new(mode, 0)
+	d.begin(m)
+	return [m, d]
+
+
+## Ticks of a skill drill, as Game runs it: `person` fills the person's intent each tick (null: none); `aside` keeps
+## the other team's goalie out of the way (a staged shot at an empty net). Returns the events seen, by kind.
+func _skill_run(m: Match, d: SkillDrill, ticks: int, person: Callable, aside := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		for s in m.skaters:
+			if s.team == 1 and not s.is_goalie():
+				s.pos = Vector3(-12.0 + s.id * 2.0, 0.0, -30.0)
+				s.no_pick = 1.0
+		if aside:
+			var g := m.goalie(1)
+			g.pos = Rink.own_goal(1) + Vector3(12.0, 0.0, 0.0)   # (on the goal line by the boards)
+			g.vel = Vector3.ZERO
+		if person.is_valid():
+			person.call(m, d, its[0] as Intent, k)
+		d.before_step(m, its)
+		m.step(its)
+		var was := d.ended
+		d.after_step(m, Match.DT)
+		if d.ended != was:
+			seen["reps"] = seen.get("reps", []) + [d.result + ("/" + d.why if d.why != "" else "")]
+		for e in m.events:
+			seen[e.kind] = seen.get(e.kind, []) + [e]
+	return seen
+
+
+## The person's crosshair on the net they attack, at `off` across the goal mouth and 0.3 m up (the camera behind).
+func _skill_aim(m: Match, it: Intent, off: float) -> void:
+	var p := m.skaters[0]
+	it.aim_from = p.pos - p.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
+	it.aim = (Rink.own_goal(1) + Vector3(off, 0.3, 0.0) - it.aim_from).normalized()
+
+
+## #199, the owner: "make some quick practice modes for tip ins, passing, and one-timers. that will help me fine tune
+## those parts of the game." Each drill on its own: the spots, the dummies (the person's teammates), the reps looping by
+## themselves; a staged perfect tip, catch and one-timer counted; a miss counted as one; the same reps for the same seed.
+func _skill_drills() -> void:
+	# Tip-ins: the person in the slot, the shooter on the blue line, the shot low at the person's blade.
+	var r := _skill_match(SkillDrill.Mode.TIPS, "monk")
+	var m: Match = r[0]
+	var d: SkillDrill = r[1]
+	var p := m.skaters[0]
+	var shooter := m.skaters[int(d.ids[0])]
+	var goal := Rink.own_goal(1)
+	var tips := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -1.0), true)
+	var shot_e: Array = tips.get("shot", [])
+	var low := true
+	for e in shot_e:
+		if int(e.who) == shooter.id:
+			low = low and not bool(e.lifted)
+	ok(d.ids.size() == 1 and shooter.team == p.team and absf(absf(shooter.pos.z) - SkillDrill.TIP_Z) < 0.6
+			and absf(goal.z - p.pos.z) < 6.5 and tips.has("tip") and low and d.good >= 1 and d.result == "in",
+			"#199 tip-ins: a teammate on the blue line shoots low at the Monk in the slot; his tip goes in (%s; %s; shooter z %.1f, person %.1f m out, tip %s, low %s)"
+			% [d.text(), str(tips.get("reps", [])), shooter.pos.z, absf(goal.z - p.pos.z), tips.has("tip"), low])
+	# A Sniper with LT held one-times it; one who never gets there misses it.
+	r = _skill_match(SkillDrill.Mode.TIPS)
+	m = r[0]
+	d = r[1]
+	var ot := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, 1.0)
+			it.shoot = true, true)
+	var one_t := false
+	for e in ot.get("shot", []):
+		one_t = one_t or (int(e.who) == 0 and bool(e.one_timer))
+	var good_ot := d.good
+	r = _skill_match(SkillDrill.Mode.TIPS)
+	m = r[0]
+	d = r[1]
+	var nt := _skill_run(m, d, 60 * 12, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			# (in the slot as the shot is aimed, gone from its line once it's away)
+			mm.skaters[0].pos = _d.start_spot() + (Vector3(6.0, 0.0, 0.0) if _d.state == SkillDrill.State.FLY else Vector3.ZERO)
+			mm.skaters[0].vel = Vector3.ZERO)
+	ok(one_t and good_ot >= 1 and d.ended >= 3 and d.missed == d.ended and d.good == 0
+			and nt.get("reps", []).count("none") == d.ended and d.text().begins_with("IN 0  SAVED 0  MISSED"),
+			"#199 tip-ins: a Sniper's one-timer off the point shot counts (IN %d, %s, one-timer %s); shots that never reach the tipper count as missed (%s; %s)"
+			% [good_ot, str(ot.get("reps", [])), one_t, d.text(), str(nt.get("reps", []))])
+	# Passing: two teammates on shuffled spots, one the target; a pass at it is caught and comes back; one at the other
+	# is missed.
+	r = _skill_match(SkillDrill.Mode.PASSING)
+	m = r[0]
+	d = r[1]
+	p = m.skaters[0]
+	var first_spots: Array = d.spots.duplicate()
+	var to_target := func(mm: Match, dd: SkillDrill, it: Intent, k: int, wrong: bool) -> void:
+		_skill_aim(mm, it, 0.0)   # (a person: the crosshair makes the intent theirs)
+		var me := mm.skaters[0]
+		if not me.has_puck or dd.target < 0 or dd.state != SkillDrill.State.FLY:
+			return
+		var other := int(dd.ids[0]) if int(dd.ids[1]) == dd.target else int(dd.ids[1])
+		var at := mm.skaters[other if wrong else dd.target].blade() - mm.blade_spot(me)
+		me.facing = atan2(at.x, at.z)   # (facing it: the pass goes straight ahead)
+		it.pass_held = k % 30 < 4
+	var pr := _skill_run(m, d, 60 * 8, to_target.bind(false))
+	var caught := d.good
+	var moved: bool = d.spots[0] != first_spots[0] or d.spots[1] != first_spots[1]
+	ok(d.ids.size() == 2 and caught >= 2 and d.missed == 0 and moved and d.speed > Match.PASS_MIN - 0.5
+			and d.text().begins_with("CAUGHT %d  MISSED 0" % caught) and d.text().ends_with("m/s"),
+			"#199 passing: passes at the target are caught and come back, the spots shuffle each rep (%s; %s)" % [d.text(),
+			str(pr.get("reps", []))])
+	r = _skill_match(SkillDrill.Mode.PASSING)
+	m = r[0]
+	d = r[1]
+	pr = _skill_run(m, d, 60 * 8, to_target.bind(true))
+	ok(d.good == 0 and d.missed >= 2 and "missed" in pr.get("reps", []),
+			"#199 passing: passes at the other dummy slide past it and are missed (%s; %s)" % [d.text(), str(pr.get("reps", []))])
+	# One-timers: the feeder on a shuffled spot passes across; LT held one-times it into the open net.
+	r = _skill_match(SkillDrill.Mode.ONETIMERS)
+	m = r[0]
+	d = r[1]
+	p = m.skaters[0]
+	var feeds := {}
+	var lt := _skill_run(m, d, 60 * 16, func(mm: Match, dd: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -0.9)
+			it.shoot = true
+			if dd.state == SkillDrill.State.WINDUP:
+				feeds[dd.spot_n] = true, true)
+	var ones := 0
+	for e in lt.get("shot", []):
+		if int(e.who) == 0 and bool(e.one_timer):
+			ones += 1
+	ok(p.pos.distance_to(ShotDrill.spot(p.team)) < 3.0 and ones >= 2 and d.good >= 2 and d.missed == 0
+			and feeds.size() >= 2 and d.text().begins_with("GOALS %d" % d.good),
+			"#199 one-timers: feeds from %d spots, LT held one-times them in (%s; %s; %d one-timers, %.1f m off the spot)"
+			% [feeds.size(), d.text(), str(lt.get("reps", [])), ones, p.pos.distance_to(ShotDrill.spot(p.team))])
+	r = _skill_match(SkillDrill.Mode.ONETIMERS)
+	m = r[0]
+	d = r[1]
+	var fu := _skill_run(m, d, 60 * 8, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -0.9))
+	ok(d.good == 0 and d.missed >= 2 and fu.get("reps", []).count("fumble/held") == d.missed
+			and d.text().ends_with("FUMBLES %d" % d.missed),
+			"#199 one-timers: taken without LT, a fumble (%s, %s)" % [d.text(), str(fu.get("reps", []))])
+	# The same seed, the same reps (the drill's own rng).
+	var a: Array = []
+	var b: Array = []
+	for out in [a, b]:
+		r = _skill_match(SkillDrill.Mode.ONETIMERS)
+		_skill_run(r[0], r[1], 60 * 9, func(_mm: Match, dd: SkillDrill, _it: Intent, _k: int) -> void:
+				if dd.state == SkillDrill.State.WINDUP and (out.is_empty() or out[-1] != dd.spot_n):
+					out.append(dd.spot_n))
+	ok(a == b and a.size() >= 3, "#199: the same seed gives the same spots (%s)" % str(a))

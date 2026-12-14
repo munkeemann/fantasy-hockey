@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|tips|passing|onetimers]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -126,7 +126,7 @@ func _run() -> void:
 	# skates in after; --after s past the burst (0.7: the cloud full, the puck in it not drawn). The player camera
 	# behind him; smoke.json from the side, the cloud and him in the picture.
 	var mid_role: String = {"arrow": "ranger", "rocket": "ranger", "roots": "druid", "thorns": "druid", "penguin": "druid",
-			"smoke": "rogue", "flurry": "monk"}.get(moment, "medium")
+			"smoke": "rogue", "flurry": "monk", "tips": "monk"}.get(moment, "medium")
 	var last_role := "cleric" if moment in ["guided", "shield"] else "light"
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
 			["heavy", "medium", "light"]],
@@ -216,6 +216,55 @@ func _run() -> void:
 				if d.reset_count != resets:
 					break
 			print("DRILL shot %d: %s, %d points, top %.2f m" % [k + 1, d.result, d.arc.size(), _top(d.arc)])
+		found = true
+		t = max_t
+	if moment in ["tips", "passing", "onetimers"]:
+		# #199: practice's skill drills, the person in team 0's middle place (the Monk for tips): its second rep, the
+		# point shot on its way to his blade (tips), the pass on its way to the target (passing) or the feed on its way
+		# across (onetimers). The player camera behind the person; <moment>_top.json from above the drill.
+		who = 1
+		m.practice = true
+		var sd := SkillDrill.new(["tips", "passing", "onetimers"].find(moment), who)
+		sd.begin(m)
+		for s in m.skaters:
+			if not s.is_goalie() and s.id != who and not sd.is_dummy(s.id):
+				s.pos = Vector3(-9.0 + 4.0 * s.id, 0.0, -Rink.GOAL_Z - 1.0)   # at the far end, out of the picture
+				views[s.id].visible = false
+		cam.reset_behind(m.skaters[who])
+		for tick in 60 * 20:
+			var its: Array = []
+			for s in m.skaters:
+				its.append(Intent.new())
+			var me: Skater = m.skaters[who]
+			var it: Intent = its[who]
+			var g := Rink.own_goal(1) + Vector3(-0.9, 0.4, 0.0)
+			it.aim_from = me.pos - me.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
+			it.aim = (g - it.aim_from).normalized()
+			if moment == "onetimers":
+				it.shoot = true
+			if moment == "passing" and me.has_puck and sd.target >= 0 and sd.state == SkillDrill.State.FLY:
+				var to := m.skaters[sd.target].blade() - m.blade_spot(me)
+				me.facing = atan2(to.x, to.z)
+				it.pass_held = tick % 40 < 4
+			sd.before_step(m, its)
+			m.step(its, DT)
+			sd.after_step(m, DT)
+			for i in m.skaters.size():
+				views[i].sync(m.skaters[i], DT)
+			pv.sync(m.puck, DT)
+			cam.set_look(PlayerCam.yaw_for_team(me.team), 0.02)
+			cam.set_hand(me.stick_side)
+			cam.follow(me.pos, me.vel, DT)
+			var flying := m.puck.holder < 0 and sd.state == SkillDrill.State.FLY
+			if sd.reps >= 2 and flying and (moment != "passing" or sd.t > 0.25) \
+					and (moment == "passing" or m.puck.pos.distance_to(me.blade()) < 5.0):
+				break
+		var spots := []
+		for id in sd.ids:
+			spots.append("%d (%.1f, %.1f)" % [id, m.skaters[id].pos.x, m.skaters[id].pos.z])
+		print("SKILL %s: rep %d, %s; person (%.1f, %.1f); dummies %s; target %d; puck (%.1f, %.2f, %.1f)" % [moment,
+				sd.reps, sd.text(), m.skaters[who].pos.x, m.skaters[who].pos.z, ", ".join(spots), sd.target, m.puck.pos.x,
+				m.puck.pos.y, m.puck.pos.z])
 		found = true
 		t = max_t
 	while t < max_t:
@@ -1056,6 +1105,18 @@ func _run() -> void:
 			cams["mirrors_pop"] = [pp + fw3 * 3.0 + s0.mirror_side * float(box_pop if box_pop != 0 else 1) * 2.5
 					+ Vector3(0.0, 1.5, 0.0), pp + Vector3(0.0, 0.8, 0.0), 50.0]
 		print("MIRRORS: real spot %d, live %d, t %.2f, pops %s" % [s0.mirror_spot, s0.mirror_live, s0.mirror_t, str(s0.mirror_pop)])
+	if moment in ["tips", "passing", "onetimers"]:   # #199: from above and behind the person, the dummies in the picture
+		var pts: Array = [s0.pos]
+		for s in m.team_skaters(0):
+			pts.append(s.pos)
+		var lo := Vector3(INF, 0.0, INF)
+		var hi := Vector3(-INF, 0.0, -INF)
+		for q in pts:
+			lo = Vector3(minf(lo.x, q.x), 0.0, minf(lo.z, q.z))
+			hi = Vector3(maxf(hi.x, q.x), 0.0, maxf(hi.z, q.z))
+		var c := (lo + hi) * 0.5
+		var span := maxf(hi.x - lo.x, hi.z - lo.z) + 8.0
+		cams[moment + "_top"] = [c + Vector3(0.0, span * 0.9, -Rink.attack_sign(0) * span * 0.55), c, 60.0]
 	if moment == "attract":                       # #126: side on, close, the ribbon from the puck to her blade
 		var bl := s0.blade()
 		var mid2 := (bl + m.puck.pos) * 0.5

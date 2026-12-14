@@ -47,7 +47,7 @@ const FACTIONS := {
 ## What the front menu says under the button in focus.
 const MENU_TEXT := {
 	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
-	"practice": "Alone on the ice with the goalies, no clock: skate free, or the Shooting drill from between the dots.",
+	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
@@ -93,6 +93,10 @@ const GOALIE_CONTROLS := [
 const GOALIE_SIDES := [
 	["Slide", "Cover / freeze", "Pass (hold)", "Clear", "Pause"],
 	["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"],
+]
+## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills).
+const DRILL_CONTROLS := [
+	["One-timer (hold, no puck)", "LMB|Q", "LT"],
 ]
 ## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
 ## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).
@@ -142,7 +146,7 @@ const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings
 
 ## The CONTROLS row called `what` ([] when there's none).
 static func control(what: String) -> Array:
-	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS:
+	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS + DRILL_CONTROLS:
 		if row[0] == what:
 			return row
 	return []
