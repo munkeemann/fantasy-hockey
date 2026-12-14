@@ -347,7 +347,7 @@ Nobody can stick check a carrier in the middle of a deke.
   travels fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies." Y draws an arrow
   from the quiver and raises the bow-stick (0.45 s, turning to the aim), then looses it at 45 m/s exactly toward the
   crosshair (a bot: at a puck carrier, leading him). On an opponent: a light skater bursts and is back on an
-  end-zone dot in its own zone after a second (the same respawn as a head-off, ticket 131); a medium one is knocked down; a heavy one staggers (slowed, a
+  end-zone dot in its own zone after 3 s (ticket 157; the same respawn as a head-off, ticket 131); a medium one is knocked down; a heavy one staggers (slowed, a
   wobble, keeps the puck). It passes teammates; a goalie's pads stop it, no harm done (Claude's choice: goalies stay
   out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
   Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot

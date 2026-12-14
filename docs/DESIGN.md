@@ -70,7 +70,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - The explode: a cartoon burst, no gore. The target is gone (`Skater.State.EXPLODED`, out of play like a headless
     skater: no pickups, nothing bumps it, bots count it out), a puff of snow balloons where it stood and bits of its
     kit (the stick in two, the blade, gloves, skates, a scrap of uniform in its team colour) fly off along the hit,
-    bounce and lie on the ice, all shrinking away before it respawns on an end-zone dot in its own zone 1 s later
+    bounce and lie on the ice, all shrinking away before it respawns on an end-zone dot in its own zone 3 s later (#157; 1 s before)
     (`BURST_TIME`, `_respawn`, shared with the head-off; see "Where they come back", #131). The puck squirts on along the hit. The HUD says BOOM! in the checker's team
     colour with a camera kick; the sounds are the game's own (the check's crack and thud, a second deeper thud, the
     crowd's gasp and a cheer). A knockdown still says BIG HIT!; a stumble or a knock-back rocks the body
@@ -569,7 +569,7 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
   upright cylinder `Rink.SKATER_R` wide and `Match.body_h` tall (1.4 m for a light skater, 1.95 a medium, 2.15 a
   heavy); teammates, anyone down and anyone out of play it passes. The first body it meets is hit, in play only.
 - A hit, by the target's size class: a light skater explodes (the body check's burst, #75: out of play, back on an
-  end-zone dot in its own zone after `BURST_TIME` 1 s, the same respawn as a head-off, #131); a medium one is knocked down (1.2 s,
+  end-zone dot in its own zone after `BURST_TIME` 3 s (#157), the same respawn as a head-off, #131); a medium one is knocked down (1.2 s,
   `ARROW_DOWN`, pushed 3 m/s along the arrow); a heavy one staggers (slowed and wobbling `STUMBLE_TIME`, the body
   check's stumble; it keeps the puck). A light or medium carrier loses the puck. The arrow stays in a skater it floored
   or staggered for `ARROW_STUCK` 1 s, riding along (`Skater.arrow_in`, `arrow_off`).

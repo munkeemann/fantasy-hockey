@@ -52,7 +52,7 @@ Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.
   93 degrees to his stick side to 93 degrees to the other; a follow-through; 1.0 s for the whole move.
 - **Reach:** 1.9 m, his middle to theirs (the stick's end is about 1.7 m out, plus the head it meets).
 - **A hit:** any opponent skater the stick sweeps past within reach loses its head. It drops the puck where it is
-  (loose, still), is knocked along the swing, lies headless out of play for 1.0 s, then is back whole on one of its own
+  (loose, still), is knocked along the swing, lies headless out of play for 3.0 s (#157; 1.0 s before), then is back whole on one of its own
   end-zone dots (ticket 131; before, centre ice).
 - **Never** a teammate, a goalie, or a skater already down or out of play.
 - **Cooldown:** 7 s from one swing's start to the next, hit or miss.

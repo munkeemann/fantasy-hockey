@@ -157,8 +157,8 @@ Entangling Roots, vines bursting through the ice that trip the opponent in the c
 1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
 stumble); a gold
-bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
-second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
+bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back three
+seconds later (#157, Sean: "When a player is killed, make a 3 second respawn time.") on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or

@@ -93,7 +93,7 @@ const STUMBLE_TIME := 0.6      # s slowed (Skater.stun) ...
 const STUMBLE_WOBBLE := 0.18   # ... wobbling this much (radians, the view)
 const KNOCKBACK_TIME := 0.8
 const KNOCKBACK_WOBBLE := 0.4
-const BURST_TIME := 1.0        # s gone after an explode (the owner's "after a second" for the head-off, #63, too)
+const BURST_TIME := 3.0        # s gone after an explode (#157, Sean: "When a player is killed, make a 3 second respawn time."; 1 s before)
 # Pinned to the boards (#76, the owner: "body checking someone into the boards ties them up, again giving advantage to
 # heaver players."): a check that lands as a stumble, a knock-back or a knockdown while its target is within PIN_NEAR of
 # the boards and drives it into them (the hit within 60 degrees of straight in, PIN_DOT) pins it instead: PINNED,
@@ -163,7 +163,7 @@ const SWING_REACH := 1.9       # m, middle to middle: the stick's far end some 1
 const SWING_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
 const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
-const HEAD_TIME := 1.0         # s headless, out of play, before it is back on an own end-zone dot (#131)
+const HEAD_TIME := 3.0         # s headless, out of play, before it is back on an own end-zone dot (#131; 3 s since #157, 1 s before)
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes to the other end-zone dot, or beside one (#131)
 # The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
 # enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
