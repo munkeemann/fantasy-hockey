@@ -43,6 +43,11 @@ const WOOD_TEXT := Color(0.97, 0.94, 0.86)     # words on a plank: warm snow whi
 const WOOD_FOCUS := Color(1.0, 0.95, 0.72)     # on the lit plank
 const CARVED := Color(0.24, 0.13, 0.06)        # the title, as if carved into the beam
 const SPRUCE := Color(0.04, 0.07, 0.11, 0.86)  # the front menu's dark column
+# #222: the small parts in the same wood and iron (a plank's painted corners don't fit them).
+const OAK := Color(0.2, 0.12, 0.07)            # dark oak
+const OAK_LIGHT := Color(0.3, 0.19, 0.1)
+const IRON := Color(0.55, 0.56, 0.6)
+const AMBER := Color(1.0, 0.7, 0.3)            # lantern light: focus
 
 static var _theme: Theme
 static var _serif: Font
@@ -99,6 +104,16 @@ static func wood(name: String, margins: Array, content: Array, mod: Color = Colo
 	s.content_margin_bottom = content[3]
 	s.modulate_color = mod
 	return s
+
+
+## A card's frame (#222): the oak panel at half size; tint shades it toward a team's colour (a person's card).
+static func card_box(tint: Color = Color.WHITE) -> StyleBox:
+	return wood("card", [58, 43, 58, 28], [20, 16, 20, 12], tint)
+
+
+## A field to type in (#222): dark oak, iron edged; focus: amber.
+static func field(focus: bool) -> StyleBoxFlat:
+	return box(Color(0.1, 0.06, 0.035, 0.97), AMBER if focus else Color(IRON, 0.8), 3 if focus else 2, 5, 12)
 
 
 ## The lantern hung on the focused button (#219), or null.
@@ -160,17 +175,19 @@ static func make() -> Theme:
 	var pl := wood("plank", [80, 30, 80, 24], [40, 14, 40, 12])
 	t.set_stylebox("panel", "Plank", pl if pl != null else StyleBoxEmpty.new())
 	t.set_type_variation("Card", "PanelContainer")
-	t.set_stylebox("panel", "Card", box(Color(NIGHT_LIGHT, 0.92), Color(STEEL, 0.3), 2, 8, 14))
+	# #222: a card is the panel's oak frame made small (assets/ui/card.png, half size).
+	var card := card_box()
+	t.set_stylebox("panel", "Card", card if card != null else box(Color(NIGHT_LIGHT, 0.92), Color(STEEL, 0.3), 2, 8, 14))
 	t.set_type_variation("HudPanel", "PanelContainer")
-	t.set_stylebox("panel", "HudPanel", box(Color(NIGHT, 0.8), Color(STEEL, 0.55), 2, 8, 10))
+	t.set_stylebox("panel", "HudPanel", box(Color(OAK, 0.85), Color(IRON, 0.7), 2, 6, 10))
 	t.set_type_variation("Keycap", "PanelContainer")
-	var cap := box(Color(NIGHT_LIGHT, 1.0), Color(STEEL, 0.9), 2, 5, 3)
+	var cap := box(Color(OAK_LIGHT, 1.0), Color(IRON, 0.9), 2, 4, 3)
 	cap.content_margin_left = 9
 	cap.content_margin_right = 9
 	cap.border_width_bottom = 4
 	t.set_stylebox("panel", "Keycap", cap)
 	t.set_type_variation("Padcap", "PanelContainer")
-	var pcap := box(Color(NIGHT_LIGHT, 1.0), Color(FROST, 0.9), 2, 14, 3)
+	var pcap := box(Color(OAK, 1.0), Color(FROST, 0.8), 2, 14, 3)
 	pcap.content_margin_left = 10
 	pcap.content_margin_right = 10
 	t.set_stylebox("panel", "Padcap", pcap)
@@ -217,11 +234,19 @@ static func make() -> Theme:
 	# A small button (the join screen's, for the mouse): the flat boxes, a plank's corners don't fit it.
 	t.set_type_variation("Chip", "Button")
 	t.set_font_size("font_size", "Chip", F_SMALL + 2)
-	t.set_stylebox("focus", "Chip", _glow())
-	t.set_color("font_pressed_color", "Chip", NIGHT)
-	t.set_color("font_hover_pressed_color", "Chip", NIGHT)
+	# #222: dark oak edged in iron, lit amber in focus.
+	var chip_glow := box(Color(0.5, 0.28, 0.08, 0.9), AMBER, 2, 5, 6)
+	chip_glow.shadow_color = Color(AMBER, 0.45)
+	chip_glow.shadow_size = 8
+	t.set_stylebox("focus", "Chip", chip_glow)
+	t.set_color("font_color", "Chip", WOOD_TEXT)
+	t.set_color("font_focus_color", "Chip", WOOD_FOCUS)
+	t.set_color("font_pressed_color", "Chip", OAK)
+	t.set_color("font_hover_pressed_color", "Chip", OAK)
+	var chips := {"normal": box(Color(OAK, 0.95), Color(IRON, 0.8), 2, 5), "hover": box(Color(OAK_LIGHT, 0.97), Color(IRON, 1.0), 2, 5),
+			"pressed": box(AMBER, Color.WHITE, 2, 5), "disabled": box(Color(OAK, 0.5), Color(IRON, 0.3), 2, 5)}
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var b := (flat[st] as StyleBoxFlat).duplicate() as StyleBoxFlat
+		var b := chips[st] as StyleBoxFlat
 		b.set_content_margin_all(6)
 		b.content_margin_left = 14
 		b.content_margin_right = 14
