@@ -28,6 +28,7 @@ enum State {
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 	CAST,       # the Sorcerer's class ability (#159): the staff raised and swept down as the puck freezes (Match.CAST_*)
 	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
+	BLESS,      # the Cleric's class ability (#175): the stick raised to a teammate as the holy shield lands on it (Match.BLESS_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -58,6 +59,10 @@ const ROLES := {
 	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
 	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
 		"stamina": 1.3, "size": 1, "thorns": true},
+	# The Cleric (#175): a light (size 0, the Dangler's weight), about the Sorcerer's body; silence: its passive's reach, m
+	# from her middle (Match.silencer: an opponent that close can't use Y). Claude's numbers.
+	"cleric": {"name": "Cleric", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 30.0,
+		"stamina": 1.6, "size": 0, "silence": 4.0},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -74,6 +79,8 @@ const ABILITIES := {
 	"greenskins_sorcerer": "freeze",
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
+	"realm_cleric": "shield",     # the Cleric (#175): a holy shield on a teammate, 2 s of the Paladin's holy light (both factions')
+	"greenskins_cleric": "shield",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
 # character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
@@ -93,6 +100,8 @@ const PUCK_ABILITIES := {
 	"greenskins_sorcerer": "mirrors",
 	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
 	"greenskins_druid": "penguin",
+	"realm_cleric": "guided",        # the Cleric (#175): a shot that curves to the net's corner nearest the crosshair
+	"greenskins_cleric": "guided",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
 # Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
@@ -187,6 +196,11 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
+# The Cleric's holy shield (#175; Match._shield): the shield is the Paladin's holy light on the teammate (holy_t), so the
+# same rules keep it; shield_by says it came from a Cleric (the view draws a bubble, not his glow).
+var shield_by := -1            # VIEW: the Cleric whose shield this skater is in (while holy_t runs), -1: none
+var bless_on := -1             # VIEW: BLESS: the teammate she is shielding (she turns to it)
+var bless_at := Vector3.ZERO   # BLESS: where that teammate was as she cast
 # The barbarian's blast (#160; Match._blast_arm, _blast_through): the charge and the fireball live on him, so they go
 # online and into replays with his other fields (the view: scripts/view/blast_fx.gd).
 var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
@@ -221,7 +235,7 @@ const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5}
+	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -373,6 +387,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		var to := Vector3(bow_at.x - pos.x, 0.0, bow_at.z - pos.z)
 		if to.length() > 0.3:
 			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
+		return
+	if state == State.BLESS:
+		# The Cleric's shield (#175): she glides on, slowing a little, and turns to the teammate she shields.
+		v = maxf(v - Match.BLESS_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var tb := Vector3(bless_at.x - pos.x, 0.0, bless_at.z - pos.z)
+		if tb.length() > 0.3:
+			facing = wrapf(rotate_toward(facing, atan2(tb.x, tb.z), Match.BLESS_TURN * dt), -PI, PI)
 		return
 	if state == State.CAST:
 		# The Sorcerer's freeze (#159): the ice carries her on, slowing; she turns to face the puck she froze.
@@ -527,6 +550,11 @@ func puck_ability() -> String:
 ## abilities can't move him or take his puck (Match.untouchable, which every hit path asks) until Match.HOLY_TIME is up.
 func holy() -> bool:
 	return holy_t >= 0.0
+
+
+## In a Cleric's holy shield (#175): holy light given by her (holy() is true as well).
+func shielded() -> bool:
+	return holy_t >= 0.0 and shield_by >= 0
 
 
 func is_goalie() -> bool:

@@ -546,6 +546,32 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
+	# #175: the Cleric in practice's Free skate (alone: no teammate to shield). V without the puck: NO TEAMMATE, no
+	# cast, no cooldown; "Holy shield" on the strip. V with the puck: a guided shot, the puck steered (guide_t running).
+	game.start_practice("kb1", "cleric")
+	_run(3.0)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	_run(0.2)
+	var ns := int(game.event_counts.get("shield_none", 0))
+	_tap_key(KEY_V)
+	var no_shield := me.state != Skater.State.BLESS and me.ability_cd == 0.0 \
+			and int(game.event_counts.get("shield_none", 0)) == ns + 1
+	game.m.give_puck(me)
+	game.m.puck.pos = game.m.blade_spot(me)
+	_run(0.2)
+	var ng := int(game.event_counts.get("guided", 0))
+	_tap_key(KEY_V)
+	_run(0.1)
+	var guided: bool = int(game.event_counts.get("guided", 0)) == ng + 1 and not me.has_puck and me.ability_cd > 0.0
+	words = hud.match_state().strip_words
+	_ok("practice (%s) as the Cleric (%s): V alone: no shield, no cooldown; V with the puck: a guided shot; \"Holy shield\" on the strip"
+			% [Settings.text_of("drill"), me.look], me.role == "cleric" and no_shield and guided and "Holy shield" in words,
+			"no shield %s, guided %s (cooldown %.1f, %s), %s" % [no_shield, guided, me.ability_cd,
+			Skater.State.keys()[me.state], ", ".join(words)])
+	game.pause()
+	menus.press("leave")
+	Settings.put("drill", 1)
 	# #131: a person burst (by the sim straight, as a body check or an arrow would) is back BURST_TIME later on the
 	# end-zone dot of its own zone on the side where it fell, and its camera goes behind it there, facing up the ice.
 	game.start_practice("kb1", "light")
@@ -1927,6 +1953,7 @@ func _main() -> void:
 			and walk.has(UiText.class_name_of("paladin")) and classes.find("paladin") < classes.find("goalie")   # (#123)
 			and walk.has(UiText.class_name_of("sorcerer")) and classes.find("sorcerer") < classes.find("goalie")   # (#126)
 			and walk.has(UiText.class_name_of("druid")) and classes.find("druid") < classes.find("goalie")       # (#141)
+			and walk.has(UiText.class_name_of("cleric")) and classes.find("cleric") < classes.find("goalie")     # (#175)
 			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
 	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
 	# Bruiser it starts on.

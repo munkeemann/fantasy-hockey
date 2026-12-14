@@ -1620,6 +1620,25 @@ func _on_event(e: Dictionary) -> void:
 			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9)
+		"shield":
+			# the Cleric's holy shield on a teammate (#175): the bubble is the view's; a word for the two of them
+			var by8 := int(e.get("who", 0))
+			if tags.has(by8):
+				hud.toast("HOLY SHIELD!", UiTheme.team(m.skaters[by8].team), 0.9)
+			elif tags.has(int(e.get("target", -1))):
+				hud.toast("SHIELDED!", UiTheme.team(m.skaters[by8].team), 0.9)
+		"shield_none":
+			# Y with no teammate to shield in reach (#175): no cast, no cooldown
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"guided":
+			# the Cleric's guided shot (#175): the golden trail is the puck view's
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("GUIDED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"silenced":
+			# Y pressed within a Cleric's silence (#175): nothing happens, no cooldown; say why
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.6)
 		"roots_none":
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):

@@ -307,6 +307,41 @@ const ROOTS_FX := 1.7          # s the vines show (Skater.roots_t): through the 
 const THORNS_TIME := 0.5       # s the checker stumbles
 const THORNS_REACH := 0.15     # m outside her body the blade's path counts as touching her
 const THORNS_FX := 0.6         # s the thorn flicker shows (Skater.thorn_t)
+# The Cleric's class ability (#175, the owner: "place holy shield around ally, protecting them for 2s similar to the
+# Paladins active"): Y without the puck. The teammate in her crosshair (a person's: the camera's ray, as the Druid's
+# roots pick, up to SHIELD_RANGE_AIM; a bot's: the teammate nearest its Intent.target), or with nobody there the
+# nearest teammate within SHIELD_RANGE, gets the Paladin's holy light for HOLY_TIME (Skater.holy_t, shield_by: checks,
+# stick checks and bumps can't move it or take its puck; whatever else holy light keeps off, the shield keeps off too).
+# It lands at once (a save has to be quick); she turns to the teammate and raises the stick meanwhile (BLESS, the bless
+# clip). Never herself and never a goalie (Claude's choices: the shield is for a teammate, the goalie has its own
+# rules); nobody to shield: no cast and no cooldown ("shield_none": the HUD says so). Numbers chosen by Claude.
+const SHIELD_RANGE := 15.0     # m, her middle to the teammate's, with nobody in the crosshair: the nearest that close
+const SHIELD_RANGE_AIM := 30.0 # m: a teammate in the crosshair this far off still gets it
+const SHIELD_SLACK := 0.5      # m: the crosshair's ray may pass this far outside a body and still pick it
+const SHIELD_COOLDOWN := 10.0  # s from one shield (or guided shot) to the next (the Paladin's holy light's)
+const BLESS_TIME := 0.6        # s: the cast (the bless clip): the stick raised to the teammate and back
+const BLESS_TURN := 8.0        # rad/s she turns to the teammate through the cast
+const BLESS_DRAG := 2.0        # m/s/s: she slows a little, gliding on
+# The Cleric's Y WITH the puck (#175, the owner: "Holy magic guides the shot to the corner of the opposing net closest
+# to the crosshairs. it leaves a golden trail as it curves."): the guided shot (_guided). She shoots at once, at
+# GUIDE_POWER of the meter, exactly at the crosshair as any shot; in flight the puck curves to the corner of the
+# opponents' net nearest where the crosshair points (guide_corner: GUIDE_IN inside the posts and the bar, GUIDE_LOW
+# off the ice). The curve is a circle's arc from the way it left to the corner (Puck.steer: it turns at 2 v sin(a) / d,
+# a the angle off the corner, d the way to it), held up against gravity, so it arrives; at most GUIDE_OFF off the line to
+# the corner as it leaves (a crosshair further off is brought in to that). Any touch (a save, a block, a stick, the
+# boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it by the
+# corner it's bound for (Goalie.cross, shot_line), GUIDE_LATE later than a straight shot (the curve fools them a
+# little). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
+const GUIDE_POWER := 0.75      # of the meter: 28 m/s for the Cleric (shot_speed_for)
+const GUIDE_IN := 0.32         # m inside the posts and under the bar: the corner it's bound for (the puck's middle)
+const GUIDE_LOW := 0.2         # m: a low corner's height
+const GUIDE_OFF := 0.9         # rad (52 degrees): the most the crosshair's way may be off the corner's as it leaves
+const GUIDE_MAX := 2.0         # s: the magic gives out
+const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much later than a straight one
+# The Cleric's passive (#175, the owner: "Silence: prevents nearby opponents from using active abilities"): an opponent
+# skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
+# cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
+# without; one already under way goes on. Only while she's in play (not out of play, not down); goalies have no Y.
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
 # with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
 # Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
@@ -402,7 +437,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
-			"draw_jumps", "rockets", "penguins", "penguin_downs"]:
+			"draw_jumps", "rockets", "penguins", "penguin_downs", "shields", "shield_none",
+			"guided", "silenced"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -475,7 +511,8 @@ func step(intents: Array, dt := DT) -> void:
 		if s.holy_t >= 0.0:      # the Paladin's holy light (#161)
 			s.holy_t = s.holy_t + dt if s.holy_t + dt < HOLY_TIME else -1.0
 			if s.holy_t < 0.0:
-				events.append({"kind": "holy_end", "who": s.id})
+				events.append({"kind": "holy_end", "who": s.id, "shield": s.shield_by})
+				s.shield_by = -1   # the Cleric's shield (#175) was holy light too
 		if s.roots_t >= 0.0:
 			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
 			if s.roots_on >= 0 and s.roots_on < skaters.size():   # the vines hold the skates: they follow it as it falls
@@ -557,19 +594,27 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			return
 	# The class ability (#62, Y / V): the character's own move, if it has one. The barbarian's swing (#63) needs the
 	# stick free: not with the puck (Claude's choice).
+	# A Cleric's silence (#175): an opponent near her presses Y for nothing (no cooldown spent; a "silenced" event).
+	var y := it.ability
+	if y and s.ability_cd <= 0.0 and (s.ability() != "" or (s.has_puck and s.puck_ability() != "")):
+		var c := silencer(s)
+		if c != null:
+			y = false
+			events.append({"kind": "silenced", "who": s.id, "by": c.id})
+			stats["silenced"][c.team] += 1
 	# Y with the puck (tickets 160-164): the class's with-the-puck ability, when it has one built (_puck_ability).
-	if it.ability and s.ability_cd <= 0.0 and s.has_puck and s.puck_ability() != "" and _puck_ability(s, it):
+	if y and s.ability_cd <= 0.0 and s.has_puck and s.puck_ability() != "" and _puck_ability(s, it):
 		return
-	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
+	if y and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
 		_swing(s, it)
 		return
 	# The Ranger's arrow (#115): the stick is the bow, so not with the puck either (Claude's choice).
-	if it.ability and s.ability_cd <= 0.0 and s.ability() == "arrow" and not s.has_puck:
+	if y and s.ability_cd <= 0.0 and s.ability() == "arrow" and not s.has_puck:
 		_bow(s, it)
 		return
 	# The Sorcerer's freeze (#159): the stick is her staff, so not with the puck either (Claude's choice). The puck out of
 	# her reach: no cast and no cooldown spent (a "freeze_none" event: the HUD says why).
-	if it.ability and s.ability_cd <= 0.0 and s.ability() == "freeze" and not s.has_puck:
+	if y and s.ability_cd <= 0.0 and s.ability() == "freeze" and not s.has_puck:
 		var why := freeze_why(s)
 		if why == "":
 			_freeze(s)
@@ -578,18 +623,27 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		stats["freeze_none"][s.team] += 1
 	# The Paladin's smite (#123): the stick slammed down where he is. Since #161 without the puck only: Y with it is his
 	# holy light (_puck_ability, above).
-	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smite":
+	if y and s.ability_cd <= 0.0 and s.ability() == "smite":
 		_smite(s, it)
 		return
 	# The Druid's roots (#141): the stick points and stamps, so not with the puck (Claude's choice). No opponent in the
 	# crosshair within range: no cast and no cooldown spent (a "roots_none" event: the HUD says so).
-	if it.ability and s.ability_cd <= 0.0 and s.ability() == "roots" and not s.has_puck:
+	if y and s.ability_cd <= 0.0 and s.ability() == "roots" and not s.has_puck:
 		var tgt := roots_target(s, it)
 		if tgt != null:
 			_roots(s, tgt)
 			return
 		events.append({"kind": "roots_none", "who": s.id})
 		stats["roots_none"][s.team] += 1
+	# The Cleric's holy shield (#175): on a teammate, never with the puck (Y with it is her guided shot). Nobody to
+	# shield: no cast and no cooldown spent (a "shield_none" event: the HUD says so).
+	if y and s.ability_cd <= 0.0 and s.ability() == "shield" and not s.has_puck:
+		var mate := shield_target(s, it)
+		if mate != null:
+			_shield(s, mate)
+			return
+		events.append({"kind": "shield_none", "who": s.id})
+		stats["shield_none"][s.team] += 1
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
 	if it.body and s.cooldown <= 0.0 and not s.has_puck:
@@ -1157,6 +1211,9 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 		"penguin":
 			return _penguin(s)  # the Druid (ticket 164)
 
+		"guided":
+			return _guided(s, it)  # the Cleric (#175)
+
 	return false
 
 
@@ -1234,6 +1291,148 @@ func _holy_check(h: Skater, t: Skater, n: Vector3, score: float, closing: float)
 	h.vel = h.vel * 0.3 - n * minf(closing * 0.25, HOLY_BOUNCE)
 
 
+# --- The Cleric (#175) -------------------------------------------------------------------------------------------
+
+## The Cleric whose silence (#175) keeps skater `s` from using Y now, or null: an opponent Cleric (Skater.ROLES
+## "silence") in play and on her feet with `s` within her reach. Never a goalie (it has no Y).
+func silencer(s: Skater) -> Skater:
+	if s.is_goalie():
+		return null
+	for c in skaters:
+		if c.team == s.team or c.is_goalie() or not Skater.ROLES[c.role].has("silence"):
+			continue
+		if c.out_of_play() or c.state == Skater.State.DOWN or c.state == Skater.State.GETUP:
+			continue
+		if Vector2(c.pos.x - s.pos.x, c.pos.z - s.pos.z).length() <= float(Skater.ROLES[c.role]["silence"]):
+			return c
+	return null
+
+
+## Whom the Cleric's shield is for (#175), or null: a teammate skater (never herself, never a goalie) in play. A
+## person's: the first teammate along the camera's ray through the crosshair whose body the ray meets or passes within
+## SHIELD_SLACK of, up to SHIELD_RANGE_AIM from her; a bot's: the teammate nearest its Intent.target, within 1.5 m of it.
+## Nobody there: the nearest teammate within SHIELD_RANGE of her.
+func shield_target(s: Skater, it: Intent) -> Skater:
+	var best: Skater = null
+	var best_t := INF
+	var near: Skater = null
+	var near_d := SHIELD_RANGE
+	for o in skaters:
+		if o == s or o.team != s.team or o.is_goalie() or o.out_of_play():
+			continue
+		var dist := Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length()
+		if dist <= near_d:
+			near_d = dist
+			near = o
+		if dist > SHIELD_RANGE_AIM:
+			continue
+		var t := INF
+		if it.aim != Vector3.ZERO:
+			var hit := Aim._ray_cylinder(it.aim_from, it.aim.normalized(), o.pos, Rink.SKATER_R + SHIELD_SLACK,
+					body_h(o) + SHIELD_SLACK)
+			if hit > 0.0:
+				t = hit
+		elif it.target != Vector3.ZERO:
+			var g := Vector2(o.pos.x - it.target.x, o.pos.z - it.target.z).length()
+			if g < 1.5:
+				t = g
+		if t < best_t:
+			best_t = t
+			best = o
+	return best if best != null else near
+
+
+## The shield (#175): it lands on `mate` now (the Paladin's holy light, Skater.holy_t, shield_by: from the start again
+## if it had some), and she turns to it raising the stick (BLESS). "shield" event: who, target, pos (the teammate's).
+func _shield(s: Skater, mate: Skater) -> void:
+	s.set_state(Skater.State.BLESS)
+	s.ability_cd = SHIELD_COOLDOWN
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.one_timer = false
+	s.pass_t = -1.0
+	s.bless_on = mate.id
+	s.bless_at = mate.pos
+	mate.holy_t = 0.0
+	mate.shield_by = s.id
+	events.append({"kind": "shield", "who": s.id, "target": mate.id, "pos": mate.pos,
+			"dist": Vector2(mate.pos.x - s.pos.x, mate.pos.z - s.pos.z).length()})
+	stats["shields"][s.team] += 1
+
+
+## The corner of team `team`'s target net the guided shot is bound for (#175): of the four (low and high, left and
+## right, GUIDE_IN inside the posts and the bar, GUIDE_LOW off the ice; on the goal line), the nearest to where the line
+## from `from` through `toward` (the crosshair's ray, or a bot's aim) meets the goal line (`toward` itself when that
+## line never gets there), measured across the net and up it.
+static func guide_corner(team: int, from: Vector3, toward: Vector3) -> Vector3:
+	var goal := Rink.target_goal(team)
+	var d := toward - from
+	var p := toward
+	if absf(d.z) > 0.01:
+		var t := (goal.z - from.z) / d.z
+		if t > 0.0:
+			p = from + d * t
+	var side := 1.0 if p.x >= goal.x else -1.0
+	var x := goal.x + side * (Rink.NET_W * 0.5 - GUIDE_IN)
+	var y := GUIDE_LOW if p.y < Rink.NET_H * 0.5 else Rink.NET_H - GUIDE_IN
+	return Vector3(x, y, goal.z)
+
+
+## The Cleric's guided shot (#175): Y with the puck. She shoots now at GUIDE_POWER exactly at the crosshair (a bot: at
+## the middle of the net; its Intent.target is the corner it wants), and the puck is bound for guide_corner
+## (Puck.guide_at; _puck steers it each tick, Puck.steer). The shield's cooldown. "guided" event: who, corner, pos. Only
+## in play (false otherwise: Y does nothing).
+func _guided(s: Skater, it: Intent) -> bool:
+	if phase != Phase.PLAY:
+		return false
+	var from := blade_spot(s)
+	var goal := Rink.target_goal(s.team)
+	var rel := it
+	var corner: Vector3
+	if it.aim != Vector3.ZERO:
+		var toward := it.aim_from + it.aim.normalized() * 60.0
+		corner = guide_corner(s.team, it.aim_from, toward)
+	else:
+		var want := it.target if it.target != Vector3.ZERO else goal + Vector3(0.0, 0.3, 0.0)
+		corner = guide_corner(s.team, from, want)
+		rel = Intent.new()
+		rel.target = Vector3(goal.x, 0.8, goal.z)   # a bot's "crosshair": the middle of the net; the magic does the rest
+	_release_intent(s, rel, GUIDE_POWER, false)
+	s.ability_cd = SHIELD_COOLDOWN
+	# not more than GUIDE_OFF off the line to the corner as it leaves (keeping its speed)
+	var to_c := (corner - puck.pos).normalized()
+	var v := puck.vel
+	if v.length() > 0.1 and v.angle_to(to_c) > GUIDE_OFF:
+		var ax := to_c.cross(v)
+		if ax.length() > 1e-5:
+			puck.vel = to_c.rotated(ax.normalized(), GUIDE_OFF) * v.length()
+	puck.guide_at = corner
+	puck.guide_t = 0.0
+	puck.guide_by = s.id
+	puck.read_late += GUIDE_LATE
+	# the shot's on-target test (#55) again, with the curve (_let_go tested a straight one)
+	var on := Puck.would_score(puck.pos, puck.vel, 3.0, 1.0, corner) == 1 - s.team
+	if not _shot.is_empty() and bool(_shot["on_target"]) != on:
+		_shot["on_target"] = on
+		stats["on_target"][s.team] += 1 if on else -1
+		for e in events:
+			if String(e["kind"]) == "shot" and int(e["who"]) == s.id:
+				e["on_target"] = on
+	events.append({"kind": "guided", "who": s.id, "corner": corner, "pos": puck.pos})
+	stats["guided"][s.team] += 1
+	return true
+
+
+## The guided shot's magic ends (#175): a touch, the boards, a post, the goal line or GUIDE_MAX. From here it flies on
+## as any puck. "guide_end" event: pos.
+func _guide_end() -> void:
+	if puck.guide_t < 0.0:
+		return
+	puck.guide_t = -1.0
+	puck.guide_by = -1
+	events.append({"kind": "guide_end", "pos": puck.pos})
+
+
 ## The Druid's penguin (ticket 164): Y with the puck shifts him (PENGUIN_TIME s of better stats, the puck kept; no state
 ## change, so he skates on as he was). Uses the roots' cooldown. Always starts (true).
 func _penguin(s: Skater) -> bool:
@@ -1261,7 +1460,7 @@ func _penguin_tick(s: Skater, dt: float) -> void:
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
-			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN}.get(ability, 0.0))
+			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN}.get(ability, 0.0))
 
 
 ## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
@@ -1922,6 +2121,9 @@ func _timers(s: Skater) -> void:
 		Skater.State.CAST:
 			if s.state_t >= CAST_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
+		Skater.State.BLESS:
+			if s.state_t >= BLESS_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
 		Skater.State.HEADLESS:
 			if s.state_t >= HEAD_TIME - 0.0001:
 				_respawn(s)
@@ -2262,6 +2464,7 @@ func give_puck(s: Skater) -> void:
 
 func _puck(dt: float) -> void:
 	if puck.holder >= 0:
+		_guide_end()      # on a stick (or in a glove): the Cleric's magic is over (#175)
 		var h := skaters[puck.holder]
 		puck.pos = blade_spot(h)
 		puck.vel = h.vel
@@ -2277,6 +2480,14 @@ func _puck(dt: float) -> void:
 		if puck.frozen <= 0.0:
 			events.append({"kind": "thaw", "pos": puck.pos})
 		return
+	# The Cleric's guided shot (#175): the magic steers it this tick, unless something has touched it since.
+	if puck.guide_t >= 0.0:
+		if puck.shot_by < 0 or puck.shot_by != puck.guide_by or absf(puck.flight_t - puck.guide_t) > 0.0001 \
+				or puck.guide_t >= GUIDE_MAX:
+			_guide_end()
+		else:
+			puck.guide_t += dt
+			puck.steer(dt)
 	var dist := puck.vel.length() * dt
 	var n := maxi(1, ceili(dist / Puck.SUBSTEP))
 	var h2 := dt / float(n)
@@ -2286,6 +2497,8 @@ func _puck(dt: float) -> void:
 		puck.sub_step(h2, ev)
 		for e in ev:
 			events.append(e)
+			if puck.guide_t >= 0.0 and (e["kind"] == "post" or e["kind"] == "boards" or e["kind"] == "goal_line"):
+				_guide_end()
 			if e["kind"] == "goal_line":
 				_goal(int(e["team_net"]))
 			elif e["kind"] == "post":
@@ -2667,6 +2880,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		s.penguin_t = 0.0      # the Druid's penguin (ticket 164) is himself again for the faceoff, without a puff
 		s.shift_t = -1.0
 		s.holy_t = -1.0   # the holy light (#161) ends with the play
+		s.shield_by = -1  # and the Cleric's shield (#175) with it
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

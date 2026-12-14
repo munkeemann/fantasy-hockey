@@ -86,6 +86,9 @@ UNIFORM = {
     # (his beak is the tabard's orange: "keep" leaves the pieces of the model round it alone)
     "greenskins_penguin": {"bands": [(10, 34, 0.55, 0.35, 1.0)], "strength": 0.85, "edge": 5.0,
                            "keep": {"near": (0.0, -0.44, 1.24), "r": 0.13}},
+    # the Cleric (#175): the halfling's blue robe, and the goblin monk's orange robe (their skin, book and trims left)
+    "realm_cleric": {"bands": [(195, 245, 0.25, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_cleric": {"bands": [(14, 42, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 8.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 

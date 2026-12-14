@@ -422,6 +422,11 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "roots_cast", "who": 0, "target": 4, "dist": 12.0}, ["receive"]],   # #141: the Druid's roots
 		[{"kind": "roots", "who": 0, "target": 4, "pos": near, "time": 1.0, "puck": false}, ["roots", "knockdown"]],
 		[{"kind": "thorns", "who": 0, "target": 4, "pos": near}, ["arrow_thunk", "steal"]],
+		[{"kind": "shield", "who": 0, "target": 1, "pos": near, "dist": 6.0}, ["smite"]],   # #175: the Cleric
+		[{"kind": "shield_none", "who": 0}, []],
+		[{"kind": "guided", "who": 0, "corner": near, "pos": near}, ["magic_pull"]],
+		[{"kind": "guide_end", "pos": near}, []],
+		[{"kind": "silenced", "who": 3, "by": 0}, ["receive"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
 		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},
