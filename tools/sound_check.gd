@@ -416,7 +416,7 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "smite_hit", "who": 0, "target": 5, "tier": "down", "pos": near, "dir": Vector3.BACK, "speed": 6.0,
 				"dist": 2.0, "puck": false, "loose": false}, ["knockdown"]],
 		[{"kind": "roots_cast", "who": 0, "target": 4, "dist": 12.0}, ["receive"]],   # #141: the Druid's roots
-		[{"kind": "roots", "who": 0, "target": 4, "pos": near, "time": 1.0, "puck": false}, ["roots", "knockdown"]],
+		[{"kind": "roots", "who": 0, "pos": near, "end": near + Vector3(0.0, 0.0, 6.0), "held": [4]}, ["roots"]],   # #156: a line, held on their feet
 		[{"kind": "thorns", "who": 0, "target": 4, "pos": near}, ["arrow_thunk", "steal"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state

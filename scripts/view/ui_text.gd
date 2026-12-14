@@ -18,7 +18,7 @@ const CLASSES := {
 		"move": "ICE WALL"},
 	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
 		"move": "SMITE"},
-	"druid": {"weight": "Medium", "line": "Y: roots trip the opponent in your crosshair. Stick checks on you tangle.",
+	"druid": {"weight": "Medium", "line": "Y: a line of roots where you aim holds opponents in place. Stick checks on you tangle.",
 		"move": "ROOTS"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",

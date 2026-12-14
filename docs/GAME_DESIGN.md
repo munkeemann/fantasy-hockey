@@ -623,7 +623,7 @@ that the game downloads the latest version when out of date with github".
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
 | [Sorcerer](classes/sorcerer.md) | ice wall: a short wall of jagged ice rises across her way 1.5-3 m ahead for 2 s, stopping skaters and the puck, never trapping anyone or sealing the crease (in review, ticket 126) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in review, ticket 126) |
-| [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
+| [Druid](classes/druid.md) | Entangling Roots: a line of glowing vines bursts through the ice from him the way he aims (12 m, 1.5 m wide) and holds every opponent skater on it in place, on its feet, 1.5 s (a heavy 1.1 s); always casts, 11 s apart (in review, tickets 141, 156) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
 | [Cleric](classes/cleric.md) | to decide | to decide |
 

@@ -27,7 +27,7 @@ enum State {
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 	CAST,       # the Sorcerer's class ability (#126): the staff raised and swept down, an ice wall rising ahead (Match.CAST_*)
-	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
+	ROOTS,      # the Druid's class ability (#141, #156): the stick pointed the way he aims and stamped down, a line of roots holds skaters (Match.ROOTS_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -72,7 +72,7 @@ const ABILITIES := {
 	"greenskins_paladin": "smite",
 	"realm_sorcerer": "wall",  # the Sorcerer (#126): an ice wall rises in front of her (both factions': the class's)
 	"greenskins_sorcerer": "wall",
-	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
+	"realm_druid": "roots",     # the Druid (#141, #156): a line of roots the way he aims holds opponents in place (both factions')
 	"greenskins_druid": "roots",
 }
 
@@ -146,11 +146,16 @@ var pull_t := -1.0             # VIEW: s her passive has been drawing the loose 
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
 var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
-# The Druid's roots and thorns (#141; Match._roots_burst, Match._thorns): they live on her, so they go online and into
-# replays with her other fields (the view: scripts/view/roots_fx.gd).
-var roots_on := -1             # VIEW: ROOTS: the skater the roots are for (locked when Y was pressed); after, who they tripped
-var roots_at := Vector3.ZERO   # VIEW: ROOTS: where that skater is (she turns to it); after the burst, where they burst
-var roots_t := -1.0            # VIEW: s since the roots burst, -1: none showing (up to Match.ROOTS_FX)
+# The Druid's roots and thorns (#141, #156; Match._roots_burst, Match._thorns): they live on him, so they go online and
+# into replays with his other fields (the view: scripts/view/roots_line_fx.gd, the line; roots_fx.gd, round held feet).
+var roots_from := Vector3.ZERO # VIEW: ROOTS: where the line of roots starts (his middle at the stamp), on the ice
+var roots_at := Vector3.ZERO   # VIEW: ROOTS: where he points (he turns to it); after the burst, where the line ends
+var roots_t := -1.0            # VIEW: s since the roots burst along the line, -1: none showing (up to Match.ROOTS_FX)
+var roots_n := 0               # VIEW: how many skaters the last line of roots held
+# Held by a Druid's roots (#156): its skates can't move, it stays on its feet (Skater.skate; Match._roots_burst).
+var rooted := 0.0              # s it is still held
+var root_t := -1.0             # VIEW: s since the vines took its feet, -1: none showing (up to root_for + Match.ROOTS_SINK)
+var root_for := 0.0            # VIEW: how long that hold is, s
 var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checker's stick, -1: none (up to Match.THORNS_FX)
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
@@ -228,6 +233,18 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
 	wobble = maxf(wobble - dt, 0.0)
+	# Held by roots (#156): knocked down or out of play, the vines let go; else no skating this tick (below) and the
+	# vines stop it (after the state's own move, in _hold).
+	if rooted > 0.0 and (state == State.DOWN or state == State.GETUP or state == State.PINNED or out_of_play()):
+		rooted = 0.0
+	var held := rooted > 0.0
+	rooted = maxf(rooted - dt, 0.0)
+	_skate(it, dt, events, held)
+	if held:
+		vel = vel.move_toward(Vector3.ZERO, Match.ROOTS_STOP * dt)
+
+
+func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 	var st := stats()
 	var v := vel.length()
 	var heading := vel / v if v > 0.05 else forward()
@@ -238,6 +255,9 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		amount = 0.0
 	else:
 		want = want.normalized()
+	var turn_to := want if amount > 0.0 else Vector3.ZERO   # held by roots (#156): it can't skate, but it can still turn
+	if held:
+		amount = 0.0
 	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or state == State.PINNED or out_of_play():
 		amount = 0.0
 	# Sprinting and stamina.
@@ -299,7 +319,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SMITE_TURN * dt), -PI, PI)
 		return
 	if state == State.ROOTS:
-		# The Druid's roots (#141): she glides on, slowing a little, and turns to face the skater she points at (roots_at).
+		# The Druid's roots (#141, #156): he glides on, slowing a little, and turns to face the way he points (roots_at).
 		v = maxf(v - Match.ROOTS_DRAG * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 4.0)
@@ -381,6 +401,9 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		v = maxf(v - drag * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 3.0)
+	if held and turn_to != Vector3.ZERO and charge < 0.0 and not one_timer and pass_charge < 0.0:
+		_turn_body(turn_to, dt)    # held by roots (#156): the feet stay, the body turns the way the stick points
+		return
 	_turn_body(_face_target(it, heading, want, amount), dt)
 
 

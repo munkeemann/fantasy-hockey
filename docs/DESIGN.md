@@ -687,24 +687,41 @@ numbers are Claude's (`Match.CAST_*`, `WALL_*`, `ATTRACT_*`, `Bot.WALL_*`):
   Sorcerer; selfplay prints an `ice walls` line.
 
 **The Druid's roots and thorns** (#141, the owner: "Let's do Druid next. Medium elf for the realm. Hockey stick isn't
-just a leafy staff with a hockey blade. Active is roots that instantly trip player in crosshairs. Passive idk"): a
-medium (`Skater.ROLES["druid"]`), the Realm's elf and the Greenskins' orc. Y (V), without the puck: `Match.roots_target`
-picks the first opponent skater (never a teammate, never a goalie, nobody down) whose body the crosshair's ray meets
-or passes within `ROOTS_SLACK` 0.35 m of, up to `ROOTS_RANGE` 18 m from him (a bot's: the opponent within 1.5 m of its
-`Intent.target`). Nobody there: nothing at all, no cooldown spent, a `roots_none` event and NO TARGET on the HUD.
-Someone: he goes into `State.ROOTS` (the `roots` clip: the stick pointed at the target, stamped down, `ROOTS_TIME`
-0.5 s), the target is locked, and at `ROOTS_HIT` (the 8th tick, 0.13 s) `_roots_burst` floors it (DOWN for
-`ROOTS_DOWN` 1.2 / 1.0 / 0.7 s by size, then the usual GETUP; `ROOTS_HOLD` 30% of its speed kept) and knocks its puck
-loose. Cooldown `ROOTS_COOLDOWN` 11 s. Events `roots_cast` (who, target, dist) and `roots` (who, target or -1 if it
-went down meanwhile, pos, time, puck); the skater's `roots_on`, `roots_at`, `roots_t` drive the view
-(`scripts/view/roots_fx.gd`: cracked glowing ice, vines wrapping the skates, leaf and ice bits; `ROOTS_FX` 1.7 s).
-His passive, thorns (Claude's; `ROLES`' `"thorns": true`): in `_sticks`, a stick check whose blade segment passes
-within `SKATER_R + THORNS_REACH` of him, or that knocks his puck loose, calls `_thorns` once a check: the checker is
-slowed to 60%, stumbles (`stun`, `wobble`) and can't pick up for `THORNS_TIME` 0.5 s; the puck still comes loose.
-Event `thorns` (who, target, pos); `thorn_t`, `thorn_on`, `thorn_at` drive `scripts/view/thorns_fx.gd`. Bots
-(`Bot._roots_at`): a carrier rushing their net in their own half (`ROOTS_RUSH` 3 m/s, `ROOTS_CHANCE_RUSH` a tick) or
-an opponent a moving pass of its team is about to reach (`ROOTS_CHANCE_PASS`), 2-17 m off and in front. Online
-version 15. The class page: `docs/classes/druid.md`.
+just a leafy staff with a hockey blade. Active is roots that instantly trip player in crosshairs. Passive idk"; #156,
+Sean: "The Druid's ability doesn't do anything despite the fact that it says it adds roots. Make roots hold nearby
+characters in place for a short time." and "Instead of the druid ability just being in an area around him, make it a
+line ability where he is aiming"): a medium (`Skater.ROLES["druid"]`), the Realm's elf and the Greenskins' orc.
+Why #141's roots seemed to do nothing: they needed the crosshair's ray within 0.35 m of an opponent's body (a person
+not aiming at someone had one there about 7% of the time); a miss gave only a half-second NO TARGET and no cooldown,
+and with the puck (as practice starts) Y did nothing at all, not even a word. #156: Y (V), without the puck, always
+casts and always takes the cooldown. `Match.roots_way` locks the way at the press: a person's from him toward where
+the crosshair's ray meets the ice (more than 1 m off him; else the ray laid flat), a bot's toward its
+`Intent.target`. He goes into `State.ROOTS` (the `roots` clip: the stick pointed that way, stamped down, `ROOTS_TIME`
+0.5 s), and at `ROOTS_HIT` (the 8th tick, 0.13 s) `_roots_burst` lays a line from where he is along the way,
+`ROOTS_LEN` 12 m long, cut short by the boards (`roots_reach`), and holds every opponent skater `roots_line` finds:
+never a teammate, never a goalie, nobody down or out of play; its middle within `ROOTS_HALF` 0.75 m plus its body
+(`Rink.SKATER_R` 0.45) of the line and between its ends. Held: `Skater.rooted` = `ROOTS_HOLD_TIME` 1.5 / 1.5 / 1.1 s by
+size (light, medium, heavy); `Skater.skate` gives it no stride and no sprint and `ROOTS_STOP` 28 m/s/s brings it to a
+stop (from 11 m/s in 0.4 s); a body check's lunge, a deke and a hockey stop under way end, and none start (`_actions`);
+it stays on its feet in SKATE, turns toward its stick, keeps the puck and can pass, shoot and stick check. A knockdown,
+a pin or going out of play frees it, and so does a faceoff. Not with the puck (Claude's, #141: the stick stamps the ice;
+kept): a `roots_none` event and NOT WITH THE PUCK on the HUD. Cooldown `ROOTS_COOLDOWN` 11 s. Events `roots_cast` (who,
+way) and `roots` (who, pos the line's start, end, held: the ids); stats `roots`, `roots_held`, `roots_none`. The view:
+the Druid's `roots_from`, `roots_at`, `roots_t` (`ROOTS_FX` 1.0 s) drive `scripts/view/roots_line_fx.gd` (a wave of
+vines running out along the line in 0.16 s across its whole width, a glowing band on the ice the width of the reach
+and a crack down its middle, ice chips at the wave's front, sinking back at the end), and each held skater's `root_t`,
+`root_for` drive `scripts/view/roots_fx.gd` (#141's cracked glowing ice and vines wrapping the skates, now round its
+feet for the hold, sinking over `ROOTS_SINK` 0.35 s). HUD: ROOTED! (ROOTED xN! for more than one), a small camera
+kick at each held skater. The sound plays from the line's middle; no knockdown thud any more.
+His passive, thorns (Claude's; `ROLES`' `"thorns": true`; unchanged by #156): in `_sticks`, a stick check whose blade
+segment passes within `SKATER_R + THORNS_REACH` of him, or that knocks his puck loose, calls `_thorns` once a check:
+the checker is slowed to 60%, stumbles (`stun`, `wobble`) and can't pick up for `THORNS_TIME` 0.5 s; the puck still
+comes loose. Event `thorns` (who, target, pos); `thorn_t`, `thorn_on`, `thorn_at` drive `scripts/view/thorns_fx.gd`.
+Bots (`Bot._roots_at`, #156): with the roots ready and no puck, it looks down the line toward each opponent 1.5-12 m
+off and casts that way if the line would hold the carrier in his own half (`ROOTS_CHANCE_CARRIER` 2% a tick) or an
+opponent a moving pass of its team is about to reach (`ROOTS_CHANCE_PASS` 8%). HDL v MDL, 20 games on seeds 100 /
+200: 8.2 / 7.8 goals a game (master's trip 8.1 / 8.7), 20-21 casts a game, 1.07 held a cast (casting at every carrier
+and any two opponents: 30 casts, 10.9 / 10.2 goals). Online version 16 (#156: the new skater fields). The class page: `docs/classes/druid.md`.
 
 ## Practice drills
 

@@ -88,10 +88,12 @@ func _run() -> void:
 	# ahead; --after s past the wall rising (0.8: mid-life, the skater bumped). attract (#126): a loose puck set 2.4 m off
 	# her blade, ahead and to her stick side; --after s into her pull (0.15: the ribbon out, the puck on its way). The player camera
 	# is behind her; wall.json and attract.json closer, from her stick side. --faction=greenskins: the goblin.
-	# roots (#141): the Druid in team 0's middle place roots a team 1 skater 12 m ahead, by --tier (light, medium,
-	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
-	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
-	# close up from the side.
+	# roots (#141, #156): the Druid in team 0's middle place casts his line of roots straight ahead; team 1's --tier
+	# skater (light, medium, heavy) 9 m out on the line and another 5 m out are held, a third 2.6 m beside the line at
+	# 7 m (on -x, away from the cameras) is not; --after s past the burst (0.35: the line's vines up, the held skaters' feet wrapped). thorns: the Druid
+	# carries the puck and team 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind
+	# him; roots.json the --tier skater's feet close up, roots_wide.json the whole line from the side, roots_top.json
+	# from above and behind him; thorns.json close up from the side.
 	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["wall", "attract"] else "heavy"), mid_role, "light"],
 			["heavy", "medium", "light"]],
@@ -342,12 +344,18 @@ func _run() -> void:
 					if not o3.is_goalie():
 						(intents[o3.id] as Intent).clear()
 				if moment == "roots":
-					tg2.pos = dr.pos + Vector3(0.6, 0.0, 12.0)
+					tg2.pos = dr.pos + Vector3(0.6, 0.0, 9.0)
 					tg2.facing = PI
 					tg2.vel = Vector3(0.0, 0.0, -4.0)
+					var others: Array = m.team_skaters(1).filter(func(o5): return o5 != tg2)
+					(others[0] as Skater).pos = dr.pos + Vector3(-0.5, 0.0, 5.0)     # on the line too: held
+					(others[0] as Skater).facing = PI
+					(others[0] as Skater).vel = Vector3(0.0, 0.0, -3.0)
+					(others[1] as Skater).pos = dr.pos + Vector3(-2.6, 0.0, 7.0)     # beside it (away from the cameras): free
+					(others[1] as Skater).facing = PI
 					var ir: Intent = intents[dr.id]
 					ir.ability = true
-					ir.target = tg2.pos
+					ir.target = dr.pos + Vector3(0.0, 0.0, 10.0)
 				else:
 					m.give_puck(dr)
 					var pk := m.blade_spot(dr)
@@ -660,10 +668,18 @@ func _run() -> void:
 			cams["arrow"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 1.0, 0.0), 55.0]
 			cams["archer"] = [a + across * 3.2 + fw * 1.6 + Vector3(0.0, 1.6, 0.0), a + fw * 0.6 + Vector3(0.0, 1.3, 0.0), 45.0]
 			cams["target"] = [b + across * 3.5 - fw * 1.0 + Vector3(0.0, 1.5, 0.0), b + Vector3(0.0, 0.9, 0.0), 45.0]
-		if moment == "roots":    # #141: 12 m apart: the tripped skater close up, and the two from further off
-			var fw2 := (b - a).normalized()
-			cams["roots"] = [b + across * 3.2 - fw2 * 1.2 + Vector3(0.0, 1.4, 0.0), b + Vector3(0.0, 0.4, 0.0), 45.0]
-			cams["roots_wide"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 0.8, 0.0), 55.0]
+		if moment == "roots":    # #156: the held skater's feet close up, the whole line from the side, and from above behind him
+			var dz: Skater = m.skaters[who]
+			var la := dz.roots_from if dz.roots_t >= 0.0 else a
+			var lb := dz.roots_at if dz.roots_t >= 0.0 else b
+			var lm := (la + lb) * 0.5
+			var fw2 := (lb - la).normalized()
+			var ac2 := Vector3(fw2.z, 0.0, -fw2.x)
+			if ac2.x < 0.0:
+				ac2 = -ac2    # (the +x side, away from the skater left beside the line)
+			cams["roots"] = [b + ac2 * 3.0 - fw2 * 1.5 + Vector3(0.0, 1.3, 0.0), b + Vector3(0.0, 0.3, 0.0), 45.0]
+			cams["roots_wide"] = [lm + ac2 * 11.0 + Vector3(0.0, 3.0, 0.0), lm + Vector3(0.0, 0.3, 0.0), 60.0]
+			cams["roots_top"] = [la - fw2 * 5.0 + Vector3(0.0, 9.0, 0.0), lm, 60.0]
 		if moment == "smite":    # #123: side on, the crack's whole reach in the picture, and from above
 			var pa3: Skater = m.skaters[who]
 			cams["smite"] = [a + Vector3(-8.5, 3.2, -2.5), pa3.smite_c + Vector3(0.0, 0.8, 0.5), 55.0]

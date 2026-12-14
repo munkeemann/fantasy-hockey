@@ -1,6 +1,6 @@
 # The Druid (medium)
 
-**In review** (ticket 141): built on its own branch, waiting for the owner's review. A person picks it on the join
+**In review** (tickets 141, 156): built on its own branch, waiting for the owner's review. A person picks it on the join
 screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
@@ -11,6 +11,12 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "3, 1, 2. For sticks and animations" (ticket 141: the Realm stick 3, the Greenskins stick 1, the roots look 2)
 
 > "9th class" (ticket 141)
+
+> "The Druid's ability doesn't do anything despite the fact that it says it adds roots. Make roots hold nearby
+> characters in place for a short time." (Sean, ticket 156)
+
+> "Instead of the druid ability just being in an area around him, make it a line ability where he is aiming" (Sean,
+> ticket 156)
 
 ## Weight
 
@@ -44,30 +50,40 @@ Each carries a Meshy staff-stick, the owner's picks of the concept art, fitted b
 
 ## Active (Y): Entangling Roots
 
-Numbers from `scripts/sim/match.gd` (`ROOTS_*`).
+Numbers from `scripts/sim/match.gd` (`ROOTS_*`). Ticket 156 changed it from a crosshair trip to a line that holds.
 
-- **Aim:** the crosshair, as the Ranger's arrow. Y (V) roots the first opponent skater the crosshair's ray meets or
-  passes within 0.35 m of (an upright body, its own height), up to 18 m from him. Teammates and goalies are passed over
-  (goalies are immune); nobody already down. A bot's goes to the opponent its point is on.
-- **No target:** nothing happens. No cast, no cooldown spent; the HUD says NO TARGET. (Claude's pick of the ticket's
-  two choices: no fizzle effect.)
-- **Only without the puck** (both hands on the staff to stamp it).
-- **The move:** he points the stick at the target and stamps the blade down (the `roots` clip: pointed by 0.07 s,
-  stamped at 0.10 s, held, back by 0.5 s). He turns toward the target as he does and glides on, slowing.
-- **The trip, instant:** the target is locked at the press, and the roots burst up under it at the stamp, 0.13 s after
-  Y (8 frames). It is floored (the knockdown's DOWN, then the usual 0.45 s getting up), keeping 30% of its speed, and
-  loses the puck (knocked off its stick to lie near its feet). Every weight goes down:
+**Why it seemed to do nothing before (ticket 156):** the old roots needed the crosshair's ray within 0.35 m of an
+opponent's body. Played without aiming at someone, that was so only about 7% of the time (measured headless in a
+match); a miss gave a half-second NO TARGET and nothing else. With the puck, which is how practice starts, Y did
+nothing at all, not even a word. In Free skate there is nobody to root anyway.
+
+- **Always casts:** Y (V) without the puck always casts and always starts the 11 s cooldown, even if nobody is held.
+- **Aim:** where he is aiming. A person's line goes from him toward the spot where the crosshair meets the ice (aiming
+  above the horizon: the crosshair's direction laid on the ice). A bot's toward the opponent it picked.
+- **The line:** at the stamp, 0.13 s after Y (8 frames), vines burst up along a straight line on the ice from where he
+  is, 12 m long, cut short by the boards, 1.5 m wide (0.75 m either side). Every opponent skater whose body touches
+  that band is held: never a goalie, never a teammate, nobody already down.
+- **Held in place:** its skates can't move. It stops (from full speed in about 0.4 s), can't skate, sprint, body check
+  or deke, but stays on its feet, turns toward its stick, keeps the puck and can pass, shoot and stick check. No trip,
+  no puck knocked loose any more.
 
   | Light | Medium | Heavy |
   |---|---|---|
-  | 1.2 s down | 1.0 s | 0.7 s |
+  | 1.5 s | 1.5 s | 1.1 s (tears free sooner) |
 
-  A target that went down or out of play in that eighth of a second is spared (the vines still burst).
+  A knockdown, a pin or a faceoff frees it early.
+- **Only without the puck** (both hands on the staff to stamp it). With the puck Y does nothing but the HUD says NOT
+  WITH THE PUCK, so a person knows why.
+- **The move:** he points the stick the way he aims and stamps the blade down (the `roots` clip: pointed by 0.07 s,
+  stamped at 0.10 s, held, back by 0.5 s). He turns that way as he does and glides on, slowing.
 - **Cooldown:** 11 s. The gold bar under the crosshair fills while it recharges.
 
-Measured in the sim tests: a trip lands 8 ticks after Y; down 1.2 / 1.0 / 0.7 s by weight; 17.7 m roots, 18.3 m
-doesn't; a crosshair 0.7 m from the target's middle (0.25 m off its body) roots, 1.4 m off doesn't; the puck comes loose; a goalie in the crosshair is
-never rooted (no cast); a teammate in front is passed over for the opponent behind; Y held roots every 11.0 s.
+Measured in the sim tests: the line bursts 8 ticks after Y, 12 m long; a light, a medium and a heavy on it are held
+1.5 / 1.5 / 1.1 s, stop and stay put while their sticks push and sprint is held, turn to their sticks, stay on their
+feet, can't body check, and skate off once freed; a held carrier keeps the puck and shoots; nobody 1.4 m beside the
+line, 0.9 m past its end or behind him is held, and the cooldown still runs; aimed off to the side the line goes that
+way; a goalie and a teammate on the line are never held; aimed at the boards 5 m off the line stops at 4.5 m; Y held on
+open ice casts every 11.0 s.
 
 ## Passive: Thorns
 
@@ -81,22 +97,21 @@ it's easy to change or swap.
 
 ## How bots use it
 
-A Druid bot plays as a Sniper and, with the roots ready and no puck, roots (Y toward the target) an opponent 2 to 17 m
-away and roughly in front of him:
+A Druid bot plays as a Sniper and, with the roots ready and no puck, looks down the line toward each opponent 1.5 to
+12 m away and casts that way when the line would hold:
 
-- **a carrier rushing his net:** in his own half, skating at his net at 3 m/s or more (1.2% of ticks while it lasts,
-  so about once in a 1.4 s rush), or
+- **the puck carrier in his own half** (2% of ticks while it lasts, so within about a second), or
 - **a skater about to take a pass:** a loose, moving puck from its own team whose path passes within 1.2 m of it in
-  the next second (12% of ticks).
+  the next second (8% of ticks).
 
 The thorns need nothing from the bot. Bots play the usual three classes; the Druid plays when a person picks it, or a
 tool's line-up asks (selfplay `--lineup=hdl,mdl`).
 
-In bot matches (6 games, seed 3, problems 0): a Druid on each side (HDL v MDL) 5.0 goals a game, save % 69.5,
-17.5 roots a game, every one a trip (73 of 104 knocked a puck loose), thorns 6 a game. With every new class on the
-ice (Sorcerer, Druid, Dangler v Paladin, Druid, Ranger) 4.3 goals, save % 75.2, 14.8 roots a game. The usual three
-(HML v HML) on the same seed: 5.2 goals, save % 76.3. Before Claude halved the bots' eagerness (a rushing carrier
-3% of ticks, a pass 25%) they rooted 21 times a game.
+In bot matches (a Druid on each side, HDL v MDL, 20 games on seeds 100 / 200, problems 0; master's crosshair trip in
+brackets): 8.2 / 7.8 goals a game (8.1 / 8.7), save % 49.1 / 51.8 (50.3 / 45.6), 20.1 / 21.3 casts a game (18.4 /
+17.7 trips), 1.07 / 1.06 skaters held a cast, 72% / 73% of casts held the carrier, about 3% held nobody, two at once
+1 cast in 10. With the bots casting at every carrier anywhere (5% of ticks) and at any two opponents they cast 30
+times a game and scored 10.9 / 10.2 goals a game: Claude cut that back to the carrier in his own half and passes.
 
 ## Effect and sound
 
@@ -104,36 +119,41 @@ The owner's pick, look 2:
 
 ![Entangling Roots: the concept](../concept/druid_roots.jpg)
 
-- **The roots** (`scripts/view/roots_fx.gd`, its own piece): the ice cracks round the target with a pulsing green glow
-  in the cracks, and seven green vines lit from inside burst up in 0.14 s, curling round and in to the skates, shin to
-  knee high, leaves along them; ice chips and leaf bits fly up and fall back; a brief green light. The vines follow the
-  tripped skater and sink back into the ice over the last 0.35 s of 1.7 s. The HUD says ROOTED! with a small camera
-  kick.
+- **The line of roots** (`scripts/view/roots_line_fx.gd`, its own piece, ticket 156): a wave of green vines lit from
+  inside runs out from him along the line in 0.16 s, three across its width every 0.6 m, knee high, with leaves; a
+  glowing band on the ice shows the line's whole reach and width, a dark crack with a green glow runs down its middle,
+  ice chips fly up at the wave's front, a green light runs with it. It all sinks back by 1.0 s.
+- **Held skaters** (`scripts/view/roots_fx.gd`, ticket 141's look): the ice cracks round its feet with a pulsing green
+  glow and seven vines burst up and wrap its skates, shin to knee high; they hold for as long as it's held and sink
+  back over 0.35 s when it's freed. The HUD says ROOTED! (ROOTED x2! for two) with a small camera kick at each.
 - **The thorns** (`scripts/view/thorns_fx.gd`, its own piece): a knot of thorns and glowing green curls flickering
   round where the checker's blade touched him, fading over 0.6 s. The HUD says THORNS! when a person is in it.
 - **Sound:** the stamp is the puck-taking tap, soft; the roots are free synth (`tools/synth_roots.py`: ice cracking, a
-  woody groan, a rustle of leaves), with the knockdown's thud; the thorns are the arrow's thock and the steal's clack.
+  woody groan, a rustle of leaves), heard from the line's middle (no knockdown thud since ticket 156: nobody falls); the thorns are the arrow's thock and the steal's clack.
 
 ## Counters: what beats it
 
-- **Stay out of his crosshair:** behind a teammate of his, beyond 18 m, or skating across it.
-- **Keep the puck moving:** a carrier rushing his net and a skater taking a pass are the bots' moments, and a quick
-  pass gets rid of the puck before it's lost.
+- **Stay off his line:** beyond 12 m, or out to the side of where he's aiming; a held skater can still pass, so get
+  the puck to a teammate who isn't held.
+- **Keep the puck moving:** a held carrier keeps the puck and can still pass and shoot.
 - **Hit him first:** he's a medium; a body check doesn't get tangled (only a stick check does).
 - **Use a body check, not a stick check,** to take his puck.
-- **The cooldown** (11 s), and he can't root with the puck.
-- **Goalies** never are.
+- **The cooldown** (11 s), and he can't cast with the puck.
+- **Goalies** never are held.
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
 - Ticket 141: the class (in review).
+- Ticket 156: the roots hold a line of skaters in place instead of tripping the one in the crosshair (in review).
 - Ticket 115: the Ranger, whose crosshair aiming and build-made cloak he shares.
 - Ticket 123: the Paladin, whose ability bar he shares.
 
 ## Open questions
 
-- All numbers above, once the owner has played it: the range (18 m), the trip times, the 11 s cooldown.
+- All numbers above, once the owner has played it: the line (12 m long, 1.5 m wide), the hold (1.5 s, a heavy 1.1 s),
+  the 11 s cooldown.
+- Not with the puck is still Claude's (ticket 141): cast with it too?
 - Thorns is Claude's: keep it, or another passive?
 - The orc body for the Greenskins is Claude's pick.
 - From the front the Realm elf's hood can read a little like long hair, and the robe a little "monk".

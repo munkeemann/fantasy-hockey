@@ -386,25 +386,25 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
-	# The Druid (#141): picked in practice (Free skate and the Checking drill). V with nobody in the crosshair: no cast, no
-	# cooldown, "NO TARGET"; in the drill a dummy put in the crosshair is tripped by the roots and the ability bar fills;
+	# The Druid (#141, #156): picked in practice (Free skate and the Checking drill). V with the puck (as practice
+	# starts): no cast, no cooldown, a roots_none (the HUD's NOT WITH THE PUCK). Without it, V always casts (#156), even
+	# looking up over everyone: ROOTS, a line of roots bursts the way he aims and the cooldown runs; in the drill the
+	# centre dummy put where the crosshair meets the ice ahead is held in place on its feet and the ability bar fills;
 	# "Roots" on the strip.
 	for drill in [1, 3]:
 		Settings.put("drill", drill)
 		game.start_practice("kb1", "druid")
 		_run(3.0)
 		me = game.m.skaters[game.humans.keys()[0]]
-		_ability_ready(me)
-		me.has_puck = false
-		game.m.puck.holder = -1
-		game.m.puck.pos = me.pos + Vector3(6.0, Rink.PUCK_H * 0.5, 0.0)
-		me.no_pick = 3.0
-		var pcd: PlayerCam = game.split.cams[me.id]
-		pcd.set_look(pcd.yaw, PlayerCam.PITCH_MAX)    # looking up over everyone
-		_run(0.3)
+		me.ability_cd = 0.0
+		if not me.has_puck:
+			game.m.give_puck(me)
 		var nn := int(game.event_counts.get("roots_none", 0))
 		_tap_key(KEY_V)
-		var no_cast := me.state != Skater.State.ROOTS and me.ability_cd == 0.0 and int(game.event_counts.get("roots_none", 0)) == nn + 1
+		var puck_no := me.state != Skater.State.ROOTS and me.ability_cd == 0.0 and int(game.event_counts.get("roots_none", 0)) == nn + 1
+		_ability_ready(me)
+		me.no_pick = 3.0
+		var pcd: PlayerCam = game.split.cams[me.id]
 		var target: Skater = null
 		if game.dummies != null:
 			target = game.dummies.dummy(game.m, DummyDrill.Kind.CENTRE)
@@ -412,24 +412,30 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 			_run(0.2)
 			var from := pcd.aim_from()
 			var dir := pcd.aim_dir()
-			var tt := (1.0 - from.y) / dir.y if dir.y < -0.02 else 12.0
+			var tt := (0.0 - from.y) / dir.y if dir.y < -0.02 else 12.0
 			var at := from + dir * tt
-			target.pos = Vector3(at.x, 0.0, at.z)
+			var way := Vector3(at.x - me.pos.x, 0.0, at.z - me.pos.z).normalized()
+			target.pos = me.pos + way * 6.0
+			target.pos.y = 0.0
 			target.vel = Vector3.ZERO
 			target.state = Skater.State.SKATE
+		else:
+			pcd.set_look(pcd.yaw, PlayerCam.PITCH_MAX)    # looking up over everyone: it still casts
+			_run(0.2)
 		var nr := int(game.event_counts.get("roots", 0))
 		_tap_key(KEY_V)
-		var cast := me.state == Skater.State.ROOTS
+		var cast := me.state == Skater.State.ROOTS and me.ability_cd > Match.ROOTS_COOLDOWN - 1.0
 		_run(0.3)
 		var cl2: Array[Dictionary] = game.split.cells()
 		var hair2: CrossHair = cl2[0]["hair"] if cl2.size() > 0 else null
 		var bar2 := hair2 != null and float(hair2.debug_state().get("ability", -1.0)) >= 0.0
 		words = hud.match_state().strip_words
-		var tripped := target != null and target.state == Skater.State.DOWN and int(game.event_counts.get("roots", 0)) == nr + 1
-		_ok("practice (%s) as the Druid (%s): V on nobody: no cast, no cooldown%s; \"Roots\" on the strip"
-				% [Settings.text_of("drill"), me.look, "; V on the centre dummy: ROOTS, it's tripped, the ability bar shows" if target != null else ""],
-				me.role == "druid" and no_cast and "Roots" in words and (target == null or (cast and tripped and bar2)),
-				"no cast %s, cast %s, tripped %s, bar %s, %s" % [no_cast, cast, tripped, bar2, ", ".join(words)])
+		var burst := int(game.event_counts.get("roots", 0)) == nr + 1 and me.roots_t >= 0.0
+		var held := target == null or (target.rooted > 0.0 and target.state == Skater.State.SKATE and target.vel.length() < 1.0)
+		_ok("practice (%s) as the Druid (%s): V with the puck: no cast, no cooldown, roots_none; V without it: ROOTS, the line bursts, the bar shows%s; \"Roots\" on the strip"
+				% [Settings.text_of("drill"), me.look, "; the centre dummy on the line is held on its feet" if target != null else ""],
+				me.role == "druid" and puck_no and cast and burst and bar2 and held and "Roots" in words,
+				"puck no %s, cast %s, burst %s, bar %s, held %s, %s" % [puck_no, cast, burst, bar2, held, ", ".join(words)])
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)

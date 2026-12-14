@@ -153,9 +153,12 @@ apart, with or without the puck, #123 (his passive, steadfast: a check can't pin
 Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m ahead 0.35 s after Y, 3 m long, for
 2 s, stopping skaters and the puck, never in anyone, by the boards, a net or a crease, 10 s apart, not with the puck,
 #126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
-Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
-1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
-cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
+Entangling Roots, a line of vines bursting through the ice from him the way he aims, 0.13 s after Y, 12 m long (to the
+boards at most) and 1.5 m wide, holding every opponent skater on it in place (it stops and can't skate or sprint for
+1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes and shoots; never a goalie or a teammate),
+#156 (Sean: "Make roots hold nearby characters in place for a short time", "make it a line ability where he is
+aiming"; #141's crosshair trip did nothing unless the crosshair was on someone): Y always casts, 11 s apart, not with
+the puck (NOT WITH THE PUCK on the HUD), #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
 stumble); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
@@ -243,7 +246,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `441 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `434 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -573,14 +576,17 @@ Godot gotchas that cost time here:
   flat on the ice as the blade; `greenskins_druid_stick_meshy.glb`: swamp wood, moss and mushrooms; the owner's picks
   in `docs/concept/druid_stick_*.jpg`), stood up by `tools/skaters/prep_druid_stick.py` (background Blender;
   `--preview` renders it) into the files `STICK_MODELS` names. The `roots` clip (`skate_poses`, 0.5 s: the stick
-  pointed at the target, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
-  the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_fx.gd` and
+  pointed the way he aims, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
+  the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_line_fx.gd` (#156: the
+  line of roots on the Druid), `scripts/view/roots_fx.gd` (the vines round a held skater's feet) and
   `scripts/view/thorns_fx.gd`. The roots' sound is free synth: `python tools/synth_roots.py`, then
   `python tools/make_sfx.py --set=roots:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_druid
   --cells=roots_point,roots_stamp,roots_hold,roots_back --cols=4 --view=side`, and in a match `match_shot.gd -- <out>
-  --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
-  `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
-  numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
+  --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (#156: the line straight ahead, the
+  --tier skater 9 m out and another 5 m out held, a third beside the line free; the player camera behind him;
+  `roots.json` the held skater's feet close up, `roots_wide.json` the whole line from the side, `roots_top.json` from
+  above behind him) or `--moment=thorns` (`thorns.json`). Rules, numbers and bots: `docs/DESIGN.md`, "The Druid's
+  roots and thorns", and `docs/classes/druid.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
