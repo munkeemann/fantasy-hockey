@@ -909,7 +909,7 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 			and not hair.marks and menus._controls_goalie and game.controls["kb1"].goalie == false,
 			"goalie human %d, cam %s, marks %s, pause card %s" % [g.human, pc.goalie_team if pc else -9,
 			hair.marks if hair else "-", menus._controls_goalie])
-	_run(2.6)
+	_run(3.0)   # (#167: the countdown, the puck's fall and the draw)
 	_ok("goalie match: play on, the person's goalie played by the person (Goalie.person_step)", m.phase == Match.Phase.PLAY
 			and g.played and game.controls["kb1"].goalie, "%s, played %s" % [Match.Phase.keys()[m.phase], g.played])
 	# The camera: behind and above the net, the goalie low in the picture, the slot and the blue line in it.
@@ -1021,6 +1021,73 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## #167, the owner: "make a mini game for the faceoffs. whichever center taps X soonest after the puck hits the ice
+## wins control". A person on the first gamepad plays the Sniper (team 0's centre) against bots: the puck lands, NOW!
+## on the HUD, their real X wins the draw, the puck on their stick. The next faceoff they tap as the puck falls (TOO
+## SOON!) and again just after it lands (still locked out): the bot centre wins it.
+func _faceoff_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	menus.press("play")
+	_press("pad0", ["join"])
+	_press("pad0", ["join"])    # the team step: team 0, A on
+	_press("pad0", ["right"])   # the class step: from the Bruiser to the Sniper (the centre)
+	_press("pad0", ["join"])    # ready
+	_press("pad0", ["start"])
+	var m: Match = game.m
+	var me := -1
+	for s in m.skaters:
+		if s.human >= 0:
+			me = s.id
+	_ok("faceoff: the person plays team 0's Sniper, the centre taking the draw", me >= 0 and m.centre(0).id == me
+			and m.draw_c[0] == me, "person on %d (%s), centre %d" % [me, m.skaters[maxi(me, 0)].role, m.centre(0).id])
+	if me < 0 or m.centre(0).id != me:
+		game.pause()
+		menus.press("leave")
+		return
+	var k := 0
+	while m.draw_land_t < 0.0 and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_ok("faceoff: the puck lands on the dot, NOW! on the HUD, still the faceoff", m.phase == Match.Phase.FACEOFF
+			and hud.match_state().banner == "NOW!" and m.puck.holder < 0, "%s, banner '%s'" % [Match.Phase.keys()[m.phase],
+			hud.match_state().banner])
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	game.step_tick(DT)
+	_ok("faceoff: the person's real X right after the landing wins the draw: the puck on their stick, play on, the HUD "
+			+ "says who and how quick", m.phase == Match.Phase.PLAY and m.puck.holder == me
+			and hud.match_state().toast.contains("WINS THE DRAW"), "holder %d, toast '%s'" % [m.puck.holder,
+			hud.match_state().toast])
+	# The next faceoff: X as the puck falls is a jump (TOO SOON!), X just after it lands is still locked out.
+	m._line_up(Vector3.ZERO)
+	k = 0
+	while not (m.drop and m.puck.pos.y < 0.35) and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	var early: String = hud.match_state().toast
+	k = 0
+	while m.draw_land_t < 0.0 and k < 60:
+		game.step_tick(DT)
+		k += 1
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	var locked := m.phase == Match.Phase.FACEOFF and int(m.draw_jumps[0]) == 2
+	k = 0
+	while m.phase == Match.Phase.FACEOFF and k < 120:
+		game.step_tick(DT)
+		k += 1
+	_ok("faceoff: X before the landing says TOO SOON!, X just after it is still locked out, the bot centre wins it",
+			early == "TOO SOON!" and locked and m.puck.holder == m.centre(1).id, "toast '%s', locked %s, holder %d" % [early,
+			locked, m.puck.holder])
+	game.pause()
+	menus.press("leave")
+
+
 ## A Y press and release on the first gamepad, one shell tick each.
 func _tap_y() -> void:
 	_pad_y(true)
@@ -1074,7 +1141,7 @@ func _replay_checks() -> void:
 	var m: Match = game.m
 	var rp: Replay = game.replay
 	var vp: Viewport = game.get_viewport()
-	_run(2.5)
+	_run(3.0)   # (#167: the countdown, the puck's fall and the draw)
 	var seen: Array[Vector3] = []   # a bot's place after every tick (skater 1)
 	for i in 300:
 		game.step_tick(DT)
@@ -1140,7 +1207,7 @@ func _replay_checks() -> void:
 	_ok("replay: the views come back and the faceoff follows (%.2f s later)" % after, back and m.phase
 			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1, "views back %s, %s" % [back, Match.Phase.keys()[m.phase]])
 	# A second goal: a key skips its replay, and (offline) the faceoff comes straight after.
-	_run(3.0)
+	_run(3.5)   # (#167: past the draw, a person's centre not tapping: the old rule after DRAW_WAIT s)
 	_slide_in(m)
 	waited = 0
 	while not rp.active and waited < 240:
@@ -1941,7 +2008,7 @@ func _main() -> void:
 	_ok("the match: nobody picked a side, so everyone shoots their card's usual side (#44)",
 			_sides(m) == [1.0, -1.0, 1.0, 1.0, -1.0, 1.0], str(_sides(m)))
 	_ok("faceoff countdown on the HUD", hud.match_state().count != "", str(hud.match_state()))
-	_run(2.5)
+	_run(3.0)   # (#167: the countdown, the puck's fall and the draw)
 	_ok("puck dropped, play on", m.phase == Match.Phase.PLAY, Match.Phase.keys()[m.phase])
 	var moved := m.skaters[1].pos.distance_to(Vector3(-6.5 * 1.0, 0, -4.0)) > 0.5 or m.skaters[2].vel.length() > 0.1
 	_ok("bots skate", moved, str(m.skaters[1].pos))
@@ -2032,6 +2099,7 @@ func _main() -> void:
 	await _shooting_checks(menus, hud)
 	await _checking_checks(menus, hud)
 	await _goalie_checks(menus, hud)
+	_faceoff_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	_replay_checks()

@@ -243,13 +243,27 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   No team-coloured gloves or shoulder pads (#49, the owner: "players now have these weird colored blobs on them and
   idk why they're there. if anything, color should be shading on the uniforms, not blobs. please get rid of them."):
   skaters hold the stick in their own hands; goalies keep a catching glove and a blocker in the pad colour.
-- **Match.** Faceoff at centre ice to start and after every goal (the puck drops, first stick to it wins).
+- **Match.** Faceoff at centre ice to start and after every goal (the puck drops; the draw below decides it).
   After a goalie catches or covers the puck (#28, the owner: "I want to add faceoffs that happen when one of these
   things happen. A goal is scored, the goalie catches the puck, or the goalie covers the puck after a rebound."): the
   whistle, play stops for 1 s (the clock too), then a faceoff at the end-zone dot in that goalie's zone on the side of
   the net the puck was frozen on. The centres take the draw; each team has a winger on the boards side of the circle;
   the defending team's other winger stands in the slot, the attacking team's back at the point (choices by Claude).
   Pictures: `docs/match/faceoff_end_*.jpg`.
+- **The draw** (#167, the owner: "make a mini game for the faceoffs. whichever center taps X soonest after the puck
+  hits the ice wins control"). After the 2 s countdown the puck is let go 1.1 m over the dot and lands about 0.37 s
+  later; the landing is the signal: NOW! big on the HUD and the faceoff clack (the sound moved from the drop to the
+  landing). Everyone stays in place meanwhile. Each centre (`Match.centre`) taps X (the stick-check button,
+  `Intent.check`; right mouse on the keyboard): the first tap after the landing wins, the puck on that centre's stick
+  and play on; the HUD says who and how quick ("P1   SNIPER WINS THE DRAW  0.24 s"). A tap before the landing (the
+  countdown too) is a jump: TOO SOON! and that centre is locked out 0.3 s (`JUMP_LOCK`); every tap while locked starts
+  it again, so mashing never wins. Both in the same tick: a coin toss (the match's rng). Nobody tapping within 1 s of
+  the landing (`DRAW_WAIT`): the old rule, the puck loose on the dot and the first stick to it has it; practice always
+  plays the old rule (its parked skaters would take the draw). Bots tap 0.20-0.35 s after the landing, evenly spread
+  (`BOT_REACT`), a light class 0.02 s quicker and a heavy 0.02 s slower (measured: 0.19-0.35 s, mean 0.27). Online the
+  host's sim decides (the taps travel as intents, as every press does). Events `draw_go`, `draw_jump`, `draw` (with
+  `react`, the winner's seconds from the landing); the play log has them and marks a person's X as did "draw" /
+  "jump". The puck on the stick (not drawn back to a winger) is Claude's call, as are all the numbers.
   3 minutes, golden-goal overtime on a tie.
 - **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
   Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real
@@ -600,6 +614,44 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   Checks: sim_tests' `_respawn_dots` (both teams, each cause, both sides, a dot taken, both taken), flow_check's
   "a burst (#131)" step (the person and the camera), log_check's "a respawn (#131)".
 
+**The barbarian's rebuff** (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: the barbarian, `realm_heavy`, only; the orc warlord
+hasn't it). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
+(`Skater.weight_of`; never a heavy, never a goalie) is knocked back from him (`Match.rebuffs`, `_rebuff`): its speed
+straight away from him is brought up to at least 3.5 m/s (`REBUFF_SPEED`), it is sluggish for 0.25 s (`REBUFF_STUN`,
+the stun a whiffed check gives) and rocks for 0.35 s (`REBUFF_WOBBLE`, 0.12 rad: a body check's stumble rocks 0.18).
+It stays on its feet and keeps the puck: "lightly" (Claude's reading: losing the puck on every bump would make him a
+steal machine). Once a pair every 0.6 s (`REBUFF_PAIR`), so a skater leaning on him isn't knocked every tick. Not while
+he is down, getting up, pinned or out of play, nor on a skater that is. A body check landing is still the check
+(`_hit`); a skater who has already landed one and stays on him is rebuffed. Teammates only get the usual shove
+(Claude's choice, `REBUFF_MATES` false: the owner's "any" could mean them too; a light winger bumping into his own
+barbarian and bouncing off seemed wrong). A `rebuff` event (`who` the barbarian, `target`, `pos`, `dir`, `puck`): a
+light thud, the body check's crack low and soft (`audio.gd`); no HUD word (it happens about 13 times a game).
+`stats.rebuffs`; selfplay prints them. Online version 18.
+
+**The barbarian's blast** (#160, the owner: "Barbarian - it makes his next shot explode through the first defender it
+hits (not including the goalie)"). His ability with the puck (`Skater.PUCK_ABILITIES` "blast", `Match._puck_ability`):
+Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an ember glow and sparks on his blade,
+`scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one cooldown
+(`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
+`blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
+(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught) is blasted instead
+(`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
+dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
+call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
+puck flies on along its way at 80% of its speed (`BLAST_KEEP`), still his shot (not a block). A fireball goes off where
+it went through (`Skater.blast_t` / `blast_at`, 0.6 s, `BLAST_FX`), with the check's crack and the boards' boom, deep;
+a `blast_hit` event (`who` the shooter, `target`, `pos`, `dir`, `tier` "explode" or "down"). Goalies are never blasted:
+a save spends it (`_saves`), as does any other touch (a teammate's, a stick check), a freeze, the puck slowing under
+8 m/s (`BLAST_MIN`) or play stopping (`_blast_upkeep`). The charge is lost if he loses the puck before shooting or
+passes it (a `blast_lost` event; CHARGE LOST to him); the cooldown stays spent. Bots: with the puck within 15.5 m of
+the net (`Bot.BLAST_RANGE` past `SHOOT_RANGE`), from a decent angle, and an opponent skater in his lane to the net, a
+5% chance a tick (`BLAST_CHANCE`) that he charges; charged, he shoots hard from the first spot in range, lane or no
+lane (`Bot._blast_at`). Bot matches, seed 3, 6 games: 1.5 charged a game, 3 defenders blasted in all. `stats.blasts`,
+`blast_shots`, `blast_hits`, `blast_lost`; selfplay prints them. Pictures: `match_shot.gd --moment=blast
+--at=charge|hit [--tier=explode|down]` with `blast.json`. Online version 18 (the new skater and puck fields go out in
+the snapshots by themselves).
+
 **The Ranger's arrow** (#115, the owner: "Let's also start the next class. I want the Ranger to be an elf with a cloak.
 Their passive is faster speed on max-strength shots. Their active is drawing an arrow from their quiver and shooting an
 enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels fast,
@@ -647,6 +699,28 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
 - Online: the arrow lives on its archer (`bow_at`, `arrow_t`, `arrow_pos`, `arrow_vel`, `arrow_stuck`, `arrow_in`,
   `arrow_off`), so it goes out in the snapshots with every other skater field and into goal replays; events `bow`,
   `arrow`, `arrow_hit`, `arrow_end`; online version 12. The play log writes those events like every other.
+
+**The Ranger's rocket** (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): her
+with-the-puck ability (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `Match._rocket`). Numbers are Claude's:
+- Y / V **with the puck** shoots at once; without it Y is still the arrow. Claude's choice: at once rather than
+  arming the next LT shot, so Y is a whole action and the crosshair rule holds as it does for LT: a person's rocket
+  goes exactly through the crosshair's point (`Aim.resolve`; on open air along the ray with the run's
+  `CARRY_INHERIT`), a bot's at its target. The meter has no say (any charge on LT is dropped).
+- Speed off the stick **54 m/s** (`Match.ROCKET_SPEED`; the Ranger's full-power shot is 42, the Sniper's 38).
+- Drag: while it flies the puck has `Puck.ROCKET_DRAG` (0.2) of its usual ice and air drag (`Puck.drag`,
+  `start_rocket`), so after 20 m it still goes about 53 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
+  block, a stick: anything that resets `flight_t`, `Puck.fly`), a bounce off the boards, a post or a net, a new
+  release or a freeze ends it (`end_rocket`).
+- The cooldown is the arrow's (`BOW_COOLDOWN`, 10 s): one bar for both.
+- Goalies: the goal grid at rocket speed (sim test) has 38 of 75 rockets score, the same as the grid's 38 m/s column
+  (36 of 75); in selfplay `--lineup=hrl,hrl --seed=3` 28 rockets, 9 goals, 19 saves.
+- What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
+  bright fletching green while `Puck.rocket` is set; the shot's crack plus the bowstring's whoosh, lower and louder (a
+  `rocket` event).
+- Bots (`Bot._rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a lane (the
+  goalie aside), 4% a tick while lined up, at the open side of the net.
+- Online: the puck's `rocket`, `drag` and `drag_t` go in the snapshots; a `rocket` event; online version 18 (17 is
+  the Paladin's holy light).
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
@@ -763,6 +837,43 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
   version 16. The play log writes those events; `session_report.py` prints a sorcery line per Sorcerer; selfplay prints
   a `freezes` line.
 
+**The Sorcerer's mirrors** (#163, the owner: "Sorceress - make two mirror copies of the sorceress near her on either
+side, all facing the opposing net. moving LS left or right will switch her to that side, while moving it forward or
+neutral will have her remain. the mirrors copy her moves exactly, but only the true one has the puck."): her class
+ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability` calls `Mirrors.cast`). All in
+`scripts/sim/mirrors.gd` (`Mirrors`); every number is Claude's:
+- Y / V with the puck, on her feet in play: she is turned to face the net she attacks (her speed kept, now along that
+  way), and the row's way is fixed as her right (`mirror_side`). Spots -1 left, 0 middle, +1 right, `GAP` 1.75 m apart,
+  the middle where she stood. The real one's spot (`mirror_spot`) is the left stick (`Intent.stick`, else `move`):
+  across at least `SIDE_MIN` 0.35 and more across than forward, that side; else the middle. The others are the mirrors
+  (`mirror_live`, a bit each). Over `SPREAD` 0.2 s all three slide out from her (`Mirrors.spread`, eased; she is moved
+  along the row with them, kept inside the boards). `mirrors` event: who, spot, pos. Cooldown: `CAST_COOLDOWN`, her
+  freeze's (one `ability_cd`).
+- A copy is drawn at `Mirrors.spot_pos`: her place plus its offset along the row, kept inside the boards; it has her
+  velocity, facing, state and clip, and a fake puck at her puck's offset. The sim gives them nothing else: no body for
+  contacts, no pickups, nothing for the puck or goalies.
+- Pops (`Mirrors.step`, every tick after the stick checks and before contacts): an opponent in a body check (`CHECK`,
+  not landed yet) whose middle comes within 2 x `SKATER_R` + 0.1 m of a mirror's, or a stick check whose blade's path
+  this tick passes within `STICK_R` + 0.1 of its fake puck or `SKATER_R` + 0.1 of its middle: the mirror pops
+  (`mirror_pop` event: who, by, how `body` / `stick`, spot, pos; `mirror_pop` per-spot fade time). The checker goes on
+  through (its check hasn't landed: a whiff unless it then reaches someone real).
+- The end: after `TIME` 4 s, or once she no longer has the puck (a shot, a pass, a check, a steal), or play stops, or she
+  is out of play: the ones left pop together (`mirrors_end` event: why `time` / `puck` / `play`). Each fades for
+  `POP_FADE` 0.35 s; `mirror_t` goes back to -1 when nothing shows.
+- Bots: a Sorcerer carrying into a defender ahead within `Bot.MIRRORS_NEAR` 5 m uses it at `MIRRORS_CHANCE` 6% a tick
+  (before passing when pressed or the deke), the stick left, right or centred at random (`Bot._mirrors_at`). The bot
+  that presses a carrier with mirrors up chases the copy it guessed (`Mirrors.chase_spot`: fixed per cast from
+  `mirror_seed` and its id; the real one `REAL_PICK` 40%, each live mirror the rest shared, a popped one dropped) and
+  checks it (`Bot._press_mirror`: the body check within 2.4 m, else the stick check at its fake puck).
+- What you see and hear: `scripts/view/mirror_view.gd` (`MirrorView`, a child of her `SkaterView`, placed in its
+  frame): a `SkaterView` per copy synced from a copy of her fields with only its place changed, and a fake puck with its
+  shadow; a sliver growing to her width as each appears and thinning away as it pops, with a pale pillar of light, a
+  ring on the ice and glints. While any is up her name tag and the gold puck marker are hidden (`SkaterView.mirrors_up`).
+  HUD: MIRRORS! for her, ILLUSION! for whoever popped one. Sounds: `magic_pull` pitched up as they go up, `ice_shatter`
+  pitched up as one pops, softer as they end.
+- Online: her `mirror_*` fields go in the snapshots and goal replays by themselves (plain fields); online version 18.
+  Pictures: `match_shot.gd -- <out> --moment=mirrors [--spot=left|middle|right] [--after=0.6] [--pop]`.
+
 **The Druid's roots and thorns** (#141, the owner: "Let's do Druid next. Medium elf for the realm. Hockey stick isn't
 just a leafy staff with a hockey blade. Active is roots that instantly trip player in crosshairs. Passive idk"): a
 medium (`Skater.ROLES["druid"]`), the Realm's elf and the Greenskins' orc. Y (V), without the puck: `Match.roots_target`
@@ -782,6 +893,29 @@ Event `thorns` (who, target, pos); `thorn_t`, `thorn_on`, `thorn_at` drive `scri
 (`Bot._roots_at`): a carrier rushing their net in their own half (`ROOTS_RUSH` 3 m/s, `ROOTS_CHANCE_RUSH` a tick) or
 an opponent a moving pass of its team is about to reach (`ROOTS_CHANCE_PASS`), 2-17 m off and in front. Online
 version 15. The class page: `docs/classes/druid.md`.
+
+**The Druid's penguin** (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
+his Y with the puck (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `_penguin`). Numbers Claude's (`Match.PENGUIN_TIME`,
+`SHIFT_FX`, `Skater.PENGUIN_*`, `Bot.PENGUIN_FROM`):
+- Y / V with the puck and the ability ready: `Skater.penguin_t` = `PENGUIN_TIME` 6 s, counting down (`_penguin_tick`);
+  a `penguin` event; stats `penguins`. No state change: he skates on with the puck. Cooldown: the roots' 11 s
+  (`ability_cd`, from the shift). Without the puck Y is the roots as before.
+- While `penguin_t > 0`, `Skater.stats()` returns the class's numbers with `PENGUIN_STATS` (top, sprint, push, turn,
+  shot, stamina, weight) times `PENGUIN_BOOST` 1.15 (`Skater.penguin_stats`), and `weight()` follows: a Druid with the
+  puck tops out at 10.9 m/s (9.5 himself), a full shot 37.9 m/s (33), weight 1.15. His size class stays 1 (a medium:
+  he never explodes a heavy).
+- It ends after 6 s, at once when he is knocked down or out of play (DOWN, HEADLESS, EXPLODED: Claude's call, the puck
+  is lost anyway; stats `penguin_downs`), a `penguin_end` event (`why` "time" / "down"); a line-up (goal, whistle) ends
+  it quietly. `Skater.shift_t` (0 at each shift either way, to `SHIFT_FX` 0.6 s, then -1) drives the puff.
+- Look: `SkaterView` rebuilds itself as `Skater.drawn_look()` (`PENGUIN_LOOKS`: `realm_penguin`, `greenskins_penguin`,
+  the Meshy penguins, each carrying its Druid's staff-stick) while shifted, and back; the penguin's scene is loaded
+  when a Druid's view is set up. `scripts/view/shift_puff_fx.gd` (`ShiftPuffFx`, from `shift_t`): leaves and feathers
+  burst out and drift down in a soft green-white cloud. HUD PENGUIN! for the person. Sound (no new one): the roots'
+  burst at -7 dB, pitched up (1.5x in, 1.25x out).
+- Bots (`Bot._penguin_at`, after `_carry`): carrying the puck, ready, from `PENGUIN_FROM` 2 m before the offensive blue
+  line in.
+- Online: `penguin_t`, `shift_t` in the snapshots and replays; events `penguin`, `penguin_end`; online version 18.
+  selfplay prints a `penguin shifts` line.
 
 ## Practice drills
 
