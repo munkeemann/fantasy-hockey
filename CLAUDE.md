@@ -329,7 +329,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `652 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `657 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -429,6 +429,13 @@ breakaway goals left are bots' full-power shots from about 7 m (0.18 s to the go
 shoot with no wind-up (the online review, ticket 129). sim_tests' `_goalie_set`: 48 slot and angle shots beat a set
 goalie 3 times, a sliding one 12 (master: 6 and 12).
 
+Quick goalies with smaller pads (#196, the owner: "keep the smaller pads and make the goalie more effective to compensate.
+i want goalies to make saves because they react quickly enough"): the pads' shrink (ticket 150) had dropped bot save % to
+about 44-48%; quicker reads when set (0.08 s), quicker moves (0.07 s), moves timed to the puck's arrival, a kick that
+reaches the post with no slot above it, a 10 cm five-hole, screens, and read saves' rebounds wider. 20 games on seeds
+100 / 200: save % 69.3 / 68.7, goals 7.9 / 8.0 a game, breakaways scored 25% / 27% (the owner: NHL shootouts score
+about 30%, fine; their volume is the bots' ticket). `docs/DESIGN.md`, "Quick goalies with smaller pads".
+
 The shot simulator (#170, the owner: "make a simulator to test different types of shots. snap, wrist, and slap. then
 from different angles, aimed at different "holes" on the goalie"): `tools/shot_sim.gd` fires from 18 spots (five
 angles at 5-18 m) at 9 holes placed off `Goalie.parts` (five-hole, glove and blocker high and low, the pads' low
@@ -436,7 +443,7 @@ corners, short and long side), against the match AI set or moving. Today's shot 
 Snap, wrist and slap are only the tool's model (speed, lift and the goalie's warning, from GAME_DESIGN's skill moves).
 14 Dec, 6 trials: today's shot at the five-hole of a set goalie scores 6 of 6 from 5 m at every angle and power, and 6
 of 6 at full meter from 8 m. Of all holes against a set goalie, 56% of five-hole shots go in, 11% or fewer anywhere
-else. Results and the reading: `docs/shots/shot_sim.md`.
+else. After #196 (the quick goalie): the five-hole 7.9%, every hole 18% or less, no exploits. Results and the reading: `docs/shots/shot_sim.md`.
 
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master

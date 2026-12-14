@@ -535,3 +535,11 @@ Likely exploits: a type, spot and hole that scores 90% or more (at least 4 on ta
 wrote docs/shots/shot_sim.csv (1944 rows)
 
 ```
+
+## After #196 (the quick goalie with the smaller pads)
+
+6 trials, both goalies (`docs/shots/shot_sim.csv`): no likely exploits (no type, spot and hole at 90%+). Holes,
+goal % of on-target shots: blocker low 18.3, pad left 17.9, pad right 17.2, glove low 17.1, long side 15.3, short side
+12.0, blocker high 11.6, glove high 10.7, five-hole 7.9 (56% before). The weakest spot and hole: the five-hole from
+18 m at 45 degrees, about 50% (the late read on a hard shot from far out), and full-power shots from 5 m, 40-47%
+(0.16 s to the goalie).
