@@ -94,6 +94,15 @@ const PUCK_ABILITIES := {
 	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
 	"greenskins_druid": "penguin",
 }
+# The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
+# Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
+# times PENGUIN_BOOST meanwhile (stats(), weight()). The view draws the look here in his place (SkaterView).
+const PENGUIN_LOOKS := {"realm_druid": "realm_penguin", "greenskins_druid": "greenskins_penguin"}
+const PENGUIN_BOOST := 1.15    # Claude's number: 15% better while shifted
+# top and sprint speed, acceleration (push), turning, shot power, stamina, and weight: harder to knock down or off the
+# puck, and a harder hit (his size class stays a medium's, so he never explodes a heavy)
+const PENGUIN_STATS := ["top", "sprint", "push", "turn", "shot", "stamina", "weight"]
+static var _penguin_roles := {}  # role -> its stats boosted (made once)
 
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
@@ -183,6 +192,9 @@ var tangled := false           # STICK: this stick check has already been tangle
 var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
 var blast_t := -1.0            # VIEW: s since his blast shot burst through a defender, -1: none showing (Match.BLAST_FX)
 var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
+# The Druid's penguin (ticket 164; Match._penguin): on him, so it goes online and into replays with his other fields.
+var penguin_t := 0.0           # VIEW: s left as the penguin (> 0: shifted; better stats, the penguin drawn)
+var shift_t := -1.0            # VIEW: s since he last shifted either way (the puff), -1: none showing (Match.SHIFT_FX)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -221,11 +233,29 @@ const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going
 
 
 func stats() -> Dictionary:
+	if penguin_t > 0.0:
+		return penguin_stats(role)
 	return ROLES[role]
 
 
+## The class's stats as the Druid's penguin (ticket 164): PENGUIN_STATS times PENGUIN_BOOST, the rest as they are.
+static func penguin_stats(p_role: String) -> Dictionary:
+	if not _penguin_roles.has(p_role):
+		var d: Dictionary = (ROLES[p_role] as Dictionary).duplicate()
+		for k in PENGUIN_STATS:
+			if d.has(k):
+				d[k] = float(d[k]) * PENGUIN_BOOST
+		_penguin_roles[p_role] = d
+	return _penguin_roles[p_role]
+
+
 func weight() -> float:
-	return float(ROLES[role]["weight"])
+	return float(stats()["weight"])
+
+
+## The look drawn now: the penguin while the Druid is shifted (ticket 164), else his own.
+func drawn_look() -> String:
+	return String(PENGUIN_LOOKS.get(look, look)) if penguin_t > 0.0 else look
 
 
 ## The body check's size class (#75): heavy 2, medium 1, light 0.

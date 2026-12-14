@@ -91,6 +91,7 @@ const HOOKS := {
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
+	"penguin": ["roots"], "penguin_end": ["roots"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -662,6 +663,10 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Druid's penguin (ticket 164): the roots' leafy burst, soft and high, as he shifts and as he turns back.
+		"penguin", "penguin_end":
+			if who != null:
+				play_at("roots", who.pos, -7.0, 1.5 if String(e.get("kind", "")) == "penguin" else 1.25)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

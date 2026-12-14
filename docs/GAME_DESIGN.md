@@ -378,6 +378,14 @@ Nobody can stick check a carrier in the middle of a deke.
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
+- **In review** (ticket 164): the Druid's penguin, his Y with the puck. The owner: "Druid - shape shift into a penguin
+  that has increased basic stats". In a puff of leaves and feathers he turns into a stocky rockhopper penguin with a
+  feather crest and an antler-and-leaf crown (the owner's pick, look 2: `docs/concept/druid_penguin.jpg`; the Realm's
+  navy with a blue scarf, the Greenskins' grey with an orange tabard), keeping the puck and his staff-stick. For 6 s
+  his top and sprint speed, acceleration, turning, shot power, stamina and weight are 15% better (harder to knock down
+  or off the puck); he stays a medium. Knocked down he turns back at once, and at a faceoff. It shares the roots' 11 s
+  cooldown; without the puck Y is still the roots. Bots shift as they carry the puck into the offensive zone. All
+  numbers are Claude's.
 - **In review** (ticket 161): the Paladin's holy light, his Y with the puck. The owner: "Paladin - cannot be knocked
   down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light". For 2 s he glows gold (an aura
   round him, a halo on the ice) and skates on with the puck: body checks bounce off him whatever their force (no
@@ -656,7 +664,7 @@ that the game downloads the latest version when out of date with github".
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y is the rocket: 54 m/s, a fifth of the drag (in review, ticket 162) |
 | [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in review, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
-| [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
+| [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141); with the puck, the penguin: 6 s as a penguin with 15% better speed, acceleration, turning, shot, stamina and weight (in review, ticket 164) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
 | [Cleric](classes/cleric.md) | to decide | to decide |
 

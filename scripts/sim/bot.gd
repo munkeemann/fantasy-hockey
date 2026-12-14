@@ -31,6 +31,7 @@ extends RefCounted
 ##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
 ## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
 ##   (Y with the puck), then shoots from the first good spot, through the traffic (_blast_at).
+## - the Druid's penguin (ticket 164): with the puck, as he carries it over the offensive blue line (_penguin_at).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -82,6 +83,8 @@ const ROOTS_PASS_LOOK := 1.0   # s: a loose puck whose path runs within ROOTS_PA
 const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
 const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
+# The Druid's penguin (ticket 164). Claude's numbers: he shifts as he carries the puck into the offensive zone.
+const PENGUIN_FROM := 2.0      # m before the offensive blue line
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
 # The barbarian's blast (#160). Claude's numbers: with the puck in range and a defender in his shooting lane, now and
 # then he charges the shot (Y) and then shoots through the traffic.
@@ -176,6 +179,7 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if s.has_puck:
 		_carry(m, s, it)
+		_penguin_at(m, s, it)
 		_holy_at(m, s, it)
 		return it
 	if _swing_at(m, s, it):
@@ -884,6 +888,16 @@ static func _roots_at(m: Match, s: Skater, it: Intent) -> bool:
 		it.ability = true
 		return true
 	return false
+
+
+## The Druid's penguin (ticket 164): when it's ready, with the puck, on its feet, from PENGUIN_FROM m before the
+## offensive blue line in (Rink.BLUE_Z); _carry's intent stays as it is, Y on top.
+static func _penguin_at(m: Match, s: Skater, it: Intent) -> void:
+	if s.puck_ability() != "penguin" or s.ability_cd > 0.0 or not s.has_puck or not s.can_act() or s.penguin_t > 0.0 \
+			or m.phase != Match.Phase.PLAY:
+		return
+	if s.pos.z * Rink.attack_sign(s.team) >= Rink.BLUE_Z - PENGUIN_FROM:
+		it.ability = true
 
 
 ## How far `p` is from the stretch a -> b on the ice (INF past either end).

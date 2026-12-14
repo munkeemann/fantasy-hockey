@@ -83,7 +83,9 @@ extends Node
 ## 20: the Ranger's rocket (ticket 162): the puck's "rocket", "drag" and "drag_t" fields; a "rocket" event.
 ## 21: the barbarian's blast and rebuff (#160, #168): the skater fields blast, blast_t, blast_at and the puck's blast in
 ## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
-const PROTO := 21
+## 22: the Druid's penguin (ticket 164, Y with the puck): the skater fields penguin_t and shift_t in the snapshots;
+## "penguin", "penguin_end" events.
+const PROTO := 22
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

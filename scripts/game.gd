@@ -1618,6 +1618,10 @@ func _on_event(e: Dictionary) -> void:
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("NO TARGET", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"penguin":
+			# the Druid shape-shifts into his penguin (ticket 164): the puff is the view's; a word for whoever plays him
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("PENGUIN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"thorns":
 			# the Druid's thorns tangle a stick checker (#141)
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("target", -1))):

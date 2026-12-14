@@ -349,6 +349,9 @@ func _init() -> void:
 	print("blasts charged %d (%.1f a game), shot %d, burst through a defender %d, lost before the shot %d; rebuffs %d (%.1f a game)" % [
 			tot.call("blasts"), tot.call("blasts") / float(maxi(games, 1)), tot.call("blast_shots"), tot.call("blast_hits"),
 			tot.call("blast_lost"), tot.call("rebuffs"), tot.call("rebuffs") / float(maxi(games, 1))])
+	var pgn: int = total["penguins"][0] + total["penguins"][1]
+	print("penguin shifts %d (%.1f a game), ended early knocked down %d (ticket 164)" % [pgn, pgn / float(maxi(games, 1)),
+			total["penguin_downs"][0] + total["penguin_downs"][1]])
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []
