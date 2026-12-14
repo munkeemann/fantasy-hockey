@@ -22,7 +22,8 @@ extends RefCounted
 ## - the barbarian's bat swing (#63): now and then, when an opponent who has the puck, or is right by it, will be in
 ##   reach in front of him as the stick comes round (_swing_at).
 ## - the Paladin's smite (#123): when it will reach two or more opponents, or free a puck (an opponent in reach has it,
-##   or is nearest a loose one by him) (_smite_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
+##   or is nearest a loose one by him) (_smite_at), without the puck (#161). With it, his holy light when an opponent
+##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
 
@@ -61,6 +62,12 @@ const SMITE_REACH := 0.85      # of Match.SMITE_R: where they will be at the str
 const SMITE_CHANCE_CROWD := 0.04   # a tick, with two or more in reach
 const SMITE_CHANCE_PUCK := 0.02    # a tick, with the puck to free
 const SMITE_NEAR_PUCK := 2.5   # m: a loose puck this close to him is one to free
+# The Paladin's holy light (#161). Claude's numbers: carrying the puck, when an opponent skater is about to reach him
+# (within HOLY_NEAR and coming at him, or already at his elbow); now and then, as a person reacts.
+const HOLY_NEAR := 3.5         # m, middle to middle
+const HOLY_CLOSING := 1.0      # m/s toward him at least, from that far
+const HOLY_ELBOW := 1.8        # m: this close, coming or not
+const HOLY_CHANCE := 0.15      # a tick, while one is closing in (about 0.1 s to react)
 # The Druid's roots (#141). Claude's numbers: the owner's brief, "on the puck carrier rushing their net, or on a skater
 # about to take a pass". The roots lock at once, so no lead: the target's middle.
 const ROOTS_RUSH := 3.0        # m/s toward its net: a carrier coming at least this fast in its own half is rushing
@@ -153,6 +160,7 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if s.has_puck:
 		_carry(m, s, it)
+		_holy_at(m, s, it)
 		return it
 	if _swing_at(m, s, it):
 		return it
@@ -676,11 +684,13 @@ static func _freeze_at(m: Match, s: Skater, it: Intent) -> bool:
 ## The Paladin's smite (#123): when it's ready and, at the strike (Match.SMITE_WINDUP from now, everyone skating on), two
 ## or more opponent skaters will be within SMITE_REACH of the reach, or one who has the puck, or the puck is loose by
 ## him with an opponent in reach nearer it than any of his teammates: now and then (SMITE_CHANCE_*), it smites, facing
-## the one with the puck (or the middle of the crowd). With the puck too: two closing in on him, he clears them off it.
+## the one with the puck (or the middle of the crowd). Not with the puck since #161 (Y with it is the holy light).
 ## Never for a goalie (the smite leaves goalies alone).
 static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	if s.ability() != "smite" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
 		return false
+	if s.has_puck and s.puck_ability() != "":
+		return false     # Y with the puck is his holy light now (#161: _holy_at)
 	var pk := m.puck
 	var lead := Match.SMITE_WINDUP
 	var me := s.pos + s.vel * (lead * 0.5)
@@ -719,6 +729,31 @@ static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	var face := (free_it.pos - s.pos) if free_it != null else mid
 	face.y = 0.0
 	it.move = face.normalized() if face.length() > 0.2 else s.forward()
+	it.ability = true
+	return true
+
+
+## The Paladin's holy light (#161): carrying the puck, it's ready and an opponent skater (not a goalie, on its feet) is
+## within HOLY_NEAR coming at him at HOLY_CLOSING or more, or within HOLY_ELBOW: now and then (HOLY_CHANCE) it presses
+## Y and skates on as _carry said.
+static func _holy_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.puck_ability() != "holy_light" or not s.has_puck or s.ability_cd > 0.0 or s.holy() or not s.can_act() \
+			or m.phase != Match.Phase.PLAY:
+		return false
+	var near := false
+	for o in m.team_skaters(1 - s.team):
+		if o.tied_up() or o.out_of_play():
+			continue
+		var d := s.pos - o.pos
+		d.y = 0.0
+		var dist := d.length()
+		if dist > HOLY_NEAR:
+			continue
+		if dist <= HOLY_ELBOW or (o.vel - s.vel).dot(d / maxf(dist, 0.01)) >= HOLY_CLOSING:
+			near = true
+			break
+	if not near or m.rng.randf() >= HOLY_CHANCE:
+		return false
 	it.ability = true
 	return true
 

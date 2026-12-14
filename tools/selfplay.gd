@@ -332,6 +332,10 @@ func _init() -> void:
 			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],
 			total["smite_hits"][0] + total["smite_hits"][1], total["smite_loose"][0] + total["smite_loose"][1],
 			smite_puck_goals, total["braces"][0] + total["braces"][1]])
+	# #161: the Paladin's holy light (Y with the puck): how often, and the checks, stick checks it turned away
+	var hln: int = total["holy_lights"][0] + total["holy_lights"][1]
+	print("holy lights %d (%.1f a game), checks and stick checks turned away %d" % [hln, hln / float(maxi(games, 1)),
+			total["holy_blocks"][0] + total["holy_blocks"][1]])
 	var rtn: int = total["roots"][0] + total["roots"][1]
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),

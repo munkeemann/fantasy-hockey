@@ -614,8 +614,8 @@ with-the-puck ability (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `Match.
   `rocket` event).
 - Bots (`Bot._rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a lane (the
   goalie aside), 4% a tick while lined up, at the open side of the net.
-- Online: the puck's `rocket`, `drag` and `drag_t` go in the snapshots; a `rocket` event; online version one above
-  the Paladin's holy light.
+- Online: the puck's `rocket`, `drag` and `drag_t` go in the snapshots; a `rocket` event; online version 18 (17 is
+  the Paladin's holy light).
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
@@ -623,7 +623,8 @@ weight 1.6, as the Bruiser), a touch slower (top 8.8 / sprint 10.8 m/s, push 9, 
 `"steadfast": true`. Both factions' Paladins (`realm_paladin`, the Meshy knight; `greenskins_paladin`, the orc
 berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' Bruiser habits)
 go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_*`):
-- The wind-up (`Skater.State.SMITE`, `smite` clip, `SMITE_TIME` 0.85 s): Y / V, with or without the puck. The stick
+- The wind-up (`Skater.State.SMITE`, `smite` clip, `SMITE_TIME` 0.85 s): Y / V, without the puck (#161: with it, the
+  holy light below). The stick
   comes up overhead in both hands by 0.30 s, held, then slammed blade-first on the ice at 0.40 s (`SMITE_WINDUP`, the
   strike), held down to 0.55 s and back to the carry. He faces the left stick's way as Y goes down (straight ahead when
   centred) and can still turn that way at 3 rad/s through the wind-up; he slows 4 m/s every second, feet planted.
@@ -652,10 +653,34 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   crackle and a bell-like shimmer); a light floored adds the knockdown's thud; two or more reached, the gasp and a cheer.
 - Bots (`Bot._smite_at`): with the smite ready and, where everyone will be at the strike, two or more opponents
   within 85% of the reach (4% a tick), or one who has the puck, or the puck loose by him with an opponent in reach
-  nearer it than any teammate (2% a tick; not while he has it), facing the carrier or the crowd's middle.
+  nearer it than any teammate (2% a tick), never while he has it (#161), facing the carrier or the crowd's middle.
 - Online: the smite lives on him (`smite_t`, `smite_at`, `smite_c`), so it goes out in the snapshots and into goal
   replays; events `smite`, `smite_strike`, `smite_hit`, the check event's tier `brace`; online version 13. The play log
   writes those events; `session_report.py` prints a smite line per Paladin; selfplay prints a `smites` line.
+
+**The Paladin's holy light** (#161, the owner: "Paladin - cannot be knocked down, exploded, poke checked, or bumped for
+2 seconds as he's filled with holy light"): his Y with the puck (`Skater.PUCK_ABILITIES`, `Match._puck_ability` ->
+`_holy_light`). Numbers Claude's but the owner's 2 s (`Match.HOLY_*`, `Bot.HOLY_*`):
+- Y / V with the puck and the ability ready: `Skater.holy_t` starts at 0 and runs to `HOLY_TIME` 2 s (`holy()`), then
+  -1 (a `holy_end` event); a `holy_light` event; stats `holy_lights`. No state change: he skates, carries, passes and
+  shoots as usual, and the light lasts the 2 s with or without the puck. Cooldown: the smite's 10 s (`ability_cd`). A
+  line-up (goal, whistle) ends it.
+- Body checks (`_hit` -> `_holy_check`): any tier, at the boards or not, bounces off: the check event's tier `holy`
+  (`would`: what it would have been; stats `checks`, `holy_blocks`), the checker stopped dead along the hit and pushed
+  back up to `HOLY_BOUNCE` 2.5 m/s; he doesn't move, slow, wobble or lose the puck.
+- Stick checks (`_sticks`): a blade that reaches his puck leaves it on his stick: a `holy_block` event (`how`
+  "stick"), stats `holy_blocks`; the checker's move counts as having touched (no whiff stumble).
+- Bumps (`_contacts`' shove): against a skater not in holy light (and not a goalie) he doesn't give: the other takes the
+  whole overlap and bounces off at 1.15 x the closing speed. Two in holy light, or a goalie, shove as ever.
+- Not against the other classes' abilities (arrow, roots, swing, smite): Claude's reading of the owner's list.
+- Look (`scripts/view/holy_fx.gd`, `HolyFx`, from `holy_t`): the smite's gold as an aura: a flash as it starts, two
+  breathing shells of light round him 2.3 m tall, a gold halo ring on the ice, rising motes, a gold light; it flickers
+  over the last 0.5 s and fades out. HUD HOLY LIGHT! for the person. Sounds (no new ones): `smite` at -7 dB and 1.35x
+  pitch; a `holy_block` plays the post's clang, quiet.
+- Bots (`Bot._holy_at`, after `_carry`): carrying the puck, the light ready, an opponent skater within `HOLY_NEAR`
+  3.5 m coming at him at `HOLY_CLOSING` 1 m/s or more, or within `HOLY_ELBOW` 1.8 m: 15% a tick.
+- Online: `holy_t` goes out in the snapshots and into replays; events `holy_light`, `holy_end`, `holy_block`, the
+  check event's tier `holy`; online version 17. selfplay prints a `holy lights` line.
 
 **The Sorcerer's freeze and magic attraction** (#126, the owner: "Next class is sorcerer, it's a light gnome",
 "Light goblin for greenskins", "For passive let's make her have a longer range for picking up the puck (with magic
