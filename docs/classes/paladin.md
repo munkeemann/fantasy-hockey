@@ -10,6 +10,9 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "For his ability lets make him smite the area around him, knocking people back and knocking light players down."
 > (ticket 123)
 
+> "Paladin - cannot be knocked down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light"
+> (ticket 161: his Y with the puck)
+
 ## Weight
 
 Heavy: its own entry, `Skater.ROLES["paladin"]`, size 2 and weight 1.6 (as the Bruiser), a touch slower and
@@ -29,7 +32,7 @@ Its hockey stop brakes at 13 m/s/s. Heavy-only rules (the heavy check's reach, t
 | a white-and-gold plate knight made for the game (Meshy, rigged; `realm_paladin`, 1.98 m; a blue tabard like the fighter's on the blue team, the plate warmed toward peach on the orange team). The owner's pick of the concept | the D&D game's orc berserker in spiked black plate (`greenskins_paladin`, 2.2 m). Claude's pick, until the owner says otherwise |
 | ![The Realm's knight](../concept/paladin_knight_realm.jpg) | |
 
-Both have the smite: it is the class's, not one character's.
+Both have the smite and the holy light: they are the class's, not one character's.
 
 ## The stick
 
@@ -40,11 +43,11 @@ Each carries a Meshy hammer-stick, the owner's picks of the concept art, fitted 
 |---|---|
 | ![The Realm's hammer-stick](../concept/paladin_stick_realm.jpg) | ![The Greenskins' hammer-stick](../concept/paladin_stick_greenskins.jpg) |
 
-## Active (Y): Smite
+## Active (Y without the puck): Smite
 
 Numbers from `scripts/sim/match.gd` (`SMITE_*`).
 
-- **Y** (V), with or without the puck. He keeps a puck he has.
+- **Y** (V), without the puck (ticket 161: with the puck Y is the holy light, below).
 - **The move:** the stick comes up overhead in both hands (a wind-up anyone can read) and slams blade-first on the
   ice 0.4 s after Y; 0.85 s in all. He faces the left stick's way as Y goes down, can still turn that way slowly
   (3 rad/s) in the wind-up, and slows (4 m/s every second), feet planted.
@@ -67,6 +70,29 @@ Numbers from `scripts/sim/match.gd` (`SMITE_*`).
 Measured in the sim tests: a light at 1.5 m thrown 6.2 m/s and floored, a medium 4.8, a heavy 3.0; a medium at 1.5 m
 loses the puck (6.0 m/s), at 3.6 m keeps it (4.3); a heavy at 1.5 m keeps it (3.8).
 
+## Active (Y with the puck): Holy light
+
+In review (ticket 161). Numbers from `scripts/sim/match.gd` (`HOLY_*`), Claude's but the owner's 2 s.
+
+- **Y** (V) with the puck: he is filled with holy light for **2 s** (`Match._holy_light`, `Skater.holy_t`). No
+  wind-up: he keeps skating, steering and carrying the puck as usual, and can pass or shoot meanwhile; the light lasts
+  the full 2 s whether he keeps the puck or not.
+- **While it lasts** he is the steadfast brace everywhere, not only at the boards:
+  - **Body checks** bounce off whatever their force: no stumble, knock-back, knockdown, explode or pin, no wobble; he
+    keeps the puck and his speed, and the checker is stopped dead and pushed back off him (up to 2.5 m/s). The play
+    log's check line says `holy` (with `would`: what it would have been).
+  - **Stick checks** can't knock his puck loose: the blade meets it and it stays on his stick (a `holy_block` event).
+  - **Bumps** don't move him: a skater running into him takes the whole shove and bounces off. Goalies shove as ever.
+- **Not** proof against the other classes' abilities (Claude's reading of the owner's list: knocked down, exploded,
+  poke checked, bumped are what checks, stick checks and bumps do). An arrow, roots, a swing or another Paladin's smite
+  still land.
+- **Cooldown:** the smite's 10 s (one cooldown for both of his Y moves).
+
+Measured in the sim tests: a Bruiser's 13 m/s check floors a Paladin and takes the puck; in holy light it bounces off,
+he keeps the puck and doesn't move; the check that explodes a Dangler can't; a hard check into the boards doesn't pin
+him; 0.01 s after the 2 s it lands again. A stick check that knocks his puck loose without the light leaves it on his
+stick with it. A Dangler at 7 m/s moves him 0.84 m without the light, not at all with it.
+
 ## Passive: steadfast
 
 Can't be pinned on the boards (Claude's suggestion in GAME_DESIGN section 12, kept). "Pinned" is the body check's pin
@@ -79,11 +105,16 @@ a Bruiser in the same spot is held 1.48 s; the Paladin isn't held at all.
 
 A Paladin bot plays as a Bruiser and, with the smite ready, smites when, where everyone will be at the strike:
 
-- two or more opponents will be within 85% of the reach (4% of ticks; with or without the puck), or
+- two or more opponents will be within 85% of the reach (4% of ticks), or
 - one in reach has the puck, or the puck is loose by him with an opponent in reach nearer it than any of his
-  teammates (2% of ticks; not while he has it).
+  teammates (2% of ticks),
 
-It faces the carrier or the crowd's middle. Bots play the usual three classes; the Paladin plays when a person picks
+never while he has the puck (ticket 161). It faces the carrier or the crowd's middle. Carrying the puck, with the
+light ready, it lights up when an opponent skater is within 3.5 m coming at him at 1 m/s or more, or within 1.8 m
+(15% of ticks: about a tenth of a second to react; `Bot._holy_at`).
+
+Ticket 161, 6 games, seed 3, PML v PML: 5.2 holy lights a game, 18 checks and stick checks turned away in all, 10.2
+smites a game, problems 0. Bots play the usual three classes; the Paladin plays when a person picks
 it, or a tool's line-up asks (selfplay `--lineup=pml,pml`).
 
 In bot matches (6 games, seed 3, problems 0): a Paladin on each side (PML v PML) 4.3 goals a game, save % 77.1,
@@ -104,6 +135,12 @@ sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows th
 - **Sound** (free synth, `tools/synth_smite.py`): his skates dig in as the stick goes up (the hockey stop's scrape,
   low); the strike is its own deep boom, ice crackle and bell; each light it floors thuds down; two or more reached
   gets the crowd's gasp and a cheer.
+- **Holy light** (ticket 161; `scripts/view/holy_fx.gd`, its own piece, from `Skater.holy_t`): the smite's gold as a
+  soft aura round him for the 2 s: a flash as it starts, two breathing shells of gold light round his body, a gold halo
+  ring on the ice under him, gold motes rising, a gold light on him; it flickers over the last 0.5 s and fades out.
+  The HUD says HOLY LIGHT! to the person who pressed it. Sound: the smite's sound, softer and higher; a stick check
+  that can't take his puck rings off it (the post's clang, quiet). Pictures: `scene_shot.gd -- <out>
+  --look=realm_paladin --cells=holy_start,holy,holy_end`.
 
 ## Counters: what beats it
 
@@ -112,15 +149,20 @@ sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows th
 - **The cooldown** (10 s), and he's planted through the move.
 - **Open ice.** Steadfast only matters at the boards: in the middle he takes checks as any heavy.
 - **The goalie** is immune.
+- **Holy light** (with the puck): wait the 2 s out (it flickers before it ends), take the passing lane, or use a class
+  ability: those still land.
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
 - Ticket 123: the class (in review).
+- Ticket 161: the holy light, Y with the puck (in review).
 - Ticket 76: the pin he can't be held by.
 
 ## Open questions
 
+- Holy light: should it also shrug off the other classes' abilities (arrow, roots, swing, smite)? Today only checks,
+  stick checks and bumps (Claude's reading).
 - All numbers above, once the owner has played it.
 - Steadfast reads "pinned" as ticket 76's pin (Claude's reading). Is that what the owner meant?
 - The Greenskins' body (the orc berserker) is Claude's pick: keep it, or a Meshy orc paladin?
