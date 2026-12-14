@@ -334,8 +334,8 @@ const SMOKE_DRAG := 2.0        # m/s/s: he slows a little through the throw
 # normal shot, and the charge is spent either way (a "sneak" event, "hit" true or false). Numbers chosen by Claude.
 const SNEAK_SLIDE := 1.2       # m/s across (x) the goalie's slide counts from (its top is Goalie.SPEED, about 6)
 const SNEAK_RECENT := 0.5      # s since it slid
-const SNEAK_LATE := 0.2        # s later it reads the shot (on top of any late read, #99)
-const SNEAK_ERR := 0.12        # m more error
+const SNEAK_LATE := 0.015      # s later it reads the shot (on top of any late read, #99): small, its read is close
+const SNEAK_ERR := 0.04        # m more error   (tuned in sim_tests: about 60% goals on a sliding goalie, 40% without)
 # The Rogue's passive (#174, the owner: "chance to "pickpocket" nearby enemy puck handlers on defense"): an opposing
 # skater (never a goalie) carrying the puck within PICK_NEAR of his middle, with him beside or behind (not in front: the
 # carrier's forward and the way to him at most PICK_FRONT), has PICK_RATE a second of losing it clean to the Rogue's

@@ -4815,7 +4815,7 @@ func _rogue() -> void:
 				and absf(mn.puck.read_late - base - (Match.SNEAK_LATE if sliding else 0.0)) < 0.001
 				and absf(mn.puck.read_err - (Match.SNEAK_ERR if sliding else 0.0)) < 0.001
 				and mn.stats["sneaks"][0] == 1 and mn.stats["sneak_hits"][0] == (1 if sliding else 0),
-				"#174: Y with the puck arms the sneak attack; shot with the goalie %s: %s (read %.2f s late)" % [
+				"#174: Y with the puck arms the sneak attack; shot with the goalie %s: %s (read %.3f s late)" % [
 				"sliding" if sliding else "still", "a sneak attack" if sliding else "a normal shot, the charge spent",
 				mn.puck.read_late])
 	# "or has recently slid": the slide stops, the shot within SNEAK_RECENT is still one; well after, not.
@@ -4863,7 +4863,9 @@ func _rogue() -> void:
 				if mg.phase == Match.Phase.GOAL:
 					goals[armed] += 1
 					break
-	ok(goals[1] > goals[0], "#174: 40 shots on a sliding goalie: %d goals as sneak attacks, %d without" % [goals[1], goals[0]])
+	# (the coordinator: a sneak on a sliding goalie should score about 55-65%, against about 40% for a normal shot)
+	ok(goals[1] >= 22 and goals[1] <= 26 and goals[0] >= 14 and goals[0] <= 18,
+			"#174: 40 shots on a sliding goalie: %d goals as sneak attacks (want 22-26), %d without (want about 16)" % [goals[1], goals[0]])
 	# Pickpocket: beside or behind an opposing carrier, the Rogue lifts his puck about PICK_RATE a second; in front of
 	# him never; never a goalie's.
 	var took := 0

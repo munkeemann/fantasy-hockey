@@ -932,8 +932,8 @@ still knows). A shot whose line from the release to the goal line crosses a stan
 `SMOKE_LATE` 0.15 s on `Puck.read_late` and `SMOKE_ERR` 0.15 m on `Puck.read_err` (added to `Goalie.ai_move`'s error).
 Cooldown `SMOKE_COOLDOWN` 10 s. Y with the puck: `_sneak` arms `sneak` (`PUCK_ABILITIES` "sneak"; 10 s cooldown;
 false if already armed); the next shot (`_sneak_shot`) is a sneak attack if the goalie it's shot at has `slid_ago`
-<= `SNEAK_RECENT` 0.5 s (`_slides`: 0 while it moves across at `SNEAK_SLIDE` 1.2 m/s or more): `SNEAK_LATE` 0.2 s
-and `SNEAK_ERR` 0.12 m more; otherwise a normal shot, the charge spent. The passive, pickpocket (`ROLES`'
+<= `SNEAK_RECENT` 0.5 s (`_slides`: 0 while it moves across at `SNEAK_SLIDE` 1.2 m/s or more): `SNEAK_LATE` 0.015 s
+and `SNEAK_ERR` 0.04 m more (tuned: 24 of 40 sneak shots on a sliding goalie score in the sim tests, 16 of 40 without); otherwise a normal shot, the charge spent. The passive, pickpocket (`ROLES`'
 `"pickpocket": true`, `_pickpocket`, `can_pick`): an opponent carrier (never a goalie, never a Paladin in holy light)
 within `PICK_NEAR` 1.8 m, he not in front of it (the cosine off its front under `PICK_FRONT` 0.3), `PICK_RATE` 25% a
 second to take its puck (a steal by "pickpocket"); not the same carrier for `PICK_AGAIN` 3 s (`pick_from`,

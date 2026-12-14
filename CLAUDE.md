@@ -178,7 +178,7 @@ Entangling Roots, vines bursting through the ice that trip the opponent in the c
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
 stumble); the Rogue's smoke bomb, thrown at the crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides
 the puck (from people and bots) and makes the goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the
-puck, his sneak attack: Y arms the next shot, read 0.2 s later if the goalie is sliding or slid within 0.5 s; his
+puck, his sneak attack: Y arms the next shot, read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if the goalie is sliding or slid within 0.5 s; his
 passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,

@@ -59,11 +59,13 @@ Numbers from `scripts/sim/match.gd` (`SMOKE_*`).
 - Y with the puck arms his next shot (no cooldown spent if one is already armed). A white-gold glint flashes on his
   blade while it is armed; the HUD says SNEAK ATTACK READY.
 - **The shot:** if the goalie he shoots at is sliding across (1.2 m/s or more sideways) or slid within the last
-  0.5 s, it is a sneak attack: the goalie reads it 0.20 s later, with 0.12 m more error. If not, it's a normal shot
+  0.5 s, it is a sneak attack: the goalie reads it 0.015 s later (a frame), with 0.04 m more error: a little, but against a
+  goalie already moving the wrong way it is enough. If not, it's a normal shot
   and the charge is spent. The HUD says SNEAK ATTACK! or NO OPENING.
 - Cooldown: 10 s from arming.
 
-Measured in the sim tests: 40 shots on a sliding goalie, 40 goals as sneak attacks against 16 without; shot 0.35 s
+Measured in the sim tests: 40 shots on a sliding goalie, 24 goals (60%) as sneak attacks against 16 (40%) without
+(tuned to land in 55-65%; the first numbers, 0.2 s and 0.12 m, scored 40 of 40); shot 0.35 s
 after the slide stopped still counts, 0.80 s after doesn't.
 
 ## Passive: Pickpocket
