@@ -46,6 +46,7 @@ func _init() -> void:
 	_swing()
 	_rebuff()
 	_blast()
+	_blast_path()
 	_ranger()
 	_rocket()
 	_deadeye()
@@ -73,6 +74,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_point_man()
+	_skill_drills()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -2161,8 +2163,9 @@ func _blast() -> void:
 			break
 	ok(not armed6, "#192: a barbarian bot doesn't charge the blast at a defender in holy light")
 	# #201, the owner: "the barbarian isn't actually exploding defenders with his powered up shot". A person's way: Y,
-	# then LT held and let go with the crosshair on the net, a defender in the lane; the crosshair meets his body, so the
-	# shot flies at his chest, over PICK_HIGH. It still bursts a light or medium one and floors a heavy.
+	# then LT held and let go with the crosshair on the net, a defender in the lane (#201: the crosshair met his body and
+	# the shot flew at his chest, over PICK_HIGH; since #208 the charged crosshair looks through him to the net). It
+	# bursts a light or medium one and floors a heavy.
 	for c in [[5, 6.0, "explode", "a light defender 6 m out"], [4, 9.0, "explode", "a medium defender 9 m out"],
 			[3, 4.0, "down", "a heavy defender 4 m out"], [5, 12.0, "explode", "a light defender 12 m out, skating at him"]]:
 		var r7 := _blast_person(c[0], c[1], c[3].ends_with("at him"))
@@ -2175,29 +2178,64 @@ func _blast() -> void:
 			and r8.state != Skater.State.EXPLODED, "#201: a person's charged shot at a defender in holy light is shrugged off")
 
 
+## #208, the owner: "Barbarian shot explodes now. one note, it still seems to bounce off of whoever it hits. i want it to
+## fly on it's original path instead". A person's way (Y, then LT held and let go, the crosshair on the net through the
+## defender): his charged crosshair looks through the defender (Aim), so the shot flies at the net; it bursts (or floors)
+## the defender in its lane, on the ice or in the air, and flies on the same way at BLAST_KEEP of its speed, into the
+## net. Before, the crosshair stopped on his body and the shot climbed at his chest, then sailed on up over the net.
+func _blast_path() -> void:
+	for c in [[5, 6.0, 0.5, "explode", "a light defender 6 m out, on the ice"],
+			[3, 4.0, 0.5, "down", "a heavy defender 4 m out, on the ice"],
+			[5, 9.0, 1.1, "explode", "a light defender 9 m out, in the air"],
+			[3, 6.0, 1.1, "down", "a heavy defender 6 m out, in the air"]]:
+		var r := _blast_person(c[0], c[1], false, false, c[2])
+		var lone := _blast_person(c[0], -1.0, false, false, c[2])      # the same shot, nobody in its way
+		var k: int = r.hit_k
+		if k < 0:
+			ok(false, "#208: %s: the blast hit him" % c[4])
+			continue
+		var before: Vector3 = r.vels[k]
+		var after: Vector3 = r.vels[k + 1]
+		var later: Vector3 = r.vels[k + 4]
+		var free: Vector3 = lone.vels[k + 4]
+		var turn := rad_to_deg(before.angle_to(after))
+		var off := rad_to_deg(later.angle_to(free))
+		var flat := rad_to_deg(_flat_dir(before).angle_to(_flat_dir(later)))
+		var keep := after.length() / before.length()
+		var air: bool = r.y > Match.PICK_HIGH
+		ok(String(r.hit.get("tier", "")) == c[3] and air == (c[2] > 1.0) and turn < 2.0 and off < 1.0 and flat < 1.0
+				and absf(keep - Match.BLAST_KEEP) < 0.03 and _count(r.all, "goal") == 1,
+				"#208: %s: the blast goes through him (%s, %.2f m up) and the puck flies on its path: %.2f deg from just before to just after, %.2f deg from the same shot with nobody there 3 ticks on, %.2f deg along the ice; %.2f of its speed; goals %d"
+				% [c[4], String(r.hit.get("tier", "")), r.y, turn, off, flat, keep, _count(r.all, "goal")])
+
+
 ## #201: a person's barbarian (skater 0) 14 m out, facing the net he attacks, with the puck; `who` `gap` m ahead in his
 ## lane (skating at him at 3 m/s when `moving`; in holy light when `holy`). Y, then LT held 0.5 s and let go, the
-## crosshair from a camera behind and above him on the middle of the net mouth (through the defender).
-func _blast_person(who: int, gap: float, moving := false, holy := false) -> Dictionary:
+## crosshair from a camera behind and above him on the middle of the net mouth (through the defender; `aim_y` m up on
+## the goal line). `gap` <= 0: `who` stays out of the way (the same shot, nobody in its lane). "vels": the puck's
+## velocity before each tick (and after the last); "hit_k": the tick of the blast hit.
+func _blast_person(who: int, gap: float, moving := false, holy := false, aim_y := 0.5) -> Dictionary:
 	var m := _empty_match()
 	var b := m.skaters[0]
 	b.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 14.0)
 	b.facing = 0.0
 	m.give_puck(b)
 	var o := m.skaters[who]
-	o.pos = b.pos + Vector3(0.0, 0.0, gap)
+	if gap > 0.0:
+		o.pos = b.pos + Vector3(0.0, 0.0, gap)
 	o.facing = PI
 	if moving:
 		o.vel = Vector3(0.0, 0.0, -3.0)
-	var out := {"m": m, "hit": {}, "state": -1, "y": 0.0, "shot_blast": false, "all": []}
+	var out := {"m": m, "hit": {}, "state": -1, "y": 0.0, "shot_blast": false, "all": [], "vels": [], "hit_k": -1}
 	for k in 90:
 		if holy:
 			o.holy_t = 0.0
 		var its := _intents(m)
 		var it: Intent = its[0]
-		_aim_at(it, b, Vector3(0.0, 0.5, Rink.GOAL_Z))
+		_aim_at(it, b, Vector3(0.0, aim_y, Rink.GOAL_Z))
 		it.ability = k == 0
 		it.shoot = k >= 1 and k <= 30
+		out.vels.append(m.puck.vel)
 		m.step(its)
 		out.all.append_array(m.events)
 		var sh := _find(m.events, "shot")
@@ -2206,8 +2244,10 @@ func _blast_person(who: int, gap: float, moving := false, holy := false) -> Dict
 		var h := _find(m.events, "blast_hit")
 		if not h.is_empty() and out.hit.is_empty():
 			out.hit = h
+			out.hit_k = k
 			out.state = o.state
 			out.y = (h.pos as Vector3).y
+	out.vels.append(m.puck.vel)
 	return out
 
 
@@ -6584,3 +6624,159 @@ func _point_man() -> void:
 	ok(first and goal_side and Bot.safety_man(m, 0, c) == m.skaters[0],
 			"#209: after a turnover the point man is first back: the last man, goal side of the carrier (him %.1f, carrier %.1f)" % [m.skaters[0].pos.z * sg, c.pos.z * sg])
 	ok(none_now, "#209: the side without the puck has no point man")
+
+
+# --- Practice's skill drills (#199) ------------------------------------------------------------------------------------
+
+## A practice match for a skill drill: the person (skater 0) plays `role`, the other team's skaters out of the way.
+func _skill_match(mode: int, role := "medium") -> Array:
+	var m := Match.new([[role, "heavy", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"])
+	m.practice = true
+	var d := SkillDrill.new(mode, 0)
+	d.begin(m)
+	return [m, d]
+
+
+## Ticks of a skill drill, as Game runs it: `person` fills the person's intent each tick (null: none); `aside` keeps
+## the other team's goalie out of the way (a staged shot at an empty net). Returns the events seen, by kind.
+func _skill_run(m: Match, d: SkillDrill, ticks: int, person: Callable, aside := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		for s in m.skaters:
+			if s.team == 1 and not s.is_goalie():
+				s.pos = Vector3(-12.0 + s.id * 2.0, 0.0, -30.0)
+				s.no_pick = 1.0
+		if aside:
+			var g := m.goalie(1)
+			g.pos = Rink.own_goal(1) + Vector3(12.0, 0.0, 0.0)   # (on the goal line by the boards)
+			g.vel = Vector3.ZERO
+		if person.is_valid():
+			person.call(m, d, its[0] as Intent, k)
+		d.before_step(m, its)
+		m.step(its)
+		var was := d.ended
+		d.after_step(m, Match.DT)
+		if d.ended != was:
+			seen["reps"] = seen.get("reps", []) + [d.result + ("/" + d.why if d.why != "" else "")]
+		for e in m.events:
+			seen[e.kind] = seen.get(e.kind, []) + [e]
+	return seen
+
+
+## The person's crosshair on the net they attack, at `off` across the goal mouth and 0.3 m up (the camera behind).
+func _skill_aim(m: Match, it: Intent, off: float) -> void:
+	var p := m.skaters[0]
+	it.aim_from = p.pos - p.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
+	it.aim = (Rink.own_goal(1) + Vector3(off, 0.3, 0.0) - it.aim_from).normalized()
+
+
+## #199, the owner: "make some quick practice modes for tip ins, passing, and one-timers. that will help me fine tune
+## those parts of the game." Each drill on its own: the spots, the dummies (the person's teammates), the reps looping by
+## themselves; a staged perfect tip, catch and one-timer counted; a miss counted as one; the same reps for the same seed.
+func _skill_drills() -> void:
+	# Tip-ins: the person in the slot, the shooter on the blue line, the shot low at the person's blade.
+	var r := _skill_match(SkillDrill.Mode.TIPS, "monk")
+	var m: Match = r[0]
+	var d: SkillDrill = r[1]
+	var p := m.skaters[0]
+	var shooter := m.skaters[int(d.ids[0])]
+	var goal := Rink.own_goal(1)
+	var tips := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -1.0), true)
+	var shot_e: Array = tips.get("shot", [])
+	var low := true
+	for e in shot_e:
+		if int(e.who) == shooter.id:
+			low = low and not bool(e.lifted)
+	ok(d.ids.size() == 1 and shooter.team == p.team and absf(absf(shooter.pos.z) - SkillDrill.TIP_Z) < 0.6
+			and absf(goal.z - p.pos.z) < 6.5 and tips.has("tip") and low and d.good >= 1 and d.result == "in",
+			"#199 tip-ins: a teammate on the blue line shoots low at the Monk in the slot; his tip goes in (%s; %s; shooter z %.1f, person %.1f m out, tip %s, low %s)"
+			% [d.text(), str(tips.get("reps", [])), shooter.pos.z, absf(goal.z - p.pos.z), tips.has("tip"), low])
+	# A Sniper with LT held one-times it; one who never gets there misses it.
+	r = _skill_match(SkillDrill.Mode.TIPS)
+	m = r[0]
+	d = r[1]
+	var ot := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, 1.0)
+			it.shoot = true, true)
+	var one_t := false
+	for e in ot.get("shot", []):
+		one_t = one_t or (int(e.who) == 0 and bool(e.one_timer))
+	var good_ot := d.good
+	r = _skill_match(SkillDrill.Mode.TIPS)
+	m = r[0]
+	d = r[1]
+	var nt := _skill_run(m, d, 60 * 12, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			# (in the slot as the shot is aimed, gone from its line once it's away)
+			mm.skaters[0].pos = _d.start_spot() + (Vector3(6.0, 0.0, 0.0) if _d.state == SkillDrill.State.FLY else Vector3.ZERO)
+			mm.skaters[0].vel = Vector3.ZERO)
+	ok(one_t and good_ot >= 1 and d.ended >= 3 and d.missed == d.ended and d.good == 0
+			and nt.get("reps", []).count("none") == d.ended and d.text().begins_with("IN 0  SAVED 0  MISSED"),
+			"#199 tip-ins: a Sniper's one-timer off the point shot counts (IN %d, %s, one-timer %s); shots that never reach the tipper count as missed (%s; %s)"
+			% [good_ot, str(ot.get("reps", [])), one_t, d.text(), str(nt.get("reps", []))])
+	# Passing: two teammates on shuffled spots, one the target; a pass at it is caught and comes back; one at the other
+	# is missed.
+	r = _skill_match(SkillDrill.Mode.PASSING)
+	m = r[0]
+	d = r[1]
+	p = m.skaters[0]
+	var first_spots: Array = d.spots.duplicate()
+	var to_target := func(mm: Match, dd: SkillDrill, it: Intent, k: int, wrong: bool) -> void:
+		_skill_aim(mm, it, 0.0)   # (a person: the crosshair makes the intent theirs)
+		var me := mm.skaters[0]
+		if not me.has_puck or dd.target < 0 or dd.state != SkillDrill.State.FLY:
+			return
+		var other := int(dd.ids[0]) if int(dd.ids[1]) == dd.target else int(dd.ids[1])
+		var at := mm.skaters[other if wrong else dd.target].blade() - mm.blade_spot(me)
+		me.facing = atan2(at.x, at.z)   # (facing it: the pass goes straight ahead)
+		it.pass_held = k % 30 < 4
+	var pr := _skill_run(m, d, 60 * 8, to_target.bind(false))
+	var caught := d.good
+	var moved: bool = d.spots[0] != first_spots[0] or d.spots[1] != first_spots[1]
+	ok(d.ids.size() == 2 and caught >= 2 and d.missed == 0 and moved and d.speed > Match.PASS_MIN - 0.5
+			and d.text().begins_with("CAUGHT %d  MISSED 0" % caught) and d.text().ends_with("m/s"),
+			"#199 passing: passes at the target are caught and come back, the spots shuffle each rep (%s; %s)" % [d.text(),
+			str(pr.get("reps", []))])
+	r = _skill_match(SkillDrill.Mode.PASSING)
+	m = r[0]
+	d = r[1]
+	pr = _skill_run(m, d, 60 * 8, to_target.bind(true))
+	ok(d.good == 0 and d.missed >= 2 and "missed" in pr.get("reps", []),
+			"#199 passing: passes at the other dummy slide past it and are missed (%s; %s)" % [d.text(), str(pr.get("reps", []))])
+	# One-timers: the feeder on a shuffled spot passes across; LT held one-times it into the open net.
+	r = _skill_match(SkillDrill.Mode.ONETIMERS)
+	m = r[0]
+	d = r[1]
+	p = m.skaters[0]
+	var feeds := {}
+	var lt := _skill_run(m, d, 60 * 16, func(mm: Match, dd: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -0.9)
+			it.shoot = true
+			if dd.state == SkillDrill.State.WINDUP:
+				feeds[dd.spot_n] = true, true)
+	var ones := 0
+	for e in lt.get("shot", []):
+		if int(e.who) == 0 and bool(e.one_timer):
+			ones += 1
+	ok(p.pos.distance_to(ShotDrill.spot(p.team)) < 3.0 and ones >= 2 and d.good >= 2 and d.missed == 0
+			and feeds.size() >= 2 and d.text().begins_with("GOALS %d" % d.good),
+			"#199 one-timers: feeds from %d spots, LT held one-times them in (%s; %s; %d one-timers, %.1f m off the spot)"
+			% [feeds.size(), d.text(), str(lt.get("reps", [])), ones, p.pos.distance_to(ShotDrill.spot(p.team))])
+	r = _skill_match(SkillDrill.Mode.ONETIMERS)
+	m = r[0]
+	d = r[1]
+	var fu := _skill_run(m, d, 60 * 8, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -0.9))
+	ok(d.good == 0 and d.missed >= 2 and fu.get("reps", []).count("fumble/held") == d.missed
+			and d.text().ends_with("FUMBLES %d" % d.missed),
+			"#199 one-timers: taken without LT, a fumble (%s, %s)" % [d.text(), str(fu.get("reps", []))])
+	# The same seed, the same reps (the drill's own rng).
+	var a: Array = []
+	var b: Array = []
+	for out in [a, b]:
+		r = _skill_match(SkillDrill.Mode.ONETIMERS)
+		_skill_run(r[0], r[1], 60 * 9, func(_mm: Match, dd: SkillDrill, _it: Intent, _k: int) -> void:
+				if dd.state == SkillDrill.State.WINDUP and (out.is_empty() or out[-1] != dd.spot_n):
+					out.append(dd.spot_n))
+	ok(a == b and a.size() >= 3, "#199: the same seed gives the same spots (%s)" % str(a))

@@ -118,11 +118,14 @@ func _cam_pad_text(menus: Menus) -> String:
 	return "|".join(out)
 
 
-## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
+## The arena standing (#51): "tavern" (a TavernView), "elven" (an ElvenView, #203), "castle" (a RinkView that is
+## neither), else what it is.
 func _arena_kind() -> String:
 	var v: Node = game.rink_view
 	if v is TavernView:
 		return "tavern"
+	if v is ElvenView:
+		return "elven"
 	return "castle" if v is RinkView else str(v)
 
 
@@ -137,8 +140,9 @@ func _arena_missing() -> String:
 
 ## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
 ## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
-## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped again, the tavern stays up for
-## the matches that follow. Nothing is written (a run with user args).
+## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped back from it, the elven
+## galleries (#203: three arenas, the row wraps); once more, the tavern, which stays up for the matches that follow.
+## Nothing is written (a run with user args).
 func _arena_settings_checks(menus: Menus) -> void:
 	menus.press("settings")
 	var row: UiOption = menus._setting_rows["arena"]
@@ -151,10 +155,12 @@ func _arena_settings_checks(menus: Menus) -> void:
 			and old.get_parent() == null and Settings.saves == 0, "%s, %s" % [row.value_text(), _arena_kind()])
 	menus.press("settings_reset")
 	var reset := _arena_kind()
-	row.stepped.emit(-1)   # (two arenas: back round to the tavern)
-	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
-			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
-			_arena_kind()])
+	row.stepped.emit(-1)   # (three arenas: back round to the elven galleries, #203)
+	var elven := "%s, %s, %s" % [row.value_text(), _arena_kind(), game.arena]
+	row.stepped.emit(-1)
+	_ok("settings: DEFAULTS puts the castle back up; stepped back, the elven galleries (#203), then the tavern",
+			reset == "castle" and elven == "Elven, elven, 3" and row.value_text() == "Tavern" and _arena_kind() == "tavern",
+			"after DEFAULTS %s, then %s, then %s" % [reset, elven, _arena_kind()])
 	# The Ice row (#185, the owner: "let's add all 3 and have the ice selectable in settings"): Classic by default,
 	# each step lays the next look on the arena standing at once (no rebuild); Frozen lake stays for the match below.
 	var ice: UiOption = menus._setting_rows["ice"]
@@ -1060,6 +1066,181 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 	_ok("goalie drill: shots keep coming from different spots", gd != null and gd.shots >= 3
 			and gd.saves + gd.goals + gd.wide >= 2, "shots %d, saves %d, goals %d, wide %d" % [gd.shots, gd.saves, gd.goals,
 			gd.wide])
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
+## Ticks for `secs`, as _run, gathering every toast the HUD showed.
+func _run_toasts(secs: float, hud: Hud) -> Array:
+	var seen := []
+	for i in int(secs * 60.0):
+		game.step_tick(DT)
+		if i % 4 == 0:
+			game.step_frame(DT * 4.0)
+		var tt: String = hud.match_state().toast
+		if tt != "" and (seen.is_empty() or seen[-1] != tt):
+			seen.append(tt)
+	return seen
+
+
+## The person's crosshair onto the net they attack, half a metre up `off` m across (the camera's pitch and yaw).
+func _aim_at_net(m: Match, s: Skater, pc: PlayerCam, off: float) -> bool:
+	var goal := Rink.own_goal(1 - s.team) + Vector3(off, 0.5, 0.0)
+	var to := goal - pc.aim_from()
+	pc.set_look(atan2(to.x, to.z), pc.pitch)
+	var best := 99.0
+	var best_p := pc.pitch
+	for k in 120:
+		var p := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0
+		pc.set_look(pc.yaw, p)
+		var hit := Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())
+		if String(hit["kind"]) == "net" and absf((hit["point"] as Vector3).y - 0.5) < best:
+			best = absf((hit["point"] as Vector3).y - 0.5)
+			best_p = p
+	pc.set_look(pc.yaw, best_p)
+	return best < 0.5
+
+
+## The skater's name tag on the person's own view (#199: the Passing drill's target): [text, colour].
+func _tag_on_view(me: int, id: int) -> Array:
+	var hair: CrossHair = game.split.hairs.get(me)
+	if hair == null or not hair.tags._labels.has(id):
+		return ["", Color()]
+	var l: Label = hair.tags._labels[id]
+	return [l.text, l.get_theme_color("font_color")]
+
+
+## Ticket 199, the owner: "make some quick practice modes for tip ins, passing, and one-timers. that will help me fine
+## tune those parts of the game." From the practice screen, as a person: the Drill row steps on to each; Tip-ins (the
+## Monk in the slot, the crosshair on the net: the point shots get tipped, the HUD counts, a toast a rep, SHOT COMING
+## before each), Passing (Space / A with the skater turned to the dummy marked TARGET in gold: caught, the pass's speed,
+## the puck back each time; then one at the other dummy, missed), One-timers (Q / LT held: the feeds one-timed, a
+## toast a rep; let go: a fumble); Back / G still brings the puck back.
+func _skill_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	while Settings.text_of("drill") != "Tip-ins":
+		(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: the Drill steps on to Tip-ins (#199)", menus._practice_text.text.begins_with("In the slot"),
+			menus._practice_text.text)
+	menus.press("practice_monk")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var sd: SkillDrill = game.sdrill
+	var pc: PlayerCam = game.split.cams[me]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	_run(0.2)
+	var shooter := int(sd.ids[0]) if sd != null else -1
+	_ok("tip-ins: the Monk in the slot, a teammate on the blue line (seen, tagged Shooter), the HUD counts, the One-timer row",
+			sd != null and sd.mode == SkillDrill.Mode.TIPS and s.role == "monk" and s.pos.distance_to(sd.start_spot()) < 0.5
+			and game.skater_views[shooter].visible and m.skaters[shooter].team == s.team
+			and _tag_on_view(me, shooter)[0] == "Shooter" and hud.match_state().clock.begins_with("IN 0")
+			and "One-timer (hold, no puck)" in hud.match_state().strip_words,
+			"HUD %s, tag %s" % [hud.match_state().clock, str(_tag_on_view(me, shooter)[0])])
+	var aimed := _aim_at_net(m, s, pc, -1.0)
+	var toasts := _run_toasts(12.0, hud)
+	_ok("tip-ins: point shots keep coming (SHOT COMING first), the Monk tips them on the net, a toast a rep",
+			aimed and sd.ended >= 3 and sd.good + sd.saved >= 2 and "SHOT COMING" in toasts and toasts.size() >= 2 * sd.ended
+			and int(m.stats["tips"][s.team]) >= 2 and hud.match_state().clock == sd.text(),
+			"%s; toasts %s; tips %d" % [sd.text(), str(toasts), int(m.stats["tips"][s.team])])
+	game.pause()
+	menus.press("leave")
+	# Passing.
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: then Passing (#199)", Settings.text_of("drill") == "Passing"
+			and menus._practice_text.text.begins_with("Two teammates"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	m = game.m
+	me = game.humans.keys()[0]
+	s = m.skaters[me]
+	sd = game.sdrill
+	_run(0.2)
+	var tgt := sd.target
+	var other := int(sd.ids[0]) if int(sd.ids[1]) == tgt else int(sd.ids[1])
+	var tag: Array = _tag_on_view(me, tgt)
+	_ok("passing: two teammates on their spots, the target's tag says TARGET in gold, the other Dummy; the puck on the stick",
+			sd.ids.size() == 2 and tgt >= 0 and tag[0] == "TARGET" and tag[1] == UiTheme.GOLD
+			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, no puck)" in
+			hud.match_state().strip_words, "tags %s / %s, puck %s" % [str(tag), _tag_on_view(me, other)[0], s.has_puck])
+	var spots_seen := {}
+	toasts = []
+	for rep in 3:
+		for k in 120:
+			if s.has_puck and sd.state == SkillDrill.State.FLY and sd.target >= 0:
+				break
+			game.step_tick(DT)
+		spots_seen[str(sd.spots)] = true
+		var at := m.skaters[sd.target].blade() - m.blade_spot(s)
+		s.facing = atan2(at.x, at.z)   # (turned to the target: a pass with the stick centred goes straight ahead)
+		_press_real(pad, true, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+		s.facing = atan2(at.x, at.z)
+		_press_real(pad, false, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+		toasts.append_array(_run_toasts(2.5, hud))
+	_ok("passing: %s at the target three times: caught, the speed shown, the puck back each time, new spots each rep"
+			% ("A" if pad else "Space"), sd.good == 3 and sd.missed == 0 and spots_seen.size() == 3
+			and hud.match_state().clock.begins_with("CAUGHT 3  MISSED 0") and hud.match_state().clock.ends_with("m/s")
+			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT")),
+			"%s; toasts %s; %d spot pairs" % [sd.text(), str(toasts), spots_seen.size()])
+	for k in 180:
+		if s.has_puck and sd.state == SkillDrill.State.FLY and sd.target >= 0:
+			break
+		game.step_tick(DT)
+	other = int(sd.ids[0]) if int(sd.ids[1]) == sd.target else int(sd.ids[1])
+	var at2 := m.skaters[other].blade() - m.blade_spot(s)
+	s.facing = atan2(at2.x, at2.z)
+	_press_real(pad, true, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+	s.facing = atan2(at2.x, at2.z)
+	_press_real(pad, false, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+	toasts = _run_toasts(4.0, hud)
+	_ok("passing: a pass at the other dummy slides past it: missed, and the puck comes back", sd.missed == 1
+			and toasts.any(func(x: String) -> bool: return x.begins_with("MISSED")) and s.has_puck,
+			"%s; toasts %s; puck %s" % [sd.text(), str(toasts), s.has_puck])
+	game.pause()
+	menus.press("leave")
+	# One-timers.
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: then One-timers (#199)", Settings.text_of("drill") == "One-timers"
+			and menus._practice_text.text.begins_with("A teammate passes"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	m = game.m
+	me = game.humans.keys()[0]
+	s = m.skaters[me]
+	sd = game.sdrill
+	pc = game.split.cams[me]
+	_run(0.2)
+	aimed = _aim_at_net(m, s, pc, 0.9)
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	toasts = _run_toasts(14.0, hud)
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	var shots := sd.good + sd.saved + sd.wide
+	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT held one-times them, a toast a rep",
+			aimed and shots >= 2 and "PASS COMING" in toasts and hud.match_state().clock.begins_with("GOALS")
+			and toasts.any(func(x: String) -> bool: return x in ["GOAL!", "SAVE", "WIDE"]),
+			"%s; toasts %s" % [sd.text(), str(toasts)])
+	var fum := sd.missed
+	toasts = _run_toasts(6.0, hud)
+	_ok("one-timers: without LT the feed is taken on the stick: a fumble", sd.missed > fum
+			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT: HOLD LT")), "%s; toasts %s" % [sd.text(),
+			str(toasts)])
+	# Back / G still brings the puck back.
+	for k in 300:
+		if sd.state == SkillDrill.State.FLY:
+			break
+		game.step_tick(DT)
+	if pad:
+		_tap_pad(JOY_BUTTON_BACK)
+	else:
+		_tap_key(KEY_G)
+	_ok("one-timers: the puck back (#85) works here too", s.has_puck and game.mode == game.Mode.MATCH)
+	_run(4.0)
+	_ok("one-timers: and the drill goes on after it", sd.ended > fum + 1 or sd.state != SkillDrill.State.WAIT,
+			"%s, state %d" % [sd.text(), sd.state])
 	Settings.put("drill", 1)
 	game.pause()
 	menus.press("leave")
@@ -2169,7 +2350,7 @@ func _main() -> void:
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
 	var in_match: Node = game.rink_view
-	(menus._setting_rows["arena"] as UiOption).stepped.emit(1)
+	(menus._setting_rows["arena"] as UiOption).stepped.emit(-1)   # (back from the tavern; #203 put the elven after it)
 	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
 			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
 			_arena_kind()])
@@ -2248,6 +2429,7 @@ func _main() -> void:
 	await _shooting_checks(menus, hud)
 	await _checking_checks(menus, hud)
 	await _goalie_checks(menus, hud)
+	await _skill_checks(menus, hud)
 	_faceoff_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
@@ -2323,6 +2505,8 @@ func _main() -> void:
 	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	menus.press("lobby_arena")
 	var by_click := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	menus.press("lobby_arena")   # (#203: three arenas, round to the castle again)
+	var round_to := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	game.join("net9:kb1")
 	var online_p: Dictionary = game.joined[-1]
 	online_p["btn"] = at_arena
@@ -2332,10 +2516,11 @@ func _main() -> void:
 	for i in at_arena:
 		_press("kb1", ["left"])
 	_ok("join screen: ARENA steps the arena behind the menus (A, then a click); an online person's press does nothing",
-			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: CASTLE, castle"
-			and ignored and game.joined.size() == 2 and q1.btn == 0 and game.mode == game.Mode.LOBBY
-			and Settings.saves == 0, "was %s; on it %s; A: %s; click: %s; online press ignored %s" % [was_arena, on_arena,
-			by_a, by_click, ignored])
+			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: ELVEN, elven"
+			and round_to == "ARENA: CASTLE, castle" and ignored and game.joined.size() == 2 and q1.btn == 0
+			and game.mode == game.Mode.LOBBY and Settings.saves == 0,
+			"was %s; on it %s; A: %s; click: %s, %s; online press ignored %s" % [was_arena, on_arena, by_a, by_click, round_to,
+			ignored])
 	# Online (#114): a person on another PC walks the same steps through the host (Net sends their presses, the host's
 	# _lobby_input does them): A joins, A on the team, right to the next class, A, down to the row; their A on START does
 	# nothing (the host starts); a click on a faction arrow comes as a press and steps it.

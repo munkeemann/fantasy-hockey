@@ -709,12 +709,19 @@ Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an em
 (`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
 `blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
 (`_pickups`: the nearest one it reaches, whether it would bounce off or be caught; #201: also one whose body it
-reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`: a person aiming at the net past a defender has the
-crosshair on his body, so the shot flies at his chest, over the 0.55 m a stick takes a puck at) is blasted instead
+reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`, over the 0.55 m a stick takes a puck at) is blasted instead
 (`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
 dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
 call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
-puck flies on along its way at 80% of its speed (`BLAST_KEEP`), still his shot (not a block). A fireball goes off where
+puck flies on along its way at 80% of its speed (`BLAST_KEEP`), still his shot (not a block): the same direction,
+along the ice and up or down, no bounce. #208 (the owner: "it still seems to bounce off of whoever it hits. i want it
+to fly on it's original path instead"): the sim already kept the velocity's direction through the blast; what looked
+like a bounce was the aim. A person aiming at the net past a defender had the crosshair on his body (`Aim`'s 1.8 m
+capsule), so the shot climbed at his chest (up to 30 degrees from close in) and, after the burst, sailed on up over
+the net. Now a charged barbarian's crosshair looks through the other team's skaters (`Aim.resolve`, while
+`Skater.blast`; not the goalie, not teammates), so it is on the net behind them: the shot flies at the net, meets the
+first defender in its lane on the ice or in the air, and flies on into the net. Still only the first one: the blast
+is spent on him (`puck.blast = -1`), and a second opponent behind takes or blocks it as any shot. A fireball goes off where
 it went through (`Skater.blast_t` / `blast_at`, 0.6 s, `BLAST_FX`), with the check's crack and the boards' boom, deep;
 a `blast_hit` event (`who` the shooter, `target`, `pos`, `dir`, `tier` "explode" or "down"). Goalies are never blasted:
 a save spends it (`_saves`), as does any other touch (a teammate's, a stick check), a freeze, the puck slowing under
@@ -1136,6 +1143,42 @@ The choice is saved:
   (#76), a knockdown slides one, a burst sends it to an end-zone dot in its own zone (#131: the end the person attacks), and once free it returns (the lap dummy to its line). The
   HUD's clock reads CHECKING; name tags say Dummy. The play log's start line names the drill and the end line carries
   `dummies` {ids, knockdowns, pins, turns}. Places and speeds are Claude's picks, constants at the top of the file.
+- **Tip-ins, Passing, One-timers** (#199, the owner: "make some quick practice modes for tip ins, passing, and
+  one-timers. that will help me fine tune those parts of the game."): `scripts/sim/skill_drill.gd` (`SkillDrill`, one
+  class, three modes; Game runs it round `Match.step` like the others). The person's own teammates are the dummies
+  (name-tagged), the other team's skaters are off the ice and its AI goalie plays. Dummies stand on their spots (a
+  skating intent home, `no_pick` every tick unless the drill wants them to take the puck) and are teleported to the
+  next rep's spot; spots are shuffled rounds from the drill's own rng (deterministic). Each loops by itself: a rep, a
+  toast for how it went, the count where the clock is, the next rep after `NEXT_WAIT` 1.4 s (the first after 2.4 s,
+  once the banner is gone). For a person attacking +z (all of it turns round for the other way):
+  - **Tip-ins**: the person starts in the slot, 4.5 m out from the goal line. A teammate on the blue line (0.8 m
+    inside it, x = -8.5, -3, 3 or 8.5) gets the puck, winds up `WINDUP` 0.8 s (its shot wind-up shows, and a SHOT
+    COMING toast: it is behind the person's camera) and shoots along the ice at power 0.55 (about 28 m/s, under
+    `RECEIVE_MAX`) at the person's blade as it is then, give or take 0.45 m across the line. Only the sim's rules
+    decide: the Monk tips it to his crosshair on the net (`Match._tips`); anyone holding LT one-times it
+    (`_pickups`); a puck too hot bounces off; otherwise it is taken on the stick. HUD `IN n  SAVED n  MISSED n`:
+    a tip, one-timer or bounce off the person followed to a goal (TIP IN!) or the goalie (SAVED; a shot on target
+    that didn't go in counts as saved); MISSED is a touched shot that went wide, a shot taken on the stick (CAUGHT, NO
+    TIP (HOLD LT)) or one that never reached them (NO TOUCH).
+  - **Passing**: the person starts 4 m behind centre ice with the puck. Both teammates stand at two of nine spots
+    ahead of them (3-13 m up the ice, up to 12 m across), new ones each rep; one is the target, its name tag TARGET in
+    gold (`SplitScreen.set_tag`), the other Dummy, and only the target can take the puck. The person passes with A
+    (an LT shot counts too); the target taking it is CAUGHT, anything else (past it, stopped, the goalie, 2 s) MISSED.
+    HUD `CAUGHT n  MISSED n  NN m/s`, the toast says the pass's speed too. After a catch the target holds 0.5 s and
+    passes it back at power 0.4 (about 15 m/s); after a miss, or a return the person didn't take, the puck comes
+    back by itself at the next rep (`fetch_puck`).
+  - **One-timers**: the person starts on the Shooting drill's spot between the dots. A teammate on one of eight spots
+    (both half-walls, both low spots by the goal line, both points, both sides of the slot's edge) winds up 0.8 s (the
+    pass's wind-up, PASS COMING) and passes along the ice at power 0.4 (about 15 m/s) to where the person's blade
+    will be (led by their skating). LT held as it arrives one-times it (`_pickups`): GOAL!, SAVE or WIDE; taken on the
+    stick without LT (CAUGHT: HOLD LT TO ONE-TIME IT), bounced or missed: a fumble. HUD `GOALS n  SAVES n  WIDE n
+    FUMBLES n`. The practice columns add a "One-timer (hold, no puck)" row in Tip-ins and One-timers (`UiText.DRILL_CONTROLS`).
+  A whistle starts the next rep 0.8 s in, before the sim lines everyone up; if it does line up, everyone is put back.
+  Back / G still brings the puck to the person; the drill takes it back at its next rep. The play log writes a
+  `drill` line `do: rep` per rep and `skill_drill` on the end line. `--tips`, `--passing`, `--onetimers` start
+  each. All numbers and spots are Claude's picks, constants at the top of the file. Checks: sim_tests'
+  `_skill_drills`, flow_check's tip-ins / passing / one-timers steps; pictures `match_shot.gd --moment=tips|passing|
+  onetimers` (`<moment>_top.json` from above) and ui_shot's `practice_tips`, `practice_passing`, `practice_onetimers`.
 - **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,
   Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
   (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the

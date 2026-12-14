@@ -4,10 +4,12 @@ clip of its own:
 
   blender -b --factory-startup --python tools/rink/build_patron.py -- <src_anims.glb> <out.glb>
       [--tris=3000] [--tex=512] [--keep=idle,cheer,...] [--tray=<tray.glb>] [--lute=<lute.glb>]
+      [--lantern=<lantern.glb>]
 
 --tray adds the clip "tray": the idle with the right hand up by the shoulder, palm up, a tray of tankards on it (a
 serving maid). --lute adds "lute": the idle with a lute held across the belly, the left hand on its neck, the right
-strumming. The prop is part of the mesh (a second material), skinned to one bone, so it costs no node of its own.
+strumming. --lantern adds "lantern" (the elven arena, #203): the idle with the right hand held out in front at
+head height, a lantern hanging from it, bobbing a little. The prop is part of the mesh (a second material), skinned to one bone, so it costs no node of its own.
 tools/rink/tavern_assets.py runs this for every patron. The characters face -y in Blender, their left is +x.
 """
 import bpy, math, os, sys
@@ -29,6 +31,7 @@ TEX = int(opt("tex", "512"))
 KEEP = opt("keep", "idle,idle_b,cheer,drink,talk,wave,sit,interact").split(",")
 TRAY = opt("tray")
 LUTE = opt("lute")
+LANTERN = opt("lantern")
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -237,6 +240,21 @@ if LUTE:
         lute_pose(0.0)
 
     made.append(bake("lute", lute_pose, setup=lute_setup).name)
+
+if LANTERN:
+    def lantern_pose(t):
+        S = world_head("RightArm")
+        bob = math.sin(t * math.tau) * 0.025
+        reach("Right", S + RIGHT * 0.16 + FWD * 0.3 + UP * (0.22 + bob), RIGHT * 0.5 - UP - FWD * 0.1)
+        aim("RightHand", FWD * 0.3 + UP)
+
+    def lantern_setup():
+        lantern_pose(0.0)
+        H = world_head("RightHand")
+        place = Matrix.Translation(H - UP * 0.2 + FWD * 0.03)
+        add_prop(LANTERN, "RightHand", place, 0.34)
+
+    made.append(bake("lantern", lantern_pose, setup=lantern_setup).name)
 
 for img in bpy.data.images:     # the body's texture TEX, a held prop's half that (it is a hand's size)
     size = TEX if img in BODY_IMAGES else TEX // 2

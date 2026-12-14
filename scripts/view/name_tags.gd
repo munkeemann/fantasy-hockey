@@ -16,6 +16,7 @@ var cam: Camera3D
 var own_id := -1               # the skater whose view this is (no tag)
 var texts := {}                # skater id -> what its tag says
 var _labels := {}              # skater id -> Label
+var _teams := {}               # skater id -> team
 var k := 1.0                   # scale (the cell's)
 
 
@@ -27,7 +28,8 @@ func _init() -> void:
 func setup(p_cam: Camera3D, p_own: int, p_texts: Dictionary, teams: Dictionary) -> void:
 	cam = p_cam
 	own_id = p_own
-	texts = p_texts
+	texts = p_texts.duplicate()
+	_teams = teams
 	for c in get_children():
 		c.queue_free()
 	_labels.clear()
@@ -42,6 +44,16 @@ func setup(p_cam: Camera3D, p_own: int, p_texts: Dictionary, teams: Dictionary) 
 		l.visible = false
 		add_child(l)
 		_labels[id] = l
+
+
+## Skater `id`'s tag says `text`, in gold when `gold`, else its team's colour (#199).
+func set_text(id: int, text: String, gold: bool) -> void:
+	texts[id] = text
+	var l := _labels.get(id) as Label
+	if l == null:
+		return
+	l.text = text
+	l.add_theme_color_override("font_color", UiTheme.GOLD if gold else UiTheme.team(int(_teams.get(id, 0))))
 
 
 ## Every rendered frame: skaters are the drawn ones (interpolated), indexed by id.
