@@ -32,8 +32,10 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
-  is a snap (70% of the meter, no wind-up for the goalie), part way up a wrist shot (the meter's power up to 85%), the
-  meter's top a slap (a wind-up of at least 0.3 s that slows the skater, the class's top speed, the goalie reading it
+  is a snap (the slowest shot, no wind-up for the goalie), part way up a wrist shot (from the snap's speed up the meter),
+  the meter's top a slap (a wind-up of at least 0.3 s that slows the skater, 15% over the class's shot speed, the
+  fastest; #228, the owner: "snap shots are not fast, but they come out quick ... slap shots are telegraphed but very
+  fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a

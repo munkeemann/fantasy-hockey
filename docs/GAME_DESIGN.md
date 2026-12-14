@@ -769,10 +769,11 @@ the puck cam.
 #### Three shots from one button (LT), by how it is held
 
 **Built (ticket 217, the owner: "let's do this from the design doc next").** How it plays and the numbers (Claude's):
-`docs/DESIGN.md`, "Three shots from one button (#217)". In short: a tap leaves at once at 70% of the meter, the goalie
-reading it as quickly as any shot; a wrist shot is the meter's power up to 85% (the goalie sees the puck drawn back
+`docs/DESIGN.md`, "Three shots from one button (#217)". In short (speeds from ticket 228: snap slowest, wrist between, slap
+fastest): a tap leaves at once, the slowest shot, the goalie reading it as quickly as any shot; a wrist shot runs from
+the snap's speed up the meter (the goalie sees the puck drawn back
 0.05 s); the slap's wind-up starts at the meter's top and lasts at least 0.3 s, the skater slowing to 55% of its top
-speed, and it leaves at the class's top speed with the goalie reading it from the wind-up's start and never late,
+speed, and it leaves 15% above the class's shot speed with the goalie reading it from the wind-up's start and never late,
 unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 
 | Shot | How | What it does | Why pick it |

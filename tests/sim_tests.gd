@@ -143,8 +143,8 @@ func _meter_speeds() -> void:
 		ok(tap >= 22.0 and tap > old_tap + 6.0 and is_equal_approx(Match.shot_speed_for(st, 0.94), lerpf(Match.SHOT_MIN, float(top[r]), 0.94))
 				and rising and tap / float(top[r]) > 0.6,
 				"#130 %s: a tap leaves at %.1f m/s (%.1f before), up to %.1f at the top, rising all the way" % [r, tap, old_tap, float(top[r])])
-	ok(is_equal_approx(Match.shot_speed_for(Skater.ROLES["ranger"], 1.0), 42.0) and is_equal_approx(Match.shot_speed_for(Skater.ROLES["medium"], 1.0), 38.0),
-			"#130: the meter's top unchanged (the Sniper 38 m/s, the Ranger's passive 42)")
+	ok(is_equal_approx(Match.shot_speed_for(Skater.ROLES["ranger"], 1.0), 42.0 * Match.SLAP_BOOST) and is_equal_approx(Match.shot_speed_for(Skater.ROLES["medium"], 1.0), 38.0 * Match.SLAP_BOOST),
+			"#130, #228: the meter's top, the slap (the Sniper 38 m/s, the Ranger's passive 42, times SLAP_BOOST)")
 
 
 func _meter() -> void:
@@ -1814,7 +1814,7 @@ func _lt_shoots() -> void:
 		var r := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40, right)
 		var still := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40)
 		# (#217: held 40 ticks, part way up the meter: a wrist shot, the meter's power up to WRIST_TOP)
-		var shot_speed := Match.shot_speed_for(Skater.ROLES["medium"], maxf(float(r.meter) * Match.WRIST_TOP, Match.MIN_POWER))
+		var shot_speed := Match.shot_speed_for(Skater.ROLES["medium"], maxf(Match.wrist_power(float(r.meter)), Match.MIN_POWER))
 		var v: Vector3 = r.vel
 		var to_point := _flat_dir((r.point as Vector3) - (r.from as Vector3))
 		var exact := _flat_dir(v).dot(to_point) > 0.9999
@@ -4317,7 +4317,7 @@ func _ranger() -> void:
 				break
 		speeds["%s %.2f" % case] = m.puck.vel.length()
 	var top: float = speeds["ranger 1.00"]
-	ok(absf(top - float(rs.full_shot)) < 0.3 and absf(Match.shot_speed_for(rs, Match.FULL_POWER) - top) < 0.3
+	ok(absf(top - float(rs.full_shot) * Match.SLAP_BOOST) < 0.3 and absf(Match.shot_speed_for(rs, Match.FULL_POWER) - top) < 0.3
 			and float(speeds["ranger 1.01"]) < float(sn.shot) and top > float(speeds["medium 1.00"]) + 3.0 and top > float(speeds["light 1.00"]) and top > float(speeds["heavy 1.00"])
 			and float(speeds["ranger 0.90"]) < float(sn.shot),
 			"the Ranger's passive: a full-power shot (a slap, #217) %.1f m/s (the Sniper's %.1f), the meter's top 5%% counts; at 90%% %.1f m/s, a wrist shot at the meter's top %.1f" % [
@@ -7049,7 +7049,7 @@ func _shot_types() -> void:
 	# back (WRIST_WARN): its read and slide that much sooner.
 	var wr := _typed_shot(30)
 	ev = wr["ev"]
-	want = Match.shot_speed_for(sn, Match.meter(29.0 * Match.DT) * Match.WRIST_TOP)
+	want = Match.shot_speed_for(sn, Match.wrist_power(Match.meter(29.0 * Match.DT)))
 	ok(ev.get("type", "") == Match.WRIST and int(wr["after"]) == 0 and absf(float(wr["speed"]) - want) < want * 0.01
 			and is_equal_approx(float(ev.get("warn", -1.0)), Match.WRIST_WARN)
 			and absf(float(wr["read"]) - (Goalie.MOVE_REACT_SET - Match.WRIST_WARN)) <= Goalie.READ_JITTER + 0.001
@@ -7057,6 +7057,20 @@ func _shot_types() -> void:
 			"#217: LT held part way up the meter is a wrist shot: %.1f m/s (want %.1f), on the let-go; the goalie reads it %.2f s sooner (%.3f, slides at %.3f)"
 			% [float(wr["speed"]), want, Match.WRIST_WARN, float(wr["read"]), float(wr["react"])])
 	var top_wrist := Match.shot_speed_for(sn, Match.WRIST_TOP)
+	# #228 (the owner: "snap should be slower than wrist, which is slower than slap"): every class, the snap the slowest,
+	# a wrist shot from it up the meter, the slap well above the best wrist shot.
+	var order_bad := []
+	for r in Skater.ROLES:
+		var st: Dictionary = Skater.ROLES[r]
+		if not st.has("shot") or r == "goalie":
+			continue
+		var v_snap := Match.shot_speed_for(st, Match.SNAP_POWER)
+		var v_mid := Match.shot_speed_for(st, Match.wrist_power(0.5))
+		var v_top := Match.shot_speed_for(st, Match.wrist_power(1.0))
+		var v_slap := Match.shot_speed_for(st, 1.0)
+		if not (v_snap <= v_mid - 1.0 and v_mid < v_top and v_slap >= v_top + 4.0):
+			order_bad.append("%s %.1f/%.1f/%.1f/%.1f" % [r, v_snap, v_mid, v_top, v_slap])
+	ok(order_bad.is_empty(), "#228: snap < wrist < slap for every class (snap / wrist half / wrist top / slap); out of order: %s" % [order_bad])
 	# A slap: held to the meter's top (FILL) the wind-up starts there (one slap_windup event); let go just after, the puck
 	# waits for SLAP_WINDUP of wind-up, then leaves at the class's top speed; the goalie saw it all coming: it reads and
 	# slides at once, and never late.
@@ -7064,7 +7078,7 @@ func _shot_types() -> void:
 	ev = sl["ev"]
 	var wait_t := (Match.SLAP_WINDUP - float(sl["slap_t"])) / Match.DT
 	ok(ev.get("type", "") == Match.SLAP and int(sl["windups"]) == 1 and absf(float(sl["after"]) - wait_t) <= 1.5
-			and absf(float(sl["speed"]) - float(sn["shot"])) < 0.4 and float(sl["speed"]) > top_wrist + 1.0
+			and absf(float(sl["speed"]) - float(sn["shot"]) * Match.SLAP_BOOST) < 0.4 and float(sl["speed"]) > top_wrist + 1.0
 			and float(ev.get("warn", 0.0)) >= Match.SLAP_WINDUP - 0.001 and float(sl["read"]) <= 0.01 and float(sl["react"]) == 0.0
 			and float(sl["late"]) == 0.0 and not bool(ev.get("hidden", true)),
 			"#217: LT held to the meter's top is a slap: let go %.2f s into the wind-up it leaves %d ticks later (want about %.0f, the wind-up %.2f s), at %.1f m/s (the class's top %.1f; a wrist shot's best %.1f); the goalie warned %.2f s reads it at %.3f s, slides at %.3f"
@@ -7175,7 +7189,7 @@ func _shot_types() -> void:
 		if first >= 0:
 			break
 	ok(bev.get("type", "") == Match.SLAP and absf(first - Match.SLAP_WINDUP / Match.DT) <= 1.5
-			and absf(bm.puck.vel.length() - float(sn["shot"])) < 0.4 and _fly_to_z(bm, Rink.GOAL_Z).distance_to(aim) < 0.06,
+			and absf(bm.puck.vel.length() - float(sn["shot"]) * Match.SLAP_BOOST) < 0.4 and _fly_to_z(bm, Rink.GOAL_Z).distance_to(aim) < 0.06,
 			"#217: a bot's slap winds up %.2f s (left on tick %d) and goes at its target at %.1f m/s" % [Match.SLAP_WINDUP, first, bm.puck.vel.length()])
 
 
