@@ -1561,6 +1561,14 @@ func _on_event(e: Dictionary) -> void:
 			if tags.has(by6) or tags.has(int(e.get("from", -1))):
 				hud.toast("FROZEN!", UiTheme.team(m.skaters[by6].team), 0.8)
 			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.25)
+		"mirrors":
+			# her mirrors go up (#163): a word for her own screen only (the copies are the show)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("MIRRORS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+		"mirror_pop":
+			# a check went through one of her copies (#163): a word for the one who checked it
+			if tags.has(int(e.get("by", -1))):
+				hud.toast("ILLUSION!", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.7)
 		"freeze_none":
 			# Y with the puck out of her reach (#159): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):

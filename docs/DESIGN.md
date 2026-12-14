@@ -685,6 +685,43 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
   version 16. The play log writes those events; `session_report.py` prints a sorcery line per Sorcerer; selfplay prints
   a `freezes` line.
 
+**The Sorcerer's mirrors** (#163, the owner: "Sorceress - make two mirror copies of the sorceress near her on either
+side, all facing the opposing net. moving LS left or right will switch her to that side, while moving it forward or
+neutral will have her remain. the mirrors copy her moves exactly, but only the true one has the puck."): her class
+ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability` calls `Mirrors.cast`). All in
+`scripts/sim/mirrors.gd` (`Mirrors`); every number is Claude's:
+- Y / V with the puck, on her feet in play: she is turned to face the net she attacks (her speed kept, now along that
+  way), and the row's way is fixed as her right (`mirror_side`). Spots -1 left, 0 middle, +1 right, `GAP` 1.75 m apart,
+  the middle where she stood. The real one's spot (`mirror_spot`) is the left stick (`Intent.stick`, else `move`):
+  across at least `SIDE_MIN` 0.35 and more across than forward, that side; else the middle. The others are the mirrors
+  (`mirror_live`, a bit each). Over `SPREAD` 0.2 s all three slide out from her (`Mirrors.spread`, eased; she is moved
+  along the row with them, kept inside the boards). `mirrors` event: who, spot, pos. Cooldown: `CAST_COOLDOWN`, her
+  freeze's (one `ability_cd`).
+- A copy is drawn at `Mirrors.spot_pos`: her place plus its offset along the row, kept inside the boards; it has her
+  velocity, facing, state and clip, and a fake puck at her puck's offset. The sim gives them nothing else: no body for
+  contacts, no pickups, nothing for the puck or goalies.
+- Pops (`Mirrors.step`, every tick after the stick checks and before contacts): an opponent in a body check (`CHECK`,
+  not landed yet) whose middle comes within 2 x `SKATER_R` + 0.1 m of a mirror's, or a stick check whose blade's path
+  this tick passes within `STICK_R` + 0.1 of its fake puck or `SKATER_R` + 0.1 of its middle: the mirror pops
+  (`mirror_pop` event: who, by, how `body` / `stick`, spot, pos; `mirror_pop` per-spot fade time). The checker goes on
+  through (its check hasn't landed: a whiff unless it then reaches someone real).
+- The end: after `TIME` 4 s, or once she no longer has the puck (a shot, a pass, a check, a steal), or play stops, or she
+  is out of play: the ones left pop together (`mirrors_end` event: why `time` / `puck` / `play`). Each fades for
+  `POP_FADE` 0.35 s; `mirror_t` goes back to -1 when nothing shows.
+- Bots: a Sorcerer carrying into a defender ahead within `Bot.MIRRORS_NEAR` 5 m uses it at `MIRRORS_CHANCE` 6% a tick
+  (before passing when pressed or the deke), the stick left, right or centred at random (`Bot._mirrors_at`). The bot
+  that presses a carrier with mirrors up chases the copy it guessed (`Mirrors.chase_spot`: fixed per cast from
+  `mirror_seed` and its id; the real one `REAL_PICK` 40%, each live mirror the rest shared, a popped one dropped) and
+  checks it (`Bot._press_mirror`: the body check within 2.4 m, else the stick check at its fake puck).
+- What you see and hear: `scripts/view/mirror_view.gd` (`MirrorView`, a child of her `SkaterView`, placed in its
+  frame): a `SkaterView` per copy synced from a copy of her fields with only its place changed, and a fake puck with its
+  shadow; a sliver growing to her width as each appears and thinning away as it pops, with a pale pillar of light, a
+  ring on the ice and glints. While any is up her name tag and the gold puck marker are hidden (`SkaterView.mirrors_up`).
+  HUD: MIRRORS! for her, ILLUSION! for whoever popped one. Sounds: `magic_pull` pitched up as they go up, `ice_shatter`
+  pitched up as one pops, softer as they end.
+- Online: her `mirror_*` fields go in the snapshots and goal replays by themselves (plain fields); online version 17.
+  Pictures: `match_shot.gd -- <out> --moment=mirrors [--spot=left|middle|right] [--after=0.6] [--pop]`.
+
 **The Druid's roots and thorns** (#141, the owner: "Let's do Druid next. Medium elf for the realm. Hockey stick isn't
 just a leafy staff with a hockey blade. Active is roots that instantly trip player in crosshairs. Passive idk"): a
 medium (`Skater.ROLES["druid"]`), the Realm's elf and the Greenskins' orc. Y (V), without the puck: `Match.roots_target`
