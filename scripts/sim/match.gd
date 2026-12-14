@@ -199,6 +199,11 @@ const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light 
 # medium bursts (EXPLODED, as a huge body check), a heavy is floored (Claude's call by size, as the Ranger's arrow
 # goes by size), and the puck carries on at BLAST_KEEP of its speed. Goalies
 # save it as any shot (it's spent on them). Losing the puck, or passing it, loses the charge. Numbers chosen by Claude.
+# #201 (the owner: "the barbarian isn't actually exploding defenders with his powered up shot"): a person aims at the
+# net past a defender, so the crosshair lands on the defender's body (Aim: an 1.8 m capsule) and the shot flies there
+# in the air, over PICK_HIGH, where no stick or body takes a puck: it went straight through him. A blast shot also
+# meets an opponent's body up to BLAST_HIGH (the crosshair's body height; _blast_high).
+const BLAST_HIGH := 1.8        # m: a blast shot this low or lower still hits an opponent's body
 const BLAST_KEEP := 0.8        # of its speed the puck keeps through the defender
 const BLAST_MIN := 8.0         # m/s: a blast shot slowed below this has fizzled (an ordinary loose puck)
 const BLAST_DOWN := 1.2        # s a heavy stays down
@@ -2317,6 +2322,41 @@ func _blast_through(o: Skater) -> void:
 	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
 
 
+## A blast shot reaches skater `o` in its way (#160): an opponent is blasted (_blast_through) and true, the puck flies
+## on. A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and false, the puck
+## comes on to him as any shot does. Anyone else (a teammate; no blast shot): false, nothing done.
+func _blast_meets(o: Skater) -> bool:
+	if puck.blast < 0 or o.team == skaters[puck.blast].team:
+		return false
+	if untouchable(o):
+		_shrug(o, skaters[puck.blast], "blast", puck.pos)
+		puck.blast = -1
+		return false
+	_blast_through(o)
+	return true
+
+
+## A blast shot in the air over PICK_HIGH (#201): no stick takes it there, but it still meets the first opponent whose
+## body it reaches below BLAST_HIGH (within PICK_BODY of his middle, as _pickups; the same skaters it looks at).
+func _blast_high() -> void:
+	if puck.blast < 0 or puck.pos.y > BLAST_HIGH:
+		return
+	var sh := skaters[puck.blast]
+	var best: Skater = null
+	var best_d := PICK_BODY
+	for s in skaters:
+		if s.is_goalie() or s.team == sh.team or s.no_pick > 0.0:
+			continue
+		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE):
+			continue
+		var d := Vector2(puck.pos.x - s.pos.x, puck.pos.z - s.pos.z).length()
+		if d < best_d:
+			best_d = d
+			best = s
+	if best != null:
+		_blast_meets(best)
+
+
 ## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
 ## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), not
 ## untouchable (#177), and the two haven't in the last REBUFF_PAIR s.
@@ -3012,6 +3052,7 @@ func _saves() -> bool:
 ## The nearest free skater to a loose puck takes it, unless it's coming too hard (then it bounces off them).
 func _pickups() -> bool:
 	if puck.pos.y > PICK_HIGH:
+		_blast_high()
 		return false
 	var best: Skater = null
 	var best_d := INF
@@ -3031,13 +3072,8 @@ func _pickups() -> bool:
 	# The barbarian's blast shot (#160): the first opponent in its way is blasted, and it flies on.
 	# A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and the puck comes on
 	# to him as any shot does (taken or bounced off, below).
-	if puck.blast >= 0 and best.team != skaters[puck.blast].team:
-		if untouchable(best):
-			_shrug(best, skaters[puck.blast], "blast", puck.pos)
-			puck.blast = -1
-		else:
-			_blast_through(best)
-			return false
+	if _blast_meets(best):
+		return false
 	var rel := (puck.vel - best.vel).length()
 	if rel > RECEIVE_MAX:
 		# Too hot to handle: it bounces off them.
