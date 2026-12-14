@@ -56,6 +56,12 @@ LOOKS = {
     # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
     # his gold trim turned a dark moss
     "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Rogue (#174), a light, sized as the lights (1.3 m). Meshy models made for it, rigged by Meshy like the knight
+    # (the owner's pick, look 2 of docs/concept/rogue.jpg): the Realm's a halfling in a feathered cap, brown leathers
+    # and a blue cloak; the Greenskins' a goblin cutpurse in a patched orange tunic hung with keys and coins. The
+    # Realm's Dangler (realm_light) keeps the D&D game's hero_rogue: a different look
+    "realm_rogue": ("realm_rogue", 1.3, False, ""),
+    "greenskins_rogue": ("greenskins_rogue", 1.3, False, ""),
     # the Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
     # Y with the puck turns him into it for a while (Skater.PENGUIN_TIME; skater_view.gd swaps the model). Meshy models
     # made for it (assets/characters/<look>_anims.glb, rigged by Meshy like the knight and the gnome; the owner's pick,
@@ -92,6 +98,11 @@ STICK_MODELS = {
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
+    # #174, the Rogues' sticks (Meshy, from docs/concept/rogue.jpg; fitted by tools/skaters/prep_rogue_stick.py): the
+    # Realm's wooden shaft ending in a knife, its cutting edge the blade; the Greenskins' crooked branch ending in an
+    # iron hook whose outer curve lies on the ice
+    "realm_rogue": "realm_rogue_stick.glb",
+    "greenskins_rogue": "greenskins_rogue_stick.glb",
     # ticket 164: the Druid's penguin keeps his staff-stick through the shift
     "greenskins_penguin": "greenskins_druid_stick.glb",
     "realm_penguin": "realm_druid_stick.glb",

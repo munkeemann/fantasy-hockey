@@ -422,6 +422,9 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "roots_cast", "who": 0, "target": 4, "dist": 12.0}, ["receive"]],   # #141: the Druid's roots
 		[{"kind": "roots", "who": 0, "target": 4, "pos": near, "time": 1.0, "puck": false}, ["roots", "knockdown"]],
 		[{"kind": "thorns", "who": 0, "target": 4, "pos": near}, ["arrow_thunk", "steal"]],
+		[{"kind": "bomb", "who": 0, "pos": near, "at": near}, ["pass"]],   # #174: the Rogue
+		[{"kind": "smoke", "who": 0, "pos": near, "r": 2.0, "puck": false}, ["ice_shatter", "stop"]],
+		[{"kind": "sneak_armed", "who": 0}, ["post"]],
 		[{"kind": "shield", "who": 0, "target": 1, "pos": near, "dist": 6.0}, ["smite"]],   # #175: the Cleric
 		[{"kind": "shield_none", "who": 0}, []],
 		[{"kind": "guided", "who": 0, "corner": near, "pos": near}, ["magic_pull"]],

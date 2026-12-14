@@ -11,7 +11,7 @@ extends Node3D
 ## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket, blast, guide_t). A Sorcerer's freeze (#159)
 ## locks it in ice: a FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160,
 ## Puck.blast) glows ember-orange. A Cleric's guided shot (#175) leaves a golden trail: a GuidedTrail child
-## (guided_trail.gd).
+## (guided_trail.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
 
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
@@ -33,6 +33,8 @@ var _streak_mat: StandardMaterial3D
 var _angle := 0.0
 var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
+static var smoke_hides := false # #174: the puck is in a Rogue's smoke as drawn (RogueFx.covers; Game and the picture
+                                # tools set it before sync): body, shadow, streak and marker hidden
 var _trail: GuidedTrail         # the Cleric's guided shot's golden trail (#175), built the first time one is guided
 var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
@@ -205,6 +207,11 @@ func sync(p: Puck, dt: float) -> void:
 	var speed := p.vel.length()
 	var k := clampf((speed - STREAK_FROM) / (STREAK_FULL - STREAK_FROM), 0.0, 1.0)
 	_streak.visible = k > 0.0
+	# #174: in a Rogue's smoke nothing of it shows (shrunk to nothing rather than hidden: the pictures' GLB export can't
+	# carry hidden nodes); the marker is top_level, so it shrinks on its own
+	scale = Vector3.ONE * (0.0001 if smoke_hides else 1.0)
+	if smoke_hides:
+		marker.scale = Vector3.ONE * 0.0001
 	if k > 0.0:
 		var back := -p.vel / speed
 		var up := Vector3.UP if absf(back.y) < 0.95 else Vector3.RIGHT

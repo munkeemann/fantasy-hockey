@@ -27,6 +27,7 @@ var flight_t := 0.0                               # seconds since it was last sh
 var shot_by := -1                                 # who shot it last (-1: not a shot)
 var shot_speed := 0.0
 var read_late := 0.0                               # this shot: s the goalie is late reading it (#99: Goalie.late_read)
+var read_err := 0.0                               # this shot: m more the goalie misreads where it crosses (#174: smoke, sneak)
 var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
 var guide_t := -1.0                               # VIEW: s since a Cleric's guided shot left (#175: Match._guided), -1: not guided
 var guide_at := Vector3.ZERO                      # VIEW: the net's corner it's bound for (Match.guide_corner)

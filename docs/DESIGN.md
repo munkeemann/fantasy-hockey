@@ -567,7 +567,7 @@ the hint over the cards follows the earliest step anyone is on. X / H switches t
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123); the orc
+skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
 warlord, the other Bruiser, will get his own later.
 
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
@@ -933,6 +933,34 @@ his Y with the puck (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `_penguin
   line in.
 - Online: `penguin_t`, `shift_t` in the snapshots and replays; events `penguin`, `penguin_end`; online version 18.
   selfplay prints a `penguin shifts` line.
+**The Rogue's smoke bomb, sneak attack and pickpocket** (#174, the owner: "Throw a smoke bomb that obscures vision for 2
+seconds (hides puck and makes it harder for goalie to react if puck is shot through cloud). With puck - Next shot is
+"sneak attack" that is harder to react to, but only if shooting while the goalie is or has recently slid across.
+passive - chance to "pickpocket" nearby enemy puck handlers on defense"): a light (`Skater.ROLES["rogue"]`), the
+Realm's halfling and the Greenskins' goblin cutpurse (Meshy models). Y (V) without the puck: `_smoke` puts him in
+`State.THROW` (`SMOKE_TIME` 0.6 s, the `throw` clip; he turns toward the spot at `SMOKE_TURN` and slows by
+`SMOKE_DRAG`), aimed at `smoke_spot` (the crosshair's spot on the ice, a bot's `Intent.target`, cut to `SMOKE_RANGE`
+15 m); at `SMOKE_THROW` 0.30 s `_bomb_away` lets it go (`bomb_t`, `bomb_from`; it flies `bomb_time`: the distance at
+`SMOKE_SPEED` 18 m/s, at least 0.2 s; `bomb_pos` is its lob for the view). `_smokes` bursts it where it lands
+(`smoke_t` from 0) and ends it after `SMOKE_LIFE` 2.0 s. `in_smoke`: within `SMOKE_R` 2.0 m on the ice and under
+`SMOKE_H` 2.4 m; `puck_hidden` while the puck is in any cloud in play, and `_see_puck` keeps `seen_pos` /
+`seen_holder`, where it was last seen, which bots (`Bot.think`) use instead of the real puck (a carrier's own bot
+still knows). A shot whose line from the release to the goal line crosses a standing cloud (`_smoke_shot`) gets
+`SMOKE_LATE` 0.15 s on `Puck.read_late` and `SMOKE_ERR` 0.15 m on `Puck.read_err` (added to `Goalie.ai_move`'s error).
+Cooldown `SMOKE_COOLDOWN` 10 s. Y with the puck: `_sneak` arms `sneak` (`PUCK_ABILITIES` "sneak"; 10 s cooldown;
+false if already armed); the next shot (`_sneak_shot`) is a sneak attack if the goalie it's shot at has `slid_ago`
+<= `SNEAK_RECENT` 0.5 s (`_slides`: 0 while it moves across at `SNEAK_SLIDE` 1.2 m/s or more): `SNEAK_LATE` 0.015 s
+and `SNEAK_ERR` 0.04 m more (tuned: 24 of 40 sneak shots on a sliding goalie score in the sim tests, 16 of 40 without); otherwise a normal shot, the charge spent. The passive, pickpocket (`ROLES`'
+`"pickpocket": true`, `_pickpocket`, `can_pick`): an opponent carrier (never a goalie, never a Paladin in holy light)
+within `PICK_NEAR` 1.8 m, he not in front of it (the cosine off its front under `PICK_FRONT` 0.3), `PICK_RATE` 25% a
+second to take its puck (a steal by "pickpocket"); not the same carrier for `PICK_AGAIN` 3 s (`pick_from`,
+`pick_cd`). Events `smoke_throw`, `bomb`, `smoke`, `smoke_end`, `smoke_shot`, `sneak_armed`, `sneak` (hit, goalie,
+slid_ago), `pickpocket`; stats `smokes`, `smoke_shots`, `sneaks`, `sneak_hits`, `pickpockets`. The view:
+`scripts/view/rogue_fx.gd` (the bomb, the cloud of puffs, the dagger glint while armed) and `PuckView.smoke_hides`
+(`RogueFx.covers`, set by the game, the replay and match_shot). Bots: `Bot._smoke_at` (a teammate carrying it in the
+zone they attack, 4.5-16 m from the net: `SMOKE_CHANCE` 3% a tick, the cloud `SMOKE_OUT` 3.5 m out toward the
+carrier) and `Bot._sneak_at` (within `SNEAK_NET` 15 m, the goalie sliding: arm; armed and it slid within 0.3 s: shoot).
+Online version 26. The class page: `docs/classes/rogue.md`.
 **The Cleric's holy shield, guided shot and silence** (#175, the owner: "Cleric: Active - place holy shield around
 ally, protecting them for 2s similar to the Paladins active. With puck - Holy magic guides the shot to the corner of
 the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive - Silence: prevents nearby

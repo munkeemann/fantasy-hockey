@@ -14,7 +14,8 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"realm_sorcerer", "greenskins_sorcerer",   # the Sorcerer (#126)
 		"realm_druid", "greenskins_druid",   # the Druid (#141)
 		"realm_penguin", "greenskins_penguin",   # the Druid's penguin (ticket 164)
-		"realm_cleric", "greenskins_cleric"]   # the Cleric (#175)
+		"realm_cleric", "greenskins_cleric",   # the Cleric (#175)
+		"realm_rogue", "greenskins_rogue"]   # the Rogue (#174)
 const ROLE_OF := {"penguin": "druid"}    # a look's class when its name doesn't say it (ticket 164: the Druid's penguin)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
@@ -181,6 +182,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("smite")   # the Paladin's overhead slam (#123)
 	if ability == "roots":
 		want.append("roots")   # the Druid's point and stamp (#141)
+	if ability == "smoke":
+		want.append("throw")   # the Rogue's smoke bomb thrown overhand (#174)
 	if ability == "shield":
 		want.append("bless")   # the Cleric's stick raised to a teammate (#175)
 	var missing := []
@@ -233,6 +236,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["smite", Skater.State.SMITE, {}])
 		if ability == "roots":
 			runs.insert(runs.size() - 2, ["roots", Skater.State.ROOTS, {}])
+		if ability == "smoke":
+			runs.insert(runs.size() - 2, ["throw", Skater.State.THROW, {}])
 		if ability == "shield":
 			runs.insert(runs.size() - 2, ["bless", Skater.State.BLESS, {}])
 		if goalie:

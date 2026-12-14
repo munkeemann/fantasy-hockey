@@ -28,6 +28,7 @@ enum State {
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 	CAST,       # the Sorcerer's class ability (#159): the staff raised and swept down as the puck freezes (Match.CAST_*)
 	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
+	THROW,      # the Rogue's class ability (#174): a smoke bomb thrown overhand from the belt toward the crosshair (Match.SMOKE_*)
 	BLESS,      # the Cleric's class ability (#175): the stick raised to a teammate as the holy shield lands on it (Match.BLESS_*)
 }               # (new states go at the end: online snapshots send the number)
 
@@ -59,6 +60,11 @@ const ROLES := {
 	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
 	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
 		"stamina": 1.3, "size": 1, "thorns": true},
+	# The Rogue (#174): a light (size 0, the Dangler's weight), a touch below the Dangler everywhere; pickpocket: its
+	# passive, a chance a second to lift an opposing carrier's puck from behind or beside him (Match._pickpocket).
+	# Claude's numbers.
+	"rogue": {"name": "Rogue", "top": 10.9, "sprint": 13.8, "push": 13.8, "turn": 3.5, "weight": 0.7, "shot": 31.0,
+		"stamina": 1.6, "size": 0, "pickpocket": true},
 	# The Cleric (#175): a light (size 0, the Dangler's weight), about the Sorcerer's body; silence: its passive's reach, m
 	# from her middle (Match.silencer: an opponent that close can't use Y). Claude's numbers.
 	"cleric": {"name": "Cleric", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 30.0,
@@ -79,6 +85,8 @@ const ABILITIES := {
 	"greenskins_sorcerer": "freeze",
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
+	"realm_rogue": "smoke",     # the Rogue (#174): a smoke bomb toward the crosshair that hides the puck (both factions')
+	"greenskins_rogue": "smoke",
 	"realm_cleric": "shield",     # the Cleric (#175): a holy shield on a teammate, 2 s of the Paladin's holy light (both factions')
 	"greenskins_cleric": "shield",
 }
@@ -100,6 +108,8 @@ const PUCK_ABILITIES := {
 	"greenskins_sorcerer": "mirrors",
 	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
 	"greenskins_druid": "penguin",
+	"realm_rogue": "sneak",          # the Rogue (#174): his next shot a sneak attack, late to read for a sliding goalie
+	"greenskins_rogue": "sneak",
 	"realm_cleric": "guided",        # the Cleric (#175): a shot that curves to the net's corner nearest the crosshair
 	"greenskins_cleric": "guided",
 }
@@ -196,6 +206,16 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
+# The Rogue's smoke bomb, sneak attack and pickpocket (#174; Match._smoke, _sneak, _pickpocket): the bomb and its cloud
+# live on him, so they go online and into replays with his other fields (the view: scripts/view/rogue_fx.gd).
+var smoke_at := Vector3.ZERO   # VIEW: THROW: where the bomb will land (on the ice); after, the cloud's middle
+var bomb_t := -1.0             # VIEW: s since the bomb left his hand, -1: none in the air (it lands at Match.bomb_time)
+var bomb_from := Vector3.ZERO  # VIEW: where it left his hand
+var smoke_t := -1.0            # VIEW: s since the cloud burst, -1: none (up to Match.SMOKE_LIFE)
+var sneak := false             # VIEW: his next shot is a sneak attack (Y with the puck; spent by the next shot)
+var slid_ago := 99.0           # goalies: s since it last slid across its crease faster than Match.SNEAK_SLIDE
+var pick_from := -1            # the carrier he last picked a puck from ...
+var pick_cd := 0.0             # ... and how long before he can pick that one's pocket again (Match.PICK_AGAIN)
 # The Cleric's holy shield (#175; Match._shield): the shield is the Paladin's holy light on the teammate (holy_t), so the
 # same rules keep it; shield_by says it came from a Cleric (the view draws a bubble, not his glow).
 var shield_by := -1            # VIEW: the Cleric whose shield this skater is in (while holy_t runs), -1: none
@@ -235,7 +255,8 @@ const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0}
+	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
+	"rogue": 19.5}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -297,6 +318,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	cooldown = maxf(cooldown - dt, 0.0)
 	ability_cd = maxf(ability_cd - dt, 0.0)
 	poke_cd = maxf(poke_cd - dt, 0.0)
+	pick_cd = maxf(pick_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
 	wobble = maxf(wobble - dt, 0.0)
@@ -387,6 +409,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		var to := Vector3(bow_at.x - pos.x, 0.0, bow_at.z - pos.z)
 		if to.length() > 0.3:
 			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
+		return
+	if state == State.THROW:
+		# The Rogue's smoke bomb (#174): he glides on, slowing a little, and turns toward where it will land.
+		v = maxf(v - Match.SMOKE_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var tt := Vector3(smoke_at.x - pos.x, 0.0, smoke_at.z - pos.z)
+		if tt.length() > 0.3 and state_t < Match.SMOKE_THROW:
+			facing = wrapf(rotate_toward(facing, atan2(tt.x, tt.z), Match.SMOKE_TURN * dt), -PI, PI)
 		return
 	if state == State.BLESS:
 		# The Cleric's shield (#175): she glides on, slowing a little, and turns to the teammate she shields.

@@ -91,7 +91,11 @@ extends Node
 ## puck's guide_t, guide_at, guide_by in the snapshots; "shield", "shield_none", "guided", "guide_end", "silenced" events.
 ## 25: the ice (#185): LOBBY and START carry the host's "ice" (Settings "ice", 1 Classic, 2 Polished, 3 Worn, 4 Frozen
 ## lake), which every PC lays down for the match (a view only: nothing in the sim depends on it).
-const PROTO := 25
+## 26: the Rogue (#174): a class "rogue", Skater.State.THROW and the smoke bomb's, sneak attack's and pickpocket's
+## skater fields (smoke_at, bomb_t, bomb_from, smoke_t, sneak, slid_ago, pick_from, pick_cd) and the puck's read_err
+## in the snapshots; "smoke_throw", "bomb", "smoke", "smoke_end", "smoke_shot", "sneak_armed", "sneak", "pickpocket"
+## events and the steal event's "by" "pickpocket".
+const PROTO := 26
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

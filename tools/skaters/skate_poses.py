@@ -960,6 +960,61 @@ def roots(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Rogue's smoke bomb (#174)
+THROW_POUCH, THROW_BACK, THROW_AT, THROW_TIME = 0.10, 0.22, 0.30, 0.6   # Match.SMOKE_THROW, SMOKE_TIME
+
+
+def throw(t, P):
+    """The Rogue's class ability without the puck (#174, the owner: "Throw a smoke bomb that obscures vision for 2
+    seconds"): the stick kept in the top hand, its blade on the ice, the bottom hand takes a bomb from the belt pouch
+    and throws it overhand toward the crosshair. The sim lets go of it at THROW_AT (Match.SMOKE_THROW) and the view
+    draws its flight and the cloud.
+    0-0.10 s the bottom hand lets go of the shaft and drops to the pouch at the hip.
+    0.10-0.22 s it winds back up behind the shoulder, the chest turning that shoulder back.
+    0.22-0.30 s the throw: the arm whips over and forward, letting go out in front and above the head at 0.30 s, the
+    chest turning through. 0.30-0.6 s the follow-through, then back to the glide, the hand taking the shaft again."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= THROW_TIME:
+        return g
+    L, W, s = P.L, P.W, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": g["foot_l"], "foot_r": g["foot_r"]}
+    hz = g["hips"][2]
+    pose = keyed(t, [
+        (0.0, gf),
+        (THROW_POUCH, body((0, -0.04 * L, hz), (20, 0, 6), (12, 0, 4), (8, -2, 6), (-28, 0, -8))),
+        (THROW_BACK, body((0, -0.06 * L, hz), (14, 0, 16), (8, 0, 12), (2, -4, 16), (-22, 0, -26))),
+        (THROW_AT, body((0, 0.02 * L, hz - 0.02 * L), (24, 0, -10), (16, 0, -10), (14, 2, -12), (-34, 0, 18))),
+        (0.42, body((0, 0.01 * L, hz - 0.02 * L), (24, 0, -8), (16, 0, -6), (12, 2, -8), (-32, 0, 10))),
+        (THROW_TIME, gf),
+    ])
+    # the stick stays where the glide carries it, in the top hand only
+    pose["stick"] = dict(g["stick"])
+    rest_l = (0.14 * s, 0.32 * s, P.sh_z - 0.30 * s)
+    pouch = (0.20 * s, 0.06 * s, P.hip_z + hz + 0.04 * s)
+    back = (0.34 * s, -0.30 * s, P.sh_z + hz + 0.30 * s)
+    let_go = (0.16 * s, 0.85 * s, P.sh_z + hz + 0.22 * s)
+    after = (0.0, 0.75 * s, P.sh_z + hz - 0.12 * s)
+    hand = keyed(t, [
+        (0.0, {"pos": rest_l, "f": (0.2, 0.6, -0.7), "p": (-0.5, 0.0, -0.5), "pole": (0.8, -0.4, -0.4)}),
+        (THROW_POUCH, {"pos": pouch, "f": (0.1, 0.3, -1.0), "p": (1.0, 0.0, 0.0), "pole": (1.0, -0.5, 0.0)}),
+        (THROW_BACK, {"pos": back, "f": (0.1, -0.6, 0.8), "p": (0.0, 0.2, 1.0), "pole": (1.0, -0.3, -0.6)}),
+        (THROW_AT, {"pos": let_go, "f": (0.0, 1.0, 0.3), "p": (0.0, 0.3, -1.0), "pole": (1.0, 0.0, -0.6)}),
+        (0.42, {"pos": after, "f": (-0.3, 0.8, -0.5), "p": (-0.3, 0.0, -1.0), "pole": (1.0, -0.4, -0.3)}),
+        (THROW_TIME, {"pos": rest_l, "f": (0.2, 0.6, -0.7), "p": (-0.5, 0.0, -0.5), "pole": (0.8, -0.4, -0.4)}),
+    ])
+    pose["hand_l"] = hand
+    pose["grip"] = "top"
+    if t < 0.06:
+        return blend(g, pose, ease(t / 0.06))
+    if t > 0.48:
+        return blend(pose, g, ease((t - 0.48) / (THROW_TIME - 0.48)))
+    return pose
+
+
 # ---------------------------------------------------------------- goalies
 def goalie_body(P, hz):
     return {"hips": (0, -0.06 * P.L, hz), "hips_rot": (24, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0), "head": (-30, 0, 0)}
@@ -1172,6 +1227,7 @@ CLIPS = {
     "cast": (cast, CAST_TIME, False),   # the Sorcerer's ice wall (#126)
     "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
     "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
+    "throw": (throw, THROW_TIME, False),     # the Rogue's smoke bomb (#174)
     "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
 }
 GOALIE_CLIPS = {

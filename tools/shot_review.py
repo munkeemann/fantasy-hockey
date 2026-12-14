@@ -377,7 +377,7 @@ def main():
     bots = [s for s in shots if not s["person"]]
     groups = [("people", people), ("bots", bots)]
     for r in ("heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
-              "cleric"):
+              "cleric", "rogue"):
         groups.append(("people, %s" % r, [s for s in people if s["role"] == r]))
         groups.append(("bots, %s" % r, [s for s in bots if s["role"] == r]))
     table(groups, "Shots")

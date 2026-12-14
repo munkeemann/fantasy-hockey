@@ -80,6 +80,10 @@ UNIFORM = {
     "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
     # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
     "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
+    # the Rogue (#174): the halfling's blue cloak and the blue trim of his jerkin (his brown leathers, cap and skin left)
+    "realm_rogue": {"bands": [(195, 245, 0.30, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the goblin cutpurse's patched orange tunic (his green skin starts past 60 degrees, his brown boots are darker)
+    "greenskins_rogue": {"bands": [(12, 42, 0.45, 0.30, 1.0)], "strength": 0.85, "edge": 6.0},
     # the Druid's penguins (ticket 164): the Realm's bright blue scarf and cuffs (his navy feathers are darker and
     # greyer: value and saturation keep them out), the Greenskins' orange tabard and shoulder cloth
     "realm_penguin": {"bands": [(188, 218, 0.45, 0.42, 1.0)], "strength": 0.85, "edge": 8.0},
