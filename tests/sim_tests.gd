@@ -2158,6 +2158,55 @@ func _blast() -> void:
 			armed6 = true
 			break
 	ok(not armed6, "#192: a barbarian bot doesn't charge the blast at a defender in holy light")
+	# #201, the owner: "the barbarian isn't actually exploding defenders with his powered up shot". A person's way: Y,
+	# then LT held and let go with the crosshair on the net, a defender in the lane; the crosshair meets his body, so the
+	# shot flies at his chest, over PICK_HIGH. It still bursts a light or medium one and floors a heavy.
+	for c in [[5, 6.0, "explode", "a light defender 6 m out"], [4, 9.0, "explode", "a medium defender 9 m out"],
+			[3, 4.0, "down", "a heavy defender 4 m out"], [5, 12.0, "explode", "a light defender 12 m out, skating at him"]]:
+		var r7 := _blast_person(c[0], c[1], c[3].ends_with("at him"))
+		ok(String(r7.hit.get("tier", "")) == c[2] and int(r7.hit.get("target", -1)) == c[0] and r7.shot_blast
+				and r7.state == (Skater.State.EXPLODED if c[2] == "explode" else Skater.State.DOWN),
+				"#201: a person's charged shot at the net goes through %s (%s, the puck %.2f m up)"
+				% [c[3], String(r7.hit.get("tier", "no hit")), r7.y])
+	var r8 := _blast_person(5, 6.0, false, true)
+	ok(r8.hit.is_empty() and r8.m.puck.blast < 0 and _count(r8.all, "holy_block") >= 1
+			and r8.state != Skater.State.EXPLODED, "#201: a person's charged shot at a defender in holy light is shrugged off")
+
+
+## #201: a person's barbarian (skater 0) 14 m out, facing the net he attacks, with the puck; `who` `gap` m ahead in his
+## lane (skating at him at 3 m/s when `moving`; in holy light when `holy`). Y, then LT held 0.5 s and let go, the
+## crosshair from a camera behind and above him on the middle of the net mouth (through the defender).
+func _blast_person(who: int, gap: float, moving := false, holy := false) -> Dictionary:
+	var m := _empty_match()
+	var b := m.skaters[0]
+	b.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 14.0)
+	b.facing = 0.0
+	m.give_puck(b)
+	var o := m.skaters[who]
+	o.pos = b.pos + Vector3(0.0, 0.0, gap)
+	o.facing = PI
+	if moving:
+		o.vel = Vector3(0.0, 0.0, -3.0)
+	var out := {"m": m, "hit": {}, "state": -1, "y": 0.0, "shot_blast": false, "all": []}
+	for k in 90:
+		if holy:
+			o.holy_t = 0.0
+		var its := _intents(m)
+		var it: Intent = its[0]
+		_aim_at(it, b, Vector3(0.0, 0.5, Rink.GOAL_Z))
+		it.ability = k == 0
+		it.shoot = k >= 1 and k <= 30
+		m.step(its)
+		out.all.append_array(m.events)
+		var sh := _find(m.events, "shot")
+		if not sh.is_empty():
+			out.shot_blast = bool(sh.get("blast", false))
+		var h := _find(m.events, "blast_hit")
+		if not h.is_empty() and out.hit.is_empty():
+			out.hit = h
+			out.state = o.state
+			out.y = (h.pos as Vector3).y
+	return out
 
 
 ## #67 (then on LT, since #86 on A): on a pad the stick springs back before the button is up, so letting go of both
