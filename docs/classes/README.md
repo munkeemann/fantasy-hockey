@@ -15,7 +15,7 @@ changes in the same commit.
 | [Barbarian](barbarian.md) | heavy | in the game (the Realm's Bruiser) | a slow baseball-bat swing of the war-cleaver that takes an opponent's head off; with the puck, Blast: his next shot bursts through the first defender in its way (ticket 160); rebuff: a medium or light opponent who bumps him is knocked back (ticket 168) |
 | [Paladin](paladin.md) | heavy | in review (ticket 123) | Smite: the hammer-stick slammed on the ice, a pillar of light and a sun-shaped crack 4 m out, throwing every opponent near him back and flooring a light; can't be pinned on the boards |
 | [Fighter](fighter.md) | medium | body in the game (the Realm's Sniper), class not started (ticket 124) | the hardest shot; ability and passive still to decide |
-| [Monk](monk.md) | medium | not started (ticket 125) | no body yet; ability and passive still to decide |
+| [Monk](monk.md) | medium | in review (ticket 173) | Flurry: nine quick jabs of the stick swept across the half circle in front, knocking loose any puck they touch; with the puck a 2 s burst of speed (1.4 x); tips a teammate's shot exactly to his crosshair from 0.9 m |
 | [Ranger](ranger.md) | medium | in the game (tickets 115, 122) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
 | [Druid](druid.md) | medium | in review (ticket 141) | Entangling Roots: glowing vines burst through the ice under the opponent in her crosshair (18 m) and trip it at once, the puck lost; with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164, in review); thorns: a stick check on her tangles the checker |
 | [Sorcerer](sorcerer.md) | light | built (ticket 126; freeze, ticket 159) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
@@ -46,6 +46,7 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 | `druid` (ticket 141) | 10.2 / 12.8 | 12.0 | 3.0 | 1.0 | 33 | 1.3 | 1 |
 | `rogue` (ticket 174) | 10.9 / 13.8 | 13.8 | 3.5 | 0.7 | 31 | 1.6 | 0 |
 | `cleric` (ticket 175) | 10.8 / 13.7 | 13.5 | 3.5 | 0.7 | 30 | 1.6 | 0 |
+| `monk` (ticket 173) | 10.3 / 12.9 | 12.5 | 3.1 | 0.95 | 32 | 1.4 | 1 |
 
 (Push: the stride's mean thrust, m/s/s. Stamina: the tank; a sprint drains 0.3 a second divided by it, so a Bruiser
 sprints about 3 s from full, a Dangler about 6.)

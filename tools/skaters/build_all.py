@@ -75,6 +75,11 @@ LOOKS = {
     # halfling cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes
     "realm_cleric": ("realm_cleric", 1.2, False, ""),
     "greenskins_cleric": ("greenskins_cleric", 1.3, False, ""),
+    # the Monk (#173), a medium. Both Meshy models made for it (the owner's pick, look 1: docs/concept/monk.jpg; rigged
+    # by Meshy like the D&D game's bodies, as the Paladin's knight): the Realm's a shaven-headed human in a cream gi with
+    # a blue sash and tabard, wrapped forearms and shins; the Greenskins' a grey-green orc in an orange robe, prayer beads
+    "realm_monk": ("realm_monk", 1.85, False, ""),
+    "greenskins_monk": ("greenskins_monk", 2.0, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -110,6 +115,10 @@ STICK_MODELS = {
     # Realm's white staff-stick with a hanging censer, the Greenskins' wrapped in prayer cloth
     "realm_cleric": "realm_cleric_stick.glb",
     "greenskins_cleric": "greenskins_cleric_stick.glb",
+    # #173, the Monks' sticks (Meshy, from docs/concept/monk.jpg; fitted by tools/skaters/prep_monk_stick.py): the
+    # Realm's a plain dark wooden stick with a rope-wrapped grip and heel; the Greenskins' green bamboo, leather-wrapped
+    "realm_monk": "realm_monk_stick.glb",
+    "greenskins_monk": "greenskins_monk_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}

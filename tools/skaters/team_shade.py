@@ -93,6 +93,10 @@ UNIFORM = {
     # the Cleric (#175): the halfling's blue robe, and the goblin monk's orange robe (their skin, book and trims left)
     "realm_cleric": {"bands": [(195, 245, 0.25, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
     "greenskins_cleric": {"bands": [(14, 42, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 8.0},
+    # the Monk (#173): the human's blue sash, tabard and trim (his cream gi, tan skin and brown wraps left alone); the
+    # orc's orange robe and trousers (his grey-green skin, brown beads and leather wraps left alone)
+    "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_monk": {"bands": [(14, 40, 0.55, 0.40, 1.0)], "strength": 0.85, "edge": 6.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 

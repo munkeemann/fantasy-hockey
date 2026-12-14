@@ -27,6 +27,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   (`Skater.ROLES["rogue"]`, selfplay's `g`: `--lineup=hgl,hml`). See "The Rogue" under Pipelines.
   An eighth, the Cleric (#175; a light; the Realm's Meshy halfling cleric, the Greenskins' Meshy goblin temple monk),
   the same way (`Skater.ROLES["cleric"]`, selfplay's `c`: `--lineup=hmc,hml`). See "The Cleric" under Pipelines.
+  Another, the Monk (#173; a medium; a Meshy human monk and orc monk), the same way (`Skater.ROLES["monk"]`,
+  selfplay's `k`: `--lineup=hkl,hkl`). See "The Monk" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -192,7 +194,10 @@ trail behind it, saveable; 10 s apart (her passive, silence: an opponent within 
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack: Y arms the next shot,
 read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if the goalie is sliding or slid within
-0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); a gold
+0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
+knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 10 s apart, #173 (with the puck Y is his burst
+instead: 1.4 times his speed for 2 s, the same cooldown; his passive, tips: a teammate's low shot passing within 0.9 m
+of his blade goes exactly to his crosshair on the net); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
@@ -287,7 +292,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `599 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `615 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -686,6 +691,20 @@ Godot gotchas that cost time here:
   --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded --cols=4`, and in a match `match_shot.gd --
   <out> --moment=guided [--after=0.25]` (`guided.json`, `guided_net.json`) or `--moment=shield` (`shield.json`). Rules,
   numbers and bots: `docs/DESIGN.md`, "The Cleric's holy shield, guided shot and silence", and `docs/classes/cleric.md`.
+- **The Monk** (#173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc in front of him ... With
+  puck - Significant speed boost for 2 seconds. Passive - better range and accuracy when trying to tip a shot-pass on
+  the net"): `realm_monk` (1.85 m) and `greenskins_monk` (2.0 m) are Meshy's rigged models of the concept
+  (`docs/concept/monk.jpg`, look 1; `assets/characters/*_monk_anims.glb`, textures cut to 1024 px), team colour on
+  the Realm's sash and tabard and the orc's robe (`team_shade.py`). Their staff-sticks (`assets/sticks/*_monk_stick_meshy.glb`)
+  are stood up by `tools/skaters/prep_monk_stick.py` (background Blender, `--preview`; Meshy made them at a slant).
+  The `flurry` clip (`skate_poses`, 0.6 s, one hand on the stick: the blade where `Match.flurry_at` puts the sim's)
+  is baked at 60 fps (a `CLIPS` entry's fourth item; the others 30) so its 20-a-second jabs show; `skater_check`
+  measures the drawn blade against the sim's (`FLURRY` line). The effects: `scripts/view/monk_fx.gd` (the blade's
+  trail, the half disc, the burst's wind, the tip's flash). Sounds the game has. Pictures: `scene_shot.gd -- <out>
+  --look=realm_monk --cells=flurry@0.08,flurry@0.18,flurry@0.28,burst --cols=4`, and in a match `match_shot.gd --
+  <out> --moment=flurry [--after=0.2] [--faction=greenskins]` (the player camera behind him; `flurry.json` from his
+  side, `flurry_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Monk's flurry, burst and tips",
+  and `docs/classes/monk.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -695,7 +714,8 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
   the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
-  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`), the Rogues theirs (#174, `prep_rogue_stick.py`);
+  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`), the Rogues theirs (#174, `prep_rogue_stick.py`), the Monks theirs (#173,
+  `prep_monk_stick.py`);
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>

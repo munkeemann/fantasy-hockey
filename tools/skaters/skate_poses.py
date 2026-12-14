@@ -1013,6 +1013,59 @@ def throw(t, P):
     if t > 0.48:
         return blend(pose, g, ease((t - 0.48) / (THROW_TIME - 0.48)))
     return pose
+# The Monk's flurry (#173): Match.FLURRY_* (keep them the same). The clip is baked at FLURRY_FPS so the jabs it shows
+# are the sim's (Match.flurry_at): the blade drawn where the sim checks it.
+FLURRY_TIME, FLURRY_FROM, FLURRY_TO = 0.6, 0.06, 0.5
+FLURRY_SWEEPS, FLURRY_JABS = 4, 9
+FLURRY_NEAR, FLURRY_REACH = 0.9, 1.65
+FLURRY_FPS = 60
+
+
+def flurry_at(t):
+    """Match.flurry_at: (side, metres out, jab) of the blade t s in; side +1 the stick side (the model's +x)."""
+    u = min(1.0, max(0.0, (t - FLURRY_FROM) / (FLURRY_TO - FLURRY_FROM)))
+    k = min(int(u * FLURRY_SWEEPS), FLURRY_SWEEPS - 1)
+    f = u * FLURRY_SWEEPS - k
+    side = lerp(1.0, -1.0, f) if k % 2 == 0 else lerp(-1.0, 1.0, f)
+    jab = math.sin(math.pi * ((u * FLURRY_JABS) % 1.0))
+    return side, lerp(FLURRY_NEAR, FLURRY_REACH, jab), jab
+
+
+def flurry(t, P):
+    """The Monk's class ability (#173, the owner: "A flurry of poke checks in a 180 degree arc in front of him"): one
+    hand on the stick (the top hand), the blade jabbed out along the ice and swept across the half circle in front and
+    back, four sweeps, nine jabs (flurry_at: where the sim's blade is); low and square, the chest turning after the
+    blade, the free hand out for balance. Into it from the glide by FLURRY_FROM, back out after FLURRY_TO."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= FLURRY_TIME:
+        return g
+    s = P.s
+    side, r, jab = flurry_at(t)
+    a = side * math.pi * 0.5                       # + toward the model's +x (the stick side)
+    far = max(0.0, side)                           # how far round to the stick side
+    hz = -0.30 * P.L
+    body = merge({"hips": (0, 0.05 * P.L, hz), "hips_rot": (26, 0, side * 12 + far * 18), "spine": (12, 0, side * 10),
+                  "chest": (8, -side * 4, side * (22 + 14 * far)), "head": (-30, 0, -side * 14)},
+                 feet(P, P.W + 0.10 * P.L, -P.W - 0.10 * P.L, yl=0.12 * P.L, yr=-0.16 * P.L, rl=(0, 0, 10),
+                      rr=(0, 0, -14)))
+    # the top hand goes out after the blade, lower and further out the further the jab; to the stick side it has to
+    # reach across the body (the top hand is the other one), so there it goes further round and further out
+    ha = a * 0.8
+    rt = lerp(0.30, 0.78, jab) * s
+    T = (math.sin(ha) * rt - 0.08 * s * (1.0 - far), math.cos(ha) * rt + 0.05 * s, 0.0)
+    B = (math.sin(a) * r, math.cos(a) * r, 0.0)
+    h = math.hypot(B[0] - T[0], B[1] - T[1]) * (1.0 + 0.3 * jab)   # (out at full stretch the arm can't hold the
+    # hand quite where the stick wants it: aimed long, the blade lands at the sim's point; skater_check measures it)
+    tz = math.sqrt(max(0.09, P.stick_len ** 2 - h * h)) + 0.01
+    T = (T[0], T[1], min(max(tz, 0.35 * s), P.sh_z - 0.15 * s))
+    out = merge(body, {"stick": {"T": T, "B": B, "anchor": "reach"}, "grip": "top",
+                       "hand_l": {"pos": (-side * 0.35 * s + 0.25 * s, -0.10 * s, P.hip_z + hz + 0.30 * s),
+                                  "f": (0.3, -0.2, -0.8), "p": (0, 0, -1), "pole": (0.5, -1, -0.3)}})
+    if t < FLURRY_FROM:
+        return blend(g, out, ease(t / FLURRY_FROM))
+    if t > FLURRY_TO:
+        return blend(out, g, ease((t - FLURRY_TO) / (FLURRY_TIME - FLURRY_TO)))
+    return out
 
 
 # ---------------------------------------------------------------- goalies
@@ -1229,6 +1282,7 @@ CLIPS = {
     "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
     "throw": (throw, THROW_TIME, False),     # the Rogue's smoke bomb (#174)
     "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
+    "flurry": (flurry, FLURRY_TIME, False, FLURRY_FPS),   # the Monk (#173), baked at 60 fps: the sim's jabs
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

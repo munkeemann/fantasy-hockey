@@ -6,6 +6,7 @@ extends RefCounted
 const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
 	"cleric",   # the Cleric (#175)
 	"rogue",    # the Rogue (#174)
+	"monk",     # the Monk (#173)
 ]   # practice's class cards (#115, #123, #126, #141)
 
 const CLASSES := {
@@ -27,6 +28,8 @@ const CLASSES := {
 		"move": "SMOKE"},
 	"cleric": {"weight": "Light", "line": "Y: a holy shield on a teammate. With the puck: a shot that curves to the corner. Silences Y near her.",
 		"move": "SHIELD"},
+	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots to your crosshair.",
+		"move": "FLURRY"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
@@ -35,10 +38,10 @@ const CLASSES := {
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
-		"cleric": "Halfling cleric", "rogue": "Halfling rogue"}},
+		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
 		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
-		"cleric": "Goblin monk", "rogue": "Goblin cutpurse"}},
+		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -105,6 +108,7 @@ const ABILITY_NAMES := {
 	"roots": "Roots",       # the Druid's (#141)
 	"smoke": "Smoke bomb",  # the Rogue's (#174; with the puck his sneak attack)
 	"shield": "Holy shield",   # the Cleric's (#175; with the puck, the guided shot)
+	"flurry": "Flurry",     # the Monk's (#173)
 }
 
 

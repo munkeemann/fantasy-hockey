@@ -6,6 +6,8 @@ extends SceneTree
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
+##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
+##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
 ##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak]   (the Rogue's smoke bomb and sneak attack, #174)
 ##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
@@ -89,6 +91,10 @@ func _cell(what: String) -> Array:
 		"holy_start": return ["holy light: 0.08 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.08}]
 		"holy": return ["holy light: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.8}]
 		"holy_end": return ["holy light: 1.85 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 1.85}]
+		# the Monk's burst (#173): Match.MONK_BURST_TIME 2 s with the puck, the wind from burst_t
+		"burst_start": return ["burst: 0.1 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 12), "push": 1.0, "burst_t": 0.1}]
+		"burst": return ["burst: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 14), "push": 1.0, "burst_t": 0.8}]
+		"burst_end": return ["burst: 1.85 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 14), "burst_t": 1.85}]
 		# the Druid's roots (#141): skate_poses.roots, timed to Match.ROOTS_HIT 0.12 s and ROOTS_TIME 0.5 s
 		"roots_point": return ["roots: pointing 0.08 s", Skater.State.ROOTS, {"state_t": 0.08}]
 		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]
@@ -120,6 +126,10 @@ func _cell(what: String) -> Array:
 		"g_pad_r": return ["bottom right: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25, "save_dir": 1.0}]
 		"g_five": return ["five-hole", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}]
 		"g_glove_out": return ["glove 0.05 s", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.05, "save_dir": -1.0}]
+	# any moment of the Monk's flurry (#173): flurry@0.2 is 0.2 s into it (a puck where the sim's blade is: Match.flurry_at)
+	if what.begins_with("flurry@"):
+		var ft := float(what.get_slice("@", 1))
+		return ["flurry %.2f s" % ft, Skater.State.FLURRY, {"state_t": ft}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))
@@ -227,11 +237,12 @@ func _run() -> void:
 			var cl := _cell(what)
 			label = cl[0]
 			_pose(v, s, cl[1], cl[2])
-		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN]:
+		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN,
+				Skater.State.FLURRY]:
 			var pk := MeshInstance3D.new()
 			pk.mesh = puck_mesh
 			pk.material_override = puck_mat
-			pk.position = s.blade()
+			pk.position = s.blade() if s.state != Skater.State.FLURRY else s.pos + Match.flurry_at(s, s.state_t)
 			pk.name = "puck_%d" % labels.size()
 			world.add_child(pk)
 		labels.append({"text": label if sheet != "goalie" else "%s: %s" % [lk.get_slice("_", 0), label],
@@ -243,6 +254,7 @@ func _run() -> void:
 			mi.skin = mi.skin.duplicate()
 	# export
 	var doc := GLTFDocument.new()
+	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE   # (hidden pieces of an effect left out, #173)
 	var state := GLTFState.new()
 	var err := doc.append_from_scene(world, state)
 	DirAccess.make_dir_recursive_absolute(out)

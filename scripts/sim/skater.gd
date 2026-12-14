@@ -30,6 +30,7 @@ enum State {
 	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
 	THROW,      # the Rogue's class ability (#174): a smoke bomb thrown overhand from the belt toward the crosshair (Match.SMOKE_*)
 	BLESS,      # the Cleric's class ability (#175): the stick raised to a teammate as the holy shield lands on it (Match.BLESS_*)
+	FLURRY,     # the Monk's class ability (#173): quick jabs of the stick across the half circle in front (Match.FLURRY_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -69,6 +70,11 @@ const ROLES := {
 	# from her middle (Match.silencer: an opponent that close can't use Y). Claude's numbers.
 	"cleric": {"name": "Cleric", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 30.0,
 		"stamina": 1.6, "size": 0, "silence": 4.0},
+	# The Monk (#173): a medium (size 1), nimble: a touch quicker and lighter than the Sniper, turning well, a softer
+	# shot; tip: its passive, how far from his blade a teammate's shot is tipped (Match._tips; 1.5 x Match.TIP_R).
+	# Claude's numbers.
+	"monk": {"name": "Monk", "top": 10.3, "sprint": 12.9, "push": 12.5, "turn": 3.1, "weight": 0.95, "shot": 32.0,
+		"stamina": 1.4, "size": 1, "tip": 1.5},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -89,6 +95,8 @@ const ABILITIES := {
 	"greenskins_rogue": "smoke",
 	"realm_cleric": "shield",     # the Cleric (#175): a holy shield on a teammate, 2 s of the Paladin's holy light (both factions')
 	"greenskins_cleric": "shield",
+	"realm_monk": "flurry",     # the Monk (#173): a flurry of stick checks across the half circle in front
+	"greenskins_monk": "flurry",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
 # character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
@@ -112,6 +120,8 @@ const PUCK_ABILITIES := {
 	"greenskins_rogue": "sneak",
 	"realm_cleric": "guided",        # the Cleric (#175): a shot that curves to the net's corner nearest the crosshair
 	"greenskins_cleric": "guided",
+	"realm_monk": "burst",           # the Monk (#173): 2 s of a much faster stride
+	"greenskins_monk": "burst",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
 # Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
@@ -229,6 +239,13 @@ var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
 # The Druid's penguin (ticket 164; Match._penguin): on him, so it goes online and into replays with his other fields.
 var penguin_t := 0.0           # VIEW: s left as the penguin (> 0: shifted; better stats, the penguin drawn)
 var shift_t := -1.0            # VIEW: s since he last shifted either way (the puff), -1: none showing (Match.SHIFT_FX)
+# The Monk's flurry and burst (#173; Match._flurry, Match._monk_burst): they live on him, so they go online and into
+# replays.
+var flurry_dir := Vector3.ZERO # VIEW: FLURRY: the way he faced as it began (the middle of the half circle, unit)
+var burst_t := -1.0            # VIEW: s since his burst began (Y with the puck), -1: none; while it lasts (up to
+                               # Match.MONK_BURST_TIME) his top speeds and stride are Match.MONK_BURST_SPEED times
+var tip_t := -1.0             # VIEW: s since he last tipped a teammate's shot (his passive, Match._tips), -1: none
+var tip_at := Vector3.ZERO    # VIEW: where the tip met the puck (its flash)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -256,7 +273,7 @@ const REVERSE := 2.0           # rad (115 degrees): a stick this far from the mo
 const REVERSE_BRAKE := 11.0    # m/s/s
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
-	"rogue": 19.5}
+	"rogue": 19.5, "monk": 18.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -308,6 +325,8 @@ static func weight_of(p_role: String) -> String:
 func top_speed(sprinting: bool) -> float:
 	var st := stats()
 	var t := float(st["sprint"] if sprinting else st["top"])
+	if burst_t >= 0.0:
+		t *= Match.MONK_BURST_SPEED     # the Monk's burst (#173)
 	return t * (PUCK_SLOW if has_puck else 1.0)
 
 
@@ -436,7 +455,8 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		if cast_dir != Vector3.ZERO:
 			facing = wrapf(rotate_toward(facing, atan2(cast_dir.x, cast_dir.z), Match.CAST_TURN * dt), -PI, PI)
 		return
-	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK:
+	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK \
+			or state == State.FLURRY:   # (the Monk's flurry, #173: he glides on as in a stick check)
 		# Match set the move's velocity when it began; the ice carries it.
 		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
 		if state == State.DEKE and state_t > Match.DEKE_TIME * Match.DEKE_OUT and deke_head != Vector3.ZERO:
@@ -445,7 +465,8 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			heading = heading.rotated(Vector3.UP, heading.signed_angle_to(deke_head, Vector3.UP) * minf(1.0, dt / left))
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		push = 0.6 if state == State.CHECK else 0.3
-		if state != State.SPIN and state != State.DEKE:     # the deke keeps the shoulders square up the ice
+		# the deke keeps the shoulders square up the ice; the flurry keeps them on flurry_dir (#173)
+		if state != State.SPIN and state != State.DEKE and state != State.FLURRY:
 			_turn_body(heading, dt)
 		return
 	var slow := 0.55 if stun > 0.0 else 1.0
@@ -481,6 +502,8 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			var pulse := 0.35 + 1.3 * sin(PI * half) * sin(PI * half)    # mean 1
 			var room := clampf(1.0 - v / top, 0.0, 1.0)
 			var thrust := float(st["push"]) * (1.25 if sprinting else 1.0) * amount * slow * maxf(room, 0.0) * pulse
+			if burst_t >= 0.0:
+				thrust *= Match.MONK_BURST_SPEED   # the Monk's burst (#173): the stride too, not just the top
 			if v > top:
 				thrust = 0.0
 				v = maxf(v - 3.0 * dt, top)
@@ -586,6 +609,11 @@ func holy() -> bool:
 ## In a Cleric's holy shield (#175): holy light given by her (holy() is true as well).
 func shielded() -> bool:
 	return holy_t >= 0.0 and shield_by >= 0
+
+
+## In the Monk's burst (#173, Y with the puck): faster for Match.MONK_BURST_TIME (top_speed, skate).
+func bursting() -> bool:
+	return burst_t >= 0.0
 
 
 func is_goalie() -> bool:

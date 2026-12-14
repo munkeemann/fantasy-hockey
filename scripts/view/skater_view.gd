@@ -126,6 +126,7 @@ var _cleric_fx: ClericFx               # a Cleric's silence ring and blessing (#
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
 var _rogue_fx: RogueFx                 # the Rogue's bomb, cloud and dagger glint (#174: scripts/view/rogue_fx.gd), a child while any shows
+var _monk_fx: MonkFx                   # the Monk's flurry, burst and tip (#173: scripts/view/monk_fx.gd), while one shows
 var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
 var _puff_fx: ShiftPuffFx              # the Druid's shape-shift puff (ticket 164: scripts/view/shift_puff_fx.gd), a child while it shows
 static var _shapes := {}               # look -> its PackedScene, loaded at setup for a look that can shift (no hitch mid-match)
@@ -176,6 +177,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_slot_clip = ["", ""]
 	_tree = null
 	_player = null
+	_monk_fx = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -251,6 +253,7 @@ func sync(s: Skater, dt: float) -> void:
 	_rogue(s)
 	_puff(s)
 	_blast_view(s)
+	_monk(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -317,6 +320,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.ROOTS:
 			action = "roots"   # the Druid's roots (#141): the stick pointed at the target, the blade stamped down at Match.ROOTS_HIT
 			at = _fit(action, s.state_t, Match.ROOTS_TIME)
+		Skater.State.FLURRY:
+			action = "flurry"  # the Monk's flurry (#173): jabs swept across the half circle, the blade where the sim's is
+			at = _fit(action, s.state_t, Match.FLURRY_TIME)
 		Skater.State.BOW:
 			action = "bow"     # the Ranger's arrow (#115): the draw, the loose, the follow-through
 			at = _fit(action, s.state_t, Match.BOW_TIME)
@@ -937,6 +943,22 @@ func _smite(s: Skater) -> void:
 		_smite_fx = null
 	if on:
 		_smite_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
+
+
+## Each frame: while the Monk's flurry, burst or tip shows (#173: MonkFx.showing) a MonkFx child draws it (a separate
+## piece so its look can be swapped), placed in this view's frame; dropped when none shows.
+func _monk(s: Skater) -> void:
+	var on := MonkFx.showing(s)
+	if on and _monk_fx == null:
+		_monk_fx = MonkFx.new()
+		_monk_fx.build(s.id)
+		add_child(_monk_fx)
+	elif not on and _monk_fx != null:
+		remove_child(_monk_fx)
+		_monk_fx.queue_free()
+		_monk_fx = null
+	if on:
+		_monk_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 ## Each frame: while he is filled with holy light (#161: Skater.holy_t >= 0) a HolyFx child draws its aura round him

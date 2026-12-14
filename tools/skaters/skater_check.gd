@@ -15,7 +15,8 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"realm_druid", "greenskins_druid",   # the Druid (#141)
 		"realm_penguin", "greenskins_penguin",   # the Druid's penguin (ticket 164)
 		"realm_cleric", "greenskins_cleric",   # the Cleric (#175)
-		"realm_rogue", "greenskins_rogue"]   # the Rogue (#174)
+		"realm_rogue", "greenskins_rogue",   # the Rogue (#174)
+		"realm_monk", "greenskins_monk"]   # the Monk (#173)
 const ROLE_OF := {"penguin": "druid"}    # a look's class when its name doesn't say it (ticket 164: the Druid's penguin)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
@@ -186,6 +187,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("throw")   # the Rogue's smoke bomb thrown overhand (#174)
 	if ability == "shield":
 		want.append("bless")   # the Cleric's stick raised to a teammate (#175)
+	if ability == "flurry":
+		want.append("flurry")  # the Monk's jabs across the half circle (#173)
 	var missing := []
 	for c in want:
 		if not v._len.has(c):
@@ -202,6 +205,7 @@ func _check_look(root: Node3D, look: String) -> void:
 	var s := _skater(role, 0)
 	var worst := {}
 	var deke_worst := {}
+	var flurry_worst := {}
 	for side in [1.0, -1.0]:
 		s.stick_side = side
 		var runs := [
@@ -240,6 +244,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["throw", Skater.State.THROW, {}])
 		if ability == "shield":
 			runs.insert(runs.size() - 2, ["bless", Skater.State.BLESS, {}])
+		if ability == "flurry":
+			runs.insert(runs.size() - 2, ["flurry", Skater.State.FLURRY, {}])
 		if goalie:
 			runs += [
 				["goalie", Skater.State.GOALIE, {}],
@@ -279,6 +285,16 @@ func _check_look(root: Node3D, look: String) -> void:
 					var dk := "%s side %+d" % [run[0], int(side)]
 					if dd > float(deke_worst.get(dk, [0.0])[0]):
 						deke_worst[dk] = [snappedf(dd, 0.01), i]
+				if run[0] == "flurry" and s.state_t >= Match.FLURRY_FROM + 0.02 and s.state_t <= Match.FLURRY_TO:
+					# the drawn blade is where the sim's flurry checks (#173: Match.flurry_at), along its path
+					var bpf := skel.get_bone_global_pose(stick)
+					var gtf := skel.global_transform
+					var heel_f := gtf * (bpf * Vector3(0.0, stick_len / gtf.basis.y.length(), 0.0))
+					var want_f := s.pos + Match.flurry_at(s, s.state_t)
+					var df := Vector2(heel_f.x - want_f.x, heel_f.z - want_f.z).length()
+					var fk := "side %+d" % int(side)
+					if df > float(flurry_worst.get(fk, [0.0])[0]):
+						flurry_worst[fk] = [snappedf(df, 0.01), i]
 				for b in skel.get_bone_count():
 					var o := skel.get_bone_global_pose(b).origin
 					if not (is_finite(o.x) and is_finite(o.y) and is_finite(o.z)):
@@ -308,6 +324,11 @@ func _check_look(root: Node3D, look: String) -> void:
 				_expect((grip - s.pos).dot(s.right()) * side > 0.0, "%s %s side %+d: the stick hand on the puck's side" % [
 						look, run[0], int(side)])
 	print("LOOK %-18s clips %d  heel vs blade() %s" % [look, v._len.size(), worst])
+	if not flurry_worst.is_empty():
+		print("FLURRY %-16s blade heel vs Match.flurry_at, worst [m, frame]: %s" % [look, flurry_worst])
+		for fk in flurry_worst:   # the sim checks FLURRY_R 0.4 round its point; the drawn heel within 0.35 of it
+			_expect(float(flurry_worst[fk][0]) < 0.35, "%s flurry %s: the drawn blade is where the sim's jabs (%.2f m at frame %d)" % [
+					look, fk, flurry_worst[fk][0], flurry_worst[fk][1]])
 	if not deke_worst.is_empty():
 		print("DEKE %-18s blade heel vs Skater.blade(), worst [m, frame]: %s" % [look, deke_worst])
 		for dk in deke_worst:     # the puck sits 0.14 m along the blade from the heel; the skating check allows 0.3

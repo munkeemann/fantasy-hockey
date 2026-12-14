@@ -35,6 +35,10 @@ extends RefCounted
 ## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
 ##   the puck, now and then her guided shot from range in front of the net instead of a shot (_guided_at). A Cleric
 ##   plays as a Dangler otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
+## - the Monk (#173): the flurry on an opponent carrier whose puck is in the half circle in front of him (_flurry_at);
+##   with the puck, the burst on a breakaway (_burst_at); his tips: with a teammate carrying the puck deep in the zone
+##   he takes the spot in front of the net on the carrier's line, and while a teammate has the puck or shoots, near the
+##   net, he aims (Intent.target) at the side the goalie leaves open (_tip_ready). A Monk plays as a Sniper otherwise.
 ## - the Sorcerer's mirrors (#163): carrying into a defender close ahead, now and then, the stick to a side at random
 ##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
 ## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
@@ -126,6 +130,19 @@ const GUIDE_CHANCE := 0.03     # a tick, while she carries it in that band in fr
 # then; which spot she takes is a coin of three (the stick left, right or centred).
 const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
 const MIRRORS_CHANCE := 0.06   # a tick, while one is
+# The Monk (#173). Claude's numbers: the flurry when the carrier's puck is well inside its reach in front of him (a
+# person would wait for that too); the burst on a breakaway: nobody of theirs between him and their net, far enough out
+# that 2 s of speed pays.
+const FLURRY_IN := 0.9         # of Match.FLURRY_REACH + FLURRY_R: the puck within this, middle to puck
+const FLURRY_CONE := 1.3       # rad either side of the way he faces (the half circle is 1.57)
+const FLURRY_CHANCE := 0.25    # a tick, while a carrier's puck is there
+const BURST_MIN := 14.0        # m to their goal at least (closer, he's there already)
+const BURST_MAX := 50.0        # ... at most
+const BURST_LANE := 5.0        # m either side of his line to the net: an opponent skater ahead of him in it spoils it
+const BURST_GOING := 4.0       # m/s toward the net at least
+const BURST_CHANCE := 0.1      # a tick, while it's a breakaway
+const TIP_READY := 11.0        # m from their goal: closer, he aims his stick at the net for a tip
+const TIP_SPOT := 2.8          # m out from the goal line: his spot in front of the net (the crease is about 1.8 deep)
 
 static func think(m: Match, i: int) -> Intent:
 	# #174: a puck hidden in a Rogue's smoke is where it was last seen, for every bot but the one carrying it (the
@@ -142,6 +159,7 @@ static func think(m: Match, i: int) -> Intent:
 		pk.pos = real[0]
 		pk.vel = real[1]
 		pk.holder = real[2]
+	_tip_ready(m, m.skaters[i], it)
 	if it.ability and m.silencer(m.skaters[i]) != null:
 		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
@@ -220,6 +238,7 @@ static func _think(m: Match, i: int) -> Intent:
 		_holy_at(m, s, it)
 		_sneak_at(m, s, it)
 		_guided_at(m, s, it)
+		_burst_at(m, s, it)
 		return it
 	if _swing_at(m, s, it):
 		return it
@@ -230,6 +249,8 @@ static func _think(m: Match, i: int) -> Intent:
 	if _roots_at(m, s, it):
 		return it
 	if _smoke_at(m, s, it):
+		return it
+	if _flurry_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
@@ -469,6 +490,10 @@ static func _support(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var spots: Array
 	if deep:
 		spots = [Vector3(side * 5.5 * k, 0.0, g.z - sg * 7.5 * k), Vector3(side * (Rink.NET_W * 0.5 + 1.1), 0.0, g.z - sg * 3.2)]
+		if Match.tip_reach(s) > 0.0:
+			# the Monk (#173): in front of the net on the carrier's line to it, ready to tip his shot
+			var line := Vector3(c.pos.x - g.x, 0.0, c.pos.z - g.z).normalized()
+			spots[1] = Vector3(g.x, 0.0, g.z) + line * TIP_SPOT / maxf(absf(line.z), 0.5)
 	else:
 		var zf := clampf(c.pos.z + sg * 10.0 * k, -g.z + 4.0 * k, g.z - 6.0 * k) if sg > 0.0 \
 				else clampf(c.pos.z + sg * 10.0 * k, g.z + 6.0 * k, -g.z - 4.0 * k)
@@ -1071,3 +1096,66 @@ static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
 	if d < v * 0.6 and s.vel.dot(to) > 0.0:
 		return                  # glide in
 	it.move = to / d * clampf(d / 3.0, 0.35, 1.0) * urgency
+
+
+## The Monk's flurry (#173): ready, without the puck, an opponent skater (not a goalie) carrying the puck with it within
+## FLURRY_IN of his reach and within FLURRY_CONE of the way he faces: now and then (FLURRY_CHANCE) he presses Y.
+static func _flurry_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "flurry" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	if pk.holder < 0 or pk.frozen > 0.0:
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team == s.team or c.is_goalie() or Match.untouchable(c):
+		return false
+	var to := Vector3(c.blade().x - s.pos.x, 0.0, c.blade().z - s.pos.z)   # (his puck: on his blade)
+	if to.length() > (Match.FLURRY_REACH + Match.FLURRY_R) * FLURRY_IN or to.length() < 0.3 \
+			or absf(s.forward().signed_angle_to(to, Vector3.UP)) > FLURRY_CONE:
+		return false
+	if m.rng.randf() >= FLURRY_CHANCE:
+		return false
+	it.ability = true
+	return true
+
+
+## The Monk's burst (#173): carrying the puck, ready, BURST_MIN to BURST_MAX from their goal and skating at it at
+## BURST_GOING or more, with no opponent skater (on its feet) ahead of him within BURST_LANE of his line to the net:
+## a breakaway; now and then (BURST_CHANCE) he presses Y.
+static func _burst_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.puck_ability() != "burst" or not s.has_puck or s.ability_cd > 0.0 or s.bursting() or not s.can_act() \
+			or m.phase != Match.Phase.PLAY or it.shoot or it.pass_held or it.check:
+		return false
+	var g := Rink.target_goal(s.team)
+	var to := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z)
+	var dist := to.length()
+	if dist < BURST_MIN or dist > BURST_MAX or s.vel.dot(to / dist) < BURST_GOING:
+		return false
+	for o in m.team_skaters(1 - s.team):
+		if o.tied_up() or o.out_of_play():
+			continue
+		var rel := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+		var along := rel.dot(to / dist)
+		if along > -1.0 and along < dist and absf(rel.cross(to / dist).y) < BURST_LANE:
+			return false
+	if m.rng.randf() >= BURST_CHANCE:
+		return false
+	it.ability = true
+	return true
+
+
+## The Monk's tips (#173): without the puck, within TIP_READY of their goal and in front of it, while a teammate carries
+## the puck or a teammate's shot is in flight, he aims at the side of the net the goalie leaves open (Intent.target,
+## Match.tip_aim: a teammate's shot passing his blade is tipped there). Not when the intent already has a target.
+static func _tip_ready(m: Match, s: Skater, it: Intent) -> void:
+	if Match.tip_reach(s) <= 0.0 or s.has_puck or s.is_goalie() or it.target != Vector3.ZERO \
+			or m.phase != Match.Phase.PLAY:
+		return
+	var g := Rink.target_goal(s.team)
+	if s.pos.distance_to(g) > TIP_READY or (s.pos.z - g.z) * -Rink.attack_sign(s.team) < 0.5:
+		return
+	var pk := m.puck
+	var ours := (pk.holder >= 0 and m.skaters[pk.holder].team == s.team) \
+			or (pk.holder < 0 and pk.shot_by >= 0 and m.skaters[pk.shot_by].team == s.team)
+	if ours:
+		it.target = _shot_spot(m, s)

@@ -95,7 +95,10 @@ extends Node
 ## skater fields (smoke_at, bomb_t, bomb_from, smoke_t, sneak, slid_ago, pick_from, pick_cd) and the puck's read_err
 ## in the snapshots; "smoke_throw", "bomb", "smoke", "smoke_end", "smoke_shot", "sneak_armed", "sneak", "pickpocket"
 ## events and the steal event's "by" "pickpocket".
-const PROTO := 26
+## 27: the Monk (#173): a class "monk", Skater.State.FLURRY and the skater fields flurry_dir, burst_t, tip_t, tip_at in
+## the snapshots; "flurry", "flurry_hit", "monk_burst", "monk_burst_end", "tip" events, a steal's and a holy_block's
+## "flurry".
+const PROTO := 27
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

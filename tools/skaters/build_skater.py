@@ -1469,16 +1469,18 @@ made = []
 worst = {}
 inside = {}
 let_go = {}
-for name, (fn, secs, loop) in clips.items():
+for name, spec in clips.items():
+    fn, secs, loop = spec[:3]
+    fps = spec[3] if len(spec) > 3 else FPS     # a clip may be baked finer (#173: the Monk's flurry, 60)
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
     set_action(rig, act)
     for pb in rig.pose.bones:
         pb.rotation_quaternion = Quaternion()
-    nfr = max(2, int(round(secs * FPS)))
+    nfr = max(2, int(round(secs * fps)))
     frames = []
     for f in range(nfr + 1):
-        t = f / nfr * secs if loop else min(secs, f / FPS)
+        t = f / nfr * secs if loop else min(secs, f / fps)
         frames.append((t, solve_in_reach(fn(t, P)), LET_GO[0]))
     gone = [f for f, fr in enumerate(frames) if fr[2]]
     if gone and not loop and not GOALIE:

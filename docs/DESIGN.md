@@ -993,6 +993,35 @@ of the net (`GUIDE_CHANCE` 3% a tick); a bot within an opponent Cleric's silence
 (the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
 prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 
+**The Monk's flurry, burst and tips** (#173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc
+in front of him that have a higher chance of dislodging the puck. With puck - Significant speed boost for 2 seconds.
+Passive - better range and accuracy when trying to tip a shot-pass on the net."): a medium (`Skater.ROLES["monk"]`,
+size 1, weight 0.95), a human monk and an orc monk. Y (V) without the puck: `Match._flurry` puts him in
+`State.FLURRY` for `FLURRY_TIME` 0.6 s (facing `flurry_dir`, gliding); `Match.flurry_at(s, t)` is his blade from
+`FLURRY_FROM` 0.06 to `FLURRY_TO` 0.5 s: `FLURRY_SWEEPS` 4 sweeps across the half circle in front (from his stick side),
+`FLURRY_JABS` 9 jabs out from `FLURRY_NEAR` 0.9 to `FLURRY_REACH` 1.65 m. Each tick `_flurries` checks that path (in
+`FLURRY_SPLIT` 8 pieces) against the puck: within `FLURRY_R` 0.4 m, on the ice, loose or on an opponent skater's stick,
+it's knocked loose as the stick check's (`_knock_loose`, `STICK_NO_PICK` for him), once a flurry; holy light turns it
+away (`holy_block` how "flurry"); a carrier's puck is a `steal` by "flurry". "Higher chance" is coverage: a touch
+always knocks loose. Holy light (`Match.untouchable`: a Paladin's, a Cleric's shield) turns it away; within a
+Cleric's silence his Y (the flurry and the burst) does nothing, as anyone's. Cooldown `FLURRY_COOLDOWN` 10 s. Y with the puck: `_puck_ability` "burst", `_monk_burst`:
+`burst_t` runs `MONK_BURST_TIME` 2 s, `Skater.top_speed` and the stride's push times `MONK_BURST_SPEED` 1.4; the same
+cooldown. Events `flurry` (who, pos, dir), `flurry_hit` (who, from, pos, loose), `monk_burst`, `monk_burst_end`. His
+passive, tips (`ROLES`' `"tip": 1.5`; the game had none): in `_puck`'s sub-steps before the pickups, `_tips` takes a
+teammate's shot (`puck.shot_by`, not a pass) at `TIP_MIN` 12 m/s or more and at most `TIP_HIGH` 1 m up that comes
+within `tip_reach` (`TIP_R` 0.6 x 1.5 = 0.9 m) of his blade, or of his body + 0.1 m, while `tip_aim` finds his aim on
+the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; within `TIP_NET` 3 m of their goal):
+`release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
+`TIP_SLOW` 18 m/s); it's his shot. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
+view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
+drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and
+ring, the tip's flash). Bots (`Bot._flurry_at`, `_burst_at`, `_tip_ready`): flurry a carrier's puck within
+`FLURRY_IN` 90% of his reach and `FLURRY_CONE` in front (`FLURRY_CHANCE` a tick); burst on a breakaway (14-50 m out,
+going at the net at 4 m/s or more, no opponent skater ahead within `BURST_LANE` 5 m of his line, `BURST_CHANCE` a
+tick); within `TIP_READY` 11 m of their net while a teammate has the puck or a teammate's shot flies, aim at the net,
+and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online version 27. The class page:
+`docs/classes/monk.md`.
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each

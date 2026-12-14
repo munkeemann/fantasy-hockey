@@ -56,6 +56,7 @@ func _init() -> void:
 	_druid()
 	_rogue()
 	_penguin()
+	_monk()
 	_respawn_dots()
 	_a_pass_letgo()
 	_a_pass_drill()
@@ -1954,7 +1955,8 @@ func _swing() -> void:
 				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")) \
 				and not (Skater.ABILITIES[k] == "freeze" and String(k).ends_with("_sorcerer")) \
 				and not (Skater.ABILITIES[k] == "smoke" and String(k).ends_with("_rogue")) \
-				and not (Skater.ABILITIES[k] == "roots" and String(k).ends_with("_druid")):
+				and not (Skater.ABILITIES[k] == "roots" and String(k).ends_with("_druid")) \
+				and not (Skater.ABILITIES[k] == "flurry" and String(k).ends_with("_monk")):   # (#173: the Monks' flurry)
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
 			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
@@ -5856,3 +5858,322 @@ func _rogue() -> void:
 	var b := mirror.skaters[2]
 	ok(a.smoke_t >= 0.0 and is_equal_approx(b.smoke_t, a.smoke_t) and b.smoke_at.distance_to(a.smoke_at) < 0.01 and b.sneak,
 			"#174: the smoke cloud (smoke_at, smoke_t) and the sneak charge go online")
+
+
+# --- The Monk (#173) ---------------------------------------------------------------------------------------------------
+
+## A match with a Monk in team 0's middle place (skater 1) on `faction`, everyone else out of the way, the goalies home.
+func _monk_match(faction := "realm") -> Match:
+	var m := Match.new([["heavy", "monk", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-12.0 + (s.id % 4) * 8.0, 0.0, -24.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	for g in [m.goalie(0), m.goalie(1)]:
+		g.pos = Rink.own_goal(g.team) + Vector3(0.0, 0.0, -signf(Rink.own_goal(g.team).z) * 0.8)
+	var k := m.skaters[1]
+	k.pos = Vector3.ZERO
+	k.facing = 0.0
+	return m
+
+
+## An opponent (skater 4, a Sniper) carrying the puck with it `dist` m from the Monk's (or checker's, skater `by`) middle,
+## `deg` degrees round from straight ahead toward the checker's stick side. Returns that carrier.
+func _monk_carrier(m: Match, by: int, dist: float, deg: float) -> Skater:
+	var s := m.skaters[by]
+	var c := m.skaters[4]
+	var way := s.forward().rotated(Vector3.UP, -deg_to_rad(deg) * s.stick_side)
+	c.facing = atan2(-way.x, -way.z)   # facing the checker
+	c.pos = s.pos + way * dist
+	m.give_puck(c)
+	c.pos += (s.pos + way * dist) - Vector3(c.blade().x, 0.0, c.blade().z)   # its puck (blade) where asked
+	c.vel = Vector3.ZERO
+	return c
+
+
+## Y (or X with the right stick centred when `stick`) for skater `by`; steps `ticks`; true when the carrier lost the puck.
+func _monk_poke(m: Match, by: int, ticks: int, stick := false) -> bool:
+	var lost := false
+	for k in ticks:
+		var its := _intents(m)
+		if k == 0:
+			if stick:
+				(its[by] as Intent).check = true
+				(its[by] as Intent).rs = Vector2(0.0, -1.0)
+			else:
+				(its[by] as Intent).ability = true
+		m.step(its)
+		for e in m.events:
+			lost = lost or (e.kind == "steal" and int(e.who) == by)
+	return lost
+
+
+## A person's crosshair ray for the Monk (skater 1): from a camera behind and above him through `at`.
+func _monk_aim(m: Match, it: Intent, at: Vector3) -> void:
+	var k := m.skaters[1]
+	it.aim_from = k.pos - k.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
+	it.aim = (at - it.aim_from).normalized()
+
+
+## #173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc in front of him that have a higher chance
+## of dislodging the puck. With puck - Significant speed boost for 2 seconds. Passive - better range and accuracy when
+## trying to tip a shot-pass on the net." The class; the flurry (the half circle, more pucks than a stick check, not
+## behind him, a loose puck, the cooldown, holy light); the burst (faster, 2 s, the shared cooldown); tips (to the
+## crosshair, only aimed at the net, only his reach, only shots); bots; the fields through a snapshot.
+func _monk() -> void:
+	var ks: Dictionary = Skater.ROLES["monk"]
+	ok(int(ks.size) == 1 and Skater.weight_of("monk") == "medium" and float(ks.get("tip", 0.0)) == 1.5
+			and Skater.ABILITIES.get("realm_monk") == "flurry" and Skater.ABILITIES.get("greenskins_monk") == "flurry"
+			and Skater.PUCK_ABILITIES.get("realm_monk") == "burst" and Skater.PUCK_ABILITIES.get("greenskins_monk") == "burst"
+			and _monk_match("greenskins").skaters[1].look == "greenskins_monk"
+			and Match.ability_cooldown("flurry") == Match.FLURRY_COOLDOWN,
+			"#173 the Monk: a medium (size 1), tips 1.5 x, the flurry on Y and the burst with the puck on both sides")
+	# The flurry against a plain stick check aimed straight ahead (a Sniper's, from the same spot): a carrier's puck at
+	# every angle of the half circle in front and every distance out to the reach.
+	var ticks := int(Match.FLURRY_TIME * 60.0) + 2
+	var got := 0
+	var stick_got := 0
+	var n := 0
+	var missed := []
+	for deg in [-85.0, -60.0, -30.0, 0.0, 30.0, 60.0, 85.0]:
+		for dist in [0.9, 1.2, 1.5, 1.8]:
+			n += 1
+			var m := _monk_match()
+			_monk_carrier(m, 1, dist, deg)
+			if _monk_poke(m, 1, ticks):
+				got += 1
+			else:
+				missed.append("%d deg %.1f m" % [int(deg), dist])
+			var ms := _monk_match()
+			ms.skaters[1].role = "medium"
+			ms.skaters[1].look = "realm_medium"
+			_monk_carrier(ms, 1, dist, deg)
+			if _monk_poke(ms, 1, 30, true):
+				stick_got += 1
+	ok(got == n and stick_got < n / 2, "#173: the flurry knocks a carrier's puck loose all round the half circle in front, 0.9-1.8 m out: %d of %d (a stick check straight ahead: %d)%s"
+			% [got, n, stick_got, "" if missed.is_empty() else " missed " + str(missed)])
+	# Its details: the state and its length, the cooldown, the Monk doesn't take the puck, and not a puck behind him.
+	var m1 := _monk_match()
+	var c1 := _monk_carrier(m1, 1, 1.5, 45.0)
+	var k1 := m1.skaters[1]
+	var seen := {}
+	var state0 := -1
+	var back_at := -1
+	for k in ticks + 5:
+		var its := _intents(m1)
+		(its[1] as Intent).ability = k == 0
+		m1.step(its)
+		if k == 0:
+			state0 = k1.state
+		if back_at < 0 and k > 0 and k1.state == Skater.State.SKATE:
+			back_at = k
+		for e in m1.events:
+			seen[e.kind] = e
+	ok(state0 == Skater.State.FLURRY and absf((back_at + 1) / 60.0 - Match.FLURRY_TIME) < 0.03 and not k1.has_puck
+			and not c1.has_puck and seen.has("flurry") and seen.has("flurry_hit") and String(seen["steal"].by) == "flurry"
+			and k1.ability_cd > Match.FLURRY_COOLDOWN - 1.0 and m1.stats["flurry_loose"][0] == 1,
+			"#173: Y starts FLURRY for %.2f s (want %.2f), the puck knocked loose (not his), the %.0f s cooldown" % [
+			(back_at + 1) / 60.0, Match.FLURRY_TIME, Match.FLURRY_COOLDOWN])
+	var mb := _monk_match()
+	var cb := _monk_carrier(mb, 1, 1.4, 180.0)
+	ok(not _monk_poke(mb, 1, ticks) and cb.has_puck and mb.skaters[1].state == Skater.State.SKATE,
+			"#173: a puck behind him is out of the flurry's half circle")
+	# A loose puck in front: popped away.
+	var ml := _monk_match()
+	ml.puck.pos = Vector3(0.3, Rink.PUCK_H * 0.5, 1.5)
+	ml.puck.vel = Vector3.ZERO
+	_monk_poke(ml, 1, ticks)
+	ok(ml.stats["flurry_touch"][0] == 1 and ml.puck.vel.length() > 3.0 and not ml.skaters[1].has_puck,
+			"#173: a loose puck in front is knocked away (%.1f m/s)" % ml.puck.vel.length())
+	# Held down: the second flurry only once the cooldown is up.
+	var mc := _monk_match()
+	mc.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 8.0)   # (not at his feet: he'd pick it up, and Y with it is the burst)
+	var again := -1
+	for k in int(Match.FLURRY_COOLDOWN * 60.0) + 20:
+		var its := _intents(mc)
+		(its[1] as Intent).ability = true
+		mc.step(its)
+		if k > 0:
+			for e in mc.events:
+				if e.kind == "flurry" and again < 0:
+					again = k
+	ok(absi(again - int(Match.FLURRY_COOLDOWN * 60.0)) <= 2, "#173: held down, Y flurries again %.2f s later (want %.1f)"
+			% [again / 60.0, Match.FLURRY_COOLDOWN])
+	# Holy light (#161) keeps a Paladin's puck through the flurry.
+	var mh := _monk_match()
+	var ch := _monk_carrier(mh, 1, 1.5, 0.0)
+	ch.role = "paladin"
+	ch.holy_t = 0.0
+	var lost_h := _monk_poke(mh, 1, ticks)
+	ok(not lost_h and ch.has_puck and mh.stats["holy_blocks"][0] == 1, "#173: a Paladin in holy light keeps his puck through a flurry")
+	# #175: a carrier in a Cleric's holy shield keeps it too; and an opponent Cleric within her silence stops his Y, the
+	# flurry and the burst alike (no cooldown spent).
+	var msh := _monk_match()
+	var csh := _monk_carrier(msh, 1, 1.5, 0.0)
+	csh.holy_t = 0.0
+	csh.shield_by = 5
+	var lost_sh := _monk_poke(msh, 1, ticks)
+	ok(not lost_sh and csh.has_puck and Match.untouchable(csh) and msh.stats["holy_blocks"][0] == 1,
+			"#173, #175: a carrier in a Cleric's holy shield keeps his puck through a flurry")
+	var sil := []
+	for with_puck in [false, true]:
+		var mq := _monk_match()
+		var kq := mq.skaters[1]
+		var clq := mq.skaters[5]
+		clq.role = "cleric"
+		clq.pos = kq.pos + Vector3(2.5, 0.0, -1.0)
+		if with_puck:
+			mq.give_puck(kq)
+		else:
+			_monk_carrier(mq, 1, 1.5, 0.0)
+		var its := _intents(mq)
+		(its[1] as Intent).ability = true
+		mq.step(its)
+		var kinds := mq.events.map(func(e): return String(e.kind))
+		sil.append(kq.state != Skater.State.FLURRY and not kq.bursting() and kq.ability_cd <= 0.0 and kinds.has("silenced")
+				and not kinds.has("flurry") and not kinds.has("monk_burst"))
+	ok(sil[0] and sil[1], "#173, #175: within an opponent Cleric's silence his Y does nothing: no flurry (%s), no burst (%s)" % sil)
+	# The burst: Y with the puck. Skating flat out straight from a standstill (no sprint): with it and without.
+	var speeds := []
+	var ends := []
+	for on in [false, true]:
+		var mv := _monk_match()
+		var kv := mv.skaters[1]
+		mv.give_puck(kv)
+		var at15 := 0.0
+		var end_at := -1
+		for k in 170:
+			var its := _intents(mv)
+			(its[1] as Intent).move = Vector3(0, 0, 1)
+			(its[1] as Intent).ability = on and k == 30
+			mv.step(its)
+			if k == 30 + 90:
+				at15 = kv.vel.length()
+			for e in mv.events:
+				if e.kind == "monk_burst_end":
+					end_at = k
+		speeds.append(at15)
+		ends.append(end_at)
+	var mt := _monk_match()
+	mt.give_puck(mt.skaters[1])
+	var its0 := _intents(mt)
+	(its0[1] as Intent).ability = true
+	mt.step(its0)
+	var kt := mt.skaters[1]
+	ok(kt.bursting() and kt.has_puck and kt.state == Skater.State.SKATE and kt.ability_cd > Match.FLURRY_COOLDOWN - 0.1
+			and mt.stats["bursts"][0] == 1 and mt.stats["flurries"][0] == 0
+			and absf(kt.top_speed(false) - float(Skater.ROLES["monk"]["top"]) * Skater.PUCK_SLOW * Match.MONK_BURST_SPEED) < 0.01,
+			"#173: Y with the puck is the burst, not the flurry (he keeps the puck; top %.1f m/s, x %.1f)" % [kt.top_speed(false), Match.MONK_BURST_SPEED])
+	ok(speeds[1] > speeds[0] * 1.25 and absi(int(ends[1]) - (30 + int(Match.MONK_BURST_TIME * 60.0))) <= 2 and int(ends[0]) < 0,
+			"#173: 1.5 s into the burst he skates %.1f m/s (without it %.1f); it ends %.2f s after Y (want %.1f)"
+			% [speeds[1], speeds[0], (int(ends[1]) - 30) / 60.0, Match.MONK_BURST_TIME])
+	# Tips: a teammate's shot from the point at the net; the Monk in front of the net, his crosshair on its far corner.
+	var goal := Rink.target_goal(0)
+	var out := Vector3(0.0, 0.0, -signf(goal.z))
+	var corner := goal + Vector3(1.2, 0.3, 0.0)
+	var cases := {"tip": [0.5, "monk", true, 0.0], "far": [1.15, "monk", true, 0.0], "sniper": [0.5, "medium", true, 0.0],
+			"no aim": [0.5, "monk", false, 0.0], "high": [0.5, "monk", true, 1.4], "pass": [0.5, "monk", true, -1.0]}
+	var res := {}
+	for key in cases:
+		var cs: Array = cases[key]
+		var mp := _monk_match()
+		var kp := mp.skaters[1]
+		kp.role = String(cs[1])
+		kp.pos = goal + out * 4.0
+		kp.facing = atan2(-out.x, -out.z)   # facing the net: his camera behind him, the crosshair on it
+		var sh := mp.skaters[0]
+		sh.pos = goal + out * 14.0 + Vector3(-1.0, 0.0, 0.0)
+		mp.give_puck(sh)
+		mp.goalie(1).pos = goal + out * 6.0 + Vector3(-11.0, 0.0, 0.0)   # (out of the way: the tip's aim is the test)
+		# the shot passes the Monk's blade this far off to its side (and as high as asked)
+		var b := kp.blade()
+		var through := Vector3(b.x + float(cs[0]), maxf(float(cs[3]), 0.0), b.z)
+		mp.release(sh, through, 24.0, float(cs[3]) >= 0.0)
+		var tipped := {}
+		var cross := Vector3.INF
+		var prev := mp.puck.pos
+		for k in 60:
+			var its := _intents(mp)
+			if bool(cs[2]):
+				_monk_aim(mp, its[1], corner)
+			mp.step(its)
+			for e in mp.events:
+				if e.kind == "tip":
+					tipped = e
+			if not tipped.is_empty() and cross == Vector3.INF and signf(mp.puck.pos.z - goal.z) != signf(prev.z - goal.z):
+				var u := (goal.z - prev.z) / (mp.puck.pos.z - prev.z)
+				cross = prev.lerp(mp.puck.pos, u)
+			prev = mp.puck.pos
+			if cross != Vector3.INF or mp.phase != Match.Phase.PLAY:
+				break
+		res[key] = [not tipped.is_empty(), cross, mp]
+	var tp: Array = res["tip"]
+	var cr: Vector3 = tp[1]
+	ok(bool(tp[0]) and cr != Vector3.INF and Vector2(cr.x - corner.x, cr.y - corner.y).length() < 0.12
+			and (tp[2] as Match).stats["tips"][0] == 1,
+			"#173: a teammate's shot 0.5 m past the Monk's blade is tipped exactly to his crosshair (crosses %.2f, %.2f; aimed %.2f, %.2f)"
+			% [cr.x, cr.y, corner.x, corner.y])
+	ok(not bool(res["far"][0]) and not bool(res["sniper"][0]) and not bool(res["no aim"][0]) and not bool(res["high"][0])
+			and not bool(res["pass"][0]),
+			"#173: no tip 1.15 m off his blade (%s), by a Sniper (%s), with his crosshair off the net (%s), over his stick (%s), or on a pass (%s)"
+			% [res["far"][0], res["sniper"][0], res["no aim"][0], res["high"][0], res["pass"][0]])
+	ok(Match.tip_reach(_monk_match().skaters[1]) > Match.PICK_BLADE + 0.2 and Match.tip_reach(_monk_match().skaters[0]) == 0.0,
+			"#173: his tip reaches %.2f m from the blade (a blade takes a puck at %.2f); others don't tip"
+			% [Match.tip_reach(_monk_match().skaters[1]), Match.PICK_BLADE])
+	# Bots: the flurry on a carrier whose puck is in front within reach, not one 4 m off; the burst on a breakaway, not
+	# with a defender ahead; aiming for tips near the net while a teammate carries.
+	var bf := {}
+	for case in ["near", "far"]:
+		var mf := _monk_match()
+		_monk_carrier(mf, 1, 1.4 if case == "near" else 4.0, 20.0)
+		var fired := false
+		for k in 60:
+			if Bot.think(mf, 1).ability:
+				fired = true
+				break
+		bf[case] = fired
+	var bb := {}
+	for case in ["alone", "defender"]:
+		var mbb := _monk_match()
+		var kb := mbb.skaters[1]
+		var g0 := Rink.target_goal(0)
+		var to_g := Vector3(0.0, 0.0, signf(g0.z))
+		kb.pos = Vector3(0.0, 0.0, g0.z - to_g.z * 30.0)
+		kb.facing = atan2(to_g.x, to_g.z)
+		kb.vel = to_g * 9.0
+		mbb.give_puck(kb)
+		if case == "defender":
+			mbb.skaters[3].pos = kb.pos + to_g * 8.0 + Vector3(1.0, 0.0, 0.0)
+		var fired := false
+		for k in 60:
+			if Bot.think(mbb, 1).ability:
+				fired = true
+				break
+		bb[case] = fired
+	var mr := _monk_match()
+	var g1 := Rink.target_goal(0)
+	var o1 := Vector3(0.0, 0.0, -signf(g1.z))
+	mr.skaters[1].pos = g1 + o1 * 3.0
+	mr.skaters[0].pos = g1 + o1 * 9.0 + Vector3(4.0, 0.0, 0.0)
+	mr.give_puck(mr.skaters[0])
+	var ready_at := Bot.think(mr, 1).target
+	ok(bool(bf["near"]) and not bool(bf["far"]) and bool(bb["alone"]) and not bool(bb["defender"])
+			and ready_at != Vector3.ZERO and mr.tip_aim(mr.skaters[1], Bot.think(mr, 1)) != Vector3.INF,
+			"#173 bots: flurry a carrier in reach (%s; 4 m off %s), burst on a breakaway (%s; a defender ahead %s), aim at the net for tips (%s)"
+			% [bf["near"], bf["far"], bb["alone"], bb["defender"], str(ready_at)])
+	# Online: the flurry's and burst's fields go through a snapshot.
+	var mw := _monk_match()
+	var kw := mw.skaters[1]
+	kw.burst_t = 0.4
+	kw.tip_t = 0.1
+	var iw := _intents(mw)
+	(iw[1] as Intent).ability = true
+	mw.step(iw)
+	var mirror := _monk_match()
+	NetSnap.apply(mirror, NetSnap.grab(mw))
+	var km := mirror.skaters[1]
+	ok(km.state == Skater.State.FLURRY and km.flurry_dir.distance_to(kw.flurry_dir) < 0.01 and absf(km.burst_t - kw.burst_t) < 0.001
+			and absf(km.tip_t - kw.tip_t) < 0.001 and NetSnap.fields()["skater"].has(&"burst_t"),
+			"#173 online: the flurry, the burst and the tip's flash come through a snapshot")
