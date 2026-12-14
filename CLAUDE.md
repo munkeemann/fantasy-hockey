@@ -32,8 +32,10 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
-  is a snap (70% of the meter, no wind-up for the goalie), part way up a wrist shot (the meter's power up to 85%), the
-  meter's top a slap (a wind-up of at least 0.3 s that slows the skater, the class's top speed, the goalie reading it
+  is a snap (the slowest shot, no wind-up for the goalie), part way up a wrist shot (from the snap's speed up the meter),
+  the meter's top a slap (a wind-up of at least 0.3 s that slows the skater, 15% over the class's shot speed, the
+  fastest; #228, the owner: "snap shots are not fast, but they come out quick ... slap shots are telegraphed but very
+  fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -352,7 +354,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `716 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `717 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -496,6 +498,10 @@ master in brackets (its save % is low from the goalie ticket's issue): goals a g
 44% / 37% (53% / 62%), shots from beyond 12 m 39-43% (4-5%), passes 927 / 953 (578 / 624), steals 345 / 330 (465 /
 531). `--lineup=lll,hhh`: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53% / 53% (51% / 48%). Seed 3, 6 games: 6.2
 goals, save % 62.8, problems 0.
+
+Shot speeds (#228; snap the slowest, slap the fastest), 14 Dec, 20 games on seeds 100 / 200, master with the five-hole
+fix in brackets: save % 80.6 / 81.9 (74.7 / 78.7), goals a game 4.2 / 4.0 (5.0 / 4.6); bots' snaps (80% of their goals)
+leave at 25 m/s; no exploits in the shot simulator.
 
 Backwards skating (#216; bots back off a carrier in their own half with it, `Bot.is_gapping`), 14 Dec, 20 games on
 seeds 100 / 200, master in brackets: goals a game 5.1 / 5.5 (6.6 / 5.5), shots 19.8 / 18.7 (20.1 / 18.6), save % 73.1 /

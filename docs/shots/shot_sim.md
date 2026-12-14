@@ -1195,3 +1195,310 @@ Likely exploits: a type, spot and hole that scores 90% or more (at least 4 on ta
   none
 wrote docs/shots/shot_sim.csv (1296 rows)
 ```
+
+## After #228 (snap the slowest, wrist between, slap the fastest)
+
+No likely exploits left (the snap at the right pad from 5 m went with the slower snap).
+
+```
+==== goalie set ====
+Maps: goal % of on-target shots per spot (rows) and hole (columns); x = every shot missed (a post or the bar)
+snap     spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0   33    0    0    0   50    0    0
+         glove45-5             0    0   17    0    0   33   67    0    0
+         blocker45-5           0    0    0   33    0    0   17    0    0
+         glove-sharp-5         0   17   50    0    0    0    0    0    0
+         blocker-sharp-5       0    0    0    0    0    0    0    0    0
+         straight-8            0    0    0    0    0    0    0    0    0
+         glove45-8             0    0    0    0    0    0    0    0    0
+         blocker45-8           0    0    0    0   50    0    0    0    0
+         glove-sharp-8         0    0    0    0    0    0    0    0    0
+         blocker-sharp-8       0    0    0    0    0    0    0    0    0
+         straight-12           0    0    0    0    0    0    0    0    0
+         glove45-12            0    0    0    0    0    0    0    0    0
+         blocker45-12          0    0    0    0    0    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0    0    0    0
+         blocker-sharp-12      0    0    0    0    0    0    0    0    0
+         straight-18           0    0    0    0    0    0    0    0    0
+         glove45-18            0    0    0    0    0    0    0    0    0
+         blocker45-18          0    0    0    0    0    0    0    0    0
+wrist50  spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0    0    0    0    0    0    0    0
+         glove45-5             0    0   17    0    0    0    0    0    0
+         blocker45-5           0    0    0    0    0    0    0    0    0
+         glove-sharp-5         0    0   33    0    0    0    0    0    0
+         blocker-sharp-5       0    0    0    0    0    0    0    0    0
+         straight-8            0    0    0    0    0    0    0    0    0
+         glove45-8             0    0    0    0    0    0    0    0    0
+         blocker45-8           0    0    0    0    0    0    0    0    0
+         glove-sharp-8         0    0    0    0    0    0    0    0    0
+         blocker-sharp-8       0    0    0    0    0    0    0    0    0
+         straight-12           0    0    0    0    0    0   17    0    0
+         glove45-12            0   17   17    0    0   17    0    0    0
+         blocker45-12          0    0    0   17    0    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0    0    0    0
+         blocker-sharp-12      0    0    0    0    0   17    0    0    0
+         straight-18           0    0    0    0    0    0    0    0    0
+         glove45-18            0    0    0    0    0    0    0    0    0
+         blocker45-18          0    0    0    0    0    0    0    0    0
+wrist100 spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0   33    0    0    0    0    0    0
+         glove45-5             0    0   33    0    0   33    0    0    0
+         blocker45-5           0    0    0    0    0    0   17    0    0
+         glove-sharp-5         0    0   50    0    0    0    0    0    0
+         blocker-sharp-5       0    0    0    0    0    0    0    0    0
+         straight-8            0    0    0    0    0    0    0    0    0
+         glove45-8             0    0   17    0    0    0    0    0    0
+         blocker45-8           0    0    0    0   33    0    0    0    0
+         glove-sharp-8         0    0    0    0    0    0    0    0    0
+         blocker-sharp-8       0    0    0    0    0    0    0    0    0
+         straight-12           0   17    0   17    0   17   17    0   33
+         glove45-12            0   17    0    0    0    0   17    0   33
+         blocker45-12          0   33    0    0   33    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0    0    0    0
+         blocker-sharp-12      0    0    0    0    0   17    0    0    0
+         straight-18           0    0    0    0    0    0    0    0    0
+         glove45-18            0    0   17    0    0    0    0    0    0
+         blocker45-18          0    0    0    0    0    0    0    0    0
+slap     spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0    0    0    0    0    0    0    0
+         glove45-5             0    0   50    0   33    0    0    0    0
+         blocker45-5           0    0    0    0   17    0    0    0    0
+         glove-sharp-5         0    0   33    0    0    0    0    0    0
+         blocker-sharp-5       0    0    0    0    0    0    0    0    0
+         straight-8            0    0    0    0    0    0    0    0    0
+         glove45-8             0    0   17    0    0    0    0    0    0
+         blocker45-8           0    0    0   17   17    0    0    0    0
+         glove-sharp-8         0    0    0    0    0    0    0    0    0
+         blocker-sharp-8       0    0    0    0    0    0    0    0    0
+         straight-12           0    0    0    0    0    0    0    0    0
+         glove45-12            0    0   33    0    0    0    0    0    0
+         blocker45-12          0    0    0    0   50    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0    0    0    0
+         blocker-sharp-12      0    0    0    0    0    0    0    0    0
+         straight-18           0    0    0    0   17    0    0    0    0
+         glove45-18            0    0    0    0   33    0    0    0    0
+         blocker45-18          0    0    0    0    0    0    0    0    0
+
+By type and hole (all spots): save %, goals / on target, misses, the average time the goalie had (s)
+type     hole           save%    goals/on   miss   time
+snap     five           100.0     0/108        0   0.28
+snap     glove_high      99.1     1/108        0   0.28
+snap     glove_low       94.2     6/103        5   0.28
+snap     blocker_high    98.0     2/101        7   0.29
+snap     blocker_low     97.0     3/100        8   0.29
+snap     pad_l           98.1     2/108        0   0.28
+snap     pad_r           92.5     8/106        2   0.28
+snap     short          100.0     0/108        0   0.28
+snap     long           100.0     0/106        2   0.28
+snap     ALL             97.7    22/948       24   0.28
+wrist50  five           100.0     0/108        0   0.28
+wrist50  glove_high      99.1     1/107        1   0.29
+wrist50  glove_low       96.2     4/105        3   0.29
+wrist50  blocker_high    99.0     1/104        4   0.30
+wrist50  blocker_low    100.0     0/103        5   0.29
+wrist50  pad_l           98.1     2/108        0   0.29
+wrist50  pad_r           99.1     1/107        1   0.29
+wrist50  short          100.0     0/107        1   0.29
+wrist50  long           100.0     0/108        0   0.29
+wrist50  ALL             99.1     9/957       15   0.29
+wrist100 five           100.0     0/108        0   0.26
+wrist100 glove_high      96.3     4/107        1   0.26
+wrist100 glove_low       91.5     9/106        2   0.26
+wrist100 blocker_high    99.0     1/105        3   0.27
+wrist100 blocker_low     96.3     4/107        1   0.26
+wrist100 pad_l           96.3     4/108        0   0.26
+wrist100 pad_r           97.1     3/105        3   0.26
+wrist100 short          100.0     0/108        0   0.26
+wrist100 long            96.3     4/108        0   0.26
+wrist100 ALL             97.0    29/962       10   0.26
+slap     five           100.0     0/108        0   0.46
+slap     glove_high     100.0     0/108        0   0.47
+slap     glove_low       92.2     8/103        5   0.47
+slap     blocker_high    99.0     1/105        3   0.47
+slap     blocker_low     90.6    10/106        2   0.47
+slap     pad_l          100.0     0/108        0   0.46
+slap     pad_r          100.0     0/106        2   0.47
+slap     short          100.0     0/108        0   0.47
+slap     long           100.0     0/108        0   0.47
+slap     ALL             98.0    19/960       12   0.47
+
+Weakest holes (all types and spots): goal % of on-target shots
+  glove_low       6.5%  (27 of 417, time 0.33 s)
+  blocker_low     4.1%  (17 of 416, time 0.33 s)
+  pad_r           2.8%  (12 of 424, time 0.33 s)
+  pad_l           1.9%  (8 of 432, time 0.32 s)
+  glove_high      1.4%  (6 of 430, time 0.33 s)
+  blocker_high    1.2%  (5 of 415, time 0.33 s)
+  long            0.9%  (4 of 430, time 0.32 s)
+  five            0.0%  (0 of 432, time 0.32 s)
+  short           0.0%  (0 of 431, time 0.32 s)
+
+Weakest spots and holes (all types together; at least 4 on target): the top 12
+  glove-sharp-5 at glove_low        41.7%  (10 of 24, time 0.20 s)
+  glove45-5 at glove_low            29.2%  (7 of 24, time 0.20 s)
+  blocker45-8 at blocker_low        25.0%  (6 of 24, time 0.24 s)
+  blocker45-12 at blocker_low       20.8%  (5 of 24, time 0.37 s)
+  straight-5 at glove_low           16.7%  (4 of 24, time 0.20 s)
+  glove45-5 at pad_r                16.7%  (4 of 24, time 0.20 s)
+  glove45-5 at pad_l                16.7%  (4 of 24, time 0.20 s)
+  glove45-12 at glove_low           12.5%  (3 of 24, time 0.37 s)
+  straight-5 at pad_r               12.5%  (3 of 24, time 0.20 s)
+  blocker45-5 at blocker_high        8.3%  (2 of 24, time 0.20 s)
+  glove45-18 at blocker_low          8.3%  (2 of 24, time 0.59 s)
+  glove45-12 at glove_high           8.3%  (2 of 24, time 0.37 s)
+
+Likely exploits: a type, spot and hole that scores 90% or more (at least 4 on target)
+  none
+
+==== goalie moving ====
+Maps: goal % of on-target shots per spot (rows) and hole (columns); x = every shot missed (a post or the bar)
+snap     spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0   50   50   50   50   50   50   50
+         glove45-5             0   50   50    0   50   50   50   50   17
+         blocker45-5           0    0   33   50   17   50   50    0   50
+         glove-sharp-5         0   50    0    0    0    0    0   17    0
+         blocker-sharp-5       0    0    0    0    0    0    0    0    0
+         straight-8            0   17   33   33   33   50   50   50   50
+         glove45-8             0   50   50   33   50   50   17   50   50
+         blocker45-8           0   17   50   17   33   33   50    0   50
+         glove-sharp-8         0    0    0    0    0    0   67    0    0
+         blocker-sharp-8       0    0    0    0    0   33    0    0    0
+         straight-12           0    0    0   17    0    0   33    0   17
+         glove45-12            0   17   17    0    0    0    0    0    0
+         blocker45-12          0    0    0    0   17    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0   33    0    0
+         blocker-sharp-12      0    0    0    0    0    0    0    0    0
+         straight-18           0    0    0    0    0   17    0    0    0
+         glove45-18            0    0    0    0    0    0    0    0    0
+         blocker45-18          0    0    0    0    0   33    0    0    0
+wrist50  spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0   50   50   50   50   50   50   50
+         glove45-5             0   50   50    0   50   50   50   50   17
+         blocker45-5           0    0   17   50   33   50   50    0   50
+         glove-sharp-5         0   50   33    0    0    0    0   50    0
+         blocker-sharp-5       0    0    0    x    0    0    0    0    0
+         straight-8            0   17   17   33   50   17   17   50   50
+         glove45-8             0   33   33   17   33   50   33   33   50
+         blocker45-8           0   17   33   33   17   17   17    0   17
+         glove-sharp-8         0    0    0    0    0    0   50    0    0
+         blocker-sharp-8       0    0    0    0    0   17    0    0    0
+         straight-12           0    0   33    0   17    0   17    0    0
+         glove45-12            0   17   33    0   50    0   17    0   17
+         blocker45-12          0   17    0    0   17    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0   17    0    0
+         blocker-sharp-12      0    0    0    0    0    0    0    0    0
+         straight-18           0   17   17    0    0    0    0    0    0
+         glove45-18            0   17    0    0    0    0    0    0    0
+         blocker45-18          0    0    0    0    0    0   17    0    0
+wrist100 spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0   50   50   50   50   50   50   50
+         glove45-5             0   50   33    0   50   50   50   50   33
+         blocker45-5           0    0   17   50   50   50   50    0   50
+         glove-sharp-5         0   40   33    0    0    0    0    0    0
+         blocker-sharp-5       0    0    0    0    0    0    0    0    0
+         straight-8            0   50   33   33   50   50   50   50   50
+         glove45-8             0   50   50   33   33   33   50   50   33
+         blocker45-8           0   33    0   50   17   50   40   17   33
+         glove-sharp-8         0    0   25    0    0    0   17    0    0
+         blocker-sharp-8       0    0    0    0    0   33    0    0    0
+         straight-12           0    0   17    0   50    0    0   17   17
+         glove45-12            0   33   33   17   17    0    0    0    0
+         blocker45-12          0   17    0   17   17    0   17    0   17
+         glove-sharp-12        0    0    0    0    0    0    0    0    0
+         blocker-sharp-12      0    0    0    0    0   17    0    0    0
+         straight-18          67    0    0    0    0    0    0    0    0
+         glove45-18           33    0    0    0    0    0    0    0    0
+         blocker45-18         67    0    0    0    0   17    0    0    0
+slap     spot                 5H   GH   GL   BH   BL   PL   PR   SS   LS
+         straight-5            0    0   33    0    0    0    0    0    0
+         glove45-5            17    0   17    0    0    0    0    0    0
+         blocker45-5          17    0    0    0   17    0    0    0    0
+         glove-sharp-5        17    0   50    0    0    0    0    0    0
+         blocker-sharp-5      17    0    0    0    0    0    0    0    0
+         straight-8           17    0    0    0    0    0    0    0    0
+         glove45-8             0    0   17    0    0    0    0    0    0
+         blocker45-8           0    0    0    0   33    0    0    0    0
+         glove-sharp-8        33    0    0    0    0    0    0    0    0
+         blocker-sharp-8       0    0    0    0    0    0    0    0    0
+         straight-12           0    0    0    0    0    0    0    0    0
+         glove45-12            0    0    0    0    0    0    0    0    0
+         blocker45-12          0    0    0    0   17    0    0    0    0
+         glove-sharp-12        0    0    0    0    0    0    0    0    0
+         blocker-sharp-12      0    0    0    0    0   17    0    0    0
+         straight-18           0    0    0    0    0    0    0    0    0
+         glove45-18            0    0    0    0   33    0    0    0    0
+         blocker45-18          0    0    0    0    0    0    0    0    0
+
+By type and hole (all spots): save %, goals / on target, misses, the average time the goalie had (s)
+type     hole           save%    goals/on   miss   time
+snap     five           100.0     0/108        0   0.28
+snap     glove_high      88.7    12/106        2   0.30
+snap     glove_low       83.7    17/104        4   0.29
+snap     blocker_high    88.5    12/104        4   0.30
+snap     blocker_low     85.0    15/100        8   0.29
+snap     pad_l           79.0    22/105        3   0.29
+snap     pad_r           77.1    24/105        3   0.30
+snap     short           88.0    13/108        0   0.30
+snap     long            84.3    17/108        0   0.30
+snap     ALL             86.1   132/948       24   0.29
+wrist50  five           100.0     0/108        0   0.29
+wrist50  glove_high      87.0    14/108        0   0.30
+wrist50  glove_low       81.4    19/102        6   0.30
+wrist50  blocker_high    89.2    11/102        6   0.31
+wrist50  blocker_low     81.4    19/102        6   0.30
+wrist50  pad_l           86.0    15/107        1   0.30
+wrist50  pad_r           80.8    20/104        4   0.30
+wrist50  short           87.0    14/108        0   0.30
+wrist50  long            86.1    15/108        0   0.30
+wrist50  ALL             86.6   127/949       23   0.30
+wrist100 five            90.7    10/108        0   0.26
+wrist100 glove_high      84.8    16/105        3   0.27
+wrist100 glove_low       83.7    17/104        4   0.27
+wrist100 blocker_high    85.6    15/104        4   0.28
+wrist100 blocker_low     79.8    20/99         9   0.27
+wrist100 pad_l           80.4    21/107        1   0.27
+wrist100 pad_r           81.4    19/102        6   0.27
+wrist100 short           87.0    14/108        0   0.27
+wrist100 long            84.1    17/107        1   0.27
+wrist100 ALL             84.2   149/944       28   0.27
+slap     five            93.5     7/108        0   0.47
+slap     glove_high     100.0     0/108        0   0.47
+slap     glove_low       93.2     7/103        5   0.47
+slap     blocker_high   100.0     0/105        3   0.47
+slap     blocker_low     94.3     6/105        3   0.47
+slap     pad_l           99.1     1/108        0   0.46
+slap     pad_r          100.0     0/106        2   0.47
+slap     short          100.0     0/108        0   0.47
+slap     long           100.0     0/108        0   0.47
+slap     ALL             97.8    21/959       13   0.47
+
+Weakest holes (all types and spots): goal % of on-target shots
+  pad_r          15.1%  (63 of 417, time 0.34 s)
+  blocker_low    14.8%  (60 of 406, time 0.33 s)
+  glove_low      14.5%  (60 of 413, time 0.33 s)
+  pad_l          13.8%  (59 of 427, time 0.33 s)
+  long           11.4%  (49 of 431, time 0.34 s)
+  glove_high      9.8%  (42 of 427, time 0.34 s)
+  short           9.5%  (41 of 432, time 0.34 s)
+  blocker_high    9.2%  (38 of 415, time 0.34 s)
+  five            3.9%  (17 of 432, time 0.33 s)
+
+Weakest spots and holes (all types together; at least 4 on target): the top 12
+  straight-5 at glove_low           45.8%  (11 of 24, time 0.22 s)
+  blocker45-5 at pad_l              37.5%  (9 of 24, time 0.20 s)
+  blocker45-5 at blocker_high       37.5%  (9 of 24, time 0.22 s)
+  blocker45-5 at pad_r              37.5%  (9 of 24, time 0.22 s)
+  glove45-8 at glove_low            37.5%  (9 of 24, time 0.25 s)
+  blocker45-5 at long               37.5%  (9 of 24, time 0.22 s)
+  glove45-5 at short                37.5%  (9 of 24, time 0.23 s)
+  glove45-5 at pad_r                37.5%  (9 of 24, time 0.21 s)
+  glove45-5 at pad_l                37.5%  (9 of 24, time 0.22 s)
+  glove45-5 at blocker_low          37.5%  (9 of 24, time 0.21 s)
+  glove45-5 at glove_low            37.5%  (9 of 24, time 0.21 s)
+  glove45-5 at glove_high           37.5%  (9 of 24, time 0.22 s)
+
+Likely exploits: a type, spot and hole that scores 90% or more (at least 4 on target)
+  none
+wrote docs/shots/shot_sim.csv (1296 rows)
+```

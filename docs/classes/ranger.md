@@ -98,8 +98,8 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
 The owner: "faster speed on max-strength shots". Let go with the meter in its top 5% (`Match.FULL_POWER`, 0.95: about
 75 ms round the top for a person) and the shot leaves at **42 m/s**, faster than the Sniper's 38. Anywhere else it's the
 Ranger's own scale, up to 34 m/s. Since the three shots (ticket 217) the full-power shot is the **slap**: LT held to the
-meter's top winds it up (the goalie sees that) and it leaves at 42 m/s; a wrist shot tops out at 85% of the meter
-(about 30 m/s), a snap at 70% (about 30 m/s).
+meter's top winds it up (the goalie sees that) and it leaves at 48 m/s (ticket 228: every slap is 15% above the
+class's shot, hers above her 42); a wrist shot runs from 26 to about 32 m/s up the meter, a snap 26 m/s.
 
 ## How bots use it
 

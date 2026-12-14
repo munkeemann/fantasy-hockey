@@ -87,8 +87,14 @@ const SNAP := "snap"
 const WRIST := "wrist"
 const SLAP := "slap"
 const SNAP_T := 0.15           # s: LT let go within this is a snap shot ...
-const SNAP_POWER := 0.7        # ... at this much of the meter (33 m/s for the Sniper), no warning
-const WRIST_TOP := 0.85        # a wrist shot's power at the meter's top (36 m/s for the Sniper; the slap's 38)
+# #228 (the owner: "snap should be slower than wrist, which is slower than slap ... snap shots are not fast, but they
+# come out quick. wrists are in between. slap shots are telegraphed but very fast"): the snap is the slowest shot, a
+# wrist shot runs from the snap's speed up the meter to WRIST_TOP, the slap is the class's shot times SLAP_BOOST.
+# The Sniper: snap 27, wrist 27-35, slap 44 m/s; the Dangler and the Rogue: 25, 25-29, 36.
+const SNAP_POWER := 0.3        # ... at this much of the meter, no warning
+const WRIST_LOW := 0.3         # a wrist shot's power at the meter's bottom (the snap's) ...
+const WRIST_TOP := 0.8         # ... and at its top (35 m/s for the Sniper)
+const SLAP_BOOST := 1.15       # the slap: the class's "shot" speed (the Ranger's full_shot, 48 m/s) times this
 const WRIST_WARN := 0.05       # s the goalie sees a wrist shot's puck drawn back
 const SLAP_WINDUP := 0.3       # s: the least wind-up a slap has before it leaves (let go sooner, it leaves then)
 const SLAP_WARN_MAX := 0.5     # s: the most of a slap's wind-up that counts for the goalie
@@ -742,8 +748,8 @@ func step(intents: Array, dt := DT) -> void:
 ## tap leaves fast and the low end is flatter); the Ranger's full_shot at FULL_POWER or more (#115).
 static func shot_speed_for(st: Dictionary, power: float) -> float:
 	power = clampf(power, MIN_POWER, 1.0)
-	if power >= FULL_POWER and st.has("full_shot"):
-		return float(st["full_shot"])
+	if power >= FULL_POWER:
+		return float(st.get("full_shot", st["shot"])) * SLAP_BOOST   # the slap (#228; the Ranger's from her full_shot)
 	return lerpf(SHOT_MIN, float(st["shot"]), power)
 
 
@@ -761,11 +767,16 @@ static func held_shot(t: float) -> Array:
 		return [SNAP, SNAP_POWER]
 	if t >= FILL:
 		return [SLAP, 1.0]
-	return [WRIST, meter(t) * WRIST_TOP]
+	return [WRIST, wrist_power(meter(t))]
 
 
 ## The power a person's shot would leave with now (#217; the Developer overlay's arc): held_shot's, -1 when LT isn't
 ## held.
+## A wrist shot's power for the meter at `m` (0-1) (#228): from the snap's up to WRIST_TOP.
+static func wrist_power(m: float) -> float:
+	return lerpf(WRIST_LOW, WRIST_TOP, clampf(m, 0.0, 1.0))
+
+
 static func held_power(s: Skater) -> float:
 	if s.slap_t >= 0.0:
 		return 1.0
@@ -844,7 +855,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 				s.slap_go = true           # the slap leaves once its wind-up is long enough (_slap_tick)
 				_slap_tick(s, it, free, 0.0)
 			else:
-				var hs := held_shot(s.charge_t) if person else [WRIST, it.power * WRIST_TOP]
+				var hs := held_shot(s.charge_t) if person else [WRIST, wrist_power(it.power)]
 				_shoot_as(hs[0], WRIST_WARN if hs[0] == WRIST else 0.0)
 				_release_intent(s, it, maxf(float(hs[1]), MIN_POWER), false)
 		s.charge_t = -1.0
@@ -863,7 +874,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 				_release_intent(s, it, SNAP_POWER, false)
 			_:
 				_shoot_as(WRIST, WRIST_WARN)
-				_release_intent(s, it, it.power * WRIST_TOP, false)
+				_release_intent(s, it, wrist_power(it.power), false)
 		s.charge_t = -1.0
 	if not person and s.slap_t >= 0.0:
 		s.charge_t = -1.0              # a bot winding up holds no meter

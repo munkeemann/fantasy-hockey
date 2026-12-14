@@ -152,7 +152,7 @@ static func _power(ty: Dictionary) -> float:
 			return Match.SNAP_POWER
 		Match.SLAP:
 			return 1.0
-	return float(ty["power"]) * Match.WRIST_TOP
+	return Match.wrist_power(float(ty["power"]))
 
 
 ## The warning the goalie gets with nothing in the way (Puck.warn): a slap's shortest wind-up, a wrist shot's draw.

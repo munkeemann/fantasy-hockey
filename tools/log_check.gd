@@ -687,7 +687,7 @@ func _main() -> void:
 	_ok("#217: the release records say which shot: release 4 and 5 (Q held 0.4 s) wrist shots at the meter's power up to "
 			+ "WRIST_TOP; a tap (%s) a snap at SNAP_POWER; Q held to the top (%s) a slap at full power, the goalie warned "
 			% [r_snap, r_slap] + "for its wind-up", c.get("shot") == "wrist" and d4.get("shot") == "wrist"
-			and absf(float(c.get("power", 0)) - Match.meter(23.0 * DT) * Match.WRIST_TOP) < 0.02
+			and absf(float(c.get("power", 0)) - Match.wrist_power(Match.meter(23.0 * DT))) < 0.02
 			and sn.get("ev") == "shot" and sn.get("shot") == "snap" and absf(float(sn.get("power", 0)) - Match.SNAP_POWER) < 0.001
 			and float(sn.get("warn", -1)) == 0.0 and sl.get("ev") == "shot" and sl.get("shot") == "slap"
 			and float(sl.get("power", 0)) == 1.0 and float(sl.get("warn", 0)) >= Match.SLAP_WINDUP - 0.001,

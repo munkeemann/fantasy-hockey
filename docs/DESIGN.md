@@ -491,15 +491,20 @@ design doc's rule "the goalie's reaction counts from the start of the wind-up it
 a person's puck goes exactly where the crosshair is, whatever the type. All numbers are Claude's (`Match.SNAP_*`,
 `WRIST_*`, `SLAP_*`; bots' `Bot.SNAP_*`, `SLAP_*`).
 
-- **Snap** (`Match.held_shot`): LT let go within `SNAP_T` 0.15 s. It leaves on the let-go at `SNAP_POWER` 0.7 of the
-  meter (33 m/s for the Sniper), and the goalie gets no warning: it reads it as it read every shot before.
-- **Wrist:** let go later, before the meter's top. The meter's power times `WRIST_TOP` 0.85 (the Sniper's best wrist
-  shot 36 m/s, the slap's 38), on the let-go; the skater skates on at full speed. The goalie sees the puck drawn
+- **Speeds (#228, the owner, from their play log: "snap should be slower than wrist, which is slower than slap. gotta
+  keep in mind the tradeoff between power and reaction time here. snap shots are not fast, but they come out quick.
+  wrists are in between. slap shots are telegraphed but very fast. check my logs. snap was consistently 28, wrist was
+  mid 20s, slap was only 31").** The log (the Rogue): every snap 28.2 m/s, wrists 23.8-26.9, the slap 30.9. Now, for
+  the Sniper / the Dangler and Rogue: snap 27 / 25, wrist 27-35 / 25-29, slap 44 / 36 (the Ranger's 48).
+- **Snap** (`Match.held_shot`): LT let go within `SNAP_T` 0.15 s. It leaves on the let-go at `SNAP_POWER` 0.3 (the
+  slowest shot), and the goalie gets no warning: it reads it as it read every shot before.
+- **Wrist:** let go later, before the meter's top. `Match.wrist_power`: from the snap's `WRIST_LOW` 0.3 up the meter
+  to `WRIST_TOP` 0.8, on the let-go; the skater skates on at full speed. The goalie sees the puck drawn
   back: `WRIST_WARN` 0.05 s sooner.
 - **Slap:** held to the meter's top (0.75 s) the wind-up starts (`Skater.slap_t`, a `slap_windup` event): the stick
   drawn back, the skater slowing to `SLAP_SLOW` 0.55 of its top speed (braking `SLAP_BRAKE` 8 m/s/s). Let go any time
   before the meter empties (the fake, as before; the bar is ember on the way down and the HUD says SLAP) and it leaves
-  at power 1, the class's top speed (the Ranger's 42 m/s full-power shot is now hers only by the slap), but no sooner
+  at the class's shot speed times `SLAP_BOOST` 1.15 (#228; the Ranger's from her 42 m/s full_shot, 48), but no sooner
   than `SLAP_WINDUP` 0.3 s into the wind-up. A pass can't start meanwhile; losing the puck or the footing loses it.
 - **The goalie's read** (`Puck.warn`, set in `Match._let_go`; `Goalie.ai_move`): its read and slide times start the
   warning earlier: the wind-up so far, at most `SLAP_WARN_MAX` 0.5 s, so a set goalie reads a slap at once. A slap seen
