@@ -26,6 +26,17 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
   `tools/rink/make_rink_textures.py` from `scripts/sim/rink.gd`'s constants): red centre line, blue lines, goal lines,
   blue creases, faceoff circles with hash and L marks (NHL style, #56), solid red faceoff dots, goalie trapezoids, the crest at centre ice
   (turned to read from the broadcast side, -x). Fine scratches up close through a tiling detail texture.
+- **Ice looks (#185; the numbers are Claude's)**: Settings' Ice row (Classic, the above and the default; Polished; Worn;
+  Frozen lake; applied at once by `RinkView.set_ice`, online the host's) or `--ice=classic|polished|worn|lake` for one
+  run (the game and `tools/match_shot.gd` alike).
+  The three others are `assets/rink/ice.gdshader` with `RinkView.ICE_LOOKS`' settings over `ice_marks.png` (the
+  markings alone, painted last so they stay crisp), `ice_layers.png` (scratches, cracks, bubbles, cloud; tiling) and
+  `ice_snow.png` (snow along the boards and in the creases): five texture reads, no screen-space effects (Steam Deck).
+  1 polished: glossy clear coat, the boards and kick plates faintly mirrored (a ray against the rink's box, not SSR),
+  fine scuffs. 2 worn: dense white skate cuts, snow at the boards and creases, matte. 3 lake: deep blue-green water
+  under a clear layer, cracks and bubbles in it (parallax by the eye ray), snow at the boards, the lines on top.
+  Pictures: glTF can't carry the shader, so `tools/rink/render_shot.py` swaps in `tools/rink/ice_bake.py` (the
+  shader's twin in numpy, worked out per camera); the lighting and the sky's sheen are Blender's.
 - **Boards**: oak planks on Rink's outline (board_sd = 0) up to BOARD_H, a dark wooden cap; kick plates in the
   defending team's colour (blue in the -z half, orange in the +z half, changing at the centre line).
 - **Glass** 2 cm behind the boards' face up to GLASS_H, iron posts every ~2.4 m, a slim iron rail along the top (it

@@ -180,6 +180,13 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
   version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
+- **The ice** (#185, the owner: "let's add all 3 and have the ice selectable in settings"). Settings' Ice row, under
+  Arena: Classic (the painted ice of before; the default, Claude's pick), Polished (a glossy clear coat, the boards and
+  stands faintly mirrored), Worn (patchy skate cuts, snow at the boards and in the creases, matte), Frozen lake (deep
+  blue-green water with cracks and bubbles under a clear layer, the lines on top). Both arenas. A view only, like the
+  arena: a change lays the new ice at once, mid-match too (a material swap); online the host's ice (LOBBY and START,
+  online version 25; a client's own row doesn't change what it sees). `--ice=<key>` for a run. All four keep the lines,
+  circles and crest painted last and crisp; the shader is five texture reads with no screen-space effects (Steam Deck).
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. A person can play one (#103, below: "Playing the goalie").

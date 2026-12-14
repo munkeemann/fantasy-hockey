@@ -226,7 +226,8 @@ and X became the stick check, which freed RB.
   FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Developer overlays (ticket
-  169), directional passing until ticket 86), and the Arena: the castle or the tavern.
+  169), directional passing until ticket 86), the Arena: the castle or the tavern, and the Ice (ticket 185): Classic,
+  Polished, Worn or Frozen lake.
 - **Developer overlays** (ticket 169, the owner: "make a developer mode toggle that turns on indicators for passing
   direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to
   the players experience"): off by default. On, each person sees on their own view an arrow on the ice from their
@@ -563,6 +564,9 @@ bots. Setup: the README, "Playing online".
 - **The Rowdy Alehouse. In the game.** The owner (ticket 51): "a rink in the middle of a giant tavern with two
   levels. in the background are bars, patrons, tables, etc." A timber hall with a gallery, corner bars, hearths, a
   bard and 50 animated patrons round the same rink. Chosen in Settings or on the join screen; online, the host's.
+- **The ice. In review** (ticket 185, the owner: better looking ice, then "let's add all 3 and have the ice selectable
+  in settings"). Four looks in Settings' Ice row, in both arenas: Classic (the default), Polished arena ice, Worn game
+  ice and a Frozen lake. Changes at once, mid-match too; online, the host's.
 
 ## 8. Art direction
 
@@ -851,6 +855,7 @@ yes or a no: tick what you're happy with and say what to change.
 
 - [ ] The castle stays the default; the arena is chosen in Settings and on the join screen; online, the host's is
   played ([PR 79]).
+- [ ] Classic stays the default ice; the other three looks are Settings' choice; online, the host's (ticket 185).
 - [ ] The tavern's raw Meshy models (17 MB) are kept in the repo so they can be rebuilt for free ([PR 79]).
 - [ ] The practice columns leave out the shooting hand, which can't change during play ([PR 60]).
 - [ ] Goal replays (ticket 89): 1.2 s of the live goal first; 3 s of play before the goal and 0.4 s after, the last 0.9 s

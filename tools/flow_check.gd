@@ -155,6 +155,18 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
 			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
 			_arena_kind()])
+	# The Ice row (#185, the owner: "let's add all 3 and have the ice selectable in settings"): Classic by default,
+	# each step lays the next look on the arena standing at once (no rebuild); Frozen lake stays for the match below.
+	var ice: UiOption = menus._setting_rows["ice"]
+	var tav: Node = game.rink_view
+	var first := "%s/%s" % [ice.value_text(), game.rink_view.call("ice_now")]
+	var seen := []
+	for i in 3:
+		ice.stepped.emit(1)
+		seen.append("%s/%s" % [ice.value_text(), game.rink_view.call("ice_now")])
+	_ok("settings: an Ice row, Classic by default; it steps Polished, Worn, Frozen lake, each laid on the ice at once (#185)",
+			first == "Classic/classic" and seen == ["Polished/polished", "Worn/worn", "Frozen lake/lake"]
+			and game.rink_view == tav and Settings.saves == 0, "%s, then %s" % [first, str(seen)])
 	menus.back()
 
 
@@ -2028,6 +2040,8 @@ func _main() -> void:
 	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
 			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
 			else ""])
+	_ok("the match is on the ice picked: the frozen lake (#185)", game.rink_view.call("ice_now") == "lake",
+			str(game.rink_view.call("ice_now")))
 	var m: Match = game.m
 	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
 			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
@@ -2055,6 +2069,10 @@ func _main() -> void:
 	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
 			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
 			_arena_kind()])
+	(menus._setting_rows["ice"] as UiOption).stepped.emit(1)
+	_ok("settings from pause: Ice round to Classic, laid on the match's ice at once (#185)", Settings.text_of("ice")
+			== "Classic" and game.rink_view == in_match and game.rink_view.call("ice_now") == "classic",
+			"%s, %s" % [Settings.text_of("ice"), game.rink_view.call("ice_now")])
 	menus.press("settings_dev")
 	menus.back()
 	menus.back()
