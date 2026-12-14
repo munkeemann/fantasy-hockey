@@ -156,9 +156,9 @@ the barbarian's is a bat swing that knocks an opponent's head off, #63; the Rang
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
 apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); the
-Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m ahead 0.35 s after Y, 3 m long, for
-2 s, stopping skaters and the puck, never in anyone, by the boards, a net or a crease, 10 s apart, not with the puck,
-#126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
+carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
+cooldown; 10 s apart, not with the puck, #126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
 Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
 1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
@@ -559,17 +559,18 @@ Godot gotchas that cost time here:
   staff-stick with an ice blade (`assets/sticks/realm_sorcerer_stick_meshy.glb`, `greenskins_sorcerer_stick_meshy.glb`,
   the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_sorcerer_stick.py`
   (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
-  0.7 s; its strike at 0.35 s must match `Match.CAST_AT` / `CAST_TIME`) raises the staff in both hands and sweeps it
-  down to the ice ahead. The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate
-  view pieces: `scripts/view/ice_wall_view.gd` (jagged ice spikes with cracks) and
+  0.7 s, `Match.CAST_TIME`) raises the staff in both hands and sweeps it down to the ice ahead as she freezes the
+  puck (#159). The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate view pieces:
+  `scripts/view/frozen_puck_view.gd` (the old wall's jagged ice spikes made small, round the frozen puck; PuckView
+  draws it from `Puck.frozen`) and
   `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
   `SkaterView.puck_at`, set before the views sync). The sounds are free synth: `python tools/synth_ice.py`, then
   `python tools/make_sfx.py --set=ice_rise:1,2,3,4`, `--set=ice_shatter:1,2,3,4` and `--set=magic_pull:1,2,3,4`
   (one `--set` a run). Pictures: `scene_shot.gd -- <out> --look=realm_sorcerer
   --cells=cast_raise,cast_up,cast_sweep,cast_strike,cast_back --cols=5 --view=side`, and in a match
-  `match_shot.gd -- <out> --moment=wall|attract [--after=0.8|0.15] [--faction=greenskins]` (the player camera behind
-  her; `wall.json` and `attract.json` closer, from her stick side). Rules, numbers and bots: `docs/DESIGN.md`, "The
-  Sorcerer's ice wall and magic attraction", and `docs/classes/sorcerer.md`.
+  `match_shot.gd -- <out> --moment=freeze|attract [--after=0.5|0.15] [--faction=greenskins]` (the player camera behind
+  her; `freeze.json`, `freeze_close.json` and `attract.json` closer). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  Sorcerer's freeze and magic attraction", and `docs/classes/sorcerer.md`.
 - **The Druid** (#141, the owner: "Medium elf for the realm. Hockey stick isn't just a leafy staff with a hockey
   blade. Active is roots that instantly trip player in crosshairs"): `realm_druid` is the D&D game's male elf
   (`body_elf_m`, `LOOKS` 1.95 m; his white trim recoloured `white>bark`), `greenskins_druid` the male orc (`body_orc_m`,

@@ -70,7 +70,7 @@ func _cell(what: String) -> Array:
 		"bow_full": return ["bow: full draw 0.43 s", Skater.State.BOW, {"state_t": 0.43}]
 		"bow_loose": return ["bow: loosed 0.50 s", Skater.State.BOW, {"state_t": 0.50}]
 		"bow_follow": return ["bow: follow-through 0.62 s", Skater.State.BOW, {"state_t": 0.62}]
-		# the Sorcerer's ice wall (#126): skate_poses.cast, timed to Match.CAST_AT 0.35 s and CAST_TIME 0.7 s
+		# the Sorcerer's freeze (#159; #126's wall before it): skate_poses.cast, the staff strikes at 0.35 s, CAST_TIME 0.7 s
 		"cast_raise": return ["cast: raising 0.12 s", Skater.State.CAST, {"state_t": 0.12}]
 		"cast_up": return ["cast: staff up 0.25 s", Skater.State.CAST, {"state_t": 0.25}]
 		"cast_sweep": return ["cast: sweeping 0.31 s", Skater.State.CAST, {"state_t": 0.31}]

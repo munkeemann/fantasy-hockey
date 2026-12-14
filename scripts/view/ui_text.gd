@@ -14,8 +14,8 @@ const CLASSES := {
 		"move": "STICK CHECK"},
 	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. A full-power shot flies fastest.",
 		"move": "ARROW"},
-	"sorcerer": {"weight": "Light", "line": "Y: an ice wall rises in front of her. Loose pucks slide to her stick.",
-		"move": "ICE WALL"},
+	"sorcerer": {"weight": "Light", "line": "Y: freeze the puck near her. Nobody can take it till it thaws. Loose pucks slide to her stick.",
+		"move": "FREEZE"},
 	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
 		"move": "SMITE"},
 	"druid": {"weight": "Medium", "line": "Y: roots trip the opponent in your crosshair. Stick checks on you tangle.",
@@ -91,7 +91,7 @@ const PRACTICE_CONTROLS := [
 const ABILITY_NAMES := {
 	"swing": "Bat swing",   # the barbarian's (#63)
 	"arrow": "Bow shot",    # the Ranger's (#115)
-	"wall": "Ice wall",     # the Sorcerer's (#126)
+	"freeze": "Freeze",     # the Sorcerer's (#159; #126's ice wall before it)
 	"smite": "Smite",       # the Paladin's (#123)
 	"roots": "Roots",       # the Druid's (#141)
 }

@@ -350,9 +350,10 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
-	# The Sorcerer (#126): picked in practice (Free skate and the Checking drill, its dummies sent down the ice), V
-	# raises the staff (CAST) and an ice wall rises ahead of her, "Ice wall" on the strip, the ability bar showing; then
-	# a loose puck set inside her reach slides to her stick (her magic attraction) and she has it.
+	# The Sorcerer (#126, #159): picked in practice (Free skate and the Checking drill, its dummies sent down the ice), a
+	# loose puck 3.5 m behind her (in her freeze range, out of her pull's): V raises the staff (CAST) and the puck
+	# freezes, "Freeze" on the strip, the ability bar showing; it stays put till it thaws; then a loose puck set inside
+	# her reach slides to her stick (her magic attraction) and she has it.
 	for drill in [1, 3]:
 		Settings.put("drill", drill)
 		game.start_practice("kb1", "sorcerer")
@@ -363,7 +364,15 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 				o.pos = Vector3(-6.0 + 12.0 * float(o.id % 2), 0.0, -signf(me.pos.z + 0.01) * 18.0)
 				o.vel = Vector3.ZERO
 		_ability_ready(me)
-		var nw := int(game.event_counts.get("wall", 0))
+		if me.has_puck:
+			me.has_puck = false
+			game.m.puck.holder = -1
+		me.vel = Vector3.ZERO
+		game.m.puck.pos = me.pos - me.forward() * 3.5
+		game.m.puck.pos.y = Rink.PUCK_H * 0.5
+		game.m.puck.vel = Vector3.ZERO
+		var put: Vector3 = game.m.puck.pos
+		var nw := int(game.event_counts.get("freeze", 0))
 		_tap_key(KEY_V)
 		var cast := me.state == Skater.State.CAST
 		_run(0.6)
@@ -371,8 +380,13 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var hair2: CrossHair = cl2[0]["hair"] if cl2.size() > 0 else null
 		var bar2 := hair2 != null and float(hair2.debug_state().get("ability", -1.0)) >= 0.0
 		words = hud.match_state().strip_words
-		var walled := int(game.event_counts.get("wall", 0)) == nw + 1 and me.wall_t >= 0.0
-		_run(Match.WALL_LIFE)
+		var walled: bool = int(game.event_counts.get("freeze", 0)) == nw + 1 and game.m.puck.frozen > 0.0 \
+				and game.m.puck.loose() and game.m.puck.pos.distance_to(put) < 0.01
+		_run(Match.FREEZE_TIME)
+		walled = walled and game.m.puck.frozen <= 0.0
+		me.has_puck = false   # after the thaw her pull may have drawn the frozen puck to her (#159)
+		game.m.puck.holder = -1
+		me.no_pick = 0.0
 		me.vel = Vector3.ZERO
 		game.m.puck.pos = me.blade() + me.forward() * 2.2
 		game.m.puck.pos.y = Rink.PUCK_H * 0.5
@@ -380,9 +394,9 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var na2 := int(game.event_counts.get("attract", 0))
 		_run(1.0)
 		var drawn := int(game.event_counts.get("attract", 0)) == na2 + 1 and me.has_puck
-		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), an ice wall rises, \"Ice wall\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
-				% [Settings.text_of("drill"), me.look], me.role == "sorcerer" and cast and walled and "Ice wall" in words
-				and bar2 and drawn, "cast %s, wall %s, bar %s, drawn %s, %s" % [cast, walled, bar2, drawn, ", ".join(words)])
+		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), the puck 3.5 m off freezes and thaws, \"Freeze\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
+				% [Settings.text_of("drill"), me.look], me.role == "sorcerer" and cast and walled and "Freeze" in words
+				and bar2 and drawn, "cast %s, freeze %s, bar %s, drawn %s, %s" % [cast, walled, bar2, drawn, ", ".join(words)])
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)

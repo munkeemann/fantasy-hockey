@@ -26,7 +26,7 @@ enum State {
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
-	CAST,       # the Sorcerer's class ability (#126): the staff raised and swept down, an ice wall rising ahead (Match.CAST_*)
+	CAST,       # the Sorcerer's class ability (#159): the staff raised and swept down as the puck freezes (Match.CAST_*)
 	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
 }               # (new states go at the end: online snapshots send the number)
 
@@ -70,8 +70,8 @@ const ABILITIES := {
 	"greenskins_ranger": "arrow",
 	"realm_paladin": "smite",   # the Paladin (#123): the stick slammed on the ice, a ring of holy light (both factions')
 	"greenskins_paladin": "smite",
-	"realm_sorcerer": "wall",  # the Sorcerer (#126): an ice wall rises in front of her (both factions': the class's)
-	"greenskins_sorcerer": "wall",
+	"realm_sorcerer": "freeze",  # the Sorcerer (#159): she freezes the puck near her (both factions': the class's)
+	"greenskins_sorcerer": "freeze",
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
 }
@@ -132,14 +132,8 @@ var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it
 var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
 var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
 var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
-# The Sorcerer's ice wall (#126; Match._walls): one at a time (the cooldown is longer than a wall lasts), so it lives on
-# the caster and goes online and into replays with her other fields, as the Ranger's arrow does.
-var cast_dir := Vector3.ZERO   # CAST: the way the wall will rise from her (unit, on the ice) ...
-var cast_dist := 0.0           # ... and how far ahead (Match.WALL_NEAR..WALL_FAR)
-var wall_t := -1.0             # VIEW: s since the wall rose; -1: no wall
-var wall_pos := Vector3.ZERO   # VIEW: the middle of its foot, on the ice
-var wall_dir := Vector3.ZERO   # VIEW: unit, along its length
-var wall_len := 0.0            # VIEW: m end to end (Match.WALL_LEN, shorter when clipped)
+# The Sorcerer's freeze (#159; Match._freeze): the puck itself carries the freeze (Puck.frozen); she only turns to it.
+var cast_dir := Vector3.ZERO   # CAST: the way to the puck she froze (unit, on the ice)
 var pull_t := -1.0             # VIEW: s her passive has been drawing the loose puck to her blade (#126); -1: not pulling
 # The Paladin's smite (#123; Match._smite_strike): the strike's light lives on him, so it goes online and into replays
 # with his other fields (the view: scripts/view/smite_fx.gd).
@@ -317,7 +311,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
 		return
 	if state == State.CAST:
-		# The Sorcerer's ice wall (#126): the ice carries her on, slowing; she turns to face where the wall will rise.
+		# The Sorcerer's freeze (#159): the ice carries her on, slowing; she turns to face the puck she froze.
 		v = maxf(v - Match.CAST_DRAG * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 4.0)
