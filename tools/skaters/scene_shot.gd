@@ -9,6 +9,8 @@ extends SceneTree
 ##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
 ##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
+##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak]   (the Rogue's smoke bomb and sneak attack, #174)
+##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
@@ -98,6 +100,18 @@ func _cell(what: String) -> Array:
 		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]
 		"roots_hold": return ["roots: held down 0.24 s", Skater.State.ROOTS, {"state_t": 0.24}]
 		"roots_back": return ["roots: back up 0.38 s", Skater.State.ROOTS, {"state_t": 0.38}]
+		# the Rogue's smoke bomb (#174): skate_poses.throw, let go at Match.SMOKE_THROW 0.3 s, SMOKE_TIME 0.6 s; the
+		# dagger glint on the blade while the sneak attack is armed
+		"throw_pouch": return ["throw: to the pouch 0.10 s", Skater.State.THROW, {"state_t": 0.10}]
+		"throw_back": return ["throw: wound back 0.22 s", Skater.State.THROW, {"state_t": 0.22}]
+		"throw_let_go": return ["throw: let go 0.30 s", Skater.State.THROW, {"state_t": 0.30}]
+		"throw_follow": return ["throw: follow-through 0.42 s", Skater.State.THROW, {"state_t": 0.42}]
+		"sneak": return ["sneak attack armed", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "has_puck": true, "sneak": true}]
+		# the Cleric (#175): skate_poses.bless, Match.BLESS_TIME 0.6 s; her shield on a skater (holy_t, shield_by)
+		"bless_raise": return ["bless: raising 0.08 s", Skater.State.BLESS, {"state_t": 0.08}]
+		"bless_up": return ["bless: stick up 0.25 s", Skater.State.BLESS, {"state_t": 0.25}]
+		"bless_back": return ["bless: back 0.48 s", Skater.State.BLESS, {"state_t": 0.48}]
+		"shielded": return ["shielded: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.8, "shield_by": 99}]
 		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
 		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]

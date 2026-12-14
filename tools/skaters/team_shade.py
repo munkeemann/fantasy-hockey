@@ -80,12 +80,19 @@ UNIFORM = {
     "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
     # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
     "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
+    # the Rogue (#174): the halfling's blue cloak and the blue trim of his jerkin (his brown leathers, cap and skin left)
+    "realm_rogue": {"bands": [(195, 245, 0.30, 0.06, 1.0)], "strength": 0.85, "edge": 10.0},
+    # the goblin cutpurse's patched orange tunic (his green skin starts past 60 degrees, his brown boots are darker)
+    "greenskins_rogue": {"bands": [(12, 42, 0.45, 0.30, 1.0)], "strength": 0.85, "edge": 6.0},
     # the Druid's penguins (ticket 164): the Realm's bright blue scarf and cuffs (his navy feathers are darker and
     # greyer: value and saturation keep them out), the Greenskins' orange tabard and shoulder cloth
     "realm_penguin": {"bands": [(188, 218, 0.45, 0.42, 1.0)], "strength": 0.85, "edge": 8.0},
     # (his beak is the tabard's orange: "keep" leaves the pieces of the model round it alone)
     "greenskins_penguin": {"bands": [(10, 34, 0.55, 0.35, 1.0)], "strength": 0.85, "edge": 5.0,
                            "keep": {"near": (0.0, -0.44, 1.24), "r": 0.13}},
+    # the Cleric (#175): the halfling's blue robe, and the goblin monk's orange robe (their skin, book and trims left)
+    "realm_cleric": {"bands": [(195, 245, 0.25, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_cleric": {"bands": [(14, 42, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 8.0},
     # the Monk (#173): the human's blue sash, tabard and trim (his cream gi, tan skin and brown wraps left alone); the
     # orc's orange robe and trousers (his grey-green skin, brown beads and leather wraps left alone)
     "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},

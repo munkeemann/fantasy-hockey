@@ -56,7 +56,10 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
   flurry covers the whole half circle in front of him, out to 1.8 m everywhere (2 m at a jab's end) with a 0.4 m
   blade, several times over, without aiming. Measured: a carrier's puck anywhere on that half circle, 0.9 to 1.8 m
   out, 28 of 28 knocked loose; a stick check straight ahead from the same spot gets 2 of them.
-- **A Paladin in holy light** turns it away (ticket 161), as he does a stick check.
+- **A Paladin in holy light, or anyone in a Cleric's holy shield** (`Match.untouchable`) turns it away (tickets 161,
+  175), as from a stick check.
+- **Within an opponent Cleric's silence** (ticket 175) his Y does nothing, the flurry and the burst alike: no
+  cooldown spent.
 - **Cooldown:** 10 s (the Paladin's and the Sorcerer's), shared with the burst. The gold bar under the crosshair fills while it recharges.
 
 ## With the puck (Y): Burst

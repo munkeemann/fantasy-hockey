@@ -180,6 +180,13 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
   version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
+- **The ice** (#185, the owner: "let's add all 3 and have the ice selectable in settings"). Settings' Ice row, under
+  Arena: Classic (the painted ice of before; the default, Claude's pick), Polished (a glossy clear coat, the boards and
+  stands faintly mirrored), Worn (patchy skate cuts, snow at the boards and in the creases, matte), Frozen lake (deep
+  blue-green water with cracks and bubbles under a clear layer, the lines on top). Both arenas. A view only, like the
+  arena: a change lays the new ice at once, mid-match too (a material swap); online the host's ice (LOBBY and START,
+  online version 25; a client's own row doesn't change what it sees). `--ice=<key>` for a run. All four keep the lines,
+  circles and crest painted last and crisp; the shader is five texture reads with no screen-space effects (Steam Deck).
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. A person can play one (#103, below: "Playing the goalie").
@@ -560,7 +567,7 @@ the hint over the cards follows the earliest step anyone is on. X / H switches t
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123); the orc
+skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
 warlord, the other Bruiser, will get his own later.
 
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
@@ -926,6 +933,65 @@ his Y with the puck (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `_penguin
   line in.
 - Online: `penguin_t`, `shift_t` in the snapshots and replays; events `penguin`, `penguin_end`; online version 18.
   selfplay prints a `penguin shifts` line.
+**The Rogue's smoke bomb, sneak attack and pickpocket** (#174, the owner: "Throw a smoke bomb that obscures vision for 2
+seconds (hides puck and makes it harder for goalie to react if puck is shot through cloud). With puck - Next shot is
+"sneak attack" that is harder to react to, but only if shooting while the goalie is or has recently slid across.
+passive - chance to "pickpocket" nearby enemy puck handlers on defense"): a light (`Skater.ROLES["rogue"]`), the
+Realm's halfling and the Greenskins' goblin cutpurse (Meshy models). Y (V) without the puck: `_smoke` puts him in
+`State.THROW` (`SMOKE_TIME` 0.6 s, the `throw` clip; he turns toward the spot at `SMOKE_TURN` and slows by
+`SMOKE_DRAG`), aimed at `smoke_spot` (the crosshair's spot on the ice, a bot's `Intent.target`, cut to `SMOKE_RANGE`
+15 m); at `SMOKE_THROW` 0.30 s `_bomb_away` lets it go (`bomb_t`, `bomb_from`; it flies `bomb_time`: the distance at
+`SMOKE_SPEED` 18 m/s, at least 0.2 s; `bomb_pos` is its lob for the view). `_smokes` bursts it where it lands
+(`smoke_t` from 0) and ends it after `SMOKE_LIFE` 2.0 s. `in_smoke`: within `SMOKE_R` 2.0 m on the ice and under
+`SMOKE_H` 2.4 m; `puck_hidden` while the puck is in any cloud in play, and `_see_puck` keeps `seen_pos` /
+`seen_holder`, where it was last seen, which bots (`Bot.think`) use instead of the real puck (a carrier's own bot
+still knows). A shot whose line from the release to the goal line crosses a standing cloud (`_smoke_shot`) gets
+`SMOKE_LATE` 0.15 s on `Puck.read_late` and `SMOKE_ERR` 0.15 m on `Puck.read_err` (added to `Goalie.ai_move`'s error).
+Cooldown `SMOKE_COOLDOWN` 10 s. Y with the puck: `_sneak` arms `sneak` (`PUCK_ABILITIES` "sneak"; 10 s cooldown;
+false if already armed); the next shot (`_sneak_shot`) is a sneak attack if the goalie it's shot at has `slid_ago`
+<= `SNEAK_RECENT` 0.5 s (`_slides`: 0 while it moves across at `SNEAK_SLIDE` 1.2 m/s or more): `SNEAK_LATE` 0.015 s
+and `SNEAK_ERR` 0.04 m more (tuned: 24 of 40 sneak shots on a sliding goalie score in the sim tests, 16 of 40 without); otherwise a normal shot, the charge spent. The passive, pickpocket (`ROLES`'
+`"pickpocket": true`, `_pickpocket`, `can_pick`): an opponent carrier (never a goalie, never a Paladin in holy light)
+within `PICK_NEAR` 1.8 m, he not in front of it (the cosine off its front under `PICK_FRONT` 0.3), `PICK_RATE` 25% a
+second to take its puck (a steal by "pickpocket"); not the same carrier for `PICK_AGAIN` 3 s (`pick_from`,
+`pick_cd`). Events `smoke_throw`, `bomb`, `smoke`, `smoke_end`, `smoke_shot`, `sneak_armed`, `sneak` (hit, goalie,
+slid_ago), `pickpocket`; stats `smokes`, `smoke_shots`, `sneaks`, `sneak_hits`, `pickpockets`. The view:
+`scripts/view/rogue_fx.gd` (the bomb, the cloud of puffs, the dagger glint while armed) and `PuckView.smoke_hides`
+(`RogueFx.covers`, set by the game, the replay and match_shot). Bots: `Bot._smoke_at` (a teammate carrying it in the
+zone they attack, 4.5-16 m from the net: `SMOKE_CHANCE` 3% a tick, the cloud `SMOKE_OUT` 3.5 m out toward the
+carrier) and `Bot._sneak_at` (within `SNEAK_NET` 15 m, the goalie sliding: arm; armed and it slid within 0.3 s: shoot).
+Online version 26. The class page: `docs/classes/rogue.md`.
+**The Cleric's holy shield, guided shot and silence** (#175, the owner: "Cleric: Active - place holy shield around
+ally, protecting them for 2s similar to the Paladins active. With puck - Holy magic guides the shot to the corner of
+the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive - Silence: prevents nearby
+opponents from using active abilities"): a light (`Skater.ROLES["cleric"]`), the Realm's Meshy halfling cleric and the
+Greenskins' Meshy goblin temple monk. Y (V) without the puck: `Match.shield_target` picks the teammate whose body the
+crosshair's ray passes within `SHIELD_SLACK` 0.5 m of, up to `SHIELD_RANGE_AIM` 30 m (a bot's: the teammate nearest
+its `Intent.target`), else the nearest teammate within `SHIELD_RANGE` 15 m; never herself, never a goalie. Nobody:
+no cast, no cooldown, a `shield_none` event (NO TEAMMATE). Someone: `_shield` gives him the Paladin's holy light at
+once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
+#161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
+smites and blasts shrug off him too), and she goes into `State.BLESS` (`BLESS_TIME` 0.6 s, the `bless`
+clip; she turns to him at `BLESS_TURN` and slows by `BLESS_DRAG`). A `shield` event (who, target, pos, dist); the
+`holy_end` event carries `shield`. Cooldown `SHIELD_COOLDOWN` 10 s. Y with the puck: `_guided`, her puck ability
+"guided" (`PUCK_ABILITIES`): a shot at once at `GUIDE_POWER` 0.75 of the meter (28 m/s), exactly at the crosshair
+(a bot's: at the net's middle); `guide_corner` picks the corner of the opponents' net nearest the crosshair's ray (or a
+bot's target), `GUIDE_IN` 0.32 m inside the post and the bar, `GUIDE_LOW` 0.2 m up for a low one. The puck's
+`guide_at`, `guide_t`, `guide_by`; each tick before its substeps `_puck` calls `Puck.steer`: the velocity turns toward
+the corner at `2 v sin(a) / d` (a circle's arc from the way it left to the corner), gravity cancelled, so it arrives.
+As it leaves it is never more than `GUIDE_OFF` 0.9 rad off the line to the corner. A holder, the boards, a post, the
+goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck by
+its corner (`Goalie.read_vel`, used by `shot_line` and `cross`), `GUIDE_LATE` 0.04 s late (`read_late`). The shot's
+on-target test is done again with the curve (`Puck.would_score`'s `guide`). A `guided` event (who, corner, pos). Her
+passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
+on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that
+person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
+ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
+runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 15 m with an
+opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
+of the net (`GUIDE_CHANCE` 3% a tick); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
+(the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
+prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 
 **The Monk's flurry, burst and tips** (#173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc
 in front of him that have a higher chance of dislodging the puck. With puck - Significant speed boost for 2 seconds.
@@ -937,7 +1003,8 @@ size 1, weight 0.95), a human monk and an orc monk. Y (V) without the puck: `Mat
 `FLURRY_SPLIT` 8 pieces) against the puck: within `FLURRY_R` 0.4 m, on the ice, loose or on an opponent skater's stick,
 it's knocked loose as the stick check's (`_knock_loose`, `STICK_NO_PICK` for him), once a flurry; holy light turns it
 away (`holy_block` how "flurry"); a carrier's puck is a `steal` by "flurry". "Higher chance" is coverage: a touch
-always knocks loose. Cooldown `FLURRY_COOLDOWN` 10 s. Y with the puck: `_puck_ability` "burst", `_monk_burst`:
+always knocks loose. Holy light (`Match.untouchable`: a Paladin's, a Cleric's shield) turns it away; within a
+Cleric's silence his Y (the flurry and the burst) does nothing, as anyone's. Cooldown `FLURRY_COOLDOWN` 10 s. Y with the puck: `_puck_ability` "burst", `_monk_burst`:
 `burst_t` runs `MONK_BURST_TIME` 2 s, `Skater.top_speed` and the stride's push times `MONK_BURST_SPEED` 1.4; the same
 cooldown. Events `flurry` (who, pos, dir), `flurry_hit` (who, from, pos, loose), `monk_burst`, `monk_burst_end`. His
 passive, tips (`ROLES`' `"tip": 1.5`; the game had none): in `_puck`'s sub-steps before the pickups, `_tips` takes a
@@ -952,7 +1019,7 @@ ring, the tip's flash). Bots (`Bot._flurry_at`, `_burst_at`, `_tip_ready`): flur
 `FLURRY_IN` 90% of his reach and `FLURRY_CONE` in front (`FLURRY_CHANCE` a tick); burst on a breakaway (14-50 m out,
 going at the net at 4 m/s or more, no opponent skater ahead within `BURST_LANE` 5 m of his line, `BURST_CHANCE` a
 tick); within `TIP_READY` 11 m of their net while a teammate has the puck or a teammate's shot flies, aim at the net,
-and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online version 24. The class page:
+and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online version 27. The class page:
 `docs/classes/monk.md`.
 
 ## Practice drills

@@ -121,8 +121,11 @@ var mirrors_up := false                # her mirrors are up this frame (#163): P
 static var puck_at := Vector3.ZERO     # the puck where it is drawn this frame (Game, the picture tools): the ribbon's end
 var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: scripts/view/smite_fx.gd), a child while it shows
 var _holy_fx: HolyFx                   # his holy light drawn (#161: scripts/view/holy_fx.gd), a child while it shows
+var _shield_fx: ShieldFx               # a Cleric's shield on this skater (#175: scripts/view/shield_fx.gd), while it shows
+var _cleric_fx: ClericFx               # a Cleric's silence ring and blessing (#175: scripts/view/cleric_fx.gd)
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
+var _rogue_fx: RogueFx                 # the Rogue's bomb, cloud and dagger glint (#174: scripts/view/rogue_fx.gd), a child while any shows
 var _monk_fx: MonkFx                   # the Monk's flurry, burst and tip (#173: scripts/view/monk_fx.gd), while one shows
 var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
 var _puff_fx: ShiftPuffFx              # the Druid's shape-shift puff (ticket 164: scripts/view/shift_puff_fx.gd), a child while it shows
@@ -160,8 +163,11 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_mirror_view = null
 	_smite_fx = null
 	_holy_fx = null
+	_shield_fx = null
+	_cleric_fx = null
 	_roots_fx = null
 	_thorns_fx = null
+	_rogue_fx = null
 	_blast_fx = null
 	_puff_fx = null
 	_burst_node = null
@@ -242,7 +248,9 @@ func sync(s: Skater, dt: float) -> void:
 	_mirrors(s, dt)
 	_smite(s)
 	_holy(s)
+	_cleric(s)
 	_druid_fx(s)
+	_rogue(s)
 	_puff(s)
 	_blast_view(s)
 	_monk(s)
@@ -321,6 +329,12 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.CAST:
 			action = "cast"    # the Sorcerer's freeze (#159): the staff up, swept down to the ice
 			at = _fit(action, s.state_t, Match.CAST_TIME)
+		Skater.State.THROW:
+			action = "throw"   # the Rogue's smoke bomb (#174): from the belt, overhand, let go at Match.SMOKE_THROW
+			at = _fit(action, s.state_t, Match.SMOKE_TIME)
+		Skater.State.BLESS:
+			action = "bless"   # the Cleric's shield (#175): the stick raised to the teammate and back
+			at = _fit(action, s.state_t, Match.BLESS_TIME)
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)
@@ -857,6 +871,21 @@ func _druid_fx(s: Skater) -> void:
 		_thorns_fx.update(s, xf)
 
 
+# ---------------------------------------------------------------- the Rogue's smoke and sneak attack (#174)
+## Each frame: while the Rogue has a bomb in the air, a cloud standing or a sneak attack armed (RogueFx.showing) a RogueFx
+## child draws it (a separate piece so its look can be swapped), placed in this view's frame; dropped when it's done.
+func _rogue(s: Skater) -> void:
+	var on := RogueFx.showing(s)
+	if on and _rogue_fx == null:
+		_rogue_fx = RogueFx.new()
+		_rogue_fx.build(s.id)
+		add_child(_rogue_fx)
+	elif not on and _rogue_fx != null:
+		remove_child(_rogue_fx)
+		_rogue_fx.queue_free()
+		_rogue_fx = null
+	if on:
+		_rogue_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 # ---------------------------------------------------------------- the Druid's penguin (ticket 164)
 ## Each frame, first: the model drawn follows Skater.drawn_look (the penguin while shifted); a change rebuilds the view
 ## as that look (its clips, team colours and stick come with it). A look with no model keeps the one it has.
@@ -935,7 +964,7 @@ func _monk(s: Skater) -> void:
 ## Each frame: while he is filled with holy light (#161: Skater.holy_t >= 0) a HolyFx child draws its aura round him
 ## (a separate piece so its look can be swapped), placed in this view's frame; dropped when it's over.
 func _holy(s: Skater) -> void:
-	var on := s.holy()
+	var on := s.holy() and not s.shielded()   # (a Cleric's shield draws its own bubble: _cleric)
 	if on and _holy_fx == null:
 		_holy_fx = HolyFx.new()
 		_holy_fx.build(s.id)
@@ -946,6 +975,29 @@ func _holy(s: Skater) -> void:
 		_holy_fx = null
 	if on:
 		_holy_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
+
+
+## Each frame (#175): a Cleric's own light (a ClericFx child: her silence ring, her blessing's beam), and on anyone in a
+## Cleric's shield (Skater.shielded()) a ShieldFx bubble, dropped when it's over. Placed in this view's frame.
+func _cleric(s: Skater) -> void:
+	var xf := Transform3D(Basis(Vector3.UP, s.facing), s.pos)
+	if Skater.ROLES.get(s.role, {}).has("silence"):
+		if _cleric_fx == null:
+			_cleric_fx = ClericFx.new()
+			_cleric_fx.build()
+			add_child(_cleric_fx)
+		_cleric_fx.update(s, xf)
+	var on := s.shielded()
+	if on and _shield_fx == null:
+		_shield_fx = ShieldFx.new()
+		_shield_fx.build()
+		add_child(_shield_fx)
+	elif not on and _shield_fx != null:
+		remove_child(_shield_fx)
+		_shield_fx.queue_free()
+		_shield_fx = null
+	if on:
+		_shield_fx.update(s, xf)
 
 
 # ---------------------------------------------------------------- the Ranger's arrow (#115)

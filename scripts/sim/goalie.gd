@@ -467,7 +467,8 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 		return {}
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)
-	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	var gv := read_vel(pk)
+	var v := Vector3(gv.x, 0.0, gv.z)
 	var come := -v.z * out                  # m/s toward the goal line
 	if come < 2.0:
 		return {}
@@ -645,6 +646,7 @@ static func ai_move(m: Match, g: Skater) -> void:
 	if at.x == INF:
 		return
 	var err := READ_ERR if g.react_at >= 0.0 and g.react_at < REACT else READ_ERR_MOVING   # (#130: react_at says it was set)
+	err += pk.read_err     # #174: a shot through a Rogue's smoke, or his sneak attack, is misread more
 	at += Vector2(m.rng.randfn(0.0, err), m.rng.randfn(0.0, err))
 	var mv := move_for(at.x, at.y)
 	if mv != Move.NONE:
@@ -656,14 +658,23 @@ static func ai_move(m: Match, g: Skater) -> void:
 static func cross(g: Skater, pk: Puck) -> Vector2:
 	var fw := g.forward()
 	var ahead := (pk.pos - g.pos).dot(fw)
-	var come := -pk.vel.dot(fw)
+	var pv := read_vel(pk)
+	var come := -pv.dot(fw)
 	if come < 2.0 or ahead < -0.2:
 		return Vector2(INF, INF)
 	var t := maxf(ahead, 0.0) / come
-	var at := pk.pos + pk.vel * t
-	if pk.airborne() or pk.vel.y > 0.5:
+	var at := pk.pos + pv * t
+	if pk.guide_t < 0.0 and (pk.airborne() or pk.vel.y > 0.5):
 		at.y = maxf(pk.pos.y + pk.vel.y * t - 0.5 * Puck.GRAVITY * t * t, pk.rest_y())
 	return Vector2((at - g.pos).dot(g.right()), at.y)
+
+
+## The way a goalie reads the puck as going (#175): its velocity, except a Cleric's guided shot, read by the corner it
+## is bound for (straight at it at its speed; Match.GUIDE_LATE later than a straight shot, through read_late).
+static func read_vel(pk: Puck) -> Vector3:
+	if pk.guide_t >= 0.0:
+		return (pk.guide_at - pk.pos).normalized() * pk.vel.length()
+	return pk.vel
 
 
 ## The move for a puck crossing at (x, y): a hand high, a pad low, the five-hole low in the middle; none for one at the

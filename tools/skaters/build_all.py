@@ -56,6 +56,12 @@ LOOKS = {
     # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
     # his gold trim turned a dark moss
     "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Rogue (#174), a light, sized as the lights (1.3 m). Meshy models made for it, rigged by Meshy like the knight
+    # (the owner's pick, look 2 of docs/concept/rogue.jpg): the Realm's a halfling in a feathered cap, brown leathers
+    # and a blue cloak; the Greenskins' a goblin cutpurse in a patched orange tunic hung with keys and coins. The
+    # Realm's Dangler (realm_light) keeps the D&D game's hero_rogue: a different look
+    "realm_rogue": ("realm_rogue", 1.3, False, ""),
+    "greenskins_rogue": ("greenskins_rogue", 1.3, False, ""),
     # the Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
     # Y with the puck turns him into it for a while (Skater.PENGUIN_TIME; skater_view.gd swaps the model). Meshy models
     # made for it (assets/characters/<look>_anims.glb, rigged by Meshy like the knight and the gnome; the owner's pick,
@@ -64,6 +70,11 @@ LOOKS = {
     # elf and the orc (a penguin), each carrying its Druid's own staff-stick (STICK_MODELS)
     "realm_penguin": ("realm_penguin", 1.6, False, ""),
     "greenskins_penguin": ("greenskins_penguin", 1.6, False, ""),
+    # the Cleric (#175), a light. Both Meshy characters made for it (assets/characters/realm_cleric_anims.glb,
+    # greenskins_cleric_anims.glb, rigged by Meshy like the Paladin's knight; docs/concept/cleric.jpg): the Realm's a
+    # halfling cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes
+    "realm_cleric": ("realm_cleric", 1.2, False, ""),
+    "greenskins_cleric": ("greenskins_cleric", 1.3, False, ""),
     # the Monk (#173), a medium. Both Meshy models made for it (the owner's pick, look 1: docs/concept/monk.jpg; rigged
     # by Meshy like the D&D game's bodies, as the Paladin's knight): the Realm's a shaven-headed human in a cream gi with
     # a blue sash and tabard, wrapped forearms and shins; the Greenskins' a grey-green orc in an orange robe, prayer beads
@@ -92,9 +103,18 @@ STICK_MODELS = {
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
+    # #174, the Rogues' sticks (Meshy, from docs/concept/rogue.jpg; fitted by tools/skaters/prep_rogue_stick.py): the
+    # Realm's wooden shaft ending in a knife, its cutting edge the blade; the Greenskins' crooked branch ending in an
+    # iron hook whose outer curve lies on the ice
+    "realm_rogue": "realm_rogue_stick.glb",
+    "greenskins_rogue": "greenskins_rogue_stick.glb",
     # ticket 164: the Druid's penguin keeps his staff-stick through the shift
     "greenskins_penguin": "greenskins_druid_stick.glb",
     "realm_penguin": "realm_druid_stick.glb",
+    # #175, the Clerics' sticks (Meshy, made with the characters; fitted by tools/skaters/prep_cleric_stick.py): the
+    # Realm's white staff-stick with a hanging censer, the Greenskins' wrapped in prayer cloth
+    "realm_cleric": "realm_cleric_stick.glb",
+    "greenskins_cleric": "greenskins_cleric_stick.glb",
     # #173, the Monks' sticks (Meshy, from docs/concept/monk.jpg; fitted by tools/skaters/prep_monk_stick.py): the
     # Realm's a plain dark wooden stick with a rope-wrapped grip and heel; the Greenskins' green bamboo, leather-wrapped
     "realm_monk": "realm_monk_stick.glb",

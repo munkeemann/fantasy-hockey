@@ -90,6 +90,8 @@ const HOOKS := {
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"bomb": ["pass"], "smoke": ["stop", "ice_shatter"], "sneak_armed": ["post"],   # #174: the Rogue (sounds the game has)
+	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"penguin": ["roots"], "penguin_end": ["roots"],
 	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"],
@@ -664,6 +666,29 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Rogue (#174), from sounds the game has: the bomb leaves his hand with a soft flick (the pass, high and quiet);
+		# it bursts with a pop (the ice shatter, low) and a long hiss of smoke (the hockey stop's spray, slowed right down);
+		# arming the sneak attack rings a thin steel "shing" off the blade (the post's clang, quiet and high). The
+		# pickpocket is a steal (its own event).
+		"bomb":
+			if who != null:
+				play_at("pass", who.pos, -8.0, 1.5)
+		"smoke":
+			play_at("ice_shatter", at, -4.0, randf_range(0.55, 0.6))
+			play_at("stop", at, 0.0, randf_range(0.5, 0.55))
+		"sneak_armed":
+			if who != null:
+				play_at("post", who.pos, -10.0, 1.9)
+		# The Cleric (#175): her shield rings the holy light's bell on the teammate, higher still; the guided shot's
+		# magic hums off the stick (the Sorcerer's pull, low; the shot's own crack came with its shot event); a skater
+		# silenced near her presses Y for a dull, muffled tap.
+		"shield":
+			play_at("smite", at, -8.0, 1.55)
+		"guided":
+			play_at("magic_pull", at, -5.0, 0.8)
+		"silenced":
+			if who != null:
+				play_at("receive", who.pos, -9.0, 0.55)
 		# The Druid's penguin (ticket 164): the roots' leafy burst, soft and high, as he shifts and as he turns back.
 		"penguin", "penguin_end":
 			if who != null:

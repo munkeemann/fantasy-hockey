@@ -27,6 +27,14 @@ extends RefCounted
 ##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the Rogue (#174): a smoke bomb in front of the opposing net while a teammate carries the puck in the zone toward it
+##   (_smoke_at); with the puck in the zone, Y arms the sneak attack when the goalie slides, and an armed one shoots
+##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as a Dangler otherwise.
+## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
+##   their own stick (think).
+## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
+##   the puck, now and then her guided shot from range in front of the net instead of a shot (_guided_at). A Cleric
+##   plays as a Dangler otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
 ## - the Monk (#173): the flurry on an opponent carrier whose puck is in the half circle in front of him (_flurry_at);
 ##   with the puck, the burst on a breakaway (_burst_at); his tips: with a teammate carrying the puck deep in the zone
 ##   he takes the spot in front of the net on the carrier's line, and while a teammate has the puck or shoots, near the
@@ -87,19 +95,6 @@ const ROOTS_PASS_LOOK := 1.0   # s: a loose puck whose path runs within ROOTS_PA
 const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
 const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
-# The Monk (#173). Claude's numbers: the flurry when the carrier's puck is well inside its reach in front of him (a
-# person would wait for that too); the burst on a breakaway: nobody of theirs between him and their net, far enough out
-# that 2 s of speed pays.
-const FLURRY_IN := 0.9         # of Match.FLURRY_REACH + FLURRY_R: the puck within this, middle to puck
-const FLURRY_CONE := 1.3       # rad either side of the way he faces (the half circle is 1.57)
-const FLURRY_CHANCE := 0.25    # a tick, while a carrier's puck is there
-const BURST_MIN := 14.0        # m to their goal at least (closer, he's there already)
-const BURST_MAX := 50.0        # ... at most
-const BURST_LANE := 5.0        # m either side of his line to the net: an opponent skater ahead of him in it spoils it
-const BURST_GOING := 4.0       # m/s toward the net at least
-const BURST_CHANCE := 0.1      # a tick, while it's a breakaway
-const TIP_READY := 11.0        # m from their goal: closer, he aims his stick at the net for a tip
-const TIP_SPOT := 2.8          # m out from the goal line: his spot in front of the net (the crease is about 1.8 deep)
 # The Druid's penguin (ticket 164). Claude's numbers: he shifts as he carries the puck into the offensive zone.
 const PENGUIN_FROM := 2.0      # m before the offensive blue line
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
@@ -117,14 +112,56 @@ const ROCKET_CHANCE := 0.04    # a tick, while lined up (about a second's look b
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
 const FREEZE_LOOSE_CHANCE := 0.05   # a tick, on a loose puck an opponent is nearer than any of her team
 const FREEZE_LOOSE_NEAR := 2.0 # m: that opponent this close to it
+# The Rogue (#174). Claude's numbers: the smoke when a teammate carries the puck in the zone within SMOKE_NET of the
+# opposing net, landing SMOKE_OUT in front of it toward the carrier (his shot goes through it); the sneak when the
+# goalie slides with him in shooting range.
+const SMOKE_CHANCE := 0.03     # a tick, while that's so
+const SMOKE_NET := 16.0        # m: the carrier this close to the net he attacks
+const SMOKE_OUT := 3.5         # m out from the goal line toward the carrier: the cloud's middle
+const SNEAK_NET := 15.0        # m: the Rogue this close to the net to arm the sneak attack (or shoot it)
+# The Cleric (#175). Claude's numbers: the shield on a teammate carrier as an opponent closes in on him (the Paladin's
+# holy light's HOLY_NEAR / HOLY_CLOSING / HOLY_ELBOW), now and then; the guided shot from GUIDE_MIN to GUIDE_FAR out in
+# front of the net, now and then while she carries it there (closer in, an ordinary shot).
+const SHIELD_CHANCE := 0.12    # a tick, while a teammate carrier is being closed on
+const GUIDE_MIN := 7.0         # m from the net
+const GUIDE_FAR := 20.0
+const GUIDE_CHANCE := 0.03     # a tick, while she carries it in that band in front of the net
 # The Sorcerer's mirrors (#163). Claude's numbers: carrying into a defender close ahead (before the deke would), now and
 # then; which spot she takes is a coin of three (the stick left, right or centred).
 const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
 const MIRRORS_CHANCE := 0.06   # a tick, while one is
+# The Monk (#173). Claude's numbers: the flurry when the carrier's puck is well inside its reach in front of him (a
+# person would wait for that too); the burst on a breakaway: nobody of theirs between him and their net, far enough out
+# that 2 s of speed pays.
+const FLURRY_IN := 0.9         # of Match.FLURRY_REACH + FLURRY_R: the puck within this, middle to puck
+const FLURRY_CONE := 1.3       # rad either side of the way he faces (the half circle is 1.57)
+const FLURRY_CHANCE := 0.25    # a tick, while a carrier's puck is there
+const BURST_MIN := 14.0        # m to their goal at least (closer, he's there already)
+const BURST_MAX := 50.0        # ... at most
+const BURST_LANE := 5.0        # m either side of his line to the net: an opponent skater ahead of him in it spoils it
+const BURST_GOING := 4.0       # m/s toward the net at least
+const BURST_CHANCE := 0.1      # a tick, while it's a breakaway
+const TIP_READY := 11.0        # m from their goal: closer, he aims his stick at the net for a tip
+const TIP_SPOT := 2.8          # m out from the goal line: his spot in front of the net (the crease is about 1.8 deep)
 
 static func think(m: Match, i: int) -> Intent:
+	# #174: a puck hidden in a Rogue's smoke is where it was last seen, for every bot but the one carrying it (the
+	# match is put back as it was before anything else reads it)
+	var pk := m.puck
+	var hide := m.puck_hidden() and pk.holder != i
+	var real := [pk.pos, pk.vel, pk.holder]
+	if hide:
+		pk.pos = m.seen_pos
+		pk.vel = Vector3.ZERO
+		pk.holder = m.seen_holder if m.seen_holder != i else -1
 	var it := _think(m, i)
+	if hide:
+		pk.pos = real[0]
+		pk.vel = real[1]
+		pk.holder = real[2]
 	_tip_ready(m, m.skaters[i], it)
+	if it.ability and m.silencer(m.skaters[i]) != null:
+		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
 		_onside(m, m.skaters[i], it)
 	return it
@@ -199,6 +236,8 @@ static func _think(m: Match, i: int) -> Intent:
 		_carry(m, s, it)
 		_penguin_at(m, s, it)
 		_holy_at(m, s, it)
+		_sneak_at(m, s, it)
+		_guided_at(m, s, it)
 		_burst_at(m, s, it)
 		return it
 	if _swing_at(m, s, it):
@@ -209,12 +248,15 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if _roots_at(m, s, it):
 		return it
+	if _smoke_at(m, s, it):
+		return it
 	if _flurry_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
 		if c.team == s.team:
 			_support(m, s, c, it)
+			_shield_at(m, s, c, it)
 		else:
 			_defend(m, s, c, it)
 		return it
@@ -915,6 +957,147 @@ static func _roots_at(m: Match, s: Skater, it: Intent) -> bool:
 	return false
 
 
+## The Rogue's smoke bomb (#174): ready, without the puck, and a teammate carries it in the zone within SMOKE_NET of the
+## net they attack: now and then (SMOKE_CHANCE) it throws, the bomb landing SMOKE_OUT in front of that net toward the
+## carrier (Intent.target), if that's within Match.SMOKE_RANGE of it.
+static func _smoke_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "smoke" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	if pk.holder < 0 or pk.holder == s.id:
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team != s.team or c.is_goalie() or not m.puck_in_zone(s.team):
+		return false
+	var g := Rink.target_goal(s.team)
+	var to_c := Vector3(c.pos.x - g.x, 0.0, c.pos.z - g.z)
+	if to_c.length() > SMOKE_NET or to_c.length() < SMOKE_OUT + 1.0:
+		return false
+	var spot := g + to_c.normalized() * SMOKE_OUT
+	if Vector2(spot.x - s.pos.x, spot.z - s.pos.z).length() > Match.SMOKE_RANGE or m.rng.randf() >= SMOKE_CHANCE:
+		return false
+	it.target = spot
+	it.ability = true
+	return true
+
+
+## Whether an opponent skater (not a goalie, on its feet) is closing in on `c` (#161, #175): within Bot.HOLY_NEAR coming at
+## him at HOLY_CLOSING or more, or within HOLY_ELBOW.
+static func _closed_on(m: Match, c: Skater) -> bool:
+	for o in m.team_skaters(1 - c.team):
+		if o.tied_up() or o.out_of_play():
+			continue
+		var d := c.pos - o.pos
+		d.y = 0.0
+		var dist := d.length()
+		if dist > HOLY_NEAR:
+			continue
+		if dist <= HOLY_ELBOW or (o.vel - c.vel).dot(d / maxf(dist, 0.01)) >= HOLY_CLOSING:
+			return true
+	return false
+
+
+## The Cleric's shield (#175): ready, without the puck, and teammate `c` (not a goalie, not already in holy light)
+## carries it within Match.SHIELD_RANGE of her with an opponent closing in on him: now and then (SHIELD_CHANCE) Y, with
+## him as the target (Intent.target: Match.shield_target takes the teammate there). Her skating stays _support's.
+static func _shield_at(m: Match, s: Skater, c: Skater, it: Intent) -> bool:
+	if s.ability() != "shield" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or c == s or c.is_goalie() \
+			or c.holy() or m.phase != Match.Phase.PLAY:
+		return false
+	if Vector2(c.pos.x - s.pos.x, c.pos.z - s.pos.z).length() > Match.SHIELD_RANGE or not _closed_on(m, c):
+		return false
+	if m.rng.randf() >= SHIELD_CHANCE:
+		return false
+	it.target = Vector3(c.pos.x, 0.0, c.pos.z)
+	it.ability = true
+	return true
+
+
+## The Rogue's sneak attack (#174), carrying the puck within SNEAK_NET of the net it attacks: not armed, ready and the
+## goalie sliding: Y arms it. Armed, the goalie sliding (or just slid) and a lane to the net: it shoots now (as _carry
+## would) so the shot is a sneak attack.
+static func _sneak_at(m: Match, s: Skater, it: Intent) -> void:
+	if s.puck_ability() != "sneak" or not s.has_puck or not s.can_act() or m.phase != Match.Phase.PLAY:
+		return
+	var g := Rink.target_goal(s.team)
+	var dist := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z).length()
+	var gk := m.goalie(1 - s.team)
+	if dist > SNEAK_NET or (s.pos.z - g.z) * -Rink.attack_sign(s.team) < 1.0:
+		return
+	if not s.sneak:
+		if s.ability_cd <= 0.0 and gk.slid_ago <= 0.0 and not it.shoot and not it.pass_held:
+			it.ability = true
+		return
+	if gk.slid_ago <= Match.SNEAK_RECENT * 0.6 and not it.shoot and not it.pass_held and s.had_t > 0.15:
+		var spot := _shot_spot(m, s)
+		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
+			it.shoot = true
+			it.target = spot
+			it.power = 1.0 if dist > 7.0 else 0.85
+			it.check = false
+
+
+## The Cleric's guided shot (#175): carrying the puck, ready, GUIDE_MIN to GUIDE_FAR in front of the net (not from a
+## sharp angle): now and then (GUIDE_CHANCE) Y instead of whatever _carry chose, at the corner _shot_spot picks
+## (Intent.target; Match._guided carries it to the nearest corner).
+static func _guided_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.puck_ability() != "guided" or not s.has_puck or s.ability_cd > 0.0 or not s.can_act() or s.had_t < 0.2 \
+			or m.phase != Match.Phase.PLAY:
+		return false
+	var g := Rink.target_goal(s.team)
+	var depth := (s.pos.z - g.z) * -Rink.attack_sign(s.team)
+	var dist := Vector2(s.pos.x - g.x, s.pos.z - g.z).length()
+	if depth < 3.0 or dist < GUIDE_MIN or dist > GUIDE_FAR or absf(s.pos.x - g.x) > depth * 1.2 + 2.0:
+		return false
+	if m.rng.randf() >= GUIDE_CHANCE:
+		return false
+	it.shoot = false
+	it.pass_held = false
+	it.check = false
+	it.target = _shot_spot(m, s)
+	it.power = 0.0
+	it.ability = true
+	return true
+
+
+## The Druid's penguin (ticket 164): when it's ready, with the puck, on its feet, from PENGUIN_FROM m before the
+## offensive blue line in (Rink.BLUE_Z); _carry's intent stays as it is, Y on top.
+static func _penguin_at(m: Match, s: Skater, it: Intent) -> void:
+	if s.puck_ability() != "penguin" or s.ability_cd > 0.0 or not s.has_puck or not s.can_act() or s.penguin_t > 0.0 \
+			or m.phase != Match.Phase.PLAY:
+		return
+	if s.pos.z * Rink.attack_sign(s.team) >= Rink.BLUE_Z - PENGUIN_FROM:
+		it.ability = true
+
+
+## How far `p` is from the stretch a -> b on the ice (INF past either end).
+static func _off_line(a: Vector3, b: Vector3, p: Vector3) -> float:
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var ap := Vector2(p.x - a.x, p.z - a.z)
+	var u := ap.dot(ab) / maxf(ab.length_squared(), 0.001)
+	if u < 0.0 or u > 1.0:
+		return INF
+	return (ap - ab * u).length()
+
+
+## Skate to a point and settle there (a hockey stop when arriving fast).
+static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
+	var kept := Rink.keep_in(p, 0.8)
+	p = kept["pos"]
+	var to := p - s.pos
+	to.y = 0.0
+	var d := to.length()
+	var v := s.vel.length()
+	if d < 1.2:
+		return                  # there: glide the rest
+	if v > 6.0 and d < v * 0.3 and s.vel.dot(to) > 0.0:
+		it.stop = true          # coming in hot: a hockey stop
+		return
+	if d < v * 0.6 and s.vel.dot(to) > 0.0:
+		return                  # glide in
+	it.move = to / d * clampf(d / 3.0, 0.35, 1.0) * urgency
+
+
 ## The Monk's flurry (#173): ready, without the puck, an opponent skater (not a goalie) carrying the puck with it within
 ## FLURRY_IN of his reach and within FLURRY_CONE of the way he faces: now and then (FLURRY_CHANCE) he presses Y.
 static func _flurry_at(m: Match, s: Skater, it: Intent) -> bool:
@@ -976,41 +1159,3 @@ static func _tip_ready(m: Match, s: Skater, it: Intent) -> void:
 			or (pk.holder < 0 and pk.shot_by >= 0 and m.skaters[pk.shot_by].team == s.team)
 	if ours:
 		it.target = _shot_spot(m, s)
-
-
-## The Druid's penguin (ticket 164): when it's ready, with the puck, on its feet, from PENGUIN_FROM m before the
-## offensive blue line in (Rink.BLUE_Z); _carry's intent stays as it is, Y on top.
-static func _penguin_at(m: Match, s: Skater, it: Intent) -> void:
-	if s.puck_ability() != "penguin" or s.ability_cd > 0.0 or not s.has_puck or not s.can_act() or s.penguin_t > 0.0 \
-			or m.phase != Match.Phase.PLAY:
-		return
-	if s.pos.z * Rink.attack_sign(s.team) >= Rink.BLUE_Z - PENGUIN_FROM:
-		it.ability = true
-
-
-## How far `p` is from the stretch a -> b on the ice (INF past either end).
-static func _off_line(a: Vector3, b: Vector3, p: Vector3) -> float:
-	var ab := Vector2(b.x - a.x, b.z - a.z)
-	var ap := Vector2(p.x - a.x, p.z - a.z)
-	var u := ap.dot(ab) / maxf(ab.length_squared(), 0.001)
-	if u < 0.0 or u > 1.0:
-		return INF
-	return (ap - ab * u).length()
-
-
-## Skate to a point and settle there (a hockey stop when arriving fast).
-static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
-	var kept := Rink.keep_in(p, 0.8)
-	p = kept["pos"]
-	var to := p - s.pos
-	to.y = 0.0
-	var d := to.length()
-	var v := s.vel.length()
-	if d < 1.2:
-		return                  # there: glide the rest
-	if v > 6.0 and d < v * 0.3 and s.vel.dot(to) > 0.0:
-		it.stop = true          # coming in hot: a hockey stop
-		return
-	if d < v * 0.6 and s.vel.dot(to) > 0.0:
-		return                  # glide in
-	it.move = to / d * clampf(d / 3.0, 0.35, 1.0) * urgency

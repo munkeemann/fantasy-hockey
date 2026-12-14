@@ -4,7 +4,10 @@ extends RefCounted
 ## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
 
 const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
-		"monk"]   # practice's class cards (#115, #123, #126, #141, #173)
+	"cleric",   # the Cleric (#175)
+	"rogue",    # the Rogue (#174)
+	"monk",     # the Monk (#173)
+]   # practice's class cards (#115, #123, #126, #141)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -21,6 +24,10 @@ const CLASSES := {
 		"move": "SMITE"},
 	"druid": {"weight": "Medium", "line": "Y: roots trip the opponent in your crosshair. Stick checks on you tangle.",
 		"move": "ROOTS"},
+	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck: a sneak attack on a sliding goalie. Picks pockets.",
+		"move": "SMOKE"},
+	"cleric": {"weight": "Light", "line": "Y: a holy shield on a teammate. With the puck: a shot that curves to the corner. Silences Y near her.",
+		"move": "SHIELD"},
 	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots to your crosshair.",
 		"move": "FLURRY"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
@@ -31,10 +38,10 @@ const CLASSES := {
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
-		"monk": "Human monk"}},
+		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
 		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
-		"monk": "Orc monk"}},
+		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -99,6 +106,8 @@ const ABILITY_NAMES := {
 	"freeze": "Freeze",     # the Sorcerer's (#159; #126's ice wall before it)
 	"smite": "Smite",       # the Paladin's (#123)
 	"roots": "Roots",       # the Druid's (#141)
+	"smoke": "Smoke bomb",  # the Rogue's (#174; with the puck his sneak attack)
+	"shield": "Holy shield",   # the Cleric's (#175; with the puck, the guided shot)
 	"flurry": "Flurry",     # the Monk's (#173)
 }
 
