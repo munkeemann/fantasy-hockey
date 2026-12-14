@@ -185,7 +185,15 @@ offsides as toggles in developer settings"), Off / On, both Off (the arcade game
 behind the red line over the far goal line untouched (faceoff in the offender's end); offside is the puck brought over
 the blue line with a teammate already over it, carried in at once, passed or shot in delayed with tag-up (faceoff at
 the neutral-zone dot). HUD banner ICING / OFFSIDE and the referee's whistle; bots hold at the line and tag up. Run
-flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside". A firm push of the stick (half way or more) while A is
+flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside".
+Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing direction (an
+arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the players
+experience"), Off / On, Off: on, each person's own view gets the pass arrow on the ice from their skates
+(`Match.pass_way`, longer while A is held), the shot's predicted arc while LT is held (`Match.shot_velocity` and a
+throwaway Puck: `scripts/view/dev_overlay.gd`, one render layer a person, `DevOverlay.mask_for` on every camera) and
+a fading 8-line console of their plays (`scripts/view/dev_console.gd`, on their CrossHair); Game's `dev_build`.
+Practice and matches, a view only; see `docs/DESIGN.md`, "Developer overlays". Pictures: `match_shot.gd --dev`,
+`ui_shot.gd --only=developer,hud1_dev,hud2_dev,practice_dev`. A firm push of the stick (half way or more) while A is
 held still counts for 0.2 s after the stick is let go (#67: a pad's stick is back in the middle before its button is
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
@@ -252,7 +260,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `465 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `472 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -260,6 +268,7 @@ net.
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | class balance (#78; after balance changes) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
+| shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
@@ -350,6 +359,15 @@ goals rebounds 20% (38%), pass and deke 17% (14%), breakaway 57% (46%: as many a
 breakaway goals left are bots' full-power shots from about 7 m (0.18 s to the goalie, inside any reaction); bots
 shoot with no wind-up (the online review, ticket 129). sim_tests' `_goalie_set`: 48 slot and angle shots beat a set
 goalie 3 times, a sliding one 12 (master: 6 and 12).
+
+The shot simulator (#170, the owner: "make a simulator to test different types of shots. snap, wrist, and slap. then
+from different angles, aimed at different "holes" on the goalie"): `tools/shot_sim.gd` fires from 18 spots (five
+angles at 5-18 m) at 9 holes placed off `Goalie.parts` (five-hole, glove and blocker high and low, the pads' low
+corners, short and long side), against the match AI set or moving. Today's shot is `game35` / `game70` / `game100`.
+Snap, wrist and slap are only the tool's model (speed, lift and the goalie's warning, from GAME_DESIGN's skill moves).
+14 Dec, 6 trials: today's shot at the five-hole of a set goalie scores 6 of 6 from 5 m at every angle and power, and 6
+of 6 at full meter from 8 m. Of all holes against a set goalie, 56% of five-hole shots go in, 11% or fewer anywhere
+else. Results and the reading: `docs/shots/shot_sim.md`.
 
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master

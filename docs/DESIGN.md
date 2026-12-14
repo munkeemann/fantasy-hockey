@@ -351,6 +351,31 @@ anyway." He picked "meet in the middle" of three options:
   78.8 (74.2 / 79.9), goals a game 5.7 / 5.2 (6.0 / 5.2), passes caught 95 / 97%. Claude's tuning; the owner can
   overrule.
 
+### The shot simulator (#170)
+
+The owner: "make a simulator to test different types of shots. snap, wrist, and slap. then from different angles,
+aimed at different "holes" on the goalie. I have some ideas about weak spots that are being exploited."
+
+`tools/shot_sim.gd` (headless) puts one shooter alone against the goalie. The goalie's AI is the one from matches: it
+settles 1.5 s against the carrier, cutting the angle, then reads the shot. Spots are five angles (straight, 45 degrees
+and sharp, 68 degrees, to each side) at 5, 8, 12 and 18 m, inside the rink only. Holes: five-hole, glove high and low,
+blocker high and low, the two pads' low corners, and short and long side. They are placed off `Goalie.parts` as the
+goalie stands when the shot leaves, and each shot is aimed at the goal line in line with its hole, inside the net. It
+prints goal % maps, save % by type and hole with the time the goalie had, the weakest holes, and every cell that scores
+90% or more. Flags: `--types`, `--spots`, `--holes`, `--trials`, `--set` / `--moving` / `--both`, `--class`, `--csv`,
+`--long`, `--list`.
+
+The game has one shot. The `gameNN` types are that shot at NN% of the meter. Snap, wrist and slap are only the tool's
+model of the ideas in `docs/GAME_DESIGN.md` (ticket 108): a speed, a lift cap, and a warning. The warning is the
+seconds of wind-up the goalie sees, and it comes off its read and slide times. Snap: 70% of the meter, no warning.
+Wrist: 50%, 0.06 s. Slap: full power, 0.25 s, no late read, at most 1.2 m up. These numbers are Claude's. Nothing in
+the game changed.
+
+One full run and what it found: `docs/shots/shot_sim.md`, with the rows in `docs/shots/shot_sim.csv`. The headline:
+against a set goalie, today's shot at the five-hole from 5 m scores every time from every angle, and so does a
+full-meter shot from 8 m. The pads leave a 14 cm gap, the puck counts as a point with no width, and the FIVE move only
+closes the gap 0.23 s after the release.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
@@ -396,6 +421,34 @@ make small adjustments"). Settings, DEVELOPER, Shooting mode:
 
 The puck still goes exactly where the crosshair is in both modes. The mouse is the same in both; it is already as fine
 as the hand. Each play log's start line names the mode and the speed, so a playtest can be read against them.
+
+**Developer overlays** (#169, the owner: "make a developer mode toggle that turns on indicators for passing direction
+(an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the players
+experience"). Settings, DEVELOPER, Developer overlays: Off / On, Off by default, saved like the other rows (`Settings`
+`dev_overlays`); it can be turned on or off from the pause menu's settings mid-match. On, in practice and in matches,
+every person playing a skater on this PC gets, on their own view only (split screen: each cell its own):
+- **The pass arrow**: a flat amber arrow on the ice from the skater's skates the exact way a pass on A would go now
+  (`Match.pass_way`, so the left stick's way relative to the skater, straight ahead when it's centred, the 0.2 s grace
+  push included). It shows while the skater has the puck: 3 m long, and while A is held it grows with the pass meter
+  to 10 m at a full pass (`DevOverlay.arrow_length`).
+- **The shot's arc**: while LT is held with the puck, the flight the shot would have if let go now, at the crosshair
+  and the meter: `Match.shot_velocity` (the velocity the release itself uses; `_release_intent` and `release` were
+  split so both read one function) from the blade, then a throwaway `Puck` stepped forward with the sim's own physics,
+  drawn as blue dots 0.6 m apart, the last one red, ending where it crosses a goal line, hits the boards or stops (2.5
+  s at most). Nobody else is in it: a goalie or a skater in the way is the player's to see. sim_tests checks the
+  prediction against the real shot tick for tick.
+- **The console**: a semi-transparent box in the bottom-left corner of that person's view, 8 lines, the newest at the
+  bottom, each line fading out after 6 s (over 4 s): their shots (speed, the meter, what the crosshair was on, lifted,
+  one-timer, on target or not) and passes (speed, the meter, the stick's way or straight ahead, to whom), the puck
+  received, checks given and taken with their tier and force, steals and losses, their class ability (and abilities
+  used on them), saves (with the goalie's part) and blocks of their shots, goals, icing and offside calls.
+  (`DevConsole.line_for`: the same sim events the play log records.)
+Each person's arrow and arc sit on their own render layer (11 + the skater's index) and every camera's cull mask
+(`DevOverlay.mask_for`) shows only its own person's; the broadcast and replay cameras show none, and the replay hides
+them. A person in goal gets the console only. A view only: the sim never changes. Off, nothing is built. Online, the
+arrow on a client reads its own left stick without the host's grace memory. The numbers and colours are Claude's
+picks. Pictures: `docs/match/dev_overlays_player.jpg` / `dev_overlays_side.jpg` (`match_shot.gd --dev`),
+`docs/ui/dev_overlays_split_1280x800.png` (`ui_shot.gd --only=hud2_dev`).
 
 **Pass on A; LT only shoots** (#86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
 input. LT is now only to shoot and takes no input from LS."). It replaced the Directional passing setting (#52, a

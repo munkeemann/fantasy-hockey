@@ -221,8 +221,14 @@ and X became the stick check, which freed RB.
   to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
   FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
-  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
-  ticket 86), and the Arena: the castle or the tavern.
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Developer overlays (ticket
+  169), directional passing until ticket 86), and the Arena: the castle or the tavern.
+- **Developer overlays** (ticket 169, the owner: "make a developer mode toggle that turns on indicators for passing
+  direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to
+  the players experience"): off by default. On, each person sees on their own view an arrow on the ice from their
+  skates showing exactly where a pass on A would go (growing while A is held), the predicted flight of the shot as
+  dots while LT is held, and a small fading log in the corner of their own plays: shots and passes with their speed,
+  checks given and taken, steals, abilities, saves and goals. Practice and matches; a view only.
 
 ## 5. How it plays
 
