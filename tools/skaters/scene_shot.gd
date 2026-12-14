@@ -11,6 +11,7 @@ extends SceneTree
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
 ##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak]   (the Rogue's smoke bomb and sneak attack, #174)
 ##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
+##       [--cells=wrist_top,slap_start,slap]   (the wrist shot's draw and the slap's wind-up, #217)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
@@ -52,6 +53,10 @@ func _cell(what: String) -> Array:
 		"windup": return ["wind-up charge 1", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
 		"windup_start": return ["wind-up charge 0.1", Skater.State.SKATE, {"has_puck": true, "charge": 0.1}]
 		"windup_half": return ["wind-up charge 0.4", Skater.State.SKATE, {"has_puck": true, "charge": 0.4}]
+		# the three shots (#217): a wrist shot at the meter's top, a slap's wind-up starting and wound up
+		"wrist_top": return ["wrist, meter top", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
+		"slap_start": return ["slap wind-up 0.1 s", Skater.State.SKATE, {"has_puck": true, "charge": 1.0, "slap_t": 0.1}]
+		"slap": return ["slap wound up", Skater.State.SKATE, {"has_puck": true, "charge": 1.0, "slap_t": 0.35}]
 		"one_timer": return ["one-timer ready", Skater.State.SKATE, {"one_timer": true}]
 		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1}]
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]

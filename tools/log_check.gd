@@ -279,6 +279,11 @@ func _main() -> void:
 	_run(2.5)
 	var r_drill := _release("ice", true, 24, KEY_SPACE)
 	_run(2.5)
+	# #217: a tap of Q (a snap shot) and Q held to the meter's top (a slap) at the net
+	var r_snap := _release("net", false, 5)
+	_run(2.5)
+	var r_slap := _release("net", false, 50)
+	_run(2.5)
 	game.pause()
 	menus.press("leave")
 	await process_frame
@@ -616,8 +621,8 @@ func _main() -> void:
 	var rel := _of(played, "release")
 	var mine := rel.filter(func(d): return int(d.who) == me)
 	var rel3 := _of(_match_lines(lines, 3), "release")
-	_ok("a release record for each scripted release (6), and for the bot-driven person's (no aim; a pass through its "
-			+ "target, #86)", mine.size() == 6 and rel.size() == 6 and not rel3.is_empty()
+	_ok("a release record for each scripted release (8), and for the bot-driven person's (no aim; a pass through its "
+			+ "target, #86)", mine.size() == 8 and rel.size() == 8 and not rel3.is_empty()
 			and rel3.all(func(d): return d.why == "no aim" and d.how == ("target" if d.ev == "pass" else "crosshair")),
 			"%d releases, %s; bot-driven %d" % [rel.size(), mine.map(func(d): return "%s/%s" % [d.ev, d.how]), rel3.size()])
 	var a: Dictionary = mine[0] if mine.size() > 0 else {}
@@ -666,6 +671,24 @@ func _main() -> void:
 	_ok("release 5 (Shooting drill, %s, the stick held, Q): a shot at the crosshair" % r_net, d4.get("ev") == "shot"
 			and d4.get("how") == "crosshair" and d4.get("why") == "shoot only shoots" and d4.get("on", {}).get("kind") == "net"
 			and float(d4.get("raw", 0)) > 0.9, _rel_text(d4))
+	# #217: the shot's type in every shot's release record, and the power that type left with
+	var sn: Dictionary = mine[6] if mine.size() > 6 else {}
+	var sl: Dictionary = mine[7] if mine.size() > 7 else {}
+	_ok("#217: the release records say which shot: release 4 and 5 (Q held 0.4 s) wrist shots at the meter's power up to "
+			+ "WRIST_TOP; a tap (%s) a snap at SNAP_POWER; Q held to the top (%s) a slap at full power, the goalie warned "
+			% [r_snap, r_slap] + "for its wind-up", c.get("shot") == "wrist" and d4.get("shot") == "wrist"
+			and absf(float(c.get("power", 0)) - Match.meter(23.0 * DT) * Match.WRIST_TOP) < 0.02
+			and sn.get("ev") == "shot" and sn.get("shot") == "snap" and absf(float(sn.get("power", 0)) - Match.SNAP_POWER) < 0.001
+			and float(sn.get("warn", -1)) == 0.0 and sl.get("ev") == "shot" and sl.get("shot") == "slap"
+			and float(sl.get("power", 0)) == 1.0 and float(sl.get("warn", 0)) >= Match.SLAP_WINDUP - 0.001,
+			"%s %s %s; %s %s %s; %s %s %s; %s %s %s" % [c.get("shot"), c.get("power"), c.get("warn"), d4.get("shot"),
+			d4.get("power"), d4.get("warn"), sn.get("shot"), sn.get("power"), sn.get("warn"), sl.get("shot"), sl.get("power"),
+			sl.get("warn")])
+	var wind := _of(_match_lines(lines, 2), "slap_windup")
+	var shots3 := rel3.filter(func(d): return d.ev == "shot")
+	_ok("#217: the slap's wind-up is logged (a slap_windup event); the bot-driven person's shots carry their type too",
+			wind.size() == 1 and shots3.all(func(d): return String(d.get("shot", "")) in ["snap", "wrist", "slap", "one_timer"]),
+			"%d wind-ups; %s" % [wind.size(), shots3.map(func(d): return d.get("shot"))])
 	var e5: Dictionary = mine[5] if mine.size() > 5 else {}
 	_ok("release 6 (Shooting drill, %s, the stick held, Space; the drill keeps the skater still): along the stick, read from "
 			% r_drill + "Intent.stick (ls right), the device's stick logged", e5.get("ev") == "pass"
@@ -676,7 +699,9 @@ func _main() -> void:
 	var pass_in := ins.filter(func(d): return d.k == "pass")
 	var up_at_release := true
 	for r in mine:
-		if r.via == "press" and not shoot_in.any(func(i): return i.down == false and is_equal_approx(float(i.t), float(r.t))):
+		# (#217: a slap leaves when its wind-up is long enough, at most SLAP_WINDUP after the let-go)
+		if r.via == "press" and not shoot_in.any(func(i): return i.down == false and (is_equal_approx(float(i.t), float(r.t))
+				or (r.get("shot") == "slap" and float(i.t) <= float(r.t) and float(r.t) - float(i.t) <= Match.SLAP_WINDUP + 0.001))):
 			up_at_release = false
 		if r.via == "pass" and not pass_in.any(func(i): return i.down == false and is_equal_approx(float(i.t), float(r.t))):
 			up_at_release = false
@@ -726,7 +751,7 @@ func _main() -> void:
 	var res := drill.filter(func(d): return d.do == "result")
 	_ok("the Shooting drill: the shot, how it ended, the reset", dos.has("shot") and dos.has("reset") and res.size() >= 1
 			and String(res[0].result) in ["goal", "save", "post", "wide", "short", "kept"]
-			and ends.size() > 1 and ends[1].has("drill") and int(ends[1].drill.shots) == 1, str(drill))
+			and ends.size() > 1 and ends[1].has("drill") and int(ends[1].drill.shots) == 3, str(drill))
 	var snaps := _of(lines, "snap")
 	var ok_snaps := snaps.all(func(d): return (d.r as Array).size() == 8 and (d.r[0] as Array).size() == 9)
 	var ev := lines.filter(func(d): return d.kind in ["shot", "pass", "receive", "faceoff"])

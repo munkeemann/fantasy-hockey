@@ -273,9 +273,12 @@ front fades (ticket 5). The puck is drawn bigger than real, with a marker that m
 
 **In the game.**
 
-- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. Let go to shoot at that power: 22 m/s at the
-  bottom (a tap) up to the class's hardest shot at the top (ticket 130, the owner: "Make low-power shots faster"; 14 m/s
-  at the bottom before).
+- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. How long you hold it picks one of three shots
+  (ticket 217, below: "Three shots from one button"): **tap** it (let go within 0.15 s) for a **snap** shot, **hold**
+  it and let go part way up for a **wrist** shot at the meter's power, hold it to the **full** meter for a **slap**
+  shot (the bar turns ember on its way down: the slap is wound up until it empties). The HUD says SNAP, WRIST or SLAP
+  beside the bar. (Before ticket 217 a tap was the softest shot, 22 m/s, and the top the hardest; ticket 130 raised the
+  bottom from 14 m/s.)
 - Hold it to the bottom and nothing leaves the stick: a fake. You keep the puck.
 - **Precision aim** (a Developer setting): while LT is held the right stick aims slower, 40% by default. The owner
   (ticket 33): "holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments".
@@ -763,6 +766,13 @@ LB body checks, B stops, RT sprints. RB skates backwards without the puck (ticke
 the puck cam.
 
 #### Three shots from one button (LT), by how it is held
+
+**Built (ticket 217, the owner: "let's do this from the design doc next").** How it plays and the numbers (Claude's):
+`docs/DESIGN.md`, "Three shots from one button (#217)". In short: a tap leaves at once at 70% of the meter, the goalie
+reading it as quickly as any shot; a wrist shot is the meter's power up to 85% (the goalie sees the puck drawn back
+0.05 s); the slap's wind-up starts at the meter's top and lasts at least 0.3 s, the skater slowing to 55% of its top
+speed, and it leaves at the class's top speed with the goalie reading it from the wind-up's start and never late,
+unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 
 | Shot | How | What it does | Why pick it |
 |---|---|---|---|

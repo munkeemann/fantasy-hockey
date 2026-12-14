@@ -425,7 +425,8 @@ prints goal % maps, save % by type and hole with the time the goalie had, the we
 90% or more. Flags: `--types`, `--spots`, `--holes`, `--trials`, `--set` / `--moving` / `--both`, `--class`, `--csv`,
 `--long`, `--list`.
 
-The game has one shot. The `gameNN` types are that shot at NN% of the meter. Snap, wrist and slap are only the tool's
+(Since #217 the tool shoots the game's own three shots: "Three shots from one button" below.) Before it, the game had
+one shot. The `gameNN` types were that shot at NN% of the meter. Snap, wrist and slap are only the tool's
 model of the ideas in `docs/GAME_DESIGN.md` (ticket 108): a speed, a lift cap, and a warning. The warning is the
 seconds of wind-up the goalie sees, and it comes off its read and slide times. Snap: 70% of the meter, no warning.
 Wrist: 50%, 0.06 s. Slap: full power, 0.25 s, no late read, at most 1.2 m up. These numbers are Claude's. Nothing in
@@ -469,13 +470,71 @@ sim_tests restated for a goalie beaten by position: the slot shot to the top cor
 still sliding (`_goalie_gap`), and the Rogue's sneak attack scores at least twice as often as a plain shot on a sliding
 goalie (#174's test). New: `_goalie_196` (the kicked pad's slot and reach, the five-hole, screens, `arrive_in`).
 
+### Three shots from one button (#217)
+
+The owner: "let's do this from the design doc next" (`docs/GAME_DESIGN.md`, "Three shots from one button (LT), by how
+it is held"): a snap shot (a tap), a wrist shot (part way up the meter) and a slap shot (the meter's top), with the
+design doc's rule "the goalie's reaction counts from the start of the wind-up it can see". The crosshair rule stays:
+a person's puck goes exactly where the crosshair is, whatever the type. All numbers are Claude's (`Match.SNAP_*`,
+`WRIST_*`, `SLAP_*`; bots' `Bot.SNAP_*`, `SLAP_*`).
+
+- **Snap** (`Match.held_shot`): LT let go within `SNAP_T` 0.15 s. It leaves on the let-go at `SNAP_POWER` 0.7 of the
+  meter (33 m/s for the Sniper), and the goalie gets no warning: it reads it as it read every shot before.
+- **Wrist:** let go later, before the meter's top. The meter's power times `WRIST_TOP` 0.85 (the Sniper's best wrist
+  shot 36 m/s, the slap's 38), on the let-go; the skater skates on at full speed. The goalie sees the puck drawn
+  back: `WRIST_WARN` 0.05 s sooner.
+- **Slap:** held to the meter's top (0.75 s) the wind-up starts (`Skater.slap_t`, a `slap_windup` event): the stick
+  drawn back, the skater slowing to `SLAP_SLOW` 0.55 of its top speed (braking `SLAP_BRAKE` 8 m/s/s). Let go any time
+  before the meter empties (the fake, as before; the bar is ember on the way down and the HUD says SLAP) and it leaves
+  at power 1, the class's top speed (the Ranger's 42 m/s full-power shot is now hers only by the slap), but no sooner
+  than `SLAP_WINDUP` 0.3 s into the wind-up. A pass can't start meanwhile; losing the puck or the footing loses it.
+- **The goalie's read** (`Puck.warn`, set in `Match._let_go`; `Goalie.ai_move`): its read and slide times start the
+  warning earlier: the wind-up so far, at most `SLAP_WARN_MAX` 0.5 s, so a set goalie reads a slap at once. A slap seen
+  coming is never read late (`late_read`). **A screen hides the wind-up** (`Goalie.screen` as the puck leaves): no
+  warning at all, the late read rolled as for any shot, plus the screen's own `SCREEN_LATE` (#196's tuning is
+  untouched). One-timers and the Monk's tips have no wind-up (`type` "one_timer" / ""), as before.
+- **On screen:** the HUD's word beside the bar (`CrossHair.shot_word`: SNAP, WRIST, SLAP); the skater draws the stick
+  back only to `SkaterView.WRIST_DRAW` 0.4 of the wind-up clip for a wrist shot, and the whole clip for a slap
+  (`docs/skaters/shot_windups.jpg`: `scene_shot.gd --cells=windup_half,wrist_top,slap_start,slap --view=side`).
+  Online the skater's `slap_t` and the puck's `shot_type` / `warn` go in the snapshots (online version 33).
+- **Bots** (`Intent.shot_type`, `Bot.shot_type`): a snap with the puck on the stick under `SNAP_HAD` 0.6 s (off a
+  pass, a rebound) or within `SNAP_NEAR` 7 m; a slap from `SLAP_FAR` 12 m out with nobody within `SLAP_ROOM` 5 m and a
+  teammate in front of the net (only the point shot, #209, meets that); else a wrist shot. A first try let bots slap
+  from 10 m with no teammate in front: 1 goal in 57 slaps.
+- **The play log** records the type on every shot release (`shot`, `warn`, `hidden`) and the power that type left with;
+  selfplay ends with a SHOT TYPES table (`tools/shot_kinds.gd`).
+- **Tests:** sim_tests' `_shot_types` (release timing, power, the goalie's read per type, the slowdown, a screened
+  slap, no late read on a slap, the crosshair, bots); log_check's #217 steps.
+
+20 bot games on seeds 100 / 200, master (with backwards skating, ticket 216) against this branch:
+
+| | master | three shots |
+|---|---|---|
+| goals a game | 5.1 / 5.5 | 5.3 / 4.8 |
+| shots a game | 19.8 / 18.7 | 20.8 / 18.9 |
+| save % | 73.1 / 69.3 | 73.9 / 73.9 |
+| breakaway share of shots | 46% / 45% | 40% / 45% |
+| goals by kind, % (rebound / pass / deke / breakaway / point) | 38 / 17 / 4 / 35 / 1 and 42 / 16 / 7 / 31 / 3 | 31 / 15 / 7 / 44 / 1 and 40 / 18 / 2 / 38 / 0 |
+| breakaways scored | 19% / 20% | 27% / 21% |
+| shots by type (snap / wrist / slap / one-timer) | one shot | 264 / 142 / 2 / 7 and 216 / 153 / 2 / 8 |
+| scored by type | | snap 31% / 37%, wrist 13% / 8%, slap 0 of 4, one-timer 6 of 15 |
+
+The shot simulator on the real types (6 trials, `docs/shots/shot_sim.md`, "After #217"): save % set / moving: snap
+88.2 / 82.0, wrist 94-96 / 84-88, slap 96.8 / 96.8. Likely exploits: the snap at a set goalie's five-hole from 5 m at an
+angle (and pad_r from 45 degrees), 6 of 6; master's own shot already does that from those spots.
+
+Seed 3, 6 games: 4.8 goals a game, save % 70.7, problems 0. Snaps make about 80% of the goals: bots snap every rebound
+and every shot taken within 0.6 s of getting the puck, as the design says the snap is for. A wrist shot is read
+0.05 s sooner and leaves a little softer, so it scores less. Bots hardly ever slap now (the point shot with a
+teammate in front); before the master merge, slapping from 10 m with nobody in front gave 1 goal in 57.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
 |---|---|---|
 | Skate | Left stick (camera-relative) | WASD |
 | Aim / camera | Right stick | Mouse |
-| Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
+| Shoot (exactly at the crosshair; #217: tap = snap, hold = wrist, full meter = slap) | LT | Left mouse or Q |
 | Pass (hold for power; the left stick's way, relative to the skater; without the puck: call for a pass; #86) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck; where the left stick points; #75) | LB | E |

@@ -8,7 +8,7 @@ extends SceneTree
 ## every time (likely exploits). Changes nothing in the game.
 ##
 ## godot --headless --path . --script res://tools/shot_sim.gd -- [flags]
-##   --types=snap,wrist,slap,game35,game70,game100   (any of these; gameNN is today's shot at NN% of the meter)
+##   --types=snap,wrist50,wrist100,slap   (any of these: the game's own three shots, #217; wristNN at NN% of the meter)
 ##   --spots=all | a list of spot names (straight-5, glove45-8, blocker-sharp-12, ...; --list prints them)
 ##   --holes=all | five,glove_high,glove_low,blocker_high,blocker_low,pad_l,pad_r,short,long
 ##   --trials=N (8)   --set (default) | --moving | --both   --class=medium (the shooter's class)   --seed=S (1)
@@ -16,14 +16,14 @@ extends SceneTree
 ##   elsewhere Godot imports a .csv as translations)
 ##     --long (print every row too)   --list
 ##
-## THE SHOT TYPES ARE THIS TOOL'S MODEL, not the game's. The game has one shot (LT's meter: Match.shot_speed_for, SHOT_MIN
-## at the bottom up to the class's top speed), and the goalie reads every shot from the moment it leaves. Snap, wrist and
-## slap are ideas in docs/GAME_DESIGN.md ("Skill moves", ticket 108). Here each is a speed (a meter power), a lift (the
-## highest it can cross the goalie) and a WARNING: how many seconds before the release the goalie can see it coming (the
-## wind-up). The warning comes off the goalie's read and slide times (Goalie.read_at / react_at, which start from
-## MOVE_REACT_SET / REACT_SET for a set goalie and MOVE_REACT / REACT for a moving one), so with enough warning it moves
-## as the puck leaves. A slap shot's wind-up also means it never reads it late (Goalie.late_read). The "game" types are
-## today's shot exactly: no warning, the game's late read, at a few meter powers. Numbers are Claude's.
+## THE SHOT TYPES ARE THE GAME'S OWN (#217, the owner: "let's do this from the design doc next"): LT tapped is a snap
+## (Match.SNAP_POWER, no wind-up for the goalie to read), held part way a wrist shot (the meter's power up to
+## Match.WRIST_TOP, the goalie warned WRIST_WARN), held to the top a slap (the class's top speed after a SLAP_WINDUP
+## wind-up the goalie sees: it reads and slides that much sooner and never late, Goalie.ai_move and Match._let_go). The
+## shooter asks for each the way a bot does (Intent.shot_type, target and power), so every shot goes through the game's
+## own code: the speed, the warning, the late read, screens (none here: the shooter is alone). wrist50 / wrist100 are
+## the wrist shot at half the meter and at its top. (Before #217 this tool modelled the three itself and called today's
+## one shot game35 / game70 / game100: docs/shots/shot_sim.md keeps that run.)
 ##
 ## Holes are points where the puck crosses the goalie (its own terms: x to its right, y up), placed off its parts as it
 ## stands at the release (Goalie.parts): just past each part's edge, where nothing covers. Short side and long side are
@@ -40,20 +40,15 @@ const JITTER_AIM := 0.03       # m: the hole, either way
 const NET_EDGE := 0.1         # m: aims stay this far inside the posts and the bar
 const MOVING_SPEED := 4.0      # m/s across its crease as the shot leaves (--moving; as sim_tests' _goal_set)
 
-# The shot types (the tool's model; Claude's numbers). power: the meter (Match.shot_speed_for). lift: the highest (m) it
-# crosses the goalie. warn: s of wind-up the goalie sees before the release. late: the game's late read applies.
+# The shot types (#217, the game's: Intent.shot_type with a bot's power, the meter's share for a wrist shot).
 const TYPES := {
-	"snap": {"power": 0.7, "lift": 2.0, "warn": 0.0, "late": true,
-		"say": "tap and let go: 70% of the meter, no wind-up to read"},
-	"wrist": {"power": 0.5, "lift": 2.0, "warn": 0.06, "late": true,
-		"say": "half the meter; the goalie sees the puck drawn back (0.06 s)"},
-	"slap": {"power": 1.0, "lift": 1.2, "warn": 0.25, "late": false,
-		"say": "full meter; a 0.25 s wind-up the goalie reads; flat (crosses at most 1.2 m up)"},
-	"game35": {"power": 0.35, "lift": 2.0, "warn": 0.0, "late": true, "say": "today's shot, 35% of the meter"},
-	"game70": {"power": 0.7, "lift": 2.0, "warn": 0.0, "late": true, "say": "today's shot, 70% of the meter"},
-	"game100": {"power": 1.0, "lift": 2.0, "warn": 0.0, "late": true, "say": "today's shot, full meter"},
+	"snap": {"type": Match.SNAP, "power": 1.0, "say": "LT tapped: Match.SNAP_POWER of the meter, no wind-up to read"},
+	"wrist50": {"type": Match.WRIST, "power": 0.5, "say": "LT let go half way up the meter (x WRIST_TOP); the puck drawn back"},
+	"wrist100": {"type": Match.WRIST, "power": 1.0, "say": "LT let go at the meter's top, just before the slap (WRIST_TOP)"},
+	"slap": {"type": Match.SLAP, "power": 1.0, "say": "LT held to the top: the class's top speed after the wind-up the goalie sees"},
 }
-const TYPE_ORDER := ["snap", "wrist", "slap", "game35", "game70", "game100"]
+const TYPE_ORDER := ["snap", "wrist50", "wrist100", "slap"]
+const LIFT := 2.0              # m: the highest a shot is aimed to cross the goal line (a person aims anywhere)
 const HOLES := ["five", "glove_high", "glove_low", "blocker_high", "blocker_low", "pad_l", "pad_r", "short", "long"]
 const HOLE_SHORT := {"five": "5H", "glove_high": "GH", "glove_low": "GL", "blocker_high": "BH", "blocker_low": "BL",
 	"pad_l": "PL", "pad_r": "PR", "short": "SS", "long": "LS"}
@@ -106,10 +101,10 @@ func _init() -> void:
 	var st: Dictionary = Skater.ROLES[cls]
 	print("shot_sim (#170): %s shooting (top %.0f m/s), %d spots x %d holes x %d types x %d trials, goalie %s" % [
 			st["name"], Match.shot_speed_for(st, 1.0), spot_names.size(), holes.size(), types.size(), trials, "/".join(modes)])
-	print("THE SHOT TYPES ARE THIS TOOL'S MODEL (the game has one shot; see the header of tools/shot_sim.gd):")
+	print("THE GAME'S THREE SHOTS (#217; see the header of tools/shot_sim.gd):")
 	for t in types:
 		var ty: Dictionary = TYPES[t]
-		print("  %-8s %4.1f m/s  warning %.2f s  %s" % [t, Match.shot_speed_for(st, float(ty["power"])), ty["warn"], ty["say"]])
+		print("  %-8s %4.1f m/s  warning %.2f s  %s" % [t, Match.shot_speed_for(st, _power(ty)), _warn(ty), ty["say"]])
 	var t0 := Time.get_ticks_msec()
 	var n := 0
 	for mode in modes:
@@ -150,6 +145,26 @@ func _spots() -> Dictionary:
 	return out
 
 
+## A type's power on the meter's scale as the game shoots it (Match: a snap SNAP_POWER, a wrist shot x WRIST_TOP, a slap 1).
+static func _power(ty: Dictionary) -> float:
+	match String(ty["type"]):
+		Match.SNAP:
+			return Match.SNAP_POWER
+		Match.SLAP:
+			return 1.0
+	return float(ty["power"]) * Match.WRIST_TOP
+
+
+## The warning the goalie gets with nothing in the way (Puck.warn): a slap's shortest wind-up, a wrist shot's draw.
+static func _warn(ty: Dictionary) -> float:
+	match String(ty["type"]):
+		Match.SLAP:
+			return Match.SLAP_WINDUP
+		Match.WRIST:
+			return Match.WRIST_WARN
+	return 0.0
+
+
 ## One shot. Returns {"res": "goal" | "save" | "miss", "t": s the goalie had (its warning plus the puck's flight to it),
 ## -1 when it never got there}.
 func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bool, seed_value: int, k: int) -> Dictionary:
@@ -179,25 +194,29 @@ func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bo
 	sh.vel = Vector3.ZERO
 	sh.facing = atan2(goal.x - sh.pos.x, goal.z - sh.pos.z)
 	var hp := _hole_point(m, g, sh, hole) + Vector3(jr.randf_range(-JITTER_AIM, JITTER_AIM), jr.randf_range(-JITTER_AIM, JITTER_AIM), 0.0)
-	var aim := _on_goal(m.blade_spot(sh), hp, float(ty["lift"]))
+	var aim := _on_goal(m.blade_spot(sh), hp, LIFT)
 	if moving:
 		g.vel = g.right() * MOVING_SPEED * (1.0 if k % 2 == 0 else -1.0)
-	var speed := Match.shot_speed_for(sh.stats(), float(ty["power"]))
-	m.release(sh, aim, speed, true)
-	if not ty["late"]:
-		m.puck.read_late = 0.0
-	var warn: float = ty["warn"]
+	# The shot as the game takes it (#217): a bot's shoot with its type; a slap winds up first (the goalie sees that).
+	var its := _intents(m)
+	var it: Intent = its[sh.id]
+	for i in 60:
+		it.shoot = true
+		it.target = aim
+		it.power = float(ty["power"])
+		it.shot_type = String(ty["type"])
+		m.step(its)
+		if m.puck.loose():
+			break
+	if not m.puck.loose():
+		return {"res": "miss", "t": -1.0}
+	var warn: float = m.puck.warn
 	var res := ""
 	var t_had := -1.0
 	var saved_at := -1
 	for i in RUN_TICKS:
-		m.step(none)
-		if i == 0 and warn > 0.0:
-			# The wind-up: the goalie saw it coming `warn` s before the release (Goalie.ai_move set its times this tick).
-			if g.read_at >= 0.0:
-				g.read_at = maxf(g.read_at - warn, 0.001)
-			if g.react_at >= 0.0:
-				g.react_at = maxf(g.react_at - warn, 0.0)
+		if i > 0:
+			m.step(none)
 		if t_had < 0.0 and m.puck.loose() and m.puck.shot_by >= 0 and (m.puck.pos - g.pos).dot(g.forward()) <= 0.0:
 			t_had = (i + 1) * Match.DT + warn
 		for e in m.events:
