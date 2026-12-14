@@ -8,14 +8,20 @@ extends Node3D
 ## centre ice (the owner, issue #2: "Be larger (even though it might be a bit unrealistic, it makes it easier for
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
-## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen). A Sorcerer's freeze (#159) locks it in ice: a
-## FrozenPuckView child (frozen_puck_view.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
+## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket). A Sorcerer's freeze (#159) locks it in ice: a
+## FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160, Puck.blast) glows ember-orange.
+## In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
 
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
 const STREAK_FULL := 24.0        # ...full strength from here
 const STREAK_SECONDS := 0.06     # the streak is as long as the puck travels in this time...
 const STREAK_MAX := 1.4          # ...up to this many metres
+# The Ranger's rocket (ticket 162: Puck.rocket): the same streak, longer, thicker and a bright fletching green.
+const ROCKET_COLOR := Color(0.55, 1.0, 0.35)
+const ROCKET_SECONDS := 0.1
+const ROCKET_MAX := 5.0
+const ROCKET_THICK := 2.2
 const TEX := "res://assets/rink/"
 
 var _body: MeshInstance3D
@@ -28,6 +34,7 @@ var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
 static var smoke_hides := false # #174: the puck is in a Rogue's smoke as drawn (RogueFx.covers; Game and the picture
                                 # tools set it before sync): body, shadow, streak and marker hidden
+var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
 
 func _init() -> void:
@@ -164,6 +171,23 @@ func sync(p: Puck, dt: float) -> void:
 		add_child(_frozen)
 	if _frozen != null:
 		_frozen.place(p.frozen, Vector3(0.0, -p.pos.y, 0.0))
+	if p.blast >= 0 and _blast_glow == null:
+		_blast_glow = MeshInstance3D.new()
+		_blast_glow.name = "BlastGlow"
+		var sp := SphereMesh.new()
+		sp.radius = 0.22
+		sp.height = 0.44
+		_blast_glow.mesh = sp
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color(1.0, 0.45, 0.08, 0.7)
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_blast_glow.material_override = gm
+		_blast_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_blast_glow)
+	if _blast_glow != null:
+		_blast_glow.scale = Vector3.ONE * (1.0 if p.blast >= 0 else 0.001)
 	_angle = fposmod(_angle + p.spin * dt, TAU)
 	_body.rotation = Vector3(0, _angle, 0)
 	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.
@@ -189,5 +213,9 @@ func sync(p: Puck, dt: float) -> void:
 		var y := z.cross(x)
 		_streak.basis = Basis(x, y, z)
 		_streak.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
-		_streak.scale = Vector3(minf(speed * STREAK_SECONDS, STREAK_MAX), 1, 1)
-		_streak_mat.albedo_color.a = 0.5 * k
+		if p.rocket:
+			_streak.scale = Vector3(minf(speed * ROCKET_SECONDS, ROCKET_MAX), ROCKET_THICK, ROCKET_THICK)
+			_streak_mat.albedo_color = Color(ROCKET_COLOR, 0.9 * k)
+		else:
+			_streak.scale = Vector3(minf(speed * STREAK_SECONDS, STREAK_MAX), 1, 1)
+			_streak_mat.albedo_color = Color(0.12, 0.13, 0.16, 0.5 * k)
