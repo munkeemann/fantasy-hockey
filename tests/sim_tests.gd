@@ -48,6 +48,7 @@ func _init() -> void:
 	_blast()
 	_ranger()
 	_rocket()
+	_deadeye()
 	_paladin()
 	_holy_light()
 	_holy_everything()
@@ -71,6 +72,7 @@ func _init() -> void:
 	_draw()
 	_dev_overlays()
 	_skate_tracks()
+	_skill_drills()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -4283,7 +4285,8 @@ func _ranger() -> void:
 	var rp := mp.skaters[1]
 	mp.give_puck(rp)
 	var ps := _arrow_run(mp, Vector3(0.0, 1.0, 10.0), 2)
-	ok(not ps.has("bow") and ps.has("rocket") and not rp.has_puck, "with the puck, the Ranger's Y is the rocket, not the arrow")
+	ok(not ps.has("bow") and ps.has("rocket_arm") and rp.has_puck and rp.rocket_armed,
+			"with the puck, the Ranger's Y arms the rocket (#198), not the arrow")
 	var mh := _ranger_match()
 	var rh := mh.skaters[1]
 	var tg := mh.skaters[4]
@@ -4315,49 +4318,86 @@ func _speed_after(m: Match, metres: float) -> float:
 	return 0.0
 
 
-## Ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time". Y with the puck.
+## A person's LT shot for skater `who` through the crosshair (aim_from, aim) at about the meter's `power`: LT held the
+## ticks the meter takes to get there, then let go (the release tick). The events by kind (lists, ticked).
+func _lt_shot(m: Match, who: int, aim_from: Vector3, aim: Vector3, power: float, after := 1) -> Dictionary:
+	var seen := {}
+	var hold := int(round(power * Match.FILL * 60.0)) + 1
+	for k in hold + 1 + after:
+		var its := _intents(m)
+		var it := Intent.new()
+		it.aim_from = aim_from
+		it.aim = aim
+		it.shoot = k < hold
+		its[who] = it
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+## Ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"; #198, the owner: "For "with
+## puck" actives that power up the shot, make it power up the next shot rather than actually shooting." Y with the puck
+## arms her next shot (no shot, the puck kept, the cooldown spent); that shot (LT, or a bot's) is the rocket: through
+## the crosshair, rocket speed whatever the meter, low drag; passing or losing the puck loses the charge.
 func _rocket() -> void:
-	# Off the stick: ROCKET_SPEED at a bot's target, far above the Ranger's full-power shot; the arrow's cooldown spent.
+	# Y with the puck: armed, nothing shot, the puck kept, the arrow's cooldown spent.
 	var m := _ranger_match()
 	var r := m.skaters[1]
-	r.pos = Vector3(0.0, 0.0, -30.0)
+	r.pos = Vector3(0.0, 0.0, -25.0)
 	m.give_puck(r)
-	var seen := _arrow_run(m, Vector3(0.0, Rink.PUCK_H * 0.5, 30.0), 1)
+	var seen := _arrow_run(m, Vector3(0.0, Rink.PUCK_H * 0.5, 30.0), 3)
+	ok(seen.has("rocket_arm") and not seen.has("shot") and not seen.has("rocket") and not seen.has("bow")
+			and r.has_puck and r.rocket_armed and absf(r.ability_cd - Match.BOW_COOLDOWN) < 0.1
+			and int(m.stats["rocket_arms"][0]) == 1 and int(m.stats["rockets"][0]) == 0,
+			"#198: Y with the puck arms the rocket: no shot, the puck kept, the arrow's cooldown spent (%.1f s)" % r.ability_cd)
+	# Armed, Y again does nothing (no second arm, no arrow).
+	var again := _arrow_run(m, Vector3(0.0, 0.0, 30.0), 2)
+	ok(not again.has("rocket_arm") and not again.has("bow") and r.has_puck and r.rocket_armed,
+			"#198: armed, Y with the puck does nothing more")
+	# The bot's next shot carries it: ROCKET_SPEED from far out (the meter ignored), low drag; the charge spent.
+	var its := _intents(m)
+	(its[1] as Intent).shoot = true
+	(its[1] as Intent).power = 0.4
+	(its[1] as Intent).target = Vector3(0.0, Rink.PUCK_H * 0.5, 30.0)
+	m.step(its)
 	var off := m.puck.vel.length()
-	ok(seen.has("rocket") and seen.has("shot") and not seen.has("bow") and m.puck.rocket and m.puck.drag == Puck.ROCKET_DRAG
-			and absf(off - Match.ROCKET_SPEED) < 0.5 and off > float(Skater.ROLES["ranger"].full_shot) + 10.0,
-			"the rocket leaves the stick at %.1f m/s (the Ranger's full-power shot %.0f)" % [off, float(Skater.ROLES["ranger"].full_shot)])
-	ok(absf(r.ability_cd - Match.BOW_COOLDOWN) < 0.05 and int(m.stats["rockets"][0]) == 1,
-			"the rocket spends the arrow's cooldown (%.1f s)" % r.ability_cd)
+	var ev := {}
+	for e in m.events:
+		ev[e.kind] = e
+	ok(ev.has("rocket") and ev.has("shot") and m.puck.rocket and m.puck.drag == Puck.ROCKET_DRAG and not r.rocket_armed
+			and absf(off - Match.ROCKET_SPEED) < 0.5 and off > float(Skater.ROLES["ranger"].full_shot) + 6.0
+			and int(m.stats["rockets"][0]) == 1,
+			"#198: the armed shot (40%% of the meter) is the rocket: %.1f m/s (her full-power shot %.0f), low drag, the charge spent"
+			% [off, float(Skater.ROLES["ranger"].full_shot)])
 	var rocket_20 := _speed_after(m, 20.0)
 	# The Ranger's full-power shot along the same line, for comparison.
 	var mn := _ranger_match()
 	var rn := mn.skaters[1]
-	rn.pos = Vector3(0.0, 0.0, -30.0)
+	rn.pos = Vector3(0.0, 0.0, -25.0)
 	mn.give_puck(rn)
-	var its := _intents(mn)
-	(its[1] as Intent).shoot = true
-	(its[1] as Intent).power = 1.0
-	(its[1] as Intent).target = Vector3(0.0, Rink.PUCK_H * 0.5, 30.0)
-	mn.step(its)
+	var itn := _intents(mn)
+	(itn[1] as Intent).shoot = true
+	(itn[1] as Intent).power = 1.0
+	(itn[1] as Intent).target = Vector3(0.0, Rink.PUCK_H * 0.5, 30.0)
+	mn.step(itn)
 	var shot_off := mn.puck.vel.length()
 	var shot_20 := _speed_after(mn, 20.0)
-	ok(not mn.puck.rocket and rocket_20 > shot_20 + 12.0 and (off - rocket_20) < (shot_off - shot_20) * 0.5,
+	ok(not mn.puck.rocket and rocket_20 > shot_20 + 8.0 and (off - rocket_20) < (shot_off - shot_20) * 0.5,
 			"after 20 m the rocket still goes %.1f m/s (lost %.1f), a full-power shot %.1f (lost %.1f)" % [
 			rocket_20, off - rocket_20, shot_20, shot_off - shot_20])
-	# Within the cooldown Y with the puck does nothing (no rocket, no arrow), and neither does it without the puck.
-	m.give_puck(r)
-	var again := _arrow_run(m, Vector3(0.0, 0.0, 30.0), 2)
-	ok(not again.has("rocket") and not again.has("bow") and r.has_puck, "within the cooldown, Y with the puck does nothing")
 	# Without the puck Y is still the arrow.
 	var ma := _ranger_match()
 	var sa := _arrow_run(ma, Vector3(0.0, 1.0, 10.0), 50)
-	ok(sa.has("bow") and sa.has("arrow") and not sa.has("rocket"),
+	ok(sa.has("bow") and sa.has("arrow") and not sa.has("rocket_arm") and not sa.has("rocket"),
 			"without the puck the Ranger's Y is still the arrow")
 	# A touch (anything resetting flight_t) or a bounce ends the low drag.
 	var mt := _ranger_match()
 	mt.give_puck(mt.skaters[1])
-	_arrow_run(mt, Vector3(0.0, 0.0, 20.0), 1)
+	mt.skaters[1].rocket_armed = true
+	mt.release(mt.skaters[1], Vector3(0.0, 0.0, 20.0), Match.ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
 	mt.puck.advance(1.0 / 60.0, [])
 	var kept := mt.puck.rocket
 	mt.puck.flight_t = 0.0
@@ -4365,20 +4405,20 @@ func _rocket() -> void:
 	ok(kept and not mt.puck.rocket and mt.puck.drag == 1.0, "a touch ends the rocket's low drag")
 	var mb := _ranger_match()
 	mb.give_puck(mb.skaters[1])
-	_arrow_run(mb, Vector3(Rink.HALF_W + 2.0, 0.0, -5.0), 1)
+	mb.release(mb.skaters[1], Vector3(Rink.HALF_W + 2.0, 0.0, -5.0), Match.ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
 	var bounced := false
 	for k in 60:
-		var ev: Array = []
-		mb.puck.advance(1.0 / 60.0, ev)
-		for e in ev:
+		var evs: Array = []
+		mb.puck.advance(1.0 / 60.0, evs)
+		for e in evs:
 			bounced = bounced or e.kind == "boards"
 		if bounced:
 			break
 	ok(bounced and not mb.puck.rocket, "a bounce off the boards ends it too")
-	# A person's rocket goes exactly where the crosshair is.
+	# A person: Y arms it, then LT (held, let go) shoots it exactly where the crosshair is, at rocket speed.
 	var mp := _ranger_match()
 	var rp := mp.skaters[1]
-	rp.pos = Vector3(1.0, 0.0, Rink.GOAL_Z - 14.0)
+	rp.pos = Vector3(1.0, 0.0, Rink.GOAL_Z - 24.0)
 	mp.give_puck(rp)
 	var want := Vector3(_post(0.7), 1.0, Rink.GOAL_Z)
 	var it := Intent.new()
@@ -4388,9 +4428,47 @@ func _rocket() -> void:
 	var itp := _intents(mp)
 	itp[1] = it
 	mp.step(itp)
+	var armed_p := rp.rocket_armed and rp.has_puck
+	var ls := _lt_shot(mp, 1, it.aim_from, it.aim, 0.3, 0)
+	var speed_p := mp.puck.vel.length()
 	var at := _fly_to_z(mp, Rink.GOAL_Z)
-	ok(mp.puck.rocket and at.distance_to(want) < 0.06, "a person's rocket goes through the crosshair (%.3f m off)" % at.distance_to(want))
-	# The goal grid at rocket speed: from the five places at the fifteen spots, the goalie still saves some.
+	var want_v := Match.rocket_speed(float(Skater.ROLES["ranger"].full_shot), 24.0)
+	ok(armed_p and ls.has("rocket") and mp.puck.rocket and at.distance_to(want) < 0.06 and absf(speed_p - want_v) < 1.5,
+			"#198: a person's armed LT shot (30%% of the meter) is the rocket, through the crosshair (%.3f m off), %.1f m/s from 24 m (want %.1f)"
+			% [at.distance_to(want), speed_p, want_v])
+	# Passing loses the charge (a "charge_lost" event), and the pass is a pass, not a rocket.
+	var mq := _ranger_match()
+	var rq := mq.skaters[1]
+	rq.pos = Vector3(0.0, 0.0, -5.0)
+	mq.give_puck(rq)
+	_arrow_run(mq, Vector3(0.0, 0.0, 30.0), 1)
+	var armed_q := rq.rocket_armed
+	var itq := _intents(mq)
+	(itq[1] as Intent).pass_held = true
+	(itq[1] as Intent).target = mq.skaters[0].blade()
+	(itq[1] as Intent).power = 0.6
+	var lost := false
+	var rocketed := false
+	for k in 30:
+		mq.step(itq)
+		itq = _intents(mq)
+		for e in mq.events:
+			lost = lost or (e.kind == "charge_lost" and String(e.what) == "rocket")
+			rocketed = rocketed or e.kind == "rocket"
+	ok(armed_q and lost and not rq.rocket_armed and not rocketed and not mq.puck.rocket
+			and int(mq.stats["charge_lost"][0]) == 1,
+			"#198: armed, a pass loses the charge (charge_lost), and the pass is no rocket")
+	# Losing it (knocked off the puck) loses it too.
+	var mk := _ranger_match()
+	var rk := mk.skaters[1]
+	mk.give_puck(rk)
+	_arrow_run(mk, Vector3(0.0, 0.0, 30.0), 1)
+	var armed_k := rk.rocket_armed
+	rk.has_puck = false            # (as a steal takes it)
+	mk.give_puck(mk.skaters[4])
+	mk.step(_intents(mk))
+	ok(armed_k and not rk.rocket_armed, "#198: armed, losing the puck loses the charge")
+	# The goal grid (close in, 5-8 m) armed: no better than her full-power shot there.
 	var goals := 0
 	var n := 0
 	for f in GRID_FROM:
@@ -4399,27 +4477,146 @@ func _rocket() -> void:
 				n += 1
 				if _gap_shot(GRID_FROM[f], _post(xs), y, Match.ROCKET_SPEED, 0, false, Puck.ROCKET_DRAG) == "goal":
 					goals += 1
-	print("rocket goal grid (ticket 162): %d of %d rockets score" % [goals, n])
+	print("rocket goal grid (ticket 162): %d of %d rockets at %.0f m/s score" % [goals, n, Match.ROCKET_SPEED])
 	ok(goals > 0 and goals < n * 0.8, "rockets at the goal grid: %d of %d score (the goalie saves some)" % [goals, n])
-	# A Ranger bot rockets from distance with the cooldown ready, not from close in.
+	# Bots: a Ranger far out (beyond the blue line) with a lane arms it, then shoots it; not from close in.
 	var mbot := _ranger_match()
 	var rb := mbot.skaters[1]
 	var gk := mbot.goalie(1)
 	gk.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
-	rb.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 15.0)
+	rb.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 26.0)
 	rb.facing = 0.0
 	mbot.give_puck(rb)
 	rb.had_t = 1.0
-	var fired := false
+	var armed_b := false
 	for k in 200:
 		if Bot.think(mbot, 1).ability:
-			fired = true
+			armed_b = true
 			break
-	rb.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 5.0)
+	rb.rocket_armed = true
+	rb.ability_cd = Match.BOW_COOLDOWN
+	var tb := Bot.think(mbot, 1)
+	var shoots: bool = tb.shoot and not tb.ability and tb.target.z > Rink.GOAL_Z - 0.1
+	rb.rocket_armed = false
+	rb.ability_cd = 0.0
+	rb.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 8.0)
 	var close := false
 	for k in 200:
 		close = close or Bot.think(mbot, 1).ability
-	ok(fired and not close, "a Ranger bot rockets from 15 m out, not from 5 m")
+	ok(armed_b and shoots and not close,
+			"#198: a Ranger bot 26 m out arms the rocket, armed she shoots it, and from 8 m she doesn't arm it")
+	# In a match: the bot arms, then shoots (the rocket event follows the arm).
+	var mf := _ranger_match()
+	mf.rng.seed = 7
+	var rf := mf.skaters[1]
+	mf.goalie(1).pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
+	rf.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 26.0)
+	rf.facing = 0.0
+	mf.give_puck(rf)
+	rf.had_t = 1.0
+	var arm_t := -1
+	var shot_t := -1
+	for k in 240:
+		var bi := _intents(mf)
+		bi[1] = Bot.think(mf, 1)
+		mf.step(bi)
+		for e in mf.events:
+			if e.kind == "rocket_arm" and arm_t < 0:
+				arm_t = k
+			if e.kind == "rocket" and shot_t < 0:
+				shot_t = k
+		if shot_t >= 0:
+			break
+	ok(arm_t >= 0 and shot_t > arm_t, "#198: in play a Ranger bot far out arms (tick %d) and then shoots it (tick %d)" % [arm_t, shot_t])
+	# Defending: the nearest defender closes on a Ranger carrying it out at range flat out; on a Sniper, not flat out.
+	for role in ["ranger", "medium"]:
+		var md := Match.new([["heavy", role, "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"])
+		md.phase = Match.Phase.PLAY
+		md.puck = Puck.new()
+		for sk in md.skaters:
+			sk.pos = Vector3(-10.0 + sk.id * 2.5, 0.0, -25.0)
+			sk.vel = Vector3.ZERO
+			sk.state = Skater.State.GOALIE if sk.is_goalie() else Skater.State.SKATE
+		var c := md.skaters[1]
+		c.pos = Vector3(4.0, 0.0, 2.0)     # the neutral zone, 27 m from the net team 1 defends
+		md.give_puck(c)
+		var dfd := md.skaters[4]
+		dfd.pos = Vector3(2.0, 0.0, 9.0)
+		dfd.stamina = 1.0
+		var td := Bot.think(md, 4)
+		var flat_out: bool = td.sprint and td.move.length() > 0.99
+		ok(flat_out == (role == "ranger"),
+				"#198: the nearest defender on a %s carrying the puck at centre ice, 7 m off: %s" % [role,
+				"flat out at her" if flat_out else "not flat out"])
+	# Online: the armed flags go through a snapshot.
+	var mw := _ranger_match()
+	mw.skaters[1].rocket_armed = true
+	mw.skaters[2].guide_armed = true
+	var mirror := _ranger_match()
+	NetSnap.apply(mirror, NetSnap.grab(mw))
+	ok(mirror.skaters[1].rocket_armed and mirror.skaters[2].guide_armed, "#198 online: the armed flags come through a snapshot")
+
+
+## #198, the owner: "I want ranger to be the steph curry of this game; you get a body on her at center ice or she'll
+## make you pay". The Ranger's armed shot (the deadeye) at a goalie set in its net: from 25-30 m out it scores clearly
+## more than her full-power shot (which almost never does from there), and close in (8 m) no more. Bot shots at the four
+## corners from three angles; the same seeds for both.
+func _deadeye_rate(dist: float, armed: bool, n: int) -> int:
+	var goals := 0
+	var half := Rink.NET_W * 0.5
+	for k in n:
+		var m := _ranger_match()
+		m.rng.seed = 900 + k
+		var s := m.skaters[1]
+		var xs: Array = [-4.0, 0.0, 4.0]
+		s.pos = Vector3(float(xs[k % 3]) * dist / 28.0, 0.0, Rink.GOAL_Z - dist)
+		s.facing = 0.0
+		m.give_puck(s)
+		var g := m.goalie(1)
+		g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+		g.facing = PI
+		for t in 90:
+			m.step(_intents(m))
+		s.vel = Vector3.ZERO
+		s.rocket_armed = armed
+		var its := _intents(m)
+		var it := its[1] as Intent
+		it.shoot = true
+		it.power = 1.0
+		it.target = Vector3((half - 0.25) * (1.0 if (k / 3) % 2 == 0 else -1.0), 1.3 if (k / 6) % 2 == 0 else 0.12, Rink.GOAL_Z)
+		var done := false
+		for t in 300:
+			m.step(its)
+			its = _intents(m)
+			for e in m.events:
+				if e.kind == "goal":
+					goals += 1
+				if e.kind in ["goal", "save", "cover"]:
+					done = true
+			if done:
+				break
+	return goals
+
+
+func _deadeye() -> void:
+	var n := 48
+	var far_n := 0
+	var far_a := 0
+	for d in [25.0, 27.5, 30.0]:
+		far_n += _deadeye_rate(d, false, n)
+		far_a += _deadeye_rate(d, true, n)
+	var close_n := _deadeye_rate(8.0, false, n)
+	var close_a := _deadeye_rate(8.0, true, n)
+	var all := 3 * n
+	print("deadeye (#198): from 25-30 m %d of %d armed rockets score (%.0f%%), %d of %d full-power shots (%.0f%%); from 8 m %d vs %d of %d"
+			% [far_a, all, 100.0 * far_a / all, far_n, all, 100.0 * far_n / all, close_a, close_n, n])
+	ok(far_a >= all * 0.3 and far_a <= all * 0.6 and far_n <= all * 0.1,
+			"#198: from 25-30 m at a set goalie, %d%% of her armed shots score (want 30-60%%), %d%% of her full-power shots"
+			% [roundi(100.0 * far_a / all), roundi(100.0 * far_n / all)])
+	ok(close_a <= close_n + 2, "#198: from 8 m no edge: %d armed vs %d full-power of %d score" % [close_a, close_n, n])
+	ok(Match.range_edge(Match.RANGE_NEAR) == 0.0 and Match.range_edge(9.0) == 0.0 and Match.range_edge(Match.RANGE_FAR) == 1.0
+			and is_equal_approx(Match.rocket_speed(42.0, 5.0), 42.0) and is_equal_approx(Match.rocket_speed(42.0, 40.0), Match.ROCKET_SPEED),
+			"#198: the edge and the speed by range: none from %.0f m in, all from %.0f m out" % [Match.RANGE_NEAR, Match.RANGE_FAR])
 
 
 # --- The Druid's penguin (ticket 164) ---------------------------------------------------------------------------------
@@ -4884,6 +5081,37 @@ func _aim_at(it: Intent, s: Skater, p: Vector3) -> void:
 	it.aim = (p - it.aim_from).normalized()
 
 
+## #198: a person's Y with the puck through `aimed`'s crosshair (it arms the next shot), then LT held as long as the meter
+## takes to reach `power`; the next tick with `_let_fly(aimed)` lets it go. Returns whether Y armed it (nothing shot).
+func _arm_hold(m: Match, who: int, aimed: Intent, power: float) -> bool:
+	var y := Intent.new()
+	y.ability = true
+	y.aim_from = aimed.aim_from
+	y.aim = aimed.aim
+	var its := _intents(m)
+	its[who] = y
+	m.step(its)
+	var s := m.skaters[who]
+	var armed := (s.guide_armed or s.rocket_armed) and s.has_puck
+	for k in int(round(power * Match.FILL * 60.0)) + 1:
+		var h := Intent.new()
+		h.shoot = true
+		h.aim_from = aimed.aim_from
+		h.aim = aimed.aim
+		its = _intents(m)
+		its[who] = h
+		m.step(its)
+	return armed and s.has_puck
+
+
+## LT let go through `aimed`'s crosshair (after _arm_hold).
+func _let_fly(aimed: Intent) -> Intent:
+	var it := Intent.new()
+	it.aim_from = aimed.aim_from
+	it.aim = aimed.aim
+	return it
+
+
 ## Steps `m` `ticks` ticks with `first` as skater `who`'s intent on the first tick; the events by kind (lists, ticked).
 func _cleric_run(m: Match, ticks: int, who: int, first: Intent) -> Dictionary:
 	var seen := {}
@@ -5032,8 +5260,9 @@ func _cleric() -> void:
 			mg.goalie(1).pos = Vector3(12.0, 0.0, goal.z - 6.0)   # out of the way (this checks the path, not the goalie)
 			var want := Vector3(side * (Rink.NET_W * 0.5 - Match.GUIDE_IN), Rink.NET_H - Match.GUIDE_IN if hi else Match.GUIDE_LOW, goal.z)
 			var ig := Intent.new()
-			ig.ability = true
 			_aim_at(ig, cg, Vector3(side * (Rink.NET_W * 0.5 + 1.0), 2.4 if hi else -0.4, goal.z))
+			var armed_g: bool = _arm_hold(mg, 2, ig, Match.GUIDE_POWER) and mg.stats["guided"][0] == 0   # #198: armed, not shot
+			ig = _let_fly(ig)
 			var start := Vector3.ZERO
 			var crossed := Vector3.INF
 			var dev := 0.0
@@ -5058,13 +5287,14 @@ func _cleric() -> void:
 					var u := clampf((p - start).dot(crossed - start) / (crossed - start).length_squared(), 0.0, 1.0)
 					dev = maxf(dev, (p - start - (crossed - start) * u).length())
 			var good: bool = crossed != Vector3.INF and absf(crossed.x - want.x) < 0.2 and absf(crossed.y - want.y) < 0.2 \
-					and mg.puck.in_goal == 1 and guided and mg.stats["guided"][0] == 1 and cg.ability_cd > Match.SHIELD_COOLDOWN - 2.0
+					and mg.puck.in_goal == 1 and guided and mg.stats["guided"][0] == 1 and cg.ability_cd > Match.SHIELD_COOLDOWN - 3.0 \
+					and armed_g and not cg.guide_armed
 			corners_ok += 1 if good else 0
 			curved = maxf(curved, dev)
 			notes.append("%s%s: %s" % ["high " if hi else "low ", "right" if side > 0 else "left",
 					"(%.2f, %.2f)" % [crossed.x, crossed.y] if crossed != Vector3.INF else "never"])
 	ok(corners_ok == 4 and curved > 0.3,
-			"#175: the guided shot ends in the corner nearest the crosshair, all four (%s), curving (%.2f m off a straight line)"
+			"#175, #198: Y arms it, LT shoots it: the guided shot ends in the corner nearest the crosshair, all four (%s), curving (%.2f m off a straight line)"
 			% [", ".join(notes), curved])
 	# The corner's pick: nearest to where the crosshair's line meets the goal line.
 	var g0 := Rink.target_goal(0)
@@ -5087,16 +5317,18 @@ func _cleric() -> void:
 			for k in 90:
 				mk.step(_intents(mk))
 			ck.vel = Vector3.ZERO
-			if n % 2 == 1:
-				var gk := mk.goalie(1)
-				gk.vel = gk.right() * 4.0
 			var ik := Intent.new()
 			var hi2 := (n / 2) % 2 == 0
 			var sd := -1.0 if (n / 4) % 2 == 0 else 1.0
 			if kind == "guided":
-				ik.ability = true
 				_aim_at(ik, ck, Vector3(sd * 1.0, 1.3 if hi2 else 0.1, gz))
-			else:
+				_arm_hold(mk, 2, ik, Match.GUIDE_POWER)   # #198: Y arms it, LT held; let go below
+				ck.vel = Vector3.ZERO
+				ik = _let_fly(ik)
+			if n % 2 == 1:
+				var gk := mk.goalie(1)
+				gk.vel = gk.right() * 4.0
+			if kind != "guided":
 				ik.shoot = true
 				ik.power = Match.GUIDE_POWER
 				ik.target = Vector3(sd * (Rink.NET_W * 0.5 - Match.GUIDE_IN), Rink.NET_H - Match.GUIDE_IN if hi2 else Match.GUIDE_LOW, gz)
@@ -5116,8 +5348,9 @@ func _cleric() -> void:
 	mb.give_puck(cb)
 	var blocker := mb.skaters[4]
 	var ib := Intent.new()
-	ib.ability = true
 	_aim_at(ib, cb, Vector3(0.0, 0.1, gzb))
+	_arm_hold(mb, 2, ib, Match.GUIDE_POWER)
+	ib = _let_fly(ib)
 	var sb := {}
 	for k in 60:
 		var its := _intents(mb)
@@ -5197,7 +5430,35 @@ func _cleric() -> void:
 		if Bot.think(mgb, 2).ability:
 			gshot = true
 			break
-	ok(gshot, "#175: a Cleric bot carrying the puck 13 m out takes the guided shot now and then")
+	cgb.guide_armed = true
+	cgb.ability_cd = Match.SHIELD_COOLDOWN
+	var tg := Bot.think(mgb, 2)
+	var its_g := _intents(mgb)
+	its_g[2] = tg
+	mgb.step(its_g)
+	var gev := false
+	for e in mgb.events:
+		gev = gev or e.kind == "guided"
+	ok(gshot and tg.shoot and not tg.ability and gev and mgb.puck.guide_t >= 0.0 and not cgb.guide_armed,
+			"#175, #198: a Cleric bot carrying the puck 13 m out arms the guided shot now and then, and armed shoots it, guided")
+	# #198: armed, a pass loses it.
+	var mgp := _cleric_match()
+	var cgp := mgp.skaters[2]
+	mgp.give_puck(cgp)
+	cgp.guide_armed = true
+	var itp := _intents(mgp)
+	(itp[2] as Intent).pass_held = true
+	(itp[2] as Intent).target = mgp.skaters[0].blade()
+	(itp[2] as Intent).power = 0.6
+	var glost := false
+	var gshot2 := false
+	for k in 20:
+		mgp.step(itp)
+		itp = _intents(mgp)
+		for e in mgp.events:
+			glost = glost or (e.kind == "charge_lost" and String(e.what) == "guided")
+			gshot2 = gshot2 or e.kind == "guided"
+	ok(glost and not cgp.guide_armed and not gshot2 and mgp.puck.guide_t < 0.0, "#198: the Cleric armed, a pass loses the charge")
 	# A bot next to an opponent Cleric doesn't press Y.
 	var mbs := _cleric_match(true)
 	var pbs := mbs.skaters[3]
@@ -5221,9 +5482,9 @@ func _cleric() -> void:
 	cw.pos = Vector3(0.0, 0.0, Rink.target_goal(0).z - 13.0)
 	mw2.give_puck(cw)
 	var iw2 := Intent.new()
-	iw2.ability = true
 	_aim_at(iw2, cw, Vector3(1.6, 1.8, Rink.target_goal(0).z))
-	_cleric_run(mw2, 6, 2, iw2)
+	_arm_hold(mw2, 2, iw2, Match.GUIDE_POWER)
+	_cleric_run(mw2, 6, 2, _let_fly(iw2))
 	var mirror := _cleric_match()
 	NetSnap.apply(mirror, NetSnap.grab(mw))
 	var mirror2 := _cleric_match()
@@ -6242,3 +6503,159 @@ func _monk() -> void:
 	ok(km.state == Skater.State.FLURRY and km.flurry_dir.distance_to(kw.flurry_dir) < 0.01 and absf(km.burst_t - kw.burst_t) < 0.001
 			and absf(km.tip_t - kw.tip_t) < 0.001 and NetSnap.fields()["skater"].has(&"burst_t"),
 			"#173 online: the flurry, the burst and the tip's flash come through a snapshot")
+
+
+# --- Practice's skill drills (#199) ------------------------------------------------------------------------------------
+
+## A practice match for a skill drill: the person (skater 0) plays `role`, the other team's skaters out of the way.
+func _skill_match(mode: int, role := "medium") -> Array:
+	var m := Match.new([[role, "heavy", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"])
+	m.practice = true
+	var d := SkillDrill.new(mode, 0)
+	d.begin(m)
+	return [m, d]
+
+
+## Ticks of a skill drill, as Game runs it: `person` fills the person's intent each tick (null: none); `aside` keeps
+## the other team's goalie out of the way (a staged shot at an empty net). Returns the events seen, by kind.
+func _skill_run(m: Match, d: SkillDrill, ticks: int, person: Callable, aside := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		for s in m.skaters:
+			if s.team == 1 and not s.is_goalie():
+				s.pos = Vector3(-12.0 + s.id * 2.0, 0.0, -30.0)
+				s.no_pick = 1.0
+		if aside:
+			var g := m.goalie(1)
+			g.pos = Rink.own_goal(1) + Vector3(12.0, 0.0, 0.0)   # (on the goal line by the boards)
+			g.vel = Vector3.ZERO
+		if person.is_valid():
+			person.call(m, d, its[0] as Intent, k)
+		d.before_step(m, its)
+		m.step(its)
+		var was := d.ended
+		d.after_step(m, Match.DT)
+		if d.ended != was:
+			seen["reps"] = seen.get("reps", []) + [d.result + ("/" + d.why if d.why != "" else "")]
+		for e in m.events:
+			seen[e.kind] = seen.get(e.kind, []) + [e]
+	return seen
+
+
+## The person's crosshair on the net they attack, at `off` across the goal mouth and 0.3 m up (the camera behind).
+func _skill_aim(m: Match, it: Intent, off: float) -> void:
+	var p := m.skaters[0]
+	it.aim_from = p.pos - p.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
+	it.aim = (Rink.own_goal(1) + Vector3(off, 0.3, 0.0) - it.aim_from).normalized()
+
+
+## #199, the owner: "make some quick practice modes for tip ins, passing, and one-timers. that will help me fine tune
+## those parts of the game." Each drill on its own: the spots, the dummies (the person's teammates), the reps looping by
+## themselves; a staged perfect tip, catch and one-timer counted; a miss counted as one; the same reps for the same seed.
+func _skill_drills() -> void:
+	# Tip-ins: the person in the slot, the shooter on the blue line, the shot low at the person's blade.
+	var r := _skill_match(SkillDrill.Mode.TIPS, "monk")
+	var m: Match = r[0]
+	var d: SkillDrill = r[1]
+	var p := m.skaters[0]
+	var shooter := m.skaters[int(d.ids[0])]
+	var goal := Rink.own_goal(1)
+	var tips := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -1.0), true)
+	var shot_e: Array = tips.get("shot", [])
+	var low := true
+	for e in shot_e:
+		if int(e.who) == shooter.id:
+			low = low and not bool(e.lifted)
+	ok(d.ids.size() == 1 and shooter.team == p.team and absf(absf(shooter.pos.z) - SkillDrill.TIP_Z) < 0.6
+			and absf(goal.z - p.pos.z) < 6.5 and tips.has("tip") and low and d.good >= 1 and d.result == "in",
+			"#199 tip-ins: a teammate on the blue line shoots low at the Monk in the slot; his tip goes in (%s; %s; shooter z %.1f, person %.1f m out, tip %s, low %s)"
+			% [d.text(), str(tips.get("reps", [])), shooter.pos.z, absf(goal.z - p.pos.z), tips.has("tip"), low])
+	# A Sniper with LT held one-times it; one who never gets there misses it.
+	r = _skill_match(SkillDrill.Mode.TIPS)
+	m = r[0]
+	d = r[1]
+	var ot := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, 1.0)
+			it.shoot = true, true)
+	var one_t := false
+	for e in ot.get("shot", []):
+		one_t = one_t or (int(e.who) == 0 and bool(e.one_timer))
+	var good_ot := d.good
+	r = _skill_match(SkillDrill.Mode.TIPS)
+	m = r[0]
+	d = r[1]
+	var nt := _skill_run(m, d, 60 * 12, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			# (in the slot as the shot is aimed, gone from its line once it's away)
+			mm.skaters[0].pos = _d.start_spot() + (Vector3(6.0, 0.0, 0.0) if _d.state == SkillDrill.State.FLY else Vector3.ZERO)
+			mm.skaters[0].vel = Vector3.ZERO)
+	ok(one_t and good_ot >= 1 and d.ended >= 3 and d.missed == d.ended and d.good == 0
+			and nt.get("reps", []).count("none") == d.ended and d.text().begins_with("IN 0  SAVED 0  MISSED"),
+			"#199 tip-ins: a Sniper's one-timer off the point shot counts (IN %d, %s, one-timer %s); shots that never reach the tipper count as missed (%s; %s)"
+			% [good_ot, str(ot.get("reps", [])), one_t, d.text(), str(nt.get("reps", []))])
+	# Passing: two teammates on shuffled spots, one the target; a pass at it is caught and comes back; one at the other
+	# is missed.
+	r = _skill_match(SkillDrill.Mode.PASSING)
+	m = r[0]
+	d = r[1]
+	p = m.skaters[0]
+	var first_spots: Array = d.spots.duplicate()
+	var to_target := func(mm: Match, dd: SkillDrill, it: Intent, k: int, wrong: bool) -> void:
+		_skill_aim(mm, it, 0.0)   # (a person: the crosshair makes the intent theirs)
+		var me := mm.skaters[0]
+		if not me.has_puck or dd.target < 0 or dd.state != SkillDrill.State.FLY:
+			return
+		var other := int(dd.ids[0]) if int(dd.ids[1]) == dd.target else int(dd.ids[1])
+		var at := mm.skaters[other if wrong else dd.target].blade() - mm.blade_spot(me)
+		me.facing = atan2(at.x, at.z)   # (facing it: the pass goes straight ahead)
+		it.pass_held = k % 30 < 4
+	var pr := _skill_run(m, d, 60 * 8, to_target.bind(false))
+	var caught := d.good
+	var moved: bool = d.spots[0] != first_spots[0] or d.spots[1] != first_spots[1]
+	ok(d.ids.size() == 2 and caught >= 2 and d.missed == 0 and moved and d.speed > Match.PASS_MIN - 0.5
+			and d.text().begins_with("CAUGHT %d  MISSED 0" % caught) and d.text().ends_with("m/s"),
+			"#199 passing: passes at the target are caught and come back, the spots shuffle each rep (%s; %s)" % [d.text(),
+			str(pr.get("reps", []))])
+	r = _skill_match(SkillDrill.Mode.PASSING)
+	m = r[0]
+	d = r[1]
+	pr = _skill_run(m, d, 60 * 8, to_target.bind(true))
+	ok(d.good == 0 and d.missed >= 2 and "missed" in pr.get("reps", []),
+			"#199 passing: passes at the other dummy slide past it and are missed (%s; %s)" % [d.text(), str(pr.get("reps", []))])
+	# One-timers: the feeder on a shuffled spot passes across; LT held one-times it into the open net.
+	r = _skill_match(SkillDrill.Mode.ONETIMERS)
+	m = r[0]
+	d = r[1]
+	p = m.skaters[0]
+	var feeds := {}
+	var lt := _skill_run(m, d, 60 * 16, func(mm: Match, dd: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -0.9)
+			it.shoot = true
+			if dd.state == SkillDrill.State.WINDUP:
+				feeds[dd.spot_n] = true, true)
+	var ones := 0
+	for e in lt.get("shot", []):
+		if int(e.who) == 0 and bool(e.one_timer):
+			ones += 1
+	ok(p.pos.distance_to(ShotDrill.spot(p.team)) < 3.0 and ones >= 2 and d.good >= 2 and d.missed == 0
+			and feeds.size() >= 2 and d.text().begins_with("GOALS %d" % d.good),
+			"#199 one-timers: feeds from %d spots, LT held one-times them in (%s; %s; %d one-timers, %.1f m off the spot)"
+			% [feeds.size(), d.text(), str(lt.get("reps", [])), ones, p.pos.distance_to(ShotDrill.spot(p.team))])
+	r = _skill_match(SkillDrill.Mode.ONETIMERS)
+	m = r[0]
+	d = r[1]
+	var fu := _skill_run(m, d, 60 * 8, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
+			_skill_aim(mm, it, -0.9))
+	ok(d.good == 0 and d.missed >= 2 and fu.get("reps", []).count("fumble/held") == d.missed
+			and d.text().ends_with("FUMBLES %d" % d.missed),
+			"#199 one-timers: taken without LT, a fumble (%s, %s)" % [d.text(), str(fu.get("reps", []))])
+	# The same seed, the same reps (the drill's own rng).
+	var a: Array = []
+	var b: Array = []
+	for out in [a, b]:
+		r = _skill_match(SkillDrill.Mode.ONETIMERS)
+		_skill_run(r[0], r[1], 60 * 9, func(_mm: Match, dd: SkillDrill, _it: Intent, _k: int) -> void:
+				if dd.state == SkillDrill.State.WINDUP and (out.is_empty() or out[-1] != dd.spot_n):
+					out.append(dd.spot_n))
+	ok(a == b and a.size() >= 3, "#199: the same seed gives the same spots (%s)" % str(a))

@@ -736,27 +736,44 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
   `arrow_off`), so it goes out in the snapshots with every other skater field and into goal replays; events `bow`,
   `arrow`, `arrow_hit`, `arrow_end`; online version 12. The play log writes those events like every other.
 
-**The Ranger's rocket** (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): her
-with-the-puck ability (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `Match._rocket`). Numbers are Claude's:
-- Y / V **with the puck** shoots at once; without it Y is still the arrow. Claude's choice: at once rather than
-  arming the next LT shot, so Y is a whole action and the crosshair rule holds as it does for LT: a person's rocket
-  goes exactly through the crosshair's point (`Aim.resolve`; on open air along the ray with the run's
-  `CARRY_INHERIT`), a bot's at its target. The meter has no say (any charge on LT is dropped).
-- Speed off the stick **54 m/s** (`Match.ROCKET_SPEED`; the Ranger's full-power shot is 42, the Sniper's 38).
+**The Ranger's rocket** (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"; #198:
+"For "with puck" actives that power up the shot, make it power up the next shot rather than actually shooting. For
+ranger specifically it feels weak, like a regular shot. I want ranger to be the steph curry of this game; you get a
+body on her at center ice or she'll make you pay"): her with-the-puck ability (`Skater.PUCK_ABILITIES`,
+`Match._puck_ability` -> `Match._rocket_arm`). Numbers are Claude's:
+- Y / V **with the puck** arms her next shot (#198; before, ticket 162 shot at once): `Skater.rocket_armed`, a
+  `rocket_arm` event (ROCKET READY), a green glow on her blade (`scripts/view/charge_fx.gd`). The arrow's cooldown
+  (`BOW_COOLDOWN`, 10 s, one bar for both) is spent as it is armed. Armed, Y does nothing more. Without the puck Y is
+  still the arrow. Losing the puck or passing it loses the charge (`_blast_upkeep`, as the barbarian's: a
+  `charge_lost` event, CHARGE LOST).
+- Her next shot carries it (`_release_intent` -> `_rocket_shot`): LT exactly through the crosshair as always (a bot's
+  at its target), at `Match.rocket_speed` whatever the meter: her full-power shot's 42 m/s from `RANGE_NEAR` 10 m
+  in, up to **50 m/s** (`ROCKET_SPEED`, 54 before #198) from `RANGE_FAR` 26 m out, straight between. A `rocket`
+  event (dist, edge, late); DEADEYE! on her HUD from half the edge up.
 - Drag: while it flies the puck has `Puck.ROCKET_DRAG` (0.2) of its usual ice and air drag (`Puck.drag`,
-  `start_rocket`), so after 20 m it still goes about 53 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
+  `start_rocket`), so after 20 m it still goes about 49 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
   block, a stick: anything that resets `flight_t`, `Puck.fly`), a bounce off the boards, a post or a net, a new
   release or a freeze ends it (`end_rocket`).
-- The cooldown is the arrow's (`BOW_COOLDOWN`, 10 s): one bar for both.
-- Goalies: the goal grid at rocket speed (sim test) has 38 of 75 rockets score, the same as the grid's 38 m/s column
-  (36 of 75); in selfplay `--lineup=hrl,hrl --seed=3` 28 rockets, 9 goals, 19 saves.
+- **The deadeye** (#198): the edge grows with the distance from the goal as it leaves (`Match.range_edge`: 0 from
+  `RANGE_NEAR` in, 1 from `RANGE_FAR` out). With `RANGE_CHANCE` 0.75 times the edge the goalie reads it `RANGE_LATE`
+  0.25 s late, and it always misreads where it crosses by `RANGE_ERR` 0.15 m times the edge more (the puck's
+  `read_late` and `read_err`, on top of the shot's own late read, #99, as smoke and the sneak attack add theirs). The
+  edge is on the puck, not in the goalie's numbers, so it holds when the goalie's reactions are retuned (ticket 196):
+  tuned with the reactions as they are (25 m 65%, 28 m 44%, 30 m 41% of 96 corner shots) and about 30% quicker
+  (`MOVE_REACT_SET` 0.09, `MOVE_OUT` 0.07: 40%, 42%, 41%), where her full-power shot scores none from any of them.
+  Sim test `_deadeye` (48 shots at the four corners from three angles at a set goalie): from 25-30 m 49% of the armed
+  shots score, 0% of her full-power shots; from 8 m the same (31 and 31 of 48).
+- Goalies: the goal grid at 50 m/s (sim test, close in) has 38 of 75 score, as the grid's 38 m/s column (36 of 75).
 - What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
-  bright fletching green while `Puck.rocket` is set; the shot's crack plus the bowstring's whoosh, lower and louder (a
-  `rocket` event).
-- Bots (`Bot._rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a lane (the
-  goalie aside), 4% a tick while lined up, at the open side of the net.
-- Online: the puck's `rocket`, `drag` and `drag_t` go in the snapshots; a `rocket` event; online version 18 (17 is
-  the Paladin's holy light).
+  bright fletching green while `Puck.rocket` is set; arming: the bowstring, soft and high; the shot's crack plus the
+  bowstring's whoosh, lower and louder (the `rocket` event).
+- Bots (`Bot._rocket_at`): with the cooldown ready, `ROCKET_MIN` 18 to `ROCKET_MAX` 32 m out (about the blue line to
+  beyond centre ice) in front of the net with an angle and a lane (the goalie aside), 5% a tick while lined up, she
+  arms it; armed, she shoots it at the open side of the net from the first spot within 32 m with an angle and a lane.
+  Defending her (`Bot._ranger_threat`): a Ranger carrying the puck more than `RANGER_ROOM` 14 m from their net with
+  the rocket ready or armed gets no room: the presser (the nearest defender) skates straight at her, sprinting.
+- Online: the puck's `rocket`, `drag` and `drag_t` and the skater's `rocket_armed` go in the snapshots; `rocket_arm`,
+  `rocket`, `charge_lost` events; online version 29 (18 was the rocket's first).
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
@@ -1002,9 +1019,12 @@ once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy l
 #161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
 smites and blasts shrug off him too), and she goes into `State.BLESS` (`BLESS_TIME` 0.6 s, the `bless`
 clip; she turns to him at `BLESS_TURN` and slows by `BLESS_DRAG`). A `shield` event (who, target, pos, dist); the
-`holy_end` event carries `shield`. Cooldown `SHIELD_COOLDOWN` 10 s. Y with the puck: `_guided`, her puck ability
-"guided" (`PUCK_ABILITIES`): a shot at once at `GUIDE_POWER` 0.75 of the meter (28 m/s), exactly at the crosshair
-(a bot's: at the net's middle); `guide_corner` picks the corner of the opponents' net nearest the crosshair's ray (or a
+`holy_end` event carries `shield`. Cooldown `SHIELD_COOLDOWN` 10 s. Y with the puck: her puck ability "guided"
+(`PUCK_ABILITIES`). Since #198 (the owner: "make it power up the next shot rather than actually shooting") Y arms her
+next shot (`_guide_arm`, `Skater.guide_armed`, a `guide_arm` event, GUIDED SHOT READY, a gold glow on her blade from
+`charge_fx.gd`; the cooldown spent then; losing the puck or passing loses it, a `charge_lost` event), and that shot
+(`_release_intent` -> `_guided_shot`; LT at the meter's speed exactly at the crosshair, a bot's at `GUIDE_POWER` 0.75
+of the meter, 28 m/s, at the net's middle) is guided; `guide_corner` (`_guide_corner_for`, as it leaves) picks the corner of the opponents' net nearest the crosshair's ray (or a
 bot's target), `GUIDE_IN` 0.32 m inside the post and the bar, `GUIDE_LOW` 0.2 m up for a low one. The puck's
 `guide_at`, `guide_t`, `guide_by`; each tick before its substeps `_puck` calls `Puck.steer`: the velocity turns toward
 the corner at `2 v sin(a) / d` (a circle's arc from the way it left to the corner), gravity cancelled, so it arrives.
@@ -1018,7 +1038,7 @@ person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shie
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
 runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 15 m with an
 opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
-of the net (`GUIDE_CHANCE` 3% a tick); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
+of the net (`GUIDE_CHANCE` 3% a tick she arms it; armed there, she shoots it at once); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
 (the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
 prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 
@@ -1077,6 +1097,42 @@ The choice is saved:
   (#76), a knockdown slides one, a burst sends it to an end-zone dot in its own zone (#131: the end the person attacks), and once free it returns (the lap dummy to its line). The
   HUD's clock reads CHECKING; name tags say Dummy. The play log's start line names the drill and the end line carries
   `dummies` {ids, knockdowns, pins, turns}. Places and speeds are Claude's picks, constants at the top of the file.
+- **Tip-ins, Passing, One-timers** (#199, the owner: "make some quick practice modes for tip ins, passing, and
+  one-timers. that will help me fine tune those parts of the game."): `scripts/sim/skill_drill.gd` (`SkillDrill`, one
+  class, three modes; Game runs it round `Match.step` like the others). The person's own teammates are the dummies
+  (name-tagged), the other team's skaters are off the ice and its AI goalie plays. Dummies stand on their spots (a
+  skating intent home, `no_pick` every tick unless the drill wants them to take the puck) and are teleported to the
+  next rep's spot; spots are shuffled rounds from the drill's own rng (deterministic). Each loops by itself: a rep, a
+  toast for how it went, the count where the clock is, the next rep after `NEXT_WAIT` 1.4 s (the first after 2.4 s,
+  once the banner is gone). For a person attacking +z (all of it turns round for the other way):
+  - **Tip-ins**: the person starts in the slot, 4.5 m out from the goal line. A teammate on the blue line (0.8 m
+    inside it, x = -8.5, -3, 3 or 8.5) gets the puck, winds up `WINDUP` 0.8 s (its shot wind-up shows, and a SHOT
+    COMING toast: it is behind the person's camera) and shoots along the ice at power 0.55 (about 28 m/s, under
+    `RECEIVE_MAX`) at the person's blade as it is then, give or take 0.45 m across the line. Only the sim's rules
+    decide: the Monk tips it to his crosshair on the net (`Match._tips`); anyone holding LT one-times it
+    (`_pickups`); a puck too hot bounces off; otherwise it is taken on the stick. HUD `IN n  SAVED n  MISSED n`:
+    a tip, one-timer or bounce off the person followed to a goal (TIP IN!) or the goalie (SAVED; a shot on target
+    that didn't go in counts as saved); MISSED is a touched shot that went wide, a shot taken on the stick (CAUGHT, NO
+    TIP (HOLD LT)) or one that never reached them (NO TOUCH).
+  - **Passing**: the person starts 4 m behind centre ice with the puck. Both teammates stand at two of nine spots
+    ahead of them (3-13 m up the ice, up to 12 m across), new ones each rep; one is the target, its name tag TARGET in
+    gold (`SplitScreen.set_tag`), the other Dummy, and only the target can take the puck. The person passes with A
+    (an LT shot counts too); the target taking it is CAUGHT, anything else (past it, stopped, the goalie, 2 s) MISSED.
+    HUD `CAUGHT n  MISSED n  NN m/s`, the toast says the pass's speed too. After a catch the target holds 0.5 s and
+    passes it back at power 0.4 (about 15 m/s); after a miss, or a return the person didn't take, the puck comes
+    back by itself at the next rep (`fetch_puck`).
+  - **One-timers**: the person starts on the Shooting drill's spot between the dots. A teammate on one of eight spots
+    (both half-walls, both low spots by the goal line, both points, both sides of the slot's edge) winds up 0.8 s (the
+    pass's wind-up, PASS COMING) and passes along the ice at power 0.4 (about 15 m/s) to where the person's blade
+    will be (led by their skating). LT held as it arrives one-times it (`_pickups`): GOAL!, SAVE or WIDE; taken on the
+    stick without LT (CAUGHT: HOLD LT TO ONE-TIME IT), bounced or missed: a fumble. HUD `GOALS n  SAVES n  WIDE n
+    FUMBLES n`. The practice columns add a "One-timer (hold, no puck)" row in Tip-ins and One-timers (`UiText.DRILL_CONTROLS`).
+  A whistle starts the next rep 0.8 s in, before the sim lines everyone up; if it does line up, everyone is put back.
+  Back / G still brings the puck to the person; the drill takes it back at its next rep. The play log writes a
+  `drill` line `do: rep` per rep and `skill_drill` on the end line. `--tips`, `--passing`, `--onetimers` start
+  each. All numbers and spots are Claude's picks, constants at the top of the file. Checks: sim_tests'
+  `_skill_drills`, flow_check's tip-ins / passing / one-timers steps; pictures `match_shot.gd --moment=tips|passing|
+  onetimers` (`<moment>_top.json` from above) and ui_shot's `practice_tips`, `practice_passing`, `practice_onetimers`.
 - **Puck back** (#85, the owner: "in practice tool, pressing select brings the puck back to you"): in every drill,
   Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
   (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the

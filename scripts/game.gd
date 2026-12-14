@@ -49,6 +49,8 @@ extends Node3D
 ##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Sniper)
 ##                           --checking  skip the menus into practice's Checking drill (#87: three dummies)
 ##                           --goalie    skip the menus into practice's Goalie drill (#103: you in goal, shots coming)
+##                           --tips, --passing, --onetimers   skip the menus into practice's Tip-ins, Passing or
+##                                       One-timers drill (#199: teammate dummies, scripts/sim/skill_drill.gd)
 ##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
 ##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
@@ -129,6 +131,7 @@ var shot_arc: ShotArc = null    # practice: the arcs drawn
 var tracks: SkateTracks = null   # #184: the skates' marks on the ice (a view only)
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Sniper shooting
+var sdrill: SkillDrill = null   # practice's Tip-ins, Passing and One-timers drills (#199): teammates as dummies
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
@@ -257,6 +260,9 @@ func _ready() -> void:
 	elif "--goalie" in args:
 		Settings.put("drill", 4)
 		start_practice("kb1", "goalie")
+	elif "--tips" in args or "--passing" in args or "--onetimers" in args:
+		Settings.put("drill", 5 if "--tips" in args else (6 if "--passing" in args else 7))
+		start_practice("kb1", "medium")
 	elif "--practice" in args:
 		start_practice("kb1", "medium")
 	else:
@@ -1221,6 +1227,7 @@ func _leave_match() -> void:
 	drill = null
 	dummies = null
 	gdrill = null
+	sdrill = null
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
@@ -1296,8 +1303,14 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		if not players.is_empty() and m.skaters[int(players[0].id)].is_goalie():
 			gdrill = GoalieDrill.new(int(players[0].id))   # #103: the person in goal, the other team's Sniper shooting
 			gdrill.begin(m)
+		elif int(Settings.val("drill")) >= 5 and not players.is_empty():
+			# #199: Tip-ins, Passing, One-timers; the person's teammates are the dummies
+			sdrill = SkillDrill.new(int(Settings.val("drill")) - 5, int(players[0].id))
+			sdrill.begin(m)
 		for s in m.skaters:
 			if gdrill != null and s.id == gdrill.shooter:
+				continue
+			if sdrill != null and sdrill.is_dummy(s.id):
 				continue
 			if not s.is_goalie() and not humans.has(s.id) and not (mine >= 0 and s.team != mine):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
@@ -1346,14 +1359,20 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			tag_texts[s.id] = tags.get(s.id, UiText.class_name_of(s.role).capitalize())
 			if dummies != null and dummies.is_dummy(s.id):
 				tag_texts[s.id] = "Dummy"
+			if sdrill != null and sdrill.is_dummy(s.id):
+				tag_texts[s.id] = sdrill.tag_of(s.id)
 	split.setup(m, players, cam, tag_texts)
+	if sdrill != null:
+		for id in sdrill.ids:
+			split.set_tag(int(id), sdrill.tag_of(int(id)), int(id) == sdrill.target)   # #199: the target's in gold
 	dev_build()   # #169: the Developer overlays, when Settings has them on
 	_mouse_hold = false
 	mode = Mode.MATCH
 	hud.show_mode("match")
 	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1",
 			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "",
-			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
+			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie(),
+			["One-timer (hold, no puck)"] if sdrill != null and sdrill.mode != SkillDrill.Mode.PASSING else [])
 	menus.set_goalie_controls(not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
 	menus.show_screen("")
 	if practice:
@@ -1364,6 +1383,10 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		elif dummies != null:
 			hud.drill_text = "CHECKING"   # the HUD names the drill where the clock is (#87)
 			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
+		elif sdrill != null:
+			hud.drill_text = sdrill.text()
+			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
+					"Pass to the one marked TARGET", "Hold LT as the pass comes: one-time it"][sdrill.mode], UiTheme.TEXT, 2.2)
 		else:
 			hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
 					if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
@@ -1498,6 +1521,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		dummies.before_step(m, intents)   # the dummies only skate: to their places, or the lap (#87)
 	if gdrill != null:
 		gdrill.before_step(m, intents)    # the shooter (#103)
+	if sdrill != null:
+		sdrill.before_step(m, intents)    # the teammate dummies (#199)
 	m.step(intents, dt)
 	if dummies != null:
 		dummies.after_step(m, dt)
@@ -1508,6 +1533,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		_drill_tick(dt)
 	if gdrill != null:
 		_goalie_drill_tick(dt)
+	if sdrill != null:
+		_skill_drill_tick(dt)
 	net.host_step(m.events)   # hosting: the snapshot and these events to every PC
 	_after_tick(dt, m.events)
 
@@ -1540,6 +1567,27 @@ func _goalie_drill_tick(dt: float) -> void:
 				hud.toast("GOAL", UiTheme.EMBER, 0.8)
 			_:
 				hud.toast("WIDE", UiTheme.TEXT, 0.8)
+
+
+## Practice's Tip-ins, Passing and One-timers drills after a tick (#199): the count on the HUD, a cue as a shot or feed
+## winds up, a toast as each rep ends, the target's name tag; a new rep's dummies drawn where they now stand.
+func _skill_drill_tick(dt: float) -> void:
+	var reps := sdrill.reps
+	var ended := sdrill.ended
+	var aim := sdrill.target
+	sdrill.after_step(m, dt)
+	hud.drill_text = sdrill.text()
+	if sdrill.ended != ended:
+		var to: Array = sdrill.toast()
+		hud.toast(String(to[0]), UiTheme.GOLD if to[1] == "good" else (UiTheme.FROST if to[1] == "saved" else UiTheme.TEXT),
+				1.0)
+	elif sdrill.reps != reps and sdrill.cue() != "":
+		hud.toast(sdrill.cue(), UiTheme.DIM, SkillDrill.WINDUP)
+	if sdrill.target != aim:
+		for id in sdrill.ids:
+			split.set_tag(int(id), sdrill.tag_of(int(id)), int(id) == sdrill.target)
+	if sdrill.reps != reps:
+		_mark_prev()   # (the dummies were put on new spots: drawn there, not sliding from the old ones)
 
 
 ## A person's intent on this PC: their device and camera (a --humans stand-in: a bot's; in goal, the AI's, #103).
@@ -1867,6 +1915,18 @@ func _on_event(e: Dictionary) -> void:
 			# Y with no teammate to shield in reach (#175): no cast, no cooldown
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"rocket_arm", "guide_arm":
+			# #198: the Ranger's rocket or the Cleric's guided shot armed for the next shot (the glow on the blade is the view's)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("ROCKET READY" if String(e.get("kind", "")) == "rocket_arm" else "GUIDED SHOT READY",
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"rocket":
+			# #198: her armed shot away; from range (the deadeye) a word for her
+			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:
+				hud.toast("DEADEYE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"charge_lost":
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
 		"guided":
 			# the Cleric's guided shot (#175): the golden trail is the puck view's
 			if tags.has(int(e.get("who", -1))):
