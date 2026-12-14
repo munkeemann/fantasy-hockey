@@ -509,7 +509,9 @@ Godot gotchas that cost time here:
   is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd`, `dummy_drill.gd` (#87),
   `goalie_drill.gd` (#103) and `skill_drill.gd` (#199).
   Views never change the sim; they read it.
-- `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
+- `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. The menus' look (#219, oak and ice: the owner's
+  "go with 1, it looks slick af") is `scripts/view/ui_theme.gd` on the painted pieces in `assets/ui/` (9-slice) and the
+  bundled Fira Sans Bold (`assets/fonts/`); `docs/DESIGN.md`, "The menus' look". `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`
   (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (5 s; no meshes,

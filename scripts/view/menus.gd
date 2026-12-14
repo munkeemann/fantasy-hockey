@@ -319,6 +319,15 @@ func _button(id: String, text: String, width: int = 380, focusable: bool = true,
 	else:
 		b.focus_mode = Control.FOCUS_NONE
 	_buttons[id] = b
+	# #219: a button too narrow for a plank's iron corners (arrows, the keypad) keeps the small flat look.
+	if width < 170:
+		b.theme_type_variation = "Chip"
+		return b
+	# #219: the focused plank has a lantern hung on it (the mock-up's).
+	var lamp := UiTheme.lantern()
+	if lamp != null and focusable:
+		b.focus_entered.connect(func() -> void: b.icon = lamp)
+		b.focus_exited.connect(func() -> void: b.icon = null)
 	return b
 
 
@@ -359,17 +368,46 @@ func _panel(inner: Control) -> PanelContainer:
 # --- front menu ---
 
 func _build_front() -> void:
-	var v := _screen("front", 0.5)
+	# #219 (the owner's pick of the mock-ups, docs/ui/concepts/front_oak.jpg): a dark column down the left with the
+	# title on an icy beam and the menu's planks, the arena left in view on the right.
+	var v := _screen("front", 0.12)
+	var c := v.get_parent() as Control
+	var strip := ColorRect.new()
+	strip.color = UiTheme.SPRUCE
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.anchor_left = 0.035
+	strip.anchor_right = 0.375
+	strip.anchor_top = 0.0
+	strip.anchor_bottom = 1.0
+	c.get_parent().add_child(strip)
+	c.get_parent().move_child(strip, c.get_index())
+	c.anchor_left = 0.0
+	c.anchor_right = 0.41
+	var beam := PanelContainer.new()
+	beam.theme_type_variation = "Beam"
+	beam.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := _title("FROSTBREAK", "Title")
-	v.add_child(title)
-	v.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.7), 520))
+	title.add_theme_font_size_override("font_size", 76)
+	title.add_theme_color_override("font_color", UiTheme.CARVED)
+	title.add_theme_color_override("font_outline_color", Color(0.93, 0.78, 0.55, 0.55))
+	title.add_theme_constant_override("outline_size", 5)
+	beam.add_child(title)
+	v.add_child(beam)
+	var sp := PanelContainer.new()
+	sp.theme_type_variation = "Plank"
+	sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sub := _title("3v3 arcade fantasy hockey", "H2")
-	sub.add_theme_color_override("font_color", UiTheme.GOLD)
-	v.add_child(sub)
+	sub.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	sub.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02, 0.85))
+	sub.add_theme_constant_override("outline_size", 6)
+	sp.add_child(sub)
+	v.add_child(sp)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 10
+	gap.custom_minimum_size.y = 8
 	v.add_child(gap)
-	var col := UiTheme.vbox(10)
+	var col := UiTheme.vbox(12)
 	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
 	var upd := UpdateButton.new()
 	upd.button.focus_entered.connect(_front_focus.bind("update"))
@@ -396,9 +434,12 @@ func _build_front() -> void:
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
 	_front_text = _title(UiText.MENU_TEXT.play, "Dim")
-	_front_text.custom_minimum_size = Vector2(760, 0)
+	_front_text.custom_minimum_size = Vector2(500, 0)
+	_front_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_front_text.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
 	col.add_child(_front_text)
-	v.add_child(_panel(col))
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(col)
 	_first["front"] = _buttons["play"]
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
 
