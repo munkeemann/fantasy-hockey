@@ -112,6 +112,15 @@ const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's
 # The Druid's penguin (ticket 164). Claude's numbers: he shifts as he carries the puck into the offensive zone.
 const PENGUIN_FROM := 2.0      # m before the offensive blue line
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
+# The three shots (#217; Match.SNAP / WRIST / SLAP). Claude's numbers: a snap off a pass (the puck on the stick no longer
+# than SNAP_HAD) or from close in (SNAP_NEAR); a slap from SLAP_FAR out with time (nobody of theirs within SLAP_ROOM)
+# and a teammate in front of the net; a wrist shot otherwise.
+const SNAP_HAD := 0.6
+const SNAP_NEAR := 7.0
+const SLAP_ROOM := 5.0
+const SLAP_FAR := 12.0         # m from the goal at least for a slap (the point: shot_kinds' POINT_D) ...
+# ... and only with a teammate in front of the net (POINT_SHOT_NET) to screen or tip it: a slap the goalie sees coming
+# hardly ever scores (the first measure: 1 goal in 57 slaps, most of them from bots alone in front of the net)
 # The barbarian's blast (#160). Claude's numbers: with the puck in range and a defender in his shooting lane, now and
 # then he charges the shot (Y) and then shoots through the traffic.
 const BLAST_CHANCE := 0.05     # a tick, while he's in range with the lane blocked
@@ -367,6 +376,7 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 			it.power = 1.0 if dist > 7.0 else 0.85
 			if s.stats().has("full_shot") and it.power >= 1.0 and m.rng.randf() >= TOP_CHANCE:
 				it.power = 0.9     # a Ranger misses the meter's top half the time, as a person would (#115)
+			it.shot_type = shot_type(s, dist, near_d, false)
 			return
 	# A person on the team calling for it (#86: A without the puck) gets it when the lane is clear.
 	if s.had_t > 0.15:
@@ -1034,7 +1044,19 @@ static func _point_shot(m: Match, s: Skater, it: Intent, dist: float, placed: bo
 	it.shoot = true
 	it.target = spot
 	it.power = 1.0
+	var near := _nearest_opponent(m, s)
+	it.shot_type = shot_type(s, dist, near.pos.distance_to(s.pos) if near else 99.0, screen)   # #217: a slap with time
 	return true
+
+
+## The shot a bot picks (#217): a snap off a pass or from close in, a slap from the point with nobody within SLAP_ROOM
+## and a teammate in front of the net (`screen`), else a wrist shot.
+static func shot_type(s: Skater, dist: float, near_d: float, screen: bool) -> String:
+	if s.had_t < SNAP_HAD or dist < SNAP_NEAR:
+		return Match.SNAP
+	if dist >= SLAP_FAR and near_d >= SLAP_ROOM and screen:
+		return Match.SLAP
+	return Match.WRIST
 
 
 ## Team `team`'s last man back against carrier `c` (#209): while c is outside our defensive zone, our bot skater (not a

@@ -72,6 +72,28 @@ const PASS_MAX := 24.0
 const SHOT_MIN := 22.0         # a shot at the meter's bottom, up to the class's "shot" speed at its top (shot_speed;
                                # #130, the owner: "Make low-power shots faster": 14 before)
 const MIN_POWER := 0.12
+# Three shots from one button (#217, the owner: "let's do this from the design doc next", docs/GAME_DESIGN.md's "Three
+# shots from one button (LT), by how it is held"): how long LT is held picks the shot. Tapped and let go within SNAP_T
+# it's a snap: it leaves at once at SNAP_POWER of the meter, and the goalie gets no wind-up to read. Let go part way up
+# the meter it's a wrist shot: the meter's power, up to WRIST_TOP (the skater skates on at full speed while it
+# charges), and the goalie sees the puck drawn back for WRIST_WARN. Held to the meter's top it's a slap: the wind-up
+# starts there (Skater.slap_t: the stick drawn back, the skater slowing to SLAP_SLOW of its top speed), and let go any
+# time before the meter runs out (the fake, as before) it leaves at the class's top speed (power 1: the Ranger's
+# full_shot too), no sooner than SLAP_WINDUP into the wind-up. The goalie's read counts from the start of the wind-up
+# it can see (Puck.warn, at most SLAP_WARN_MAX): it reads a slap that much sooner and never late (Goalie.late_read),
+# unless a skater screens it (Goalie.screen: then no warning at all, the late read as for any shot). Bots pick one
+# (Intent.shot_type: Bot._shot_type). One-timers stay as they were (no wind-up). Numbers chosen by Claude.
+const SNAP := "snap"
+const WRIST := "wrist"
+const SLAP := "slap"
+const SNAP_T := 0.15           # s: LT let go within this is a snap shot ...
+const SNAP_POWER := 0.7        # ... at this much of the meter (33 m/s for the Sniper), no warning
+const WRIST_TOP := 0.85        # a wrist shot's power at the meter's top (36 m/s for the Sniper; the slap's 38)
+const WRIST_WARN := 0.05       # s the goalie sees a wrist shot's puck drawn back
+const SLAP_WINDUP := 0.3       # s: the least wind-up a slap has before it leaves (let go sooner, it leaves then)
+const SLAP_WARN_MAX := 0.5     # s: the most of a slap's wind-up that counts for the goalie
+const SLAP_SLOW := 0.55        # of its top speed: a skater winding up a slap slows to this ...
+const SLAP_BRAKE := 8.0        # ... braking this hard (m/s/s)
 const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
 const PASS_TAP := 0.4          # the pass (A, #86): a tap passes at this much of the meter (15 m/s) ...
 const STICK_FIRM := 0.5        # ... a push of the left stick at least this far (#67) ...
@@ -538,6 +560,8 @@ var stats := {}                # counts for tests and logs: shots, goals, saves,
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
 var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
+var _next_type := ""           # #217: the next shot's type and the goalie's warning (_shoot_as; _let_go spends them)
+var _next_warn := 0.0
 var _firm_ls := {}             # The pass (#67, #86), by skater id: the last firm push of the left stick while A
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
@@ -606,6 +630,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
 	for k in ["smokes", "smoke_shots", "sneaks", "sneak_hits", "pickpockets"]:   # the Rogue (#174)
+		stats[k] = [0, 0]
+	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden"]:   # the three shots (#217)
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -728,6 +754,64 @@ static func meter(t: float) -> float:
 	return maxf(1.0 - (t - FILL) / FILL, 0.0)
 
 
+## The shot LT held `t` s makes if let go now (#217), for a person: [type, power]: a snap (under SNAP_T: SNAP_POWER), a
+## wrist shot (the meter's power, up to WRIST_TOP) or, from the meter's top on, a slap (power 1).
+static func held_shot(t: float) -> Array:
+	if t < SNAP_T:
+		return [SNAP, SNAP_POWER]
+	if t >= FILL:
+		return [SLAP, 1.0]
+	return [WRIST, meter(t) * WRIST_TOP]
+
+
+## The power a person's shot would leave with now (#217; the Developer overlay's arc): held_shot's, -1 when LT isn't
+## held.
+static func held_power(s: Skater) -> float:
+	if s.slap_t >= 0.0:
+		return 1.0
+	if s.charge_t < 0.0:
+		return -1.0
+	return float(held_shot(s.charge_t)[1])
+
+
+## A slap's wind-up starts (#217): an event for the views, the sounds and the log.
+func _slap_windup(s: Skater) -> void:
+	events.append({"kind": "slap_windup", "who": s.id})
+	stats["slap_windups"][s.team] += 1
+
+
+## The next shot _let_go sends is this type, the goalie warned `warn` s before it leaves (#217).
+func _shoot_as(type: String, warn: float) -> void:
+	_next_type = type
+	_next_warn = warn
+
+
+## Every tick (#217): a wound-up slap. It is lost with the puck or the skater's footing (knocked down, a deke, a pass);
+## let go (slap_go), it leaves once SLAP_WINDUP into the wind-up: a person's at the crosshair as it leaves, a bot's at
+## its target, at power 1, the goalie warned for the whole wind-up (up to SLAP_WARN_MAX).
+func _slap_tick(s: Skater, it: Intent, free: bool, dt: float) -> void:
+	if s.slap_t < 0.0:
+		return
+	if not s.has_puck or not free or phase != Phase.PLAY or s.pass_t >= 0.0:
+		s.slap_t = -1.0
+		s.slap_go = false
+		return
+	s.slap_t += dt
+	if not s.slap_go or s.slap_t < SLAP_WINDUP - 0.0001 or in_legs(s):   # (#218: a puck between the legs waits)
+		return
+	var warn := minf(s.slap_t, SLAP_WARN_MAX)
+	s.slap_t = -1.0
+	s.slap_go = false
+	_shoot_as(SLAP, warn)
+	if it.aim != Vector3.ZERO:
+		_release_intent(s, it, 1.0, false)
+	else:
+		var bot := Intent.new()
+		bot.target = s.slap_target
+		bot.power = 1.0
+		_release_intent(s, bot, 1.0, false)
+
+
 func _actions(s: Skater, it: Intent, dt: float) -> void:
 	var person := it.aim != Vector3.ZERO
 	if s.state == Skater.State.BOW and person and s.state_t < BOW_LOOSE:
@@ -735,28 +819,54 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if person:
 		_remember_stick(s, it, dt)
 	var free := s.can_act() and phase != Phase.OVER
+	_slap_tick(s, it, free, dt)    # #217: a slap's wind-up, and the slap once it's let go
 	# Shoot (LT): the meter, the release, the fake; without the puck, the one-timer. Not while a pass is charging (#86).
+	# How long it was held picks the shot (#217: held_shot): a tap is a snap, part way up a wrist shot, the top a slap.
 	if it.shoot and free and phase != Phase.GOAL and phase != Phase.WHISTLE and s.pass_t < 0.0:
 		if s.charge_t < 0.0 and not s.faked:
 			s.charge_t = 0.0
 		elif s.charge_t >= 0.0:
 			s.charge_t += dt
+			if person and s.has_puck and s.charge_t >= FILL and s.slap_t < 0.0 and phase == Phase.PLAY:
+				s.slap_t = 0.0             # the meter's top: the slap's wind-up starts (the goalie can see it)
+				_slap_windup(s)
 			if person and s.charge_t >= FILL * 2.0:
 				s.charge_t = -1.0
 				s.faked = true
 				s.fake_t = 0.0 if s.has_puck else -1.0   # (#218: a dangle within FAKE_DANGLE sells it)
+				s.slap_t = -1.0            # held to the bottom: the fake, the wind-up with it
+				s.slap_go = false
 	elif not it.shoot and in_legs(s):
 		pass                    # between the legs (#218): the puck is off the stick; the shot waits for it
 	elif not it.shoot:
 		if s.charge_t >= 0.0 and s.has_puck and free and phase == Phase.PLAY and (person or it.target != Vector3.ZERO):
-			var power := meter(s.charge_t) if person else it.power
-			_release_intent(s, it, maxf(power, MIN_POWER), false)
+			if person and s.slap_t >= 0.0:
+				s.slap_go = true           # the slap leaves once its wind-up is long enough (_slap_tick)
+				_slap_tick(s, it, free, 0.0)
+			else:
+				var hs := held_shot(s.charge_t) if person else [WRIST, it.power * WRIST_TOP]
+				_shoot_as(hs[0], WRIST_WARN if hs[0] == WRIST else 0.0)
+				_release_intent(s, it, maxf(float(hs[1]), MIN_POWER), false)
 		s.charge_t = -1.0
 		s.faked = false
 	if not person and it.shoot and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY \
-			and not in_legs(s):
-		_release_intent(s, it, it.power, false)
+			and s.slap_t < 0.0 and not in_legs(s):
+		# A bot's shot (#217): the type it asks for (Intent.shot_type; a wrist shot when it doesn't say)
+		match it.shot_type:
+			SLAP:
+				s.slap_t = 0.0
+				s.slap_go = true
+				s.slap_target = it.target
+				_slap_windup(s)
+			SNAP:
+				_shoot_as(SNAP, 0.0)
+				_release_intent(s, it, SNAP_POWER, false)
+			_:
+				_shoot_as(WRIST, WRIST_WARN)
+				_release_intent(s, it, it.power * WRIST_TOP, false)
 		s.charge_t = -1.0
+	if not person and s.slap_t >= 0.0:
+		s.charge_t = -1.0              # a bot winding up holds no meter
 	s.one_timer = it.shoot and not s.has_puck and free
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
 	_a_button(s, it, person, free, dt)
@@ -878,7 +988,7 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 		s.call_t = 0.0
 		events.append({"kind": "call", "who": s.id})
 	if not person:
-		if it.pass_held and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY and not in_legs(s):
+		if it.pass_held and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY and s.slap_t < 0.0 and not in_legs(s):
 			_bot_pass(s, it.target, it.power)
 		s.pass_t = -1.0
 		s.pass_charge = -1.0
@@ -886,7 +996,7 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 	if it.pass_held and s.has_puck and free and phase != Phase.GOAL and phase != Phase.WHISTLE:
 		if s.pass_t >= 0.0:
 			s.pass_t += dt
-		elif down and s.charge_t < 0.0:
+		elif down and s.charge_t < 0.0 and s.slap_t < 0.0:   # (#217: not while a slap winds up)
 			s.pass_t = 0.0
 	elif not it.pass_held and in_legs(s):
 		pass                    # between the legs (#218): the pass waits for the puck to come back to the stick
@@ -3046,12 +3156,38 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		puck.blast = s.id          # the barbarian's charged shot (#160); a pass loses the charge (_blast_upkeep)
 		s.blast = false
 		stats["blast_shots"][s.team] += 1
+	var type := _next_type if is_shot else ""
+	var warn := _next_warn if is_shot else 0.0
+	_next_type = ""
+	_next_warn = 0.0
 	if is_shot:
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
 		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		puck.read_err = 0.0
+		# #217: the shot's type and the wind-up the goalie saw. A skater screening it hides the wind-up (no warning,
+		# the late read as any shot's); a slap seen coming is never read late.
+		if one_timer and type == "":
+			type = "one_timer"
+		var hidden := false
+		if warn > 0.0 and not s.is_goalie() and goalie(1 - s.team) != null:
+			hidden = Goalie.screen(self, goalie(1 - s.team), puck)
+		if hidden:
+			warn = 0.0
+		elif type == SLAP:
+			puck.read_late = 0.0
+		puck.shot_type = type
+		puck.warn = warn
+		match type:
+			SNAP:
+				stats["snaps"][s.team] += 1
+			WRIST:
+				stats["wrists"][s.team] += 1
+			SLAP:
+				stats["slaps"][s.team] += 1
+				if hidden:
+					stats["slaps_hidden"][s.team] += 1
 		_smoke_shot(s, v)
 		_sneak_shot(s)
 		if s.sold_t >= 0.0:
@@ -3066,9 +3202,12 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
 		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
-			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target, "blast": puck.blast >= 0})
+			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target, "blast": puck.blast >= 0,
+			"type": type, "warn": warn, "hidden": hidden})
 	else:
 		puck.shot_by = -1
+		puck.shot_type = ""
+		puck.warn = 0.0
 		stats["passes"][s.team] += 1
 		events.append({"kind": "pass", "who": s.id, "to": to})
 

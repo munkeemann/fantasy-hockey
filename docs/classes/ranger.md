@@ -97,7 +97,9 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
 
 The owner: "faster speed on max-strength shots". Let go with the meter in its top 5% (`Match.FULL_POWER`, 0.95: about
 75 ms round the top for a person) and the shot leaves at **42 m/s**, faster than the Sniper's 38. Anywhere else it's the
-Ranger's own scale, up to 34 m/s.
+Ranger's own scale, up to 34 m/s. Since the three shots (ticket 217) the full-power shot is the **slap**: LT held to the
+meter's top winds it up (the goalie sees that) and it leaves at 42 m/s; a wrist shot tops out at 85% of the meter
+(about 30 m/s), a snap at 70% (about 30 m/s).
 
 ## How bots use it
 
@@ -113,8 +115,8 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
   open side of the net from the first spot within 32 m with an angle and a lane.
 - **Defending her** (`_ranger_threat`): a Ranger carrying the puck more than 14 m from their net with the rocket ready
   or armed gets no room: the nearest defender skates straight at her, sprinting.
-- **The passive:** a bot's hard shot (from beyond 7 m) hits the meter's top half the time (`TOP_CHANCE`), as a person
-  would; otherwise it lets go at 0.9.
+- **The passive:** a bot's slap (ticket 217: from 10 m out with nobody within 5 m) is always at the top; its hard wrist
+  shot (from beyond 7 m) asks for the meter's top half the time (`TOP_CHANCE`), otherwise 0.9 (both times `WRIST_TOP`).
 
 ## Effect and sound
 
@@ -137,7 +139,8 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
   through you. It is a shot: a body in the lane blocks it, the goalie still saves about half from range, and close in
   it is only her full-power shot. A rocket armed leaves no arrow for 10 s.
 - **The goalie** blocks it with no harm.
-- **The passive** needs timing: miss the top 5% and the shot is a soft 34 m/s or less.
+- **The passive** needs the slap (ticket 217): its wind-up slows her and the goalie sees it coming; any other shot is a
+  soft 30 m/s or less.
 
 ## Tickets
 
@@ -147,6 +150,7 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
 - Ticket 131: the respawn on the own end-zone dots.
 - Ticket 162: the rocket, Y with the puck.
 - Ticket 198: the rocket arms the next shot; the deadeye from range; bots arm it far out and press her there.
+- Ticket 217: the three shots from LT; her full-power shot is the slap.
 
 ## Open questions
 

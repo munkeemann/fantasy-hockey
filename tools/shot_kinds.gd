@@ -127,7 +127,8 @@ func _shot(m: Match, e: Dictionary) -> void:
 	var gset := across < SET_SPEED and face < SET_FACE
 	var own := float(g.get("set_t")) >= OWN_SET if g.get("set_t") != null else false   # the goalie's own quick read (#130)
 	shots.append({"kind": kind, "react": t - change_t, "set": gset, "own": own, "speed": m.puck.shot_speed, "dist": dist,
-		"open": open, "goal": false, "one_timer": e.get("one_timer", false)})
+		"open": open, "goal": false, "one_timer": e.get("one_timer", false), "type": String(e.get("type", "")),
+		"warn": float(e.get("warn", 0.0)), "hidden": bool(e.get("hidden", false))})
 
 
 ## The GOAL KINDS table: per kind, goals and their share, shots and the share scored, the goalie's time (median, on
@@ -175,6 +176,32 @@ func report(games: int) -> String:
 			open_g += 1 if sh["open"] else 0
 	out.append("  quick plays (pass, deke) %.1f%% of goals; goals with nobody in the way (any kind) %d; goalie time median %.2f s on goals, %.2f on all shots" % [
 		100.0 * quick / maxf(goals, 1), open_g, _median(g_all), _median(s_all)])
+	# #217: the three shots (Match.SNAP / WRIST / SLAP; one_timer; "" a tip or anything else)
+	out.append("SHOT TYPES (#217): type | goals (share) | shots (scored) | the goalie's warning mean s | screened | shot m/s | of them by kind")
+	for ty in ["snap", "wrist", "slap", "one_timer", ""]:
+		var g_n := 0
+		var s_n := 0
+		var warn := 0.0
+		var hid := 0
+		var sp := 0.0
+		var by := {}
+		for sh in shots:
+			if String(sh.get("type", "")) != ty:
+				continue
+			s_n += 1
+			warn += float(sh.get("warn", 0.0))
+			hid += 1 if sh.get("hidden", false) else 0
+			sp += float(sh["speed"])
+			by[sh["kind"]] = int(by.get(sh["kind"], 0)) + 1
+			g_n += 1 if sh["goal"] else 0
+		if s_n == 0:
+			continue
+		var parts := PackedStringArray()
+		for k in KINDS:
+			if by.has(k):
+				parts.append("%s %d" % [k, by[k]])
+		out.append("  %-9s | %3d (%4.1f%%) | %4d (%4.1f%%) | %4.2f | %3d | %4.1f | %s" % [ty if ty != "" else "other", g_n,
+			100.0 * g_n / maxf(goals, 1), s_n, 100.0 * g_n / maxf(s_n, 1), warn / s_n, hid, sp / s_n, ", ".join(parts)])
 	return "\n".join(out)
 
 

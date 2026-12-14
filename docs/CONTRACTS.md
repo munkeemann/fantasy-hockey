@@ -46,7 +46,8 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `onside` | `team` | #107: every attacker tagged up (back to the blue line): the delayed offside is waved off |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics), `blast`, `type` (#217: `snap`, `wrist`, `slap`, `one_timer`, or "" for a tip), `warn` (s of wind-up the goalie saw, 0 through a screen), `hidden` (a screen hid the wind-up) | a shot leaves the stick |
+| `slap_windup` | `who` | #217: a slap shot's wind-up starts (a person's meter at its top, or a bot's slap): `Skater.slap_t` counts from here |
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
 | `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
 | `call` | `who` | a person presses A without the puck: a call for a pass (#86; `Skater.call_t`) |

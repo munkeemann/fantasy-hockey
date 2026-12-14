@@ -2453,7 +2453,7 @@ func _main() -> void:
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
 	_ok("practice: the strip says Shoot, Pass and Puck back (#85), no Dash, and no ability row for a skater without one (#62, #86)",
-			hud.match_state().strip and "Pass (hold)" in words and "Shoot (hold)" in words and not "Dash" in words
+			hud.match_state().strip and "Pass (hold)" in words and UiText.SHOOT_ROW in words and not "Dash" in words
 			and not "Class move" in words and not UiText.ABILITY_ROW in words and "Puck back" in words
 			and words.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)

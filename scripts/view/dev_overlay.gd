@@ -158,7 +158,7 @@ func sync(m: Match, s: Skater, at: Vector3, it: Intent, aim_from: Vector3, aim: 
 	arc_points = PackedVector3Array()
 	arc_end = ""
 	if shooting:
-		var path := shot_path(m, s, aim_from, aim, maxf(s.charge, Match.MIN_POWER))
+		var path := shot_path(m, s, aim_from, aim, maxf(Match.held_power(s), Match.MIN_POWER))   # #217: the shot it'd be
 		arc_points = dots(path["points"])
 		arc_end = path["end"]
 		arc.mesh = dots_mesh(arc_points, _mat_arc, _mat_end)

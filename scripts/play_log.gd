@@ -420,6 +420,13 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 	if via == "one_timer":
 		meter = s.charge
 		power = s.charge if s.charge > 0.0 else 0.75
+	# #217: which of the three shots it was (the shot event's type) and the power that type left with
+	var shot_type := String(e.get("type", ""))
+	if not is_pass and via == "press":
+		if shot_type == Match.SLAP:
+			power = 1.0
+		elif float(w.charge_t) >= 0.0:
+			power = float(Match.held_shot(float(w.charge_t))[1])
 	power = clampf(power, Match.MIN_POWER, 1.0)
 	var on := _aim(s, it, via != "one_timer")
 	var kind := String(on.kind)
@@ -466,6 +473,10 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 			"how": how, "why": why, "v": v, "speed": v.length(), "hd": hd, "stick_hd": stick_hd, "aim_hd": aim_hd,
 			"off": off, "taken": taken, "to": e.get("to", -1), "lifted": bool(e.get("lifted", false)),
 			"easy": it.easy_pass}
+	if not is_pass:
+		d["shot"] = shot_type          # #217: snap, wrist, slap, one_timer ("" a tip)
+		d["warn"] = float(e.get("warn", 0.0))
+		d["hidden"] = bool(e.get("hidden", false))
 	if e.has("easy"):
 		d["easy_pass"] = e["easy"]
 	var ist: Variant = it.get("stick")

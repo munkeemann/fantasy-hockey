@@ -77,6 +77,7 @@ func _init() -> void:
 	_point_man()
 	_skill_drills()
 	_easy_pass()
+	_shot_types()
 	_backwards()
 	_dangles()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
@@ -1812,7 +1813,8 @@ func _lt_shoots() -> void:
 	for c in [[ice, "ice"], [mate, "skater"], [mouth, "net"]]:
 		var r := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40, right)
 		var still := _release_run("lt", c[0], Vector2.ZERO, 0.0, 40)
-		var shot_speed := Match.shot_speed_for(Skater.ROLES["medium"], maxf(float(r.meter), Match.MIN_POWER))
+		# (#217: held 40 ticks, part way up the meter: a wrist shot, the meter's power up to WRIST_TOP)
+		var shot_speed := Match.shot_speed_for(Skater.ROLES["medium"], maxf(float(r.meter) * Match.WRIST_TOP, Match.MIN_POWER))
 		var v: Vector3 = r.vel
 		var to_point := _flat_dir((r.point as Vector3) - (r.from as Vector3))
 		var exact := _flat_dir(v).dot(to_point) > 0.9999
@@ -4292,9 +4294,10 @@ func _ranger() -> void:
 			and float(rs.top) <= float(dg.top) and float(rs.shot) < float(sn.shot) and float(rs.shot) > float(dg.shot)
 			and Skater.ABILITIES.get("realm_ranger") == "arrow" and Skater.ABILITIES.get("greenskins_ranger") == "arrow",
 			"the Ranger: a medium (size 1), between the Sniper and the Dangler, an arrow on Y on both sides")
-	# The passive: a full-power shot (meter at its top) leaves faster than anyone's full-power shot; below it, its own.
+	# The passive: a full-power shot (meter at its top: since #217 the slap) leaves faster than anyone's full-power shot;
+	# below it (a wrist shot at the meter's top, a bot's at 0.9), its own.
 	var speeds := {}
-	for case in [["ranger", 1.0], ["ranger", Match.FULL_POWER], ["ranger", 0.9], ["medium", 1.0], ["light", 1.0], ["heavy", 1.0]]:
+	for case in [["ranger", 1.0], ["ranger", 0.9], ["medium", 1.0], ["light", 1.0], ["heavy", 1.0], ["ranger", 1.01]]:
 		var m := Match.new([[case[0], "medium", "light"], ["heavy", "medium", "light"]])
 		m.phase = Match.Phase.PLAY
 		for o in m.skaters:
@@ -4306,19 +4309,23 @@ func _ranger() -> void:
 		var its := _intents(m)
 		(its[0] as Intent).shoot = true
 		(its[0] as Intent).target = s.pos + Vector3(0.0, 0.0, 15.0)
-		(its[0] as Intent).power = case[1]
-		m.step(its)
+		(its[0] as Intent).power = minf(case[1], 1.0)
+		(its[0] as Intent).shot_type = Match.SLAP if case[1] == 1.0 else Match.WRIST   # 1.01: a wrist shot at full
+		for k in 40:
+			m.step(its)
+			if m.puck.loose():
+				break
 		speeds["%s %.2f" % case] = m.puck.vel.length()
 	var top: float = speeds["ranger 1.00"]
-	ok(absf(top - float(rs.full_shot)) < 0.3 and absf(float(speeds["ranger 0.95"]) - top) < 0.01
-			and top > float(speeds["medium 1.00"]) + 3.0 and top > float(speeds["light 1.00"]) and top > float(speeds["heavy 1.00"])
+	ok(absf(top - float(rs.full_shot)) < 0.3 and absf(Match.shot_speed_for(rs, Match.FULL_POWER) - top) < 0.3
+			and float(speeds["ranger 1.01"]) < float(sn.shot) and top > float(speeds["medium 1.00"]) + 3.0 and top > float(speeds["light 1.00"]) and top > float(speeds["heavy 1.00"])
 			and float(speeds["ranger 0.90"]) < float(sn.shot),
-			"the Ranger's passive: a full-power shot %.1f m/s (the Sniper's %.1f), the meter's top 5%% counts; at 90%% %.1f m/s" % [
-			top, float(speeds["medium 1.00"]), float(speeds["ranger 0.90"])])
-	# A person's meter: held to the top (FILL s) the shot is the fast one; a little early it isn't.
-	var pm := Match.meter(Match.FILL - 0.03)
-	ok(pm >= Match.FULL_POWER and Match.meter(Match.FILL - 0.1) < Match.FULL_POWER,
-			"a person hits the top by letting go within about %.0f ms of the meter's top" % (Match.FILL * (1.0 - Match.FULL_POWER) * 1000.0))
+			"the Ranger's passive: a full-power shot (a slap, #217) %.1f m/s (the Sniper's %.1f), the meter's top 5%% counts; at 90%% %.1f m/s, a wrist shot at the meter's top %.1f" % [
+			top, float(speeds["medium 1.00"]), float(speeds["ranger 0.90"]), float(speeds["ranger 1.01"])])
+	# A person's meter (#217): held to the top (FILL s) it's a slap, the fast one; a little early it's a wrist shot.
+	ok(Match.held_shot(Match.FILL)[0] == Match.SLAP and float(Match.held_shot(Match.FILL)[1]) >= Match.FULL_POWER
+			and float(Match.held_shot(Match.FILL - 0.03)[1]) < Match.FULL_POWER,
+			"a person's full-power shot is the slap: LT held to the meter's top (%.2f s)" % Match.FILL)
 	# The arrow on each weight: a light explodes (respawns on its own end-zone dot, #131), a medium goes down, a heavy
 	# stumbles.
 	var want := {5: ["explode", Skater.State.EXPLODED], 4: ["down", Skater.State.DOWN], 3: ["stumble", Skater.State.SKATE]}
@@ -6960,6 +6967,216 @@ func _easy_pass() -> void:
 	var ran := pk.pos.z + 10.0
 	ok(absf(ran - Match.puck_run(20.0, 1.5)) < 0.15, "#212: puck_run matches the sim's sliding puck (%.2f m, reckoned %.2f)"
 			% [ran, Match.puck_run(20.0, 1.5)])
+
+
+## #217, the owner: "let's do this from the design doc next" (docs/GAME_DESIGN.md, "Three shots from one button (LT), by
+## how it is held"). One person's shot (skater 1, a Sniper unless `cls`) from `from` at the point `at` in the net, LT
+## held `hold` ticks and let go, the goalie set in its net first (60 ticks); `screen`: a teammate on the shot's line 3 m
+## in front of the goalie. Returns the shot event, how many ticks after the let-go the puck left (0: on it), its speed,
+## the goalie's read_at / react_at as it left, the puck's read_late, the skater's slap_t at the let-go, and the match.
+func _typed_shot(hold: int, from := Vector3(0.0, 0.0, Rink.GOAL_Z - 10.0), at := Vector3(0.9, 0.3, Rink.GOAL_Z),
+		screen := false, seed_value := 1, cls := "medium") -> Dictionary:
+	var m := Match.new([["heavy", cls, "light"], ["heavy", "medium", "light"]])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	m.rng.seed = seed_value
+	for o in m.skaters:
+		o.pos = Vector3(-10.0 + o.id * 2.5, 0.0, -20.0)
+		o.vel = Vector3.ZERO
+		o.state = Skater.State.GOALIE if o.is_goalie() else Skater.State.SKATE
+	var s := m.skaters[1]
+	s.pos = from
+	s.facing = atan2(at.x - from.x, at.z - from.z)
+	m.give_puck(s)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	var its := _intents(m)
+	for k in 60:
+		m.step(its)
+	if screen:
+		var way := Vector3(from.x - g.pos.x, 0.0, from.z - g.pos.z).normalized()
+		m.skaters[0].pos = Vector3(g.pos.x, 0.0, g.pos.z) + way * 3.0
+	var it: Intent = its[1]
+	it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+	it.aim = (at - it.aim_from).normalized()
+	var out := {"m": m, "ev": {}, "after": -1, "speed": 0.0, "read": -1.0, "react": -1.0, "late": -1.0, "slap_t": -1.0,
+		"windups": 0, "point": Vector3.INF}
+	for k in hold:
+		it.shoot = true
+		m.step(its)
+		out["windups"] += _count(m.events, "slap_windup")
+	out["slap_t"] = s.slap_t
+	it.shoot = false
+	for k in 60:
+		# where the crosshair is as the tick starts (what a release this tick sees): on the net, or on the goalie
+		var res := Aim.resolve(m, s, it.aim_from, it.aim)
+		var point: Vector3 = res["point"]
+		if res["kind"] == "skater":
+			point = it.aim_from + it.aim * float(res["t"])
+		m.step(its)
+		for e in m.events:
+			if e["kind"] == "shot" and int(e["who"]) == s.id:
+				out["point"] = point
+				out["ev"] = e
+				out["after"] = k
+				out["speed"] = m.puck.vel.length()
+				out["read"] = g.read_at
+				out["react"] = g.react_at
+				out["late"] = m.puck.read_late
+		if not (out["ev"] as Dictionary).is_empty():
+			break
+	return out
+
+
+func _shot_types() -> void:
+	var sn: Dictionary = Skater.ROLES["medium"]
+	var at := Vector3(0.9, 0.3, Rink.GOAL_Z)
+	# Release timing and power. A tap (LT down 9 ticks: 0.13 s, under SNAP_T) is a snap: it leaves on the let-go at
+	# SNAP_POWER, and the goalie set in its net reads it as quickly as ever (no wind-up to read): MOVE_REACT_SET, REACT_SET.
+	var snap := _typed_shot(9)
+	var ev: Dictionary = snap["ev"]
+	var want := Match.shot_speed_for(sn, Match.SNAP_POWER)
+	ok(ev.get("type", "") == Match.SNAP and int(snap["after"]) == 0 and absf(float(snap["speed"]) - want) < want * 0.01
+			and float(ev.get("warn", -1.0)) == 0.0 and absf(float(snap["read"]) - Goalie.MOVE_REACT_SET) <= Goalie.READ_JITTER + 0.001
+			and is_equal_approx(float(snap["react"]), Goalie.REACT_SET),
+			"#217: a tap of LT (0.13 s) is a snap shot: it leaves on the let-go at %.1f m/s (want %.1f, %.0f%% of the meter), the goalie reads it at %.3f s, slides at %.3f (no wind-up seen)"
+			% [float(snap["speed"]), want, Match.SNAP_POWER * 100.0, float(snap["read"]), float(snap["react"])])
+	var past := _typed_shot(11)
+	ok((past["ev"] as Dictionary).get("type", "") == Match.WRIST,
+			"#217: LT held 0.17 s (past SNAP_T %.2f s) is a wrist shot" % Match.SNAP_T)
+	# A wrist shot (0.48 s up the meter): the meter's power up to WRIST_TOP, on the let-go; the goalie saw the puck drawn
+	# back (WRIST_WARN): its read and slide that much sooner.
+	var wr := _typed_shot(30)
+	ev = wr["ev"]
+	want = Match.shot_speed_for(sn, Match.meter(29.0 * Match.DT) * Match.WRIST_TOP)
+	ok(ev.get("type", "") == Match.WRIST and int(wr["after"]) == 0 and absf(float(wr["speed"]) - want) < want * 0.01
+			and is_equal_approx(float(ev.get("warn", -1.0)), Match.WRIST_WARN)
+			and absf(float(wr["read"]) - (Goalie.MOVE_REACT_SET - Match.WRIST_WARN)) <= Goalie.READ_JITTER + 0.001
+			and is_equal_approx(float(wr["react"]), maxf(Goalie.REACT_SET - Match.WRIST_WARN, 0.0)),
+			"#217: LT held part way up the meter is a wrist shot: %.1f m/s (want %.1f), on the let-go; the goalie reads it %.2f s sooner (%.3f, slides at %.3f)"
+			% [float(wr["speed"]), want, Match.WRIST_WARN, float(wr["read"]), float(wr["react"])])
+	var top_wrist := Match.shot_speed_for(sn, Match.WRIST_TOP)
+	# A slap: held to the meter's top (FILL) the wind-up starts there (one slap_windup event); let go just after, the puck
+	# waits for SLAP_WINDUP of wind-up, then leaves at the class's top speed; the goalie saw it all coming: it reads and
+	# slides at once, and never late.
+	var sl := _typed_shot(50)
+	ev = sl["ev"]
+	var wait_t := (Match.SLAP_WINDUP - float(sl["slap_t"])) / Match.DT
+	ok(ev.get("type", "") == Match.SLAP and int(sl["windups"]) == 1 and absf(float(sl["after"]) - wait_t) <= 1.5
+			and absf(float(sl["speed"]) - float(sn["shot"])) < 0.4 and float(sl["speed"]) > top_wrist + 1.0
+			and float(ev.get("warn", 0.0)) >= Match.SLAP_WINDUP - 0.001 and float(sl["read"]) <= 0.01 and float(sl["react"]) == 0.0
+			and float(sl["late"]) == 0.0 and not bool(ev.get("hidden", true)),
+			"#217: LT held to the meter's top is a slap: let go %.2f s into the wind-up it leaves %d ticks later (want about %.0f, the wind-up %.2f s), at %.1f m/s (the class's top %.1f; a wrist shot's best %.1f); the goalie warned %.2f s reads it at %.3f s, slides at %.3f"
+			% [float(sl["slap_t"]), int(sl["after"]), wait_t, Match.SLAP_WINDUP, float(sl["speed"]), float(sn["shot"]), top_wrist,
+			float(ev.get("warn", 0.0)), float(sl["read"]), float(sl["react"])])
+	var sl2 := _typed_shot(80)
+	ok((sl2["ev"] as Dictionary).get("type", "") == Match.SLAP and int(sl2["after"]) == 0
+			and is_equal_approx(float((sl2["ev"] as Dictionary).get("warn", 0.0)), Match.SLAP_WARN_MAX),
+			"#217: a slap wound up longer than SLAP_WINDUP leaves on the let-go; the goalie's warning is capped at %.2f s (%.3f)"
+			% [Match.SLAP_WARN_MAX, float((sl2["ev"] as Dictionary).get("warn", 0.0))])
+	var fk := _typed_shot(95)
+	ok((fk["ev"] as Dictionary).is_empty() and (fk["m"] as Match).skaters[1].has_puck and (fk["m"] as Match).skaters[1].slap_t < 0.0,
+			"#217: held to the meter's bottom it's still the fake: no shot, the wind-up gone")
+	# The crosshair rule holds for every type: the puck crosses the goal line exactly where the crosshair was.
+	var exact := true
+	var offs := []
+	for r in [snap, wr, sl, sl2]:
+		var pt: Vector3 = r["point"]
+		var off := _fly_to_z(r["m"], pt.z).distance_to(pt)
+		offs.append("%.3f" % off)
+		exact = exact and off < 0.06
+	ok(exact, "#217: snap, wrist and slap (both) all go exactly through the crosshair's point (the goalie or the net; m off: %s)" % ", ".join(offs))
+	# A screen hides the slap's wind-up: a teammate on the line 3 m out, the goalie reads it as through any screen, no
+	# warning (REACT + SCREEN_LATE), and it may read it late again.
+	var sc := _typed_shot(50, Vector3(0.0, 0.0, Rink.GOAL_Z - 10.0), at, true)
+	ev = sc["ev"]
+	ok(ev.get("type", "") == Match.SLAP and bool(ev.get("hidden", false)) and float(ev.get("warn", -1.0)) == 0.0
+			and is_equal_approx(float(sc["react"]), Goalie.REACT + Goalie.SCREEN_LATE)
+			and float(sc["read"]) >= Goalie.MOVE_REACT + Goalie.SCREEN_LATE - Goalie.READ_JITTER - 0.001,
+			"#217: a screen hides the slap's wind-up: no warning, the goalie reads it at %.3f s and slides at %.3f (unscreened %.3f / %.3f)"
+			% [float(sc["read"]), float(sc["react"]), float(sl["read"]), float(sl["react"])])
+	# From the point (20 m) a hard wrist shot is read late now and then (Goalie.late_read); a slap seen coming never.
+	var late := [0, 0]
+	for k in 10:
+		var far := Vector3(0.0, 0.0, Rink.GOAL_Z - 20.0)
+		var top := Vector3(-1.2, 1.4, Rink.GOAL_Z)
+		late[0] += 1 if float(_typed_shot(44, far, top, false, 50 + k)["late"]) > 0.0 else 0
+		late[1] += 1 if float(_typed_shot(50, far, top, false, 50 + k)["late"]) > 0.0 else 0
+	ok(late[0] > 0 and late[1] == 0,
+			"#217: from 20 m, of 10 hard wrist shots the goalie reads %d late, of 10 slaps %d (it sees the wind-up)" % [late[0], late[1]])
+	# The wind-up's slowdown: skating at full speed, a wrist shot charging keeps the speed; the slap's wind-up slows the
+	# skater to SLAP_SLOW of its top speed.
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, -12.0)
+	s.facing = 0.0
+	m.give_puck(s)
+	var top_v := s.top_speed(false)
+	s.vel = s.forward() * top_v
+	var its := _intents(m)
+	var it: Intent = its[1]
+	_person_aim(it, s, s.forward())
+	it.move = s.forward()
+	var low := 99.0
+	for k in 44:
+		it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+		it.shoot = true
+		m.step(its)
+		low = minf(low, s.vel.length())
+	var wound := 0.0
+	for k in 40:
+		it.aim_from = s.pos - s.forward() * 3.5 + Vector3(0.0, 2.4, 0.0)
+		m.step(its)
+		wound = s.slap_t
+	var slow := s.vel.length()
+	ok(low >= top_v * 0.97 and wound > 0.5 and slow <= top_v * Match.SLAP_SLOW + 0.2 and s.has_puck,
+			"#217: charging a wrist shot the skater keeps skating at full speed (%.2f of %.2f m/s at the least); %.2f s into a slap's wind-up it's down to %.2f (want %.2f or less)"
+			% [low, top_v, wound, slow, top_v * Match.SLAP_SLOW])
+	# The view's wind-up: the slap's stick drawn back further than any wrist shot's (skater_view: WRIST_DRAW, then the
+	# whole shoot_windup clip), and the new state reaches clients (NetSnap sends every plain skater and puck field).
+	var f := NetSnap.fields()
+	ok("slap_t" in f["skater"] and "shot_type" in f["puck"] and "warn" in f["puck"] and SkaterView.WRIST_DRAW < 0.95,
+			"#217: online, the skaters' slap_t and the puck's shot_type and warn go in the snapshots")
+	# Bots pick (Bot.shot_type): a snap off a pass or from close in, a slap from range with time, else a wrist shot.
+	var b := _empty_match().skaters[1]
+	b.had_t = 0.3
+	var t1 := Bot.shot_type(b, 11.0, 9.0, true)
+	b.had_t = 2.0
+	var t2 := Bot.shot_type(b, 5.0, 9.0, true)
+	var t3 := Bot.shot_type(b, 16.0, 8.0, true)
+	var t4 := Bot.shot_type(b, 16.0, 2.0, true)
+	var t5 := Bot.shot_type(b, 9.0, 1.5, true)
+	var t6 := Bot.shot_type(b, 16.0, 8.0, false)
+	ok(t1 == Match.SNAP and t2 == Match.SNAP and t3 == Match.SLAP and t4 == Match.WRIST and t5 == Match.WRIST and t6 == Match.WRIST,
+			"#217: bots shoot a snap off a pass (%s) or close in (%s), a slap from the point with time and a teammate in front (%s), else a wrist shot (%s, %s; alone in front %s)"
+			% [t1, t2, t3, t4, t5, t6])
+	# A bot's slap: the wind-up first (no shot on the tick it asks), then the shot at its target at the class's top.
+	var bm := _empty_match()
+	var bs := bm.skaters[1]
+	bs.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 15.0)
+	bs.facing = 0.0
+	bm.give_puck(bs)
+	var bits := _intents(bm)
+	var bit: Intent = bits[1]
+	var aim := Vector3(-0.8, 0.5, Rink.GOAL_Z)
+	var first := -1
+	var bev := {}
+	for k in 40:
+		bit.shoot = true
+		bit.target = aim
+		bit.power = 1.0
+		bit.shot_type = Match.SLAP
+		bm.step(bits)
+		for e in bm.events:
+			if e["kind"] == "shot":
+				bev = e
+				first = k
+		if first >= 0:
+			break
+	ok(bev.get("type", "") == Match.SLAP and absf(first - Match.SLAP_WINDUP / Match.DT) <= 1.5
+			and absf(bm.puck.vel.length() - float(sn["shot"])) < 0.4 and _fly_to_z(bm, Rink.GOAL_Z).distance_to(aim) < 0.06,
+			"#217: a bot's slap winds up %.2f s (left on tick %d) and goes at its target at %.1f m/s" % [Match.SLAP_WINDUP, first, bm.puck.vel.length()])
 
 
 ## Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
