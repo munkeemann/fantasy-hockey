@@ -562,6 +562,33 @@ the hint over the cards follows the earliest step anyone is on. X / H switches t
   change team, but only at the team step; up from a card goes to the faction picker. Practice's class cards still use
   `UiText.ROLE_ORDER`.
 
+**The bots' classes** (#200, the owner: "let's revisit the UI in the screenshot. I want to be able to change the
+classes of bots on each team in addition to my own."). Every BOT card, on both sides, can be changed:
+- **Mouse**: small < > arrows on each BOT card (`lobbybot<slot>_prev` / `_next`) step its class.
+- **Pad / keyboard**: from the button row, up puts the person's cursor on the bottom BOT card of their own side (else
+  the other side's; a side of three people has none). There left / right step the bot's class through
+  `UiText.classes()` (no goalie: a bot never takes a goal), up / down walk the side's BOT cards (up from the top one:
+  their own card; down from the bottom one: back on START), LB / RB (Q / E) jump to team 0's / team 1's BOT cards,
+  A goes back to START, B to their own card. The card under a cursor gets a bright edge in that person's team colour,
+  their tag and "<  CLASS n/N  >". The cursor is `btn` -10 - (team * 3 + place) (`Game.bot_cursor`, `Game.bot_at`).
+- **The picks** (`Game.bot_picks`, by place: a side's people hold its first places, the bots the rest): a bot's card
+  shows its picked class's name, weight, race and line, and `Game.lineups` plays it. Until anyone picks a side's bots
+  they follow the usual fill (the line-up's classes nobody there has, as before), so nothing changes for anyone who
+  ignores the arrows; the first pick on a side fixes all of that side's BOT cards on what they show, so one pick never
+  moves another bot. Practice ignores the picks (its drills want the usual line-up). The picks last the session (kept
+  across matches and the menus), never saved.
+- **A person joining a side** (or moving to it at the team step) takes its top BOT card and starts on the class that
+  card showed (a picked class too); the bots under it keep their picks; the place's pick is kept, so when the person
+  leaves (or goes in goal) the bot comes back on it. A cursor on the card taken moves to the nearest BOT card (else the
+  other side's, else back to its owner's card).
+- **Online** (version 28): LOBBY and START carry the host's `bots`; a client's arrows and cursor steps go to the host
+  as presses (`bot00_prev` ... `bot12_next`: team, place), like the faction pickers'. A client leaving goes back to
+  its own (unpicked) bots. net_check's host picks its bots (`--bot-classes=`), and checks the client gets them.
+- Claude's choices: up from the buttons rather than down from a card, so "down to START" stays one press for everyone
+  who ignores the bots; anyone may change any bot, both sides (like the faction pickers); the hint bar's "Faction,
+  buttons, bots" (W S) and "Bots' side" (Q E / LB RB), with "Start now" and "Step back" shortened to "Start" and "Back"
+  so the bar fits 1280 wide.
+
 ## Class abilities
 
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
@@ -642,7 +669,9 @@ Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an em
 `scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one cooldown
 (`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
 `blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
-(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught) is blasted instead
+(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught; #201: also one whose body it
+reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`: a person aiming at the net past a defender has the
+crosshair on his body, so the shot flies at his chest, over the 0.55 m a stick takes a puck at) is blasted instead
 (`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
 dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
 call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
@@ -707,27 +736,44 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
   `arrow_off`), so it goes out in the snapshots with every other skater field and into goal replays; events `bow`,
   `arrow`, `arrow_hit`, `arrow_end`; online version 12. The play log writes those events like every other.
 
-**The Ranger's rocket** (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): her
-with-the-puck ability (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `Match._rocket`). Numbers are Claude's:
-- Y / V **with the puck** shoots at once; without it Y is still the arrow. Claude's choice: at once rather than
-  arming the next LT shot, so Y is a whole action and the crosshair rule holds as it does for LT: a person's rocket
-  goes exactly through the crosshair's point (`Aim.resolve`; on open air along the ray with the run's
-  `CARRY_INHERIT`), a bot's at its target. The meter has no say (any charge on LT is dropped).
-- Speed off the stick **54 m/s** (`Match.ROCKET_SPEED`; the Ranger's full-power shot is 42, the Sniper's 38).
+**The Ranger's rocket** (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"; #198:
+"For "with puck" actives that power up the shot, make it power up the next shot rather than actually shooting. For
+ranger specifically it feels weak, like a regular shot. I want ranger to be the steph curry of this game; you get a
+body on her at center ice or she'll make you pay"): her with-the-puck ability (`Skater.PUCK_ABILITIES`,
+`Match._puck_ability` -> `Match._rocket_arm`). Numbers are Claude's:
+- Y / V **with the puck** arms her next shot (#198; before, ticket 162 shot at once): `Skater.rocket_armed`, a
+  `rocket_arm` event (ROCKET READY), a green glow on her blade (`scripts/view/charge_fx.gd`). The arrow's cooldown
+  (`BOW_COOLDOWN`, 10 s, one bar for both) is spent as it is armed. Armed, Y does nothing more. Without the puck Y is
+  still the arrow. Losing the puck or passing it loses the charge (`_blast_upkeep`, as the barbarian's: a
+  `charge_lost` event, CHARGE LOST).
+- Her next shot carries it (`_release_intent` -> `_rocket_shot`): LT exactly through the crosshair as always (a bot's
+  at its target), at `Match.rocket_speed` whatever the meter: her full-power shot's 42 m/s from `RANGE_NEAR` 10 m
+  in, up to **50 m/s** (`ROCKET_SPEED`, 54 before #198) from `RANGE_FAR` 26 m out, straight between. A `rocket`
+  event (dist, edge, late); DEADEYE! on her HUD from half the edge up.
 - Drag: while it flies the puck has `Puck.ROCKET_DRAG` (0.2) of its usual ice and air drag (`Puck.drag`,
-  `start_rocket`), so after 20 m it still goes about 53 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
+  `start_rocket`), so after 20 m it still goes about 49 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
   block, a stick: anything that resets `flight_t`, `Puck.fly`), a bounce off the boards, a post or a net, a new
   release or a freeze ends it (`end_rocket`).
-- The cooldown is the arrow's (`BOW_COOLDOWN`, 10 s): one bar for both.
-- Goalies: the goal grid at rocket speed (sim test) has 38 of 75 rockets score, the same as the grid's 38 m/s column
-  (36 of 75); in selfplay `--lineup=hrl,hrl --seed=3` 28 rockets, 9 goals, 19 saves.
+- **The deadeye** (#198): the edge grows with the distance from the goal as it leaves (`Match.range_edge`: 0 from
+  `RANGE_NEAR` in, 1 from `RANGE_FAR` out). With `RANGE_CHANCE` 0.75 times the edge the goalie reads it `RANGE_LATE`
+  0.25 s late, and it always misreads where it crosses by `RANGE_ERR` 0.15 m times the edge more (the puck's
+  `read_late` and `read_err`, on top of the shot's own late read, #99, as smoke and the sneak attack add theirs). The
+  edge is on the puck, not in the goalie's numbers, so it holds when the goalie's reactions are retuned (ticket 196):
+  tuned with the reactions as they are (25 m 65%, 28 m 44%, 30 m 41% of 96 corner shots) and about 30% quicker
+  (`MOVE_REACT_SET` 0.09, `MOVE_OUT` 0.07: 40%, 42%, 41%), where her full-power shot scores none from any of them.
+  Sim test `_deadeye` (48 shots at the four corners from three angles at a set goalie): from 25-30 m 49% of the armed
+  shots score, 0% of her full-power shots; from 8 m the same (31 and 31 of 48).
+- Goalies: the goal grid at 50 m/s (sim test, close in) has 38 of 75 score, as the grid's 38 m/s column (36 of 75).
 - What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
-  bright fletching green while `Puck.rocket` is set; the shot's crack plus the bowstring's whoosh, lower and louder (a
-  `rocket` event).
-- Bots (`Bot._rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a lane (the
-  goalie aside), 4% a tick while lined up, at the open side of the net.
-- Online: the puck's `rocket`, `drag` and `drag_t` go in the snapshots; a `rocket` event; online version 18 (17 is
-  the Paladin's holy light).
+  bright fletching green while `Puck.rocket` is set; arming: the bowstring, soft and high; the shot's crack plus the
+  bowstring's whoosh, lower and louder (the `rocket` event).
+- Bots (`Bot._rocket_at`): with the cooldown ready, `ROCKET_MIN` 18 to `ROCKET_MAX` 32 m out (about the blue line to
+  beyond centre ice) in front of the net with an angle and a lane (the goalie aside), 5% a tick while lined up, she
+  arms it; armed, she shoots it at the open side of the net from the first spot within 32 m with an angle and a lane.
+  Defending her (`Bot._ranger_threat`): a Ranger carrying the puck more than `RANGER_ROOM` 14 m from their net with
+  the rocket ready or armed gets no room: the presser (the nearest defender) skates straight at her, sprinting.
+- Online: the puck's `rocket`, `drag` and `drag_t` and the skater's `rocket_armed` go in the snapshots; `rocket_arm`,
+  `rocket`, `charge_lost` events; online version 29 (18 was the rocket's first).
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
@@ -973,9 +1019,12 @@ once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy l
 #161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
 smites and blasts shrug off him too), and she goes into `State.BLESS` (`BLESS_TIME` 0.6 s, the `bless`
 clip; she turns to him at `BLESS_TURN` and slows by `BLESS_DRAG`). A `shield` event (who, target, pos, dist); the
-`holy_end` event carries `shield`. Cooldown `SHIELD_COOLDOWN` 10 s. Y with the puck: `_guided`, her puck ability
-"guided" (`PUCK_ABILITIES`): a shot at once at `GUIDE_POWER` 0.75 of the meter (28 m/s), exactly at the crosshair
-(a bot's: at the net's middle); `guide_corner` picks the corner of the opponents' net nearest the crosshair's ray (or a
+`holy_end` event carries `shield`. Cooldown `SHIELD_COOLDOWN` 10 s. Y with the puck: her puck ability "guided"
+(`PUCK_ABILITIES`). Since #198 (the owner: "make it power up the next shot rather than actually shooting") Y arms her
+next shot (`_guide_arm`, `Skater.guide_armed`, a `guide_arm` event, GUIDED SHOT READY, a gold glow on her blade from
+`charge_fx.gd`; the cooldown spent then; losing the puck or passing loses it, a `charge_lost` event), and that shot
+(`_release_intent` -> `_guided_shot`; LT at the meter's speed exactly at the crosshair, a bot's at `GUIDE_POWER` 0.75
+of the meter, 28 m/s, at the net's middle) is guided; `guide_corner` (`_guide_corner_for`, as it leaves) picks the corner of the opponents' net nearest the crosshair's ray (or a
 bot's target), `GUIDE_IN` 0.32 m inside the post and the bar, `GUIDE_LOW` 0.2 m up for a low one. The puck's
 `guide_at`, `guide_t`, `guide_by`; each tick before its substeps `_puck` calls `Puck.steer`: the velocity turns toward
 the corner at `2 v sin(a) / d` (a circle's arc from the way it left to the corner), gravity cancelled, so it arrives.
@@ -989,7 +1038,7 @@ person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shie
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
 runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 15 m with an
 opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
-of the net (`GUIDE_CHANCE` 3% a tick); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
+of the net (`GUIDE_CHANCE` 3% a tick she arms it; armed there, she shoots it at once); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
 (the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
 prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 

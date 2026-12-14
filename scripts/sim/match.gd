@@ -199,6 +199,11 @@ const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light 
 # medium bursts (EXPLODED, as a huge body check), a heavy is floored (Claude's call by size, as the Ranger's arrow
 # goes by size), and the puck carries on at BLAST_KEEP of its speed. Goalies
 # save it as any shot (it's spent on them). Losing the puck, or passing it, loses the charge. Numbers chosen by Claude.
+# #201 (the owner: "the barbarian isn't actually exploding defenders with his powered up shot"): a person aims at the
+# net past a defender, so the crosshair lands on the defender's body (Aim: an 1.8 m capsule) and the shot flies there
+# in the air, over PICK_HIGH, where no stick or body takes a puck: it went straight through him. A blast shot also
+# meets an opponent's body up to BLAST_HIGH (the crosshair's body height; _blast_high).
+const BLAST_HIGH := 1.8        # m: a blast shot this low or lower still hits an opponent's body
 const BLAST_KEEP := 0.8        # of its speed the puck keeps through the defender
 const BLAST_MIN := 8.0         # m/s: a blast shot slowed below this has fizzled (an ordinary loose puck)
 const BLAST_DOWN := 1.2        # s a heavy stays down
@@ -225,12 +230,26 @@ const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
 # at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
 # than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
 const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
-# The Ranger's rocket (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): Y / V
-# WITH the puck (Skater.PUCK_ABILITIES; without it Y is still the arrow) shoots at once, exactly through the crosshair
-# as LT's shot does (a bot's: at its target), at ROCKET_SPEED whatever the meter says, and the puck keeps
-# Puck.ROCKET_DRAG of the usual drag till anything touches it or it bounces (Puck.start_rocket). It spends the arrow's
-# cooldown (BOW_COOLDOWN, one bar for both). Claude's numbers.
-const ROCKET_SPEED := 54.0     # m/s off the stick: the Ranger's full-power shot is 42, the Sniper's 38
+# The Ranger's rocket (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"; #198:
+# "make it power up the next shot rather than actually shooting ... I want ranger to be the steph curry of this game;
+# you get a body on her at center ice or she'll make you pay"): Y / V WITH the puck (Skater.PUCK_ABILITIES; without it
+# Y is still the arrow) arms her next shot (Skater.rocket_armed, _rocket_arm) and spends the arrow's cooldown then
+# (BOW_COOLDOWN, one bar for both). Her next shot (LT, exactly through the crosshair as always; a bot's at its target)
+# is the rocket (_rocket_shot): it leaves at rocket_speed whatever the meter says, and the puck keeps Puck.ROCKET_DRAG of
+# the usual drag till anything touches it or it bounces (Puck.start_rocket). The deadeye (#198): the further out she
+# shoots it, the likelier the goalie reads it late and the more it misreads where it will cross (range_edge: none from
+# RANGE_NEAR in, all of RANGE_CHANCE / RANGE_ERR from RANGE_FAR out; _rocket_shot), so from centre ice it is a real
+# threat (about half score from 25-30 m at a set goalie), and close in it is no more than her full-power shot (rocket_speed: her
+# full_shot at RANGE_NEAR, up to ROCKET_SPEED at RANGE_FAR). The edge is on the puck (read_late, read_err), not the
+# goalie's numbers, so it holds whatever its reactions are tuned to; tuned in sim_tests (_deadeye) with the goalie's
+# reactions as they are and about 30% quicker. Losing the puck or passing it loses the charge (_blast_upkeep).
+# Claude's numbers.
+const ROCKET_SPEED := 50.0     # m/s off the stick from RANGE_FAR out (54 before #198): her full-power shot 42, the Sniper's 38
+const RANGE_NEAR := 10.0       # m from the goal: closer, no edge (her full-power shot's speed, no late read)
+const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m out, the blue line 20)
+const RANGE_CHANCE := 0.75     # the chance at RANGE_FAR that the goalie reads it RANGE_LATE late (in proportion closer)
+const RANGE_LATE := 0.25       # s later it reads it when it does (on top of any late read, #99)
+const RANGE_ERR := 0.15        # m more error in where it reads it crossing, at RANGE_FAR
 # The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
 # range. handlers lose control and it can't be picked up until it's unfrozen."; it took the place of #126's ice wall):
 # Y / V, without the puck (the stick is her staff). With the puck within FREEZE_RANGE of her middle, it freezes where it
@@ -404,16 +423,18 @@ const BLESS_TIME := 0.6        # s: the cast (the bless clip): the stick raised 
 const BLESS_TURN := 8.0        # rad/s she turns to the teammate through the cast
 const BLESS_DRAG := 2.0        # m/s/s: she slows a little, gliding on
 # The Cleric's Y WITH the puck (#175, the owner: "Holy magic guides the shot to the corner of the opposing net closest
-# to the crosshairs. it leaves a golden trail as it curves."): the guided shot (_guided). She shoots at once, at
-# GUIDE_POWER of the meter, exactly at the crosshair as any shot; in flight the puck curves to the corner of the
-# opponents' net nearest where the crosshair points (guide_corner: GUIDE_IN inside the posts and the bar, GUIDE_LOW
+# to the crosshairs. it leaves a golden trail as it curves."): the guided shot. Since #198 (the owner: "make it power
+# up the next shot rather than actually shooting") Y arms her next shot (_guide_arm, Skater.guide_armed; the cooldown
+# is spent then; losing the puck or passing loses it), and that shot (LT, at the meter's speed, exactly at the
+# crosshair as any shot; a bot's at GUIDE_POWER) is guided (_guided_shot): in flight the puck curves to the corner of
+# the opponents' net nearest where the crosshair points (guide_corner: GUIDE_IN inside the posts and the bar, GUIDE_LOW
 # off the ice). The curve is a circle's arc from the way it left to the corner (Puck.steer: it turns at 2 v sin(a) / d,
 # a the angle off the corner, d the way to it), held up against gravity, so it arrives; at most GUIDE_OFF off the line to
 # the corner as it leaves (a crosshair further off is brought in to that). Any touch (a save, a block, a stick, the
 # boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it by the
 # corner it's bound for (Goalie.cross, shot_line), GUIDE_LATE later than a straight shot (the curve fools them a
 # little). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
-const GUIDE_POWER := 0.75      # of the meter: 28 m/s for the Cleric (shot_speed_for)
+const GUIDE_POWER := 0.75      # of the meter: a bot's guided shot, 28 m/s for the Cleric (shot_speed_for; Bot._guided_at)
 const GUIDE_IN := 0.32         # m inside the posts and under the bar: the corner it's bound for (the puck's middle)
 const GUIDE_LOW := 0.2         # m: a low corner's height
 const GUIDE_OFF := 0.9         # rad (52 degrees): the most the crosshair's way may be off the corner's as it leaves
@@ -520,8 +541,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
-			"draw_jumps", "rockets", "penguins", "penguin_downs", "shields", "shield_none",
-			"guided", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips"]:
+			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
+			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -1307,7 +1328,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return _holy_light(s)  # the Paladin (#161)
 
 		"rocket":
-			return _rocket(s, it)   # the Ranger (ticket 162)
+			return _rocket_arm(s)   # the Ranger (ticket 162; #198: arms her next shot)
 
 		"mirrors":
 			return Mirrors.cast(self, s, it)   # the Sorcerer (#163: scripts/sim/mirrors.gd)
@@ -1318,43 +1339,66 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 		"sneak":
 			return _sneak(s)    # the Rogue (#174)
 		"guided":
-			return _guided(s, it)  # the Cleric (#175)
+			return _guide_arm(s)   # the Cleric (#175; #198: arms her next shot)
 		"burst":
 			return _monk_burst(s)    # the Monk (#173)
 
 	return false
 
 
-## The Ranger's rocket (ticket 162): Y with the puck. A person's goes exactly through the crosshair's point (as LT's
-## shot: Aim.resolve; on open air along the ray, with the run's CARRY_INHERIT), a bot's at its Intent.target, at
-## ROCKET_SPEED, the meter ignored (and any charge on LT dropped); the puck then keeps Puck.ROCKET_DRAG of its drag.
-## Spends BOW_COOLDOWN (the arrow's). False (nothing done) for a bot's intent without a target.
-func _rocket(s: Skater, it: Intent) -> bool:
-	if it.aim == Vector3.ZERO and it.target == Vector3.ZERO:
+## The Ranger's rocket (ticket 162, #198): Y with the puck arms her next shot (Skater.rocket_armed; the green glow on
+## her blade is the view's) and spends BOW_COOLDOWN (the arrow's) now. Already armed: false (Y does nothing more).
+## "rocket_arm" event.
+func _rocket_arm(s: Skater) -> bool:
+	if s.rocket_armed:
 		return false
+	s.rocket_armed = true
 	s.ability_cd = BOW_COOLDOWN
-	s.charge_t = -1.0
-	s.charge = -1.0
-	s.faked = false
-	s.one_timer = false
-	s.pass_t = -1.0
-	var from := blade_spot(s)
-	if it.aim != Vector3.ZERO:
-		var res := Aim.resolve(self, s, it.aim_from, it.aim)
-		var kind: String = res["kind"]
-		var point: Vector3 = res["point"]
-		if kind == "air":
-			var v := it.aim.normalized() * ROCKET_SPEED + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
-			_let_go(s, v, true, -1, false, 1.0, Puck.ROCKET_DRAG)
-		else:
-			if kind == "skater":
-				point = it.aim_from + it.aim.normalized() * float(res["t"])
-			release(s, point, ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
-	else:
-		release(s, it.target, ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
-	events.append({"kind": "rocket", "who": s.id, "pos": from, "vel": puck.vel})
-	stats["rockets"][s.team] += 1
+	stats["rocket_arms"][s.team] += 1
+	events.append({"kind": "rocket_arm", "who": s.id})
 	return true
+
+
+## How much of the deadeye (#198) a rocket from `dist` m out from the goal gets: 0 from RANGE_NEAR in, 1 from RANGE_FAR
+## out, in a straight line between.
+static func range_edge(dist: float) -> float:
+	return clampf((dist - RANGE_NEAR) / (RANGE_FAR - RANGE_NEAR), 0.0, 1.0)
+
+
+## The rocket's speed off the stick from `dist` m out (#198): her full-power shot's (`full`) from RANGE_NEAR in, up to
+## ROCKET_SPEED from RANGE_FAR out.
+static func rocket_speed(full: float, dist: float) -> float:
+	return lerpf(full, ROCKET_SPEED, range_edge(dist))
+
+
+## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198) rocket_speed
+## from where the puck is, whatever the meter.
+func shot_speed_of(s: Skater, power: float) -> float:
+	var st := s.stats()
+	if s.rocket_armed:
+		var full := float(st.get("full_shot", st["shot"]))
+		return rocket_speed(full, _goal_dist(s.team, blade_spot(s)))
+	return shot_speed_for(st, power)
+
+
+## How far `at` is from the goal team `team` shoots at, along the ice.
+static func _goal_dist(team: int, at: Vector3) -> float:
+	return Vector3(at.x, 0.0, at.z).distance_to(Rink.target_goal(team))
+
+
+## Her armed shot is away (#198, from _release_intent): the rocket's low drag was set by the release; the deadeye's late
+## read and misread by range (range_edge) go on top of the shot's own. "rocket" event: who, pos, vel, dist, edge.
+func _rocket_shot(s: Skater) -> void:
+	s.rocket_armed = false
+	var dist := _goal_dist(s.team, puck.pos)
+	var edge := range_edge(dist)
+	var late := edge > 0.0 and rng.randf() < RANGE_CHANCE * edge
+	if late:
+		puck.read_late += RANGE_LATE
+	puck.read_err += RANGE_ERR * edge
+	events.append({"kind": "rocket", "who": s.id, "pos": puck.pos, "vel": puck.vel, "dist": dist, "edge": edge,
+			"late": late})
+	stats["rockets"][s.team] += 1
 
 
 ## The Paladin's holy light (#161): Y with the puck. He is filled with light for HOLY_TIME (Skater.holy_t; see HOLY_TIME's
@@ -1839,28 +1883,33 @@ static func guide_corner(team: int, from: Vector3, toward: Vector3) -> Vector3:
 	return Vector3(x, y, goal.z)
 
 
-## The Cleric's guided shot (#175): Y with the puck. She shoots now at GUIDE_POWER exactly at the crosshair (a bot: at
-## the middle of the net; its Intent.target is the corner it wants), and the puck is bound for guide_corner
-## (Puck.guide_at; _puck steers it each tick, Puck.steer). The shield's cooldown. "guided" event: who, corner, pos. Only
-## in play (false otherwise: Y does nothing).
-func _guided(s: Skater, it: Intent) -> bool:
-	if phase != Phase.PLAY:
+## The Cleric's guided shot (#175, #198): Y with the puck arms her next shot (Skater.guide_armed; the gold glow on her
+## blade is the view's) and spends the shield's cooldown now. Already armed: false. Only in play. "guide_arm" event.
+func _guide_arm(s: Skater) -> bool:
+	if s.guide_armed or phase != Phase.PLAY:
 		return false
-	var from := blade_spot(s)
-	var goal := Rink.target_goal(s.team)
-	var rel := it
-	var corner: Vector3
-	if it.aim != Vector3.ZERO:
-		var toward := it.aim_from + it.aim.normalized() * 60.0
-		corner = guide_corner(s.team, it.aim_from, toward)
-	else:
-		var want := it.target if it.target != Vector3.ZERO else goal + Vector3(0.0, 0.3, 0.0)
-		corner = guide_corner(s.team, from, want)
-		rel = Intent.new()
-		rel.target = Vector3(goal.x, 0.8, goal.z)   # a bot's "crosshair": the middle of the net; the magic does the rest
-	_release_intent(s, rel, GUIDE_POWER, false)
+	s.guide_armed = true
 	s.ability_cd = SHIELD_COOLDOWN
-	# not more than GUIDE_OFF off the line to the corner as it leaves (keeping its speed)
+	stats["guide_arms"][s.team] += 1
+	events.append({"kind": "guide_arm", "who": s.id})
+	return true
+
+
+## The corner her armed shot will be bound for (#198, before it leaves): a person's by the crosshair's ray, a bot's by
+## its Intent.target (the middle of the net without one).
+func _guide_corner_for(s: Skater, it: Intent) -> Vector3:
+	if it.aim != Vector3.ZERO:
+		return guide_corner(s.team, it.aim_from, it.aim_from + it.aim.normalized() * 60.0)
+	var goal := Rink.target_goal(s.team)
+	var want := it.target if it.target != Vector3.ZERO else goal + Vector3(0.0, 0.3, 0.0)
+	return guide_corner(s.team, blade_spot(s), want)
+
+
+## Her armed shot is away (#198, from _release_intent; the shot itself went as any, at the meter's speed): the puck is
+## bound for `corner` (Puck.guide_at; _puck steers it each tick, Puck.steer), not more than GUIDE_OFF off the line to it
+## as it leaves. "guided" event: who, corner, pos.
+func _guided_shot(s: Skater, corner: Vector3) -> void:
+	s.guide_armed = false
 	var to_c := (corner - puck.pos).normalized()
 	var v := puck.vel
 	if v.length() > 0.1 and v.angle_to(to_c) > GUIDE_OFF:
@@ -1881,7 +1930,6 @@ func _guided(s: Skater, it: Intent) -> bool:
 				e["on_target"] = on
 	events.append({"kind": "guided", "who": s.id, "corner": corner, "pos": puck.pos})
 	stats["guided"][s.team] += 1
-	return true
 
 
 ## The guided shot's magic ends (#175): a touch, the boards, a post, the goal line or GUIDE_MAX. From here it flies on
@@ -2281,6 +2329,12 @@ func _blast_upkeep(dt: float) -> void:
 			s.blast = false
 			stats["blast_lost"][s.team] += 1
 			events.append({"kind": "blast_lost", "who": s.id})
+		if (s.rocket_armed or s.guide_armed) and not s.has_puck:
+			# #198: the Ranger's and the Cleric's armed shots are lost the same way (a "charge_lost" event)
+			events.append({"kind": "charge_lost", "who": s.id, "what": "rocket" if s.rocket_armed else "guided"})
+			stats["charge_lost"][s.team] += 1
+			s.rocket_armed = false
+			s.guide_armed = false
 		if s.blast_t >= 0.0:
 			s.blast_t = s.blast_t + dt if s.blast_t + dt < BLAST_FX else -1.0
 	if puck.blast >= 0 and (puck.holder >= 0 or puck.shot_by != puck.blast or puck.frozen > 0.0 or puck.in_goal >= 0
@@ -2317,6 +2371,41 @@ func _blast_through(o: Skater) -> void:
 	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
 
 
+## A blast shot reaches skater `o` in its way (#160): an opponent is blasted (_blast_through) and true, the puck flies
+## on. A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and false, the puck
+## comes on to him as any shot does. Anyone else (a teammate; no blast shot): false, nothing done.
+func _blast_meets(o: Skater) -> bool:
+	if puck.blast < 0 or o.team == skaters[puck.blast].team:
+		return false
+	if untouchable(o):
+		_shrug(o, skaters[puck.blast], "blast", puck.pos)
+		puck.blast = -1
+		return false
+	_blast_through(o)
+	return true
+
+
+## A blast shot in the air over PICK_HIGH (#201): no stick takes it there, but it still meets the first opponent whose
+## body it reaches below BLAST_HIGH (within PICK_BODY of his middle, as _pickups; the same skaters it looks at).
+func _blast_high() -> void:
+	if puck.blast < 0 or puck.pos.y > BLAST_HIGH:
+		return
+	var sh := skaters[puck.blast]
+	var best: Skater = null
+	var best_d := PICK_BODY
+	for s in skaters:
+		if s.is_goalie() or s.team == sh.team or s.no_pick > 0.0:
+			continue
+		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE):
+			continue
+		var d := Vector2(puck.pos.x - s.pos.x, puck.pos.z - s.pos.z).length()
+		if d < best_d:
+			best_d = d
+			best = s
+	if best != null:
+		_blast_meets(best)
+
+
 ## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
 ## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), not
 ## untouchable (#177), and the two haven't in the last REBUFF_PAIR s.
@@ -2351,15 +2440,26 @@ func _rebuff(h: Skater, t: Skater, n: Vector3) -> void:
 
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
 	power = clampf(power, MIN_POWER, 1.0)
-	var shot_speed := shot_speed_for(s.stats(), power)
-	if power >= FULL_POWER and s.stats().has("full_shot"):
+	var shot_speed := shot_speed_of(s, power)
+	var rocket := s.rocket_armed      # #198: the Ranger's armed shot: rocket speed and drag, the deadeye
+	var drag := Puck.ROCKET_DRAG if rocket else 1.0
+	if power >= FULL_POWER and s.stats().has("full_shot") and not rocket:
 		stats["full_shots"][s.team] += 1
+	var guided := s.guide_armed and phase == Phase.PLAY   # #198: the Cleric's armed shot curves to a corner
+	var corner := _guide_corner_for(s, it) if guided else Vector3.ZERO
+	var target := it.target
+	if guided and it.aim == Vector3.ZERO:
+		target = Vector3(Rink.target_goal(s.team).x, 0.8, corner.z)   # a bot's: the net's middle; the magic does the rest
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
 		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray (shot_velocity).
-		_let_go(s, shot_velocity(s, it.aim_from, it.aim, power), true, -1, one_timer, power)
+		_let_go(s, shot_velocity(s, it.aim_from, it.aim, power), true, -1, one_timer, power, drag)
 	else:
-		release(s, it.target, shot_speed, true, -1, one_timer)   # a bot's shot (its passes go on A: _bot_pass)
+		release(s, target, shot_speed, true, -1, one_timer, drag)   # a bot's shot (its passes go on A: _bot_pass)
+	if rocket:
+		_rocket_shot(s)
+	if guided:
+		_guided_shot(s, corner)
 
 
 ## The velocity a person's shot leaves `s`'s blade with, for the crosshair's ray (aim_from, aim) and the meter's
@@ -2367,7 +2467,7 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 ## open air along the ray with CARRY_INHERIT of the skater's run. Pure: changes nothing (_release_intent shoots with
 ## it; Settings' Developer overlays, #169, draw the shot's flight from it before the button is let go).
 func shot_velocity(s: Skater, aim_from: Vector3, aim: Vector3, power: float) -> Vector3:
-	var shot_speed := shot_speed_for(s.stats(), clampf(power, MIN_POWER, 1.0))
+	var shot_speed := shot_speed_of(s, clampf(power, MIN_POWER, 1.0))
 	var res := Aim.resolve(self, s, aim_from, aim)
 	var kind: String = res["kind"]
 	var point: Vector3 = res["point"]
@@ -3012,6 +3112,7 @@ func _saves() -> bool:
 ## The nearest free skater to a loose puck takes it, unless it's coming too hard (then it bounces off them).
 func _pickups() -> bool:
 	if puck.pos.y > PICK_HIGH:
+		_blast_high()
 		return false
 	var best: Skater = null
 	var best_d := INF
@@ -3031,13 +3132,8 @@ func _pickups() -> bool:
 	# The barbarian's blast shot (#160): the first opponent in its way is blasted, and it flies on.
 	# A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and the puck comes on
 	# to him as any shot does (taken or bounced off, below).
-	if puck.blast >= 0 and best.team != skaters[puck.blast].team:
-		if untouchable(best):
-			_shrug(best, skaters[puck.blast], "blast", puck.pos)
-			puck.blast = -1
-		else:
-			_blast_through(best)
-			return false
+	if _blast_meets(best):
+		return false
 	var rel := (puck.vel - best.vel).length()
 	if rel > RECEIVE_MAX:
 		# Too hot to handle: it bounces off them.

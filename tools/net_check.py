@@ -8,6 +8,7 @@ failed. Adapted from Slampipe's tools/net_check.py.
 What runs (about two minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
              --arena=tavern --icing --offside                                match the puck is put into a net (so the
+             --bot-classes=auto,medium,medium/ranger,light,heavy             (#200: the bots' classes picked)
                                                                              match has a goal); 30 s matches; it quits
                                                                              3 s after the final score; the tavern
                                                                              arena (the client keeps its default)
@@ -42,6 +43,8 @@ Checks:
               join screen and its match stand in the host's arena
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
               join screen and its match lay down the host's ice
+  bots        (#200) the host picked its bots' classes (--bot-classes): the client's join screen gets the picks with
+              LOBBY, and both PCs' matches have them (the client's person takes team 0's first card, an "auto" one)
   rules       (#107) the host plays with icing and offside on, the client has both off: the client's match plays by the
               host's (START carries them)
   pass btn    (#86) the client's A, held after its test sprint (away from the puck), reaches the host as A's held
@@ -73,6 +76,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+BOT_PICKS = "auto,medium,medium/ranger,light,heavy"   # #200: the host's bots' classes (team 0 / team 1, by place)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOL = 0.02          # m: the mirror's positions against the host's (snapshots round to 1 mm)
@@ -247,7 +252,7 @@ def main():
 
     # --- A: a whole match ---
     host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=tavern", "--ice=lake",
-                          "--icing", "--offside", "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
+                          "--icing", "--offside", "--bot-classes=" + BOT_PICKS, "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
     client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
                             "--quit-after=%d" % (LIMIT - 20)] + common, logs["client"])
@@ -321,6 +326,16 @@ def main():
           and len(ls_ice) > 0 and ls_ice[-1] == "lake",
           "host's match on %s; client's join screen (%d updates) %s, its match on %s"
           % (hi.group(1) if hi else "-", len(ls_ice), "/".join(sorted(set(ls_ice))) or "-", ci.group(1) if ci else "-"))
+    # bots (#200): the host's bot picks reach the client's join screen (LOBBY), and the match (START) has them: team 0
+    # the client's person's Bruiser (the "auto" card it took) and two Snipers, team 1 a Ranger, a Dangler, a Bruiser
+    ls_bots = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena \w+, ice \w+, bots (\S+)")]
+    want = [sorted(["heavy", "medium", "medium"]), sorted(["ranger", "light", "heavy"])]
+    got_h = [sorted(x.split(",")) for x in hl.group(1).split(" v ")] if hl else []
+    got_c = [sorted(x.split(",")) for x in cl2.group(1).split(" v ")] if cl2 else []
+    check("bots", len(ls_bots) > 0 and set(ls_bots) == {BOT_PICKS} and got_h == want and got_c == want,
+          "client's join screen (%d updates): %s; match line-ups host %s, client %s"
+          % (len(ls_bots), "/".join(sorted(set(ls_bots))) or "-", hl.group(1) if hl else "-",
+             cl2.group(1) if cl2 else "-"))
     # rules (#107): the host plays with icing and offside on (--icing --offside), the client has both off: START carries
     # the host's, and the client's match is built with them
     hr = find(H, r"match 1 start, .*, rules ([\w+]+),")
