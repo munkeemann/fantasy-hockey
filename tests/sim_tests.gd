@@ -45,6 +45,7 @@ func _init() -> void:
 	_lt_shoots()
 	_swing()
 	_ranger()
+	_rocket()
 	_paladin()
 	_sorcerer()
 	_druid()
@@ -1282,7 +1283,7 @@ func _goalie_covers() -> void:
 ## matter how slow the puck is going or from how far away"): a team 1 goalie settled in its crease, a shot from
 ## `from` (x across, metres out from the goal line) at (target x, height) on the goal line at `speed`. Returns "goal",
 ## "save", "cover" or "none".
-func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 0, moving := false) -> String:
+func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 0, moving := false, drag := 1.0) -> String:
 	var m := _empty_match()
 	if seed_value != 0:
 		m.rng.seed = seed_value
@@ -1297,7 +1298,7 @@ func _gap_shot(from: Vector2, tx: float, ty: float, speed: float, seed_value := 
 	s.vel = Vector3.ZERO
 	if moving:
 		g.vel = g.right() * 4.0      # #130: still sliding across as the shot leaves (not set)
-	m.release(s, Vector3(tx, ty, Rink.GOAL_Z), speed, true)
+	m.release(s, Vector3(tx, ty, Rink.GOAL_Z), speed, true, -1, false, drag)
 	for k in 400:
 		m.step(_intents(m))
 		for e in m.events:
@@ -3520,7 +3521,7 @@ func _ranger() -> void:
 	var rp := mp.skaters[1]
 	mp.give_puck(rp)
 	var ps := _arrow_run(mp, Vector3(0.0, 1.0, 10.0), 2)
-	ok(not ps.has("bow") and rp.has_puck, "with the puck, the Ranger's Y does nothing")
+	ok(not ps.has("bow") and ps.has("rocket") and not rp.has_puck, "with the puck, the Ranger's Y is the rocket, not the arrow")
 	var mh := _ranger_match()
 	var rh := mh.skaters[1]
 	var tg := mh.skaters[4]
@@ -3538,6 +3539,125 @@ func _ranger() -> void:
 			hs[e.kind] = e
 	ok(hs.has("arrow_hit") and int(hs["arrow_hit"].target) == 4 and tg.state == Skater.State.DOWN,
 			"a person's arrow goes where the crosshair is, turning to it through the draw (hit %s)" % str(hs.get("arrow_hit", {}).get("target", -1)))
+
+
+# --- The Ranger's rocket (ticket 162) ---------------------------------------------------------------------------------
+
+## The puck's speed once it has gone `metres` along the ice from where it is (the loose puck run on by itself).
+func _speed_after(m: Match, metres: float) -> float:
+	var from := Vector2(m.puck.pos.x, m.puck.pos.z)
+	for k in 600:
+		m.puck.advance(1.0 / 60.0, [])
+		if Vector2(m.puck.pos.x, m.puck.pos.z).distance_to(from) >= metres:
+			return Vector2(m.puck.vel.x, m.puck.vel.z).length()
+	return 0.0
+
+
+## Ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time". Y with the puck.
+func _rocket() -> void:
+	# Off the stick: ROCKET_SPEED at a bot's target, far above the Ranger's full-power shot; the arrow's cooldown spent.
+	var m := _ranger_match()
+	var r := m.skaters[1]
+	r.pos = Vector3(0.0, 0.0, -30.0)
+	m.give_puck(r)
+	var seen := _arrow_run(m, Vector3(0.0, Rink.PUCK_H * 0.5, 30.0), 1)
+	var off := m.puck.vel.length()
+	ok(seen.has("rocket") and seen.has("shot") and not seen.has("bow") and m.puck.rocket and m.puck.drag == Puck.ROCKET_DRAG
+			and absf(off - Match.ROCKET_SPEED) < 0.5 and off > float(Skater.ROLES["ranger"].full_shot) + 10.0,
+			"the rocket leaves the stick at %.1f m/s (the Ranger's full-power shot %.0f)" % [off, float(Skater.ROLES["ranger"].full_shot)])
+	ok(absf(r.ability_cd - Match.BOW_COOLDOWN) < 0.05 and int(m.stats["rockets"][0]) == 1,
+			"the rocket spends the arrow's cooldown (%.1f s)" % r.ability_cd)
+	var rocket_20 := _speed_after(m, 20.0)
+	# The Ranger's full-power shot along the same line, for comparison.
+	var mn := _ranger_match()
+	var rn := mn.skaters[1]
+	rn.pos = Vector3(0.0, 0.0, -30.0)
+	mn.give_puck(rn)
+	var its := _intents(mn)
+	(its[1] as Intent).shoot = true
+	(its[1] as Intent).power = 1.0
+	(its[1] as Intent).target = Vector3(0.0, Rink.PUCK_H * 0.5, 30.0)
+	mn.step(its)
+	var shot_off := mn.puck.vel.length()
+	var shot_20 := _speed_after(mn, 20.0)
+	ok(not mn.puck.rocket and rocket_20 > shot_20 + 12.0 and (off - rocket_20) < (shot_off - shot_20) * 0.5,
+			"after 20 m the rocket still goes %.1f m/s (lost %.1f), a full-power shot %.1f (lost %.1f)" % [
+			rocket_20, off - rocket_20, shot_20, shot_off - shot_20])
+	# Within the cooldown Y with the puck does nothing (no rocket, no arrow), and neither does it without the puck.
+	m.give_puck(r)
+	var again := _arrow_run(m, Vector3(0.0, 0.0, 30.0), 2)
+	ok(not again.has("rocket") and not again.has("bow") and r.has_puck, "within the cooldown, Y with the puck does nothing")
+	# Without the puck Y is still the arrow.
+	var ma := _ranger_match()
+	var sa := _arrow_run(ma, Vector3(0.0, 1.0, 10.0), 50)
+	ok(sa.has("bow") and sa.has("arrow") and not sa.has("rocket"),
+			"without the puck the Ranger's Y is still the arrow")
+	# A touch (anything resetting flight_t) or a bounce ends the low drag.
+	var mt := _ranger_match()
+	mt.give_puck(mt.skaters[1])
+	_arrow_run(mt, Vector3(0.0, 0.0, 20.0), 1)
+	mt.puck.advance(1.0 / 60.0, [])
+	var kept := mt.puck.rocket
+	mt.puck.flight_t = 0.0
+	mt.puck.advance(1.0 / 60.0, [])
+	ok(kept and not mt.puck.rocket and mt.puck.drag == 1.0, "a touch ends the rocket's low drag")
+	var mb := _ranger_match()
+	mb.give_puck(mb.skaters[1])
+	_arrow_run(mb, Vector3(Rink.HALF_W + 2.0, 0.0, -5.0), 1)
+	var bounced := false
+	for k in 60:
+		var ev: Array = []
+		mb.puck.advance(1.0 / 60.0, ev)
+		for e in ev:
+			bounced = bounced or e.kind == "boards"
+		if bounced:
+			break
+	ok(bounced and not mb.puck.rocket, "a bounce off the boards ends it too")
+	# A person's rocket goes exactly where the crosshair is.
+	var mp := _ranger_match()
+	var rp := mp.skaters[1]
+	rp.pos = Vector3(1.0, 0.0, Rink.GOAL_Z - 14.0)
+	mp.give_puck(rp)
+	var want := Vector3(_post(0.7), 1.0, Rink.GOAL_Z)
+	var it := Intent.new()
+	it.ability = true
+	it.aim_from = rp.pos + Vector3(0.6, 2.2, -3.0)
+	it.aim = (want - it.aim_from).normalized()
+	var itp := _intents(mp)
+	itp[1] = it
+	mp.step(itp)
+	var at := _fly_to_z(mp, Rink.GOAL_Z)
+	ok(mp.puck.rocket and at.distance_to(want) < 0.06, "a person's rocket goes through the crosshair (%.3f m off)" % at.distance_to(want))
+	# The goal grid at rocket speed: from the five places at the fifteen spots, the goalie still saves some.
+	var goals := 0
+	var n := 0
+	for f in GRID_FROM:
+		for y in GRID_Y:
+			for xs: float in GRID_X:
+				n += 1
+				if _gap_shot(GRID_FROM[f], _post(xs), y, Match.ROCKET_SPEED, 0, false, Puck.ROCKET_DRAG) == "goal":
+					goals += 1
+	print("rocket goal grid (ticket 162): %d of %d rockets score" % [goals, n])
+	ok(goals > 0 and goals < n * 0.8, "rockets at the goal grid: %d of %d score (the goalie saves some)" % [goals, n])
+	# A Ranger bot rockets from distance with the cooldown ready, not from close in.
+	var mbot := _ranger_match()
+	var rb := mbot.skaters[1]
+	var gk := mbot.goalie(1)
+	gk.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
+	rb.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 15.0)
+	rb.facing = 0.0
+	mbot.give_puck(rb)
+	rb.had_t = 1.0
+	var fired := false
+	for k in 200:
+		if Bot.think(mbot, 1).ability:
+			fired = true
+			break
+	rb.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 5.0)
+	var close := false
+	for k in 200:
+		close = close or Bot.think(mbot, 1).ability
+	ok(fired and not close, "a Ranger bot rockets from 15 m out, not from 5 m")
 
 
 # --- The Druid (#141) --------------------------------------------------------------------------------------------------

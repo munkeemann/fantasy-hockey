@@ -401,6 +401,7 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "steal", "who": 3, "from": 0}, ["steal"]],
 		[{"kind": "bow", "who": 0, "at": near}, ["receive"]],   # #115: the Ranger's arrow
 		[{"kind": "arrow", "who": 0, "pos": near, "vel": Vector3(0, 0, 45)}, ["bowstring"]],
+		[{"kind": "rocket", "who": 0, "pos": near, "vel": Vector3(0, 0, 54)}, ["bowstring"]],   # ticket 162: the rocket
 		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "explode", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk", "knockdown"]],
 		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "stumble", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk"]],
 		[{"kind": "arrow_end", "who": 0, "pos": near, "where": "boards"}, ["arrow_thunk"]],

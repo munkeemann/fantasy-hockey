@@ -362,6 +362,8 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 	if it.ability:   # Y / V, the class ability (#62): did is the state it started ("" nothing: none, or not ready)
 		var da := {"kind": "in", "t": t, "who": id, "k": "ability", "did": _sname(s.state) if s.state != int(w.state) else "",
 				"dir": [it.move.x, it.move.z]}
+		if _m.events.any(func(e): return e["kind"] == "rocket" and int(e["who"]) == id):
+			da["did"] = "rocket"   # the Ranger's rocket (ticket 162): a shot, not a state of its own
 		da.merge(base)
 		_write(da)
 	var pc := _cam(g, id)

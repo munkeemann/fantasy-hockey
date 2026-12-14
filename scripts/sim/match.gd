@@ -186,6 +186,12 @@ const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
 # at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
 # than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
 const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
+# The Ranger's rocket (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): Y / V
+# WITH the puck (Skater.PUCK_ABILITIES; without it Y is still the arrow) shoots at once, exactly through the crosshair
+# as LT's shot does (a bot's: at its target), at ROCKET_SPEED whatever the meter says, and the puck keeps
+# Puck.ROCKET_DRAG of the usual drag till anything touches it or it bounces (Puck.start_rocket). It spends the arrow's
+# cooldown (BOW_COOLDOWN, one bar for both). Claude's numbers.
+const ROCKET_SPEED := 54.0     # m/s off the stick: the Ranger's full-power shot is 42, the Sniper's 38
 # The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
 # range. handlers lose control and it can't be picked up until it's unfrozen."; it took the place of #126's ice wall):
 # Y / V, without the puck (the stick is her staff). With the puck within FREEZE_RANGE of her middle, it freezes where it
@@ -330,7 +336,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns"]:
+			"roots_loose", "roots_none", "thorns", "rockets"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -765,6 +771,7 @@ func _freeze(s: Skater) -> void:
 	puck.spin = 0.0
 	puck.shot_by = -1
 	puck.frozen = FREEZE_TIME
+	puck.end_rocket()
 	for o in skaters:
 		o.pull_t = -1.0
 	events.append({"kind": "freeze", "who": s.id, "pos": puck.pos, "from": from})
@@ -1052,7 +1059,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return false        # the Paladin (ticket 161)
 
 		"rocket":
-			return false        # the Ranger (ticket 162)
+			return _rocket(s, it)   # the Ranger (ticket 162)
 
 		"mirrors":
 			return false        # the Sorcerer (ticket 163)
@@ -1061,6 +1068,38 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return false        # the Druid (ticket 164)
 
 	return false
+
+
+## The Ranger's rocket (ticket 162): Y with the puck. A person's goes exactly through the crosshair's point (as LT's
+## shot: Aim.resolve; on open air along the ray, with the run's CARRY_INHERIT), a bot's at its Intent.target, at
+## ROCKET_SPEED, the meter ignored (and any charge on LT dropped); the puck then keeps Puck.ROCKET_DRAG of its drag.
+## Spends BOW_COOLDOWN (the arrow's). False (nothing done) for a bot's intent without a target.
+func _rocket(s: Skater, it: Intent) -> bool:
+	if it.aim == Vector3.ZERO and it.target == Vector3.ZERO:
+		return false
+	s.ability_cd = BOW_COOLDOWN
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.faked = false
+	s.one_timer = false
+	s.pass_t = -1.0
+	var from := blade_spot(s)
+	if it.aim != Vector3.ZERO:
+		var res := Aim.resolve(self, s, it.aim_from, it.aim)
+		var kind: String = res["kind"]
+		var point: Vector3 = res["point"]
+		if kind == "air":
+			var v := it.aim.normalized() * ROCKET_SPEED + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
+			_let_go(s, v, true, -1, false, 1.0, Puck.ROCKET_DRAG)
+		else:
+			if kind == "skater":
+				point = it.aim_from + it.aim.normalized() * float(res["t"])
+			release(s, point, ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
+	else:
+		release(s, it.target, ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
+	events.append({"kind": "rocket", "who": s.id, "pos": from, "vel": puck.vel})
+	stats["rockets"][s.team] += 1
+	return true
 
 
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
@@ -1461,7 +1500,7 @@ func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
 
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
 ## the ice, else on the lower arc through it (straight at it when it can't reach). Used by people, bots and goalies.
-func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false) -> void:
+func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false, drag := 1.0) -> void:
 	var from := blade_spot(s)
 	var d := point - from
 	var flat := Vector3(d.x, 0.0, d.z)
@@ -1479,10 +1518,11 @@ func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, o
 		else:
 			ang = atan2(dy, dx) + 0.15
 		v = (flat / dx) * cos(ang) * speed + Vector3(0.0, sin(ang) * speed, 0.0)
-	_let_go(s, v, is_shot, to, one_timer, speed)
+	_let_go(s, v, is_shot, to, one_timer, speed, drag)
 
 
-func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float) -> void:
+## `drag` below 1: the Ranger's rocket (ticket 162, Puck.start_rocket); any other release ends one.
+func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float, drag := 1.0) -> void:
 	puck.holder = -1
 	s.has_puck = false
 	s.hold_t = 0.0
@@ -1490,6 +1530,9 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	puck.vel = v
 	puck.spin = 20.0 * s.stick_side
 	puck.flight_t = 0.0
+	puck.end_rocket()
+	if drag < 1.0:
+		puck.start_rocket(drag)
 	puck.last_touch = s.id
 	puck.last_team = s.team
 	_last_by_team[s.team] = s.id
@@ -1506,7 +1549,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
 		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		stats["shots"][s.team] += 1
-		var on_target := Puck.would_score(puck.pos, v) == 1 - s.team
+		var on_target := Puck.would_score(puck.pos, v, 3.0, drag) == 1 - s.team
 		if on_target:
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
@@ -1944,7 +1987,7 @@ func _puck(dt: float) -> void:
 	var dist := puck.vel.length() * dt
 	var n := maxi(1, ceili(dist / Puck.SUBSTEP))
 	var h2 := dt / float(n)
-	puck.flight_t += dt
+	puck.fly(dt)
 	for k in n:
 		var ev: Array = []
 		puck.sub_step(h2, ev)
