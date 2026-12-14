@@ -32,6 +32,7 @@ var _strip_pad := false
 var _strip_l3 := false        # #109: whether the strip was filled with L3 as the puck cam (Settings "l3_puck_cam")
 var _strip_ability := ""       # the practice skater's class ability (Skater.ability(); "": none, its row left out; #62)
 var _strip_goalie := false     # the columns show a goalie's controls (#103: UiText.GOALIE_SIDES)
+var _strip_extra: Array = []   # rows a drill adds to the left column (#199: the One-timer row in Tip-ins and One-timers)
 var _strip_words: Array[String] = []   # what the strip's prompts say (tools)
 var practice := false
 var drill_text := ""           # practice's Shooting drill: the count of shots, shown where the clock is (#35)
@@ -167,10 +168,11 @@ func _build_strip() -> void:
 
 ## Fills both columns for a gamepad (pad) or the keyboard and mouse: every control, the class ability's row named for
 ## the skater's own ability, or left out for a skater without one (#62).
-func _fill_strip(pad: bool, ability: String, goalie: bool = false) -> void:
+func _fill_strip(pad: bool, ability: String, goalie: bool = false, extra: Array = []) -> void:
 	_strip_pad = pad
 	_strip_ability = ability
 	_strip_goalie = goalie
+	_strip_extra = extra.duplicate()
 	_strip_l3 = bool(Settings.val("l3_puck_cam"))
 	_strip_words.clear()
 	for side in 2:
@@ -178,7 +180,10 @@ func _fill_strip(pad: bool, ability: String, goalie: bool = false) -> void:
 		for c in g.get_children():
 			g.remove_child(c)
 			c.queue_free()
-		for what in (UiText.GOALIE_SIDES if goalie else UiText.PRACTICE_SIDES)[side]:
+		var rows: Array = (UiText.GOALIE_SIDES if goalie else UiText.PRACTICE_SIDES)[side]
+		if side == 0 and not goalie:
+			rows = rows + extra
+		for what in rows:
 			var row := UiText.control(what)
 			if row.is_empty():
 				continue
@@ -215,7 +220,7 @@ func _show_sides(on: bool) -> void:
 ## Settings changed (#109): refill practice's columns when "Puck cam on L3" was switched.
 func settings_changed() -> void:
 	if bool(Settings.val("l3_puck_cam")) != _strip_l3:
-		_fill_strip(_strip_pad, _strip_ability, _strip_goalie)
+		_fill_strip(_strip_pad, _strip_ability, _strip_goalie, _strip_extra)
 
 
 ## mode: "menu", "lobby", "match", "pause", "over"
@@ -225,8 +230,10 @@ func show_mode(mode: String) -> void:
 
 
 ## A match starts: the factions' names on the score, practice or not (device: whose controls the strip shows; ability:
-## their skater's class ability, Skater.ability(); goalie: they play a goalie, #103: its controls instead).
-func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: String = "", goalie: bool = false) -> void:
+## their skater's class ability, Skater.ability(); goalie: they play a goalie, #103: its controls instead; extra: rows a
+## drill adds to the left column, #199).
+func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: String = "", goalie: bool = false,
+		extra: Array = []) -> void:
 	practice = p_practice
 	for t in 2:
 		_names[t].text = UiText.faction_name(String(factions[t]))
@@ -237,8 +244,8 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 	_banner_sub.visible = false
 	_toast.visible = false
 	if device.begins_with("pad") != _strip_pad or ability != _strip_ability or goalie != _strip_goalie \
-			or bool(Settings.val("l3_puck_cam")) != _strip_l3:
-		_fill_strip(device.begins_with("pad"), ability, goalie)
+			or bool(Settings.val("l3_puck_cam")) != _strip_l3 or extra != _strip_extra:
+		_fill_strip(device.begins_with("pad"), ability, goalie, extra)
 	_show_sides(practice)
 
 

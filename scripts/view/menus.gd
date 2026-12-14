@@ -27,7 +27,7 @@ extends CanvasLayer
 ## For tools: show_screen(name), press(id), state().
 
 const SCREENS := ["front", "practice", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
-## The join screen's button row, left to right. ARENA (#51) steps Settings' "arena" (Castle, Tavern); a client's shows
+## The join screen's button row, left to right. ARENA (#51) steps Settings' "arena" (Castle, Tavern, Elven); a client's shows
 ## the host's and does nothing (the host picks). SWAP FACTIONS went with #114: each side's faction is a picker.
 const LOBBY_BUTTONS := ["lobby_start", "lobby_arena", "lobby_back"]
 const KEYPAD := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL"]
@@ -772,7 +772,7 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 		_lobby_hint.text = "%d playing.   %s   (%s)" % [people, how, pad_text]
 
 
-## The join screen's ARENA button (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern). A client's shows the host's
+## The join screen's ARENA button (#51): arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven). A client's shows the host's
 ## and can't be pressed (like its START: the host decides).
 func update_arena(a: int, client: bool) -> void:
 	var b := _buttons["lobby_arena"] as Button
