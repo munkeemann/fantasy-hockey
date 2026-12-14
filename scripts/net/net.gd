@@ -106,7 +106,10 @@ extends Node
 ## "rocket" event now comes with the armed shot (dist, edge, late).
 ## 30: the elven arena (#203): LOBBY's and START's "arena" can be 3 (Elven). It is sent as a number, and a build
 ## without it would clamp 3 to its last arena and play the tavern, so the two must not meet (a view only otherwise).
-const PROTO := 30
+## 31: easy passing (#212): INTENT's flags byte carries each person's own Developer setting (32: Intent.easy_pass, from
+## their PC's Settings), and the host's Match aims their A pass by it (Match.easy_aim); a host of version 30 would drop
+## the bit and play a client's easy passes plain. The pass event gains "easy" ({to, why, lead, ang}).
+const PROTO := 31
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -770,7 +773,7 @@ func remote_player(id: int, dev: String) -> void:
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
-			"pass": false, "save": 0}
+			"pass": false, "easy": false, "save": 0}
 
 
 ## Host: whether another PC plays skater id.
@@ -881,6 +884,7 @@ func host_intent(id: int) -> Intent:
 	it.target = r.target
 	it.power = r.power
 	it.pass_held = r.pass
+	it.easy_pass = r.easy             # #212: that person's own Easy passing
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.ability = pend[1] > 0
@@ -992,6 +996,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.stop = flags & 4 != 0
 		r.away = flags & 8 != 0
 		r.pass = flags & 16 != 0
+		r.easy = flags & 32 != 0
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1202,7 +1207,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 				_save_mv[id] = it.save
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
-				| (16 if it.pass_held else 0)
+				| (16 if it.pass_held else 0) | (32 if it.easy_pass else 0)
 		b.put_u8(id)
 		b.put_u8(flags)
 		b.put_data(c)

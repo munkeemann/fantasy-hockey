@@ -13,6 +13,12 @@ extends RefCounted
 ## (pass_way; #70's rule: up is the way it faces, right its right), straight ahead with the stick centred; held, it
 ## charges (pass_meter). A push of the stick in the last STICK_GRACE s of holding A still counts once the stick has
 ## sprung back (#67: a pad's stick is back in the middle before its button is up). Without the puck, A calls for a pass.
+## Easy passing (#212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your
+## LS input, adjusting for their trajectory"): a person's intent with `easy_pass` (Settings' Developer row, that PC's
+## own; online it rides with each person's intent) sends A's pass at the teammate whose blade lies nearest the way the
+## left stick points (straight ahead with it centred), within EASY_CONE, led to where they will be when the puck gets
+## there (easy_aim: their velocity, the pass's speed and the ice's drag). Nobody in the cone, or out of reach: the pass
+## goes the stick's way as without it. Off: untouched.
 ##
 ## Faceoffs (#28, the owner: "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
 ## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
@@ -70,6 +76,8 @@ const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this 
 const PASS_TAP := 0.4          # the pass (A, #86): a tap passes at this much of the meter (15 m/s) ...
 const STICK_FIRM := 0.5        # ... a push of the left stick at least this far (#67) ...
 const STICK_GRACE := 0.2       # ... while A is held still steers the pass this long after the stick let go
+const EASY_CONE := deg_to_rad(60.0)   # easy passing (#212; Claude's numbers): a teammate within this of the wanted way ...
+const EASY_LEAD_MAX := 3.0     # ... whom the puck reaches within this many seconds (led), else the plain pass
 const CALL_TIME := 1.0         # s: a call for a pass (A without the puck) lasts this long (Skater.call_t; bots answer it)
 const RECEIVE_MAX := 32.0      # m/s: a puck coming at a skater faster than this (relative) bounces off them
 const PICK_BLADE := 0.6        # m from the blade a loose puck is taken ...
@@ -826,7 +834,10 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 	elif not it.pass_held:
 		if s.pass_t >= 0.0 and s.has_puck and free and phase == Phase.PLAY:
 			var way := stick_way(s, it)
-			pass_puck(s, way if way != Vector3.ZERO else s.forward(), pass_meter(s.pass_t), way != Vector3.ZERO)
+			if it.easy_pass:
+				_easy_pass(s, way, pass_meter(s.pass_t))
+			else:
+				pass_puck(s, way if way != Vector3.ZERO else s.forward(), pass_meter(s.pass_t), way != Vector3.ZERO)
 		s.pass_t = -1.0
 	else:
 		s.pass_t = -1.0
@@ -841,9 +852,105 @@ static func pass_meter(t: float) -> float:
 
 ## Which way a person's pass goes (#86), on the ice, unit: the left stick's way relative to the skater (stick_way), or
 ## straight ahead (the way it faces) when the stick is centred.
+## With easy passing on (#212, `it.easy_pass`, not a goalie) it is where easy_aim would send it now, at the meter as it
+## stands (a tap's while A isn't held): the dev overlay's pass arrow (#169) shows that.
 func pass_way(s: Skater, it: Intent) -> Vector3:
 	var way := stick_way(s, it)
-	return way if way != Vector3.ZERO else s.forward()
+	var base := way if way != Vector3.ZERO else s.forward()
+	if it.easy_pass and not s.is_goalie():
+		var ez := easy_aim(s, base, pass_meter(s.pass_t) if s.pass_t >= 0.0 else PASS_TAP, way == Vector3.ZERO)
+		if ez.has("way"):
+			return ez["way"]
+	return base
+
+
+## Easy passing (#212): where a pass from `s` at the meter's `power` goes to reach a teammate, `want` the way the person
+## asked for (the left stick's, or straight ahead). The teammate (no goalie, none out of play) whose blade lies at the
+## smallest angle from `want`, within EASY_CONE; then the lead: the earliest time t at which a puck sliding from the
+## blade at the pass's speed, slowed by the ice (Puck.ICE_DRAG and AIR_DRAG, puck_run), has gone as far as the
+## teammate's blade will be after t s at its velocity now. Returns {to, ang (degrees off `want`), why} and, when it
+## reaches them within EASY_LEAD_MAX s, {way (unit, on the ice), at (the led spot), lead (s)}; with nobody in the cone
+## {to: -1, why}. Pure: changes nothing.
+func easy_aim(s: Skater, want: Vector3, power: float, ahead := false) -> Dictionary:
+	want = Vector3(want.x, 0.0, want.z).normalized()
+	var speed := lerpf(PASS_MIN, PASS_MAX, clampf(power, MIN_POWER, 1.0))
+	var from := blade_spot(s)
+	from.y = 0.0
+	var best: Skater = null
+	var best_ang := EASY_CONE
+	for o in team_skaters(s.team):
+		if o == s or o.out_of_play():
+			continue
+		var d := o.blade() - from
+		d.y = 0.0
+		if d.length() < 0.5:
+			continue
+		var ang := want.angle_to(d)
+		if ang <= best_ang:
+			best_ang = ang
+			best = o
+	if best == null:
+		return {"to": -1, "why": "nobody within %d degrees" % roundi(rad_to_deg(EASY_CONE))}
+	var out := {"to": best.id, "ang": rad_to_deg(best_ang)}
+	var q := best.blade()
+	q.y = 0.0
+	var v := Vector3(best.vel.x, 0.0, best.vel.z)
+	var gap := func(t: float) -> float: return puck_run(speed, t) - (q + v * t - from).length()
+	# The first time the puck has caught up: step out from 0, then halve the step that crossed.
+	var lo := 0.0
+	var hi := -1.0
+	var t := 0.0
+	while t < EASY_LEAD_MAX:
+		t = minf(t + 0.05, EASY_LEAD_MAX)
+		if float(gap.call(t)) >= 0.0:
+			hi = t
+			break
+		lo = t
+	if hi < 0.0:
+		out["why"] = "out of reach (moving away faster than the puck slows)" if v.length() > 0.5 else "out of reach"
+		return out
+	for i in 16:
+		var mid := (lo + hi) * 0.5
+		if float(gap.call(mid)) >= 0.0:
+			hi = mid
+		else:
+			lo = mid
+	var at := q + v * hi
+	out["way"] = (at - from).normalized()
+	out["at"] = at
+	out["lead"] = hi
+	var near := "nearest straight ahead" if ahead else "nearest the stick's way"
+	out["why"] = "%s, led %.2f s" % [near, hi] if v.length() > 0.5 else near + ", standing still"
+	return out
+
+
+## How far a puck let go along the ice at `v0` m/s has slid after `t` s (#212): Puck.sub_step's ice slowing,
+## dv/dt = -(ICE_DRAG + AIR_DRAG v^2), solved; it stops for good once v reaches 0.
+static func puck_run(v0: float, t: float) -> float:
+	var a := Puck.ICE_DRAG
+	var b := Puck.AIR_DRAG
+	var k := sqrt(a * b)
+	var th0 := atan(v0 * sqrt(b / a))
+	var tt := clampf(t, 0.0, th0 / k)
+	return log(cos(th0 - k * tt) / cos(th0)) / b
+
+
+## A person's easy pass on letting go of A (#212): at the teammate easy_aim picks, led; with nobody to aim at, the plain
+## pass (the stick's way, straight ahead with it centred). The pass event gains `easy`: {to, why, and lead, ang when
+## aimed}; `to` is the teammate aimed at.
+func _easy_pass(s: Skater, stick: Vector3, power: float) -> void:
+	var base := stick if stick != Vector3.ZERO else s.forward()
+	var ez := easy_aim(s, base, power, stick == Vector3.ZERO)
+	if ez.has("way"):
+		pass_puck(s, ez["way"], power, stick != Vector3.ZERO)
+		events[-1]["to"] = int(ez["to"])
+	else:
+		pass_puck(s, base, power, stick != Vector3.ZERO)
+	var info := {"to": int(ez["to"]) if ez.has("way") else -1, "why": String(ez["why"])}
+	if ez.has("way"):
+		info["lead"] = float(ez["lead"])
+		info["ang"] = float(ez["ang"])
+	events[-1]["easy"] = info
 
 
 ## A pass along the ice from `s`'s blade along `way` at the meter's pass speed for `power` (#86). The pass event's `to`

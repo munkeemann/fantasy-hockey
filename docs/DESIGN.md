@@ -508,6 +508,32 @@ Developer option on LT) and the Dash.
 - **Play log** (version 3): an `in` line for A (`k` "pass", `down`, `did` charge / call on the press, `meter` and
   `held` on the let-go); a release record's `via` is "pass" for A, `how` is "crosshair" (LT), "stick" or "ahead" (A),
   `why` "shoot only shoots" / "no aim" / "stick pushed" / "stick centred". `tools/session_report.py` reads both.
+- **Easy passing** (#212, the owner: "i think passing is still too difficult. can you make a developer toggle for
+  "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory?"): a Developer
+  row, Off / On, Off by default. Off, everything above is exactly as it was (the same line of code). On, a person's A
+  pass (`Match.easy_aim`, `_easy_pass`):
+  - picks the teammate (never a goalie, nobody out of play, nobody within 0.5 m) whose blade lies at the smallest
+    angle from the way the left stick points relative to the skater, or from straight ahead with the stick centred,
+    within `EASY_CONE` (60 degrees, Claude's number: a stick pushed anywhere in a teammate's sixth of the circle
+    finds him, but pushing at the boards or back up-ice with nobody there still passes there);
+  - leads him: the earliest time t at which a puck sliding from the blade at the pass's speed has gone as far as his
+    blade will be after t s at his velocity now (`Match.puck_run`: the sim's ice slowing, dv/dt = -(0.9 + 0.002 v^2),
+    solved exactly; it matches the sliding puck to a few centimetres over 28 m). Found by stepping 0.05 s and halving.
+    The puck goes there along the ice at the speed the hold gave (15-24 m/s, unchanged);
+  - falls back to the plain pass (the stick's way) with nobody in the cone, or when the puck can't reach him within
+    `EASY_LEAD_MAX` (3 s, Claude's).
+  The pass event gains `easy` ({to, why, lead, ang}) and its `to` is the teammate aimed at. The dev overlay's pass arrow
+  (#169, `Match.pass_way`) points where the easy pass would go now, at the meter as it stands. Goalies' passes
+  (`Goalie.person_step`) and bots' are untouched.
+  **Each person's own, not the host's** (Claude's choice): it is an assist, like a handedness or the camera, not a rule
+  of the match, so each person keeps their own: `Intent.easy_pass` is set from their PC's Settings every tick (Game's
+  `_person_intent`), so it can change mid-match from the pause menu; people on one PC (split screen) share that PC's
+  setting. Online (version 31) it rides in INTENT's flags byte (32) to the host, whose Match aims by it. The play log's
+  start line has `easy_pass` (this PC's), each release `easy` (the intent's) and, for a pass made with it, `easy_pass`
+  ({to, why: "nearest the stick's way, led 0.64 s", "nearest straight ahead, standing still", "nobody within 60
+  degrees", "out of reach"}, lead, ang), `how` "easy" when it aimed at someone; the dev console says "easy: to NAME
+  (why)". Sim tests: a still and a skating teammate caught when On (missed when Off), the stick choosing between two,
+  nobody in the cone, Off unchanged, `puck_run` against the sim.
 - In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a pass
   (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
 

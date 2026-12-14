@@ -543,6 +543,39 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
+	# Match 10 (#212): Easy passing on, practice's Passing drill: facing the TARGET dummy (the camera too), Space tapped
+	# with the stick centred: an easy pass at it, logged with who and why.
+	Settings.put("easy_pass", true)
+	Settings.put("drill", 6)
+	await process_frame
+	game.start_practice("kb1", "medium")
+	await process_frame
+	var m10: Match = game.m
+	var s10: Skater = m10.skaters[game.humans.keys()[0]]
+	var sd10: SkillDrill = game.sdrill
+	for k in 600:
+		if sd10.target >= 0 and s10.has_puck and m10.phase == Match.Phase.PLAY:
+			break
+		game.step_tick(DT)
+		if k % 4 == 0:
+			game.step_frame(DT * 4.0)
+	var tg10 := sd10.target
+	var to10 := m10.skaters[tg10].blade() - m10.blade_spot(s10) if tg10 >= 0 else Vector3.FORWARD
+	s10.facing = atan2(to10.x, to10.z)
+	var pc10: PlayerCam = game.split.cams[s10.id]
+	pc10.set_look(s10.facing, pc10.pitch)
+	_key(KEY_SPACE, false)   # (Space let go first: a test before may have left it down, held off since)
+	_ticks(2)
+	_key(KEY_SPACE, true)
+	_ticks(3)
+	_key(KEY_SPACE, false)
+	_run(1.5)
+	var res10 := sd10.result
+	game.pause()
+	menus.press("leave")
+	await process_frame
+	Settings.put("easy_pass", false)
+	Settings.put("drill", 1)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -553,9 +586,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("nine matches in one session: starts 1-9 and their ends (left, left, over, left, left, left, left, left, left)", starts.size() == 9
-			and ends.size() == 9 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8, 9]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left", "left"],
+	_ok("ten matches in one session: starts 1-10 and their ends (left, left, over, left, left, left, left, left, left, left)", starts.size() == 10
+			and ends.size() == 10 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -789,6 +822,17 @@ func _main() -> void:
 	_ok("the Goalie drill: each shot's result logged; the end line counts them", dr6.size() >= 1
 			and String(dr6[0].result) in ["goal", "save", "wide"] and e6e.has("goalie_drill")
 			and int(e6e.goalie_drill.shots) >= 1, "%s; %s" % [str(dr6), str(e6e.get("goalie_drill"))])
+	# #212: Easy passing (match 10).
+	var st10: Dictionary = starts[9] if starts.size() > 9 else {}
+	var rl10 := _of(_match_lines(lines, 10), "release").filter(func(d): return d.ev == "pass")
+	var e10: Dictionary = rl10[0] if rl10.size() > 0 else {}
+	var ez10: Dictionary = e10.get("easy_pass", {})
+	_ok("easy passing (#212): the start line has it On; the pass's release line says easy, aimed at the TARGET dummy, why, "
+			+ "how \"easy\" and the puck the way it was sent; the drill says caught", st10.get("easy_pass") == true
+			and st10.get("settings", {}).get("easy_pass") == true and e10.get("easy") == true and int(ez10.get("to", -2)) == tg10
+			and String(ez10.get("why", "")).begins_with("nearest straight ahead") and e10.get("how") == "easy"
+			and e10.get("off") != null and float(e10.off) < 3.0 and res10 == "caught",
+			"start %s; release %s, easy %s; drill %s" % [st10.get("easy_pass"), _rel_text(e10), str(ez10), res10])
 	var size := FileAccess.get_file_as_bytes(path).size()
 	var secs := 0.0
 	for d in ends:
