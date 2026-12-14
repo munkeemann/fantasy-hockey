@@ -75,9 +75,17 @@ extends Node
 ## "thorns" events. 16: the Sorcerer's freeze (#159) in place of her ice wall: the puck's "frozen" field and no
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
 ## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
-## "holy_end", "holy_block" events and the check event's tier "holy". 18: the Druid's penguin (ticket 164, Y with the
-## puck): the skater fields penguin_t and shift_t in the snapshots; "penguin", "penguin_end" events.
-const PROTO := 18
+## "holy_end", "holy_block" events and the check event's tier "holy".
+## 18: the Sorcerer's mirrors (#163): her skater fields mirror_t, mirror_spot, mirror_side, mirror_live, mirror_pop and
+## mirror_seed in the snapshots; "mirrors", "mirror_pop", "mirrors_end" events.
+## 19: the faceoff's draw (#167): the phase stays FACEOFF while the dropped puck falls and the centres tap X (the host's
+## sim decides); "draw_go", "draw_jump", "draw" events, and "faceoff" now comes as the puck is let go, not as play goes on.
+## 20: the Ranger's rocket (ticket 162): the puck's "rocket", "drag" and "drag_t" fields; a "rocket" event.
+## 21: the barbarian's blast and rebuff (#160, #168): the skater fields blast, blast_t, blast_at and the puck's blast in
+## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
+## 22: the Druid's penguin (ticket 164, Y with the puck): the skater fields penguin_t and shift_t in the snapshots;
+## "penguin", "penguin_end" events.
+const PROTO := 22
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
