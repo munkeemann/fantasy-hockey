@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns|guided|shield]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -68,7 +68,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1"}.get(moment, "0.12")))
+			"thorns": "0.1", "guided": "0.3", "shield": "0.35"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -92,8 +92,14 @@ func _run() -> void:
 	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
 	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
 	# close up from the side.
+	# guided (#175): the Cleric in team 0's last place, the puck on her stick 11 m out and 3 m to the side of team 1's
+	# net, shoots it guided at the far top corner; --after s past the release (0.3: the trail curving in). The player
+	# camera behind her; guided.json side on from above the slot, guided_net.json behind her at the net. shield: she
+	# shields team 0's Bruiser 6 m ahead of her, a team 1 skater closing on him; --after s past the cast (0.35: the
+	# beam fading, the bubble up); shield.json side on.
 	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
-	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract"] else "heavy"), mid_role, "light"],
+	var last_role := "cleric" if moment in ["guided", "shield"] else "light"
+	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract"] else "heavy"), mid_role, last_role],
 			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
@@ -374,6 +380,60 @@ func _run() -> void:
 					break
 				cam.set_look(dr2.facing, PlayerCam.PITCH_START)
 				cam.follow(dr2.pos, Vector3.ZERO, DT)
+		if moment in ["guided", "shield"]:
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var cl: Skater = m.team_skaters(0)[2]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3)) * Vector3(1, 1, signf(Rink.target_goal(0).z) * -1.0)
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				m.puck.holder = -1
+				m.puck.vel = Vector3.ZERO
+				var goal := Rink.target_goal(0)
+				var outw := Vector3(0.0, 0.0, -signf(goal.z))   # from the net toward the middle of the rink
+				cl.ability_cd = 0.0
+				who = cl.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				var ic2: Intent = intents[cl.id]
+				ic2.ability = true
+				if moment == "guided":
+					cl.pos = goal + outw * 11.0 + Vector3(3.0, 0.0, 0.0)
+					cl.facing = atan2(goal.x - cl.pos.x, goal.z - cl.pos.z)
+					m.give_puck(cl)
+					m.puck.pos = m.blade_spot(cl)
+					ic2.target = goal + Vector3(-Rink.NET_W * 0.5, Rink.NET_H, 0.0)   # the far top corner
+				else:
+					var br: Skater = m.team_skaters(0)[0]
+					cl.pos = Vector3(-2.0, 0.0, 0.0)
+					cl.facing = atan2(outw.x * -1.0, -outw.z)
+					br.pos = cl.pos - outw * 6.0
+					br.facing = cl.facing
+					m.give_puck(br)
+					m.puck.pos = m.blade_spot(br)
+					var op: Skater = m.team_skaters(1)[1]
+					op.pos = br.pos - outw * 2.2 + Vector3(1.2, 0.0, 0.0)
+					op.facing = atan2(br.pos.x - op.pos.x, br.pos.z - op.pos.z)
+					victim = br.id
+				cam.reset_behind(cl)
+			elif staged:
+				var cl2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == moment:
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(cl2.facing, PlayerCam.PITCH_START)
+				cam.follow(cl2.pos, Vector3.ZERO, DT)
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -478,8 +538,8 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns"]:
-			continue     # (#126, #141: staged above; the camera stays behind the Sorcerer / the Druid)
+		if moment in ["wall", "attract", "roots", "thorns", "guided", "shield"]:
+			continue     # (#126, #141, #175: staged above; the camera stays behind the Sorcerer / the Druid / the Cleric)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
 			if shot_at < 0.0 and t >= min_t:
@@ -676,6 +736,15 @@ func _run() -> void:
 		var wr := s0.right() * s0.stick_side
 		cams["freeze"] = [s0.pos - s0.forward() * 1.5 + wr * 3.0 + Vector3(0.0, 1.8, 0.0), m.puck.pos + Vector3(0.0, 0.15, 0.0), 50.0]
 		cams["freeze_close"] = [m.puck.pos + wr * 1.1 + Vector3(0.0, 0.7, -0.6), m.puck.pos + Vector3(0.0, 0.08, 0.0), 45.0]
+	if moment == "guided":                        # #175: the curve from above the slot's side, and behind her at the net
+		var gl := Rink.target_goal(0)
+		var ow := Vector3(0.0, 0.0, -signf(gl.z))
+		cams["guided"] = [gl + ow * 6.0 + Vector3(9.0, 4.5, 0.0), gl + ow * 5.0 + Vector3(0.0, 0.5, 0.0), 55.0]
+		cams["guided_net"] = [s0.pos - (gl - s0.pos).normalized() * 2.5 + Vector3(0.0, 1.8, 0.0), gl + Vector3(0.0, 0.6, 0.0), 45.0]
+	if moment == "shield":                        # #175: side on, the Cleric and the shielded Bruiser
+		var bs: Skater = m.skaters[victim] if victim >= 0 else s0
+		var md := (s0.pos + bs.pos) * 0.5
+		cams["shield"] = [md + Vector3(7.0, 2.4, 0.0), md + Vector3(0.0, 0.8, 0.0), 50.0]
 	if moment == "attract":                       # #126: side on, close, the ribbon from the puck to her blade
 		var bl := s0.blade()
 		var mid2 := (bl + m.puck.pos) * 0.5

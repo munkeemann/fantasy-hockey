@@ -98,7 +98,7 @@ Every animated character from the user's D&D game (Spoken Realms), copied here s
 | `drowned_pilot_anims.glb` | 1.85 |  | Drowned harbour pilot risen from the sea, the leader of the drowned, an undead man but not a skeleton: grey-green waterlogged skin, pale clouded eyes, a grizzled wet beard, a long dark navy double-breasted pilot's coat with tarnished brass buttons reaching below the knees, a flat-topped peaked pilot's cap, a small brass whistle hanging on a cord round the neck, seaweed draped over the shoulders, sea-worn boots. Eerie and stern, not gory, no blood, no wounds |
 | `drowned_sailor_anims.glb` | 1.78 |  | Drowned fisherman risen from the sea, an undead man but not a skeleton: grey-green waterlogged swollen skin, pale clouded eyes, lank wet dark hair, a torn yellow-ochre oilskin coat over a ragged knitted jumper, strands of seaweed and a few barnacles on the shoulders, sea-worn leather boots. Eerie and sad, not gory, no blood, no wounds |
 
-## Made for Frostbreak (2)
+## Made for Frostbreak (4)
 
 Not from the D&D game: Meshy models rigged by Meshy on the same skeleton, so the skater build takes them like the rest.
 
@@ -106,3 +106,5 @@ Not from the D&D game: Meshy models rigged by Meshy on the same skeleton, so the
 |---|---|---|---|
 | `paladin_knight_anims.glb` | 1.95 | realm_paladin | Paladin knight in white steel plate with gold trim, an open-faced helmet, a blue tabard with a gold sun (#123; texture cut to 1024 px; its one clip is Meshy's, unused) |
 | `gnome_sorceress_anims.glb` | 1.10 | realm_sorcerer | Gnome sorceress in a blue hooded robe and cape, white braids, leather gloves and boots, star and gear charms (#126; texture cut to 1024 px; its one clip is Meshy's, unused) |
+| `realm_cleric_anims.glb` | 1.2 | realm_cleric | Halfling cleric in a blue robe with gold trim, a holy book on the belt (#175; `docs/concept/cleric.jpg`; texture cut to 1024 px) |
+| `greenskins_cleric_anims.glb` | 1.3 | greenskins_cleric | Goblin temple monk in orange robes (#175; `docs/concept/cleric.jpg`; texture cut to 1024 px) |

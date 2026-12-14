@@ -78,6 +78,9 @@ UNIFORM = {
     "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
     # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
     "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
+    # the Cleric (#175): the halfling's blue robe, and the goblin monk's orange robe (their skin, book and trims left)
+    "realm_cleric": {"bands": [(195, 245, 0.25, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_cleric": {"bands": [(14, 42, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 8.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 

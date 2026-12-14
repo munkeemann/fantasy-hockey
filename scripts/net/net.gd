@@ -76,7 +76,9 @@ extends Node
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
 ## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
 ## "holy_end", "holy_block" events and the check event's tier "holy".
-const PROTO := 17
+## 18: the Cleric (#175): a class "cleric", Skater.State.BLESS, the skater fields shield_by, bless_on, bless_at and the
+## puck's guide_t, guide_at, guide_by in the snapshots; "shield", "shield_none", "guided", "guide_end", "silenced" events.
+const PROTO := 18
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

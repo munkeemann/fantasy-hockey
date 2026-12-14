@@ -89,6 +89,7 @@ const HOOKS := {
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -646,6 +647,16 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Cleric (#175): her shield rings the holy light's bell on the teammate, higher still; the guided shot's
+		# magic hums off the stick (the Sorcerer's pull, low; the shot's own crack came with its shot event); a skater
+		# silenced near her presses Y for a dull, muffled tap.
+		"shield":
+			play_at("smite", at, -8.0, 1.55)
+		"guided":
+			play_at("magic_pull", at, -5.0, 0.8)
+		"silenced":
+			if who != null:
+				play_at("receive", who.pos, -9.0, 0.55)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

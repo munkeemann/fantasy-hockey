@@ -23,6 +23,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   (`Skater.ROLES["sorcerer"]`, selfplay's `s`: `--lineup=hls,hsl`). See "The Sorcerer" under Pipelines.
   A seventh, the Druid (#141, the owner's "9th class"; a medium; the Realm's elf, the Greenskins' orc), the same way
   (`Skater.ROLES["druid"]`, selfplay's `d`: `--lineup=hdl,mdl`). See "The Druid" under Pipelines.
+  An eighth, the Cleric (#175; a light; the Realm's Meshy halfling cleric, the Greenskins' Meshy goblin temple monk),
+  the same way (`Skater.ROLES["cleric"]`, selfplay's `c`: `--lineup=hmc,hml`). See "The Cleric" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
@@ -164,7 +166,10 @@ cooldown; 10 s apart, not with the puck, #126 (her passive, magic attraction: a 
 Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
 1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
-stumble); a gold
+stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
+crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
+with the puck a guided shot at 75% power that curves to the opponents' net's corner nearest the crosshair, a golden
+trail behind it, saveable; 10 s apart (her passive, silence: an opponent within 4 m of her can't use Y); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
@@ -251,7 +256,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `448 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `468 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -591,6 +596,22 @@ Godot gotchas that cost time here:
   --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
   `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
   numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
+- **The Cleric** (#175, the owner: "Cleric: Active - place holy shield around ally ... With puck - Holy magic guides the
+  shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive -
+  Silence"): both bodies are Meshy characters made for the game and paid for with the ticket (`docs/concept/cleric.jpg`;
+  `assets/characters/realm_cleric_anims.glb`, a halfling cleric in a blue robe, `LOOKS` 1.2 m;
+  `greenskins_cleric_anims.glb`, a goblin temple monk in orange robes, 1.3 m), rigged by Meshy like the Paladin's
+  knight; `team_shade.py` shades each robe. Their Meshy sticks (`assets/sticks/realm_cleric_stick_meshy.glb`, white with
+  a hanging censer; `greenskins_cleric_stick_meshy.glb`, wrapped in prayer cloth) are stood up by
+  `tools/skaters/prep_cleric_stick.py` (background Blender; `--preview` renders it; its `flip` keeps a blade Meshy
+  already made toward +X) into the files `STICK_MODELS` names. The `bless` clip (`skate_poses`, 0.6 s,
+  `Match.BLESS_TIME`) raises the stick high toward the teammate and back. The effects are view pieces:
+  `scripts/view/shield_fx.gd` (the gold bubble on a shielded skater), `cleric_fx.gd` (her faint 4 m silence ring and
+  the blessing's beam) and `guided_trail.gd` (the golden ribbon behind a guided puck, a PuckView child). No new sound
+  files: the smite's bell, the Sorcerer's pull and the receive's tap, pitched. Pictures: `scene_shot.gd -- <out>
+  --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded --cols=4`, and in a match `match_shot.gd --
+  <out> --moment=guided [--after=0.25]` (`guided.json`, `guided_net.json`) or `--moment=shield` (`shield.json`). Rules,
+  numbers and bots: `docs/DESIGN.md`, "The Cleric's holy shield, guided shot and silence", and `docs/classes/cleric.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -600,7 +621,7 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
   the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
-  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`);
+  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`);
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>

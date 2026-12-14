@@ -9,7 +9,8 @@ extends Node3D
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
 ## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen). A Sorcerer's freeze (#159) locks it in ice: a
-## FrozenPuckView child (frozen_puck_view.gd).
+## FrozenPuckView child (frozen_puck_view.gd). A Cleric's guided shot (#175) leaves a golden trail: a GuidedTrail child
+## (guided_trail.gd).
 
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
@@ -26,6 +27,7 @@ var _streak_mat: StandardMaterial3D
 var _angle := 0.0
 var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
+var _trail: GuidedTrail         # the Cleric's guided shot's golden trail (#175), built the first time one is guided
 
 
 func _init() -> void:
@@ -162,6 +164,11 @@ func sync(p: Puck, dt: float) -> void:
 		add_child(_frozen)
 	if _frozen != null:
 		_frozen.place(p.frozen, Vector3(0.0, -p.pos.y, 0.0))
+	if p.guide_t >= 0.0 and _trail == null:
+		_trail = GuidedTrail.new()
+		add_child(_trail)
+	if _trail != null:
+		_trail.sync(p, dt)
 	_angle = fposmod(_angle + p.spin * dt, TAU)
 	_body.rotation = Vector3(0, _angle, 0)
 	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.

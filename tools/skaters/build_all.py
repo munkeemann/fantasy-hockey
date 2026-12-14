@@ -56,6 +56,11 @@ LOOKS = {
     # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
     # his gold trim turned a dark moss
     "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Cleric (#175), a light. Both Meshy characters made for it (assets/characters/realm_cleric_anims.glb,
+    # greenskins_cleric_anims.glb, rigged by Meshy like the Paladin's knight; docs/concept/cleric.jpg): the Realm's a
+    # halfling cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes
+    "realm_cleric": ("realm_cleric", 1.2, False, ""),
+    "greenskins_cleric": ("greenskins_cleric", 1.3, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -79,6 +84,10 @@ STICK_MODELS = {
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
+    # #175, the Clerics' sticks (Meshy, made with the characters; fitted by tools/skaters/prep_cleric_stick.py): the
+    # Realm's white staff-stick with a hanging censer, the Greenskins' wrapped in prayer cloth
+    "realm_cleric": "realm_cleric_stick.glb",
+    "greenskins_cleric": "greenskins_cleric_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
