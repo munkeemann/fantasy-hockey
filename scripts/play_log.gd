@@ -61,7 +61,10 @@ extends RefCounted
 ##            for air), off (degrees between the puck's heading and the one `how` says; null when the puck was stopped or taken in the same tick),
 ##            taken, to, lifted; ls (the left stick, as in ls lines), facing (the skater's heading as it let go), ls_rel
 ##            (the stick's way from the skater: 0 straight ahead, +90 its right; null centred) and ls_off (degrees
-##            between that way on the ice and the puck's): "pushed X, went Y"
+##            between that way on the ice and the puck's): "pushed X, went Y"; easy (#212: the person's Easy passing
+##            setting as the intent carried it) and, for a pass made with it on, easy_pass ({to: the teammate aimed at, -1
+##            nobody; why: "nearest the stick's way, led 0.62 s", "nobody within 60 degrees", "out of reach"...; lead s;
+##            ang degrees off the stick's way}); how is "easy" when it aimed at someone (stick_hd then the led way)
 ##   ls       a person's left stick moved (more than 0.05 since the last ls line): who, ls ([x, y] in Godot's stick axes:
 ##            x right, y down, up -1), worked back from the intent (Match.left_stick), so a client's on the host too
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
@@ -286,7 +289,8 @@ func _start(practice: bool, g: Node) -> void:
 			"drill": Settings.text_of("drill") if practice else "", "factions": _m.factions, "length": _m.clock,
 			"seed": _m.rng.seed, "build": _build(), "lineup": lineup, "settings": settings, "text": text,
 			"hands": Settings.hands, "pads": pads, "shot_mode": Settings.text_of("shot_mode"),
-			"precise_aim": Settings.val("precise_aim"), "rules": {"icing": _m.icing, "offside": _m.offside}})
+			"precise_aim": Settings.val("precise_aim"), "rules": {"icing": _m.icing, "offside": _m.offside},
+			"easy_pass": bool(Settings.val("easy_pass"))})   # #212: this PC's (online each person's own: release lines)
 	var dr: Variant = _prop(g, "drill", null)
 	if dr != null:
 		_drill = {"shots": int(dr.shots), "goals": int(dr.goals), "arcs": int(dr.arc_id), "resets": int(dr.reset_count),
@@ -430,6 +434,12 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		way = _m.pass_way(s, it).rotated(Vector3.UP, float(w.facing) - s.facing)
 		how = "stick" if stick_way != Vector3.ZERO else "ahead"
 		why = "stick pushed" if how == "stick" else "stick centred"
+		var ez: Dictionary = e.get("easy", {})
+		if not ez.is_empty():   # #212: an easy pass, as Match aimed it (the way it was sent, on the ice)
+			why = String(ez.get("why", ""))
+			if int(ez.get("to", -1)) >= 0 and e.get("way") is Vector3:
+				way = e["way"]
+				how = "easy"
 	var firm_ago: Variant = (t - float(w.firm_t)) if float(w.firm_t) >= 0.0 else null
 	var v := _m.puck.vel
 	var flat := Vector2(v.x, v.z)
@@ -452,7 +462,10 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 			"held": _since_pass(t, w) if is_pass else _since(t, w), "move": [it.move.x, it.move.z],
 			"firm_ago": firm_ago, "aim": it.aim, "aim_from": it.aim_from, "on": on,
 			"how": how, "why": why, "v": v, "speed": v.length(), "hd": hd, "stick_hd": stick_hd, "aim_hd": aim_hd,
-			"off": off, "taken": taken, "to": e.get("to", -1), "lifted": bool(e.get("lifted", false))}
+			"off": off, "taken": taken, "to": e.get("to", -1), "lifted": bool(e.get("lifted", false)),
+			"easy": it.easy_pass}
+	if e.has("easy"):
+		d["easy_pass"] = e["easy"]
 	var ist: Variant = it.get("stick")
 	if ist is Vector3 and ist != Vector3.ZERO:
 		d["istick"] = [ist.x, ist.z]

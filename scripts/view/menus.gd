@@ -850,6 +850,7 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 ## rows says what the shooting mode does as set. (Directional passing, #52, was a third row until #86.) Icing and
 ## Offside (#107, the owner: "add icing and offsides as toggles in developer settings"): Off / On, off by default.
 ## Developer overlays (#169): Off / On, off by default (Game.dev_build: the pass arrow, the shot's arc, the console).
+## Easy passing (#212): Off / On, off by default (Intent.easy_pass, Match.easy_aim).
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
