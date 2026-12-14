@@ -88,8 +88,10 @@ In review (ticket 161). Numbers from `scripts/sim/match.gd` (`HOLY_*`), Claude's
   - **The class abilities** too (ticket 177, the owner: "he shrugs off everything for 2s"): an arrow glances off him
     and falls (no burst, floor or stagger); the Druid's roots don't take him as a target (the crosshair passes over
     him), and if he lights up after they locked on, the vines burst and can't hold him; the barbarian's swing rings
-    off (his head stays on); an enemy Paladin's smite doesn't throw or floor him. He keeps the puck through all of
-    them; each is a `holy_block` event (`how`: `arrow`, `roots`, `swing`, `smite`).
+    off (his head stays on); an enemy Paladin's smite doesn't throw or floor him; the barbarian's blast shot (ticket
+    160) doesn't burst through him or floor him (the blast is spent on him and the puck comes to him as any shot); the
+    barbarian's rebuff (ticket 168) doesn't knock him back. He keeps the puck through all of them; each but the rebuff
+    is a `holy_block` event (`how`: `arrow`, `roots`, `swing`, `smite`, `blast`).
   - **Not the freeze:** the Sorcerer freezes the puck, not him, so a puck on his stick freezes and he loses it like
     anyone.
   - One check does all of this, `Match.untouchable`: every hit path asks it, and a new ability's will too.
