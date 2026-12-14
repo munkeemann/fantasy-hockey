@@ -155,7 +155,9 @@ passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/
 the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
-apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); the
+apart, without the puck, #123 (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
+knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, while he skates
+on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
 cooldown; 10 s apart, not with the puck, #126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
@@ -249,7 +251,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `441 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `448 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -550,8 +552,9 @@ Godot gotchas that cost time here:
   `python tools/make_sfx.py --set=smite:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_paladin
   --cells=smite_raise,smite_top,smite_strike,smite_hold,smite_back --cols=5 [--view=side]`, and in a match
   `match_shot.gd -- <out> --moment=smite [--after=0.12] [--faction=greenskins]` (the player camera behind him;
-  `smite.json` from the side, `smite_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Paladin's
-  smite", and `docs/classes/paladin.md`.
+  `smite.json` from the side, `smite_top.json` from above). His holy light (#161, Y with the puck) is
+  `scripts/view/holy_fx.gd` (`scene_shot.gd --cells=holy_start,holy,holy_end`). Rules, numbers and bots: `docs/DESIGN.md`,
+  "The Paladin's smite" and "The Paladin's holy light", and `docs/classes/paladin.md`.
 - **The Sorcerer** (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"):
   `realm_sorcerer` is a Meshy gnome sorceress made for the game (the owner's pick,
   `docs/concept/sorcerer_gnome_realm.jpg`; `assets/characters/gnome_sorceress_anims.glb`, as the Paladin's knight,
