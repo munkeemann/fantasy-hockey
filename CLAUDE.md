@@ -156,7 +156,8 @@ the barbarian's is a bat swing that knocks an opponent's head off, #63; the Rang
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
 apart, without the puck, #123 (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
-knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, while he skates
+knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
+ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze still takes his puck), while he skates
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
@@ -251,7 +252,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `448 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `457 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

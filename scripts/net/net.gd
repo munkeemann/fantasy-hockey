@@ -76,7 +76,9 @@ extends Node
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
 ## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
 ## "holy_end", "holy_block" events and the check event's tier "holy".
-const PROTO := 17
+## 18: holy light shrugs off the class abilities too (#177): "holy_block" with how "arrow", "roots", "swing",
+## "smite"; "arrow_end" where "holy"; a "roots" event with target -1 when he lit up mid-cast.
+const PROTO := 18
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

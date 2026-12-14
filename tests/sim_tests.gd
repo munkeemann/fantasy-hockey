@@ -47,6 +47,7 @@ func _init() -> void:
 	_ranger()
 	_paladin()
 	_holy_light()
+	_holy_everything()
 	_sorcerer()
 	_druid()
 	_respawn_dots()
@@ -1815,7 +1816,7 @@ func _lt_shoots() -> void:
 ## The barbarian's bat swing (#63), skater 0 (realm_heavy) by default: set up a match with him at `at` facing up the
 ## ice and `who` (a skater id, or -1 for nobody) `off` from him in his own frame (x his stick side, z ahead); he presses
 ## Y once. Runs `ticks` steps; returns the swing's events and the moments they came.
-func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := false, barb := 0) -> Dictionary:
+func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := false, barb := 0, holy := false) -> Dictionary:
 	var m := _empty_match()
 	var b := m.skaters[barb]
 	b.pos = at
@@ -1828,6 +1829,8 @@ func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := fa
 		v.facing = b.facing + PI
 		if with_puck:
 			m.give_puck(v)
+		if holy:
+			v.holy_t = 0.0      # #177: in holy light
 	var its := _intents(m)
 	(its[barb] as Intent).ability = true
 	var out := {"m": m, "swing": -1, "head": -1, "respawn": -1, "target": -1, "state1": -1, "puck_at": Vector3.INF,
@@ -3304,6 +3307,109 @@ func _paladin() -> void:
 	for k in 120:
 		quiet = quiet and not Bot.think(mn, 0).ability
 	ok(fired and quiet, "#123: a Paladin bot smites two opponents beside him, and not with nobody near")
+
+
+## #177, the owner: "he should shrug these off too. he shrugs off everything for 2s". In holy light (Match.untouchable)
+## the class abilities can't get at him either: an arrow glances off (no burst, floor or stagger), the roots neither lock
+## on him nor trip him if he lights up mid-cast, a swing doesn't take his head, an enemy smite doesn't throw or floor
+## him; he keeps the puck through all of them ("holy_block" events). The Sorcerer's freeze is the puck's: he loses it.
+func _holy_everything() -> void:
+	ok(Match.untouchable(_paladin_match().skaters[0]) == false, "#177: nobody is untouchable without holy light")
+	# The arrow: at a Dangler with the puck 13 m off it bursts him (#115); in holy light it glances off.
+	for holy_on in [false, true]:
+		var ma := _ranger_match()
+		var o := ma.skaters[5]
+		o.pos = Vector3(0.0, 0.0, 8.0)
+		o.facing = PI
+		ma.give_puck(o)
+		if holy_on:
+			o.holy_t = 0.0
+		var seen := _arrow_run(ma, o.pos + Vector3(0.0, 0.8, 0.0), 60)
+		var ends: Array = seen.get("arrow_end", [])
+		var hb: Array = seen.get("holy_block", [])
+		if holy_on:
+			ok(seen.has("arrow") and not seen.has("arrow_hit") and ends.size() >= 1 and String(ends[0].where) == "holy"
+					and hb.size() == 1 and String(hb[0].how) == "arrow" and o.state == Skater.State.SKATE and o.has_puck
+					and o.stun <= 0.0, "#177: an arrow at a Dangler in holy light glances off: no burst, he keeps the puck")
+		else:
+			ok(seen.has("arrow_hit") and o.state == Skater.State.EXPLODED, "#177: (without the light the same arrow bursts him)")
+	# The roots: the crosshair on him in holy light finds no target (no cast, no cooldown).
+	var mr := _druid_match()
+	var ro := mr.skaters[5]
+	ro.pos = Vector3(0.5, 0.0, 8.0)
+	ro.holy_t = 0.0
+	var rs := _roots_run(mr, ro.pos + Vector3(0.0, 1.0, 0.0), 20)
+	ok(not rs.has("roots_cast") and rs.has("roots_none") and ro.state == Skater.State.SKATE and mr.skaters[1].ability_cd <= 0.0,
+			"#177: the roots' crosshair on one in holy light: no target, no cast, no cooldown")
+	# ... and lit up between the cast and the stamp, the vines burst and can't hold him.
+	var mr2 := _druid_match()
+	var ro2 := mr2.skaters[5]
+	ro2.pos = Vector3(0.5, 0.0, 8.0)
+	mr2.give_puck(ro2)
+	var its := _intents(mr2)
+	_druid_aim(mr2, its[1] as Intent, ro2.pos + Vector3(0.0, 1.0, 0.0))
+	(its[1] as Intent).ability = true
+	mr2.step(its)
+	var cast_on := mr2.skaters[1].state == Skater.State.ROOTS and mr2.skaters[1].roots_on == ro2.id
+	ro2.holy_t = 0.0
+	var r2 := {}
+	for k in 20:
+		mr2.step(_intents(mr2))
+		for e in mr2.events:
+			r2[e.kind] = e
+	ok(cast_on and r2.has("roots") and int(r2["roots"].target) == -1 and r2.has("holy_block")
+			and String(r2["holy_block"].how) == "roots" and ro2.state == Skater.State.SKATE and ro2.has_puck,
+			"#177: lit up after the roots locked on him: the vines burst, he isn't tripped and keeps the puck")
+	# The swing: straight ahead in reach with the puck, in holy light: his head stays on, the puck too.
+	var sw := _swing_run(Vector3(0.0, 0.0, -12.0), 4, Vector3(0.0, 0.0, 1.5), 90, true, 0, true)
+	var sm: Match = sw.m
+	var sv := sm.skaters[4]
+	ok(sw.swing == 0 and sw.head == -1 and sv.state == Skater.State.SKATE and sv.has_puck and sm.stats["holy_blocks"][0] == 1
+			and sm.stats["heads"][0] == 0, "#177: the barbarian's swing on one in holy light: no head off, he keeps the puck (one holy_block)")
+	# An enemy smite: a Dangler with the puck 2.5 m off in holy light isn't thrown or floored and keeps it.
+	var ms := _paladin_match()
+	var sl := ms.skaters[5]
+	sl.pos = ms.skaters[0].pos + Vector3(2.5, 0.0, 0.0)
+	ms.give_puck(sl)
+	sl.holy_t = 0.0
+	ms.skaters[4].pos = ms.skaters[0].pos + Vector3(-3.0, 0.0, 0.0)
+	var ss := _smite_run(ms, int(Match.SMITE_WINDUP * 60.0) + 2)
+	var st: Array = ss.get("smite_strike", [])
+	var sb: Array = ss.get("holy_block", [])
+	ok(st.size() == 1 and int(st[0].hits) == 1 and sb.size() == 1 and String(sb[0].how) == "smite"
+			and sl.state == Skater.State.SKATE and sl.has_puck and sl.vel.length() < 0.1
+			and ms.skaters[4].state == Skater.State.SKATE and ms.skaters[4].stun > 0.0,
+			"#177: an enemy smite: the one in holy light isn't thrown (%.2f m/s) and keeps the puck; the medium beside is knocked back"
+			% sl.vel.length())
+	# The freeze is the puck's, not his: an opponent Paladin in holy light carrying it at the Sorcerer loses it.
+	var mf := _sorc_match()
+	var pf := mf.skaters[0]
+	var cf := mf.skaters[4]
+	cf.role = "paladin"
+	cf.pos = pf.pos + pf.forward() * 3.0 + pf.right() * 0.8
+	cf.facing = PI
+	mf.give_puck(cf)
+	mf.puck.pos = mf.blade_spot(cf)
+	cf.holy_t = 0.0
+	var fs := _sorc_run(mf, 3)
+	ok(fs.has("freeze") and not cf.has_puck and mf.puck.frozen > 0.0 and cf.holy(),
+			"#177: the Sorcerer's freeze still freezes the puck of one in holy light: he loses it (the puck, not him) (%s, has %s, frozen %.2f)" % [str(fs.keys()), str(cf.has_puck), mf.puck.frozen])
+	# Bots don't spend an ability on one in holy light: a barbarian bot never swings at him (a carrier right in front).
+	var mb := _empty_match()
+	var bb := mb.skaters[0]
+	bb.pos = Vector3(0.0, 0.0, -12.0)
+	bb.facing = 0.0
+	var bv := mb.skaters[4]
+	bv.pos = bb.pos + Vector3(0.0, 0.0, 1.5)
+	mb.give_puck(bv)
+	var swung := [false, false]
+	for holy_on in [true, false]:
+		bv.holy_t = 0.0 if holy_on else -1.0
+		for k in 200:
+			if Bot.think(mb, 0).ability:
+				swung[int(holy_on)] = true
+				break
+	ok(swung[0] and not swung[1], "#177: a barbarian bot swings at a carrier in front of him, but not at one in holy light")
 
 
 ## #161, the owner: "Paladin - cannot be knocked down, exploded, poke checked, or bumped for 2 seconds as he's filled with
