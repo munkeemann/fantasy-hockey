@@ -27,6 +27,8 @@ extends RefCounted
 ##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the Sorcerer's mirrors (#163): carrying into a defender close ahead, now and then, the stick to a side at random
+##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -84,6 +86,10 @@ const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top t
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
 const FREEZE_LOOSE_CHANCE := 0.05   # a tick, on a loose puck an opponent is nearer than any of her team
 const FREEZE_LOOSE_NEAR := 2.0 # m: that opponent this close to it
+# The Sorcerer's mirrors (#163). Claude's numbers: carrying into a defender close ahead (before the deke would), now and
+# then; which spot she takes is a coin of three (the stick left, right or centred).
+const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
+const MIRRORS_CHANCE := 0.06   # a tick, while one is
 
 static func think(m: Match, i: int) -> Intent:
 	var it := _think(m, i)
@@ -224,6 +230,9 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 					and o.pos.distance_to(s.pos) > 2.0 and _lane_clear(m, s, s.blade(), o.blade(), false):
 				_pass_to(s, o, it)
 				return
+	# A defender close ahead: the Sorcerer's mirrors (#163), now and then.
+	if near and ahead and near_d < MIRRORS_NEAR and _mirrors_at(m, s, it, to_g):
+		return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -436,6 +445,10 @@ static func _press_d(s: Skater, c: Skater) -> float:
 
 
 static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
+	var spot := Mirrors.chase_spot(c, s)
+	if spot != c.mirror_spot:
+		_press_mirror(m, s, c, spot, it)
+		return
 	var own := Rink.own_goal(s.team)
 	var goal_side := c.pos + (own - c.pos).normalized() * 0.8 + c.vel * 0.25
 	if Skater.weight_of(s.role) == "heavy" and Rink.board_sd(c.pos) > -(Match.PIN_NEAR + PIN_LOOK):
@@ -455,6 +468,39 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
 		it.check = true      # the stick check (#77), aimed at his puck
 		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+
+
+## The Sorcerer's mirrors (#163): `s` carries the puck into a defender close ahead; with the ability ready, now and
+## then it presses Y (Mirrors.cast), the stick left, right or ahead at random (which spot she takes), skating on at the net.
+static func _mirrors_at(m: Match, s: Skater, it: Intent, to_g: Vector3) -> bool:
+	if s.puck_ability() != "mirrors" or s.ability_cd > 0.0 or not s.can_act() or s.mirror_t >= 0.0 \
+			or m.phase != Match.Phase.PLAY or m.rng.randf() >= MIRRORS_CHANCE:
+		return false
+	var fwd := Vector3(to_g.x, 0.0, to_g.z).normalized()
+	var side := Vector3(-fwd.z, 0.0, fwd.x)     # her right as she faces the net (Skater.right)
+	var r := m.rng.randi() % 3
+	it.move = fwd if r == 0 else (side if r == 1 else -side)
+	it.ability = true
+	return true
+
+
+## A defender pressing a carrier with mirrors up (#163) who guessed a mirror (Mirrors.chase_spot): it goes for that
+## copy as it would the carrier, and checks it (the body check when it can, else the stick check at its puck).
+static func _press_mirror(m: Match, s: Skater, c: Skater, spot: int, it: Intent) -> void:
+	var at := Mirrors.spot_pos(c, spot)
+	var d := at - s.pos
+	d.y = 0.0
+	var dist := d.length()
+	if dist > 3.0:
+		_arrive(it, s, at + c.vel * 0.25, 1.0)
+		it.sprint = dist > 8.0 and s.stamina > 0.3
+		return
+	it.move = d.normalized()
+	if s.cooldown <= 0.0 and dist < 2.4:
+		it.body = true
+	elif s.poke_cd <= 0.0:
+		it.check = true
+		it.rs = _rs_at(s, m.puck.pos + (at - Vector3(c.pos.x, 0.0, c.pos.z)))
 
 
 ## Whether a stick check now would reach `c`'s puck (#77): it on his stick, in reach of `s` (Match.poke_reach) where it

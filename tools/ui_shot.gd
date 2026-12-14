@@ -17,7 +17,7 @@ const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
 const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
-		"hud2", "hud4", "bots", "practice_hud"]
+		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev"]
 
 var _out := ""
 var _problems := 0
@@ -132,6 +132,29 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.step_faction(0, 1)   # (two factions: the sides swap)
 		"settings":
 			menus.press("settings")
+		"developer":
+			menus.press("settings")
+			menus.press("settings_dev")
+		"hud1_dev", "hud2_dev", "practice_dev":
+			# #169: Settings' Developer overlays on: each person's pass arrow and shot arc (in the wireframe) and console
+			Settings.put("dev_overlays", true)
+			if scene == "practice_dev":
+				game.start_practice("kb1", "medium")
+				_run(game, 0.3)
+				hud.tick(5.0)
+			else:
+				var n2 := 1 if scene == "hud1_dev" else 2
+				for k in n2:
+					game.joined.append({"device": ["kb1", "pad0"][k], "team": k % 2, "role": ["medium", "light"][k],
+							"tag": "P%d" % (k + 1)})
+				game._start_match()
+				_run(game, 0.2)
+				_spread(game)
+				game.m.phase = Match.Phase.PLAY
+				game.m.clock = 61.0
+				_run(game, 0.05)
+			_dev_busy(game)
+			Settings.put("dev_overlays", false)
 		"pause", "over", "hud1", "hud1_goal", "faceoff":
 			game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"}]
 			game._start_match()
@@ -209,6 +232,31 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	await process_frame
 
 
+## #169: the first person carries the puck with LT held (the arc), the second holds A with it... the consoles get a
+## few lines from real-looking events.
+func _dev_busy(game) -> void:
+	var m: Match = game.m
+	var first := int(game.players[0].id)
+	var s: Skater = m.skaters[first]
+	m.give_puck(s)
+	s.charge = 0.7
+	s.set("charge_t", Match.FILL * 0.7)
+	var other := 3 if first < 3 else 0
+	var evs := [{"kind": "pass", "who": first, "to": -1, "stick": true}, {"kind": "receive", "who": first},
+			{"kind": "check", "who": other, "target": first, "tier": "stumble", "force": 7.5},
+			{"kind": "steal", "who": first, "from": other, "by": "stick"},
+			{"kind": "shot", "who": first, "power": 0.82, "on_target": true, "lifted": true},
+			{"kind": "save", "who": 7 if s.team == 0 else 6, "part": "glove"},
+			{"kind": "shot_end", "who": first, "result": "save"}]
+	for p in game.players:
+		evs.append({"kind": "check", "who": int(p.id), "target": other if int(p.id) != other else 1, "tier": "down",
+				"force": 15.2})
+	game._pass_was[first] = 0.6
+	game._charge_was[first] = 0.78
+	game._dev_events(evs)
+	game.step_frame(DT)
+
+
 ## A lot on the HUD at once: power held (and on the way down on some), stamina gone, a toast; a goal banner.
 func _busy(game, goal: bool) -> void:
 	var i := 0
@@ -244,7 +292,9 @@ func _views(game, view: Vector2) -> Array:
 	for i in cells.size():
 		var cam: Camera3D = cells[i].cam
 		var r: Rect2 = rects[i] if i < rects.size() else Rect2(Vector2.ZERO, view)
-		out.append({"rect": _rect(r), "shapes": _project(game, cam, r)})
+		var shapes := _project(game, cam, r)
+		_dev_shapes(game, int(cells[i].id), cam, r, shapes)
+		out.append({"rect": _rect(r), "shapes": shapes})
 	return out
 
 
@@ -318,6 +368,24 @@ func _project(game, cam: Camera3D, cell: Rect2) -> Array:
 	_poly(shapes, cam, cell, [pk + Vector3(-pr, 0, -pr), pk + Vector3(pr, 0, -pr), pk + Vector3(pr, 0, pr), pk + Vector3(-pr, 0, pr)],
 			Color(0.02, 0.02, 0.02), Color(0, 0, 0))
 	return shapes
+
+
+## #169: a cell's own Developer overlay: the pass arrow on the ice and the shot's arc as dots (nobody else's).
+func _dev_shapes(game, id: int, cam: Camera3D, cell: Rect2, shapes: Array) -> void:
+	if not game.dev.has(id) or game.dev[id].overlay == null:
+		return
+	var ov: DevOverlay = game.dev[id].overlay
+	if ov.arrow_len > 0.0:
+		var v: PackedVector3Array = DevOverlay.arrow_mesh(ov.arrow_from, ov.arrow_way, ov.arrow_len).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_poly(shapes, cam, cell, [v[0], v[1], v[2], v[3]], DevOverlay.ARROW_HELD, Color(0, 0, 0, 0))
+		_poly(shapes, cam, cell, [v[4], v[5], v[6]], DevOverlay.ARROW_HELD, Color(0, 0, 0, 0))
+	var pts := ov.arc_points
+	for k in pts.size():
+		var p: Vector3 = pts[k]
+		var d := 0.07
+		var col := DevOverlay.END_COL if k == pts.size() - 1 else DevOverlay.ARC_COL
+		_poly(shapes, cam, cell, [p + Vector3(-d, -d, 0), p + Vector3(d, -d, 0), p + Vector3(d, d, 0), p + Vector3(-d, d, 0)],
+				col, Color(0.1, 0.2, 0.4, 0.8))
 
 
 func _half_width(z: float) -> float:

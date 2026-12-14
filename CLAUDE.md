@@ -163,7 +163,8 @@ knocks him down, back, over or into the boards, no stick check takes his puck an
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
-cooldown; 10 s apart, not with the puck, #126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+cooldown; 10 s apart, not with the puck, #126; with the puck her mirrors, #163: two copies of her either side, all
+facing the net, the left stick picking her spot, a check popping a copy, 4 s, the same cooldown (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
 Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
 1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
@@ -187,7 +188,15 @@ offsides as toggles in developer settings"), Off / On, both Off (the arcade game
 behind the red line over the far goal line untouched (faceoff in the offender's end); offside is the puck brought over
 the blue line with a teammate already over it, carried in at once, passed or shot in delayed with tag-up (faceoff at
 the neutral-zone dot). HUD banner ICING / OFFSIDE and the referee's whistle; bots hold at the line and tag up. Run
-flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside". A firm push of the stick (half way or more) while A is
+flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside".
+Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing direction (an
+arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the players
+experience"), Off / On, Off: on, each person's own view gets the pass arrow on the ice from their skates
+(`Match.pass_way`, longer while A is held), the shot's predicted arc while LT is held (`Match.shot_velocity` and a
+throwaway Puck: `scripts/view/dev_overlay.gd`, one render layer a person, `DevOverlay.mask_for` on every camera) and
+a fading 8-line console of their plays (`scripts/view/dev_console.gd`, on their CrossHair); Game's `dev_build`.
+Practice and matches, a view only; see `docs/DESIGN.md`, "Developer overlays". Pictures: `match_shot.gd --dev`,
+`ui_shot.gd --only=developer,hud1_dev,hud2_dev,practice_dev`. A firm push of the stick (half way or more) while A is
 held still counts for 0.2 s after the stick is let go (#67: a pad's stick is back in the middle before its button is
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
@@ -254,7 +263,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `448 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `491 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -262,6 +271,7 @@ net.
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | class balance (#78; after balance changes) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
+| shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
@@ -352,6 +362,15 @@ goals rebounds 20% (38%), pass and deke 17% (14%), breakaway 57% (46%: as many a
 breakaway goals left are bots' full-power shots from about 7 m (0.18 s to the goalie, inside any reaction); bots
 shoot with no wind-up (the online review, ticket 129). sim_tests' `_goalie_set`: 48 slot and angle shots beat a set
 goalie 3 times, a sliding one 12 (master: 6 and 12).
+
+The shot simulator (#170, the owner: "make a simulator to test different types of shots. snap, wrist, and slap. then
+from different angles, aimed at different "holes" on the goalie"): `tools/shot_sim.gd` fires from 18 spots (five
+angles at 5-18 m) at 9 holes placed off `Goalie.parts` (five-hole, glove and blocker high and low, the pads' low
+corners, short and long side), against the match AI set or moving. Today's shot is `game35` / `game70` / `game100`.
+Snap, wrist and slap are only the tool's model (speed, lift and the goalie's warning, from GAME_DESIGN's skill moves).
+14 Dec, 6 trials: today's shot at the five-hole of a set goalie scores 6 of 6 from 5 m at every angle and power, and 6
+of 6 at full meter from 8 m. Of all holes against a set goalie, 56% of five-hole shots go in, 11% or fewer anywhere
+else. Results and the reading: `docs/shots/shot_sim.md`.
 
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master
@@ -570,12 +589,15 @@ Godot gotchas that cost time here:
   `scripts/view/frozen_puck_view.gd` (the old wall's jagged ice spikes made small, round the frozen puck; PuckView
   draws it from `Puck.frozen`) and
   `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
-  `SkaterView.puck_at`, set before the views sync). The sounds are free synth: `python tools/synth_ice.py`, then
+  `SkaterView.puck_at`, set before the views sync). Her mirrors (#163, Y with the puck): the sim is
+  `scripts/sim/mirrors.gd` (`Mirrors`: plain `mirror_*` fields on her, no new Skater entries), the view
+  `scripts/view/mirror_view.gd` (`MirrorView`: a SkaterView per copy, synced from a copy of her fields). The sounds are free synth: `python tools/synth_ice.py`, then
   `python tools/make_sfx.py --set=ice_rise:1,2,3,4`, `--set=ice_shatter:1,2,3,4` and `--set=magic_pull:1,2,3,4`
   (one `--set` a run). Pictures: `scene_shot.gd -- <out> --look=realm_sorcerer
   --cells=cast_raise,cast_up,cast_sweep,cast_strike,cast_back --cols=5 --view=side`, and in a match
   `match_shot.gd -- <out> --moment=freeze|attract [--after=0.5|0.15] [--faction=greenskins]` (the player camera behind
-  her; `freeze.json`, `freeze_close.json` and `attract.json` closer). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  her; `freeze.json`, `freeze_close.json` and `attract.json` closer), and `--moment=mirrors [--spot=left|middle|right]
+  [--after=0.6] [--pop]` (`mirrors.json` from ahead, `mirrors_top.json`, `mirrors_pop.json` with `--pop`). Rules, numbers and bots: `docs/DESIGN.md`, "The
   Sorcerer's freeze and magic attraction", and `docs/classes/sorcerer.md`.
 - **The Druid** (#141, the owner: "Medium elf for the realm. Hockey stick isn't just a leafy staff with a hockey
   blade. Active is roots that instantly trip player in crosshairs"): `realm_druid` is the D&D game's male elf

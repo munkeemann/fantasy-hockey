@@ -86,6 +86,7 @@ const HOOKS := {
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
 	"arrow_end": ["arrow_thunk"],
 	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
+	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
@@ -615,6 +616,14 @@ func event(e: Dictionary) -> void:
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))
+		# Her mirrors (#163): her pull's shimmer, higher and quicker, as they slide out; a popped one is a small glassy
+		# crash (the thaw's, pitched up), the ones left vanishing at the end a softer one.
+		"mirrors":
+			play_at("magic_pull", at, 1.0, randf_range(1.3, 1.36))
+		"mirror_pop":
+			play_at("ice_shatter", at, -4.0, randf_range(1.45, 1.55))
+		"mirrors_end":
+			play_at("ice_shatter", at, -11.0, randf_range(1.6, 1.7))
 		# The Paladin's smite (#123): his skates dig in as the stick goes up (the hockey stop's scrape, low); the strike is
 		# its own boom, crack and bell (synth); each skater it floors thuds down; a big one (two or more) gets the gasp.
 		"smite":

@@ -48,6 +48,7 @@ func _init() -> void:
 	_paladin()
 	_holy_light()
 	_sorcerer()
+	_mirrors()
 	_druid()
 	_respawn_dots()
 	_a_pass_letgo()
@@ -59,6 +60,7 @@ func _init() -> void:
 	_icing()
 	_offside()
 	_draw()
+	_dev_overlays()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -3061,8 +3063,8 @@ func _sorcerer() -> void:
 	mh.give_puck(mh.skaters[0])
 	mh.skaters[0].pos = Vector3(0.0, 0.0, 5.0)
 	var sh := _sorc_run(mh, 10)
-	ok(not sh.has("freeze") and not sh.has("freeze_none") and mh.skaters[0].state == Skater.State.SKATE and mh.skaters[0].ability_cd <= 0.0,
-			"#126: Y does nothing while she has the puck")
+	ok(not sh.has("freeze") and not sh.has("freeze_none") and mh.skaters[0].state == Skater.State.SKATE and sh.has("mirrors"),
+			"#126, #163: Y with the puck never freezes (it puts up her mirrors instead)")
 	# Her pull: a still puck just inside her reach slides to her blade and she has it, a glide not a jump.
 	var reach := float(ss.attract)
 	var ma := _sorc_match()
@@ -3153,6 +3155,235 @@ func _sorcerer() -> void:
 			and pw.cast_dir.is_equal_approx(mirror.skaters[0].cast_dir) and mw2.skaters[0].pull_t >= 0.0
 			and is_equal_approx(mw2.skaters[0].pull_t, mirror2.skaters[0].pull_t),
 			"#159: the freeze and the pull go online (snapshot fields; a mirror shows the same frozen puck and pull)")
+
+
+
+# --- The Sorcerer's mirrors (#163) ------------------------------------------------------------------------------------
+
+## A Sorcerer match (_sorc_match) with her carrying the puck at (0, 0, 5), turned `facing`, gliding at `vel`.
+func _mir_match(facing := 0.0, vel := Vector3.ZERO) -> Match:
+	var m := _sorc_match()
+	var p := m.skaters[0]
+	p.facing = facing
+	p.vel = vel
+	m.give_puck(p)
+	m.puck.pos = m.blade_spot(p)
+	return m
+
+
+## Runs `ticks` with Y pressed on tick 0 and the left stick `stick` on tick 0 (a person's: aim set; the stick as
+## Intent.stick, so she doesn't skate off with it: Mirrors.pick_spot reads it first); `its_at` (if valid)
+## fills each tick's intents (m, tick, intents). The events by kind, each with its tick.
+func _mir_run(m: Match, ticks: int, stick := Vector3.ZERO, its_at := Callable()) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		if k == 0:
+			var it := its[0] as Intent
+			it.ability = true
+			it.stick = stick
+			it.aim = m.skaters[0].forward()
+		if its_at.is_valid():
+			its_at.call(m, k, its)
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+## Ticket 163, the owner: "Sorceress - make two mirror copies of the sorceress near her on either side, all facing the
+## opposing net. moving LS left or right will switch her to that side, while moving it forward or neutral will have her
+## remain. the mirrors copy her moves exactly, but only the true one has the puck." The hook; the spot by the stick (and
+## all facing the net); the copies keep their offset as she moves; a body check or a stick check on a mirror pops it and
+## leaves her be; only the real one shoots (the shot ends them); they end on time; the cooldown; bots' guesses and their
+## use of it; online.
+func _mirrors() -> void:
+	ok(Skater.PUCK_ABILITIES.get("realm_sorcerer") == "mirrors" and Skater.PUCK_ABILITIES.get("greenskins_sorcerer") == "mirrors"
+			and Mirrors.GAP >= 1.5 and Mirrors.GAP <= 2.0 and Mirrors.TIME >= 3.0 and Mirrors.TIME <= 5.0,
+			"#163: the Sorcerer's Y with the puck is her mirrors; %.2f m apart, %.1f s" % [Mirrors.GAP, Mirrors.TIME])
+	# The spot by the stick: she starts turned well away from the net (1.2 rad); after the cast all three face it.
+	var want_side := Vector3(-1.0, 0.0, 0.0)           # her right facing +z, the net team 0 attacks
+	var cases := {"left": [-want_side, -1], "right": [want_side, 1], "forward": [Vector3(0.0, 0.0, 1.0), 0],
+			"centred": [Vector3.ZERO, 0], "diagonal": [Vector3(-0.55, 0.0, 0.83), 0], "back-left": [Vector3(0.7, 0.0, -0.7), -1]}
+	for nm in cases:
+		var mc := _mir_match(1.2)
+		var pc := mc.skaters[0]
+		var start := pc.pos
+		var stick: Vector3 = cases[nm][0]
+		var spot: int = cases[nm][1]
+		var sc := _mir_run(mc, 30, stick)
+		var to_net := Rink.target_goal(0) - start
+		var row_ok := true
+		for j in [-1, 0, 1]:
+			var want := start + want_side * float(j) * Mirrors.GAP
+			row_ok = row_ok and Mirrors.spot_pos(pc, j).distance_to(Vector3(want.x, 0.0, want.z)) < 0.02
+		ok(sc.has("mirrors") and pc.mirror_spot == spot and pc.has_puck and Mirrors.up(pc)
+				and pc.pos.distance_to(start + want_side * float(spot) * Mirrors.GAP) < 0.02
+				and absf(angle_difference(pc.facing, atan2(to_net.x, to_net.z))) < 0.02 and row_ok
+				and pc.mirror_live == 7 - Mirrors.bit(spot),
+				"#163: the stick %s: the real one takes spot %d (at %.2f, %.2f), the row %.2f m apart across the ice, facing the net"
+				% [nm, spot, pc.pos.x, pc.pos.z, Mirrors.GAP])
+	# The copies keep their offset while she skates on (here up the ice and turning): the same velocity and facing.
+	var mm := _mir_match(0.0, Vector3(0.0, 0.0, 6.0))
+	var pm := mm.skaters[0]
+	var box := {"worst": 0.0}
+	_mir_run(mm, 120, Vector3.ZERO, func(m2: Match, k: int, its: Array) -> void:
+		(its[0] as Intent).move = Vector3(0.6, 0.0, 0.8) if k > 0 else Vector3.ZERO
+		if k > int(Mirrors.SPREAD * 60.0) + 1:
+			var p2 := m2.skaters[0]
+			for j in Mirrors.spots(p2):
+				var off := Mirrors.offset(p2, j)
+				var want := p2.mirror_side * float(j - p2.mirror_spot) * Mirrors.GAP
+				box.worst = maxf(box.worst, off.distance_to(want)))
+	ok(float(box.worst) < 0.001 and pm.has_puck and Mirrors.up(pm) and pm.pos.distance_to(Vector3(0.0, 0.0, 5.0)) > 6.0,
+			"#163: the copies keep their offset as she skates %.1f m and turns (off by %.4f m at most)"
+			% [pm.pos.distance_to(Vector3(0.0, 0.0, 5.0)), float(box.worst)])
+	# A body check on a mirror: an opponent's lunge through the right-hand copy pops it; she keeps the puck, unhit.
+	var mb := _mir_match()
+	var pb := mb.skaters[0]
+	var hb := mb.skaters[3]
+	box.pop = {}
+	var sb := _mir_run(mb, 40, Vector3.ZERO, func(m2: Match, k: int, its: Array) -> void:
+		if k == 15:
+			var at := Mirrors.spot_pos(m2.skaters[0], 1)
+			hb.pos = at + Vector3(0.0, 0.0, 1.6)
+			hb.facing = PI
+			hb.vel = Vector3(0.0, 0.0, -4.0)
+			hb.cooldown = 0.0
+		if k == 16:
+			(its[3] as Intent).body = true
+			(its[3] as Intent).move = Vector3(0.0, 0.0, -1.0))
+	var pops: Array = sb.get("mirror_pop", [])
+	var hit_her := false
+	for e in sb.get("check", []):
+		hit_her = hit_her or int(e.target) == 0
+	ok(pops.size() == 1 and int(pops[0].spot) == 1 and int(pops[0].by) == 3 and String(pops[0].how) == "body"
+			and not Mirrors.live(pb, 1) and Mirrors.live(pb, -1) and pb.has_puck and not hit_her
+			and pb.state == Skater.State.SKATE and pb.mirror_pop.z >= 0.0,
+			"#163: a body check on a mirror passes through and pops it (%d pops); she keeps the puck, unhit" % pops.size())
+	# A stick check at a mirror's (fake) puck pops it; her puck stays on her stick.
+	var ms := _mir_match()
+	var ps := ms.skaters[0]
+	var ks := ms.skaters[5]
+	var sst := _mir_run(ms, 40, Vector3.ZERO, func(m2: Match, k: int, its: Array) -> void:
+		if k == 15:
+			var fake := m2.puck.pos + Mirrors.offset(m2.skaters[0], -1)
+			ks.pos = Vector3(fake.x, 0.0, fake.z + 1.0)
+			ks.facing = PI
+			ks.vel = Vector3.ZERO
+			ks.poke_cd = 0.0
+		if k == 16:
+			var fk := m2.puck.pos + Mirrors.offset(m2.skaters[0], -1)
+			(its[5] as Intent).check = true
+			(its[5] as Intent).rs = Bot._rs_at(ks, fk))
+	var sp: Array = sst.get("mirror_pop", [])
+	ok(sp.size() == 1 and int(sp[0].spot) == -1 and String(sp[0].how) == "stick" and ps.has_puck and ms.puck.holder == 0
+			and not sst.has("steal") and Mirrors.live(ps, 1),
+			"#163: a stick check at a mirror's puck pops it (%d pops); her puck stays hers" % sp.size())
+	# Only the real one shoots: a shot from her (in the middle spot here, the stick to the left: the left spot) leaves
+	# her blade, the mirrors vanish with it.
+	var mt := _mir_match()
+	var pt := mt.skaters[0]
+	box.from = Vector3.ZERO
+	var stt := _mir_run(mt, 40, Vector3.ZERO, func(m2: Match, k: int, its: Array) -> void:
+		if k == 0:
+			(its[0] as Intent).move = -want_side      # (the stick as a match reads it: `move`)
+		if k == 20:
+			var it := its[0] as Intent
+			it.shoot = true
+			it.target = Rink.target_goal(0) + Vector3(0.6, 0.4, 0.0)
+			it.power = 0.8
+			box.from = m2.blade_spot(m2.skaters[0]))
+	var shots: Array = stt.get("shot", [])
+	var ends: Array = stt.get("mirrors_end", [])
+	ok(shots.size() == 1 and int(shots[0].who) == 0 and ends.size() == 1 and String(ends[0].why) == "puck"
+			and int(ends[0].tick) == int(shots[0].tick) and pt.mirror_live == 0 and pt.mirror_spot == -1
+			and Vector3(box.from).distance_to(pt.pos) < 1.2 and not pt.has_puck,
+			"#163: only the real one shoots (skater %d, from her blade); the mirrors vanish with the shot (%s)"
+			% [int(shots[0].who) if shots.size() == 1 else -1, String(ends[0].why) if ends.size() == 1 else "-"])
+	# They end on time (and fade away POP_FADE later); she still has the puck.
+	var me := _mir_match()
+	var pe := me.skaters[0]
+	var se := _mir_run(me, int((Mirrors.TIME + Mirrors.POP_FADE) * 60.0) + 4)
+	var ee: Array = se.get("mirrors_end", [])
+	ok(ee.size() == 1 and String(ee[0].why) == "time" and absi(int(ee[0].tick) - int(Mirrors.TIME * 60.0)) <= 2
+			and pe.mirror_t < 0.0 and pe.mirror_live == 0 and pe.has_puck,
+			"#163: they end on time (%.2f s; want %.1f), gone after the shimmer; the puck still hers" % [
+			(int(ee[0].tick) + 1) / 60.0 if ee.size() == 1 else -1.0, Mirrors.TIME])
+	# The cooldown is her freeze's; Y again meanwhile does nothing (with the puck or without).
+	var mcd := _mir_match()
+	var pcd := mcd.skaters[0]
+	var scd := _mir_run(mcd, 60, Vector3.ZERO, func(m2: Match, k: int, its: Array) -> void:
+		if k == 30:
+			(its[0] as Intent).ability = true)
+	ok((scd.get("mirrors", []) as Array).size() == 1 and absf(pcd.ability_cd - (Match.CAST_COOLDOWN - 1.0)) < 0.05,
+			"#163: the freeze's cooldown (%.0f s): one cast, Y again meanwhile nothing" % Match.CAST_COOLDOWN)
+	# Bots defending guess: over many casts the real one about REAL_PICK of the time, each mirror sometimes; one that
+	# popped is never chased.
+	var counts := {-1: 0, 0: 0, 1: 0}
+	var popped_chased := 0
+	var mg := _mir_match()
+	var pg := mg.skaters[0]
+	_mir_run(mg, 2)
+	for n in 400:
+		pg.mirror_seed = n * 7 + 3
+		pg.mirror_live = 7 - Mirrors.bit(pg.mirror_spot)
+		counts[Mirrors.chase_spot(pg, mg.skaters[3 + n % 3])] += 1
+		pg.mirror_live &= ~Mirrors.bit(1)
+		if Mirrors.chase_spot(pg, mg.skaters[3 + n % 3]) == 1:
+			popped_chased += 1
+	var real_share := float(counts[0]) / 400.0
+	ok(real_share > 0.3 and real_share < 0.5 and int(counts[-1]) > 80 and int(counts[1]) > 80 and popped_chased == 0,
+			"#163: bots guess the real one %.0f%% of the time (each mirror %d, %d of 400), never a popped one" % [
+			real_share * 100.0, int(counts[-1]), int(counts[1])])
+	# A bot pressing a carrier with mirrors up goes for the copy it guessed.
+	var mp := _mir_match()
+	var pp := mp.skaters[0]
+	_mir_run(mp, 20)
+	var dp := mp.skaters[4]
+	dp.pos = pp.pos + Vector3(0.0, 0.0, 8.0)
+	var spot_d := Mirrors.chase_spot(pp, dp)
+	var itp := Intent.new()
+	Bot._press(mp, dp, pp, itp)
+	var to_spot := (Mirrors.spot_pos(pp, spot_d) - dp.pos).normalized()
+	ok(itp.move.normalized().dot(to_spot) > 0.9,
+			"#163: a pressing bot skates at the copy it guessed (spot %d)" % spot_d)
+	# Bots use it carrying into a defender close ahead, now and then; not with nobody near, nor on cooldown.
+	var used := [0, 0, 0]
+	for case_i in 3:
+		for n in 200:
+			var mu := _mir_match()
+			mu.rng.seed = n + 1
+			var pu := mu.skaters[0]
+			if case_i != 1:
+				mu.skaters[4].pos = pu.pos + Vector3(0.3, 0.0, 3.0)
+			if case_i == 2:
+				pu.ability_cd = 3.0
+			pu.had_t = 1.0
+			var itu := Intent.new()
+			Bot._carry(mu, pu, itu)
+			if itu.ability:
+				used[case_i] += 1
+	ok(used[0] > 0 and used[0] < 60 and used[1] == 0 and used[2] == 0,
+			"#163: a bot carrier uses its mirrors into a defender ahead now and then (%d of 200), not in open ice (%d) or on cooldown (%d)"
+			% used)
+	# Online: the mirrors' fields are in the snapshot, and a mirror match built from one shows the same row.
+	var names: Array = NetSnap.fields()["skater"]
+	var has_all := true
+	for f in ["mirror_t", "mirror_spot", "mirror_side", "mirror_live", "mirror_pop"]:
+		has_all = has_all and names.has(f)
+	var mo := _mir_match()
+	_mir_run(mo, 30, want_side)
+	Mirrors.pop(mo, mo.skaters[0], 0)
+	var copy := _mir_match()
+	NetSnap.apply(copy, NetSnap.grab(mo))
+	var a0 := mo.skaters[0]
+	var b0 := copy.skaters[0]
+	ok(has_all and b0.mirror_spot == 1 and b0.mirror_live == a0.mirror_live and absf(b0.mirror_t - a0.mirror_t) < 0.001
+			and Mirrors.spot_pos(b0, -1).distance_to(Mirrors.spot_pos(a0, -1)) < 0.01 and b0.mirror_pop.y >= 0.0,
+			"#163: the mirrors go online (snapshot fields; a copy of the match shows the same row, the popped one fading)")
 
 
 func _paladin_match(faction := "realm") -> Match:
@@ -4137,3 +4368,73 @@ func _bot_draw(lineup: Array, seed: int) -> Dictionary:
 			dr["planned"] = m.draw_react.duplicate()   # both bots' reaction times, drawn as the puck landed
 			return dr
 	return {}
+
+
+## #169, Settings' Developer overlays: the arrow and the arc show exactly what the sim will do. The shot's predicted
+## flight (DevOverlay.shot_path: Match.shot_velocity and a throwaway Puck) is the real shot's, tick for tick, at the
+## crosshair on the net and on open air; the pass arrow's way (Match.pass_way while A is held) is the way the pass goes
+## when A is let go; the arrow grows with the pass meter; each camera sees only its own person's overlay; the console
+## words a person's shot, a check taken, and says nothing about others' plays.
+func _dev_overlays() -> void:
+	for c in [[Vector3(0.7, 0.6, Rink.GOAL_Z), "net"], [Vector3(-4.0, 9.0, Rink.GOAL_Z), "air"]]:
+		var m := _empty_match()
+		var s := m.skaters[1]
+		s.pos = Vector3(2.0, 0.0, 14.0)
+		s.vel = Vector3(1.0, 0.0, 5.0)
+		s.facing = 0.0
+		m.give_puck(s)
+		var it := Intent.new()
+		it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+		var aim_to: Vector3 = c[0]
+		it.aim = (aim_to - it.aim_from).normalized()
+		var pred := DevOverlay.shot_path(m, s, it.aim_from, it.aim, 0.7)
+		var kind := String(Aim.resolve(m, s, it.aim_from, it.aim)["kind"])
+		m._release_intent(s, it, 0.7, false)
+		var pts: PackedVector3Array = pred["points"]
+		var off := m.puck.pos.distance_to(pts[0]) + m.puck.vel.distance_to(pred["v"])
+		for k in range(1, pts.size()):
+			m.puck.advance(Match.DT, [])
+			off = maxf(off, m.puck.pos.distance_to(pts[k]))
+		ok(kind == c[1] and off < 1e-4 and pts.size() > 5, "#169: the shot's predicted arc (%s, %d ticks, ends %s) is the real shot's flight (off by %.6f m)"
+				% [kind, pts.size(), pred["end"], off])
+		if c[1] == "net":
+			ok(pred["end"] == "goal", "#169: the arc of a shot at the net mouth ends in the net (%s)" % pred["end"])
+	# the pass arrow: the way while A is held with the stick right is the way the pass goes once A is let go
+	var m2 := _empty_match()
+	var s2 := m2.skaters[1]
+	s2.pos = Vector3(0.0, 0.0, 8.0)
+	m2.give_puck(s2)
+	var its := _intents(m2)
+	var it2: Intent = its[1]
+	it2.aim_from = s2.pos + Vector3(0.0, 2.4, -3.5)
+	it2.aim = (Vector3(6.0, 0.0, 11.0) - it2.aim_from).normalized()
+	it2.pass_held = true
+	var lens: Array[float] = [DevOverlay.arrow_length(s2.pass_charge)]
+	for k in 50:
+		it2.move = _cam_move(it2, Vector2(0.8, -0.3))
+		m2.step(its)
+		lens.append(DevOverlay.arrow_length(s2.pass_charge))
+	var shown := m2.pass_way(s2, it2)
+	it2.pass_held = false
+	it2.move = _cam_move(it2, Vector2.ZERO)
+	m2.step(its)
+	var way := Vector3.ZERO
+	for e in m2.events:
+		if e["kind"] == "pass":
+			way = e["way"]
+	ok(way != Vector3.ZERO and shown.dot(way) > 0.999, "#169: the pass arrow points where the pass then goes (%.5f)" % shown.dot(way))
+	var grows := true
+	for k in range(1, lens.size()):
+		grows = grows and lens[k] >= lens[k - 1] - 1e-6
+	ok(is_equal_approx(lens[0], DevOverlay.ARROW_REST) and is_equal_approx(lens[-1], DevOverlay.ARROW_FULL) and grows,
+			"#169: the arrow %.1f m carrying, grows with the pass meter to %.1f m" % [lens[0], lens[-1]])
+	var mk := DevOverlay.mask_for(2)
+	ok(mk & DevOverlay.layer_of(2) != 0 and mk & DevOverlay.layer_of(3) == 0 and mk & 1 != 0
+			and DevOverlay.mask_for(-1) & DevOverlay.layer_of(0) == 0, "#169: each camera sees its own person's overlay only")
+	var line := DevConsole.line_for({"kind": "shot", "who": 1, "power": 0.8, "on_target": true}, m2, 1, {},
+			{"meter": 0.75, "aim": "net"})
+	var hit := DevConsole.line_for({"kind": "check", "who": 3, "target": 1, "tier": "down", "force": 14.0}, m2, 1,
+			{3: "P2 BRUISER"})
+	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
+	ok(line == "Shot 30 m/s, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
+			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])

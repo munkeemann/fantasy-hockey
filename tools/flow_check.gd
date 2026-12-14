@@ -20,7 +20,9 @@ extends SceneTree
 ## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
 ## the join screen's ARENA button steps it too (an online person's press does nothing). Goal replays (#89), in split
 ## screen: a goal starts one, it shows the seconds before the goal and ends on the puck in the net, slowing down near
-## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. Prints one line a step and
+## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. The Developer
+## overlays (#169): Off none; On the pass arrow, the shot's arc and the console in practice, each cell its own in split
+## screen, gone when turned Off from the pause menu. Prints one line a step and
 ## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -257,6 +259,103 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 	game.apply_settings()
 	_ok("back to the front menu, both Off again", menus.screen == "front" and not game.rules_wanted()["icing"]
 			and not game.rules_wanted()["offside"], menus.screen)
+
+
+## Settings' Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing
+## direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the
+## players experience"): a row on the Developer page, Off; Off, practice has none of them; stepped On, practice's
+## Shooting drill shows the pass arrow while carrying, longer while Space is held, a pass line in the console when let
+## go; Q held draws the shot's arc, let go a shot line; split screen: each camera sees only its own person's overlay;
+## turned Off mid-match (the pause menu's settings) they're gone at once.
+func _dev_overlay_checks(menus: Menus) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	_ok("dev overlays: a Developer overlays row, Off (#169)", rows.has("dev_overlays")
+			and (rows["dev_overlays"] as UiOption).value_text() == "Off", Settings.text_of("dev_overlays"))
+	_ok("dev overlays: the Developer page still fits the smallest window", _fits(rows["dev_overlays"]) == "",
+			_fits(rows["dev_overlays"]))
+	menus.back()
+	menus.back()
+	Settings.put("drill", 2)
+	game.start_practice("kb1", "medium")
+	_run(0.5)
+	_ok("dev overlays: Off, practice has none (no arrow, no arc, no console)", game.dev.is_empty()
+			and game.find_children("DevOverlay*", "", true, false).is_empty(), str(game.dev.keys()))
+	game.pause()
+	menus.press("leave")
+	menus.press("settings")
+	menus.press("settings_dev")
+	(menus._setting_rows["dev_overlays"] as UiOption).stepped.emit(1)
+	_ok("dev overlays: the row steps On", Settings.val("dev_overlays") == true
+			and (menus._setting_rows["dev_overlays"] as UiOption).value_text() == "On")
+	menus.back()
+	menus.back()
+	game.start_practice("kb1", "medium")
+	_run(0.5)
+	var me: int = game.humans.keys()[0]
+	var s: Skater = game.m.skaters[me]
+	var d: Dictionary = game.dev.get(me, {})
+	var ov: DevOverlay = d.get("overlay")
+	var con: DevConsole = d.get("console")
+	_ok("dev overlays: On, practice has the person's arrow and console", ov != null and con != null
+			and con.is_visible_in_tree() and s.has_puck and ov.arrow.visible
+			and is_equal_approx(ov.arrow_len, DevOverlay.ARROW_REST) and not ov.arc.visible,
+			"puck %s, arrow %.1f m" % [s.has_puck, ov.arrow_len if ov != null else -1.0])
+	if ov == null:
+		return
+	_key(KEY_SPACE, true)
+	_run(0.5)
+	var held := ov.arrow_len
+	var way := ov.arrow_way
+	_key(KEY_SPACE, false)
+	_run(0.1)
+	var lines := con.texts()
+	_ok("dev overlays: Space held grows the arrow; let go, the console has the pass", held > DevOverlay.ARROW_REST + 2.0
+			and not lines.is_empty() and lines[-1].begins_with("Pass "), "%.1f m, %s" % [held, str(lines)])
+	_run(1.8)   # (back on the spot with the puck)
+	_key(KEY_Q, true)
+	_run(0.3)
+	var pts := ov.arc_points.size()
+	var on := ov.arc.visible
+	var ends := ov.arc_end
+	_key(KEY_Q, false)
+	_run(0.1)
+	lines = con.texts()
+	_ok("dev overlays: Q held draws the shot's arc (%d dots, ends %s); let go, the console has the shot" % [pts, ends],
+			on and pts > 3 and not ov.arc.visible and lines[-1].begins_with("Shot "), str(lines))
+	_ok("dev overlays: only the person's own camera sees them", (game.split.cams[me] as Camera3D).cull_mask
+			& DevOverlay.layer_of(me) != 0 and game.cam.cull_mask & DevOverlay.layer_of(me) == 0
+			and ov.arrow.layers == DevOverlay.layer_of(me))
+	game.pause()
+	menus.press("settings_p")
+	(menus._setting_rows["dev_overlays"] as UiOption).stepped.emit(1)
+	_ok("dev overlays: turned Off from the pause menu, gone at once", Settings.val("dev_overlays") == false
+			and game.dev.is_empty() and (not is_instance_valid(ov) or ov.is_queued_for_deletion()))
+	menus.back()
+	game.resume()
+	game.pause()
+	menus.press("leave")
+	# Split screen, On: each cell its own.
+	Settings.put("dev_overlays", true)
+	game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"},
+			{"device": "pad0", "team": 1, "role": "light", "tag": "P2"}]
+	game._start_match()
+	_run(0.3)
+	var ids: Array = game.dev.keys()
+	var own := ids.size() == 2
+	for id in ids:
+		var c: Camera3D = game.split.cams[id]
+		for other in ids:
+			var sees: bool = c.cull_mask & DevOverlay.layer_of(other) != 0
+			own = own and sees == (other == id)
+		own = own and (game.dev[id].console as DevConsole).get_parent() == game.split.hairs[id]
+	_ok("dev overlays: split screen, each cell sees its own arrow and arc and has its own console", own, str(ids))
+	game.pause()
+	menus.press("leave")
+	Settings.put("dev_overlays", false)
+	Settings.put("drill", 1)
+	game.joined.clear()
 
 
 func _ability_checks(menus: Menus, hud: Hud) -> void:
@@ -510,7 +609,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "dev_overlays"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
@@ -1762,6 +1861,7 @@ func _main() -> void:
 	game.apply_settings()
 	_developer_checks(menus)
 	_rules_checks(menus, hud)
+	_dev_overlay_checks(menus)
 	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")

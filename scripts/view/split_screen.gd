@@ -95,6 +95,8 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 			cam = Camera3D.new()
 			cam.near = broadcast.near
 			cam.far = broadcast.far
+		# #169: each camera sees only its own person's Developer overlays (none for a broadcast cell)
+		cam.cull_mask = DevOverlay.mask_for(id)
 		cell.cam = cam
 		if _split:
 			var box := SubViewportContainer.new()
