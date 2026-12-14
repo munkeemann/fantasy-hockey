@@ -60,8 +60,8 @@ Numbers from `scripts/sim/match.gd` (`CAST_*`, `WALL_*`).
   and from every skater on the ice, goalies included (0.5 m past their bodies). Where something is in the way the wall
   is cut to the longest clear stretch, so a skater always fits round both ends and the crease is never sealed. With
   less than 1.2 m clear it fizzles: a puff of ice, and the cooldown drops to 1 s.
-- **Cooldown:** 10 s (as the Ranger's arrow and the Paladin's smite). A thin gold bar under the crosshair fills while
-  it recharges (the Paladin's bar, ticket 123).
+- **Cooldown:** 10 s (as the Ranger's arrow and the Paladin's smite). The ability icon beside the crosshair (ice
+  spikes) counts it down (ticket 165; a fizzled wall's 1 s shows as a new, short turn of its sweep).
 
 Measured in the sim tests: the wall rises 0.35 s after Y, 2.20 m ahead and 3.00 m long, and stands 2.00 s; a bot's
 toward a point 10 m off rises 3.0 m out, toward one 0.8 m off 1.5 m out; Y held casts every 10.0 s; a skater at 8 m/s

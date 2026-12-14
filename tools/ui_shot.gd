@@ -10,6 +10,9 @@ extends SceneTree
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/ui_shot.gd -- <out_dir> [--size=1600x900,1280x800]
 ##                                                                              [--only=front,lobby]
+## The cooldown icons (#165): cd1 (one person, the barbarian, both waits running), cd1_ready (both just ready: the
+## flash), cd2 / cd4 (split screen, a mix of classes, one left-handed, one without an ability), cd_practice (practice
+## on a gamepad, mid-cooldown).
 ##   python tools/ui_shot.py <out_dir>          (draws <out_dir>/*.json to PNGs beside them)
 ## Ends with "ui_shot: N layouts, M problems".
 
@@ -17,7 +20,7 @@ const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
 const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
-		"hud2", "hud4", "bots", "practice_hud"]
+		"hud2", "hud4", "bots", "practice_hud", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice"]
 
 var _out := ""
 var _problems := 0
@@ -179,6 +182,39 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.3)
 			hud.tick(5.0)   # the PRACTICE banner gone
 			game.step_frame(DT)
+		"cd_practice":
+			game.start_practice("pad0", "heavy")
+			_run(game, 0.3)
+			hud.tick(5.0)
+			_waits(game, [[4.3, 0.6]])
+		"cd1", "cd1_ready":
+			game.factions = ["realm", "greenskins"]
+			game.joined = [{"device": "kb1", "team": 0, "role": "heavy", "tag": "P1"}]
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 133.0
+			_run(game, 0.05)
+			if scene == "cd1":
+				_waits(game, [[4.3, 0.6]])
+			else:
+				_waits(game, [[0.05, 0.05]])
+				_run(game, 0.2)   # both run out: the flash is under way
+		"cd2", "cd4":
+			game.factions = ["realm", "greenskins"]
+			var roles: Array = ["sorcerer", "paladin"] if scene == "cd2" else ["ranger", "druid", "heavy", "light"]
+			var devs := ["kb1", "pad0", "pad1", "pad2"]
+			for k in roles.size():
+				game.joined.append({"device": devs[k], "team": k % 2, "role": roles[k], "tag": "P%d" % (k + 1),
+						"hand": -1.0 if k == 1 else 1.0})
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 61.0
+			_run(game, 0.05)
+			_waits(game, [[8.6, 0.0], [2.4, 0.7], [0.0, 0.3], [0.0, 0.45]])
 	await process_frame
 	await process_frame
 	var tag := "%s_%dx%d" % [scene, size.x, size.y]
@@ -226,6 +262,19 @@ func _busy(game, goal: bool) -> void:
 		game._on_event({"kind": "goal", "team": 0, "who": game.players[0].id})
 	else:
 		game.hud.toast("SAVE!", UiTheme.team(1), 5.0)
+	game.step_frame(DT)
+
+
+## The cooldown icons mid-wait (#165): each person in turn gets [ability_cd, cooldown] (s) from `waits`.
+func _waits(game, waits: Array) -> void:
+	var i := 0
+	for p in game.players:
+		var w: Array = waits[mini(i, waits.size() - 1)]
+		var s: Skater = game.m.skaters[p.id]
+		s.ability_cd = float(w[0]) if s.ability() != "" else 0.0
+		s.cooldown = float(w[1])
+		i += 1
+	game.step_frame(DT)
 	game.step_frame(DT)
 
 
@@ -473,6 +522,22 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 					continue
 				shapes.append(e)
 			d["shapes"] = shapes
+		elif c is CooldownIcons:
+			keep = true
+			var shapes2 := []
+			var g := c.global_position
+			for s in (c as CooldownIcons).mock_shapes():
+				var pts := []
+				for q: Vector2 in (s.poly if s.has("poly") else s.line):
+					pts.append([snappedf(q.x + g.x, 0.1), snappedf(q.y + g.y, 0.1)])
+				var e := {"color": _col(s.color)}
+				if s.has("poly"):
+					e["poly"] = pts
+				else:
+					e["pline"] = pts
+					e["width"] = s.width
+				shapes2.append(e)
+			d["shapes"] = shapes2
 		if keep:
 			out.append(d)
 			my_path = path.duplicate()
@@ -560,13 +625,20 @@ func _check(nodes: Array, view: Vector2, top: int) -> Array:
 			continue
 		for s in d.shapes:
 			var sr := Rect2()
-			if s.has("rect"):
+			if s.has("poly") or s.has("pline"):   # the cooldown icons (#165): their own numbers and hints are on them
+				var pts: Array = s.get("poly", s.get("pline"))
+				sr = Rect2(Vector2(pts[0][0], pts[0][1]), Vector2.ZERO)
+				for q in pts:
+					sr = sr.expand(Vector2(q[0], q[1]))
+			elif s.has("rect"):
 				if s.get("outline", 0.0) > 0.0:
 					continue
 				sr = Rect2(s.rect[0], s.rect[1], s.rect[2], s.rect[3])
 			else:
 				sr = Rect2(Vector2(s.line[0], s.line[1]), Vector2.ZERO).expand(Vector2(s.line[2], s.line[3])).grow(1.0)
 			for t in texts:
+				if d.i in (t[0] as Dictionary).path:
+					continue
 				if (t[1] as Rect2).intersects(sr) and (t[0] as Dictionary).alpha > 0.05:
 					out.append("overlap: text '%s' and a crosshair mark (%s / %s)" % [String(t[0].get("text", "")).left(30), t[1], sr])
 	# Panels and buttons across each other (one inside the other is fine).

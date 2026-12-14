@@ -286,6 +286,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	_tap_pad(JOY_BUTTON_Y)
 	_ok("the swing's cooldown: Y again a second later does nothing", me.state != Skater.State.SWING and me.ability_cd > 0.0,
 			"state %s, %.1f s to go" % [Skater.State.keys()[me.state], me.ability_cd])
+	_cooldown_icon_checks(me)
 	game.pause()
 	menus.press("leave")
 	# On the keyboard: V.
@@ -466,9 +467,47 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	_ok("practice as the %s: V does nothing, and no ability on the strip" % me.look, me.ability() == "" and me.state == was
 			and int(game.event_counts.get("swing", 0)) == n0 and not "Bat swing" in words and not UiText.ABILITY_ROW in words,
 			"state %s, %s" % [Skater.State.keys()[me.state], ", ".join(words)])
+	var dicons: CooldownIcons = (game.split.hairs[me.id] as CrossHair).icons
+	_ok("#165: a skater without an ability (%s) has the body check's icon only, \"E\" under it" % me.look,
+			dicons.is_visible_in_tree() and dicons.plates()[0] == null and dicons.debug_state().chk_key == "E"
+			and dicons.debug_state().ab_text == "", str(dicons.debug_state()))
 	game.pause()
 	menus.press("leave")
 	game.factions = f0
+
+
+## #165, Sean: "a small icon for using a power with a more visible cooldown timer. I also want a cooldown timer for
+## hitting." The barbarian in practice on a gamepad, a second after his swing: the bat's icon counts down (seconds in
+## the middle, "Y" under it) and lights up with a flash when the swing is ready again; LB's body check starts the fist's
+## second (1.0 s, "LB" under it), which lights up the same way. A Dangler (no ability) has the fist only.
+func _cooldown_icon_checks(me: Skater) -> void:
+	var hair: CrossHair = game.split.hairs.get(me.id)
+	var icons: CooldownIcons = hair.icons if hair != null else null
+	if icons == null:
+		_ok("#165: the cooldown icons are on the person's crosshair", false, "no overlay")
+		return
+	game.step_frame(DT)
+	var st := icons.debug_state()
+	_ok("#165: the cooldown icons show for the barbarian, the bat counting down after Y (%s s), \"Y\" and \"LB\" under them"
+			% st.ab_text, st.visible and st.ability == "swing" and st.ab_text != "" and float(st.ab_left) > 0.0
+			and is_equal_approx(float(st.ab_whole), Match.SWING_COOLDOWN) and st.ab_key == "Y" and st.chk_key == "LB"
+			and st.chk_text == "", str(st))
+	_run(me.ability_cd + 0.05)
+	st = icons.debug_state()
+	_ok("#165: the bat's icon lights up (a flash) when the swing is ready again", me.ability_cd <= 0.0 and st.ab_text == ""
+			and float(st.ab_flash) > 0.0, str(st))
+	_ability_ready(me)
+	_tap_pad(JOY_BUTTON_LEFT_SHOULDER)
+	var hit := me.state == Skater.State.CHECK
+	game.step_frame(DT)
+	st = icons.debug_state()
+	_ok("#165: LB's body check starts the fist's cooldown (%s s left)" % st.chk_text, hit and st.chk_text != ""
+			and float(st.chk_left) > 0.0 and is_equal_approx(float(st.chk_whole), Match.CHECK_COOLDOWN),
+			"state %s, %s" % [Skater.State.keys()[me.state], str(st)])
+	_run(Match.CHECK_COOLDOWN + 0.1)
+	st = icons.debug_state()
+	_ok("#165: the fist lights up when the body check is ready again", me.cooldown <= 0.0 and st.chk_text == ""
+			and float(st.chk_flash) > 0.0, str(st))
 
 
 ## Practice's skater ready for the class ability: the puck off his stick (the swing needs it free) and far away.
@@ -797,6 +836,8 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 			"goalie human %d, cam %s, marks %s, pause card %s" % [g.human, pc.goalie_team if pc else -9,
 			hair.marks if hair else "-", menus._controls_goalie])
 	_run(2.6)
+	_ok("goalie match: no cooldown icons for a person in goal (#165)", hair != null and not hair.icons.is_visible_in_tree(),
+			str(hair.icons.debug_state()) if hair != null else "no overlay")
 	_ok("goalie match: play on, the person's goalie played by the person (Goalie.person_step)", m.phase == Match.Phase.PLAY
 			and g.played and game.controls["kb1"].goalie, "%s, played %s" % [Match.Phase.keys()[m.phase], g.played])
 	# The camera: behind and above the net, the goalie low in the picture, the slot and the blue line in it.

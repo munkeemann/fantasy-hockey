@@ -162,8 +162,11 @@ Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m
 Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
 1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
-stumble); a gold
-bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
+stumble); beside the
+crosshair each person's view has the ability's icon and the body check's (#165, Sean: "a small icon for using a power
+with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`, gold symbols on dark
+plates that dim under a clockwise sweep with the seconds left while recharging and flash when ready, Y / V and LB / E
+under them; they replaced the gold bar; see `docs/DESIGN.md`, "The cooldown icons"); a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
@@ -620,7 +623,8 @@ Godot gotchas that cost time here:
   the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks both arenas (the tavern keeps
   the player camera's aisle round the boards clear, 30-50 animated patrons).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
-  [--size=1920x1080,1280x720] [--only=practice_hud]` dumps each screen's layout (and lists text off the screen or on
+  [--size=1920x1080,1280x720] [--only=practice_hud]` (the cooldown icons, #165: `cd1`, `cd1_ready`, `cd2`, `cd4`,
+  `cd_practice`) dumps each screen's layout (and lists text off the screen or on
   other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
   `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
 - **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):

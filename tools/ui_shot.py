@@ -173,7 +173,12 @@ def render(path):
             def shapes(d, over, n=n):
                 for s in n["shapes"]:
                     c = rgba(s["color"], alpha)
-                    if "rect" in s:
+                    if "poly" in s:   # the cooldown icons (#165)
+                        d.polygon([(q[0] * k, q[1] * k) for q in s["poly"]], fill=c)
+                    elif "pline" in s:
+                        d.line([(q[0] * k, q[1] * k) for q in s["pline"]], fill=c, width=max(1, int(round(s["width"] * k))),
+                               joint="curve")
+                    elif "rect" in s:
                         x, y, rw, rh = [v * k for v in s["rect"]]
                         if s.get("outline", 0) > 0:
                             d.rectangle([x, y, x + rw - 1, y + rh - 1], outline=c, width=max(1, int(s["outline"] * k)))
@@ -183,7 +188,12 @@ def render(path):
                         x0, y0, x1, y1 = [v * k for v in s["line"]]
                         d.line([(x0, y0), (x1, y1)], fill=(0, 0, 0, 180), width=max(2, int(s["width"] * k * 2)))
                         d.line([(x0, y0), (x1, y1)], fill=c, width=max(1, int(s["width"] * k)))
-            img = layer_draw(img, shapes)
+            if any("poly" in s or "pline" in s for s in n["shapes"]):
+                # see-through shapes over each other (the cooldown icons' sweep, #165): blended one at a time
+                for one in n["shapes"]:
+                    img = layer_draw(img, lambda d, over, one=one: shapes(d, over, {"shapes": [one]}))
+            else:
+                img = layer_draw(img, shapes)
         if n.get("box"):
             img = draw_box(img, n["rect"], n["box"], k, alpha)
         if n.get("bar"):

@@ -63,7 +63,7 @@ Numbers from `scripts/sim/match.gd` (`ROOTS_*`).
   | 1.2 s down | 1.0 s | 0.7 s |
 
   A target that went down or out of play in that eighth of a second is spared (the vines still burst).
-- **Cooldown:** 11 s. The gold bar under the crosshair fills while it recharges.
+- **Cooldown:** 11 s. The ability icon beside the crosshair (vines) counts it down (ticket 165).
 
 Measured in the sim tests: a trip lands 8 ticks after Y; down 1.2 / 1.0 / 0.7 s by weight; 17.7 m roots, 18.3 m
 doesn't; a crosshair 0.7 m from the target's middle (0.25 m off its body) roots, 1.4 m off doesn't; the puck comes loose; a goalie in the crosshair is
