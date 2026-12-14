@@ -28,11 +28,21 @@ const F_BODY := 22
 const F_SMALL := 18
 const F_BUTTON := 28
 const F_SCORE := 40
-const F_BANNER := 78
+const F_BANNER := 74
 const F_TOAST := 34
 
 const SERIF_NAMES := ["Palatino Linotype", "Book Antiqua", "URW Palladio L", "P052", "TeX Gyre Pagella", "Cambria",
 		"DejaVu Serif", "Liberation Serif", "Noto Serif", "serif"]
+
+# The oak and ice look (#219, the owner's pick of three mock-ups: "go with 1, it looks slick af"; docs/ui/concepts):
+# painted pieces in assets/ui, stretched round any size by 9-slice (only their plain middles stretch), and a bundled
+# bold face (Fira Sans Bold, SIL OFL: assets/fonts) so it looks the same on every PC and the Steam Deck.
+const UI_DIR := "res://assets/ui/"
+const FONT_PATH := "res://assets/fonts/FiraSans-Bold.ttf"
+const WOOD_TEXT := Color(0.97, 0.94, 0.86)     # words on a plank: warm snow white
+const WOOD_FOCUS := Color(1.0, 0.95, 0.72)     # on the lit plank
+const CARVED := Color(0.24, 0.13, 0.06)        # the title, as if carved into the beam
+const SPRUCE := Color(0.04, 0.07, 0.11, 0.86)  # the front menu's dark column
 
 static var _theme: Theme
 static var _serif: Font
@@ -46,8 +56,10 @@ static func team_3d(t: int) -> Color:
 	return TEAM_3D[clampi(t, 0, 1)]
 
 
-## The headings' and buttons' font: a bold system serif (Godot's own font where the system has none).
+## The headings' and buttons' font: the bundled Fira Sans Bold (#219); a bold system serif if it's missing.
 static func serif() -> Font:
+	if _serif == null and ResourceLoader.exists(FONT_PATH):
+		_serif = load(FONT_PATH) as Font
 	if _serif == null:
 		var f := SystemFont.new()
 		f.font_names = PackedStringArray(SERIF_NAMES)
@@ -66,6 +78,32 @@ static func box(fill: Color, border: Color, width: int = 2, radius: int = 6, pad
 	s.set_content_margin_all(pad)
 	s.anti_aliasing = true
 	return s
+
+
+## A painted piece (assets/ui/<name>.png) stretched by 9-slice: margins (left, top, right, bottom) in the
+## picture's pixels stay as painted; content: the inner padding for what sits on it. null if the picture is missing
+## (a tool run before the import): the caller keeps the flat box.
+static func wood(name: String, margins: Array, content: Array, mod: Color = Color.WHITE) -> StyleBoxTexture:
+	var path := UI_DIR + name + ".png"
+	if not ResourceLoader.exists(path):
+		return null
+	var s := StyleBoxTexture.new()
+	s.texture = load(path)
+	s.texture_margin_left = margins[0]
+	s.texture_margin_top = margins[1]
+	s.texture_margin_right = margins[2]
+	s.texture_margin_bottom = margins[3]
+	s.content_margin_left = content[0]
+	s.content_margin_top = content[1]
+	s.content_margin_right = content[2]
+	s.content_margin_bottom = content[3]
+	s.modulate_color = mod
+	return s
+
+
+## The lantern hung on the focused button (#219), or null.
+static func lantern() -> Texture2D:
+	return load(UI_DIR + "lantern.png") if ResourceLoader.exists(UI_DIR + "lantern.png") else null
 
 
 static func _glow() -> StyleBoxFlat:
@@ -111,7 +149,16 @@ static func make() -> Theme:
 	var panel := box(Color(NIGHT, 0.95), Color(STEEL, 0.75), 2, 10, 24)
 	panel.shadow_color = Color(0, 0, 0, 0.45)
 	panel.shadow_size = 14
-	t.set_stylebox("panel", "PanelContainer", panel)
+	# #219: a dark oak frame with iron corners and snow along its top.
+	var oak := wood("panel", [116, 86, 116, 56], [44, 24, 44, 18])
+	t.set_stylebox("panel", "PanelContainer", oak if oak != null else panel)
+	# The title's icy beam and the subtitle's small plank (the front menu, #219).
+	t.set_type_variation("Beam", "PanelContainer")
+	var beam := wood("beam", [150, 70, 150, 120], [70, 14, 70, 92])
+	t.set_stylebox("panel", "Beam", beam if beam != null else StyleBoxEmpty.new())
+	t.set_type_variation("Plank", "PanelContainer")
+	var pl := wood("plank", [80, 30, 80, 24], [40, 14, 40, 12])
+	t.set_stylebox("panel", "Plank", pl if pl != null else StyleBoxEmpty.new())
 	t.set_type_variation("Card", "PanelContainer")
 	t.set_stylebox("panel", "Card", box(Color(NIGHT_LIGHT, 0.92), Color(STEEL, 0.3), 2, 8, 14))
 	t.set_type_variation("HudPanel", "PanelContainer")
@@ -136,16 +183,45 @@ static func make() -> Theme:
 	t.set_color("font_pressed_color", "Button", NIGHT)
 	t.set_color("font_hover_pressed_color", "Button", NIGHT)
 	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6))
-	t.set_stylebox("normal", "Button", box(Color(NIGHT_LIGHT, 0.94), Color(STEEL, 0.45)))
-	t.set_stylebox("hover", "Button", box(Color(0.12, 0.18, 0.28, 0.97), Color(STEEL, 0.9)))
-	t.set_stylebox("pressed", "Button", box(GOLD, Color.WHITE))
-	t.set_stylebox("disabled", "Button", box(Color(NIGHT, 0.6), Color(STEEL, 0.15)))
-	t.set_stylebox("focus", "Button", _glow())
-	# A small button (the join screen's, for the mouse).
+	var flat := {"normal": box(Color(NIGHT_LIGHT, 0.94), Color(STEEL, 0.45)),
+			"hover": box(Color(0.12, 0.18, 0.28, 0.97), Color(STEEL, 0.9)), "pressed": box(GOLD, Color.WHITE),
+			"disabled": box(Color(NIGHT, 0.6), Color(STEEL, 0.15))}
+	# #219: oak planks with iron corners and icicles; focus lays the lantern-lit plank over it (Button draws its
+	# focus box before its words), a press darkens the lit one.
+	var m := [80, 30, 80, 24]
+	var c := [26, 10, 26, 10]
+	var planks := {"normal": wood("plank", m, c), "hover": wood("plank", m, c, Color(1.18, 1.12, 1.05)),
+			"pressed": wood("plank_lit", m, c, Color(0.8, 0.72, 0.62)), "disabled": wood("plank", m, c, Color(0.55, 0.55, 0.6, 0.7))}
+	for st in flat:
+		t.set_stylebox(st, "Button", planks[st] if planks[st] != null else flat[st])
+	var lit := wood("plank_lit", m, c)
+	t.set_stylebox("focus", "Button", lit if lit != null else _glow())
+	if lit != null:
+		t.set_color("font_color", "Button", WOOD_TEXT)
+		t.set_color("font_hover_color", "Button", Color.WHITE)
+		t.set_color("font_focus_color", "Button", WOOD_FOCUS)
+		t.set_color("font_pressed_color", "Button", WOOD_FOCUS)
+		t.set_color("font_hover_pressed_color", "Button", WOOD_FOCUS)
+		t.set_constant("outline_size", "Button", 6)
+		t.set_color("font_outline_color", "Button", Color(0.1, 0.05, 0.02, 0.85))
+	# A settings row (UiOption, #219): a dark oak board edged in iron, lit amber when in focus.
+	t.set_type_variation("Row", "Button")
+	t.set_stylebox("normal", "Row", box(Color(0.16, 0.1, 0.06, 0.82), Color(0.42, 0.42, 0.45, 0.6), 2, 4, 8))
+	t.set_stylebox("hover", "Row", box(Color(0.22, 0.14, 0.08, 0.9), Color(0.6, 0.6, 0.64, 0.8), 2, 4, 8))
+	t.set_stylebox("pressed", "Row", box(Color(0.3, 0.18, 0.08, 0.95), Color(GOLD, 0.9), 2, 4, 8))
+	t.set_stylebox("disabled", "Row", box(Color(0.1, 0.07, 0.05, 0.6), Color(0.3, 0.3, 0.32, 0.4), 2, 4, 8))
+	var row_lit := box(Color(0.55, 0.3, 0.08, 0.55), Color(1.0, 0.72, 0.3, 0.95), 2, 4, 8)
+	row_lit.shadow_color = Color(1.0, 0.62, 0.2, 0.4)
+	row_lit.shadow_size = 8
+	t.set_stylebox("focus", "Row", row_lit)
+	# A small button (the join screen's, for the mouse): the flat boxes, a plank's corners don't fit it.
 	t.set_type_variation("Chip", "Button")
 	t.set_font_size("font_size", "Chip", F_SMALL + 2)
+	t.set_stylebox("focus", "Chip", _glow())
+	t.set_color("font_pressed_color", "Chip", NIGHT)
+	t.set_color("font_hover_pressed_color", "Chip", NIGHT)
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var b := (t.get_stylebox(st, "Button") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		var b := (flat[st] as StyleBoxFlat).duplicate() as StyleBoxFlat
 		b.set_content_margin_all(6)
 		b.content_margin_left = 14
 		b.content_margin_right = 14

@@ -17,6 +17,7 @@ var _zone: Control
 func _init(title: String, p_key: String = "", width: int = 640) -> void:
 	key = p_key
 	custom_minimum_size = Vector2(width, 54)
+	theme_type_variation = "Row"   # #219: a settings row is a dark board, not a plank (its corners would hide the words)
 	focus_mode = Control.FOCUS_ALL
 	var h := UiTheme.hbox(10)
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)

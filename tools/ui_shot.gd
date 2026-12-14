@@ -497,6 +497,11 @@ func _col(c: Color) -> Array:
 
 
 func _box(sb: StyleBox) -> Dictionary:
+	if sb is StyleBoxTexture and (sb as StyleBoxTexture).texture != null:
+		# A painted piece stretched by 9-slice (#219): ui_shot.py stretches the same picture the same way.
+		var t := sb as StyleBoxTexture
+		return {"tex": t.texture.resource_path, "margins": [t.texture_margin_left, t.texture_margin_top,
+				t.texture_margin_right, t.texture_margin_bottom], "mod": _col(t.modulate_color)}
 	if not (sb is StyleBoxFlat):
 		return {}
 	var s := sb as StyleBoxFlat
@@ -547,6 +552,10 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 				d["halign"] = HORIZONTAL_ALIGNMENT_CENTER
 				d["valign"] = VERTICAL_ALIGNMENT_CENTER
 				d["pad"] = b.get_theme_stylebox(st).get_minimum_size().x
+				d["outline"] = b.get_theme_constant("outline_size")
+				d["outline_color"] = _col(b.get_theme_color("font_outline_color"))
+				if b.icon != null:
+					d["icon"] = b.icon.resource_path
 		elif c is PanelContainer:
 			keep = true
 			d["box"] = _box(c.get_theme_stylebox("panel"))
@@ -589,6 +598,7 @@ func _text(d: Dictionary, c: Control, text: String, font: Font, size: int, color
 	d["text"] = text
 	d["font"] = size
 	d["serif"] = font is SystemFont
+	d["face"] = font.resource_path if font is FontFile else ""   # a bundled font (#219): ui_shot.py draws with it
 	d["color"] = _col(color)
 	var one := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
 	d["text_w"] = snappedf(one.x, 0.1)
