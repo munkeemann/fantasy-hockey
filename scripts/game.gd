@@ -129,6 +129,10 @@ var _quit_at := -1.0           # --quit-after=S, or a test run that's done (quit
 var _run_t := 0.0              # seconds of ticks since the start
 var _paused_note := -99.0      # a client: when it last said the host paused
 var _goals_seen := 0           # the score's total at the last tick (a goal: it went up; #89)
+var dev := {}                  # #169, Settings' Developer overlays on: skater id -> {overlay (DevOverlay; null in
+                               # goal), console (DevConsole)} for each person on this PC (dev_build)
+var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
+var _pass_was := {}            # skater id -> its pass meter last tick (the console's pass line)
 
 
 ## The flags the game was started with: after `--` (our tools and checks) or straight on the command line (play.bat
@@ -154,6 +158,7 @@ func _ready() -> void:
 	build_arena(_arena_wanted())
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
+	cam.cull_mask = DevOverlay.mask_for(-1)   # #169: nobody's Developer overlays
 	add_child(cam)
 	cam.make_current()
 	puck_view = _make_view(PUCK_VIEW, StandIn.PuckStandIn)
@@ -185,6 +190,7 @@ func _ready() -> void:
 	replay.name = "Replay"
 	add_child(replay)
 	replay.setup(_skater_props)
+	replay.cam.cull_mask = DevOverlay.mask_for(-1)
 	net = Net.new()
 	net.name = "Net"
 	net.game = self
@@ -312,6 +318,8 @@ func apply_settings() -> void:
 ## Menus: a person changed this setting (it's saved already).
 func setting_changed(key: String) -> void:
 	apply_settings()
+	if key == "dev_overlays":
+		dev_build()   # #169: on or off mid-match (from the pause menu's settings)
 	if hud != null:
 		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
 	if key == "display":
@@ -980,6 +988,9 @@ func _leave_match() -> void:
 		v.queue_free()
 	skater_views.clear()
 	puck_view.visible = false
+	dev_clear()
+	_intents.clear()
+	_pass_was.clear()
 	split.clear()
 	players.clear()
 	humans.clear()
@@ -1111,6 +1122,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			if dummies != null and dummies.is_dummy(s.id):
 				tag_texts[s.id] = "Dummy"
 	split.setup(m, players, cam, tag_texts)
+	dev_build()   # #169: the Developer overlays, when Settings has them on
 	_mouse_hold = false
 	mode = Mode.MATCH
 	hud.show_mode("match")
@@ -1335,6 +1347,7 @@ func _person_intent(id: int, presses: Dictionary) -> Intent:
 		# The aim: exactly the ray through the crosshair. No aim help of any kind.
 		it.aim = pc.aim_dir()
 		it.aim_from = pc.aim_from()
+	_intents[id] = it   # (#169: the pass arrow)
 	return it
 
 
@@ -1354,6 +1367,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 	for e in evs:
 		_on_event(e)
 		audio.event(e)
+	_dev_events(evs)   # #169 (before _track_charge: the meters as they were let go)
 	audio.tick(dt)
 	_track_charge()
 	_replay_tick()
@@ -1506,8 +1520,17 @@ func _on_event(e: Dictionary) -> void:
 			hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
 			cam.kick(0.6)
 			split.kick_near(m.puck.pos, 0.5)
-		"faceoff":
-			hud.toast("GO!", UiTheme.GOLD, 0.7)
+		"draw_go":
+			# #167: the dropped puck touched the ice: the signal, big, for the centres to tap X
+			hud.banner("NOW!", UiTheme.GOLD, "", UiTheme.TEXT, 0.6)
+		"draw_jump":
+			if tags.has(int(e.get("who", -1))):   # #167: a person's tap before the puck landed: locked out a moment
+				hud.toast("TOO SOON!", UiTheme.TEXT, 0.6)
+		"draw":
+			var dw := int(e.get("who", -1))
+			if dw >= 0:   # #167: who won it and how quick (the old rule, nobody tapped: nothing to say)
+				hud.toast("%s WINS THE DRAW  %.2f s" % [_who(dw).to_upper(), float(e.get("react", 0.0))],
+						UiTheme.team(m.skaters[dw].team), 1.2)
 		"respawn":
 			# back from a head-off or a burst on an own end-zone dot, facing up the ice (#131): a person's camera goes
 			# behind them there at once, as at a faceoff, instead of swinging round from where they fell
@@ -1561,6 +1584,14 @@ func _on_event(e: Dictionary) -> void:
 			if tags.has(by6) or tags.has(int(e.get("from", -1))):
 				hud.toast("FROZEN!", UiTheme.team(m.skaters[by6].team), 0.8)
 			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.25)
+		"mirrors":
+			# her mirrors go up (#163): a word for her own screen only (the copies are the show)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("MIRRORS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+		"mirror_pop":
+			# a check went through one of her copies (#163): a word for the one who checked it
+			if tags.has(int(e.get("by", -1))):
+				hud.toast("ILLUSION!", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.7)
 		"freeze_none":
 			# Y with the puck out of her reach (#159): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):
@@ -1663,6 +1694,7 @@ func step_frame(dt: float) -> void:
 	else:
 		(controls["kb1"] as Controls).reset_look()
 	split.update(_draw, dt, falling)
+	_dev_frame(dt)
 	hud.update_match(m)
 
 
@@ -1679,6 +1711,7 @@ func _replay_frame(dt: float) -> bool:
 		skater_views[i].call("sync", _draw[i], vdt)
 	puck_view.call("sync", _draw_puck, vdt)
 	replay.place_cam(_draw_puck.pos, dt)
+	_dev_frame(0.0)   # (#169: the overlays hidden; the replay camera never shows them anyway)
 	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)
 	hud.update_match(m)
 	return true
@@ -1706,6 +1739,95 @@ func _build_draw(alpha: float) -> void:
 		_draw_puck.pos = _prev_puck.lerp(p.pos, alpha)
 	else:
 		_draw_puck.pos = p.pos
+
+
+# --- Settings' Developer overlays (#169) ---
+
+## Builds (or, with the setting Off, takes down) the Developer overlays for each person on this PC: a DevOverlay in
+## the world (the pass arrow, the shot's arc; not for a person in goal) and a DevConsole in the corner of their view.
+## A view only: nothing here touches the sim.
+func dev_build() -> void:
+	dev_clear()
+	if m == null or not bool(Settings.val("dev_overlays")):
+		return
+	for p in players:
+		var id := int(p.id)
+		var hair: CrossHair = split.hairs.get(id)
+		var d := {"overlay": null, "console": null}
+		if not m.skaters[id].is_goalie():
+			var ov := DevOverlay.new()
+			ov.setup(id)
+			add_child(ov)
+			d.overlay = ov
+		var con := DevConsole.new()
+		con.setup(id)
+		if hair != null:
+			hair.add_child(con)
+		else:
+			hud.add_child(con)
+		d.console = con
+		dev[id] = d
+	_dev_frame(0.0)
+
+
+func dev_clear() -> void:
+	for id in dev:
+		for key in ["overlay", "console"]:
+			var n: Node = dev[id][key]
+			if n != null and is_instance_valid(n):
+				n.get_parent().remove_child(n)
+				n.queue_free()
+	dev.clear()
+
+
+## Names for the console: the people's tags with their class ("P2 SNIPER"), the bots' class.
+func _dev_names() -> Dictionary:
+	var out := {}
+	for s in m.skaters:
+		var c := "goalie" if s.is_goalie() else UiText.class_name_of(s.role)
+		out[s.id] = ("%s %s" % [tags[s.id], c]) if tags.has(s.id) else c
+	return out
+
+
+## A tick's events to each console, with what they don't carry: the meters as let go (last tick's), what the
+## crosshair was on (the person's last intent), the part of the goalie that made a save.
+func _dev_events(evs: Array) -> void:
+	if dev.is_empty() or m == null:
+		return
+	var part := ""
+	for e in evs:
+		if String(e.get("kind", "")) == "save":
+			part = String(e.get("part", ""))
+	var names := _dev_names()
+	for id in dev:
+		var con: DevConsole = dev[id].console
+		var s := m.skaters[id]
+		var ctx := {"part": part, "meter": maxf(float(_charge_was.get(id, -1.0)), Match.MIN_POWER),
+				"pass_meter": float(_pass_was.get(id, -1.0))}
+		var it: Intent = _intents.get(id)
+		if it != null and it.aim != Vector3.ZERO:
+			ctx["aim"] = String(Aim.resolve(m, s, it.aim_from, it.aim)["kind"])
+		con.feed(evs, m, names, ctx)
+		_pass_was[id] = s.pass_charge
+
+
+## Every drawn frame: the arrow and the arc follow the person's skater and crosshair; the console fades.
+func _dev_frame(dt: float) -> void:
+	if dev.is_empty() or m == null:
+		return
+	var live := mode == Mode.MATCH and not replay.active
+	for id in dev:
+		var ov: DevOverlay = dev[id].overlay
+		if ov != null:
+			var pc: PlayerCam = split.cams.get(id)
+			if live and pc != null:
+				ov.sync(m, m.skaters[id], _draw[id].pos, _intents.get(id), pc.aim_from(), pc.aim_dir())
+			else:
+				ov.hide_all()
+		var con: DevConsole = dev[id].console
+		var hair: CrossHair = split.hairs.get(id)
+		con.place(hair.size if hair != null else get_viewport().get_visible_rect().size)
+		con.tick(dt)
 
 
 func _close_log() -> void:
