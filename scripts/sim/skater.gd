@@ -75,6 +75,21 @@ const ABILITIES := {
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
 }
+# The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
+# addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
+# without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its
+# Match._puck_ability case returns false and Y with the puck does what it did before.
+const PUCK_ABILITIES := {
+	"realm_heavy": "blast",          # the barbarian (ticket 160): his next shot explodes through the first defender
+	"realm_paladin": "holy_light",   # the Paladin (ticket 161): 2 s that nothing knocks him down, about or off the puck
+	"greenskins_paladin": "holy_light",
+	"realm_ranger": "rocket",        # the Ranger (ticket 162): an extremely fast shot that keeps its speed
+	"greenskins_ranger": "rocket",
+	"realm_sorcerer": "mirrors",     # the Sorcerer (ticket 163): two mirror copies, one each side
+	"greenskins_sorcerer": "mirrors",
+	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
+	"greenskins_druid": "penguin",
+}
 
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
@@ -451,6 +466,12 @@ func spin_turn() -> float:
 ## This skater's class ability (Y / V; #62): "" for none (then Y does nothing).
 func ability() -> String:
 	return String(ABILITIES.get(look, ""))
+
+
+## The class ability Y does WITH the puck (PUCK_ABILITIES; "" for none: Y with the puck then does ability() if that
+## one works with the puck, as the smite did).
+func puck_ability() -> String:
+	return String(PUCK_ABILITIES.get(look, ""))
 
 
 func is_goalie() -> bool:

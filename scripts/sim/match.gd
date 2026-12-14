@@ -470,6 +470,9 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			return
 	# The class ability (#62, Y / V): the character's own move, if it has one. The barbarian's swing (#63) needs the
 	# stick free: not with the puck (Claude's choice).
+	# Y with the puck (tickets 160-164): the class's with-the-puck ability, when it has one built (_puck_ability).
+	if it.ability and s.ability_cd <= 0.0 and s.has_puck and s.puck_ability() != "" and _puck_ability(s, it):
+		return
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "swing" and not s.has_puck:
 		_swing(s, it)
 		return
@@ -1036,6 +1039,28 @@ func _smite(s: Skater, it: Intent) -> void:
 	s.pass_t = -1.0
 	events.append({"kind": "smite", "who": s.id, "puck": s.has_puck})
 	stats["smites"][s.team] += 1
+
+
+## Y with the puck (tickets 160-164): starts skater `s`'s with-the-puck ability (Skater.puck_ability) and returns true,
+## or returns false when it isn't built yet or can't start now (then Y does what it did before). One case per ticket.
+func _puck_ability(s: Skater, it: Intent) -> bool:
+	match s.puck_ability():
+		"blast":
+			return false        # the barbarian (ticket 160)
+
+		"holy_light":
+			return false        # the Paladin (ticket 161)
+
+		"rocket":
+			return false        # the Ranger (ticket 162)
+
+		"mirrors":
+			return false        # the Sorcerer (ticket 163)
+
+		"penguin":
+			return false        # the Druid (ticket 164)
+
+	return false
 
 
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
