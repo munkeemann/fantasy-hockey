@@ -31,6 +31,8 @@ var frozen := 0.0                                 # VIEW: s left frozen by a Sor
 var rocket := false                               # VIEW: the Ranger's rocket in flight (ticket 162: Match._rocket):
 var drag := 1.0                                   # its drag factor (ICE_DRAG, AIR_DRAG) till anything touches it
 var drag_t := 0.0                                 # flight_t as this puck last saw it (a touch resets flight_t)
+var blast := -1                                   # VIEW: a barbarian's charged shot (#160: Match._blast_through): its
+                                                  # shooter; -1: an ordinary puck
 
 
 func loose() -> bool:

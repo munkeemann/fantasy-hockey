@@ -155,7 +155,11 @@ along the ice exactly the way the left stick points relative to the skater, up s
 rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
-the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
+the barbarian's is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
+bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
+next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
+80% of its speed; the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
+where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y is the rocket,
 #162: a shot at once exactly through the crosshair at 54 m/s that keeps a fifth of the usual drag till touched, on the
 arrow's cooldown, a long green streak; the Paladin's a smite, the stick slammed
@@ -265,7 +269,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `501 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `520 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -636,7 +640,7 @@ Godot gotchas that cost time here:
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
-  `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
+  `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
   `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json

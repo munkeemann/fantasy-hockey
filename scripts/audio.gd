@@ -90,6 +90,7 @@ const HOOKS := {
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -668,6 +669,20 @@ func event(e: Dictionary) -> void:
 		"stick_hit":
 			if int(e.get("from", -1)) < 0:
 				play_at("steal", at, -3.0, 1.15)
+		# The barbarian's rebuff (#168): a light thud, the body check's crack low and soft.
+		"rebuff":
+			var tr := int(e.get("target", -1))
+			play_at("check", m.skaters[tr].pos if tr >= 0 and tr < m.skaters.size() else at, -9.0, 0.75)
+		# His blast (#160): charging it hums up (the magic pull's shimmer, low); the shot bursting through a defender is the
+		# check's crack and the boards' boom, deep (a burst adds its own thud, gasp and cheer; a floored heavy thuds down).
+		"blast_arm":
+			if who != null:
+				play_at("magic_pull", who.pos, -3.0, 0.6)
+		"blast_hit":
+			play_at("check", at, 3.0, 0.6)
+			play_at("boards", at, 2.0, 0.55)
+			if String(e.get("tier", "")) == "down":
+				play_at("knockdown", at, 0.0, 0.9)
 		# A body check that explodes its target (#75): the check's own crack and thud came with its check event; on top
 		# a second, deeper thud, the crowd's gasp and a cheer (sounds the game has).
 		"burst":

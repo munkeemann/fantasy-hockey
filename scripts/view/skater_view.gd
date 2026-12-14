@@ -27,6 +27,8 @@ extends Node3D
 ## own, a child of her view placed in its frame (_sorcery), so another look can be swapped in. Her mirrors (#163: two
 ## copies of her moving as she does, a fake puck on each stick) are MirrorView's (scripts/view/mirror_view.gd), a
 ## child of her view made the first time they show; mirrors_up tells the puck marker and name tags to keep quiet.
+## The barbarian's blast (#160): his charged shot's glow and sparks on the blade, and the fireball where it burst through
+## a defender, a BlastFx child (scripts/view/blast_fx.gd) while either shows (_blast_view).
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -117,6 +119,7 @@ var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: script
 var _holy_fx: HolyFx                   # his holy light drawn (#161: scripts/view/holy_fx.gd), a child while it shows
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
+var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
@@ -142,6 +145,7 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_holy_fx = null
 	_roots_fx = null
 	_thorns_fx = null
+	_blast_fx = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -210,6 +214,7 @@ func sync(s: Skater, dt: float) -> void:
 	_smite(s)
 	_holy(s)
 	_druid_fx(s)
+	_blast_view(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -816,6 +821,23 @@ func _druid_fx(s: Skater) -> void:
 		_thorns_fx = null
 	if th:
 		_thorns_fx.update(s, xf)
+
+
+# ---------------------------------------------------------------- the barbarian's blast (#160)
+## Each frame: while his shot is charged (Skater.blast) or its fireball shows (blast_t >= 0) a BlastFx child draws it
+## (the glow and sparks on his blade; the fireball where the shot went through), placed in this view's frame.
+func _blast_view(s: Skater) -> void:
+	var on := s.blast or s.blast_t >= 0.0
+	if on and _blast_fx == null:
+		_blast_fx = BlastFx.new()
+		_blast_fx.build(s.id)
+		add_child(_blast_fx)
+	elif not on and _blast_fx != null:
+		remove_child(_blast_fx)
+		_blast_fx.queue_free()
+		_blast_fx = null
+	if on:
+		_blast_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 # ---------------------------------------------------------------- the Paladin's smite (#123)

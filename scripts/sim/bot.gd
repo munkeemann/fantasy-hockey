@@ -29,6 +29,8 @@ extends RefCounted
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
 ## - the Sorcerer's mirrors (#163): carrying into a defender close ahead, now and then, the stick to a side at random
 ##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
+## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
+##   (Y with the puck), then shoots from the first good spot, through the traffic (_blast_at).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -81,6 +83,10 @@ const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
 const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
+# The barbarian's blast (#160). Claude's numbers: with the puck in range and a defender in his shooting lane, now and
+# then he charges the shot (Y) and then shoots through the traffic.
+const BLAST_CHANCE := 0.05     # a tick, while he's in range with the lane blocked
+const BLAST_RANGE := 3.0       # m beyond SHOOT_RANGE he may charge it, to shoot as he comes in
 # The Ranger's rocket (ticket 162: Y with the puck, Match._rocket). Claude's numbers: from distance, where a usual shot
 # has lost its sting and a bot would carry on in, with a lane and an angle, now and then while it's lined up.
 const ROCKET_MIN := 9.0        # m from the goal: closer, the usual shot
@@ -219,6 +225,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var angle_ok := absf(s.pos.x) < Rink.NET_W * 0.5 + 1.9 + dist * 0.55 and wide < depth * 1.9 + 0.5
 	# From range only when someone's closing in; with time, carry it in closer first.
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
+	if _blast_at(m, s, it, dist, in_front and angle_ok):
+		return
 	if _rocket_at(m, s, it, dist, in_front and angle_ok):
 		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
@@ -282,6 +290,30 @@ static func _rocket_at(m: Match, s: Skater, it: Intent, dist: float, placed: boo
 		return false
 	it.ability = true
 	it.target = spot
+	return true
+
+
+## The barbarian's blast (#160): charged, he shoots from the first good spot in range, lane or no lane (that's what
+## it's for); not charged, in range (and a little more) with an opponent skater in his lane, now and then he charges
+## it (Y with the puck), skating on at the net.
+static func _blast_at(m: Match, s: Skater, it: Intent, dist: float, spot_ok: bool) -> bool:
+	if s.puck_ability() != "blast" or not s.can_act():
+		return false
+	if s.blast:
+		if dist < SHOOT_RANGE and spot_ok:
+			it.shoot = true
+			it.target = _shot_spot(m, s)
+			it.power = 1.0
+			return true
+		return false
+	if s.ability_cd > 0.0 or dist > SHOOT_RANGE + BLAST_RANGE or not spot_ok:
+		return false
+	var g := Rink.target_goal(s.team)
+	if _lane_clear(m, s, s.blade(), g, true) or m.rng.randf() >= BLAST_CHANCE:
+		return false
+	it.ability = true
+	var to_g := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z)
+	it.move = to_g.normalized()
 	return true
 
 

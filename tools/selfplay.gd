@@ -344,6 +344,11 @@ func _init() -> void:
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),
 			total["roots_loose"][0] + total["roots_loose"][1], roots_puck_goals, total["thorns"][0] + total["thorns"][1]])
+	# #160, #168: the barbarian's blast (charged, shot, through a defender, lost before the shot) and rebuffs
+	var tot := func(k: String) -> int: return int(total.get(k, [0, 0])[0]) + int(total.get(k, [0, 0])[1])
+	print("blasts charged %d (%.1f a game), shot %d, burst through a defender %d, lost before the shot %d; rebuffs %d (%.1f a game)" % [
+			tot.call("blasts"), tot.call("blasts") / float(maxi(games, 1)), tot.call("blast_shots"), tot.call("blast_hits"),
+			tot.call("blast_lost"), tot.call("rebuffs"), tot.call("rebuffs") / float(maxi(games, 1))])
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []

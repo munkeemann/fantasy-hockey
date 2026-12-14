@@ -75,6 +75,10 @@ const ABILITIES := {
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
 }
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
+# warlord, the Greenskins' heavy, hasn't it.
+const REBUFF_LOOKS := ["realm_heavy"]
 # The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
 # addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
 # without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its
@@ -174,6 +178,11 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
+# The barbarian's blast (#160; Match._blast_arm, _blast_through): the charge and the fireball live on him, so they go
+# online and into replays with his other fields (the view: scripts/view/blast_fx.gd).
+var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
+var blast_t := -1.0            # VIEW: s since his blast shot burst through a defender, -1: none showing (Match.BLAST_FX)
+var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again

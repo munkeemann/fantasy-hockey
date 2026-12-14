@@ -9,7 +9,7 @@ extends Node3D
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
 ## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket). A Sorcerer's freeze (#159) locks it in ice: a
-## FrozenPuckView child (frozen_puck_view.gd).
+## FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160, Puck.blast) glows ember-orange.
 
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
@@ -31,6 +31,7 @@ var _streak_mat: StandardMaterial3D
 var _angle := 0.0
 var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
+var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
 
 func _init() -> void:
@@ -167,6 +168,23 @@ func sync(p: Puck, dt: float) -> void:
 		add_child(_frozen)
 	if _frozen != null:
 		_frozen.place(p.frozen, Vector3(0.0, -p.pos.y, 0.0))
+	if p.blast >= 0 and _blast_glow == null:
+		_blast_glow = MeshInstance3D.new()
+		_blast_glow.name = "BlastGlow"
+		var sp := SphereMesh.new()
+		sp.radius = 0.22
+		sp.height = 0.44
+		_blast_glow.mesh = sp
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color(1.0, 0.45, 0.08, 0.7)
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_blast_glow.material_override = gm
+		_blast_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_blast_glow)
+	if _blast_glow != null:
+		_blast_glow.scale = Vector3.ONE * (1.0 if p.blast >= 0 else 0.001)
 	_angle = fposmod(_angle + p.spin * dt, TAU)
 	_body.rotation = Vector3(0, _angle, 0)
 	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.

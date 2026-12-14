@@ -180,6 +180,30 @@ const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
 const HEAD_TIME := 1.0         # s headless, out of play, before it is back on an own end-zone dot (#131)
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes to the other end-zone dot, or beside one (#131)
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): Rebuff. An opponent medium or light skater (Skater.weight_of; never a heavy, never a
+# goalie) whose body touches his (_contacts' shove) is knocked back a little, straight away from him: on its feet, a
+# short stagger, the puck kept ("lightly": a steal off every bump would be a lot more than that). Once a pair each
+# REBUFF_PAIR s, so a skater leaning on him isn't knocked every tick. Teammates only get the usual shove (Claude's
+# choice: REBUFF_MATES). Numbers chosen by Claude.
+const REBUFF_SPEED := 3.5      # m/s: it goes away from him at least this fast
+const REBUFF_STUN := 0.25      # s sluggish (Skater.stun): long enough that the knock-back shows, short of a stumble
+const REBUFF_WOBBLE := 0.35    # s rocking (Skater.wobble), at ...
+const REBUFF_AMP := 0.12       # ... this many radians (a body check's stumble rocks 0.18)
+const REBUFF_PAIR := 0.6       # s before the same two can rebuff again
+const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light winger bumping his own barbarian)
+# The barbarian's ability with the puck (#160, the owner: "Barbarian - it makes his next shot explode through the first
+# defender it hits (not including the goalie)"): Blast. Y with the puck charges his next shot (Skater.blast: sparks on
+# his blade) and spends the class's cooldown (ability_cd, SWING_COOLDOWN, as the swing). The charged shot carries it
+# (Puck.blast); the first opposing skater that would block it or take it (_pickups) is blasted instead: a light or
+# medium bursts (EXPLODED, as a huge body check), a heavy is floored (Claude's call by size, as the Ranger's arrow
+# goes by size), and the puck carries on at BLAST_KEEP of its speed. Goalies
+# save it as any shot (it's spent on them). Losing the puck, or passing it, loses the charge. Numbers chosen by Claude.
+const BLAST_KEEP := 0.8        # of its speed the puck keeps through the defender
+const BLAST_MIN := 8.0         # m/s: a blast shot slowed below this has fizzled (an ordinary loose puck)
+const BLAST_DOWN := 1.2        # s a heavy stays down
+const BLAST_PUSH := 6.0        # m/s along the shot a floored heavy is thrown
+const BLAST_FX := 0.6          # s the blast's fireball shows (Skater.blast_t)
 # The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
 # enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
 # fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). Timed on its clip
@@ -318,6 +342,8 @@ var _firm_ls := {}             # The pass (#67, #86), by skater id: the last fir
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
 var _its: Array = []
+var _time := 0.0               # s since the match began (every tick): the rebuff's once-a-pair clock (#168)
+var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from which it can rebuff again
 
 
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
@@ -369,6 +395,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
 			"draw_jumps", "rockets"]:
 		stats[k] = [0, 0]
+	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
+		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
 
@@ -377,6 +405,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 func step(intents: Array, dt := DT) -> void:
 	events.clear()
 	phase_t += dt
+	_time += dt
 	_its = intents
 	match phase:
 		Phase.FACEOFF:
@@ -450,6 +479,7 @@ func step(intents: Array, dt := DT) -> void:
 	_contacts()
 	_attract(dt)
 	_puck(dt)
+	_blast_upkeep(dt)
 	_rules()
 
 
@@ -1098,7 +1128,7 @@ func _smite(s: Skater, it: Intent) -> void:
 func _puck_ability(s: Skater, it: Intent) -> bool:
 	match s.puck_ability():
 		"blast":
-			return false        # the barbarian (ticket 160)
+			return _blast_arm(s)   # the barbarian (#160)
 
 		"holy_light":
 			return _holy_light(s)  # the Paladin (#161)
@@ -1499,6 +1529,95 @@ func _respawn_clear(s: Skater, p: Vector3) -> bool:
 	return true
 
 
+# --- The barbarian's blast and rebuff (#160, #168) ------------------------------------------------------------------
+
+## Y with the puck (#160): charges the barbarian's next shot (Skater.blast) and starts the class's cooldown. False when
+## it's charged already (then Y does what it did before).
+func _blast_arm(s: Skater) -> bool:
+	if s.blast:
+		return false
+	s.blast = true
+	s.ability_cd = SWING_COOLDOWN
+	stats["blasts"][s.team] += 1
+	events.append({"kind": "blast_arm", "who": s.id})
+	return true
+
+
+## Every tick, after the puck moved (#160): a charge on a skater who no longer has the puck is lost (knocked off it,
+## passed it, the whistle: a "blast_lost" event); a blast shot that anyone touched (a goalie's save too), that slowed
+## below BLAST_MIN, froze, went in or left play is spent; the fireball's clock (Skater.blast_t).
+func _blast_upkeep(dt: float) -> void:
+	for s in skaters:
+		if s.blast and not s.has_puck:
+			s.blast = false
+			stats["blast_lost"][s.team] += 1
+			events.append({"kind": "blast_lost", "who": s.id})
+		if s.blast_t >= 0.0:
+			s.blast_t = s.blast_t + dt if s.blast_t + dt < BLAST_FX else -1.0
+	if puck.blast >= 0 and (puck.holder >= 0 or puck.shot_by != puck.blast or puck.frozen > 0.0 or puck.in_goal >= 0
+			or phase != Phase.PLAY or Vector2(puck.vel.x, puck.vel.z).length() < BLAST_MIN):
+		puck.blast = -1
+
+
+## A blast shot reaches `o`, the first opposing skater that would block it or take it (#160, from _pickups): a light or
+## medium bursts (_explode, as a huge body check: out of play, back on an own end-zone dot), a heavy is floored, and the
+## puck flies on along its way at BLAST_KEEP of its speed, still the barbarian's shot; the blast is spent. A
+## "blast_hit" event (tier "explode" or "down"); the fireball shows on the shooter's blast_t / blast_at.
+func _blast_through(o: Skater) -> void:
+	var sh := skaters[puck.blast]
+	puck.blast = -1
+	var n := Vector3(puck.vel.x, 0.0, puck.vel.z)
+	n = n.normalized() if n.length() > 0.01 else Vector3(o.pos.x - sh.pos.x, 0.0, o.pos.z - sh.pos.z).normalized()
+	var tier := "down" if Skater.weight_of(o.role) == "heavy" else "explode"
+	sh.blast_t = 0.0
+	sh.blast_at = puck.pos
+	if tier == "explode":
+		_explode(sh, o, n)
+	else:
+		o.vel = o.vel * 0.3 + n * BLAST_PUSH
+		o.down_dir = n
+		o.set_state(Skater.State.DOWN)
+		o.hold_t = BLAST_DOWN
+		o.charge_t = -1.0
+		o.charge = -1.0
+		o.one_timer = false
+		o.pass_t = -1.0
+		o.wobble = 0.0
+	puck.vel *= BLAST_KEEP
+	stats["blast_hits"][sh.team] += 1
+	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
+
+
+## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
+## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), and
+## the two haven't in the last REBUFF_PAIR s.
+func rebuffs(h: Skater, t: Skater) -> bool:
+	if not Skater.REBUFF_LOOKS.has(h.look) or h.is_goalie() or t.is_goalie() or (t.team == h.team and not REBUFF_MATES):
+		return false
+	if Skater.weight_of(t.role) == "heavy" or h.tied_up() or h.out_of_play() or t.tied_up() or t.out_of_play():
+		return false
+	return _time >= float(_rebuff_at.get(rebuff_key(h, t), -1.0))
+
+
+static func rebuff_key(h: Skater, t: Skater) -> int:
+	return h.id * 16 + t.id
+
+
+## The rebuff (#168): `t` is knocked back from barbarian `h` along `n` (from h to t): at least REBUFF_SPEED away from
+## him, a short stagger and a wobble, on its feet, puck and all. A "rebuff" event.
+func _rebuff(h: Skater, t: Skater, n: Vector3) -> void:
+	_rebuff_at[rebuff_key(h, t)] = _time + REBUFF_PAIR
+	var away := t.vel.dot(n)
+	if away < REBUFF_SPEED:
+		t.vel += n * (REBUFF_SPEED - away)
+	t.stun = maxf(t.stun, REBUFF_STUN)
+	if t.wobble < REBUFF_WOBBLE:
+		t.wobble = REBUFF_WOBBLE
+		t.wobble_amp = REBUFF_AMP
+	stats["rebuffs"][h.team] += 1
+	events.append({"kind": "rebuff", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": t.has_puck})
+
+
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
 	power = clampf(power, MIN_POWER, 1.0)
 	var shot_speed := shot_speed_for(s.stats(), power)
@@ -1623,6 +1742,11 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	if not s.is_goalie():
 		s.set_state(Skater.State.SHOOT)
 	_end_shot("other")
+	puck.blast = -1
+	if is_shot and s.blast:
+		puck.blast = s.id          # the barbarian's charged shot (#160); a pass loses the charge (_blast_upkeep)
+		s.blast = false
+		stats["blast_shots"][s.team] += 1
 	if is_shot:
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
@@ -1634,7 +1758,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
 		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
-			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target})
+			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target, "blast": puck.blast >= 0})
 	else:
 		puck.shot_by = -1
 		stats["passes"][s.team] += 1
@@ -1835,6 +1959,11 @@ func _contacts() -> void:
 					a.vel -= n * imp / wa
 				if not b.is_goalie():
 					b.vel += n * imp / wb
+			# The barbarian's rebuff (#168): a medium or light opponent touching him is knocked back from him.
+			if rebuffs(a, b):
+				_rebuff(a, b, n)
+			elif rebuffs(b, a):
+				_rebuff(b, a, -n)
 
 
 ## How fast a check closes on its target along `n` (from h to t), for the body check's score (#75): the checker's own
@@ -2110,6 +2239,7 @@ func _saves() -> bool:
 			continue
 		if puck.shot_by >= 0:
 			stats["saves"][t] += 1
+		puck.blast = -1            # (#160: a goalie saves a blast shot as any; it's spent on him)
 		_shot_touch(g, false)
 		Goalie.save(self, g, hit)
 		return true
@@ -2134,6 +2264,10 @@ func _pickups() -> bool:
 			best_d = d
 			best = s
 	if best == null:
+		return false
+	# The barbarian's blast shot (#160): the first opponent in its way is blasted, and it flies on.
+	if puck.blast >= 0 and best.team != skaters[puck.blast].team:
+		_blast_through(best)
 		return false
 	var rel := (puck.vel - best.vel).length()
 	if rel > RECEIVE_MAX:
