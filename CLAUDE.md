@@ -329,7 +329,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `657 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `662 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -461,6 +461,15 @@ off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 de
 0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
 6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
 Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
+The point man (#209; measured on master before the drills, elven arena and blast-path tickets; the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
+necessary"; `Bot.point_man`, `safety_man`; `docs/DESIGN.md`, "Bots: the point man"): one bot holds the offensive blue
+line while his team attacks (further out against a faster team), shoots from there now and then, and is the last man
+back on a turnover; the second defender stands in the carrier's shooting lane. 14 Dec, 20 games on seeds 100 / 200,
+master in brackets (its save % is low from the goalie ticket's issue): goals a game 7.0 / 6.4 (11.1 / 12.3), shots
+17.8 / 18.6 (24.1 / 22.6), save % 58.9 / 64.6 (50.6 / 42.6), breakaway share of shots 51% / 47% (67% / 73%), scoring
+44% / 37% (53% / 62%), shots from beyond 12 m 39-43% (4-5%), passes 927 / 953 (578 / 624), steals 345 / 330 (465 /
+531). `--lineup=lll,hhh`: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53% / 53% (51% / 48%). Seed 3, 6 games: 6.2
+goals, save % 62.8, problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

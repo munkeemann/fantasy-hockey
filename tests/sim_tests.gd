@@ -74,6 +74,7 @@ func _init() -> void:
 	_draw()
 	_dev_overlays()
 	_skate_tracks()
+	_point_man()
 	_skill_drills()
 	_easy_pass()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
@@ -6604,6 +6605,87 @@ func _monk() -> void:
 	ok(km.state == Skater.State.FLURRY and km.flurry_dir.distance_to(kw.flurry_dir) < 0.01 and absf(km.burst_t - kw.burst_t) < 0.001
 			and absf(km.tip_t - kw.tip_t) < 0.001 and NetSnap.fields()["skater"].has(&"burst_t"),
 			"#173 online: the flurry, the burst and the tip's flash come through a snapshot")
+
+
+# --- The point man (#209) --------------------------------------------------------------------------------------------
+
+## A staged offensive-zone possession for team 0 (line-ups `lineup`): its light carries the puck deep in the zone and
+## holds it (no intent), its other two are bots, the opponents stand still in their zone; after `ticks` the bots'
+## positions. Returns the match.
+func _point_stage(lineup: Array, ticks: int) -> Match:
+	var m := Match.new(lineup, ["realm", "greenskins"], {}, 7)
+	m.phase = Match.Phase.PLAY
+	var sg := Rink.attack_sign(0)
+	var at := [Vector3(-4.0, 0.0, 16.0), Vector3(4.0, 0.0, 22.0), Vector3(3.0, 0.0, 21.0),
+			Vector3(0.0, 0.0, 19.0), Vector3(-3.0, 0.0, 22.0), Vector3(5.0, 0.0, 16.0)]
+	for i in 6:
+		var s := m.skaters[i]
+		s.pos = Vector3(at[i].x, 0.0, at[i].z * sg)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.SKATE
+	for t in 2:
+		m.goalie(t).pos = Rink.own_goal(t) + Vector3(0.0, 0.0, 0.6 * Rink.attack_sign(t))
+	m.give_puck(m.skaters[2])
+	for k in ticks:
+		var its := _intents(m)
+		its[0] = Bot.think(m, 0)
+		its[1] = Bot.think(m, 1)
+		m.step(its)
+		if m.puck.holder != 2:
+			m.give_puck(m.skaters[2])
+	return m
+
+
+## #209, the owner: "normally, a skater stays near the offensive blueline to drop back and defend if necessary. and you
+## can still shoot from there." In a staged offensive-zone possession one bot (the heavy: the furthest back, the
+## heaviest) skates out to the point and stays within a few metres of the blue line; the other stays in the zone. Against
+## a much faster team it sits further out. After a turnover he is first back: the last man, goal side of the carrier.
+func _point_man() -> void:
+	var sg := Rink.attack_sign(0)
+	var line := Rink.BLUE_Z + Match.BLUE_HALF
+	var m := _point_stage([["heavy", "medium", "light"], ["heavy", "medium", "light"]], 240)
+	var pm := Bot.point_man(m, 0)
+	var hz := m.skaters[0].pos.z * sg
+	var mz := m.skaters[1].pos.z * sg
+	ok(pm == m.skaters[0] and absf(hz - line) < 3.0 and mz > line + 6.0,
+			"#209: in a staged zone possession the heavy plays the point, %.1f m from the blue line (the medium %.1f m in)" % [hz - line, mz - line])
+	var held := true
+	for k in 120:
+		var its := _intents(m)
+		its[0] = Bot.think(m, 0)
+		its[1] = Bot.think(m, 1)
+		m.step(its)
+		if m.puck.holder != 2:
+			m.give_puck(m.skaters[2])
+		held = held and absf(m.skaters[0].pos.z * sg - line) < 3.0
+	ok(held, "#209: he stays within 3 m of the line for 2 s more")
+	var fm := _point_stage([["heavy", "medium", "light"], ["light", "light", "light"]], 240)
+	var fz := fm.skaters[0].pos.z * sg
+	ok(Bot._fast(fm, 0) > 0.5 and Bot._fast(m, 0) == 0.0 and fz < hz - 1.0 and absf(fz - line) < 3.0,
+			"#209: against a faster team he sits further out (%.1f m from the line, %.1f against an even team; fast %.2f)" % [fz - line, hz - line, Bot._fast(fm, 0)])
+	# The turnover: their light takes the puck at the top of the circles; everyone plays on as bots.
+	var c := m.skaters[5]
+	c.pos = Vector3(4.0, 0.0, 17.0 * sg)
+	m.give_puck(c)
+	var none_now := Bot.point_man(m, 0) == null
+	var first := true
+	var goal_side := false
+	for k in 90:
+		var its: Array = []
+		for i in m.skaters.size():
+			its.append(Bot.think(m, i))
+		m.step(its)
+		if m.puck.holder != c.id:
+			break
+		var deepest := m.skaters[0]
+		for s in m.team_skaters(0):
+			if s.pos.z * sg < deepest.pos.z * sg:
+				deepest = s
+		first = first and deepest == m.skaters[0]
+		goal_side = m.skaters[0].pos.z * sg < c.pos.z * sg
+	ok(first and goal_side and Bot.safety_man(m, 0, c) == m.skaters[0],
+			"#209: after a turnover the point man is first back: the last man, goal side of the carrier (him %.1f, carrier %.1f)" % [m.skaters[0].pos.z * sg, c.pos.z * sg])
+	ok(none_now, "#209: the side without the puck has no point man")
 
 
 # --- Practice's skill drills (#199) ------------------------------------------------------------------------------------

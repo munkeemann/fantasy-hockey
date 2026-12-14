@@ -295,6 +295,45 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     back out to tag up and leaves the puck. With icing on, a bot in its own half doesn't pass to a teammate over the
     red line (missed, that pass ices); the icings left are missed short passes.
 
+## Bots: the point man and the last man back (#209)
+
+The owner: "for the bots i've noticed they sometimes play up too much, especially when the opponent has faster lighter
+skaters. normally, a skater stays near the offensive blueline to drop back and defend if necessary. and you can still
+shoot from there." And: "I think breakaways are just a much higher percentage of shot volume in this game, and we have
+different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.)
+
+- **Who plays the point** (`Bot.point_man`): while a team attacks (the puck on one of its skaters' sticks, or loose,
+  from `POINT_EARLY` 3 m before the offensive blue line in), one of its bot skaters, never the carrier or a person's: the
+  one nearest the point, a heavy counting 3 m nearer (`POINT_HEAVY`) and a medium 1.5. Nearest the spot keeps the one
+  already there as play moves, so nothing flips back and forth; when he takes the puck in, whoever is now nearest takes
+  the point. Without a point man in the play (the puck in the neutral zone or behind) the bots play as before.
+- **Where** (`Bot.point_spot`): `POINT_IN` 1.5 m inside the blue line, across the ice at a third of the puck's x (at most
+  5 m from the middle); he skates there and holds it with a hockey stop rather than circling (`_hold_at`).
+- **Against faster teams** (`Bot._fast`: the opponents' average sprint against ours, 0 when even, 1 at 20% faster;
+  the usual line-ups 0, HML against LLL 0.6, HHH against LLL 1): up to `POINT_DEEP` 2.5 m further out (on the line's
+  near side), and up to `POINT_PRESSED` 3 m more while our carrier is pressed or they will reach a loose puck first: he
+  drops back earlier.
+- **With the puck**: a loose puck within `POINT_KEEP` 7 m of him is his (keeping it in at the line); further in, he
+  holds the point and the others chase. A pressed carrier deep in the zone counts the open point man (nobody within 4 m)
+  0.6 better as a pass (`POINT_PASS`). From the point (in the zone, up to 7 m inside the line, 25 m from the goal) with a
+  lane he shoots at full power now and then: 10% a tick with a teammate within 5 m in front of the net (a screen, a
+  rebound), 4% without (`_point_shot`). Bots' shots from beyond 12 m went from 4-5% to 39-43% of all shots (they score 18-21%).
+- **The turnover** (`Bot.safety_man`, `_safety`): while the opponents' carrier is outside our defensive zone, our bot
+  skater nearest our own end plays goal side of him, 5 m (`SAFETY_GAP`; 3 m more against a much faster team, at most
+  half the way to the net) between him and our net, sprinting back when he is up-ice of that spot, and stick checks a
+  puck that comes into reach. The point man is usually that man, so he is first back. The others press and mark. Not
+  against a Ranger with her rocket out at range (#198: she is still pressed flat out).
+- **In our zone**: the second defender stands in the carrier's shooting lane (`LANE_SHARE` 45% of the way out to him,
+  2.5-7 m from the goal line's middle) instead of the slot; the first still presses, the third marks.
+- **Rules**: `_onside` runs after all of this, so with offside on the point man still holds at the line while the puck
+  is out and tags up; passes still respect icing (`_best_pass`).
+- **Measured** (14 Dec, 20 games each, master before in brackets; master's save % is low from the goalie ticket's
+  issue, so goals are high on both): seed 100 goals a game 7.0 (11.1), shots 17.8 (24.1), save % 58.9 (50.6),
+  breakaway share of shots 51% (67%) scoring 44% (53%); seed 200 6.4 (12.3), 18.6 (22.6), 64.6 (42.6), 47% (73%) scoring
+  37% (62%). Light against heavy (`--lineup=lll,hhh`), seeds 100 / 200: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53%
+  / 53% (51% / 48%) scoring 35% / 35% (44% / 45%); the light team still wins 19 and 16 of 20. Passes went up by about
+  half (927 / 953 from 578 / 624), steals down by a third. sim_tests' `_point_man` stages it.
+
 ## The net (issue #11)
 
 The owner: "make the goal larger. look to typical dimensions of NHL nets and goalies with pads relative to the
