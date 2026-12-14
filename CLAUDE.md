@@ -31,6 +31,11 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   selfplay's `k`: `--lineup=hkl,hkl`). See "The Monk" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
+  How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
+  is a snap (70% of the meter, no wind-up for the goalie), part way up a wrist shot (the meter's power up to 85%), the
+  meter's top a slap (a wind-up of at least 0.3 s that slows the skater, the class's top speed, the goalie reading it
+  from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
+  from one button (#217)". Online version 33.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
   one-timer; A without it calls for a pass.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
@@ -337,7 +342,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `678 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `691 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -447,8 +452,11 @@ about 30%, fine; their volume is the bots' ticket). `docs/DESIGN.md`, "Quick goa
 The shot simulator (#170, the owner: "make a simulator to test different types of shots. snap, wrist, and slap. then
 from different angles, aimed at different "holes" on the goalie"): `tools/shot_sim.gd` fires from 18 spots (five
 angles at 5-18 m) at 9 holes placed off `Goalie.parts` (five-hole, glove and blocker high and low, the pads' low
-corners, short and long side), against the match AI set or moving. Today's shot is `game35` / `game70` / `game100`.
-Snap, wrist and slap are only the tool's model (speed, lift and the goalie's warning, from GAME_DESIGN's skill moves).
+corners, short and long side), against the match AI set or moving. Since #217 its types are the game's own three shots
+(`snap`, `wrist50`, `wrist100`, `slap`), shot through the game's code as a bot asks for them (`Intent.shot_type`);
+before, snap, wrist and slap were only the tool's model and today's one shot was `game35` / `game70` / `game100`.
+After #217 (6 trials): save % set / moving snap 88 / 82, wrist 94-96 / 84-88, slap 97 / 97; exploits: the snap at a
+set goalie's five-hole from 5 m at an angle (master's shot already scored there).
 14 Dec, 6 trials: today's shot at the five-hole of a set goalie scores 6 of 6 from 5 m at every angle and power, and 6
 of 6 at full meter from 8 m. Of all holes against a set goalie, 56% of five-hole shots go in, 11% or fewer anywhere
 else. After #196 (the quick goalie): the five-hole 7.9%, every hole 18% or less, no exploits. Results and the reading: `docs/shots/shot_sim.md`.
