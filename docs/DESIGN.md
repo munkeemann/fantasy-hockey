@@ -642,7 +642,9 @@ Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an em
 `scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one cooldown
 (`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
 `blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
-(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught) is blasted instead
+(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught; #201: also one whose body it
+reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`: a person aiming at the net past a defender has the
+crosshair on his body, so the shot flies at his chest, over the 0.55 m a stick takes a puck at) is blasted instead
 (`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
 dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
 call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
