@@ -1593,6 +1593,10 @@ func _on_event(e: Dictionary) -> void:
 			if int(e.get("target", -1)) >= 0:
 				hud.toast("ROOTED!", UiTheme.team(m.skaters[by7].team), 0.9)
 				split.kick_near(m.skaters[int(e.get("target", by7))].pos, 0.4)
+		"holy_light":
+			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9)
 		"roots_none":
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):

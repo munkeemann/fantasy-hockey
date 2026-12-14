@@ -46,6 +46,7 @@ func _init() -> void:
 	_swing()
 	_ranger()
 	_paladin()
+	_holy_light()
 	_sorcerer()
 	_druid()
 	_respawn_dots()
@@ -962,12 +963,13 @@ func _hit_button() -> void:
 ## `angle` degrees off straight into the boards (+ toward the far end), 1.4 m away. Up to 3 s: the check event, the pin
 ## event, how long it stayed PINNED, the puck's velocity just after the pin, whether the checker was ever pinned or
 ## the target played the puck while pinned, and the target's distance from the boards at the end of the pin.
-func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, gap: float) -> Dictionary:
+func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, gap: float, holy_t := -1.0) -> Dictionary:
 	var m := _empty_match()
 	var h := m.skaters[0]
 	var t := m.skaters[3]
 	h.role = hr
 	t.role = tr
+	t.holy_t = holy_t   # #161: the target filled with holy light this long already (-1: not)
 	t.pos = Vector3(Rink.HALF_W - gap, 0.0, 0.0)
 	t.facing = 0.0
 	if puck:
@@ -1079,12 +1081,13 @@ func _pins() -> void:
 ## A body check through the real button (#75): `hr` (team 0) runs at `run` m/s straight at `tr` (team 1) 1.4 m ahead,
 ## who moves at `tvel` along the line (+ away), with the puck if `puck`, and presses LB. Up to 40 ticks: the check
 ## event's tier ("" none), the target's state seen at its worst, the steal's "by", who has the puck after, the event.
-func _body_hit(hr: String, tr: String, run: float, tvel: float, puck: bool) -> Dictionary:
+func _body_hit(hr: String, tr: String, run: float, tvel: float, puck: bool, holy_t := -1.0) -> Dictionary:
 	var m := _empty_match()
 	var h := m.skaters[0]
 	var t := m.skaters[3]
 	h.role = hr
 	t.role = tr
+	t.holy_t = holy_t   # #161: the target filled with holy light this long already (-1: not)
 	h.pos = Vector3.ZERO
 	h.facing = 0.0
 	t.pos = Vector3(0.0, 0.0, 1.4)
@@ -3264,13 +3267,7 @@ func _paladin() -> void:
 		ok(c.has_puck == bool(case[2]) and bool(e.get("loose", not case[2])) == not bool(case[2]),
 				"#123: a %s %.1f m away thrown %.1f m/s %s the puck" % [c.role, float(case[1]), float(e.get("speed", 0.0)),
 				"keeps" if case[2] else "loses"])
-	var mo := _paladin_match()
-	var po := mo.skaters[0]
-	mo.give_puck(po)
-	mo.skaters[5].pos = po.pos + Vector3(2.0, 0.0, 0.0)
-	var os := _smite_run(mo, int(Match.SMITE_TIME * 60.0) + 2)
-	ok(os.has("smite_strike") and po.has_puck and mo.skaters[5].state == Skater.State.DOWN and po.state == Skater.State.SKATE,
-			"#123: smiting with the puck, he keeps it")
+	# (#123's smite with the puck gave way to his holy light, #161: _holy_light tests it.)
 	# The cooldown: Y held down smites again only SMITE_COOLDOWN s after the first.
 	var mc := _paladin_match()
 	var cd := _smite_run(mc, int(Match.SMITE_COOLDOWN * 60.0) + 30, true)
@@ -3308,6 +3305,144 @@ func _paladin() -> void:
 	for k in 120:
 		quiet = quiet and not Bot.think(mn, 0).ability
 	ok(fired and quiet, "#123: a Paladin bot smites two opponents beside him, and not with nobody near")
+
+
+## #161, the owner: "Paladin - cannot be knocked down, exploded, poke checked, or bumped for 2 seconds as he's filled with
+## holy light". Y with the puck: holy light for HOLY_TIME (no smite, the smite's cooldown, he skates on with the puck),
+## then over; Y without the puck still smites. While it lasts: a body check that would explode him, or floor him, or
+## pin him to the boards bounces off (tier "holy"); a stick check can't knock his puck loose; a bump doesn't move him.
+## Just after it ends a check lands again. Bots use it carrying the puck with an opponent closing in. It goes online.
+func _holy_light() -> void:
+	ok(Skater.PUCK_ABILITIES.get("realm_paladin") == "holy_light" and Skater.PUCK_ABILITIES.get("greenskins_paladin") == "holy_light",
+			"#161: both Paladins' Y with the puck is holy light")
+	# Y with the puck: holy light, no smite; the 2 s, then over.
+	var m := _paladin_match()
+	var p := m.skaters[0]
+	m.give_puck(p)
+	var seen := _smite_run(m, int(Match.HOLY_TIME * 60.0) + 10)
+	var hl: Array = seen.get("holy_light", [])
+	var he: Array = seen.get("holy_end", [])
+	var lasted := (int(he[0].tick) - int(hl[0].tick) + 1) / 60.0 if hl.size() == 1 and he.size() == 1 else -1.0
+	ok(hl.size() == 1 and int(hl[0].tick) == 0 and not seen.has("smite") and not seen.has("smite_strike") and p.has_puck
+			and p.state == Skater.State.SKATE and not p.holy() and absf(lasted - Match.HOLY_TIME) < 0.03
+			and p.ability_cd > Match.SMITE_COOLDOWN - Match.HOLY_TIME - 0.3 and m.stats["holy_lights"][0] == 1,
+			"#161: Y with the puck: holy light (no smite), he keeps the puck and skates; it lasts %.2f s (want %.1f), the smite's cooldown"
+			% [lasted, Match.HOLY_TIME])
+	# He skates on through it: pushing ahead with the puck, he speeds up as without it.
+	var mv := _paladin_match()
+	var pv := mv.skaters[0]
+	mv.give_puck(pv)
+	var mv2 := _paladin_match()
+	var pv2 := mv2.skaters[0]
+	mv2.give_puck(pv2)
+	for k in 60:
+		var a := _intents(mv)
+		(a[0] as Intent).move = Vector3(0, 0, 1)
+		(a[0] as Intent).ability = k == 0
+		mv.step(a)
+		var b := _intents(mv2)
+		(b[0] as Intent).move = Vector3(0, 0, 1)
+		mv2.step(b)
+	ok(pv.holy() and absf(pv.vel.length() - pv2.vel.length()) < 0.05 and pv.has_puck,
+			"#161: he skates on as usual through it (%.2f m/s, without it %.2f)" % [pv.vel.length(), pv2.vel.length()])
+	# Y without the puck: still the smite.
+	var ms := _paladin_match()
+	ms.skaters[5].pos = ms.skaters[0].pos + Vector3(2.0, 0.0, 0.0)
+	var ss := _smite_run(ms, int(Match.SMITE_TIME * 60.0) + 2)
+	ok(ss.has("smite") and ss.has("smite_strike") and not ss.has("holy_light") and not ms.skaters[0].holy()
+			and ms.skaters[5].state == Skater.State.DOWN, "#161: Y without the puck still smites (a light beside him floored)")
+	# Body checks: a Bruiser at 13 m/s explodes a Dangler (#75) and floors a Paladin; on one in holy light it bounces off.
+	var plain := _body_hit("heavy", "paladin", 13.0, 0.0, true)
+	var holy := _body_hit("heavy", "paladin", 13.0, 0.0, true, 0.0)
+	var ht: Skater = (holy.m as Match).skaters[3]
+	var hh: Skater = (holy.m as Match).skaters[0]
+	ok(plain.tier in ["down", "back", "explode"] and not plain.kept and holy.tier == "holy" and holy.worst == Skater.State.SKATE
+			and holy.kept and ht.stun <= 0.0 and ht.wobble <= 0.0 and ht.vel.length() < 0.1 and hh.vel.z < 0.0
+			and String(holy.ev.get("would", "")) == plain.tier and (holy.m as Match).stats["holy_blocks"][0] == 1,
+			"#161: a Bruiser's 13 m/s check: %s on a Paladin (puck lost); in holy light it bounces off (%s, would %s; he keeps the puck, no stumble, %.2f m/s)"
+			% [plain.tier, holy.tier, str(holy.ev.get("would", "")), ht.vel.length()])
+	var lx := _body_hit("heavy", "light", 13.0, 0.0, false, 0.0)
+	ok(lx.tier == "holy" and lx.worst == Skater.State.SKATE,
+			"#161: even the check that explodes a Dangler can't explode one in holy light (%s)" % lx.tier)
+	# Into the boards: no pin and no brace either (no wobble): the holy bounce.
+	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE + 6.0
+	var bh := _board_hit("heavy", "light", run, 0.0, true, 1.0, 0.0)
+	var bt: Skater = (bh.m as Match).skaters[3]
+	ok(String(bh.check.get("tier", "")) == "holy" and bh.pinned == 0 and bh.pin.is_empty() and bt.has_puck,
+			"#161: a hard check into the boards doesn't pin him (%s), he keeps the puck" % str(bh.check.get("tier", "")))
+	# It ends: 0.01 s before HOLY_TIME is up the same hit lands (the light is gone by the time it reaches him).
+	var late := _body_hit("heavy", "paladin", 13.0, 0.0, true, Match.HOLY_TIME - 0.01)
+	ok(late.tier == plain.tier and not late.kept, "#161: once the 2 s are up a check lands again (%s)" % late.tier)
+	# Stick checks: a Sniper's that knocks a carrier's puck loose 1.2 m in front can't take a holy Paladin's.
+	for holy_on in [false, true]:
+		var mp := _poke_setup("medium", 1.2)
+		var c := mp.skaters[3]
+		c.role = "paladin"
+		if holy_on:
+			c.holy_t = 0.0
+		var sc := mp.skaters[0]
+		var its := _intents(mp)
+		var it: Intent = its[0]
+		it.check = true
+		it.rs = Bot._rs_at(sc, mp.puck.pos)
+		var stole := false
+		var blocked := false
+		for k in 20:
+			mp.step(its)
+			it.check = false
+			for e in mp.events:
+				stole = stole or e.kind == "steal"
+				blocked = blocked or (e.kind == "holy_block" and String(e.get("how", "")) == "stick")
+		ok(stole != holy_on and blocked == holy_on and c.has_puck == holy_on and not sc.has_puck,
+				"#161: a stick check on a Paladin %s: %s" % ["in holy light" if holy_on else "(no light)",
+				"his puck stays on his stick" if holy_on else "knocked loose"])
+	# Bumps: a Dangler skating into him at 7 m/s (no check) moves him and bounces off; in holy light he doesn't move.
+	for holy_on in [false, true]:
+		var mb := _paladin_match()
+		var pb := mb.skaters[0]
+		var lb := mb.skaters[5]
+		lb.pos = pb.pos + Vector3(0.0, 0.0, -1.0)
+		lb.facing = 0.0
+		lb.vel = Vector3(0.0, 0.0, 7.0)
+		if holy_on:
+			pb.holy_t = 0.0
+		var p0 := pb.pos
+		var back := INF
+		for k in 20:
+			var its := _intents(mb)
+			(its[5] as Intent).move = Vector3(0, 0, 1)
+			mb.step(its)
+			back = minf(back, lb.vel.z)
+		var moved := pb.pos.distance_to(p0)
+		ok((moved < 0.01 and pb.vel.length() < 0.01 and back < 0.0) if holy_on else moved > 0.1,
+				"#161: a Dangler bumping into him %s moves him %.2f m (he %.2f m/s; it bounces back at up to %.2f m/s)" % [
+				"in holy light" if holy_on else "(no light)", moved, pb.vel.length(), -back])
+	# Bots: carrying the puck with an opponent closing in, it lights up; alone, never; never the smite with the puck.
+	var mt := _paladin_match()
+	var pt := mt.skaters[0]
+	mt.give_puck(pt)
+	var ot := mt.skaters[4]
+	ot.pos = pt.pos + Vector3(0.0, 0.0, 3.0)
+	ot.vel = Vector3(0.0, 0.0, -5.0)
+	var fired := false
+	for k in 60:
+		if Bot.think(mt, 0).ability:
+			fired = true
+			break
+	var mq := _paladin_match()
+	mq.give_puck(mq.skaters[0])
+	var quiet := true
+	for k in 120:
+		quiet = quiet and not Bot.think(mq, 0).ability
+	ok(fired and quiet, "#161: a Paladin bot carrying the puck lights up with an opponent closing in, and not alone")
+	# Online: holy_t is in the snapshots.
+	var mw := _paladin_match()
+	mw.give_puck(mw.skaters[0])
+	_smite_run(mw, 30)
+	var mirror := _paladin_match()
+	NetSnap.apply(mirror, NetSnap.grab(mw))
+	ok(mw.skaters[0].holy() and is_equal_approx(mirror.skaters[0].holy_t, mw.skaters[0].holy_t),
+			"#161: holy light goes online (a mirror shows holy_t %.2f)" % mirror.skaters[0].holy_t)
 
 
 # --- The Ranger (#115) -------------------------------------------------------------------------------------------------

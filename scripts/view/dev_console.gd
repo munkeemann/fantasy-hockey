@@ -16,7 +16,8 @@ const BG := Color(0.02, 0.04, 0.08, 0.55)
 const TITLE := "DEV LOG"
 ## A check's tier (Match.HIT_NAMES, and "pin" / "brace") in words.
 const TIERS := {"nothing": "bounced off", "stumble": "stumbled", "back": "knocked back", "down": "knocked down",
-		"explode": "exploded", "pin": "pinned to the boards", "brace": "braced (steadfast)"}
+		"explode": "exploded", "pin": "pinned to the boards", "brace": "braced (steadfast)",
+		"holy": "shrugged off (holy light)"}
 ## What the crosshair was on as a shot left (Aim.resolve's kind).
 const AIMS := {"net": "at the net", "skater": "at a skater", "ice": "along the ice", "wall": "at the boards",
 		"air": "into open air"}
@@ -231,6 +232,15 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				return "Thorns tangled %s" % _name(names, m, target)
 			if target == me:
 				return "Tangled in %s's thorns" % _name(names, m, who)
+		"holy_light":
+			return "Ability: holy light" if mine else ""
+		"holy_end":
+			return "Holy light over" if mine else ""
+		"holy_block":
+			if mine:
+				return "Holy light kept the puck from %s" % _name(names, m, int(e.get("by", -1)))
+			if int(e.get("by", -1)) == me:
+				return "%s's holy light kept the puck" % _name(names, m, who)
 		"attract":
 			return "Puck drawn to your stick" if mine else ""
 		"fetch":

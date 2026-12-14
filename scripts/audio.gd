@@ -87,6 +87,7 @@ const HOOKS := {
 	"arrow_end": ["arrow_thunk"],
 	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
+	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
@@ -626,6 +627,13 @@ func event(e: Dictionary) -> void:
 		"smite_hit":
 			if String(e.get("tier", "")) == "down":
 				play_at("knockdown", at, -1.0, 1.0)
+		# His holy light (#161): the smite's bell, softer and higher, with no crack; a stick check that can't take his
+		# puck rings off it (the post's clang, quiet).
+		"holy_light":
+			if who != null:
+				play_at("smite", who.pos, -7.0, 1.35)
+		"holy_block":
+			play_at("post", at, -8.0, 1.4)
 		# The Druid's roots (#141): the stick points (the receive's soft tap, low); the roots burst (synth: the ice
 		# cracking, the vines' groan, leaves) and the tripped skater thuds down. Thorns: a woody snap and a stick's clack.
 		"roots_cast":

@@ -411,6 +411,9 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "smite_strike", "who": 0, "pos": near, "centre": near, "r": 4.0, "hits": 2, "puck": false}, ["smite"]],
 		[{"kind": "smite_hit", "who": 0, "target": 5, "tier": "down", "pos": near, "dir": Vector3.BACK, "speed": 6.0,
 				"dist": 2.0, "puck": false, "loose": false}, ["knockdown"]],
+		[{"kind": "holy_light", "who": 0, "pos": near}, ["smite"]],   # #161: the Paladin's holy light
+		[{"kind": "holy_block", "who": 0, "by": 3, "how": "stick", "pos": near}, ["post"]],
+		[{"kind": "holy_end", "who": 0}, []],
 		[{"kind": "roots_cast", "who": 0, "target": 4, "dist": 12.0}, ["receive"]],   # #141: the Druid's roots
 		[{"kind": "roots", "who": 0, "target": 4, "pos": near, "time": 1.0, "puck": false}, ["roots", "knockdown"]],
 		[{"kind": "thorns", "who": 0, "target": 4, "pos": near}, ["arrow_thunk", "steal"]],
