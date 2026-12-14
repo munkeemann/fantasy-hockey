@@ -37,6 +37,8 @@ extends SceneTree
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
 ## goalie (#103): a person in team 0's goal (sliding with the puck side to side), the player's camera the goalie camera
 ##   behind and over its net; --after seconds (0.2 by default) after a team 1 shot leaves the stick, past --min.
+## --dev (#169): Settings' Developer overlays drawn on the camera's skater (with the puck): the pass arrow (the left
+##   stick --stick=x,y, right-forward by default) and the shot's arc for LT held at --meter (0.75) at the crosshair.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -573,6 +575,38 @@ func _run() -> void:
 		print("  %d %-18s %-9s pos=(%5.1f, %5.1f) v=%4.1f puck=%s" % [s.id, s.look, Skater.State.keys()[s.state],
 				s.pos.x, s.pos.z, s.vel.length(), s.has_puck])
 	DirAccess.make_dir_recursive_absolute(out)
+	if "--dev" in OS.get_cmdline_user_args() and s0.has_puck:
+		# #169, Settings' Developer overlays on the skater the player camera is on: LT held at --meter (0.75) with the
+		# crosshair where the camera looks (the shot's arc), the left stick pushed --stick (right-forward by default:
+		# the pass arrow the way a pass would go)
+		# (the crosshair on the far net if a pitch of the camera puts it there, about 0.6 m up)
+		var to_net := Rink.target_goal(s0.team) - s0.pos
+		for k in 60:
+			cam.set_look(atan2(to_net.x, to_net.z), cam.pitch)
+			cam.follow(s0.pos, Vector3.ZERO, DT)
+		var best := 99.0
+		var best_p := cam.pitch
+		for k in 120:
+			var p := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0
+			cam.set_look(cam.yaw, p)
+			var hit := Aim.resolve(m, s0, cam.aim_from(), cam.aim_dir())
+			if String(hit["kind"]) == "net" and absf((hit["point"] as Vector3).y - 0.6) < best:
+				best = absf((hit["point"] as Vector3).y - 0.6)
+				best_p = p
+		cam.set_look(cam.yaw, best_p)
+		var dit := Intent.new()
+		dit.aim = cam.aim_dir()
+		dit.aim_from = cam.aim_from()
+		var st := _flag("stick", "0.7,-0.7").split(",")
+		var ax := cam.ground_axes()
+		dit.move = (ax[0] as Vector3) * float(st[0]) + (ax[1] as Vector3) * -float(st[1])
+		s0.charge = float(_flag("meter", "0.75"))
+		var dov := DevOverlay.new()
+		world.add_child(dov)
+		dov.setup(s0.id)
+		dov.sync(m, s0, s0.pos, dit, dit.aim_from, dit.aim)
+		print("DEV: arrow %.1f m way (%.2f, %.2f), arc %d dots, ends %s, aim %s" % [dov.arrow_len, dov.arrow_way.x,
+				dov.arrow_way.z, dov.arc_points.size(), dov.arc_end, Aim.resolve(m, s0, dit.aim_from, dit.aim)["kind"]])
 	# every skater its own skin (instances of one look share theirs, and the exporter would bind them all to one rig)
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D

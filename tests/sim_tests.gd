@@ -58,6 +58,7 @@ func _init() -> void:
 	_person_goalie()
 	_icing()
 	_offside()
+	_dev_overlays()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -3953,3 +3954,73 @@ func _druid() -> void:
 				break
 		ok(fired == (case != "away"), "#141: a Druid bot %s" % {"rush": "roots a carrier rushing its net",
 				"pass": "roots an opponent a pass is about to reach", "away": "leaves a carrier skating away alone"}[case])
+
+
+## #169, Settings' Developer overlays: the arrow and the arc show exactly what the sim will do. The shot's predicted
+## flight (DevOverlay.shot_path: Match.shot_velocity and a throwaway Puck) is the real shot's, tick for tick, at the
+## crosshair on the net and on open air; the pass arrow's way (Match.pass_way while A is held) is the way the pass goes
+## when A is let go; the arrow grows with the pass meter; each camera sees only its own person's overlay; the console
+## words a person's shot, a check taken, and says nothing about others' plays.
+func _dev_overlays() -> void:
+	for c in [[Vector3(0.7, 0.6, Rink.GOAL_Z), "net"], [Vector3(-4.0, 9.0, Rink.GOAL_Z), "air"]]:
+		var m := _empty_match()
+		var s := m.skaters[1]
+		s.pos = Vector3(2.0, 0.0, 14.0)
+		s.vel = Vector3(1.0, 0.0, 5.0)
+		s.facing = 0.0
+		m.give_puck(s)
+		var it := Intent.new()
+		it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+		var aim_to: Vector3 = c[0]
+		it.aim = (aim_to - it.aim_from).normalized()
+		var pred := DevOverlay.shot_path(m, s, it.aim_from, it.aim, 0.7)
+		var kind := String(Aim.resolve(m, s, it.aim_from, it.aim)["kind"])
+		m._release_intent(s, it, 0.7, false)
+		var pts: PackedVector3Array = pred["points"]
+		var off := m.puck.pos.distance_to(pts[0]) + m.puck.vel.distance_to(pred["v"])
+		for k in range(1, pts.size()):
+			m.puck.advance(Match.DT, [])
+			off = maxf(off, m.puck.pos.distance_to(pts[k]))
+		ok(kind == c[1] and off < 1e-4 and pts.size() > 5, "#169: the shot's predicted arc (%s, %d ticks, ends %s) is the real shot's flight (off by %.6f m)"
+				% [kind, pts.size(), pred["end"], off])
+		if c[1] == "net":
+			ok(pred["end"] == "goal", "#169: the arc of a shot at the net mouth ends in the net (%s)" % pred["end"])
+	# the pass arrow: the way while A is held with the stick right is the way the pass goes once A is let go
+	var m2 := _empty_match()
+	var s2 := m2.skaters[1]
+	s2.pos = Vector3(0.0, 0.0, 8.0)
+	m2.give_puck(s2)
+	var its := _intents(m2)
+	var it2: Intent = its[1]
+	it2.aim_from = s2.pos + Vector3(0.0, 2.4, -3.5)
+	it2.aim = (Vector3(6.0, 0.0, 11.0) - it2.aim_from).normalized()
+	it2.pass_held = true
+	var lens: Array[float] = [DevOverlay.arrow_length(s2.pass_charge)]
+	for k in 50:
+		it2.move = _cam_move(it2, Vector2(0.8, -0.3))
+		m2.step(its)
+		lens.append(DevOverlay.arrow_length(s2.pass_charge))
+	var shown := m2.pass_way(s2, it2)
+	it2.pass_held = false
+	it2.move = _cam_move(it2, Vector2.ZERO)
+	m2.step(its)
+	var way := Vector3.ZERO
+	for e in m2.events:
+		if e["kind"] == "pass":
+			way = e["way"]
+	ok(way != Vector3.ZERO and shown.dot(way) > 0.999, "#169: the pass arrow points where the pass then goes (%.5f)" % shown.dot(way))
+	var grows := true
+	for k in range(1, lens.size()):
+		grows = grows and lens[k] >= lens[k - 1] - 1e-6
+	ok(is_equal_approx(lens[0], DevOverlay.ARROW_REST) and is_equal_approx(lens[-1], DevOverlay.ARROW_FULL) and grows,
+			"#169: the arrow %.1f m carrying, grows with the pass meter to %.1f m" % [lens[0], lens[-1]])
+	var mk := DevOverlay.mask_for(2)
+	ok(mk & DevOverlay.layer_of(2) != 0 and mk & DevOverlay.layer_of(3) == 0 and mk & 1 != 0
+			and DevOverlay.mask_for(-1) & DevOverlay.layer_of(0) == 0, "#169: each camera sees its own person's overlay only")
+	var line := DevConsole.line_for({"kind": "shot", "who": 1, "power": 0.8, "on_target": true}, m2, 1, {},
+			{"meter": 0.75, "aim": "net"})
+	var hit := DevConsole.line_for({"kind": "check", "who": 3, "target": 1, "tier": "down", "force": 14.0}, m2, 1,
+			{3: "P2 BRUISER"})
+	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
+	ok(line == "Shot 30 m/s, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
+			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
