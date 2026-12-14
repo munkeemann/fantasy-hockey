@@ -6,6 +6,7 @@ extends SceneTree
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
+##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
@@ -82,6 +83,10 @@ func _cell(what: String) -> Array:
 		"smite_strike": return ["smite: strike 0.40 s", Skater.State.SMITE, {"state_t": 0.40}]
 		"smite_hold": return ["smite: held down 0.50 s", Skater.State.SMITE, {"state_t": 0.50}]
 		"smite_back": return ["smite: back up 0.68 s", Skater.State.SMITE, {"state_t": 0.68}]
+		# the Paladin's holy light (#161): Match.HOLY_TIME 2 s with the puck, the aura from holy_t
+		"holy_start": return ["holy light: 0.08 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.08}]
+		"holy": return ["holy light: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.8}]
+		"holy_end": return ["holy light: 1.85 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 1.85}]
 		# the Druid's roots (#141): skate_poses.roots, timed to Match.ROOTS_HIT 0.12 s and ROOTS_TIME 0.5 s
 		"roots_point": return ["roots: pointing 0.08 s", Skater.State.ROOTS, {"state_t": 0.08}]
 		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]

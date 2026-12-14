@@ -74,9 +74,11 @@ extends Node
 ## fields (roots_on, roots_at, roots_t, thorn_t, thorn_on, thorn_at, tangled); "roots_cast", "roots", "roots_none",
 ## "thorns" events. 16: the Sorcerer's freeze (#159) in place of her ice wall: the puck's "frozen" field and no
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
-## 17: the faceoff's draw (#167): the phase stays FACEOFF while the dropped puck falls and the centres tap X (the host's
+## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
+## "holy_end", "holy_block" events and the check event's tier "holy".
+## 18: the faceoff's draw (#167): the phase stays FACEOFF while the dropped puck falls and the centres tap X (the host's
 ## sim decides); "draw_go", "draw_jump", "draw" events, and "faceoff" now comes as the puck is let go, not as play goes on.
-const PROTO := 17
+const PROTO := 18
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
