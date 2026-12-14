@@ -55,6 +55,9 @@ func update(skaters: Array) -> void:
 	for id in _labels:
 		var l := _labels[id] as Label
 		var s: Skater = skaters[int(id)]
+		if Mirrors.up(s):
+			l.visible = false     # #163: a Sorcerer among her mirrors has no tag (it would give her away)
+			continue
 		var p := s.pos + Vector3.UP * HEAD_UP
 		var d := from.distance_to(p)
 		if cam.is_position_behind(p) or d > GONE:

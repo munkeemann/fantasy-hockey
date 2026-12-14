@@ -24,7 +24,11 @@ extends Node3D
 ## The Sorcerer (#126): the cast clip (the staff raised, then swept down to the ice, as she freezes the puck: #159; the
 ## frozen puck's ice is PuckView's); her magic attraction's ribbon from the puck to her blade (AttractRibbonView, while
 ## pull_t >= 0; the puck's drawn position is SkaterView.puck_at, set by whoever draws the frame) is a view piece of its
-## own, a child of her view placed in its frame (_sorcery), so another look can be swapped in.
+## own, a child of her view placed in its frame (_sorcery), so another look can be swapped in. Her mirrors (#163: two
+## copies of her moving as she does, a fake puck on each stick) are MirrorView's (scripts/view/mirror_view.gd), a
+## child of her view made the first time they show; mirrors_up tells the puck marker and name tags to keep quiet.
+## The barbarian's blast (#160): his charged shot's glow and sparks on the blade, and the fireball where it burst through
+## a defender, a BlastFx child (scripts/view/blast_fx.gd) while either shows (_blast_view).
 
 const DIR := "res://assets/skaters/"
 const LEAN_MAX := 0.30                 # radians the body tips into a full carve
@@ -108,6 +112,8 @@ var _head_b0 := Basis.IDENTITY         # and how it was turned
 var _arrow_node: Node3D               # the Ranger's arrow once loosed (#115), placed back into this view's frame
 var _streak: MeshInstance3D            # its streak, shown in flight only
 var _ribbon_view: AttractRibbonView    # her magic attraction's ribbon (#126), built the first time she draws a puck
+var _mirror_view: MirrorView           # her mirrors (#163), built the first time they show
+var mirrors_up := false                # her mirrors are up this frame (#163): PuckMarker hides (it would give her away)
 static var puck_at := Vector3.ZERO     # the puck where it is drawn this frame (Game, the picture tools): the ribbon's end
 var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: scripts/view/smite_fx.gd), a child while it shows
 var _holy_fx: HolyFx                   # his holy light drawn (#161: scripts/view/holy_fx.gd), a child while it shows
@@ -115,6 +121,7 @@ var _shield_fx: ShieldFx               # a Cleric's shield on this skater (#175:
 var _cleric_fx: ClericFx               # a Cleric's silence ring and blessing (#175: scripts/view/cleric_fx.gd)
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
+var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
@@ -135,12 +142,14 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_arrow_node = null
 	_streak = null
 	_ribbon_view = null
+	_mirror_view = null
 	_smite_fx = null
 	_holy_fx = null
 	_shield_fx = null
 	_cleric_fx = null
 	_roots_fx = null
 	_thorns_fx = null
+	_blast_fx = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -205,10 +214,12 @@ func sync(s: Skater, dt: float) -> void:
 	_update_ring(s)
 	_arrow(s)
 	_sorcery(s)
+	_mirrors(s, dt)
 	_smite(s)
 	_holy(s)
 	_cleric(s)
 	_druid_fx(s)
+	_blast_view(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -820,6 +831,23 @@ func _druid_fx(s: Skater) -> void:
 		_thorns_fx.update(s, xf)
 
 
+# ---------------------------------------------------------------- the barbarian's blast (#160)
+## Each frame: while his shot is charged (Skater.blast) or its fireball shows (blast_t >= 0) a BlastFx child draws it
+## (the glow and sparks on his blade; the fireball where the shot went through), placed in this view's frame.
+func _blast_view(s: Skater) -> void:
+	var on := s.blast or s.blast_t >= 0.0
+	if on and _blast_fx == null:
+		_blast_fx = BlastFx.new()
+		_blast_fx.build(s.id)
+		add_child(_blast_fx)
+	elif not on and _blast_fx != null:
+		remove_child(_blast_fx)
+		_blast_fx.queue_free()
+		_blast_fx = null
+	if on:
+		_blast_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
+
+
 # ---------------------------------------------------------------- the Paladin's smite (#123)
 ## Each frame: while the smite's light shows (Skater.smite_t >= 0) a SmiteFx child draws it (the pillar, the crack, the
 ## sparks; a separate piece so its look can be swapped), placed in this view's frame; dropped when it's done.
@@ -907,6 +935,17 @@ func _sorcery(s: Skater) -> void:
 		add_child(_ribbon_view)
 	if _ribbon_view != null:
 		_ribbon_view.place(s.pull_t, inv * puck_at, inv * s.blade())
+
+
+## Each frame: her mirrors (#163), while any shows (live or fading): MirrorView draws the copies in this view's frame.
+func _mirrors(s: Skater, dt: float) -> void:
+	mirrors_up = Mirrors.up(s)
+	if s.mirror_t >= 0.0 and _mirror_view == null:
+		_mirror_view = MirrorView.new()
+		add_child(_mirror_view)
+		_mirror_view.build(look, team, color)
+	if _mirror_view != null:
+		_mirror_view.place(s, dt, puck_at)
 
 
 ## The arrow: looking along -z (Basis.looking_at), its tip at the origin, the shaft behind it along +z.

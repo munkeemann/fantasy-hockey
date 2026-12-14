@@ -12,7 +12,7 @@ changes in the same commit.
 
 | Class | Weight | Where it stands | In one line |
 |---|---|---|---|
-| [Barbarian](barbarian.md) | heavy | in the game (the Realm's Bruiser) | a slow baseball-bat swing of the war-cleaver that takes an opponent's head off |
+| [Barbarian](barbarian.md) | heavy | in the game (the Realm's Bruiser) | a slow baseball-bat swing of the war-cleaver that takes an opponent's head off; with the puck, Blast: his next shot bursts through the first defender in its way (ticket 160); rebuff: a medium or light opponent who bumps him is knocked back (ticket 168) |
 | [Paladin](paladin.md) | heavy | in review (ticket 123) | Smite: the hammer-stick slammed on the ice, a pillar of light and a sun-shaped crack 4 m out, throwing every opponent near him back and flooring a light; can't be pinned on the boards |
 | [Fighter](fighter.md) | medium | body in the game (the Realm's Sniper), class not started (ticket 124) | the hardest shot; ability and passive still to decide |
 | [Monk](monk.md) | medium | not started (ticket 125) | no body yet; ability and passive still to decide |
