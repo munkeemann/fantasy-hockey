@@ -25,6 +25,8 @@ extends RefCounted
 ##            ({device: side}), pads [{dev, name}], rules ({icing, offside}: what the match plays by, #107; online the
 ##            host's); and as in version 1 shot_mode, precise_aim (version 2 also dir_pass)
 ##   <event>  a sim event (docs/CONTRACTS.md: faceoff, shot, pass, receive, check, steal, save, goal ...; not stride;
+##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won and its
+##            react, the seconds from the landing to the winning tap;
 ##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
 ##            onside lines):
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
@@ -38,7 +40,8 @@ extends RefCounted
 ##            before the deadzone); let go: meter (the meter as last shown; -1 none), falling (past full) and held (s
 ##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, on its cooldown or with the
 ##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77 / wait: it waits for the
-##            right stick; "": nothing, on its cooldown), dir, rs (the right stick: [x, y], x right, y down; the
+##            right stick; "": nothing, on its cooldown / draw: won a faceoff's draw / jump: a tap before the puck landed or
+##            while locked out, #167), dir, rs (the right stick: [x, y], x right, y down; the
 ##            keyboard's mouse flick). pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
 ##            (charge: a pass charging, with the puck / call: a call for a pass, without it / "": nothing, the shot
 ##            charging or play stopped); let go: meter (the pass's meter as last shown; -1 none), held.
@@ -323,6 +326,11 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			did = {Skater.State.DEKE: "deke", Skater.State.STICK: "stick"}.get(s.state, "")
 		if did == "" and s.stick_wait >= 0.0 and s.stick_wait < float(Match.DT) * 1.5:
 			did = "wait"   # (#77: waiting for the right stick to aim it)
+		for e in _m.events:   # #167: a faceoff's tap: it won the draw, or it was a jump (too soon, or still locked)
+			if e["kind"] == "draw" and int(e["who"]) == id:
+				did = "draw"
+			elif e["kind"] == "draw_jump" and int(e["who"]) == id:
+				did = "jump"
 		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z],
 				"rs": [it.rs.x, it.rs.y]}
 		d3.merge(base)

@@ -243,13 +243,27 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   No team-coloured gloves or shoulder pads (#49, the owner: "players now have these weird colored blobs on them and
   idk why they're there. if anything, color should be shading on the uniforms, not blobs. please get rid of them."):
   skaters hold the stick in their own hands; goalies keep a catching glove and a blocker in the pad colour.
-- **Match.** Faceoff at centre ice to start and after every goal (the puck drops, first stick to it wins).
+- **Match.** Faceoff at centre ice to start and after every goal (the puck drops; the draw below decides it).
   After a goalie catches or covers the puck (#28, the owner: "I want to add faceoffs that happen when one of these
   things happen. A goal is scored, the goalie catches the puck, or the goalie covers the puck after a rebound."): the
   whistle, play stops for 1 s (the clock too), then a faceoff at the end-zone dot in that goalie's zone on the side of
   the net the puck was frozen on. The centres take the draw; each team has a winger on the boards side of the circle;
   the defending team's other winger stands in the slot, the attacking team's back at the point (choices by Claude).
   Pictures: `docs/match/faceoff_end_*.jpg`.
+- **The draw** (#167, the owner: "make a mini game for the faceoffs. whichever center taps X soonest after the puck
+  hits the ice wins control"). After the 2 s countdown the puck is let go 1.1 m over the dot and lands about 0.37 s
+  later; the landing is the signal: NOW! big on the HUD and the faceoff clack (the sound moved from the drop to the
+  landing). Everyone stays in place meanwhile. Each centre (`Match.centre`) taps X (the stick-check button,
+  `Intent.check`; right mouse on the keyboard): the first tap after the landing wins, the puck on that centre's stick
+  and play on; the HUD says who and how quick ("P1   SNIPER WINS THE DRAW  0.24 s"). A tap before the landing (the
+  countdown too) is a jump: TOO SOON! and that centre is locked out 0.3 s (`JUMP_LOCK`); every tap while locked starts
+  it again, so mashing never wins. Both in the same tick: a coin toss (the match's rng). Nobody tapping within 1 s of
+  the landing (`DRAW_WAIT`): the old rule, the puck loose on the dot and the first stick to it has it; practice always
+  plays the old rule (its parked skaters would take the draw). Bots tap 0.20-0.35 s after the landing, evenly spread
+  (`BOT_REACT`), a light class 0.02 s quicker and a heavy 0.02 s slower (measured: 0.19-0.35 s, mean 0.27). Online the
+  host's sim decides (the taps travel as intents, as every press does). Events `draw_go`, `draw_jump`, `draw` (with
+  `react`, the winner's seconds from the landing); the play log has them and marks a person's X as did "draw" /
+  "jump". The puck on the stick (not drawn back to a winger) is Claude's call, as are all the numbers.
   3 minutes, golden-goal overtime on a tie.
 - **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
   Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real

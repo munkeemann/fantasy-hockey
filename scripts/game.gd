@@ -1506,8 +1506,17 @@ func _on_event(e: Dictionary) -> void:
 			hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
 			cam.kick(0.6)
 			split.kick_near(m.puck.pos, 0.5)
-		"faceoff":
-			hud.toast("GO!", UiTheme.GOLD, 0.7)
+		"draw_go":
+			# #167: the dropped puck touched the ice: the signal, big, for the centres to tap X
+			hud.banner("NOW!", UiTheme.GOLD, "", UiTheme.TEXT, 0.6)
+		"draw_jump":
+			if tags.has(int(e.get("who", -1))):   # #167: a person's tap before the puck landed: locked out a moment
+				hud.toast("TOO SOON!", UiTheme.TEXT, 0.6)
+		"draw":
+			var dw := int(e.get("who", -1))
+			if dw >= 0:   # #167: who won it and how quick (the old rule, nobody tapped: nothing to say)
+				hud.toast("%s WINS THE DRAW  %.2f s" % [_who(dw).to_upper(), float(e.get("react", 0.0))],
+						UiTheme.team(m.skaters[dw].team), 1.2)
 		"respawn":
 			# back from a head-off or a burst on an own end-zone dot, facing up the ice (#131): a person's camera goes
 			# behind them there at once, as at a faceoff, instead of swinging round from where they fell
