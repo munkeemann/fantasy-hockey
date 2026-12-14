@@ -135,6 +135,19 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 	_arrange()
 
 
+## One skater's name tag says `text` on every view, in gold when `gold`, else its team's colour (#199: practice's
+## Passing drill marks its target).
+func set_tag(id: int, text: String, gold: bool) -> void:
+	var all: Array = [_bcast_tags]
+	for cell in _cells:
+		all.append(cell.tags)
+		if cell.hair != null:
+			all.append((cell.hair as CrossHair).tags)
+	for t in all:
+		if t != null:
+			(t as NameTags).set_text(id, text, gold)
+
+
 ## A SubViewport renders like the main window does.
 func _match_root(vp: SubViewport) -> void:
 	var root := get_viewport()

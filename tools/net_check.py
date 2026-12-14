@@ -7,10 +7,10 @@ failed. Adapted from Slampipe's tools/net_check.py.
 
 What runs (about two minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
-             --arena=tavern --icing --offside                                match the puck is put into a net (so the
+             --arena=elven --icing --offside                                 match the puck is put into a net (so the
              --bot-classes=auto,medium,medium/ranger,light,heavy             (#200: the bots' classes picked)
                                                                              match has a goal); 30 s matches; it quits
-                                                                             3 s after the final score; the tavern
+                                                                             3 s after the final score; the elven
                                                                              arena (the client keeps its default)
      client  --join=127.0.0.1 --humans=1 --net-test --net-hand=left           one stand-in person on the client's couch
                                                                              (a bot's play, with a camera): it takes a
@@ -39,8 +39,8 @@ Checks:
   hand        (#44) the side the client's person picked (left; their card, a Bruiser, usually shoots right) reaches
               the host with its join: the host's match gives that skater it, the client builds its match from the
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
-  arena       (#51) the host plays in the tavern (--arena=tavern), the client was left on the castle: the client's
-              join screen and its match stand in the host's arena
+  arena       (#51) the host plays in the elven galleries (--arena=elven, #203: arena 3; the tavern before it), the
+              client was left on the castle: the client's join screen and its match stand in the host's arena
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
               join screen and its match lay down the host's ice
   bots        (#200) the host picked its bots' classes (--bot-classes): the client's join screen gets the picks with
@@ -251,7 +251,7 @@ def main():
         print("%s  %-10s %s" % ("PASS" if ok else "FAIL", name, detail))
 
     # --- A: a whole match ---
-    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=tavern", "--ice=lake",
+    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=elven", "--ice=lake",
                           "--icing", "--offside", "--bot-classes=" + BOT_PICKS, "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
     client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
@@ -312,8 +312,8 @@ def main():
     ha = find(H, r"match 1 start, .*, arena (\w+),")
     ca = find(C, r"match 1 start at tick .*, arena (\w+),")
     ls_arena = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena (\w+)")]
-    check("arena", ha is not None and ca is not None and ha.group(1) == "tavern" and ca.group(1) == "tavern"
-          and len(ls_arena) > 0 and set(ls_arena) == {"tavern"},
+    check("arena", ha is not None and ca is not None and ha.group(1) == "elven" and ca.group(1) == "elven"
+          and len(ls_arena) > 0 and set(ls_arena) == {"elven"},
           "host's match in the %s; client's join screen (%d updates) in the %s, its match built in the %s"
           % (ha.group(1) if ha else "-", len(ls_arena), "/".join(sorted(set(ls_arena))) or "-",
              ca.group(1) if ca else "-"))

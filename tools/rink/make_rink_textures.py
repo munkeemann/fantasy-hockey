@@ -29,6 +29,13 @@ streak.png     128 x 32 streak (alpha): opaque at the left, fading to the right 
 puck_top.png   128 x 128 vulcanised rubber with the crest pressed in, so the spin shows.
 tavern/floor.jpg  1024 x 1024 tiling floorboards (4 m) for the tavern (#51): worn dark oak, 0.25 m boards with
                staggered ends and nails, a few old ale stains.
+elven/sky.jpg  4096 x 2048 equirectangular moonlit night for the elven arena (#203): deep blue, stars, a big soft moon
+               toward +z (team 0's view up the ice) and up, a ring of dark woods and misty hills on the horizon.
+elven/stone.jpg   1024 x 1024 tiling pale ashlar (4 m): white marble with silver-grey joints (terraces, walls, floors).
+elven/grass.jpg   1024 x 1024 tiling night grass (4 m) for the lawns between the galleries and the woods.
+elven/water.jpg   512 x 512 tiling ripples (4 m), the stream's colour; the game scrolls it twice in a shader.
+elven/fall.png    256 x 512 falling-water streaks (alpha) for the falls' cards.
+elven/glow.png    64 x 64 soft round glow (alpha) for the lanterns' halos (drawn additive).
 """
 import json, math, os, random, re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
@@ -741,10 +748,157 @@ def puck_top():
     img.save(os.path.join(OUT, "puck_top.png"), optimize=True)
 
 
+# --- the elven arena (#203) -----------------------------------------------------------------------------------------
+
+ELVEN = os.path.join(OUT, "elven")
+
+
+def elven_stone():
+    rng = random.Random(SEED + 31)
+    img = ashlar(1024, 8, 180, 360, (196, 200, 210), (238, 240, 245), (150, 156, 170), rng, 0.05)
+    os.makedirs(ELVEN, exist_ok=True)
+    img.save(os.path.join(ELVEN, "stone.jpg"), quality=86, optimize=True)
+
+
+def elven_grass():
+    rng = random.Random(SEED + 32)
+    W = 1024
+    base = tint(fbm(W, W, 6, 6, 5, rng), (30, 52, 40), (74, 104, 72))
+    blades = Image.new("L", (W, W), 0)
+    d = ImageDraw.Draw(blades)
+    for _ in range(26000):
+        x, y = rng.uniform(0, W), rng.uniform(0, W)
+        ln = rng.uniform(5, 14)
+        a = rng.uniform(-0.5, 0.5) - math.pi / 2
+        d.line(((x, y), (x + math.cos(a) * ln, y + math.sin(a) * ln)), fill=rng.randrange(60, 200), width=1)
+    img = Image.composite(Image.new("RGB", (W, W), (112, 142, 104)), base, blades.point(lambda v: v // 3))
+    os.makedirs(ELVEN, exist_ok=True)
+    img.save(os.path.join(ELVEN, "grass.jpg"), quality=84, optimize=True)
+
+
+def elven_water():
+    rng = random.Random(SEED + 33)
+    W = 512
+    n = fbm(W, W, 4, 4, 5, rng)
+    img = tint(n, (22, 58, 88), (70, 124, 150))
+    # bright ripple lines: the noise's contours
+    lines = n.point(lambda v: 255 if (v // 9) % 4 == 0 else 0).filter(ImageFilter.GaussianBlur(1.2))
+    img = Image.composite(Image.new("RGB", (W, W), (170, 210, 226)), img, lines.point(lambda v: v // 2))
+    os.makedirs(ELVEN, exist_ok=True)
+    img.save(os.path.join(ELVEN, "water.jpg"), quality=86, optimize=True)
+
+
+def elven_fall():
+    rng = random.Random(SEED + 34)
+    W, H = 256, 512
+    a = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(a)
+    for _ in range(420):
+        x = rng.uniform(0, W)
+        y0 = rng.uniform(-H, H)
+        ln = rng.uniform(H * 0.2, H * 0.9)
+        w = rng.uniform(2, 7)
+        for oy in (-H, 0, H):     # tiles top to bottom
+            d.line(((x, y0 + oy), (x + rng.uniform(-2, 2), y0 + ln + oy)), fill=rng.randrange(90, 230), width=int(w))
+    a = a.filter(ImageFilter.GaussianBlur(1.5))
+    edge = Image.new("L", (W, H), 0)
+    ed = ImageDraw.Draw(edge)
+    for x in range(W):
+        ed.line(((x, 0), (x, H)), fill=int(255 * min(1.0, min(x, W - 1 - x) / (W * 0.12))))
+    a = ImageChops.multiply(a, edge)
+    rgb = tint(fbm(W, H, 4, 8, 3, rng), (150, 196, 220), (240, 250, 255))
+    os.makedirs(ELVEN, exist_ok=True)
+    Image.merge("RGBA", (*rgb.split(), a)).save(os.path.join(ELVEN, "fall.png"), optimize=True)
+
+
+def elven_glow():
+    W = 64
+    m = Image.new("L", (W, W), 0)
+    for y in range(W):
+        for x in range(W):
+            r = math.hypot(x - W / 2 + 0.5, y - W / 2 + 0.5) / (W / 2)
+            m.putpixel((x, y), int(255 * max(0.0, 1.0 - r) ** 2.2))
+    os.makedirs(ELVEN, exist_ok=True)
+    Image.merge("RGBA", (Image.new("L", (W, W), 255), Image.new("L", (W, W), 190), Image.new("L", (W, W), 110), m)).save(
+        os.path.join(ELVEN, "glow.png"), optimize=True)
+
+
+MOON = (0.06, 0.33)     # the moon's place on elven/sky.jpg (u, v): toward +z and a little +x, 30 degrees up
+
+
+def elven_sky():
+    W, H = 4096, 2048
+    rng = random.Random(SEED + 35)
+    grad = Image.new("RGB", (1, H))
+    stops = [(0.0, (6, 10, 30)), (0.3, (14, 26, 62)), (0.44, (34, 56, 98)), (0.5, (58, 82, 120)), (0.5001, (14, 20, 30)),
+             (1.0, (8, 10, 16))]
+    for y in range(H):
+        t = y / (H - 1)
+        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+            if t0 <= t <= t1:
+                grad.putpixel((0, y), lerp(c0, c1, (t - t0) / max(1e-6, t1 - t0)))
+                break
+    img = grad.resize((W, H))
+    d = ImageDraw.Draw(img)
+    for _ in range(2600):
+        y = int(abs(rng.gauss(0, 0.2)) * H)
+        if y > H * 0.44:
+            continue
+        x = rng.randrange(W)
+        b = rng.randrange(110, 255) * max(0.35, 1.0 - y / (H * 0.5))
+        s = 1 if rng.random() < 0.92 else 2
+        d.ellipse((x, y, x + s, y + s), fill=(int(b * 0.92), int(b * 0.96), int(min(255, b * 1.08))))
+    # wisps of cloud, silver where the moon is
+    cl = fbm(W // 4, H // 8, 12, 3, 4, rng).resize((W, H // 2), Image.BICUBIC)
+    band = Image.new("L", (W, H // 2))
+    bd = ImageDraw.Draw(band)
+    for y in range(H // 2):
+        t = y / (H // 2)
+        bd.line(((0, y), (W, y)), fill=int(255 * max(0.0, 1.0 - abs(t - 0.66) / 0.2)))
+    cmask = ImageChops.multiply(cl.point(lambda v: max(0, v - 130) * 2), band)
+    top = img.crop((0, 0, W, H // 2))
+    top = Image.composite(Image.new("RGB", top.size, (120, 140, 176)), top, cmask.point(lambda v: int(v * 0.35)))
+    img.paste(top, (0, 0))
+    # the moon: a soft halo, then the disc with faint grey seas
+    mx, my = MOON[0] * W, MOON[1] * H
+    halo = Image.new("L", (W, H), 0)
+    hd = ImageDraw.Draw(halo)
+    for k in range(40, 0, -1):
+        r = 26 + k * 9
+        hd.ellipse((mx - r, my - r, mx + r, my + r), fill=int(150 * (1.0 - k / 40.0) ** 2))
+    halo = halo.filter(ImageFilter.GaussianBlur(18))
+    img = Image.composite(Image.new("RGB", (W, H), (190, 206, 230)), img, halo)
+    disc = Image.new("L", (W, H), 0)
+    R = 46
+    ImageDraw.Draw(disc).ellipse((mx - R, my - R, mx + R, my + R), fill=255)
+    disc = disc.filter(ImageFilter.GaussianBlur(1.5))
+    seas = fbm(256, 256, 3, 3, 3, rng).resize((2 * R, 2 * R))
+    face = Image.new("RGB", (W, H), (244, 246, 236))
+    face.paste(tint(seas, (196, 202, 200), (250, 252, 244)), (int(mx - R), int(my - R)))
+    img = Image.composite(face, img, disc)
+    # the woods on the horizon: two rows of round crowns, the far one hazy blue, the near one dark
+    for base_v, amp, col, seed, size in ((0.5, 0.045, (34, 52, 70), SEED + 36, 34), (0.5, 0.03, (16, 26, 30), SEED + 37, 22)):
+        r2 = random.Random(seed)
+        d2 = ImageDraw.Draw(img)
+        x = 0.0
+        while x < W + size:
+            r = size * r2.uniform(0.7, 1.4)
+            top = H * base_v - H * amp * r2.uniform(0.35, 1.0)
+            for ox in (-W, 0, W):
+                d2.ellipse((x + ox - r, top, x + ox + r, top + r * 2.2), fill=col)
+                d2.rectangle((x + ox - r * 0.9, min(top + r, H * 0.5), x + ox + r * 0.9, H * 0.5 + 6), fill=col)
+            x += r * r2.uniform(0.8, 1.3)
+    img.paste(grad.resize((W, H)).crop((0, H // 2 + 8, W, H)), (0, H // 2 + 8))   # the ground under the woods
+    os.makedirs(ELVEN, exist_ok=True)
+    img.save(os.path.join(ELVEN, "sky.jpg"), quality=86, optimize=True)
+
+
 JOBS = {"crest": crest, "ice": ice, "ice_detail": ice_detail, "ice_marks": lambda: ice(marks_only=True),
         "ice_layers": ice_layers, "ice_snow": ice_snow, "boards": boards, "stone": stone, "flags": flags,
         "crowd": crowd, "banner": banner, "flame": flame, "sky": sky, "net": net, "blob": blob, "streak": streak,
-        "puck_top": puck_top, "tavern_floor": tavern_floor}
+        "puck_top": puck_top, "tavern_floor": tavern_floor, "elven_sky": elven_sky,
+        "elven_stone": elven_stone, "elven_grass": elven_grass, "elven_water": elven_water, "elven_fall": elven_fall,
+        "elven_glow": elven_glow}
 
 
 def main():

@@ -104,7 +104,9 @@ extends Node
 ## 29: the armed shots (#198): Y with the puck arms the Ranger's rocket and the Cleric's guided shot for the next shot:
 ## the skater fields rocket_armed, guide_armed in the snapshots; "rocket_arm", "guide_arm", "charge_lost" events; the
 ## "rocket" event now comes with the armed shot (dist, edge, late).
-const PROTO := 29
+## 30: the elven arena (#203): LOBBY's and START's "arena" can be 3 (Elven). It is sent as a number, and a build
+## without it would clamp 3 to its last arena and play the tavern, so the two must not meet (a view only otherwise).
+const PROTO := 30
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -830,7 +832,7 @@ static func ice_text() -> String:
 	return RinkView.ice_look()
 
 
-## The arena for the log (#51): "castle", "tavern".
+## The arena for the log (#51): "castle", "tavern", "elven".
 static func arena_text(a: int) -> String:
 	return String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_lower()
 
