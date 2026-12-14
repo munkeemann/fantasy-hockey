@@ -109,7 +109,10 @@ extends Node
 ## 31: easy passing (#212): INTENT's flags byte carries each person's own Developer setting (32: Intent.easy_pass, from
 ## their PC's Settings), and the host's Match aims their A pass by it (Match.easy_aim); a host of version 30 would drop
 ## the bit and play a client's easy passes plain. The pass event gains "easy" ({to, why, lead, ang}).
-const PROTO := 31
+## 33 (#217; 32 is kept for backwards skating, ticket 216, the lead renumbers at merge): the three shots: the skater
+## fields slap_t, slap_go, slap_target and the puck's shot_type and warn in the snapshots (the slap's wind-up drawn on
+## clients); a "slap_windup" event, and the shot event's "type", "warn" and "hidden".
+const PROTO := 33
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

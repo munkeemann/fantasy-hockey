@@ -40,6 +40,7 @@ const LEAN_MAX := 0.30                 # radians the body tips into a full carve
 const FADE := 9.0                      # blend weights move this fast (per second)
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
+const WRIST_DRAW := 0.6                # #217: how far through shoot_windup a wrist shot draws the stick at the meter's top
 const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
@@ -372,9 +373,14 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			action = "celebrate"
 			at = fmod(s.state_t, _clip_len("celebrate"))
 		_:
-			if s.charge >= 0.0 and s.has_puck:
+			if s.slap_t >= 0.0 and s.has_puck:
+				# #217: the slap's wind-up: from the wrist shot's draw up to the full wind-up, held there (the stick high)
 				action = "shoot_windup"
-				at = clampf(s.charge, 0.0, 1.0) * _clip_len("shoot_windup") * 0.92
+				at = lerpf(WRIST_DRAW, 0.999, clampf(s.slap_t / Match.SLAP_WINDUP, 0.0, 1.0)) * _clip_len("shoot_windup")
+			elif s.charge >= 0.0 and s.has_puck:
+				# a wrist shot draws the stick back only part way (#217: WRIST_DRAW at the meter's top; the slap goes on)
+				action = "shoot_windup"
+				at = clampf(s.charge, 0.0, 1.0) * _clip_len("shoot_windup") * WRIST_DRAW
 			elif s.pass_charge >= 0.0 and s.has_puck:
 				# The pass on A (#86): a shorter wind-up, half the shot's at most, as the pass's meter fills.
 				action = "shoot_windup"

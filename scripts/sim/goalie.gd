@@ -653,6 +653,11 @@ static func ai_move(m: Match, g: Skater) -> void:
 		if screened:
 			g.read_at += SCREEN_LATE
 			g.react_at += SCREEN_LATE
+		# #217: the read counts from the start of the wind-up it saw (Puck.warn: a slap's, a wrist shot's draw; none for
+		# a snap or a one-timer, nor through a screen, which Match._let_go already took off)
+		if pk.warn > 0.0:
+			g.read_at = maxf(g.read_at - pk.warn, 0.001)
+			g.react_at = maxf(g.react_at - pk.warn, 0.0)
 		return
 	if g.read_at < 0.0 or pk.flight_t < g.read_at or (g.move_t >= 0.0 and g.move_t < RECOVER):
 		return

@@ -151,6 +151,10 @@ var lean := 0.0                # VIEW: -1..1, leaning into a carve (+ = turning 
 var crossover := false         # VIEW: carving hard enough to step over (crossover strides)
 var has_puck := false          # VIEW
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
+var slap_t := -1.0             # VIEW: s since the slap shot's wind-up began (#217: the meter's top, or a bot's slap), the
+                               # stick drawn back and the skater slowing (Match.SLAP_SLOW); -1: no slap wound up
+var slap_go := false           # the slap is let go: it leaves once slap_t reaches Match.SLAP_WINDUP
+var slap_target := Vector3.ZERO   # a bot's slap: where it goes (a person's goes at the crosshair as it leaves)
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
@@ -368,6 +372,12 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		if stamina >= SPRINT_BACK:
 			sprint_lock = false
 	var top := top_speed(sprinting)
+	if slap_t >= 0.0:
+		# The slap shot's wind-up (#217): the stick drawn back, it slows to SLAP_SLOW of its top speed, braking hard.
+		top *= Match.SLAP_SLOW
+		if v > top:
+			v = maxf(v - Match.SLAP_BRAKE * dt, top)
+			vel = heading * v
 	push = 0.0
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8

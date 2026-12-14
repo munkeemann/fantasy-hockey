@@ -9,6 +9,8 @@ extends Control
 ## and stays full; #86), and below that the sprint's stamina while it isn't full (its length is
 ## the class's tank, Skater.ROLES[role].stamina). Under those, a skater with a class ability (Y) sees a thin gold bar
 ## fill while it recharges (#123: Skater.ability_cd over Match.ability_cooldown); none when it's ready.
+## Beside the shot's bar, the shot a let-go would make (#217): SNAP for a tap, WRIST while it fills, SLAP once the top is
+## reached (the bar on its way down in ember: the slap is wound up until it empties, the fake).
 
 const WHITE := Color(0.95, 0.98, 1.0)
 const SHADOW := Color(0, 0, 0, 0.7)
@@ -34,12 +36,14 @@ var color := WHITE
 var split := false             # one of several cells: draw the border and the tag
 var power := -1.0              # 0..1 while shoot is held, else -1
 var falling := false           # the meter is past full, on its way back down
+var shot_word := ""            # #217: "SNAP", "WRIST" or "SLAP" beside the bar while shoot is held with the puck
 var stamina := 1.0
 var tank := 1.0
 var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none): no bar
 var tags: NameTags
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
+var _word: Label               # #217: shot_word
 var _top_inset := 0.0          # the tag starts this far down (SplitScreen: the score panel is over this cell's corner)
 
 
@@ -52,6 +56,9 @@ func _init() -> void:
 	_tag = UiTheme.over("", 26, WHITE, true)
 	_tag.position = Vector2(16, 8)
 	add_child(_tag)
+	_word = UiTheme.over("", 14, WHITE)
+	_word.visible = false
+	add_child(_word)
 
 
 func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Dictionary, teams: Dictionary) -> void:
@@ -78,6 +85,9 @@ func _resize() -> void:
 	_tag.add_theme_font_size_override("font_size", int(maxf(26.0 * k, 18.0)))
 	_tag.position = Vector2(16, 8 + _top_inset)
 	tags.k = clampf(k, 0.75, 1.1)
+	_word.add_theme_font_size_override("font_size", int(maxf(14.0 * k, 11.0)))
+	var r := _power_rect()
+	_word.position = Vector2(r.end.x + 6.0 * k, r.position.y + r.size.y * 0.5 - 10.0 * k)
 
 
 ## SplitScreen: push the tag down by this much (0: the cell's own corner).
@@ -113,12 +123,17 @@ func _draw() -> void:
 			draw_rect(s.rect, s.color)
 
 
-## Every rendered frame: the shot's power (-1: not held) and whether it's on its way down.
-func set_power(p: float, p_falling: bool = false) -> void:
+## Every rendered frame: the shot's power (-1: not held), whether it's on its way down, and the shot's word (#217).
+func set_power(p: float, p_falling: bool = false, word: String = "") -> void:
 	if not is_equal_approx(p, power) or p_falling != falling:
 		power = p
 		falling = p_falling
 		queue_redraw()
+	if word != shot_word:
+		shot_word = word
+		_word.text = word
+		_word.visible = word != ""
+		_word.add_theme_color_override("font_color", POWER_DOWN if word == "SLAP" else POWER_UP)
 
 
 ## Every rendered frame: stamina (0..1) and the class's tank.
@@ -195,5 +210,5 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 
 ## For tools: what is drawn now.
 func debug_state() -> Dictionary:
-	return {"power": power, "falling": falling, "stamina": stamina, "ability": ability, "tag": _tag.text, "tag_visible": _tag.visible,
+	return {"power": power, "falling": falling, "shot_word": shot_word, "stamina": stamina, "ability": ability, "tag": _tag.text, "tag_visible": _tag.visible,
 			"marks": marks}

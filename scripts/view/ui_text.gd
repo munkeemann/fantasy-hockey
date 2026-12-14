@@ -54,6 +54,8 @@ const MENU_TEXT := {
 	"quit": "Close the game.",
 }
 
+## LT's row (#217, the three shots: Match.held_shot): a tap is a snap, held part way a wrist shot, to the top a slap.
+const SHOOT_ROW := "Shoot (tap snap, hold wrist, full slap)"
 const ABILITY_ROW := "Class ability"   # the pause card's row; practice's columns name the skater's own ability instead,
                                        # and leave the row out for a skater without one (#62)
 ## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them). #62, the
@@ -65,7 +67,7 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
-	["Shoot (hold)", "LMB|Q", "LT"],
+	[SHOOT_ROW, "LMB|Q", "LT"],
 	["Pass (hold)", "Space", "A"],
 	["Sprint", "Shift", "RT"],
 	["Body check", "E", "LB"],
@@ -128,7 +130,7 @@ static func ability_name(ability: String) -> String:
 ## practice's puck back, #85: on the shorter column, clear of the banner); right:
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure), and PRACTICE_CONTROLS'.
 const PRACTICE_SIDES := [
-	["Skate", "Sprint", "Hockey stop", "Shoot (hold)", "Pass (hold)", "Aim"],
+	["Skate", "Sprint", "Hockey stop", SHOOT_ROW, "Pass (hold)", "Aim"],
 	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
 

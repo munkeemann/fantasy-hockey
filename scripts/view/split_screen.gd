@@ -230,7 +230,7 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 				var hair := cell.hair as CrossHair
 				# The shot's meter (LT), or the pass's (A, #86: it fills and stays full, never falling).
 				var p := s.charge if s.charge >= 0.0 else (s.pass_charge if s.pass_charge >= 0.0 else -1.0)
-				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)))
+				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)), _shot_word(s))
 				hair.set_stamina(s.stamina, float(s.stats().get("stamina", 1.0)))
 				var cd := Match.ability_cooldown(s.ability())   # #123: the class ability's bar while it recharges
 				hair.set_ability(1.0 - s.ability_cd / cd if cd > 0.0 else -1.0)
@@ -246,6 +246,15 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 
 
 ## A faceoff: every camera behind its skater facing the way its team attacks.
+## The word beside the shot's bar (#217): the shot a let-go would make now, "" when LT isn't held with the puck.
+static func _shot_word(s: Skater) -> String:
+	if s.slap_t >= 0.0:
+		return "SLAP"
+	if s.charge < 0.0 or not s.has_puck or s.charge_t < 0.0:
+		return ""
+	return String(Match.held_shot(s.charge_t)[0]).to_upper()
+
+
 func reset_behind(m: Match) -> void:
 	for id in cams:
 		(cams[id] as PlayerCam).reset_behind(m.skaters[id])
