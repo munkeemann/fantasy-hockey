@@ -351,6 +351,31 @@ anyway." He picked "meet in the middle" of three options:
   78.8 (74.2 / 79.9), goals a game 5.7 / 5.2 (6.0 / 5.2), passes caught 95 / 97%. Claude's tuning; the owner can
   overrule.
 
+### The shot simulator (#170)
+
+The owner: "make a simulator to test different types of shots. snap, wrist, and slap. then from different angles,
+aimed at different "holes" on the goalie. I have some ideas about weak spots that are being exploited."
+
+`tools/shot_sim.gd` (headless) puts one shooter alone against the goalie. The goalie's AI is the one from matches: it
+settles 1.5 s against the carrier, cutting the angle, then reads the shot. Spots are five angles (straight, 45 degrees
+and sharp, 68 degrees, to each side) at 5, 8, 12 and 18 m, inside the rink only. Holes: five-hole, glove high and low,
+blocker high and low, the two pads' low corners, and short and long side. They are placed off `Goalie.parts` as the
+goalie stands when the shot leaves, and each shot is aimed at the goal line in line with its hole, inside the net. It
+prints goal % maps, save % by type and hole with the time the goalie had, the weakest holes, and every cell that scores
+90% or more. Flags: `--types`, `--spots`, `--holes`, `--trials`, `--set` / `--moving` / `--both`, `--class`, `--csv`,
+`--long`, `--list`.
+
+The game has one shot. The `gameNN` types are that shot at NN% of the meter. Snap, wrist and slap are only the tool's
+model of the ideas in `docs/GAME_DESIGN.md` (ticket 108): a speed, a lift cap, and a warning. The warning is the
+seconds of wind-up the goalie sees, and it comes off its read and slide times. Snap: 70% of the meter, no warning.
+Wrist: 50%, 0.06 s. Slap: full power, 0.25 s, no late read, at most 1.2 m up. These numbers are Claude's. Nothing in
+the game changed.
+
+One full run and what it found: `docs/shots/shot_sim.md`, with the rows in `docs/shots/shot_sim.csv`. The headline:
+against a set goalie, today's shot at the five-hole from 5 m scores every time from every angle, and so does a
+full-meter shot from 8 m. The pads leave a 14 cm gap, the puck counts as a point with no width, and the FIVE move only
+closes the gap 0.23 s after the release.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
