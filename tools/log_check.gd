@@ -5,7 +5,7 @@ extends SceneTree
 ## record for every scripted shot and pass with what the crosshair was on, the meter, the left stick (as the sim got it
 ## and as the keyboard had it) and how the puck went (#86: a pass on Space the stick's way or straight ahead, a shot
 ## on Q exactly at the crosshair; and why), the puck's heading agreeing with it; the input edges at their ticks (A's
-## too: charge, call, let go); a fake, a deke, a body check, a call for a pass, sprinting; a setting changed
+## too: charge, block, let go); a fake, a deke, a body check, the block on one knee (#154), sprinting; a setting changed
 ## mid-session (a "set" line); the screens (pause, the menu); the
 ## Shooting drill's shots, results and resets; practice's puck back (#85); snapshots and states. Then a 60 s bot match
 ## with skater 1 marked as a person (no game node: a tool stepping the match by hand, as tools/selfplay.gd does), and
@@ -233,7 +233,7 @@ func _main() -> void:
 	game.step_tick(DT)
 	_key(KEY_E, false)
 	_ticks(30)
-	# A call for a pass (#86): Space without the puck.
+	# The block on one knee (#154): Space held without the puck.
 	_key(KEY_SPACE, true)
 	_ticks(10)
 	_key(KEY_SPACE, false)
@@ -651,9 +651,10 @@ func _main() -> void:
 	var checks := ins.filter(func(d): return d.k == "check" or d.k == "body")
 	var calls := pass_in.filter(func(d): return d.down == true and d.puck == false)
 	var call_t := float(calls[0].t) if calls.size() > 0 else -1.0
-	var call_ev := _of(played, "call").filter(func(d): return int(d.who) == me and is_equal_approx(float(d.t), call_t))
-	_ok("A without the puck (#86): an in edge with did \"call\" and a call event at its tick", calls.size() == 1
-			and calls[0].did == "call" and call_ev.size() == 1, str(calls))
+	var call_ev := _of(played, "kneel").filter(func(d): return int(d.who) == me and is_equal_approx(float(d.t), call_t))
+	var up_ev := _of(played, "kneel_up").filter(func(d): return int(d.who) == me and float(d.t) > call_t)
+	_ok("A without the puck (#154): an in edge with did \"block\", a kneel event at its tick and a kneel_up after",
+			calls.size() == 1 and calls[0].did == "block" and call_ev.size() == 1 and up_ev.size() == 1, str(calls))
 	_ok("the stick's button dekes with the puck, the body check (#75) checks without it", checks.size() == 2
 			and checks[0].k == "check" and checks[0].did == "deke" and checks[0].puck == true and checks[1].k == "body"
 			and checks[1].did == "check" and checks[1].puck == false

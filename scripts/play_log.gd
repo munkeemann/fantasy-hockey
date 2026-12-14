@@ -40,8 +40,9 @@ extends RefCounted
 ##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77 / wait: it waits for the
 ##            right stick; "": nothing, on its cooldown), dir, rs (the right stick: [x, y], x right, y down; the
 ##            keyboard's mouse flick). pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
-##            (charge: a pass charging, with the puck / call: a call for a pass, without it / "": nothing, the shot
-##            charging or play stopped); let go: meter (the pass's meter as last shown; -1 none), held.
+##            (charge: a pass charging, with the puck / block: down on one knee to block, without it, #154; logs
+##            before it said call, a call for a pass / "": nothing, the shot charging, busy or play stopped); let go:
+##            meter (the pass's meter as last shown; -1 none), held.
 ##            A person in goal (#103): save (a save move asked for: move, the Goalie.MOVE_NAMES name; did: it started,
 ##            false while one is under way or holding the puck), cover (X / F: did cover, freeze or ""); their LT is the
 ##            shoot edge (it clears a held puck) and A the pass edge (with a slow loose puck in reach: did "play"); the
@@ -333,7 +334,8 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 		d4.merge(base)
 		_add_stick(d4, id, it)
 		if it.pass_held:
-			d4["did"] = "charge" if s.pass_t >= 0.0 else ("call" if s.call_t == 0.0 else "")
+			var knelt := _m.events.any(func(e): return e["kind"] == "kneel" and int(e["who"]) == id)
+			d4["did"] = "charge" if s.pass_t >= 0.0 else ("block" if knelt else "")
 			if s.is_goalie() and _m.events.any(func(e): return e["kind"] == "goalie_play" and int(e["who"]) == id):
 				d4["did"] = "play"   # #103: a slow loose puck onto a person's goalie's stick
 		else:

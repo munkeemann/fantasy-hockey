@@ -16,7 +16,7 @@ const MUSIC_NAMES := ["Folk rock", "War drums", "Celtic punk", "Castle rock"]
 ## The shooting modes, "shot_mode" 1-2 (#33, the owner: "make a setting to switch between shooting modes. Then make a
 ## new one where holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments").
 ## 1 Classic: the right stick aims at the same speed whatever LT does. 2 Precision: while LT is held (the power meter
-## filling, or calling for a pass), the right stick turns the camera at "precise_aim" of its speed. The mouse is
+## filling, or a one-timer readied), the right stick turns the camera at "precise_aim" of its speed. The mouse is
 ## unchanged in both: it is already as fine as the hand.
 const SHOT_MODE_NAMES := ["Classic", "Precision"]
 ## Practice's drills, "drill" 1-4 (#35; chosen on the practice screen, not the settings screen): 1 Free skate (the

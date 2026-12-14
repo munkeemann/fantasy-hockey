@@ -17,7 +17,8 @@ extends RefCounted
 ##   stop      Ctrl or C               B                   hockey stop
 ##   pass      Space                   A                   with the puck, held: the pass's meter; let go to pass along
 ##                                                         the ice the way the left stick points (relative to the
-##                                                         skater; ahead when centred). Without it: call for a pass.
+##                                                         skater; ahead when centred). Without it, held: the block,
+##                                                         down on one knee (#154; it was a call for a pass).
 ##                                                         (#86: it was the Dash, the class's quick move, #62)
 ##   ability   V                       Y                   the class ability (#62): a fantasy move of the character's
 ##                                                         own (the barbarian's bat swing, #63; the others none yet)

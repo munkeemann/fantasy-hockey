@@ -27,6 +27,8 @@
   "swing",
   "bow",
   "cast",
-  "smite"
+  "smite",
+  "roots",
+  "block"
  ]
 }

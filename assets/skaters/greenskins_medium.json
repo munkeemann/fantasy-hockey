@@ -23,6 +23,12 @@
   "poke",
   "fall",
   "getup",
-  "celebrate"
+  "celebrate",
+  "swing",
+  "bow",
+  "cast",
+  "smite",
+  "roots",
+  "block"
  ]
 }

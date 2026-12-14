@@ -57,8 +57,162 @@ func _init() -> void:
 	_person_goalie()
 	_icing()
 	_offside()
+	_block()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## #154, Sean: "Currently pressing the pass button when you don't have the puck doesn't do anything. Implement a blocking
+## action that crouches your character down to one knee in order to block shots easier." A held without the puck: down
+## on one knee (BLOCK) after BLOCK_DOWN, held while A is; let go, up over BLOCK_RISE. Kneeling: it glides to a stop
+## fast, no sprint and no body check; a low shot 0.8 m to the side of its middle, which goes past it standing, is
+## stopped; one at its middle bounces back off it; a high one (1.3 m) goes over. With the puck A still passes. A bot in
+## the lane of a carrier set to shoot kneels and gets up after. The state goes through a snapshot (online).
+func _block() -> void:
+	# Down and up.
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 5.0)     # (away from the loose puck at centre ice)
+	s.facing = 0.0
+	s.vel = Vector3(0.0, 0.0, 6.0)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	_person_aim(it, s, s.forward())
+	it.pass_held = true
+	it.sprint = true
+	it.move = Vector3(0.0, 0.0, 1.0)
+	var kneels := 0
+	var states := {}
+	for k in 60:
+		it.body = k == 30
+		m.step(its)
+		kneels += _count(m.events, "kneel")
+		states[s.state] = true
+	ok(s.state == Skater.State.BLOCK and kneels == 1 and not states.has(Skater.State.CHECK) and s.vel.length() < 0.1
+			and is_equal_approx(s.stamina, 1.0),
+			"#154: A held without the puck: down on one knee once, glides to a stop, no sprint, no body check (state %d, kneels %d, %.2f m/s, stamina %.2f)"
+			% [s.state, kneels, s.vel.length(), s.stamina])
+	it.pass_held = false
+	it.sprint = false
+	it.move = Vector3.ZERO
+	m.step(its)
+	var up := s.state == Skater.State.BLOCK_UP and _count(m.events, "kneel_up") == 1
+	var n := 1
+	while s.state == Skater.State.BLOCK_UP and n < 60:
+		m.step(its)
+		n += 1
+	ok(up and s.state == Skater.State.SKATE and absi(n - roundi(Match.BLOCK_RISE * 60.0)) <= 1,
+			"#154: let go, it gets up over BLOCK_RISE (%d ticks)" % n)
+	# With the puck A passes as ever: no kneel.
+	m = _empty_match()
+	s = m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, 0.0)
+	m.give_puck(s)
+	its = _intents(m)
+	it = its[1]
+	_person_aim(it, s, s.forward())
+	it.pass_held = true
+	var seen := false
+	for k in 20:
+		m.step(its)
+		seen = seen or s.state == Skater.State.BLOCK
+	ok(not seen and s.has_puck and s.pass_charge > 0.0, "#154: with the puck A charges a pass, no block")
+	# Shots at it: low 0.8 m to the side (past it standing, stopped kneeling), low at its middle (bounces back off it),
+	# high at its middle (over it, kneeling).
+	for case in [["low side", false], ["low side", true], ["low middle", true], ["high middle", true]]:
+		var mb := _empty_match()
+		var sh := mb.skaters[3]     # the shooter (team 1)
+		var bl := mb.skaters[0]     # the blocker (team 0)
+		sh.pos = Vector3(0.0, 0.0, 0.0)
+		sh.facing = 0.0
+		mb.give_puck(sh)
+		var from := mb.blade_spot(sh)
+		var side := String(case[0]).ends_with("side")
+		bl.pos = Vector3(from.x - (0.8 if side else 0.0), 0.0, 8.0)
+		bl.facing = PI              # facing the shooter
+		bl.stick_side = -1.0        # its blade on the other side (-x) from the shot going by
+		var itb := _intents(mb)
+		var ib: Intent = itb[0]
+		_person_aim(ib, bl, bl.forward())
+		ib.pass_held = bool(case[1])
+		for k in 15:
+			mb.step(itb)
+		var high := String(case[0]).begins_with("high")
+		var at := Vector3(from.x, 1.3 if high else 0.0, 8.0) if high else Vector3(from.x, 0.0, 20.0)
+		mb.release(sh, at, 30.0, true)
+		var touched := false
+		var past := false
+		var back := false
+		for k in 60:
+			mb.step(itb)
+			for e in mb.events:
+				if e["kind"] in ["block", "receive"] and int(e["who"]) == bl.id:
+					touched = true
+			if mb.puck.holder < 0 and mb.puck.pos.z > 9.5:
+				past = true
+			if touched and mb.puck.vel.z < -1.0:
+				back = true
+		var want_stop := bool(case[1]) and not high
+		ok(touched == want_stop and past != want_stop and (case[0] != "low middle" or back)
+				and (int(mb.stats["kneel_blocks"][0]) > 0) == want_stop,
+				"#154: a %s shot at 30 m/s, %s: %s (touched %s, past %s, back %s, kneel_blocks %d)" % [case[0],
+				"kneeling" if case[1] else "standing", "stopped" if want_stop else "goes by", str(touched), str(past),
+				str(back), int(mb.stats["kneel_blocks"][0])])
+		if case[0] == "low side" and case[1]:
+			ok(int(mb.stats["blocks"][0]) == 1 and mb.puck.holder != bl.id,
+					"#154: the stopped shot counts as blocked (blocks %d); at 30 m/s it bounces off, not onto the stick" % int(mb.stats["blocks"][0]))
+	# Bots: a defender in the lane of a carrier set to shoot kneels, facing him; with the carrier gone wide, it gets up.
+	var mt := _empty_match()
+	var own := Rink.own_goal(0)
+	var cr := mt.skaters[3]
+	cr.pos = own + Vector3(0.5, 0.0, 9.5)
+	cr.facing = PI
+	mt.give_puck(cr)
+	var d := mt.skaters[1]
+	d.pos = cr.pos + (own - cr.pos).normalized() * 4.0
+	d.facing = 0.0
+	var itt := _intents(mt)
+	var down_t := -1
+	for k in 40:
+		itt[1] = Bot.think(mt, 1)
+		mt.step(itt)
+		if d.state == Skater.State.BLOCK and down_t < 0:
+			down_t = k
+	var faced := d.forward().dot((cr.pos - d.pos).normalized())
+	var mt2 := _empty_match()     # (the same, and he shoots low at the net's middle: it stops the shot)
+	var cr2 := mt2.skaters[3]
+	cr2.pos = cr.pos
+	cr2.facing = PI
+	mt2.give_puck(cr2)
+	var d2 := mt2.skaters[1]
+	d2.pos = cr2.pos + (own - cr2.pos).normalized() * 4.0
+	var itt2 := _intents(mt2)
+	for k in 20:
+		itt2[1] = Bot.think(mt2, 1)
+		mt2.step(itt2)
+	mt2.release(cr2, own + Vector3(0.0, 0.1, 0.0), 30.0, true)
+	for k in 30:
+		itt2[1] = Bot.think(mt2, 1)
+		mt2.step(itt2)
+	cr.pos = own + Vector3(-12.0, 0.0, 20.0)   # gone up the boards, facing away
+	cr.facing = 0.0
+	var up_t := -1
+	for k in 40:
+		itt[1] = Bot.think(mt, 1)
+		mt.step(itt)
+		if d.state != Skater.State.BLOCK and up_t < 0:
+			up_t = k
+	ok(down_t >= 0 and down_t < 5 and faced > 0.8 and up_t >= 0 and up_t < 3 and int(mt2.stats["kneel_blocks"][0]) == 1,
+			"#154 bots: a defender in a shooter's lane kneels at once facing him (tick %d, facing %.2f), stops his low shot (%d) and gets up once he's gone (tick %d)"
+			% [down_t, faced, int(mt2.stats["kneel_blocks"][0]), up_t])
+	# Online: the state goes through a snapshot.
+	var mirror := _empty_match()
+	NetSnap.apply(mirror, NetSnap.grab(mt))
+	m.skaters[2].set_state(Skater.State.BLOCK)
+	var mirror2 := _empty_match()
+	NetSnap.apply(mirror2, NetSnap.grab(m))
+	ok(mirror2.skaters[2].state == Skater.State.BLOCK and not NetSnap.fields()["skater"].has(&"call_t"),
+			"#154 online: BLOCK comes through a snapshot; call_t is gone")
 
 
 func ok(cond: bool, what: String) -> void:
@@ -559,7 +713,7 @@ func _save_moves() -> void:
 
 ## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,
 ## dashes, power-strides or hip-checks. Each class, with the puck and without, presses A next to an opponent: with the
-## puck it passes (a pass event, nothing else), without it it calls for a pass; it never enters a spin or a poke, nobody
+## puck it passes (a pass event, nothing else), without it it kneels to block (#154); it never enters a spin or a poke, nobody
 ## is checked or stripped, and it doesn't speed up. The fields and numbers the Dash ran on are gone too, and bots in a
 ## whole game never spin or poke.
 func _no_dash() -> void:
@@ -589,7 +743,7 @@ func _no_dash() -> void:
 				for e in m.events:
 					if int(e.get("who", -1)) == s.id:
 						kinds[String(e["kind"])] = true
-			var want := ["pass"] if with_puck else ["call"]
+			var want := ["pass"] if with_puck else ["kneel", "kneel_up"]   # (#154: without it, down on a knee and up)
 			var got := kinds.keys()
 			got.sort()
 			ok(not states.has(Skater.State.SPIN) and not states.has(Skater.State.POKE) and not states.has(Skater.State.CHECK)
@@ -1617,8 +1771,8 @@ func _flat_speed(v: Vector3) -> float:
 ## #86, the owner: "pass is based on LS input": A with the puck passes along the ice exactly the way the left stick
 ## points relative to the skater (#70's rule), at three facings and several angles, however the camera looks; with
 ## the stick centred, straight ahead; the speed is the pass's meter (a tap PASS_TAP, full after FILL s and it stays
-## full: no fake). A pass at a teammate a few degrees off still gets to him (the pick-up rules); A without the puck
-## calls for a pass, and a bot carrier answers it.
+## full: no fake). A pass at a teammate a few degrees off still gets to him (the pick-up rules); A held as the puck
+## comes (down on a knee to block, #154) passes nothing on the let-go.
 func _a_pass() -> void:
 	var ice := Vector3(6.0, 0.0, 11.0)   # the crosshair (the camera looks a little to the skater's left at facing 0)
 	for facing in [0.0, PI * 0.5, -2.4]:
@@ -1665,35 +1819,23 @@ func _a_pass() -> void:
 		if got >= 0:
 			break
 	ok(got == mate.id and to == mate.id, "#86: a pass 3 degrees off a teammate 12 m away reaches him (caught by %d, to %d)" % [got, to])
-	# Without the puck: a call for a pass. A held from before the puck came passes nothing on the let-go.
+	# Without the puck A is the block now (#154, _block): the call for a pass went. A held from before the puck came
+	# passes nothing on the let-go.
 	m = _empty_match()
 	var p := m.skaters[1]
-	var c := m.skaters[0]
 	p.pos = Vector3(0.0, 0.0, 10.0)
-	p.human = 0   # (a person: bots answer people's calls)
-	c.pos = Vector3(-6.0, 0.0, 2.0)
-	c.facing = 0.0
-	m.give_puck(c)
 	var its := _intents(m)
 	var it: Intent = its[1]
 	_person_aim(it, p, p.forward())
 	it.pass_held = true
-	var calls := 0
-	var answered := false
-	for k in 90:
-		its[0] = Bot.think(m, 0)
+	for k in 20:
 		m.step(its)
-		calls += _count(m.events, "call")
-		for e in m.events:
-			if e["kind"] == "pass" and e["who"] == c.id:
-				answered = true
-		if p.has_puck:
-			break
-	ok(calls == 1 and answered and p.has_puck, "#86: A without the puck calls for a pass once, and the bot carrier passes to the caller (calls %d, passed %s, caught %s)"
-			% [calls, str(answered), str(p.has_puck)])
+	m.give_puck(p)
+	m.step(its)
+	ok(p.has_puck and p.state == Skater.State.BLOCK_UP, "#154: down on a knee as the puck comes, it gets up with it")
 	it.pass_held = false
 	m.step(its)
-	ok(p.has_puck and _count(m.events, "pass") == 0, "#86: letting go of a call held as the puck came passes nothing")
+	ok(p.has_puck and _count(m.events, "pass") == 0, "#86: letting go of A held as the puck came passes nothing")
 	# A and LT don't mix: A while the shot charges is nothing; LT while a pass charges is nothing.
 	m = _empty_match()
 	s = m.skaters[1]

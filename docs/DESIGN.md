@@ -14,8 +14,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Crosshair on something (the net, a teammate, the ice) = the puck goes exactly through that point at shot speed.
   Crosshair on open air = a real lifted shot along the crosshair at the held power. The power meter fills in 0.75 s
   then falls (bottom = fake), as in Slampipe. Since #86 LT only shoots; passes are A's (below, "Pass on A").
-- A / Space with the puck passes along the ice the way the left stick points relative to the skater; without it, it
-  calls for a pass (#86). A pass arriving while LT is held is a one-timer (shot on arrival).
+- A / Space with the puck passes along the ice the way the left stick points relative to the skater (#86); held
+  without it, the skater drops to one knee to block shots (#154, "The block" below). A pass arriving while LT is held
+  is a one-timer (shot on arrival).
 - Three classes with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
   light fast + fragile, medium between with the best shot):
   - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
@@ -358,7 +359,7 @@ anyway." He picked "meet in the middle" of three options:
 | Skate | Left stick (camera-relative) | WASD |
 | Aim / camera | Right stick | Mouse |
 | Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
-| Pass (hold for power; the left stick's way, relative to the skater; without the puck: call for a pass; #86) | A | Space |
+| Pass (hold for power; the left stick's way, relative to the skater; #86) / without the puck, held: block on one knee (#154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck; where the left stick points; #75) | LB | E |
 | Stick check (no puck; where the right stick points; #77) / deke (with the puck) | X (+ right stick) | Right mouse (+ a flick of the mouse) |
@@ -418,10 +419,39 @@ Developer option on LT) and the Dash.
   0.6 m or a body within 0.7 m, under 32 m/s relative). A pass 3 degrees off a teammate 12 m away still reaches him
   (sim test). The pass event's `to` names the teammate nearest along that line, within 1.3 m of it (a hint for logs).
   Claude's choice: no aim assist (the owner wanted exactness in #70); a snap toward a teammate would be one constant.
-- **A without the puck calls for a pass** (Claude's choice; LT used to "call" too): a `call` event, `Skater.call_t`
-  for `CALL_TIME` (1 s) and the stick raised (the one-timer pose). A bot carrying the puck on that team passes to a
-  calling person when its lane is clear. Holding A from before the puck came passes nothing on the let-go: only a press
-  made with the puck passes. A pressed while LT charges is nothing, and LT while A charges is nothing.
+- **A without the puck** was a call for a pass (Claude's choice in #86, a `call` event that bots answered); since #154
+  it is the block (below). Holding A from before the puck came passes nothing on the let-go: only a press made with the
+  puck passes. A pressed while LT charges is nothing, and LT while A charges is nothing.
+
+**The block** (#154, Sean: "Currently pressing the pass button when you don't have the puck doesn't do anything.
+Implement a blocking action that crouches your character down to one knee in order to block shots easier."). The lead
+and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
+- **Down and up**: A / Space pressed without the puck and held drops the skater to one knee (`Skater.State.BLOCK`, a
+  `kneel` event) as soon as it's free to (skating or stopping, in play); it takes `BLOCK_DOWN` 0.15 s to get down and
+  stays down while A is held. Let go, the puck coming to its stick or play stopping gets it up (`BLOCK_UP`, a
+  `kneel_up` event, `BLOCK_RISE` 0.25 s, then skating). People and bots alike; online the state rides in the snapshots
+  (online version 16).
+- **Down on the knee**: it glides to a stop fast (`BLOCK_DRAG` 9 m/s/s; a glide loses 0.55), can't sprint, body check,
+  stick check, shoot or use its class ability, and turns slowly (`BLOCK_TURN` 2.5 rad/s, standing 7) toward the left
+  stick: a person turns to face the shooter, a bot points it at him.
+- **What it stops** (`Match._kneel_blocks`): once down, its body and the stick laid flat across the ice stop a loose puck
+  that comes within `BLOCK_HALF` 0.9 m either side of its middle, from `BLOCK_FRONT` 0.8 m in front to `BLOCK_BACK`
+  0.3 m behind, up to `BLOCK_HIGH` 0.95 m (about the chest); a higher puck goes over. Standing, a skater only stops a
+  puck its blade (0.6 m round it) or body (0.7 m) reaches, under 0.55 m. A puck slower than `BLOCK_KEEP` 12 m/s it takes
+  (and gets up with it); a harder one bounces back off it the way it came with `BLOCK_DEAD` a quarter of its speed, and
+  the blocker can't take the rebound for `BLOCK_NO_PICK` 0.35 s. A shot of the other team stopped so counts as blocked
+  (the shot's end `block`, stats `blocks` and `kneel_blocks`).
+- **Bots** (`Bot._block_at`): a defender between an opponent carrier and its own net, within 0.8 m of the line from his
+  blade to the net's middle, 2.5 to 7 m from him, kneels when he is set to shoot (within 12 m of the net, in front of it,
+  facing it within 60 degrees), turned to him; it stays down while his shot is in flight or he still lines it up, at
+  most 1 s, then gets up. Kept modest on purpose: selfplay's `BLOCK` line counts the kneels and the shots they stopped.
+- **The look**: the `block` clip (`tools/skaters/skate_poses.py` `block_pose`, every skater, not the goalies): the
+  right knee on the ice, the left skate planted ahead, the body square to the shooter, the stick laid low across the
+  ice in front in the top hand with its blade flat, the free glove up in front of the chest. The view plays its way
+  down over `BLOCK_DOWN` and back up over `BLOCK_RISE`, mirrored for a left shot like every clip. Pictures:
+  `docs/skaters/block.jpg` (front) and `block_side.jpg`.
+- **Gone with it**: the call for a pass (#86): the `call` event, `Skater.call_t`, `Match.CALL_TIME` and bots passing to
+  a person's call.
 - **LT only shoots**: wherever the crosshair is (the net, a teammate, an opponent, the ice, the boards, open air), the
   puck goes exactly there at shot speed, a `shot` event; the left stick has no say. On a skater the point is where the
   ray meets his body (not his blade, as when it passed). The meter, the fake and the one-timer (LT held without the

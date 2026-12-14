@@ -43,7 +43,7 @@ Checks:
   rules       (#107) the host plays with icing and offside on, the client has both off: the client's match plays by the
               host's (START carries them)
   pass btn    (#86) the client's A, held after its test sprint (away from the puck), reaches the host as A's held
-              flag: the host's match has that skater call for a pass right after the sprint
+              flag: the host's match has that skater kneel to block (#154) right after the sprint
   input       the client's sprint moves its skater on the host (more than 3 m toward its own end)
   mirror      the client's skaters, puck, score, phase and clock match the host's at the same host tick (within 2 cm)
   goal        the host's goals reach the client at the same host ticks
@@ -317,12 +317,12 @@ def main():
     check("rules", hr is not None and cr is not None and hr.group(1) == "icing+offside" and cr.group(1) == "icing+offside",
           "host's match plays by %s, the client's by %s" % (hr.group(1) if hr else "-", cr.group(1) if cr else "-"))
     # pass btn (#86): the client holds A just after its test sprint; the flag reaches the host, whose match has that
-    # skater call for a pass (it's away from the puck) within a few ticks of the sprint's end
+    # skater kneel to block (#154: it's away from the puck) within a few ticks of the sprint's end
     tm = find(C, r"test: skater (\d+) sprints to its own end \(z [+-]\d\), host ticks \d+ to (\d+)")
-    calls = [(int(m.group(1)), int(m.group(2))) for m in find_all(H, r"event call at host tick (\d+): .*\"who\": (\d+)")]
+    calls = [(int(m.group(1)), int(m.group(2))) for m in find_all(H, r"event kneel at host tick (\d+): .*\"who\": (\d+)")]
     calls = [(w, t) for t, w in calls]
     near = [t for w, t in calls if tm and w == int(tm.group(1)) and int(tm.group(2)) < t <= int(tm.group(2)) + 20]
-    check("pass btn", len(near) >= 1, "skater %s's calls on the host: %s (the sprint ended at host tick %s)" % (
+    check("pass btn", len(near) >= 1, "skater %s's kneels on the host: %s (the sprint ended at host tick %s)" % (
         tm.group(1) if tm else "?", ", ".join("tick %d" % t for w, t in calls if tm and w == int(tm.group(1))) or "none",
         tm.group(2) if tm else "?"))
 

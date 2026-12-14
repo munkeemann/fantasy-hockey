@@ -3,8 +3,7 @@ extends RefCounted
 ## Bots: an Intent for any skater from the match as it stands. Simple hockey sense:
 ## - with the puck: skate up the ice round the defenders, shoot from the slot at the side of the net the goalie leaves
 ##   open, pass (on A, #86: along the ice the way it chose, through the teammate's stick, led) when pressured, when a
-##   teammate is clearly better placed or when a person on its team calls for it (A without the puck), deke a defender
-##   in the way. (The Dash went with #86: no spin-o-ramas, dashes, power strides, hip checks or A pokes.)
+##   teammate is clearly better placed, deke a defender in the way. (The Dash went with #86: no spin-o-ramas, dashes, power strides, hip checks or A pokes.)
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
 ## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
@@ -25,6 +24,9 @@ extends RefCounted
 ##   or is nearest a loose one by him) (_smite_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the block (#154: A without the puck): a defender standing in the lane from an opponent carrier set to shoot to its
+##   own net, not too close to him and not too far, drops to one knee facing him, and gets up once the shot is gone or
+##   hasn't come (_block_at).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -79,6 +81,14 @@ const WALL_RUSH_FAR := 7.5
 const WALL_CLOSING := 3.0      # m/s: ... coming at her at least this fast: the wall goes up between them
 const WALL_LANE_OFF := 1.0     # m: she is this close to the line from the carrier to a teammate of its ...
 const WALL_LANE_MIN := 3.5     # ... the carrier at least this far from her: the wall goes up across the lane
+# The block (#154): Claude's numbers, kept modest (selfplay's kneels and kneel_blocks lines).
+const BLOCK_SHOOTER := 12.0    # m: a carrier this close to the net (in front of it, facing it) is set to shoot
+const BLOCK_FACING := 0.5      # ... facing within 60 degrees of the net's middle
+const BLOCK_LANE := 0.8        # m: a defender's middle this close to the line from his blade to the net's middle is in it
+const BLOCK_NEAR := 2.5        # m from him: closer, it checks or stick-checks him instead
+const BLOCK_FAR := 7.0         # m: further, the shot is past before it's down
+const BLOCK_HOLD := 1.0        # s down at most waiting for a shot that doesn't come ...
+const BLOCK_MIN := 0.4         # ... and at least (no bobbing down and up as the carrier turns)
 
 
 static func think(m: Match, i: int) -> Intent:
@@ -161,6 +171,8 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if _roots_at(m, s, it):
 		return it
+	if _block_at(m, s, it):
+		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
 		if c.team == s.team:
@@ -200,13 +212,6 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 			if s.stats().has("full_shot") and it.power >= 1.0 and m.rng.randf() >= TOP_CHANCE:
 				it.power = 0.9     # a Ranger misses the meter's top half the time, as a person would (#115)
 			return
-	# A person on the team calling for it (#86: A without the puck) gets it when the lane is clear.
-	if s.had_t > 0.15:
-		for o in m.team_skaters(s.team):
-			if o != s and o.human >= 0 and o.call_t >= 0.0 and not o.tied_up() and not o.out_of_play() \
-					and o.pos.distance_to(s.pos) > 2.0 and _lane_clear(m, s, s.blade(), o.blade(), false):
-				_pass_to(s, o, it)
-				return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -749,6 +754,50 @@ static func _off_line(a: Vector3, b: Vector3, p: Vector3) -> float:
 	if u < 0.0 or u > 1.0:
 		return INF
 	return (ap - ab * u).length()
+
+
+## The block (#154): down on one knee (A held without the puck) in the lane of an opponent carrier set to shoot at its
+## net: within BLOCK_SHOOTER of it, in front, facing it; the bot's middle within BLOCK_LANE of the line from his blade
+## to the net's middle, BLOCK_NEAR to BLOCK_FAR from him, between him and the net. Down, it turns to him and stays
+## BLOCK_MIN at least, and on while he still lines it up (BLOCK_HOLD at most) or his shot is in flight; then it lets go
+## of A and gets up. (Bots shoot only through a clear lane, so against bots a kneeler mostly keeps a shot from coming;
+## against a person winding up LT it is down in time to take it.)
+static func _block_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	var down := s.state == Skater.State.BLOCK
+	if down and (s.state_t < BLOCK_MIN or (pk.holder < 0 and pk.shot_by >= 0 and pk.last_team != s.team)):
+		it.pass_held = true             # just down, or the shot is on its way: stay down, turned to the puck
+		it.move = _flat_to(s.pos, pk.pos)
+		return true
+	if pk.holder < 0 or (not down and not s.can_act()):
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team == s.team or c.is_goalie():
+		return false
+	if down and s.state_t > BLOCK_HOLD:
+		return false
+	var own := Rink.own_goal(s.team)
+	var to_net := Vector3(own.x - c.pos.x, 0.0, own.z - c.pos.z)
+	var dn := to_net.length()
+	var depth := (c.pos.z - own.z) * Rink.attack_sign(s.team)    # how far out in front of its goal line he is
+	if dn > BLOCK_SHOOTER or depth < 1.0 or c.forward().dot(to_net / maxf(dn, 0.01)) < BLOCK_FACING:
+		return false
+	var d := Vector3(s.pos.x - c.pos.x, 0.0, s.pos.z - c.pos.z)
+	var dc := d.length()
+	if dc < BLOCK_NEAR or dc > BLOCK_FAR or d.dot(to_net) <= 0.0 or dc > dn:
+		return false
+	if _seg_dist(s.pos, c.blade(), own) > BLOCK_LANE:
+		return false
+	it.pass_held = true
+	it.move = _flat_to(s.pos, c.pos)
+	return true
+
+
+static func _flat_to(a: Vector3, b: Vector3) -> Vector3:
+	var d := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	return d.normalized() if d.length() > 0.05 else Vector3.ZERO
 
 
 ## Skate to a point and settle there (a hockey stop when arriving fast).

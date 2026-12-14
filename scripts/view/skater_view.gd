@@ -33,6 +33,7 @@ const ACT_FADE := 0.10                 # seconds to cross-fade from one action c
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
+const KNEEL_AT := 0.2                  # s: the block clip (#154) is down on the knee by here, held after (skate_poses.KNEEL_AT)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
 		"goalie_save": "goalie_save_r", "goalie_save_r": "goalie_save", "goalie_glove": "goalie_blocker",
 		"goalie_blocker": "goalie_glove", "goalie_pad_l": "goalie_pad_r", "goalie_pad_r": "goalie_pad_l"}
@@ -278,6 +279,13 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)
+		Skater.State.BLOCK:
+			# the block (#154): down on one knee over the sim's BLOCK_DOWN, the stick across the ice, held there
+			action = "block"
+			at = minf(s.state_t / Match.BLOCK_DOWN, 1.0) * KNEEL_AT
+		Skater.State.BLOCK_UP:
+			action = "block"   # the way down played back up over BLOCK_RISE
+			at = maxf(1.0 - s.state_t / Match.BLOCK_RISE, 0.0) * KNEEL_AT
 		Skater.State.GOALIE:
 			action = "goalie_stance"
 			at = fmod(loop_t, _clip_len("goalie_stance"))
@@ -314,8 +322,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				# The pass on A (#86): a shorter wind-up, half the shot's at most, as the pass's meter fills.
 				action = "shoot_windup"
 				at = clampf(s.pass_charge, 0.0, 1.0) * _clip_len("shoot_windup") * 0.46
-			elif s.one_timer or s.call_t >= 0.0 or (s.charge >= 0.0 and not s.has_puck):
-				# (a call for a pass, A without the puck, #86: the stick up too)
+			elif s.one_timer or (s.charge >= 0.0 and not s.has_puck):
 				action = "one_timer_ready"
 				at = fmod(loop_t, _clip_len("one_timer_ready"))
 	if not _len.has(action):

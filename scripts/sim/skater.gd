@@ -28,6 +28,9 @@ enum State {
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 	CAST,       # the Sorcerer's class ability (#126): the staff raised and swept down, an ice wall rising ahead (Match.CAST_*)
 	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
+	BLOCK,      # down on one knee to block shots (#154: A / Space held without the puck; Match.BLOCK_*): the stick laid across
+	            # the ice in front, a wider, lower body for the puck (Match._kneel_blocks)
+	BLOCK_UP,   # getting up from the block (#154: A let go, or the puck came), Match.BLOCK_RISE s
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -118,8 +121,6 @@ var sweep_from := Vector3.ZERO # STICK: where the blade started, from the skater
 var sweep_f := 0.0             # STICK: how far through the sweep it was at the last tick (0..1)
 var pass_charge := -1.0        # VIEW: 0..1 while a person holds A with the puck (#86: the pass's meter, Match.pass_meter;
                                # it fills and stays full), -1 when not
-var call_t := -1.0             # VIEW: s since this skater called for a pass (A without the puck, #86), -1: not calling
-                               # (a call lasts Match.CALL_TIME, or until the puck comes)
 var deke_head := Vector3.ZERO  # DEKE: the way it was going when the deke began; the path comes back to it (#42)
 var ability_cd := 0.0          # VIEW: until the class ability can be used again (#63: Match.SWING_COOLDOWN)
 var head_dir := Vector3.ZERO   # VIEW: HEADLESS: the way its head flew off (along the swing and out; #63)
@@ -273,6 +274,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		return
 	if state == State.GETUP:
 		vel = vel.move_toward(Vector3.ZERO, 8.0 * dt)
+		return
+	if state == State.BLOCK or state == State.BLOCK_UP:
+		# The block (#154): down on one knee it glides to a stop fast and only turns slowly, toward the stick (a person
+		# turns to face the shooter; a bot points it at him). Getting up: the drag, no turning.
+		v = maxf(v - Match.BLOCK_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		if state == State.BLOCK and amount > 0.0:
+			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.BLOCK_TURN * dt), -PI, PI)
 		return
 	if state == State.PINNED:
 		# Checked into the boards (#76): carried the last bit into them (the boards stop it, Match._move_bodies), then
