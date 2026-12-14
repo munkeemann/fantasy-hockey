@@ -392,6 +392,15 @@ Nobody can stick check a carrier in the middle of a deke.
   reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
   gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the
   air or going faster than 9 m/s (passes and shots go by). All numbers are Claude's.
+- **Built** (ticket 163): the Sorcerer's mirrors, her Y with the puck. The owner: "Sorceress - make two mirror copies
+  of the sorceress near her on either side, all facing the opposing net. moving LS left or right will switch her to that
+  side, while moving it forward or neutral will have her remain. the mirrors copy her moves exactly, but only the true
+  one has the puck." Three of her stand in a row across the ice, 1.75 m apart, all facing the net; the left stick picks
+  where the real one stands (left, right, or the middle for forward or centred). The copies move exactly as she does,
+  each with a puck on its stick, but only hers is real: her shot is the only shot. A body check or stick check on a
+  copy goes through it and pops it. They last 4 s, or until she shoots, passes or loses the puck. Her name tag and the
+  puck marker hide meanwhile. Bots use it carrying into a defender, and a defending bot guesses which one to chase (the
+  real one 40% of the time). The freeze's 10 s cooldown. All numbers are Claude's.
 - **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
@@ -584,6 +593,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 124 | The Fighter (medium, today's Sniper): stick, ability, passive | planned |
 | ticket 125 | The Monk (medium): stick, ability, passive | planned |
 | ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in review |
+| ticket 163 | The Sorcerer's mirrors: two copies of her, Y with the puck | in review |
 | ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | planned |
 | ticket 128 | The Cleric (light): stick, ability, passive | planned |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | planned |
@@ -633,7 +643,7 @@ that the game downloads the latest version when out of date with github".
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
-| [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
+| [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in review, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
 | [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
 | [Cleric](classes/cleric.md) | to decide | to decide |

@@ -339,7 +339,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks"]:
+			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -415,6 +415,7 @@ func step(intents: Array, dt := DT) -> void:
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
 	_sticks()
+	Mirrors.step(self, dt)   # the Sorcerer's mirrors (#163): pops by checks, the spread, the end
 	_contacts()
 	_attract(dt)
 	_puck(dt)
@@ -1074,7 +1075,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return false        # the Ranger (ticket 162)
 
 		"mirrors":
-			return false        # the Sorcerer (ticket 163)
+			return Mirrors.cast(self, s, it)   # the Sorcerer (#163: scripts/sim/mirrors.gd)
 
 		"penguin":
 			return false        # the Druid (ticket 164)

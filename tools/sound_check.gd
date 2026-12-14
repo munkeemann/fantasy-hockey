@@ -407,6 +407,9 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "freeze", "who": 0, "pos": near, "from": -1}, ["stop", "ice_rise"]],   # #126, #159: the Sorcerer
 		[{"kind": "thaw", "pos": near}, ["ice_shatter"]],
 		[{"kind": "attract", "who": 0, "pos": near}, ["magic_pull"]],
+		[{"kind": "mirrors", "who": 0, "spot": 0, "pos": near}, ["magic_pull"]],   # #163: her mirrors
+		[{"kind": "mirror_pop", "who": 0, "by": 3, "how": "body", "spot": 1, "pos": near}, ["ice_shatter"]],
+		[{"kind": "mirrors_end", "who": 0, "why": "time", "pos": near}, ["ice_shatter"]],
 		[{"kind": "smite", "who": 0, "puck": false}, ["stop"]],   # #123: the Paladin's smite
 		[{"kind": "smite_strike", "who": 0, "pos": near, "centre": near, "r": 4.0, "hits": 2, "puck": false}, ["smite"]],
 		[{"kind": "smite_hit", "who": 0, "target": 5, "tier": "down", "pos": near, "dir": Vector3.BACK, "speed": 6.0,

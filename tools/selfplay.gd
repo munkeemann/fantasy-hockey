@@ -315,6 +315,10 @@ func _init() -> void:
 	print("freezes %d (%.1f a game), taken off a carrier %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [
 			wl, wl / float(maxi(games, 1)), total["freeze_loose"][0] + total["freeze_loose"][1],
 			total["attracts"][0] + total["attracts"][1], (total["attracts"][0] + total["attracts"][1]) / float(maxi(games, 1))])
+	# #163: her mirrors (Y with the puck), and the checks that popped one
+	var mr: int = total["mirrors"][0] + total["mirrors"][1]
+	print("mirrors %d (%.1f a game), mirrors popped by a check %d" % [mr, mr / float(maxi(games, 1)),
+			total["mirror_pops"][0] + total["mirror_pops"][1]])
 	var smn: int = total["smites"][0] + total["smites"][1]
 	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
 			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],
