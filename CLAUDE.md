@@ -167,9 +167,19 @@ straight ahead; touching the puck pops it loose, the checker doesn't win it; the
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body keeps the facing it had, the left stick moves it back, sideways or forwards without turning it, at 65% of the
-class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backward`), no sprint; with the puck RB does
-nothing yet (the owner: RB with the puck will be the dangles, a later ticket: "leave RB as the skate backwards button
-otherwise for now"), and picking the puck up with it held goes back to normal skating; a wind-up still turns the body
+class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backward`), no sprint; with the puck RB
+dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise for
+now"; `Match._dangle_input`, `docs/DESIGN.md` "Dangles"): a tap (let go within 0.2 s) by the left stick as RB went down,
+relative to the skater: back the toe drag (the puck pulled in close and across), a side the puck across (to the
+backhand or back, 0.15 s), ahead between the legs (the Dangler and the Rogue only: a short loose moment under the body
+no stick reaches but an opponent's blade on it takes), centred across to the other side; held, the puck shield (the
+puck beside the skates on the side away from the nearest opponent, slower: 82% / 88% / 95% top speed light / medium /
+heavy; stick checks from the other side meet the body); the meter's fake then a dangle within 0.6 s sells it
+(opponents near bite 0.4 s, the next shot read 0.06 s late); the puck rides at `Skater.hand_f` / `hand_z`
+(`Skater.blade`), the stick check and the flurry hit it where it really is, so a check aimed where it was misses; a
+light class's dangles reach furthest (`Match.DANGLE_REACH`); bots tap one against a stick check now and then and a
+heavy shields when pressed (`Bot._dangle_at`, `_shield_hold`); online version 34; picking the puck up with RB held goes
+back to normal skating (a dangle needs a new press); a wind-up still turns the body
 to the aim; goalies ignore it; the stride clip runs in reverse; bots back off a carrier coming at them in their own
 half with it (`Bot.is_gapping`); online version 32 (INTENT's flag 64); see `docs/DESIGN.md`, "Skating backwards"
 (it was Sean's poke check, #54, until #77); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
@@ -337,7 +347,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `678 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `702 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -484,6 +494,12 @@ seeds 100 / 200, master in brackets: goals a game 5.1 / 5.5 (6.6 / 5.5), shots 1
 69.3 (66.4 / 69.8), breakaway share of shots 46% / 45% (45% / 47%), breakaways scored 19% / 20% (31% / 27%); about 25
 backwards spells and 6.5 s a game. Seed 3, 6 games: 5.7 goals, save % 70.5, problems 0. `docs/DESIGN.md`, "Skating
 backwards".
+
+Dangles (#218; bots tap one against a stick check now and then, heavies shield when pressed: `Bot._dangle_at`,
+`_shield_hold`), 14 Dec, 20 games on seeds 100 / 200, master in brackets: goals a game 5.4 / 5.7 (5.1 / 5.5), save %
+72.1 / 69.2 (73.1 / 69.3), steals 327 / 287 (380 / 391), stick checks that knocked the carrier's puck loose 287 / 242
+(340 / 360); 9.9 / 8.8 dangles a game, 25 / 34 checks dodged. Seed 3, 6 games: 5.7 goals, save % 67.9, problems 0.
+`docs/DESIGN.md`, "Dangles".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

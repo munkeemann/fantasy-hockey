@@ -68,6 +68,13 @@ Measured in the sim tests: 40 shots on a sliding goalie, 24 goals (60%) as sneak
 (tuned to land in 55-65%; the first numbers, 0.2 s and 0.12 m, scored 40 of 40); shot 0.35 s
 after the slide stopped still counts, 0.80 s after doesn't.
 
+## Dangles (ticket 218)
+
+Like the Dangler, the Rogue can put the puck **between the legs** (RB tapped with the left stick ahead): the owner's
+table gave it to "the Dangler only", and the helper's brief read the Rogue as today's Dangler, so both light puck
+handlers have it (Claude's reading: `Match.LEGS_ROLES`; the owner can trim it). His other dangles reach as far as any
+light class's. `docs/DESIGN.md`, "Dangles".
+
 ## Passive: Pickpocket
 
 `ROLES`' `"pickpocket": true` and the `PICK_*` numbers.

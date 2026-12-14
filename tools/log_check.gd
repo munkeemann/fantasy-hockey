@@ -219,6 +219,16 @@ func _main() -> void:
 	_key(KEY_Z, false)
 	_key(KEY_S, false)
 	_ticks(10)
+	# A dangle (#218): Z tapped with the puck and the stick back (S): the toe drag, the sim's dangle event in the log.
+	_take(m, s)
+	_ticks(5)
+	_key(KEY_S, true)
+	_key(KEY_Z, true)
+	_ticks(3)
+	_key(KEY_Z, false)
+	_ticks(2)
+	_key(KEY_S, false)
+	_ticks(40)
 	# A fake: shoot held with the puck past the meter's bottom (2 x FILL), then let go.
 	_take(m, s)
 	_ticks(2)
@@ -694,6 +704,10 @@ func _main() -> void:
 			back_held and back_in.any(func(d): return d.on == true and d.puck == false)
 			and back_in.any(func(d): return d.on == false) and back_p.size() >= 1,
 			"%s; %d p lines with W" % [str(back_in), back_p.size()])
+	var dangles := _of(played, "dangle").filter(func(d): return int(d.who) == me)
+	_ok("dangles (#218): Z tapped with the puck and the stick back logged as a backward edge with the puck and a toe_drag dangle line",
+			back_in.any(func(d): return d.on == true and d.puck == true) and dangles.size() == 1
+			and dangles[0].dangle == "toe_drag" and dangles[0].has("from") and dangles[0].has("to"), str(dangles))
 	var fetch_in := ins.filter(func(d): return d.k == "fetch")
 	var fetch_ev := _of(played, "fetch").filter(func(d): return int(d.who) == me)
 	_ok("practice's puck back (#85): G logged as an input edge that fetched, and the fetch event", fetch_in.size() == 1

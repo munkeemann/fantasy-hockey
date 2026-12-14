@@ -253,6 +253,21 @@ var burst_t := -1.0            # VIEW: s since his burst began (Y with the puck)
                                # Match.MONK_BURST_TIME) his top speeds and stride are Match.MONK_BURST_SPEED times
 var tip_t := -1.0             # VIEW: s since he last tipped a teammate's shot (his passive, Match._tips), -1: none
 var tip_at := Vector3.ZERO    # VIEW: where the tip met the puck (its flash)
+# Dangles (#218; Match._dangle_input): RB / Z with the puck moves the puck round the body. The puck sits on the blade at
+# (hand_f, hand_z): hand_f across the body (m along right(), forehand positive: x stick_side), hand_z in front. Plain
+# fields, so they go online and into replays.
+var dangle := 0                # VIEW: the dangle under way (DANGLE_*), 0 none
+var dangle_t := -1.0           # VIEW: s since it began, -1 none
+var hand_f := HAND_F           # VIEW: the puck's spot across the body, m, forehand positive (blade())
+var hand_z := HAND_Z           # VIEW: ... and in front of the skates, m
+var dangle_f0 := HAND_F        # where the dangle's move started from ...
+var dangle_z0 := HAND_Z
+var dangle_f1 := HAND_F        # ... and where it goes (the shield's side: dangle_f1's sign)
+var dangle_z1 := HAND_Z
+var rb_t := -1.0               # s RB / Z has been held with the puck (a tap or the shield's hold), -1 not held
+var rb_ls := Vector2.ZERO      # the left stick as RB went down, relative to the skater (x right, y down: up ahead)
+var fake_t := -1.0             # s since this skater's meter ran out (the fake), -1 none (a fake into a dangle)
+var sold_t := -1.0             # s since a fake sold a dangle (Match.FAKE_*): the next shot within FAKE_SHOT is read late
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -298,6 +313,15 @@ const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it 
 const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
                                # along the stick's way, as forwards over the top; it brakes harder against the stick
 # No sprint going backwards: RT / Shift does nothing and costs no stamina while it's held (Claude's pick).
+# Where the puck rides on the blade when no dangle has moved it (#218: blade(); the numbers blade() always had).
+const HAND_F := 0.35           # m across toward the stick side (the forehand)
+const HAND_Z := 0.85           # m in front
+# The dangles (#218; Match._dangle_input, the numbers there). 0 none.
+const DANGLE_TOE := 1          # toe drag: RB tapped with the left stick back
+const DANGLE_ACROSS := 2       # puck across: RB tapped with the stick to a side (or centred)
+const DANGLE_SHIELD := 3       # puck shield: RB held
+const DANGLE_LEGS := 4         # between the legs: RB tapped with the stick ahead (the Dangler and the Rogue only)
+const DANGLE_NAMES := ["", "toe_drag", "across", "shield", "legs"]
 
 
 func stats() -> Dictionary:
@@ -343,6 +367,8 @@ func top_speed(sprinting: bool) -> float:
 	var t := float(st["sprint"] if sprinting else st["top"])
 	if burst_t >= 0.0:
 		t *= Match.MONK_BURST_SPEED     # the Monk's burst (#173)
+	if dangle == DANGLE_SHIELD and has_puck and rb_t >= 0.0:
+		t *= Match.shield_slow(role)    # the puck shield (#218): slower carrying it on the far side
 	return t * (PUCK_SLOW if has_puck else 1.0)
 
 
@@ -589,14 +615,15 @@ func _skate_back(want: Vector3, amount: float, slow: float, dt: float, events: A
 
 
 ## Whether RB / Z (Intent.backward) skates this skater backwards now (#216): only without the puck. The owner: RB
-## with the puck will be the dangle button (a later ticket: toe drag, puck across, puck shield, between the legs), "leave
-## RB as the skate backwards button otherwise for now". So with the puck RB does nothing yet (it skates as usual), and
-## picking the puck up while RB is held goes back to normal skating at once (Claude's pick). The dangle hooks in here.
+## with the puck is the dangle button (#218: "and this one for when you have the puck. leave RB as the skate backwards
+## button otherwise for now"). With the puck RB dangles (Match._dangle_input: a tap by the left stick's way, a hold the
+## shield) and the skater skates forwards as usual; picking the puck up while RB is held goes back to normal skating
+## at once (Claude's pick), and the hold only counts as a dangle from a fresh press (Match._dangle_input).
 func rb_backward(it: Intent) -> bool:
 	if not it.backward:
 		return false
 	if has_puck:
-		return false      # RB with the puck: the dangle's (a later ticket); nothing today
+		return false      # RB with the puck: the dangles' (#218, Match._dangle_input)
 	return true
 
 
@@ -626,12 +653,14 @@ func right() -> Vector3:
 ## Where the puck sits on this skater's stick blade (in front, a little to the shooting side). In a spin-o-rama the
 ## blade goes round with the body (spin_turn), so the puck sweeps round on it and ends where it started.
 func blade() -> Vector3:
-	var off := forward() * 0.85 + right() * 0.35 * stick_side
+	# (hand_f, hand_z): HAND_F, HAND_Z unless a dangle moved the puck round the body (#218)
+	var off := forward() * hand_z + right() * hand_f * stick_side
 	if state == State.DEKE:
 		# Out on the blade toward the move and back (#44: the hand never changes, the puck does the moving): wide on the
 		# forehand, DEKE_REACH past the stick side, or across the body to the backhand, DEKE_BACK past the middle.
-		var far := deke_dir * (0.35 + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
-		off += right() * (far - 0.35 * stick_side) * deke_out()
+		# From where a dangle left it (#218: a deke after a puck across starts on the backhand).
+		var far := deke_dir * (HAND_F + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
+		off += right() * (far - hand_f * stick_side) * deke_out()
 	if state == State.SPIN:
 		off = off.rotated(Vector3.UP, spin_turn())
 	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)

@@ -15,8 +15,10 @@ extends RefCounted
 ##                                                         aimed by the right stick / a flick of the mouse
 ##   backwards Z or mouse back button RB             held, without the puck: skate backwards (#216): the body keeps its facing, the
 ##                                                         left stick moves it any way without turning; slower, no
-##                                                         sprint. With the puck nothing yet (the dangle's, a later
-##                                                         ticket). (RB was Sean's poke check, #54, until #77)
+##                                                         sprint. With the puck the dangles (#218, Match._dangle_input):
+##                                                         a tap by the left stick (back: toe drag; a side: the puck
+##                                                         across; ahead: between the legs, light classes), held: the
+##                                                         shield. (RB was Sean's poke check, #54, until #77)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   pass      Space                   A                   with the puck, held: the pass's meter; let go to pass along
 ##                                                         the ice the way the left stick points (relative to the

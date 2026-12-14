@@ -12,7 +12,8 @@ var stop := false              # held (B / Ctrl / C): hockey stop
 var backward := false          # held (RB / Z or the mouse's back side button; #216, the owner: "is there a way we could add
                                # backwards skating"): without the puck, skate backwards: the body keeps the facing it
                                # had, the left stick moves it any way without turning it, slower (Skater.BACK_*). With
-                               # the puck nothing yet (the dangle's, a later ticket: Skater.rb_backward). Not goalies
+                               # the puck the dangles (#218, Match._dangle_input: a tap by the left stick, a hold the
+                               # shield). Not goalies
 var body := false              # pressed (LB / E): the body check (#75; Sean's hit, moved from X), without the puck;
                                # nothing with it. Where the left stick points; the outcome by size and force (Match._hit)
 var check := false             # pressed (X / right mouse): a deke with the puck; without it the stick check (#77),

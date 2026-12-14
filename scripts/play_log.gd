@@ -28,10 +28,12 @@ extends RefCounted
 ##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won and its
 ##            react, the seconds from the landing to the winning tap;
 ##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
-##            onside lines):
+##            onside lines; #218's dangles: dangle (who, dangle: toe_drag / across / shield / legs, sold: a fake sold
+##            it, from / to: the puck's spot on the blade [across, ahead] in m), dodge (a stick check aimed where a
+##            dangled puck was missed it), shield_block, fake_bite (who bit), sold_shot, a steal by "legs"):
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
 ##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint,
-##            stop and backward (RB / Z, skating backwards, #216) (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
+##            stop and backward (RB / Z: skating backwards without the puck, #216; with it the dangles, #218) (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
 ##            pressed; #62), puck_cam (on), quick_turn, fetch (Back / G, practice's puck back, #85; did: fetch, or ""
 ##            outside practice). (Version 2's special, A's Dash, went with #86.) All carry puck (had it as the tick
 ##            began) and state. shoot also: aim {kind, who, point} (what the crosshair was on, Aim.resolve), yaw /

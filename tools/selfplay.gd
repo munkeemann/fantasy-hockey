@@ -32,6 +32,9 @@ func _init() -> void:
 	var dekes := 0
 	var deke_goals := 0          # goals scored within 1.5 s of the scorer's own deke (#42)
 	var deke_steals := 0         # the puck stolen within 1.5 s of the carrier's deke
+	var last_dangle := {}        # #218: tick of each skater's last dangle ...
+	var dangle_goals := 0        # ... goals within 1.5 s of the scorer's dangle
+	var dangle_steals := 0       # ... the puck stolen within 1.5 s of the carrier's dangle
 	var last_deke := {}
 	var pend := []
 	var beat := [0, 0, 0, 0, 0, 0]   # 1 s after a deke: past the defender with the puck, has it not past, passed, shot, lost it, down (#42)
@@ -89,6 +92,7 @@ func _init() -> void:
 		var ticks := 0
 		last_head = [-1000, -1000]
 		last_deke.clear()
+		last_dangle.clear()
 		pend.clear()
 		var still := 0.0
 		var zone := [0.0, 0.0, 0.0]
@@ -251,6 +255,12 @@ func _init() -> void:
 					deke_goals += 1
 				if e["kind"] == "steal" and ticks - int(last_deke.get(e.get("from", -1), -1000)) <= 90:
 					deke_steals += 1
+				if e["kind"] == "dangle":     # #218
+					last_dangle[e["who"]] = ticks
+				elif e["kind"] == "goal" and ticks - int(last_dangle.get(e.get("who", -1), -1000)) <= 90:
+					dangle_goals += 1
+				if e["kind"] == "steal" and ticks - int(last_dangle.get(e.get("from", -1), -1000)) <= 90:
+					dangle_steals += 1
 				if e["kind"] == "goal" and last_shot >= 0:
 					goal_d[mini(last_shot, 7)] += 1
 					last_shot = -1
@@ -414,6 +424,12 @@ func _init() -> void:
 	print("stick checks %d (%.1f a game): knocked a carrier's puck loose %d, hit a loose puck %d" % [
 			total["sticks"][0] + total["sticks"][1], (total["sticks"][0] + total["sticks"][1]) / g,
 			total["stick_loose"][0] + total["stick_loose"][1], total["stick_touch"][0] + total["stick_touch"][1]])
+	# #218: dangles, and what they did
+	var tsum := func(k: String) -> int: return int(total[k][0]) + int(total[k][1])
+	print("dangles %d (%.1f a game): toe drags %d, pucks across %d, shields %d, between the legs %d (through %d, lost %d), sold by a fake %d; stick checks dodged %d, blocked by a shield %d; goals within 1.5 s of the scorer's dangle %d, steals within 1.5 s of the carrier's %d" % [
+			tsum.call("dangles"), tsum.call("dangles") / g, tsum.call("dangle_toe_drag"), tsum.call("dangle_across"),
+			tsum.call("dangle_shield"), tsum.call("dangle_legs"), tsum.call("legs_through"), tsum.call("legs_lost"),
+			tsum.call("dangle_sold"), tsum.call("dangle_dodges"), tsum.call("shield_blocks"), dangle_goals, dangle_steals])
 	# #76: pins to the boards, how long, by who pinned whom
 	var all_p: Array = []
 	for pp in pins:

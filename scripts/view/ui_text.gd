@@ -62,7 +62,8 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 ## check": X / right mouse is the stick check without the puck (the right stick or a flick of the mouse aims it) and
 ## the deke with it; RB is free. #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
 ## input. LT is now only to shoot": LT is Shoot, A / Space is Pass. #216: RB (Z or the mouse's back button) held skates
-## backwards, without the puck only (the owner: RB with the puck will be the dangle, a later ticket).
+## backwards, without the puck only. #218, the owner: "and this one for when you have the puck": RB with the puck
+## dangles (a tap by the left stick: the toe drag, the puck across, between the legs; held, the shield).
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
@@ -73,6 +74,7 @@ const CONTROLS := [
 	["Stick check / deke", "RMB", "X"],
 	["Hockey stop", "Ctrl|C", "B"],
 	["Backwards (no puck)", "Z|MB4", "RB"],
+	["Dangle (with puck)", "Z|MB4", "RB"],
 	[ABILITY_ROW, "V", "Y"],
 	["Quick turn", "R|MMB", "R3"],
 	["Puck cam", "F", "L3"],
@@ -131,7 +133,7 @@ static func ability_name(ability: String) -> String:
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure), and PRACTICE_CONTROLS'.
 const PRACTICE_SIDES := [
 	["Skate", "Sprint", "Hockey stop", "Backwards (no puck)", "Shoot (hold)", "Pass (hold)", "Aim"],
-	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
+	["Body check", "Stick check / deke", "Dangle (with puck)", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
 
 

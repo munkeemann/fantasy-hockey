@@ -78,6 +78,7 @@ func _init() -> void:
 	_skill_drills()
 	_easy_pass()
 	_backwards()
+	_dangles()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -7098,3 +7099,316 @@ func _backwards() -> void:
 	d.pos = Vector3(0.0, 0.0, 6.0)
 	cr.pos = Vector3(0.0, 0.0, 13.0)
 	ok(not Bot.is_gapping(d, cr), "backwards: ... nor in the other half")
+
+
+## Dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise
+## for now"): RB / Z with the puck moves the puck round the body (Match._dangles): a tap by the left stick (back: the
+## toe drag; a side: the puck across; ahead: between the legs, the Dangler's and the Rogue's), held: the shield. The
+## stick check hits the puck where it really is.
+func _dg_setup(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], cid := 2) -> Array:
+	var m := Match.new(lineup)
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	var c := m.skaters[cid]
+	c.pos = Vector3(0.0, 0.0, 5.0)
+	c.facing = 0.0
+	m.give_puck(c)
+	m.step(_intents(m))
+	return [m, c]
+
+
+## RB down for `hold` ticks with the left stick `mv` (relative to the carrier: x its right, z ahead), then let go.
+func _dg_rb(m: Match, c: Skater, mv: Vector2, hold := 1) -> void:
+	for k in hold:
+		var its := _intents(m)
+		var it: Intent = its[c.id]
+		it.backward = true
+		it.move = c.right() * mv.x + c.forward() * mv.y
+		m.step(its)
+	m.step(_intents(m))
+
+
+## `d` stick checks at `at` (a point on the ice), then 0.5 s go by; whether `c` still has the puck.
+func _dg_check(m: Match, d: Skater, c: Skater, at: Vector3) -> bool:
+	var its := _intents(m)
+	(its[d.id] as Intent).check = true
+	(its[d.id] as Intent).rs = Bot._rs_at(d, at)
+	m.step(its)
+	for k in 30:
+		m.step(_intents(m))
+	return c.has_puck
+
+
+## A checker of the other team in front of `spot` (on the line from it ahead of the carrier), facing it.
+func _dg_front(m: Match, c: Skater, spot: Vector3, id := 5) -> Skater:
+	var d := m.skaters[id]
+	d.pos = Vector3(spot.x, 0.0, spot.z) + c.forward() * 1.3
+	d.facing = atan2(-c.forward().x, -c.forward().z)
+	return d
+
+
+func _dangle_events(m: Match) -> Array:
+	return m.events.filter(func(e): return e.kind == "dangle")
+
+
+func _dangles() -> void:
+	# Control: a stick check from in front aimed at the puck knocks it loose.
+	var a := _dg_setup()
+	var m: Match = a[0]
+	var c: Skater = a[1]
+	var spot := c.blade()
+	var d := _dg_front(m, c, spot)
+	ok(not _dg_check(m, d, c, spot), "dangles: (control) a stick check from in front aimed at the puck knocks it loose")
+	# The toe drag: RB tapped with the stick back pulls the puck in close; a check aimed where it was misses.
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	var was := c.blade()
+	_dg_rb(m, c, Vector2(0.0, -1.0))
+	for k in 8:
+		m.step(_intents(m))
+	var now := c.blade()
+	var rel := now - c.pos
+	ok(c.dangle == Skater.DANGLE_TOE and rel.dot(c.forward()) < 0.45 and now.distance_to(was) > 0.5
+			and m.puck.pos.distance_to(now) < 0.3,
+			"dangles: the toe drag pulls the puck in close (%.2f m ahead, moved %.2f m; the puck with it)" % [
+			rel.dot(c.forward()), now.distance_to(was)])
+	d = _dg_front(m, c, was)
+	ok(_dg_check(m, d, c, was) and m.stats["dangle_dodges"][c.team] == 1,
+			"dangles: after a toe drag a stick check aimed where the puck was misses (dodges %d)" % m.stats["dangle_dodges"][c.team])
+	for k in 10:
+		m.step(_intents(m))
+	ok(c.dangle == 0 and absf(c.hand_f - Skater.HAND_F) < 0.01 and absf(c.hand_z - Skater.HAND_Z) < 0.01,
+			"dangles: the toe-dragged puck goes back out to the forehand (%.2f, %.2f)" % [c.hand_f, c.hand_z])
+	# The puck across: the stick to the backhand side, it goes across in front of the skates, quicker than a deke.
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	was = c.blade()
+	_dg_rb(m, c, Vector2(-c.stick_side, 0.0))
+	var ev := _dangle_events(m)
+	var ticks := 0
+	while c.hand_f > -0.15 and ticks < 60:
+		m.step(_intents(m))
+		ticks += 1
+	ok(ev.size() == 1 and ev[0].dangle == "across" and c.hand_f < -0.15 and ticks * Match.DT < Match.DEKE_TIME,
+			"dangles: the stick to the backhand side puts the puck across to the backhand in %.2f s (a deke: %.2f s)" % [
+			ticks * Match.DT, Match.DEKE_TIME])
+	d = _dg_front(m, c, was)
+	ok(_dg_check(m, d, c, was), "dangles: after the puck across a stick check aimed where it was misses")
+	_dg_rb(m, c, Vector2(c.stick_side, 0.0))
+	for k in 12:
+		m.step(_intents(m))
+	ok(absf(c.hand_f - Skater.HAND_F) < 0.01, "dangles: the stick to the forehand side brings it back across (%.2f)" % c.hand_f)
+	# Dekes chain with it: deke right, puck across left, shoot.
+	var its := _intents(m)
+	(its[c.id] as Intent).check = true
+	(its[c.id] as Intent).move = c.right()
+	m.step(its)
+	var deked := c.state == Skater.State.DEKE
+	for k in 24:
+		m.step(_intents(m))
+	_dg_rb(m, c, Vector2(-c.stick_side, 0.0))
+	for k in 10:
+		m.step(_intents(m))
+	var across := c.hand_f < -0.15
+	its = _intents(m)
+	(its[c.id] as Intent).shoot = true
+	(its[c.id] as Intent).target = Rink.target_goal(c.team)
+	(its[c.id] as Intent).power = 0.8
+	m.step(its)
+	ok(deked and across and not c.has_puck and m.stats["shots"][c.team] == 1,
+			"dangles: a deke, then the puck across, then a shot (deked %s, across %s)" % [deked, across])
+	# Tap or hold: let go within DANGLE_TAP it's the stick's dangle; held longer, the shield (no toe drag).
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	_dg_rb(m, c, Vector2(0.0, -1.0), int(Match.DANGLE_TAP * 60.0) - 3)
+	ok(c.dangle == Skater.DANGLE_TOE, "dangles: RB let go after %.2f s is a tap (the toe drag)" % ((Match.DANGLE_TAP * 60.0 - 3.0) / 60.0))
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	_dg_rb(m, c, Vector2(0.0, -1.0), int(Match.DANGLE_TAP * 60.0) + 3)
+	ok(m.stats["dangle_shield"][c.team] == 1 and m.stats["dangle_toe_drag"][c.team] == 0,
+			"dangles: RB held past %.2f s is the shield, not the stick's dangle" % Match.DANGLE_TAP)
+	# The shield: an opponent close on the forehand side, the puck goes to the far side; a stick check from his side
+	# is blocked, one from the puck's side takes it; and the shield is slower.
+	var sh := _dg_shield(false)
+	ok(sh[0] < -Match.PUCK_SHIELD_COVER and sh[1] and sh[2] == 1,
+			"dangles: the shield carries the puck on the far side (%.2f m across) and a check from the near side is blocked" % sh[0])
+	sh = _dg_shield(true)
+	ok(not sh[1] and sh[2] == 0, "dangles: ... a check from the puck's side knocks it loose")
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	var top := c.top_speed(false)
+	_dg_hold(m, c, 20)
+	ok(c.dangle == Skater.DANGLE_SHIELD and c.top_speed(false) < top * 0.9,
+			"dangles: shielding a light skater is slower (%.2f against %.2f m/s)" % [c.top_speed(false), top])
+	ok(Match.shield_slow("heavy") > Match.shield_slow("medium") and Match.shield_slow("medium") > Match.shield_slow("light"),
+			"dangles: the shield slows a heavy least (it pairs with a heavy class)")
+	# Reach follows the stick: a light's dangles go further than a heavy's.
+	var rl := _dg_setup()
+	var rh := _dg_setup([["heavy", "medium", "light"], ["heavy", "medium", "light"]], 0)
+	_dg_rb(rl[0], rl[1], Vector2(0.0, -1.0))
+	_dg_rb(rh[0], rh[1], Vector2(0.0, -1.0))
+	for k in 10:
+		(rl[0] as Match).step(_intents(rl[0]))
+		(rh[0] as Match).step(_intents(rh[0]))
+	ok((rl[1] as Skater).hand_z < (rh[1] as Skater).hand_z - 0.1, "dangles: a light skater's toe drag pulls further than a heavy's (%.2f, %.2f m ahead)" % [
+			(rl[1] as Skater).hand_z, (rh[1] as Skater).hand_z])
+	# Between the legs: the Dangler (and the Rogue) only; a loose moment under the body, then the backhand.
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	_dg_rb(m, c, Vector2(0.0, 1.0))
+	ev = _dangle_events(m)
+	var loose := false
+	var shot_held := false
+	for k in int(Match.LEGS_TIME * 60.0) + 2:
+		its = _intents(m)
+		if Match.in_legs(c):
+			loose = true
+		m.step(its)
+	ok(ev.size() == 1 and ev[0].dangle == "legs" and loose and c.has_puck and c.hand_f < -0.1
+			and m.stats["legs_through"][c.team] == 1,
+			"dangles: the Dangler's stick ahead puts it between the legs, loose a moment, then on the backhand (%.2f)" % c.hand_f)
+	a = _dg_setup([["heavy", "medium", "light"], ["heavy", "medium", "light"]], 1)
+	_dg_rb(a[0], a[1], Vector2(0.0, 1.0))
+	ev = _dangle_events(a[0])
+	ok(ev.size() == 1 and ev[0].dangle == "across", "dangles: a Sniper's stick ahead is the puck across, not between the legs")
+	a = _dg_setup([["heavy", "medium", "rogue"], ["heavy", "medium", "light"]], 2)
+	_dg_rb(a[0], a[1], Vector2(0.0, 1.0))
+	ev = _dangle_events(a[0])
+	ok(ev.size() == 1 and ev[0].dangle == "legs", "dangles: the Rogue puts it between the legs too")
+	# The loose moment: an opponent's blade on the puck takes it.
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	_dg_rb(m, c, Vector2(0.0, 1.0))
+	var o := m.skaters[5]
+	var stolen := false
+	for k in 30:
+		if Match.in_legs(c) and not stolen:
+			var at := m.blade_spot(c)
+			o.facing = 0.0
+			o.pos = Vector3(at.x, 0.0, at.z) - o.forward() * Skater.HAND_Z - o.right() * Skater.HAND_F * o.stick_side
+			o.vel = Vector3.ZERO
+		m.step(_intents(m))
+		for e in m.events:
+			if e.kind == "steal" and e.get("by", "") == "legs":
+				stolen = true
+	ok(stolen and o.has_puck and not c.has_puck and m.stats["legs_lost"][c.team] == 1,
+			"dangles: between the legs, an opponent's blade on the loose puck takes it")
+	# A shot let go between the legs waits for the puck to come back to the stick.
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	_dg_rb(m, c, Vector2(0.0, 1.0))
+	while not Match.in_legs(c):
+		m.step(_intents(m))
+	its = _intents(m)
+	(its[c.id] as Intent).shoot = true
+	(its[c.id] as Intent).target = Rink.target_goal(c.team)
+	(its[c.id] as Intent).power = 0.8
+	m.step(its)
+	shot_held = c.has_puck
+	for k in 30:
+		m.step(_intents(m))
+	ok(shot_held and m.stats["shots"][c.team] == 0, "dangles: no shot while the puck is between the legs")
+	# The fake into a dangle: the meter held to its bottom, then RB: the defender bites, the next shot is read late.
+	_dg_fake()
+	# RB without the puck still skates backwards; with it, it doesn't (it dangles).
+	a = _dg_setup()
+	m = a[0]
+	c = a[1]
+	var mate := m.skaters[1]
+	mate.pos = Vector3(4.0, 0.0, 5.0)
+	for k in 30:
+		its = _intents(m)
+		(its[1] as Intent).backward = true
+		(its[1] as Intent).move = -mate.forward()
+		(its[c.id] as Intent).backward = true
+		m.step(its)
+	ok(mate.backward and not c.backward and c.dangle == Skater.DANGLE_SHIELD,
+			"dangles: RB without the puck still skates backwards; with it, held, the shield")
+
+
+## Holds RB for `ticks` with the stick centred.
+func _dg_hold(m: Match, c: Skater, ticks: int) -> void:
+	for k in ticks:
+		var its := _intents(m)
+		(its[c.id] as Intent).backward = true
+		m.step(its)
+
+
+## The shield with an opponent close on the carrier's forehand side; the stick check from him (or, `other`, from a
+## second opponent on the puck's side) aimed at the puck. [hand_f before the check, the carrier kept it, shield blocks].
+func _dg_shield(other: bool) -> Array:
+	var a := _dg_setup()
+	var m: Match = a[0]
+	var c: Skater = a[1]
+	var near := m.skaters[4]
+	near.pos = c.pos + c.right() * c.stick_side * 1.0 + c.forward() * 0.2
+	near.facing = atan2(-c.right().x * c.stick_side, -c.right().z * c.stick_side)
+	var far := m.skaters[5]
+	far.pos = c.pos - c.right() * c.stick_side * 1.5 + c.forward() * 0.3
+	far.facing = atan2(c.right().x * c.stick_side, c.right().z * c.stick_side)
+	_dg_hold(m, c, 40)
+	var f := c.hand_f
+	var d := far if other else near
+	var its := _intents(m)
+	(its[c.id] as Intent).backward = true
+	(its[d.id] as Intent).check = true
+	(its[d.id] as Intent).rs = Bot._rs_at(d, m.blade_spot(c))
+	m.step(its)
+	for k in 30:
+		its = _intents(m)
+		(its[c.id] as Intent).backward = true
+		near.pos = c.pos + c.right() * c.stick_side * 1.0 + c.forward() * 0.2   # (he stays at the carrier's side)
+		m.step(its)
+	return [f, c.has_puck, m.stats["shield_blocks"][c.team]]
+
+
+func _dg_fake() -> void:
+	var a := _dg_setup()
+	var m: Match = a[0]
+	var c: Skater = a[1]
+	var o := m.skaters[4]
+	o.pos = c.pos + Vector3(0.0, 0.0, 3.0)
+	var its := _intents(m)
+	var it: Intent = its[c.id]
+	it.aim = Vector3(0.0, 0.1, 1.0).normalized()
+	it.aim_from = c.pos + Vector3(0.6, 2.4, -3.5)
+	it.shoot = true
+	for k in int(Match.FILL * 2.0 * 60.0) + 5:
+		m.step(its)
+	var faked := c.faked and c.has_puck
+	it.shoot = false
+	m.step(its)
+	it.backward = true
+	m.step(its)
+	it.backward = false
+	m.step(its)
+	var ev := m.events.filter(func(e): return e.kind == "dangle" or e.kind == "fake_bite")
+	var sold := ev.any(func(e): return e.kind == "dangle" and e.sold)
+	var bit := o.poke_cd > Match.FAKE_BITE - 0.05 and o.stun > 0.0
+	ok(faked and sold and bit and c.sold_t >= 0.0,
+			"dangles: the meter's fake, then RB: the dangle is sold, the defender near bites (no check for %.2f s)" % o.poke_cd)
+	it.shoot = true
+	for k in 8:
+		m.step(its)
+	it.shoot = false
+	m.step(its)
+	ok(not c.has_puck and m.puck.read_late >= Match.FAKE_LATE - 0.0001 and m.puck.read_err >= Match.FAKE_ERR - 0.0001,
+			"dangles: ... and the next shot is read late by the goalie (%.3f s, %.2f m)" % [m.puck.read_late, m.puck.read_err])
+	var b := _dg_setup()
+	var mb: Match = b[0]
+	var cb: Skater = b[1]
+	_dg_rb(mb, cb, Vector2.ZERO)
+	ok(_dangle_events(mb).size() == 1 and not _dangle_events(mb)[0].sold and cb.sold_t < 0.0,
+			"dangles: without the fake a dangle sells nothing")

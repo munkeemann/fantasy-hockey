@@ -112,7 +112,11 @@ extends Node
 ## 32: backwards skating (#216): INTENT's flags byte carries RB / Z held (64: Intent.backward), and the snapshots the
 ## skater field backward (the view's reversed stride); a host of version 31 would drop the bit and skate a client
 ## forwards.
-const PROTO := 32
+## 34 (#218; 33 is kept for the shot types, ticket 217, the lead renumbers at merge): dangles: RB / Z with the puck rides
+## INTENT's flag 64 as before, and the snapshots carry the new skater fields (dangle, dangle_t, hand_f, hand_z, the
+## move's ends, rb_t, fake_t, sold_t: the puck's spot on the blade, Skater.blade), so a host of 32 would send a
+## client a different skater layout.
+const PROTO := 34
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
