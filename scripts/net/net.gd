@@ -98,7 +98,10 @@ extends Node
 ## 27: the Monk (#173): a class "monk", Skater.State.FLURRY and the skater fields flurry_dir, burst_t, tip_t, tip_at in
 ## the snapshots; "flurry", "flurry_hit", "monk_burst", "monk_burst_end", "tip" events, a steal's and a holy_block's
 ## "flurry".
-const PROTO := 27
+## 28: the armed shots (#198): Y with the puck arms the Ranger's rocket and the Cleric's guided shot for the next shot:
+## the skater fields rocket_armed, guide_armed in the snapshots; "rocket_arm", "guide_arm", "charge_lost" events; the
+## "rocket" event now comes with the armed shot (dist, edge, late).
+const PROTO := 28
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

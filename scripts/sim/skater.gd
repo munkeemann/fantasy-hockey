@@ -110,7 +110,7 @@ const PUCK_ABILITIES := {
 	"realm_heavy": "blast",          # the barbarian (ticket 160): his next shot explodes through the first defender
 	"realm_paladin": "holy_light",   # the Paladin (ticket 161): 2 s that nothing knocks him down, about or off the puck
 	"greenskins_paladin": "holy_light",
-	"realm_ranger": "rocket",        # the Ranger (ticket 162): an extremely fast shot that keeps its speed
+	"realm_ranger": "rocket",        # the Ranger (ticket 162, #198): her next shot extremely fast, deadly from range
 	"greenskins_ranger": "rocket",
 	"realm_sorcerer": "mirrors",     # the Sorcerer (ticket 163): two mirror copies, one each side
 	"greenskins_sorcerer": "mirrors",
@@ -118,7 +118,7 @@ const PUCK_ABILITIES := {
 	"greenskins_druid": "penguin",
 	"realm_rogue": "sneak",          # the Rogue (#174): his next shot a sneak attack, late to read for a sliding goalie
 	"greenskins_rogue": "sneak",
-	"realm_cleric": "guided",        # the Cleric (#175): a shot that curves to the net's corner nearest the crosshair
+	"realm_cleric": "guided",        # the Cleric (#175, #198): her next shot curves to the corner nearest the crosshair
 	"greenskins_cleric": "guided",
 	"realm_monk": "burst",           # the Monk (#173): 2 s of a much faster stride
 	"greenskins_monk": "burst",
@@ -236,6 +236,10 @@ var bless_at := Vector3.ZERO   # BLESS: where that teammate was as she cast
 var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
 var blast_t := -1.0            # VIEW: s since his blast shot burst through a defender, -1: none showing (Match.BLAST_FX)
 var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
+# The Ranger's rocket and the Cleric's guided shot, armed (#198; Match._rocket_arm, _guide_arm): Y with the puck arms the
+# next shot, as the blast does; on her, so they go online and into replays (the view: scripts/view/charge_fx.gd).
+var rocket_armed := false      # VIEW: her next shot is the rocket (the Ranger): a green glow on her blade
+var guide_armed := false       # VIEW: her next shot is guided (the Cleric): a gold glow on her blade
 # The Druid's penguin (ticket 164; Match._penguin): on him, so it goes online and into replays with his other fields.
 var penguin_t := 0.0           # VIEW: s left as the penguin (> 0: shifted; better stats, the penguin drawn)
 var shift_t := -1.0            # VIEW: s since he last shifted either way (the puff), -1: none showing (Match.SHIFT_FX)
