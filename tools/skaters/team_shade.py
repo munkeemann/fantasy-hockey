@@ -33,7 +33,9 @@ SAT_PULL = 0.65      # how far uniform pixels' saturation moves toward the team 
 # hues wrap, 335..8),
 # how far those pixels go toward the team's shade, and how soft the hue edge is (degrees; narrow where skin is near).
 # "islands" adds whole pieces of the model (UV islands, tools/skaters/uv_islands.py) whose average colour falls in a
-# hue range above a saturation, at their own strength: for cloth the same colour as the skin around it.
+# hue range above a saturation, at their own strength: for cloth the same colour as the skin around it. "keep" (ticket
+# 164) leaves alone the islands whose middle, in the built model's rest pose (Blender's axes: -y forward, z up, metres),
+# is within r of a point: a part painted the uniform's colour (the Greenskins penguin's orange beak).
 UNIFORM = {
     # the barbarian's maroon kilt and loin straps (his tan skin sits just past 15 degrees: hard edge), and his fur
     # cape: the same hue as his skin pixel by pixel, but every fur island averages a yellower, deeper brown (hue
@@ -78,6 +80,12 @@ UNIFORM = {
     "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
     # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
     "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
+    # the Druid's penguins (ticket 164): the Realm's bright blue scarf and cuffs (his navy feathers are darker and
+    # greyer: value and saturation keep them out), the Greenskins' orange tabard and shoulder cloth
+    "realm_penguin": {"bands": [(188, 218, 0.45, 0.42, 1.0)], "strength": 0.85, "edge": 8.0},
+    # (his beak is the tabard's orange: "keep" leaves the pieces of the model round it alone)
+    "greenskins_penguin": {"bands": [(10, 34, 0.55, 0.35, 1.0)], "strength": 0.85, "edge": 5.0,
+                           "keep": {"near": (0.0, -0.44, 1.24), "r": 0.13}},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 
@@ -146,6 +154,21 @@ def _islands(look, im, rule):
     return out.point(lambda x: int(x * rule["strength"]))
 
 
+def _keep(look, im, rule):
+    """255 everywhere but the islands of the look's body whose middle is within rule["r"] of rule["near"] (0 there)."""
+    out = Image.new("L", im.size, 255)
+    draw = ImageDraw.Draw(out)
+    w = im.size[0]
+    n = 0
+    for isl in _read_islands(look):
+        if sum((a - b) ** 2 for a, b in zip(isl["c"], rule["near"])) <= rule["r"] ** 2:
+            n += 1
+            for t in isl["tris"]:
+                draw.polygon([(u * w, (1 - v) * w) for u, v in t], fill=0)
+    print("KEEP %s: %d islands left alone" % (look, n))
+    return out
+
+
 def mask(im, rule):
     """0..255 where the uniform is (the bands' union), softened a little."""
     h, s, v = im.convert("HSV").split()
@@ -193,6 +216,8 @@ def main(argv):
         m = mask(im, UNIFORM[look])
         if "islands" in UNIFORM[look]:
             m = ImageChops.lighter(m, _islands(look, im, UNIFORM[look]["islands"]))
+        if "keep" in UNIFORM[look]:
+            m = ImageChops.multiply(m, _keep(look, im, UNIFORM[look]["keep"]))
         share = sum(i * c for i, c in enumerate(m.histogram())) / (255.0 * im.size[0] * im.size[1])   # (by strength)
         outs = []
         for t, rgb in enumerate(TEAMS):

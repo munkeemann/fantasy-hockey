@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns|penguin]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -37,6 +37,9 @@ extends SceneTree
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
 ## goalie (#103): a person in team 0's goal (sliding with the puck side to side), the player's camera the goalie camera
 ##   behind and over its net; --after seconds (0.2 by default) after a team 1 shot leaves the stick, past --min.
+## penguin (ticket 164): the Druid in team 0's middle place, carrying the puck up the ice, shifts into his penguin on Y;
+##   --after s past the shift (0.15: the puff of leaves and feathers; 1.0: the penguin skating on);
+##   --faction=greenskins for the orc's. The player camera behind him; penguin.json close, three-quarter from the front.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -68,7 +71,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1"}.get(moment, "0.12")))
+			"thorns": "0.1", "penguin": "0.15"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -92,7 +95,7 @@ func _run() -> void:
 	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
 	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
 	# close up from the side.
-	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
+	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid", "penguin": "druid"}.get(moment, "medium")
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract"] else "heavy"), mid_role, "light"],
 			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
@@ -319,7 +322,7 @@ func _run() -> void:
 					break
 				cam.set_look(sc2.facing, PlayerCam.PITCH_START)
 				cam.follow(sc2.pos, Vector3.ZERO, DT)
-		if moment in ["roots", "thorns"]:
+		if moment in ["roots", "thorns", "penguin"]:
 			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 				staged = true
 				var dr: Skater = m.team_skaters(0)[1]
@@ -342,7 +345,13 @@ func _run() -> void:
 				for o3 in m.skaters:
 					if not o3.is_goalie():
 						(intents[o3.id] as Intent).clear()
-				if moment == "roots":
+				if moment == "penguin":
+					victim = -1
+					m.give_puck(dr)
+					dr.vel = Vector3(0.0, 0.0, 6.0)
+					var ip: Intent = intents[dr.id]
+					ip.ability = true
+				elif moment == "roots":
 					tg2.pos = dr.pos + Vector3(0.6, 0.0, 12.0)
 					tg2.facing = PI
 					tg2.vel = Vector3(0.0, 0.0, -4.0)
@@ -365,6 +374,8 @@ func _run() -> void:
 				for o4 in m.skaters:
 					if not o4.is_goalie():
 						(intents[o4.id] as Intent).clear()
+				if moment == "penguin":
+					(intents[dr2.id] as Intent).move = Vector3(0.0, 0.0, 1.0)   # he skates on up the ice
 				if shot_at < 0.0:
 					for e in m.events:
 						if e.kind == moment:
@@ -478,7 +489,7 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns"]:
+		if moment in ["wall", "attract", "roots", "thorns", "penguin"]:
 			continue     # (#126, #141: staged above; the camera stays behind the Sorcerer / the Druid)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
@@ -681,6 +692,9 @@ func _run() -> void:
 		var mid2 := (bl + m.puck.pos) * 0.5
 		var ar := s0.right() * s0.stick_side
 		cams["attract"] = [mid2 + ar * 2.2 - s0.forward() * 1.6 + Vector3(0.0, 2.8, 0.0), mid2, 50.0]
+	if moment == "penguin":                       # ticket 164: close, three-quarter from the front, his stick side
+		var pr := s0.right() * s0.stick_side
+		cams["penguin"] = [s0.pos + s0.forward() * 3.4 + pr * 1.8 + Vector3(0.0, 1.3, 0.0), s0.pos + Vector3(0.0, 0.75, 0.0), 45.0]
 	if not replay_cam.is_empty():
 		cams["replay"] = replay_cam
 	for nm in cams:

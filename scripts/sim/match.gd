@@ -251,6 +251,12 @@ const ROOTS_FX := 1.7          # s the vines show (Skater.roots_t): through the 
 const THORNS_TIME := 0.5       # s the checker stumbles
 const THORNS_REACH := 0.15     # m outside her body the blade's path counts as touching her
 const THORNS_FX := 0.6         # s the thorn flicker shows (Skater.thorn_t)
+# The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
+# with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
+# Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
+# a faceoff. One cooldown with the roots (ROOTS_COOLDOWN, from the shift). Claude's numbers.
+const PENGUIN_TIME := 6.0      # s as the penguin
+const SHIFT_FX := 0.6          # s the puff of leaves and feathers shows as he shifts either way (Skater.shift_t)
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -330,7 +336,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns"]:
+			"roots_loose", "roots_none", "thorns", "penguins", "penguin_downs"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -382,6 +388,7 @@ func step(intents: Array, dt := DT) -> void:
 			continue
 		_actions(s, it, dt)
 		s.skate(it, dt, events)
+		_penguin_tick(s, dt)
 		s.had_t = s.had_t + dt if s.has_puck else 0.0
 		_timers(s)
 	for t in 2:
@@ -401,6 +408,8 @@ func step(intents: Array, dt := DT) -> void:
 					s.roots_at = Vector3(ro.pos.x, 0.0, ro.pos.z)
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
+		if s.shift_t >= 0.0:
+			s.shift_t = s.shift_t + dt if s.shift_t + dt < SHIFT_FX else -1.0
 	_sticks()
 	_contacts()
 	_attract(dt)
@@ -1058,9 +1067,33 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return false        # the Sorcerer (ticket 163)
 
 		"penguin":
-			return false        # the Druid (ticket 164)
+			return _penguin(s)  # the Druid (ticket 164)
 
 	return false
+
+
+## The Druid's penguin (ticket 164): Y with the puck shifts him (PENGUIN_TIME s of better stats, the puck kept; no state
+## change, so he skates on as he was). Uses the roots' cooldown. Always starts (true).
+func _penguin(s: Skater) -> bool:
+	s.penguin_t = PENGUIN_TIME
+	s.shift_t = 0.0
+	s.ability_cd = ROOTS_COOLDOWN
+	events.append({"kind": "penguin", "who": s.id})
+	stats["penguins"][s.team] += 1
+	return true
+
+
+## Each tick for every skater: the penguin's time runs down; knocked down or out of play he turns back at once.
+func _penguin_tick(s: Skater, dt: float) -> void:
+	if s.penguin_t <= 0.0:
+		return
+	var down := s.state == Skater.State.DOWN or s.out_of_play()
+	s.penguin_t = 0.0 if down else maxf(s.penguin_t - dt, 0.0)
+	if s.penguin_t <= 0.0:
+		s.shift_t = 0.0
+		events.append({"kind": "penguin_end", "who": s.id, "why": "down" if down else "time"})
+		if down:
+			stats["penguin_downs"][s.team] += 1
 
 
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
@@ -2236,6 +2269,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:
 		s.pull_t = -1.0
+		s.penguin_t = 0.0      # the Druid's penguin (ticket 164) is himself again for the faceoff, without a puff
+		s.shift_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

@@ -48,6 +48,7 @@ func _init() -> void:
 	_paladin()
 	_sorcerer()
 	_druid()
+	_penguin()
 	_respawn_dots()
 	_a_pass_letgo()
 	_a_pass_drill()
@@ -3538,6 +3539,161 @@ func _ranger() -> void:
 			hs[e.kind] = e
 	ok(hs.has("arrow_hit") and int(hs["arrow_hit"].target) == 4 and tg.state == Skater.State.DOWN,
 			"a person's arrow goes where the crosshair is, turning to it through the draw (hit %s)" % str(hs.get("arrow_hit", {}).get("target", -1)))
+
+
+# --- The Druid's penguin (ticket 164) ---------------------------------------------------------------------------------
+
+## Y with the puck for the Druid (skater 1) for `ticks` ticks (every tick when `hold`), skating straight ahead (+z) when
+## `skate`; the events by kind (lists, each with its tick).
+func _penguin_run(m: Match, ticks: int, hold := false, skate := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		var it := its[1] as Intent
+		it.ability = k == 0 or hold
+		if skate:
+			it.move = Vector3(0.0, 0.0, 1.0)
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+## Ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats". Y with the puck shifts
+## him (the puck kept, the roots' cooldown spent); his basic stats are up while shifted and back after; the cooldown;
+## knocked down he turns back at once; a faceoff turns him back; the roots still work without the puck; the fields
+## through a snapshot; bots shift carrying into the offensive zone.
+func _penguin() -> void:
+	var b := Skater.PENGUIN_BOOST
+	ok(Skater.PUCK_ABILITIES.get("realm_druid") == "penguin" and Skater.PUCK_ABILITIES.get("greenskins_druid") == "penguin"
+			and Skater.PENGUIN_LOOKS.get("realm_druid") == "realm_penguin"
+			and Skater.PENGUIN_LOOKS.get("greenskins_druid") == "greenskins_penguin" and b > 1.0,
+			"ticket 164: both Druids shift into their own penguin on Y with the puck")
+	var ds: Dictionary = Skater.ROLES["druid"]
+	var m := _druid_match()
+	var d := m.skaters[1]
+	m.give_puck(d)
+	var top0 := d.top_speed(false)
+	var spr0 := d.top_speed(true)
+	var shot0 := Match.shot_speed_for(d.stats(), 1.0)
+	var w0 := d.weight()
+	var seen := _penguin_run(m, 1)
+	var on: Array = seen.get("penguin", [])
+	var st := d.stats()
+	ok(on.size() == 1 and d.has_puck and absf(d.penguin_t - (Match.PENGUIN_TIME - 1.0 / 60.0)) < 0.02
+			and absf(d.ability_cd - (Match.ROOTS_COOLDOWN - 1.0 / 60.0)) < 0.02 and d.shift_t >= 0.0
+			and d.drawn_look() == "realm_penguin" and d.state == Skater.State.SKATE and m.stats["penguins"][0] == 1
+			and not seen.has("roots_cast") and not seen.has("roots_none"),
+			"ticket 164: Y with the puck shifts him (%.1f s, the puck kept, the roots' %.0f s cooldown spent)" % [
+			d.penguin_t, d.ability_cd])
+	ok(absf(d.top_speed(false) - top0 * b) < 0.001 and absf(d.top_speed(true) - spr0 * b) < 0.001
+			and absf(float(st["push"]) - float(ds["push"]) * b) < 0.001 and absf(float(st["turn"]) - float(ds["turn"]) * b) < 0.001
+			and absf(Match.shot_speed_for(st, 1.0) - shot0 * b) < 0.001 and absf(d.weight() - w0 * b) < 0.001
+			and absf(float(st["stamina"]) - float(ds["stamina"]) * b) < 0.001 and d.size() == 1
+			and is_equal_approx(float(Skater.ROLES["druid"]["top"]), float(ds["top"])),
+			"ticket 164: as the penguin his top speed %.2f (%.2f), push, turn, shot %.1f (%.1f m/s), stamina and weight %.2f are %d%% up; still a medium"
+			% [d.top_speed(false), top0, Match.shot_speed_for(st, 1.0), shot0, d.weight(), roundi((b - 1.0) * 100.0)])
+	# He skates faster: from a standstill, 2 s with the puck, shifted against not.
+	var speeds := []
+	for shift in [false, true]:
+		var ms := _druid_match()
+		ms.give_puck(ms.skaters[1])
+		if shift:
+			_penguin_run(ms, 1)
+		var its := _intents(ms)
+		(its[1] as Intent).move = Vector3(0.0, 0.0, 1.0)
+		for k in 120:
+			ms.step(its)
+		speeds.append(ms.skaters[1].vel.length())
+	ok(speeds[1] > speeds[0] * 1.05, "ticket 164: the penguin skates faster: %.2f m/s after 2 s (himself %.2f)" % [speeds[1], speeds[0]])
+	# The time runs out: back to himself (a puff), his stats as they were.
+	var rest := _penguin_run(m, int(Match.PENGUIN_TIME * 60.0) + 5)
+	var off: Array = rest.get("penguin_end", [])
+	ok(off.size() == 1 and String(off[0].why) == "time" and absi(int(off[0].tick) + 2 - int(Match.PENGUIN_TIME * 60.0)) <= 2
+			and d.penguin_t == 0.0 and d.drawn_look() == "realm_druid" and absf(d.top_speed(false) - top0) < 0.001
+			and absf(d.weight() - w0) < 0.001 and d.stats() == ds and d.shift_t >= 0.0,
+			"ticket 164: after %.1f s he is himself again, his stats back (top %.2f)" % [Match.PENGUIN_TIME, d.top_speed(false)])
+	# The cooldown: Y held with the puck shifts again only once the roots' cooldown is over.
+	var mc := _druid_match()
+	mc.give_puck(mc.skaters[1])
+	var cd := _penguin_run(mc, int(Match.ROOTS_COOLDOWN * 60.0) + 30, true)
+	var shifts: Array = cd.get("penguin", [])
+	ok(shifts.size() == 2 and absi(int(shifts[1].tick) - int(Match.ROOTS_COOLDOWN * 60.0)) <= 2 and mc.skaters[1].has_puck,
+			"ticket 164: the cooldown: Y held shifts again %.2f s after the first (want %.1f)" % [
+			(int(shifts[1].tick) if shifts.size() > 1 else -60) / 60.0, Match.ROOTS_COOLDOWN])
+	# One cooldown: just shifted, Y without the puck casts no roots.
+	var mo := _druid_match()
+	mo.give_puck(mo.skaters[1])
+	_penguin_run(mo, 1)
+	mo.skaters[1].has_puck = false
+	mo.puck.holder = -1
+	mo.puck.pos = Vector3(10.0, Rink.PUCK_H * 0.5, 10.0)
+	mo.skaters[5].pos = Vector3(0.0, 0.0, 8.0)
+	var so := _roots_run(mo, mo.skaters[5].pos + Vector3(0.0, 1.0, 0.0), 20)
+	ok(not so.has("roots_cast") and not so.has("roots_none"), "ticket 164: one cooldown: just shifted, no roots on Y")
+	# The roots still work without the puck (not the penguin), and Y with the puck never casts the roots.
+	var mr := _druid_match()
+	mr.skaters[5].pos = Vector3(0.0, 0.0, 8.0)
+	var sr := _roots_run(mr, mr.skaters[5].pos + Vector3(0.0, 1.0, 0.0), int(round(Match.ROOTS_HIT * 60.0)) + 2)
+	ok(sr.has("roots") and not sr.has("penguin") and mr.skaters[1].penguin_t == 0.0 and mr.skaters[5].state == Skater.State.DOWN,
+			"ticket 164: without the puck Y is still the roots")
+	# Knocked down he turns back at once (his choice: the puck is lost anyway), counted.
+	var mk := _druid_match()
+	var dk := mk.skaters[1]
+	mk.give_puck(dk)
+	_penguin_run(mk, 30)
+	dk.has_puck = false
+	mk.puck.holder = -1
+	dk.hold_t = 1.0
+	dk.set_state(Skater.State.DOWN)
+	var sk := _penguin_run(mk, 2)
+	var ek: Array = sk.get("penguin_end", [])
+	ok(ek.size() == 1 and String(ek[0].why) == "down" and dk.penguin_t == 0.0 and dk.shift_t >= 0.0
+			and mk.stats["penguin_downs"][0] == 1 and dk.drawn_look() == "realm_druid",
+			"ticket 164: knocked down, the penguin turns back at once")
+	# The Greenskins' Druid shifts into his own penguin; a faceoff turns him back, without a puff.
+	var mg := _druid_match("greenskins")
+	mg.give_puck(mg.skaters[1])
+	_penguin_run(mg, 1)
+	var gl := mg.skaters[1].drawn_look()
+	mg._line_up(Vector3.ZERO)
+	ok(gl == "greenskins_penguin" and mg.skaters[1].penguin_t == 0.0 and mg.skaters[1].shift_t < 0.0
+			and mg.skaters[1].drawn_look() == "greenskins_druid",
+			"ticket 164: the Greenskins' Druid is his own penguin (%s); a faceoff turns him back" % gl)
+	# Not the Druid: a Sniper's Y with the puck does nothing of the sort.
+	var mn := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]])
+	mn.phase = Match.Phase.PLAY
+	mn.give_puck(mn.skaters[1])
+	var sn := _penguin_run(mn, 2)
+	ok(not sn.has("penguin") and mn.skaters[1].penguin_t == 0.0 and mn.skaters[1].drawn_look() == mn.skaters[1].look,
+			"ticket 164: the penguin is the Druid's alone")
+	# Online: the penguin's fields go in a snapshot and come out the same.
+	var mp := _druid_match()
+	mp.give_puck(mp.skaters[1])
+	_penguin_run(mp, 10)
+	var mirror := _druid_match()
+	NetSnap.apply(mirror, NetSnap.grab(mp))
+	var a := mp.skaters[1]
+	var bm := mirror.skaters[1]
+	ok(absf(bm.penguin_t - a.penguin_t) < 0.001 and absf(bm.shift_t - a.shift_t) < 0.001 and bm.drawn_look() == "realm_penguin"
+			and NetSnap.fields()["skater"].has(&"penguin_t") and NetSnap.fields()["skater"].has(&"shift_t"),
+			"ticket 164 online: the penguin comes through a snapshot")
+	# Bots: a Druid bot carrying the puck shifts over the offensive blue line, not in his own half.
+	for case in ["in", "back"]:
+		var mb := _druid_match()
+		var db := mb.skaters[1]
+		var sg := Rink.attack_sign(0)
+		db.pos = Vector3(3.0, 0.0, sg * (Rink.BLUE_Z + 1.0 if case == "in" else -10.0))
+		db.facing = 0.0 if sg > 0.0 else PI
+		mb.give_puck(db)
+		var asked := false
+		for k in 30:
+			var it := Bot.think(mb, 1)
+			asked = asked or it.ability
+		ok(asked == (case == "in"), "ticket 164: a Druid bot %s" % ("shifts carrying into the offensive zone" if case == "in"
+				else "doesn't shift in his own half"))
 
 
 # --- The Druid (#141) --------------------------------------------------------------------------------------------------
