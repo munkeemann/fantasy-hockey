@@ -59,6 +59,7 @@ func _init() -> void:
 	_person_goalie()
 	_icing()
 	_offside()
+	_draw()
 	_dev_overlays()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -1493,7 +1494,7 @@ func _check_end_faceoff(m: Match, dot: Vector3, what: String) -> void:
 			inside = inside and s.pos.distance_to(Rink.own_goal(s.team)) < 1.0
 	ok(inside, "%s: everyone lined up in the rink, goalies in their nets, nobody holding the puck" % what)
 	ok(Vector2(m.puck.pos.x, m.puck.pos.z).is_equal_approx(Vector2(dot.x, dot.z)), "%s: the puck waits over the dot" % what)
-	var evs := _run_to(m, Match.Phase.PLAY, 200)
+	var evs := _run_to(m, Match.Phase.PLAY, 300)   # (#167: the draw, nobody tapping: the old rule after DRAW_WAIT s)
 	var fo := _find(evs, "faceoff")
 	ok(not fo.is_empty() and (fo["pos"] as Vector3).is_equal_approx(dot) and absf(m.puck.pos.x - dot.x) < 0.05
 			and absf(m.puck.pos.z - dot.z) < 0.05, "%s: the puck drops at the dot" % what)
@@ -1548,7 +1549,7 @@ func _goal_faceoff() -> void:
 	_run_to(m, Match.Phase.FACEOFF, 400)
 	ok(m.phase == Match.Phase.FACEOFF and m.faceoff_pos == Vector3.ZERO and m.centre(0).pos.is_equal_approx(Vector3(0.0, 0.0, -1.45))
 			and m.centre(1).pos.is_equal_approx(Vector3(0.0, 0.0, 1.45)), "after a goal the faceoff is at centre ice")
-	var evs := _run_to(m, Match.Phase.PLAY, 200)
+	var evs := _run_to(m, Match.Phase.PLAY, 300)   # (#167: the draw, nobody tapping: the old rule after DRAW_WAIT s)
 	var fo := _find(evs, "faceoff")
 	ok(not fo.is_empty() and fo["pos"] == Vector3.ZERO and absf(m.puck.pos.x) < 0.05 and absf(m.puck.pos.z) < 0.05,
 			"after a goal the puck drops at centre ice")
@@ -4184,6 +4185,189 @@ func _druid() -> void:
 				break
 		ok(fired == (case != "away"), "#141: a Druid bot %s" % {"rush": "roots a carrier rushing its net",
 				"pass": "roots an opponent a pass is about to reach", "away": "leaves a carrier skating away alone"}[case])
+
+
+# --- #167: the faceoff's draw -----------------------------------------------------------------------------------------
+
+## Steps `m` with empty intents (but `taps`: skater ids tapping X this tick) until `until` (a Callable on m) holds or
+## `ticks` pass; returns the events seen.
+func _draw_run(m: Match, until: Callable, ticks: int, taps: Array = []) -> Array:
+	var seen: Array = []
+	for k in ticks:
+		if until.call(m):
+			break
+		var its := _intents(m)
+		for id in taps:
+			(its[id] as Intent).check = true
+		m.step(its)
+		seen.append_array(m.events)
+	return seen
+
+
+## One tick with these centres tapping X; returns its events.
+func _draw_tick(m: Match, taps: Array) -> Array:
+	return _draw_run(m, func(_x): return false, 1, taps)
+
+
+func _landed(m: Match) -> bool:
+	return m.draw_land_t >= 0.0
+
+
+## Issue #167, the owner: "make a mini game for the faceoffs. whichever center taps X soonest after the puck hits the
+## ice wins control". The puck drops after the countdown and its landing is the signal; the first tap after it wins
+## (the puck on that centre's stick); a tap before it locks that centre out JUMP_LOCK s; nobody: the old rule.
+func _draw() -> void:
+	var m := Match.new()
+	var c0 := m.centre(0)
+	var c1 := m.centre(1)
+	ok(m.phase == Match.Phase.FACEOFF and m.draw_c == [c0.id, c1.id] and not m.drop, "draw: the line-up names the centres taking it")
+	# The drop: the puck falls onto the dot, everyone stays put, the landing is the signal.
+	var evs := _draw_run(m, func(x): return x.drop, 400)
+	var fo := _find(evs, "faceoff")
+	ok(not fo.is_empty() and m.phase == Match.Phase.FACEOFF and m.puck.pos.y > 0.9 and fo["centres"] == [c0.id, c1.id],
+			"draw: the countdown's end lets the puck go (faceoff event), still FACEOFF (puck y %.2f)" % m.puck.pos.y)
+	var t0 := m.phase_t
+	evs = _draw_run(m, _landed, 120)
+	var go := _find(evs, "draw_go")
+	var fall := m.phase_t - t0
+	ok(not go.is_empty() and m.phase == Match.Phase.FACEOFF and fall > 0.3 and fall < 0.5 and m.puck.holder < 0
+			and Vector2(m.puck.pos.x, m.puck.pos.z).length() < 0.01 and c0.pos.is_equal_approx(Vector3(0, 0, -1.45)),
+			"draw: the puck lands on the dot %.2f s after the drop (draw_go), nobody has it, the centres in place" % fall)
+	# The first tap after the landing wins: the puck on that centre's stick, play on.
+	_draw_run(m, func(_x): return false, 5)
+	evs = _draw_tick(m, [c1.id])
+	var dr := _find(evs, "draw")
+	ok(not dr.is_empty() and int(dr["who"]) == c1.id and dr["how"] == "tap" and absf(float(dr["react"]) - 6.0 / 60.0) < 0.002
+			and m.phase == Match.Phase.PLAY and c1.has_puck and m.puck.holder == c1.id and not c0.has_puck
+			and not _find(evs, "receive").is_empty(),
+			"draw: team 1's centre taps 0.10 s after the landing and wins it, the puck on his stick (%s)" % str(dr))
+	# The other centre's later tap does nothing to it (play is on: a stick check, not a draw).
+	ok(int(m.stats["draws"][1]) == 1 and int(m.stats["draws"][0]) == 0, "draw: counted for team 1")
+	# Both in the same tick: one of them, a coin toss.
+	var mt := Match.new()
+	_draw_run(mt, _landed, 400)
+	evs = _draw_tick(mt, [mt.centre(0).id, mt.centre(1).id])
+	dr = _find(evs, "draw")
+	ok(not dr.is_empty() and dr["how"] == "tie" and int(dr["who"]) in [mt.centre(0).id, mt.centre(1).id]
+			and mt.skaters[int(dr["who"])].has_puck, "draw: both tap in one tick: a coin toss gives it to one (%s)" % str(dr))
+	# A jump: a tap while the puck falls locks that centre out; its tap right after the landing doesn't count (it starts
+	# the lock again); the other centre's slower tap wins.
+	var mj := Match.new()
+	var j0 := mj.centre(0)
+	var j1 := mj.centre(1)
+	_draw_run(mj, func(x): return x.drop and x.puck.pos.y < 0.35, 400)
+	evs = _draw_tick(mj, [j0.id])
+	var jp := _find(evs, "draw_jump")
+	ok(not jp.is_empty() and int(jp["who"]) == j0.id and bool(jp["early"]) and mj.phase == Match.Phase.FACEOFF
+			and is_equal_approx(float(mj.draw_lock[0]), Match.JUMP_LOCK), "draw: a tap before the puck lands is a jump (%s)" % str(jp))
+	_draw_run(mj, _landed, 60)
+	_draw_run(mj, func(_x): return false, 2)
+	evs = _draw_tick(mj, [j0.id])
+	jp = _find(evs, "draw_jump")
+	ok(_find(evs, "draw").is_empty() and not jp.is_empty() and not bool(jp["early"]) and mj.phase == Match.Phase.FACEOFF,
+			"draw: the jumper's tap just after the landing is still locked out (another jump)")
+	_draw_run(mj, func(_x): return false, 6)
+	evs = _draw_tick(mj, [j1.id])
+	dr = _find(evs, "draw")
+	ok(not dr.is_empty() and int(dr["who"]) == j1.id and j1.has_puck and dr["jumps"] == [2, 0],
+			"draw: the other centre's slower tap (%.2f s) wins it" % float(dr.get("react", -1.0)))
+	# Mashing X from the drop on never wins: every tap restarts the lock.
+	var mm := Match.new()
+	_draw_run(mm, func(x): return x.drop, 400)
+	var mash_won := false
+	var other_at := -1.0
+	for k in 60:
+		var taps := [mm.centre(0).id]
+		if mm.draw_land_t >= 0.3 and other_at < 0.0:
+			taps.append(mm.centre(1).id)
+		evs = _draw_tick(mm, taps)
+		dr = _find(evs, "draw")
+		if not dr.is_empty():
+			mash_won = int(dr["who"]) == mm.centre(0).id
+			other_at = float(dr["react"])
+			break
+	ok(not mash_won and other_at >= 0.3 and int(mm.draw_jumps[0]) > 20, "draw: mashing X never wins (the other centre at %.2f s)" % other_at)
+	# A jump in the countdown counts too, and the lock wears off: tap once early, wait, then a tap after the landing wins.
+	var ml := Match.new()
+	evs = _draw_tick(ml, [ml.centre(0).id])
+	ok(not _find(evs, "draw_jump").is_empty(), "draw: a tap during the countdown is a jump")
+	_draw_run(ml, _landed, 400)
+	_draw_run(ml, func(_x): return false, 3)
+	evs = _draw_tick(ml, [ml.centre(0).id])
+	dr = _find(evs, "draw")
+	ok(not dr.is_empty() and int(dr["who"]) == ml.centre(0).id, "draw: the lock wears off: a later tap after the landing still wins")
+	# Nobody taps: DRAW_WAIT s after the landing, the old rule: the puck loose on the dot, play on, first stick to it.
+	var mn := Match.new()
+	_draw_run(mn, _landed, 400)
+	evs = _draw_run(mn, func(x): return x.phase == Match.Phase.PLAY, 200)
+	dr = _find(evs, "draw")
+	ok(not dr.is_empty() and int(dr["who"]) == -1 and dr["how"] == "none" and absf(mn.draw_land_t - Match.DRAW_WAIT) < 0.02
+			and mn.puck.holder < 0 and Vector2(mn.puck.pos.x, mn.puck.pos.z).length() < 0.01 and not mn.puck.airborne(),
+			"draw: nobody taps in %.1f s: the old rule, the puck loose on the dot (%s)" % [Match.DRAW_WAIT, str(dr)])
+	for k in 240:   # team 0's centre skates in to it
+		if mn.puck.holder >= 0:
+			break
+		var its := _intents(mn)
+		(its[mn.centre(0).id] as Intent).move = Vector3(0.0, 0.0, 1.0)
+		mn.step(its)
+	ok(mn.puck.holder == mn.centre(0).id, "draw: then the first stick to it has it")
+	# Practice: the old rule at once.
+	var mp := Match.new()
+	mp.practice = true
+	_draw_run(mp, _landed, 400)
+	evs = _draw_run(mp, func(x): return x.phase == Match.Phase.PLAY, 5)
+	dr = _find(evs, "draw")
+	ok(not dr.is_empty() and dr["how"] == "practice", "draw: practice keeps the old rule (the puck loose at once)")
+	# Bots: they tap a human-like reaction after the landing, spread out; light centres a touch quicker; deterministic.
+	var reacts: Array[float] = []
+	var lights: Array[float] = []
+	var same := true
+	var quick := true
+	for seed in 60:
+		var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
+		if seed % 3 == 0:
+			lineup = [["heavy", "heavy", "light"], ["heavy", "heavy", "light"]]   # no medium: the light takes the draw
+		var r := _bot_draw(lineup, seed)
+		var again := _bot_draw(lineup, seed)
+		same = same and r == again
+		if r.is_empty():
+			continue
+		reacts.append(float(r["planned"][0]))
+		reacts.append(float(r["planned"][1]))
+		quick = quick and absf(float(r["react"]) - minf(float(r["planned"][0]), float(r["planned"][1]))) < 1.0 / 60.0 + 0.001
+		if seed % 3 == 0:
+			lights.append(float(r["react"]))
+	var lo := 9.0
+	var hi := 0.0
+	var sum := 0.0
+	for r in reacts:
+		lo = minf(lo, r)
+		hi = maxf(hi, r)
+		sum += r
+	var lsum := 0.0
+	for r in lights:
+		lsum += r
+	ok(reacts.size() == 120 and lo >= 0.18 - 0.001 and hi <= 0.37 + 0.001 and hi - lo > 0.1,
+			"draw: bots tap %.2f-%.2f s after the landing (mean %.3f, %d taps)" % [lo, hi, sum / maxf(reacts.size(), 1.0), reacts.size()])
+	ok(quick, "draw: the quicker bot always wins, at its own time (to the tick)")
+	ok(same, "draw: bots' draws are the same every time with the same seed (the host's sim decides online)")
+	ok(not lights.is_empty() and lsum / lights.size() < 0.29, "draw: light centres' winning taps average %.3f s" % (lsum / maxf(lights.size(), 1.0)))
+
+
+## A bot match's first draw with these line-ups and seed: its draw event ({} if none), with "planned": both centres'
+## reaction times.
+func _bot_draw(lineup: Array, seed: int) -> Dictionary:
+	var m := Match.new(lineup, ["realm", "greenskins"], {}, seed)
+	for k in 400:
+		var its: Array = []
+		for i in m.skaters.size():
+			its.append(Bot.think(m, i))
+		m.step(its)
+		var dr := _find(m.events, "draw")
+		if not dr.is_empty():
+			dr["planned"] = m.draw_react.duplicate()   # both bots' reaction times, drawn as the puck landed
+			return dr
+	return {}
 
 
 ## #169, Settings' Developer overlays: the arrow and the arc show exactly what the sim will do. The shot's predicted

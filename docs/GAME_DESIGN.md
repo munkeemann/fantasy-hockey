@@ -101,7 +101,7 @@ than strength."
 | Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the freeze (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right |
 
-The Sniper takes the faceoffs. A body check that knocks the carrier back or harder jars the puck loose. Since the
+The Sniper takes the faceoffs (ticket 167: tap X the moment the puck hits the ice). A body check that knocks the carrier back or harder jars the puck loose. Since the
 checking tickets (75 and 76) heavier players have the edge in every hit and pin lighter ones to the boards longer.
 
 ### How even they are (ticket 90)
@@ -152,7 +152,8 @@ points):
 **Leads for later, not acted on** (things that make a class stronger, not only different):
 - Bots never use the Sniper's Dash, and the all-Sniper team is the weakest.
 - The barbarian bot swings at the other centre at a faceoff instead of taking the draw: he wins 6.5% of them.
-- Faceoffs are a race to the dropped puck, so the quickest starter wins them (the Dangler 72%, the Bruiser 16%).
+- Faceoffs were a race to the dropped puck, so the quickest starter won them (the Dangler 72%, the Bruiser 16%).
+  Since ticket 167 they are a tap of X instead (below), so these numbers are from before it.
 - The Bruiser's hip check (A without the puck) can't miss and floors a lighter skater nearly every time.
 - The Dangler's poke reaches further and comes back sooner than the others'.
 - The Sniper's 38 m/s shot is faster than a goalie can catch high, so it rebounds instead of being frozen.
@@ -458,7 +459,14 @@ the goal back. Controls: section 4, "In goal".
 - The owner (ticket 28): "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
   goalie catches the puck, or the goalie covers the puck after a rebound."
 - At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
-  dot on the side the puck was frozen. The puck drops and the first stick to it wins.
+  dot on the side the puck was frozen. The puck drops and the centres play the draw (below).
+- The draw (ticket 167: "make a mini game for the faceoffs. whichever center taps X soonest after the puck hits the
+  ice wins control"): the moment the dropped puck touches the ice, NOW! flashes and it clacks. The first centre to tap
+  X after that wins the puck on their stick. Tapping before it lands is a jump: TOO SOON!, locked out for 0.3 s, and
+  every tap meanwhile starts that again, so mashing loses. Nobody taps within a second: the puck lies on the dot and
+  the first stick to it has it (always so in practice). Bots react in 0.20 to 0.35 seconds, a Dangler a touch quicker,
+  a Bruiser a touch slower. The HUD says who won and how quick, and the play log keeps every reaction time. The
+  numbers and putting the puck on the winner's stick (rather than drawing it back to a winger) are Claude's.
 - 3-minute matches; a tie goes to sudden-death overtime.
 - No penalties. The puck never leaves the rink: netting above the glass keeps it in.
 - Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
@@ -778,7 +786,8 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 67.5 x 29.25 m, 12.5% bigger than the first 60 x 26 m ([PR 59]; you said 10 to 15%), without growing
   the nets, creases or goalies.
-- [ ] Faceoffs have no mini-game: the first stick to the dropped puck wins.
+- [ ] Faceoffs (ticket 167): tap X once the puck lands; 0.3 s lockout for a jump; bots 0.20-0.35 s; nobody within
+  1 s, the old race; the winner gets the puck on the stick, not drawn back to a winger.
 - [ ] At an end-zone faceoff, each team has a winger on the boards side; the defenders' other winger stands in front
   of their net, the attackers' back at the point.
 

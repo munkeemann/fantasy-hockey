@@ -78,7 +78,9 @@ extends Node
 ## "holy_end", "holy_block" events and the check event's tier "holy".
 ## 18: the Sorcerer's mirrors (#163): her skater fields mirror_t, mirror_spot, mirror_side, mirror_live, mirror_pop and
 ## mirror_seed in the snapshots; "mirrors", "mirror_pop", "mirrors_end" events.
-const PROTO := 18
+## 19: the faceoff's draw (#167): the phase stays FACEOFF while the dropped puck falls and the centres tap X (the host's
+## sim decides); "draw_go", "draw_jump", "draw" events, and "faceoff" now comes as the puck is let go, not as play goes on.
+const PROTO := 19
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

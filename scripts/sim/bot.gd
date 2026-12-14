@@ -15,6 +15,7 @@ extends RefCounted
 ##   there long enough (#76, PIN_WANT).
 ## - loose: the quickest to it on each team chases, the others take shape; a Bruiser body checks a Dangler racing it
 ##   for the puck (#75).
+## - a faceoff's draw (#167): a bot centre taps X (check) Match.draw_react s after the puck lands; the rest wait.
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
 ## - icing and offside (#107, when Match has them on): without the puck a bot stays onside: while the puck is outside its
 ##   attacking zone it holds at the blue line, and in a delayed offside it skates back out to tag up and leaves the puck
@@ -147,7 +148,10 @@ static func _onside(m: Match, s: Skater, it: Intent) -> void:
 static func _think(m: Match, i: int) -> Intent:
 	var it := Intent.new()
 	var s := m.skaters[i]
-	if s.is_goalie() or m.phase == Match.Phase.FACEOFF or m.phase == Match.Phase.OVER:
+	if s.is_goalie() or m.phase == Match.Phase.OVER:
+		return it
+	if m.phase == Match.Phase.FACEOFF:
+		_draw_tap(m, s, it)
 		return it
 	if m.phase == Match.Phase.GOAL:
 		_arrive(it, s, Vector3(s.pos.x * 0.6, 0.0, s.pos.z * 0.6), 0.5)
@@ -180,6 +184,15 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	_loose(m, s, it)
 	return it
+
+
+## The draw (#167): the centre taps once its reaction time since the landing is up (the tick that reaches it).
+static func _draw_tap(m: Match, s: Skater, it: Intent) -> void:
+	var t := s.team
+	if int(m.draw_c[t]) != s.id or m.draw_land_t < 0.0 or float(m.draw_react[t]) < 0.0:
+		return
+	if m.draw_land_t + Match.DT >= float(m.draw_react[t]) - 0.0001:
+		it.check = true
 
 
 # --- With the puck ---------------------------------------------------------------------------------------------------

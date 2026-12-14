@@ -75,7 +75,7 @@ const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "w
 ## (tick()), the crowd loop, or come from the menus (ui()). tools/sound_check.gd checks every sound here has its
 ## files, every file is here, every sound is used and every event is one the sim sends.
 const HOOKS := {
-	"faceoff": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
+	"draw_go": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
 	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
@@ -498,7 +498,8 @@ func event(e: Dictionary) -> void:
 		who = m.skaters[wi]
 	var at: Vector3 = e.get("pos", who.pos if who != null else m.puck.pos)
 	match String(e.get("kind", "")):
-		"faceoff":
+		"draw_go":
+			# #167: the dropped puck hits the ice: the clack is the centres' signal to tap X, heard rink-wide
 			play("faceoff")
 		"whistle":
 			# #107: the referee's whistle: icing, offside, and a goalie freezing the puck (#28), heard rink-wide

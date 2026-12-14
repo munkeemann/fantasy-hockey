@@ -13,7 +13,7 @@ extends SceneTree
 ##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
 ##   - the menus click (move, select, back);
 ##   - the moments, each event fed in by hand: a shot, a pass, the boards and the glass, a post (and the crowd's gasp
-##     after it), the net, a save (a hard one gasps), a block, a check and a knockdown, a steal, a stop, the faceoff, the whistle (#107);
+##     after it), the net, a save (a hard one gasps), a block, a check and a knockdown, a steal, a stop, the faceoff (the dropped puck landing, #167), the whistle (#107);
 ##     a goal (the horn, the cheer, the skaters ducked, the crowd swelled) and the end (the horn, then the cheer);
 ##   - the distance rule: full volume near the listener, FAR_DB down far away; strides from far away unheard;
 ##   - a whole bot match through Game's own tick: how often each sound started (printed), that every sound a bot
@@ -383,7 +383,7 @@ func _check_moments(game, au, m: Match) -> void:
 	b.pos = m.puck.pos + Vector3(-1, 0, 0)
 	var near := m.puck.pos + Vector3(2, 0, 1)
 	var cases := [
-		[{"kind": "faceoff", "pos": Vector3.ZERO}, ["faceoff"]],
+		[{"kind": "draw_go", "pos": Vector3.ZERO}, ["faceoff"]],   # #167: the dropped puck lands (the draw's signal)
 		[{"kind": "whistle", "who": -1, "why": "icing", "team": 0, "pos": near, "dot": Vector3.ZERO}, ["whistle"]],   # #107
 		[{"kind": "whistle", "who": 7, "why": "cover", "pos": near, "dot": Vector3.ZERO}, ["whistle"]],
 		[{"kind": "shot", "who": 0, "power": 1.0, "lifted": false, "one_timer": true}, ["shot"]],
