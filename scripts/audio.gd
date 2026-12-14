@@ -89,6 +89,7 @@ const HOOKS := {
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -646,6 +647,21 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Monk (#173), sounds the game has: the flurry's rattle of jabs (the deke's stick taps, quick and high), its
+		# blade on the puck (the steal's clack); the burst (a rush of air: the magic pull's whoosh, low, and a hard
+		# stride); a tip (the receive's tap, sharp, and a gasp from the crowd when it goes in on net).
+		"flurry":
+			if who != null:
+				play_at("deke", who.pos, -2.0, 1.35)
+		"flurry_hit":
+			play_at("steal", at, -1.0, 1.2)
+		"monk_burst":
+			if who != null:
+				play_at("magic_pull", who.pos, 0.0, 0.7)
+				play_at("stride", who.pos, 0.0, 0.85)
+		"tip":
+			play_at("receive", at, 0.0, 1.6)
+			_ooh()
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

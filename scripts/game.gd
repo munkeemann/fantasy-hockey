@@ -1583,6 +1583,18 @@ func _on_event(e: Dictionary) -> void:
 			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9)
+		"flurry_hit":
+			# the Monk's flurry knocks a puck loose (#173): the blade trail is the view's; a word for whoever was in it
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+				hud.toast("FLURRY!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"monk_burst":
+			# the Monk's burst of speed with the puck (#173): the wind is the view's; the word for the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("BURST!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"tip":
+			# the Monk tips a teammate's shot (#173): a word for both of them
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+				hud.toast("TIPPED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"roots_none":
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):

@@ -56,6 +56,11 @@ LOOKS = {
     # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
     # his gold trim turned a dark moss
     "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Monk (#173), a medium. Both Meshy models made for it (the owner's pick, look 1: docs/concept/monk.jpg; rigged
+    # by Meshy like the D&D game's bodies, as the Paladin's knight): the Realm's a shaven-headed human in a cream gi with
+    # a blue sash and tabard, wrapped forearms and shins; the Greenskins' a grey-green orc in an orange robe, prayer beads
+    "realm_monk": ("realm_monk", 1.85, False, ""),
+    "greenskins_monk": ("greenskins_monk", 2.0, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -79,6 +84,10 @@ STICK_MODELS = {
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
+    # #173, the Monks' sticks (Meshy, from docs/concept/monk.jpg; fitted by tools/skaters/prep_monk_stick.py): the
+    # Realm's a plain dark wooden stick with a rope-wrapped grip and heel; the Greenskins' green bamboo, leather-wrapped
+    "realm_monk": "realm_monk_stick.glb",
+    "greenskins_monk": "greenskins_monk_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}

@@ -260,6 +260,47 @@ const ROOTS_FX := 1.7          # s the vines show (Skater.roots_t): through the 
 const THORNS_TIME := 0.5       # s the checker stumbles
 const THORNS_REACH := 0.15     # m outside her body the blade's path counts as touching her
 const THORNS_FX := 0.6         # s the thorn flicker shows (Skater.thorn_t)
+# The Monk's class ability (#173, the owner: "A flurry of poke checks in a 180 degree arc in front of him that have a
+# higher chance of dislodging the puck"): Y without the puck. Timed on its clip (tools/skaters/skate_poses.py flurry()):
+# from FLURRY_FROM to FLURRY_TO the blade sweeps FLURRY_SWEEPS times across the half circle in front of him (from his
+# stick side across and back), jabbing out from FLURRY_NEAR to FLURRY_REACH FLURRY_JABS times (flurry_at). A puck
+# its path passes within FLURRY_R of, on the ice, loose or on an opponent's stick (not a goalie's), pops loose as the
+# stick check's does (#77: the Monk can't take it for STICK_NO_PICK), once a flurry. The plain stick check is one
+# straight push 1.5 m out with a 0.3 m blade; the flurry covers the whole half circle out to 1.8 m with a 0.4 m one
+# (2 m at a jab's tip), several times over: the owner's "higher chance" (a stick check's touch always knocks the puck loose; what can miss is the
+# touch). Bodies: nothing. He glides on, facing the way he faced (flurry_dir). Claude's numbers.
+const FLURRY_TIME := 0.6       # s: the whole move (the clip)
+const FLURRY_FROM := 0.06      # s: the first jab leaves ...
+const FLURRY_TO := 0.5         # ... the last is back
+const FLURRY_SWEEPS := 4       # across the half circle and back, twice
+const FLURRY_REACH := 1.65     # m from his middle at the end of a jab (a medium's stick check: 1.5)
+const FLURRY_NEAR := 0.9       # m: between jabs
+const FLURRY_R := 0.4          # m: a puck this close to the blade's path is hit (the stick check's STICK_R: 0.3)
+const FLURRY_SPLIT := 8        # pieces the blade's path is checked in each tick (it moves fast)
+const FLURRY_JABS := 9         # jabs out and back over the whole flurry (not a whole number a sweep: each sweep's jabs
+                               # fall at other angles, so together they cover the half circle from 0.5 to 2 m)
+const FLURRY_COOLDOWN := 8.0   # s from one flurry (or burst) to the next
+# The Monk's Y WITH the puck (#173, the owner: "With puck - Significant speed boost for 2 seconds"): the burst. For
+# MONK_BURST_TIME his top speeds (skating and sprinting) and his stride's push are MONK_BURST_SPEED times his own; the
+# flurry's cooldown. It lasts the whole MONK_BURST_TIME with or without the puck after. Claude's numbers.
+const MONK_BURST_TIME := 2.0   # s: the owner's "2 seconds"
+const MONK_BURST_SPEED := 1.4  # x top speed and acceleration
+# The Monk's passive (#173, the owner: "better range and accuracy when trying to tip a shot-pass on the net"): tips. The
+# game had no tips (docs/GAME_DESIGN.md section 12 plans them for everyone: "a skater in front with the stick on the
+# ice redirects a shot that passes close to the blade ... The new direction follows the tipper's crosshair"); this is
+# the Monk's, built first. A teammate's shot (LT, not an A pass) passing within his reach of his blade, or of his body
+# (a shot from behind him; TIP_R x his class's "tip", 1.5: 0.9 m, where any skater takes a loose puck at PICK_BLADE
+# 0.6), at most TIP_HIGH up and at TIP_MIN or faster, while he is free and aiming at the net (a person: the crosshair
+# on the other team's net or goalie; a bot: Intent.target there), is redirected: it leaves his blade where it met it, exactly toward his crosshair (the
+# owner's crosshair rule: no spread), at TIP_KEEP of its speed (at least TIP_SLOW). It becomes his shot. Others take
+# the puck (or it bounces off them) as before. Claude's numbers.
+const TIP_R := 0.6             # m: a plain tip's reach (the blade's PICK_BLADE); a class's "tip" multiplies it
+const TIP_HIGH := 1.0          # m: a puck higher than this flies over the stick
+const TIP_MIN := 12.0          # m/s: a slower puck is taken, not tipped
+const TIP_KEEP := 0.85         # of its speed the tipped puck keeps
+const TIP_SLOW := 18.0         # m/s at least
+const TIP_NET := 3.0           # m: the aim must be this close to the other team's goal (the net, its goalie)
+const TIP_FX := 0.45           # s the tip's flash shows (Skater.tip_t)
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -339,7 +380,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks"]:
+			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks",
+			"flurries", "flurry_loose", "flurry_touch", "bursts", "tips"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -414,7 +456,14 @@ func step(intents: Array, dt := DT) -> void:
 					s.roots_at = Vector3(ro.pos.x, 0.0, ro.pos.z)
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
+		if s.burst_t >= 0.0:     # the Monk's burst (#173)
+			s.burst_t = s.burst_t + dt if s.burst_t + dt < MONK_BURST_TIME else -1.0
+			if s.burst_t < 0.0:
+				events.append({"kind": "monk_burst_end", "who": s.id})
+		if s.tip_t >= 0.0:
+			s.tip_t = s.tip_t + dt if s.tip_t + dt < TIP_FX else -1.0
 	_sticks()
+	_flurries()
 	_contacts()
 	_attract(dt)
 	_puck(dt)
@@ -516,6 +565,10 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			return
 		events.append({"kind": "roots_none", "who": s.id})
 		stats["roots_none"][s.team] += 1
+	# The Monk's flurry (#173): the stick is busy jabbing, so not with the puck (Y with it is his burst).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "flurry" and not s.has_puck:
+		_flurry(s)
+		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
 	if it.body and s.cooldown <= 0.0 and not s.has_puck:
@@ -1079,6 +1132,9 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 		"penguin":
 			return false        # the Druid (ticket 164)
 
+		"burst":
+			return _monk_burst(s)    # the Monk (#173)
+
 	return false
 
 
@@ -1105,10 +1161,158 @@ func _holy_check(h: Skater, t: Skater, n: Vector3, score: float, closing: float)
 	h.vel = h.vel * 0.3 - n * minf(closing * 0.25, HOLY_BOUNCE)
 
 
+## The Monk's burst (#173): Y with the puck. For MONK_BURST_TIME his top speeds and stride are MONK_BURST_SPEED times
+## his own (Skater.burst_t: top_speed, skate). The flurry's cooldown. A "monk_burst" event ("monk_burst_end" when
+## it's over).
+func _monk_burst(s: Skater) -> bool:
+	s.burst_t = 0.0
+	s.ability_cd = FLURRY_COOLDOWN
+	events.append({"kind": "monk_burst", "who": s.id, "pos": s.pos})
+	stats["bursts"][s.team] += 1
+	return true
+
+
+## The Monk's flurry starts (#173): Y without the puck. _flurries moves the blade each tick (flurry_at).
+func _flurry(s: Skater) -> void:
+	s.flurry_dir = s.forward()
+	s.sweep_f = 0.0               # (in FLURRY: the state_t the blade was last checked at)
+	s.hit_any = false
+	s.tangled = false
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.set_state(Skater.State.FLURRY)
+	s.ability_cd = FLURRY_COOLDOWN
+	events.append({"kind": "flurry", "who": s.id, "pos": s.pos, "dir": s.flurry_dir})
+	stats["flurries"][s.team] += 1
+
+
+## Where the Monk's blade is `t` s into his flurry (#173), from his middle, on the ice: FLURRY_SWEEPS sweeps across the
+## half circle in front (round flurry_dir), the first from his stick side, jabbing out to FLURRY_REACH FLURRY_JABS
+## times.
+## Before FLURRY_FROM and after FLURRY_TO, at the first and last jab's start.
+static func flurry_at(s: Skater, t: float) -> Vector3:
+	var u := clampf((t - FLURRY_FROM) / (FLURRY_TO - FLURRY_FROM), 0.0, 1.0)
+	var k := mini(int(u * FLURRY_SWEEPS), FLURRY_SWEEPS - 1)
+	var f := u * FLURRY_SWEEPS - k
+	var side := lerpf(1.0, -1.0, f) if k % 2 == 0 else lerpf(-1.0, 1.0, f)   # +1 his stick side, -1 the other
+	var jab := sin(PI * fmod(u * FLURRY_JABS, 1.0))
+	var r := lerpf(FLURRY_NEAR, FLURRY_REACH, jab)
+	var d := s.flurry_dir if s.flurry_dir != Vector3.ZERO else s.forward()
+	return d.rotated(Vector3.UP, -side * PI * 0.5 * s.stick_side) * r
+
+
+## Each tick, every flurry's blade (#173): its path since last tick, in FLURRY_SPLIT pieces (it moves fast). A puck it
+## passes within FLURRY_R of, on the ice, loose or on an opponent's stick (not a goalie's), pops loose along the sweep,
+## as the stick check's (#77, _sticks): once a flurry. Holy light (#161) keeps a Paladin's puck; a Druid's thorns
+## (#141) tangle the Monk's stick when the flurry knocks her puck loose.
+func _flurries() -> void:
+	for s in skaters:
+		if s.state != Skater.State.FLURRY:
+			continue
+		var t0 := s.sweep_f
+		var t1 := s.state_t
+		s.sweep_f = t1
+		if s.hit_any or t1 <= t0 or t0 >= FLURRY_TO or t1 <= FLURRY_FROM or puck.pos.y > PICK_HIGH or puck.frozen > 0.0:
+			continue
+		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
+		if c != null and (c.team == s.team or c.is_goalie()):
+			continue
+		var q := Vector2(puck.pos.x, puck.pos.z)
+		for k in FLURRY_SPLIT:
+			var a := s.pos + flurry_at(s, lerpf(t0, t1, float(k) / FLURRY_SPLIT))
+			var b := s.pos + flurry_at(s, lerpf(t0, t1, float(k + 1) / FLURRY_SPLIT))
+			var near := Geometry2D.get_closest_point_to_segment(q, Vector2(a.x, a.z), Vector2(b.x, b.z))
+			if q.distance_to(near) > FLURRY_R:
+				continue
+			s.hit_any = true
+			if c != null and c.holy():
+				events.append({"kind": "holy_block", "who": c.id, "by": s.id, "how": "flurry", "pos": puck.pos})
+				stats["holy_blocks"][s.team] += 1
+				break
+			s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
+			var way := Vector3(b.x - a.x, 0.0, b.z - a.z)
+			var out := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z).normalized()
+			way = (way.normalized() * 0.6 + out * 0.4).normalized() if way.length() > 0.001 else out
+			var v := way * STICK_POP
+			if c != null:
+				_knock_loose(c, v + c.vel * 0.3)
+				if thorny(c) and not s.tangled:
+					_thorns(c, s)
+				events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "flurry"})
+				stats["steals"][s.team] += 1
+				stats["flurry_loose"][s.team] += 1
+			else:
+				puck.vel = Vector3(v.x, puck.vel.y, v.z)
+				puck.shot_by = -1
+				stats["flurry_touch"][s.team] += 1
+			puck.last_touch = s.id
+			puck.last_team = s.team
+			events.append({"kind": "flurry_hit", "who": s.id, "from": c.id if c != null else -1, "pos": puck.pos,
+					"vel": puck.vel})
+			break
+
+
+## How far from his blade a skater tips a teammate's shot (#173: the Monk's passive), m; 0: it doesn't.
+static func tip_reach(s: Skater) -> float:
+	return float(s.stats().get("tip", 0.0)) * TIP_R
+
+
+## Where the Monk would tip a teammate's shot to (#173), or Vector3.INF when he isn't aiming at the net: a person's
+## crosshair on the other team's net or goalie (Aim.resolve's point), a bot's Intent.target near that goal.
+func tip_aim(s: Skater, it: Intent) -> Vector3:
+	if it == null:
+		return Vector3.INF
+	var goal := Rink.own_goal(1 - s.team)
+	var at := Vector3.INF
+	if it.aim != Vector3.ZERO:
+		var res := Aim.resolve(self, s, it.aim_from, it.aim)
+		if String(res["kind"]) == "net":
+			at = res["point"]
+	elif it.target != Vector3.ZERO:
+		at = it.target
+	if at == Vector3.INF or Vector2(at.x - goal.x, at.z - goal.z).length() > TIP_NET:
+		return Vector3.INF
+	return at
+
+
+## A teammate's shot in flight passes the Monk's blade (#173, his passive; see TIP_R): he tips it toward his aim. Called
+## on every puck sub-step before the pickups (else his blade would take it). True when it was tipped.
+func _tips() -> bool:
+	if puck.holder >= 0 or puck.shot_by < 0 or puck.pos.y > TIP_HIGH or puck.frozen > 0.0 or phase != Phase.PLAY:
+		return false
+	var by := skaters[puck.shot_by]
+	var speed := Vector2(puck.vel.x, puck.vel.z).length()
+	if speed < TIP_MIN or by.is_goalie():
+		return false
+	for s in skaters:
+		if s.team != by.team or s == by or s.is_goalie() or s.has_puck or s.no_pick > 0.0 or not s.can_act():
+			continue
+		# his blade within reach of it, or it at his body (a shot from behind him: the stick goes to it), as _pickups
+		var reach := tip_reach(s)
+		var b := s.blade()
+		var d := minf(Vector2(puck.pos.x - b.x, puck.pos.z - b.z).length(),
+				Vector2(puck.pos.x - s.pos.x, puck.pos.z - s.pos.z).length() + 0.1)
+		if reach <= 0.0 or d > reach:
+			continue
+		var it: Intent = _its[s.id] if s.id < _its.size() and _its[s.id] != null else null
+		var at := tip_aim(s, it)
+		if at == Vector3.INF:
+			continue
+		var from := Vector3(puck.pos.x, maxf(puck.pos.y, Rink.PUCK_H * 0.5), puck.pos.z)
+		_shot_touch(s, false)       # the teammate's shot ends here ("other": a tip)
+		release(s, at, maxf(speed * TIP_KEEP, TIP_SLOW), true, -1, false, from)
+		s.tip_t = 0.0
+		s.tip_at = from
+		events.append({"kind": "tip", "who": s.id, "from": by.id, "pos": from, "to": at, "speed": puck.vel.length()})
+		stats["tips"][s.team] += 1
+		return true
+	return false
+
+
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
-			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN}.get(ability, 0.0))
+			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "flurry": FLURRY_COOLDOWN}.get(ability, 0.0))
 
 
 ## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
@@ -1503,8 +1707,9 @@ func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
 
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
 ## the ice, else on the lower arc through it (straight at it when it can't reach). Used by people, bots and goalies.
-func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false) -> void:
-	var from := blade_spot(s)
+func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false,
+		at := Vector3.INF) -> void:
+	var from := blade_spot(s) if at == Vector3.INF else at   # (at: from there, not the blade: the Monk's tip, #173)
 	var d := point - from
 	var flat := Vector3(d.x, 0.0, d.z)
 	var dx := flat.length()
@@ -1521,14 +1726,14 @@ func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, o
 		else:
 			ang = atan2(dy, dx) + 0.15
 		v = (flat / dx) * cos(ang) * speed + Vector3(0.0, sin(ang) * speed, 0.0)
-	_let_go(s, v, is_shot, to, one_timer, speed)
+	_let_go(s, v, is_shot, to, one_timer, speed, at)
 
 
-func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float) -> void:
+func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float, at := Vector3.INF) -> void:
 	puck.holder = -1
 	s.has_puck = false
 	s.hold_t = 0.0
-	puck.pos = blade_spot(s)
+	puck.pos = blade_spot(s) if at == Vector3.INF else at
 	puck.vel = v
 	puck.spin = 20.0 * s.stick_side
 	puck.flight_t = 0.0
@@ -1646,6 +1851,9 @@ func _timers(s: Skater) -> void:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.CAST:
 			if s.state_t >= CAST_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.FLURRY:
+			if s.state_t >= FLURRY_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.HEADLESS:
 			if s.state_t >= HEAD_TIME - 0.0001:
@@ -2012,7 +2220,7 @@ func _puck(dt: float) -> void:
 				stats["posts"][maxi(puck.last_team, 0)] += 1
 		if puck.in_goal >= 0 or phase != Phase.PLAY:
 			continue
-		if _saves() or _pickups():
+		if _saves() or _tips() or _pickups():
 			return
 
 
@@ -2293,6 +2501,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	for s in skaters:
 		s.pull_t = -1.0
 		s.holy_t = -1.0   # the holy light (#161) ends with the play
+		s.burst_t = -1.0  # and the Monk's burst (#173)
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

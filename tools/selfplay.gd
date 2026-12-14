@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
 ## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123,
-## s sorcerer, #126, d druid, #141), --trace (a line a second),
+## s sorcerer, #126, d druid, #141, k monk, #173), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -17,7 +17,8 @@ func _init() -> void:
 	var length := float(args.get("length", str(Match.LENGTH)))
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
-		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid"}
+		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid",
+				"k": "monk"}
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -328,6 +329,12 @@ func _init() -> void:
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),
 			total["roots_loose"][0] + total["roots_loose"][1], roots_puck_goals, total["thorns"][0] + total["thorns"][1]])
+	# #173: the Monk's flurry (Y), burst (Y with the puck) and tips
+	var fln: int = total["flurries"][0] + total["flurries"][1]
+	print("flurries %d (%.1f a game), pucks knocked loose %d, loose pucks hit %d; bursts %d; tips %d" % [fln,
+			fln / float(maxi(games, 1)), total["flurry_loose"][0] + total["flurry_loose"][1],
+			total["flurry_touch"][0] + total["flurry_touch"][1], total["bursts"][0] + total["bursts"][1],
+			total["tips"][0] + total["tips"][1]])
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []

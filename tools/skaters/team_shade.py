@@ -78,6 +78,10 @@ UNIFORM = {
     "realm_druid": {"bands": [(235, 290, 0.25, 0.10, 1.0)], "strength": 0.85, "edge": 10.0},
     # the male orc's slate-blue tunic and trousers (his green skin, gold trim and the brown leather cloak left alone)
     "greenskins_druid": {"bands": [(190, 240, 0.12, 0.10, 0.85)], "strength": 0.85, "edge": 8.0},
+    # the Monk (#173): the human's blue sash, tabard and trim (his cream gi, tan skin and brown wraps left alone); the
+    # orc's orange robe and trousers (his grey-green skin, brown beads and leather wraps left alone)
+    "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_monk": {"bands": [(14, 40, 0.55, 0.40, 1.0)], "strength": 0.85, "edge": 6.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 
