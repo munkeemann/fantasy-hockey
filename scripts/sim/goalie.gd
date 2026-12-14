@@ -645,6 +645,7 @@ static func ai_move(m: Match, g: Skater) -> void:
 	if at.x == INF:
 		return
 	var err := READ_ERR if g.react_at >= 0.0 and g.react_at < REACT else READ_ERR_MOVING   # (#130: react_at says it was set)
+	err += pk.read_err     # #174: a shot through a Rogue's smoke, or his sneak attack, is misread more
 	at += Vector2(m.rng.randfn(0.0, err), m.rng.randfn(0.0, err))
 	var mv := move_for(at.x, at.y)
 	if mv != Move.NONE:

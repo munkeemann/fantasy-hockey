@@ -26,6 +26,11 @@ extends RefCounted
 ##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the Rogue (#174): a smoke bomb in front of the opposing net while a teammate carries the puck in the zone toward it
+##   (_smoke_at); with the puck in the zone, Y arms the sneak attack when the goalie slides, and an armed one shoots
+##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as a Dangler otherwise.
+## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
+##   their own stick (think).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -83,9 +88,29 @@ const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top t
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
 const FREEZE_LOOSE_CHANCE := 0.05   # a tick, on a loose puck an opponent is nearer than any of her team
 const FREEZE_LOOSE_NEAR := 2.0 # m: that opponent this close to it
+# The Rogue (#174). Claude's numbers: the smoke when a teammate carries the puck in the zone within SMOKE_NET of the
+# opposing net, landing SMOKE_OUT in front of it toward the carrier (his shot goes through it); the sneak when the
+# goalie slides with him in shooting range.
+const SMOKE_CHANCE := 0.03     # a tick, while that's so
+const SMOKE_NET := 16.0        # m: the carrier this close to the net he attacks
+const SMOKE_OUT := 3.5         # m out from the goal line toward the carrier: the cloud's middle
+const SNEAK_NET := 15.0        # m: the Rogue this close to the net to arm the sneak attack (or shoot it)
 
 static func think(m: Match, i: int) -> Intent:
+	# #174: a puck hidden in a Rogue's smoke is where it was last seen, for every bot but the one carrying it (the
+	# match is put back as it was before anything else reads it)
+	var pk := m.puck
+	var hide := m.puck_hidden() and pk.holder != i
+	var real := [pk.pos, pk.vel, pk.holder]
+	if hide:
+		pk.pos = m.seen_pos
+		pk.vel = Vector3.ZERO
+		pk.holder = m.seen_holder if m.seen_holder != i else -1
 	var it := _think(m, i)
+	if hide:
+		pk.pos = real[0]
+		pk.vel = real[1]
+		pk.holder = real[2]
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
 		_onside(m, m.skaters[i], it)
 	return it
@@ -156,6 +181,7 @@ static func _think(m: Match, i: int) -> Intent:
 	if s.has_puck:
 		_carry(m, s, it)
 		_holy_at(m, s, it)
+		_sneak_at(m, s, it)
 		return it
 	if _swing_at(m, s, it):
 		return it
@@ -164,6 +190,8 @@ static func _think(m: Match, i: int) -> Intent:
 	if _freeze_at(m, s, it):
 		return it
 	if _roots_at(m, s, it):
+		return it
+	if _smoke_at(m, s, it):
 		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
@@ -772,6 +800,54 @@ static func _roots_at(m: Match, s: Skater, it: Intent) -> bool:
 		it.ability = true
 		return true
 	return false
+
+
+## The Rogue's smoke bomb (#174): ready, without the puck, and a teammate carries it in the zone within SMOKE_NET of the
+## net they attack: now and then (SMOKE_CHANCE) it throws, the bomb landing SMOKE_OUT in front of that net toward the
+## carrier (Intent.target), if that's within Match.SMOKE_RANGE of it.
+static func _smoke_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "smoke" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	if pk.holder < 0 or pk.holder == s.id:
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team != s.team or c.is_goalie() or not m.puck_in_zone(s.team):
+		return false
+	var g := Rink.target_goal(s.team)
+	var to_c := Vector3(c.pos.x - g.x, 0.0, c.pos.z - g.z)
+	if to_c.length() > SMOKE_NET or to_c.length() < SMOKE_OUT + 1.0:
+		return false
+	var spot := g + to_c.normalized() * SMOKE_OUT
+	if Vector2(spot.x - s.pos.x, spot.z - s.pos.z).length() > Match.SMOKE_RANGE or m.rng.randf() >= SMOKE_CHANCE:
+		return false
+	it.target = spot
+	it.ability = true
+	return true
+
+
+## The Rogue's sneak attack (#174), carrying the puck within SNEAK_NET of the net it attacks: not armed, ready and the
+## goalie sliding: Y arms it. Armed, the goalie sliding (or just slid) and a lane to the net: it shoots now (as _carry
+## would) so the shot is a sneak attack.
+static func _sneak_at(m: Match, s: Skater, it: Intent) -> void:
+	if s.puck_ability() != "sneak" or not s.has_puck or not s.can_act() or m.phase != Match.Phase.PLAY:
+		return
+	var g := Rink.target_goal(s.team)
+	var dist := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z).length()
+	var gk := m.goalie(1 - s.team)
+	if dist > SNEAK_NET or (s.pos.z - g.z) * -Rink.attack_sign(s.team) < 1.0:
+		return
+	if not s.sneak:
+		if s.ability_cd <= 0.0 and gk.slid_ago <= 0.0 and not it.shoot and not it.pass_held:
+			it.ability = true
+		return
+	if gk.slid_ago <= Match.SNEAK_RECENT * 0.6 and not it.shoot and not it.pass_held and s.had_t > 0.15:
+		var spot := _shot_spot(m, s)
+		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
+			it.shoot = true
+			it.target = spot
+			it.power = 1.0 if dist > 7.0 else 0.85
+			it.check = false
 
 
 ## How far `p` is from the stretch a -> b on the ice (INF past either end).

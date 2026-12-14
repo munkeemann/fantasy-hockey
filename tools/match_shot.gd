@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns|smoke]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -68,7 +68,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1"}.get(moment, "0.12")))
+			"thorns": "0.1", "smoke": "0.7"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -92,7 +92,10 @@ func _run() -> void:
 	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
 	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
 	# close up from the side.
-	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
+	# smoke (#174): the Rogue in team 0's middle place throws a smoke bomb 9 m ahead, onto a loose puck team 1's medium
+	# skates in after; --after s past the burst (0.7: the cloud full, the puck in it not drawn). The player camera
+	# behind him; smoke.json from the side, the cloud and him in the picture.
+	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid", "smoke": "rogue"}.get(moment, "medium")
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract"] else "heavy"), mid_role, "light"],
 			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
@@ -374,6 +377,49 @@ func _run() -> void:
 					break
 				cam.set_look(dr2.facing, PlayerCam.PITCH_START)
 				cam.follow(dr2.pos, Vector3.ZERO, DT)
+		if moment == "smoke":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var rg: Skater = m.team_skaters(0)[1]
+				var md2: Skater = m.team_skaters(1)[1]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				rg.pos = Vector3(-2.0, 0.0, -2.0)
+				rg.facing = 0.0
+				rg.ability_cd = 0.0
+				m.puck.holder = -1
+				m.puck.pos = rg.pos + Vector3(0.4, Rink.PUCK_H * 0.5, 9.0)
+				m.puck.vel = Vector3.ZERO
+				md2.pos = rg.pos + Vector3(2.6, 0.0, 12.5)
+				md2.facing = PI + 0.5
+				md2.vel = Vector3(-1.2, 0.0, -2.0)
+				who = rg.id
+				victim = md2.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				var isk: Intent = intents[rg.id]
+				isk.ability = true
+				isk.target = Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)
+				cam.reset_behind(rg)
+			elif staged:
+				var rg2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == "smoke":
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(rg2.facing, PlayerCam.PITCH_START)
+				cam.follow(rg2.pos, Vector3.ZERO, DT)
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -461,6 +507,7 @@ func _run() -> void:
 		m.step(intents, DT)
 		t += DT
 		SkaterView.puck_at = m.puck.pos   # (#126: the Sorcerer's ribbon ends on the puck)
+		PuckView.smoke_hides = RogueFx.covers(m.skaters, m.puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
 		for i in m.skaters.size():
 			views[i].sync(m.skaters[i], DT)
 		pv.sync(m.puck, DT)
@@ -478,8 +525,8 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns"]:
-			continue     # (#126, #141: staged above; the camera stays behind the Sorcerer / the Druid)
+		if moment in ["wall", "attract", "roots", "thorns", "smoke"]:
+			continue     # (#126, #141, #174: staged above; the camera stays behind the Sorcerer / the Druid / the Rogue)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
 			if shot_at < 0.0 and t >= min_t:
@@ -665,6 +712,15 @@ func _run() -> void:
 			var fw2 := (b - a).normalized()
 			cams["roots"] = [b + across * 3.2 - fw2 * 1.2 + Vector3(0.0, 1.4, 0.0), b + Vector3(0.0, 0.4, 0.0), 45.0]
 			cams["roots_wide"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 0.8, 0.0), 55.0]
+		if moment == "smoke":    # #174: side on, him and the cloud; and the cloud close up
+			var sk2: Skater = m.skaters[who]
+			var ca := Vector3(sk2.smoke_at.x, 0.0, sk2.smoke_at.z)
+			var m3 := (a + ca) * 0.5
+			var ac := Vector3(ca.z - a.z, 0.0, a.x - ca.x).normalized()
+			if (m3 + ac).length() > m3.length():
+				ac = -ac
+			cams["smoke"] = [m3 + ac * 10.0 + Vector3(0.0, 2.6, 0.0), m3 + Vector3(0.0, 1.0, 0.0), 55.0]
+			cams["smoke_close"] = [ca + ac * 6.0 - (ca - a).normalized() * 2.0 + Vector3(0.0, 1.8, 0.0), ca + Vector3(0.0, 1.0, 0.0), 50.0]
 		if moment == "smite":    # #123: side on, the crack's whole reach in the picture, and from above
 			var pa3: Skater = m.skaters[who]
 			cams["smite"] = [a + Vector3(-8.5, 3.2, -2.5), pa3.smite_c + Vector3(0.0, 0.8, 0.5), 55.0]

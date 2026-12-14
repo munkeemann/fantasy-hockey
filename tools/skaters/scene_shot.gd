@@ -7,6 +7,7 @@ extends SceneTree
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
+##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak]   (the Rogue's smoke bomb and sneak attack, #174)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
@@ -92,6 +93,13 @@ func _cell(what: String) -> Array:
 		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]
 		"roots_hold": return ["roots: held down 0.24 s", Skater.State.ROOTS, {"state_t": 0.24}]
 		"roots_back": return ["roots: back up 0.38 s", Skater.State.ROOTS, {"state_t": 0.38}]
+		# the Rogue's smoke bomb (#174): skate_poses.throw, let go at Match.SMOKE_THROW 0.3 s, SMOKE_TIME 0.6 s; the
+		# dagger glint on the blade while the sneak attack is armed
+		"throw_pouch": return ["throw: to the pouch 0.10 s", Skater.State.THROW, {"state_t": 0.10}]
+		"throw_back": return ["throw: wound back 0.22 s", Skater.State.THROW, {"state_t": 0.22}]
+		"throw_let_go": return ["throw: let go 0.30 s", Skater.State.THROW, {"state_t": 0.30}]
+		"throw_follow": return ["throw: follow-through 0.42 s", Skater.State.THROW, {"state_t": 0.42}]
+		"sneak": return ["sneak attack armed", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "has_puck": true, "sneak": true}]
 		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
 		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]

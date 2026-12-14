@@ -113,6 +113,7 @@ var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: script
 var _holy_fx: HolyFx                   # his holy light drawn (#161: scripts/view/holy_fx.gd), a child while it shows
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
+var _rogue_fx: RogueFx                 # the Rogue's bomb, cloud and dagger glint (#174: scripts/view/rogue_fx.gd), a child while any shows
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
 var _bits: Array = []                  # [node, launch velocity (local), spin axis, spin rate, start (local)]
 var _puffs: Array = []                 # [node, which way it goes (local), its size, how high it starts, how far it goes]
@@ -137,6 +138,7 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_holy_fx = null
 	_roots_fx = null
 	_thorns_fx = null
+	_rogue_fx = null
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -204,6 +206,7 @@ func sync(s: Skater, dt: float) -> void:
 	_smite(s)
 	_holy(s)
 	_druid_fx(s)
+	_rogue(s)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -276,6 +279,9 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.CAST:
 			action = "cast"    # the Sorcerer's freeze (#159): the staff up, swept down to the ice
 			at = _fit(action, s.state_t, Match.CAST_TIME)
+		Skater.State.THROW:
+			action = "throw"   # the Rogue's smoke bomb (#174): from the belt, overhand, let go at Match.SMOKE_THROW
+			at = _fit(action, s.state_t, Match.SMOKE_TIME)
 		Skater.State.GETUP:
 			action = "getup"
 			at = _fit(action, s.state_t, Match.GETUP_TIME)
@@ -810,6 +816,23 @@ func _druid_fx(s: Skater) -> void:
 		_thorns_fx = null
 	if th:
 		_thorns_fx.update(s, xf)
+
+
+# ---------------------------------------------------------------- the Rogue's smoke and sneak attack (#174)
+## Each frame: while the Rogue has a bomb in the air, a cloud standing or a sneak attack armed (RogueFx.showing) a RogueFx
+## child draws it (a separate piece so its look can be swapped), placed in this view's frame; dropped when it's done.
+func _rogue(s: Skater) -> void:
+	var on := RogueFx.showing(s)
+	if on and _rogue_fx == null:
+		_rogue_fx = RogueFx.new()
+		_rogue_fx.build(s.id)
+		add_child(_rogue_fx)
+	elif not on and _rogue_fx != null:
+		remove_child(_rogue_fx)
+		_rogue_fx.queue_free()
+		_rogue_fx = null
+	if on:
+		_rogue_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 # ---------------------------------------------------------------- the Paladin's smite (#123)

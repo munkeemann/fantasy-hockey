@@ -1,64 +1,113 @@
 # The Rogue (light)
 
-**Not started** as a class (ticket 127). Her body is in the game: the Realm's Dangler. [All classes](README.md)
+**In review** (ticket 174): built on its own branch, waiting for the owner's review. A person picks it on the join
+screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
 
-> "light will be sorcerer, rogue, and cleric." (ticket 82)
+> "Rogue: Active - Throw a smoke bomb that obscures vision for 2 seconds (hides puck and makes it harder for goalie to
+> react if puck is shot through cloud). With puck - Next shot is "sneak attack" that is harder to react to, but only if
+> shooting while the goalie is or has recently slid across. passive - chance to "pickpocket" nearby enemy puck
+> handlers on defense" (ticket 174)
 
-> "make new tickets to complete every class other than Barbarian. each one will need concept art for the new hockey
-> stick and any magic/arrows/etc." (ticket 127)
+> "light will be sorcerer, rogue, and cleric." (ticket 82)
 
 ## Weight
 
-Light (size 0). Today the Dangler (`Skater.ROLES["light"]`): fastest, trickiest, fragile; the longest stick check.
+Light: its own entry, `Skater.ROLES["rogue"]`, size 0 and weight 0.7 (as the Dangler), a hair slower than the Dangler
+and quicker than the Sorcerer.
 
-| Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
+| Top / sprint | Push | Turn | Weight | Shot | Stamina | Size |
 |---|---|---|---|---|---|---|
-| 11.0 / 14.0 m/s | 14.0 m/s/s | 3.6 (the tightest) | 0.7 (the lightest) | 31 m/s | 1.7 (about 6 s of sprint) | 0 |
+| 10.9 / 13.8 m/s | 13.8 m/s/s | 3.5 | 0.7 | 31 m/s | 1.6 (about 5.3 s of sprint) | 0 |
+
+His hockey stop brakes at 19.5 m/s/s.
 
 ## Bodies per faction
 
 | The Realm | The Greenskins |
 |---|---|
-| the rogue (`realm_light`, in the game) | today's Dangler there is the goblin (`greenskins_light`); whether it is the Greenskins' Rogue is the owner's call |
+| a halfling rogue in a feathered cap and a hooded cloak (`realm_rogue`, a Meshy model, about 1.3 m on the ice); the cloak takes the team colour | a goblin cutpurse (`greenskins_rogue`, a Meshy model, about 1.3 m); the tunic takes the team colour |
+
+The concept, look 2: ![The Rogues](../concept/rogue.jpg)
+
+The Realm's Dangler (`realm_light`, the hero rogue) stays as it is: the Rogue is a class of its own.
 
 ## The stick
 
-Today the built wooden stick with team-coloured tape. Concept art first (paid: confirm with the owner), then a Meshy
-model.
+Each carries a Meshy stick fitted by `tools/skaters/prep_rogue_stick.py` (stood on the blade, textures cut to
+1024 px): the Realm's has a knife's blade for its hockey blade; the Greenskins' is a crooked branch ending in a
+cutpurse's hook, the hook lying on the ice as the blade.
 
-## Active (Y)
+## Active (Y): Smoke bomb
 
-Nothing on Y today. **Suggestion, not decided** (Claude's, section 12 and ticket 127): shadow step, gone from sight
-(and from bots) for a second and a half. Section 12 also floats the old spin-o-rama for a Rogue.
+Numbers from `scripts/sim/match.gd` (`SMOKE_*`).
 
-## Passive
+- **Aim:** the crosshair's spot on the ice, up to 15 m from him (aimed further, it lands at 15 m).
+- **Only without the puck** (with the puck Y is the sneak attack, below).
+- **The move:** he takes a bomb from his belt and throws it overhand (the `throw` clip, 0.6 s), turning toward the
+  spot; it leaves his hand 0.30 s after Y and flies at 18 m/s (at least 0.2 s) in a lob.
+- **The cloud:** where it lands it bursts into smoke 2.0 m round (about 4 m across) and 2.4 m high, for 2.0 s.
+- **It hides the puck:** a puck in the cloud (and under 2.4 m) isn't drawn at all, nor its marker; bots don't see it
+  either: they go for it where it was last seen outside the cloud (a carrier's own bot still knows it has it).
+- **A shot through the cloud:** a shot whose path to the goal line passes through a standing cloud is read 0.15 s
+  later by the goalie, with 0.15 m more error in its read.
+- **Cooldown:** 10 s (shared with the sneak attack).
 
-**Suggestion, not decided** (Claude's): pickpocket, a stick check that touches the puck puts it on the rogue's stick
-(everyone else's only knocks it loose).
+## With the puck (Y): Sneak attack
+
+- Y with the puck arms his next shot (no cooldown spent if one is already armed). A white-gold glint flashes on his
+  blade while it is armed; the HUD says SNEAK ATTACK READY.
+- **The shot:** if the goalie he shoots at is sliding across (1.2 m/s or more sideways) or slid within the last
+  0.5 s, it is a sneak attack: the goalie reads it 0.20 s later, with 0.12 m more error. If not, it's a normal shot
+  and the charge is spent. The HUD says SNEAK ATTACK! or NO OPENING.
+- Cooldown: 10 s from arming.
+
+Measured in the sim tests: 40 shots on a sliding goalie, 40 goals as sneak attacks against 16 without; shot 0.35 s
+after the slide stopped still counts, 0.80 s after doesn't.
+
+## Passive: Pickpocket
+
+`ROLES`' `"pickpocket": true` and the `PICK_*` numbers.
+
+- On an opponent skater carrying the puck (never a goalie), within 1.8 m of him (middle to middle), beside or behind
+  the carrier (not in front of him), he has a 25% a second chance to lift the puck onto his own stick. A steal, with a
+  `pickpocket` event; the HUD says PICKPOCKET! to him and to the one robbed.
+- Not the same carrier again for 3 s; never a Paladin in holy light.
+
+Measured: beside a carrier for a second, 43 of 200 times (22%).
 
 ## How bots use it
 
-Not designed yet. Today the Dangler bot plays without a class ability.
+- **Smoke:** a teammate carrying the puck in the zone they attack, 4.5-16 m from the net: 3% a tick, a bomb 3.5 m out
+  from the goal line toward the carrier, so the goalie loses sight of the shot.
+- **Sneak attack:** carrying the puck within 15 m of the net and the goalie sliding: arm it; armed and the goalie
+  sliding (or just slid) with a lane: shoot.
+- **Pickpocket** is passive: a bot gets it by playing defence near the carrier.
+
+In selfplay (`--lineup=hgl,hml`, 6 games, seed 3): 3.3 bombs a game, 6 shots through smoke (2 goals), 7 sneak attacks
+all on a sliding goalie (3 goals), 2 pickpockets.
 
 ## Effect and sound
 
-Not designed yet.
+- `scripts/view/rogue_fx.gd` (`RogueFx`): the bomb, a black iron ball with a burning fuse, on its lob; the burst's
+  flash and a soot ring on the ice; then 44 grey-violet puffs filling the cloud, swelling and drifting, thinning out
+  over the last 0.45 s. The dagger glint on his blade while the sneak attack is armed.
+- `PuckView.smoke_hides` (set by the game from `RogueFx.covers`) hides the puck and its marker in a cloud.
+- Sounds, from the game's own: the bomb leaves his hand with the pass's flick (high, quiet); it bursts with the ice
+  shatter's pop (low) and the hockey stop's spray slowed into a hiss; arming the sneak attack rings the post's clang,
+  quiet and high; a pickpocket is a steal.
 
 ## Counters: what beats it
 
-Not designed yet. Today a light skater is the easiest to floor (a heavy knocks her down with an average check) and the
-only size a Ranger's arrow bursts.
+- The smoke only hides: skate round the cloud, or shoot from outside it. The goalie isn't fooled by shots that don't
+  cross it.
+- The sneak attack needs the goalie to slide: a goalie that stays square makes it a normal shot.
+- Pickpocket needs him beside or behind you: face him, or pass before he closes in.
+- He is a light: a heavy floors him with an average check, and a Ranger's arrow bursts him.
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 86: the spin-o-rama and poke she lost with the Dash.
-- Ticket 127: the class.
-
-## Open questions
-
-- The active and the passive.
-- The Greenskins' body: the goblin, now that the Sorcerer's Greenskins body is a goblin too?
-- Shadow step hides her from bots; what does a person see?
+- Ticket 127: the class planned.
+- Ticket 174: the class built.

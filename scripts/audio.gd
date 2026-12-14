@@ -89,6 +89,7 @@ const HOOKS := {
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"bomb": ["pass"], "smoke": ["stop", "ice_shatter"], "sneak_armed": ["post"],   # #174: the Rogue (sounds the game has)
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -646,6 +647,19 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Rogue (#174), from sounds the game has: the bomb leaves his hand with a soft flick (the pass, high and quiet);
+		# it bursts with a pop (the ice shatter, low) and a long hiss of smoke (the hockey stop's spray, slowed right down);
+		# arming the sneak attack rings a thin steel "shing" off the blade (the post's clang, quiet and high). The
+		# pickpocket is a steal (its own event).
+		"bomb":
+			if who != null:
+				play_at("pass", who.pos, -8.0, 1.5)
+		"smoke":
+			play_at("ice_shatter", at, -4.0, randf_range(0.55, 0.6))
+			play_at("stop", at, 0.0, randf_range(0.5, 0.55))
+		"sneak_armed":
+			if who != null:
+				play_at("post", who.pos, -10.0, 1.9)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

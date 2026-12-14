@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
 ## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123,
-## s sorcerer, #126, d druid, #141), --trace (a line a second),
+## s sorcerer, #126, d druid, #141, g rogue, #174), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -17,7 +17,8 @@ func _init() -> void:
 	var length := float(args.get("length", str(Match.LENGTH)))
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
-		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid"}
+		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid",
+			"g": "rogue"}
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -44,6 +45,8 @@ func _init() -> void:
 	var smite_puck_goals := 0      # goals by the smiter's team within 5 s of a smite that knocked a puck loose
 	var last_smite_loose := [-1000, -1000]
 	var roots_by := {}             # the Druid's roots (#141): trips by the target's class
+	var rogue_tag := {}            # the Rogue (#174): by shooter, the shot in flight went through smoke / was a sneak hit
+	var rogue_goals := {"smoke": 0, "sneak": 0}   # goals from those shots
 	var roots_puck_goals := 0      # goals by the Druid's team within 5 s of roots that knocked a puck loose
 	var last_roots_loose := [-1000, -1000]
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
@@ -187,6 +190,14 @@ func _init() -> void:
 					arrow_tiers[e["tier"]] = int(arrow_tiers.get(e["tier"], 0)) + 1
 				if e["kind"] == "arrow_end":
 					arrow_ends[e["where"]] = int(arrow_ends.get(e["where"], 0)) + 1
+				if e["kind"] == "smoke_shot":
+					rogue_tag[int(e["who"])] = "smoke"
+				if e["kind"] == "sneak" and e.get("hit", false):
+					rogue_tag[int(e["who"])] = "sneak"
+				if e["kind"] == "shot_end":
+					if e["result"] == "goal" and rogue_tag.has(int(e["who"])):
+						rogue_goals[rogue_tag[int(e["who"])]] += 1
+					rogue_tag.erase(int(e["who"]))
 				if e["kind"] == "roots" and int(e["target"]) >= 0:
 					var rr := String(m.skaters[int(e["target"])].role)
 					roots_by[rr] = int(roots_by.get(rr, 0)) + 1
@@ -324,6 +335,12 @@ func _init() -> void:
 	var hln: int = total["holy_lights"][0] + total["holy_lights"][1]
 	print("holy lights %d (%.1f a game), checks and stick checks turned away %d" % [hln, hln / float(maxi(games, 1)),
 			total["holy_blocks"][0] + total["holy_blocks"][1]])
+	# #174: the Rogue's smoke bombs (and shots read late through them), sneak attacks (on a sliding goalie) and pickpockets
+	var smk: int = total["smokes"][0] + total["smokes"][1]
+	print("smokes %d (%.1f a game), shots through smoke %d (goals %d), sneak attacks %d (on a sliding goalie %d, goals %d), pickpockets %d" % [
+			smk, smk / float(maxi(games, 1)), total["smoke_shots"][0] + total["smoke_shots"][1], rogue_goals["smoke"],
+			total["sneaks"][0] + total["sneaks"][1], total["sneak_hits"][0] + total["sneak_hits"][1], rogue_goals["sneak"],
+			total["pickpockets"][0] + total["pickpockets"][1]])
 	var rtn: int = total["roots"][0] + total["roots"][1]
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),

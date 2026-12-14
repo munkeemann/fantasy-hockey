@@ -260,6 +260,46 @@ const ROOTS_FX := 1.7          # s the vines show (Skater.roots_t): through the 
 const THORNS_TIME := 0.5       # s the checker stumbles
 const THORNS_REACH := 0.15     # m outside her body the blade's path counts as touching her
 const THORNS_FX := 0.6         # s the thorn flicker shows (Skater.thorn_t)
+# The Rogue's class ability (#174, the owner: "Throw a smoke bomb that obscures vision for 2 seconds (hides puck and makes
+# it harder for goalie to react if puck is shot through cloud)"): Y / V without the puck. Timed on its clip
+# (tools/skaters/skate_poses.py throw()): the bottom hand takes a bomb from the belt and throws it overhand toward the
+# crosshair (a bot's target), letting go at SMOKE_THROW; it lands up to SMOKE_RANGE away (further aimed, it lands at
+# that range; inside the boards always) after bomb_time, and a cloud SMOKE_R round and SMOKE_H tall stands there for
+# SMOKE_LIFE (Skater.smoke_t). A puck inside it is hidden (in_smoke): the view doesn't draw it and bots see it where
+# it was last seen (puck_seen). A shot whose path crosses a cloud, or starts in one, is read late by the goalie:
+# SMOKE_LATE more before it slides and moves, SMOKE_ERR more error in its read (a "smoke_shot" event). Numbers chosen
+# by Claude.
+const SMOKE_THROW := 0.30      # s from Y to the bomb leaving his hand (the clip's)
+const SMOKE_TIME := 0.6        # s: the whole move
+const SMOKE_COOLDOWN := 10.0   # s from one bomb to the next (as the arrow and the freeze); the sneak attack's too
+const SMOKE_RANGE := 15.0      # m from his middle at most
+const SMOKE_SPEED := 18.0      # m/s the bomb flies (bomb_time; at least SMOKE_FLY_MIN)
+const SMOKE_FLY_MIN := 0.2     # s
+const SMOKE_R := 2.0           # m: the cloud's radius (about 4 m across) ...
+const SMOKE_H := 2.4           # ... and height
+const SMOKE_LIFE := 2.0        # s it stands (the owner's "for 2 seconds")
+const SMOKE_LATE := 0.15       # s later the goalie reads a shot through it
+const SMOKE_ERR := 0.15        # m more error in that read
+const SMOKE_TURN := 8.0        # rad/s he turns toward where it lands, until he lets go
+const SMOKE_DRAG := 2.0        # m/s/s: he slows a little through the throw
+# With the puck (#174, the owner: "Next shot is "sneak attack" that is harder to react to, but only if shooting while the
+# goalie is or has recently slid across"): Y arms his next shot (Skater.sneak; the cooldown is spent then). That shot,
+# whenever he takes it, is a sneak attack if the goalie it's on slid across its crease faster than SNEAK_SLIDE within
+# SNEAK_RECENT (sliding now counts): it reads it SNEAK_LATE later with SNEAK_ERR more error. Otherwise it is a
+# normal shot, and the charge is spent either way (a "sneak" event, "hit" true or false). Numbers chosen by Claude.
+const SNEAK_SLIDE := 1.2       # m/s across (x) the goalie's slide counts from (its top is Goalie.SPEED, about 6)
+const SNEAK_RECENT := 0.5      # s since it slid
+const SNEAK_LATE := 0.2        # s later it reads the shot (on top of any late read, #99)
+const SNEAK_ERR := 0.12        # m more error
+# The Rogue's passive (#174, the owner: "chance to "pickpocket" nearby enemy puck handlers on defense"): an opposing
+# skater (never a goalie) carrying the puck within PICK_NEAR of his middle, with him beside or behind (not in front: the
+# carrier's forward and the way to him at most PICK_FRONT), has PICK_RATE a second of losing it clean to the Rogue's
+# stick (a "pickpocket" event and a steal); not a carrier in holy light, nor the same carrier again within PICK_AGAIN.
+# The Rogue must be on his feet without the puck. Numbers chosen by Claude.
+const PICK_NEAR := 1.8         # m, middle to middle
+const PICK_FRONT := 0.3        # cos of the angle off the carrier's front: beside (0) or behind (< 0) passes, in front not
+const PICK_RATE := 0.25        # a second (the owner's "chance"): about one in four for a second at his elbow
+const PICK_AGAIN := 3.0        # s before he can pick the same carrier's pocket again
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -291,6 +331,8 @@ var _firm_ls := {}             # The pass (#67, #86), by skater id: the last fir
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
 var _its: Array = []
+var seen_pos := Vector3.ZERO   # #174: where the puck was last seen (out of the smoke) ...
+var seen_holder := -1          # ... and who had it then (Bot.think shows bots this while it's hidden)
 
 
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
@@ -340,6 +382,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks"]:
+		stats[k] = [0, 0]
+	for k in ["smokes", "smoke_shots", "sneaks", "sneak_hits", "pickpockets"]:   # the Rogue (#174)
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -396,9 +440,11 @@ func step(intents: Array, dt := DT) -> void:
 	for t in 2:
 		var g := goalie(t)
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
+	_slides(dt)
 	_move_bodies(dt)
 	_swings(dt)
 	_arrows(dt)
+	_smokes(dt)
 	for s in skaters:
 		if s.smite_t >= 0.0:
 			s.smite_t = s.smite_t + dt if s.smite_t + dt < SMITE_FX else -1.0
@@ -417,8 +463,10 @@ func step(intents: Array, dt := DT) -> void:
 	_sticks()
 	_contacts()
 	_attract(dt)
+	_pickpocket(dt)
 	_puck(dt)
 	_rules()
+	_see_puck()
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------
@@ -516,6 +564,10 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			return
 		events.append({"kind": "roots_none", "who": s.id})
 		stats["roots_none"][s.team] += 1
+	# The Rogue's smoke bomb (#174): thrown with the bottom hand, so not with the puck (Y with it is his sneak attack).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smoke" and not s.has_puck:
+		_smoke(s, it)
+		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
 	if it.body and s.cooldown <= 0.0 and not s.has_puck:
@@ -1079,6 +1131,9 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 		"penguin":
 			return false        # the Druid (ticket 164)
 
+		"sneak":
+			return _sneak(s)    # the Rogue (#174)
+
 	return false
 
 
@@ -1105,10 +1160,216 @@ func _holy_check(h: Skater, t: Skater, n: Vector3, score: float, closing: float)
 	h.vel = h.vel * 0.3 - n * minf(closing * 0.25, HOLY_BOUNCE)
 
 
+# --- The Rogue (#174) -----------------------------------------------------------------------------------------------
+
+## Where the Rogue's smoke bomb will land (#174), on the ice: a person's crosshair (where its ray meets the ice, a
+## skater, a net or the boards, brought down to the ice), a bot's Intent.target, else straight ahead at the range; no
+## further than SMOKE_RANGE from his middle and inside the boards.
+func smoke_spot(s: Skater, it: Intent) -> Vector3:
+	var p := s.pos + s.forward() * SMOKE_RANGE
+	if it.aim != Vector3.ZERO:
+		var res := Aim.resolve(self, s, it.aim_from, it.aim)
+		p = it.aim_from + it.aim.normalized() * float(res["t"])
+		if it.aim.y > -0.001 and String(res["kind"]) == "air":
+			p = s.pos + Vector3(it.aim.x, 0.0, it.aim.z).normalized() * SMOKE_RANGE   # aimed at the sky: the range
+	elif it.target != Vector3.ZERO:
+		p = it.target
+	var d := Vector3(p.x - s.pos.x, 0.0, p.z - s.pos.z)
+	if d.length() > SMOKE_RANGE:
+		d = d.normalized() * SMOKE_RANGE
+	return Rink.keep_in(Vector3(s.pos.x + d.x, 0.0, s.pos.z + d.z), 0.5)["pos"]
+
+
+## The throw starts (#174): THROW (he turns toward smoke_spot through the wind-up); _timers lets go at SMOKE_THROW.
+func _smoke(s: Skater, it: Intent) -> void:
+	s.smoke_at = smoke_spot(s, it)
+	s.set_state(Skater.State.THROW)
+	s.ability_cd = SMOKE_COOLDOWN
+	s.hit_any = false
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.one_timer = false
+	s.pass_t = -1.0
+	s.smoke_t = -1.0
+	events.append({"kind": "smoke_throw", "who": s.id, "at": s.smoke_at})
+	stats["smokes"][s.team] += 1
+
+
+## The bomb leaves his hand (#174), from the throwing hand's height in front of him, toward smoke_at.
+func _bomb_away(s: Skater) -> void:
+	s.bomb_from = s.pos + s.forward() * 0.4 + Vector3(0.0, 0.75 * body_h(s), 0.0)
+	s.bomb_t = 0.0
+	events.append({"kind": "bomb", "who": s.id, "pos": s.bomb_from, "at": s.smoke_at})
+
+
+## How long the Rogue's bomb flies (#174): from bomb_from to smoke_at at SMOKE_SPEED.
+static func bomb_time(s: Skater) -> float:
+	var d := Vector2(s.smoke_at.x - s.bomb_from.x, s.smoke_at.z - s.bomb_from.z).length()
+	return maxf(d / SMOKE_SPEED, SMOKE_FLY_MIN)
+
+
+## Where the bomb is in the air (#174): a lob from bomb_from to smoke_at (the view's; no sim effect in flight).
+static func bomb_pos(s: Skater) -> Vector3:
+	var fly := bomb_time(s)
+	var u := clampf(s.bomb_t / fly, 0.0, 1.0)
+	var p := s.bomb_from.lerp(s.smoke_at, u)
+	p.y = lerpf(s.bomb_from.y, 0.1, u) + 4.0 * u * (1.0 - u) * minf(0.6 + fly, 2.0)
+	return p
+
+
+## Each tick (#174): bombs in the air land and burst into their clouds ("smoke" event); clouds thin out after SMOKE_LIFE
+## ("smoke_end").
+func _smokes(dt: float) -> void:
+	for s in skaters:
+		if s.bomb_t >= 0.0:
+			s.bomb_t += dt
+			if s.bomb_t >= bomb_time(s):
+				s.bomb_t = -1.0
+				s.smoke_t = 0.0
+				events.append({"kind": "smoke", "who": s.id, "pos": s.smoke_at, "r": SMOKE_R,
+						"puck": in_smoke(puck.pos)})
+		elif s.smoke_t >= 0.0:
+			s.smoke_t += dt
+			if s.smoke_t >= SMOKE_LIFE:
+				s.smoke_t = -1.0
+				events.append({"kind": "smoke_end", "who": s.id, "pos": s.smoke_at})
+
+
+## The cloud standing round `p` (#174): the Rogue whose smoke it's in, or null. In it: within SMOKE_R on the ice of the
+## cloud's middle and below SMOKE_H.
+func smoke_over(p: Vector3) -> Skater:
+	for s in skaters:
+		if s.smoke_t >= 0.0 and p.y < SMOKE_H \
+				and Vector2(p.x - s.smoke_at.x, p.z - s.smoke_at.z).length() <= SMOKE_R:
+			return s
+	return null
+
+
+## Is `p` inside a smoke cloud (#174).
+func in_smoke(p: Vector3) -> bool:
+	return smoke_over(p) != null
+
+
+## Hidden from sight (#174): the puck in a cloud. Bots (puck_seen) and the view (PuckView) go by this.
+func puck_hidden() -> bool:
+	return phase == Phase.PLAY and in_smoke(puck.pos)
+
+
+## Once a tick (#174): what the bots see of the puck.
+func _see_puck() -> void:
+	if not puck_hidden():
+		seen_pos = puck.pos
+		seen_holder = puck.holder
+
+
+## A shot (#174) whose path, from where it leaves the blade to the goal line it's going at, runs through a smoke cloud
+## (or starts in one) is read late: SMOKE_LATE more and SMOKE_ERR more error ("smoke_shot" event: who, the cloud's Rogue).
+func _smoke_shot(s: Skater, v: Vector3) -> void:
+	var flat := Vector2(v.x, v.z)
+	if flat.length() < 0.5:
+		return
+	var goal := Rink.own_goal(1 - s.team)
+	var a := Vector2(puck.pos.x, puck.pos.z)
+	var reach := absf(goal.z - puck.pos.z) / maxf(absf(flat.y), 0.01) * flat.length()   # along the path to the goal line
+	var b := a + flat.normalized() * minf(reach, 70.0)
+	for r in skaters:
+		if r.smoke_t < 0.0 and r.bomb_t < 0.0:
+			continue
+		var c := Vector2(r.smoke_at.x, r.smoke_at.z)
+		var near := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if near.distance_to(c) > SMOKE_R:
+			continue
+		if r.bomb_t >= 0.0 and r.bomb_t + near.distance_to(a) / flat.length() < bomb_time(r):
+			continue   # the bomb is still in the air when the puck goes by
+		if r.smoke_t >= 0.0 and r.smoke_t + near.distance_to(a) / flat.length() > SMOKE_LIFE:
+			continue   # gone by the time it gets there
+		puck.read_late += SMOKE_LATE
+		puck.read_err += SMOKE_ERR
+		events.append({"kind": "smoke_shot", "who": s.id, "by": r.id, "pos": r.smoke_at})
+		stats["smoke_shots"][r.team] += 1
+		return
+
+
+## Y with the puck (#174): his next shot is armed as a sneak attack (Skater.sneak; the dagger glint is the view's).
+## The cooldown is spent now. Already armed: nothing.
+func _sneak(s: Skater) -> bool:
+	if s.sneak:
+		return false
+	s.sneak = true
+	s.ability_cd = SMOKE_COOLDOWN
+	events.append({"kind": "sneak_armed", "who": s.id})
+	return true
+
+
+## His shot is away (#174): an armed sneak attack is spent; if the goalie it's on is sliding across its crease or slid
+## within SNEAK_RECENT, it reads it SNEAK_LATE later with SNEAK_ERR more error. "sneak" event: who, hit, the goalie.
+func _sneak_shot(s: Skater) -> void:
+	if not s.sneak:
+		return
+	s.sneak = false
+	var g := goalie(1 - s.team)
+	var hit := g.slid_ago <= SNEAK_RECENT
+	if hit:
+		puck.read_late += SNEAK_LATE
+		puck.read_err += SNEAK_ERR
+		stats["sneak_hits"][s.team] += 1
+	stats["sneaks"][s.team] += 1
+	events.append({"kind": "sneak", "who": s.id, "hit": hit, "goalie": g.id, "slid_ago": minf(g.slid_ago, 9.0)})
+
+
+## Each tick (#174): how long since each goalie last slid across its crease (|vel.x| over SNEAK_SLIDE).
+func _slides(dt: float) -> void:
+	for t in 2:
+		var g := goalie(t)
+		g.slid_ago = 0.0 if absf(g.vel.x) > SNEAK_SLIDE else minf(g.slid_ago + dt, 99.0)
+
+
+## Could Rogue `s` pick carrier `c`'s pocket now (#174)? An opponent skater (never a goalie) with the puck, not in holy
+## light, within PICK_NEAR, s beside or behind him, s on his feet without the puck, not c again too soon.
+func can_pick(s: Skater, c: Skater) -> bool:
+	if not bool(s.stats().get("pickpocket", false)) or c.team == s.team or c.is_goalie() or not c.has_puck \
+			or c.holy() or s.has_puck or not s.can_act() or s.no_pick > 0.0 or puck.frozen > 0.0:
+		return false
+	if c.id == s.pick_from and s.pick_cd > 0.0:
+		return false
+	var to := Vector3(s.pos.x - c.pos.x, 0.0, s.pos.z - c.pos.z)
+	var d := to.length()
+	if d > PICK_NEAR:
+		return false
+	return d < 0.01 or c.forward().dot(to / d) <= PICK_FRONT
+
+
+## Pickpocket (#174), once a tick in play: a Rogue beside or behind an opposing carrier (can_pick) lifts his puck with
+## PICK_RATE a second ("pickpocket" and "steal" events); it comes clean to the Rogue's stick.
+func _pickpocket(dt: float) -> void:
+	if phase != Phase.PLAY or puck.holder < 0:
+		return
+	var c := skaters[puck.holder]
+	for s in skaters:
+		if not can_pick(s, c) or rng.randf() >= PICK_RATE * dt:
+			continue
+		c.has_puck = false
+		c.no_pick = 0.5
+		c.charge_t = -1.0
+		c.charge = -1.0
+		c.pass_t = -1.0
+		puck.holder = -1
+		give_puck(s)
+		puck.pos = blade_spot(s)
+		s.pick_from = c.id
+		s.pick_cd = PICK_AGAIN
+		events.append({"kind": "pickpocket", "who": s.id, "from": c.id, "pos": puck.pos})
+		events.append({"kind": "steal", "who": s.id, "from": c.id, "by": "pickpocket"})
+		stats["pickpockets"][s.team] += 1
+		stats["steals"][s.team] += 1
+		return
+
+
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
-			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN}.get(ability, 0.0))
+			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN,
+			"smoke": SMOKE_COOLDOWN}.get(ability, 0.0))
 
 
 ## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
@@ -1547,6 +1808,9 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		puck.shot_speed = v.length()
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
 		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
+		puck.read_err = 0.0
+		_smoke_shot(s, v)
+		_sneak_shot(s)
 		stats["shots"][s.team] += 1
 		var on_target := Puck.would_score(puck.pos, v) == 1 - s.team
 		if on_target:
@@ -1643,6 +1907,13 @@ func _timers(s: Skater) -> void:
 			if s.arrow_t < 0.0 and s.state_t >= BOW_LOOSE - 0.0001 and phase == Phase.PLAY:
 				_loose(s)
 			if s.state_t >= BOW_TIME - 0.0001:
+				s.set_state(Skater.State.SKATE)
+		Skater.State.THROW:
+			if s.bomb_t < 0.0 and s.smoke_t < 0.0 and s.state_t >= SMOKE_THROW - 0.0001 and not s.hit_any:
+				s.hit_any = true
+				if phase == Phase.PLAY:
+					_bomb_away(s)
+			if s.state_t >= SMOKE_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.CAST:
 			if s.state_t >= CAST_TIME - 0.0001:
@@ -2293,6 +2564,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	for s in skaters:
 		s.pull_t = -1.0
 		s.holy_t = -1.0   # the holy light (#161) ends with the play
+		s.bomb_t = -1.0   # the Rogue's bomb and cloud too (#174)
+		s.smoke_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

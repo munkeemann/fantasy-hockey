@@ -1583,6 +1583,23 @@ func _on_event(e: Dictionary) -> void:
 			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9)
+		"smoke":
+			# the Rogue's smoke bomb bursts (#174): the cloud is the view's; a word for the one who threw it
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SMOKE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+		"sneak_armed":
+			# his next shot armed (#174): the glint on the blade is the view's; the word for the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SNEAK ATTACK READY", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"sneak":
+			# the shot: a sneak attack on a sliding goalie, or a normal one (the charge spent either way)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SNEAK ATTACK!" if bool(e.get("hit", false)) else "NO OPENING",
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"pickpocket":
+			# the Rogue's passive (#174): he lifts a carrier's puck; a word for him and for the one robbed
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+				hud.toast("PICKPOCKET!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.8)
 		"roots_none":
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):
@@ -1643,6 +1660,7 @@ func step_frame(dt: float) -> void:
 		return
 	_build_draw(alpha)
 	SkaterView.puck_at = _draw_puck.pos      # (#126: the Sorcerer's ribbon ends at the puck)
+	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
@@ -1674,6 +1692,7 @@ func _replay_frame(dt: float) -> bool:
 		return false
 	replay.pose(_draw, _draw_puck)
 	SkaterView.puck_at = _draw_puck.pos
+	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)
 	var vdt := dt * replay.speed
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], vdt)

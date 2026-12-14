@@ -3,7 +3,8 @@ extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
 ## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid"]   # practice's class cards (#115, #123, #126, #141)
+const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
+		"rogue"]   # practice's class cards (#115, #123, #126, #141, #174)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -20,6 +21,8 @@ const CLASSES := {
 		"move": "SMITE"},
 	"druid": {"weight": "Medium", "line": "Y: roots trip the opponent in your crosshair. Stick checks on you tangle.",
 		"move": "ROOTS"},
+	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck: a sneak attack on a sliding goalie. Picks pockets.",
+		"move": "SMOKE"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
@@ -27,9 +30,11 @@ const CLASSES := {
 
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
-		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard"}},
+		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
+		"rogue": "Halfling rogue"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
-		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll"}},
+		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
+		"rogue": "Goblin cutpurse"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -94,6 +99,7 @@ const ABILITY_NAMES := {
 	"freeze": "Freeze",     # the Sorcerer's (#159; #126's ice wall before it)
 	"smite": "Smite",       # the Paladin's (#123)
 	"roots": "Roots",       # the Druid's (#141)
+	"smoke": "Smoke bomb",  # the Rogue's (#174; with the puck his sneak attack)
 }
 
 

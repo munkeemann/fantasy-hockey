@@ -578,7 +578,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 124 | The Fighter (medium, today's Sniper): stick, ability, passive | planned |
 | ticket 125 | The Monk (medium): stick, ability, passive | planned |
 | ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in review |
-| ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | planned |
+| ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | in review (ticket 174) |
 | ticket 128 | The Cleric (light): stick, ability, passive | planned |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | planned |
 
@@ -605,7 +605,7 @@ that the game downloads the latest version when out of date with github".
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
 | Medium | fighter, monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter and the ranger (both in the game, ticket 115); the druid (in review: the Realm's elf, the Greenskins' orc, ticket 141); none yet for a monk |
-| Light | sorcerer, rogue, cleric | the rogue (in the game), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric |
+| Light | sorcerer, rogue, cleric | the rogue (in review: the Realm's halfling and the Greenskins' goblin cutpurse from Meshy, ticket 174; the Realm's Dangler stays), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
   are today's three classes' numbers (section 3), and the body check (ticket 75) makes size count in every hit.
@@ -629,7 +629,7 @@ that the game downloads the latest version when out of date with github".
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
 | [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
 | [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
-| [Rogue](classes/rogue.md) | to decide | to decide |
+| [Rogue](classes/rogue.md) | smoke bomb: a cloud 4 m across for 2 s where the crosshair is (up to 15 m) hides the puck, and a shot through it is read later by the goalie; with the puck, sneak attack: the next shot is read much later if the goalie is sliding or just slid (in review, ticket 174) | pickpocket: beside or behind an opponent carrier, a 25% a second chance to lift its puck (in review, ticket 174) |
 | [Cleric](classes/cleric.md) | to decide | to decide |
 
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
@@ -646,7 +646,7 @@ crosshair is, and what an action does must be visible.
 - **Sorcerer** (the owner kept Claude's frost wall as the ice wall and picked her own passive in ticket 126, above, then swapped the wall for a puck freeze in ticket 159).
   Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick turn also slides
   a metre sideways.
-- **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
+- **Rogue** (the owner picked his own in ticket 174, above; this was Claude's first idea). Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
   stick check that touches the puck puts it on the rogue's stick (everyone else's only knocks it loose).
 - **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of on its
   end-zone dot. Passive: blessing, teammates close by get their stamina back faster.

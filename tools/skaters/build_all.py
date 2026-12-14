@@ -56,6 +56,12 @@ LOOKS = {
     # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
     # his gold trim turned a dark moss
     "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Rogue (#174), a light, sized as the lights (1.3 m). Meshy models made for it, rigged by Meshy like the knight
+    # (the owner's pick, look 2 of docs/concept/rogue.jpg): the Realm's a halfling in a feathered cap, brown leathers
+    # and a blue cloak; the Greenskins' a goblin cutpurse in a patched orange tunic hung with keys and coins. The
+    # Realm's Dangler (realm_light) keeps the D&D game's hero_rogue: a different look
+    "realm_rogue": ("realm_rogue", 1.3, False, ""),
+    "greenskins_rogue": ("greenskins_rogue", 1.3, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -79,6 +85,11 @@ STICK_MODELS = {
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
+    # #174, the Rogues' sticks (Meshy, from docs/concept/rogue.jpg; fitted by tools/skaters/prep_rogue_stick.py): the
+    # Realm's wooden shaft ending in a knife, its cutting edge the blade; the Greenskins' crooked branch ending in an
+    # iron hook whose outer curve lies on the ice
+    "realm_rogue": "realm_rogue_stick.glb",
+    "greenskins_rogue": "greenskins_rogue_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}

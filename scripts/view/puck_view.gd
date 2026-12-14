@@ -9,7 +9,7 @@ extends Node3D
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
 ## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen). A Sorcerer's freeze (#159) locks it in ice: a
-## FrozenPuckView child (frozen_puck_view.gd).
+## FrozenPuckView child (frozen_puck_view.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
 
 const VIS := 2.4                 # drawn size over the real one (was 1.6 before issue #2)
 const STREAK_FROM := 9.0         # m/s: no streak below...
@@ -26,6 +26,8 @@ var _streak_mat: StandardMaterial3D
 var _angle := 0.0
 var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
+static var smoke_hides := false # #174: the puck is in a Rogue's smoke as drawn (RogueFx.covers; Game and the picture
+                                # tools set it before sync): body, shadow, streak and marker hidden
 
 
 func _init() -> void:
@@ -174,6 +176,11 @@ func sync(p: Puck, dt: float) -> void:
 	var speed := p.vel.length()
 	var k := clampf((speed - STREAK_FROM) / (STREAK_FULL - STREAK_FROM), 0.0, 1.0)
 	_streak.visible = k > 0.0
+	# #174: in a Rogue's smoke nothing of it shows (shrunk to nothing rather than hidden: the pictures' GLB export can't
+	# carry hidden nodes); the marker is top_level, so it shrinks on its own
+	scale = Vector3.ONE * (0.0001 if smoke_hides else 1.0)
+	if smoke_hides:
+		marker.scale = Vector3.ONE * 0.0001
 	if k > 0.0:
 		var back := -p.vel / speed
 		var up := Vector3.UP if absf(back.y) < 0.95 else Vector3.RIGHT

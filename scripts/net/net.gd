@@ -76,7 +76,11 @@ extends Node
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
 ## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
 ## "holy_end", "holy_block" events and the check event's tier "holy".
-const PROTO := 17
+## 18: the Rogue (#174): a class "rogue", Skater.State.THROW and the smoke bomb's, sneak attack's and pickpocket's
+## skater fields (smoke_at, bomb_t, bomb_from, smoke_t, sneak, slid_ago, pick_from, pick_cd) and the puck's read_err
+## in the snapshots; "smoke_throw", "bomb", "smoke", "smoke_end", "smoke_shot", "sneak_armed", "sneak", "pickpocket"
+## events and the steal event's "by" "pickpocket".
+const PROTO := 18
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
