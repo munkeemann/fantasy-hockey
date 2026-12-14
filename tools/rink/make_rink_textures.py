@@ -9,6 +9,9 @@ ice.jpg        2048 x 4096, the whole ice (x across = u, z along = v, z = -HALF_
                with skate marks, the red centre line and goal lines, blue lines, the faceoff circles, dots and hash
                marks, the blue creases, the goalie trapezoids and the Frostbreak crest at centre ice.
 ice_detail.png 512 x 512 tiling fine scratches (multiplied over the ice up close, 4 m a tile).
+ice_marks.png  2048 x 4096, the markings and crest of ice.jpg alone (alpha), for the ice looks (#185,
+               assets/rink/ice.gdshader); ice_layers.png 1024 x 1024 tiling: R skate scratches, G cracks, B trapped
+               bubbles, A cloud; ice_snow.png 256 x 512 over the ice: where snow builds up (boards, corners, creases).
 crest.png      the Frostbreak crest with its white background keyed out (from docs/rink/concepts/crest_src.jpg, a
                Gemini picture); also on the banners and the puck.
 boards.jpg     1024 x 256 tiling board face, 4 m x 1.1 m: upright oak planks, an iron band with rivets near the top.
@@ -106,7 +109,7 @@ def mul(c, k):
 
 # --- the ice ----------------------------------------------------------------------------------------------------------
 
-def ice():
+def ice(marks_only=False):
     W, H = 2048, 4096
     S = 2                                   # markings drawn at twice the size, then scaled down (smooth edges)
     HW, HL = R["HALF_W"], R["HALF_L"]
@@ -231,6 +234,9 @@ def ice():
     # Painted lines sit under the ice: a touch of the ice's cloudiness and scratches shows through them.
     a = lay.getchannel("A").point(lambda v: int(v * 0.93))
     lay.putalpha(a)
+    if marks_only:
+        ice_marks_save(lay)
+        return
     out = base.convert("RGBA")
     out.alpha_composite(lay)
     out = out.convert("RGB")
@@ -264,6 +270,114 @@ def ice_detail():
 
 
 # --- crest ------------------------------------------------------------------------------------------------------------
+
+# --- the ice looks (#185): the layers ice.gdshader puts together (RinkView.ICE_LOOKS) -------------------------------
+
+def ice_marks_save(lay):
+    """ice_marks.png: the markings alone (alpha), so a look can paint them over its own ice. The colour under the
+    transparent part is bled out from the lines, so mipmaps and filtering never pull a white or black fringe in."""
+    from PIL import ImageMath
+    W, H = lay.size
+    a = lay.getchannel("A")
+    rgb = lay.convert("RGB")
+    solid = a.point(lambda v: 255 if v > 0 else 0)
+    bleed = Image.new("RGB", (W, H), RED)
+    for r in (24, 8, 2):
+        prem = ImageChops.multiply(rgb, Image.merge("RGB", (solid,) * 3)).filter(ImageFilter.BoxBlur(r))
+        cov = solid.filter(ImageFilter.BoxBlur(r))
+        norm = [ImageMath.lambda_eval(lambda e: e["convert"](e["min"](e["float"](e["n"]) * 255.0 / e["max"](
+            e["float"](e["d"]), 1.0), 255.0), "L"), n=b, d=cov) for b in prem.split()]
+        bleed.paste(Image.merge("RGB", norm), (0, 0), cov.point(lambda v: 255 if v > 3 else 0))
+    bleed.paste(rgb, (0, 0), solid)
+    bleed.putalpha(a)
+    bleed.save(os.path.join(OUT, "ice_marks.png"), optimize=True)
+
+
+def _wrap_arc(d, cx, cy, r, a0, a1, fill, width, W):
+    for ox in (-W, 0, W):
+        for oy in (-W, 0, W):
+            d.arc((cx - r + ox, cy - r + oy, cx + r + ox, cy + r + oy), a0, a1, fill=fill, width=width)
+
+
+def ice_layers():
+    """ice_layers.png, 1024 x 1024, tiling (RinkView.ICE_LOOKS says how many metres a tile covers):
+    R skate scratches (dense short arcs, bright = a cut), G cracks (branching, with a soft halo), B trapped bubbles
+    (little discs with a bright rim, in clusters), A cloudy noise."""
+    W = 1024
+    rng = random.Random(SEED + 185)
+    scr = Image.new("L", (W, W), 0)
+    d = ImageDraw.Draw(scr)
+    for _ in range(1400):
+        r = rng.uniform(80, 900)
+        cx, cy = rng.uniform(0, W), rng.uniform(0, W)
+        a0 = rng.uniform(0, 360)
+        _wrap_arc(d, cx, cy, r, a0, a0 + rng.uniform(3, 16), rng.randrange(70, 255), 1, W)
+    for _ in range(120):        # hockey stops: short bundles of parallel cuts
+        cx, cy, r = rng.uniform(0, W), rng.uniform(0, W), rng.uniform(150, 400)
+        a0 = rng.uniform(0, 360)
+        for k in range(rng.randrange(3, 8)):
+            _wrap_arc(d, cx, cy, r + k * 2.2, a0, a0 + rng.uniform(2, 6), rng.randrange(120, 255), 1, W)
+    scr = scr.filter(ImageFilter.GaussianBlur(0.45))
+    crk = Image.new("L", (W, W), 0)
+    d = ImageDraw.Draw(crk)
+
+    def crack(x, y, ang, length, width, depth):
+        pts = [(x, y)]
+        for _ in range(int(length / 6)):
+            ang += rng.gauss(0, 0.08) + (rng.choice([-1, 1]) * rng.uniform(0.3, 0.7) if rng.random() < 0.05 else 0.0)
+            x, y = x + math.cos(ang) * 6, y + math.sin(ang) * 6
+            pts.append((x, y))
+            if depth < 2 and rng.random() < 0.035:
+                crack(x, y, ang + rng.choice([-1, 1]) * rng.uniform(0.5, 1.2), length * 0.45, max(1, width - 1), depth + 1)
+        for ox in (-W, 0, W):
+            for oy in (-W, 0, W):
+                d.line([(px + ox, py + oy) for px, py in pts], fill=255, width=width)
+
+    for _ in range(4):
+        crack(rng.uniform(0, W), rng.uniform(0, W), rng.uniform(0, 6.283), rng.uniform(250, 600), 2, 0)
+    halo = crk.filter(ImageFilter.GaussianBlur(4)).point(lambda v: min(255, v * 2))
+    crk = ImageChops.lighter(crk.filter(ImageFilter.GaussianBlur(0.6)), halo.point(lambda v: v // 5))
+    bub = Image.new("L", (W, W), 0)
+    d = ImageDraw.Draw(bub)
+    for _ in range(18):
+        cx, cy = rng.uniform(0, W), rng.uniform(0, W)
+        for _ in range(rng.randrange(5, 22)):
+            x, y = cx + rng.gauss(0, 40), cy + rng.gauss(0, 40)
+            r = rng.choice([2.0, 3.0, 4.0, 6.0, 8.0]) * rng.uniform(0.8, 1.2)
+            for ox in (-W, 0, W):
+                for oy in (-W, 0, W):
+                    d.ellipse((x - r + ox, y - r + oy, x + r + ox, y + r + oy), fill=90, outline=255, width=2)
+    bub = bub.filter(ImageFilter.GaussianBlur(0.5))
+    cloud = fbm(W, W, 4, 4, 5, rng)
+    Image.merge("RGBA", (scr, crk, bub, cloud)).save(os.path.join(OUT, "ice_layers.png"), optimize=True)
+
+
+def ice_snow():
+    """ice_snow.png, 256 x 512 over the whole ice (as ice.jpg): where shaved snow builds up, 1 = thick: along the
+    boards (thickest in the corners), in the creases and behind the nets."""
+    W, H = 256, 512
+    HW, HL, CR = R["HALF_W"], R["HALF_L"], R["CORNER_R"]
+    G, CRR = R["GOAL_Z"], R["CREASE_R"]
+    img = Image.new("L", (W, H), 0)
+    px = img.load()
+    for j in range(H):
+        z = ((j + 0.5) / H * 2 - 1) * HL
+        for i in range(W):
+            x = ((i + 0.5) / W * 2 - 1) * HW
+            qx, qz = abs(x) - (HW - CR), abs(z) - (HL - CR)
+            out = math.hypot(max(qx, 0), max(qz, 0)) + min(max(qx, qz), 0) - CR    # <= 0 inside, the boards at 0
+            dist = -out
+            corner = 1.0 if qx > 0 and qz > 0 else 0.0
+            v = max(0.0, 1.0 - dist / (2.4 + 2.0 * corner))
+            # the creases: a patch in front of each net, and behind it
+            for s in (-1, 1):
+                dz = (z - s * G) * -s                                  # > 0 toward centre ice
+                dc = math.hypot(x, max(dz, 0) * 1.0)
+                if -2.0 < dz < CRR + 1.0:
+                    v = max(v, 0.75 * max(0.0, 1.0 - max(dc - CRR * 0.4, 0) / (CRR * 1.1)))
+            px[i, j] = int(255 * min(1.0, v) ** 1.3)
+    img.filter(ImageFilter.GaussianBlur(1.5)).save(os.path.join(OUT, "ice_snow.png"), optimize=True)
+
 
 def crest():
     src = os.path.join(ROOT, "docs", "rink", "concepts", "crest_src.jpg")
@@ -627,7 +741,8 @@ def puck_top():
     img.save(os.path.join(OUT, "puck_top.png"), optimize=True)
 
 
-JOBS = {"crest": crest, "ice": ice, "ice_detail": ice_detail, "boards": boards, "stone": stone, "flags": flags,
+JOBS = {"crest": crest, "ice": ice, "ice_detail": ice_detail, "ice_marks": lambda: ice(marks_only=True),
+        "ice_layers": ice_layers, "ice_snow": ice_snow, "boards": boards, "stone": stone, "flags": flags,
         "crowd": crowd, "banner": banner, "flame": flame, "sky": sky, "net": net, "blob": blob, "streak": streak,
         "puck_top": puck_top, "tavern_floor": tavern_floor}
 

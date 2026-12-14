@@ -108,3 +108,5 @@ Not from the D&D game: Meshy models rigged by Meshy on the same skeleton, so the
 | `gnome_sorceress_anims.glb` | 1.10 | realm_sorcerer | Gnome sorceress in a blue hooded robe and cape, white braids, leather gloves and boots, star and gear charms (#126; texture cut to 1024 px; its one clip is Meshy's, unused) |
 | `realm_rogue_anims.glb` | 1.2 | realm_rogue | Halfling rogue in a feathered cap, a blue hooded cloak and leather jerkin, daggers at the belt (#174; texture cut to 1024 px; its clips are Meshy's, unused) |
 | `greenskins_rogue_anims.glb` | 1.3 | greenskins_rogue | Goblin cutpurse in an orange tunic, leather straps and pouches (#174; texture cut to 1024 px; its clips are Meshy's, unused) |
+| `realm_cleric_anims.glb` | 1.2 | realm_cleric | Halfling cleric in a blue robe with gold trim, a holy book on the belt (#175; `docs/concept/cleric.jpg`; texture cut to 1024 px) |
+| `greenskins_cleric_anims.glb` | 1.3 | greenskins_cleric | Goblin temple monk in orange robes (#175; `docs/concept/cleric.jpg`; texture cut to 1024 px) |

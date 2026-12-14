@@ -180,6 +180,13 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
   version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
+- **The ice** (#185, the owner: "let's add all 3 and have the ice selectable in settings"). Settings' Ice row, under
+  Arena: Classic (the painted ice of before; the default, Claude's pick), Polished (a glossy clear coat, the boards and
+  stands faintly mirrored), Worn (patchy skate cuts, snow at the boards and in the creases, matte), Frozen lake (deep
+  blue-green water with cracks and bubbles under a clear layer, the lines on top). Both arenas. A view only, like the
+  arena: a change lays the new ice at once, mid-match too (a material swap); online the host's ice (LOBBY and START,
+  online version 25; a client's own row doesn't change what it sees). `--ice=<key>` for a run. All four keep the lines,
+  circles and crest painted last and crisp; the shader is five texture reads with no screen-space effects (Steam Deck).
 - **Goalies.** Each team has an AI goalie (a big creature in the crease): it slides to stay between the puck and the
   net, at a limited speed, so the way to score is to move the puck: cross-ice passes, one-timers, corners. Shots hit
   its body and rebound. A person can play one (#103, below: "Playing the goalie").
@@ -777,7 +784,17 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   "stick"), stats `holy_blocks`; the checker's move counts as having touched (no whiff stumble).
 - Bumps (`_contacts`' shove): against a skater not in holy light (and not a goalie) he doesn't give: the other takes the
   whole overlap and bounces off at 1.15 x the closing speed. Two in holy light, or a goalie, shove as ever.
-- Not against the other classes' abilities (arrow, roots, swing, smite): Claude's reading of the owner's list.
+- The class abilities too (#177, the owner: "he should shrug these off too. he shrugs off everything for 2s"), all
+  through one check, `Match.untouchable(o)` (today `o.holy()`), which every hit path asks: the body check, stick check
+  and bumps above, and the arrow (`_arrows`: it glances off and falls as off a goalie's pads, `arrow_end` where
+  `holy`), the roots (`_rootable`: never a target; `_roots_burst`: lit up after the lock, the `roots` event's target
+  is -1), the swing (`_swings`: no head off, the swing counts as landed) and the smite (`_smite_strike`: not thrown,
+  not counted in its hits), the barbarian's blast shot (`_pickups`: not burst or floored, the blast spent on him, the
+  puck then reaches him as any shot) and rebuff (`rebuffs`: never knocked back). Each but the rebuff is a `holy_block`
+  event (`how` "arrow", "roots", "swing", "smite", "blast"; once a hit:
+  `Match._shrug`), stats `holy_blocks`. A new ability's hit path asks `untouchable` and calls `_shrug`. Not the
+  Sorcerer's freeze: it acts on the puck, so his puck freezes and he loses it like anyone. Bots don't aim a swing, an
+  arrow or a smite at one in holy light (`Bot._swing_at`, `_arrow_at`, `_smite_at`). Online version 18.
 - Look (`scripts/view/holy_fx.gd`, `HolyFx`, from `holy_t`): the smite's gold as an aura: a flash as it starts, two
   breathing shells of light round him 2.3 m tall, a gold halo ring on the ice, rising motes, a gold light; it flickers
   over the last 0.5 s and fades out. HUD HOLY LIGHT! for the person. Sounds (no new ones): `smite` at -7 dB and 1.35x
@@ -943,7 +960,38 @@ slid_ago), `pickpocket`; stats `smokes`, `smoke_shots`, `sneaks`, `sneak_hits`, 
 (`RogueFx.covers`, set by the game, the replay and match_shot). Bots: `Bot._smoke_at` (a teammate carrying it in the
 zone they attack, 4.5-16 m from the net: `SMOKE_CHANCE` 3% a tick, the cloud `SMOKE_OUT` 3.5 m out toward the
 carrier) and `Bot._sneak_at` (within `SNEAK_NET` 15 m, the goalie sliding: arm; armed and it slid within 0.3 s: shoot).
-Online version 23. The class page: `docs/classes/rogue.md`.
+Online version 26. The class page: `docs/classes/rogue.md`.
+**The Cleric's holy shield, guided shot and silence** (#175, the owner: "Cleric: Active - place holy shield around
+ally, protecting them for 2s similar to the Paladins active. With puck - Holy magic guides the shot to the corner of
+the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive - Silence: prevents nearby
+opponents from using active abilities"): a light (`Skater.ROLES["cleric"]`), the Realm's Meshy halfling cleric and the
+Greenskins' Meshy goblin temple monk. Y (V) without the puck: `Match.shield_target` picks the teammate whose body the
+crosshair's ray passes within `SHIELD_SLACK` 0.5 m of, up to `SHIELD_RANGE_AIM` 30 m (a bot's: the teammate nearest
+its `Intent.target`), else the nearest teammate within `SHIELD_RANGE` 15 m; never herself, never a goalie. Nobody:
+no cast, no cooldown, a `shield_none` event (NO TEAMMATE). Someone: `_shield` gives him the Paladin's holy light at
+once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
+#161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
+smites and blasts shrug off him too), and she goes into `State.BLESS` (`BLESS_TIME` 0.6 s, the `bless`
+clip; she turns to him at `BLESS_TURN` and slows by `BLESS_DRAG`). A `shield` event (who, target, pos, dist); the
+`holy_end` event carries `shield`. Cooldown `SHIELD_COOLDOWN` 10 s. Y with the puck: `_guided`, her puck ability
+"guided" (`PUCK_ABILITIES`): a shot at once at `GUIDE_POWER` 0.75 of the meter (28 m/s), exactly at the crosshair
+(a bot's: at the net's middle); `guide_corner` picks the corner of the opponents' net nearest the crosshair's ray (or a
+bot's target), `GUIDE_IN` 0.32 m inside the post and the bar, `GUIDE_LOW` 0.2 m up for a low one. The puck's
+`guide_at`, `guide_t`, `guide_by`; each tick before its substeps `_puck` calls `Puck.steer`: the velocity turns toward
+the corner at `2 v sin(a) / d` (a circle's arc from the way it left to the corner), gravity cancelled, so it arrives.
+As it leaves it is never more than `GUIDE_OFF` 0.9 rad off the line to the corner. A holder, the boards, a post, the
+goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck by
+its corner (`Goalie.read_vel`, used by `shot_line` and `cross`), `GUIDE_LATE` 0.04 s late (`read_late`). The shot's
+on-target test is done again with the curve (`Puck.would_score`'s `guide`). A `guided` event (who, corner, pos). Her
+passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
+on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that
+person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
+ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
+runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 15 m with an
+opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
+of the net (`GUIDE_CHANCE` 3% a tick); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
+(the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
+prints a `shields` line, its `c` is the Cleric. The class page: `docs/classes/cleric.md`.
 
 ## Practice drills
 
@@ -1024,6 +1072,38 @@ catches, covers and rebounds. Only who decides changes. Everything below is Clau
   local person's.
 - **Checks.** sim_tests' `_person_goalie` (slide, each save, cover, catch and hold, pass, clear, the 3 s whistle, the
   AI back without a person), flow_check's goalie steps, log_check's Goalie drill match, net_check's `goalie`.
+
+## Skate tracks (#184)
+
+The owner: "could we add tracks behind players as they skate?", and to Claude's plan of thin scratch marks that fade:
+"yes let's do that". `scripts/view/skate_tracks.gd` (`SkateTracks`), a view only: it reads the drawn skaters' fields
+(pos, vel, facing, state, stride, push, lean, crossover) and never changes them; the sim, online play and the play log
+know nothing of it. Numbers are Claude's (constants at the top of the file):
+
+- **Striding.** Each skate draws a thin pale blue-grey line (2.2 cm, alpha 0.3), a mark every 0.6 m it travels, 12 cm
+  either side of the skater's middle. The pushing skate swings out up to 14 cm over its half of the stride and draws a
+  little wider and stronger, so the strides show. Slower than 0.8 m/s leaves nothing; so does lying DOWN, GETUP, a pin,
+  a save move or being out of play.
+- **Sharp turns.** Past a lean of 0.5 (or crossovers) the lines widen into carves (up to 6 cm, stronger); past a lean of
+  0.8 at over 5 m/s a little puff of snow flies off the outside skate (at most every 0.9 s a skater; six one-shot
+  particle emitters used in turn).
+- **Hockey stops.** Short wide scrapes (20 cm and 15 cm, the blades across the slide, one skate ahead of the other),
+  streaky, alpha 0.72; the skater view's own snow spray (the STOP burst) goes with them.
+- **Fading and the cap.** A mark fades out over 25 s (smoothstep). At most 4096 marks: one MultiMesh of flat quads
+  (one draw call) written in place as a ring, the oldest overwritten when it's full (a bot match lays about 125 a second,
+  so about 30 s fit). The fade is worked out on the GPU from each mark's birth time (instance custom data) and a `now`
+  uniform: a frame costs only the marks laid in it. Cheap on the Steam Deck.
+- **On the ice.** 6 mm above it: the lines are painted into the ice texture at y = 0, so nothing z-fights. Game makes one
+  a match (practice too) beside the arena, so both arenas have them.
+- **Replays.** A goal's replay lays no marks (`sync(..., false)`): the marks from live play stay and keep fading, and
+  nothing is laid twice. (The replayed skaters skate over marks they already left.)
+- **Pictures.** Every `match_shot.gd` moment draws them; `--moment=tracks` (after 15 s of bot play, 0.3 s into a team 0
+  hockey stop) writes `tracks.json` (behind and above the stopper) and `tracks_top.json`. The GLB carries them baked as a
+  plain mesh (`SkateTracks.bake`, six see-through steps: no soft edges or streaks), so Blender's look differs from the
+  game's. `docs/match/tracks_top.jpg` (castle, from above) and `tracks_tavern.jpg` (a hockey stop's scrape behind the
+  stopper, two skate lines leading in).
+- **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
+  none while down, the fade, the cap, and no skater field touched.
 
 ## Not in the first build
 

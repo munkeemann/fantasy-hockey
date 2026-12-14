@@ -155,6 +155,18 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
 			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
 			_arena_kind()])
+	# The Ice row (#185, the owner: "let's add all 3 and have the ice selectable in settings"): Classic by default,
+	# each step lays the next look on the arena standing at once (no rebuild); Frozen lake stays for the match below.
+	var ice: UiOption = menus._setting_rows["ice"]
+	var tav: Node = game.rink_view
+	var first := "%s/%s" % [ice.value_text(), game.rink_view.call("ice_now")]
+	var seen := []
+	for i in 3:
+		ice.stepped.emit(1)
+		seen.append("%s/%s" % [ice.value_text(), game.rink_view.call("ice_now")])
+	_ok("settings: an Ice row, Classic by default; it steps Polished, Worn, Frozen lake, each laid on the ice at once (#185)",
+			first == "Classic/classic" and seen == ["Polished/polished", "Worn/worn", "Frozen lake/lake"]
+			and game.rink_view == tav and Settings.saves == 0, "%s, then %s" % [first, str(seen)])
 	menus.back()
 
 
@@ -545,6 +557,32 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 				"no cast %s, cast %s, tripped %s, bar %s, %s" % [no_cast, cast, tripped, bar2, ", ".join(words)])
 		game.pause()
 		menus.press("leave")
+	Settings.put("drill", 1)
+	# #175: the Cleric in practice's Free skate (alone: no teammate to shield). V without the puck: NO TEAMMATE, no
+	# cast, no cooldown; "Holy shield" on the strip. V with the puck: a guided shot, the puck steered (guide_t running).
+	game.start_practice("kb1", "cleric")
+	_run(3.0)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	_run(0.2)
+	var ns := int(game.event_counts.get("shield_none", 0))
+	_tap_key(KEY_V)
+	var no_shield := me.state != Skater.State.BLESS and me.ability_cd == 0.0 \
+			and int(game.event_counts.get("shield_none", 0)) == ns + 1
+	game.m.give_puck(me)
+	game.m.puck.pos = game.m.blade_spot(me)
+	_run(0.2)
+	var ng := int(game.event_counts.get("guided", 0))
+	_tap_key(KEY_V)
+	_run(0.1)
+	var guided: bool = int(game.event_counts.get("guided", 0)) == ng + 1 and not me.has_puck and me.ability_cd > 0.0
+	words = hud.match_state().strip_words
+	_ok("practice (%s) as the Cleric (%s): V alone: no shield, no cooldown; V with the puck: a guided shot; \"Holy shield\" on the strip"
+			% [Settings.text_of("drill"), me.look], me.role == "cleric" and no_shield and guided and "Holy shield" in words,
+			"no shield %s, guided %s (cooldown %.1f, %s), %s" % [no_shield, guided, me.ability_cd,
+			Skater.State.keys()[me.state], ", ".join(words)])
+	game.pause()
+	menus.press("leave")
 	Settings.put("drill", 1)
 	# #131: a person burst (by the sim straight, as a body check or an arrow would) is back BURST_TIME later on the
 	# end-zone dot of its own zone on the side where it fell, and its camera goes behind it there, facing up the ice.
@@ -1927,6 +1965,7 @@ func _main() -> void:
 			and walk.has(UiText.class_name_of("paladin")) and classes.find("paladin") < classes.find("goalie")   # (#123)
 			and walk.has(UiText.class_name_of("sorcerer")) and classes.find("sorcerer") < classes.find("goalie")   # (#126)
 			and walk.has(UiText.class_name_of("druid")) and classes.find("druid") < classes.find("goalie")       # (#141)
+			and walk.has(UiText.class_name_of("cleric")) and classes.find("cleric") < classes.find("goalie")     # (#175)
 			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
 	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
 	# Bruiser it starts on.
@@ -2001,6 +2040,8 @@ func _main() -> void:
 	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
 			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
 			else ""])
+	_ok("the match is on the ice picked: the frozen lake (#185)", game.rink_view.call("ice_now") == "lake",
+			str(game.rink_view.call("ice_now")))
 	var m: Match = game.m
 	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
 			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
@@ -2028,6 +2069,10 @@ func _main() -> void:
 	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
 			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
 			_arena_kind()])
+	(menus._setting_rows["ice"] as UiOption).stepped.emit(1)
+	_ok("settings from pause: Ice round to Classic, laid on the match's ice at once (#185)", Settings.text_of("ice")
+			== "Classic" and game.rink_view == in_match and game.rink_view.call("ice_now") == "classic",
+			"%s, %s" % [Settings.text_of("ice"), game.rink_view.call("ice_now")])
 	menus.press("settings_dev")
 	menus.back()
 	menus.back()

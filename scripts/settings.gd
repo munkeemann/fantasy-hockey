@@ -34,6 +34,11 @@ const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc
 ## The ice, boards and nets are the same in both; only what stands round them changes. Game builds the chosen one
 ## (Game.build_arena; online the host's), and --arena=castle|tavern picks one for a run.
 const ARENA_NAMES := ["Castle", "Tavern"]
+## The ice, "ice" 1-4 (#185, the owner: "let's add all 3 and have the ice selectable in settings"): RinkView's looks,
+## by ICE_LOOKS' keys (1 the painted ice of before #185, the default). Both arenas; online the host's; --ice=<key> picks
+## one for a run. A change applies at once, mid-match too (only the ice's material changes; a client keeps the host's).
+const ICE_NAMES := ["Classic", "Polished", "Worn", "Frozen lake"]
+const ICE_KEYS := ["classic", "polished", "worn", "lake"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
 		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
 ## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
@@ -43,6 +48,7 @@ const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not
 const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 2},   # ARENA_NAMES: which arena the matches are played in
+	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
@@ -65,7 +71,7 @@ const SPEC := {
 	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
 	"dev_overlays": {"section": "developer", "def": false},
 }
-const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
@@ -242,6 +248,8 @@ static func text_of(key: String) -> String:
 			return "Set %d" % v
 		"arena":
 			return ARENA_NAMES[clampi(int(v) - 1, 0, ARENA_NAMES.size() - 1)]
+		"ice":
+			return ICE_NAMES[clampi(int(v) - 1, 0, ICE_NAMES.size() - 1)]
 		"shot_mode":
 			return SHOT_MODE_NAMES[clampi(int(v) - 1, 0, SHOT_MODE_NAMES.size() - 1)]
 		"drill":

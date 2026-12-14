@@ -75,6 +75,7 @@ var mode := Mode.MENU
 var rink_view: Node3D          # the arena standing (build_arena)
 var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern; 0 before the first)
 var host_arena := 1            # a client: the host's arena (its LOBBY and START)
+var host_ice := 1              # a client: the host's ice (#185; Settings "ice", its LOBBY and START)
 var cam: BroadcastCam
 var split: SplitScreen
 var hud: Hud
@@ -117,6 +118,7 @@ var _log: PlayLog = null       # the play log of a match people play (none in te
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
+var tracks: SkateTracks = null   # #184: the skates' marks on the ice (a view only)
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Sniper shooting
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
@@ -155,6 +157,11 @@ func _ready() -> void:
 			if pick < 1:
 				push_warning("--arena: castle or tavern, not \"%s\"" % a.substr(8))
 			Settings.put("arena", maxi(pick, 1))   # this run's (never saved: runs with user args keep no file)
+		elif a.begins_with("--ice="):
+			var ice := Settings.ICE_KEYS.find(a.substr(6)) + 1
+			if ice < 1:
+				push_warning("--ice: %s, not \"%s\"" % ["|".join(Settings.ICE_KEYS), a.substr(6)])
+			Settings.put("ice", maxi(ice, 1))     # (#185) this run's, as --arena
 	build_arena(_arena_wanted())
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
@@ -278,12 +285,27 @@ func _arena_wanted() -> int:
 	return host_arena if net != null and net.is_client() else int(Settings.val("arena"))
 
 
+## The ice that should be down (#185): a client's is the host's, everyone else's the setting (1 Classic ... 4 Frozen lake).
+func _ice_wanted() -> int:
+	return host_ice if net != null and net.is_client() else int(Settings.val("ice"))
+
+
+## Lays ice `i` (Settings "ice") on the arena standing, at once (a material swap: cheap enough for mid-match).
+func apply_ice(i: int) -> void:
+	var look: String = Settings.ICE_KEYS[clampi(i, 1, Settings.ICE_KEYS.size()) - 1]
+	RinkView.ice_pick = look
+	if rink_view != null and rink_view.has_method("set_ice"):
+		rink_view.call("set_ice", look)
+
+
 ## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern; #51) in place of the one standing, unless it's that one
 ## already. The tavern falls back to the castle while its script is missing.
 func build_arena(a: int) -> void:
 	a = clampi(a, 1, ARENA_VIEWS.size())
 	if a == arena and rink_view != null:
+		apply_ice(_ice_wanted())   # (#185: the arena stays; the ice may have changed, a client's to the host's)
 		return
+	RinkView.ice_pick = Settings.ICE_KEYS[clampi(_ice_wanted(), 1, Settings.ICE_KEYS.size()) - 1]   # (built with it)
 	if rink_view != null:
 		remove_child(rink_view)   # (out of the tree now: one WorldEnvironment, and the name is free)
 		rink_view.queue_free()
@@ -324,6 +346,10 @@ func setting_changed(key: String) -> void:
 		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
 	if key == "display":
 		Settings.apply_display()
+	elif key == "ice":
+		apply_ice(_ice_wanted())   # #185: at once, mid-match too (a client keeps the host's)
+		if mode == Mode.LOBBY:
+			_refresh_lobby()
 	elif key == "arena":
 		if m == null:
 			build_arena(_arena_wanted())   # behind the menus now; a match on keeps its arena until the next
@@ -442,6 +468,7 @@ func net_lobby(d: Dictionary) -> void:
 	if f.size() == 2:
 		factions = f.duplicate()
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51: the host's arena stands here too
+	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185: and its ice
 	if mode != Mode.LOBBY:
 		enter_lobby()
 	else:
@@ -462,6 +489,7 @@ func net_start(d: Dictionary, state: Array) -> void:
 	if f.size() == 2:
 		factions = f.duplicate()
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # (a host without arenas had the castle)
+	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
@@ -1004,6 +1032,9 @@ func _leave_match() -> void:
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
+	if tracks != null:
+		tracks.queue_free()
+		tracks = null
 	hud.drill_text = ""
 
 
@@ -1102,6 +1133,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		v.visible = not s.id in _parked
 		skater_views.append(v)
 	puck_view.visible = true
+	tracks = SkateTracks.new()   # #184 (the arena's ice is at y = 0 in both arenas)
+	add_child(tracks)
 	_draw.clear()
 	_prev_pos.clear()
 	_prev_facing.clear()
@@ -1631,6 +1664,25 @@ func _on_event(e: Dictionary) -> void:
 			# the Rogue's passive (#174): he lifts a carrier's puck; a word for him and for the one robbed
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
 				hud.toast("PICKPOCKET!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.8)
+		"shield":
+			# the Cleric's holy shield on a teammate (#175): the bubble is the view's; a word for the two of them
+			var by8 := int(e.get("who", 0))
+			if tags.has(by8):
+				hud.toast("HOLY SHIELD!", UiTheme.team(m.skaters[by8].team), 0.9)
+			elif tags.has(int(e.get("target", -1))):
+				hud.toast("SHIELDED!", UiTheme.team(m.skaters[by8].team), 0.9)
+		"shield_none":
+			# Y with no teammate to shield in reach (#175): no cast, no cooldown
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"guided":
+			# the Cleric's guided shot (#175): the golden trail is the puck view's
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("GUIDED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"silenced":
+			# Y pressed within a Cleric's silence (#175): nothing happens, no cooldown; say why
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.6)
 		"roots_none":
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):
@@ -1713,6 +1765,8 @@ func step_frame(dt: float) -> void:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
+	if tracks != null:
+		tracks.sync(_draw, dt if live else 0.0)
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)
 	cam.follow(_draw_puck.pos, dt)
@@ -1747,6 +1801,8 @@ func _replay_frame(dt: float) -> bool:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], vdt)
 	puck_view.call("sync", _draw_puck, vdt)
+	if tracks != null:
+		tracks.sync(_draw, dt, false)   # #184: the replay lays no marks (live play's stay, fading)
 	replay.place_cam(_draw_puck.pos, dt)
 	_dev_frame(0.0)   # (#169: the overlays hidden; the replay camera never shows them anyway)
 	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)

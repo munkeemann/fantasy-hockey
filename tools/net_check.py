@@ -40,6 +40,8 @@ Checks:
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
   arena       (#51) the host plays in the tavern (--arena=tavern), the client was left on the castle: the client's
               join screen and its match stand in the host's arena
+  ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
+              join screen and its match lay down the host's ice
   rules       (#107) the host plays with icing and offside on, the client has both off: the client's match plays by the
               host's (START carries them)
   pass btn    (#86) the client's A, held after its test sprint (away from the puck), reaches the host as A's held
@@ -244,7 +246,7 @@ def main():
         print("%s  %-10s %s" % ("PASS" if ok else "FAIL", name, detail))
 
     # --- A: a whole match ---
-    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=tavern",
+    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=tavern", "--ice=lake",
                           "--icing", "--offside", "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
     client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
@@ -310,6 +312,15 @@ def main():
           "host's match in the %s; client's join screen (%d updates) in the %s, its match built in the %s"
           % (ha.group(1) if ha else "-", len(ls_arena), "/".join(sorted(set(ls_arena))) or "-",
              ca.group(1) if ca else "-"))
+    # ice (#185): the host plays on the frozen lake (--ice=lake), the client was left on its Classic: LOBBY and START
+    # carry the host's, and the client's join screen and match lay it down
+    hi = find(H, r"match 1 start, .*, ice (\w+),")
+    ci = find(C, r"match 1 start at tick .*, ice (\w+),")
+    ls_ice = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena \w+, ice (\w+)")]
+    check("ice", hi is not None and ci is not None and hi.group(1) == "lake" and ci.group(1) == "lake"
+          and len(ls_ice) > 0 and ls_ice[-1] == "lake",
+          "host's match on %s; client's join screen (%d updates) %s, its match on %s"
+          % (hi.group(1) if hi else "-", len(ls_ice), "/".join(sorted(set(ls_ice))) or "-", ci.group(1) if ci else "-"))
     # rules (#107): the host plays with icing and offside on (--icing --offside), the client has both off: START carries
     # the host's, and the client's match is built with them
     hr = find(H, r"match 1 start, .*, rules ([\w+]+),")

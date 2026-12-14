@@ -32,6 +32,9 @@ extends RefCounted
 ##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as a Dangler otherwise.
 ## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
 ##   their own stick (think).
+## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
+##   the puck, now and then her guided shot from range in front of the net instead of a shot (_guided_at). A Cleric
+##   plays as a Dangler otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
 ## - the Sorcerer's mirrors (#163): carrying into a defender close ahead, now and then, the stick to a side at random
 ##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
 ## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
@@ -112,6 +115,13 @@ const SMOKE_CHANCE := 0.03     # a tick, while that's so
 const SMOKE_NET := 16.0        # m: the carrier this close to the net he attacks
 const SMOKE_OUT := 3.5         # m out from the goal line toward the carrier: the cloud's middle
 const SNEAK_NET := 15.0        # m: the Rogue this close to the net to arm the sneak attack (or shoot it)
+# The Cleric (#175). Claude's numbers: the shield on a teammate carrier as an opponent closes in on him (the Paladin's
+# holy light's HOLY_NEAR / HOLY_CLOSING / HOLY_ELBOW), now and then; the guided shot from GUIDE_MIN to GUIDE_FAR out in
+# front of the net, now and then while she carries it there (closer in, an ordinary shot).
+const SHIELD_CHANCE := 0.12    # a tick, while a teammate carrier is being closed on
+const GUIDE_MIN := 7.0         # m from the net
+const GUIDE_FAR := 20.0
+const GUIDE_CHANCE := 0.03     # a tick, while she carries it in that band in front of the net
 # The Sorcerer's mirrors (#163). Claude's numbers: carrying into a defender close ahead (before the deke would), now and
 # then; which spot she takes is a coin of three (the stick left, right or centred).
 const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
@@ -132,6 +142,8 @@ static func think(m: Match, i: int) -> Intent:
 		pk.pos = real[0]
 		pk.vel = real[1]
 		pk.holder = real[2]
+	if it.ability and m.silencer(m.skaters[i]) != null:
+		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
 		_onside(m, m.skaters[i], it)
 	return it
@@ -207,6 +219,7 @@ static func _think(m: Match, i: int) -> Intent:
 		_penguin_at(m, s, it)
 		_holy_at(m, s, it)
 		_sneak_at(m, s, it)
+		_guided_at(m, s, it)
 		return it
 	if _swing_at(m, s, it):
 		return it
@@ -222,6 +235,7 @@ static func _think(m: Match, i: int) -> Intent:
 		var c := m.skaters[pk.holder]
 		if c.team == s.team:
 			_support(m, s, c, it)
+			_shield_at(m, s, c, it)
 		else:
 			_defend(m, s, c, it)
 		return it
@@ -717,8 +731,8 @@ static func _swing_at(m: Match, s: Skater, it: Intent) -> bool:
 	var pk := m.puck
 	var me := s.pos + s.vel * (SWING_LEAD * 0.6)
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
-			continue
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play() or Match.untouchable(o):
+			continue      # (#177: nothing gets at one in holy light: not worth the ability)
 		var near_puck := o.has_puck or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() < SWING_NEAR_PUCK
 		if not near_puck:
 			continue
@@ -747,8 +761,8 @@ static func _arrow_at(m: Match, s: Skater, it: Intent) -> bool:
 		return false
 	var pk := m.puck
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
-			continue
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play() or Match.untouchable(o):
+			continue      # (#177: nothing gets at one in holy light: not worth the ability)
 		if not o.has_puck and (pk.holder >= 0 or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() > SWING_NEAR_PUCK):
 			continue
 		var now := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
@@ -823,8 +837,8 @@ static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	var free_it: Skater = null
 	var loose_by := pk.holder < 0 and Vector2(pk.pos.x - s.pos.x, pk.pos.z - s.pos.z).length() < SMITE_NEAR_PUCK + Match.SMITE_R
 	for o in m.team_skaters(1 - s.team):
-		if o.tied_up() or o.out_of_play():
-			continue
+		if o.tied_up() or o.out_of_play() or Match.untouchable(o):
+			continue      # (#177: the smite can't move one in holy light)
 		var at := o.pos + o.vel * lead - me
 		at.y = 0.0
 		if at.length() > reach:
@@ -942,6 +956,38 @@ static func _smoke_at(m: Match, s: Skater, it: Intent) -> bool:
 	return true
 
 
+## Whether an opponent skater (not a goalie, on its feet) is closing in on `c` (#161, #175): within Bot.HOLY_NEAR coming at
+## him at HOLY_CLOSING or more, or within HOLY_ELBOW.
+static func _closed_on(m: Match, c: Skater) -> bool:
+	for o in m.team_skaters(1 - c.team):
+		if o.tied_up() or o.out_of_play():
+			continue
+		var d := c.pos - o.pos
+		d.y = 0.0
+		var dist := d.length()
+		if dist > HOLY_NEAR:
+			continue
+		if dist <= HOLY_ELBOW or (o.vel - c.vel).dot(d / maxf(dist, 0.01)) >= HOLY_CLOSING:
+			return true
+	return false
+
+
+## The Cleric's shield (#175): ready, without the puck, and teammate `c` (not a goalie, not already in holy light)
+## carries it within Match.SHIELD_RANGE of her with an opponent closing in on him: now and then (SHIELD_CHANCE) Y, with
+## him as the target (Intent.target: Match.shield_target takes the teammate there). Her skating stays _support's.
+static func _shield_at(m: Match, s: Skater, c: Skater, it: Intent) -> bool:
+	if s.ability() != "shield" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or c == s or c.is_goalie() \
+			or c.holy() or m.phase != Match.Phase.PLAY:
+		return false
+	if Vector2(c.pos.x - s.pos.x, c.pos.z - s.pos.z).length() > Match.SHIELD_RANGE or not _closed_on(m, c):
+		return false
+	if m.rng.randf() >= SHIELD_CHANCE:
+		return false
+	it.target = Vector3(c.pos.x, 0.0, c.pos.z)
+	it.ability = true
+	return true
+
+
 ## The Rogue's sneak attack (#174), carrying the puck within SNEAK_NET of the net it attacks: not armed, ready and the
 ## goalie sliding: Y arms it. Armed, the goalie sliding (or just slid) and a lane to the net: it shoots now (as _carry
 ## would) so the shot is a sneak attack.
@@ -964,6 +1010,31 @@ static func _sneak_at(m: Match, s: Skater, it: Intent) -> void:
 			it.target = spot
 			it.power = 1.0 if dist > 7.0 else 0.85
 			it.check = false
+
+
+## The Cleric's guided shot (#175): carrying the puck, ready, GUIDE_MIN to GUIDE_FAR in front of the net (not from a
+## sharp angle): now and then (GUIDE_CHANCE) Y instead of whatever _carry chose, at the corner _shot_spot picks
+## (Intent.target; Match._guided carries it to the nearest corner).
+static func _guided_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.puck_ability() != "guided" or not s.has_puck or s.ability_cd > 0.0 or not s.can_act() or s.had_t < 0.2 \
+			or m.phase != Match.Phase.PLAY:
+		return false
+	var g := Rink.target_goal(s.team)
+	var depth := (s.pos.z - g.z) * -Rink.attack_sign(s.team)
+	var dist := Vector2(s.pos.x - g.x, s.pos.z - g.z).length()
+	if depth < 3.0 or dist < GUIDE_MIN or dist > GUIDE_FAR or absf(s.pos.x - g.x) > depth * 1.2 + 2.0:
+		return false
+	if m.rng.randf() >= GUIDE_CHANCE:
+		return false
+	it.shoot = false
+	it.pass_held = false
+	it.check = false
+	it.target = _shot_spot(m, s)
+	it.power = 0.0
+	it.ability = true
+	return true
+
+
 ## The Druid's penguin (ticket 164): when it's ready, with the puck, on its feet, from PENGUIN_FROM m before the
 ## offensive blue line in (Rink.BLUE_Z); _carry's intent stays as it is, Y on top.
 static func _penguin_at(m: Match, s: Skater, it: Intent) -> void:

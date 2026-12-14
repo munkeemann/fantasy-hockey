@@ -19,8 +19,8 @@ changes in the same commit.
 | [Ranger](ranger.md) | medium | in the game (tickets 115, 122) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
 | [Druid](druid.md) | medium | in review (ticket 141) | Entangling Roots: glowing vines burst through the ice under the opponent in her crosshair (18 m) and trip it at once, the puck lost; with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164, in review); thorns: a stick check on her tangles the checker |
 | [Sorcerer](sorcerer.md) | light | built (ticket 126; freeze, ticket 159) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
+| [Cleric](cleric.md) | light | in review (ticket 175) | Holy shield: the Paladin's holy light on a teammate for 2 s; with the puck a guided shot that curves to the net's corner nearest the crosshair, a golden trail behind it; silence: opponents within 4 m can't use Y |
 | [Rogue](rogue.md) | light | in review (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack the goalie reads late if it slid; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
-| [Cleric](cleric.md) | light | not started (ticket 128) | ability and passive still to decide |
 
 ## How the code holds them today
 
@@ -45,6 +45,7 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 | `sorcerer` (ticket 126) | 10.7 / 13.6 | 13.5 | 3.4 | 0.7 | 30 | 1.6 | 0 |
 | `druid` (ticket 141) | 10.2 / 12.8 | 12.0 | 3.0 | 1.0 | 33 | 1.3 | 1 |
 | `rogue` (ticket 174) | 10.9 / 13.8 | 13.8 | 3.5 | 0.7 | 31 | 1.6 | 0 |
+| `cleric` (ticket 175) | 10.8 / 13.7 | 13.5 | 3.5 | 0.7 | 30 | 1.6 | 0 |
 
 (Push: the stride's mean thrust, m/s/s. Stamina: the tank; a sprint drains 0.3 a second divided by it, so a Bruiser
 sprints about 3 s from full, a Dangler about 6.)
@@ -55,7 +56,7 @@ sprints about 3 s from full, a Dangler about 6.)
   rather than strength."
 - The puck goes exactly where the crosshair is, and what an action does must be visible.
 - Goalies stay out of the class abilities (Claude's choice, so far for the swing, the arrow and the smite; the Druid's
-  roots too, ticket 141; a Rogue never picks a goalie's pocket, ticket 174).
+  roots too, ticket 141; the Cleric's shield and silence, ticket 175; a Rogue never picks a goalie's pocket, ticket 174).
 - A skater taken out of play (a head off, a burst) is back a second later on one of its own end-zone faceoff dots
   (ticket 131).
 

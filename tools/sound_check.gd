@@ -425,6 +425,11 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "bomb", "who": 0, "pos": near, "at": near}, ["pass"]],   # #174: the Rogue
 		[{"kind": "smoke", "who": 0, "pos": near, "r": 2.0, "puck": false}, ["ice_shatter", "stop"]],
 		[{"kind": "sneak_armed", "who": 0}, ["post"]],
+		[{"kind": "shield", "who": 0, "target": 1, "pos": near, "dist": 6.0}, ["smite"]],   # #175: the Cleric
+		[{"kind": "shield_none", "who": 0}, []],
+		[{"kind": "guided", "who": 0, "corner": near, "pos": near}, ["magic_pull"]],
+		[{"kind": "guide_end", "pos": near}, []],
+		[{"kind": "silenced", "who": 3, "by": 0}, ["receive"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
 		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},

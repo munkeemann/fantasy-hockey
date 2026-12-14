@@ -70,6 +70,11 @@ LOOKS = {
     # elf and the orc (a penguin), each carrying its Druid's own staff-stick (STICK_MODELS)
     "realm_penguin": ("realm_penguin", 1.6, False, ""),
     "greenskins_penguin": ("greenskins_penguin", 1.6, False, ""),
+    # the Cleric (#175), a light. Both Meshy characters made for it (assets/characters/realm_cleric_anims.glb,
+    # greenskins_cleric_anims.glb, rigged by Meshy like the Paladin's knight; docs/concept/cleric.jpg): the Realm's a
+    # halfling cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes
+    "realm_cleric": ("realm_cleric", 1.2, False, ""),
+    "greenskins_cleric": ("greenskins_cleric", 1.3, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -101,6 +106,10 @@ STICK_MODELS = {
     # ticket 164: the Druid's penguin keeps his staff-stick through the shift
     "greenskins_penguin": "greenskins_druid_stick.glb",
     "realm_penguin": "realm_druid_stick.glb",
+    # #175, the Clerics' sticks (Meshy, made with the characters; fitted by tools/skaters/prep_cleric_stick.py): the
+    # Realm's white staff-stick with a hanging censer, the Greenskins' wrapped in prayer cloth
+    "realm_cleric": "realm_cleric_stick.glb",
+    "greenskins_cleric": "greenskins_cleric_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
