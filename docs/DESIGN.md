@@ -481,6 +481,7 @@ goalie (#174's test). New: `_goalie_196` (the kicked pad's slot and reach, the f
 | Body check (no puck; where the left stick points; #75) | LB | E |
 | Stick check (no puck; where the right stick points; #77) / deke (with the puck) | X (+ right stick) | Right mouse (+ a flick of the mouse) |
 | Hockey stop | B | Ctrl or C |
+| Skate backwards (held, without the puck; #216) | RB | Z or the mouse's back side button |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
 | Puck cam on / off (the camera follows the puck) | L3 (left stick click), only with Settings' "Puck cam on L3" on (#109; off by default) | F (always) |
@@ -686,6 +687,55 @@ classes of bots on each team in addition to my own."). Every BOT card, on both s
   who ignores the bots; anyone may change any bot, both sides (like the faction pickers); the hint bar's "Faction,
   buttons, bots" (W S) and "Bots' side" (Q E / LB RB), with "Start now" and "Step back" shortened to "Start" and "Back"
   so the bar fits 1280 wide.
+
+## Skating backwards (#216)
+
+The owner: "is there a way we could add backwards skating next? do we have any free buttons?" Offered RB (free in a
+match since #77; on the join screen it is only the team picker): "sure". Then: RB with the puck will be the dangle
+button (a later ticket: toe drag, puck across, puck shield, between the legs), "leave RB as the skate backwards button
+otherwise for now".
+
+- **The button.** RB held, or on the keyboard Z (free for a skater; a goalie's left pad, but a goalie never reads it)
+  or the mouse's back side button (Claude's picks: Z sits under Shift by the WASD hand, and is easy to hold while
+  skating). `Intent.backward`, a held flag like sprint and stop.
+- **Without the puck only** (`Skater.rb_backward`, the one place RB-with-the-puck will hook in for the dangles). With
+  the puck RB does nothing yet: the skater skates and turns as usual. Picking the puck up with RB held goes back to
+  normal skating at once (Claude's pick: no surprise while carrying it); losing the puck with RB still held goes back
+  to backwards.
+- **While held** (`Skater.skate`, `_skate_back`): the body keeps the facing it had when the button went down; the left
+  stick pushes the skater any way, back, sideways or forwards, with no carving and no turning. The velocity is eased
+  toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (a Bruiser 5.85 m/s, a Sniper 6.5, a Dangler
+  7.15; the Monk's burst counts) by `BACK_PUSH` (0.45) of its push a second (a Sniper 5.2 m/s/s, steady: 2.6 m/s after
+  0.5 s against 4.1 forwards). Pressed in a forward rush it eases down along the stick's way at `BACK_OVER` (3 m/s/s,
+  as over the top forwards) and brakes harder if the stick points elsewhere. Off the stick it glides. **No sprint**:
+  RT / Shift does nothing and costs no stamina meanwhile (Claude's pick: backwards is for holding a gap, not chasing).
+  Let go and it skates as before, turning toward the stick.
+- **The rest.** A shot's or a pass's wind-up (LT, A, a one-timer held) still turns the body to the crosshair, as
+  forwards, so aiming works as before; after the release the held facing is the new one. A hockey stop going
+  backwards keeps the facing. Body checks, stick checks, dekes and class abilities run their own states as before
+  (a check lunges where the left stick points and faces that way); RB held when they end, the skater skates backwards
+  with the facing they left. The quick turn only turns the camera. Goalies never skate this way (`Goalie.step`; the
+  skater field stays false).
+- **The look** (`skater_view.gd`): the skating stride clip runs in reverse while `Skater.backward` is set, no
+  crossovers or carve lean. Not looked at in a moving picture yet: the owner should judge it in play.
+- **Bots: gap control** (`Bot.is_gapping`, `_gap_back`; Claude's numbers `GAP_*`): the presser, or the last man back,
+  goal side in his own half of a carrier 2.5-10 m away who is coming at our net at 1.5 m/s or more but no faster than
+  the bot's backwards top speed + 1 m/s, and facing him within 70 degrees, backs off holding RB while his spot is
+  toward our net: he keeps his stick and body square to the carrier. A faster carrier, or a bot with its back to him,
+  skates forwards as before. About 25 spells and 6.5 s a game.
+- **Online**: INTENT's flags carry it (64), the snapshots the `backward` field (online version 32). The play log
+  records it like sprint and stop: `in` edges `k: "backward"` and `W` in the `p` lines' buttons; session_report counts
+  the seconds held.
+
+Bots, 20 games on seeds 100 / 200, master (14 Dec, after #209, #212, #196) then with gap control:
+
+| | goals a game | shots a game | save % | breakaway share of shots | breakaways scored |
+|---|---|---|---|---|---|
+| seed 100 | 6.6 -> 5.1 | 20.1 -> 19.8 | 66.4 -> 73.1 | 45% -> 46% | 31% -> 19% |
+| seed 200 | 5.5 -> 5.5 | 18.6 -> 18.7 | 69.8 -> 69.3 | 47% -> 45% | 27% -> 20% |
+
+As many breakaways, but a defender facing the carrier scores him less often from them. Seed 3, 6 games: 5.7 goals a
+game, save % 70.5, problems 0.
 
 ## Class abilities
 
