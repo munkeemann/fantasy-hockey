@@ -670,12 +670,19 @@ Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an em
 (`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
 `blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
 (`_pickups`: the nearest one it reaches, whether it would bounce off or be caught; #201: also one whose body it
-reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`: a person aiming at the net past a defender has the
-crosshair on his body, so the shot flies at his chest, over the 0.55 m a stick takes a puck at) is blasted instead
+reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`, over the 0.55 m a stick takes a puck at) is blasted instead
 (`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
 dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
 call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
-puck flies on along its way at 80% of its speed (`BLAST_KEEP`), still his shot (not a block). A fireball goes off where
+puck flies on along its way at 80% of its speed (`BLAST_KEEP`), still his shot (not a block): the same direction,
+along the ice and up or down, no bounce. #208 (the owner: "it still seems to bounce off of whoever it hits. i want it
+to fly on it's original path instead"): the sim already kept the velocity's direction through the blast; what looked
+like a bounce was the aim. A person aiming at the net past a defender had the crosshair on his body (`Aim`'s 1.8 m
+capsule), so the shot climbed at his chest (up to 30 degrees from close in) and, after the burst, sailed on up over
+the net. Now a charged barbarian's crosshair looks through the other team's skaters (`Aim.resolve`, while
+`Skater.blast`; not the goalie, not teammates), so it is on the net behind them: the shot flies at the net, meets the
+first defender in its lane on the ice or in the air, and flies on into the net. Still only the first one: the blast
+is spent on him (`puck.blast = -1`), and a second opponent behind takes or blocks it as any shot. A fireball goes off where
 it went through (`Skater.blast_t` / `blast_at`, 0.6 s, `BLAST_FX`), with the check's crack and the boards' boom, deep;
 a `blast_hit` event (`who` the shooter, `target`, `pos`, `dir`, `tier` "explode" or "down"). Goalies are never blasted:
 a save spends it (`_saves`), as does any other touch (a teammate's, a stick check), a freeze, the puck slowing under

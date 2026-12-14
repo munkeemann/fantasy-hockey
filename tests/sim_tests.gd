@@ -46,6 +46,7 @@ func _init() -> void:
 	_swing()
 	_rebuff()
 	_blast()
+	_blast_path()
 	_ranger()
 	_rocket()
 	_deadeye()
@@ -2160,8 +2161,9 @@ func _blast() -> void:
 			break
 	ok(not armed6, "#192: a barbarian bot doesn't charge the blast at a defender in holy light")
 	# #201, the owner: "the barbarian isn't actually exploding defenders with his powered up shot". A person's way: Y,
-	# then LT held and let go with the crosshair on the net, a defender in the lane; the crosshair meets his body, so the
-	# shot flies at his chest, over PICK_HIGH. It still bursts a light or medium one and floors a heavy.
+	# then LT held and let go with the crosshair on the net, a defender in the lane (#201: the crosshair met his body and
+	# the shot flew at his chest, over PICK_HIGH; since #208 the charged crosshair looks through him to the net). It
+	# bursts a light or medium one and floors a heavy.
 	for c in [[5, 6.0, "explode", "a light defender 6 m out"], [4, 9.0, "explode", "a medium defender 9 m out"],
 			[3, 4.0, "down", "a heavy defender 4 m out"], [5, 12.0, "explode", "a light defender 12 m out, skating at him"]]:
 		var r7 := _blast_person(c[0], c[1], c[3].ends_with("at him"))
@@ -2174,29 +2176,64 @@ func _blast() -> void:
 			and r8.state != Skater.State.EXPLODED, "#201: a person's charged shot at a defender in holy light is shrugged off")
 
 
+## #208, the owner: "Barbarian shot explodes now. one note, it still seems to bounce off of whoever it hits. i want it to
+## fly on it's original path instead". A person's way (Y, then LT held and let go, the crosshair on the net through the
+## defender): his charged crosshair looks through the defender (Aim), so the shot flies at the net; it bursts (or floors)
+## the defender in its lane, on the ice or in the air, and flies on the same way at BLAST_KEEP of its speed, into the
+## net. Before, the crosshair stopped on his body and the shot climbed at his chest, then sailed on up over the net.
+func _blast_path() -> void:
+	for c in [[5, 6.0, 0.5, "explode", "a light defender 6 m out, on the ice"],
+			[3, 4.0, 0.5, "down", "a heavy defender 4 m out, on the ice"],
+			[5, 9.0, 1.1, "explode", "a light defender 9 m out, in the air"],
+			[3, 6.0, 1.1, "down", "a heavy defender 6 m out, in the air"]]:
+		var r := _blast_person(c[0], c[1], false, false, c[2])
+		var lone := _blast_person(c[0], -1.0, false, false, c[2])      # the same shot, nobody in its way
+		var k: int = r.hit_k
+		if k < 0:
+			ok(false, "#208: %s: the blast hit him" % c[4])
+			continue
+		var before: Vector3 = r.vels[k]
+		var after: Vector3 = r.vels[k + 1]
+		var later: Vector3 = r.vels[k + 4]
+		var free: Vector3 = lone.vels[k + 4]
+		var turn := rad_to_deg(before.angle_to(after))
+		var off := rad_to_deg(later.angle_to(free))
+		var flat := rad_to_deg(_flat_dir(before).angle_to(_flat_dir(later)))
+		var keep := after.length() / before.length()
+		var air: bool = r.y > Match.PICK_HIGH
+		ok(String(r.hit.get("tier", "")) == c[3] and air == (c[2] > 1.0) and turn < 2.0 and off < 1.0 and flat < 1.0
+				and absf(keep - Match.BLAST_KEEP) < 0.03 and _count(r.all, "goal") == 1,
+				"#208: %s: the blast goes through him (%s, %.2f m up) and the puck flies on its path: %.2f deg from just before to just after, %.2f deg from the same shot with nobody there 3 ticks on, %.2f deg along the ice; %.2f of its speed; goals %d"
+				% [c[4], String(r.hit.get("tier", "")), r.y, turn, off, flat, keep, _count(r.all, "goal")])
+
+
 ## #201: a person's barbarian (skater 0) 14 m out, facing the net he attacks, with the puck; `who` `gap` m ahead in his
 ## lane (skating at him at 3 m/s when `moving`; in holy light when `holy`). Y, then LT held 0.5 s and let go, the
-## crosshair from a camera behind and above him on the middle of the net mouth (through the defender).
-func _blast_person(who: int, gap: float, moving := false, holy := false) -> Dictionary:
+## crosshair from a camera behind and above him on the middle of the net mouth (through the defender; `aim_y` m up on
+## the goal line). `gap` <= 0: `who` stays out of the way (the same shot, nobody in its lane). "vels": the puck's
+## velocity before each tick (and after the last); "hit_k": the tick of the blast hit.
+func _blast_person(who: int, gap: float, moving := false, holy := false, aim_y := 0.5) -> Dictionary:
 	var m := _empty_match()
 	var b := m.skaters[0]
 	b.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 14.0)
 	b.facing = 0.0
 	m.give_puck(b)
 	var o := m.skaters[who]
-	o.pos = b.pos + Vector3(0.0, 0.0, gap)
+	if gap > 0.0:
+		o.pos = b.pos + Vector3(0.0, 0.0, gap)
 	o.facing = PI
 	if moving:
 		o.vel = Vector3(0.0, 0.0, -3.0)
-	var out := {"m": m, "hit": {}, "state": -1, "y": 0.0, "shot_blast": false, "all": []}
+	var out := {"m": m, "hit": {}, "state": -1, "y": 0.0, "shot_blast": false, "all": [], "vels": [], "hit_k": -1}
 	for k in 90:
 		if holy:
 			o.holy_t = 0.0
 		var its := _intents(m)
 		var it: Intent = its[0]
-		_aim_at(it, b, Vector3(0.0, 0.5, Rink.GOAL_Z))
+		_aim_at(it, b, Vector3(0.0, aim_y, Rink.GOAL_Z))
 		it.ability = k == 0
 		it.shoot = k >= 1 and k <= 30
+		out.vels.append(m.puck.vel)
 		m.step(its)
 		out.all.append_array(m.events)
 		var sh := _find(m.events, "shot")
@@ -2205,8 +2242,10 @@ func _blast_person(who: int, gap: float, moving := false, holy := false) -> Dict
 		var h := _find(m.events, "blast_hit")
 		if not h.is_empty() and out.hit.is_empty():
 			out.hit = h
+			out.hit_k = k
 			out.state = o.state
 			out.y = (h.pos as Vector3).y
+	out.vels.append(m.puck.vel)
 	return out
 
 
