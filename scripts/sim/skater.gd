@@ -523,8 +523,8 @@ func puck_ability() -> String:
 	return String(PUCK_ABILITIES.get(look, ""))
 
 
-## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks and bumps can't move him or take
-## his puck (Match._hit, _sticks, _contacts) until Match.HOLY_TIME is up.
+## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks, bumps and (#177) the class
+## abilities can't move him or take his puck (Match.untouchable, which every hit path asks) until Match.HOLY_TIME is up.
 func holy() -> bool:
 	return holy_t >= 0.0
 

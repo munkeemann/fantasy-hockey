@@ -777,7 +777,17 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   "stick"), stats `holy_blocks`; the checker's move counts as having touched (no whiff stumble).
 - Bumps (`_contacts`' shove): against a skater not in holy light (and not a goalie) he doesn't give: the other takes the
   whole overlap and bounces off at 1.15 x the closing speed. Two in holy light, or a goalie, shove as ever.
-- Not against the other classes' abilities (arrow, roots, swing, smite): Claude's reading of the owner's list.
+- The class abilities too (#177, the owner: "he should shrug these off too. he shrugs off everything for 2s"), all
+  through one check, `Match.untouchable(o)` (today `o.holy()`), which every hit path asks: the body check, stick check
+  and bumps above, and the arrow (`_arrows`: it glances off and falls as off a goalie's pads, `arrow_end` where
+  `holy`), the roots (`_rootable`: never a target; `_roots_burst`: lit up after the lock, the `roots` event's target
+  is -1), the swing (`_swings`: no head off, the swing counts as landed) and the smite (`_smite_strike`: not thrown,
+  not counted in its hits), the barbarian's blast shot (`_pickups`: not burst or floored, the blast spent on him, the
+  puck then reaches him as any shot) and rebuff (`rebuffs`: never knocked back). Each but the rebuff is a `holy_block`
+  event (`how` "arrow", "roots", "swing", "smite", "blast"; once a hit:
+  `Match._shrug`), stats `holy_blocks`. A new ability's hit path asks `untouchable` and calls `_shrug`. Not the
+  Sorcerer's freeze: it acts on the puck, so his puck freezes and he loses it like anyone. Bots don't aim a swing, an
+  arrow or a smite at one in holy light (`Bot._swing_at`, `_arrow_at`, `_smite_at`). Online version 18.
 - Look (`scripts/view/holy_fx.gd`, `HolyFx`, from `holy_t`): the smite's gold as an aura: a flash as it starts, two
   breathing shells of light round him 2.3 m tall, a gold halo ring on the ice, rising motes, a gold light; it flickers
   over the last 0.5 s and fades out. HUD HOLY LIGHT! for the person. Sounds (no new ones): `smite` at -7 dB and 1.35x

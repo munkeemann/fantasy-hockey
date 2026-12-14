@@ -390,8 +390,10 @@ Nobody can stick check a carrier in the middle of a deke.
   down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light". For 2 s he glows gold (an aura
   round him, a halo on the ice) and skates on with the puck: body checks bounce off him whatever their force (no
   stumble, knock-back, knockdown, explode or pin), stick checks can't knock his puck loose, and skaters bumping into
-  him bounce off without moving him. It shares the smite's 10 s cooldown. The other classes' abilities still land
-  (Claude's reading). Bots use it carrying the puck when an opponent closes in.
+  him bounce off without moving him. It shares the smite's 10 s cooldown. Ticket 177 (the owner: "he should shrug
+  these off too. he shrugs off everything for 2s"): the class abilities can't get at him either (an arrow glances off,
+  roots can't trip him, a swing can't take his head, a smite can't throw him); only the Sorcerer's freeze, which acts
+  on the puck, still takes it off his stick. Bots use it carrying the puck when an opponent closes in.
 - **Built** (ticket 126, the active changed in ticket 159): the Sorcerer's freeze and magic attraction. The owner, in
   ticket 159: "let's update mage so her active is different. let's have her freeze the puck for a moment if she's
   within a short range. handlers lose control and it can't be picked up until it's unfrozen." (Her first active, in

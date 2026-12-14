@@ -85,7 +85,9 @@ extends Node
 ## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
 ## 22: the Druid's penguin (ticket 164, Y with the puck): the skater fields penguin_t and shift_t in the snapshots;
 ## "penguin", "penguin_end" events.
-const PROTO := 22
+## 23: holy light shrugs off the class abilities too (#177): "holy_block" with how "arrow", "roots", "swing",
+## "smite", "blast"; "arrow_end" where "holy"; a "roots" event with target -1 when he lit up mid-cast; no "rebuff" on him.
+const PROTO := 23
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
