@@ -231,6 +231,15 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # check that would pin him to the boards (#76: pins) is shrugged off instead: he braces against them, wobbles, keeps
 # the puck and his speed, and the checker bounces off ("check" event tier "brace"). Out in open ice he takes checks as
 # any heavy does. Claude's reading of "pinned": the #76 pin, the only thing in the game that holds a skater on the boards.
+# The Paladin's Y WITH the puck (#161, the owner: "cannot be knocked down, exploded, poke checked, or bumped for 2 seconds
+# as he's filled with holy light"): holy light (_holy_light). For HOLY_TIME he skates on as ever, glowing gold, and is
+# the steadfast brace everywhere: a body check bounces off him whatever its score (no stumble, knock-back, knockdown,
+# explode or pin; a "check" event with tier "holy"), a stick check's blade can't knock his puck loose (a "holy_block"
+# event), and bumps (_contacts' shoves) move the other skater, not him. The smite's cooldown (one ability_cd for both).
+# It lasts the whole HOLY_TIME with or without the puck after. Not proof against the other classes' abilities (Claude's
+# reading of the owner's list: checks, pokes and bumps).
+const HOLY_TIME := 2.0         # s: the owner's "for 2 seconds"
+const HOLY_BOUNCE := 2.5       # m/s at most a checker bounces back off him (the brace's)
 # The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): Entangling
 # Roots. Timed on its clip (tools/skaters/skate_poses.py roots()): the stick swings up to point at the target, then the
 # blade is stamped down on the ice at ROOTS_HIT, when glowing vines burst up under the target and trip it; back to the
@@ -330,7 +339,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns", "mirrors", "mirror_pops"]:
+			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -393,6 +402,10 @@ func step(intents: Array, dt := DT) -> void:
 	for s in skaters:
 		if s.smite_t >= 0.0:
 			s.smite_t = s.smite_t + dt if s.smite_t + dt < SMITE_FX else -1.0
+		if s.holy_t >= 0.0:      # the Paladin's holy light (#161)
+			s.holy_t = s.holy_t + dt if s.holy_t + dt < HOLY_TIME else -1.0
+			if s.holy_t < 0.0:
+				events.append({"kind": "holy_end", "who": s.id})
 		if s.roots_t >= 0.0:
 			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
 			if s.roots_on >= 0 and s.roots_on < skaters.size():   # the vines hold the skates: they follow it as it falls
@@ -490,7 +503,8 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			return
 		events.append({"kind": "freeze_none", "who": s.id, "why": why})
 		stats["freeze_none"][s.team] += 1
-	# The Paladin's smite (#123): with the puck too (the owner's brief: he keeps it), the stick slammed down where it is.
+	# The Paladin's smite (#123): the stick slammed down where he is. Since #161 without the puck only: Y with it is his
+	# holy light (_puck_ability, above).
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smite":
 		_smite(s, it)
 		return
@@ -700,6 +714,11 @@ func _sticks() -> void:
 		if q.distance_to(near) > STICK_R:
 			continue
 		s.hit_any = true
+		if c != null and c.holy():
+			# holy light (#161): the blade meets his puck and it stays on his stick
+			events.append({"kind": "holy_block", "who": c.id, "by": s.id, "how": "stick", "pos": puck.pos})
+			stats["holy_blocks"][s.team] += 1
+			continue
 		s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
 		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
 		way = (way.normalized() * 0.7 + s.stick_dir * 0.3).normalized() if way.length() > 0.001 else s.stick_dir
@@ -1050,7 +1069,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return false        # the barbarian (ticket 160)
 
 		"holy_light":
-			return false        # the Paladin (ticket 161)
+			return _holy_light(s)  # the Paladin (#161)
 
 		"rocket":
 			return false        # the Ranger (ticket 162)
@@ -1062,6 +1081,29 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return false        # the Druid (ticket 164)
 
 	return false
+
+
+## The Paladin's holy light (#161): Y with the puck. He is filled with light for HOLY_TIME (Skater.holy_t; see HOLY_TIME's
+## note): he keeps skating, the puck stays on his stick, and checks, stick checks and bumps can't move him or take it.
+## The smite's cooldown. A "holy_light" event ("holy_end" when it's over).
+func _holy_light(s: Skater) -> bool:
+	s.holy_t = 0.0
+	s.ability_cd = SMITE_COOLDOWN
+	events.append({"kind": "holy_light", "who": s.id, "pos": s.pos})
+	stats["holy_lights"][s.team] += 1
+	return true
+
+
+## A body check lands on a Paladin filled with holy light (#161): whatever its score it bounces off, as off the
+## steadfast brace (_brace), but anywhere and without his wobble: he doesn't move, slow or lose the puck. A "check"
+## event with tier "holy" ("would": what it would have been).
+func _holy_check(h: Skater, t: Skater, n: Vector3, score: float, closing: float) -> void:
+	events.append({"kind": "check", "who": h.id, "target": t.id, "force": score, "down": false, "tier": "holy",
+			"closing": closing, "by": "body", "would": HIT_NAMES[hit_tier(h, t, score)]})
+	stats["checks"][h.team] += 1
+	stats["holy_blocks"][h.team] += 1
+	h.vel -= n * maxf(h.vel.dot(n), 0.0)   # stopped dead against him, then back off him
+	h.vel = h.vel * 0.3 - n * minf(closing * 0.25, HOLY_BOUNCE)
 
 
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
@@ -1693,6 +1735,17 @@ func _contacts() -> void:
 			var wa := 50.0 if a.is_goalie() else a.weight()
 			var wb := 50.0 if b.is_goalie() else b.weight()
 			var over := ra + rb - dist
+			# Holy light (#161): a Paladin filled with it doesn't give: the other skater takes the whole shove (not a goalie,
+			# who stays where it is as ever; two in holy light shove as usual).
+			if a.holy() != b.holy() and not a.is_goalie() and not b.is_goalie():
+				var wall := a if a.holy() else b
+				var o := b if a.holy() else a
+				var out := n if o == b else -n
+				o.pos += out * over
+				var into := (wall.vel - o.vel).dot(out)
+				if into > 0.0:
+					o.vel += out * into * 1.15
+				continue
 			a.pos -= n * over * wb / (wa + wb)
 			b.pos += n * over * wa / (wa + wb)
 			var closing := (a.vel - b.vel).dot(n)
@@ -1745,6 +1798,9 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 		return
 	var score := hit_score(h, t, closing)
 	var tier := hit_tier(h, t, score)
+	if t.holy():
+		_holy_check(h, t, n, score, closing)
+		return
 	if steadfast(t) and tier >= Hit.STUMBLE and pins(t, n):
 		_brace(h, t, n, score, closing)
 		return
@@ -2237,6 +2293,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:
 		s.pull_t = -1.0
+		s.holy_t = -1.0   # the holy light (#161) ends with the play
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

@@ -361,12 +361,18 @@ Nobody can stick check a carrier in the middle of a deke.
   for a light; a medium 0.8 of that, a heavy half): a light is knocked flat (down 1.1 s) and loses the puck; a medium
   is knocked back (slowed and wobbling, as a body check's knock-back) and loses the puck when thrown 5.5 m/s or harder
   (within about 2 m of him); a heavy only stumbles and keeps it. Goalies and teammates are untouched; he keeps a puck
-  he has (he can smite with it). 10 s between smites. A gold bar under the crosshair fills while any class ability
+  he has. Since ticket 161 the smite is Y without the puck only. 10 s between smites. A gold bar under the crosshair fills while any class ability
   recharges. Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
   is nearest a loose one). Its passive, from section 12 (the owner hasn't changed it): steadfast, can't be pinned
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
+- **In review** (ticket 161): the Paladin's holy light, his Y with the puck. The owner: "Paladin - cannot be knocked
+  down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light". For 2 s he glows gold (an aura
+  round him, a halo on the ice) and skates on with the puck: body checks bounce off him whatever their force (no
+  stumble, knock-back, knockdown, explode or pin), stick checks can't knock his puck loose, and skaters bumping into
+  him bounce off without moving him. It shares the smite's 10 s cooldown. The other classes' abilities still land
+  (Claude's reading). Bots use it carrying the puck when an opponent closes in.
 - **Built** (ticket 126, the active changed in ticket 159): the Sorcerer's freeze and magic attraction. The owner, in
   ticket 159: "let's update mage so her active is different. let's have her freeze the puck for a moment if she's
   within a short range. handlers lose control and it can't be picked up until it's unfrozen." (Her first active, in
@@ -627,7 +633,7 @@ that the game downloads the latest version when out of date with github".
 | Class | Active (Y) | Passive |
 |---|---|---|
 | [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded: no rule of his own in the code; he is safe because he is a heavy (a smaller checker never explodes a bigger one, ticket 75, and an arrow only staggers a heavy), so every heavy shares it, and another heavy could in theory |
-| [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123) | steadfast: can't be pinned against the boards (in review, ticket 123) |
+| [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in review, ticket 161) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
