@@ -219,7 +219,13 @@ currently on A to "Dash", since that's what they are for the most part. "Class a
 a fantasy ability." (#86 then made A the pass.) V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default; the Directional passing setting, #52, went with #86); Icing and Offside (#107, the owner: "add icing and
+default; the Directional passing setting, #52, went with #86); Easy passing (#212, the owner: "make a developer
+toggle for "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory"), Off /
+On, Off: on, a person's A pass goes to the teammate (no goalie) whose blade is nearest the left stick's way (straight
+ahead with it centred) within 60 degrees, led to where they'll be (their velocity, the pass's speed, the ice's drag:
+`Match.easy_aim`, `puck_run`), else the plain pass; each person's own (`Intent.easy_pass` from their PC's Settings,
+online version 31: INTENT's flag 32); the pass event's `easy` says who and why (play log, dev console; the dev
+overlay's arrow points there); see `docs/DESIGN.md`, "Easy passing" under "Pass on A"; Icing and Offside (#107, the owner: "add icing and
 offsides as toggles in developer settings"), Off / On, both Off (the arcade game). On, the real rules simplified for
 3v3 (`Match._rules`; never in practice; online the host's, in START, online version 9): icing is a shot or pass from
 behind the red line over the far goal line untouched (faceoff in the offender's end); offside is the puck brought over
@@ -323,7 +329,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `647 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `657 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

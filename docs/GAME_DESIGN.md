@@ -225,8 +225,8 @@ and X became the stick check, which freed RB.
   to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
   FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
-  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Developer overlays (ticket
-  169), directional passing until ticket 86), the Arena: the castle or the tavern, and the Ice (ticket 185): Classic,
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
+  Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle or the tavern, and the Ice (ticket 185): Classic,
   Polished, Worn or Frozen lake.
 - **Developer overlays** (ticket 169, the owner: "make a developer mode toggle that turns on indicators for passing
   direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to
@@ -234,6 +234,11 @@ and X became the stick check, which freed RB.
   skates showing exactly where a pass on A would go (growing while A is held), the predicted flight of the shot as
   dots while LT is held, and a small fading log in the corner of their own plays: shots and passes with their speed,
   checks given and taken, steals, abilities, saves and goals. Practice and matches; a view only.
+- **Easy passing** (ticket 212, the owner: "i think passing is still too difficult. can you make a developer toggle for
+  "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory?"): off by default.
+  On, your pass on A goes to the teammate nearest the way your left stick points (straight ahead with it centred),
+  within 60 degrees, aimed at where he'll be when the puck gets there, at the speed you held it for. Nobody that way:
+  the usual pass. It is each player's own (online too), not the host's.
 
 ## 5. How it plays
 
@@ -629,6 +634,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in the game |
 | ticket 87 | Practice: a checking drill with three dummies | in the game |
 | ticket 199 | Practice: tip-in, passing and one-timer drills | in review |
+| ticket 212 | Easy passing: a Developer toggle that aims A's pass at the teammate nearest the stick, led | in review |
 | ticket 88 | Left-handed skaters: the camera over the left shoulder | in the game |
 | ticket 89 | A goal replay, slow motion near the end | in the game |
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in progress |
@@ -817,6 +823,8 @@ yes or a no: tick what you're happy with and say what to change.
   came from, and the neutral-zone dot on the puck's side.
 - [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
   the puck too.
+- [ ] Easy passing (ticket 212): a 60 degree cone round the stick's way, led by the teammate's velocity now (no
+  guess at turns), up to 3 s of puck travel; each player's own setting, not the host's.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 67.5 x 29.25 m, 12.5% bigger than the first 60 x 26 m ([PR 59]; you said 10 to 15%), without growing

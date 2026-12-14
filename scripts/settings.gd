@@ -75,6 +75,9 @@ const SPEC := {
 	# the players skates), a shooting arc, and a small console showing logs relevant to the players experience". Off by
 	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
 	"dev_overlays": {"section": "developer", "def": false},
+	# #212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your LS input,
+	# adjusting for their trajectory". Off by default; on, this PC's people's passes on A (Match.easy_aim).
+	"easy_pass": {"section": "developer", "def": false},
 }
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
@@ -82,7 +85,7 @@ const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["ca
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
-		["offside", "Offside"], ["dev_overlays", "Developer overlays"]]
+		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"]]
 ## What the Developer page says under its rows about icing and offside (#107), as set.
 const RULES_TEXT := "Icing and offside: the real rules, simplified for 3v3 (never in practice; online, the host's)."
 ## ... and about the Developer overlays (#169).
