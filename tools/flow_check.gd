@@ -605,13 +605,15 @@ func _key(k: Key, down: bool) -> void:
 
 ## The practice screen with the first gamepad's real D-pad (#45, the owner: "I cannot press left or right on the D pad
 ## to select which class I want to pick. Instead it just goes to which practice option I want."): left / right walk the
-## class cards and stop at the ends without touching the rows above; up reaches the Shoots row (#44), down comes back.
+## class cards and stop at the ends without touching the rows above; up reaches the Shoots row (#44), down comes back;
+## down and up move between the card rows (#151).
 func _practice_dpad(menus: Menus) -> void:
 	var drill_was := Settings.text_of("drill")
 	var hand_was := str(menus.state().practice_hand)
 	var walk: Array[String] = []
 	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT,
-			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN,
+			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
 		for down in [true, false]:
 			var e := InputEventJoypadButton.new()
 			e.device = 0
@@ -621,9 +623,10 @@ func _practice_dpad(menus: Menus) -> void:
 			Input.flush_buffered_events()
 			await process_frame
 		walk.append(str(menus.state().focus))
-	# (five cards since the Paladin, #123: Bruiser, Sniper, Dangler, Ranger, Paladin)
+	# (seven cards in rows of four since #151: Bruiser, Sniper, Dangler, Ranger / Paladin, Sorcerer, Druid; right from
+	# the Ranger goes on to the Paladin, down from the Sniper to the Sorcerer)
 	var want: Array[String] = ["practice_light", "practice_ranger", "practice_paladin", "practice_ranger", "practice_light",
-			"practice_medium", "practice_heavy", "set_hand", "practice_medium"]
+			"practice_medium", "practice_heavy", "set_hand", "practice_medium", "practice_sorcerer", "practice_medium"]
 	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
 			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
 			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])
