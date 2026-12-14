@@ -74,7 +74,8 @@ extends Node
 ## fields (roots_on, roots_at, roots_t, thorn_t, thorn_on, thorn_at, tangled); "roots_cast", "roots", "roots_none",
 ## "thorns" events. 16: the Sorcerer's freeze (#159) in place of her ice wall: the puck's "frozen" field and no
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
-## 17: the barbarian's rebuff (#168): a "rebuff" event.
+## 17: the barbarian's blast and rebuff (#160, #168): the skater fields blast, blast_t, blast_at and the puck's blast in
+## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
 const PROTO := 17
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5

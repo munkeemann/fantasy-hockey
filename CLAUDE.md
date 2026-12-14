@@ -153,7 +153,10 @@ rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
-bumps into him is knocked back a little, on its feet, puck kept, #168); the Ranger's an arrow off its bow-stick toward the
+bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
+next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
+80% of its speed; the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
+where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
 apart, with or without the puck, #123 (his passive, steadfast: a check can't pin him to the boards, #76's pin); the
@@ -607,7 +610,7 @@ Godot gotchas that cost time here:
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
-  `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
+  `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
   `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json

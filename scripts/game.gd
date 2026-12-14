@@ -1592,6 +1592,20 @@ func _on_event(e: Dictionary) -> void:
 			var by4 := int(e.get("who", 0))
 			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8)
 			split.kick_near(m.skaters[int(e.get("target", by4))].pos, 0.4)
+		"blast_arm":
+			# the barbarian charges his next shot (#160): a word for him (the sparks on his blade are the view's)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SHOT CHARGED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"blast_lost":
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
+		"blast_hit":
+			# his charged shot bursts through a defender (#160); a light or medium also gets its burst's BOOM! below
+			var by8 := int(e.get("who", 0))
+			if String(e.get("tier", "")) == "down":
+				hud.toast("BLASTED!", UiTheme.team(m.skaters[by8].team), 0.9)
+			split.kick_near(e.get("pos", m.skaters[by8].pos), 0.5)
+			cam.kick(0.25)
 		"burst":
 			# a body check big enough explodes its target (#75): a cartoon burst, back on an own end-zone dot in a second (#131)
 			var by3 := int(e.get("who", 0))

@@ -25,6 +25,8 @@ extends RefCounted
 ##   or is nearest a loose one by him) (_smite_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
 ## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
 ##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
+##   (Y with the puck), then shoots from the first good spot, through the traffic (_blast_at).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -71,6 +73,10 @@ const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
 const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
+# The barbarian's blast (#160). Claude's numbers: with the puck in range and a defender in his shooting lane, now and
+# then he charges the shot (Y) and then shoots through the traffic.
+const BLAST_CHANCE := 0.05     # a tick, while he's in range with the lane blocked
+const BLAST_RANGE := 3.0       # m beyond SHOOT_RANGE he may charge it, to shoot as he comes in
 # The Sorcerer's freeze (#159). Claude's numbers: on an opponent's puck in her reach (Match.FREEZE_RANGE), now and then;
 # a loose one only when an opponent would get to it first.
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
@@ -187,6 +193,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var angle_ok := absf(s.pos.x) < Rink.NET_W * 0.5 + 1.9 + dist * 0.55 and wide < depth * 1.9 + 0.5
 	# From range only when someone's closing in; with time, carry it in closer first.
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
+	if _blast_at(m, s, it, dist, in_front and angle_ok):
+		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
@@ -235,6 +243,30 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 
 
 ## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.
+## The barbarian's blast (#160): charged, he shoots from the first good spot in range, lane or no lane (that's what
+## it's for); not charged, in range (and a little more) with an opponent skater in his lane, now and then he charges
+## it (Y with the puck), skating on at the net.
+static func _blast_at(m: Match, s: Skater, it: Intent, dist: float, spot_ok: bool) -> bool:
+	if s.puck_ability() != "blast" or not s.can_act():
+		return false
+	if s.blast:
+		if dist < SHOOT_RANGE and spot_ok:
+			it.shoot = true
+			it.target = _shot_spot(m, s)
+			it.power = 1.0
+			return true
+		return false
+	if s.ability_cd > 0.0 or dist > SHOOT_RANGE + BLAST_RANGE or not spot_ok:
+		return false
+	var g := Rink.target_goal(s.team)
+	if _lane_clear(m, s, s.blade(), g, true) or m.rng.randf() >= BLAST_CHANCE:
+		return false
+	it.ability = true
+	var to_g := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z)
+	it.move = to_g.normalized()
+	return true
+
+
 static func _pass_to(s: Skater, mate: Skater, it: Intent) -> void:
 	var lead := mate.vel * clampf(mate.pos.distance_to(s.pos) / 18.0, 0.1, 0.8)
 	it.pass_held = true

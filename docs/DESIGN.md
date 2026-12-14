@@ -562,6 +562,29 @@ barbarian and bouncing off seemed wrong). A `rebuff` event (`who` the barbarian,
 light thud, the body check's crack low and soft (`audio.gd`); no HUD word (it happens about 13 times a game).
 `stats.rebuffs`; selfplay prints them. Online version 17.
 
+**The barbarian's blast** (#160, the owner: "Barbarian - it makes his next shot explode through the first defender it
+hits (not including the goalie)"). His ability with the puck (`Skater.PUCK_ABILITIES` "blast", `Match._puck_ability`):
+Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an ember glow and sparks on his blade,
+`scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one cooldown
+(`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
+`blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
+(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught) is blasted instead
+(`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
+dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
+call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
+puck flies on along its way at 80% of its speed (`BLAST_KEEP`), still his shot (not a block). A fireball goes off where
+it went through (`Skater.blast_t` / `blast_at`, 0.6 s, `BLAST_FX`), with the check's crack and the boards' boom, deep;
+a `blast_hit` event (`who` the shooter, `target`, `pos`, `dir`, `tier` "explode" or "down"). Goalies are never blasted:
+a save spends it (`_saves`), as does any other touch (a teammate's, a stick check), a freeze, the puck slowing under
+8 m/s (`BLAST_MIN`) or play stopping (`_blast_upkeep`). The charge is lost if he loses the puck before shooting or
+passes it (a `blast_lost` event; CHARGE LOST to him); the cooldown stays spent. Bots: with the puck within 15.5 m of
+the net (`Bot.BLAST_RANGE` past `SHOOT_RANGE`), from a decent angle, and an opponent skater in his lane to the net, a
+5% chance a tick (`BLAST_CHANCE`) that he charges; charged, he shoots hard from the first spot in range, lane or no
+lane (`Bot._blast_at`). Bot matches, seed 3, 6 games: 1.5 charged a game, 3 defenders blasted in all. `stats.blasts`,
+`blast_shots`, `blast_hits`, `blast_lost`; selfplay prints them. Pictures: `match_shot.gd --moment=blast
+--at=charge|hit [--tier=explode|down]` with `blast.json`. Online version 18 (the new skater and puck fields go out in
+the snapshots by themselves).
+
 **The Ranger's arrow** (#115, the owner: "Let's also start the next class. I want the Ranger to be an elf with a cloak.
 Their passive is faster speed on max-strength shots. Their active is drawing an arrow from their quiver and shooting an
 enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels fast,

@@ -98,7 +98,7 @@ than strength."
 | Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser | a light, as the Dangler |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the freeze (both factions) |
+| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the freeze (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right |
 
 The Sniper takes the faceoffs. A body check that knocks the carrier back or harder jars the puck loose. Since the
@@ -616,7 +616,7 @@ that the game downloads the latest version when out of date with github".
 
 | Class | Active (Y) | Passive |
 |---|---|---|
-| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | rebuff: an opponent medium or light skater who bumps into him is knocked back a little, on its feet, puck kept (in review, ticket 168; it replaces "can't be exploded", which every heavy shares anyway) |
+| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73); with the puck, Blast: his next shot bursts a light or medium defender in its way (floors a heavy) and flies on, never a goalie (in review, ticket 160) | rebuff: an opponent medium or light skater who bumps into him is knocked back a little, on its feet, puck kept (in review, ticket 168; it replaces "can't be exploded", which every heavy shares anyway) |
 | [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |

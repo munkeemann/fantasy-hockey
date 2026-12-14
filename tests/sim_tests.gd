@@ -45,6 +45,7 @@ func _init() -> void:
 	_lt_shoots()
 	_swing()
 	_rebuff()
+	_blast()
 	_ranger()
 	_paladin()
 	_sorcerer()
@@ -2003,6 +2004,122 @@ func _rebuff() -> void:
 	o2.vel = Vector3(0.0, 0.0, -3.0)
 	m2.step(_intents(m2))
 	ok(_count(m2.events, "rebuff") == 0, "#168: knocked down, the barbarian rebuffs nobody")
+
+
+## #160, the owner: "Barbarian - it makes his next shot explode through the first defender it hits (not including the
+## goalie)". The barbarian (skater 0) at z 12 facing the net he attacks, with the puck; Y (`arm`) charges the shot, then
+## it goes straight at the net along the ice at 30 m/s; `who` stands in its way at z 16. Runs `ticks` ticks.
+func _blast_run(who: int, arm := true, ticks := 40, goalie := false) -> Dictionary:
+	var m := _empty_match()
+	var b := m.skaters[0]
+	b.pos = Vector3(0.0, 0.0, 12.0)
+	b.facing = 0.0
+	m.give_puck(b)
+	if goalie:
+		var g := m.goalie(1)
+		g.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.6)
+		g.facing = PI
+	var o: Skater = null
+	if who >= 0:
+		o = m.skaters[who]
+		o.pos = Vector3(0.0, 0.0, 16.0)
+		o.facing = PI
+	var its := _intents(m)
+	(its[0] as Intent).ability = arm
+	m.step(its)
+	var out := {"m": m, "armed": b.blast, "cd": b.ability_cd, "arm_ev": _count(m.events, "blast_arm"), "hit": {},
+			"before": 0.0, "after": 0.0, "dir": 1.0, "ended": "", "shot_blast": false}
+	m.release(b, Vector3(0.0, 0.0, Rink.GOAL_Z), 30.0, true)
+	out.shot_blast = bool(_find(m.events, "shot").get("blast", false))
+	for k in ticks:
+		var v0 := m.puck.vel
+		m.step(_intents(m))
+		var h := _find(m.events, "blast_hit")
+		if not h.is_empty() and out.hit.is_empty():
+			out.hit = h
+			out.before = v0.length()
+			out.after = m.puck.vel.length()
+			out.dir = _flat_dir(m.puck.vel).dot(_flat_dir(v0))
+		var se := _find(m.events, "shot_end")
+		if not se.is_empty() and out.ended == "":
+			out.ended = String(se.result)
+	return out
+
+
+func _blast() -> void:
+	var r := _blast_run(5)
+	var m: Match = r.m
+	var b := m.skaters[0]
+	ok(r.armed and r.arm_ev == 1 and absf(r.cd - Match.SWING_COOLDOWN) < 0.05 and b.state != Skater.State.SWING,
+			"#160: Y with the puck charges the barbarian's next shot and spends the swing's cooldown (%.1f s)" % r.cd)
+	ok(r.shot_blast and not b.blast, "#160: the charged shot carries the blast (the shot event says so), his charge spent")
+	var o := m.skaters[5]
+	ok(not r.hit.is_empty() and int(r.hit.target) == 5 and String(r.hit.tier) == "explode"
+			and o.state == Skater.State.EXPLODED and int(m.stats["blast_hits"][0]) == 1,
+			"#160: it bursts through a light defender in its way (%s)" % str(r.hit.get("tier", "no hit")))
+	ok(r.after / maxf(r.before, 0.01) > 0.7 and r.after / maxf(r.before, 0.01) <= Match.BLAST_KEEP + 0.01 and r.dir > 0.99
+			and r.ended != "block",
+			"#160: the puck carries on its way at most of its speed (%.1f -> %.1f m/s, way %.3f), not a block (%s)"
+			% [r.before, r.after, r.dir, r.ended])
+	r = _blast_run(4)
+	ok(String(r.hit.get("tier", "")) == "explode", "#160: a medium defender bursts too")
+	r = _blast_run(3, true, 12)
+	m = r.m
+	ok(String(r.hit.get("tier", "")) == "down" and m.skaters[3].state == Skater.State.DOWN,
+			"#160: a heavy defender is knocked down (%s)" % Skater.State.keys()[m.skaters[3].state])
+	# Uncharged, the same shot is blocked as ever.
+	r = _blast_run(5, false)
+	ok(r.hit.is_empty() and not r.armed and r.m.skaters[5].state != Skater.State.EXPLODED,
+			"#160: an uncharged shot doesn't blast the defender")
+	# A teammate in the way: no blast.
+	r = _blast_run(2)
+	ok(r.hit.is_empty() and r.m.skaters[2].state != Skater.State.EXPLODED, "#160: a teammate in the way isn't blasted")
+	# The goalie: saves it as any shot, never blasted.
+	r = _blast_run(-1, true, 60, true)
+	var g: Skater = (r.m as Match).goalie(1)
+	ok(r.hit.is_empty() and not g.out_of_play() and g.state != Skater.State.DOWN and r.m.puck.blast < 0,
+			"#160: a goalie is never blasted, the blast is spent on him (%s, ended %s)" % [Skater.State.keys()[g.state], r.ended])
+	# Losing the puck, or passing it, loses the charge.
+	for how in ["knocked loose", "passed"]:
+		var m3 := _empty_match()
+		var b3 := m3.skaters[0]
+		b3.pos = Vector3(0.0, 0.0, 0.0)
+		m3.give_puck(b3)
+		var its := _intents(m3)
+		(its[0] as Intent).ability = true
+		m3.step(its)
+		var was := b3.blast
+		if how == "passed":
+			m3.pass_puck(b3, b3.forward(), 0.5)
+		else:
+			m3._knock_loose(b3, Vector3.ZERO)
+		m3.step(_intents(m3))
+		ok(was and not b3.blast and m3.puck.blast < 0 and _count(m3.events, "blast_lost") == 1,
+				"#160: %s before he shoots, the charge is lost" % how)
+	# Nobody else has it: Y with the puck does nothing for the orc warlord.
+	var m4 := _empty_match()
+	var w := m4.skaters[3]
+	m4.give_puck(w)
+	var its4 := _intents(m4)
+	(its4[3] as Intent).ability = true
+	m4.step(its4)
+	ok(not w.blast and w.ability_cd <= 0.0 and w.has_puck, "#160: the Greenskins' heavy has no blast")
+	# Bots: in range with a defender in the lane, the barbarian charges it now and then; charged, he shoots.
+	var m5 := _empty_match()
+	var b5 := m5.skaters[0]
+	b5.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 11.0)
+	b5.facing = 0.0
+	m5.give_puck(b5)
+	b5.had_t = 1.0
+	m5.skaters[4].pos = Vector3(0.2, 0.0, Rink.GOAL_Z - 6.0)
+	var armed := false
+	for k in 300:
+		if Bot.think(m5, 0).ability:
+			armed = true
+			break
+	b5.blast = true
+	var it5 := Bot.think(m5, 0)
+	ok(armed and it5.shoot and it5.target != Vector3.ZERO, "#160: a barbarian bot charges the shot with a defender in his lane, then shoots")
 
 
 ## #67 (then on LT, since #86 on A): on a pad the stick springs back before the button is up, so letting go of both

@@ -168,6 +168,11 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
+# The barbarian's blast (#160; Match._blast_arm, _blast_through): the charge and the fireball live on him, so they go
+# online and into replays with his other fields (the view: scripts/view/blast_fx.gd).
+var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
+var blast_t := -1.0            # VIEW: s since his blast shot burst through a defender, -1: none showing (Match.BLAST_FX)
+var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again

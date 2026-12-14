@@ -27,6 +27,8 @@ var shot_by := -1                                 # who shot it last (-1: not a 
 var shot_speed := 0.0
 var read_late := 0.0                               # this shot: s the goalie is late reading it (#99: Goalie.late_read)
 var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
+var blast := -1                                   # VIEW: a barbarian's charged shot (#160: Match._blast_through): its
+                                                  # shooter; -1: an ordinary puck
 
 
 func loose() -> bool:

@@ -88,6 +88,9 @@ func _run() -> void:
 	# --after s past the freeze (0.5: the ice up, the carrier past it). attract (#126): a loose puck set 2.4 m off
 	# her blade, ahead and to her stick side; --after s into her pull (0.15: the ribbon out, the puck on its way). The player camera
 	# is behind her; freeze.json and attract.json closer, from her stick side. --faction=greenskins: the goblin.
+	# blast (#160): the barbarian in team 0's first place charges his shot (Y with the puck) and shoots it straight up
+	# the ice through a team 1 skater 6 m ahead, by --tier (explode: the light one, down: the heavy); --at=charge (his
+	# blade glowing, 0.3 s after Y) or hit (--after s past the blast). blast.json from the side.
 	# roots (#141): the Druid in team 0's middle place roots a team 1 skater 12 m ahead, by --tier (light, medium,
 	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
 	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
@@ -319,6 +322,53 @@ func _run() -> void:
 					break
 				cam.set_look(sc2.facing, PlayerCam.PITCH_START)
 				cam.follow(sc2.pos, Vector3.ZERO, DT)
+		if moment == "blast":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var ba: Skater = m.team_skaters(0)[0]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				ba.pos = Vector3(-2.0, 0.0, 2.0)
+				ba.facing = 0.0
+				ba.ability_cd = 0.0
+				m.give_puck(ba)
+				m.puck.pos = m.blade_spot(ba)
+				var tg3: Skater = m.team_skaters(1)[0 if tier == "down" else 2]
+				tg3.pos = ba.pos + Vector3(0.0, 0.0, 6.0)
+				tg3.facing = PI
+				who = ba.id
+				victim = tg3.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				(intents[ba.id] as Intent).ability = true
+				cam.reset_behind(ba)
+			elif staged:
+				var ba2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if at_what == "charge":
+					if ba2.blast and m.phase_t > 0.0 and shot_at < 0.0:
+						shot_at = t
+					elif shot_at >= 0.0 and t - shot_at >= 0.3:
+						found = true
+						break
+				elif ba2.blast and ba2.has_puck:
+					m.release(ba2, Vector3(ba2.pos.x, 0.0, Rink.GOAL_Z), 30.0, true)
+				elif shot_at < 0.0:
+					for e in m.events:
+						if e.kind == "blast_hit":
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(ba2.facing, PlayerCam.PITCH_START)
+				cam.follow(ba2.pos, Vector3.ZERO, DT)
 		if moment in ["roots", "thorns"]:
 			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 				staged = true
@@ -654,7 +704,7 @@ func _run() -> void:
 		var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
 		if (mid + across).length() > mid.length():
 			across = -across     # (from the middle of the rink's side, not from against the boards)
-		cams[moment if moment in ["burst", "pin", "stick", "arrow", "roots", "thorns"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
+		cams[moment if moment in ["burst", "pin", "stick", "arrow", "roots", "thorns", "blast"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
 				mid + Vector3(0.0, 1.2, 0.0), 50.0]
 		if moment == "arrow":     # #115: the two are 12 m apart: the whole flight from further off, and each close up
 			var fw := (b - a).normalized()

@@ -57,6 +57,27 @@ Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.
 - **Never** a teammate, a goalie, or a skater already down or out of play.
 - **Cooldown:** 7 s from one swing's start to the next, hit or miss.
 
+## Active with the puck (Y): Blast (ticket 160)
+
+> "Barbarian - it makes his next shot explode through the first defender it hits (not including the goalie)" (ticket 160)
+
+Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
+
+- **Y with the puck** charges his next shot: an ember glow and sparks on his blade, "SHOT CHARGED!" on his screen.
+  It spends the same 7 s cooldown as the swing (one cooldown for both).
+- The charged shot glows in flight. The **first opposing skater** it reaches, one that would block it or catch it,
+  is blasted: a **light or medium bursts** (as a huge body check; back on an own end-zone dot a second later), a
+  **heavy is knocked down** (1.2 s). A fireball goes off where it went through, and the puck carries on at 80% of its
+  speed, still his shot.
+- **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick
+  check, a freeze, or the puck slowing right down.
+- **Lost:** if he's knocked off the puck, or passes it, before he shoots (the cooldown stays spent).
+- **Bots:** with the puck in range (within about 15 m of the net, from a decent angle) and an opponent in his lane,
+  now and then he charges it, then shoots hard from the first good spot, through the traffic. About 1.5 a game.
+- **Look and sound:** the glow and sparks, then an orange fireball and flying sparks (`scripts/view/blast_fx.gd`); a
+  burst defender's own burst on top. A low magic hum on the charge; the check's crack and the boards' boom, deep, on
+  the blast.
+
 ## Passive: Rebuff (ticket 168)
 
 > "barbarian passive is that he lightly knocks back any medium or light character that contacts him" (ticket 168)
@@ -128,10 +149,12 @@ the match stays hockey".
 - Ticket 75: the body check and bursting (where "can't be exploded" comes from).
 - Tickets 78 and 90: the balance check and the numbers.
 - Ticket 131: the respawn on the own end-zone dots.
+- Ticket 160: Blast, his ability with the puck.
 - Ticket 168: the passive, Rebuff.
 
 ## Open questions
 
+- **Blast by size.** A heavy defender is knocked down, not burst (Claude's call): should it burst him too?
 - **The passive's reach.** Rebuff leaves his teammates alone and never costs the puck (Claude's choices): should a
   teammate bounce off him too, or a hard bump jar the puck loose?
 - **The orc warlord.** The Greenskins' heavy has no ability. Does he get the swing, his own move, or is the
