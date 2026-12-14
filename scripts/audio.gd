@@ -90,6 +90,7 @@ const HOOKS := {
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"penguin": ["roots"], "penguin_end": ["roots"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
@@ -663,6 +664,16 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Cleric (#175): her shield rings the holy light's bell on the teammate, higher still; the guided shot's
+		# magic hums off the stick (the Sorcerer's pull, low; the shot's own crack came with its shot event); a skater
+		# silenced near her presses Y for a dull, muffled tap.
+		"shield":
+			play_at("smite", at, -8.0, 1.55)
+		"guided":
+			play_at("magic_pull", at, -5.0, 0.8)
+		"silenced":
+			if who != null:
+				play_at("receive", who.pos, -9.0, 0.55)
 		# The Druid's penguin (ticket 164): the roots' leafy burst, soft and high, as he shifts and as he turns back.
 		"penguin", "penguin_end":
 			if who != null:

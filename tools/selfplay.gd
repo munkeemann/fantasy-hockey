@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
 ## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123,
-## s sorcerer, #126, d druid, #141), --trace (a line a second),
+## s sorcerer, #126, d druid, #141, c cleric, #175), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -18,6 +18,7 @@ func _init() -> void:
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
 		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid"}
+		codes["c"] = "cleric"   # #175
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -344,6 +345,11 @@ func _init() -> void:
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),
 			total["roots_loose"][0] + total["roots_loose"][1], roots_puck_goals, total["thorns"][0] + total["thorns"][1]])
+	# #175: the Cleric's shields on a teammate, guided shots, and Y pressed for nothing within her silence
+	var shn: int = total["shields"][0] + total["shields"][1]
+	var gdn: int = total["guided"][0] + total["guided"][1]
+	print("shields %d (%.1f a game), guided shots %d (%.1f a game), silenced presses %d" % [shn,
+			shn / float(maxi(games, 1)), gdn, gdn / float(maxi(games, 1)), total["silenced"][0] + total["silenced"][1]])
 	# #160, #168: the barbarian's blast (charged, shot, through a defender, lost before the shot) and rebuffs
 	var tot := func(k: String) -> int: return int(total.get(k, [0, 0])[0]) + int(total.get(k, [0, 0])[1])
 	print("blasts charged %d (%.1f a game), shot %d, burst through a defender %d, lost before the shot %d; rebuffs %d (%.1f a game)" % [

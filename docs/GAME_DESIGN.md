@@ -80,6 +80,9 @@ hockey tournament with the throne as the prize. More in section 12, with the own
   carries a Meshy staff-stick with an ice blade: the Realm's a twisting pale-wood staff with an ice orb in brass coils
   (`docs/concept/sorcerer_stick_realm.jpg`); the Greenskins' crooked dark wood with a green-white ice shard on top
   (`sorcerer_stick_greenskins.jpg`).
+- The Cleric (ticket 175): Meshy characters made for the game (`docs/concept/cleric.jpg`): the Realm's a halfling
+  cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes. Their Meshy sticks: the
+  Realm's white with a censer hanging from it, the Greenskins' wrapped in prayer cloth.
 - Bots play the usual three classes; the Ranger, the Paladin and the Sorcerer play when a person picks them.
 
 ## 3. The classes
@@ -621,7 +624,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in review |
 | ticket 163 | The Sorcerer's mirrors: two copies of her, Y with the puck | in review |
 | ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | planned |
-| ticket 128 | The Cleric (light): stick, ability, passive | planned |
+| ticket 128 | The Cleric (light): stick, ability, passive | in review (ticket 175) |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | planned |
 
 ## 12. Bigger ideas for later
@@ -647,7 +650,7 @@ that the game downloads the latest version when out of date with github".
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
 | Medium | fighter, monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter and the ranger (both in the game, ticket 115); the druid (in review: the Realm's elf, the Greenskins' orc, ticket 141); none yet for a monk |
-| Light | sorcerer, rogue, cleric | the rogue (in the game), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric |
+| Light | sorcerer, rogue, cleric | the rogue (in the game), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric (in review: a Meshy halfling cleric and goblin temple monk, ticket 175) |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
   are today's three classes' numbers (section 3), and the body check (ticket 75) makes size count in every hit.
@@ -672,7 +675,7 @@ that the game downloads the latest version when out of date with github".
 | [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in review, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
 | [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141); with the puck, the penguin: 6 s as a penguin with 15% better speed, acceleration, turning, shot, stamina and weight (in review, ticket 164) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
-| [Cleric](classes/cleric.md) | to decide | to decide |
+| [Cleric](classes/cleric.md) | holy shield: the Paladin's holy light on a teammate (the one in her crosshair, else the nearest within 15 m) for 2 s; with the puck, a guided shot that curves to the opponents' net's corner nearest the crosshair, a golden trail behind it (in review, ticket 175) | silence: opponents within 4 m of her can't use Y (in review, ticket 175) |
 
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
 crosshair is, and what an action does must be visible.
@@ -690,8 +693,8 @@ crosshair is, and what an action does must be visible.
   a metre sideways.
 - **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
   stick check that touches the puck puts it on the rogue's stick (everyone else's only knocks it loose).
-- **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of on its
-  end-zone dot. Passive: blessing, teammates close by get their stamina back faster.
+- **Cleric** (the owner picked both in ticket 175, above; Claude's earlier suggestion was a revive and a stamina
+  blessing).
 
 ### The moves the Dash took (ticket 86)
 

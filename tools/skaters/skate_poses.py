@@ -742,6 +742,46 @@ def cast(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Cleric's shield (#175)
+BLESS_UP, BLESS_HOLD, BLESS_TIME = 0.15, 0.36, 0.6   # s into "bless": the stick is up, still up, back (Match.BLESS_TIME)
+
+
+def bless(t, P):
+    """The Cleric's class ability without the puck (#175, the owner: "place holy shield around ally"): the stick raised
+    high in both hands toward the teammate she shields, like a priest lifting a holy staff, then back to the carry.
+    0-0.15 s both hands bring the stick up and out in front, the blade high over her head pointing ahead and up (the
+    sim turns her to the teammate meanwhile), the chest lifting and leaning back a little; held to 0.36 s, rising a
+    touch; back to the glide by BLESS_TIME. Keyed like the cast's: the top hand (round the body, out, up) and its aim."""
+    if t <= 0.0 or t >= BLESS_TIME:
+        return glide(0, P)
+    g = glide(0, P)
+    L, s = P.L, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": g["foot_l"], "foot_r": g["foot_r"]}
+    up = body((0, -0.04 * L, -0.10 * L), (4, 0, 0), (-4, 0, 0), (-10, 0, 0), (-14, 0, 0))
+    pose = keyed(t, [(0.0, gf), (BLESS_UP, up), (BLESS_HOLD, up), (BLESS_TIME, gf)])
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    psi0, r0 = math.degrees(math.atan2(T0[0], T0[1])), math.hypot(T0[0], T0[1])
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    z_up = P.sh_z + 0.10 * s
+    st = keyed(t, [
+        (0.0, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+        (BLESS_UP, {"hand": (8, 0.34, z_up), "aim": (2, 58), "carry": 0.0, "gap": 0.24}),
+        (BLESS_HOLD, {"hand": (8, 0.36, z_up + 0.03 * s), "aim": (2, 62), "carry": 0.0, "gap": 0.24}),
+        (BLESS_TIME, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+    ])
+    psi, r, z = st["hand"]
+    T = (r * math.sin(math.radians(psi)), r * math.cos(math.radians(psi)), z)
+    pose["stick"] = {"T": T, "B": add(T, aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["grip"] = "both"
+    pose["grip_gap"] = st["gap"]
+    return pose
+
+
 # ---------------------------------------------------------------- the Paladin's smite (#123)
 SMITE_LOAD, SMITE_TOP, SMITE_STRIKE, SMITE_SQUASH, SMITE_HOLD, SMITE_TIME = 0.25, 0.30, 0.40, 0.45, 0.52, 0.85   # Match.SMITE_WINDUP, SMITE_TIME
 SMITE_SPOT = (0.25, 1.2)   # m: Match.smite_spot, the pillar of light, 0.25 m to the stick side and 1.2 m ahead of his middle
@@ -1132,6 +1172,7 @@ CLIPS = {
     "cast": (cast, CAST_TIME, False),   # the Sorcerer's ice wall (#126)
     "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
     "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
+    "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

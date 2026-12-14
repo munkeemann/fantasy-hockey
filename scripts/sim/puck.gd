@@ -28,6 +28,9 @@ var shot_by := -1                                 # who shot it last (-1: not a 
 var shot_speed := 0.0
 var read_late := 0.0                               # this shot: s the goalie is late reading it (#99: Goalie.late_read)
 var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
+var guide_t := -1.0                               # VIEW: s since a Cleric's guided shot left (#175: Match._guided), -1: not guided
+var guide_at := Vector3.ZERO                      # VIEW: the net's corner it's bound for (Match.guide_corner)
+var guide_by := -1                                # the Cleric who shot it
 var rocket := false                               # VIEW: the Ranger's rocket in flight (ticket 162: Match._rocket):
 var drag := 1.0                                   # its drag factor (ICE_DRAG, AIR_DRAG) till anything touches it
 var drag_t := 0.0                                 # flight_t as this puck last saw it (a touch resets flight_t)
@@ -86,16 +89,23 @@ func end_rocket() -> void:
 ## posts and the crossbar) and nobody on the ice. Returns the team whose net it crosses the goal line into (between
 ## the posts, under the bar), or -1: wide, over, off the boards first (a hard hit), or stopped or still out after
 ## `max_t` s. Deterministic and cheap (at most max_t * 60 ticks).
-static func would_score(from: Vector3, v: Vector3, max_t := 3.0, drag_k := 1.0) -> int:
+static func would_score(from: Vector3, v: Vector3, max_t := 3.0, drag_k := 1.0, guide := Vector3.INF) -> int:
 	var p := Puck.new()
 	p.pos = from
 	p.vel = v
 	if drag_k < 1.0:
 		p.start_rocket(drag_k)
+	if guide != Vector3.INF:     # a Cleric's guided shot (#175): steered as Match._puck steers it, till the magic ends
+		p.guide_at = guide
+		p.guide_t = 0.0
 	var ev: Array = []
 	var t := 0.0
 	while t < max_t:
 		ev.clear()
+		if p.guide_t >= 0.0:
+			p.guide_t = p.guide_t + 1.0 / 60.0 if p.guide_t < Match.GUIDE_MAX else -1.0
+			if p.guide_t >= 0.0:
+				p.steer(1.0 / 60.0)
 		p.advance(1.0 / 60.0, ev)
 		t += 1.0 / 60.0
 		if p.in_goal >= 0:
@@ -103,9 +113,33 @@ static func would_score(from: Vector3, v: Vector3, max_t := 3.0, drag_k := 1.0) 
 		for e in ev:
 			if e["kind"] == "boards":
 				return -1
+			if e["kind"] == "post":
+				p.guide_t = -1.0
 		if p.vel.length() < 0.5 and not p.airborne():
 			return -1
 	return -1
+
+
+## The Cleric's guided shot (#175), one tick: its way turns toward guide_at along a circle's arc (at 2 v sin(a) / d
+## rad/s: a the angle between its way and the corner, d the distance; the arc through the corner that leaves the way it
+## goes now), its speed kept, gravity held off; lifted off the ice when the corner is above it. Past the goal line or
+## right at the corner it flies on straight.
+func steer(dt: float) -> void:
+	var to := guide_at - pos
+	var d := to.length()
+	var sp := vel.length()
+	if d < 0.05 or sp < 0.5:
+		return
+	var a := vel.angle_to(to)
+	if a > 1e-4:
+		var turn := minf(a, 2.0 * sp * sin(minf(a, PI * 0.5)) / d * dt)
+		var ax := vel.cross(to)
+		if ax.length() > 1e-6:
+			vel = vel.rotated(ax.normalized(), turn)
+	if airborne() or vel.y > 0.0:
+		vel.y += GRAVITY * dt          # the magic carries it: no drop (sub_step takes GRAVITY off again)
+	if not airborne() and vel.y > 0.05:
+		pos.y = rest_y() + 0.011       # off the ice (sub_step leaves a puck on it alone while it's flat)
 
 
 func sub_step(h: float, events: Array) -> void:
