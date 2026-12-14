@@ -32,9 +32,12 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
   Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
-- Three ice looks for the owner to pick from (#185, the owner: better looking ice): `RinkView.ICE_LOOK` ("classic"
-  until a pick) or `--ice=polished|worn|lake` for a run; `assets/rink/ice.gdshader` + `RinkView.ICE_LOOKS`; pictures
-  bake the shader through `tools/rink/ice_bake.py`. See "Ice looks" in `docs/rink/README.md`.
+- Four ices (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings"):
+  Settings' Ice row, next to Arena: Classic (the painted ice of before, the default: Claude's pick, nothing changes for
+  anyone who ignores it), Polished, Worn, Frozen lake. It applies at once, mid-match too (`Game.apply_ice`, a material
+  swap: `RinkView.set_ice`); online the host's (LOBBY and START carry "ice", online version 23); `--ice=classic|polished|
+  worn|lake` for a run (not saved). `assets/rink/ice.gdshader` + `RinkView.ICE_LOOKS`; pictures bake the shader through
+  `tools/rink/ice_bake.py`; `match_shot.gd --ice=` and ui_shot's `settings_ice` (`docs/ui/settings_ice_1280x800.png`). See "Ice looks" in `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): factions
   Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
   rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one

@@ -16,7 +16,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev"]
 
 var _out := ""
@@ -87,6 +87,7 @@ func _spread(game) -> void:
 func _shoot(scene: String, size: Vector2i) -> void:
 	root.size = size
 	await process_frame
+	Settings.put("ice", 1)   # (#185: settings_ice's lake doesn't stay for the scenes after it)
 	var game = GAME.new()
 	root.add_child(game)
 	game.set_process(false)
@@ -131,6 +132,11 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			menus.press("play")
 			game.step_faction(0, 1)   # (two factions: the sides swap)
 		"settings":
+			menus.press("settings")
+		"settings_ice":
+			# #185: the Ice row on Frozen lake (the lake laid behind the menus too)
+			Settings.put("ice", 4)
+			game.setting_changed("ice")
 			menus.press("settings")
 		"developer":
 			menus.press("settings")

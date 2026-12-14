@@ -85,7 +85,9 @@ extends Node
 ## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
 ## 22: the Druid's penguin (ticket 164, Y with the puck): the skater fields penguin_t and shift_t in the snapshots;
 ## "penguin", "penguin_end" events.
-const PROTO := 22
+## 23: the ice (#185): LOBBY and START carry the host's "ice" (Settings "ice", 1 Classic, 2 Polished, 3 Worn, 4 Frozen
+## lake), which every PC lays down for the match (a view only: nothing in the sim depends on it).
+const PROTO := 23
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -515,7 +517,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 				_fail(String(d.get("why", "The host refused.")))
 			Msg.LOBBY:
 				game.net_lobby(d)
-				_log("lobby: %d joined, arena %s" % [(d.get("joined", []) as Array).size(), arena_text(game.arena)])
+				_log("lobby: %d joined, arena %s, ice %s" % [(d.get("joined", []) as Array).size(), arena_text(game.arena),
+						ice_text()])
 				_test_join(d.get("joined", []))
 			Msg.START:
 				_on_start(d)
@@ -631,7 +634,7 @@ func lobby_changed() -> void:
 	if role != Role.HOST:
 		return
 	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate(),
-			"arena": int(game.arena)}
+			"arena": int(game.arena), "ice": int(Settings.val("ice"))}
 	var key := var_to_str(d)
 	if key == _last_lobby:
 		return
@@ -773,8 +776,9 @@ func match_started() -> void:
 	for id in _remote:
 		roster.append("skater %d <- %s (%s, %s, shoots %s)" % [id, _remote[id].dev, game.tags.get(id, ""),
 				game.m.skaters[id].role, "left" if game.m.skaters[id].stick_side < 0.0 else "right"])
-	_log("match %d start, line-ups %s, factions %s, arena %s, clock %.0f, rules %s, %d people online: %s" % [_match_n,
-			lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena), game.m.clock,
+	_log("match %d start, line-ups %s, factions %s, arena %s, ice %s, clock %.0f, rules %s, %d people online: %s" % [
+			_match_n, lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena), ice_text(),
+			game.m.clock,
 			rules_text(game.m), _remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
 
@@ -786,6 +790,7 @@ func _start_msg() -> Dictionary:
 		if not s.is_goalie():
 			lines[s.team].append(s.role)
 	return {"n": _match_n, "lines": lines, "factions": (game.m.factions as Array).duplicate(), "arena": int(game.arena),
+			"ice": int(Settings.val("ice")),
 			"rules": {"icing": game.m.icing, "offside": game.m.offside},   # #107: the host's rules rule the match
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
 			"tick": _tick, "key": key}
@@ -799,6 +804,11 @@ static func rules_text(m: Match) -> String:
 	if m.offside:
 		on.append("offside")
 	return "+".join(on) if not on.is_empty() else "arcade"
+
+
+## The ice laid down for the log (#185): RinkView's look ("classic", "polished", "worn", "lake").
+static func ice_text() -> String:
+	return RinkView.ice_look()
 
 
 ## The arena for the log (#51): "castle", "tavern".
@@ -1024,9 +1034,9 @@ func _on_start(d: Dictionary) -> void:
 	var mine := []
 	for p in game.players:
 		mine.append(p.id)
-	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, clock %.0f, rules %s" % [_match_n,
-			first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena),
-			game.m.clock, rules_text(game.m)])
+	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, ice %s, clock %.0f, rules %s" % [
+			_match_n, first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)),
+			arena_text(game.arena), ice_text(), game.m.clock, rules_text(game.m)])
 	if test and not mine.is_empty():
 		_test_move = {"id": mine[0], "from": -1, "to": -1}
 	if _leave_after > 0.0 and _left_at < 0.0:

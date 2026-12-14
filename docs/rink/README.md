@@ -26,8 +26,9 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
   `tools/rink/make_rink_textures.py` from `scripts/sim/rink.gd`'s constants): red centre line, blue lines, goal lines,
   blue creases, faceoff circles with hash and L marks (NHL style, #56), solid red faceoff dots, goalie trapezoids, the crest at centre ice
   (turned to read from the broadcast side, -x). Fine scratches up close through a tiling detail texture.
-- **Ice looks (#185, options for the owner to pick; the numbers are Claude's)**: `RinkView.ICE_LOOK` ("classic", the
-  above, until a pick) or `--ice=polished|worn|lake` for one run (the game and `tools/match_shot.gd` alike).
+- **Ice looks (#185; the numbers are Claude's)**: Settings' Ice row (Classic, the above and the default; Polished; Worn;
+  Frozen lake; applied at once by `RinkView.set_ice`, online the host's) or `--ice=classic|polished|worn|lake` for one
+  run (the game and `tools/match_shot.gd` alike).
   The three others are `assets/rink/ice.gdshader` with `RinkView.ICE_LOOKS`' settings over `ice_marks.png` (the
   markings alone, painted last so they stay crisp), `ice_layers.png` (scratches, cracks, bubbles, cloud; tiling) and
   `ice_snow.png` (snow along the boards and in the creases): five texture reads, no screen-space effects (Steam Deck).

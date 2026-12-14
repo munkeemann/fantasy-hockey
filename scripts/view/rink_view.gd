@@ -101,11 +101,13 @@ const IRON := Color(0.16, 0.16, 0.18)
 const CAP_WOOD := Color(0.30, 0.19, 0.12)
 const NET_RED := Color(0.78, 0.07, 0.10)
 
-## The ice's look (#185, the owner: better looking ice). "classic" is the painted ice.jpg under a StandardMaterial3D (the
-## look until #185); the others are assets/rink/ice.gdshader with ICE_LOOKS' settings over the layers that
-## tools/rink/make_rink_textures.py paints (ice_marks, ice_layers, ice_snow). --ice=<look> picks one for a run (the game
-## and the picture tools alike). Options for the owner to pick from; the numbers are Claude's.
+## The ice's look (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings").
+## "classic" is the painted ice.jpg under a StandardMaterial3D (the look until #185, still the default); the others are
+## assets/rink/ice.gdshader with ICE_LOOKS' settings over the layers that tools/rink/make_rink_textures.py paints
+## (ice_marks, ice_layers, ice_snow). Settings' Ice row picks one (Game sets ice_pick and calls set_ice, mid-match too);
+## --ice=<look> picks one for a run (the game and the picture tools alike). The numbers are Claude's.
 const ICE_LOOK := "classic"
+static var ice_pick := ""      # the game's pick (Settings "ice", online the host's); "" = --ice or ICE_LOOK
 const ICE_LOOKS := {
 	# Polished arena ice: a fresh flood. Near-white, a strong glossy clear coat that throws back the sun and the braziers,
 	# the boards and kick plates faintly mirrored, a few fine scuffs.
@@ -434,8 +436,11 @@ func _fade_mat(key: String) -> ShaderMaterial:
 	return m
 
 
-## The ice look this run (#185): --ice=<look> or ICE_LOOK; anything not in ICE_LOOKS is the classic ice.jpg.
+## The ice look this run (#185): the game's pick, else --ice=<look>, else ICE_LOOK; anything not in ICE_LOOKS is the
+## classic ice.jpg.
 static func ice_look() -> String:
+	if ice_pick != "":
+		return ice_pick
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ice="):
 			return a.get_slice("=", 1)
@@ -466,6 +471,26 @@ func _tex_mipped(file: String) -> Texture2D:
 		t = ImageTexture.create_from_image(img)
 	_texs["mip_" + file] = t
 	return t
+
+
+## Puts ice look `look` on the ice standing (#185: Settings' Ice row, at once, mid-match too): only its material changes.
+func set_ice(look: String) -> void:
+	var mi := get_node_or_null("Ice") as MeshInstance3D
+	if mi == null or not (mi.mesh is ArrayMesh) or mi.mesh.get_surface_count() == 0:
+		return
+	(mi.mesh as ArrayMesh).surface_set_material(0, _ice_mat(look) if ICE_LOOKS.has(look) else _mat("ice"))
+
+
+## Which look the ice standing has: "classic" or a key of ICE_LOOKS (for the checks).
+func ice_now() -> String:
+	var mi := get_node_or_null("Ice") as MeshInstance3D
+	if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return ""
+	var mat := mi.mesh.surface_get_material(0)
+	for k in ICE_LOOKS:
+		if _mats.get("ice_" + k) == mat:
+			return k
+	return "classic"
 
 
 func _ice_mat(look: String) -> ShaderMaterial:
