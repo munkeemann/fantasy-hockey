@@ -376,12 +376,23 @@ static func _blast_at(m: Match, s: Skater, it: Intent, dist: float, spot_ok: boo
 	if s.ability_cd > 0.0 or dist > SHOOT_RANGE + BLAST_RANGE or not spot_ok:
 		return false
 	var g := Rink.target_goal(s.team)
-	if _lane_clear(m, s, s.blade(), g, true) or m.rng.randf() >= BLAST_CHANCE:
+	if not _blast_target(m, s, s.blade(), g) or m.rng.randf() >= BLAST_CHANCE:
 		return false
 	it.ability = true
 	var to_g := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z)
 	it.move = to_g.normalized()
 	return true
+
+
+## Whether the lane from `a` to `b` holds an opponent skater the blast would get at (#192): not a goalie, and not one
+## in holy light (`Match.untouchable`, #177: the blast is only spent on him).
+static func _blast_target(m: Match, s: Skater, a: Vector3, b: Vector3) -> bool:
+	for o in m.skaters:
+		if o.team == s.team or o.is_goalie() or Match.untouchable(o):
+			continue
+		if _seg_dist(o.pos, a, b) < LANE_CLEAR or _seg_dist(o.pos + o.vel * 0.3, a, b) < LANE_CLEAR:
+			return true
+	return false
 
 
 ## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.
