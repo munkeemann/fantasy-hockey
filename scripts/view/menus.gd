@@ -47,6 +47,7 @@ var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
 var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
+const CARD_COLS := 4               # practice's class cards per row (#151: four of 290 px fit the 1600 px canvas)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _cam_pad_cell: HBoxContainer   # #109: the pause card's gamepad button for the puck cam (L3, or "L3 off")
 var _shot_mode_text: Label     # the Developer page: what the shooting mode in use does
@@ -416,17 +417,24 @@ func _build_practice() -> void:
 	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
 	_hand_row.focus_entered.connect(func() -> void: _practice_text.text = _hand_line())
 	inner.add_child(_centered(_hand_row))
-	var row := UiTheme.hbox(18)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	# The class cards in rows of CARD_COLS (#151, Sean: "The options for classes are running off the edge of the visible
+	# screen": seven cards in one row were 2140 px on the 1600 px canvas).
+	var row := GridContainer.new()
+	row.columns = CARD_COLS
+	row.add_theme_constant_override("h_separation", 18)
+	row.add_theme_constant_override("v_separation", 14)
 	for role in UiText.ROLE_ORDER:
 		row.add_child(_class_card(role))
-	inner.add_child(row)
-	# Left / right walk the cards and stop at the ends; left alone, Godot picked the wide rows above (#45, the
-	# owner: "I cannot press left or right on the D pad to select which class I want to pick").
+	inner.add_child(_centered(row))
+	# Left / right walk the cards (on to the next row at a row's end) and stop at the ends; up / down move a row; left
+	# alone, Godot picked the wide rows above (#45, the owner: "I cannot press left or right on the D pad to select
+	# which class I want to pick").
 	var cards := row.get_children()
 	for i in cards.size():
 		var card: Control = cards[i]
-		card.focus_neighbor_top = card.get_path_to(_hand_row)
+		card.focus_neighbor_top = card.get_path_to(_hand_row if i < CARD_COLS else cards[i - CARD_COLS])
+		if i + CARD_COLS < cards.size():
+			card.focus_neighbor_bottom = card.get_path_to(cards[i + CARD_COLS])
 		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
 		card.focus_neighbor_right = card.get_path_to(cards[mini(i + 1, cards.size() - 1)])
 	_practice_text = _title("", "Dim")
@@ -488,7 +496,7 @@ func _drill_step(dir: int) -> void:
 ## A class as a big button: its name, its weight, what it's good at.
 func _class_card(role: String) -> Button:
 	var b := _button("practice_" + role, "", 290)
-	b.custom_minimum_size.y = 128
+	b.custom_minimum_size.y = 112   # 128 in one row; two rows since #151
 	var info := UiText.class_info(role)
 	var v := UiTheme.vbox(4)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
