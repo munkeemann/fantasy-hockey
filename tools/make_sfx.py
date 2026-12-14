@@ -116,7 +116,7 @@ SOUNDS = {
              "kind": "hit", "ring": 0.3, "br": (150, 2800), "low": (0.08, 0.9), "core": True,
              "text": "A hockey goalie stopping a hard shot with a thick leather leg pad: one heavy deep padded leather "
                      "thud-whump." + FX},
-    "faceoff": {"when": "the puck dropping at a faceoff", "s": 0.6, "max": 0.5, "lk": -16, "inf": 0.7, "kind": "hit",
+    "faceoff": {"when": "the dropped puck hitting the ice at a faceoff (the draw's signal, #167)", "s": 0.6, "max": 0.5, "lk": -16, "inf": 0.7, "kind": "hit",
                 "hits": 3, "ring": 0.4, "br": (500, 6500),
                 "text": "A rubber hockey puck dropped onto ice: one hard flat clack on the ice, then two wooden hockey "
                         "sticks clacking together once." + FX},

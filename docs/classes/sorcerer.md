@@ -1,7 +1,8 @@
 # The Sorcerer (light)
 
-**Built** (ticket 126); her active changed from an ice wall to a puck freeze in ticket 159. A person picks it on the join
-screen or in practice. All numbers are Claude's. [All classes](README.md)
+**Built** (ticket 126); her active changed from an ice wall to a puck freeze in ticket 159; her active with the puck,
+the mirrors, came in ticket 163. A person picks it on the join screen or in practice. All numbers are Claude's.
+[All classes](README.md)
 
 ## The owner's words
 
@@ -14,6 +15,8 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "2 and 1 respectively. I like ice wall for the active. Make sure it's not long rang though. For passive let's make her have a longer range for picking up the puck (with magic attraction)" (ticket 126)
 
 > "let's update mage so her active is different. let's have her freeze the puck for a moment if she's within a short range. handlers lose control and it can't be picked up until it's unfrozen." (ticket 159)
+
+> "Sorceress - make two mirror copies of the sorceress near her on either side, all facing the opposing net. moving LS left or right will switch her to that side, while moving it forward or neutral will have her remain. the mirrors copy her moves exactly, but only the true one has the puck." (ticket 163)
 
 ## Weight
 
@@ -73,6 +76,31 @@ frozen and thaws 1.50 s later; a carrier 3 m off loses it, skates over it and ca
 it takes it the frame it thaws; a goalie with it frozen in front of him doesn't cover it; 4.3 m off, Y does nothing and
 spends nothing; Y held freezes every 10.0 s.
 
+## Active with the puck (Y): Mirrors
+
+Numbers from `scripts/sim/mirrors.gd` (`Mirrors`), ticket 163. Y without the puck is still her freeze.
+
+- **Y** (V) with the puck: three of her stand in a row across the ice, 1.75 m apart (her place and one each side), all
+  turned to face the net she attacks. She keeps her speed, now heading at that net.
+- **Which one is real:** the left stick as Y goes down. Left (more to the side than forward, at least a third of the
+  way) and she takes the left spot; right, the right spot; forward or centred, she stays in the middle. The two
+  mirrors take the other spots. Over 0.2 s the three slide out from her to their spots (she slides too when she
+  switched sides).
+- **The mirrors copy her exactly:** her speed, her way, her facing, her stride, her clip (a shot's wind-up, a deke,
+  anything), each at its spot across the ice. Each has a puck on its stick. Only she has the real one: shots and passes
+  come from her, and the puck's rules only know her.
+- **Illusions:** a body check or a stick check on a mirror goes straight through it, and that mirror pops (gone in a
+  shimmer); the checker gets nothing, and she keeps the puck. Skating into one does nothing. The puck ignores them.
+- **They last 4 s,** or until she shoots, passes or loses the puck, or play stops; then the ones left vanish.
+- **No tells:** while they are up her name tag and the gold puck marker over her are hidden (they would give her away).
+- **Cooldown:** her freeze's 10 s (one cooldown for both; the same gold bar).
+
+Measured in the sim tests: the stick left, right, forward, centred, diagonal-forward and back-left give the left,
+right, middle, middle, middle and left spots, the row exactly 1.75 m apart and all facing the net; as she skates 16.7 m
+and turns, the copies stay exactly on their offsets; a body check through a mirror pops it and never touches her; a
+stick check at a mirror's puck pops it and steals nothing; her shot is the only shot and the mirrors go with it; they
+end at 4.0 s.
+
 ## Passive: magic attraction
 
 A longer reach for the puck: a loose puck on the ice within 2.75 m of her blade (everyone else's is 0.6 m from the
@@ -94,7 +122,11 @@ A Sorcerer bot plays as a Dangler and, with the freeze ready and the puck in her
 - **an opponent skater carrying it:** she freezes it now and then (8% of ticks);
 - **a loose puck an opponent will reach first** (one within 2 m of it, nearer than she and her teammates): 5% of ticks.
 
-Never her own team's puck. The pull needs nothing from the bot: it's how she picks up. Bots play the usual three
+Never her own team's puck. The pull needs nothing from the bot: it's how she picks up.
+
+With the puck, carrying into a defender ahead within 5 m, she puts up her mirrors now and then (6% of ticks; the stick
+left, right or centred at random). Defending against a Sorcerer with mirrors up, the bot that presses her goes for the
+one it guessed: the real one 40% of the time, each mirror 30% (a popped one drops out of the guess), and checks it. Bots play the usual three
 classes; the Sorcerer plays when a person picks it, or a tool's line-up asks (selfplay `--lineup=sml,hsl`).
 
 BOTSTATS
@@ -112,6 +144,12 @@ The owner's picks, look 2 of both concepts:
 - **The pull** (`scripts/view/attract_ribbon_view.gd`, its own piece): a swirling, wavy ribbon of pale blue magic with
   sparkles, curving from the puck to her blade, two strands twisting round each other, the waves travelling toward
   her. It is drawn over the ice, not added to it (an added glow hardly shows on white ice).
+- **The mirrors** (`scripts/view/mirror_view.gd`, its own piece, a child of her view): two more of her, her own model
+  and team colour, drawn from her own fields, so they move as she does frame for frame, each with a puck on its stick
+  (with its shadow). Appearing, each grows from a sliver to her width as it slides out, in a pale pillar of light;
+  popping (or at the end), it thins to a sliver in 0.35 s while the pillar flares, a ring of light spreads on the ice
+  and glints rise. The HUD says MIRRORS! to her and ILLUSION! to whoever popped one. Sounds: her pull's shimmer, higher
+  and quicker, as they go up; a small glassy crash (the thaw's, pitched up) as one pops; a soft one as they end.
 - **Sound** (free synth, `tools/synth_ice.py`, the wall's sounds reused): her skates dig in as the staff comes up (the
   hockey stop's scrape, low and soft); the ice bursts up round the puck with a crack and grind, pitched up (a smaller
   burst than the wall's); it thaws with a soft glassy crash and tinkles; her magic drawing a puck is a rising shimmer.
@@ -124,15 +162,20 @@ The owner's picks, look 2 of both concepts:
 - **She can't freeze while she has the puck,** and the pull never takes a carried puck.
 - **She's a light:** a body check knocks her about, a hard one floors her.
 - **The cooldown** (10 s).
+- **The mirrors:** check them. A check on a mirror pops it, so a guess that misses still narrows it down, and in 4 s
+  they're gone. Her shot gives her away (it only comes from her); the puck itself doesn't follow the copies.
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
 - Ticket 126: the class, with the ice wall as her active.
 - Ticket 159: the freeze in place of the ice wall.
+- Ticket 163: the mirrors, Y with the puck.
 - Ticket 123: the Paladin, whose ability bar and Meshy body path she shares.
 
 ## Open questions
 
 - All numbers above (4 m, 1.5 s, 10 s), once the owner has played it.
 - Should she be able to freeze a puck her own teammate is carrying? Today a person can (bots never do).
+- The mirrors (Claude's choices): 1.75 m apart, 4 s, her speed turned at the net as they go up, only checks pop them
+  (skating through one doesn't), her name tag and the puck marker hidden meanwhile, bots guessing the real one 40%.

@@ -100,6 +100,10 @@ func sync(p: Puck, dt: float) -> void:
 	sigil.position = Vector3(0, up, 0)
 	sigil.offset = Vector2(0, (SIGIL_TIP - 0.5) * SIGIL_TEX + GAP_PX + bob)
 	sigil.modulate = Color(1, 1, 1, 0.85 + 0.15 * pulse)
+	# A Sorcerer's mirrors up (#163): no marker on her, it would give her away among her copies.
+	var hide: bool = carrier >= 0 and who != null and who.get("mirrors_up") == true
+	ring.visible = not hide
+	sigil.visible = not hide
 
 
 ## A gold ring with a dark rim inside and out, a soft ember glow round it, and eight rune diamonds just inside it.

@@ -57,14 +57,14 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
   blade, several times over, without aiming. Measured: a carrier's puck anywhere on that half circle, 0.9 to 1.8 m
   out, 28 of 28 knocked loose; a stick check straight ahead from the same spot gets 2 of them.
 - **A Paladin in holy light** turns it away (ticket 161), as he does a stick check.
-- **Cooldown:** 8 s, shared with the burst. The gold bar under the crosshair fills while it recharges.
+- **Cooldown:** 10 s (the Paladin's and the Sorcerer's), shared with the burst. The gold bar under the crosshair fills while it recharges.
 
 ## With the puck (Y): Burst
 
 - For 2 s his top speeds (skating and sprinting) and his stride's push are 1.4 times his own: with the puck 13.4 m/s
   skating and 16.8 m/s on a sprint (the Dangler's sprint is 14 without it). It lasts the whole 2 s, puck or not.
 - Measured: 1.5 s after Y he's skating at more than 1.25 times the speed of a Monk who didn't press it.
-- **Cooldown:** 8 s, shared with the flurry.
+- **Cooldown:** 10 s, shared with the flurry.
 
 ## Passive: Tips
 
@@ -96,11 +96,16 @@ A Monk bot plays as a Sniper, and:
 Bots play the usual three classes; the Monk plays when a person picks it, or a tool's line-up asks (selfplay
 `--lineup=hkl,hkl`: `k` for the Monk).
 
-In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 17.0 goals a game, save % 44.0, 5.8
-flurries a game (29 of 35 knocked a puck loose), 12.5 bursts a game, 2 tips in all. A Monk on team 0 only (HKL v
-HML): 12.5 goals a game, 47 to 28 for the Monk's side, save % 46.8. The usual three (HML v HML) on the same seed:
-13.3 goals a game, 55 to 25 for team 0, save % 44.4 (the low save % is the master's, a known issue). The bots'
-bursts turn more rushes into breakaways: with a Monk on each side, 137 breakaway shots against 104.
+In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
+flurries a game (40 of 45 knocked a puck loose), 11.7 bursts a game, 8 tips in all. A Monk on team 0 only (HKL v
+HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three (HML v HML) on the same seed:
+12.0 goals a game, 36 to 36, save % 48.2 (the low save % is the master's, a known issue). The bots' bursts turn
+more rushes into breakaways: with a Monk on each side, 136 breakaway shots against 105.
+
+The Monk's side scores more in bot play. Seed 7, goals over 6 games: HML v HML 41 to 43; a Monk on team 0 56 to 35, on
+team 1 31 to 42. For comparison on the same seed, a Druid on team 0 63 to 23, a Ranger 41 to 26. Claude raised the
+cooldown from 8 s to 10 s for it (with 8 s: 62 to 29 on seed 3). The knobs: `MONK_BURST_SPEED`, `FLURRY_COOLDOWN`,
+the bots' `FLURRY_CHANCE` / `BURST_CHANCE`.
 
 ## Effect and sound
 
@@ -118,7 +123,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 ## Counters: what beats it
 
 - **Keep the puck away from his front:** the flurry covers the half circle in front of him, nothing behind or beside.
-- **Pass, don't carry, past him,** or go round him; once it's used, 8 s with no flurry and no burst.
+- **Pass, don't carry, past him,** or go round him; once it's used, 10 s with no flurry and no burst.
 - **Close the lane:** the bots' burst waits for a breakaway; a defender in his line takes it away.
 - **Body-check him:** he's a medium, a touch lighter than the Sniper.
 - **Cover the man in front of the net:** his tips need a teammate's low shot to pass near him.
@@ -133,6 +138,6 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 ## Open questions
 
 - All numbers above, once the owner has played it: the flurry's reach (1.65 m) and blade (0.4 m), the burst (1.4
-  times, 2 s), the 8 s cooldown, the tip's reach (0.9 m) and the 85% it keeps.
+  times, 2 s), the 10 s cooldown, the tip's reach (0.9 m) and the 85% it keeps.
 - Tips are the Monk's only: section 12 plans weaker tips for everyone. Build those too?
 - A tip only on a shot, not a pass ("shot-pass"): should a hard pass across the slot tip as well?

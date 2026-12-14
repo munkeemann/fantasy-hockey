@@ -83,6 +83,10 @@ const ABILITIES := {
 	"realm_monk": "flurry",     # the Monk (#173): a flurry of stick checks across the half circle in front
 	"greenskins_monk": "flurry",
 }
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
+# warlord, the Greenskins' heavy, hasn't it.
+const REBUFF_LOOKS := ["realm_heavy"]
 # The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
 # addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
 # without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its
@@ -100,6 +104,15 @@ const PUCK_ABILITIES := {
 	"realm_monk": "burst",           # the Monk (#173): 2 s of a much faster stride
 	"greenskins_monk": "burst",
 }
+# The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
+# Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
+# times PENGUIN_BOOST meanwhile (stats(), weight()). The view draws the look here in his place (SkaterView).
+const PENGUIN_LOOKS := {"realm_druid": "realm_penguin", "greenskins_druid": "greenskins_penguin"}
+const PENGUIN_BOOST := 1.15    # Claude's number: 15% better while shifted
+# top and sprint speed, acceleration (push), turning, shot power, stamina, and weight: harder to knock down or off the
+# puck, and a harder hit (his size class stays a medium's, so he never explodes a heavy)
+const PENGUIN_STATS := ["top", "sprint", "push", "turn", "shot", "stamina", "weight"]
+static var _penguin_roles := {}  # role -> its stats boosted (made once)
 
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
@@ -160,6 +173,14 @@ var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame
 # The Sorcerer's freeze (#159; Match._freeze): the puck itself carries the freeze (Puck.frozen); she only turns to it.
 var cast_dir := Vector3.ZERO   # CAST: the way to the puck she froze (unit, on the ice)
 var pull_t := -1.0             # VIEW: s her passive has been drawing the loose puck to her blade (#126); -1: not pulling
+# The Sorcerer's mirrors (ticket 163; scripts/sim/mirrors.gd): plain data on her, so they go online and into replays
+# with her other fields (the view: scripts/view/mirror_view.gd). Spots across the row: -1 left, 0 middle, +1 right.
+var mirror_t := -1.0           # VIEW: s since the mirrors went up; -1: none showing (live or fading)
+var mirror_spot := 0           # VIEW: the real one's spot (the left stick at the cast)
+var mirror_side := Vector3.ZERO   # VIEW: the row's way, unit (her right as she faced the net at the cast)
+var mirror_live := 0           # VIEW: the mirrors still up, a bit per spot (Mirrors.bit)
+var mirror_pop := Vector3(-1.0, -1.0, -1.0)   # VIEW: s since the left / middle / right copy popped, -1: not fading
+var mirror_seed := 0           # bots' guesses at which one is real (Mirrors.chase_spot), new each cast
 # The Paladin's smite (#123; Match._smite_strike): the strike's light lives on him, so it goes online and into replays
 # with his other fields (the view: scripts/view/smite_fx.gd).
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
@@ -176,6 +197,14 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
+# The barbarian's blast (#160; Match._blast_arm, _blast_through): the charge and the fireball live on him, so they go
+# online and into replays with his other fields (the view: scripts/view/blast_fx.gd).
+var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
+var blast_t := -1.0            # VIEW: s since his blast shot burst through a defender, -1: none showing (Match.BLAST_FX)
+var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
+# The Druid's penguin (ticket 164; Match._penguin): on him, so it goes online and into replays with his other fields.
+var penguin_t := 0.0           # VIEW: s left as the penguin (> 0: shifted; better stats, the penguin drawn)
+var shift_t := -1.0            # VIEW: s since he last shifted either way (the puff), -1: none showing (Match.SHIFT_FX)
 # The Monk's flurry and burst (#173; Match._flurry, Match._monk_burst): they live on him, so they go online and into
 # replays.
 var flurry_dir := Vector3.ZERO # VIEW: FLURRY: the way he faced as it began (the middle of the half circle, unit)
@@ -222,11 +251,29 @@ const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going
 
 
 func stats() -> Dictionary:
+	if penguin_t > 0.0:
+		return penguin_stats(role)
 	return ROLES[role]
 
 
+## The class's stats as the Druid's penguin (ticket 164): PENGUIN_STATS times PENGUIN_BOOST, the rest as they are.
+static func penguin_stats(p_role: String) -> Dictionary:
+	if not _penguin_roles.has(p_role):
+		var d: Dictionary = (ROLES[p_role] as Dictionary).duplicate()
+		for k in PENGUIN_STATS:
+			if d.has(k):
+				d[k] = float(d[k]) * PENGUIN_BOOST
+		_penguin_roles[p_role] = d
+	return _penguin_roles[p_role]
+
+
 func weight() -> float:
-	return float(ROLES[role]["weight"])
+	return float(stats()["weight"])
+
+
+## The look drawn now: the penguin while the Druid is shifted (ticket 164), else his own.
+func drawn_look() -> String:
+	return String(PENGUIN_LOOKS.get(look, look)) if penguin_t > 0.0 else look
 
 
 ## The body check's size class (#75): heavy 2, medium 1, light 0.
@@ -500,8 +547,8 @@ func puck_ability() -> String:
 	return String(PUCK_ABILITIES.get(look, ""))
 
 
-## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks and bumps can't move him or take
-## his puck (Match._hit, _sticks, _contacts) until Match.HOLY_TIME is up.
+## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks, bumps and (#177) the class
+## abilities can't move him or take his puck (Match.untouchable, which every hit path asks) until Match.HOLY_TIME is up.
 func holy() -> bool:
 	return holy_t >= 0.0
 

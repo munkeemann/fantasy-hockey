@@ -13,6 +13,8 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "Paladin - cannot be knocked down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light"
 > (ticket 161: his Y with the puck)
 
+> "he should shrug these off too. he shrugs off everything for 2s" (ticket 177: the other classes' abilities)
+
 ## Weight
 
 Heavy: its own entry, `Skater.ROLES["paladin"]`, size 2 and weight 1.6 (as the Bruiser), a touch slower and
@@ -83,9 +85,16 @@ In review (ticket 161). Numbers from `scripts/sim/match.gd` (`HOLY_*`), Claude's
     log's check line says `holy` (with `would`: what it would have been).
   - **Stick checks** can't knock his puck loose: the blade meets it and it stays on his stick (a `holy_block` event).
   - **Bumps** don't move him: a skater running into him takes the whole shove and bounces off. Goalies shove as ever.
-- **Not** proof against the other classes' abilities (Claude's reading of the owner's list: knocked down, exploded,
-  poke checked, bumped are what checks, stick checks and bumps do). An arrow, roots, a swing or another Paladin's smite
-  still land.
+  - **The class abilities** too (ticket 177, the owner: "he shrugs off everything for 2s"): an arrow glances off him
+    and falls (no burst, floor or stagger); the Druid's roots don't take him as a target (the crosshair passes over
+    him), and if he lights up after they locked on, the vines burst and can't hold him; the barbarian's swing rings
+    off (his head stays on); an enemy Paladin's smite doesn't throw or floor him; the barbarian's blast shot (ticket
+    160) doesn't burst through him or floor him (the blast is spent on him and the puck comes to him as any shot); the
+    barbarian's rebuff (ticket 168) doesn't knock him back. He keeps the puck through all of them; each but the rebuff
+    is a `holy_block` event (`how`: `arrow`, `roots`, `swing`, `smite`, `blast`).
+  - **Not the freeze:** the Sorcerer freezes the puck, not him, so a puck on his stick freezes and he loses it like
+    anyone.
+  - One check does all of this, `Match.untouchable`: every hit path asks it, and a new ability's will too.
 - **Cooldown:** the smite's 10 s (one cooldown for both of his Y moves).
 
 Measured in the sim tests: a Bruiser's 13 m/s check floors a Paladin and takes the puck; in holy light it bounces off,
@@ -149,20 +158,20 @@ sun-shaped crack spreading across the ice in rays 4 m out, so the crack shows th
 - **The cooldown** (10 s), and he's planted through the move.
 - **Open ice.** Steadfast only matters at the boards: in the middle he takes checks as any heavy.
 - **The goalie** is immune.
-- **Holy light** (with the puck): wait the 2 s out (it flickers before it ends), take the passing lane, or use a class
-  ability: those still land.
+- **Holy light** (with the puck): wait the 2 s out (it flickers before it ends) or take the passing lane; nothing
+  gets at him meanwhile, except the Sorcerer's freeze, which takes the puck off him. Bots don't spend a swing, an
+  arrow or a smite on him while it lasts.
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
 - Ticket 123: the class (in review).
-- Ticket 161: the holy light, Y with the puck (in review).
+- Ticket 161: the holy light, Y with the puck.
+- Ticket 177: the holy light shrugs off the class abilities too (in review).
 - Ticket 76: the pin he can't be held by.
 
 ## Open questions
 
-- Holy light: should it also shrug off the other classes' abilities (arrow, roots, swing, smite)? Today only checks,
-  stick checks and bumps (Claude's reading).
 - All numbers above, once the owner has played it.
 - Steadfast reads "pinned" as ticket 76's pin (Claude's reading). Is that what the owner meant?
 - The Greenskins' body (the orc berserker) is Claude's pick: keep it, or a Meshy orc paladin?

@@ -60,6 +60,10 @@ const SPEC := {
 	# #107, the owner: "add icing and offsides as toggles in developer settings". Both off by default: the arcade game.
 	"icing": {"section": "developer", "def": false},
 	"offside": {"section": "developer", "def": false},
+	# #169, the owner: "make a developer mode toggle that turns on indicators for passing direction (an arrow coming from
+	# the players skates), a shooting arc, and a small console showing logs relevant to the players experience". Off by
+	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
+	"dev_overlays": {"section": "developer", "def": false},
 }
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
@@ -67,9 +71,11 @@ const ORDER := [["display", "Display"], ["arena", "Arena"], ["cam_sens", "Camera
 		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
-		["offside", "Offside"]]
+		["offside", "Offside"], ["dev_overlays", "Developer overlays"]]
 ## What the Developer page says under its rows about icing and offside (#107), as set.
 const RULES_TEXT := "Icing and offside: the real rules, simplified for 3v3 (never in practice; online, the host's)."
+## ... and about the Developer overlays (#169).
+const DEV_TEXT := "Developer overlays: the pass arrow, the shot's arc while LT is held, and a log of your plays."
 ## Which side each person shoots from (#44, the owner: "Let players choose if they want to be left or right handed in
 ## the pregame screen"), by device: each device ("kb1", "pad0" ...) is a person. +1.0 right, -1.0 left; a device that
 ## never chose has no entry and plays each card's usual side (Match.usual_hand). The join screen and practice change it

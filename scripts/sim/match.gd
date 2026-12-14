@@ -19,6 +19,16 @@ extends RefCounted
 ## catches or covers the puck the whistle goes (WHISTLE, WHISTLE_TIME s, play stopped), then at the end-zone dot in that
 ## goalie's zone on the side of the net the puck was frozen.
 ##
+## The draw (#167, the owner: "make a mini game for the faceoffs. whichever center taps X soonest after the puck hits
+## the ice wins control"): after the countdown the puck drops ("faceoff") and falls to the dot; its first touch of the
+## ice is the signal ("draw_go": the HUD's NOW! and the puck's clack). Everyone stays in place meanwhile (the phase is
+## still FACEOFF). Each centre (draw_c: centre(t) at the line-up) taps X (Intent.check): the first tap after the
+## landing wins, the puck on that centre's stick and play on ("draw" with the reaction time, and "receive"). A tap
+## before the landing is a jump ("draw_jump"): that centre is locked out JUMP_LOCK s, and any tap while locked starts it
+## again, so mashing never wins. Both in the same tick: a coin toss (the match's rng). Nobody in DRAW_WAIT s (and always
+## in practice): the old rule, the puck lies on the dot and the first stick to it has it ("draw" with who -1). Bots tap
+## BOT_REACT s after the landing (drawn from the rng as it lands; Bot._think). Online the host's sim decides.
+##
 ## Icing and offside (#107, the owner: "add icing and offsides as toggles in developer settings"): off by default (the
 ## arcade game: "No offside, no icing"); Game turns them on from Settings' Developer page (`icing`, `offside`; online
 ## the host's), never in practice. The real rules, simplified for 3v3 (Claude's version, _rules()):
@@ -44,6 +54,11 @@ const WHISTLE_TIME := 1.0      # a goalie froze the puck: play stops this long b
 const BLUE_HALF := 0.15 * Rink.SCALE   # half the blue line's width (#107): the zone starts past its far edge
 const OFFSIDE_IN := 0.25       # m a skater's middle is past that edge when both skates are over: offside (#107)
 const DROP_H := 1.1            # the puck drops from this high at a faceoff
+# The draw (#167; Claude's numbers): the puck lands about 0.38 s after the drop.
+const DRAW_WAIT := 1.0         # s after the landing with no tap: the old rule (the puck loose on the dot)
+const JUMP_LOCK := 0.3         # s a centre who tapped before the landing (or while locked) can't win the draw
+const BOT_REACT := Vector2(0.20, 0.35)   # s: a bot centre taps this long after the landing, evenly spread ...
+const BOT_REACT_CLASS := {"light": -0.02, "heavy": 0.02}   # ... a light skater a touch quicker, a heavy slower
 
 const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
 const PASS_MIN := 9.0          # m/s along the ice at the meter's bottom and top
@@ -165,6 +180,30 @@ const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
 const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
 const HEAD_TIME := 1.0         # s headless, out of play, before it is back on an own end-zone dot (#131)
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes to the other end-zone dot, or beside one (#131)
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): Rebuff. An opponent medium or light skater (Skater.weight_of; never a heavy, never a
+# goalie) whose body touches his (_contacts' shove) is knocked back a little, straight away from him: on its feet, a
+# short stagger, the puck kept ("lightly": a steal off every bump would be a lot more than that). Once a pair each
+# REBUFF_PAIR s, so a skater leaning on him isn't knocked every tick. Teammates only get the usual shove (Claude's
+# choice: REBUFF_MATES). Numbers chosen by Claude.
+const REBUFF_SPEED := 3.5      # m/s: it goes away from him at least this fast
+const REBUFF_STUN := 0.25      # s sluggish (Skater.stun): long enough that the knock-back shows, short of a stumble
+const REBUFF_WOBBLE := 0.35    # s rocking (Skater.wobble), at ...
+const REBUFF_AMP := 0.12       # ... this many radians (a body check's stumble rocks 0.18)
+const REBUFF_PAIR := 0.6       # s before the same two can rebuff again
+const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light winger bumping his own barbarian)
+# The barbarian's ability with the puck (#160, the owner: "Barbarian - it makes his next shot explode through the first
+# defender it hits (not including the goalie)"): Blast. Y with the puck charges his next shot (Skater.blast: sparks on
+# his blade) and spends the class's cooldown (ability_cd, SWING_COOLDOWN, as the swing). The charged shot carries it
+# (Puck.blast); the first opposing skater that would block it or take it (_pickups) is blasted instead: a light or
+# medium bursts (EXPLODED, as a huge body check), a heavy is floored (Claude's call by size, as the Ranger's arrow
+# goes by size), and the puck carries on at BLAST_KEEP of its speed. Goalies
+# save it as any shot (it's spent on them). Losing the puck, or passing it, loses the charge. Numbers chosen by Claude.
+const BLAST_KEEP := 0.8        # of its speed the puck keeps through the defender
+const BLAST_MIN := 8.0         # m/s: a blast shot slowed below this has fizzled (an ordinary loose puck)
+const BLAST_DOWN := 1.2        # s a heavy stays down
+const BLAST_PUSH := 6.0        # m/s along the shot a floored heavy is thrown
+const BLAST_FX := 0.6          # s the blast's fireball shows (Skater.blast_t)
 # The Ranger's class ability (#115, the owner: "Their active is drawing an arrow from their quiver and shooting an
 # enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow travels
 # fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies."). Timed on its clip
@@ -186,6 +225,12 @@ const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
 # at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
 # than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
 const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
+# The Ranger's rocket (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): Y / V
+# WITH the puck (Skater.PUCK_ABILITIES; without it Y is still the arrow) shoots at once, exactly through the crosshair
+# as LT's shot does (a bot's: at its target), at ROCKET_SPEED whatever the meter says, and the puck keeps
+# Puck.ROCKET_DRAG of the usual drag till anything touches it or it bounces (Puck.start_rocket). It spends the arrow's
+# cooldown (BOW_COOLDOWN, one bar for both). Claude's numbers.
+const ROCKET_SPEED := 54.0     # m/s off the stick: the Ranger's full-power shot is 42, the Sniper's 38
 # The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
 # range. handlers lose control and it can't be picked up until it's unfrozen."; it took the place of #126's ice wall):
 # Y / V, without the puck (the stick is her staff). With the puck within FREEZE_RANGE of her middle, it freezes where it
@@ -236,8 +281,10 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # the steadfast brace everywhere: a body check bounces off him whatever its score (no stumble, knock-back, knockdown,
 # explode or pin; a "check" event with tier "holy"), a stick check's blade can't knock his puck loose (a "holy_block"
 # event), and bumps (_contacts' shoves) move the other skater, not him. The smite's cooldown (one ability_cd for both).
-# It lasts the whole HOLY_TIME with or without the puck after. Not proof against the other classes' abilities (Claude's
-# reading of the owner's list: checks, pokes and bumps).
+# It lasts the whole HOLY_TIME with or without the puck after. #177 (the owner: "he should shrug these off too. he
+# shrugs off everything for 2s"): the class abilities too, through one check, untouchable(): an arrow glances off him,
+# roots don't trip him (nor lock on him), a swing doesn't take his head, an enemy smite doesn't throw him ("holy_block"
+# events, `how` what it was). The Sorcerer's freeze is on the puck, not him: his puck freezes and he loses it like anyone.
 const HOLY_TIME := 2.0         # s: the owner's "for 2 seconds"
 const HOLY_BOUNCE := 2.5       # m/s at most a checker bounces back off him (the brace's)
 # The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): Entangling
@@ -279,7 +326,7 @@ const FLURRY_R := 0.4          # m: a puck this close to the blade's path is hit
 const FLURRY_SPLIT := 8        # pieces the blade's path is checked in each tick (it moves fast)
 const FLURRY_JABS := 9         # jabs out and back over the whole flurry (not a whole number a sweep: each sweep's jabs
                                # fall at other angles, so together they cover the half circle from 0.5 to 2 m)
-const FLURRY_COOLDOWN := 8.0   # s from one flurry (or burst) to the next
+const FLURRY_COOLDOWN := 10.0  # s from one flurry (or burst) to the next (the Paladin's, the Sorcerer's: 10)
 # The Monk's Y WITH the puck (#173, the owner: "With puck - Significant speed boost for 2 seconds"): the burst. For
 # MONK_BURST_TIME his top speeds (skating and sprinting) and his stride's push are MONK_BURST_SPEED times his own; the
 # flurry's cooldown. It lasts the whole MONK_BURST_TIME with or without the puck after. Claude's numbers.
@@ -301,6 +348,12 @@ const TIP_KEEP := 0.85         # of its speed the tipped puck keeps
 const TIP_SLOW := 18.0         # m/s at least
 const TIP_NET := 3.0           # m: the aim must be this close to the other team's goal (the net, its goalie)
 const TIP_FX := 0.45           # s the tip's flash shows (Skater.tip_t)
+# The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
+# with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
+# Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
+# a faceoff. One cooldown with the roots (ROOTS_COOLDOWN, from the shift). Claude's numbers.
+const PENGUIN_TIME := 6.0      # s as the penguin
+const SHIFT_FX := 0.6          # s the puff of leaves and feathers shows as he shifts either way (Skater.shift_t)
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -311,6 +364,12 @@ var phase := Phase.FACEOFF
 var phase_t := 0.0             # seconds since the phase began
 var faceoff_t := FACEOFF_TIME  # FACEOFF: seconds until the puck drops
 var faceoff_pos := Vector3.ZERO   # where the next (or this) faceoff is: centre ice or an end-zone dot (on the ice)
+var drop := false              # FACEOFF: the puck has been let go and the draw is on (#167)
+var draw_land_t := -1.0        # FACEOFF: s since the dropped puck touched the ice (the signal), -1 before
+var draw_c := [-1, -1]         # who takes the draw for each team (centre(t) at the line-up)
+var draw_lock := [0.0, 0.0]    # s each centre is still locked out for a jump
+var draw_jumps := [0, 0]       # jumps by each centre at this faceoff
+var draw_react := [-1.0, -1.0] # bots: s after the landing each centre taps (drawn as the puck lands)
 var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an own goal
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
@@ -332,6 +391,9 @@ var _firm_ls := {}             # The pass (#67, #86), by skater id: the last fir
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
 var _its: Array = []
+var _time := 0.0               # s since the match began (every tick): the rebuff's once-a-pair clock (#168)
+var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from which it can rebuff again
+var _shrugs := {}              # #177: "who:by:how" -> phase_t of its last "holy_block" event (one event a hit, _shrug)
 
 
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
@@ -380,8 +442,10 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks",
-			"flurries", "flurry_loose", "flurry_touch", "bursts", "tips"]:
+			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
+			"draw_jumps", "rockets", "penguins", "penguin_downs", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips"]:
+		stats[k] = [0, 0]
+	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
 
@@ -391,12 +455,14 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 func step(intents: Array, dt := DT) -> void:
 	events.clear()
 	phase_t += dt
+	_time += dt
 	_its = intents
 	match phase:
 		Phase.FACEOFF:
-			faceoff_t -= dt
-			if faceoff_t <= 0.0:
-				_drop()
+			if not drop:
+				faceoff_t = maxf(faceoff_t - dt, 0.0)
+				if faceoff_t <= 0.0:
+					_drop()
 		Phase.PLAY:
 			if not overtime and not practice:
 				clock = maxf(clock - dt, 0.0)
@@ -433,8 +499,11 @@ func step(intents: Array, dt := DT) -> void:
 			continue
 		_actions(s, it, dt)
 		s.skate(it, dt, events)
+		_penguin_tick(s, dt)
 		s.had_t = s.had_t + dt if s.has_puck else 0.0
 		_timers(s)
+	if phase == Phase.FACEOFF:
+		_draw(dt)
 	for t in 2:
 		var g := goalie(t)
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
@@ -456,6 +525,8 @@ func step(intents: Array, dt := DT) -> void:
 					s.roots_at = Vector3(ro.pos.x, 0.0, ro.pos.z)
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
+		if s.shift_t >= 0.0:
+			s.shift_t = s.shift_t + dt if s.shift_t + dt < SHIFT_FX else -1.0
 		if s.burst_t >= 0.0:     # the Monk's burst (#173)
 			s.burst_t = s.burst_t + dt if s.burst_t + dt < MONK_BURST_TIME else -1.0
 			if s.burst_t < 0.0:
@@ -464,9 +535,11 @@ func step(intents: Array, dt := DT) -> void:
 			s.tip_t = s.tip_t + dt if s.tip_t + dt < TIP_FX else -1.0
 	_sticks()
 	_flurries()
+	Mirrors.step(self, dt)   # the Sorcerer's mirrors (#163): pops by checks, the spread, the end
 	_contacts()
 	_attract(dt)
 	_puck(dt)
+	_blast_upkeep(dt)
 	_rules()
 
 
@@ -766,10 +839,9 @@ func _sticks() -> void:
 		if q.distance_to(near) > STICK_R:
 			continue
 		s.hit_any = true
-		if c != null and c.holy():
+		if c != null and untouchable(c):
 			# holy light (#161): the blade meets his puck and it stays on his stick
-			events.append({"kind": "holy_block", "who": c.id, "by": s.id, "how": "stick", "pos": puck.pos})
-			stats["holy_blocks"][s.team] += 1
+			_shrug(c, s, "stick", puck.pos)
 			continue
 		s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
 		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
@@ -837,6 +909,7 @@ func _freeze(s: Skater) -> void:
 	puck.spin = 0.0
 	puck.shot_by = -1
 	puck.frozen = FREEZE_TIME
+	puck.end_rocket()
 	for o in skaters:
 		o.pull_t = -1.0
 	events.append({"kind": "freeze", "who": s.id, "pos": puck.pos, "from": from})
@@ -998,10 +1071,14 @@ func _arrows(dt: float) -> void:
 				who = o
 		if who != null and (phase == Phase.PLAY or who.is_goalie()):
 			var at := p0.lerp(p1, best)
-			if who.is_goalie():
+			if who.is_goalie() or untouchable(who):
+				# a goalie's pads, or one in holy light (#177), stop it dead: it glances off and falls, no harm done
 				s.arrow_pos = at
 				s.arrow_vel = Vector3(-s.arrow_vel.x, 2.0, -s.arrow_vel.z).normalized() * 3.0
-				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie", "target": who.id})
+				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie" if who.is_goalie() else "holy",
+						"target": who.id})
+				if not who.is_goalie():
+					_shrug(who, s, "arrow", at)
 			else:
 				_arrow_hit(s, who, at)
 			continue
@@ -1118,24 +1195,56 @@ func _smite(s: Skater, it: Intent) -> void:
 func _puck_ability(s: Skater, it: Intent) -> bool:
 	match s.puck_ability():
 		"blast":
-			return false        # the barbarian (ticket 160)
+			return _blast_arm(s)   # the barbarian (#160)
 
 		"holy_light":
 			return _holy_light(s)  # the Paladin (#161)
 
 		"rocket":
-			return false        # the Ranger (ticket 162)
+			return _rocket(s, it)   # the Ranger (ticket 162)
 
 		"mirrors":
-			return false        # the Sorcerer (ticket 163)
+			return Mirrors.cast(self, s, it)   # the Sorcerer (#163: scripts/sim/mirrors.gd)
 
 		"penguin":
-			return false        # the Druid (ticket 164)
+			return _penguin(s)  # the Druid (ticket 164)
 
 		"burst":
 			return _monk_burst(s)    # the Monk (#173)
 
 	return false
+
+
+## The Ranger's rocket (ticket 162): Y with the puck. A person's goes exactly through the crosshair's point (as LT's
+## shot: Aim.resolve; on open air along the ray, with the run's CARRY_INHERIT), a bot's at its Intent.target, at
+## ROCKET_SPEED, the meter ignored (and any charge on LT dropped); the puck then keeps Puck.ROCKET_DRAG of its drag.
+## Spends BOW_COOLDOWN (the arrow's). False (nothing done) for a bot's intent without a target.
+func _rocket(s: Skater, it: Intent) -> bool:
+	if it.aim == Vector3.ZERO and it.target == Vector3.ZERO:
+		return false
+	s.ability_cd = BOW_COOLDOWN
+	s.charge_t = -1.0
+	s.charge = -1.0
+	s.faked = false
+	s.one_timer = false
+	s.pass_t = -1.0
+	var from := blade_spot(s)
+	if it.aim != Vector3.ZERO:
+		var res := Aim.resolve(self, s, it.aim_from, it.aim)
+		var kind: String = res["kind"]
+		var point: Vector3 = res["point"]
+		if kind == "air":
+			var v := it.aim.normalized() * ROCKET_SPEED + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
+			_let_go(s, v, true, -1, false, 1.0, Puck.ROCKET_DRAG)
+		else:
+			if kind == "skater":
+				point = it.aim_from + it.aim.normalized() * float(res["t"])
+			release(s, point, ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
+	else:
+		release(s, it.target, ROCKET_SPEED, true, -1, false, Puck.ROCKET_DRAG)
+	events.append({"kind": "rocket", "who": s.id, "pos": from, "vel": puck.vel})
+	stats["rockets"][s.team] += 1
+	return true
 
 
 ## The Paladin's holy light (#161): Y with the puck. He is filled with light for HOLY_TIME (Skater.holy_t; see HOLY_TIME's
@@ -1147,6 +1256,26 @@ func _holy_light(s: Skater) -> bool:
 	events.append({"kind": "holy_light", "who": s.id, "pos": s.pos})
 	stats["holy_lights"][s.team] += 1
 	return true
+
+
+## Untouchable (#177, the owner: "he shrugs off everything for 2s"): nothing another skater does gets at `o` now (the
+## Paladin's holy light, #161). The one check every hit path asks: the body check (_hit), the stick check (_sticks), bumps
+## (_contacts), the arrow (_arrows), the roots (_rootable, _roots_burst), the swing (_swings) and the smite
+## (_smite_strike), the Monk's flurry (_flurries, #173). A new ability's hit path asks it too (and calls _shrug). Not
+## the puck's own effects (the freeze).
+static func untouchable(o: Skater) -> bool:
+	return o.holy()
+
+
+## `o` shrugs off `by`'s `how` (#161, #177: "stick", "arrow", "roots", "swing", "smite", ...): a "holy_block" event at
+## `at` (once a hit: the same who, by and how again within 0.5 s is the same hit) and stats holy_blocks for `by`'s team.
+func _shrug(o: Skater, by: Skater, how: String, at: Vector3) -> void:
+	var key := "%d:%d:%s" % [o.id, by.id, how]
+	if _shrugs.has(key) and absf(phase_t - float(_shrugs[key])) < 0.5:
+		return
+	_shrugs[key] = phase_t
+	events.append({"kind": "holy_block", "who": o.id, "by": by.id, "how": how, "pos": at})
+	stats["holy_blocks"][by.team] += 1
 
 
 ## A body check lands on a Paladin filled with holy light (#161): whatever its score it bounces off, as off the
@@ -1225,9 +1354,8 @@ func _flurries() -> void:
 			if q.distance_to(near) > FLURRY_R:
 				continue
 			s.hit_any = true
-			if c != null and c.holy():
-				events.append({"kind": "holy_block", "who": c.id, "by": s.id, "how": "flurry", "pos": puck.pos})
-				stats["holy_blocks"][s.team] += 1
+			if c != null and untouchable(c):
+				_shrug(c, s, "flurry", puck.pos)   # holy light (#161, #177)
 				break
 			s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
 			var way := Vector3(b.x - a.x, 0.0, b.z - a.z)
@@ -1300,13 +1428,35 @@ func _tips() -> bool:
 			continue
 		var from := Vector3(puck.pos.x, maxf(puck.pos.y, Rink.PUCK_H * 0.5), puck.pos.z)
 		_shot_touch(s, false)       # the teammate's shot ends here ("other": a tip)
-		release(s, at, maxf(speed * TIP_KEEP, TIP_SLOW), true, -1, false, from)
+		release(s, at, maxf(speed * TIP_KEEP, TIP_SLOW), true, -1, false, 1.0, from)
 		s.tip_t = 0.0
 		s.tip_at = from
 		events.append({"kind": "tip", "who": s.id, "from": by.id, "pos": from, "to": at, "speed": puck.vel.length()})
 		stats["tips"][s.team] += 1
 		return true
 	return false
+## The Druid's penguin (ticket 164): Y with the puck shifts him (PENGUIN_TIME s of better stats, the puck kept; no state
+## change, so he skates on as he was). Uses the roots' cooldown. Always starts (true).
+func _penguin(s: Skater) -> bool:
+	s.penguin_t = PENGUIN_TIME
+	s.shift_t = 0.0
+	s.ability_cd = ROOTS_COOLDOWN
+	events.append({"kind": "penguin", "who": s.id})
+	stats["penguins"][s.team] += 1
+	return true
+
+
+## Each tick for every skater: the penguin's time runs down; knocked down or out of play he turns back at once.
+func _penguin_tick(s: Skater, dt: float) -> void:
+	if s.penguin_t <= 0.0:
+		return
+	var down := s.state == Skater.State.DOWN or s.out_of_play()
+	s.penguin_t = 0.0 if down else maxf(s.penguin_t - dt, 0.0)
+	if s.penguin_t <= 0.0:
+		s.shift_t = 0.0
+		events.append({"kind": "penguin_end", "who": s.id, "why": "down" if down else "time"})
+		if down:
+			stats["penguin_downs"][s.team] += 1
 
 
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
@@ -1346,8 +1496,8 @@ func roots_target(s: Skater, it: Intent) -> Skater:
 ## ROOTS_RANGE.
 func _rootable(s: Skater, o: Skater) -> bool:
 	if o.team == s.team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.DOWN \
-			or o.state == Skater.State.GETUP:
-		return false
+			or o.state == Skater.State.GETUP or untouchable(o):
+		return false     # (#177: one in holy light isn't a target: the crosshair passes over him)
 	return Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() <= ROOTS_RANGE
 
 
@@ -1384,6 +1534,9 @@ func _roots_burst(s: Skater) -> void:
 	s.roots_t = 0.0
 	var ok := phase == Phase.PLAY and not o.out_of_play() and o.state != Skater.State.DOWN \
 			and o.state != Skater.State.GETUP and not o.is_goalie() and o.team != s.team
+	if ok and untouchable(o):
+		_shrug(o, s, "roots", o.pos)    # (#177: lit up between the cast and the stamp: the vines can't hold him)
+		ok = false
 	if not ok:
 		s.roots_on = -1
 		events.append({"kind": "roots", "who": s.id, "target": -1, "pos": s.roots_at, "time": 0.0, "puck": false})
@@ -1463,6 +1616,9 @@ func _smite_strike(s: Skater) -> void:
 		var d := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
 		var dist := d.length()
 		if dist > SMITE_R:
+			continue
+		if untouchable(o):
+			_shrug(o, s, "smite", o.pos)    # (#177: not thrown, not floored, keeps the puck)
 			continue
 		var n := d / dist if dist > 0.05 else s.forward()
 		var push := smite_push(o.size(), dist)
@@ -1554,6 +1710,10 @@ func _swings(dt: float) -> void:
 			var bearing := atan2(d.dot(side), d.dot(fwd))
 			var slack := atan2(Rink.SKATER_R, dist)
 			if bearing <= a0 + slack and bearing >= a1 - slack:
+				if untouchable(o):
+					s.hit_any = true
+					_shrug(o, s, "swing", o.pos + Vector3(0.0, body_h(o), 0.0))   # (#177: the bat rings off; his head stays on)
+					continue
 				_behead(s, o, fwd * sin(bearing) - side * cos(bearing))
 
 
@@ -1638,6 +1798,97 @@ func _respawn_clear(s: Skater, p: Vector3) -> bool:
 	return true
 
 
+# --- The barbarian's blast and rebuff (#160, #168) ------------------------------------------------------------------
+
+## Y with the puck (#160): charges the barbarian's next shot (Skater.blast) and starts the class's cooldown. False when
+## it's charged already (then Y does what it did before).
+func _blast_arm(s: Skater) -> bool:
+	if s.blast:
+		return false
+	s.blast = true
+	s.ability_cd = SWING_COOLDOWN
+	stats["blasts"][s.team] += 1
+	events.append({"kind": "blast_arm", "who": s.id})
+	return true
+
+
+## Every tick, after the puck moved (#160): a charge on a skater who no longer has the puck is lost (knocked off it,
+## passed it, the whistle: a "blast_lost" event); a blast shot that anyone touched (a goalie's save too), that slowed
+## below BLAST_MIN, froze, went in or left play is spent; the fireball's clock (Skater.blast_t).
+func _blast_upkeep(dt: float) -> void:
+	for s in skaters:
+		if s.blast and not s.has_puck:
+			s.blast = false
+			stats["blast_lost"][s.team] += 1
+			events.append({"kind": "blast_lost", "who": s.id})
+		if s.blast_t >= 0.0:
+			s.blast_t = s.blast_t + dt if s.blast_t + dt < BLAST_FX else -1.0
+	if puck.blast >= 0 and (puck.holder >= 0 or puck.shot_by != puck.blast or puck.frozen > 0.0 or puck.in_goal >= 0
+			or phase != Phase.PLAY or Vector2(puck.vel.x, puck.vel.z).length() < BLAST_MIN):
+		puck.blast = -1
+
+
+## A blast shot reaches `o`, the first opposing skater that would block it or take it (#160, from _pickups): a light or
+## medium bursts (_explode, as a huge body check: out of play, back on an own end-zone dot), a heavy is floored, and the
+## puck flies on along its way at BLAST_KEEP of its speed, still the barbarian's shot; the blast is spent. A
+## "blast_hit" event (tier "explode" or "down"); the fireball shows on the shooter's blast_t / blast_at.
+func _blast_through(o: Skater) -> void:
+	var sh := skaters[puck.blast]
+	puck.blast = -1
+	var n := Vector3(puck.vel.x, 0.0, puck.vel.z)
+	n = n.normalized() if n.length() > 0.01 else Vector3(o.pos.x - sh.pos.x, 0.0, o.pos.z - sh.pos.z).normalized()
+	var tier := "down" if Skater.weight_of(o.role) == "heavy" else "explode"
+	sh.blast_t = 0.0
+	sh.blast_at = puck.pos
+	if tier == "explode":
+		_explode(sh, o, n)
+	else:
+		o.vel = o.vel * 0.3 + n * BLAST_PUSH
+		o.down_dir = n
+		o.set_state(Skater.State.DOWN)
+		o.hold_t = BLAST_DOWN
+		o.charge_t = -1.0
+		o.charge = -1.0
+		o.one_timer = false
+		o.pass_t = -1.0
+		o.wobble = 0.0
+	puck.vel *= BLAST_KEEP
+	stats["blast_hits"][sh.team] += 1
+	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
+
+
+## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
+## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), not
+## untouchable (#177), and the two haven't in the last REBUFF_PAIR s.
+func rebuffs(h: Skater, t: Skater) -> bool:
+	if not Skater.REBUFF_LOOKS.has(h.look) or h.is_goalie() or t.is_goalie() or (t.team == h.team and not REBUFF_MATES):
+		return false
+	if Skater.weight_of(t.role) == "heavy" or h.tied_up() or h.out_of_play() or t.tied_up() or t.out_of_play():
+		return false
+	if untouchable(t):
+		return false           # (#177: a Paladin in holy light isn't knocked back by anything)
+	return _time >= float(_rebuff_at.get(rebuff_key(h, t), -1.0))
+
+
+static func rebuff_key(h: Skater, t: Skater) -> int:
+	return h.id * 16 + t.id
+
+
+## The rebuff (#168): `t` is knocked back from barbarian `h` along `n` (from h to t): at least REBUFF_SPEED away from
+## him, a short stagger and a wobble, on its feet, puck and all. A "rebuff" event.
+func _rebuff(h: Skater, t: Skater, n: Vector3) -> void:
+	_rebuff_at[rebuff_key(h, t)] = _time + REBUFF_PAIR
+	var away := t.vel.dot(n)
+	if away < REBUFF_SPEED:
+		t.vel += n * (REBUFF_SPEED - away)
+	t.stun = maxf(t.stun, REBUFF_STUN)
+	if t.wobble < REBUFF_WOBBLE:
+		t.wobble = REBUFF_WOBBLE
+		t.wobble_amp = REBUFF_AMP
+	stats["rebuffs"][h.team] += 1
+	events.append({"kind": "rebuff", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": t.has_puck})
+
+
 func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> void:
 	power = clampf(power, MIN_POWER, 1.0)
 	var shot_speed := shot_speed_for(s.stats(), power)
@@ -1645,19 +1896,26 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 		stats["full_shots"][s.team] += 1
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
-		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray.
-		var res := Aim.resolve(self, s, it.aim_from, it.aim)
-		var kind: String = res["kind"]
-		var point: Vector3 = res["point"]
-		if kind == "air":
-			var v := it.aim.normalized() * shot_speed + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
-			_let_go(s, v, true, -1, one_timer, power)
-		else:
-			if kind == "skater":
-				point = it.aim_from + it.aim.normalized() * float(res["t"])   # where the crosshair is on them
-			release(s, point, shot_speed, true, -1, one_timer)
+		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray (shot_velocity).
+		_let_go(s, shot_velocity(s, it.aim_from, it.aim, power), true, -1, one_timer, power)
 	else:
 		release(s, it.target, shot_speed, true, -1, one_timer)   # a bot's shot (its passes go on A: _bot_pass)
+
+
+## The velocity a person's shot leaves `s`'s blade with, for the crosshair's ray (aim_from, aim) and the meter's
+## `power`: exactly through the point the crosshair is on (Aim.resolve; on a skater, where the ray meets them), or on
+## open air along the ray with CARRY_INHERIT of the skater's run. Pure: changes nothing (_release_intent shoots with
+## it; Settings' Developer overlays, #169, draw the shot's flight from it before the button is let go).
+func shot_velocity(s: Skater, aim_from: Vector3, aim: Vector3, power: float) -> Vector3:
+	var shot_speed := shot_speed_for(s.stats(), clampf(power, MIN_POWER, 1.0))
+	var res := Aim.resolve(self, s, aim_from, aim)
+	var kind: String = res["kind"]
+	var point: Vector3 = res["point"]
+	if kind == "air":
+		return aim.normalized() * shot_speed + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
+	if kind == "skater":
+		point = aim_from + aim.normalized() * float(res["t"])   # where the crosshair is on them
+	return release_velocity(s, point, shot_speed)
 
 
 ## Which way a pass goes by the left stick now, on the ice, ZERO when the stick says nothing: exactly the way the
@@ -1707,9 +1965,16 @@ func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
 
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
 ## the ice, else on the lower arc through it (straight at it when it can't reach). Used by people, bots and goalies.
-func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false,
+## `at`: from there, not the blade (the Monk's tip, #173).
+func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false, drag := 1.0,
 		at := Vector3.INF) -> void:
-	var from := blade_spot(s) if at == Vector3.INF else at   # (at: from there, not the blade: the Monk's tip, #173)
+	_let_go(s, release_velocity(s, point, speed, at), is_shot, to, one_timer, speed, drag, at)
+
+
+## The velocity release() lets the puck go with from `s`'s blade (or `at`) to pass exactly through `point` at `speed`.
+## Pure.
+func release_velocity(s: Skater, point: Vector3, speed: float, at := Vector3.INF) -> Vector3:
+	var from := blade_spot(s) if at == Vector3.INF else at
 	var d := point - from
 	var flat := Vector3(d.x, 0.0, d.z)
 	var dx := flat.length()
@@ -1726,10 +1991,13 @@ func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, o
 		else:
 			ang = atan2(dy, dx) + 0.15
 		v = (flat / dx) * cos(ang) * speed + Vector3(0.0, sin(ang) * speed, 0.0)
-	_let_go(s, v, is_shot, to, one_timer, speed, at)
+	return v
 
 
-func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float, at := Vector3.INF) -> void:
+## `drag` below 1: the Ranger's rocket (ticket 162, Puck.start_rocket); any other release ends one. `at`: the puck
+## starts there, not on the blade (the Monk's tip, #173).
+func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float, drag := 1.0,
+		at := Vector3.INF) -> void:
 	puck.holder = -1
 	s.has_puck = false
 	s.hold_t = 0.0
@@ -1737,6 +2005,9 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	puck.vel = v
 	puck.spin = 20.0 * s.stick_side
 	puck.flight_t = 0.0
+	puck.end_rocket()
+	if drag < 1.0:
+		puck.start_rocket(drag)
 	puck.last_touch = s.id
 	puck.last_team = s.team
 	_last_by_team[s.team] = s.id
@@ -1747,18 +2018,23 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 	if not s.is_goalie():
 		s.set_state(Skater.State.SHOOT)
 	_end_shot("other")
+	puck.blast = -1
+	if is_shot and s.blast:
+		puck.blast = s.id          # the barbarian's charged shot (#160); a pass loses the charge (_blast_upkeep)
+		s.blast = false
+		stats["blast_shots"][s.team] += 1
 	if is_shot:
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
 		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		stats["shots"][s.team] += 1
-		var on_target := Puck.would_score(puck.pos, v) == 1 - s.team
+		var on_target := Puck.would_score(puck.pos, v, 3.0, drag) == 1 - s.team
 		if on_target:
 			stats["on_target"][s.team] += 1
 		_shot = {"who": s.id, "team": s.team, "on_target": on_target, "saved": false}
 		events.append({"kind": "shot", "who": s.id, "power": clampf(v.length() / 38.0, 0.0, 1.0),
-			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target})
+			"lifted": v.y > 1.0, "one_timer": one_timer, "on_target": on_target, "blast": puck.blast >= 0})
 	else:
 		puck.shot_by = -1
 		stats["passes"][s.team] += 1
@@ -1944,9 +2220,9 @@ func _contacts() -> void:
 			var over := ra + rb - dist
 			# Holy light (#161): a Paladin filled with it doesn't give: the other skater takes the whole shove (not a goalie,
 			# who stays where it is as ever; two in holy light shove as usual).
-			if a.holy() != b.holy() and not a.is_goalie() and not b.is_goalie():
-				var wall := a if a.holy() else b
-				var o := b if a.holy() else a
+			if untouchable(a) != untouchable(b) and not a.is_goalie() and not b.is_goalie():
+				var wall := a if untouchable(a) else b
+				var o := b if untouchable(a) else a
 				var out := n if o == b else -n
 				o.pos += out * over
 				var into := (wall.vel - o.vel).dot(out)
@@ -1962,6 +2238,11 @@ func _contacts() -> void:
 					a.vel -= n * imp / wa
 				if not b.is_goalie():
 					b.vel += n * imp / wb
+			# The barbarian's rebuff (#168): a medium or light opponent touching him is knocked back from him.
+			if rebuffs(a, b):
+				_rebuff(a, b, n)
+			elif rebuffs(b, a):
+				_rebuff(b, a, -n)
 
 
 ## How fast a check closes on its target along `n` (from h to t), for the body check's score (#75): the checker's own
@@ -2005,7 +2286,7 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 		return
 	var score := hit_score(h, t, closing)
 	var tier := hit_tier(h, t, score)
-	if t.holy():
+	if untouchable(t):
 		_holy_check(h, t, n, score, closing)
 		return
 	if steadfast(t) and tier >= Hit.STUMBLE and pins(t, n):
@@ -2208,7 +2489,7 @@ func _puck(dt: float) -> void:
 	var dist := puck.vel.length() * dt
 	var n := maxi(1, ceili(dist / Puck.SUBSTEP))
 	var h2 := dt / float(n)
-	puck.flight_t += dt
+	puck.fly(dt)
 	for k in n:
 		var ev: Array = []
 		puck.sub_step(h2, ev)
@@ -2237,6 +2518,7 @@ func _saves() -> bool:
 			continue
 		if puck.shot_by >= 0:
 			stats["saves"][t] += 1
+		puck.blast = -1            # (#160: a goalie saves a blast shot as any; it's spent on him)
 		_shot_touch(g, false)
 		Goalie.save(self, g, hit)
 		return true
@@ -2262,6 +2544,16 @@ func _pickups() -> bool:
 			best = s
 	if best == null:
 		return false
+	# The barbarian's blast shot (#160): the first opponent in its way is blasted, and it flies on.
+	# A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and the puck comes on
+	# to him as any shot does (taken or bounced off, below).
+	if puck.blast >= 0 and best.team != skaters[puck.blast].team:
+		if untouchable(best):
+			_shrug(best, skaters[puck.blast], "blast", puck.pos)
+			puck.blast = -1
+		else:
+			_blast_through(best)
+			return false
 	var rel := (puck.vel - best.vel).length()
 	if rel > RECEIVE_MAX:
 		# Too hot to handle: it bounces off them.
@@ -2457,14 +2749,89 @@ func _end() -> void:
 	events.append({"kind": "over", "winner": w})
 
 
+## The countdown's end: the puck is let go over the dot and the draw is on (#167); the phase stays FACEOFF until
+## _draw decides it.
 func _drop() -> void:
-	phase = Phase.PLAY
-	phase_t = 0.0
+	drop = true
 	puck = Puck.new()
 	puck.pos = Vector3(faceoff_pos.x, DROP_H, faceoff_pos.z)
-	_rules_reset()
 	puck.vel = Vector3(0.0, -1.0, 0.0)
-	events.append({"kind": "faceoff", "pos": faceoff_pos})
+	events.append({"kind": "faceoff", "pos": faceoff_pos, "centres": draw_c.duplicate()})
+
+
+## A tick of the draw (#167, the header): the centres' taps (Intent.check), the falling puck and its landing (the
+## signal), the winner, or after DRAW_WAIT s the old rule. Before the drop a tap is a jump too.
+func _draw(dt: float) -> void:
+	var landed := drop and draw_land_t >= 0.0
+	if landed:
+		draw_land_t += dt
+	var tapped: Array[int] = []
+	for t in 2:
+		draw_lock[t] = maxf(float(draw_lock[t]) - dt, 0.0)
+		var c := int(draw_c[t])
+		if c < 0 or c >= _its.size() or _its[c] == null or not (_its[c] as Intent).check:
+			continue
+		if not landed or float(draw_lock[t]) > 0.0:
+			draw_lock[t] = JUMP_LOCK
+			draw_jumps[t] += 1
+			stats["draw_jumps"][t] += 1
+			events.append({"kind": "draw_jump", "who": c, "team": t, "early": not landed, "lock": JUMP_LOCK})
+		else:
+			tapped.append(t)
+	if not tapped.is_empty():
+		_draw_won(tapped[0] if tapped.size() == 1 else (0 if rng.randf() < 0.5 else 1), tapped.size() > 1)
+		return
+	if landed and (draw_land_t >= DRAW_WAIT - 0.0001 or practice):
+		_draw_open()
+		return
+	if not drop:
+		return
+	var ev: Array = []
+	puck.advance(dt, ev)                 # straight down onto the dot, a bounce or two; nobody can touch it yet
+	if not landed and puck.pos.y <= puck.rest_y() + 0.001:
+		draw_land_t = 0.0
+		for t in 2:
+			var c: Skater = skaters[int(draw_c[t])] if int(draw_c[t]) >= 0 else centre(t)
+			draw_react[t] = bot_react(c.role, rng.randf())
+		events.append({"kind": "draw_go", "pos": faceoff_pos, "centres": draw_c.duplicate()})
+
+
+## A bot centre's reaction (#167): `x` 0..1 through BOT_REACT, a light class a touch quicker, a heavy a touch slower.
+static func bot_react(role: String, x: float) -> float:
+	return lerpf(BOT_REACT.x, BOT_REACT.y, clampf(x, 0.0, 1.0)) + float(BOT_REACT_CLASS.get(Skater.weight_of(role), 0.0))
+
+
+## Team t's centre won the draw (#167): the puck on its stick, play on. `tie`: both tapped in the same tick (a coin
+## toss decided it).
+func _draw_won(t: int, tie: bool) -> void:
+	var s := skaters[int(draw_c[t])]
+	var react := draw_land_t
+	_draw_over()
+	puck = Puck.new()
+	give_puck(s)
+	puck.pos = blade_spot(s)
+	stats["draws"][t] += 1
+	events.append({"kind": "draw", "who": s.id, "team": t, "react": react, "how": "tie" if tie else "tap",
+			"lost": int(draw_c[1 - t]), "jumps": draw_jumps.duplicate(), "pos": faceoff_pos})
+	events.append({"kind": "receive", "who": s.id, "draw": true})
+
+
+## Nobody tapped in DRAW_WAIT s (or practice, #167): the old rule, the puck loose on the dot, the first stick to it.
+func _draw_open() -> void:
+	_draw_over()
+	puck.pos = Vector3(faceoff_pos.x, puck.rest_y(), faceoff_pos.z)
+	puck.vel = Vector3.ZERO
+	stats["draws_open"][0] += 1
+	events.append({"kind": "draw", "who": -1, "team": -1, "react": -1.0, "how": "practice" if practice else "none",
+			"lost": -1, "jumps": draw_jumps.duplicate(), "pos": faceoff_pos})
+
+
+## The draw is decided: play on.
+func _draw_over() -> void:
+	phase = Phase.PLAY
+	phase_t = 0.0
+	drop = false
+	_rules_reset()
 
 
 ## Skaters (not goalies) of a team.
@@ -2496,10 +2863,18 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	phase_t = 0.0
 	faceoff_t = FACEOFF_TIME
 	faceoff_pos = Vector3(spot.x, 0.0, spot.z)
+	drop = false
+	draw_land_t = -1.0
+	draw_c = [centre(0).id, centre(1).id]
+	draw_lock = [0.0, 0.0]
+	draw_jumps = [0, 0]
+	draw_react = [-1.0, -1.0]
 	puck = Puck.new()
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:
 		s.pull_t = -1.0
+		s.penguin_t = 0.0      # the Druid's penguin (ticket 164) is himself again for the faceoff, without a puff
+		s.shift_t = -1.0
 		s.holy_t = -1.0   # the holy light (#161) ends with the play
 		s.burst_t = -1.0  # and the Monk's burst (#173)
 	for t in 2:

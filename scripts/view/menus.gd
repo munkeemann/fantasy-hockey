@@ -802,6 +802,7 @@ func _setting_row(inner: Control, it: Array) -> UiOption:
 ## shooting modes"): ways of playing being tried out, reached from DEVELOPER on the settings screen; a line under the
 ## rows says what the shooting mode does as set. (Directional passing, #52, was a third row until #86.) Icing and
 ## Offside (#107, the owner: "add icing and offsides as toggles in developer settings"): Off / On, off by default.
+## Developer overlays (#169): Off / On, off by default (Game.dev_build: the pass arrow, the shot's arc, the console).
 func _build_developer() -> void:
 	var v := _screen("developer", 0.7)
 	var inner := UiTheme.vbox(8)
@@ -819,6 +820,10 @@ func _build_developer() -> void:
 	rules.custom_minimum_size.x = 640
 	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inner.add_child(rules)
+	var dev := _title(Settings.DEV_TEXT, "Dim")   # #169: what the Developer overlays row does
+	dev.custom_minimum_size.x = 640
+	dev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(dev)
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_child(_button("dev_back", "BACK", 240))
