@@ -115,7 +115,10 @@ extends Node
 ## 33: the three shots from LT (#217): the skater fields slap_t, slap_go, slap_target and the puck's shot_type and warn
 ## in the snapshots (the slap's wind-up drawn on clients); a "slap_windup" event, and the shot event's "type", "warn"
 ## and "hidden".
-const PROTO := 33
+## 34 (#218): dangles: RB / Z with the puck rides INTENT's flag 64 as before, and the snapshots carry the new
+## skater fields (dangle, dangle_t, hand_f, hand_z, the move's ends, rb_t, fake_t, sold_t: the puck's spot on the
+## blade, Skater.blade), so a host of 33 would send a client a different skater layout.
+const PROTO := 34
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

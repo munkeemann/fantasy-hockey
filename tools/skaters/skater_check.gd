@@ -4,7 +4,8 @@ extends SceneTree
 ## Every look loads through SkaterView (not the fallback capsule), has every clip, and sync() runs through every
 ## state (both stick sides, both carve and deke directions) with finite bone poses; while skating, the stick's blade
 ## heel lies on the ice within reach of Skater.blade() (the puck sits on the blade 0.14 m from its heel), and through a
-## deke both ways the drawn blade stays on the puck as it goes out and back (its DEKE line; #44). A missing look must
+## deke both ways the drawn blade stays on the puck as it goes out and back (its DEKE line; #44), and on a dangle's
+## puck across on the backhand (#218, the DEKE line's "across"). A missing look must
 ## fall back to the capsule without errors.
 
 const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
@@ -221,6 +222,9 @@ func _check_look(root: Node3D, look: String) -> void:
 			["check", Skater.State.CHECK, {}],
 			["deke+", Skater.State.DEKE, {"deke_dir": 1.0, "has_puck": true}],
 			["deke-", Skater.State.DEKE, {"deke_dir": -1.0, "has_puck": true}],
+			# a dangle's puck across to the backhand (#218: a light skater's spot, Match.BACKHAND*), held
+			["across", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH),
+					"hand_z": Match.BACKHAND_Z}],
 			["spin+", Skater.State.SPIN, {"deke_dir": 1.0}],
 			["spin-", Skater.State.SPIN, {"deke_dir": -1.0}],
 			["poke", Skater.State.POKE, {}],
@@ -268,6 +272,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			s.charge = -1.0
 			s.one_timer = false
 			s.has_puck = false
+			s.hand_f = Skater.HAND_F
+			s.hand_z = Skater.HAND_Z
 			for k in run[2]:
 				s.set(k, run[2][k])
 			for i in 50:
@@ -285,6 +291,15 @@ func _check_look(root: Node3D, look: String) -> void:
 					var dk := "%s side %+d" % [run[0], int(side)]
 					if dd > float(deke_worst.get(dk, [0.0])[0]):
 						deke_worst[dk] = [snappedf(dd, 0.01), i]
+				if run[0] == "across" and not goalie and i >= 30:
+					# the drawn blade follows a dangle's puck across to the backhand (#218: the deke's clip held)
+					var bpa := skel.get_bone_global_pose(stick)
+					var gta := skel.global_transform
+					var heel_a := gta * (bpa * Vector3(0.0, stick_len / gta.basis.y.length(), 0.0))
+					var da := Vector2(heel_a.x - s.blade().x, heel_a.z - s.blade().z).length()
+					var ak := "across side %+d" % int(side)
+					if da > float(deke_worst.get(ak, [0.0])[0]):
+						deke_worst[ak] = [snappedf(da, 0.01), i]
 				if run[0] == "flurry" and s.state_t >= Match.FLURRY_FROM + 0.02 and s.state_t <= Match.FLURRY_TO:
 					# the drawn blade is where the sim's flurry checks (#173: Match.flurry_at), along its path
 					var bpf := skel.get_bone_global_pose(stick)

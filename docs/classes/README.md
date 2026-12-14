@@ -60,6 +60,10 @@ sprints about 3 s from full, a Dangler about 6.)
   roots too, ticket 141; the Cleric's shield and silence, ticket 175; a Rogue never picks a goalie's pocket, ticket 174).
 - A skater taken out of play (a head off, a burst) is back a second later on one of its own end-zone faceoff dots
   (ticket 131).
+- Dangles (ticket 218, RB with the puck) are everyone's, by weight: a light class's take the puck furthest (x 1.0), a
+  medium's x 0.85, a heavy's x 0.7 (`Match.DANGLE_REACH`), and the shield slows a light skater most (to 82% of its top
+  speed, a medium 88%, a heavy 95%: it pairs with a heavy). Between the legs is the Dangler's and the Rogue's only
+  (`Match.LEGS_ROLES`). `docs/DESIGN.md`, "Dangles".
 
 ## Each page has
 

@@ -389,6 +389,15 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				# (a call for a pass, A without the puck, #86: the stick up too)
 				action = "one_timer_ready"
 				at = fmod(loop_t, _clip_len("one_timer_ready"))
+			elif s.has_puck and (absf(s.hand_f - Skater.HAND_F) > 0.02 or absf(s.hand_z - Skater.HAND_Z) > 0.02):
+				# a dangle moved the puck across the body (#218): the deke's clip held where its blade is as far over
+				# (Skater.deke_out's way out: the stick follows the puck to the arms' reach; the puck is drawn where it is)
+				var back := s.hand_f < Skater.HAND_F
+				var k := (Skater.HAND_F - s.hand_f) / (Skater.HAND_F + Match.DEKE_BACK) if back \
+						else (s.hand_f - Skater.HAND_F) / Match.DEKE_REACH
+				var way := (-1.0 if back else 1.0) * s.stick_side
+				action = "deke_l" if way * sim_x * _mirror > 0.0 else "deke"
+				at = asin(clampf(k, 0.0, 1.0)) / PI * 0.42 / 0.45 * _clip_len(action)
 	if not _len.has(action):
 		action = ""
 	# the action: a new clip goes into the other slot and fades in

@@ -54,6 +54,10 @@ extends RefCounted
 ##   outside our zone, our last man back plays goal side of the carrier (_safety) instead of pressing.
 ## - backwards skating (#216): the presser or the last man back, goal side in his own half of a carrier skating at him
 ##   no faster than he can skate backwards, backs off holding RB (Intent.backward), still facing him (_gap_back).
+## - dangles (#218), modestly: a carrier with an opponent's stick check coming at his puck now and then taps RB (one
+##   tick): the toe drag or the puck across away from the checker, between the legs for a Dangler or Rogue against a
+##   check from ahead (_dangle_at); a heavy carrier with an opponent close holds RB for the shield while he stays close
+##   (_shield_hold). A presser doesn't stick check a shielded puck from the blocked side (Match.shield_blocks).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -193,6 +197,13 @@ const LANE_MAX := 7.0          # ... at most this far
 # within GAP_FACE. Faster than that, he turns and skates forwards as before.
 const GAP_NEAR := 2.5
 const GAP_FAR := 10.0
+# Dangles (#218). Claude's numbers, modest: a reaction to a stick check, not a habit.
+const DANGLE_CHANCE := 0.15    # a tick while an opponent's stick check is sweeping at the puck (the first 60% of it)
+const DANGLE_LOOK := 1.0       # m past the checker's poke_reach that counts as "at the puck"
+const LEGS_SHARE := 0.5        # of a Dangler's / Rogue's taps against a check from ahead: between the legs
+const TOE_SHARE := 0.5         # of the rest against a check from ahead: the toe drag (else the puck across)
+const PUCK_SHIELD_NEAR := 2.2      # m: a heavy carrier with an opponent this close ...
+const PUCK_SHIELD_CHANCE := 0.04   # ... starts the shield this often a tick, and holds it while one stays that close
 const GAP_COMING := 1.5
 const GAP_SLACK := 1.0
 const GAP_FACE := 1.2          # rad (about 70 degrees)
@@ -287,6 +298,9 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if s.has_puck:
 		_carry(m, s, it)
+		if not it.shoot and not it.pass_held and not it.check and not it.ability:
+			if not _dangle_at(m, s, it):
+				_shield_hold(m, s, it)
 		_penguin_at(m, s, it)
 		_holy_at(m, s, it)
 		_sneak_at(m, s, it)
@@ -545,6 +559,59 @@ static func _spot_value(m: Match, s: Skater) -> float:
 	return (1.0 - clampf(d / (30.0 * Rink.SCALE), 0.0, 1.0)) * 1.5 + central * 0.5 + clampf(open / 6.0, 0.0, 1.0)
 
 
+## Dangles (#218): `s` carries the puck and an opponent's stick check is sweeping at it (STICK, in its first 60%, from
+## within its reach + DANGLE_LOOK): now and then (DANGLE_CHANCE a tick) RB is tapped, one tick (the next tick's intent
+## lets it go), the stick saying which: against a check from ahead, between the legs (a Dangler or Rogue, LEGS_SHARE)
+## or the toe drag (TOE_SHARE), else the puck across to the side away from the checker (or back, if it's there).
+static func _dangle_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.rb_t >= 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY or not m._dangle_ready(s) \
+			or s.dangle == Skater.DANGLE_SHIELD:
+		return false
+	for o in m.team_skaters(1 - s.team):
+		if o.state != Skater.State.STICK or o.state_t > Match.STICK_SWEEP * 0.6:
+			continue
+		if Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() > Match.poke_reach(o) + DANGLE_LOOK:
+			continue
+		if m.rng.randf() >= DANGLE_CHANCE:
+			return false
+		var over := (o.pos - s.pos).dot(s.right()) * s.stick_side    # the checker's side, forehand +
+		var ahead := (o.pos - s.pos).dot(s.forward())
+		var mv := Vector3.ZERO
+		if ahead > 0.3 and absf(over) < 1.2 and Match.can_legs(s) and m.rng.randf() < LEGS_SHARE:
+			mv = s.forward()                                      # between the legs
+		elif ahead > 0.3 and m.rng.randf() < TOE_SHARE:
+			mv = -s.forward()                                     # the toe drag
+		else:
+			var side := -signf(over) if absf(over) > 0.1 else (-1.0 if s.hand_f > 0.0 else 1.0)
+			if side * s.hand_f > 0.3:
+				side = -side                                      # already there: back across
+			mv = s.right() * side * s.stick_side                  # the puck across
+		it.move = mv
+		it.backward = true
+		if s.has_meta("bot_shield"):
+			s.remove_meta("bot_shield")      # a tap, not the shield's hold
+		return true
+	return false
+
+
+## The shield (#218): a heavy carrier (it pairs with the weight) with an opponent within PUCK_SHIELD_NEAR starts holding RB
+## now and then (PUCK_SHIELD_CHANCE a tick) and holds it while one stays that close (Match puts the puck on the far side).
+static func _shield_hold(m: Match, s: Skater, it: Intent) -> void:
+	if s.rb_t < 0.0 and s.has_meta("bot_shield"):
+		s.remove_meta("bot_shield")
+	if Skater.weight_of(s.role) != "heavy":
+		return
+	var near := _nearest_opponent(m, s)
+	var close := near != null and near.pos.distance_to(s.pos) < PUCK_SHIELD_NEAR
+	var holding := s.rb_t >= 0.0 and bool(s.get_meta("bot_shield", false))
+	if holding:
+		it.backward = close or s.rb_t < Match.DANGLE_TAP + 0.05   # (held to the shield at least: not a tap)
+		return
+	if close and s.rb_t < 0.0 and s.dangle == 0 and s.can_act() and m.phase == Match.Phase.PLAY \
+			and m.rng.randf() < PUCK_SHIELD_CHANCE:
+		s.set_meta("bot_shield", true)
+		it.backward = true
+
 static func _nearest_opponent(m: Match, s: Skater) -> Skater:
 	var best: Skater = null
 	var bd := INF
@@ -695,8 +762,8 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var closing := (s.vel - c.vel).dot(d / maxf(dist, 0.01))
 	if s.cooldown <= 0.0 and _hit_worth(s, c, d / maxf(dist, 0.01), dist, closing):
 		it.body = true
-	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
-		it.check = true      # the stick check (#77), aimed at his puck
+	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c) and not Match.shield_blocks(c, s):
+		it.check = true      # the stick check (#77), aimed at his puck (not into a shield's body, #218)
 		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
 
 

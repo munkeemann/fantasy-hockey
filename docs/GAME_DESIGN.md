@@ -181,6 +181,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Stick check (no puck; the right stick aims it) / deke (with the puck) | X | Right mouse (a flick of the mouse aims it) |
 | Hockey stop | B | Ctrl or C |
 | Skate backwards (hold; without the puck, ticket 216) | RB | Z or the mouse's back side button |
+| Dangle (with the puck, ticket 218: tap with the left stick back, to a side or ahead; hold to shield) | RB | Z or the mouse's back side button |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
 | Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
@@ -208,8 +209,7 @@ crosshairs."
 A flick of the right stick past halfway starts a save; let it come back to the middle before the next. The keyboard's
 saves are Claude's pick: Q E Z C sit round the WASD hand like the net's four corners, X in the middle.
 
-RB (held, without the puck) skates backwards (ticket 216); with the puck it does nothing yet: it is kept for the
-dangles (below).
+RB (held, without the puck) skates backwards (ticket 216); with the puck it dangles (ticket 218, below).
 
 **How the check buttons got here.** Sean's PR 61 split the check button first: the hit on X / E (still the deke with
 the puck) and a poke check for every class on RB / right mouse. Tickets 75 and 77 built on it: the hit moved to LB,
@@ -258,7 +258,7 @@ and X became the stick check, which freed RB.
   the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
   Bots use it to back off a carrier skating at them in their own half (gap control), facing him. The owner: "is there
   a way we could add backwards skating next? do we have any free buttons?", then on RB: "sure"; and "leave RB as the
-  skate backwards button otherwise for now" (with the puck RB will be the dangles).
+  skate backwards button otherwise for now" (with the puck RB is the dangles, ticket 218, in section 12).
 
 ### The camera and the puck
 
@@ -646,6 +646,7 @@ that the game downloads the latest version when out of date with github".
 | ticket 87 | Practice: a checking drill with three dummies | in the game |
 | ticket 199 | Practice: tip-in, passing and one-timer drills | in review |
 | ticket 212 | Easy passing: a Developer toggle that aims A's pass at the teammate nearest the stick, led | in review |
+| ticket 218 | Dangles on RB with the puck: toe drag, puck across, shield, between the legs, a fake into a dangle | in review |
 | ticket 88 | Left-handed skaters: the camera over the left shoulder | in the game |
 | ticket 89 | A goal replay, slow motion near the end | in the game |
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in progress |
@@ -762,7 +763,7 @@ leaves, how hard it is, and how much warning the goalie gets**. The goalie's rea
 shot, so a quick release beats a hard one from far out, and a big wind-up gives the goalie time.
 
 **Today's controls, for reference:** LT shoots (the meter), A passes, X dekes with the puck, Y is the class ability,
-LB body checks, B stops, RT sprints. RB skates backwards without the puck (ticket 216) and is free with it, and L3 is
+LB body checks, B stops, RT sprints. RB skates backwards without the puck (ticket 216) and dangles with it (ticket 218), and L3 is
 the puck cam.
 
 #### Three shots from one button (LT), by how it is held
@@ -791,6 +792,15 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 - **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
 
 #### Dangles: the puck moving round the body (RB with the puck; without it RB skates backwards, ticket 216)
+
+**In the game (ticket 218).** The owner: "and this one for when you have the puck. leave RB as the skate backwards
+button otherwise for now". All five are built as in the table below. A **tap** of RB (let go within 0.2 s) dangles by
+the way the left stick points as RB goes down, relative to the skater: back, the toe drag; a side, the puck across to
+that side; ahead, between the legs (the Dangler and the Rogue; for the others ahead or centred is the puck across to the
+other side). **Held** past 0.2 s it is the shield, as long as it's held. The stick check hits the puck where it really
+is, so a check aimed where it was misses. Between the legs is the light classes' (the Dangler and, Claude's reading, the
+Rogue). Numbers and rules: `docs/DESIGN.md`, "Dangles". Bots tap one now and then against a stick check, and heavies
+shield when pressed.
 
 The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
 where the checker's stick isn't.

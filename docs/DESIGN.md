@@ -796,6 +796,87 @@ Bots, 20 games on seeds 100 / 200, master (14 Dec, after #209, #212, #196) then 
 As many breakaways, but a defender facing the carrier scores him less often from them. Seed 3, 6 games: 5.7 goals a
 game, save % 70.5, problems 0.
 
+## Dangles (#218)
+
+The owner, on GAME_DESIGN's dangle table ("Dangles: the puck moving round the body"): "and this one for when you have
+the puck. leave RB as the skate backwards button otherwise for now". So RB (Z, the mouse's back side button) **with the
+puck** dangles, and **without it** still skates backwards (#216). A dangle moves only the puck (a deke on X moves the
+skater), so the two chain: deke right, puck across left, shoot. Every number is Claude's (`Match.DANGLE_*`, `TOE_*`,
+`ACROSS_TIME`, `BACKHAND*`, `PUCK_SHIELD_*`, `LEGS_*`, `FAKE_*`; `Match._dangle_input`).
+
+- **Tap or hold.** A press made with the puck (picking it up with RB already held does nothing until a new press) starts
+  the hold. Let go within **0.2 s** (`DANGLE_TAP`) and it is a **tap**: the dangle starts as RB comes up, picked by the
+  left stick as RB went down (or its first firm push while held), relative to the skater as the pass reads it: **back**
+  (within 60 degrees) the toe drag; **ahead** (within 45 degrees) between the legs for the Dangler and the Rogue; a
+  **side** the puck across to that side (forehand or backhand); **centred**, or ahead for any other class, across to
+  the other side. **Held** past 0.2 s it is the **shield**, for as long as it's held. A new tap can start once the last
+  dangle's move is done.
+- **Where the puck rides** (`Skater.hand_f`, `hand_z`; `Skater.blade()` puts it there): normally 0.35 m to the
+  forehand, 0.85 m ahead (the numbers it always had). Each class's dangles reach as its stick does (`DANGLE_REACH`: a
+  light x 1.0, a medium x 0.85, a heavy x 0.7), so the light classes take it furthest: different in style, not
+  strength.
+- **Toe drag** (stick back): in 0.12 s the puck comes in close, 0.5 m nearer the skates (x reach: a light skater's at
+  0.35 m ahead, a heavy's 0.5) and over to 0.1 m past the middle; it stays 0.45 s, then goes back out over 0.25 s.
+- **Puck across** (stick to a side): in 0.15 s (the deke: 0.38 s and a skating step) the puck goes in front of the
+  skates to the backhand, 0.1 m past the middle plus 0.08 x reach (as far as these short-armed skaters' sticks go, the
+  deke's 0.15 m), 0.75 m ahead; it stays there until dangled back (the stick to the forehand side) or for 1.5 s, then
+  drifts back over 0.25 s.
+- **Puck shield** (held): the puck goes round at 3.5 m/s to beside the skates (0.3 m ahead), out past the body (0.55 m
+  plus 0.15 x reach) on the side away from the nearest opponent within 6 m, and keeps following that side as he moves
+  (side to side takes about 0.4 s: a checker who gets round fast can catch it changing sides). Let go and it comes back.
+  Shielding is slower: 82% of top speed for a light class, 88% a medium, 95% a heavy (`PUCK_SHIELD_SLOW`): it pairs
+  with a heavy.
+- **Between the legs** (stick ahead; the light Dangler and the Rogue only, `LEGS_ROLES`): over 0.35 s the puck goes
+  from the forehand back through the skates and out to the backhand spot (then as the puck across). From 20% to 80% of
+  that (about 0.2 s) it is under the body and **loose**: no stick check reaches it, but it is on nobody's stick, so an
+  opponent's blade within 0.6 m of it takes it (a steal "legs"), and the carrier's shot or pass waits for it to come back
+  to the stick. The owner's table said "the Dangler only"; the helper's brief read today's Rogue as the Dangler, and both
+  are light classes in `Skater.ROLES`, so both have it (Claude's reading, easy to trim).
+- **Fake shot into a dangle**: the meter held to its bottom (the fake) and then a dangle within 0.6 s (or while LT is
+  still held) sells it: opponent skaters within 5 m bite (no stick or body check for 0.4 s, sluggish 0.25 s) and his
+  next shot within 1 s is read 0.06 s late by the goalie with 0.1 m more error (as the Rogue's smoke, smaller). Events
+  `fake_bite`, `sold_shot`.
+- **The stick check finds the real puck.** `Match._sticks` (and the Monk's flurry) test the blade's path against the
+  puck where its carrier's blade holds it this tick (`blade_spot`), not last tick's `puck.pos`: after a toe drag or a
+  puck across, a check aimed where the puck was misses (a `dodge` event, `dangle_dodges` stat); a check from the side
+  away from a shielded puck (the checker more than 0.2 m over on the other side of the body, the puck at least 0.45 m
+  out on its side) meets the body (`shield_block`, nothing happens; `Match.shield_blocks`); from the puck's side it
+  takes it as before. A check along the line of a toe drag from straight in front of the old spot still misses (the
+  puck goes 0.45 m across too); one from the forehand front corner can still catch it.
+- **The look** (`skater_view.gd`): the puck is drawn where the sim has it; while a dangle has it off its usual spot the
+  stick follows it with the deke's clip held as far over (to the arms' reach). The toe drag's pull in close and a shield
+  on the backhand side go further than the arms carry the stick, so there the puck is a little off the blade. Not looked
+  at in a moving picture: the owner should judge it in play. skater_check's DEKE line checks the across.
+- **Bots** (`Bot._dangle_at`, `_shield_hold`; modest): a carrier with an opponent's stick check sweeping at his puck
+  taps RB now and then (15% a tick in the check's first 60%): against a check from ahead between the legs (a Dangler or
+  Rogue, half the time) or the toe drag (half the rest), else the puck across away from the checker. A heavy carrier
+  with an opponent within 2.2 m starts the shield now and then (4% a tick) and holds it while one stays that close. A
+  presser doesn't stick check into a shield's body.
+- **Online**: RB rides INTENT's flag 64 as before; the new skater fields go in the snapshots (online version 34; 33 is
+  left for the shot-types ticket, 217). **Play log**: the `in` edges for `backward` (with `puck`), then the sim's
+  `dangle` event (dangle, sold, from, to), `dodge`, `shield_block`, `fake_bite`, `sold_shot` lines.
+- **Controls help**: "Dangle (with puck)" on RB / Z|MB4, on the pause card and practice's right-hand column.
+
+**Bots before and after** (`selfplay.gd --games=20`, seeds 100 and 200; master at the branch point, then #218):
+
+| | seed 100 before | after | seed 200 before | after |
+|---|---|---|---|---|
+| goals a game | 5.1 | 5.4 | 5.5 | 5.7 |
+| shots a game (scored) | 19.8 (26%) | 20.4 (26%) | 18.7 (29%) | 19.1 (30%) |
+| save % | 73.1 | 72.1 | 69.3 | 69.2 |
+| steals | 380 | 327 | 391 | 287 |
+| stick checks (knocked a carrier's puck loose) | 622 (340) | 646 (287) | 615 (360) | 581 (242) |
+| goal kinds: rebound / pass / deke / breakaway / point / other | 38 / 17 / 4 / 35 / 1 / 6 | 40 / 14 / 15 / 37 / 0 / 1 | 45 / 17 / 7 / 33 / 3 / 3 | 36 / 22 / 3 / 45 / 3 / 3 |
+| dangles a game (toe / across / shield / legs) | - | 9.9 (38 / 89 / 69 / 3) | - | 8.8 (38 / 80 / 57 / 2) |
+| stick checks dodged / blocked by a shield | - | 25 / 2 | - | 34 / 0 |
+| goals / steals within 1.5 s of a dangle | - | 7 / 89 | - | 7 / 85 |
+| problems | 0 | 0 | 0 | 0 |
+
+Goals move little (+0.3, +0.2 a game; save % within a point). Stick checks win the puck less often (340 to 287, 360
+to 242 knocked loose; steals down 14% and 27%). Only 25 and 34 of those are counted dodges; the rest comes from the check
+now testing the puck's real spot this tick rather than last tick's `puck.pos` (not measured apart). The deke goal kind jumped on seed 100 (4 to 15) but not on seed
+200 (7 to 3): noise at 20 games. Between the legs is rare (bots save it for a check from ahead with a light carrier).
+
 ## Class abilities
 
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."

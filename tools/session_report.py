@@ -192,6 +192,7 @@ class Player:
         self.checks = []        # outcome of each check thrown: landed / floored / whiff
         self.hit = []           # check events landed on it
         self.dekes = []         # outcome: kept / passed / shot / lost
+        self.dangles = []       # #218: each dangle's kind (toe_drag / across / shield / legs) and how it ended
         self.spins = 0
         self.pokes = []         # outcome: steal / miss
         self.dashes = 0         # version 2 logs: the Dash (gone with #86)
@@ -468,6 +469,8 @@ class Match:
                 p.saves += 1
             elif k == "cover" and p:
                 p.covers += 1
+            elif k == "dangle" and p:   # #218: RB with the puck
+                p.dangles.append((e.get("dangle", "?"), self._after_deke(p.id, e["t"])))
         # What each check, deke, spin and poke came to (version 2: the states).
         checks = [e for e in self.ev if e.get("kind") == "check"]
         steals = [e for e in self.ev if e.get("kind") == "steal"]
@@ -762,6 +765,10 @@ class Match:
             ("hit by checks (floored)", "%d (%d)" % (len(hit), sum(1 for e in hit if e.get("down")))),
             ("dekes", cnt(lambda p: len(p.dekes))),
             ("  then kept / passed / shot / lost", " / ".join("%d" % dekes.count(o) for o in ("kept", "passed", "shot", "lost"))),
+            ("dangles (#218: toe drag / across / shield / legs)", "%d (%s)" % (tot(lambda p: len(p.dangles)), " / ".join(
+                "%d" % sum(1 for p in ps for d in p.dangles if d[0] == k) for k in ("toe_drag", "across", "shield", "legs")))),
+            ("  then kept / passed / shot / lost", " / ".join("%d" % sum(1 for p in ps for d in p.dangles if d[1] == o)
+                                                              for o in ("kept", "passed", "shot", "lost"))),
             ("spin-o-ramas / dashes", "%d / %d" % (tot(lambda p: p.spins), tot(lambda p: p.dashes))),
             ("calls for a pass (A)", cnt(lambda p: p.calls)),
             ("poke / stick checks (puck won or knocked loose)", "%d (%d)" % (len(pokes), pokes.count("steal"))),
