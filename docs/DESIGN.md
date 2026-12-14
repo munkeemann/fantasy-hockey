@@ -1007,6 +1007,38 @@ catches, covers and rebounds. Only who decides changes. Everything below is Clau
 - **Checks.** sim_tests' `_person_goalie` (slide, each save, cover, catch and hold, pass, clear, the 3 s whistle, the
   AI back without a person), flow_check's goalie steps, log_check's Goalie drill match, net_check's `goalie`.
 
+## Skate tracks (#184)
+
+The owner: "could we add tracks behind players as they skate?", and to Claude's plan of thin scratch marks that fade:
+"yes let's do that". `scripts/view/skate_tracks.gd` (`SkateTracks`), a view only: it reads the drawn skaters' fields
+(pos, vel, facing, state, stride, push, lean, crossover) and never changes them; the sim, online play and the play log
+know nothing of it. Numbers are Claude's (constants at the top of the file):
+
+- **Striding.** Each skate draws a thin pale blue-grey line (2.2 cm, alpha 0.3), a mark every 0.6 m it travels, 12 cm
+  either side of the skater's middle. The pushing skate swings out up to 14 cm over its half of the stride and draws a
+  little wider and stronger, so the strides show. Slower than 0.8 m/s leaves nothing; so does lying DOWN, GETUP, a pin,
+  a save move or being out of play.
+- **Sharp turns.** Past a lean of 0.5 (or crossovers) the lines widen into carves (up to 6 cm, stronger); past a lean of
+  0.8 at over 5 m/s a little puff of snow flies off the outside skate (at most every 0.9 s a skater; six one-shot
+  particle emitters used in turn).
+- **Hockey stops.** Short wide scrapes (20 cm and 15 cm, the blades across the slide, one skate ahead of the other),
+  streaky, alpha 0.72; the skater view's own snow spray (the STOP burst) goes with them.
+- **Fading and the cap.** A mark fades out over 25 s (smoothstep). At most 4096 marks: one MultiMesh of flat quads
+  (one draw call) written in place as a ring, the oldest overwritten when it's full (a bot match lays about 125 a second,
+  so about 30 s fit). The fade is worked out on the GPU from each mark's birth time (instance custom data) and a `now`
+  uniform: a frame costs only the marks laid in it. Cheap on the Steam Deck.
+- **On the ice.** 6 mm above it: the lines are painted into the ice texture at y = 0, so nothing z-fights. Game makes one
+  a match (practice too) beside the arena, so both arenas have them.
+- **Replays.** A goal's replay lays no marks (`sync(..., false)`): the marks from live play stay and keep fading, and
+  nothing is laid twice. (The replayed skaters skate over marks they already left.)
+- **Pictures.** Every `match_shot.gd` moment draws them; `--moment=tracks` (after 15 s of bot play, 0.3 s into a team 0
+  hockey stop) writes `tracks.json` (behind and above the stopper) and `tracks_top.json`. The GLB carries them baked as a
+  plain mesh (`SkateTracks.bake`, six see-through steps: no soft edges or streaks), so Blender's look differs from the
+  game's. `docs/match/tracks_top.jpg` (castle, from above) and `tracks_tavern.jpg` (a hockey stop's scrape behind the
+  stopper, two skate lines leading in).
+- **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
+  none while down, the fade, the cap, and no skater field touched.
+
 ## Not in the first build
 
 Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack

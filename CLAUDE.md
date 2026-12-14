@@ -270,7 +270,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `545 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `552 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -434,6 +434,9 @@ Godot gotchas that cost time here:
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+- Skate tracks (#184): `scripts/view/skate_tracks.gd` (`SkateTracks`), thin marks the skates leave on the ice, wider
+  in hard turns and hockey stops, fading over 25 s, at most 4096 (one MultiMesh ring); a view only, made by Game per
+  match and fed the drawn skaters each frame (a replay lays none). `docs/DESIGN.md`, "Skate tracks".
 - `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
@@ -653,7 +656,8 @@ Godot gotchas that cost time here:
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
   `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
-  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103) exports the scene and three cameras; then
+  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
+  after a team 0 hockey stop, with `tracks.json` and `tracks_top.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
