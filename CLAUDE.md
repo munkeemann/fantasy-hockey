@@ -35,9 +35,12 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   one-timer; A without it calls for a pass.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
-- Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
-  rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
-  Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
+- Three arenas round the same rink: the castle (the default), the tavern, the Rowdy Alehouse (#51, the owner: "a
+  rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."), and the
+  elven galleries (#203, the owner of the concept: "#2 for the pictures looks amazing! i love the river running under
+  the rink": two tiers of white arched galleries with lantern-holding elves, an avenue of great trees, a stream under
+  the rink, a moonlit sky). Settings' Arena row or the join screen's ARENA button cycles them; online the host's is
+  played (online version 29). `docs/rink/README.md`.
 - Four ices (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings"):
   Settings' Ice row, next to Arena: Classic (the painted ice of before, the default: Claude's pick, nothing changes for
   anyone who ignores it), Polished, Worn, Frozen lake. It applies at once, mid-match too (`Game.apply_ice`, a material
@@ -141,7 +144,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--arena=castle|tavern|elven` (this run's arena, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -491,10 +494,12 @@ Godot gotchas that cost time here:
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
 - `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
-  ice, boards, glass and nets) builds the tavern; `Game.build_arena` puts up the one Settings asks for (online, the
-  host's: LOBBY and START carry it). The arena is a view only: the sim never knows which.
+  ice, boards, glass and nets) builds the tavern; `elven_view.gd` (`ElvenView`, a `RinkView`, #203) the elven
+  galleries; `Game.build_arena` puts up the one Settings asks for (online, the host's: LOBBY and START carry it). The
+  arena is a view only: the sim never knows which.
 - `assets/rink/`: arena textures and props; `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
-  (`tools/rink/tavern_assets.py` makes them). `docs/`: design, contracts, reference pictures (`docs/match`,
+  (`tools/rink/tavern_assets.py` makes them); `assets/rink/elven/`: the elven arena's (`tools/rink/elven_assets.py`;
+  its sky, stone, grass, water and falls textures are `make_rink_textures.py`'s `elven_*`). `docs/`: design, contracts, reference pictures (`docs/match`,
   `docs/rink`, `docs/skaters`).
 
 ## Pipelines
@@ -743,14 +748,22 @@ Godot gotchas that cost time here:
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
-  tavern (its pictures: `docs/rink/tavern_*.png`).
+  tavern (its pictures: `docs/rink/tavern_*.png`) and `--arena=elven` for the elven galleries (`docs/rink/elven_*.png`).
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated
   (`slim_prop.py`); 22 Spoken Realms characters made lean as patrons (`build_patron.py`: 3000 triangles, 512 px, eight
   clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
-  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks both arenas (the tavern keeps
+  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
   the player camera's aisle round the boards clear, 30-50 animated patrons).
+- **The elven arena's assets** (#203): `python tools/rink/elven_assets.py [--props] [--patrons[=elf_m,ranger]]
+  [--crowd]` (background Blender, nothing from Spoken Realms): the eight Meshy props in `assets/rink/elven/src/`
+  (textures already 1024 px) copied with smaller textures and the many-placed ones decimated; five elves from
+  `assets/characters` made lean (`build_patron.py --lantern=`: the hanging lantern's model held out in a "lantern" clip,
+  the owner: "no hand held lantern" model bought); the crowd sheet (`render_crowd.py`, `<glb>@lantern:1,lantern:16` for
+  the lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
+  elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
+  elves, the stream under the boards, the broadcast camera's room).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
   [--size=1920x1080,1280x720] [--only=practice_hud]` dumps each screen's layout (and lists text off the screen or on
   other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow

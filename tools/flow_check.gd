@@ -118,11 +118,14 @@ func _cam_pad_text(menus: Menus) -> String:
 	return "|".join(out)
 
 
-## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
+## The arena standing (#51): "tavern" (a TavernView), "elven" (an ElvenView, #203), "castle" (a RinkView that is
+## neither), else what it is.
 func _arena_kind() -> String:
 	var v: Node = game.rink_view
 	if v is TavernView:
 		return "tavern"
+	if v is ElvenView:
+		return "elven"
 	return "castle" if v is RinkView else str(v)
 
 
@@ -137,8 +140,9 @@ func _arena_missing() -> String:
 
 ## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
 ## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
-## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped again, the tavern stays up for
-## the matches that follow. Nothing is written (a run with user args).
+## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped back from it, the elven
+## galleries (#203: three arenas, the row wraps); once more, the tavern, which stays up for the matches that follow.
+## Nothing is written (a run with user args).
 func _arena_settings_checks(menus: Menus) -> void:
 	menus.press("settings")
 	var row: UiOption = menus._setting_rows["arena"]
@@ -151,10 +155,12 @@ func _arena_settings_checks(menus: Menus) -> void:
 			and old.get_parent() == null and Settings.saves == 0, "%s, %s" % [row.value_text(), _arena_kind()])
 	menus.press("settings_reset")
 	var reset := _arena_kind()
-	row.stepped.emit(-1)   # (two arenas: back round to the tavern)
-	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
-			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
-			_arena_kind()])
+	row.stepped.emit(-1)   # (three arenas: back round to the elven galleries, #203)
+	var elven := "%s, %s, %s" % [row.value_text(), _arena_kind(), game.arena]
+	row.stepped.emit(-1)
+	_ok("settings: DEFAULTS puts the castle back up; stepped back, the elven galleries (#203), then the tavern",
+			reset == "castle" and elven == "Elven, elven, 3" and row.value_text() == "Tavern" and _arena_kind() == "tavern",
+			"after DEFAULTS %s, then %s, then %s" % [reset, elven, _arena_kind()])
 	# The Ice row (#185, the owner: "let's add all 3 and have the ice selectable in settings"): Classic by default,
 	# each step lays the next look on the arena standing at once (no rebuild); Frozen lake stays for the match below.
 	var ice: UiOption = menus._setting_rows["ice"]
@@ -2163,7 +2169,7 @@ func _main() -> void:
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
 	var in_match: Node = game.rink_view
-	(menus._setting_rows["arena"] as UiOption).stepped.emit(1)
+	(menus._setting_rows["arena"] as UiOption).stepped.emit(-1)   # (back from the tavern; #203 put the elven after it)
 	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
 			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
 			_arena_kind()])
@@ -2317,6 +2323,8 @@ func _main() -> void:
 	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	menus.press("lobby_arena")
 	var by_click := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	menus.press("lobby_arena")   # (#203: three arenas, round to the castle again)
+	var round_to := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	game.join("net9:kb1")
 	var online_p: Dictionary = game.joined[-1]
 	online_p["btn"] = at_arena
@@ -2326,10 +2334,11 @@ func _main() -> void:
 	for i in at_arena:
 		_press("kb1", ["left"])
 	_ok("join screen: ARENA steps the arena behind the menus (A, then a click); an online person's press does nothing",
-			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: CASTLE, castle"
-			and ignored and game.joined.size() == 2 and q1.btn == 0 and game.mode == game.Mode.LOBBY
-			and Settings.saves == 0, "was %s; on it %s; A: %s; click: %s; online press ignored %s" % [was_arena, on_arena,
-			by_a, by_click, ignored])
+			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: ELVEN, elven"
+			and round_to == "ARENA: CASTLE, castle" and ignored and game.joined.size() == 2 and q1.btn == 0
+			and game.mode == game.Mode.LOBBY and Settings.saves == 0,
+			"was %s; on it %s; A: %s; click: %s, %s; online press ignored %s" % [was_arena, on_arena, by_a, by_click, round_to,
+			ignored])
 	# Online (#114): a person on another PC walks the same steps through the host (Net sends their presses, the host's
 	# _lobby_input does them): A joins, A on the team, right to the next class, A, down to the row; their A on START does
 	# nothing (the host starts); a click on a faction arrow comes as a press and steps it.

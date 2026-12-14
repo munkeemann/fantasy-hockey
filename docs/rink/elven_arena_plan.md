@@ -3,8 +3,14 @@
 The owner: "Elven arena using Rivendell as inspiration. woods, white stone, a river, moonlit sky. concept art first and
 then meshy estimate"
 
-Nothing is built yet and no Meshy credits are spent. This page is the three looks, what each would need, and what it
-would cost. "Rivendell" was used only as a mood word in the prompts; the looks are our own (no named places,
+**Built (#203, 14 Dec 2026): look 2, the galleries.** The owner: "#2 for the pictures looks amazing! i love the river
+running under the rink", and on the estimate: "120, no hand held lantern". What was spent: Meshy 120 credits for the
+eight props of look 2's table below (134 before, 14 after; every model usable first time, no retries), and 8 Gemini
+reference pictures (`docs/concept/elven_<prop>.jpg`, about $0.09 each). No hand-held lantern model: the elves hold the
+hanging lantern's model. What was built, the assets and the pictures: "The elven galleries" in `docs/rink/README.md`.
+The rest of this page is the plan as it was written before the build.
+
+This page is the three looks, what each would need, and what it would cost. "Rivendell" was used only as a mood word in the prompts; the looks are our own (no named places,
 characters or emblems from the books or films).
 
 ## The three looks (`docs/concept/elven_arena_1.jpg` to `_3.jpg`)

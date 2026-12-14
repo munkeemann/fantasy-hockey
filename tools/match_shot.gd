@@ -3,10 +3,11 @@ extends SceneTree
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
 ##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry]
-##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
+##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern|elven] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
 ## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
+## --arena=elven (#203): the moment in the elven galleries.
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
 ## rocket: as shot, for the Ranger's rocket (ticket 162: Y with the puck; the Ranger in team 0's middle place).
@@ -135,12 +136,14 @@ func _run() -> void:
 	world.name = "World"
 	get_root().add_child(world)
 	var tavern := _flag("arena", "castle") == "tavern"
-	if tavern:
+	var elven := _flag("arena", "castle") == "elven"
+	if tavern or elven:
 		# (the exporter draws the first skinned character in a wrong pose, below: a patron would be first here)
-		var sp := (load(TavernView.TAV + "patrons/human_m.glb") as PackedScene).instantiate() as Node3D
+		var spare_path := TavernView.TAV + "patrons/human_m.glb" if tavern else ElvenView.ELV + "patrons/elf_m.glb"
+		var sp := (load(spare_path) as PackedScene).instantiate() as Node3D
 		sp.position = Vector3(0, -200, 0)
 		world.add_child(sp)
-	var rink: RinkView = TavernView.new() if tavern else RinkView.new()
+	var rink: RinkView = TavernView.new() if tavern else (ElvenView.new() if elven else RinkView.new())
 	world.add_child(rink)
 	rink.build()
 	# (the exporter draws the first skinned character of a scene in a wrong pose: a throwaway one goes first, far off)

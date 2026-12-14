@@ -101,7 +101,9 @@ extends Node
 ## 28: the bots' classes (#200): LOBBY and START carry the host's "bots" (Game.bot_picks: each side's three places, a
 ## class or "" for the usual fill), and PRESS has "bot00_prev" ... "bot12_next" (a click on a BOT card's arrows; team,
 ## place). A person's cursor of -10 and below is on a BOT card (Game.bot_cursor).
-const PROTO := 28
+## 29: the elven arena (#203): LOBBY's and START's "arena" can be 3 (Elven). It is sent as a number, and a build
+## without it would clamp 3 to its last arena and play the tavern, so the two must not meet (a view only otherwise).
+const PROTO := 29
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -827,7 +829,7 @@ static func ice_text() -> String:
 	return RinkView.ice_look()
 
 
-## The arena for the log (#51): "castle", "tavern".
+## The arena for the log (#51): "castle", "tavern", "elven".
 static func arena_text(a: int) -> String:
 	return String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_lower()
 
