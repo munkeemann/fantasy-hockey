@@ -310,11 +310,10 @@ func _init() -> void:
 	var ah: int = total["arrow_hits"][0] + total["arrow_hits"][1]
 	print("arrows %d (%.1f a game), hits %d (%.0f%%) %s, misses ended %s, full-power shots %d" % [ar, ar / float(maxi(games, 1)),
 			ah, 100.0 * ah / maxf(ar, 1.0), str(arrow_tiers), str(arrow_ends), total["full_shots"][0] + total["full_shots"][1]])
-	# #126: the Sorcerer's ice walls and her magic attraction
-	var wl: int = total["walls"][0] + total["walls"][1]
-	print("ice walls %d (%.1f a game), fizzled %d, skaters bumped %d, pucks turned %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [
-			wl, wl / float(maxi(games, 1)), total["wall_fizzles"][0] + total["wall_fizzles"][1],
-			total["wall_bumps"][0] + total["wall_bumps"][1], total["wall_pucks"][0] + total["wall_pucks"][1],
+	# #159: the Sorcerer's freezes; #126: her magic attraction
+	var wl: int = total["freezes"][0] + total["freezes"][1]
+	print("freezes %d (%.1f a game), taken off a carrier %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [
+			wl, wl / float(maxi(games, 1)), total["freeze_loose"][0] + total["freeze_loose"][1],
 			total["attracts"][0] + total["attracts"][1], (total["attracts"][0] + total["attracts"][1]) / float(maxi(games, 1))])
 	var smn: int = total["smites"][0] + total["smites"][1]
 	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [

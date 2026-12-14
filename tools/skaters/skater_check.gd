@@ -141,8 +141,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("swing")   # the barbarian's bat swing (#63); other looks get the clip at their next rebuild
 	if ability == "arrow":
 		want.append("bow")     # the Ranger's arrow off the bow-stick (#115)
-	if ability == "wall":
-		want.append("cast")    # the Sorcerer's ice wall: the staff raised and swept down (#126)
+	if ability == "freeze":
+		want.append("cast")    # the Sorcerer's freeze: the staff raised and swept down (#126, #159)
 	if ability == "smite":
 		want.append("smite")   # the Paladin's overhead slam (#123)
 	if ability == "roots":
@@ -191,7 +191,7 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["swing", Skater.State.SWING, {}])
 		if ability == "arrow":
 			runs.insert(runs.size() - 2, ["bow", Skater.State.BOW, {}])
-		if ability == "wall":
+		if ability == "freeze":
 			runs.insert(runs.size() - 2, ["cast", Skater.State.CAST, {}])
 		if ability == "smite":
 			runs.insert(runs.size() - 2, ["smite", Skater.State.SMITE, {}])

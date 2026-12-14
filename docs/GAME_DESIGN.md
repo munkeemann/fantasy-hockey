@@ -91,14 +91,14 @@ than strength."
 
 | | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) |
 |---|---|---|---|---|---|---|
-| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | an ice wall on Y; loose pucks slide to her stick |
+| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | freezes the puck on Y; loose pucks slide to her stick |
 | Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s | 10.7 / 13.6 m/s |
 | Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Bruiser | a touch wider than the Dangler |
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s | about 5.3 s |
 | Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser | a light, as the Dangler |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the ice wall (both factions) |
+| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the freeze (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right |
 
 The Sniper takes the faceoffs. A body check that knocks the carrier back or harder jars the puck loose. Since the
@@ -367,20 +367,19 @@ Nobody can stick check a carrier in the middle of a deke.
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
-- **In review** (ticket 126): the Sorcerer's ice wall and magic attraction. The owner: "I like ice wall for the
-  active. Make sure it's not long rang though. For passive let's make her have a longer range for picking up the puck
-  (with magic attraction)". Y (only without the puck) raises the staff and sweeps it down to the ice, and 0.35 s after Y
-  a wall of jagged ice spikes rises across her way, close in front: 2.2 m ahead along the left stick for a person,
-  1.5 to 3 m out for a bot, never further. It is 3 m long and 1.2 m high, stands 2 s, then shatters (the owner's pick,
-  look 2 of `docs/concept/sorcerer_effects.jpg`). Skaters bump off it, no harm done; the puck bounces off it; a puck
-  lifted over it flies over. It never rises in a skater or by the boards, a net or a crease: it keeps 1 m of room
-  everywhere, is cut short where something is in the way, so a skater always fits round both ends and nobody is
-  trapped or the crease sealed, and fizzles if less than 1.2 m is clear (the cooldown mostly back). 10 s between
-  walls. Bots raise it in front of a carrier rushing at them or across a passing lane they stand in. Its passive:
-  a loose puck on the ice within 2.75 m of her blade (everyone else's reach is 0.6 m) slides to her stick along a wavy
-  ribbon of pale blue magic with sparkles (the owner's pick, look 2), gently, in about half a second; never a puck on
-  a stick or in a goalie's hold, nor one in a crease, in the air or going faster than 9 m/s (passes and shots go by).
-  All numbers are Claude's.
+- **Built** (ticket 126, the active changed in ticket 159): the Sorcerer's freeze and magic attraction. The owner, in
+  ticket 159: "let's update mage so her active is different. let's have her freeze the puck for a moment if she's
+  within a short range. handlers lose control and it can't be picked up until it's unfrozen." (Her first active, in
+  ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
+  once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
+  included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
+  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like the old wall made small: a
+  clump of jagged ice round the puck (the owner's pick of the wall's look, look 2 of
+  `docs/concept/sorcerer_effects.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
+  picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
+  reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
+  gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the
+  air or going faster than 9 m/s (passes and shots go by). All numbers are Claude's.
 - **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
@@ -622,7 +621,7 @@ that the game downloads the latest version when out of date with github".
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
-| [Sorcerer](classes/sorcerer.md) | ice wall: a short wall of jagged ice rises across her way 1.5-3 m ahead for 2 s, stopping skaters and the puck, never trapping anyone or sealing the crease (in review, ticket 126) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in review, ticket 126) |
+| [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
 | [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |
 | [Cleric](classes/cleric.md) | to decide | to decide |
@@ -638,7 +637,7 @@ crosshair is, and what an action does must be visible.
   off his stick.
 - **Ranger** (the owner picked his own in ticket 115, above; this was Claude's first idea). Active: hunter's mark, an opponent glows for everyone on the team (through walls) for a few seconds.
   Passive: long shot, a shot keeps its speed over any distance.
-- **Sorcerer** (the owner kept Claude's frost wall as the ice wall and picked her own passive in ticket 126, above).
+- **Sorcerer** (the owner kept Claude's frost wall as the ice wall and picked her own passive in ticket 126, above, then swapped the wall for a puck freeze in ticket 159).
   Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick turn also slides
   a metre sideways.
 - **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a

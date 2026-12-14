@@ -186,32 +186,20 @@ const ARROW_PUSH := 3.0        # m/s the hit pushes its target along the arrow
 # at its top (FULL_POWER or more; a bot's power 1.0) leaves at the class's full_shot (Skater.ROLES: 42 m/s, faster
 # than the Sniper's 38) instead of its shot (34 m/s). Claude's numbers.
 const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a person
-# The Sorcerer's class ability (#126, the owner: "I like ice wall for the active. Make sure it's not long rang though."):
-# the staff raised and swept down (CAST_AT s, the cast clip: tools/skaters/skate_poses.py cast()), and a short wall of
-# jagged ice rises across the way she faces, WALL_NEAR..WALL_FAR ahead (a person: WALL_DIST along the left stick's way,
-# straight ahead centred; a bot: toward its point). It stands WALL_LIFE s and shatters; it stops skaters (they bump off,
-# no harm) and the puck (it bounces off) below WALL_H. It never rises in a skater, near the boards, the net or the crease,
-# nor near another wall (_raise_wall clips it to the longest clear stretch, WALL_GAP of room left everywhere, so a skater
-# always fits round both ends and nobody is trapped or the crease sealed); too little left (under WALL_MIN_LEN), it
-# fizzles and most of the cooldown comes back. Numbers chosen by Claude.
-const CAST_AT := 0.35          # s from Y to the staff striking the ice and the wall rising
-const CAST_TIME := 0.7         # s: the whole move
-const CAST_COOLDOWN := 10.0    # s from one wall to the next (as the Ranger's arrow)
-const CAST_FIZZLE_CD := 1.0    # s of cooldown left when the wall had no room to rise
-const CAST_TURN := 6.0         # rad/s she turns through the cast to face where the wall rises
+# The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
+# range. handlers lose control and it can't be picked up until it's unfrozen."; it took the place of #126's ice wall):
+# Y / V, without the puck (the stick is her staff). With the puck within FREEZE_RANGE of her middle, it freezes where it
+# is at once (_freeze): whoever has it loses it, it stops dead (a lifted one drops to the ice), and for FREEZE_TIME
+# nothing moves it and nobody takes it (no pickup, no goalie, no stick, no pull); then it thaws, loose and still, for
+# anyone (_puck). She raises the staff and sweeps it down meanwhile (the cast clip: tools/skaters/skate_poses.py cast()),
+# turning to the puck. Out of range (or the puck in a goalie's hold or a net, or frozen already): no cast and no
+# cooldown ("freeze_none": the HUD says so). Numbers chosen by Claude.
+const CAST_TIME := 0.7         # s: the whole move (the staff strikes the ice half way, the clip's)
+const CAST_COOLDOWN := 10.0    # s from one freeze to the next (as the Ranger's arrow)
+const CAST_TURN := 6.0         # rad/s she turns through the cast to face the puck
 const CAST_DRAG := 2.5         # m/s/s: she slows a little through the cast, gliding on
-const WALL_DIST := 2.2         # m: a person's wall rises this far ahead of her middle ...
-const WALL_NEAR := 1.5         # ... a bot's between these (toward its point); never further: not a long-range move
-const WALL_FAR := 3.0
-const WALL_LEN := 3.0          # m end to end
-const WALL_MIN_LEN := 1.2      # m: a clipped wall shorter than this fizzles
-const WALL_HALF := 0.25        # m: half its thickness at the foot (its spikes stand on this)
-const WALL_H := 1.2            # m: a lifted puck higher than this flies over it
-const WALL_LIFE := 2.0         # s it stands, then it shatters
-const WALL_GAP := 1.0          # m of room left between it and the boards, a net, the crease, any skater or another wall
-const WALL_BOUNCE := 0.55      # the puck keeps this much of its speed into the wall ...
-const WALL_SLIDE := 0.85       # ... and this much along it
-const WALL_SAMPLES := 31       # points along a wall tested for room (10 cm apart)
+const FREEZE_RANGE := 4.0      # m from her middle to the puck's: a short-range move
+const FREEZE_TIME := 1.5       # s it stays frozen
 # The Sorcerer's passive (#126, the owner: "let's make her have a longer range for picking up the puck (with magic
 # attraction)"): a loose puck on the ice within her reach (Skater.ROLES "attract", 2.75 m from her blade; everyone's
 # is PICK_BLADE 0.6 from the blade or PICK_BODY 0.7 from the body) and slower than ATTRACT_MAX slides to her blade at
@@ -341,7 +329,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
-			"smite_loose", "braces", "walls", "wall_fizzles", "wall_bumps", "wall_pucks", "attracts", "roots", "roots_trips",
+			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns"]:
 		stats[k] = [0, 0]
 	_line_up(Vector3.ZERO)
@@ -400,7 +388,6 @@ func step(intents: Array, dt := DT) -> void:
 		var g := goalie(t)
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
 	_move_bodies(dt)
-	_walls(dt)
 	_swings(dt)
 	_arrows(dt)
 	for s in skaters:
@@ -490,10 +477,15 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "arrow" and not s.has_puck:
 		_bow(s, it)
 		return
-	# The Sorcerer's ice wall (#126): the stick is the staff, so not with the puck either (Claude's choice).
-	if it.ability and s.ability_cd <= 0.0 and s.ability() == "wall" and not s.has_puck:
-		_cast(s, it)
-		return
+	# The Sorcerer's freeze (#159): the stick is her staff, so not with the puck either (Claude's choice). The puck out of
+	# her reach: no cast and no cooldown spent (a "freeze_none" event: the HUD says why).
+	if it.ability and s.ability_cd <= 0.0 and s.ability() == "freeze" and not s.has_puck:
+		var why := freeze_why(s)
+		if why == "":
+			_freeze(s)
+			return
+		events.append({"kind": "freeze_none", "who": s.id, "why": why})
+		stats["freeze_none"][s.team] += 1
 	# The Paladin's smite (#123): with the puck too (the owner's brief: he keeps it), the stick slammed down where it is.
 	if it.ability and s.ability_cd <= 0.0 and s.ability() == "smite":
 		_smite(s, it)
@@ -694,7 +686,7 @@ func _sticks() -> void:
 				if dq.distance_to(dn) <= Rink.SKATER_R + THORNS_REACH:
 					_thorns(d, s)
 					break
-		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH:
+		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH or puck.frozen > 0.0:
 			continue
 		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
 		if c != null and (c.team == s.team or c.is_goalie()):
@@ -727,173 +719,53 @@ func _sticks() -> void:
 
 # --- The Sorcerer (#126) ----------------------------------------------------------------------------------------
 
-## The ice wall's cast starts (#126): the staff comes up, she turns toward where the wall will rise (cast_dir), and at
-## CAST_AT _raise_wall puts it up. A person's: WALL_DIST along the left stick's way (straight ahead centred); a bot's:
-## toward Intent.target, WALL_NEAR..WALL_FAR out.
-func _cast(s: Skater, it: Intent) -> void:
-	var person := it.aim != Vector3.ZERO
-	var dir := _move_dir(s, it)
-	var dist := WALL_DIST
-	if not person and it.target != Vector3.ZERO:
-		var to := Vector3(it.target.x - s.pos.x, 0.0, it.target.z - s.pos.z)
-		if to.length() > 0.3:
-			dir = to.normalized()
-			dist = clampf(to.length(), WALL_NEAR, WALL_FAR)
-	s.cast_dir = dir
-	s.cast_dist = dist
+## Why the Sorcerer `s` can't freeze the puck now (#159), or "" when she can: "play" (not in play), "held" (in a
+## goalie's hold or in a net), "frozen" (it is already), "far" (its middle further than FREEZE_RANGE from hers, on the
+## ice; a lifted puck counts where it is over the ice).
+func freeze_why(s: Skater) -> String:
+	if phase != Phase.PLAY:
+		return "play"
+	if puck.in_goal >= 0 or (puck.holder >= 0 and skaters[puck.holder].is_goalie()):
+		return "held"
+	if puck.frozen > 0.0:
+		return "frozen"
+	if Vector2(puck.pos.x - s.pos.x, puck.pos.z - s.pos.z).length() > FREEZE_RANGE:
+		return "far"
+	return ""
+
+
+## The freeze (#159): the cast starts (CAST: she turns to the puck, the staff up and swept down) and the puck freezes
+## now: a carrier loses it where it is (at his blade; a shot or pass he was winding up goes nowhere), a shot in flight
+## ends, it stops dead on the ice, and stays FREEZE_TIME (puck.frozen; _puck counts it down). "freeze" event: who, pos,
+## from (the carrier it came off, -1 loose).
+func _freeze(s: Skater) -> void:
+	var to := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
+	s.cast_dir = to.normalized() if to.length() > 0.3 else s.forward()
 	s.set_state(Skater.State.CAST)
 	s.ability_cd = CAST_COOLDOWN
 	s.charge_t = -1.0
+	s.charge = -1.0
+	s.one_timer = false
 	s.pass_t = -1.0
-	events.append({"kind": "cast", "who": s.id, "dir": dir, "dist": dist})
-
-
-## The wall rises (#126): across cast_dir, cast_dist ahead of her middle (WALL_NEAR..WALL_FAR), WALL_LEN long, clipped to
-## the longest clear stretch (wall_room). With less than WALL_MIN_LEN clear it fizzles ("wall_fizzle"; the cooldown
-## mostly back). A loose puck it rises on is pushed off to the side it was on. "wall" event: pos, dir, len.
-func _raise_wall(s: Skater) -> void:
-	var dir := s.cast_dir if s.cast_dir != Vector3.ZERO else s.forward()
-	var across := Vector3(dir.z, 0.0, -dir.x)
-	var mid := s.pos + dir * clampf(s.cast_dist, WALL_NEAR, WALL_FAR)
-	mid.y = 0.0
-	var run := wall_room(mid, across, s)
-	if float(run[1]) < WALL_MIN_LEN:
-		s.ability_cd = minf(s.ability_cd, CAST_FIZZLE_CD)
-		events.append({"kind": "wall_fizzle", "who": s.id, "pos": mid})
-		stats["wall_fizzles"][s.team] += 1
-		return
-	s.wall_pos = run[0]
-	s.wall_dir = across
-	s.wall_len = run[1]
-	s.wall_t = 0.0
-	if puck.holder < 0:
-		_wall_push_puck(s, false)
-	events.append({"kind": "wall", "who": s.id, "pos": s.wall_pos, "dir": across, "len": s.wall_len})
-	stats["walls"][s.team] += 1
-
-
-## The longest stretch of a WALL_LEN wall centred on `mid` along `across` with room all round (#126): every point of it
-## at least WALL_GAP (plus its own half thickness) from the boards, from any skater on the ice (goalies too; anyone out
-## of play doesn't count), from another standing wall, and clear of both nets and creases by WALL_GAP. Returns
-## [the stretch's middle, its length] (length 0: no room at all).
-func wall_room(mid: Vector3, across: Vector3, caster: Skater = null) -> Array:
-	var best_a := 0
-	var best_n := 0
-	var start := -1
-	for k in WALL_SAMPLES + 1:
-		var ok := k < WALL_SAMPLES and _wall_spot_clear(mid + across * WALL_LEN * (float(k) / float(WALL_SAMPLES - 1) - 0.5), caster)
-		if ok and start < 0:
-			start = k
-		if not ok and start >= 0:
-			if k - start > best_n:
-				best_n = k - start
-				best_a = start
-			start = -1
-	if best_n < 2:
-		return [mid, 0.0]
-	var step := WALL_LEN / float(WALL_SAMPLES - 1)
-	var u0 := float(best_a) * step - WALL_LEN * 0.5
-	var u1 := float(best_a + best_n - 1) * step - WALL_LEN * 0.5
-	return [mid + across * (u0 + u1) * 0.5, u1 - u0]
-
-
-func _wall_spot_clear(p: Vector3, caster: Skater) -> bool:
-	if Rink.board_sd(p) > -(WALL_HALF + WALL_GAP):
-		return false
-	for t in 2:
-		var g := Rink.own_goal(t)
-		if Vector2(p.x - g.x, p.z - g.z).length() < Rink.CREASE_R + WALL_HALF + WALL_GAP:
-			return false
-		var box := Rink.net_box(g)
-		var lo: Vector3 = box[0]
-		var hi: Vector3 = box[1]
-		var dx := maxf(maxf(lo.x - p.x, p.x - hi.x), 0.0)
-		var dz := maxf(maxf(lo.z - p.z, p.z - hi.z), 0.0)
-		if Vector2(dx, dz).length() < WALL_HALF + WALL_GAP:
-			return false
+	var from := puck.holder
+	if from >= 0:
+		var c := skaters[from]
+		_knock_loose(c, Vector3.ZERO)
+		c.charge_t = -1.0
+		c.charge = -1.0
+		c.one_timer = false
+		c.pass_t = -1.0
+		stats["freeze_loose"][s.team] += 1
+	_end_shot("other")
+	puck.pos = Vector3(puck.pos.x, puck.rest_y(), puck.pos.z)
+	puck.vel = Vector3.ZERO
+	puck.spin = 0.0
+	puck.shot_by = -1
+	puck.frozen = FREEZE_TIME
 	for o in skaters:
-		if o.out_of_play():
-			continue
-		var r := Rink.GOALIE_R if o.is_goalie() else Rink.SKATER_R
-		if Vector2(p.x - o.pos.x, p.z - o.pos.z).length() < r + WALL_HALF + WALL_GAP * 0.5:
-			return false
-	for w in skaters:
-		if w != caster and w.wall_t >= 0.0 and wall_dist(w, p) < WALL_HALF * 2.0 + WALL_GAP:
-			return false
-	return true
-
-
-## How far `p` is (on the ice) from the middle line of `w`'s wall (#126): from the nearest point between its two ends.
-static func wall_dist(w: Skater, p: Vector3) -> float:
-	return Vector2(p.x - wall_near(w, p).x, p.z - wall_near(w, p).z).length()
-
-
-## The point on `w`'s wall's middle line nearest `p` (#126).
-static func wall_near(w: Skater, p: Vector3) -> Vector3:
-	var u := clampf((p - w.wall_pos).dot(w.wall_dir), -w.wall_len * 0.5, w.wall_len * 0.5)
-	return w.wall_pos + w.wall_dir * u
-
-
-## The walls this tick (#126), after everyone moved: each stands WALL_LIFE s, then shatters ("wall_end", where
-## "shatter"); skaters it touches (anyone on the ice but goalies, who never come near one) are put back outside it and
-## lose their speed into it, bouncing a little, as off the boards ("wall_bump" when it was a real bump, 2 m/s or more).
-func _walls(dt: float) -> void:
-	for w in skaters:
-		if w.wall_t < 0.0:
-			continue
-		w.wall_t += dt
-		if w.wall_t >= WALL_LIFE:
-			_wall_end(w, "shatter")
-			continue
-		for o in skaters:
-			if o.is_goalie() or o.out_of_play():
-				continue
-			var near := wall_near(w, o.pos)
-			var d := Vector3(o.pos.x - near.x, 0.0, o.pos.z - near.z)
-			var r := Rink.SKATER_R + WALL_HALF
-			if d.length() >= r:
-				continue
-			var n := d.normalized() if d.length() > 1e-4 else Vector3(w.wall_dir.z, 0.0, -w.wall_dir.x)
-			o.pos = Vector3(near.x, 0.0, near.z) + n * r
-			var into := o.vel.dot(n)
-			if into < 0.0:
-				o.vel -= n * into * 1.2
-				if into < -2.0:
-					events.append({"kind": "wall_bump", "who": o.id, "wall": w.id, "speed": -into})
-					stats["wall_bumps"][o.team] += 1
-
-
-func _wall_end(w: Skater, why: String) -> void:
-	events.append({"kind": "wall_end", "who": w.id, "pos": w.wall_pos, "where": why})
-	w.wall_t = -1.0
-
-
-## The loose puck against the walls (#126), every puck sub-step: below WALL_H, inside a wall's thickness it is put back
-## out and bounces (WALL_BOUNCE into it, WALL_SLIDE along it) ("wall_puck" event when it came in at 1 m/s or more).
-func _wall_puck() -> void:
-	if puck.holder >= 0 or puck.pos.y > WALL_H:
-		return
-	for w in skaters:
-		if w.wall_t >= 0.0:
-			_wall_push_puck(w, true)
-
-
-func _wall_push_puck(w: Skater, bounce: bool) -> void:
-	var near := wall_near(w, puck.pos)
-	var d := Vector3(puck.pos.x - near.x, 0.0, puck.pos.z - near.z)
-	var r := WALL_HALF + Rink.PUCK_R
-	if d.length() >= r:
-		return
-	var n := d.normalized() if d.length() > 1e-4 else Vector3(w.wall_dir.z, 0.0, -w.wall_dir.x)
-	puck.pos = Vector3(near.x, puck.pos.y, near.z) + n * r
-	var into := puck.vel.dot(n)
-	if into < 0.0:
-		var along := puck.vel - n * into
-		puck.vel = along * WALL_SLIDE - n * into * WALL_BOUNCE
-		puck.vel.y = maxf(puck.vel.y, 0.0) if puck.pos.y > 0.05 else 0.0
-		if bounce and into < -1.0:
-			events.append({"kind": "wall_puck", "who": w.id, "pos": puck.pos, "speed": -into})
-			stats["wall_pucks"][w.team] += 1
+		o.pull_t = -1.0
+	events.append({"kind": "freeze", "who": s.id, "pos": puck.pos, "from": from})
+	stats["freezes"][s.team] += 1
 
 
 ## The Sorcerer's magic attraction (#126), once a tick while the puck is loose in play: of the Sorcerers who could take
@@ -905,7 +777,7 @@ func _wall_push_puck(w: Skater, bounce: bool) -> void:
 func _attract(dt: float) -> void:
 	var best: Skater = null
 	var best_d := INF
-	if puck.holder < 0 and phase == Phase.PLAY and puck.in_goal < 0 and puck.pos.y <= PICK_HIGH \
+	if puck.holder < 0 and phase == Phase.PLAY and puck.in_goal < 0 and puck.pos.y <= PICK_HIGH and puck.frozen <= 0.0 \
 			and Vector2(puck.vel.x, puck.vel.z).length() <= ATTRACT_MAX and not _in_crease(puck.pos):
 		for s in skaters:
 			var reach := float(s.stats().get("attract", 0.0))
@@ -1169,7 +1041,7 @@ func _smite(s: Skater, it: Intent) -> void:
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
-			"wall": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN}.get(ability, 0.0))
+			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN}.get(ability, 0.0))
 
 
 ## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
@@ -1706,8 +1578,6 @@ func _timers(s: Skater) -> void:
 			if s.state_t >= BOW_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.CAST:
-			if s.state_t >= CAST_AT - 0.0001 and s.state_t - DT < CAST_AT - 0.0001 and phase == Phase.PLAY:
-				_raise_wall(s)
 			if s.state_t >= CAST_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
 		Skater.State.HEADLESS:
@@ -2038,6 +1908,14 @@ func _puck(dt: float) -> void:
 		return
 	if phase == Phase.FACEOFF:
 		return
+	# The Sorcerer's freeze (#159): frozen, nothing moves it and nobody takes it; it thaws where it is ("thaw").
+	if puck.frozen > 0.0:
+		puck.vel = Vector3.ZERO
+		puck.spin = 0.0
+		puck.frozen = maxf(puck.frozen - dt, 0.0)
+		if puck.frozen <= 0.0:
+			events.append({"kind": "thaw", "pos": puck.pos})
+		return
 	var dist := puck.vel.length() * dt
 	var n := maxi(1, ceili(dist / Puck.SUBSTEP))
 	var h2 := dt / float(n)
@@ -2053,7 +1931,6 @@ func _puck(dt: float) -> void:
 				stats["posts"][maxi(puck.last_team, 0)] += 1
 		if puck.in_goal >= 0 or phase != Phase.PLAY:
 			continue
-		_wall_puck()
 		if _saves() or _pickups():
 			return
 
@@ -2333,8 +2210,6 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	puck = Puck.new()
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:
-		if s.wall_t >= 0.0:
-			_wall_end(s, "faceoff")      # the ice is cleared for the faceoff (#126)
 		s.pull_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)

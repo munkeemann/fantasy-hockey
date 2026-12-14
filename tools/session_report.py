@@ -251,7 +251,7 @@ class Match:
         self.roots_ev = [d for d in lines if d.get("kind") in ("roots", "roots_none", "thorns")]
         self.smite_ev = [d for d in lines if d.get("kind") in ("smite_strike", "smite_hit")
                          or (d.get("kind") == "check" and d.get("tier") == "brace")]
-        self.sorc_ev = [d for d in lines if d.get("kind") in ("wall", "wall_fizzle", "wall_bump", "wall_puck", "attract")]
+        self.sorc_ev = [d for d in lines if d.get("kind") in ("freeze", "freeze_none", "attract")]
         ended = False
         for d in lines:
             ended = ended or d.get("kind") == "end"
@@ -854,21 +854,22 @@ class Match:
                                                           r["loose"], r["braced"]))
 
     def sorcery(self):
-        """The Sorcerer (#126): per Sorcerer, ice walls raised and fizzled (no room), skaters that bumped into them
-        (either side's), pucks they turned, and loose pucks her magic drew to her stick."""
+        """The Sorcerer (#126, #159): per Sorcerer, freezes (and how many took the puck off a carrier), presses with
+        the puck out of reach (no cast), and loose pucks her magic drew to her stick."""
         if not self.sorc_ev:
             return
         per = {}
         for e in self.sorc_ev:
-            who = e.get("wall") if e["kind"] == "wall_bump" else e.get("who")
-            r = per.setdefault(who, {"wall": 0, "wall_fizzle": 0, "wall_bump": 0, "wall_puck": 0, "attract": 0})
+            who = e.get("who")
+            r = per.setdefault(who, {"freeze": 0, "carried": 0, "freeze_none": 0, "attract": 0})
             r[e["kind"]] += 1
+            if e["kind"] == "freeze" and int(e.get("from", -1)) >= 0:
+                r["carried"] += 1
         for who, r in sorted(per.items(), key=lambda kv: kv[0] if kv[0] is not None else -1):
             p = self.players.get(who)
             name = ("%s %s" % (p.tag or ("bot" if not p.person else "?"), p.role)) if p else str(who)
-            print("  sorcery (%s): %d ice walls (%d fizzled, no room), skaters bumped %d, pucks turned %d; loose pucks "
-                  "drawn to her stick %d" % (name, r["wall"], r["wall_fizzle"], r["wall_bump"], r["wall_puck"],
-                                             r["attract"]))
+            print("  sorcery (%s): %d freezes (%d off a carrier), %d presses out of reach; loose pucks drawn to her "
+                  "stick %d" % (name, r["freeze"], r["carried"], r["freeze_none"], r["attract"]))
     def roots(self):
         """The Druid's roots (#141): per Druid, casts that tripped someone (by the target's class), pucks knocked loose,
         presses with nobody in the crosshair (no cast), and stick checkers her thorns tangled. Practice too."""

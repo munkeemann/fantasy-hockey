@@ -447,9 +447,9 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
-	# Match 8 (#126): practice's Checking drill as the Sorcerer (the dummies sent off down the ice): V, the ice wall (the
-	# cast, the wall rising, standing its two seconds and shattering), then a loose puck set inside her reach: her magic
-	# draws it to her stick.
+	# Match 8 (#126, #159): practice's Checking drill as the Sorcerer (the dummies sent off down the ice): a loose puck
+	# 3.5 m behind her, V: the freeze (the cast, the puck frozen, then thawed), then a loose puck set inside her reach:
+	# her magic draws it to her stick.
 	Settings.put("drill", 3)
 	await process_frame
 	game.start_practice("kb1", "sorcerer")
@@ -460,10 +460,10 @@ func _main() -> void:
 	_run(1.0)
 	s8.has_puck = false
 	m8.puck.holder = -1
-	m8.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
-	m8.puck.vel = Vector3.ZERO
 	s8.pos = Vector3(0.0, 0.0, 0.0)
 	s8.vel = Vector3.ZERO
+	m8.puck.pos = s8.pos - s8.forward() * 3.5 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	m8.puck.vel = Vector3.ZERO
 	s8.state = Skater.State.SKATE
 	s8.ability_cd = 0.0
 	s8.no_pick = 0.0
@@ -474,7 +474,7 @@ func _main() -> void:
 	_key(KEY_V, true)
 	game.step_tick(DT)
 	_key(KEY_V, false)
-	_run(Match.WALL_LIFE + 1.0)
+	_run(Match.FREEZE_TIME + 1.0)
 	s8.vel = Vector3.ZERO
 	m8.puck.pos = s8.blade() + s8.forward() * 2.2
 	m8.puck.pos.y = Rink.PUCK_H * 0.5
@@ -718,21 +718,19 @@ func _main() -> void:
 			and in7[0].get("did", "") == "smite" and sm7.size() == 1 and ss7.size() == 1 and int(ss7[0].hits) == 2
 			and tiers7 == ["back", "push"] and sh7[0].has("@p"),
 			"in %s; smites %d, strikes %s, hits %s" % [str(in7), sm7.size(), str(ss7), str(tiers7)])
-	# #126: the Sorcerer in the log: the start line has her; V's "in" line started CAST; the cast (which way, how far),
-	# the wall (where, how long), its end (shattered), and her magic drawing the loose puck (then she has it).
+	# #126, #159: the Sorcerer in the log: the start line has her; V's "in" line started CAST; the freeze (where, off
+	# nobody), the thaw, and her magic drawing the loose puck (then she has it).
 	var m8l := _match_lines(lines, 8)
 	var st8: Dictionary = starts[7] if starts.size() > 7 else {}
 	var in8 := m8l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
-	var cs8 := m8l.filter(func(d): return d.kind == "cast")
-	var wl8 := m8l.filter(func(d): return d.kind == "wall")
-	var we8 := m8l.filter(func(d): return d.kind == "wall_end")
+	var wl8 := m8l.filter(func(d): return d.kind == "freeze")
+	var we8 := m8l.filter(func(d): return d.kind == "thaw")
 	var at8 := m8l.filter(func(d): return d.kind == "attract")
-	_ok("the Sorcerer's ice wall and pull (#126): the start line has the Sorcerer; V started CAST; the cast, the wall, "
-			+ "its shattering and the pull are logged", str(st8.get("people", st8)).contains("sorcerer") and in8.size() == 1
-			and in8[0].get("did", "") == "cast" and cs8.size() == 1 and wl8.size() == 1
-			and absf(float(wl8[0].get("len", 0.0)) - Match.WALL_LEN) < 0.05 and we8.size() == 1
-			and we8[0].get("where", "") == "shatter" and at8.size() >= 1 and wl8[0].has("@p"),
-			"in %s; casts %d, walls %s, ends %s, pulls %d" % [str(in8), cs8.size(), str(wl8), str(we8), at8.size()])
+	_ok("the Sorcerer's freeze and pull (#126, #159): the start line has the Sorcerer; V started CAST; the freeze, the "
+			+ "thaw and the pull are logged", str(st8.get("people", st8)).contains("sorcerer") and in8.size() == 1
+			and in8[0].get("did", "") == "cast" and wl8.size() == 1 and int(wl8[0].get("from", 0)) == -1
+			and we8.size() == 1 and at8.size() >= 1 and wl8[0].has("@p") and wl8[0].has("pos"),
+			"in %s; freezes %s, thaws %s, pulls %d" % [str(in8), str(wl8), str(we8), at8.size()])
 	# #141: the Druid in the log: the start line has the Druid; V with nobody in the crosshair is a roots_none (its in
 	# line did nothing), V on the centre dummy started ROOTS (roots_cast) and the roots tripped it; a stick check that
 	# knocked her puck loose is a thorns line on the boards dummy.

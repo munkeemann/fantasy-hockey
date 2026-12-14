@@ -85,8 +85,7 @@ const HOOKS := {
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
 	"arrow_end": ["arrow_thunk"],
-	"cast": ["stop"], "wall": ["ice_rise"], "wall_end": ["ice_shatter"], "wall_fizzle": ["ice_shatter"],
-	"wall_bump": ["boards"], "wall_puck": ["boards"], "attract": ["magic_pull"],
+	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
@@ -602,24 +601,15 @@ func event(e: Dictionary) -> void:
 		"arrow_end":
 			if String(e.get("where", "")) != "far" and String(e.get("where", "")) != "over":
 				play_at("arrow_thunk", at, -2.0, 1.0 if String(e.get("where", "")) == "boards" else 0.8)
-		# The Sorcerer (#126): her skates dig in as the staff comes up (the hockey stop's scrape, low and soft); the wall
-		# bursts up with a crack and grind (synth) and shatters with a glassy crash and tinkles (synth; a fizzle, a smaller
-		# one); a skater bumping it is the boards' thud, softer, and the puck off it a light knock; her magic drawing a
-		# loose puck is a rising shimmer (synth).
-		"cast":
+		# The Sorcerer (#126, #159): her skates dig in as the staff comes up (the hockey stop's scrape, low and soft) and
+		# the ice bursts up round the puck with a crack and grind (synth, pitched up: a smaller burst than #126's wall);
+		# it thaws with a glassy crash and tinkles (synth, soft); her magic drawing a loose puck is a rising shimmer.
+		"freeze":
 			if who != null:
 				play_at("stop", who.pos, -9.0, 1.1)
-		"wall":
-			play_at("ice_rise", at, 0.0, randf_range(0.96, 1.04))
-		"wall_end":
-			if String(e.get("where", "")) == "shatter":
-				play_at("ice_shatter", at, 0.0, randf_range(0.97, 1.03))
-		"wall_fizzle":
-			play_at("ice_shatter", at, -8.0, 1.3)
-		"wall_bump":
-			play_at("boards", who.pos if who != null else at, -4.0, 1.15)
-		"wall_puck":
-			play_at("boards", at, -6.0, 1.35)
+			play_at("ice_rise", at, -2.0, randf_range(1.2, 1.3))
+		"thaw":
+			play_at("ice_shatter", at, -6.0, randf_range(1.15, 1.25))
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))

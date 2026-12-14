@@ -1555,12 +1555,17 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast({"explode": "BOOM!", "down": "ARROW!", "stumble": "STAGGERED!"}.get(tier5, "ARROW!"),
 					UiTheme.team(m.skaters[by5].team), 0.9)
 			split.kick_near(m.skaters[int(e.get("target", by5))].pos, 0.6 if tier5 == "explode" else 0.4)
-		"wall":
-			# the Sorcerer's ice wall rises (#126)
+		"freeze":
+			# the Sorcerer freezes the puck (#159): a word for her, and for the carrier it was taken off
 			var by6 := int(e.get("who", 0))
-			if tags.has(by6):
-				hud.toast("ICE WALL!", UiTheme.team(m.skaters[by6].team), 0.7)
-			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.2)
+			if tags.has(by6) or tags.has(int(e.get("from", -1))):
+				hud.toast("FROZEN!", UiTheme.team(m.skaters[by6].team), 0.8)
+			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.25)
+		"freeze_none":
+			# Y with the puck out of her reach (#159): no cast, no cooldown; say so to the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast({"frozen": "ALREADY FROZEN", "held": "NOT NOW"}.get(String(e.get("why", "")), "TOO FAR"),
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
 		"smite_strike":
 			# the Paladin's smite lands (#123): the pillar and the crack are the view's; a word when it reaches someone
 			var by6 := int(e.get("who", 0))

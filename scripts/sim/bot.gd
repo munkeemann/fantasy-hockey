@@ -71,15 +71,11 @@ const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
 const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
-# The Sorcerer's ice wall (#126). Claude's numbers: across the way of a puck carrier coming at her, or across a passing
-# lane she stands in, between the carrier and the teammate it would pass to.
-const WALL_CHANCE := 0.06      # a tick, while one is lined up
-const WALL_RUSH_NEAR := 3.5    # m: a carrier this far (to WALL_RUSH_FAR) ...
-const WALL_RUSH_FAR := 7.5
-const WALL_CLOSING := 3.0      # m/s: ... coming at her at least this fast: the wall goes up between them
-const WALL_LANE_OFF := 1.0     # m: she is this close to the line from the carrier to a teammate of its ...
-const WALL_LANE_MIN := 3.5     # ... the carrier at least this far from her: the wall goes up across the lane
-
+# The Sorcerer's freeze (#159). Claude's numbers: on an opponent's puck in her reach (Match.FREEZE_RANGE), now and then;
+# a loose one only when an opponent would get to it first.
+const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
+const FREEZE_LOOSE_CHANCE := 0.05   # a tick, on a loose puck an opponent is nearer than any of her team
+const FREEZE_LOOSE_NEAR := 2.0 # m: that opponent this close to it
 
 static func think(m: Match, i: int) -> Intent:
 	var it := _think(m, i)
@@ -157,7 +153,7 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if _arrow_at(m, s, it):
 		return it
-	if _wall_at(m, s, it):
+	if _freeze_at(m, s, it):
 		return it
 	if _roots_at(m, s, it):
 		return it
@@ -622,34 +618,36 @@ static func _arrow_at(m: Match, s: Skater, it: Intent) -> bool:
 	return false
 
 
-## The Sorcerer's ice wall (#126): when it's ready and an opponent skater has the puck, now and then (WALL_CHANCE a
-## tick) she raises it between them when the carrier comes at her (WALL_RUSH_NEAR..WALL_RUSH_FAR away, closing at
-## WALL_CLOSING or more: a skater rushing past), or across a passing lane she stands in (within WALL_LANE_OFF of the line
-## from the carrier to one of its teammates, the carrier WALL_LANE_MIN or more away). The wall rises across the way to
-## the carrier, half way or Match.WALL_FAR at most (Intent.target; Match._cast keeps it WALL_NEAR..WALL_FAR).
-static func _wall_at(m: Match, s: Skater, it: Intent) -> bool:
-	if s.ability() != "wall" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
+## The Sorcerer's freeze (#159): when it's ready and the puck is hers to freeze (Match.freeze_why: in play, in reach,
+## not frozen or in a goalie's hold), now and then: FREEZE_CHANCE a tick on an opponent skater carrying it, or
+## FREEZE_LOOSE_CHANCE on a loose puck when an opponent skater is within FREEZE_LOOSE_NEAR of it and nearer than she and
+## her teammates. Never on her own team's puck.
+static func _freeze_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.ability() != "freeze" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	if m.freeze_why(s) != "":
 		return false
 	var pk := m.puck
-	if pk.holder < 0:
+	var chance := 0.0
+	if pk.holder >= 0:
+		var c := m.skaters[pk.holder]
+		if c.team != s.team and not c.is_goalie():
+			chance = FREEZE_CHANCE
+	else:
+		var mine := INF
+		var theirs := INF
+		for o in m.skaters:
+			if o.is_goalie() or o.out_of_play():
+				continue
+			var d := Vector2(pk.pos.x - o.pos.x, pk.pos.z - o.pos.z).length()
+			if o.team == s.team:
+				mine = minf(mine, d)
+			else:
+				theirs = minf(theirs, d)
+		if theirs <= FREEZE_LOOSE_NEAR and theirs < mine:
+			chance = FREEZE_LOOSE_CHANCE
+	if chance <= 0.0 or m.rng.randf() >= chance:
 		return false
-	var c := m.skaters[pk.holder]
-	if c.team == s.team or c.is_goalie():
-		return false
-	var to := Vector3(c.pos.x - s.pos.x, 0.0, c.pos.z - s.pos.z)
-	var d := to.length()
-	if d < 0.1:
-		return false
-	var closing := -Vector3(c.vel.x, 0.0, c.vel.z).dot(to / d)
-	var lined := d >= WALL_RUSH_NEAR and d <= WALL_RUSH_FAR and closing >= WALL_CLOSING
-	if not lined and d >= WALL_LANE_MIN:
-		for f in m.team_skaters(c.team):
-			if f != c and not f.out_of_play() and _off_line(c.pos, f.pos, s.pos) < WALL_LANE_OFF:
-				lined = true
-				break
-	if not lined or m.rng.randf() >= WALL_CHANCE:
-		return false
-	it.target = s.pos + to / d * clampf(d * 0.5, Match.WALL_NEAR, Match.WALL_FAR)
 	it.ability = true
 	return true
 

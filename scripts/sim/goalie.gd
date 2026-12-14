@@ -600,7 +600,7 @@ static func late_read(dist: float, speed: float) -> float:
 ## net.
 static func coverable(m: Match, g: Skater, reach: float) -> bool:
 	var pk := m.puck
-	if g.has_puck or not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3:
+	if g.has_puck or not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or pk.frozen > 0.0:   # #159: frozen, nobody's
 		return false
 	if Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= COVER_SPEED:
 		return false
@@ -892,7 +892,8 @@ static func in_reach(m: Match, g: Skater) -> bool:
 	if coverable(m, g, COVER_REACH):
 		return true
 	var pk := m.puck
-	if not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= PLAY_SPEED:
+	if not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or pk.frozen > 0.0 \
+			or Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= PLAY_SPEED:
 		return false
 	return g.pos.distance_to(Vector3(pk.pos.x, 0.0, pk.pos.z)) < COVER_REACH
 
