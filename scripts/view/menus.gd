@@ -319,6 +319,15 @@ func _button(id: String, text: String, width: int = 380, focusable: bool = true,
 	else:
 		b.focus_mode = Control.FOCUS_NONE
 	_buttons[id] = b
+	# #219: a button too narrow for a plank's iron corners (arrows, the keypad) keeps the small flat look.
+	if width < 170:
+		b.theme_type_variation = "Chip"
+		return b
+	# #219: the focused plank has a lantern hung on it (the mock-up's).
+	var lamp := UiTheme.lantern()
+	if lamp != null and focusable:
+		b.focus_entered.connect(func() -> void: b.icon = lamp)
+		b.focus_exited.connect(func() -> void: b.icon = null)
 	return b
 
 
@@ -359,17 +368,46 @@ func _panel(inner: Control) -> PanelContainer:
 # --- front menu ---
 
 func _build_front() -> void:
-	var v := _screen("front", 0.5)
+	# #219 (the owner's pick of the mock-ups, docs/ui/concepts/front_oak.jpg): a dark column down the left with the
+	# title on an icy beam and the menu's planks, the arena left in view on the right.
+	var v := _screen("front", 0.12)
+	var c := v.get_parent() as Control
+	var strip := ColorRect.new()
+	strip.color = UiTheme.SPRUCE
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.anchor_left = 0.035
+	strip.anchor_right = 0.375
+	strip.anchor_top = 0.0
+	strip.anchor_bottom = 1.0
+	c.get_parent().add_child(strip)
+	c.get_parent().move_child(strip, c.get_index())
+	c.anchor_left = 0.0
+	c.anchor_right = 0.41
+	var beam := PanelContainer.new()
+	beam.theme_type_variation = "Beam"
+	beam.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := _title("FROSTBREAK", "Title")
-	v.add_child(title)
-	v.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.7), 520))
+	title.add_theme_font_size_override("font_size", 76)
+	title.add_theme_color_override("font_color", UiTheme.CARVED)
+	title.add_theme_color_override("font_outline_color", Color(0.93, 0.78, 0.55, 0.55))
+	title.add_theme_constant_override("outline_size", 5)
+	beam.add_child(title)
+	v.add_child(beam)
+	var sp := PanelContainer.new()
+	sp.theme_type_variation = "Plank"
+	sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sub := _title("3v3 arcade fantasy hockey", "H2")
-	sub.add_theme_color_override("font_color", UiTheme.GOLD)
-	v.add_child(sub)
+	sub.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
+	sub.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02, 0.85))
+	sub.add_theme_constant_override("outline_size", 6)
+	sp.add_child(sub)
+	v.add_child(sp)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 10
+	gap.custom_minimum_size.y = 8
 	v.add_child(gap)
-	var col := UiTheme.vbox(10)
+	var col := UiTheme.vbox(12)
 	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
 	var upd := UpdateButton.new()
 	upd.button.focus_entered.connect(_front_focus.bind("update"))
@@ -396,9 +434,12 @@ func _build_front() -> void:
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
 	_front_text = _title(UiText.MENU_TEXT.play, "Dim")
-	_front_text.custom_minimum_size = Vector2(760, 0)
+	_front_text.custom_minimum_size = Vector2(500, 0)
+	_front_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_front_text.add_theme_color_override("font_color", UiTheme.WOOD_TEXT)
 	col.add_child(_front_text)
-	v.add_child(_panel(col))
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(col)
 	_first["front"] = _buttons["play"]
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
 
@@ -738,15 +779,13 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 			for c in cursors:
 				if int(c.team) != int(cursors[0].team):
 					cc = UiTheme.GOLD
-			p.add_theme_stylebox_override("panel", UiTheme.box(Color(cc.r * 0.12, cc.g * 0.12, cc.b * 0.12 + 0.04, 0.96),
-					cc, 3, 8, 14))
+			p.add_theme_stylebox_override("panel", _tinted_card(cc, true))
 		elif on:
 			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons or the
 			# faction picker.
 			var c := UiTheme.team_3d(team)
 			var here: bool = r.get("here", true)
-			p.add_theme_stylebox_override("panel", UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96),
-					c if here else Color(c, 0.4), 3 if here else 2, 8, 14))
+			p.add_theme_stylebox_override("panel", _tinted_card(c, here))
 		else:
 			p.remove_theme_stylebox_override("panel")
 	for i in _lobby_marks.size():
@@ -800,12 +839,22 @@ func _mark_button(i: int, on_it: Array) -> void:
 		l.add_theme_font_size_override("font_size", UiTheme.F_BODY + 2)   # readable from the couch
 		row.add_child(l)
 	var c: Color = UiTheme.team_3d(int(on_it[0].team)) if teams.size() == 1 else UiTheme.GOLD
-	var box := UiTheme.box(Color(c.r * 0.2, c.g * 0.2, c.b * 0.2 + 0.05, 0.97), c, 3)
-	box.shadow_color = Color(c, 0.45)
-	box.shadow_size = 8
+	# #222: the lit plank, tinted toward the cursor's team colour.
+	var box: StyleBox = UiTheme.wood("plank_lit", [80, 30, 80, 24], [26, 10, 26, 10], Color(c.lerp(Color.WHITE, 0.45), 1.0))
+	if box == null:
+		box = UiTheme.box(Color(c.r * 0.2, c.g * 0.2, c.b * 0.2 + 0.05, 0.97), c, 3)
 	for st in ["normal", "hover"]:
 		b.add_theme_stylebox_override(st, box)
 	b.add_theme_color_override("font_color", Color.WHITE)
+
+
+## A join-screen card in a person's team colour (#222): the oak card frame shaded toward it, stronger while their
+## cursor is on it; the flat box of before if the picture is missing.
+func _tinted_card(c: Color, here: bool) -> StyleBox:
+	var sb := UiTheme.card_box(c.lerp(Color.WHITE, 0.35 if here else 0.65))
+	if sb != null:
+		return sb
+	return UiTheme.box(Color(c.r * 0.16, c.g * 0.16, c.b * 0.16 + 0.04, 0.96), c if here else Color(c, 0.4), 3 if here else 2, 8, 14)
 
 
 # --- settings ---
@@ -1108,9 +1157,8 @@ func _line_edit(width: int, placeholder: String, id: String) -> LineEdit:
 	e.add_theme_color_override("font_color", UiTheme.TEXT)
 	e.add_theme_color_override("font_placeholder_color", Color(UiTheme.DIM, 0.55))
 	e.add_theme_color_override("caret_color", UiTheme.FROST)
-	e.add_theme_stylebox_override("normal", UiTheme.box(Color(0.02, 0.035, 0.07, 0.96), Color(UiTheme.STEEL, 0.45), 2, 6, 12))
-	var glow := UiTheme.box(Color(0.02, 0.035, 0.07, 0.96), UiTheme.GOLD, 3, 6, 12)
-	e.add_theme_stylebox_override("focus", glow)
+	e.add_theme_stylebox_override("normal", UiTheme.field(false))
+	e.add_theme_stylebox_override("focus", UiTheme.field(true))
 	e.text_submitted.connect(func(_t: String) -> void: press("join_connect"))
 	e.focus_entered.connect(func() -> void: _type_into = e)
 	return e

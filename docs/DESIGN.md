@@ -1433,6 +1433,38 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
   none while down, the fade, the cap, and no skater field touched.
 
+## The menus' look: oak and ice (#219)
+
+The owner: "how is the UI made? is it images or something? I want to make it look better but don't know where to
+start", then "let's do 3 mockups first combining wood and ice", and of the three: "go with 1, it looks slick af." The
+pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
+
+- **Painted pieces, stretched by 9-slice.** `assets/ui/`: `plank.png` (a dark oak plank, iron corner brackets,
+  snow and icicles along its top), `plank_lit.png` (the same lit amber from inside: focus), `beam.png` (the title's
+  ice-glazed beam), `panel.png` (a dark board in an oak frame with iron corners) and `lantern.png`. Gemini made them
+  on flat green (about $0.40), cut out with Pillow (the green keyed to alpha, its spill taken off the edges only).
+  `UiTheme.wood()` turns one into a StyleBoxTexture: its painted corners and ends stay as painted, only the plain middle
+  stretches (the plank's margins take in its icicles), so text stays sharp at any window size.
+- **Where they go.** Every Button is a plank (focus lays the lit plank over it, with the lantern hung on it as its
+  icon); hover brightens it, a press darkens the lit one. Every PanelContainer is the oak frame. Settings rows
+  (`UiOption`, `Row`) are dark boards edged in iron, lit amber in focus: a plank's corners would cover their words.
+  Buttons narrower than 170 (arrows, the keypad) keep the small flat look (`Chip`). Keycaps, cards and the HUD are
+  unchanged.
+- **The front menu** is a dark column down the left (`UiTheme.SPRUCE`): the title carved into the beam, the subtitle
+  on a plank, the planks under it, the arena left in view on the right (the dim over it 0.12, was 0.5).
+- **One font everywhere.** Fira Sans Bold (SIL Open Font License, `assets/fonts/OFL.txt`) for headings, buttons and
+  banners, bundled so the Steam Deck looks like the PC (it fell back to the system's Palatino before). It is a little
+  taller than Palatino: the banner is 74 (78).
+- **Pictures.** `tools/ui_shot.gd` records a painted box (its picture and margins) and a bundled face, and
+  `tools/ui_shot.py` stretches the same pictures the same way, so its PNGs show the wood. Every screen at 1600x900,
+  1280x720 and 1280x800 has no layout problem but practice's footer, which already overlapped on master.
+- **Every part (#222).** The owner, of the join screen: "update all parts of the menu UI to match the new style. this
+  is still out of place". Cards (the join screen's, practice's, the pause controls) are the oak frame at half size
+  (`assets/ui/card.png`, `UiTheme.card_box()`), a person's card shaded toward their team colour; the small buttons
+  (`Chip`: arrows, keypad) dark oak edged in iron, lit amber in focus; keycaps and gamepad caps oak; the HUD's panels
+  oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
+- Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
+
 ## Not in the first build
 
 Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack
