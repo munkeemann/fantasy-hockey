@@ -40,6 +40,8 @@ func _init() -> void:
 	var last_shot := -1
 	var arrow_tiers := {}          # the Ranger's arrows that hit (#115), by outcome; and where the misses ended
 	var arrow_ends := {}
+	var rocket_on := false         # the Ranger's rocket (ticket 162): the shot in flight is one; how they ended
+	var rocket_ends := {"goal": 0, "save": 0}
 	var smite_reach := {}          # the Paladin's smites (#123): how many each strike reached (0, 1, 2 ...)
 	var smite_puck_goals := 0      # goals by the smiter's team within 5 s of a smite that knocked a puck loose
 	var last_smite_loose := [-1000, -1000]
@@ -183,6 +185,13 @@ func _init() -> void:
 						pins[pp] = []
 					(pins[pp] as Array).append(float(e["time"]))
 					pin_loose += 1 if e.get("puck", false) else 0
+				if e["kind"] == "shot":
+					rocket_on = false
+				if e["kind"] == "rocket":
+					rocket_on = true
+				if rocket_on and e["kind"] in ["goal", "save"]:
+					rocket_ends[e["kind"]] += 1
+					rocket_on = false
 				if e["kind"] == "arrow_hit":
 					arrow_tiers[e["tier"]] = int(arrow_tiers.get(e["tier"], 0)) + 1
 				if e["kind"] == "arrow_end":
@@ -310,6 +319,9 @@ func _init() -> void:
 	var ah: int = total["arrow_hits"][0] + total["arrow_hits"][1]
 	print("arrows %d (%.1f a game), hits %d (%.0f%%) %s, misses ended %s, full-power shots %d" % [ar, ar / float(maxi(games, 1)),
 			ah, 100.0 * ah / maxf(ar, 1.0), str(arrow_tiers), str(arrow_ends), total["full_shots"][0] + total["full_shots"][1]])
+	var rk: int = total["rockets"][0] + total["rockets"][1]
+	print("rockets %d (%.1f a game): goals %d, saves %d (ticket 162)" % [rk, rk / float(maxi(games, 1)),
+			int(rocket_ends["goal"]), int(rocket_ends["save"])])
 	# #159: the Sorcerer's freezes; #126: her magic attraction
 	var wl: int = total["freezes"][0] + total["freezes"][1]
 	print("freezes %d (%.1f a game), taken off a carrier %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [

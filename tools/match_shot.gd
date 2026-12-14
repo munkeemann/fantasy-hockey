@@ -2,13 +2,14 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|freeze|attract|roots|thorns|mirrors]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
 ## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
+## rocket: as shot, for the Ranger's rocket (ticket 162: Y with the puck; the Ranger in team 0's middle place).
 ## drill: practice's Shooting drill (#35): team 0's Sniper on the spot between the dots takes three shots (low along
 ##   the ice, a wrist shot high, one lifted over the bar); the picture is as the third ends, the three arcs drawn
 ##   (scripts/view/shot_arc.gd). Also writes side.json: from the side of the slot, how high each flew.
@@ -102,7 +103,7 @@ func _run() -> void:
 	# behind, mirrors_pop.json the popped one close up. --faction=greenskins: the goblin.
 	var mir_spot: int = {"left": -1, "middle": 0, "right": 1}.get(_flag("spot", "left"), -1)
 	var mir_pop := "--pop" in args
-	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
+	var mid_role: String = {"arrow": "ranger", "rocket": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, "light"],
 			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
@@ -619,10 +620,10 @@ func _run() -> void:
 			continue
 		if t < min_t or (m.phase != Match.Phase.PLAY and shot_at < 0.0):
 			continue      # (once the shot is away, a goal still gets its picture, not the faceoff after it)
-		if moment == "shot":
+		if moment == "shot" or moment == "rocket":   # rocket: the Ranger's (ticket 162), as shot
 			if shot_at < 0.0:
 				for e in m.events:
-					if e.kind == "shot" and m.skaters[int(e.who)].team == 0:
+					if e.kind == moment and m.skaters[int(e.who)].team == 0:
 						shot_at = t
 						who = int(e.who)
 			elif t - shot_at >= after:

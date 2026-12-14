@@ -662,6 +662,28 @@ Claude's (`Match.BOW_*`, `ARROW_*`, `FULL_POWER`):
   `arrow_off`), so it goes out in the snapshots with every other skater field and into goal replays; events `bow`,
   `arrow`, `arrow_hit`, `arrow_end`; online version 12. The play log writes those events like every other.
 
+**The Ranger's rocket** (ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time"): her
+with-the-puck ability (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `Match._rocket`). Numbers are Claude's:
+- Y / V **with the puck** shoots at once; without it Y is still the arrow. Claude's choice: at once rather than
+  arming the next LT shot, so Y is a whole action and the crosshair rule holds as it does for LT: a person's rocket
+  goes exactly through the crosshair's point (`Aim.resolve`; on open air along the ray with the run's
+  `CARRY_INHERIT`), a bot's at its target. The meter has no say (any charge on LT is dropped).
+- Speed off the stick **54 m/s** (`Match.ROCKET_SPEED`; the Ranger's full-power shot is 42, the Sniper's 38).
+- Drag: while it flies the puck has `Puck.ROCKET_DRAG` (0.2) of its usual ice and air drag (`Puck.drag`,
+  `start_rocket`), so after 20 m it still goes about 53 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
+  block, a stick: anything that resets `flight_t`, `Puck.fly`), a bounce off the boards, a post or a net, a new
+  release or a freeze ends it (`end_rocket`).
+- The cooldown is the arrow's (`BOW_COOLDOWN`, 10 s): one bar for both.
+- Goalies: the goal grid at rocket speed (sim test) has 38 of 75 rockets score, the same as the grid's 38 m/s column
+  (36 of 75); in selfplay `--lineup=hrl,hrl --seed=3` 28 rockets, 9 goals, 19 saves.
+- What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
+  bright fletching green while `Puck.rocket` is set; the shot's crack plus the bowstring's whoosh, lower and louder (a
+  `rocket` event).
+- Bots (`Bot._rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a lane (the
+  goalie aside), 4% a tick while lined up, at the open side of the net.
+- Online: the puck's `rocket`, `drag` and `drag_t` go in the snapshots; a `rocket` event; online version 18 (17 is
+  the Paladin's holy light).
+
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
 weight 1.6, as the Bruiser), a touch slower (top 8.8 / sprint 10.8 m/s, push 9, turn 2.3, stamina 1.1, shot 30 m/s),

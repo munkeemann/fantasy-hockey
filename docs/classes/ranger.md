@@ -65,6 +65,20 @@ Numbers from `scripts/sim/match.gd` (`BOW_*`, `ARROW_*`), all Claude's.
   boards or the ice for 1 s (in a skater it stumbled or floored, until it gets up); over the glass it's gone.
 - **Cooldown:** 10 s from one arrow to the next (longer than the swing's 7: it reaches across the rink).
 
+## With the puck (Y): the rocket
+
+Ticket 162, the owner: "Ranger - Extremely fast shot that loses less speed over time". Numbers from
+`scripts/sim/match.gd` (`ROCKET_SPEED`) and `scripts/sim/puck.gd` (`ROCKET_DRAG`), all Claude's.
+
+- **Y** (V) **with the puck** shoots at once, exactly through the crosshair's point as LT's shot does; the meter has no
+  say. (Claude's choice: a shot at once, not arming the next LT shot: Y stays one press, one action.)
+- **54 m/s** off the stick (her full-power shot 42, the Sniper's 38), and the puck keeps **0.2** of its usual drag till
+  anything touches it or it bounces: after 20 m about 53 m/s, where a 42 m/s shot is down to about 40.
+- **Cooldown:** the arrow's 10 s, one bar for both.
+- **Look and sound:** the puck's streak long, thick and bright green; the shot's crack and the bowstring's whoosh, low.
+- **Goalies** still save it: half the goal grid's rockets go in (as many as 38 m/s shots); in bot matches about two in
+  three were saved.
+
 ## Passive: the full-power shot
 
 The owner: "faster speed on max-strength shots". Let go with the meter in its top 5% (`Match.FULL_POWER`, 0.95: about
@@ -80,6 +94,8 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
   the job; further, the target has time to turn); within 1.6 rad either side of the way it faces; no teammate within
   1.2 m of the line. It leads the target by the draw and the flight and aims at 55% of its height. Even lined up it
   shoots on only 0.8% of the ticks: a few arrows a match, not one every cooldown.
+- **The rocket** (`_rocket_at`): with the cooldown ready, 9 to 21 m out in front of the net with an angle and a
+  lane, 4% of the ticks while lined up, at the open side of the net.
 - **The passive:** a bot's hard shot (from beyond 7 m) hits the meter's top half the time (`TOP_CHANCE`), as a person
   would; otherwise it lets go at 0.9.
 
@@ -98,7 +114,10 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
 - **The draw.** 0.45 s with the bow raised: turn, cut across the line, or close in (a bot won't shoot under 5 m).
 - **Size.** A heavy only stumbles and keeps the puck.
 - **Bodies in the way.** It hits the first opponent it meets: a teammate can take it for the carrier.
-- **The cooldown.** 10 s, and the Ranger can't shoot it while carrying the puck.
+- **The cooldown.** 10 s, and the Ranger can't shoot it while carrying the puck (Y with the puck is the rocket,
+  which spends the same cooldown).
+- **The rocket** is a shot: the goalie still saves about half, a body in the lane blocks it, and a rocket spent leaves
+  no arrow for 10 s.
 - **The goalie** blocks it with no harm.
 - **The passive** needs timing: miss the top 5% and the shot is a soft 34 m/s or less.
 
@@ -108,6 +127,7 @@ Bots play the usual three classes; the Ranger plays when a person picks it or a 
 - Ticket 115: the class, the elf and the orc huntress, the arrow, the passive, bots, online.
 - Ticket 122: the hunter's-yew bow-sticks from concept art to Meshy; the orc huntress kept.
 - Ticket 131: the respawn on the own end-zone dots.
+- Ticket 162: the rocket, Y with the puck.
 
 ## Open questions
 

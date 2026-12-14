@@ -359,6 +359,10 @@ Nobody can stick check a carrier in the middle of a deke.
   out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
   Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot
   leaves at 42 m/s, faster than the Sniper's 38; anywhere else it's the Ranger's own 34 m/s or less.
+- **In review** (ticket 162): the Ranger's rocket, Y with the puck. The owner: "Ranger - Extremely fast shot that loses
+  less speed over time". It shoots at once through the crosshair at 54 m/s, and the puck keeps a fifth of its usual
+  drag till it is touched or bounces; a long green streak and a low bowstring whoosh. It spends the arrow's 10 s
+  cooldown. Goalies still save about half (Claude's numbers).
 - **In review** (ticket 123): the Paladin's smite. The owner: "For his ability lets make him smite the area around
   him, knocking people back and knocking light players down." Y raises the stick overhead in both hands (0.4 s, a
   wind-up anyone can read; he can still turn toward the left stick in it) and slams it blade-first on the ice: a pillar
@@ -650,7 +654,7 @@ that the game downloads the latest version when out of date with github".
 | [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in review, ticket 161) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | to decide | to decide |
-| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
+| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y is the rocket: 54 m/s, a fifth of the drag (in review, ticket 162) |
 | [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in review, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
 | [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
 | [Rogue](classes/rogue.md) | to decide | to decide |

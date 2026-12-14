@@ -81,6 +81,11 @@ const ROOTS_PASS_OFF := 1.2    # m
 const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
 const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
+# The Ranger's rocket (ticket 162: Y with the puck, Match._rocket). Claude's numbers: from distance, where a usual shot
+# has lost its sting and a bot would carry on in, with a lane and an angle, now and then while it's lined up.
+const ROCKET_MIN := 9.0        # m from the goal: closer, the usual shot
+const ROCKET_MAX := 21.0       # m: further, the goalie still has time
+const ROCKET_CHANCE := 0.04    # a tick, while lined up (about a second's look before it lets go)
 # The Sorcerer's freeze (#159). Claude's numbers: on an opponent's puck in her reach (Match.FREEZE_RANGE), now and then;
 # a loose one only when an opponent would get to it first.
 const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
@@ -214,6 +219,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	var angle_ok := absf(s.pos.x) < Rink.NET_W * 0.5 + 1.9 + dist * 0.55 and wide < depth * 1.9 + 0.5
 	# From range only when someone's closing in; with time, carry it in closer first.
 	var close_in := dist < 7.5 or (near_d < 4.0 and ahead)
+	if _rocket_at(m, s, it, dist, in_front and angle_ok):
+		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
@@ -262,6 +269,20 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 			want -= (d / dl) * (6.0 - dl) / 6.0 * 1.3
 	it.move = want.normalized()
 	it.sprint = s.stamina > 0.45 and dist > 14.0
+
+
+## The Ranger's rocket (ticket 162): Y with the puck at the open side of the net (_shot_spot), from ROCKET_MIN to
+## ROCKET_MAX out, with an angle and a lane (the goalie aside), the cooldown ready; ROCKET_CHANCE a tick.
+static func _rocket_at(m: Match, s: Skater, it: Intent, dist: float, placed: bool) -> bool:
+	if s.puck_ability() != "rocket" or s.ability_cd > 0.0 or not placed or s.had_t <= 0.15 \
+			or dist < ROCKET_MIN or dist > ROCKET_MAX or m.rng.randf() >= ROCKET_CHANCE:
+		return false
+	var spot := _shot_spot(m, s)
+	if not _lane_clear(m, s, s.blade(), spot, true):
+		return false
+	it.ability = true
+	it.target = spot
+	return true
 
 
 ## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.

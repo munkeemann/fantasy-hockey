@@ -84,7 +84,7 @@ const HOOKS := {
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
-	"arrow_end": ["arrow_thunk"],
+	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"],
 	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
 	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
@@ -592,6 +592,11 @@ func event(e: Dictionary) -> void:
 		"arrow":
 			if who != null:
 				play_at("bowstring", who.pos, 0.0, randf_range(0.97, 1.03))
+		# The Ranger's rocket (ticket 162): the shot's own crack comes with its "shot" event; on top, the bowstring's
+		# whoosh, lower and louder (the puck as the arrow).
+		"rocket":
+			if who != null:
+				play_at("bowstring", who.pos, 2.0, randf_range(0.78, 0.84))
 		"arrow_hit":
 			var tier := String(e.get("tier", ""))
 			play_at("arrow_thunk", at, 1.0, 0.85)
