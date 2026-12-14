@@ -77,6 +77,7 @@ func _init() -> void:
 	await process_frame
 	_arena(rink, "", ["Braziers", "Towers", "Keep", "Gatehouse"])
 	_stats(rink, ms, "castle")
+	_ice_looks(rink)
 	root.remove_child(rink)
 	rink.free()
 
@@ -231,6 +232,25 @@ func _arena(rink: RinkView, pre: String, props: Array) -> void:
 				tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 		_check_in(pre, mi != null and tris > 1000 and mi.get_aabb().position.y > -0.05,
 				"prop %s: %d triangles, standing on y = %.2f" % [nm, tris, mi.get_aabb().position.y if mi != null else 0.0])
+
+
+## The ice looks (#185): every look builds ice.gdshader's material with its three textures, and every setting a look
+## names is one of the shader's uniforms (a typo would be dropped without a word).
+func _ice_looks(rink: RinkView) -> void:
+	var sh := load(RinkView.TEX + "ice.gdshader") as Shader
+	var code := sh.code if sh != null else ""
+	for look in RinkView.ICE_LOOKS:
+		var m := rink._ice_mat(look)
+		var missing := []
+		for k in RinkView.ice_params(look):
+			if code.find(" " + String(k) + " ") < 0 and code.find(" " + String(k) + ";") < 0:
+				missing.append(k)
+		var texs := 0
+		for t in ["marks_tex", "layers_tex", "snow_tex"]:
+			if m.get_shader_parameter(t) is Texture2D:
+				texs += 1
+		_check(m.shader == sh and missing.is_empty() and texs == 3,
+				"ice look %s: ice.gdshader, 3 textures (%d), unknown settings %s" % [look, texs, missing])
 
 
 func _check_in(pre: String, good: bool, what: String) -> void:
