@@ -2142,6 +2142,22 @@ func _blast() -> void:
 	b5.blast = true
 	var it5 := Bot.think(m5, 0)
 	ok(armed and it5.shoot and it5.target != Vector3.ZERO, "#160: a barbarian bot charges the shot with a defender in his lane, then shoots")
+	# #192: the defender in his lane in holy light: the bot never charges it at him.
+	var m6 := _empty_match()
+	var b6 := m6.skaters[0]
+	b6.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 11.0)
+	b6.facing = 0.0
+	m6.give_puck(b6)
+	b6.had_t = 1.0
+	var d6 := m6.skaters[4]
+	d6.pos = Vector3(0.2, 0.0, Rink.GOAL_Z - 6.0)
+	var armed6 := false
+	for k in 300:
+		d6.holy_t = 0.5
+		if Bot.think(m6, 0).ability:
+			armed6 = true
+			break
+	ok(not armed6, "#192: a barbarian bot doesn't charge the blast at a defender in holy light")
 
 
 ## #67 (then on LT, since #86 on A): on a pad the stick springs back before the button is up, so letting go of both
