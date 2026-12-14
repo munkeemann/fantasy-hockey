@@ -281,8 +281,10 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # the steadfast brace everywhere: a body check bounces off him whatever its score (no stumble, knock-back, knockdown,
 # explode or pin; a "check" event with tier "holy"), a stick check's blade can't knock his puck loose (a "holy_block"
 # event), and bumps (_contacts' shoves) move the other skater, not him. The smite's cooldown (one ability_cd for both).
-# It lasts the whole HOLY_TIME with or without the puck after. Not proof against the other classes' abilities (Claude's
-# reading of the owner's list: checks, pokes and bumps).
+# It lasts the whole HOLY_TIME with or without the puck after. #177 (the owner: "he should shrug these off too. he
+# shrugs off everything for 2s"): the class abilities too, through one check, untouchable(): an arrow glances off him,
+# roots don't trip him (nor lock on him), a swing doesn't take his head, an enemy smite doesn't throw him ("holy_block"
+# events, `how` what it was). The Sorcerer's freeze is on the puck, not him: his puck freezes and he loses it like anyone.
 const HOLY_TIME := 2.0         # s: the owner's "for 2 seconds"
 const HOLY_BOUNCE := 2.5       # m/s at most a checker bounces back off him (the brace's)
 # The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): Entangling
@@ -340,6 +342,12 @@ const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much lat
 # skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
 # cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
 # without; one already under way goes on. Only while she's in play (not out of play, not down); goalies have no Y.
+# The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
+# with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
+# Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
+# a faceoff. One cooldown with the roots (ROOTS_COOLDOWN, from the shift). Claude's numbers.
+const PENGUIN_TIME := 6.0      # s as the penguin
+const SHIFT_FX := 0.6          # s the puff of leaves and feathers shows as he shifts either way (Skater.shift_t)
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
@@ -379,6 +387,7 @@ var _a_was := {}               # by skater id: A was held last tick (a press is 
 var _its: Array = []
 var _time := 0.0               # s since the match began (every tick): the rebuff's once-a-pair clock (#168)
 var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from which it can rebuff again
+var _shrugs := {}              # #177: "who:by:how" -> phase_t of its last "holy_block" event (one event a hit, _shrug)
 
 
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
@@ -428,7 +437,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
 			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
 			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
-			"draw_jumps", "rockets", "shields", "shield_none", "guided", "silenced"]:
+			"draw_jumps", "rockets", "penguins", "penguin_downs", "shields", "shield_none",
+			"guided", "silenced"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -484,6 +494,7 @@ func step(intents: Array, dt := DT) -> void:
 			continue
 		_actions(s, it, dt)
 		s.skate(it, dt, events)
+		_penguin_tick(s, dt)
 		s.had_t = s.had_t + dt if s.has_puck else 0.0
 		_timers(s)
 	if phase == Phase.FACEOFF:
@@ -510,6 +521,8 @@ func step(intents: Array, dt := DT) -> void:
 					s.roots_at = Vector3(ro.pos.x, 0.0, ro.pos.z)
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
+		if s.shift_t >= 0.0:
+			s.shift_t = s.shift_t + dt if s.shift_t + dt < SHIFT_FX else -1.0
 	_sticks()
 	Mirrors.step(self, dt)   # the Sorcerer's mirrors (#163): pops by checks, the spread, the end
 	_contacts()
@@ -828,10 +841,9 @@ func _sticks() -> void:
 		if q.distance_to(near) > STICK_R:
 			continue
 		s.hit_any = true
-		if c != null and c.holy():
+		if c != null and untouchable(c):
 			# holy light (#161): the blade meets his puck and it stays on his stick
-			events.append({"kind": "holy_block", "who": c.id, "by": s.id, "how": "stick", "pos": puck.pos})
-			stats["holy_blocks"][s.team] += 1
+			_shrug(c, s, "stick", puck.pos)
 			continue
 		s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
 		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
@@ -1061,10 +1073,14 @@ func _arrows(dt: float) -> void:
 				who = o
 		if who != null and (phase == Phase.PLAY or who.is_goalie()):
 			var at := p0.lerp(p1, best)
-			if who.is_goalie():
+			if who.is_goalie() or untouchable(who):
+				# a goalie's pads, or one in holy light (#177), stop it dead: it glances off and falls, no harm done
 				s.arrow_pos = at
 				s.arrow_vel = Vector3(-s.arrow_vel.x, 2.0, -s.arrow_vel.z).normalized() * 3.0
-				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie", "target": who.id})
+				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie" if who.is_goalie() else "holy",
+						"target": who.id})
+				if not who.is_goalie():
+					_shrug(who, s, "arrow", at)
 			else:
 				_arrow_hit(s, who, at)
 			continue
@@ -1193,7 +1209,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return Mirrors.cast(self, s, it)   # the Sorcerer (#163: scripts/sim/mirrors.gd)
 
 		"penguin":
-			return false        # the Druid (ticket 164)
+			return _penguin(s)  # the Druid (ticket 164)
 
 		"guided":
 			return _guided(s, it)  # the Cleric (#175)
@@ -1242,6 +1258,25 @@ func _holy_light(s: Skater) -> bool:
 	events.append({"kind": "holy_light", "who": s.id, "pos": s.pos})
 	stats["holy_lights"][s.team] += 1
 	return true
+
+
+## Untouchable (#177, the owner: "he shrugs off everything for 2s"): nothing another skater does gets at `o` now (the
+## Paladin's holy light, #161). The one check every hit path asks: the body check (_hit), the stick check (_sticks), bumps
+## (_contacts), the arrow (_arrows), the roots (_rootable, _roots_burst), the swing (_swings) and the smite
+## (_smite_strike). A new ability's hit path asks it too (and calls _shrug). Not the puck's own effects (the freeze).
+static func untouchable(o: Skater) -> bool:
+	return o.holy()
+
+
+## `o` shrugs off `by`'s `how` (#161, #177: "stick", "arrow", "roots", "swing", "smite", ...): a "holy_block" event at
+## `at` (once a hit: the same who, by and how again within 0.5 s is the same hit) and stats holy_blocks for `by`'s team.
+func _shrug(o: Skater, by: Skater, how: String, at: Vector3) -> void:
+	var key := "%d:%d:%s" % [o.id, by.id, how]
+	if _shrugs.has(key) and absf(phase_t - float(_shrugs[key])) < 0.5:
+		return
+	_shrugs[key] = phase_t
+	events.append({"kind": "holy_block", "who": o.id, "by": by.id, "how": how, "pos": at})
+	stats["holy_blocks"][by.team] += 1
 
 
 ## A body check lands on a Paladin filled with holy light (#161): whatever its score it bounces off, as off the
@@ -1398,6 +1433,30 @@ func _guide_end() -> void:
 	events.append({"kind": "guide_end", "pos": puck.pos})
 
 
+## The Druid's penguin (ticket 164): Y with the puck shifts him (PENGUIN_TIME s of better stats, the puck kept; no state
+## change, so he skates on as he was). Uses the roots' cooldown. Always starts (true).
+func _penguin(s: Skater) -> bool:
+	s.penguin_t = PENGUIN_TIME
+	s.shift_t = 0.0
+	s.ability_cd = ROOTS_COOLDOWN
+	events.append({"kind": "penguin", "who": s.id})
+	stats["penguins"][s.team] += 1
+	return true
+
+
+## Each tick for every skater: the penguin's time runs down; knocked down or out of play he turns back at once.
+func _penguin_tick(s: Skater, dt: float) -> void:
+	if s.penguin_t <= 0.0:
+		return
+	var down := s.state == Skater.State.DOWN or s.out_of_play()
+	s.penguin_t = 0.0 if down else maxf(s.penguin_t - dt, 0.0)
+	if s.penguin_t <= 0.0:
+		s.shift_t = 0.0
+		events.append({"kind": "penguin_end", "who": s.id, "why": "down" if down else "time"})
+		if down:
+			stats["penguin_downs"][s.team] += 1
+
+
 ## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
@@ -1435,8 +1494,8 @@ func roots_target(s: Skater, it: Intent) -> Skater:
 ## ROOTS_RANGE.
 func _rootable(s: Skater, o: Skater) -> bool:
 	if o.team == s.team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.DOWN \
-			or o.state == Skater.State.GETUP:
-		return false
+			or o.state == Skater.State.GETUP or untouchable(o):
+		return false     # (#177: one in holy light isn't a target: the crosshair passes over him)
 	return Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() <= ROOTS_RANGE
 
 
@@ -1473,6 +1532,9 @@ func _roots_burst(s: Skater) -> void:
 	s.roots_t = 0.0
 	var ok := phase == Phase.PLAY and not o.out_of_play() and o.state != Skater.State.DOWN \
 			and o.state != Skater.State.GETUP and not o.is_goalie() and o.team != s.team
+	if ok and untouchable(o):
+		_shrug(o, s, "roots", o.pos)    # (#177: lit up between the cast and the stamp: the vines can't hold him)
+		ok = false
 	if not ok:
 		s.roots_on = -1
 		events.append({"kind": "roots", "who": s.id, "target": -1, "pos": s.roots_at, "time": 0.0, "puck": false})
@@ -1552,6 +1614,9 @@ func _smite_strike(s: Skater) -> void:
 		var d := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
 		var dist := d.length()
 		if dist > SMITE_R:
+			continue
+		if untouchable(o):
+			_shrug(o, s, "smite", o.pos)    # (#177: not thrown, not floored, keeps the puck)
 			continue
 		var n := d / dist if dist > 0.05 else s.forward()
 		var push := smite_push(o.size(), dist)
@@ -1643,6 +1708,10 @@ func _swings(dt: float) -> void:
 			var bearing := atan2(d.dot(side), d.dot(fwd))
 			var slack := atan2(Rink.SKATER_R, dist)
 			if bearing <= a0 + slack and bearing >= a1 - slack:
+				if untouchable(o):
+					s.hit_any = true
+					_shrug(o, s, "swing", o.pos + Vector3(0.0, body_h(o), 0.0))   # (#177: the bat rings off; his head stays on)
+					continue
 				_behead(s, o, fwd * sin(bearing) - side * cos(bearing))
 
 
@@ -1787,13 +1856,15 @@ func _blast_through(o: Skater) -> void:
 
 
 ## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
-## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), and
-## the two haven't in the last REBUFF_PAIR s.
+## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), not
+## untouchable (#177), and the two haven't in the last REBUFF_PAIR s.
 func rebuffs(h: Skater, t: Skater) -> bool:
 	if not Skater.REBUFF_LOOKS.has(h.look) or h.is_goalie() or t.is_goalie() or (t.team == h.team and not REBUFF_MATES):
 		return false
 	if Skater.weight_of(t.role) == "heavy" or h.tied_up() or h.out_of_play() or t.tied_up() or t.out_of_play():
 		return false
+	if untouchable(t):
+		return false           # (#177: a Paladin in holy light isn't knocked back by anything)
 	return _time >= float(_rebuff_at.get(rebuff_key(h, t), -1.0))
 
 
@@ -2142,9 +2213,9 @@ func _contacts() -> void:
 			var over := ra + rb - dist
 			# Holy light (#161): a Paladin filled with it doesn't give: the other skater takes the whole shove (not a goalie,
 			# who stays where it is as ever; two in holy light shove as usual).
-			if a.holy() != b.holy() and not a.is_goalie() and not b.is_goalie():
-				var wall := a if a.holy() else b
-				var o := b if a.holy() else a
+			if untouchable(a) != untouchable(b) and not a.is_goalie() and not b.is_goalie():
+				var wall := a if untouchable(a) else b
+				var o := b if untouchable(a) else a
 				var out := n if o == b else -n
 				o.pos += out * over
 				var into := (wall.vel - o.vel).dot(out)
@@ -2208,7 +2279,7 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 		return
 	var score := hit_score(h, t, closing)
 	var tier := hit_tier(h, t, score)
-	if t.holy():
+	if untouchable(t):
 		_holy_check(h, t, n, score, closing)
 		return
 	if steadfast(t) and tier >= Hit.STUMBLE and pins(t, n):
@@ -2478,9 +2549,15 @@ func _pickups() -> bool:
 	if best == null:
 		return false
 	# The barbarian's blast shot (#160): the first opponent in its way is blasted, and it flies on.
+	# A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and the puck comes on
+	# to him as any shot does (taken or bounced off, below).
 	if puck.blast >= 0 and best.team != skaters[puck.blast].team:
-		_blast_through(best)
-		return false
+		if untouchable(best):
+			_shrug(best, skaters[puck.blast], "blast", puck.pos)
+			puck.blast = -1
+		else:
+			_blast_through(best)
+			return false
 	var rel := (puck.vel - best.vel).length()
 	if rel > RECEIVE_MAX:
 		# Too hot to handle: it bounces off them.
@@ -2800,6 +2877,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:
 		s.pull_t = -1.0
+		s.penguin_t = 0.0      # the Druid's penguin (ticket 164) is himself again for the faceoff, without a puff
+		s.shift_t = -1.0
 		s.holy_t = -1.0   # the holy light (#161) ends with the play
 		s.shield_by = -1  # and the Cleric's shield (#175) with it
 	for t in 2:

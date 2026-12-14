@@ -50,9 +50,11 @@ func _init() -> void:
 	_rocket()
 	_paladin()
 	_holy_light()
+	_holy_everything()
 	_sorcerer()
 	_mirrors()
 	_druid()
+	_penguin()
 	_respawn_dots()
 	_a_pass_letgo()
 	_a_pass_drill()
@@ -63,8 +65,10 @@ func _init() -> void:
 	_icing()
 	_offside()
 	_cleric()
+	_cleric_shrugs()
 	_draw()
 	_dev_overlays()
+	_skate_tracks()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1822,7 +1826,7 @@ func _lt_shoots() -> void:
 ## The barbarian's bat swing (#63), skater 0 (realm_heavy) by default: set up a match with him at `at` facing up the
 ## ice and `who` (a skater id, or -1 for nobody) `off` from him in his own frame (x his stick side, z ahead); he presses
 ## Y once. Runs `ticks` steps; returns the swing's events and the moments they came.
-func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := false, barb := 0) -> Dictionary:
+func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := false, barb := 0, holy := false) -> Dictionary:
 	var m := _empty_match()
 	var b := m.skaters[barb]
 	b.pos = at
@@ -1835,6 +1839,8 @@ func _swing_run(at: Vector3, who: int, off: Vector3, ticks: int, with_puck := fa
 		v.facing = b.facing + PI
 		if with_puck:
 			m.give_puck(v)
+		if holy:
+			v.holy_t = 0.0      # #177: in holy light
 	var its := _intents(m)
 	(its[barb] as Intent).ability = true
 	var out := {"m": m, "swing": -1, "head": -1, "respawn": -1, "target": -1, "state1": -1, "puck_at": Vector3.INF,
@@ -2019,7 +2025,7 @@ func _rebuff() -> void:
 ## #160, the owner: "Barbarian - it makes his next shot explode through the first defender it hits (not including the
 ## goalie)". The barbarian (skater 0) at z 12 facing the net he attacks, with the puck; Y (`arm`) charges the shot, then
 ## it goes straight at the net along the ice at 30 m/s; `who` stands in its way at z 16. Runs `ticks` ticks.
-func _blast_run(who: int, arm := true, ticks := 40, goalie := false) -> Dictionary:
+func _blast_run(who: int, arm := true, ticks := 40, goalie := false, holy := false) -> Dictionary:
 	var m := _empty_match()
 	var b := m.skaters[0]
 	b.pos = Vector3(0.0, 0.0, 12.0)
@@ -2034,6 +2040,8 @@ func _blast_run(who: int, arm := true, ticks := 40, goalie := false) -> Dictiona
 		o = m.skaters[who]
 		o.pos = Vector3(0.0, 0.0, 16.0)
 		o.facing = PI
+		if holy:
+			o.holy_t = 0.0      # #177: in holy light
 	var its := _intents(m)
 	(its[0] as Intent).ability = arm
 	m.step(its)
@@ -3728,6 +3736,135 @@ func _paladin() -> void:
 	ok(fired and quiet, "#123: a Paladin bot smites two opponents beside him, and not with nobody near")
 
 
+## #177, the owner: "he should shrug these off too. he shrugs off everything for 2s". In holy light (Match.untouchable)
+## the class abilities can't get at him either: an arrow glances off (no burst, floor or stagger), the roots neither lock
+## on him nor trip him if he lights up mid-cast, a swing doesn't take his head, an enemy smite doesn't throw or floor
+## him, a barbarian's blast shot doesn't burst through him and his rebuff doesn't knock him back; he keeps the puck through
+## all of them ("holy_block" events). The Sorcerer's freeze is the puck's: he loses it.
+func _holy_everything() -> void:
+	ok(Match.untouchable(_paladin_match().skaters[0]) == false, "#177: nobody is untouchable without holy light")
+	# The arrow: at a Dangler with the puck 13 m off it bursts him (#115); in holy light it glances off.
+	for holy_on in [false, true]:
+		var ma := _ranger_match()
+		var o := ma.skaters[5]
+		o.pos = Vector3(0.0, 0.0, 8.0)
+		o.facing = PI
+		ma.give_puck(o)
+		if holy_on:
+			o.holy_t = 0.0
+		var seen := _arrow_run(ma, o.pos + Vector3(0.0, 0.8, 0.0), 60)
+		var ends: Array = seen.get("arrow_end", [])
+		var hb: Array = seen.get("holy_block", [])
+		if holy_on:
+			ok(seen.has("arrow") and not seen.has("arrow_hit") and ends.size() >= 1 and String(ends[0].where) == "holy"
+					and hb.size() == 1 and String(hb[0].how) == "arrow" and o.state == Skater.State.SKATE and o.has_puck
+					and o.stun <= 0.0, "#177: an arrow at a Dangler in holy light glances off: no burst, he keeps the puck")
+		else:
+			ok(seen.has("arrow_hit") and o.state == Skater.State.EXPLODED, "#177: (without the light the same arrow bursts him)")
+	# The roots: the crosshair on him in holy light finds no target (no cast, no cooldown).
+	var mr := _druid_match()
+	var ro := mr.skaters[5]
+	ro.pos = Vector3(0.5, 0.0, 8.0)
+	ro.holy_t = 0.0
+	var rs := _roots_run(mr, ro.pos + Vector3(0.0, 1.0, 0.0), 20)
+	ok(not rs.has("roots_cast") and rs.has("roots_none") and ro.state == Skater.State.SKATE and mr.skaters[1].ability_cd <= 0.0,
+			"#177: the roots' crosshair on one in holy light: no target, no cast, no cooldown")
+	# ... and lit up between the cast and the stamp, the vines burst and can't hold him.
+	var mr2 := _druid_match()
+	var ro2 := mr2.skaters[5]
+	ro2.pos = Vector3(0.5, 0.0, 8.0)
+	mr2.give_puck(ro2)
+	var its := _intents(mr2)
+	_druid_aim(mr2, its[1] as Intent, ro2.pos + Vector3(0.0, 1.0, 0.0))
+	(its[1] as Intent).ability = true
+	mr2.step(its)
+	var cast_on := mr2.skaters[1].state == Skater.State.ROOTS and mr2.skaters[1].roots_on == ro2.id
+	ro2.holy_t = 0.0
+	var r2 := {}
+	for k in 20:
+		mr2.step(_intents(mr2))
+		for e in mr2.events:
+			r2[e.kind] = e
+	ok(cast_on and r2.has("roots") and int(r2["roots"].target) == -1 and r2.has("holy_block")
+			and String(r2["holy_block"].how) == "roots" and ro2.state == Skater.State.SKATE and ro2.has_puck,
+			"#177: lit up after the roots locked on him: the vines burst, he isn't tripped and keeps the puck")
+	# The swing: straight ahead in reach with the puck, in holy light: his head stays on, the puck too.
+	var sw := _swing_run(Vector3(0.0, 0.0, -12.0), 4, Vector3(0.0, 0.0, 1.5), 90, true, 0, true)
+	var sm: Match = sw.m
+	var sv := sm.skaters[4]
+	ok(sw.swing == 0 and sw.head == -1 and sv.state == Skater.State.SKATE and sv.has_puck and sm.stats["holy_blocks"][0] == 1
+			and sm.stats["heads"][0] == 0, "#177: the barbarian's swing on one in holy light: no head off, he keeps the puck (one holy_block)")
+	# An enemy smite: a Dangler with the puck 2.5 m off in holy light isn't thrown or floored and keeps it.
+	var ms := _paladin_match()
+	var sl := ms.skaters[5]
+	sl.pos = ms.skaters[0].pos + Vector3(2.5, 0.0, 0.0)
+	ms.give_puck(sl)
+	sl.holy_t = 0.0
+	ms.skaters[4].pos = ms.skaters[0].pos + Vector3(-3.0, 0.0, 0.0)
+	var ss := _smite_run(ms, int(Match.SMITE_WINDUP * 60.0) + 2)
+	var st: Array = ss.get("smite_strike", [])
+	var sb: Array = ss.get("holy_block", [])
+	ok(st.size() == 1 and int(st[0].hits) == 1 and sb.size() == 1 and String(sb[0].how) == "smite"
+			and sl.state == Skater.State.SKATE and sl.has_puck and sl.vel.length() < 0.1
+			and ms.skaters[4].state == Skater.State.SKATE and ms.skaters[4].stun > 0.0,
+			"#177: an enemy smite: the one in holy light isn't thrown (%.2f m/s) and keeps the puck; the medium beside is knocked back"
+			% sl.vel.length())
+	# The freeze is the puck's, not his: an opponent Paladin in holy light carrying it at the Sorcerer loses it.
+	var mf := _sorc_match()
+	var pf := mf.skaters[0]
+	var cf := mf.skaters[4]
+	cf.role = "paladin"
+	cf.pos = pf.pos + pf.forward() * 3.0 + pf.right() * 0.8
+	cf.facing = PI
+	mf.give_puck(cf)
+	mf.puck.pos = mf.blade_spot(cf)
+	cf.holy_t = 0.0
+	var fs := _sorc_run(mf, 3)
+	ok(fs.has("freeze") and not cf.has_puck and mf.puck.frozen > 0.0 and cf.holy(),
+			"#177: the Sorcerer's freeze still freezes the puck of one in holy light: he loses it (the puck, not him) (%s, has %s, frozen %.2f)" % [str(fs.keys()), str(cf.has_puck), mf.puck.frozen])
+	# Bots don't spend an ability on one in holy light: a barbarian bot never swings at him (a carrier right in front).
+	var mb := _empty_match()
+	var bb := mb.skaters[0]
+	bb.pos = Vector3(0.0, 0.0, -12.0)
+	bb.facing = 0.0
+	var bv := mb.skaters[4]
+	bv.pos = bb.pos + Vector3(0.0, 0.0, 1.5)
+	mb.give_puck(bv)
+	var swung := [false, false]
+	for holy_on in [true, false]:
+		bv.holy_t = 0.0 if holy_on else -1.0
+		for k in 200:
+			if Bot.think(mb, 0).ability:
+				swung[int(holy_on)] = true
+				break
+	ok(swung[0] and not swung[1], "#177: a barbarian bot swings at a carrier in front of him, but not at one in holy light")
+	# The barbarian's blast shot (#160) at a Dangler in holy light: no burst, no floor; the blast is spent on him.
+	var rb := _blast_run(5, true, 40, false, true)
+	var bm: Match = rb.m
+	var bo := bm.skaters[5]
+	ok(rb.shot_blast and rb.hit.is_empty() and bo.state == Skater.State.SKATE and int(bm.stats["blast_hits"][0]) == 0
+			and int(bm.stats["holy_blocks"][0]) == 1 and bm.puck.blast == -1,
+			"#177: a blast shot at a Dangler in holy light: he isn't burst (state %d), the blast is spent on him (one holy_block)"
+			% bo.state)
+	# The barbarian's rebuff (#168): a Dangler in holy light bumping into him isn't knocked back.
+	var nb := [0, 0]
+	for holy_on in [false, true]:
+		var mq := _empty_match()
+		var bq := mq.skaters[0]
+		bq.pos = Vector3(0.0, 0.0, -12.0)
+		bq.facing = 0.0
+		var oq := mq.skaters[5]
+		oq.pos = bq.pos + Vector3(0.0, 0.0, Rink.SKATER_R * 2.0 - 0.05)
+		oq.facing = PI
+		oq.vel = Vector3(0.0, 0.0, -3.0)
+		if holy_on:
+			oq.holy_t = 0.0
+		for k in 3:
+			mq.step(_intents(mq))
+			nb[int(holy_on)] += _count(mq.events, "rebuff")
+	ok(nb[0] == 1 and nb[1] == 0, "#177: the barbarian's rebuff knocks a Dangler back (%d), not one in holy light (%d)" % nb)
+
+
 ## #161, the owner: "Paladin - cannot be knocked down, exploded, poke checked, or bumped for 2 seconds as he's filled with
 ## holy light". Y with the puck: holy light for HOLY_TIME (no smite, the smite's cooldown, he skates on with the puck),
 ## then over; Y without the puck still smites. While it lasts: a body check that would explode him, or floor him, or
@@ -4214,6 +4351,161 @@ func _rocket() -> void:
 	for k in 200:
 		close = close or Bot.think(mbot, 1).ability
 	ok(fired and not close, "a Ranger bot rockets from 15 m out, not from 5 m")
+
+
+# --- The Druid's penguin (ticket 164) ---------------------------------------------------------------------------------
+
+## Y with the puck for the Druid (skater 1) for `ticks` ticks (every tick when `hold`), skating straight ahead (+z) when
+## `skate`; the events by kind (lists, each with its tick).
+func _penguin_run(m: Match, ticks: int, hold := false, skate := false) -> Dictionary:
+	var seen := {}
+	for k in ticks:
+		var its := _intents(m)
+		var it := its[1] as Intent
+		it.ability = k == 0 or hold
+		if skate:
+			it.move = Vector3(0.0, 0.0, 1.0)
+		m.step(its)
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = []
+			(seen[e.kind] as Array).append(e.merged({"tick": k}))
+	return seen
+
+
+## Ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats". Y with the puck shifts
+## him (the puck kept, the roots' cooldown spent); his basic stats are up while shifted and back after; the cooldown;
+## knocked down he turns back at once; a faceoff turns him back; the roots still work without the puck; the fields
+## through a snapshot; bots shift carrying into the offensive zone.
+func _penguin() -> void:
+	var b := Skater.PENGUIN_BOOST
+	ok(Skater.PUCK_ABILITIES.get("realm_druid") == "penguin" and Skater.PUCK_ABILITIES.get("greenskins_druid") == "penguin"
+			and Skater.PENGUIN_LOOKS.get("realm_druid") == "realm_penguin"
+			and Skater.PENGUIN_LOOKS.get("greenskins_druid") == "greenskins_penguin" and b > 1.0,
+			"ticket 164: both Druids shift into their own penguin on Y with the puck")
+	var ds: Dictionary = Skater.ROLES["druid"]
+	var m := _druid_match()
+	var d := m.skaters[1]
+	m.give_puck(d)
+	var top0 := d.top_speed(false)
+	var spr0 := d.top_speed(true)
+	var shot0 := Match.shot_speed_for(d.stats(), 1.0)
+	var w0 := d.weight()
+	var seen := _penguin_run(m, 1)
+	var on: Array = seen.get("penguin", [])
+	var st := d.stats()
+	ok(on.size() == 1 and d.has_puck and absf(d.penguin_t - (Match.PENGUIN_TIME - 1.0 / 60.0)) < 0.02
+			and absf(d.ability_cd - (Match.ROOTS_COOLDOWN - 1.0 / 60.0)) < 0.02 and d.shift_t >= 0.0
+			and d.drawn_look() == "realm_penguin" and d.state == Skater.State.SKATE and m.stats["penguins"][0] == 1
+			and not seen.has("roots_cast") and not seen.has("roots_none"),
+			"ticket 164: Y with the puck shifts him (%.1f s, the puck kept, the roots' %.0f s cooldown spent)" % [
+			d.penguin_t, d.ability_cd])
+	ok(absf(d.top_speed(false) - top0 * b) < 0.001 and absf(d.top_speed(true) - spr0 * b) < 0.001
+			and absf(float(st["push"]) - float(ds["push"]) * b) < 0.001 and absf(float(st["turn"]) - float(ds["turn"]) * b) < 0.001
+			and absf(Match.shot_speed_for(st, 1.0) - shot0 * b) < 0.001 and absf(d.weight() - w0 * b) < 0.001
+			and absf(float(st["stamina"]) - float(ds["stamina"]) * b) < 0.001 and d.size() == 1
+			and is_equal_approx(float(Skater.ROLES["druid"]["top"]), float(ds["top"])),
+			"ticket 164: as the penguin his top speed %.2f (%.2f), push, turn, shot %.1f (%.1f m/s), stamina and weight %.2f are %d%% up; still a medium"
+			% [d.top_speed(false), top0, Match.shot_speed_for(st, 1.0), shot0, d.weight(), roundi((b - 1.0) * 100.0)])
+	# He skates faster: from a standstill, 2 s with the puck, shifted against not.
+	var speeds := []
+	for shift in [false, true]:
+		var ms := _druid_match()
+		ms.give_puck(ms.skaters[1])
+		if shift:
+			_penguin_run(ms, 1)
+		var its := _intents(ms)
+		(its[1] as Intent).move = Vector3(0.0, 0.0, 1.0)
+		for k in 120:
+			ms.step(its)
+		speeds.append(ms.skaters[1].vel.length())
+	ok(speeds[1] > speeds[0] * 1.05, "ticket 164: the penguin skates faster: %.2f m/s after 2 s (himself %.2f)" % [speeds[1], speeds[0]])
+	# The time runs out: back to himself (a puff), his stats as they were.
+	var rest := _penguin_run(m, int(Match.PENGUIN_TIME * 60.0) + 5)
+	var off: Array = rest.get("penguin_end", [])
+	ok(off.size() == 1 and String(off[0].why) == "time" and absi(int(off[0].tick) + 2 - int(Match.PENGUIN_TIME * 60.0)) <= 2
+			and d.penguin_t == 0.0 and d.drawn_look() == "realm_druid" and absf(d.top_speed(false) - top0) < 0.001
+			and absf(d.weight() - w0) < 0.001 and d.stats() == ds and d.shift_t >= 0.0,
+			"ticket 164: after %.1f s he is himself again, his stats back (top %.2f)" % [Match.PENGUIN_TIME, d.top_speed(false)])
+	# The cooldown: Y held with the puck shifts again only once the roots' cooldown is over.
+	var mc := _druid_match()
+	mc.give_puck(mc.skaters[1])
+	var cd := _penguin_run(mc, int(Match.ROOTS_COOLDOWN * 60.0) + 30, true)
+	var shifts: Array = cd.get("penguin", [])
+	ok(shifts.size() == 2 and absi(int(shifts[1].tick) - int(Match.ROOTS_COOLDOWN * 60.0)) <= 2 and mc.skaters[1].has_puck,
+			"ticket 164: the cooldown: Y held shifts again %.2f s after the first (want %.1f)" % [
+			(int(shifts[1].tick) if shifts.size() > 1 else -60) / 60.0, Match.ROOTS_COOLDOWN])
+	# One cooldown: just shifted, Y without the puck casts no roots.
+	var mo := _druid_match()
+	mo.give_puck(mo.skaters[1])
+	_penguin_run(mo, 1)
+	mo.skaters[1].has_puck = false
+	mo.puck.holder = -1
+	mo.puck.pos = Vector3(10.0, Rink.PUCK_H * 0.5, 10.0)
+	mo.skaters[5].pos = Vector3(0.0, 0.0, 8.0)
+	var so := _roots_run(mo, mo.skaters[5].pos + Vector3(0.0, 1.0, 0.0), 20)
+	ok(not so.has("roots_cast") and not so.has("roots_none"), "ticket 164: one cooldown: just shifted, no roots on Y")
+	# The roots still work without the puck (not the penguin), and Y with the puck never casts the roots.
+	var mr := _druid_match()
+	mr.skaters[5].pos = Vector3(0.0, 0.0, 8.0)
+	var sr := _roots_run(mr, mr.skaters[5].pos + Vector3(0.0, 1.0, 0.0), int(round(Match.ROOTS_HIT * 60.0)) + 2)
+	ok(sr.has("roots") and not sr.has("penguin") and mr.skaters[1].penguin_t == 0.0 and mr.skaters[5].state == Skater.State.DOWN,
+			"ticket 164: without the puck Y is still the roots")
+	# Knocked down he turns back at once (his choice: the puck is lost anyway), counted.
+	var mk := _druid_match()
+	var dk := mk.skaters[1]
+	mk.give_puck(dk)
+	_penguin_run(mk, 30)
+	dk.has_puck = false
+	mk.puck.holder = -1
+	dk.hold_t = 1.0
+	dk.set_state(Skater.State.DOWN)
+	var sk := _penguin_run(mk, 2)
+	var ek: Array = sk.get("penguin_end", [])
+	ok(ek.size() == 1 and String(ek[0].why) == "down" and dk.penguin_t == 0.0 and dk.shift_t >= 0.0
+			and mk.stats["penguin_downs"][0] == 1 and dk.drawn_look() == "realm_druid",
+			"ticket 164: knocked down, the penguin turns back at once")
+	# The Greenskins' Druid shifts into his own penguin; a faceoff turns him back, without a puff.
+	var mg := _druid_match("greenskins")
+	mg.give_puck(mg.skaters[1])
+	_penguin_run(mg, 1)
+	var gl := mg.skaters[1].drawn_look()
+	mg._line_up(Vector3.ZERO)
+	ok(gl == "greenskins_penguin" and mg.skaters[1].penguin_t == 0.0 and mg.skaters[1].shift_t < 0.0
+			and mg.skaters[1].drawn_look() == "greenskins_druid",
+			"ticket 164: the Greenskins' Druid is his own penguin (%s); a faceoff turns him back" % gl)
+	# Not the Druid: a Sniper's Y with the puck does nothing of the sort.
+	var mn := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]])
+	mn.phase = Match.Phase.PLAY
+	mn.give_puck(mn.skaters[1])
+	var sn := _penguin_run(mn, 2)
+	ok(not sn.has("penguin") and mn.skaters[1].penguin_t == 0.0 and mn.skaters[1].drawn_look() == mn.skaters[1].look,
+			"ticket 164: the penguin is the Druid's alone")
+	# Online: the penguin's fields go in a snapshot and come out the same.
+	var mp := _druid_match()
+	mp.give_puck(mp.skaters[1])
+	_penguin_run(mp, 10)
+	var mirror := _druid_match()
+	NetSnap.apply(mirror, NetSnap.grab(mp))
+	var a := mp.skaters[1]
+	var bm := mirror.skaters[1]
+	ok(absf(bm.penguin_t - a.penguin_t) < 0.001 and absf(bm.shift_t - a.shift_t) < 0.001 and bm.drawn_look() == "realm_penguin"
+			and NetSnap.fields()["skater"].has(&"penguin_t") and NetSnap.fields()["skater"].has(&"shift_t"),
+			"ticket 164 online: the penguin comes through a snapshot")
+	# Bots: a Druid bot carrying the puck shifts over the offensive blue line, not in his own half.
+	for case in ["in", "back"]:
+		var mb := _druid_match()
+		var db := mb.skaters[1]
+		var sg := Rink.attack_sign(0)
+		db.pos = Vector3(3.0, 0.0, sg * (Rink.BLUE_Z + 1.0 if case == "in" else -10.0))
+		db.facing = 0.0 if sg > 0.0 else PI
+		mb.give_puck(db)
+		var asked := false
+		for k in 30:
+			var it := Bot.think(mb, 1)
+			asked = asked or it.ability
+		ok(asked == (case == "in"), "ticket 164: a Druid bot %s" % ("shifts carrying into the offensive zone" if case == "in"
+				else "doesn't shift in his own half"))
 
 
 # --- The Druid (#141) --------------------------------------------------------------------------------------------------
@@ -5121,3 +5413,118 @@ func _dev_overlays() -> void:
 	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
 	ok(line == "Shot 30 m/s, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
+
+
+## #184: the skate tracks (a view only): marks laid behind a skating skater, wider ones in a hard turn and a hockey stop,
+## none while DOWN, faded out after LIFE, never more than CAP, and the skater's fields untouched.
+func _skate_tracks() -> void:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, -20.0)
+	s.facing = 0.0
+	var its := _intents(m)
+	var it: Intent = its[1]
+	var tr := SkateTracks.new()
+	var all: Array = m.skaters
+	var touched := false
+	var phase := {}
+	for k in 330:
+		if k < 150:
+			it.move = Vector3(0.0, 0.0, 1.0)
+			it.sprint = true
+		elif k < 240:
+			it.move = Vector3(1.0, 0.0, 0.0)     # a hard turn to the side
+		else:
+			it.move = Vector3.ZERO
+			it.stop = true                       # the hockey stop
+		m.step(its)
+		var before := [s.pos, s.vel, s.facing, s.state, s.stride, s.push, s.lean, s.state_t]
+		tr.sync(all, Match.DT)
+		touched = touched or before != [s.pos, s.vel, s.facing, s.state, s.stride, s.push, s.lean, s.state_t]
+		if k == 149 or k == 239 or k == 329:
+			phase[k] = tr.count()
+	var kinds := {}
+	var widest := {}
+	for mk in tr.marks():
+		var kd := int(mk["kind"])
+		kinds[kd] = int(kinds.get(kd, 0)) + 1
+		widest[kd] = maxf(float(widest.get(kd, 0.0)), float(mk["w"]))
+	ok(not touched, "#184: the tracks never change a skater's fields")
+	ok(int(phase[149]) >= 10 and int(kinds.get(1, 0)) > 0 and float(widest.get(0, 1.0)) < 0.05,
+			"#184: striding lays thin marks (%d in 2.5 s; push strokes %d; glide %.3f m wide)" % [phase[149],
+			int(kinds.get(1, 0)), float(widest.get(0, 0.0))])
+	ok(int(kinds.get(2, 0)) > 0 and float(widest.get(2, 0.0)) > float(widest.get(1, 0.0)),
+			"#184: a hard turn lays wider carve marks (%d, %.3f m) and puffs snow (%d)" % [int(kinds.get(2, 0)),
+			float(widest.get(2, 0.0)), tr.puffs_made])
+	ok(int(kinds.get(3, 0)) >= 2 and float(widest.get(3, 0.0)) >= 0.15,
+			"#184: a hockey stop lays wide scrapes (%d, %.2f m wide)" % [int(kinds.get(3, 0)), float(widest.get(3, 0.0))])
+	# DOWN: sliding on the ice leaves nothing
+	var n0 := tr.count()
+	s.state = Skater.State.DOWN
+	s.vel = Vector3(0.0, 0.0, 6.0)
+	for k in 60:
+		s.pos += s.vel * Match.DT
+		tr.sync(all, Match.DT)
+	ok(tr.count() == n0, "#184: no marks while knocked down (%d new)" % (tr.count() - n0))
+	# the fade: half way through LIFE fainter, gone after it; the replay (lay = false) keeps the clock
+	var a0 := float(tr.marks()[-1]["alpha"])
+	tr.sync(all, SkateTracks.LIFE * 0.5, false)
+	var a1 := float(tr.marks()[-1]["alpha"])
+	tr.sync(all, SkateTracks.LIFE * 0.5 + 0.1, false)
+	var a2 := 0.0
+	for mk in tr.marks():
+		a2 = maxf(a2, float(mk["alpha"]))
+	ok(a0 > 0.2 and a1 < a0 * 0.7 and a1 > 0.05 and a2 == 0.0, "#184: marks fade (%.2f, after %.1f s %.2f, after %.1f s %.2f)"
+			% [a0, SkateTracks.LIFE * 0.5, a1, SkateTracks.LIFE + 0.1, a2])
+	# the cap: a long fast skate round and round never makes more than CAP
+	s.state = Skater.State.SKATE
+	s.push = 0.0
+	s.lean = 0.0
+	for k in SkateTracks.CAP * 3:
+		var ang := float(k) * 0.02   # 0.16 m a step: a mark from each skate every few steps
+		s.pos = Vector3(sin(ang) * 8.0, 0.0, cos(ang) * 8.0)
+		s.vel = Vector3(cos(ang), 0.0, -sin(ang)) * 9.0
+		s.facing = atan2(s.vel.x, s.vel.z)
+		tr.sync(all, 0.05)
+	ok(tr.count() == SkateTracks.CAP and tr.marks().size() == SkateTracks.CAP,
+			"#184: never more than %d marks (%d)" % [SkateTracks.CAP, tr.count()])
+	tr.free()
+
+
+## #175 with #177: the shield is holy light, so a shielded teammate is untouchable (Match.untouchable) and shrugs off
+## the class abilities as the Paladin does: the Cleric shields her Dangler, and a Ranger's arrow at him that bursts him
+## unshielded glances off; he keeps the puck (a "holy_block" event, how "arrow").
+func _cleric_shrugs() -> void:
+	for on in [false, true]:
+		var m := Match.new([["heavy", "ranger", "light"], ["heavy", "cleric", "light"]])
+		m.phase = Match.Phase.PLAY
+		m.puck = Puck.new()
+		for s in m.skaters:
+			s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0)
+			s.vel = Vector3.ZERO
+			s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+		m.skaters[1].pos = Vector3(0.0, 0.0, -5.0)
+		m.skaters[1].facing = 0.0
+		var o := m.skaters[5]
+		o.pos = Vector3(0.0, 0.0, 8.0)
+		o.facing = PI
+		m.give_puck(o)
+		var cl := m.skaters[4]
+		cl.pos = Vector3(4.0, 0.0, 12.0)
+		if on:
+			var its := _intents(m)
+			(its[4] as Intent).ability = true
+			(its[4] as Intent).target = o.pos
+			m.step(its)
+		var shielded := o.shielded() and o.shield_by == cl.id and Match.untouchable(o)
+		var seen := _arrow_run(m, o.pos + Vector3(0.0, 0.8, 0.0), 60)
+		var hb: Array = seen.get("holy_block", [])
+		var ends: Array = seen.get("arrow_end", [])
+		if on:
+			ok(shielded and seen.has("arrow") and not seen.has("arrow_hit") and ends.size() >= 1
+					and String(ends[0].where) == "holy" and hb.size() == 1 and String(hb[0].how) == "arrow"
+					and o.state == Skater.State.SKATE and o.has_puck,
+					"#175, #177: an arrow at a teammate in the Cleric's shield glances off: no burst, he keeps the puck")
+		else:
+			ok(not shielded and seen.has("arrow_hit") and o.state == Skater.State.EXPLODED,
+					"#175, #177: (unshielded the same arrow bursts him)")

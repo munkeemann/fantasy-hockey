@@ -167,7 +167,8 @@ crosshair that bursts a light skater, floors a medium and staggers a heavy, #115
 arrow's cooldown, a long green streak; the Paladin's a smite, the stick slammed
 on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
 apart, without the puck, #123 (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
-knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, while he skates
+knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
+ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze still takes his puck), while he skates
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
@@ -274,7 +275,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `540 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `574 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -438,6 +439,9 @@ Godot gotchas that cost time here:
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+- Skate tracks (#184): `scripts/view/skate_tracks.gd` (`SkateTracks`), thin marks the skates leave on the ice, wider
+  in hard turns and hockey stops, fading over 25 s, at most 4096 (one MultiMesh ring); a view only, made by Game per
+  match and fed the drawn skaters each frame (a replay lays none). `docs/DESIGN.md`, "Skate tracks".
 - `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
@@ -627,6 +631,16 @@ Godot gotchas that cost time here:
   --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
   `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
   numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
+  His penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"; Y with the
+  puck): `realm_penguin` / `greenskins_penguin` are Meshy penguins made for it (the owner's look 2,
+  `docs/concept/druid_penguin.jpg`; `assets/characters/<look>_anims.glb`, rigged by Meshy like the knight and the gnome,
+  textures cut to 1024 px; `LOOKS` 1.6 m), each carrying its Druid's staff-stick (`STICK_MODELS`); the default lifted
+  carry reaches the flippers (`REACH` none). The Greenskins' orange beak is the tabard's colour: `team_shade.py`'s
+  `keep` rule leaves the model's pieces round it alone. `skater_view.gd` rebuilds the view as `Skater.drawn_look()`
+  while he is shifted (`_shape`) and draws the puff (`scripts/view/shift_puff_fx.gd`, from `shift_t`). Pictures:
+  `scene_shot.gd -- <out> --sheet=poses --look=realm_penguin` (`docs/skaters/poses_*_penguin.jpg`), and in a match
+  `match_shot.gd -- <out> --moment=penguin [--after=0.15|1.0] [--faction=greenskins]` (`penguin.json` close, from the
+  front). Rules and numbers: `docs/DESIGN.md`, "The Druid's penguin".
 - **The Cleric** (#175, the owner: "Cleric: Active - place holy shield around ally ... With puck - Holy magic guides the
   shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive -
   Silence"): both bodies are Meshy characters made for the game and paid for with the ticket (`docs/concept/cleric.jpg`;
@@ -656,14 +670,15 @@ Godot gotchas that cost time here:
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
   `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
-  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103) exports the scene and three cameras; then
+  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
+  after a team 0 hockey stop, with `tracks.json` and `tracks_top.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the

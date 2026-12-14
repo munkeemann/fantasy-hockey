@@ -83,9 +83,13 @@ extends Node
 ## 20: the Ranger's rocket (ticket 162): the puck's "rocket", "drag" and "drag_t" fields; a "rocket" event.
 ## 21: the barbarian's blast and rebuff (#160, #168): the skater fields blast, blast_t, blast_at and the puck's blast in
 ## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
-## 22: the Cleric (#175): a class "cleric", Skater.State.BLESS, the skater fields shield_by, bless_on, bless_at and the
+## 22: the Druid's penguin (ticket 164, Y with the puck): the skater fields penguin_t and shift_t in the snapshots;
+## "penguin", "penguin_end" events.
+## 23: holy light shrugs off the class abilities too (#177): "holy_block" with how "arrow", "roots", "swing",
+## "smite", "blast"; "arrow_end" where "holy"; a "roots" event with target -1 when he lit up mid-cast; no "rebuff" on him.
+## 24: the Cleric (#175): a class "cleric", Skater.State.BLESS, the skater fields shield_by, bless_on, bless_at and the
 ## puck's guide_t, guide_at, guide_by in the snapshots; "shield", "shield_none", "guided", "guide_end", "silenced" events.
-const PROTO := 22
+const PROTO := 24
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

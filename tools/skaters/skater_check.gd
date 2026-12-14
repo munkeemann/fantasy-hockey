@@ -13,7 +13,9 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"realm_paladin", "greenskins_paladin",   # the Paladin (#123)
 		"realm_sorcerer", "greenskins_sorcerer",   # the Sorcerer (#126)
 		"realm_druid", "greenskins_druid",   # the Druid (#141)
+		"realm_penguin", "greenskins_penguin",   # the Druid's penguin (ticket 164)
 		"realm_cleric", "greenskins_cleric"]   # the Cleric (#175)
+const ROLE_OF := {"penguin": "druid"}    # a look's class when its name doesn't say it (ticket 164: the Druid's penguin)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
 		"shoot_release", "one_timer_ready", "check", "deke", "deke_l", "spin", "spin_r", "poke", "fall", "getup",
 		"celebrate"]
@@ -48,6 +50,7 @@ func _run() -> void:
 		v.sync(s, DT)
 	_expect(v.fallback, "missing look falls back to the capsule")
 	_check_spin(root)
+	_check_shift(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
 
@@ -124,8 +127,38 @@ func _skater(role: String, team: int) -> Skater:
 	return s
 
 
+## The Druid's shape shift (ticket 164): a Druid's view draws his penguin while penguin_t > 0 (the model rebuilt as that
+## look, not the fallback, with the shift's puff), syncs through the states shifted, and is himself again after.
+func _check_shift(root: Node3D) -> void:
+	for faction in ["realm", "greenskins"]:
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(faction + "_druid", 1, Color(1.0, 0.45, 0.1))
+		var s := _skater("druid", 1)
+		s.look = faction + "_druid"
+		s.penguin_t = 3.0
+		s.shift_t = 0.0
+		v.sync(s, DT)
+		var puff := v.find_children("ShiftPuffFx", "", false, false).size() == 1
+		var drawn := v.look
+		var clips: bool = v._len.has("skate_stride") and v._len.has("shoot_release")
+		for st in [Skater.State.SKATE, Skater.State.SHOOT, Skater.State.DEKE, Skater.State.STOP, Skater.State.CHECK]:
+			s.set_state(st)
+			for i in 10:
+				s.state_t = i * DT
+				s.shift_t = minf(s.shift_t + DT, Match.SHIFT_FX - 0.01)
+				v.sync(s, DT)
+		s.set_state(Skater.State.SKATE)
+		s.penguin_t = 0.0
+		s.shift_t = -1.0
+		v.sync(s, DT)
+		_expect(drawn == faction + "_penguin" and not v.fallback and clips and puff and v.look == faction + "_druid"
+				and v.base_look == faction + "_druid" and v.find_children("ShiftPuffFx", "", false, false).is_empty(),
+				"%s_druid shifts into %s (puff %s, clips %s) and back to %s" % [faction, drawn, puff, clips, v.look])
+
+
 func _check_look(root: Node3D, look: String) -> void:
-	var role := look.get_slice("_", 1)
+	var role := String(ROLE_OF.get(look.get_slice("_", 1), look.get_slice("_", 1)))
 	var goalie := role == "goalie"
 	var v := SkaterView.new()
 	root.add_child(v)

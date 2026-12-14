@@ -43,7 +43,8 @@ stands each on its blade into `assets/sticks/realm_cleric_stick.glb` / `greenski
 The teammate in her crosshair (a person's: the camera's ray, up to 30 m, passing within 0.5 m of the body), or with
 nobody there the nearest teammate within 15 m, gets the Paladin's holy light for 2 s (`Skater.holy_t`, with
 `shield_by` naming her): no body check knocks him down, back, over or into the boards, no stick check takes his puck and
-no bump moves him. It lands at once; she turns to him and raises the stick meanwhile (the `bless` clip, 0.6 s, slowing
+no bump moves him, and (ticket 177's `Match.untouchable`) arrows, roots, swings, smites and
+blasts shrug off him too. It lands at once; she turns to him and raises the stick meanwhile (the `bless` clip, 0.6 s, slowing
 a little). Never herself and never a goalie (Claude's choices). Nobody to shield: no cast, no cooldown, the HUD says NO
 TEAMMATE. Cooldown 10 s (the Paladin's).
 

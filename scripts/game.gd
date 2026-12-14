@@ -117,6 +117,7 @@ var _log: PlayLog = null       # the play log of a match people play (none in te
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
+var tracks: SkateTracks = null   # #184: the skates' marks on the ice (a view only)
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Sniper shooting
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
@@ -1004,6 +1005,9 @@ func _leave_match() -> void:
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
+	if tracks != null:
+		tracks.queue_free()
+		tracks = null
 	hud.drill_text = ""
 
 
@@ -1102,6 +1106,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		v.visible = not s.id in _parked
 		skater_views.append(v)
 	puck_view.visible = true
+	tracks = SkateTracks.new()   # #184 (the arena's ice is at y = 0 in both arenas)
+	add_child(tracks)
 	_draw.clear()
 	_prev_pos.clear()
 	_prev_facing.clear()
@@ -1637,6 +1643,10 @@ func _on_event(e: Dictionary) -> void:
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("NO TARGET", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"penguin":
+			# the Druid shape-shifts into his penguin (ticket 164): the puff is the view's; a word for whoever plays him
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("PENGUIN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"thorns":
 			# the Druid's thorns tangle a stick checker (#141)
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("target", -1))):
@@ -1710,6 +1720,8 @@ func step_frame(dt: float) -> void:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
+	if tracks != null:
+		tracks.sync(_draw, dt if live else 0.0)
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)
 	cam.follow(_draw_puck.pos, dt)
@@ -1743,6 +1755,8 @@ func _replay_frame(dt: float) -> bool:
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], vdt)
 	puck_view.call("sync", _draw_puck, vdt)
+	if tracks != null:
+		tracks.sync(_draw, dt, false)   # #184: the replay lays no marks (live play's stay, fading)
 	replay.place_cam(_draw_puck.pos, dt)
 	_dev_frame(0.0)   # (#169: the overlays hidden; the replay camera never shows them anyway)
 	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)
