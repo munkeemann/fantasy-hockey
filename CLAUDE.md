@@ -251,7 +251,7 @@ net.
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `448 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `462 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -591,6 +591,16 @@ Godot gotchas that cost time here:
   --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
   `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
   numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
+  His penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"; Y with the
+  puck): `realm_penguin` / `greenskins_penguin` are Meshy penguins made for it (the owner's look 2,
+  `docs/concept/druid_penguin.jpg`; `assets/characters/<look>_anims.glb`, rigged by Meshy like the knight and the gnome,
+  textures cut to 1024 px; `LOOKS` 1.6 m), each carrying its Druid's staff-stick (`STICK_MODELS`); the default lifted
+  carry reaches the flippers (`REACH` none). The Greenskins' orange beak is the tabard's colour: `team_shade.py`'s
+  `keep` rule leaves the model's pieces round it alone. `skater_view.gd` rebuilds the view as `Skater.drawn_look()`
+  while he is shifted (`_shape`) and draws the puff (`scripts/view/shift_puff_fx.gd`, from `shift_t`). Pictures:
+  `scene_shot.gd -- <out> --sheet=poses --look=realm_penguin` (`docs/skaters/poses_*_penguin.jpg`), and in a match
+  `match_shot.gd -- <out> --moment=penguin [--after=0.15|1.0] [--faction=greenskins]` (`penguin.json` close, from the
+  front). Rules and numbers: `docs/DESIGN.md`, "The Druid's penguin".
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -604,7 +614,7 @@ Godot gotchas that cost time here:
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head

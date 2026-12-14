@@ -730,6 +730,29 @@ Event `thorns` (who, target, pos); `thorn_t`, `thorn_on`, `thorn_at` drive `scri
 an opponent a moving pass of its team is about to reach (`ROOTS_CHANCE_PASS`), 2-17 m off and in front. Online
 version 15. The class page: `docs/classes/druid.md`.
 
+**The Druid's penguin** (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
+his Y with the puck (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `_penguin`). Numbers Claude's (`Match.PENGUIN_TIME`,
+`SHIFT_FX`, `Skater.PENGUIN_*`, `Bot.PENGUIN_FROM`):
+- Y / V with the puck and the ability ready: `Skater.penguin_t` = `PENGUIN_TIME` 6 s, counting down (`_penguin_tick`);
+  a `penguin` event; stats `penguins`. No state change: he skates on with the puck. Cooldown: the roots' 11 s
+  (`ability_cd`, from the shift). Without the puck Y is the roots as before.
+- While `penguin_t > 0`, `Skater.stats()` returns the class's numbers with `PENGUIN_STATS` (top, sprint, push, turn,
+  shot, stamina, weight) times `PENGUIN_BOOST` 1.15 (`Skater.penguin_stats`), and `weight()` follows: a Druid with the
+  puck tops out at 10.9 m/s (9.5 himself), a full shot 37.9 m/s (33), weight 1.15. His size class stays 1 (a medium:
+  he never explodes a heavy).
+- It ends after 6 s, at once when he is knocked down or out of play (DOWN, HEADLESS, EXPLODED: Claude's call, the puck
+  is lost anyway; stats `penguin_downs`), a `penguin_end` event (`why` "time" / "down"); a line-up (goal, whistle) ends
+  it quietly. `Skater.shift_t` (0 at each shift either way, to `SHIFT_FX` 0.6 s, then -1) drives the puff.
+- Look: `SkaterView` rebuilds itself as `Skater.drawn_look()` (`PENGUIN_LOOKS`: `realm_penguin`, `greenskins_penguin`,
+  the Meshy penguins, each carrying its Druid's staff-stick) while shifted, and back; the penguin's scene is loaded
+  when a Druid's view is set up. `scripts/view/shift_puff_fx.gd` (`ShiftPuffFx`, from `shift_t`): leaves and feathers
+  burst out and drift down in a soft green-white cloud. HUD PENGUIN! for the person. Sound (no new one): the roots'
+  burst at -7 dB, pitched up (1.5x in, 1.25x out).
+- Bots (`Bot._penguin_at`, after `_carry`): carrying the puck, ready, from `PENGUIN_FROM` 2 m before the offensive blue
+  line in.
+- Online: `penguin_t`, `shift_t` in the snapshots and replays; events `penguin`, `penguin_end`; online version 18.
+  selfplay prints a `penguin shifts` line.
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each

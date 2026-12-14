@@ -17,7 +17,7 @@ changes in the same commit.
 | [Fighter](fighter.md) | medium | body in the game (the Realm's Sniper), class not started (ticket 124) | the hardest shot; ability and passive still to decide |
 | [Monk](monk.md) | medium | not started (ticket 125) | no body yet; ability and passive still to decide |
 | [Ranger](ranger.md) | medium | in the game (tickets 115, 122) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
-| [Druid](druid.md) | medium | in review (ticket 141) | Entangling Roots: glowing vines burst through the ice under the opponent in her crosshair (18 m) and trip it at once, the puck lost; thorns: a stick check on her tangles the checker |
+| [Druid](druid.md) | medium | in review (ticket 141) | Entangling Roots: glowing vines burst through the ice under the opponent in her crosshair (18 m) and trip it at once, the puck lost; with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164, in review); thorns: a stick check on her tangles the checker |
 | [Sorcerer](sorcerer.md) | light | built (ticket 126; freeze, ticket 159) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
 | [Rogue](rogue.md) | light | body in the game (the Realm's Dangler), class not started (ticket 127) | the fastest and trickiest; ability and passive still to decide |
 | [Cleric](cleric.md) | light | not started (ticket 128) | ability and passive still to decide |

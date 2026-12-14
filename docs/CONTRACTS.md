@@ -74,7 +74,8 @@ func sync(s: Skater, dt: float) -> void                      # every rendered fr
 ```
 
 Looks (`Skater.look`): `<faction>_<role>`, factions `realm` and `greenskins`, roles `heavy`, `medium`, `light`,
-`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
+`goalie` (and the later classes'). A view draws `Skater.drawn_look()`, which is `look` except while the Druid is
+shifted into his penguin (ticket 164: `realm_penguin`, `greenskins_penguin`; `Skater.PENGUIN_LOOKS`). Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
 (`RinkView.TEAM_COLORS`). `setup` shades the uniform only for those two colours (each has its own texture, #50); any
 other colour tints only the ring and the stick tape.
 
