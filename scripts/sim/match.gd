@@ -1399,19 +1399,26 @@ func _release_intent(s: Skater, it: Intent, power: float, one_timer: bool) -> vo
 		stats["full_shots"][s.team] += 1
 	if it.aim != Vector3.ZERO:
 		# A person's shot (#86: shoot only shoots, the left stick has no say): exactly through the crosshair's point at
-		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray.
-		var res := Aim.resolve(self, s, it.aim_from, it.aim)
-		var kind: String = res["kind"]
-		var point: Vector3 = res["point"]
-		if kind == "air":
-			var v := it.aim.normalized() * shot_speed + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
-			_let_go(s, v, true, -1, one_timer, power)
-		else:
-			if kind == "skater":
-				point = it.aim_from + it.aim.normalized() * float(res["t"])   # where the crosshair is on them
-			release(s, point, shot_speed, true, -1, one_timer)
+		# shot speed, on a teammate, an opponent or the ice too; on open air a real shot along the ray (shot_velocity).
+		_let_go(s, shot_velocity(s, it.aim_from, it.aim, power), true, -1, one_timer, power)
 	else:
 		release(s, it.target, shot_speed, true, -1, one_timer)   # a bot's shot (its passes go on A: _bot_pass)
+
+
+## The velocity a person's shot leaves `s`'s blade with, for the crosshair's ray (aim_from, aim) and the meter's
+## `power`: exactly through the point the crosshair is on (Aim.resolve; on a skater, where the ray meets them), or on
+## open air along the ray with CARRY_INHERIT of the skater's run. Pure: changes nothing (_release_intent shoots with
+## it; Settings' Developer overlays, #169, draw the shot's flight from it before the button is let go).
+func shot_velocity(s: Skater, aim_from: Vector3, aim: Vector3, power: float) -> Vector3:
+	var shot_speed := shot_speed_for(s.stats(), clampf(power, MIN_POWER, 1.0))
+	var res := Aim.resolve(self, s, aim_from, aim)
+	var kind: String = res["kind"]
+	var point: Vector3 = res["point"]
+	if kind == "air":
+		return aim.normalized() * shot_speed + Vector3(s.vel.x, 0.0, s.vel.z) * CARRY_INHERIT
+	if kind == "skater":
+		point = aim_from + aim.normalized() * float(res["t"])   # where the crosshair is on them
+	return release_velocity(s, point, shot_speed)
 
 
 ## Which way a pass goes by the left stick now, on the ice, ZERO when the stick says nothing: exactly the way the
@@ -1462,6 +1469,11 @@ func _remember_stick(s: Skater, it: Intent, dt: float) -> void:
 ## Lets the puck go from `s`'s blade so it passes exactly through `point` at `speed`: along the ice when the point is on
 ## the ice, else on the lower arc through it (straight at it when it can't reach). Used by people, bots and goalies.
 func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, one_timer := false) -> void:
+	_let_go(s, release_velocity(s, point, speed), is_shot, to, one_timer, speed)
+
+
+## The velocity release() lets the puck go with from `s`'s blade to pass exactly through `point` at `speed`. Pure.
+func release_velocity(s: Skater, point: Vector3, speed: float) -> Vector3:
 	var from := blade_spot(s)
 	var d := point - from
 	var flat := Vector3(d.x, 0.0, d.z)
@@ -1479,7 +1491,7 @@ func release(s: Skater, point: Vector3, speed: float, is_shot: bool, to := -1, o
 		else:
 			ang = atan2(dy, dx) + 0.15
 		v = (flat / dx) * cos(ang) * speed + Vector3(0.0, sin(ang) * speed, 0.0)
-	_let_go(s, v, is_shot, to, one_timer, speed)
+	return v
 
 
 func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float) -> void:
