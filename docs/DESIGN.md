@@ -470,6 +470,19 @@ sim_tests restated for a goalie beaten by position: the slot shot to the top cor
 still sliding (`_goalie_gap`), and the Rogue's sneak attack scores at least twice as often as a plain shot on a sliding
 goalie (#174's test). New: `_goalie_196` (the kicked pad's slot and reach, the five-hole, screens, `arrive_in`).
 
+### The five-hole in close (#227)
+
+The owner: "Yes, fix it", asked whether to fix the five-hole that a 5 m snap at a set goalie scored every time (the
+shot simulator after #217). It was not new: rerun on #196's own commit, the five-hole from 5 m scored 6 of 6 for the
+snap and the meter's harder shots too; #196's "no exploits" averaged it in with the far spots. A real goalie squeezes
+its five-hole shut against a puck in tight, so now does ours: set (`set_t` past `SET_TIME`) with the puck within
+`Goalie.TIGHT_DIST` (8 m) of its net, it is `tight`, and `Goalie.parts` closes its standing pads on the middle (no gap).
+Further out, or sliding, the 10 cm five-hole is there as before. Online version 35 (the skater field `tight`).
+
+Shot simulator (`--trials=6 --both`): the five-hole against a set goalie 0 of 432 (it was the weak hole: 64% from 5 m);
+one likely exploit left, the snap at the right pad's low corner from blocker45 at 5 m (6 of 6), for the shot-speed
+ticket's rerun to settle. `docs/shots/shot_sim.md`, "After #227".
+
 ### Three shots from one button (#217)
 
 The owner: "let's do this from the design doc next" (`docs/GAME_DESIGN.md`, "Three shots from one button (LT), by how

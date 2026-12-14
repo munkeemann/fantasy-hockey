@@ -118,7 +118,9 @@ extends Node
 ## 34 (#218): dangles: RB / Z with the puck rides INTENT's flag 64 as before, and the snapshots carry the new
 ## skater fields (dangle, dangle_t, hand_f, hand_z, the move's ends, rb_t, fake_t, sold_t: the puck's spot on the
 ## blade, Skater.blade), so a host of 33 would send a client a different skater layout.
-const PROTO := 34
+## 35 (#227): the goalie's "tight" (set with the puck in close: the pads closed on the five-hole) in the snapshots'
+## skater layout.
+const PROTO := 35
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
