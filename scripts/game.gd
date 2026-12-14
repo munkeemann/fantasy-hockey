@@ -34,7 +34,7 @@ extends Node3D
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's. The arena (#51) is Settings' "arena":
-## the castle (rink_view.gd) or the tavern (tavern_view.gd, a RinkView); build_arena puts it up behind the menus, and a
+## the castle (rink_view.gd), the tavern (tavern_view.gd, a RinkView) or the elven galleries (elven_view.gd, #203); build_arena puts it up behind the menus, and a
 ## match is played in the one standing when it starts (a client: the host's, from LOBBY and START).
 ##
 ## Online (scripts/net/net.gd): one PC hosts and runs everything as above; a joined PC's devices are "net<peer>:<dev>"
@@ -58,7 +58,7 @@ extends Node3D
 ##                           --quit-after=S  quit after S seconds
 ##                           --bot-classes=A,B,C/D,E,F  the bots' picks, by place, team 0's / team 1's ("auto": the
 ##                                       usual fill; #200, tools/net_check.py)
-##                           --arena=castle|tavern  this run's arena (Settings "arena", not saved; online the host's
+##                           --arena=castle|tavern|elven  this run's arena (Settings "arena", not saved; online the host's
 ##                                       goes to its clients)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
@@ -75,13 +75,13 @@ enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 const ROLES := ["heavy", "medium", "light"]
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
-const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51)
+const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd", "res://scripts/view/elven_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51), 3 Elven (#203)
 const PUCK_VIEW := "res://scripts/view/puck_view.gd"
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid; a respawn too, #131)
 
 var mode := Mode.MENU
 var rink_view: Node3D          # the arena standing (build_arena)
-var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern; 0 before the first)
+var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; 0 before the first)
 var host_arena := 1            # a client: the host's arena (its LOBBY and START)
 var host_ice := 1              # a client: the host's ice (#185; Settings "ice", its LOBBY and START)
 var cam: BroadcastCam
@@ -166,7 +166,7 @@ func _ready() -> void:
 		if a.begins_with("--arena="):
 			var pick := Settings.ARENA_NAMES.find(a.substr(8).capitalize()) + 1
 			if pick < 1:
-				push_warning("--arena: castle or tavern, not \"%s\"" % a.substr(8))
+				push_warning("--arena: castle, tavern or elven, not \"%s\"" % a.substr(8))
 			Settings.put("arena", maxi(pick, 1))   # this run's (never saved: runs with user args keep no file)
 		elif a.begins_with("--ice="):
 			var ice := Settings.ICE_KEYS.find(a.substr(6)) + 1
@@ -314,8 +314,8 @@ func apply_ice(i: int) -> void:
 		rink_view.call("set_ice", look)
 
 
-## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern; #51) in place of the one standing, unless it's that one
-## already. The tavern falls back to the castle while its script is missing.
+## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; #51, #203) in place of the one standing, unless it's that one
+## already. Another arena falls back to the castle while its script is missing.
 func build_arena(a: int) -> void:
 	a = clampi(a, 1, ARENA_VIEWS.size())
 	if a == arena and rink_view != null:

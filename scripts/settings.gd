@@ -33,11 +33,12 @@ const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc
 		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips, LT one-times).",
 		"Two teammates move each rep: pass to the one marked TARGET. Catches, misses and the pass's speed.",
 		"A teammate passes across to you: hold LT as it comes to one-time it. Goals, saves and fumbles."]   # #199
-## The arenas, "arena" 1-2 (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern
-## with two levels"): 1 Castle (scripts/view/rink_view.gd), 2 Tavern, the Rowdy Alehouse (scripts/view/tavern_view.gd).
-## The ice, boards and nets are the same in both; only what stands round them changes. Game builds the chosen one
-## (Game.build_arena; online the host's), and --arena=castle|tavern picks one for a run.
-const ARENA_NAMES := ["Castle", "Tavern"]
+## The arenas, "arena" 1-3 (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern
+## with two levels"): 1 Castle (scripts/view/rink_view.gd), 2 Tavern, the Rowdy Alehouse (scripts/view/tavern_view.gd),
+## 3 Elven, the lantern galleries (#203, scripts/view/elven_view.gd; the owner: "i love the river running under the
+## rink"). The ice, boards and nets are the same in all; only what stands round them changes. Game builds the chosen one
+## (Game.build_arena; online the host's), and --arena=castle|tavern|elven picks one for a run.
+const ARENA_NAMES := ["Castle", "Tavern", "Elven"]
 ## The ice, "ice" 1-4 (#185, the owner: "let's add all 3 and have the ice selectable in settings"): RinkView's looks,
 ## by ICE_LOOKS' keys (1 the painted ice of before #185, the default). Both arenas; online the host's; --ice=<key> picks
 ## one for a run. A change applies at once, mid-match too (only the ice's material changes; a client keeps the host's).
@@ -51,7 +52,7 @@ const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not
 ## key -> {section, def, and for numbers: lo, hi, step}. An int is a choice among lo..hi that wraps (music, sound set).
 const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
-	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 2},   # ARENA_NAMES: which arena the matches are played in
+	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 3},   # ARENA_NAMES: which arena the matches are played in
 	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
