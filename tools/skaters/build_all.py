@@ -56,6 +56,14 @@ LOOKS = {
     # the Greenskins': the male orc (body_orc_m, unused so far; Claude's suggestion), in the same earthy hooded cloak,
     # his gold trim turned a dark moss
     "greenskins_druid": ("body_orc_m", 2.0, False, "gold>moss"),
+    # the Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
+    # Y with the puck turns him into it for a while (Skater.PENGUIN_TIME; skater_view.gd swaps the model). Meshy models
+    # made for it (assets/characters/<look>_anims.glb, rigged by Meshy like the knight and the gnome; the owner's pick,
+    # look 2 of docs/concept/druid_penguin.jpg): a stocky rockhopper with a feather crest and an antler-and-leaf crown,
+    # the Realm's navy with a blue scarf, the Greenskins' grey with an orange tabard and mushrooms. Shorter than the
+    # elf and the orc (a penguin), each carrying its Druid's own staff-stick (STICK_MODELS)
+    "realm_penguin": ("realm_penguin", 1.6, False, ""),
+    "greenskins_penguin": ("greenskins_penguin", 1.6, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -79,6 +87,9 @@ STICK_MODELS = {
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
+    # ticket 164: the Druid's penguin keeps his staff-stick through the shift
+    "greenskins_penguin": "greenskins_druid_stick.glb",
+    "realm_penguin": "realm_druid_stick.glb",
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}
