@@ -74,7 +74,10 @@ extends Node
 ## fields (roots_on, roots_at, roots_t, thorn_t, thorn_on, thorn_at, tangled); "roots_cast", "roots", "roots_none",
 ## "thorns" events. 16: the Sorcerer's freeze (#159) in place of her ice wall: the puck's "frozen" field and no
 ## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
-const PROTO := 16
+## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
+## "holy_end", "holy_block" events and the check event's tier "holy". 18: the Druid's penguin (ticket 164, Y with the
+## puck): the skater fields penguin_t and shift_t in the snapshots; "penguin", "penguin_end" events.
+const PROTO := 18
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

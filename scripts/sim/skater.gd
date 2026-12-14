@@ -164,6 +164,8 @@ var pull_t := -1.0             # VIEW: s her passive has been drawing the loose 
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
 var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
+var holy_t := -1.0             # VIEW: s since his holy light began (#161: Y with the puck, Match._holy_light), -1: none;
+                               # while it shows (up to Match.HOLY_TIME) nothing knocks him down, about or off the puck
 # The Druid's roots and thorns (#141; Match._roots_burst, Match._thorns): they live on her, so they go online and into
 # replays with her other fields (the view: scripts/view/roots_fx.gd).
 var roots_on := -1             # VIEW: ROOTS: the skater the roots are for (locked when Y was pressed); after, who they tripped
@@ -502,6 +504,12 @@ func ability() -> String:
 ## one works with the puck, as the smite did).
 func puck_ability() -> String:
 	return String(PUCK_ABILITIES.get(look, ""))
+
+
+## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks and bumps can't move him or take
+## his puck (Match._hit, _sticks, _contacts) until Match.HOLY_TIME is up.
+func holy() -> bool:
+	return holy_t >= 0.0
 
 
 func is_goalie() -> bool:
