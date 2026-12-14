@@ -12,6 +12,8 @@ extends CanvasLayer
 ## Space presses the button there; update_lobby draws whose cursor is on which button (a border in the team's colour,
 ## the tags under it). Each person's card shows the step they're on (#114: TEAM, CLASS, READY), and each side's faction
 ## name is a picker, "<  REALM  >": a click on an arrow steps it, or a person's cursor goes up to it.
+## #200: every BOT card has small < > arrows that step its class (Game.step_bot), and a person's cursor on one (up from
+## the button row) lights its edge in their team's colour with their tag on it.
 ##
 ## Online play (scripts/net/net.gd): Host and Join on the front menu; "join" (address, port, a keypad for gamepads,
 ## recent hosts, the connection's status); the join screen, pause menu and final score say who hosts and leave out
@@ -192,7 +194,12 @@ func press(id: String) -> void:
 		"lobby_arena":
 			game.step_arena()
 		_:
-			if id.begins_with("faction") and id.length() > 8:
+			if id.begins_with("lobbybot"):
+				# #200: a BOT card's arrows, "lobbybot<slot>_prev" / "_next": that card's bot (team, place)
+				var i := int(id.substr(8).get_slice("_", 0))
+				if i >= 0 and i < _slots.size() and int(_slots[i].get("bot", -1)) >= 0:
+					game.step_bot(i / 4, int(_slots[i].bot), 1 if id.ends_with("_next") else -1)
+			elif id.begins_with("faction") and id.length() > 8:
 				# #114: a side's faction picker's arrows, "faction0_prev" ... "faction1_next"
 				game.step_faction(int(id.substr(7, 1)), 1 if id.ends_with("_next") else -1)
 			elif id.begins_with("practice_"):
@@ -225,7 +232,8 @@ func state() -> Dictionary:
 			key += ((cap as Control).get_child(0) as Label).text
 		slots.append({"who": (s.who as Label).text, "dev": (s.dev as Label).text, "name": (s.name as Label).text,
 				"sub": (s.sub as Label).text, "line": (s.line as Label).text, "step": (s.step as Label).text,
-				"hand": (s.hand as Label).text if (s.hand as Label).visible else "", "key": key})
+				"hand": (s.hand as Label).text if (s.hand as Label).visible else "", "key": key,
+				"arrows": (s.arrows as Control).visible, "bot": int(s.get("bot", -1))})   # (#200)
 	var marks := {}   # join screen button id -> the tags on it
 	for i in _lobby_marks.size():
 		var tags := []
@@ -582,8 +590,10 @@ func _build_lobby() -> void:
 	v.add_child(btns)
 	# #114: A joins and confirms each step; left / right pick the team, then the class (or step a faction or walk the
 	# buttons); up from a card is the side's faction, down from a ready card the buttons; B a step back.
-	_footer("lobby", [["Join / OK", "Space", "A"], ["Team, class", "A D", "D-pad"], ["Faction / buttons", "W S", "D-pad"],
-			["Hand", "H", "X"], ["Start now", "Enter", "Start"], ["Step back", "Esc", "B"]])
+	# #200: the BOT cards are up from the buttons (left / right their class, Q / E or LB / RB the other side's).
+	_footer("lobby", [["Join / OK", "Space", "A"], ["Team, class", "A D", "D-pad"], ["Faction, buttons, bots", "W S",
+			"D-pad"], ["Bots' side", "Q E", "LB RB"], ["Hand", "H", "X"], ["Start", "Enter", "Start"],
+			["Back", "Esc", "B"]])
 
 
 func _slot_card() -> PanelContainer:
@@ -628,21 +638,33 @@ func _slot_card() -> PanelContainer:
 	hand.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 2)
 	hand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hand_row.add_child(hand)
+	# #200: a BOT card's class arrows (the mouse; a person's cursor steps it with left / right).
+	var arrows := UiTheme.hbox(6)
+	var n := _slots.size()
+	for d in ["prev", "next"]:
+		var b := _button("lobbybot%d_%s" % [n, d], "<" if d == "prev" else ">", 44, false)
+		b.custom_minimum_size.y = 32
+		b.add_theme_font_size_override("font_size", UiTheme.F_SMALL)
+		arrows.add_child(b)
+	arrows.visible = false
+	hand_row.add_child(arrows)
 	right.add_child(hand_row)
 	h.add_child(right)
 	_slots.append({"panel": p, "name": nm, "sub": sub, "step": step, "line": line, "who": who, "dev": dev, "hand": hand,
-			"key": key})
+			"key": key, "arrows": arrows, "bot": -1})
 	return p
 
 
 ## rows: eight dictionaries, each side's four cards top down (its people first, a person in goal too, #103, then its
 ## bots; "hidden": the 4th when nobody is in goal) {role, tag ("" for a bot), device, here (the person's cursor is on
-## this card, not on the button row or the faction picker), step (#114: "team", "class" or "ready"), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or "")};
+## this card, not on the button row or the faction picker), step (#114: "team", "class" or "ready"), hand (+1 shoots right, -1 left), key (the button that switches it: "H", "X" or ""),
+## bot (#200: a BOT card's place, -1 a person's), cursors (#200: the people whose cursor is on this BOT card, [{tag, team}])};
 ## factions: [team 0's, team 1's]; marks: per button (START, ARENA, BACK) the people whose cursor is on it, [{tag,
 ## team}]; picker_marks: the same per side's faction picker (#114).
 func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], picker_marks: Array = []) -> void:
 	var people := 0
 	var steps := {}   # step -> how many people are on it (the hint line)
+	var on_bots := 0   # #200: people whose cursor is on a BOT card
 	for t in 2:
 		_faction_heads[t].text = UiText.faction_name(String(factions[t]))
 		var row := _faction_marks[t]
@@ -660,6 +682,8 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 		var team := i / 4
 		var panel := s.panel as PanelContainer
 		panel.visible = not bool(r.get("hidden", false))   # (#103: the 4th card, a person in goal)
+		s["bot"] = int(r.get("bot", -1)) if panel.visible and r.tag == "" else -1
+		(s.arrows as Control).visible = panel.visible and r.tag == "" and int(s.bot) >= 0
 		if not panel.visible:
 			continue
 		var on: bool = r.tag != ""
@@ -672,6 +696,8 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 		panel.custom_minimum_size.y = 84 if role == "goalie" else 104   # (#103: four cards still fit the smallest window)
 		(s.who as Label).add_theme_color_override("font_color", UiTheme.team(team) if on else Color(UiTheme.DIM, 0.6))
 		(s.dev as Label).text = r.device if on else ""
+		var cursors: Array = r.get("cursors", []) if not on else []   # #200: people's cursors on this BOT card
+		on_bots += cursors.size()
 		# #114: the step the person is on. Team and class are walked with left / right (the arrows); the class shows
 		# where it is in the class list (Skater.ROLES, so a new class needs nothing here).
 		var step := String(r.get("step", "")) if on else ""
@@ -681,6 +707,17 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 		(s.step as Label).text = {"team": "<  TEAM  >   A: OK", "class": "<  CLASS %d/%d  >   A: OK" % [classes.find(role) + 1,
 				classes.size()], "ready": "READY"}.get(step, "")
 		(s.step as Label).add_theme_color_override("font_color", UiTheme.GOLD if step == "ready" else UiTheme.FROST)
+		if not cursors.is_empty():
+			# #200: someone is picking this bot's class: where it is in the class list, and whose cursor it is.
+			var bot_list := UiText.classes()
+			(s.step as Label).text = "<  CLASS %d/%d  >" % [bot_list.find(role) + 1, bot_list.size()]
+			var tags := PackedStringArray()
+			for c in cursors:
+				tags.append(String(c.tag))
+			(s.dev as Label).text = " ".join(tags)
+			(s.dev as Label).add_theme_color_override("font_color", UiTheme.team(int(cursors[0].team)))
+		else:
+			(s.dev as Label).remove_theme_color_override("font_color")
 		# #44: a person's hand and the button that switches it (a bot's card leaves it out).
 		var hand_l := s.hand as Label
 		hand_l.visible = on and role != "goalie"
@@ -695,7 +732,15 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 			if k != "":
 				key.add_child(UiTheme.keycap(k, k == "X"))
 		var p := s.panel as PanelContainer
-		if on:
+		if not cursors.is_empty():
+			# #200: a BOT card under a person's cursor: a bright edge in their team's colour (gold for both teams').
+			var cc: Color = UiTheme.team_3d(int(cursors[0].team))
+			for c in cursors:
+				if int(c.team) != int(cursors[0].team):
+					cc = UiTheme.GOLD
+			p.add_theme_stylebox_override("panel", UiTheme.box(Color(cc.r * 0.12, cc.g * 0.12, cc.b * 0.12 + 0.04, 0.96),
+					cc, 3, 8, 14))
+		elif on:
 			# The card's owner: a bright edge while their cursor is on it, a faint one while it's on the buttons or the
 			# faction picker.
 			var c := UiTheme.team_3d(team)
@@ -710,17 +755,19 @@ func update_lobby(rows: Array, factions: Array, pads: int, marks: Array = [], pi
 	var pad_text := "no gamepad connected" if pads == 0 else ("1 gamepad connected" if pads == 1 else "%d gamepads connected" % pads)
 	# #114: the hint follows the people's steps: the first one anyone is still on.
 	var how := "Left / right: your team, then your class; A / Space after each.   Then down to START.   B: a step back."
-	if steps.has("team"):
+	if on_bots > 0:
+		how = "On a BOT card: left / right its class, up / down the next, LB / RB (Q / E) the other side.   B: your card."
+	elif steps.has("team"):
 		how = "Left / right: pick your team, then A / Space.   B: a step back."
 	elif steps.has("class"):
 		how = "Left / right: pick your class, then A / Space.   B: a step back."
 	elif people > 0:
-		how = "Down to START and Space / A.   Up: your side's faction.   B: a step back."
+		how = "Down to START and Space / A.   Up: your faction; up from the buttons: the BOT cards."
 	if String(_online.get("role", "")) == "client":
 		_lobby_hint.text = ("Space / A to join.   " if people == 0 else "") + how.replace("Down to START and Space / A.",
 				"The host starts.") + "   (%s)" % pad_text
 	elif people == 0:
-		_lobby_hint.text = "Press Space (keyboard + mouse) or A (gamepad) to join. Bots fill the rest.   (%s)" % pad_text
+		_lobby_hint.text = "Press Space (keyboard + mouse) or A (gamepad) to join. Bots fill the rest: < > on a BOT card picks its class.   (%s)" % pad_text
 	else:
 		_lobby_hint.text = "%d playing.   %s   (%s)" % [people, how, pad_text]
 
