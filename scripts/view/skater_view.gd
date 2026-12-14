@@ -422,6 +422,8 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 	_tree.set(p + "glide_t/seek_request", _t.glide)
 	# the clip's left push starts at 0; seen in the mirror that's the right foot, so it runs half a cycle on
 	var phase := s.stride + (0.5 if _mirror < 0.0 else 0.0)
+	if s.backward:
+		phase = -phase    # #216: skating backwards, the stride clip runs in reverse (the skates push out the other way)
 	_tree.set(p + "stride_t/seek_request", fposmod(phase, 1.0) * _clip_len("skate_stride"))
 	_tree.set(p + "cross_t/seek_request", _t.cross)
 	_tree.set(p + "act0_t/seek_request", _slot_t[0])

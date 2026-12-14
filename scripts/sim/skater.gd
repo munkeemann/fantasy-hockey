@@ -149,6 +149,9 @@ var stride := 0.0              # VIEW: 0..1, the stride cycle: 0 = left skate st
 var push := 0.0                # VIEW: 0..1, how hard it's striding now (0 = gliding on both skates)
 var lean := 0.0                # VIEW: -1..1, leaning into a carve (+ = turning to its right)
 var crossover := false         # VIEW: carving hard enough to step over (crossover strides)
+var backward := false          # VIEW: skating backwards (#216: Intent.backward held without the puck, skating, stopping or shooting): the
+                               # body keeps its facing, the stick moves it any way (BACK_*); the view runs the stride
+                               # clip in reverse
 var has_puck := false          # VIEW
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
@@ -286,6 +289,15 @@ const STAMINA_BACK := 0.16     # a second
 const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much is back
 const SPIN_EASE := 0.1         # the spin-o-rama's turn: 1 - this x the mean rate at its start and end, 1 + at its middle
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
+# Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
+# buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body keeps the facing it has (a shot's or a pass's wind-up still turns it to
+# the aim, as forwards) and the left stick pushes the skater any way, back, sideways or forwards, without turning: no
+# carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
+const BACK_TOP := 0.65         # x the class's top speed: a Bruiser 5.85 m/s, a Sniper 6.5, a Dangler 7.15
+const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it falls off toward the top): slower off the mark
+const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
+                               # along the stick's way, as forwards over the top; it brakes harder against the stick
+# No sprint going backwards: RT / Shift does nothing and costs no stamina while it's held (Claude's pick).
 
 
 func stats() -> Dictionary:
@@ -357,8 +369,11 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		want = want.normalized()
 	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or state == State.PINNED or out_of_play():
 		amount = 0.0
-	# Sprinting and stamina.
-	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE
+	# Backwards (#216): held without the puck, while skating, stopping or in a shot's follow-through; never a goalie.
+	backward = rb_backward(it) and not is_goalie() \
+			and (state == State.SKATE or state == State.STOP or state == State.SHOOT)
+	# Sprinting and stamina (no sprint backwards, #216).
+	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE and not backward
 	if sprinting:
 		stamina = maxf(stamina - SPRINT_DRAIN / float(st["stamina"]) * dt, 0.0)
 		if stamina <= 0.0:
@@ -474,6 +489,10 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			_turn_body(heading, dt)
 		return
 	var slow := 0.55 if stun > 0.0 else 1.0
+	if backward:
+		_skate_back(want, amount, slow, dt, events)
+		_turn_body(_face_target(it, heading, want, amount), dt)
+		return
 	var drag := GLIDE_DRAG + AIR_DRAG * v * v
 	if amount > 0.0 and (state == State.SKATE or state == State.SHOOT):
 		var ang := heading.signed_angle_to(want, Vector3.UP) if v > 0.5 else 0.0
@@ -536,11 +555,55 @@ func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float) ->
 		b.y = 0.0
 		if b.length() > 0.1:
 			return b.normalized()
+	if backward:
+		return forward()      # #216: backwards, the body keeps its facing
 	if vel.length() > 1.0:
 		return heading
 	if amount > 0.0:
 		return want
 	return forward()
+
+
+## Backwards (#216): no carving; the velocity eases toward the stick's way at BACK_TOP of the top speed, BACK_PUSH of the
+## class's push a second (slowed by a stun as forwards). Over BACK_TOP (from a forward rush) it eases down along the
+## stick's way at BACK_OVER. The stride runs as forwards (the view plays it in reverse); off the stick it glides.
+func _skate_back(want: Vector3, amount: float, slow: float, dt: float, events: Array) -> void:
+	var btop := back_top()
+	var v := vel.length()
+	lean = move_toward(lean, 0.0, dt * 4.0)
+	if amount <= 0.0:
+		v = maxf(v - (GLIDE_DRAG + AIR_DRAG * v * v) * dt, 0.0)
+		vel = vel.normalized() * v if v > 0.0 else Vector3.ZERO
+		return
+	var goal := want * amount * btop
+	var nv := vel.move_toward(goal, float(stats()["push"]) * BACK_PUSH * slow * dt)
+	if v > btop and vel.dot(want) > 0.0 and nv.length() < v - BACK_OVER * dt:
+		nv = nv.normalized() * (v - BACK_OVER * dt)   # too fast to push on: it eases down, as over the top forwards
+	vel = nv
+	var room := clampf(1.0 - vel.length() / btop, 0.0, 1.0)
+	var before := stride
+	stride = fmod(stride + dt * lerpf(STRIDE_RATE, STRIDE_RATE_TOP, 1.0 - room), 1.0)
+	if (before < 0.5 and stride >= 0.5) or stride < before:
+		events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": amount})
+	push = clampf(amount * (0.3 + 0.7 * room), 0.0, 1.0)
+
+
+## Whether RB / Z (Intent.backward) skates this skater backwards now (#216): only without the puck. The owner: RB
+## with the puck will be the dangle button (a later ticket: toe drag, puck across, puck shield, between the legs), "leave
+## RB as the skate backwards button otherwise for now". So with the puck RB does nothing yet (it skates as usual), and
+## picking the puck up while RB is held goes back to normal skating at once (Claude's pick). The dangle hooks in here.
+func rb_backward(it: Intent) -> bool:
+	if not it.backward:
+		return false
+	if has_puck:
+		return false      # RB with the puck: the dangle's (a later ticket); nothing today
+	return true
+
+
+## The top speed going backwards (#216): BACK_TOP of the forward one without the sprint (the Monk's burst counts as
+## forwards).
+func back_top() -> float:
+	return top_speed(false) * BACK_TOP
 
 
 func _turn_body(to: Vector3, dt: float) -> void:

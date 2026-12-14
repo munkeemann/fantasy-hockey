@@ -1103,15 +1103,17 @@ class Match:
             did = {}
             for d in sp:
                 did[d.get("did") or "nothing (cooldown)"] = did.get(d.get("did") or "nothing (cooldown)", 0) + 1
-            sprint = 0.0
-            on_at = None
+            held_s = {"sprint": 0.0, "backward": 0.0}   # backward: RB / Z, skating backwards (#216)
+            on_at = {}
             for d in ins:
-                if d.get("k") == "sprint":
+                k = d.get("k")
+                if k in held_s:
                     if d.get("on"):
-                        on_at = d["t"]
-                    elif on_at is not None:
-                        sprint += d["t"] - on_at
-                        on_at = None
+                        on_at[k] = d["t"]
+                    elif on_at.get(k) is not None:
+                        held_s[k] += d["t"] - on_at[k]
+                        on_at[k] = None
+            sprint = held_s["sprint"]
             held = [d["held"] for d in ups if d.get("held", -1) >= 0]
             print("    %s" % p.name())
             print("      shoot pressed %d (%d with the puck), held %s s on average; fakes %d; wind-ups lost (no release, "
@@ -1124,8 +1126,9 @@ class Match:
                 "class move %d: %s" % (len(sp), ", ".join("%s %d" % kv for kv in did.items()) or "-") if self.v < 3 else
                 "A pressed %d: passes charged %d, calls for a pass %d" % (len(pa), sum(1 for d in pa if d.get("did") == "charge"),
                                                                          sum(1 for d in pa if d.get("did") == "call"))))
-            print("      sprint held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns %d; left stick "
-                  "lines %d" % (sprint, sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),
+            print("      sprint held %.0f s, backwards held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns "
+                  "%d; left stick lines %d" % (sprint, held_s["backward"],
+                                               sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),
                                 sum(1 for d in ins if d.get("k") == "puck_cam"),
                                 sum(1 for d in ins if d.get("k") == "quick_turn"),
                                 sum(1 for d in self.ls if d.get("who") == p.id)))

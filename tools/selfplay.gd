@@ -79,6 +79,8 @@ func _init() -> void:
 	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
 	var iced_by := {}              # #107: icings by what iced it ("pass", "shot")
 	var kinds = ShotKinds.new()    # #130: what made each shot and goal
+	var back_ticks := 0            # #216: skater ticks spent skating backwards (bots' gap control) ...
+	var back_spells := 0           # ... and how many times one started
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -102,6 +104,11 @@ func _init() -> void:
 			kinds.tick(m)
 			ticks += 1
 			for s in m.skaters:
+				if s.backward:
+					back_ticks += 1
+					if not bool(s.get_meta("was_back", false)):
+						back_spells += 1
+				s.set_meta("was_back", s.backward)
 				if s.state == Skater.State.DEKE and s.state_t <= Match.DT * 1.01:
 					dekes += 1
 					last_deke[s.id] = ticks
@@ -373,6 +380,8 @@ func _init() -> void:
 	print("blasts charged %d (%.1f a game), shot %d, burst through a defender %d, lost before the shot %d; rebuffs %d (%.1f a game)" % [
 			tot.call("blasts"), tot.call("blasts") / float(maxi(games, 1)), tot.call("blast_shots"), tot.call("blast_hits"),
 			tot.call("blast_lost"), tot.call("rebuffs"), tot.call("rebuffs") / float(maxi(games, 1))])
+	print("backwards skating (#216, gap control): %d times (%.1f a game), %.1f s a game" % [back_spells,
+			back_spells / float(maxi(games, 1)), back_ticks * Match.DT / float(maxi(games, 1))])
 	var pgn: int = total["penguins"][0] + total["penguins"][1]
 	print("penguin shifts %d (%.1f a game), ended early knocked down %d (ticket 164)" % [pgn, pgn / float(maxi(games, 1)),
 			total["penguin_downs"][0] + total["penguin_downs"][1]])
