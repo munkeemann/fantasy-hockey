@@ -31,6 +31,7 @@ func _init() -> void:
 	_pins()
 	_open_net()
 	_save_moves()
+	_goalie_196()
 	_drill()
 	_goalie_covers()
 	_goalie_gap()
@@ -572,6 +573,63 @@ func _save_moves() -> void:
 			ok(res == "goal", "a shot high on the glove side with the blocker thrown the other way goes in (%s)" % res)
 		else:
 			ok(res == "save" and mv == Goalie.Move.GLOVE, "the AI gloves a shot high on its glove side (%s, %s)" % [res, Goalie.MOVE_NAMES[maxi(mv, 0)]])
+
+
+## #196 (the owner: "let's keep the smaller pads and make the goalie more effective to compensate. i want goalies to make
+## saves because they react quickly enough, not because their pads take up the whole net"): the kicked pad leaves no slot
+## under the hand above it and reaches the post; the five-hole standing is 10 cm; a skater in the shot's line screens it;
+## arrive_in times the read move to the puck's arrival.
+func _goalie_196() -> void:
+	var m := _empty_match()
+	var g := m.goalie(1)
+	g.pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.8)
+	g.facing = PI
+	var pk := m.puck
+	pk.shot_by = 0
+	for side in [-1.0, 1.0]:
+		g.move_t = -1.0
+		g.save_move = Goalie.Move.NONE
+		g.state = Skater.State.GOALIE
+		Goalie.start_move(g, Goalie.Move.PAD_L if side < 0.0 else Goalie.Move.PAD_R, 0.0)
+		g.move_t = Goalie.MOVE_OUT + 0.05
+		var holes := 0
+		for i in 11:
+			pk.pos = g.pos + g.right() * (side * 0.9) + Vector3(0.0, 0.3 + 0.05 * i, 0.0)
+			if Goalie.covers(g, pk).is_empty():
+				holes += 1
+		pk.pos = g.pos + g.right() * (side * 1.25) + Vector3(0.0, 0.15, 0.0)
+		var post := not Goalie.covers(g, pk).is_empty()
+		ok(holes == 0 and post, "#196: the %s pad kicked out: no slot between it and the hand above (%d holes from 0.3 to 0.8 m up), reaches 1.25 m (%s)" % [
+				"left" if side < 0.0 else "right", holes, post])
+	g.move_t = -1.0
+	g.save_move = Goalie.Move.NONE
+	var open := 0
+	for i in 41:
+		pk.pos = g.pos + g.right() * (-0.2 + 0.01 * i) + Vector3(0.0, 0.2, 0.0)
+		if Goalie.covers(g, pk).is_empty():
+			open += 1
+	ok(open <= 11, "#196: standing, the five-hole is about 10 cm (%d cm open, 14 before)" % open)
+	# a screen: a skater (not the shooter) on the line from the puck to the goalie, near the goalie
+	var sh := m.skaters[0]
+	var other := m.skaters[2]
+	for s in m.skaters:
+		if not s.is_goalie() and s != sh and s != other:
+			s.pos = Vector3(20.0, 0.0, 0.0)
+	pk.shot_by = sh.id
+	pk.pos = g.pos + g.forward() * 10.0 + Vector3(0.0, 0.1, 0.0)
+	sh.pos = pk.pos
+	other.pos = g.pos + g.forward() * 3.0
+	var screened := Goalie.screen(m, g, pk)
+	other.pos = g.pos + g.forward() * 3.0 + g.right() * 1.0
+	var aside := Goalie.screen(m, g, pk)
+	other.pos = g.pos + g.forward() * 8.0
+	var far := Goalie.screen(m, g, pk)
+	ok(screened and not aside and not far, "#196: a skater 3 m out in the shot's line screens it (%s); 1 m aside (%s) or 8 m out (%s) doesn't" % [screened, aside, far])
+	pk.vel = -g.forward() * 20.0
+	var t := Goalie.arrive_in(g, pk)
+	pk.vel = g.forward() * 20.0
+	var away := Goalie.arrive_in(g, pk)
+	ok(absf(t - 0.5) < 0.01 and away == INF, "#196: a puck 10 m out at 20 m/s arrives in %.2f s (0.5); one going away never (%s)" % [t, away])
 
 
 ## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,

@@ -397,6 +397,39 @@ against a set goalie, today's shot at the five-hole from 5 m scores every time f
 full-meter shot from 8 m. The pads leave a 14 cm gap, the puck counts as a point with no width, and the FIVE move only
 closes the gap 0.23 s after the release.
 
+### Quick goalies with smaller pads (#196)
+
+The owner: "let's keep the smaller pads and make the goalie more effective to compensate. i want goalies to make saves
+because they react quickly enough, not because their pads take up the whole net. this adds more skill too, since
+positioning, screens, redirects, etc. give an advantage." The pads went back to their size before the wider net
+(ticket 150), and bot save % fell from 76% to 44% at that commit (selfplay seed 3, 6 games). Then, on shootouts: "in
+NHL shootouts, shooters score about 30% of the time. so that 26% number is still fine. I think breakaways are just a
+much higher percentage of shot volume in this game", so breakaway volume is the bots' ticket (209), not the goalie's.
+
+- **Quicker.** A set goalie reads a shot at `MOVE_REACT_SET` / `REACT_SET` 0.08 s (0.13 / 0.12), and a save move is out
+  in `MOVE_OUT` 0.07 s (0.1). A still-sliding goalie keeps `MOVE_REACT` and `READ_ERR_MOVING`, so catching it moving
+  pays more than ever. A hard shot from far out read late (`late_read`) is late by `LATE_T` 0.36 s (0.3), so long shots
+  still go in sometimes against the quicker reads (sim_tests' `_long_shots`: 10 of 40).
+- **Moves timed to the puck.** A read shot's limb goes out `MOVE_OUT` + `MOVE_LEAD` (0.05 s) before the puck gets there
+  (`arrive_in`), not the moment it is read. Started at once, the goalie's slide across carried the kick past, and the
+  puck came in at its middle as the limb went back.
+- **No holes in the moves.** The kicked pad stretches to 1.30 m (1.15), a leg reaching the post; the glove and blocker
+  of a pad move sit lower (0.40 m up) so there is no slot between the kicked pad and the hand above. Standing, the pads
+  are 2 cm closer: the five-hole is 10 cm (14). The pads keep their size.
+- **Screens.** A skater other than the shooter within `SCREEN_W` 0.45 m of the line from the puck to the goalie, no
+  further than `SCREEN_NEAR` 6 m out from it (`Goalie.screen`), makes the goalie read the shot as if moving, plus
+  `SCREEN_LATE` 0.05 s.
+- **Rebounds that follow the read.** A save the goalie read (its move under way, not a reflex) sends the rebound
+  `READ_SIDE` 1.6 times wider and keeps `READ_KEEP` 0.22 of its speed; a shot off the torso or the stick's paddle drops
+  dead in front (`DEAD_KEEP` 0.08).
+
+20 games on seeds 100 / 200 (master in brackets, the smaller pads): save % 69.3 / 68.7 (about 44-51), goals 7.9 / 8.0
+a game (11.6 / 13.8), breakaways scored 25% / 27% (51% / 60%). The goals left: breakaways 45-50% of them (as a share of
+all shots breakaways are about 55%: ticket 209), rebounds 33-36% (44-51% of rebound shots score: the next lever).
+sim_tests restated for a goalie beaten by position: the slot shot to the top corner is sure to score only on a goalie
+still sliding (`_goalie_gap`), and the Rogue's sneak attack scores at least twice as often as a plain shot on a sliding
+goalie (#174's test). New: `_goalie_196` (the kicked pad's slot and reach, the five-hole, screens, `arrive_in`).
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
