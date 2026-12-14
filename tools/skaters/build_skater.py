@@ -948,7 +948,7 @@ for s in "lr":
         box(frame(ctr - Pm * (mitt[1] * 0.7), Pm.cross(F), F), (0.38 * S, 0.54 * S, 0.035 * S), "fb_pad", hb)   # 0.22 x 0.34 before #102
 
 # goalie pads on the shins (and over the knees); #102 made them wider, as in Sean's photo (0.30 before)
-PAD_W = 0.55
+PAD_W = 0.30   # #102 made them 0.55; back to 0.30 (#150, Sean: "Reduce the size of the goalie's pads back")
 if GOALIE:
     for s in "lr":
         sb = BONES["sh_" + s]

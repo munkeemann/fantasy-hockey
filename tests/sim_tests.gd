@@ -441,6 +441,10 @@ func _behind_net() -> void:
 ## goalie leaves of an NHL net (issue #11, docs/DESIGN.md "The net"): straight on, the goalie on its goal line, before
 ## it has had time to reach. NHL: a 1.9 m goalie in 11 in pads, boxed the same way, in a 6 x 4 ft net.
 const NHL_OPEN := {"standing": 0.55, "butterfly": 0.51}
+# #150 (Sean: "Reduce the size of the goalie's pads back to what it was before the rescaling of the goal net"): the pads
+# went back to their first sizes, so the goalie leaves more open than an NHL one (62% / 58% when they went back). The
+# check holds it near that; the NHL share is still printed beside it.
+const WANT_OPEN := {"standing": 0.62, "butterfly": 0.58}
 
 
 func _open_net() -> void:
@@ -470,8 +474,9 @@ func _open_net() -> void:
 		var share := float(open) / float(n)
 		var nhl: float = NHL_OPEN[label]
 		line += " %s %.1f%% (NHL %.0f%%)" % [label, share * 100.0, nhl * 100.0]
-		ok(absf(share - nhl) < 0.05, "%s, the goalie leaves %.1f%% of the %.2f x %.2f m net open (an NHL goalie about %.0f%%)" % [
-				label, share * 100.0, Rink.NET_W, Rink.NET_H, nhl * 100.0])
+		var want: float = WANT_OPEN[label]
+		ok(absf(share - want) < 0.05, "%s, the goalie leaves %.1f%% of the %.2f x %.2f m net open (wanted about %.0f%%, #150; an NHL goalie about %.0f%%)" % [
+				label, share * 100.0, Rink.NET_W, Rink.NET_H, want * 100.0, nhl * 100.0])
 	print(line)
 
 

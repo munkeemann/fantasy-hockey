@@ -65,14 +65,16 @@ const SET_FACE := 0.26        # rad (15 degrees)
 # The goalie's parts (#104), seen straight on: {name: [x from, x to, y from, y to]}, x to its right, y up, metres from
 # the middle of its skates. Standing they leave about the NHL's share of the net open, as the one box did before
 # (issue #11; docs/DESIGN.md, "The net"); the glove is on its left (both goalies catch left: the clips hold it there).
-# Sized for #102's wider net and wider goalies: x is 1.3 times the first sizes (the box went 0.54 to 0.72 m).
+# Sized for #102's wider net and wider goalies: x is 1.3 times the first sizes (the box went 0.54 to 0.72 m), except
+# the pads, back to the first sizes (#150, Sean: "Reduce the size of the goalie's pads back to what it was before the
+# rescaling of the goal net. Keep the speed the same."); the build's pads and stance went back with them.
 const STAND := {
 	"glove": [-0.83, -0.44, 0.70, 1.15], "blocker": [0.44, 0.75, 0.55, 1.00], "torso": [-0.44, 0.44, 0.55, 1.86],
-	"pad_l": [-0.72, -0.09, 0.00, 0.62], "pad_r": [0.09, 0.72, 0.00, 0.62], "stick": [-0.20, 0.39, 0.00, 0.10],
+	"pad_l": [-0.55, -0.07, 0.00, 0.62], "pad_r": [0.07, 0.55, 0.00, 0.62], "stick": [-0.20, 0.39, 0.00, 0.10],
 }
 const FLY := {                 # dropped in the butterfly (behind its net, covering): wide pads on the ice, lower
 	"glove": [-0.98, -0.49, 0.50, 1.00], "blocker": [0.49, 0.88, 0.38, 0.82], "torso": [-0.49, 0.49, 0.38, 1.25],
-	"pad_l": [-1.17, 0.00, 0.00, 0.38], "pad_r": [0.00, 1.17, 0.00, 0.38], "stick": [-0.20, 0.39, 0.00, 0.10],
+	"pad_l": [-0.90, 0.00, 0.00, 0.38], "pad_r": [0.00, 0.90, 0.00, 0.38], "stick": [-0.20, 0.39, 0.00, 0.10],
 }
 enum Move { NONE, GLOVE, BLOCKER, PAD_L, PAD_R, FIVE }
 const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (play logs, events)
@@ -82,11 +84,11 @@ const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (
 const OUT := {
 	Move.GLOVE: {"glove": [-1.27, -0.55, 0.70, 1.55], "torso": [-0.57, 0.39, 0.55, 1.86]},
 	Move.BLOCKER: {"blocker": [0.55, 1.23, 0.62, 1.50], "torso": [-0.39, 0.57, 0.55, 1.86]},
-	Move.PAD_L: {"pad_l": [-1.33, -0.07, 0.00, 0.45], "pad_r": [0.07, 0.65, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
+	Move.PAD_L: {"pad_l": [-1.15, -0.05, 0.00, 0.45], "pad_r": [0.05, 0.50, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
 		"glove": [-1.04, -0.52, 0.55, 1.00]},
-	Move.PAD_R: {"pad_r": [0.07, 1.33, 0.00, 0.45], "pad_l": [-0.65, -0.07, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
+	Move.PAD_R: {"pad_r": [0.05, 1.15, 0.00, 0.45], "pad_l": [-0.50, -0.05, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
 		"blocker": [0.52, 0.94, 0.45, 0.88]},
-	Move.FIVE: {"pad_l": [-1.10, 0.03, 0.00, 0.42], "pad_r": [-0.03, 1.10, 0.00, 0.42], "torso": [-0.49, 0.49, 0.35, 1.30],
+	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.00, 0.42], "pad_r": [-0.02, 0.85, 0.00, 0.42], "torso": [-0.49, 0.49, 0.35, 1.30],
 		"glove": [-0.94, -0.49, 0.52, 1.00], "blocker": [0.49, 0.86, 0.40, 0.84], "stick": [-0.26, 0.26, 0.00, 0.10]},
 }
 const MOVE_OUT := 0.1         # s from the start of a move to the limb all the way out ...
