@@ -826,7 +826,7 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   (side to side takes about 0.4 s: a checker who gets round fast can catch it changing sides). Let go and it comes back.
   Shielding is slower: 82% of top speed for a light class, 88% a medium, 95% a heavy (`PUCK_SHIELD_SLOW`): it pairs
   with a heavy.
-- **Between the legs** (stick ahead; the light Dangler and the Rogue only, `LEGS_ROLES`): over 0.35 s the puck goes
+- **Between the legs** (stick ahead; the light Dangler and the Rogue only, `LEGS_ROLES`; the owner's table said the Dangler only, and asked, "Both"): over 0.35 s the puck goes
   from the forehand back through the skates and out to the backhand spot (then as the puck across). From 20% to 80% of
   that (about 0.2 s) it is under the body and **loose**: no stick check reaches it, but it is on nobody's stick, so an
   opponent's blade within 0.6 m of it takes it (a steal "legs"), and the carrier's shot or pass waits for it to come back
