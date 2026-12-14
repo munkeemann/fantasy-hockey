@@ -323,7 +323,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `642 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `647 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -448,7 +448,7 @@ off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 de
 0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
 6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
 Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
-The point man (#209, the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
+The point man (#209; measured on master before the drills, elven arena and blast-path tickets; the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
 necessary"; `Bot.point_man`, `safety_man`; `docs/DESIGN.md`, "Bots: the point man"): one bot holds the offensive blue
 line while his team attacks (further out against a faster team), shoots from there now and then, and is the last man
 back on a turnover; the second defender stands in the carrier's shooting lane. 14 Dec, 20 games on seeds 100 / 200,
