@@ -137,7 +137,8 @@ const POST_OUT := 0.35         # m: and this far out in front of the goal line
 const LATE_MAX := 0.6          # #99: the most likely it is to read a shot late (a hard one from far out) ...
 const LATE_FAR := Vector2(8.0, 20.0)    # ... m from the net: never late from closer than the first, most from the second
 const LATE_HARD := Vector2(18.0, 34.0)  # ... m/s: never late below the first, most from the second
-const LATE_T := 0.3            # ... and how late, s on top of REACT before it slides to the shot
+const LATE_T := 0.36           # ... and how late, s on top of REACT before it slides to the shot (#196: 0.3 before
+                               # its quicker reactions, which made a late read too short to matter)
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 # Cutting the angle (#105; Claude's numbers, see docs/DESIGN.md "Goalies"):
 const CUT_MAX := 2.4           # m out from the middle of the goal line at most: to the crease's edge (2.35); 2.8 or
