@@ -112,6 +112,7 @@ var _streak: MeshInstance3D            # its streak, shown in flight only
 var _ribbon_view: AttractRibbonView    # her magic attraction's ribbon (#126), built the first time she draws a puck
 static var puck_at := Vector3.ZERO     # the puck where it is drawn this frame (Game, the picture tools): the ribbon's end
 var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: scripts/view/smite_fx.gd), a child while it shows
+var _holy_fx: HolyFx                   # his holy light drawn (#161: scripts/view/holy_fx.gd), a child while it shows
 var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
 var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
@@ -136,6 +137,7 @@ func setup(p_look: String, p_team: int, p_color: Color) -> void:
 	_streak = null
 	_ribbon_view = null
 	_smite_fx = null
+	_holy_fx = null
 	_roots_fx = null
 	_thorns_fx = null
 	_blast_fx = null
@@ -204,6 +206,7 @@ func sync(s: Skater, dt: float) -> void:
 	_arrow(s)
 	_sorcery(s)
 	_smite(s)
+	_holy(s)
 	_druid_fx(s)
 	_blast_view(s)
 	if s.state != _last_state:
@@ -846,6 +849,22 @@ func _smite(s: Skater) -> void:
 		_smite_fx = null
 	if on:
 		_smite_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
+
+
+## Each frame: while he is filled with holy light (#161: Skater.holy_t >= 0) a HolyFx child draws its aura round him
+## (a separate piece so its look can be swapped), placed in this view's frame; dropped when it's over.
+func _holy(s: Skater) -> void:
+	var on := s.holy()
+	if on and _holy_fx == null:
+		_holy_fx = HolyFx.new()
+		_holy_fx.build(s.id)
+		add_child(_holy_fx)
+	elif not on and _holy_fx != null:
+		remove_child(_holy_fx)
+		_holy_fx.queue_free()
+		_holy_fx = null
+	if on:
+		_holy_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 # ---------------------------------------------------------------- the Ranger's arrow (#115)
