@@ -60,6 +60,10 @@ const REACT_SET := 0.08        # ... and when it was set as the shot left (#130)
 # to it (facing within SET_FACE) for SET_TIME as a shot leaves reads it quicker: REACT_SET and MOVE_REACT_SET. One
 # still sliding or turning (a pass across, a deke, a rebound) reads it at REACT and MOVE_REACT. `set_t`, `ai_move`.
 const SET_TIME := 0.3
+# #227 (the owner: "Yes, fix it", the five-hole a 5 m snap scored every time): a set goalie with the puck within
+# TIGHT_DIST of its net stands with its pads closed (`tight`): no five-hole in close, as a real goalie squeezes it shut.
+# Further out, or moving, the 10 cm gap is there to shoot at.
+const TIGHT_DIST := 8.0
 const SET_SPEED := 1.0
 const SET_FACE := 0.26        # rad (15 degrees)
 # The goalie's parts (#104), seen straight on: {name: [x from, x to, y from, y to]}, x to its right, y up, metres from
@@ -201,6 +205,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		m.goalie_roam[g.team] = 0
 	elif _roam(m, g, dt):
 		g.set_t = 0.0
+		g.tight = false
 		return
 	var tgt: Vector3
 	var behind := (p.z - goal.z) * out <= BEHIND
@@ -246,6 +251,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
 	var to_p := Vector3(p.x - goal.x, 0.0, p.z - goal.z)
 	g.set_t = g.set_t + dt if not behind and is_set(g, to_p) else 0.0
+	g.tight = g.set_t >= SET_TIME and to_p.length() < TIGHT_DIST
 	if m.phase == Match.Phase.PLAY:
 		ai_move(m, g)
 	if g.move_t >= 0.0:
@@ -779,6 +785,9 @@ static func parts(g: Skater) -> Dictionary:
 			out[n] = [lerpf(a[0], b[0], k), lerpf(a[1], b[1], k), lerpf(a[2], b[2], k), lerpf(a[3], b[3], k)]
 		else:
 			out[n] = a
+	if g.tight and base == STAND:   # #227: the pads closed on the five-hole
+		out["pad_l"] = [float(out["pad_l"][0]), maxf(float(out["pad_l"][1]), 0.0), float(out["pad_l"][2]), float(out["pad_l"][3])]
+		out["pad_r"] = [minf(float(out["pad_r"][0]), 0.0), float(out["pad_r"][1]), float(out["pad_r"][2]), float(out["pad_r"][3])]
 	return out
 
 

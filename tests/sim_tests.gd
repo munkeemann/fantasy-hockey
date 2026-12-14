@@ -32,6 +32,7 @@ func _init() -> void:
 	_open_net()
 	_save_moves()
 	_goalie_196()
+	_fivehole_227()
 	_drill()
 	_goalie_covers()
 	_goalie_gap()
@@ -584,6 +585,43 @@ func _save_moves() -> void:
 ## saves because they react quickly enough, not because their pads take up the whole net"): the kicked pad leaves no slot
 ## under the hand above it and reaches the post; the five-hole standing is 10 cm; a skater in the shot's line screens it;
 ## arrive_in times the read move to the puck's arrival.
+## #227 (the owner: "Yes, fix it": a 5 m snap at the five-hole scored every time): a set goalie with the puck in close
+## has its pads closed; further out, or not yet set, the gap is there.
+func _fivehole_227() -> void:
+	var g := Skater.new()
+	g.role = "goalie"
+	g.tight = false
+	var open_ps := Goalie.parts(g)
+	g.tight = true
+	var shut := Goalie.parts(g)
+	var gap_open := float(open_ps["pad_r"][0]) - float(open_ps["pad_l"][1])
+	var gap_shut := float(shut["pad_r"][0]) - float(shut["pad_l"][1])
+	var m := _empty_match()
+	var gk := m.goalie(1)
+	var goal := Rink.own_goal(1)
+	var out := Vector3(0.0, 0.0, -signf(goal.z))
+	var tight_near := false
+	var tight_far := true
+	for spot in [[5.0, true], [12.0, false]]:
+		gk.pos = goal + out * 0.8
+		gk.set_t = 0.0
+		var sh := m.skaters[0]
+		for k in 40:
+			sh.pos = goal + out * float(spot[0])
+			sh.vel = Vector3.ZERO
+			sh.facing = atan2(-out.x, -out.z)
+			if not sh.has_puck:
+				m.give_puck(sh)
+			m.step(_intents(m))
+		if spot[1]:
+			tight_near = gk.tight
+		else:
+			tight_far = gk.tight
+	ok(gap_open > 0.05 and gap_shut <= 0.0 and tight_near and not tight_far,
+			"#227: a set goalie with the puck %.0f m out closes its pads (the five-hole %.2f m, open %.2f); at 12 m it doesn't (tight %s / %s)"
+			% [Goalie.TIGHT_DIST, gap_shut, gap_open, tight_near, tight_far])
+
+
 func _goalie_196() -> void:
 	var m := _empty_match()
 	var g := m.goalie(1)
