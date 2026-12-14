@@ -141,7 +141,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -286,13 +286,24 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 Goalie drill (#103): the person in goal; the other team's Sniper carries the puck to one of ten spots (shuffled) and
 shoots at a random place in the net at a random power, then the next (`scripts/sim/goalie_drill.gd`, `GoalieDrill`); the
 HUD counts saves and goals, a toast says SAVE / GOAL / WIDE. Not done: a shooting drill against a person in the other
-net.
+net. Tip-ins, Passing and One-timers (#199, the owner: "make some quick practice modes for tip ins, passing, and
+one-timers. that will help me fine tune those parts of the game."): the person's own teammates are dummies on spots
+(`scripts/sim/skill_drill.gd`, `SkillDrill`, one class with three modes; Game runs it round `Match.step`), the other
+team's AI goalie plays, each loops by itself with its count where the clock is and a toast per rep. Tip-ins: the person
+in the slot, a teammate on the blue line (one of four spots) winds up 0.8 s (SHOT COMING) and shoots low at their blade;
+the Monk's tips and anyone's LT one-timer are the sim's own rules; IN / SAVED / MISSED. Passing: two teammates on two
+of nine spots, new each rep, one name-tagged TARGET in gold (`SplitScreen.set_tag`); A at it is CAUGHT (else MISSED),
+the pass's speed shown, the target passes it back. One-timers: a teammate on one of eight spots feeds across to the
+person on the Shooting drill's spot (PASS COMING); LT held one-times it: GOALS / SAVES / WIDE / FUMBLES. Those two add a
+"One-timer (hold, no puck)" row to the practice columns. Spots and timings are Claude's (constants at the top of the
+file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --moment=tips|passing|onetimers` (render
+`player.json` and `<moment>_top.json`), `ui_shot.gd --only=practice_tips,practice_passing,practice_onetimers`.
 
 ## Checks (run before every commit that touches what they cover)
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `616 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `623 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -439,7 +450,8 @@ Godot gotchas that cost time here:
 
 - `scripts/sim/`: the game itself, pure GDScript, no physics engine, fixed 60 Hz steps, deterministic for a seed:
   `rink.gd` (geometry), `skater.gd` (skating, classes, states), `puck.gd`, `goalie.gd`, `aim.gd` (what the crosshair
-  is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd` and `dummy_drill.gd` (#87).
+  is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd`, `dummy_drill.gd` (#87),
+  `goalie_drill.gd` (#103) and `skill_drill.gd` (#199).
   Views never change the sim; they read it.
 - `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.

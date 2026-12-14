@@ -17,7 +17,8 @@ const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
 const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
-		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev"]
+		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
+		"practice_tips", "practice_passing", "practice_onetimers"]
 
 var _out := ""
 var _problems := 0
@@ -203,6 +204,17 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.m.phase = Match.Phase.PLAY
 			game.m.clock = 95.0
 			_run(game, 0.6)
+		"practice_tips", "practice_passing", "practice_onetimers":
+			# #199: a skill drill a few reps in, its count on the HUD and a rep's toast up
+			Settings.put("drill", {"practice_tips": 5, "practice_passing": 6, "practice_onetimers": 7}[scene])
+			game.start_practice("kb1", "monk" if scene == "practice_tips" else "medium")
+			var sd: SkillDrill = game.sdrill
+			for k in 60 * 30:
+				game.step_tick(DT)
+				if sd.ended >= 2 and hud.match_state().toast != "" and sd.state == SkillDrill.State.WAIT:
+					break
+			game.step_frame(DT)
+			Settings.put("drill", 1)
 		"practice_hud":
 			game.start_practice("kb1", "light")
 			_run(game, 0.3)

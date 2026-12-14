@@ -74,7 +74,9 @@ extends RefCounted
 ##   set      a setting changed in a menu mid-session: key ("hand:<device>" for a side), value, was, text
 ##   drill    practice (the game's ShotDrill, a tick behind it): do shot {n} / pass {n} (the Shooting drill follows a
 ##            pass too) / result {n, result: goal, save, post, wide, short, kept, pass; secs} / reset {n}; the Goalie
-##            drill (#103): result {n (its shots so far), result: goal, save, wide; spot (GoalieDrill.SPOTS), goalie}
+##            drill (#103): result {n (its shots so far), result: goal, save, wide; spot (GoalieDrill.SPOTS), goalie};
+##            the Tip-ins, Passing and One-timers drills (#199): rep {mode (SkillDrill.NAMES), n (reps ended), result
+##            (SkillDrill.result), why, speed (a pass's m/s), spot}
 ##   screen   the screen on show changed (seen within a frame): from, to (match, pause, pause settings, over, menu
 ##            front ...), wall
 ##   focus    the window lost or got back focus: in, wall.   pad   a gamepad came or went: dev, on, name, wall
@@ -82,7 +84,8 @@ extends RefCounted
 ##            a draw), dur (s of match), clock, overtime, real (s it took, pauses in), wall, possession [team 0's s,
 ##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; practice: drill {shots, goals,
 ##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
-##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}
+##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}; the
+##            Tip-ins, Passing and One-timers drills (#199): skill_drill {mode, reps, good, saved, wide, missed}
 ##   quit     the game closed: how (window closed / exit), wall, date
 ## "wall": real seconds since the session began. Lines are flushed at least once a second and when a match ends.
 
@@ -122,6 +125,7 @@ var _poss := [0.0, 0.0]
 var _held := {}                # skater id -> s on its stick in play
 var _drill := {}               # the drill's counts as last seen
 var _gdrill_n := 0             # the Goalie drill (#103): its shots ended so far, as last seen
+var _sdrill_n := 0             # the Tip-ins, Passing and One-timers drills (#199): reps ended, as last seen
 var _results := {}             # drill result -> count
 
 
@@ -243,6 +247,10 @@ func close(m: Match) -> void:
 	if gd != null:   # the Goalie drill (#103): the shots at the person and how they ended
 		d["goalie_drill"] = {"shooter": int(gd.shooter), "shots": int(gd.shots), "saves": int(gd.saves),
 				"goals": int(gd.goals), "wide": int(gd.wide)}
+	var sd: Variant = _prop(_game_node(), "sdrill", null)
+	if sd != null:   # the Tip-ins, Passing and One-timers drills (#199): the reps and how they ended
+		d["skill_drill"] = {"mode": String(SkillDrill.NAMES[int(sd.mode)]), "reps": int(sd.ended), "good": int(sd.good),
+				"saved": int(sd.saved), "wide": int(sd.wide), "missed": int(sd.missed)}
 	_write(d)
 	_flush()
 
@@ -592,6 +600,13 @@ func _drill_lines(g: Node, t: float) -> void:
 			_write({"kind": "drill", "t": t, "do": "result", "n": int(gd.shots), "result": String(gd.result),
 					"spot": int(gd.spot_n), "goalie": true})
 		_gdrill_n = ended
+	var sd: Variant = _prop(g, "sdrill", null)
+	if sd != null:   # the Tip-ins, Passing and One-timers drills (#199): each rep, how it ended
+		if int(sd.ended) > int(_sdrill_n):
+			_write({"kind": "drill", "t": t, "do": "rep", "mode": String(SkillDrill.NAMES[int(sd.mode)]),
+					"n": int(sd.ended), "result": String(sd.result), "why": String(sd.why), "speed": float(sd.speed),
+					"spot": int(sd.spot_n)})
+		_sdrill_n = int(sd.ended)
 	var dr: Variant = _prop(g, "drill", null)
 	if dr == null or _drill.is_empty():
 		return
