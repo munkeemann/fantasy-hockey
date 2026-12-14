@@ -172,6 +172,7 @@ var a_was := false
 var read_at := -1.0            # goalies (AI): the shot's flight_t at which it moves for it, -1 nothing to read (#104)
 var react_at := -1.0           # goalies (AI): the shot's flight_t at which it slides to it (#130: Goalie.REACT / REACT_SET)
 var set_t := 0.0               # goalies (AI): s it has been set: still across the puck's line, squared to it (#130)
+var tight := false             # goalies (#227): set with the puck in close, the pads closed on the five-hole
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)

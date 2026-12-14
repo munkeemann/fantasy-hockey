@@ -354,7 +354,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `715 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `716 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -471,7 +471,7 @@ After #217 (6 trials): save % set / moving snap 88 / 82, wrist 94-96 / 84-88, sl
 set goalie's five-hole from 5 m at an angle (master's shot already scored there).
 14 Dec, 6 trials: today's shot at the five-hole of a set goalie scores 6 of 6 from 5 m at every angle and power, and 6
 of 6 at full meter from 8 m. Of all holes against a set goalie, 56% of five-hole shots go in, 11% or fewer anywhere
-else. After #196 (the quick goalie): the five-hole 7.9%, every hole 18% or less, no exploits. Results and the reading: `docs/shots/shot_sim.md`.
+else. After #196 (the quick goalie): the five-hole 7.9%, every hole 18% or less, no exploits; but from 5 m a set goalie's five-hole still went in nearly every time, closed by #227 (a set goalie with the puck within 8 m closes its pads: `Goalie.tight`, online version 35). Results and the reading: `docs/shots/shot_sim.md`.
 
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master
