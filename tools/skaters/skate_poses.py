@@ -938,7 +938,7 @@ def goalie_stance(t, P):
     br = math.sin(t / 2.0 * 2 * math.pi)
     hz = -0.26 * P.L + 0.008 * P.L * br
     return merge(goalie_body(P, hz),
-                 feet(P, P.W + 0.56 * P.L, -P.W - 0.56 * P.L, rl=(0, -12, 18), rr=(0, 12, -18),   # 0.34 before #102
+                 feet(P, P.W + 0.34 * P.L, -P.W - 0.34 * P.L, rl=(0, -12, 18), rr=(0, 12, -18),   # 0.56 in #102, back to 0.34 with the pads (#150)
                       pl=(-0.35, 1, 0), pr=(0.35, 1, 0)),
                  goalie_hands(P, hz, glove=(0, 0, 0.02 * br)))
 
@@ -946,8 +946,8 @@ def goalie_stance(t, P):
 def butterfly_pose(P):
     hz = -(P.hip_z - 0.50 * P.L)
     return merge({"hips": (0, 0.0, hz), "hips_rot": (12, 0, 0), "spine": (4, 0, 0), "chest": (0, 0, 0), "head": (-22, 0, 0)},
-                 {"foot_l": {"pos": (P.W + 1.10 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 30), "pole": (-0.5, 0.6, -0.9)},
-                  "foot_r": {"pos": (-P.W - 1.10 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -30), "pole": (0.5, 0.6, -0.9)}},
+                 {"foot_l": {"pos": (P.W + 0.62 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, -70, 30), "pole": (-0.5, 0.6, -0.9)},
+                  "foot_r": {"pos": (-P.W - 0.62 * P.L, -0.20 * P.L, -P.ank_z + 0.06 * P.s), "rot": (-80, 70, -30), "pole": (0.5, 0.6, -0.9)}},
                  goalie_hands(P, hz, glove=(0.08, 0.05, 0.05)))
 
 
