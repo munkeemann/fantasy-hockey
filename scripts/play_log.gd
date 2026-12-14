@@ -30,8 +30,8 @@ extends RefCounted
 ##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
 ##            onside lines):
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
-##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint and
-##            stop (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
+##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint,
+##            stop and backward (RB / Z, skating backwards, #216) (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
 ##            pressed; #62), puck_cam (on), quick_turn, fetch (Back / G, practice's puck back, #85; did: fetch, or ""
 ##            outside practice). (Version 2's special, A's Dash, went with #86.) All carry puck (had it as the tick
 ##            began) and state. shoot also: aim {kind, who, point} (what the crosshair was on, Aim.resolve), yaw /
@@ -70,7 +70,7 @@ extends RefCounted
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
 ##   act      a skater's state changed: who, s (skate, stop, shoot, check, deke, spin, poke, down, getup, goalie,
 ##            butterfly, save, celebrate), was, for (s in the old one), puck; dekes and spins side (-1 left, +1 right)
-##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, A pass (#86), R sprint, B stop held; L body check (#75), X check, Y ability, K puck back (#85)
+##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, A pass (#86), R sprint, B stop, W backwards (#216) held; L body check (#75), X check, Y ability, K puck back (#85)
 ##            pressed that tick), stick (the device's), cam (puck cam on)
 ##   snap     every 0.25 s: ph (phase), clk, sc, ot, k {p, v (speed), h (holder)}, r: a row per skater by id [x, z,
 ##            speed, state, puck (0 / 1), stamina, meter (-1 none), sprinting (0 / 1), winded (0 / 1)]
@@ -322,7 +322,7 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			d["falling"] = float(w.charge_t) > Match.FILL
 			d["held"] = _since(t, w)
 		_write(d)
-	for k in ["sprint", "stop"]:
+	for k in ["sprint", "stop", "backward"]:
 		if bool(it.get(k)) != bool(w[k]):
 			var d2 := {"kind": "in", "t": t, "who": id, "k": k, "on": bool(it.get(k))}
 			d2.merge(base)
@@ -512,7 +512,7 @@ func _seen(id: int) -> Dictionary:
 	if _was.has(id):
 		return _was[id]
 	var s := _m.skaters[id]
-	_was[id] = {"shoot": false, "sprint": false, "stop": false, "puck": s.has_puck, "state": s.state, "charge": s.charge,
+	_was[id] = {"shoot": false, "sprint": false, "stop": false, "backward": false, "puck": s.has_puck, "state": s.state, "charge": s.charge,
 			"charge_t": s.charge_t, "faked": s.faked, "pass": false, "pass_charge": s.pass_charge, "pass_t0": -1.0,
 			"shoot_t": -1.0, "firm_t": -1.0,
 			"cam": false, "turning": false, "ls": Vector2.ZERO, "facing": s.facing}
@@ -534,6 +534,7 @@ func _remember(id: int, intents: Array, t: float, g: Node) -> void:
 		w.pass = it.pass_held
 		w.sprint = it.sprint
 		w.stop = it.stop
+		w.backward = it.backward
 	w.puck = s.has_puck
 	w.state = s.state
 	w.charge = s.charge
@@ -673,6 +674,7 @@ func _snap(intents: Array, t: float, g: Node) -> void:
 		b += "A" if it2.pass_held else ""   # the pass (#86), held
 		b += "R" if it2.sprint else ""
 		b += "B" if it2.stop else ""
+		b += "W" if it2.backward else ""  # skating backwards (#216), held
 		b += "L" if it2.body else ""      # the body check (#75)
 		b += "X" if it2.check else ""
 		b += "Y" if it2.ability else ""   # the class ability (#62)

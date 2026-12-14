@@ -9,10 +9,14 @@ var shoot := false             # held (LT / left mouse / Q): charge a shot; let 
                                # (#86: only shoots, the left stick has no say). Without the puck: a pass arriving
                                # while held is one-timed.
 var stop := false              # held (B / Ctrl / C): hockey stop
+var backward := false          # held (RB / Z or the mouse's back side button; #216, the owner: "is there a way we could add
+                               # backwards skating"): without the puck, skate backwards: the body keeps the facing it
+                               # had, the left stick moves it any way without turning it, slower (Skater.BACK_*). With
+                               # the puck nothing yet (the dangle's, a later ticket: Skater.rb_backward). Not goalies
 var body := false              # pressed (LB / E): the body check (#75; Sean's hit, moved from X), without the puck;
                                # nothing with it. Where the left stick points; the outcome by size and force (Match._hit)
 var check := false             # pressed (X / right mouse): a deke with the puck; without it the stick check (#77),
-                               # aimed by `rs` (Match._actions). RB is free since #77 (it was the poke check, #54)
+                               # aimed by `rs` (Match._actions). RB, free since #77 (it was the poke check, #54), is `backward` (#216)
 var rs := Vector2.ZERO         # the right stick (#77): x right, y down (up is -1), 0..1 past its deadzone; the keyboard:
                                # the mouse's flick (Controls.fill). Only the stick check reads it: its aim, relative to
                                # the skater (Match.stick_aim)
@@ -49,6 +53,7 @@ func clear() -> void:
 	sprint = false
 	shoot = false
 	stop = false
+	backward = false
 	body = false
 	check = false
 	rs = Vector2.ZERO

@@ -11,7 +11,7 @@ extends Node
 ##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
 ##     whole match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot, pass
-##     (A, #86) and stop as held, the camera's aim ray, the right stick, and the one-tick presses (X, class ability,
+##     (A, #86), stop and backwards (#216) as held, the camera's aim ray, the right stick, and the one-tick presses (X, class ability,
 ##     body check) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its
 ##     last intent for SILENT_HOLD, then a bot plays it until its intents come back; a PC that leaves hands its skaters
 ##     to bots for good;
@@ -109,9 +109,12 @@ extends Node
 ## 31: easy passing (#212): INTENT's flags byte carries each person's own Developer setting (32: Intent.easy_pass, from
 ## their PC's Settings), and the host's Match aims their A pass by it (Match.easy_aim); a host of version 30 would drop
 ## the bit and play a client's easy passes plain. The pass event gains "easy" ({to, why, lead, ang}).
-## 33 (#217; 32 is kept for backwards skating, ticket 216, the lead renumbers at merge): the three shots: the skater
-## fields slap_t, slap_go, slap_target and the puck's shot_type and warn in the snapshots (the slap's wind-up drawn on
-## clients); a "slap_windup" event, and the shot event's "type", "warn" and "hidden".
+## 32: backwards skating (#216): INTENT's flags byte carries RB / Z held (64: Intent.backward), and the snapshots the
+## skater field backward (the view's reversed stride); a host of version 31 would drop the bit and skate a client
+## forwards.
+## 33: the three shots from LT (#217): the skater fields slap_t, slap_go, slap_target and the puck's shot_type and warn
+## in the snapshots (the slap's wind-up drawn on clients); a "slap_windup" event, and the shot event's "type", "warn"
+## and "hidden".
 const PROTO := 33
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
@@ -136,7 +139,8 @@ const PRESSES := 5               # INTENT's press counters: X (check), class abi
 const PERSON_BYTES := 35         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
                                  # aim, 7-byte aim_from, 7-byte target, u8 power, s8 x2 right stick, u8 the last save
                                  # move: Goalie.Move, #103). flags: 1 sprint,
-                                 # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86)
+                                 # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86), 32 easy passing (#212),
+                                 # 64 backwards (RB / Z held, #216)
 
 enum Role { OFF, HOST, CLIENT }
 enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
@@ -776,7 +780,7 @@ func remote_player(id: int, dev: String) -> void:
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
-			"pass": false, "easy": false, "save": 0}
+			"pass": false, "easy": false, "backward": false, "save": 0}
 
 
 ## Host: whether another PC plays skater id.
@@ -888,6 +892,7 @@ func host_intent(id: int) -> Intent:
 	it.power = r.power
 	it.pass_held = r.pass
 	it.easy_pass = r.easy             # #212: that person's own Easy passing
+	it.backward = r.backward          # #216: skating backwards (RB / Z held)
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.ability = pend[1] > 0
@@ -1000,6 +1005,7 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.away = flags & 8 != 0
 		r.pass = flags & 16 != 0
 		r.easy = flags & 32 != 0
+		r.backward = flags & 64 != 0
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1210,7 +1216,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 				_save_mv[id] = it.save
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
-				| (16 if it.pass_held else 0) | (32 if it.easy_pass else 0)
+				| (16 if it.pass_held else 0) | (32 if it.easy_pass else 0) | (64 if it.backward else 0)
 		b.put_u8(id)
 		b.put_u8(flags)
 		b.put_data(c)

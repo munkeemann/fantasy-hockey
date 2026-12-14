@@ -38,6 +38,7 @@ CONTROLS          Keyboard + mouse          Gamepad
   body check      E                         LB
   stick check     right mouse + flick       X + right stick (with the puck: deke)
   hockey stop     Ctrl or C                 B
+  skate backwards Z or mouse back button (hold) RB (hold; without the puck)
   class ability   V                         Y
   puck cam        F                         L3 (turn on "Puck cam on L3" in Settings)
   pause           Esc                       Start

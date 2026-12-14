@@ -180,6 +180,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Body check (no puck) | LB | E |
 | Stick check (no puck; the right stick aims it) / deke (with the puck) | X | Right mouse (a flick of the mouse aims it) |
 | Hockey stop | B | Ctrl or C |
+| Skate backwards (hold; without the puck, ticket 216) | RB | Z or the mouse's back side button |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
 | Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
@@ -207,7 +208,8 @@ crosshairs."
 A flick of the right stick past halfway starts a save; let it come back to the middle before the next. The keyboard's
 saves are Claude's pick: Q E Z C sit round the WASD hand like the net's four corners, X in the middle.
 
-RB does nothing in a match.
+RB (held, without the puck) skates backwards (ticket 216); with the puck it does nothing yet: it is kept for the
+dangles (below).
 
 **How the check buttons got here.** Sean's PR 61 split the check button first: the hit on X / E (still the deke with
 the puck) and a poke check for every class on RB / right mouse. Tickets 75 and 77 built on it: the hit moved to LB,
@@ -251,6 +253,12 @@ and X became the stick check, which freed RB.
 - **Sprint** (RT / Shift): harder strides that use stamina. Run out and you can't sprint until about a third is back;
   it refills whenever you aren't sprinting.
 - **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Bruiser takes longest.
+- **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater keeps facing the way it faced when the
+  button went down, and the left stick moves it any way (back, sideways, forwards) without turning it. Slower: 65% of
+  the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
+  Bots use it to back off a carrier skating at them in their own half (gap control), facing him. The owner: "is there
+  a way we could add backwards skating next? do we have any free buttons?", then on RB: "sure"; and "leave RB as the
+  skate backwards button otherwise for now" (with the puck RB will be the dangles).
 
 ### The camera and the puck
 
@@ -754,7 +762,8 @@ leaves, how hard it is, and how much warning the goalie gets**. The goalie's rea
 shot, so a quick release beats a hard one from far out, and a big wind-up gives the goalie time.
 
 **Today's controls, for reference:** LT shoots (the meter), A passes, X dekes with the puck, Y is the class ability,
-LB body checks, B stops, RT sprints. **RB is free**, and L3 is the puck cam.
+LB body checks, B stops, RT sprints. RB skates backwards without the puck (ticket 216) and is free with it, and L3 is
+the puck cam.
 
 #### Three shots from one button (LT), by how it is held
 
@@ -781,7 +790,7 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 - **Backhand:** a shot at a crosshair on the skater's backhand side is a little softer but just as exact.
 - **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
 
-#### Dangles: the puck moving round the body (RB, the free button)
+#### Dangles: the puck moving round the body (RB with the puck; without it RB skates backwards, ticket 216)
 
 The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
 where the checker's stick isn't.

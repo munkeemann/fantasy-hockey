@@ -159,7 +159,8 @@ func _build_strip() -> void:
 		g.columns = 2
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		g.add_theme_constant_override("h_separation", 12)
-		g.add_theme_constant_override("v_separation", 10)
+		# 5 (10 before #216): seven rows a column (backwards skating's added one) stay clear of the GOAL banner
+		g.add_theme_constant_override("v_separation", 5)
 		p.add_child(g)
 		_sides.append(p)
 		_side_grids.append(g)
