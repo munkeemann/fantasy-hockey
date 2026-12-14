@@ -204,6 +204,21 @@ func _main() -> void:
 	_key(KEY_SHIFT, false)
 	_key(KEY_W, false)
 	_ticks(10)
+	# Backwards (#216): Z held without the puck, the stick back (S): the skater backs off still facing the same way.
+	s.has_puck = false
+	s.no_pick = 3.0
+	m.puck.holder = -1
+	m.puck.pos = s.pos + Vector3(8.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	_ticks(60)
+	var back_face := s.facing
+	_key(KEY_Z, true)
+	_key(KEY_S, true)
+	_ticks(40)
+	var back_held := s.backward and absf(wrapf(s.facing - back_face, -PI, PI)) < 0.02 and s.vel.length() > 1.0
+	_key(KEY_Z, false)
+	_key(KEY_S, false)
+	_ticks(10)
 	# A fake: shoot held with the puck past the meter's bottom (2 x FILL), then let go.
 	_take(m, s)
 	_ticks(2)
@@ -673,6 +688,12 @@ func _main() -> void:
 			and shoot_in.filter(func(d): return d.down == false).all(func(d): return d.has("meter") and d.has("held"))
 			and shoot_in.all(func(d): return d.has("aim") and d.has("stick")), "%d shoot edges, kinds %s" % [shoot_in.size(),
 			ins.map(func(d): return d.k)])
+	var back_in := ins.filter(func(d): return d.k == "backward")
+	var back_p := _of(played, "p").filter(func(d): return int(d.id) == me and String(d.btn).contains("W"))
+	_ok("backwards (#216): Z held logged as an input edge on and off, W in the p lines' buttons, the skater backing off its facing kept",
+			back_held and back_in.any(func(d): return d.on == true and d.puck == false)
+			and back_in.any(func(d): return d.on == false) and back_p.size() >= 1,
+			"%s; %d p lines with W" % [str(back_in), back_p.size()])
 	var fetch_in := ins.filter(func(d): return d.k == "fetch")
 	var fetch_ev := _of(played, "fetch").filter(func(d): return int(d.who) == me)
 	_ok("practice's puck back (#85): G logged as an input edge that fetched, and the fetch event", fetch_in.size() == 1

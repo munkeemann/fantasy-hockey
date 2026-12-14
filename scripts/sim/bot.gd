@@ -52,6 +52,8 @@ extends RefCounted
 ##   against a faster team (_fast); he takes loose pucks near him (keeping it in at the line), passes back to the point,
 ##   and shoots from there now and then with a lane (more with a teammate in front of the net). When they get the puck
 ##   outside our zone, our last man back plays goal side of the carrier (_safety) instead of pressing.
+## - backwards skating (#216): the presser or the last man back, goal side in his own half of a carrier skating at him
+##   no faster than he can skate backwards, backs off holding RB (Intent.backward), still facing him (_gap_back).
 
 const SHOOT_RANGE := 12.5
 const PASS_POWER := 0.6        # about 18 m/s
@@ -176,6 +178,15 @@ const SAFETY_FAST := 3.0       # ... this much more against a much faster team
 const LANE_SHARE := 0.45       # the second defender (#209): in the carrier's lane, this share of the way out to him ...
 const LANE_MIN := 2.5          # ... at least this far out from our goal line's middle
 const LANE_MAX := 7.0          # ... at most this far
+# Gap control (#216, backwards skating). Claude's numbers: a defender goal side of a carrier coming at him in his own
+# half backs off skating backwards (facing him) while the carrier is GAP_NEAR..GAP_FAR away, coming at our net at
+# GAP_COMING m/s or more but no faster than the defender's backwards top speed + GAP_SLACK, and the defender faces him
+# within GAP_FACE. Faster than that, he turns and skates forwards as before.
+const GAP_NEAR := 2.5
+const GAP_FAR := 10.0
+const GAP_COMING := 1.5
+const GAP_SLACK := 1.0
+const GAP_FACE := 1.2          # rad (about 70 degrees)
 
 static func think(m: Match, i: int) -> Intent:
 	# #174: a puck hidden in a Rogue's smoke is where it was last seen, for every bot but the one carrying it (the
@@ -667,6 +678,8 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 			it.move = Vector3(goal_side.x - s.pos.x, 0.0, goal_side.z - s.pos.z).normalized()
 			it.stop = false
 			it.sprint = s.stamina > 0.1
+		else:
+			_gap_back(s, c, it)
 		return
 	it.move = d.normalized()
 	var closing := (s.vel - c.vel).dot(d / maxf(dist, 0.01))
@@ -981,9 +994,41 @@ static func _safety(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var spot := c.pos + to_net.normalized() * gap + Vector3(c.vel.x, 0.0, c.vel.z) * 0.3
 	_arrive(it, s, spot, 1.0)
 	it.sprint = (s.pos.z - spot.z) * Rink.attack_sign(s.team) > 2.0 and s.stamina > 0.2
+	_gap_back(s, c, it)
 	if s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
 		it.check = true
 		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+
+
+## Gap control (#216): `s`, defending against carrier `c`, skates backwards (Intent.backward, no sprint, no stop)
+## while he's goal side of c in his own half, c is GAP_NEAR..GAP_FAR away coming at our net (GAP_COMING or more, no
+## faster than s's backwards top speed + GAP_SLACK), s faces him within GAP_FACE and his skating takes him back toward
+## our net. Facing him, he keeps his stick and body square to the carrier as he backs off.
+static func is_gapping(s: Skater, c: Skater) -> bool:
+	var own := Rink.own_goal(s.team)
+	if s.pos.z * Rink.attack_sign(s.team) > 0.0 or s.human >= 0 or not c.has_puck:
+		return false
+	var to_net := Vector3(own.x - c.pos.x, 0.0, own.z - c.pos.z)
+	var to_s := Vector3(s.pos.x - c.pos.x, 0.0, s.pos.z - c.pos.z)
+	var d := to_s.length()
+	if d < GAP_NEAR or d > GAP_FAR or to_net.length() < 1.0 or to_s.dot(to_net) <= 0.0:
+		return false
+	var coming := Vector3(c.vel.x, 0.0, c.vel.z).dot(to_net.normalized())
+	if coming < GAP_COMING or coming > s.back_top() + GAP_SLACK:
+		return false
+	return absf(s.forward().signed_angle_to(-to_s, Vector3.UP)) <= GAP_FACE
+
+
+static func _gap_back(s: Skater, c: Skater, it: Intent) -> void:
+	if not is_gapping(s, c):
+		return
+	var own := Rink.own_goal(s.team)
+	var to_net := Vector3(own.x - s.pos.x, 0.0, own.z - s.pos.z)
+	if it.move.length() > 0.2 and it.move.dot(to_net) <= 0.0:
+		return      # his spot is up-ice of him: he skates forwards to it as before
+	it.backward = true
+	it.sprint = false
+	it.stop = false
 
 
 # --- The class ability ----------------------------------------------------------------------------------------------

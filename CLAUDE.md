@@ -164,7 +164,15 @@ soonest after the puck hits the ice wins control"; `Match._draw`, see `docs/DESI
 becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
 puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
 straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
-`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
+`docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
+(#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
+body keeps the facing it had, the left stick moves it back, sideways or forwards without turning it, at 65% of the
+class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backward`), no sprint; with the puck RB does
+nothing yet (the owner: RB with the puck will be the dangles, a later ticket: "leave RB as the skate backwards button
+otherwise for now"), and picking the puck up with it held goes back to normal skating; a wind-up still turns the body
+to the aim; goalies ignore it; the stride clip runs in reverse; bots back off a carrier coming at them in their own
+half with it (`Bot.is_gapping`); online version 32 (INTENT's flag 64); see `docs/DESIGN.md`, "Skating backwards"
+(it was Sean's poke check, #54, until #77); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
 pass. pass is based on LS input. LT is now only to shoot and takes no input from LS.": hold and let go, the puck slides
 along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
 rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
@@ -329,7 +337,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `662 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `678 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -470,6 +478,12 @@ master in brackets (its save % is low from the goalie ticket's issue): goals a g
 44% / 37% (53% / 62%), shots from beyond 12 m 39-43% (4-5%), passes 927 / 953 (578 / 624), steals 345 / 330 (465 /
 531). `--lineup=lll,hhh`: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53% / 53% (51% / 48%). Seed 3, 6 games: 6.2
 goals, save % 62.8, problems 0.
+
+Backwards skating (#216; bots back off a carrier in their own half with it, `Bot.is_gapping`), 14 Dec, 20 games on
+seeds 100 / 200, master in brackets: goals a game 5.1 / 5.5 (6.6 / 5.5), shots 19.8 / 18.7 (20.1 / 18.6), save % 73.1 /
+69.3 (66.4 / 69.8), breakaway share of shots 46% / 45% (45% / 47%), breakaways scored 19% / 20% (31% / 27%); about 25
+backwards spells and 6.5 s a game. Seed 3, 6 games: 5.7 goals, save % 70.5, problems 0. `docs/DESIGN.md`, "Skating
+backwards".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

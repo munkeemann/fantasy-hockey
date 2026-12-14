@@ -77,6 +77,7 @@ func _init() -> void:
 	_point_man()
 	_skill_drills()
 	_easy_pass()
+	_backwards()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -6958,3 +6959,142 @@ func _easy_pass() -> void:
 	var ran := pk.pos.z + 10.0
 	ok(absf(ran - Match.puck_run(20.0, 1.5)) < 0.15, "#212: puck_run matches the sim's sliding puck (%.2f m, reckoned %.2f)"
 			% [ran, Match.puck_run(20.0, 1.5)])
+
+
+## Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
+## buttons?", RB: "sure"): held, the skater keeps its facing and the left stick moves it back, sideways or forwards
+## without turning it, slower than forwards (Skater.BACK_*), no sprint; let go, it turns to the stick again; it carries
+## the puck backwards; goalies ignore it; bots back off a carrier coming at them (Bot.is_gapping).
+func _back_run(m: Match, s: Skater, mv: Vector3, back: bool, ticks: int, sprint := false) -> void:
+	for k in ticks:
+		var its := _intents(m)
+		var it: Intent = its[s.id]
+		it.move = mv
+		it.backward = back
+		it.sprint = sprint
+		m.step(its)
+
+
+func _back_match() -> Array:
+	var m := _empty_match()
+	m.puck.pos = Vector3(12.0, Rink.PUCK_H * 0.5, 28.0)
+	var s := m.skaters[1]
+	s.pos = Vector3.ZERO
+	s.facing = 0.0      # looking along +z
+	return [m, s]
+
+
+func _backwards() -> void:
+	var a := _back_match()
+	var m: Match = a[0]
+	var s: Skater = a[1]
+	_back_run(m, s, Vector3(0.0, 0.0, -1.0), true, 120)
+	ok(absf(s.facing) < 0.01 and s.vel.z < -3.0 and s.backward and s.pos.z < -2.0,
+			"backwards: the stick back, it skates back still facing ahead (facing %.3f, vel %s)" % [s.facing, s.vel])
+	_back_run(m, s, Vector3(1.0, 0.0, 0.0), true, 150)
+	ok(absf(s.facing) < 0.01 and s.vel.x > 3.0 and absf(s.vel.z) < 1.0,
+			"backwards: the stick sideways, it slides sideways still facing ahead (facing %.3f, vel %s)" % [s.facing, s.vel])
+	_back_run(m, s, Vector3(0.0, 0.0, 1.0), true, 120)
+	ok(absf(s.facing) < 0.01 and s.vel.z > 3.0, "backwards: RB held and the stick forwards, it goes forwards unturned")
+	# Top speed and acceleration lower than forwards.
+	var b := _back_match()
+	var mb: Match = b[0]
+	var sb: Skater = b[1]
+	var f := _back_match()
+	var mf: Match = f[0]
+	var sf: Skater = f[1]
+	sf.facing = PI   # facing back, so forwards and backwards both go toward -z, from near the far end (room to run)
+	sb.pos = Vector3(0.0, 0.0, 25.0)
+	sf.pos = Vector3(3.0, 0.0, 25.0)
+	_back_run(mb, sb, Vector3(0.0, 0.0, -1.0), true, 30)
+	_back_run(mf, sf, Vector3(0.0, 0.0, -1.0), false, 30)
+	ok(sb.vel.length() < sf.vel.length() * 0.75,
+			"backwards: slower off the mark than forwards (0.5 s: %.2f against %.2f m/s)" % [sb.vel.length(), sf.vel.length()])
+	_back_run(mb, sb, Vector3(0.0, 0.0, -1.0), true, 120)
+	_back_run(mf, sf, Vector3(0.0, 0.0, -1.0), false, 120)
+	ok(absf(sb.vel.length() - sb.back_top()) < 0.1 and sb.back_top() < sb.top_speed(false) * 0.7
+			and sf.vel.length() > sb.vel.length() + 2.0,
+			"backwards: top speed %.2f m/s (%.0f%% of forwards' %.2f)" % [sb.vel.length(),
+			100.0 * sb.vel.length() / sf.vel.length(), sf.vel.length()])
+	var stam := sb.stamina
+	var v0 := sb.vel.length()
+	_back_run(mb, sb, Vector3(0.0, 0.0, -1.0), true, 60, true)
+	ok(sb.vel.length() <= v0 + 0.05 and sb.stamina >= stam - 0.001,
+			"backwards: no sprint (RT does nothing and costs no stamina: %.2f m/s, stamina %.2f)" % [sb.vel.length(), sb.stamina])
+	# Let go: it turns to the stick again.
+	_back_run(mb, sb, Vector3(0.0, 0.0, -1.0), false, 60)
+	ok(absf(wrapf(sb.facing - PI, -PI, PI)) < 0.3 and not sb.backward,
+			"backwards: let go, it turns to the stick's way again (facing %.2f)" % sb.facing)
+	# From a forward rush: it eases down, not a wall.
+	var r := _back_match()
+	var mr: Match = r[0]
+	var sr: Skater = r[1]
+	sr.pos = Vector3(-12.5, 0.0, -15.0)   # (clear of the parked skaters)
+	_back_run(mr, sr, Vector3(0.0, 0.0, 1.0), false, 180)
+	var rush := sr.vel.length()
+	_back_run(mr, sr, Vector3(0.0, 0.0, 1.0), true, 6)
+	ok(rush > sr.back_top() + 1.5 and sr.vel.length() > rush - 0.5 and absf(sr.facing) < 0.05,
+			"backwards: pressed at full speed it eases down from %.2f m/s (%.2f after 0.1 s), still facing ahead" % [rush, sr.vel.length()])
+	# The hockey stop backwards keeps the facing.
+	_back_run(mr, sr, Vector3(0.0, 0.0, -1.0), true, 150)
+	var its := _intents(mr)
+	(its[1] as Intent).backward = true
+	(its[1] as Intent).stop = true
+	for k in 10:
+		mr.step(its)
+	ok(sr.state == Skater.State.STOP and absf(sr.facing) < 0.01, "backwards: a hockey stop going backwards keeps the facing")
+	# With the puck RB doesn't skate backwards (the owner: RB with the puck will be the dangle, a later ticket): it
+	# skates forwards and turns to the stick as usual, the puck kept; picking the puck up with RB held ends it.
+	var c := _back_match()
+	var mc: Match = c[0]
+	var sc: Skater = c[1]
+	mc.give_puck(sc)
+	_back_run(mc, sc, Vector3(0.0, 0.0, -1.0), true, 90)
+	ok(sc.has_puck and not sc.backward and absf(wrapf(sc.facing - PI, -PI, PI)) < 0.3,
+			"backwards: RB with the puck does not skate backwards (it turns to the stick, facing %.2f)" % sc.facing)
+	var c2 := _back_match()
+	var mc2: Match = c2[0]
+	var sc2: Skater = c2[1]
+	_back_run(mc2, sc2, Vector3(0.0, 0.0, -1.0), true, 60)
+	var was_back := sc2.backward
+	mc2.give_puck(sc2)
+	_back_run(mc2, sc2, Vector3(0.0, 0.0, -1.0), true, 60)
+	ok(was_back and sc2.has_puck and not sc2.backward and absf(wrapf(sc2.facing - PI, -PI, PI)) < 0.3,
+			"backwards: picking the puck up with RB held goes back to normal skating (facing %.2f)" % sc2.facing)
+	# Goalies ignore it.
+	var g1 := _empty_match()
+	var g2 := _empty_match()
+	for gm in [g1, g2]:
+		(gm as Match).puck.pos = Vector3(2.0, Rink.PUCK_H * 0.5, -15.0)
+		(gm as Match).puck.vel = Vector3(0.0, 0.0, -3.0)
+	for k in 60:
+		var i1 := _intents(g1)
+		var i2 := _intents(g2)
+		for gt in 2:
+			(i2[g2.goalie(gt).id] as Intent).backward = true
+		g1.step(i1)
+		g2.step(i2)
+	var same := true
+	for gt in 2:
+		same = same and g1.goalie(gt).pos.distance_to(g2.goalie(gt).pos) < 0.0001 and not g2.goalie(gt).backward \
+				and absf(g1.goalie(gt).facing - g2.goalie(gt).facing) < 0.0001
+	ok(same, "backwards: goalies ignore it")
+	# Bots: gap control.
+	var bm := _empty_match()
+	var d := bm.skaters[0]          # team 0 defends -z
+	var cr := bm.skaters[4]         # team 1's carrier
+	d.pos = Vector3(0.0, 0.0, -14.0)
+	d.facing = 0.0                  # facing up-ice, at him
+	cr.pos = Vector3(0.5, 0.0, -7.0)
+	cr.vel = Vector3(0.0, 0.0, -5.0)
+	bm.give_puck(cr)
+	ok(d.team == 0 and cr.team == 1 and Bot.is_gapping(d, cr), "backwards: a bot goal side of a carrier coming at it in its half backs off")
+	cr.vel = Vector3(0.0, 0.0, -12.0)
+	ok(not Bot.is_gapping(d, cr), "backwards: ... not when he comes faster than it can skate backwards")
+	cr.vel = Vector3(0.0, 0.0, -5.0)
+	d.facing = PI
+	ok(not Bot.is_gapping(d, cr), "backwards: ... nor with its back to him")
+	d.facing = 0.0
+	d.pos = Vector3(0.0, 0.0, 6.0)
+	cr.pos = Vector3(0.0, 0.0, 13.0)
+	ok(not Bot.is_gapping(d, cr), "backwards: ... nor in the other half")
