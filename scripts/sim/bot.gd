@@ -689,8 +689,8 @@ static func _swing_at(m: Match, s: Skater, it: Intent) -> bool:
 	var pk := m.puck
 	var me := s.pos + s.vel * (SWING_LEAD * 0.6)
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
-			continue
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play() or Match.untouchable(o):
+			continue      # (#177: nothing gets at one in holy light: not worth the ability)
 		var near_puck := o.has_puck or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() < SWING_NEAR_PUCK
 		if not near_puck:
 			continue
@@ -719,8 +719,8 @@ static func _arrow_at(m: Match, s: Skater, it: Intent) -> bool:
 		return false
 	var pk := m.puck
 	for o in m.team_skaters(1 - s.team):
-		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play():
-			continue
+		if o.state == Skater.State.DOWN or o.state == Skater.State.PINNED or o.out_of_play() or Match.untouchable(o):
+			continue      # (#177: nothing gets at one in holy light: not worth the ability)
 		if not o.has_puck and (pk.holder >= 0 or Vector3(pk.pos.x - o.pos.x, 0.0, pk.pos.z - o.pos.z).length() > SWING_NEAR_PUCK):
 			continue
 		var now := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
@@ -795,8 +795,8 @@ static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	var free_it: Skater = null
 	var loose_by := pk.holder < 0 and Vector2(pk.pos.x - s.pos.x, pk.pos.z - s.pos.z).length() < SMITE_NEAR_PUCK + Match.SMITE_R
 	for o in m.team_skaters(1 - s.team):
-		if o.tied_up() or o.out_of_play():
-			continue
+		if o.tied_up() or o.out_of_play() or Match.untouchable(o):
+			continue      # (#177: the smite can't move one in holy light)
 		var at := o.pos + o.vel * lead - me
 		at.y = 0.0
 		if at.length() > reach:

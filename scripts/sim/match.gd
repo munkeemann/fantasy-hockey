@@ -281,8 +281,10 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # the steadfast brace everywhere: a body check bounces off him whatever its score (no stumble, knock-back, knockdown,
 # explode or pin; a "check" event with tier "holy"), a stick check's blade can't knock his puck loose (a "holy_block"
 # event), and bumps (_contacts' shoves) move the other skater, not him. The smite's cooldown (one ability_cd for both).
-# It lasts the whole HOLY_TIME with or without the puck after. Not proof against the other classes' abilities (Claude's
-# reading of the owner's list: checks, pokes and bumps).
+# It lasts the whole HOLY_TIME with or without the puck after. #177 (the owner: "he should shrug these off too. he
+# shrugs off everything for 2s"): the class abilities too, through one check, untouchable(): an arrow glances off him,
+# roots don't trip him (nor lock on him), a swing doesn't take his head, an enemy smite doesn't throw him ("holy_block"
+# events, `how` what it was). The Sorcerer's freeze is on the puck, not him: his puck freezes and he loses it like anyone.
 const HOLY_TIME := 2.0         # s: the owner's "for 2 seconds"
 const HOLY_BOUNCE := 2.5       # m/s at most a checker bounces back off him (the brace's)
 # The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): Entangling
@@ -350,6 +352,7 @@ var _a_was := {}               # by skater id: A was held last tick (a press is 
 var _its: Array = []
 var _time := 0.0               # s since the match began (every tick): the rebuff's once-a-pair clock (#168)
 var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from which it can rebuff again
+var _shrugs := {}              # #177: "who:by:how" -> phase_t of its last "holy_block" event (one event a hit, _shrug)
 
 
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
@@ -784,10 +787,9 @@ func _sticks() -> void:
 		if q.distance_to(near) > STICK_R:
 			continue
 		s.hit_any = true
-		if c != null and c.holy():
+		if c != null and untouchable(c):
 			# holy light (#161): the blade meets his puck and it stays on his stick
-			events.append({"kind": "holy_block", "who": c.id, "by": s.id, "how": "stick", "pos": puck.pos})
-			stats["holy_blocks"][s.team] += 1
+			_shrug(c, s, "stick", puck.pos)
 			continue
 		s.no_pick = maxf(s.no_pick, STICK_NO_PICK)
 		var way := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
@@ -1017,10 +1019,14 @@ func _arrows(dt: float) -> void:
 				who = o
 		if who != null and (phase == Phase.PLAY or who.is_goalie()):
 			var at := p0.lerp(p1, best)
-			if who.is_goalie():
+			if who.is_goalie() or untouchable(who):
+				# a goalie's pads, or one in holy light (#177), stop it dead: it glances off and falls, no harm done
 				s.arrow_pos = at
 				s.arrow_vel = Vector3(-s.arrow_vel.x, 2.0, -s.arrow_vel.z).normalized() * 3.0
-				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie", "target": who.id})
+				events.append({"kind": "arrow_end", "who": s.id, "pos": at, "where": "goalie" if who.is_goalie() else "holy",
+						"target": who.id})
+				if not who.is_goalie():
+					_shrug(who, s, "arrow", at)
 			else:
 				_arrow_hit(s, who, at)
 			continue
@@ -1197,6 +1203,25 @@ func _holy_light(s: Skater) -> bool:
 	return true
 
 
+## Untouchable (#177, the owner: "he shrugs off everything for 2s"): nothing another skater does gets at `o` now (the
+## Paladin's holy light, #161). The one check every hit path asks: the body check (_hit), the stick check (_sticks), bumps
+## (_contacts), the arrow (_arrows), the roots (_rootable, _roots_burst), the swing (_swings) and the smite
+## (_smite_strike). A new ability's hit path asks it too (and calls _shrug). Not the puck's own effects (the freeze).
+static func untouchable(o: Skater) -> bool:
+	return o.holy()
+
+
+## `o` shrugs off `by`'s `how` (#161, #177: "stick", "arrow", "roots", "swing", "smite", ...): a "holy_block" event at
+## `at` (once a hit: the same who, by and how again within 0.5 s is the same hit) and stats holy_blocks for `by`'s team.
+func _shrug(o: Skater, by: Skater, how: String, at: Vector3) -> void:
+	var key := "%d:%d:%s" % [o.id, by.id, how]
+	if _shrugs.has(key) and absf(phase_t - float(_shrugs[key])) < 0.5:
+		return
+	_shrugs[key] = phase_t
+	events.append({"kind": "holy_block", "who": o.id, "by": by.id, "how": how, "pos": at})
+	stats["holy_blocks"][by.team] += 1
+
+
 ## A body check lands on a Paladin filled with holy light (#161): whatever its score it bounces off, as off the
 ## steadfast brace (_brace), but anywhere and without his wobble: he doesn't move, slow or lose the puck. A "check"
 ## event with tier "holy" ("would": what it would have been).
@@ -1270,8 +1295,8 @@ func roots_target(s: Skater, it: Intent) -> Skater:
 ## ROOTS_RANGE.
 func _rootable(s: Skater, o: Skater) -> bool:
 	if o.team == s.team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.DOWN \
-			or o.state == Skater.State.GETUP:
-		return false
+			or o.state == Skater.State.GETUP or untouchable(o):
+		return false     # (#177: one in holy light isn't a target: the crosshair passes over him)
 	return Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() <= ROOTS_RANGE
 
 
@@ -1308,6 +1333,9 @@ func _roots_burst(s: Skater) -> void:
 	s.roots_t = 0.0
 	var ok := phase == Phase.PLAY and not o.out_of_play() and o.state != Skater.State.DOWN \
 			and o.state != Skater.State.GETUP and not o.is_goalie() and o.team != s.team
+	if ok and untouchable(o):
+		_shrug(o, s, "roots", o.pos)    # (#177: lit up between the cast and the stamp: the vines can't hold him)
+		ok = false
 	if not ok:
 		s.roots_on = -1
 		events.append({"kind": "roots", "who": s.id, "target": -1, "pos": s.roots_at, "time": 0.0, "puck": false})
@@ -1387,6 +1415,9 @@ func _smite_strike(s: Skater) -> void:
 		var d := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
 		var dist := d.length()
 		if dist > SMITE_R:
+			continue
+		if untouchable(o):
+			_shrug(o, s, "smite", o.pos)    # (#177: not thrown, not floored, keeps the puck)
 			continue
 		var n := d / dist if dist > 0.05 else s.forward()
 		var push := smite_push(o.size(), dist)
@@ -1478,6 +1509,10 @@ func _swings(dt: float) -> void:
 			var bearing := atan2(d.dot(side), d.dot(fwd))
 			var slack := atan2(Rink.SKATER_R, dist)
 			if bearing <= a0 + slack and bearing >= a1 - slack:
+				if untouchable(o):
+					s.hit_any = true
+					_shrug(o, s, "swing", o.pos + Vector3(0.0, body_h(o), 0.0))   # (#177: the bat rings off; his head stays on)
+					continue
 				_behead(s, o, fwd * sin(bearing) - side * cos(bearing))
 
 
@@ -1622,13 +1657,15 @@ func _blast_through(o: Skater) -> void:
 
 
 ## Whether barbarian `h` rebuffs `t` as they touch (#168): h has the passive (Skater.REBUFF_LOOKS) and is on his feet;
-## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), and
-## the two haven't in the last REBUFF_PAIR s.
+## t is a medium or light skater on its feet (never a heavy or a goalie), an opponent (or anyone, REBUFF_MATES), not
+## untouchable (#177), and the two haven't in the last REBUFF_PAIR s.
 func rebuffs(h: Skater, t: Skater) -> bool:
 	if not Skater.REBUFF_LOOKS.has(h.look) or h.is_goalie() or t.is_goalie() or (t.team == h.team and not REBUFF_MATES):
 		return false
 	if Skater.weight_of(t.role) == "heavy" or h.tied_up() or h.out_of_play() or t.tied_up() or t.out_of_play():
 		return false
+	if untouchable(t):
+		return false           # (#177: a Paladin in holy light isn't knocked back by anything)
 	return _time >= float(_rebuff_at.get(rebuff_key(h, t), -1.0))
 
 
@@ -1974,9 +2011,9 @@ func _contacts() -> void:
 			var over := ra + rb - dist
 			# Holy light (#161): a Paladin filled with it doesn't give: the other skater takes the whole shove (not a goalie,
 			# who stays where it is as ever; two in holy light shove as usual).
-			if a.holy() != b.holy() and not a.is_goalie() and not b.is_goalie():
-				var wall := a if a.holy() else b
-				var o := b if a.holy() else a
+			if untouchable(a) != untouchable(b) and not a.is_goalie() and not b.is_goalie():
+				var wall := a if untouchable(a) else b
+				var o := b if untouchable(a) else a
 				var out := n if o == b else -n
 				o.pos += out * over
 				var into := (wall.vel - o.vel).dot(out)
@@ -2040,7 +2077,7 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 		return
 	var score := hit_score(h, t, closing)
 	var tier := hit_tier(h, t, score)
-	if t.holy():
+	if untouchable(t):
 		_holy_check(h, t, n, score, closing)
 		return
 	if steadfast(t) and tier >= Hit.STUMBLE and pins(t, n):
@@ -2299,9 +2336,15 @@ func _pickups() -> bool:
 	if best == null:
 		return false
 	# The barbarian's blast shot (#160): the first opponent in its way is blasted, and it flies on.
+	# A Paladin in holy light shrugs it off (#177): not burst or floored; the blast is spent on him and the puck comes on
+	# to him as any shot does (taken or bounced off, below).
 	if puck.blast >= 0 and best.team != skaters[puck.blast].team:
-		_blast_through(best)
-		return false
+		if untouchable(best):
+			_shrug(best, skaters[puck.blast], "blast", puck.pos)
+			puck.blast = -1
+		else:
+			_blast_through(best)
+			return false
 	var rel := (puck.vel - best.vel).length()
 	if rel > RECEIVE_MAX:
 		# Too hot to handle: it bounces off them.
