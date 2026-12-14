@@ -82,14 +82,15 @@ enum Move { NONE, GLOVE, BLOCKER, PAD_L, PAD_R, FIVE }
 const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (play logs, events)
 # Each move's parts at full stretch (the parts it doesn't name stay where they stand). The glove and the blocker reach
 # the top corners; a pad kicks out flat along the ice to the post, the body dropping that way; the five-hole drop
-# closes the pads in the middle and brings the shoulders down.
+# closes the pads in the middle and brings the shoulders down. #196: the kick stretches to 1.30 m (1.15), a leg reaching
+# the post: the pads keep their size, the goalie's reach grows.
 const OUT := {
 	Move.GLOVE: {"glove": [-1.27, -0.55, 0.70, 1.55], "torso": [-0.57, 0.39, 0.55, 1.86]},
 	Move.BLOCKER: {"blocker": [0.55, 1.23, 0.62, 1.50], "torso": [-0.39, 0.57, 0.55, 1.86]},
-	Move.PAD_L: {"pad_l": [-1.15, -0.05, 0.00, 0.45], "pad_r": [0.05, 0.50, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
-		"glove": [-1.20, -0.52, 0.40, 0.90]},   # #196: down over the kicked pad, no slot between
-	Move.PAD_R: {"pad_r": [0.05, 1.15, 0.00, 0.45], "pad_l": [-0.50, -0.05, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
-		"blocker": [0.52, 1.20, 0.40, 0.85]},   # #196: the same on the blocker side
+	Move.PAD_L: {"pad_l": [-1.30, -0.05, 0.00, 0.45], "pad_r": [0.05, 0.50, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
+		"glove": [-1.32, -0.52, 0.40, 0.90]},   # #196: down over the kicked pad, no slot between
+	Move.PAD_R: {"pad_r": [0.05, 1.30, 0.00, 0.45], "pad_l": [-0.50, -0.05, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
+		"blocker": [0.52, 1.32, 0.40, 0.85]},   # #196: the same on the blocker side
 	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.00, 0.42], "pad_r": [-0.02, 0.85, 0.00, 0.42], "torso": [-0.49, 0.49, 0.35, 1.30],
 		"glove": [-0.94, -0.49, 0.52, 1.00], "blocker": [0.49, 0.86, 0.40, 0.84], "stick": [-0.26, 0.26, 0.00, 0.10]},
 }
