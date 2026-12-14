@@ -66,7 +66,8 @@ Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
 - **Y with the puck** charges his next shot: an ember glow and sparks on his blade, "SHOT CHARGED!" on his screen.
   It spends the same 7 s cooldown as the swing (one cooldown for both).
 - The charged shot glows in flight. The **first opposing skater** it reaches, one that would block it or catch it,
-  is blasted: a **light or medium bursts** (as a huge body check; back on an own end-zone dot a second later), a
+  or whose body it meets in the air (up to 1.8 m: aimed at the net past a defender, the shot flies at his chest;
+  ticket 201), is blasted: a **light or medium bursts** (as a huge body check; back on an own end-zone dot a second later), a
   **heavy is knocked down** (1.2 s). A fireball goes off where it went through, and the puck carries on at 80% of its
   speed, still his shot.
 - **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick

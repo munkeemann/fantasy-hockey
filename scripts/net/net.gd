@@ -7,7 +7,7 @@ extends Node
 ## The host (Game, with this node as its child "Net"):
 ##   - takes joins on its join screen: a joining PC's devices join and walk their own steps (team, class, ready; #114)
 ##     and cursors like local ones ("net<peer>:kb1", "net<peer>:pad0", ...; Start is the host's), and every change goes
-##     out as LOBBY (the join screen's people, their steps and cursors, the factions and the arena);
+##     out as LOBBY (the join screen's people, their steps and cursors, the factions, the arena and the bots' classes);
 ##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
 ##     whole match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot, pass
@@ -98,7 +98,10 @@ extends Node
 ## 27: the Monk (#173): a class "monk", Skater.State.FLURRY and the skater fields flurry_dir, burst_t, tip_t, tip_at in
 ## the snapshots; "flurry", "flurry_hit", "monk_burst", "monk_burst_end", "tip" events, a steal's and a holy_block's
 ## "flurry".
-const PROTO := 27
+## 28: the bots' classes (#200): LOBBY and START carry the host's "bots" (Game.bot_picks: each side's three places, a
+## class or "" for the usual fill), and PRESS has "bot00_prev" ... "bot12_next" (a click on a BOT card's arrows; team,
+## place). A person's cursor of -10 and below is on a BOT card (Game.bot_cursor).
+const PROTO := 28
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -130,7 +133,9 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## device's, but START on the button row does nothing for them and BACK there only gives up their card: the host starts,
 ## and only the host leaves the screen).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
-		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next"]
+		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next",
+		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
+		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next"]
 
 var game: Node                   # scripts/game.gd
 var role := Role.OFF
@@ -528,8 +533,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 				_fail(String(d.get("why", "The host refused.")))
 			Msg.LOBBY:
 				game.net_lobby(d)
-				_log("lobby: %d joined, arena %s, ice %s" % [(d.get("joined", []) as Array).size(), arena_text(game.arena),
-						ice_text()])
+				_log("lobby: %d joined, arena %s, ice %s, bots %s" % [(d.get("joined", []) as Array).size(),
+						arena_text(game.arena), ice_text(), game.bot_picks_text(game.bot_picks)])
 				_test_join(d.get("joined", []))
 			Msg.START:
 				_on_start(d)
@@ -645,7 +650,7 @@ func lobby_changed() -> void:
 	if role != Role.HOST:
 		return
 	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate(),
-			"arena": int(game.arena), "ice": int(Settings.val("ice"))}
+			"arena": int(game.arena), "ice": int(Settings.val("ice")), "bots": (game.bot_picks as Array).duplicate(true)}
 	var key := var_to_str(d)
 	if key == _last_lobby:
 		return
@@ -804,7 +809,7 @@ func _start_msg() -> Dictionary:
 			"ice": int(Settings.val("ice")),
 			"rules": {"icing": game.m.icing, "offside": game.m.offside},   # #107: the host's rules rule the match
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
-			"tick": _tick, "key": key}
+			"bots": (game.bot_picks as Array).duplicate(true), "tick": _tick, "key": key}
 
 
 ## The rules for the log (#107): "icing+offside", "icing", "offside" or "arcade" (neither).

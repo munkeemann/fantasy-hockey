@@ -256,6 +256,18 @@ we'll want to add more factions"): its arrows with the mouse, or up from a card 
 the same faction, and with the two there are a step swaps them, so SWAP FACTIONS and Y / F went (`Game.step_faction`;
 a new faction is a new `UiText.FACTIONS` entry plus its looks). Online version 10 (LOBBY's steps, PRESS's
 `faction0_prev` ... `faction1_next`); 11 a person in goal (#103).
+Bots' classes (#200, the owner: "I want to be able to change the classes of bots on each team in addition to my
+own."): every BOT card, both sides, has small < > arrows (the mouse), and a person's cursor goes up from the button row
+onto the BOT cards (their side's bottom one, else the other side's): left / right step its class through
+`UiText.classes()` (no goalie), up / down walk the side's BOT cards (up off the top: their own card; down off the
+bottom: START), LB / RB (Q / E) jump to the other side's, A back to START, B to their card; the card under a cursor is
+edged in that person's colour with their tag and "<  CLASS n/N  >". The picks are `Game.bot_picks` by place (a side's
+people hold its first places); `Game.lineups` plays them. Untouched, a side's bots follow the usual fill; its first pick
+fixes all its BOT cards on what they show. A person joining (or moving to) a side takes its top BOT card on the class
+it showed, the bots under it keep theirs, and the place's pick comes back when they leave. Practice ignores the picks;
+they last the session, never saved. Online version 28: LOBBY and START carry `bots`, PRESS `bot00_prev` ...
+`bot12_next` (team, place); `--bot-classes=A,B,C/D,E,F` sets them (net_check's host). Pictures:
+`docs/ui/lobby_bots_*.png`, `lobby_empty_*.png` (ui_shot's `lobby_bots`). See "The bots' classes" in `docs/DESIGN.md`.
 X / H switches the side you shoot from, at any step (#44, the owner: "Let players choose if they want to be left or right handed in
 the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
 "Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
@@ -303,7 +315,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `623 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `628 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

@@ -1775,6 +1775,101 @@ func _practice_hand_checks(menus: Menus) -> void:
 
 
 ## The join screen's six cards as drawn, team then top down.
+## #200 (the owner: "I want to be able to change the classes of bots on each team in addition to my own."): on the join
+## screen with P1 (keyboard) on team 0 and P2 (gamepad) on team 1, each at the team step: a click on a BOT card's >,
+## P2's cursor up from the buttons onto the BOT cards, left / right stepping their classes, up / down along them,
+## LB onto the other side's, down back to the buttons; a third person joining takes the top BOT card on its class
+## (the bots under it keep theirs, a cursor on the card taken moves on), and leaving gives the bot its pick back; then
+## START plays the match with the picked classes.
+func _bot_class_checks(menus: Menus) -> void:
+	var classes := UiText.classes()
+	var after := func(r: String, d: int) -> String: return classes[wrapi(classes.find(r) + d, 0, classes.size())]
+	var p1: Dictionary = game._person("kb1")
+	var p2: Dictionary = game._person("pad0")
+	var fresh: bool = game.bot_picks == [["", "", ""], ["", "", ""]] and p1.team == 0 and p2.team == 1 \
+			and _card_names(menus) == ["BRUISER", "SNIPER", "DANGLER", "BRUISER", "SNIPER", "DANGLER"]
+	var arrows_on: bool = not menus.state().slots[0].arrows and menus.state().slots[1].arrows \
+			and menus.state().slots[5].arrows and not menus.state().slots[3].arrows
+	# The mouse: > on team 1's bottom BOT card (the 7th slot: team 1's 3rd card; place 2), the Dangler's next class.
+	menus.press("lobbybot6_next")
+	var want_click: String = after.call("light", 1)
+	var clicked: bool = game.bot_picks[1][2] == want_click and menus.state().slots[5].name \
+			== UiText.class_name_of(want_click) and menus.state().slots[5].sub.contains(UiText.look_name(game.factions[1],
+			want_click)) and menus.state().slots[5].line == String(UiText.class_info(want_click).line) \
+			and menus.state().slots[5].who == "BOT"
+	_ok("a click on a BOT card's > steps its class: the card shows its name, weight, race and line (#200)", fresh
+			and arrows_on and clicked, "%s; arrows on the BOT cards only %s; %s" % [str(game.bot_picks), arrows_on,
+			_card_text(menus.state().slots[5])])
+	# The pad: P2 ready, down to START, up onto their side's bottom BOT card; right steps it; up to the one above; left
+	# steps that one back; LB to team 0's nearest; right; down, down: back on START.
+	_press("pad0", ["join"])
+	_press("pad0", ["join"])
+	_press("pad0", ["down"])
+	_press("pad0", ["up"])
+	var on_bottom: bool = p2.btn == GAME.bot_cursor(1, 2) and menus.state().slots[5].dev == "P2" \
+			and menus.state().slots[5].step.begins_with("<  CLASS") and String(menus.state().hint).contains("BOT card")
+	_press("pad0", ["right"])
+	var want_12: String = after.call(want_click, 1)
+	_press("pad0", ["up"])
+	var on_mid: bool = p2.btn == GAME.bot_cursor(1, 1) and menus.state().slots[4].dev == "P2"
+	_press("pad0", ["left"])
+	var want_11: String = after.call("medium", -1)
+	_press("pad0", ["team_prev"])
+	var on_other: bool = p2.btn == GAME.bot_cursor(0, 1) and menus.state().slots[1].dev == "P2"
+	_press("pad0", ["right"])
+	var want_01: String = after.call("medium", 1)
+	_press("pad0", ["down"])
+	var on_low: bool = p2.btn == GAME.bot_cursor(0, 2)
+	_press("pad0", ["down"])
+	var back_row: bool = p2.btn == 0 and menus.state().marks.lobby_start == ["P2"]
+	_ok("the pad: up from the buttons onto the BOT cards, left / right their class, up / down along them, LB the other "
+			+ "side's, down back to START (#200)", on_bottom and on_mid and on_other and on_low and back_row
+			and game.bot_picks == [["", want_01, "light"], ["", want_11, want_12]], "bottom %s, middle %s, team 0's %s, below %s, "
+			% [on_bottom, on_mid, on_other, on_low] + "START %s; picks %s" % [back_row, str(game.bot_picks)])
+	# A third person joins (team 0: fewer people on a tie goes to team 0), taking the top BOT card (place 1) on the class
+	# it showed; place 2 keeps its pick (the Dangler: a side's first bot pick fixes all its BOT cards as they showed). P2's cursor on that card moves to the one below. Leaving gives it back.
+	_press("pad0", ["up"])
+	_press("pad0", ["team_prev"])
+	_press("pad0", ["up"])
+	var on_01: bool = p2.btn == GAME.bot_cursor(0, 1)
+	game.join("pad1")
+	var p3: Dictionary = game._person("pad1")
+	game._refresh_lobby()
+	var took: bool = p3.team == 0 and p3.role == want_01 and game.bot_picks[0][1] == want_01 \
+			and p2.btn == GAME.bot_cursor(0, 2) and game.lineups().bots[0] == [2] \
+			and _card_names(menus).slice(0, 3) == [UiText.class_name_of("heavy"), UiText.class_name_of(want_01),
+			UiText.class_name_of("light")]
+	_press("pad1", ["back"])   # (from the team step B gives the card up)
+	var gave_back: bool = game._person("pad1").is_empty() and game.lineups().cards[0][1].role == want_01
+	_ok("a person joining takes the top BOT card on its class, the bots under it keep theirs, a cursor on it moves on; "
+			+ "leaving gives the bot its pick back (#200)", on_01 and took and gave_back, "on it %s; P3 %s on team %d, "
+			% [on_01, p3.role, p3.team] + "P2's cursor %d, cards %s; back %s" % [p2.btn, str(_card_names(menus)),
+			gave_back])
+	# START: the match plays the picked classes (team 0: P1's Bruiser, the picked bot, a Dangler; team 1: P2's Bruiser
+	# and the two picked bots), the line-up in the class list's order.
+	_press("pad0", ["cancel"])
+	var lu: Dictionary = game.lineups()
+	_press("kb1", ["start"])
+	var m: Match = game.m
+	var got := [[], []]
+	if m != null:
+		for sk in m.skaters:
+			if not sk.is_goalie():
+				got[sk.team].append(sk.role)
+	var want0 := ["heavy", want_01, "light"]
+	var want1 := ["heavy", want_11, want_12]
+	var same := func(a: Array, b: Array) -> bool:
+		var x := a.duplicate()
+		var y := b.duplicate()
+		x.sort()
+		y.sort()
+		return x == y
+	_ok("START: the match has the bots' picked classes on both sides (#200)", game.mode == game.Mode.MATCH and m != null
+			and same.call(got[0], want0) and same.call(got[1], want1) and got == lu.lines and m.skaters[0].human == 0
+			and m.skaters[3].human == 1, "match %s; picked %s v %s" % [str(got), str(want0), str(want1)])
+	game.enter_menu()
+
+
 func _card_names(menus: Menus) -> Array:
 	var out := []
 	for s in menus.state().slots:
@@ -2171,11 +2266,14 @@ func _main() -> void:
 			and game.mode == game.Mode.LOBBY
 	_press("pad0", ["left"])
 	_press("pad0", ["up"])
+	var to_bots: bool = p2.btn == GAME.bot_cursor(1, 2) and menus.state().marks.lobby_arena == []   # (#200)
+	_press("pad0", ["cancel"])
 	var to_card: bool = p2.btn == -1 and p2.role == "medium" and p2.team == 1 and menus.state().marks.lobby_arena == [] \
 			and GAME.step_of(p2) == "ready"
-	_ok("down from a ready card: the button row (START, ARENA, BACK); left / right along it; up back to the card",
-			on_start and on_arena_row and on_back and to_card and Menus.LOBBY_BUTTONS.size() == 3, ("START %s, ARENA %s, BACK %s, "
-			+ "card %s; %s") % [on_start, on_arena_row, on_back, to_card, str(menus.state().marks)])
+	_ok("down from a ready card: the button row (START, ARENA, BACK); left / right along it; up onto the side's bottom "
+			+ "BOT card (#200), B back to the card", on_start and on_arena_row and on_back and to_bots and to_card
+			and Menus.LOBBY_BUTTONS.size() == 3, ("START %s, ARENA %s, BACK %s, bots %s, card %s; %s") % [on_start,
+			on_arena_row, on_back, to_bots, to_card, str(menus.state().marks)])
 	# The faction pickers (#114, the owner: "Realm and Greenskins should be changeable, but for now just leave those two
 	# as the only options. later we'll want to add more factions"): up from a card is that side's picker, left / right
 	# step it; the sides are never the same faction, so with two factions a step swaps them (SWAP FACTIONS went). A click
@@ -2475,6 +2573,7 @@ func _main() -> void:
 			and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0 and Settings.saves == 0
 			and not Settings.keeps_file(), "left a step at a time %s; %s; %s; the file would say %s; written %d times" % [
 			gone, _card_text(again[0]), _card_text(again[3]), text.strip_edges().replace("\n", "  "), Settings.saves])
+	_bot_class_checks(menus)
 	# Practice, the keyboard's person (left, from the join screen): the Shoots row, H, and the skater it gives.
 	game.enter_menu()
 	menus.last_dev = "kb1"

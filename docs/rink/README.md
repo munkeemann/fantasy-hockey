@@ -2,6 +2,8 @@
 
 Two arenas round the same rink: the castle (below, the first) and the tavern (#51, further down). Settings' Arena
 row and the join screen's ARENA button pick one; online the host's is played.
+A third, an elven arena (#197), is at the concept stage: three looks and a Meshy estimate in
+`docs/rink/elven_arena_plan.md`.
 
 ## Concept (12 Dec 2026)
 

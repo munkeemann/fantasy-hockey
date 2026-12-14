@@ -16,7 +16,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "lobby_bots", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers"]
 
@@ -123,6 +123,24 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.join("pad0")
 			for p in [{"pad0": ["left"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["right"]}, {"kb1": ["right"]},
 					{"pad0": ["right"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["down"]}]:
+				var typed := {}
+				for k in p:
+					var a: Array[String] = []
+					a.assign(p[k])
+					typed[k] = a
+				game._lobby_input(typed)
+		"lobby_bots":
+			# #200: the bots' classes picked: P1 (team 0) and P2 (team 1) ready; P2's cursor on team 0's middle BOT card
+			# (up from the buttons, LB), P1's on team 1's bottom one; picks on both sides.
+			menus.press("play")
+			game.join("kb1")
+			game.join("pad0")
+			game.step_bot(0, 1, 1)
+			game.step_bot(1, 2, 1)
+			game.step_bot(1, 2, 1)
+			for p in [{"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["down"]},
+					{"pad0": ["down"]}, {"kb1": ["up"]}, {"kb1": ["team_next"]}, {"pad0": ["up"]}, {"pad0": ["team_prev"]},
+					{"pad0": ["up"]}]:
 				var typed := {}
 				for k in p:
 					var a: Array[String] = []

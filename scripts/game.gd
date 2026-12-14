@@ -27,6 +27,10 @@ extends Node3D
 ## side (Match's hands).
 ## Until a person picks, they shoot their class's usual side (Match.class_hand: the Sniper left, the rest right).
 ## Practice has the same choice (a Shoots row, or X / H).
+## Bots' classes (#200, the owner: "I want to be able to change the classes of bots on each team in addition to my
+## own."): every BOT card, both sides, has < > arrows (the mouse) and a person's cursor reaches it: up from the button
+## row onto the BOT cards (their own side's, else the other's), up / down along them, LB / RB (Q / E) to the other
+## side's, left / right its class (UiText.classes(), no goalie). The picks are bot_picks, by place; lineups uses them.
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's. The arena (#51) is Settings' "arena":
@@ -52,6 +56,8 @@ extends Node3D
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
 ##                           --length=S  matches of S seconds (this run's; a host's go to its clients)
 ##                           --quit-after=S  quit after S seconds
+##                           --bot-classes=A,B,C/D,E,F  the bots' picks, by place, team 0's / team 1's ("auto": the
+##                                       usual fill; #200, tools/net_check.py)
 ##                           --arena=castle|tavern  this run's arena (Settings "arena", not saved; online the host's
 ##                                       goes to its clients)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
@@ -93,6 +99,8 @@ var joined: Array = []         # the join screen's people, in joining order: [{d
                                # their side's faction picker, else on the button Menus.LOBBY_BUTTONS[btn]),
                                # hand (+1.0 shoots right, -1.0 left, 0.0 not picked: the card's usual side; #44)}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
+var bot_picks := [["", "", ""], ["", "", ""]]   # #200: each side's three places, the class picked for a bot on it
+                               # ("" not picked: the usual fill); a place a person holds keeps its pick for later
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
 var humans := {}               # skater id -> device
 var tags := {}                 # skater id -> "P1".. for people
@@ -165,6 +173,8 @@ func _ready() -> void:
 			if ice < 1:
 				push_warning("--ice: %s, not \"%s\"" % ["|".join(Settings.ICE_KEYS), a.substr(6)])
 			Settings.put("ice", maxi(ice, 1))     # (#185) this run's, as --arena
+		elif a.begins_with("--bot-classes="):
+			bot_picks = parse_bot_picks(a.substr(14))   # #200: this run's bot picks (tools/net_check.py)
 	build_arena(_arena_wanted())
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
@@ -394,6 +404,8 @@ func _on_joy(device: int, connected: bool) -> void:
 func enter_menu(screen: String = "front") -> void:
 	if net.online():
 		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
+	if net.is_client():
+		bot_picks = [["", "", ""], ["", "", ""]]   # #200: the host's picks stay with it too
 	net.stop()
 	_leave_match()
 	build_arena(_arena_wanted())   # (back from a client's: this PC's own again)
@@ -473,6 +485,7 @@ func net_lobby(d: Dictionary) -> void:
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
+	bot_picks = parse_bot_picks(d.get("bots", []))   # #200: the host's bot picks
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51: the host's arena stands here too
 	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185: and its ice
 	if mode != Mode.LOBBY:
@@ -494,6 +507,7 @@ func net_start(d: Dictionary, state: Array) -> void:
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
+	bot_picks = parse_bot_picks(d.get("bots", []))   # #200 (the line-ups come in "lines": the match is the host's)
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # (a host without arenas had the castle)
 	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185
 	var lines: Array = d.get("lines", [])
@@ -664,8 +678,9 @@ func _first_role(team: int, skip: Dictionary = {}) -> String:
 	return ROLES[0]
 
 
-## A device joins (#114: A / Space): on the side with fewer people (team 0 on a tie), at the team step, on the first
-## class nobody on that side has. Three people a side at most.
+## A device joins (#114: A / Space): on the side with fewer people (team 0 on a tie), at the team step, taking the
+## side's top BOT card on the class it shows (#200: so a picked bot's class, else the first one nobody there has).
+## Three people a side at most.
 func join(device: String) -> void:
 	if not _person(device).is_empty():
 		return
@@ -682,7 +697,7 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": _first_role(team), "tag": tag, "btn": -1, "step": "team",
+	joined.append({"device": device, "team": team, "role": _top_bot_role(team), "tag": tag, "btn": -1, "step": "team",
 			"hand": saved_hand(device)})
 
 
@@ -714,14 +729,126 @@ func _switch_hand(me: Dictionary) -> void:
 		Settings.set_hand(dev, float(me.hand))
 
 
-## The team step: the person moves to `team` (three people a side at most), starting on the first class nobody there
-## has. False when it's the same side or full.
+## The team step: the person moves to `team` (three people a side at most), taking its top BOT card on the class it
+## shows (#200). False when it's the same side or full.
 func _to_team(me: Dictionary, team: int) -> bool:
 	if team == int(me.team) or _team_count(team, me) >= 3:
 		return false
+	var role := _top_bot_role(team)
 	me.team = team
-	me.role = _first_role(team, me)
+	me.role = role
 	return true
+
+
+## #200: the class a side's top BOT card shows (the card a person joining the side takes: they start on it, and the
+## bots under it keep theirs; the place's pick is kept for when a bot plays it again). The first class nobody there
+## has when the side has no bot card.
+func _top_bot_role(team: int) -> String:
+	for c in lineups().cards[team]:
+		if c.j == null:
+			return String(c.role)
+	return _first_role(team)
+
+
+## #200: the bots' picks from a command line or the host (--bot-classes=A,B,C/D,E,F; a list of two lists): any class
+## (no goalie), "" or "auto" for the usual fill.
+static func parse_bot_picks(v: Variant) -> Array:
+	var out := [["", "", ""], ["", "", ""]]
+	var sides: Array = []
+	if v is String:
+		for part in String(v).split("/"):
+			sides.append(Array(part.split(",")))
+	elif v is Array:
+		sides = v
+	for t in mini(sides.size(), 2):
+		if not (sides[t] is Array):
+			continue
+		var side: Array = sides[t]
+		for k in mini(side.size(), 3):
+			var r := String(side[k]).strip_edges()
+			out[t][k] = r if r in UiText.classes() else ""
+	return out
+
+
+## #200: the bots' picks as text (logs): "auto,light,medium/ranger,light,heavy".
+static func bot_picks_text(picks: Array) -> String:
+	var sides := PackedStringArray()
+	for side in picks:
+		var names := PackedStringArray()
+		for r in side:
+			names.append(String(r) if String(r) != "" else "auto")
+		sides.append(",".join(names))
+	return "/".join(sides)
+
+
+## #200: a BOT card's class steps (dir +1 / -1) through every class (UiText.classes(), no goalie), round and round: the
+## bot on team `team`'s place `place` plays it (bot_picks). The side's other BOT cards are fixed on what they show, so
+## a pick never moves another bot (until then they follow the usual fill as people change classes). A client's goes to
+## the host as a press.
+func step_bot(team: int, place: int, dir: int, dev: String = "") -> void:
+	if team < 0 or team > 1 or place < 0 or place > 2:
+		return
+	if net.is_client():
+		var d := dev if dev != "" else (menus.last_dev if controls.has(menus.last_dev) else "kb1")
+		net.send_press(d, ["bot%d%d_%s" % [team, place, "next" if dir > 0 else "prev"]])
+		return
+	var role := ""
+	var cards: Array = lineups().cards[team]
+	for c in cards:
+		if int(c.get("bot", -1)) == place:
+			role = String(c.role)
+	if role == "":
+		return   # (a person holds that place)
+	for c in cards:
+		if int(c.get("bot", -1)) >= 0:
+			bot_picks[team][int(c.bot)] = String(c.role)   # the side's other BOT cards stay as they show (no refill)
+	var list := UiText.classes()
+	var i := list.find(role)
+	i = wrapi((i if i >= 0 else 0) + (1 if dir > 0 else -1), 0, list.size())
+	bot_picks[team][place] = list[i]
+	if mode == Mode.LOBBY:
+		_refresh_lobby()
+
+
+## #200: a person's cursor on a BOT card is btn BOT_CURSOR - (team * 3 + place); these read it back ([-1, -1] when
+## the cursor is elsewhere).
+const BOT_CURSOR := -10
+
+
+static func bot_cursor(team: int, place: int) -> int:
+	return BOT_CURSOR - (team * 3 + place)
+
+
+static func bot_at(btn: int) -> Vector2i:
+	if btn > BOT_CURSOR or btn < BOT_CURSOR - 5:
+		return Vector2i(-1, -1)
+	var i := BOT_CURSOR - btn
+	return Vector2i(i / 3, i % 3)
+
+
+## #200: the BOT place on `team` nearest place `k` (-1: the side has no bot card).
+func _near_bot(team: int, k: int, lu: Dictionary = {}) -> int:
+	var places: Array = (lu if not lu.is_empty() else lineups()).bots[team]
+	var best := -1
+	for p in places:
+		if best < 0 or absi(int(p) - k) < absi(best - k):
+			best = int(p)
+	return best
+
+
+## #200: a cursor on a BOT card that is no longer a bot's (someone took the place) moves to the nearest one on that
+## side, else the other side's, else back to the person's own card.
+func _fix_bot_cursors(lu: Dictionary) -> void:
+	for j in joined:
+		var at := bot_at(int(j.get("btn", -1)))
+		if at.x < 0 or int(at.y) in (lu.bots[at.x] as Array):
+			continue
+		var k := _near_bot(at.x, at.y, lu)
+		if k >= 0:
+			j["btn"] = bot_cursor(at.x, k)
+		else:
+			k = _near_bot(1 - at.x, at.y, lu)
+			j["btn"] = bot_cursor(1 - at.x, k) if k >= 0 else -1
 
 
 ## The class step: the next class (dir +1) or the one before (-1) in the class list (UiText.classes(), from the sim's
@@ -753,11 +880,15 @@ func _goalie_of(team: int, skip: Dictionary = {}) -> Dictionary:
 ## while they walk the classes). #103: a person who picked the goalie plays it (goalies: [team 0's joined entry or
 ## null, team 1's]; null: the AI) and takes none of the three places; their card stays among the side's (cards: 3, or 4
 ## with a person in goal).
+## #200: a side's people hold its first places (0, 1 ...), the bots the rest; a bot on place k plays bot_picks[t][k]
+## when one was picked (not in practice), else the usual fill (the line-up's classes nobody there has, picked bots'
+## included). A bot card's place is its "bot" (-1 on a person's); bots: [[the bots' places] x2].
 func lineups() -> Dictionary:
 	var lines := [[], []]
 	var people := [[], []]
 	var cards := [[], []]
 	var goalies := [null, null]
+	var bots := [[], []]
 	var order := UiText.classes()
 	for t in 2:
 		var mine := []
@@ -774,6 +905,12 @@ func lineups() -> Dictionary:
 		var left := []
 		for j in mine:
 			left.append(String(j.role))
+		var picked := []   # #200: the class each bot place was given, "" for the usual fill
+		for k in range(mine.size(), 3):
+			var pk := "" if practice else String(bot_picks[t][k])
+			picked.append(pk)
+			if pk != "":
+				left.append(pk)
 		var fill := []
 		for r in ROLES:
 			if r in left:
@@ -782,12 +919,18 @@ func lineups() -> Dictionary:
 				fill.append(r)
 		var places := []
 		for j in mine:
-			places.append({"role": String(j.role), "j": j})
+			places.append({"role": String(j.role), "j": j, "bot": -1})
+		var f := 0
 		for k in 3 - mine.size():
-			places.append({"role": String(fill[k]), "j": null})
+			var role := String(picked[k])
+			if role == "":
+				role = String(fill[f]) if f < fill.size() else String(ROLES[0])
+				f += 1
+			places.append({"role": role, "j": null, "bot": mine.size() + k})
+			bots[t].append(mine.size() + k)
 		cards[t] = []
 		for j in shown:
-			cards[t].append({"role": String(j.role), "j": j})
+			cards[t].append({"role": String(j.role), "j": j, "bot": -1})
 		cards[t].append_array(places.slice(mine.size()))
 		var keyed := []
 		for k in places.size():
@@ -797,7 +940,7 @@ func lineups() -> Dictionary:
 		for e in keyed:
 			lines[t].append(String(e[1].role))
 			people[t].append(e[1].j)
-	return {"lines": lines, "people": people, "cards": cards, "goalies": goalies}
+	return {"lines": lines, "people": people, "cards": cards, "goalies": goalies, "bots": bots}
 
 
 ## The join screen's presses, a batch per device (local devices from Controls, other PCs' from Net). The flow (#114,
@@ -807,6 +950,10 @@ func lineups() -> Dictionary:
 ## row, on START. B goes back a step (from the team step it gives up the card; on the button row, back to the card).
 ## Up from the card goes to their side's faction picker (left / right steps it; down, A or B back to the card).
 ## Enter / Start starts at once from anywhere; X / H switches the hand at any step.
+## #200: up from the button row goes onto the BOT cards (the bottom one of their side, else of the other side; a
+## side full of people has none): left / right step that bot's class, up / down walk the side's BOT cards (up from the
+## top one: their own card; down from the bottom one: back to the buttons), LB / RB (Q / E) jump to team 0's / team
+## 1's, A back to the buttons, B back to their card.
 func _lobby_input(presses: Dictionary) -> void:
 	for dev in presses:
 		var p: Array = presses[dev]
@@ -816,6 +963,9 @@ func _lobby_input(presses: Dictionary) -> void:
 			for d in [["next", 1], ["prev", -1]]:
 				if ("faction%d_%s" % [t, d[0]]) in p:
 					step_faction(t, d[1], dev)   # a click on a faction's arrow (another PC's too)
+				for k in 3:
+					if ("bot%d%d_%s" % [t, k, d[0]]) in p:
+						step_bot(t, k, d[1], dev)   # #200: a click on a BOT card's arrow (another PC's too)
 		var me := _person(dev)
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
@@ -839,6 +989,27 @@ func _lobby_input(presses: Dictionary) -> void:
 			_switch_hand(me)   # at any step, on the button row alike
 		var btn := int(me.get("btn", -1))
 		var back := "back" in p or "cancel" in p
+		var at := bot_at(btn)
+		if at.x >= 0:
+			# #200: on a BOT card: left / right its class; up / down along the side's BOT cards; LB / RB the other side's.
+			if "left" in p:
+				step_bot(at.x, at.y, -1, dev)
+			elif "right" in p:
+				step_bot(at.x, at.y, 1, dev)
+			var lu := lineups()
+			var side: Array = lu.bots[at.x]
+			var to_side := 0 if "team_prev" in p else (1 if "team_next" in p else -1)
+			if to_side >= 0 and to_side != at.x and _near_bot(to_side, at.y, lu) >= 0:
+				me["btn"] = bot_cursor(to_side, _near_bot(to_side, at.y, lu))
+			elif "up" in p:
+				me["btn"] = bot_cursor(at.x, at.y - 1) if (at.y - 1) in side else -1
+			elif "down" in p:
+				me["btn"] = bot_cursor(at.x, at.y + 1) if (at.y + 1) in side else 0
+			elif "join" in p:
+				me["btn"] = 0
+			elif back:
+				me["btn"] = -1
+			continue
 		if btn == -2:
 			# On their side's faction picker: left / right step it; down, A or B back to the card.
 			if "left" in p:
@@ -855,8 +1026,10 @@ func _lobby_input(presses: Dictionary) -> void:
 				me["btn"] = maxi(btn - 1, 0)
 			elif "right" in p:
 				me["btn"] = mini(btn + 1, Menus.LOBBY_BUTTONS.size() - 1)
-			if "up" in p or back:
+			if back:
 				me["btn"] = -1
+			elif "up" in p:
+				me["btn"] = _bots_from_row(int(me.team))   # #200: up onto the BOT cards (else the card)
 			elif "join" in p and String(dev).begins_with("net"):
 				# Someone on another PC: START and ARENA are the host's, BACK gives up their card (it never leaves
 				# the screen).
@@ -905,6 +1078,17 @@ func _lobby_input(presses: Dictionary) -> void:
 			_start_match()
 
 
+## #200: where up from the button row goes: the bottom BOT card of the person's side, else the other side's, else
+## their own card (-1).
+func _bots_from_row(team: int) -> int:
+	var lu := lineups()
+	for t in [team, 1 - team]:
+		var side: Array = lu.bots[t]
+		if not side.is_empty():
+			return bot_cursor(t, int(side[-1]))
+	return -1
+
+
 ## A client's join screen: its own devices join, walk the steps and leave through the host (Start is the host's).
 ## Back without a card leaves the online game.
 func _client_lobby_input(presses: Dictionary) -> void:
@@ -926,14 +1110,22 @@ func _client_lobby_input(presses: Dictionary) -> void:
 
 func _refresh_lobby() -> void:
 	var lu := lineups()
+	if not net.is_client():
+		_fix_bot_cursors(lu)   # (#200: a BOT card someone just took)
 	var rows := []
 	for t in 2:
 		for place in lu.cards[t]:
 			var j: Variant = place.j
+			var on_bot := []   # #200: the people whose cursor is on this BOT card, [{tag, team}]
+			if j == null:
+				for q in joined:
+					if int(q.get("btn", -1)) == bot_cursor(t, int(place.bot)):
+						on_bot.append({"tag": q.tag, "team": int(q.team)})
 			rows.append({"role": String(place.role), "tag": j.tag if j != null else "",
 					"device": device_label(String(j.device)) if j != null else "",
 					"here": j == null or int(j.get("btn", -1)) == -1, "step": step_of(j) if j != null else "",
-					"hand": hand_of(j) if j != null else Match.class_hand(String(place.role)), "key": _hand_key(j)})
+					"hand": hand_of(j) if j != null else Match.class_hand(String(place.role)), "key": _hand_key(j),
+					"bot": int(place.get("bot", -1)), "cursors": on_bot})
 		for k in 4 - lu.cards[t].size():
 			rows.append({"hidden": true, "role": "heavy", "tag": ""})   # (#103: the 4th card shows a person in goal)
 	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order; and on each side's
