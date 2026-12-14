@@ -74,6 +74,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_skill_drills()
+	_easy_pass()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -6698,3 +6699,119 @@ func _skill_drills() -> void:
 				if dd.state == SkillDrill.State.WINDUP and (out.is_empty() or out[-1] != dd.spot_n):
 					out.append(dd.spot_n))
 	ok(a == b and a.size() >= 3, "#199: the same seed gives the same spots (%s)" % str(a))
+
+
+## Easy passing (#212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your
+## LS input, adjusting for their trajectory"). From a person's controls (the crosshair ray, the left stick turned by the
+## camera, A held and let go): `ls` the raw stick, `mates` [[skater index, spot (from the passer, in its own frame:
+## x its right, z ahead), velocity (the same frame; held each tick)], ...]. The passer, skater 1, stands at z = -6
+## facing +z; the other teammate (if not in `mates`) stands far behind. Returns the pass event, the puck's velocity as
+## it left, the way pass_way showed the tick before the let-go (the dev overlay's arrow), and who received it.
+func _easy_run(easy: bool, ls: Vector2, mates: Array, hold := 12) -> Dictionary:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, -6.0)
+	s.facing = 0.0
+	m.skaters[0].pos = Vector3(-8.0, 0.0, -25.0)
+	m.skaters[2].pos = Vector3(8.0, 0.0, -25.0)
+	var vels := {}
+	for mt in mates:
+		var o := m.skaters[int(mt[0])]
+		var sp: Vector3 = mt[1]
+		var vv: Vector3 = mt[2]
+		o.pos = s.pos + s.right() * sp.x + s.forward() * sp.z
+		o.facing = PI
+		vels[o.id] = s.right() * vv.x + s.forward() * vv.z
+	m.give_puck(s)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+	it.aim = (s.pos + s.forward() * 10.0 - it.aim_from).normalized()
+	it.move = _cam_move(it, ls)
+	it.easy_pass = easy
+	var shown := Vector3.ZERO
+	for k in hold:
+		for id in vels:
+			m.skaters[id].vel = vels[id]
+		it.pass_held = true
+		m.step(its)
+		shown = m.pass_way(s, it)
+	for id in vels:
+		m.skaters[id].vel = vels[id]
+	it.pass_held = false
+	var face := s.facing
+	var meter := s.pass_charge
+	m.step(its)
+	var ev := _find(m.events, "pass")
+	var v0 := m.puck.vel
+	var got := -1
+	for k in 180:
+		for id in vels:
+			if not m.skaters[id].has_puck:
+				m.skaters[id].vel = vels[id]
+		m.step(_intents(m))
+		for e in m.events:
+			if e["kind"] == "receive" and got < 0:
+				got = int(e["who"])
+		if got >= 0:
+			break
+	return {"m": m, "ev": ev, "vel": v0, "shown": shown, "got": got, "face": face, "meter": meter}
+
+
+func _easy_pass() -> void:
+	ok(not bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
+			"#212: Easy passing is a Developer row, Off by default")
+	# A still teammate 13 m out, 30 degrees right of ahead; the stick centred. Off: straight ahead, past him. On: to him.
+	var still := [[0, Vector3(13.0 * sin(deg_to_rad(30.0)), 0.0, 13.0 * cos(deg_to_rad(30.0))), Vector3.ZERO]]
+	var off := _easy_run(false, Vector2.ZERO, still)
+	var on := _easy_run(true, Vector2.ZERO, still)
+	var ez: Dictionary = on.ev.get("easy", {})
+	ok(off.got != 0 and on.got == 0 and int(ez.get("to", -1)) == 0 and int(on.ev.get("to", -1)) == 0,
+			"#212: a still teammate 30 degrees off straight ahead: Off the pass goes ahead and misses (%d), On it's caught (%d, %s)"
+			% [off.got, on.got, String(ez.get("why", ""))])
+	ok(_flat_dir(on.vel).dot(on.shown) > 0.999,
+			"#212: the dev overlay's pass arrow (pass_way) points where the easy pass went (%.4f)" % _flat_dir(on.vel).dot(on.shown))
+	ok(absf(_flat_speed(on.vel) - _flat_speed(off.vel)) < 0.01,
+			"#212: along the ice at the speed the hold gave (%.2f, Off %.2f m/s)" % [_flat_speed(on.vel), _flat_speed(off.vel)])
+	# Off is today's pass exactly: straight ahead at the meter's speed, no `easy` on the event.
+	var want := Vector3(0.0, 0.0, 1.0) * lerpf(Match.PASS_MIN, Match.PASS_MAX, float(off.meter))
+	ok(not off.ev.has("easy") and off.vel.x == 0.0 and off.vel.y == 0.0 and absf(off.vel.z - want.z) < 0.05
+			and off.ev.get("stick") == false and (off.ev.get("way") as Vector3) == Vector3(0.0, 0.0, 1.0),
+			"#212: Off: the pass is today's, straight ahead at the meter's speed, nothing added to its event (%s)" % str(off.vel))
+	# A skating teammate: 11 m ahead and 4 m left, skating right across at 7 m/s. Off with the stick pushed at where he is
+	# now: behind him. On, the stick pushed the same: led, and caught.
+	var at := Vector3(-4.0, 0.0, 11.0)
+	var skating := [[0, at, Vector3(7.0, 0.0, 0.0)]]
+	var ls := Vector2(at.x, -at.z).normalized()
+	off = _easy_run(false, ls, skating, 1)
+	on = _easy_run(true, ls, skating, 1)
+	ez = on.ev.get("easy", {})
+	ok(off.got != 0 and on.got == 0 and float(ez.get("lead", 0.0)) > 0.3,
+			"#212: a teammate skating across at 7 m/s: Off the pass at where he is goes behind him (%d), On it's led %.2f s and caught (%d, %s)"
+			% [off.got, float(ez.get("lead", 0.0)), on.got, String(ez.get("why", ""))])
+	# The same skating away (up-ice) at 8 m/s, a full pass: led, caught.
+	on = _easy_run(true, Vector2.ZERO, [[0, Vector3(2.0, 0.0, 9.0), Vector3(0.0, 0.0, 8.0)]], 50)
+	ok(on.got == 0, "#212: a teammate skating away up the ice at 8 m/s, a full pass: led %.2f s and caught (%d)"
+			% [float(on.ev.get("easy", {}).get("lead", 0.0)), on.got])
+	# The left stick chooses: one teammate 45 degrees left, one 45 degrees right, both 12 m out.
+	var two := [[0, Vector3(-8.5, 0.0, 8.5), Vector3.ZERO], [2, Vector3(8.5, 0.0, 8.5), Vector3.ZERO]]
+	var left := _easy_run(true, Vector2(-0.6, -0.8), two, 1)
+	var right := _easy_run(true, Vector2(0.6, -0.8), two, 1)
+	ok(left.got == 0 and right.got == 2 and int(left.ev.easy.to) == 0 and int(right.ev.easy.to) == 2,
+			"#212: two teammates, 45 degrees either side: the stick up-left passes to the left one (%d), up-right to the right one (%d)"
+			% [left.got, right.got])
+	# Nobody in the cone (the stick pulled back, both ahead): the plain pass the stick's way, and the log says why.
+	var back := _easy_run(true, Vector2(0.0, 1.0), two, 1)
+	var bez: Dictionary = back.ev.get("easy", {})
+	ok(int(bez.get("to", 0)) == -1 and String(bez.get("why", "")).begins_with("nobody within 60") and _flat_dir(back.vel).dot(-Vector3(sin(back.face), 0.0, cos(back.face))) > 0.999,
+			"#212: nobody within 60 degrees of the stick: the plain pass the stick's way (%s)" % String(bez.get("why", "")))
+	# The ice's slowing as easy_aim reckons it matches the sim's puck: 20 m/s along the ice for 1.5 s.
+	var pk := Puck.new()
+	pk.pos = Vector3(0.0, Rink.PUCK_H * 0.5, -10.0)
+	pk.vel = Vector3(0.0, 0.0, 20.0)
+	var evs: Array = []
+	for k in 90:
+		pk.advance(Match.DT, evs)
+	var ran := pk.pos.z + 10.0
+	ok(absf(ran - Match.puck_run(20.0, 1.5)) < 0.15, "#212: puck_run matches the sim's sliding puck (%.2f m, reckoned %.2f)"
+			% [ran, Match.puck_run(20.0, 1.5)])

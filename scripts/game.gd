@@ -1616,6 +1616,7 @@ func _person_intent(id: int, presses: Dictionary) -> Intent:
 			_camera_presses(id, pc, pr)
 		var axes := pc.ground_axes() if pc != null else cam.ground_axes()
 		c.fill(it, pr, axes[0], axes[1])
+	it.easy_pass = bool(Settings.val("easy_pass"))   # #212: this PC's Developer setting, carried with the intent
 	if pc != null:
 		# The aim: exactly the ray through the crosshair. No aim help of any kind.
 		it.aim = pc.aim_dir()

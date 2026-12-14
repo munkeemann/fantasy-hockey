@@ -376,6 +376,42 @@ func _dev_overlay_checks(menus: Menus) -> void:
 	game.joined.clear()
 
 
+## Easy passing (#212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your
+## LS input, adjusting for their trajectory"): a row on the Developer page, Off; stepped On it is saved and the person's
+## intent carries it into practice (Match.easy_aim reads it there); turned Off from the pause menu's settings, the next
+## tick's intent is plain again.
+func _easy_pass_checks(menus: Menus) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	_ok("easy passing: a Developer row, Off (#212)", rows.has("easy_pass")
+			and (rows["easy_pass"] as UiOption).value_text() == "Off" and Settings.val("easy_pass") == false,
+			Settings.text_of("easy_pass"))
+	_ok("easy passing: the Developer page still fits the smallest window", _fits(rows["dev_overlays"]) == ""
+			and _fits(rows["easy_pass"]) == "", _fits(rows["dev_overlays"]) + _fits(rows["easy_pass"]))
+	(rows["easy_pass"] as UiOption).stepped.emit(1)
+	_ok("easy passing: the row steps On", Settings.val("easy_pass") == true
+			and (rows["easy_pass"] as UiOption).value_text() == "On")
+	menus.back()
+	menus.back()
+	game.start_practice("kb1", "medium")
+	_run(0.3)
+	var me: int = game.humans.keys()[0]
+	var it: Intent = game._intents.get(me)
+	_ok("easy passing: On, the person's intent carries it in practice", it != null and it.easy_pass)
+	game.pause()
+	menus.press("settings_p")
+	(menus._setting_rows["easy_pass"] as UiOption).stepped.emit(-1)
+	menus.back()
+	game.resume()
+	_run(0.1)
+	it = game._intents.get(me)
+	_ok("easy passing: turned Off from the pause menu, the next intents are plain", Settings.val("easy_pass") == false
+			and it != null and not it.easy_pass)
+	game.pause()
+	menus.press("leave")
+
+
 func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var f0: Array = game.factions.duplicate()
 	game.factions = ["realm", "greenskins"]
@@ -659,7 +695,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "dev_overlays"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "easy_pass", "dev_overlays"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
@@ -2182,6 +2218,7 @@ func _main() -> void:
 	_developer_checks(menus)
 	_rules_checks(menus, hud)
 	_dev_overlay_checks(menus)
+	_easy_pass_checks(menus)
 	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")

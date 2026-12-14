@@ -150,7 +150,14 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 			if e.has("stick"):
 				bits2.append("stick's way" if bool(e["stick"]) else "straight ahead")
 			var to := int(e.get("to", -1))
-			bits2.append(("to " + _name(names, m, to)) if to >= 0 else "nobody in line")
+			var ez: Dictionary = e.get("easy", {})
+			if not ez.is_empty():   # #212: easy passing, who it aimed at and why
+				if int(ez.get("to", -1)) >= 0:
+					bits2.append("easy: to %s (%s)" % [_name(names, m, to), String(ez.get("why", ""))])
+				else:
+					bits2.append("easy: " + String(ez.get("why", "")) + ", plain pass")
+			else:
+				bits2.append(("to " + _name(names, m, to)) if to >= 0 else "nobody in line")
 			return _join(bits2)
 		"receive":
 			return "Got the puck" if mine else ""

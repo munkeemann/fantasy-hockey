@@ -20,6 +20,8 @@ var pass_held := false         # held (A / Space; #86, it was the Dash): with th
                                # along the ice the way the left stick points relative to the skater (straight ahead
                                # when it's centred; Match.pass_way); without it, a press calls for a pass (Match._a_button).
                                # Bots: pressed with `target` set, it passes there at once
+var easy_pass := false         # a person's Settings "Easy passing" (#212, Developer; their PC's): A's pass goes at the
+                               # teammate nearest the stick's way, led (Match.easy_aim). Online it rides in INTENT's flags
 var ability := false           # pressed (Y / V): the class ability (#62), a fantasy move of the character's own
                                # (Skater.ability(): the barbarian's bat swing, #63); nothing for a skater without one
 var fetch := false             # pressed (Back / G), practice only (#85): the puck onto this skater's stick wherever it is
@@ -49,6 +51,7 @@ func clear() -> void:
 	check = false
 	rs = Vector2.ZERO
 	pass_held = false
+	easy_pass = false
 	ability = false
 	fetch = false
 	save = 0
