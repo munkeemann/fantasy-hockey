@@ -562,6 +562,33 @@ the hint over the cards follows the earliest step anyone is on. X / H switches t
   change team, but only at the team step; up from a card goes to the faction picker. Practice's class cards still use
   `UiText.ROLE_ORDER`.
 
+**The bots' classes** (#200, the owner: "let's revisit the UI in the screenshot. I want to be able to change the
+classes of bots on each team in addition to my own."). Every BOT card, on both sides, can be changed:
+- **Mouse**: small < > arrows on each BOT card (`lobbybot<slot>_prev` / `_next`) step its class.
+- **Pad / keyboard**: from the button row, up puts the person's cursor on the bottom BOT card of their own side (else
+  the other side's; a side of three people has none). There left / right step the bot's class through
+  `UiText.classes()` (no goalie: a bot never takes a goal), up / down walk the side's BOT cards (up from the top one:
+  their own card; down from the bottom one: back on START), LB / RB (Q / E) jump to team 0's / team 1's BOT cards,
+  A goes back to START, B to their own card. The card under a cursor gets a bright edge in that person's team colour,
+  their tag and "<  CLASS n/N  >". The cursor is `btn` -10 - (team * 3 + place) (`Game.bot_cursor`, `Game.bot_at`).
+- **The picks** (`Game.bot_picks`, by place: a side's people hold its first places, the bots the rest): a bot's card
+  shows its picked class's name, weight, race and line, and `Game.lineups` plays it. Until anyone picks a side's bots
+  they follow the usual fill (the line-up's classes nobody there has, as before), so nothing changes for anyone who
+  ignores the arrows; the first pick on a side fixes all of that side's BOT cards on what they show, so one pick never
+  moves another bot. Practice ignores the picks (its drills want the usual line-up). The picks last the session (kept
+  across matches and the menus), never saved.
+- **A person joining a side** (or moving to it at the team step) takes its top BOT card and starts on the class that
+  card showed (a picked class too); the bots under it keep their picks; the place's pick is kept, so when the person
+  leaves (or goes in goal) the bot comes back on it. A cursor on the card taken moves to the nearest BOT card (else the
+  other side's, else back to its owner's card).
+- **Online** (version 28): LOBBY and START carry the host's `bots`; a client's arrows and cursor steps go to the host
+  as presses (`bot00_prev` ... `bot12_next`: team, place), like the faction pickers'. A client leaving goes back to
+  its own (unpicked) bots. net_check's host picks its bots (`--bot-classes=`), and checks the client gets them.
+- Claude's choices: up from the buttons rather than down from a card, so "down to START" stays one press for everyone
+  who ignores the bots; anyone may change any bot, both sides (like the faction pickers); the hint bar's "Faction,
+  buttons, bots" (W S) and "Bots' side" (Q E / LB RB), with "Start now" and "Step back" shortened to "Start" and "Back"
+  so the bar fits 1280 wide.
+
 ## Class abilities
 
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
@@ -642,7 +669,9 @@ Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an em
 `scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one cooldown
 (`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
 `blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
-(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught) is blasted instead
+(`_pickups`: the nearest one it reaches, whether it would bounce off or be caught; #201: also one whose body it
+reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`: a person aiming at the net past a defender has the
+crosshair on his body, so the shot flies at his chest, over the 0.55 m a stick takes a puck at) is blasted instead
 (`_blast_through`): a light or medium bursts (`_explode`, as a huge body check: out of play, back on an own end-zone
 dot after a second; its `burst` event's BOOM!), a heavy is floored for 1.2 s, thrown 6 m/s along the shot (Claude's
 call by size, as the Ranger's arrow goes by size: a burst heavy would make the blast a sure way past anyone), and the
@@ -744,7 +773,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   Defending her (`Bot._ranger_threat`): a Ranger carrying the puck more than `RANGER_ROOM` 14 m from their net with
   the rocket ready or armed gets no room: the presser (the nearest defender) skates straight at her, sprinting.
 - Online: the puck's `rocket`, `drag` and `drag_t` and the skater's `rocket_armed` go in the snapshots; `rocket_arm`,
-  `rocket`, `charge_lost` events; online version 28 (18 was the rocket's first).
+  `rocket`, `charge_lost` events; online version 29 (18 was the rocket's first).
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
