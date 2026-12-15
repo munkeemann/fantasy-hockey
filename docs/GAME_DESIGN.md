@@ -234,14 +234,18 @@ and X became the stick check, which freed RB.
 ### Menus
 
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
-- **Join screen** (ticket 114, the owner: "Let each player choose the team they're on, then after they hit A they get
-  to go left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."):
-  A / Space joins. Left / right picks your team, A. Left / right picks your class (its name, weight, race and what
-  it's good at on your card), or Goalie after the classes (ticket 103; one a side, else the AI plays it), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
-  hold any mix of classes, two of the same too; bots fill the places left. Each side's faction is a picker (the owner:
+- **Join screen** (ticket 251, the owner: "have them in-game at center ice though and load the actual models. let players
+  enter the game, choose a side, select a spot, then cycle between classes"): both sides' skaters stand at centre ice in
+  the arena picked, facing each other across the red line, a plank at each one's feet with its class and who plays it.
+  A / Space joins. Left / right picks your side, A. Left / right picks your spot: one of the three skaters or the goal
+  behind them (ticket 103), A. Left / right walks the classes, the skater changing in front of you, A. Down to START, A.
+  B goes back a step. Everyone on their own pad at once, up to four people; the mouse works too (click a skater to take
+  its spot). Your spot is your place in the line-up. A spot somebody has can't be taken; a bot's can, and the bot is back
+  when you leave it. A team can hold any mix of classes, two of the same too. Your panel along the bottom shows your
+  class's speed, shot and hit, set against the other classes. Each side's faction is a picker (ticket 114, the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
-  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
-  FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
+  the top changes the arena round them. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
   Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle, the tavern or the
@@ -495,7 +499,7 @@ Nobody can stick check a carrier in the middle of a deke.
 ### Goalies
 
 **In the game.** The computer plays any goal nobody took. A person can play goalie: the owner (ticket 103): "add a
-goalie mode where the user can play as the goalie". Pick Goalie in the join screen's class step (after the classes),
+goalie mode where the user can play as the goalie". Take the goal on the join screen (each side's fourth spot),
 or practice's Goalie drill. In goal you slide across the crease with the left stick and flick the right stick toward a
 corner for a save: glove, blocker, either pad or the five-hole. Cover a loose puck in reach for a whistle; with the
 puck held, pass it out (A) or clear it high and hard (LT), or freeze it for a faceoff. Hold it past 3 seconds and the
@@ -562,7 +566,7 @@ the goal back. Controls: section 4, "In goal".
 
 ### Match
 
-**In the game.** Everyone at the PC joins on the join screen and picks a team and a class, the screen splits, and bots play the rest. Each
+**In the game.** Everyone at the PC joins on the join screen and picks a side, a spot and a class, the screen splits, and bots play the rest. Each
 person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
 handed in the pregame screen."
 
@@ -707,6 +711,7 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | ticket 185 | Four looks for the ice | in the game |
 | ticket 200 | Join screen: change the bots' classes | in the game |
 | ticket 203 | The elven galleries, a third arena | in the game |
+| ticket 251 | Join screen: the skaters at centre ice; pick a side, a spot, a class | in the game |
 | ticket 209 | Bots keep a point man and a last man back | in the game |
 | tickets 219, 222 | Menus and HUD in oak and ice | in the game |
 | ticket 237 | A Steam Deck build, with UPDATE on the Deck | in the game |

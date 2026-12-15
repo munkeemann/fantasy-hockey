@@ -186,7 +186,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   a rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."): a
   timber hall with a gallery on three sides, tables, bars, barrels, lanterns, 50 animated patrons and a painted crowd
   (`docs/rink/README.md`). The arena is a setting, not part of the sim: Settings' Arena row (Castle, Tavern) or the
-  join screen's ARENA button picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
+  join screen's ARENA plank picks it, `Game.build_arena` swaps the view behind the menus (a match on keeps its own
   until the next), and online the host's arena reaches the clients with LOBBY and START (an optional key: the online
   version didn't change for it). Both arenas keep a clear aisle 3.2 m wide round the boards, where the player camera
   may swing out. The settings rows sit 4 px apart (8 before) so the Arena row fits the smallest window.
@@ -747,7 +747,7 @@ carrier with the body check and the stick check like the mediums.
 
 **Left or right hand** (#44, the owner: "Let players choose if they want to be left or right handed in the pregame
 screen. And make the in game handedness reflect that."). On the join screen X (gamepad) or H (keyboard) switches the
-side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
+side a person shoots from; their panel says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
 choice as a Shoots row under the Drill row (X / H work there too). The match gives that person's skater the side they
 picked for the whole match (`Skater.stick_side`: the side the puck is carried on). A person who never picks shoots
 their class's usual side: right, every class (#114: by class, `Match.class_hand`, now that a side can hold two of one
@@ -756,62 +756,71 @@ the usual line-up's bot Ranger shoots left. The pick is kept per device (keyboar
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
 
-**The join screen's steps** (#114, the owner: "let's make changes to this part of the UI. Realm and Greenskins should
-be changeable, but for now just leave those two as the only options. later we'll want to add more factions. Let each
-player choose the team they're on, then after they hit A they get to go left or right to choose their class, then A
-to confirm, then scroll to A and hit Start to begin the game."). Each joined person (`Game.joined`) has a `step`:
-`team` (left / right, or Q E / LB RB, moves their card to a side, three people a side at most; A on), `class` (left /
-right walk `UiText.classes()`, which is `Skater.ROLES` without the goalie and the hidden classes (#242), round and round; A confirms) and `ready`
-(down or A to the button row, START / ARENA / BACK). B goes back a step; from `team` it gives up the card. Up from a
-card puts their cursor (`btn` -2) on their side's faction picker, where left / right step it. Start / Enter starts at
-once from any step. Each person's card shows their step ("<  TEAM  >   A: OK", "<  CLASS 2/9  >   A: OK", "READY");
-the hint over the cards follows the earliest step anyone is on. X / H switches the hand at any step.
-- **Line-ups** (`Game.lineups`): a side's three places are its people (joining order) on the classes they picked and
-  bots on the usual line-up's classes (`Game.ROLES`, `Match.USUAL`: Barbarian, Ranger, Rogue; Bruiser, Sniper, Dangler until #242) that no person there has, first ones
-  first. Nobody joined: the usual line-up, as before. The match's line (skaters t * 3 + 0..2) is the places sorted by
-  the class list, people before bots on a class, so people on different classes get the places they always did; the
-  cards show people first (a card doesn't jump while its person walks the classes). The sim already took any three
-  roles a side (`Match.new`'s lineup; balance_check plays HHH and the like); what changed is that a person's usual hand
-  goes by class (`Match.class_hand`), and the host puts every person's resolved hand in START's people, so every PC
-  builds the same skaters. Faceoffs already pick the centre by class (`Match.centre`: a medium, else a light, else
-  anyone), and bots play by role, not place.
-- **Factions** (`Game.step_faction`): `UiText.faction_ids()` is `UiText.FACTIONS` in order; a step goes to the next one
-  the other side doesn't have, and when there is none (two factions) the sides swap. That is what SWAP FACTIONS did, so
-  the button and Y / F went (Claude's choice). The arrows are buttons (`faction0_prev` ... `faction1_next`, mouse only);
-  a client's click or cursor step goes to the host as a press.
-- **Online** (version 10): the host runs every PC's steps from their presses, as before; LOBBY's people carry `step`,
-  PRESS gains the four faction presses and loses `factions`.
-- Claude's choices: START (by A on the row, or Enter / Start) starts even while someone is still picking (they play
-  what their card shows); B from the team step gives up the card (and B again leaves the screen); Q E / LB RB still
-  change team, but only at the team step; up from a card goes to the faction picker. Practice's class cards still use
-  `UiText.ROLE_ORDER`.
+**The join screen at centre ice** (#251, the owner: "let's revamp the "join the match" screen to look more like this
+mockup", "have them in-game at center ice though and load the actual models. let players enter the game, choose a side,
+select a spot, then cycle between classes"). The arena picked is the picture: both sides' skaters stand at centre ice,
+facing each other across the red line, and the planks lie over them.
+- **The stage** (`scripts/view/join_stage.gd`): eight `SkaterView`s, as a match draws them (look, side's colour, stick side,
+  ring), gliding in place; a person's has a second, glowing ring, and the spots someone choosing could take glow
+  faintly. Its camera stands inside the boards on the -x side at eye height, looking across the rink, so team 0 is on
+  the left; a taller picture (the Deck's) keeps the width. One soft lamp without shadows lights the faces. `Game` opens
+  it with the screen (`_open_stage`) and frees it when the screen goes (`_close_stage`: a match, the menus), and the
+  broadcast camera takes over again. The models and the uniforms' pictures are read by `ResourceLoader`'s threads, and
+  the pictures' mipmaps made by a worker (`SkaterView.mipmapped`: pixels only. A worker that loads or reads a texture
+  waits for the main thread, which waits for it when the screen is left: the first build hung there, and flow_check
+  now leaves a half-loaded stage); until one is there the old model stays up, at most one is put
+  together a frame, and each is kept while the screen is up. Once the eight stand, the other classes are read one at a
+  time, so cycling finds them.
+- **Spots** (`Game.joined`'s `spot`): places 0, 1, 2 are a side's skaters, the outer one nearest the camera first, and
+  place 3 its goal, at the back on the outside. The spot is the place in the line-up: the match's skater t * 3 + place, or
+  goalie 6 + t (`Game.lineups`), so people, split screen and other PCs agree without sorting (before, the line was sorted
+  by class). A spot a person has is stepped over and can't be clicked; a bot's can be taken.
+- **Steps** (`step`): A / Space joins on the side with fewer people, on its first free spot, as the bot that stood there.
+  `side`: left / right, or Q E / LB RB, to the same spot across if it's free. `spot`: left / right as the picture has them
+  (`Game.SPOT_ORDER`). `class`: left / right walk `UiText.classes()` (`Skater.ROLES` without the goalie and the hidden
+  classes, #242), round and round; in goal there is nothing to pick, so A on the goal is ready. `ready`: down or A to the
+  button row (START / BACK, #14). B goes back a step; from `side` it leaves. The class a person picked (`picked`) goes
+  with them to another spot.
+- **The cursor** (`btn`): -1 on their own skater, 0 and up the button row, -2 their side's faction (up from the
+  skater), -3 the arena (up again; not for another PC's person), -10 and below a bot (below).
+- **The mouse** plays the keyboard's person: a click on a skater or its plank takes that spot (and joins), straight to its
+  class; < > on their own plank step it (`Game.mouse_press`).
+- **What it says**: the top plank every device and who has it; a tag over each person's head, "<  P1: SIDE  >" ("SPOT",
+  "CLASS"), "P1 READY"; a plank at every skater's feet, class and P1 or BOT, lit in the person's colour while their cursor is on
+  it; along the bottom a panel for each person on this PC: class, race, hand, the buttons for their step and the bars.
+- **SPD / SHOT / HIT** (`UiText.bars`): the class's `sprint`, `shot` and `weight` in `Skater.ROLES`, each from 1 notch
+  (the lowest of the classes shown) to 4 (the highest). The Ranger's faster full shot isn't counted.
+- **Factions** (`Game.step_faction`, #114, the owner: "Realm and Greenskins should be changeable, but for now just leave
+  those two as the only options. later we'll want to add more factions"): `UiText.faction_ids()` is `UiText.FACTIONS` in
+  order; a step goes to the next one the other side doesn't have, and when there is none (two factions) the sides swap.
+- **Hands**: a person's usual hand goes by class (`Match.class_hand`), and the host puts every person's resolved hand in
+  START's people, so every PC builds the same skaters. Faceoffs pick the centre by class (`Match.centre`), not by spot.
+- **Online** (version 41): the host runs every PC's steps from their presses; LOBBY's people carry `step`, `spot` and
+  `picked`; PRESS gains `spot<team><place>`, `class_prev`, `class_next`. The stage on every PC shows the host's lobby.
+- Claude's choices: the goal as a fourth spot; a person stands on a spot from the moment they join, so START (or Enter)
+  works from any step; up to four people a side; bots keep their own class whatever a person picks, so a side can end
+  up with two of one; up from a skater rather than a button for the arena.
 
 **The bots' classes** (#200, the owner: "let's revisit the UI in the screenshot. I want to be able to change the
-classes of bots on each team in addition to my own."). Every BOT card, on both sides, can be changed:
-- **Mouse**: small < > arrows on each BOT card (`lobbybot<slot>_prev` / `_next`) step its class.
-- **Pad / keyboard**: from the button row, up puts the person's cursor on the bottom BOT card of their own side (else
+classes of bots on each team in addition to my own."). Every bot, on both sides, can be changed:
+- **Mouse**: small < > arrows on each bot's plank (`lobbybot<slot>_prev` / `_next`, slot = team * 4 + place) step its class.
+- **Pad / keyboard**: from the button row, up puts the person's cursor on their own side's bot nearest the camera (else
   the other side's; a side of three people has none). There left / right step the bot's class through
-  `UiText.classes()` (no goalie: a bot never takes a goal), up / down walk the side's BOT cards (up from the top one:
-  their own card; down from the bottom one: back on START), LB / RB (Q / E) jump to team 0's / team 1's BOT cards,
-  A goes back to START, B to their own card. The card under a cursor gets a bright edge in that person's team colour,
-  their tag and "<  CLASS n/N  >". The cursor is `btn` -10 - (team * 3 + place) (`Game.bot_cursor`, `Game.bot_at`).
-- **The picks** (`Game.bot_picks`, by place: a side's people hold its first places, the bots the rest): a bot's card
-  shows its picked class's name, weight, race and line, and `Game.lineups` plays it. Until anyone picks a side's bots
-  they follow the usual fill (the line-up's classes nobody there has, as before), so nothing changes for anyone who
-  ignores the arrows; the first pick on a side fixes all of that side's BOT cards on what they show, so one pick never
-  moves another bot. Practice ignores the picks (its drills want the usual line-up). The picks last the session (kept
-  across matches and the menus), never saved.
-- **A person joining a side** (or moving to it at the team step) takes its top BOT card and starts on the class that
-  card showed (a picked class too); the bots under it keep their picks; the place's pick is kept, so when the person
-  leaves (or goes in goal) the bot comes back on it. A cursor on the card taken moves to the nearest BOT card (else the
-  other side's, else back to its owner's card).
+  `UiText.classes()` (no goalie: a bot never takes a goal), up / down walk the side's bots (up past the last one: their
+  own skater; down past the first: back on START), LB / RB (Q / E) jump to team 0's / team 1's bots, A goes back to
+  START, B to their own skater. The bot's plank is lit in that person's team colour, "<  P2: BOT  >" over its head. The
+  cursor is `btn` -10 - (team * 3 + place) (`Game.bot_cursor`, `Game.bot_at`).
+- **The picks** (`Game.bot_picks`, by place): `Game.bot_role` is the pick, else the usual line-up's class for that place.
+  Each place is its own (#251; before, a side's first pick fixed its other bots, and people joining moved them along).
+  Practice ignores the picks (its drills want the usual line-up). They last the session (kept across matches and the
+  menus), never saved.
+- **A person taking a bot's spot** starts on the class it had; when they move on or leave, the bot is back on its own. A
+  cursor on a bot whose spot is taken moves to the nearest bot (else the other side's, else its owner's skater).
 - **Online** (version 28): LOBBY and START carry the host's `bots`; a client's arrows and cursor steps go to the host
   as presses (`bot00_prev` ... `bot12_next`: team, place), like the faction pickers'. A client leaving goes back to
   its own (unpicked) bots. net_check's host picks its bots (`--bot-classes=`), and checks the client gets them.
-- Claude's choices: up from the buttons rather than down from a card, so "down to START" stays one press for everyone
-  who ignores the bots; anyone may change any bot, both sides (like the faction pickers); the hint bar's "Faction,
-  buttons, bots" (W S) and "Bots' side" (Q E / LB RB), with "Start now" and "Step back" shortened to "Start" and "Back"
-  so the bar fits 1280 wide.
+- Claude's choices: up from the buttons rather than down from a skater, so "down to START" stays one press for everyone
+  who ignores the bots; anyone may change any bot, both sides (like the faction pickers).
 
 ## Skating backwards (#216)
 
@@ -1609,11 +1618,9 @@ catches, covers and rebounds. Only who decides changes. Everything below is Clau
 - **Camera.** Behind the own net and above it (2.6 m behind the goal line, 5.2 m up, about 30 degrees down: `G_BACK`,
   `G_UP`, `G_PITCH` in `player_cam.gd`), sliding a little with the goalie, looking up the ice; no crosshair. The
   right stick doesn't turn it. Picture: `match_shot.gd --moment=goalie`, then render `player.json`.
-- **Join screen.** Goalie is the last choice of the class step (the join screen's ticket's flow: team, class, ready),
-  after the classes (`UiText.picks()`), one a side (the class step skips it while someone else on the side has it).
-  That person's card stays among the side's cards, so a side with a person in goal shows four (the 4th card is hidden
-  otherwise); the three skater places go to its other people and bots. Nobody on it: the AI plays the goal. A person
-  joins on a skater class, so nobody lands in goal by accident.
+- **Join screen.** The goal is each side's fourth spot (#251; before, the last choice of the class step), at the back on
+  the outside; whoever takes it plays the goalie, with no class to pick. Nobody on it: the AI plays the goal. A person
+  joins on a skater's spot while one is free, so nobody lands in goal by accident.
 - **Practice: the Goalie drill** (`goalie_drill.gd`): the other team's Ranger (the Sniper until #242) carries the puck to one of ten spots
   and shoots at a random place in the net at a random power; SAVES and GOALS on the HUD.
 - **Online.** Online version 11: the intent carries the save move and the cover press. The host runs the goalie like a
@@ -1679,8 +1686,9 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   `tools/ui_shot.py` stretches the same pictures the same way, so its PNGs show the wood. Every screen at 1600x900,
   1280x720 and 1280x800 has no layout problem but practice's footer, which already overlapped on master.
 - **Every part (#222).** The owner, of the join screen: "update all parts of the menu UI to match the new style. this
-  is still out of place". Cards (the join screen's, practice's, the pause controls) are the oak frame at half size
-  (`assets/ui/card.png`, `UiTheme.card_box()`), a person's card shaded toward their team colour; the small buttons
+  is still out of place". Cards (practice's, the pause controls) are the oak frame at half size
+  (`assets/ui/card.png`, `UiTheme.card_box()`); the join screen's planks at the skaters' feet (#251) the plank made small
+  (`sign.png`, and the lit one in grey, `sign_glow.png` / `plank_glow.png`, to take a team's colour); the small buttons
   (`Chip`: arrows, keypad) dark oak edged in iron, lit amber in focus; keycaps and gamepad caps oak; the HUD's panels
   oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
 - Not done: a sound on each move and buttons that slide in (the next ideas from the same question).

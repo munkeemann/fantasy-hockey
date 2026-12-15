@@ -28,7 +28,7 @@ extends Node
 ## go back to the menu and say so.
 ## Not here: prediction, lag compensation, NAT punch-through, relays (see README, Playing online).
 ##
-## Each person's hand (#44): a client's device takes a card with the side its person picked last time (PRESS "hand",
+## Each person's hand (#44): a client's device joins with the side its person picked last time (PRESS "hand",
 ## from the client's Settings); the host keeps it in that person's joined entry, where X / H switches it, and LOBBY
 ## shows it to every PC (a client keeps its own people's for next time, Game.net_lobby). START's people carry it, so
 ## every PC builds the same Match (Match's hands); the snapshots carry Skater.stick_side from then on.
@@ -36,8 +36,8 @@ extends Node
 ## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
 ## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
-## --net-hand=left|right (a client's --humans stand-ins take their cards having picked that side, as if saved),
-## --net-goalie (#103: a client's stand-in takes its team's goalie card, plays it as a person standing still and starts
+## --net-hand=left|right (a client's --humans stand-ins join having picked that side, as if saved),
+## --net-goalie (#103: a client's stand-in takes team 1's goal (#251: spot13), plays it as a person standing still and starts
 ## the glove save 0.2 s after the first puck drop).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
@@ -99,8 +99,8 @@ extends Node
 ## the snapshots; "flurry", "flurry_hit", "monk_burst", "monk_burst_end", "tip" events, a steal's and a holy_block's
 ## "flurry".
 ## 28: the bots' classes (#200): LOBBY and START carry the host's "bots" (Game.bot_picks: each side's three places, a
-## class or "" for the usual fill), and PRESS has "bot00_prev" ... "bot12_next" (a click on a BOT card's arrows; team,
-## place). A person's cursor of -10 and below is on a BOT card (Game.bot_cursor).
+## class or "" for the usual fill), and PRESS has "bot00_prev" ... "bot12_next" (a click on a bot's arrows; team,
+## place). A person's cursor of -10 and below is on a bot (Game.bot_cursor).
 ## 29: the armed shots (#198): Y with the puck arms the Ranger's rocket and the Cleric's guided shot for the next shot:
 ## the skater fields rocket_armed, guide_armed in the snapshots; "rocket_arm", "guide_arm", "charge_lost" events; the
 ## "rocket" event now comes with the armed shot (dist, edge, late).
@@ -128,7 +128,10 @@ extends Node
 ## 39 (#242): the Sniper and the Dangler hidden and the heavy renamed the Barbarian: nothing new is sent (classes go by
 ## their keys, "heavy" still the heavy), but a host of 38 would step a person's or a bot's class onto a hidden one, and
 ## the two PCs would name and count the classes differently.
-const PROTO := 39
+## 41 (#251; 40 was the orc warlord made the Barbarian too, #254): the join screen's spots: a person's "spot" (their place in the line-up) and "picked" class and the steps
+## "side", "spot", "class", "ready" in LOBBY's people; presses "spot<team><place>" (a click on a spot), "class_prev",
+## "class_next" (the arrows on one's own plank). START's line-ups go by spot, not by class order.
+const PROTO := 41
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -158,12 +161,13 @@ const PERSON_BYTES := 35         # INTENT: one person's (u8 id, u8 flags, PRESSE
 enum Role { OFF, HOST, CLIENT }
 enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
 ## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
-## device's, but START on the button row does nothing for them and BACK there only gives up their card: the host starts,
+## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
 		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next",
 		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
-		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next"]
+		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next",
+		"spot00", "spot01", "spot02", "spot03", "spot10", "spot11", "spot12", "spot13", "class_prev", "class_next"]   # #251
 
 var game: Node                   # scripts/game.gd
 var role := Role.OFF
@@ -221,7 +225,7 @@ var _leave_after := -1.0         # --leave-after: seconds into the first match
 var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
 var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
-var test_goalie := false         # client --net-goalie (#103): its stand-in takes the goalie card
+var test_goalie := false         # client --net-goalie (#103): its stand-in takes a goal
 var _over_logged := false
 var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
 var _t := 0.0
@@ -585,7 +589,7 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 				_lost(String(d.get("why", "The host left the game.")))
 
 
-## Tools: this PC's --humans=N stand-ins ("fake0" ...) take cards the first time the host's join screen shows.
+## Tools: this PC's --humans=N stand-ins ("fake0" ...) join the first time the host's join screen shows.
 func _test_join(list: Array) -> void:
 	if _fakes_sent or game.fake_humans <= 0:
 		return
@@ -597,8 +601,9 @@ func _test_join(list: Array) -> void:
 		var dev := "fake%d" % k
 		if _test_hand != 0.0:
 			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
-		# --net-goalie (#103): join and left from the first class to the goalie in one batch (the host may start at once)
-		send_press(dev, ["join", "left"] if test_goalie else ["join"], Settings.hand(dev))
+		# --net-goalie (#103): straight onto team 1's goal in one batch (#251: as a click there does; the host may start
+		# at once)
+		send_press(dev, ["spot13"] if test_goalie else ["join"], Settings.hand(dev))
 
 
 # --- host: joining ---
@@ -638,7 +643,7 @@ func _on_hello(from: int, d: Dictionary) -> void:
 		lobby_changed()
 		game.refresh_lobby()
 	elif game.m != null and not game.practice:
-		# A match is on: they watch it from here (and take a card on the next join screen).
+		# A match is on: they watch it from here (and join on the next join screen).
 		_send(from, Msg.START, _start_msg())
 
 
@@ -692,7 +697,7 @@ func lobby_entered() -> void:
 
 
 ## Host: the remote presses for this tick (device -> Array of press names), one batch per device. Leaving the join
-## screen is never another PC's to do: back / cancel only count for a device that has a card (it gives it up).
+## screen is never another PC's to do: back / cancel only count for a device that has joined (it leaves).
 func take_presses() -> Dictionary:
 	var out := {}
 	for dev in _presses.keys():
@@ -713,7 +718,7 @@ func take_presses() -> Dictionary:
 	return out
 
 
-## Client: this PC's device pressed these on the join screen (the host does them). hand: taking a card, the side its
+## Client: this PC's device pressed these on the join screen (the host does them). hand: joining, the side its
 ## person picked last time (+1.0 / -1.0; 0.0 never picked: not sent).
 func send_press(dev: String, p: Array, hand: float = 0.0) -> void:
 	if role == Role.CLIENT and _connecting < 0.0:
@@ -728,7 +733,7 @@ func remote_hand(dev: String) -> float:
 	return float(_hands.get(dev, 0.0))
 
 
-## Host: that person switched sides on the join screen (kept should they leave their card and take one again).
+## Host: that person switched sides on the join screen (kept should they leave and join again).
 func set_remote_hand(dev: String, side: float) -> void:
 	if role == Role.HOST and side != 0.0:
 		_hands[dev] = signf(side)
@@ -745,7 +750,7 @@ func peer_count() -> int:
 
 # --- devices ---
 
-## The device this PC plays a card with, or "" when another PC plays it.
+## The device this PC has joined with, or "" when another PC plays it.
 func local_device(dev: String) -> String:
 	if role == Role.CLIENT:
 		var pre := "net%d:" % my_id

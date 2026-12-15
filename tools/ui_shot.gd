@@ -15,19 +15,27 @@ extends SceneTree
 ## on a gamepad, mid-cooldown), cd_puck (two people, one carrying the puck: the icon shows the with-the-puck ability).
 ## --icons also writes icons.json: every ability's symbol on its plate (CooldownIcons.symbol), ready, then two waiting;
 ## ui_shot.py draws it as icons.png (docs/ui/cooldown_icons.png).
+## --stage (#251): the join screen's scenes also write what stands behind their planks, the arena with the skaters at
+## centre ice (JoinStage), as <scene>_stage.glb (once a scene, a minute or two) with its camera and lights at each size in
+## <scene>_<size>_stage.json (the game's own --arena=castle, tavern or elven picks the arena). Render them, then draw:
+## ui_shot.py puts <scene>_<size>_stage.png behind the layout instead of the wireframe.
+##   blender -b --factory-startup --python tools/rink/render_shot.py -- lobby_stage.glb lobby_1600x900_stage.json
+##                                                                      lobby_1600x900_stage.png [<another size> ...]
 ##   python tools/ui_shot.py <out_dir>          (draws <out_dir>/*.json to PNGs beside them)
 ## Ends with "ui_shot: N layouts, M problems".
 
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "lobby_bots", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
 
 var _out := ""
 var _problems := 0
 var _layouts := 0
+var stage := false             # --stage: also export the join screen's 3D (#251)
+var _staged: Array[String] = []   # the scenes whose 3D has been written
 var icons := false             # --icons: also write icons.json (the symbols' sheet, #165)
 
 
@@ -45,6 +53,8 @@ func _main() -> void:
 				sizes.append(Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1))))
 		elif arg.begins_with("--only="):
 			only = Array(arg.substr(7).split(","))
+		elif arg == "--stage":
+			stage = true
 		elif arg == "--icons":
 			icons = true
 		elif not arg.begins_with("--"):
@@ -112,54 +122,38 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"practice":
 			menus.press("practice")
 		"lobby":
-			# #114 mid-flow, four people each on their own step: P1 picking a class (the Ranger), P2 picking a team, P3
-			# ready on the Rogue with their cursor on START, P4 on their side's faction picker.
-			menus.press("play")
-			for d in ["kb1", "pad0", "pad1", "pad2"]:
-				game.join(d)
-			game._lobby_input({"kb1": ["join"]})
-			game._lobby_input({"kb1": ["right"]})
-			game._lobby_input({"pad1": ["join"]})
-			game._lobby_input({"pad1": ["right"]})
-			game._lobby_input({"pad1": ["join"]})
-			game._lobby_input({"pad1": ["down"]})
-			game._lobby_input({"pad2": ["join"]})
-			game._lobby_input({"pad2": ["join"]})
-			game._lobby_input({"pad2": ["up"]})
+			# #251 mid-flow, four people each on their own step: P1 picking a class, P2 a spot, P3 ready with their cursor on
+			# START, P4 still picking a side.
+			_lobby(game, 3)
+			_lobby_press(game, [["kb1", "join"], ["pad0", "join"], ["pad1", "join"], ["pad2", "join"],
+					["kb1", "join"], ["kb1", "join"], ["kb1", "right"], ["pad0", "join"], ["pad0", "left"],
+					["pad1", "join"], ["pad1", "join"], ["pad1", "right"], ["pad1", "right"], ["pad1", "right"], ["pad1", "right"],
+					["pad1", "join"], ["pad1", "down"]])
+		"lobby_one":
+			# One person, at the class step, a gamepad free.
+			_lobby(game, 1)
+			_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"]])
 		"lobby_dup":
-			# #114: any mix of classes: two Rogues on one side (the bot there takes the Barbarian), both ready, one on START.
-			menus.press("play")
-			game.join("kb1")
-			game.join("pad0")
-			for p in [{"pad0": ["left"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["right"]}, {"kb1": ["right"]},
-					{"pad0": ["right"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["down"]}]:
-				var typed := {}
-				for k in p:
-					var a: Array[String] = []
-					a.assign(p[k])
-					typed[k] = a
-				game._lobby_input(typed)
-		"lobby_bots":
-			# #200: the bots' classes picked: P1 (team 0) and P2 (team 1) ready; P2's cursor on team 0's middle BOT card
-			# (up from the buttons, LB), P1's on team 1's bottom one; picks on both sides.
-			menus.press("play")
-			game.join("kb1")
-			game.join("pad0")
+			# #114: any mix of classes: two Rogues on one side, both ready, one on the faction, one in the other goal (#103).
+			_lobby(game, 2)
+			_lobby_press(game, [["kb1", "join"], ["pad0", "join"], ["pad1", "join"], ["pad0", "left"], ["kb1", "join"],
+					["pad0", "join"], ["pad1", "join"], ["kb1", "join"], ["pad0", "join"], ["kb1", "left"], ["kb1", "join"],
+					["pad1", "right"], ["pad1", "right"], ["pad1", "right"], ["pad1", "join"], ["kb1", "up"]])
+		"lobby_bots", "lobby_host":
+			# #200: the bots' classes picked: P1 (team 0) and P2 (team 1) ready, each with their cursor on a bot of the other
+			# side. lobby_host: the same, hosting online (#251: where the address goes).
+			_lobby(game, 1)
 			game.step_bot(0, 1, 1)
 			game.step_bot(1, 2, 1)
 			game.step_bot(1, 2, 1)
-			for p in [{"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["down"]},
-					{"pad0": ["down"]}, {"kb1": ["up"]}, {"kb1": ["team_next"]}, {"pad0": ["up"]}, {"pad0": ["team_prev"]},
-					{"pad0": ["up"]}]:
-				var typed := {}
-				for k in p:
-					var a: Array[String] = []
-					a.assign(p[k])
-					typed[k] = a
-				game._lobby_input(typed)
+			_lobby_press(game, [["kb1", "join"], ["pad0", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "join"],
+					["pad0", "join"], ["pad0", "join"], ["pad0", "join"], ["kb1", "down"], ["pad0", "down"], ["kb1", "up"],
+					["kb1", "team_next"], ["pad0", "up"], ["pad0", "team_prev"], ["pad0", "up"]])
+			if scene == "lobby_host":
+				menus.update_online({"role": "host", "line": "HOSTING   %s" % "192.168.1.20 (home network), port 7777",
+						"sub": "1 PC joined.   Read your address out to whoever joins."})
 		"lobby_empty":
-			menus.press("play")
-			game.step_faction(0, 1)   # (two factions: the sides swap)
+			_lobby(game, 1)
 		"settings":
 			menus.press("settings")
 		"settings_ice":
@@ -297,6 +291,10 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.m.clock = 61.0
 			_run(game, 0.05)
 			_waits(game, [[8.6, 0.0], [2.4, 0.7], [0.0, 0.3], [0.0, 0.45]])
+	if game.stage != null:
+		await process_frame
+		for k in 30:
+			game.step_frame(1.0 / 30.0)   # (the skaters settle into their stance; the planks go to their feet)
 	await process_frame
 	await process_frame
 	var tag := "%s_%dx%d" % [scene, size.x, size.y]
@@ -322,9 +320,95 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	f.close()
 	print("%s  %s: canvas %dx%d, %d nodes, %d problems" % ["ok  " if found.is_empty() else "LOOK", tag, int(view.x),
 			int(view.y), nodes.size(), found.size()])
+	if stage and game.stage != null:
+		await _export_stage(game, scene, _out.path_join(tag + "_stage"), size)
 	game.queue_free()
 	await process_frame
 	await process_frame
+
+
+## The join screen with keyboard + mouse and this many gamepads plugged in, its models loaded at once.
+func _lobby(game, pads: int) -> void:
+	for k in pads:
+		game.controls["pad%d" % k] = Controls.new("pad%d" % k)
+	game.stage_now = true
+	game.menus.press("play")
+
+
+## The people's presses, one at a time: [[device, press], ...].
+func _lobby_press(game, list: Array) -> void:
+	for p in list:
+		var one: Array[String] = [p[1]]
+		game._lobby_input({p[0]: one})
+
+
+## #251: the join screen's 3D as a GLB with its camera and lights, for tools/rink/render_shot.py (the way
+## tools/match_shot.gd exports a moment of a match).
+## The model is the same at every size, and slow to write: once a scene, a camera file a size.
+func _export_stage(game, scene: String, path: String, size: Vector2i) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	# The exporter draws the first skinned character wrong: a spare one far below goes first.
+	var spare := (load("res://assets/skaters/realm_heavy.glb") as PackedScene).instantiate() as Node3D
+	spare.position = Vector3(0.0, -200.0, 0.0)
+	world.add_child(spare)
+	var st: JoinStage = game.stage
+	game.remove_child(st)
+	game.stage = null
+	game.rink_view.get_parent().remove_child(game.rink_view)
+	game.rink_view.call("set_wall_fade", false)   # (its shaders, and the crowd's, don't export: the plain materials do)
+	world.add_child(game.rink_view)
+	world.add_child(st)
+	await process_frame
+	for n in world.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin != null:
+			mi.skin = mi.skin.duplicate()
+	var info := {"res": [size.x, size.y], "fov": st.cam.fov}
+	var p := st.cam.global_position
+	var lk := p - st.cam.global_basis.z * 10.0
+	info["cam_pos"] = [p.x, p.y, p.z]
+	info["cam_look"] = [lk.x, lk.y, lk.z]
+	if game.rink_view is TavernView and absf(p.x) > TavernView.HALL_X:
+		info["hide"] = TavernView.CUTAWAY
+	var env := RinkView.shot_info(world)
+	var e: Environment = game.rink_view.env_node.environment
+	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
+	info["env"] = env
+	var lights := []
+	for n in world.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		var at := l.global_position
+		var d := {"pos": [at.x, at.y, at.z], "color": [l.light_color.r, l.light_color.g, l.light_color.b], "energy": l.light_energy}
+		if l is DirectionalLight3D:
+			var f := -l.global_basis.z
+			d["type"] = "sun"
+			d["dir"] = [f.x, f.y, f.z]
+		else:
+			d["type"] = "omni"
+			d["range"] = (l as OmniLight3D).omni_range if l is OmniLight3D else 12.0
+		lights.append(d)
+		l.get_parent().remove_child(l)
+		l.free()
+	info["lights"] = lights
+	for n in world.find_children("*", "WorldEnvironment", true, false):
+		n.get_parent().remove_child(n)
+		n.free()
+	st.cam.free()
+	var err := OK
+	if not scene in _staged:
+		_staged.append(scene)
+		var doc := GLTFDocument.new()
+		doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
+		var state := GLTFState.new()
+		err = doc.append_from_scene(world, state)
+		if err == OK:
+			err = doc.write_to_filesystem(state, _out.path_join(scene + "_stage.glb"))
+	var out := FileAccess.open(path + ".json", FileAccess.WRITE)
+	out.store_string(JSON.stringify(info))
+	out.close()
+	print("stage  %s.json %s" % [path.get_file(), "ok" if err == OK else "FAILED %d" % err])
+	world.free()
 
 
 ## #169: the first person carries the puck with LT held (the arc), the second holds A with it... the consoles get a
@@ -696,11 +780,11 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 					continue
 				shapes.append(e)
 			d["shapes"] = shapes
-		elif c is CooldownIcons:
+		elif c is CooldownIcons or c is UiGlyph:
 			keep = true
 			var shapes2 := []
 			var g := c.global_position
-			for s in (c as CooldownIcons).mock_shapes():
+			for s in c.call("mock_shapes"):
 				var pts := []
 				for q: Vector2 in (s.poly if s.has("poly") else s.line):
 					pts.append([snappedf(q.x + g.x, 0.1), snappedf(q.y + g.y, 0.1)])
