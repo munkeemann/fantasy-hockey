@@ -78,8 +78,14 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Mechanics before polish: the goal is a game that is fun to play; feel comes first, then art and menus.
 - Every request becomes a ticket (the owner: "whenever i ask you to do something on here, create a ticket for it on
   github"): before starting anything the person asks for in this repo, even a small fix, file a GitHub issue that
-  quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it, name the ticket in
-  every commit, and open one pull request per ticket. Independent tickets go to parallel helpers.
+  quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it and name the ticket
+  in every commit. Independent tickets go to parallel helpers.
+- One pull request per round, not per ticket (#236, Sean: "stop making a PR for each ticket, it is creating wasteful
+  work where each pull makes conflicts for the next and they have to be resolved one at a time for changes that I
+  already made"): the round's ticket branches are merged together on one branch (the one tested in the playtest
+  folder), and that branch goes up as a single pull request whose description closes every ticket in it (`Closes #N`
+  per ticket). Five tickets of one round that each touched the test count, the stats list and the online version had
+  conflicted one after another as five pull requests.
 - Playtest loop: the person plays, says how it felt ("too much X", "the heavy should be slow"), and Claude turns that
   into numbers, using the play log of that session (below) as evidence. Bots then play hundreds of matches to check
   the change didn't break the balance.
@@ -943,16 +949,16 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   cached re-reads of the conversation are left out, and there are no dollar figures (we track usage, not money).
   `--assume 7=S,8=M` shows a what-if without writing anything.
 - Checking out: one person works a ticket at a time. Before starting one, `python tools/tickets.py take <n>` (it
-  refuses while someone else has it); when its pull request is merged, or the work is dropped,
+  refuses while someone else has it); when the round's pull request is merged, or the work is dropped,
   `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them.
 - Sizing: when a ticket is filed or picked up, Claude reads it, sizes it on the table at the top of
   `tools/tickets.py` (XS a tweak ... XL a pipeline; the size is the number of Claude calls the work usually takes,
   calibrated on this project's own work) and runs `python tools/tickets.py size <n> <size> "why"`. That adds a
   `size:` label and an estimate comment to the issue (`--dry` shows the comment first). Sizing is part of filing a
   ticket; other comments on someone else's ticket are seen by everyone on the repo, so write those when asked.
-- Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`). When the ticket's work
-  is merged, each person who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on
-  the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
+- Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`), on its own ticket
+  branch (merged into the round's branch, so `used` still finds it). When the ticket's work is merged, each person
+  who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
   branches, and not merge commits: work that only led to a merge, such as reviewing, merging and resolving conflicts,
   is shown as shared work and counted toward no ticket; #25). Start Claude in the repo folder or the worktree it works
   in, and keep the local branch until it's measured (its GitHub copy goes with the merge, #132). Any `#N` (or "issue N") in a commit message counts as naming that
