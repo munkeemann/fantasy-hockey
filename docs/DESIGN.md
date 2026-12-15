@@ -1675,6 +1675,32 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
 - Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
 
+## What the skaters say (#246)
+
+The owner: "in the background, spin up some 11labs tasks to make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc."
+
+- **The cast**: 18 voices, one per body: the eight classes on both sides and the two goalies. The Sniper and the Dangler
+  have none (they are being hidden). Who, why and every line: `tools/voice_lines.json`; 25 lines a class (the orc
+  warlord 21: he has no ability), 7 a goalie. Voices from the ElevenLabs library, none cloned or made to sound like
+  anybody. Every line is Claude's, in character, medieval, nothing crude, until the owner says otherwise.
+- **The moments** (`scripts/voices.gd`, `MOMENTS`): scores, a teammate scores, conceded, takes a hit (stumble, knock-back,
+  pin), knocked down, lands a big one (a burst or a head off nearly always, a knockdown sometimes), steals, uses the
+  ability (Y), uses it with the puck, blocks a shot, saves, wins, loses. Not built: one-timers and pass calls (the shot's
+  own crack says it, and a call would sound like a teammate asking for the puck).
+- **Restraint**: one voice at a time in the whole rink. A goal (0.6 s in, after the horn's first blast) and the end
+  always speak and cut anybody off; the rest have a chance, wait 1.5-3.5 s after the last voice, and 6-12 s after that
+  skater's own. Small moments more than 22 m from everyone watching keep quiet (34 m for falls and abilities); a
+  person's own skater speaks up 1.3 times as often. Never the same take twice running. The same scorer again within 20 s
+  (a drill) is silent half the time. In a goal's replay nobody starts; the side that let it in may have its word after.
+- **How often** (sound_check, two bot matches of voiced classes, seen from the puck): 57 lines in 484 s,
+  7.1 a minute, 21% of the time: abilities 22, goals 9 of 9, conceded 6, saves 7, falls 4, big hits 3, grunts 2, the ends 4.
+- **A view only**: it listens to the events Audio gets, with its own random numbers, so the sim doesn't change, and
+  online each PC picks its own takes (two people may hear different lines for one goal): no new messages.
+- **The sound**: one player on its own bus, Voices (Settings' Voices volume, 90% at first; 0 off), straight to Master with
+  the arena's small reverb, quieter with distance but less than a skate is, since a shout carries. Each line is cut
+  (at most 3.2 s, gaps shortened) and levelled to -17 dBFS.
+
 ## Not in the first build
 
 Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack

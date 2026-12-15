@@ -658,6 +658,12 @@ compare in play: Settings, Music 1-4 and Sound set 1-4; [the sound board](sound_
 Strides, stops, shots, hits, the horn and a crowd that swells on a goal, quieter the further from your skater. They
 are made with ElevenLabs, a paid service, so new ones need a yes first.
 
+**In the game.** Every class speaks (ticket 246), the owner: "make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc." Sixteen voices, one for each class and side, and one for each goalie: the Realm's
+Barbarian is a booming Norseman, the Greenskins' Sorcerer a goblin who could not be less impressed. A goal always gets a
+shout from the scorer; hits, falls, abilities, steals and saves only now and then, one voice at a time, none in a
+replay. Settings has a Voices volume (0 turns them off).
+
 ## 10. Releases and the updater
 
 **In the game.** The first release, build 380, came out on 14 Dec 2026 for Windows and the Steam Deck. The owner (ticket
