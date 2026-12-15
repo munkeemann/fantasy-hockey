@@ -1291,10 +1291,15 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
   plus her own velocity, at `ATTRACT_TURN` 30 m/s every second, never upward; she takes it as anyone does
   (`_pickups`). Never a puck on a stick or in a goalie's hold. `pull_t` counts up while she draws it (the ribbon);
   `attract` as a pull starts.
-- What you see and hear (the owner's picks, look 2 of both in `docs/concept/sorcerer_effects.jpg`; the wall's look made
-  small for the freeze): the frozen puck is `scripts/view/frozen_puck_view.gd` (`FrozenPuckView`, a child of
-  `PuckView`, from `Puck.frozen`: a clump of jagged translucent ice spikes round the puck, leaning out, a glassy dome
-  over it, a frosty patch and cracks; up in 0.12 s, melting over the last 0.3 s); the pull
+- What you see and hear: the frozen puck is an ice flower (#257, the owner: "we need an animation for the puck being
+  frozen in place by sorceress. use some meshy credits on that"; their pick, look 2 of `docs/concept/freeze_puck.jpg`;
+  before it, a clump of ice spikes), `scripts/view/frozen_puck_view.gd` (`FrozenPuckView`, a child of `PuckView`, from
+  `Puck.frozen`): seven crystal petals burst open out of the ice in 0.12 s with a kick of snow and feathery frost
+  racing out, snap shut over the puck by 0.24 s (a glint), hold it raised and tipped inside the clear bud, shiver and
+  glow from 0.45 s before the thaw, spring open in the last 0.13 s, and for 0.5 s after it fall flat while shards fly.
+  The puck is raised in the drawing only: the sim's never leaves the ice. One Meshy petal (`assets/fx/src/`, bowed by
+  `tools/prep_ice_petal.py`) drawn as every petal and shard; the frost is `tools/make_ice_frost.py`'s. The pull (the
+  owner's pick, look 2 in `docs/concept/sorcerer_effects.jpg`) is
   `scripts/view/attract_ribbon_view.gd` (`AttractRibbonView`: a wavy two-strand ribbon of pale blue magic with
   sparkles, from the puck to her blade, the waves travelling toward her, drawn mixed over the ice, since an added glow
   hardly shows on white ice). Separate pieces, so either look can be swapped; `SkaterView._sorcery` places the ribbon,

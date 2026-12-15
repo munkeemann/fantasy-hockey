@@ -464,9 +464,9 @@ Nobody can stick check a carrier in the middle of a deke.
   ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
   included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
-  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like the old wall made small: a
-  clump of jagged ice round the puck (the owner's pick of the wall's look, look 2 of
-  `docs/concept/sorcerer_effects.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
+  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
+  crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
+  owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
   picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
   reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
   gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the air
