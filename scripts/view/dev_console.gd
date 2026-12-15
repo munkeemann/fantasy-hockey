@@ -228,12 +228,13 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				return "Smitten by %s: %s" % [_name(names, m, who), String(TIERS.get(String(e.get("tier", "")),
 						String(e.get("tier", ""))))]
 		"roots":
-			if mine and target >= 0:
-				return "Ability: roots tripped %s (%.1f s)" % [_name(names, m, target), float(e.get("time", 0.0))]
-			if target == me:
-				return "Tripped by %s's roots" % _name(names, m, who)
-		"roots_none":
-			return "Roots: no target" if mine else ""
+			# #156: a line of roots holds every opponent on it ("held": their ids)
+			var held: Array = e.get("held", [])
+			if mine:
+				var hn: Array = held.map(func(h): return _name(names, m, int(h)))
+				return "Ability: roots held %s" % (", ".join(hn) if not hn.is_empty() else "nobody")
+			if held.any(func(h): return int(h) == me):
+				return "Held by %s's roots" % _name(names, m, who)
 		"thorns":
 			if mine:
 				return "Thorns tangled %s" % _name(names, m, target)

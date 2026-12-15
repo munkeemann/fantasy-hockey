@@ -1,16 +1,17 @@
 class_name RootsFx
 extends Node3D
-## The Druid's Entangling Roots, drawn (#141; the owner's pick, look 2 of docs/concept/druid_roots.jpg: glowing green
-## vines with leaves bursting up through cracked ice and wrapping the skates, leaf and ice bits flying). A view piece of
-## its own so the look can be swapped: SkaterView makes one while its skater's roots_t is showing and drops it after;
-## everything here is worked out from roots_t and roots_at alone (no particles, no state of its own), so a client, a
-## replay and the picture tools all see the same.
+## The vines round a skater held by a Druid's roots (#141's look, the owner's pick, look 2 of
+## docs/concept/druid_roots.jpg: glowing green vines with leaves bursting up through cracked ice and wrapping the
+## skates, leaf and ice bits flying; #156: now they hold a skater in place, on its feet). A view piece of its own so
+## the look can be swapped: SkaterView makes one while its skater's root_t is showing (Skater.rooted: the hold) and
+## drops it after; everything here is worked out from root_t, root_for and the skater's place alone (no particles, no
+## state of its own), so a client, a replay and the picture tools all see the same. The line of roots the Druid casts
+## is scripts/view/roots_line_fx.gd.
 ##
-## - the cracked ice: dark rays cut round the target with a green glow in them, out to CRACK_R;
+## - the cracked ice: dark rays cut round its feet with a green glow in them, out to CRACK_R;
 ## - the vines: VINES of them burst up from the crack in GROW s, curling round and in toward the skates, up to the
 ##   shins; green wood lit from inside (emissive: no see-through sleeve, which drew as pale slabs in the pictures),
-##   leaves along them; they hold through the trip and sink back into the ice over
-##   the last SINK s of Match.ROOTS_FX;
+##   leaves along them; they hold through the hold (root_for) and sink back into the ice over Match.ROOTS_SINK s;
 ## - bits of ice and leaves thrown up at the burst, falling back (BIT_TIME); a green light, brief.
 ## Meshes only (the pictures' GLB export keeps meshes and local transforms), placed in the owner view's frame.
 
@@ -29,7 +30,6 @@ const RISE_MIN := 0.45         # m: how high the tips reach (shins to knees)
 const RISE_MAX := 0.85
 const TWIST := 2.4             # radians each vine winds round on its way up
 const GROW := 0.14             # s for the vines to burst up to full length (the owner's "instantly")
-const SINK := 0.35             # s to sink back into the ice at the end
 const CRACK_R := 1.1           # m
 const CRACKS := 9
 const LEAVES := 2              # a vine
@@ -119,11 +119,12 @@ func build(seed_id: int) -> void:
 	add_child(_light)
 
 
-## How far the vines are out of the ice at `t` s since the burst: up in GROW s, held, sunk over the last SINK s.
-static func grown(t: float) -> float:
+## How far the vines are out of the ice at `t` s since the burst, for a hold of `life` s: up in GROW s, held, sunk
+## over Match.ROOTS_SINK s after the hold.
+static func grown(t: float, life: float) -> float:
 	var up := clampf(t / GROW, 0.0, 1.0)
 	up = 1.0 - (1.0 - up) * (1.0 - up)
-	var down := clampf((Match.ROOTS_FX - t) / SINK, 0.0, 1.0)
+	var down := clampf((life + Match.ROOTS_SINK - t) / Match.ROOTS_SINK, 0.0, 1.0)
 	return minf(up, down)
 
 
@@ -135,17 +136,17 @@ static func vine_point(c: Vector3, base: float, rise: float, twist: float, u: fl
 	return c + Vector3(cos(a) * r, y, sin(a) * r)
 
 
-## Each frame: `s` the Druid (roots_t >= 0), `owner_xf` the owner view's transform this frame (this node sits in that
-## frame, so everything is placed from the world back into it).
+## Each frame: `s` the held skater (root_t >= 0), `owner_xf` the owner view's transform this frame (this node sits in
+## that frame, so everything is placed from the world back into it).
 func update(s: Skater, owner_xf: Transform3D) -> void:
-	var t := maxf(s.roots_t, 0.0)
+	var t := maxf(s.root_t, 0.0)
 	var inv := owner_xf.affine_inverse()
-	var c := Vector3(s.roots_at.x, 0.0, s.roots_at.z)
-	var g := grown(t)
+	var c := Vector3(s.pos.x, 0.0, s.pos.z)
+	var g := grown(t, s.root_for)
 	var pulse := 0.75 + 0.25 * sin(t * 11.0)
 	# the cracked ice, spreading out with the burst, fading as the vines sink
 	var spread := clampf(t / (GROW * 0.8), 0.05, 1.0)
-	var fade := clampf((Match.ROOTS_FX - t) / SINK, 0.0, 1.0)
+	var fade := clampf((s.root_for + Match.ROOTS_SINK - t) / Match.ROOTS_SINK, 0.0, 1.0)
 	for cr in _cracks:
 		var n: MeshInstance3D = cr[0]
 		var a: float = cr[1]

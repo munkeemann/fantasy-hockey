@@ -127,7 +127,8 @@ var _smite_fx: SmiteFx                 # the Paladin's smite drawn (#123: script
 var _holy_fx: HolyFx                   # his holy light drawn (#161: scripts/view/holy_fx.gd), a child while it shows
 var _shield_fx: ShieldFx               # a Cleric's shield on this skater (#175: scripts/view/shield_fx.gd), while it shows
 var _cleric_fx: ClericFx               # a Cleric's silence ring and blessing (#175: scripts/view/cleric_fx.gd)
-var _roots_fx: RootsFx                 # the Druid's roots drawn (#141: scripts/view/roots_fx.gd), a child while they show
+var _roots_fx: RootsFx                 # vines round this skater's feet while a Druid's roots hold it (#156: scripts/view/roots_fx.gd)
+var _roots_line: RootsLineFx           # the Druid's line of roots (#156: scripts/view/roots_line_fx.gd), a child while it shows
 var _thorns_fx: ThornsFx               # the Druid's thorns flicker (#141: scripts/view/thorns_fx.gd), a child while it shows
 var _rogue_fx: RogueFx                 # the Rogue's bomb, cloud and dagger glint (#174: scripts/view/rogue_fx.gd), a child while any shows
 var _monk_fx: MonkFx                   # the Monk's flurry, burst and tip (#173: scripts/view/monk_fx.gd), while one shows
@@ -171,6 +172,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_shield_fx = null
 	_cleric_fx = null
 	_roots_fx = null
+	_roots_line = null
 	_thorns_fx = null
 	_rogue_fx = null
 	_blast_fx = null
@@ -325,7 +327,7 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 			action = "smite"   # the Paladin's smite (#123): overhead, the slam at Match.SMITE_WINDUP, back to the carry
 			at = _fit(action, s.state_t, Match.SMITE_TIME)
 		Skater.State.ROOTS:
-			action = "roots"   # the Druid's roots (#141): the stick pointed at the target, the blade stamped down at Match.ROOTS_HIT
+			action = "roots"   # the Druid's roots (#141, #156): the stick pointed the way he aims, the blade stamped down at Match.ROOTS_HIT
 			at = _fit(action, s.state_t, Match.ROOTS_TIME)
 		Skater.State.FLURRY:
 			action = "flurry"  # the Monk's flurry (#173): jabs swept across the half circle, the blade where the sim's is
@@ -871,12 +873,24 @@ func _flat_mat(c: Color) -> StandardMaterial3D:
 
 
 # ---------------------------------------------------------------- the Druid's roots and thorns (#141)
-## Each frame: while the roots show (Skater.roots_t >= 0) a RootsFx child draws them round roots_at (the vines, the
-## cracked ice, the bits); while the thorns flicker (thorn_t >= 0) a ThornsFx child at thorn_at. Separate pieces so
-## their look can be swapped; placed in this view's frame, dropped when done.
+## Each frame: while the Druid's line of roots shows (Skater.roots_t >= 0) a RootsLineFx child draws it from roots_from
+## to roots_at (#156); while this skater is held by roots (root_t >= 0, any skater) a RootsFx child draws the vines
+## round its feet; while the thorns flicker (thorn_t >= 0) a ThornsFx child at thorn_at. Separate pieces so their look
+## can be swapped; placed in this view's frame, dropped when done.
 func _druid_fx(s: Skater) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, s.facing), s.pos)
-	var on := s.roots_t >= 0.0
+	var line := s.roots_t >= 0.0
+	if line and _roots_line == null:
+		_roots_line = RootsLineFx.new()
+		_roots_line.build(s.id)
+		add_child(_roots_line)
+	elif not line and _roots_line != null:
+		remove_child(_roots_line)
+		_roots_line.queue_free()
+		_roots_line = null
+	if line:
+		_roots_line.update(s, xf)
+	var on := s.root_t >= 0.0
 	if on and _roots_fx == null:
 		_roots_fx = RootsFx.new()
 		_roots_fx.build(s.id)

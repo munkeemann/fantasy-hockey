@@ -120,9 +120,12 @@ extends Node
 ## blade, Skater.blade), so a host of 33 would send a client a different skater layout.
 ## 35 (#227): the goalie's "tight" (set with the puck in close: the pads closed on the five-hole) in the snapshots'
 ## skater layout.
-## 37: the block (#154; 36 is the Druid's line of roots, the roots ticket, merged first): Skater.State.BLOCK and BLOCK_UP, the skater field call_t gone (A without the puck
+## 37: the block (#154; 36 went unused: the Druid's roots were to be it and came after, as 38): Skater.State.BLOCK and BLOCK_UP, the skater field call_t gone (A without the puck
 ## kneels instead of calling for a pass); "kneel", "kneel_up" events, the "call" event gone.
-const PROTO := 37
+## 38 (#156): the Druid's line of roots holds skaters in place instead of tripping one: the skater fields roots_from,
+## roots_n, rooted, root_t, root_for in the snapshots (roots_on went); the "roots" event's held list and end (no
+## target, time or puck), and no "roots_none" (Y without the puck always casts).
+const PROTO := 38
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

@@ -230,10 +230,13 @@ Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of he
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
 cooldown; 10 s apart, not with the puck, #126; with the puck her mirrors, #163: two copies of her either side, all
 facing the net, the left stick picking her spot, a check popping a copy, 4 s, the same cooldown (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
-Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
-1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
-cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
-stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
+Entangling Roots, a line of vines bursting through the ice from him the way he aims, 0.13 s after Y, 12 m long (to the
+boards at most) and 1.5 m wide, holding every opponent skater on it in place (it stops and can't skate, skate backwards
+or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a
+goalie, a teammate or one in holy light, #177), #156 (Sean: "Make roots hold nearby characters in place for a short
+time", "make it a line ability where he is aiming"; #141's crosshair trip did nothing unless the crosshair was on
+someone; online version 38): Y without the puck always casts, 11 s apart, #141 (with the puck Y is his penguin, ticket 164; his passive,
+thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
 crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
 meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
@@ -371,7 +374,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `737 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `731 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -778,14 +781,17 @@ Godot gotchas that cost time here:
   flat on the ice as the blade; `greenskins_druid_stick_meshy.glb`: swamp wood, moss and mushrooms; the owner's picks
   in `docs/concept/druid_stick_*.jpg`), stood up by `tools/skaters/prep_druid_stick.py` (background Blender;
   `--preview` renders it) into the files `STICK_MODELS` names. The `roots` clip (`skate_poses`, 0.5 s: the stick
-  pointed at the target, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
-  the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_fx.gd` and
+  pointed the way he aims, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
+  the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_line_fx.gd` (#156: the
+  line of roots on the Druid), `scripts/view/roots_fx.gd` (the vines round a held skater's feet) and
   `scripts/view/thorns_fx.gd`. The roots' sound is free synth: `python tools/synth_roots.py`, then
   `python tools/make_sfx.py --set=roots:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_druid
   --cells=roots_point,roots_stamp,roots_hold,roots_back --cols=4 --view=side`, and in a match `match_shot.gd -- <out>
-  --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
-  `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
-  numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
+  --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (#156: the line straight ahead, the
+  --tier skater 9 m out and another 5 m out held, a third beside the line free; the player camera behind him;
+  `roots.json` the held skater's feet close up, `roots_wide.json` the whole line from the side, `roots_top.json` from
+  above behind him) or `--moment=thorns` (`thorns.json`). Rules, numbers and bots: `docs/DESIGN.md`, "The Druid's
+  roots and thorns", and `docs/classes/druid.md`.
   His penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"; Y with the
   puck): `realm_penguin` / `greenskins_penguin` are Meshy penguins made for it (the owner's look 2,
   `docs/concept/druid_penguin.jpg`; `assets/characters/<look>_anims.glb`, rigged by Meshy like the knight and the gnome,
