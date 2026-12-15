@@ -37,7 +37,7 @@ def clean(what, d):
         return ok
     sfx = {k: v for k, v in dict(d.get("sfx") or {}).items() if re.fullmatch(r"\w{1,40}", k) and v in (1, 2, 3, 4)}
     out = {"sfx": sfx, "voices_off": sorted({f for f in d.get("voices_off") or [] if re.fullmatch(r"[\w.-]{1,120}", str(f))})}
-    if d.get("music") in (1, 2, 3, 4):
+    if d.get("music") in (1, 2, 3, 4, 5):
         out["music"], out["music_at"] = d["music"], int(d.get("music_at") or 0)
     return out
 

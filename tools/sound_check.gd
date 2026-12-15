@@ -4,14 +4,14 @@ extends SceneTree
 ##   - every sound in Audio.SOUNDS has its four set files (assets/audio/sfx/<name>_<set>.wav) and they load, 0.06 to
 ##     16 s long; every .wav there is one of them; every hook (Audio.HOOKS) names sounds that exist, every sound is on
 ##     some hook, and every event a hook listens for is one the sim sends;
-##   - the four music options load, loop and are 60 to 120 s long;
+##   - the five music options load and loop, 60 to 120 s long (the theme whole, up to 200 s, looping back past its opening);
 ##   - the buses: a limiter on Master, a small reverb on SFX, World sending into SFX;
 ##   - each of the four sound sets resolves: with Settings "sound_set" N every sound plays its set-N file (and the
 ##     crowd loop swaps to set N's); a missing set's file falls back to another set's;
 ##   - the owner's picks from the design page (SoundPicks, #247): a picked sound plays its pick whatever the set, the
 ##     rest the set; a picked soundtrack goes into Settings once; picks read from a file, changed and gone; a broken
 ##     file is no picks;
-##   - each of the four music options resolves: Settings "music" N loops track N on the Music bus;
+##   - each of the five music options resolves: Settings "music" N loops track N on the Music bus;
 ##   - the settings screen shows Music, Sound set and the two volumes; stepping them switches the track, the set and
 ##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
 ##   - the menus click (move, select, back);
@@ -20,7 +20,11 @@ extends SceneTree
 ##     a goal (the horn, the cheer, the skaters ducked, the crowd swelled) and the end (the horn, then the cheer);
 ##   - the distance rule: full volume near the listener, FAR_DB down far away; strides from far away unheard;
 ##   - a whole bot match through Game's own tick: how often each sound started (printed), that every sound a bot
-##     match must make did, one horn per goal and one net per goal line, strides thinned, the crowd on throughout.
+##     match must make did, one horn per goal and one net per goal line, strides thinned, the crowd on throughout;
+##   - the voices (#246, scripts/voices.gd): every class body has one, every take in voices.json is there and loads, the
+##     events they listen for are ones the sim sends; the Voices volume; who speaks at a goal, a goal cutting a grunt
+##     off, quiet in a replay, far away and right after somebody spoke; no take twice running; and two bot matches of
+##     voiced classes: how often they spoke, by moment (printed), never two at once, every goal answered.
 ##
 ##   Godot_console --headless --path . --script res://tools/sound_check.gd -- --check
 
@@ -54,6 +58,7 @@ class ErrorLog extends Logger:
 
 var _log := ErrorLog.new()
 var _fails := 0
+var _sent := {}   # every event kind the sim sends
 
 
 func _initialize() -> void:
@@ -73,6 +78,7 @@ func _main() -> void:
 	AUDIO.headless_play = true   # start the players for real (dummy driver): everything else stays silent headless
 	_check_files()
 	await _check_game()
+	await _check_voices()
 	_report("no engine or script errors (%d warnings)" % _log.warnings, _log.count == 0,
 			"%d errors, first: %s" % [_log.count, _log.first])
 	print("ALL PASS" if _fails == 0 else "FAILED: %d check(s)" % _fails)
@@ -122,6 +128,7 @@ func _check_files() -> void:
 				sent[r.get_string(1)] = true
 	for n in DYNAMIC_EVENTS:
 		sent[n] = true
+	_sent = sent
 	var deaf := []
 	for h in AUDIO.HOOKS:
 		if not String(h).begins_with("@") and not sent.has(h):
@@ -171,9 +178,13 @@ func _check_game() -> void:
 		var t: AudioStream = au.track(i)
 		var ln := t.get_length() if t != null else 0.0
 		tracks.append("%s %.1f s" % [AUDIO.MUSIC[i], ln])
-		tr_ok = tr_ok and t is AudioStreamOggVorbis and (t as AudioStreamOggVorbis).loop and ln >= 60.0 and ln <= 120.0
-	_report("the four music options load, loop, 60 to 120 s: %s" % ", ".join(tracks), tr_ok and AUDIO.MUSIC.size() == 4
-			and Settings.MUSIC_NAMES.size() == 4)
+		tr_ok = tr_ok and t is AudioStreamOggVorbis and (t as AudioStreamOggVorbis).loop and ln >= 60.0 \
+				and ln <= (200.0 if AUDIO.MUSIC_LOOP_AT.has(AUDIO.MUSIC[i]) else 120.0) \
+				and is_equal_approx((t as AudioStreamOggVorbis).loop_offset, float(AUDIO.MUSIC_LOOP_AT.get(AUDIO.MUSIC[i], 0.0)))
+	_report("the five music options load, loop, 60 to 120 s (the theme whole): %s" % ", ".join(tracks), tr_ok and AUDIO.MUSIC.size() == 5
+			and Settings.MUSIC_NAMES.size() == 5)
+	var moved_on: Array = [Settings._theme_first(1), Settings._theme_first(2), Settings._theme_first(4)]
+	_report("a settings file from before the theme: the old default gets the theme, a picked track stays itself", moved_on == [1, 3, 5], str(moved_on))
 	# --- the buses
 	var wi := AudioServer.get_bus_index("World")
 	var lim := AUDIO._effect(0, "AudioEffectHardLimiter") as AudioEffectHardLimiter
@@ -217,13 +228,13 @@ func _check_game() -> void:
 	_check_picks(game, au)
 	# --- each music option resolves
 	var mus_bad := []
-	for k in range(1, 5):
+	for k in range(1, AUDIO.MUSIC.size() + 1):
 		Settings.put("music", k)
 		game.apply_settings()
 		if au.music_i != k - 1 or au.music.stream != au.track(k - 1) or not au.music.playing \
 				or not _is_file(au.music.stream, "%s%s.ogg" % [AUDIO.MUSIC_DIR, AUDIO.MUSIC[k - 1]]):
 			mus_bad.append(k)
-	_report("each of the 4 music options resolves and loops on the Music bus", mus_bad.is_empty(), str(mus_bad))
+	_report("each of the 5 music options resolves and loops on the Music bus", mus_bad.is_empty(), str(mus_bad))
 	Settings.put("music", 1)
 	game.apply_settings()
 	# --- the settings screen
@@ -231,14 +242,15 @@ func _check_game() -> void:
 	menus.show_screen("settings")
 	var rows: Dictionary = menus._setting_rows
 	au._clock += 1.0   # well after the clicks above (a click right after a press is part of it)
-	var shown := rows.has("music") and rows.has("sound_set") and rows.has("music_vol") and rows.has("sfx_vol")
+	var shown := rows.has("music") and rows.has("sound_set") and rows.has("music_vol") and rows.has("sfx_vol") \
+			and rows.has("voices_vol")
 	var p0: int = int(au.plays.get("ui_move", 0))
 	menus._setting_step(1, "music")
-	var m2: bool = au.music_i == 1 and Settings.text_of("music") == "2  War drums"
+	var m2: bool = au.music_i == 1 and Settings.text_of("music") == "2  Folk rock"
 	menus._setting_step(1, "sound_set")
 	menus._setting_step(1, "sound_set")
 	var s3: bool = au.sound_set == 2 and Settings.text_of("sound_set") == "Set 3"
-	for i in 3:
+	for i in 4:
 		menus._setting_step(1, "music")
 	var wrap: bool = int(Settings.val("music")) == 1 and au.music_i == 0
 	var mi := AudioServer.get_bus_index("Music")
@@ -249,7 +261,7 @@ func _check_game() -> void:
 		menus._setting_step(-1, "sfx_vol")
 	var muted := AudioServer.is_bus_mute(si) and Settings.text_of("sfx_vol") == "Off"
 	var moved: int = int(au.plays.get("ui_move", 0)) - p0
-	_report("settings screen: Music, Sound set, Music volume, Effects volume rows; music 2 = %s, set 3 = %s, wraps 4 -> 1 %s; Music %s -> bus %.1f dB; Effects Off mutes SFX %s; not saved headless (%d writes)" % [
+	_report("settings screen: Music, Sound set, Music volume, Effects volume, Voices volume rows; music 2 = %s, set 3 = %s, wraps %s; Music %s -> bus %.1f dB; Effects Off mutes SFX %s; not saved headless (%d writes)" % [
 			m2, s3, wrap, Settings.text_of("music_vol"), m_db, muted, Settings.saves],
 			shown and m2 and s3 and wrap and absf(m_db - linear_to_db(0.6)) < 0.05 and muted and Settings.saves == 0
 			and not Settings.save() and moved >= 17)
@@ -342,10 +354,11 @@ func _check_game() -> void:
 			and int(counts.get("net", 0)) == int(ev.get("goal_line", 0)) and int(counts.get("end_horn", 0)) == 1)
 	var hits := int(ev.get("check", 0)) + int(ev.get("head_off", 0))   # a head-off (#63) plays the check's crack too
 	hits += int(ev.get("rebuff", 0)) + int(ev.get("blast_hit", 0))   # the barbarian's rebuff (#168) and blast (#160) too
+	var passes := int(ev.get("pass", 0)) + int(ev.get("smoke_throw", 0))   # the Rogue's bomb (#174) leaves his hand with the pass's sound
 	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks and heads off, %d/%d steals)" % [
-			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
+			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), passes,
 			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
-			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == int(ev.get("pass", 0))
+			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == passes
 			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) >= int(ev.get("steal", 0))
 			and int(counts.get("steal", 0)) <= int(ev.get("steal", 0)) + int(ev.get("stick_hit", 0)))   # (a stick check's blade on a loose puck clacks too)
 	var strides: int = counts.get("stride", 0)
@@ -559,3 +572,182 @@ func _check_moments(game, au, m: Match) -> void:
 	au.tick(DT)
 	_report("moves without an event whoosh: a deke, a check lunge and a stick check (#77) (%d)" % (int(au.plays.get("deke",
 			0)) - d0), int(au.plays.get("deke", 0)) - d0 == 3)
+
+
+# --- the voices (#246) ---
+
+## Line-ups of voiced classes for the voices' bot matches.
+const VOICED := [[["heavy", "ranger", "rogue"], ["paladin", "druid", "cleric"]], [["paladin", "monk", "sorcerer"], ["heavy", "monk", "rogue"]]]
+
+
+func _check_voices() -> void:
+	var game = GAME.new()
+	root.add_child(game)
+	game.set_process(false)
+	game.set_physics_process(false)
+	await process_frame
+	var au = game.audio
+	var vo: Voices = au.voices
+	# --- the files
+	var bad := []
+	var files := {}
+	var longest := 0.0
+	for look in vo.cast:
+		for moment in vo.cast[look]:
+			if not Voices.MOMENTS.has(moment):
+				bad.append("%s: no such moment %s" % [look, moment])
+			for f in vo.cast[look][moment]:
+				files[f] = true
+				var st: AudioStream = vo._stream(f)
+				var secs := st.get_length() if st != null else 0.0
+				longest = maxf(longest, secs)
+				if secs < 0.15 or secs > 3.3:
+					bad.append("%s %.2f s" % [f, secs])
+	for f in DirAccess.get_files_at(Voices.DIR):
+		if f.ends_with(".ogg") and not files.has(f):
+			bad.append("not in voices.json: " + f)
+	_report("every voice take in voices.json loads, 0.15 to 3.3 s (%d skaters, %d takes, the longest %.1f s), and no file is left over" % [
+			vo.cast.size(), files.size(), longest], bad.is_empty() and files.size() > 0, str(bad))
+	var mute := []
+	for role in ["heavy", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric", "rogue"]:
+		for faction in ["realm", "greenskins"]:
+			var look := "%s_%s" % [faction, role]
+			for moment in ["goal", "mate", "conceded", "oof", "down", "hit", "steal", "block", "win", "lose"]:
+				if (vo.cast.get(look, {}) as Dictionary).get(moment, []).is_empty():
+					mute.append(look + " " + moment)
+			if Skater.ABILITIES.has(look) != (vo.cast.get(look, {}) as Dictionary).has("ability"):
+				mute.append(look + " ability")
+			if Skater.PUCK_ABILITIES.has(look) != (vo.cast.get(look, {}) as Dictionary).has("puck"):
+				mute.append(look + " puck")
+	_report("all 16 class bodies have something to say at every moment of theirs", mute.is_empty(), str(mute))
+	var deaf := []
+	for k in Voices.HEARS + Voices.ABILITY + Voices.PUCK_ABILITY:
+		if not _sent.has(k):
+			deaf.append(k)
+	_report("every event the voices listen for is one the sim sends", deaf.is_empty(), str(deaf))
+	# --- the volume
+	var bi := AudioServer.get_bus_index("Voices")
+	Settings.put("voices_vol", 0.5)
+	game.apply_settings()
+	var half := AudioServer.get_bus_volume_db(bi)
+	Settings.put("voices_vol", 0.0)
+	game.apply_settings()
+	var off := AudioServer.is_bus_mute(bi) and Settings.text_of("voices_vol") == "Off"
+	Settings.put("voices_vol", 0.9)
+	game.apply_settings()
+	_report("Voices volume: 50%% is %.1f dB on the Voices bus, 0 mutes it (%s); the bus goes to Master, the others don't move" % [half, off],
+			absf(half - linear_to_db(0.5)) < 0.05 and off and AudioServer.get_bus_send(bi) == &"Master" and vo.player.bus == &"Voices"
+			and not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")))
+	# --- the rules, by hand
+	var said := []
+	vo.spoke.connect(func(who: int, moment: String, file: String) -> void: said.append([vo._clock, who, moment, file, vo._until]))
+	game.joined.clear()
+	game.bot_picks = VOICED[0].duplicate(true)
+	game._start_match()
+	var m: Match = game.m
+	m.phase = Match.Phase.PLAY
+	vo.rng.seed = 7
+	for s in m.skaters:
+		s.pos = m.puck.pos + Vector3(2, 0, 0)
+	vo.step(DT)
+	var a: Skater = m.skaters[0]
+	var b: Skater = m.skaters[3]
+	# a grunt, then a goal while it's still going: the scorer (or a teammate) cuts it off
+	while vo.speaking < 0:
+		vo.step(20.0)
+		vo.event({"kind": "check", "who": a.id, "target": b.id, "tier": "back", "force": 8.0})
+	var grunt: Array = said[-1]
+	vo._until += 5.0   # (a long one)
+	var n0 := said.size()
+	vo.event({"kind": "steal", "who": a.id, "from": b.id, "by": "stick"})
+	var over_it := said.size() - n0
+	vo.event({"kind": "goal", "team": 0, "who": a.id})
+	for i in 60:
+		vo.step(DT)
+	var g: Array = said[-1]
+	_report("a goal cuts a grunt off (%s by %d, then %s by %d after %.1f s), a steal doesn't (%d)" % [grunt[2], grunt[1], g[2], g[1],
+			Voices.GOAL_AT, over_it], over_it == 0 and g[2] in ["goal", "mate"] and m.skaters[g[1]].team == 0 and said.size() == n0 + 1)
+	# nobody starts in a replay; what waited comes after it
+	vo.hush()
+	vo._later.append([vo._clock + 1.0, b.id, "conceded"])
+	au.replay_quiet = true
+	n0 = said.size()
+	for i in 60 * 5:
+		vo.step(DT)
+		vo.event({"kind": "burst", "who": a.id, "target": b.id})
+	var in_replay := said.size() - n0
+	au.replay_quiet = false
+	for i in 60:
+		vo.step(DT)
+	_report("quiet in a replay (%d), and the side that let it in has its word after it (%s)" % [in_replay, said[-1][2]],
+			in_replay == 0 and said.size() == n0 + 1 and said[-1][2] == "conceded" and said[-1][1] == b.id)
+	# small things from far away, and right after somebody spoke
+	vo.hush()
+	b.pos = m.puck.pos + Vector3(0, 0, 40)
+	n0 = said.size()
+	for i in 200:
+		vo.step(20.0)
+		vo.event({"kind": "steal", "who": b.id, "from": a.id, "by": "stick"})
+	var far := said.size() - n0
+	b.pos = a.pos
+	var rested := []
+	for i in 4000:
+		vo.step(0.1)
+		n0 = said.size()
+		vo.event({"kind": "steal", "who": b.id if i % 2 else a.id, "from": a.id, "by": "stick"})
+		if said.size() > n0:
+			rested.append(said[-1])
+	var close := INF
+	var twice := 0
+	var last := {}
+	for i in rested.size():
+		if i > 0:
+			close = minf(close, float(rested[i][0]) - float(rested[i - 1][4]))
+		twice += int(last.get(rested[i][1], "") == rested[i][3])
+		last[rested[i][1]] = rested[i][3]
+	_report("small moments 40 m away say nothing (%d); near, %d steals spoke, at least %.1f s after the last voice, no take twice running (%d)" % [
+			far, rested.size(), close, twice], far == 0 and rested.size() > 10 and close >= float(Voices.REST[2]) - 0.01 and twice == 0)
+	# --- two bot matches
+	var by := {}
+	var talk := 0.0
+	var play_s := 0.0
+	var clash := 0
+	var goals := 0
+	var answered := 0
+	for lu in VOICED:
+		game.joined.clear()
+		game.bot_picks = (lu as Array).duplicate(true)
+		game._start_match()
+		m = game.m
+		said.clear()
+		var ticks := 0
+		while game.mode == game.Mode.MATCH and ticks < 60 * 500:
+			game.step_tick(DT)
+			au._process(DT)
+			if ticks % 4 == 0:
+				game.step_frame(DT * 4.0)
+			ticks += 1
+			if ticks % 900 == 0:
+				await process_frame
+		for i in 60 * 8:
+			au._process(DT)
+		play_s += ticks / 60.0
+		goals += m.score[0] + m.score[1]
+		for i in said.size():
+			var it: Array = said[i]
+			by[it[2]] = int(by.get(it[2], 0)) + 1
+			talk += float(it[4]) - float(it[0])
+			answered += int(it[2] in ["goal", "mate"])
+			if i > 0 and float(it[0]) < float(said[i - 1][4]) - 0.001 and int(Voices.MOMENTS[it[2]].prio) <= int(Voices.MOMENTS[said[i - 1][2]].prio):
+				clash += 1
+	var total := 0
+	for k in by:
+		total += int(by[k])
+	var rate := total / (play_s / 60.0)
+	print("      voices in %.0f s of two bot matches (%d goals): %d lines, %.1f a minute, talking %.0f%% of the time: %s" % [play_s, goals,
+			total, rate, 100.0 * talk / play_s, str(by)])
+	_report("in bot matches a voice %.1f times a minute (3 to 14), never two at once (%d), %d of %d goals answered" % [rate, clash, answered, goals],
+			rate >= 3.0 and rate <= 14.0 and clash == 0 and answered >= goals * 0.8 and answered <= goals)
+	game.queue_free()
+	await process_frame
+	await process_frame

@@ -96,7 +96,7 @@ Dangler, hidden since ticket 242: nobody can pick them) and a goalie:
   rename Bruiser to Barbarian"): the Sniper and the Dangler, the plain medium and light the game started with. Nobody
   can pick them, and bots don't play them. They are only hidden: their bodies and numbers stay (below), to compare with
   and in case they come back. The heavy they played beside, the Bruiser, is now called the Barbarian on both sides; the
-  Greenskins' is the orc warlord, who has no class ability yet.
+  Greenskins' is the orc warlord, with the same moves (ticket 254).
 
 ## 3. The classes
 
@@ -114,7 +114,7 @@ than strength."
 | Shot speed (a slap leaves 15% faster, ticket 228) | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s | 33 m/s | 31 m/s | 30 m/s | 32 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Barbarian | a light, as the Dangler | a medium, as the Sniper | a light, as the Dangler | a light, as the Dangler | a medium, a touch lighter than the Sniper |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, block on one knee (ticket 154) | the same | the same | the same | the same | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot; the orc warlord: none yet | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
+| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot (both factions) | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right | right | right | right | right |
 
 (The Sniper and the Dangler are hidden, ticket 242: their columns are what the others are compared with.)
@@ -468,9 +468,9 @@ Nobody can stick check a carrier in the middle of a deke.
   ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
   included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
-  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like the old wall made small: a
-  clump of jagged ice round the puck (the owner's pick of the wall's look, look 2 of
-  `docs/concept/sorcerer_effects.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
+  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
+  crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
+  owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
   picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
   reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
   gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the air
@@ -665,13 +665,20 @@ Not planned yet: more factions, set plays. (Goal replays came with ticket 89, se
 
 ## 9. Sound and music
 
-**In the game.** Four soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
-compare in play: Settings, Music 1-4 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
+**In the game.** The Frostbreak Theme, the owner's own track (ticket 250: "add this as the default option for the game
+music"), four other soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
+compare in play: Settings, Music 1-5 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
 The owner (ticket 247): "put the sounds in there so I can listen to them, choose my favorite, and have that reflected in
 the game". `design.bat` opens the design page with saving on: a favourite picked there for a sound always plays, whatever
 the sound set, and a running game follows within a second. The picks are this PC's own until they are made the default.
 Strides, stops, shots, hits, the horn and a crowd that swells on a goal, quieter the further from your skater. They
 are made with ElevenLabs, a paid service, so new ones need a yes first.
+
+**In the game.** Every class speaks (ticket 246), the owner: "make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc." Sixteen voices, one for each class and side, and one for each goalie: the Realm's
+Barbarian is a booming Norseman, the Greenskins' Sorcerer a goblin who could not be less impressed. A goal always gets a
+shout from the scorer; hits, falls, abilities, steals and saves only now and then, one voice at a time, none in a
+replay. Settings has a Voices volume (0 turns them off).
 
 ## 10. Releases and the updater
 
@@ -823,8 +830,7 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Names.** Answered by ticket 242: the Bruiser is the Barbarian, the Sniper and the Dangler are hidden, and the weights
   are heavy, medium and light.
 - **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today
-  every class anyone can pick has a body on both sides; only the Barbarian's ability is the Realm's alone (the
-  Greenskins' orc warlord has none yet).
+  every class anyone can pick has a body and the same moves on both sides.
 - **Models.** Every class so far has its models (the monk's came with ticket 173). The Shaman (ticket 176) will need
   his.
 - **Bots** know when to use every active so far; the Shaman's will need the same.
@@ -923,8 +929,7 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
-- [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
-  orc, goblin; troll in goal).
+- [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
   "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a

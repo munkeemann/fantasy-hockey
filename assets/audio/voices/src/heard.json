@@ -1,0 +1,1346 @@
+{
+ "greenskins_cleric_ability_1": {
+  "take": 1,
+  "heard": "Bless you, fool!"
+ },
+ "greenskins_cleric_ability_2": {
+  "take": 1,
+  "heard": "Don't waste it"
+ },
+ "greenskins_cleric_block_1": {
+  "take": 1,
+  "heard": "Ow! Sacred shins"
+ },
+ "greenskins_cleric_block_2": {
+  "take": 1,
+  "heard": "Heresy denied"
+ },
+ "greenskins_cleric_conceded_2": {
+  "take": 1,
+  "heard": "Ten prayers. Each of you"
+ },
+ "greenskins_cleric_down_1": {
+  "take": 1,
+  "heard": "My hip"
+ },
+ "greenskins_cleric_down_2": {
+  "take": 1,
+  "heard": "Oh, gods, why?"
+ },
+ "greenskins_cleric_goal_1": {
+  "take": 2,
+  "heard": "The gods owed me one"
+ },
+ "greenskins_cleric_goal_2": {
+  "take": 1,
+  "heard": "Praise me! Them! Praise them"
+ },
+ "greenskins_cleric_goal_3": {
+  "take": 1,
+  "heard": "Still got it"
+ },
+ "greenskins_cleric_hit_2": {
+  "take": 1,
+  "heard": "You're forgiven. Stay down"
+ },
+ "greenskins_cleric_lose_1": {
+  "take": 1,
+  "heard": "Hmm. Wrong gods. Knew it"
+ },
+ "greenskins_cleric_mate_1": {
+  "take": 1,
+  "heard": "Took you long enough"
+ },
+ "greenskins_cleric_mate_2": {
+  "take": 1,
+  "heard": "A miracle! Finally"
+ },
+ "greenskins_cleric_oof_3": {
+  "take": 1,
+  "heard": "I'm clergy"
+ },
+ "greenskins_cleric_puck_1": {
+  "take": 1,
+  "heard": "God's left a bit"
+ },
+ "greenskins_cleric_puck_2": {
+  "take": 1,
+  "heard": "It knows the way"
+ },
+ "greenskins_cleric_steal_1": {
+  "take": 1,
+  "heard": "For the temple"
+ },
+ "greenskins_cleric_steal_2": {
+  "take": 1,
+  "heard": "Donations, please"
+ },
+ "greenskins_cleric_win_1": {
+  "take": 1,
+  "heard": "Pass the offering plate"
+ },
+ "greenskins_cleric_win_2": {
+  "take": 1,
+  "heard": "They listened they listened!"
+ },
+ "greenskins_druid_ability_1": {
+  "take": 1,
+  "heard": "Grab them, vines!"
+ },
+ "greenskins_druid_ability_2": {
+  "take": 1,
+  "heard": "The mud is hungry"
+ },
+ "greenskins_druid_block_1": {
+  "take": 1,
+  "heard": "Stuck in the mud"
+ },
+ "greenskins_druid_block_2": {
+  "take": 1,
+  "heard": "Soaked it up"
+ },
+ "greenskins_druid_conceded_1": {
+  "take": 1,
+  "heard": "Ugh, it festers"
+ },
+ "greenskins_druid_conceded_2": {
+  "take": 1,
+  "heard": "The toads warned me"
+ },
+ "greenskins_druid_down_1": {
+  "take": 1,
+  "heard": "Ugh. Down I go"
+ },
+ "greenskins_druid_goal_1": {
+  "take": 1,
+  "heard": "The bog provides"
+ },
+ "greenskins_druid_goal_2": {
+  "take": 1,
+  "heard": "Swallowed whole!"
+ },
+ "greenskins_druid_goal_3": {
+  "take": 1,
+  "heard": "Rot and glory"
+ },
+ "greenskins_druid_hit_1": {
+  "take": 1,
+  "heard": "Be compost"
+ },
+ "greenskins_druid_lose_1": {
+  "take": 2,
+  "heard": "Everything rots, especially us"
+ },
+ "greenskins_druid_mate_1": {
+  "take": 1,
+  "heard": "Fine mushroom, that one"
+ },
+ "greenskins_druid_mate_2": {
+  "take": 1,
+  "heard": "The swamp is proud"
+ },
+ "greenskins_druid_oof_3": {
+  "take": 1,
+  "heard": "Mind the moss"
+ },
+ "greenskins_druid_puck_1": {
+  "take": 1,
+  "heard": "Behold a fat bird"
+ },
+ "greenskins_druid_puck_2": {
+  "take": 1,
+  "heard": "Do not laugh"
+ },
+ "greenskins_druid_steal_1": {
+  "take": 1,
+  "heard": "It sinks to me"
+ },
+ "greenskins_druid_steal_2": {
+  "take": 1,
+  "heard": "The bog takes"
+ },
+ "greenskins_druid_win_1": {
+  "take": 1,
+  "heard": "Stew for all"
+ },
+ "greenskins_druid_win_2": {
+  "take": 1,
+  "heard": "Bless the slime!"
+ },
+ "greenskins_goalie_conceded_2": {
+  "take": 1,
+  "heard": "Puck is cheating"
+ },
+ "greenskins_goalie_lose_1": {
+  "take": 1,
+  "heard": "Troll goes home"
+ },
+ "greenskins_goalie_save_1": {
+  "take": 1,
+  "heard": "Bridge is closed"
+ },
+ "greenskins_goalie_win_1": {
+  "take": 1,
+  "heard": "Rah! Troll wins"
+ },
+ "greenskins_heavy_ability_1": {
+  "take": 1,
+  "heard": "Rawr! Heads will roll"
+ },
+ "greenskins_heavy_ability_2": {
+  "take": 1,
+  "heard": "Hold still, worm"
+ },
+ "greenskins_heavy_block_1": {
+  "take": 2,
+  "heard": "Walls do not move"
+ },
+ "greenskins_heavy_block_2": {
+  "take": 1,
+  "heard": "Weak shot"
+ },
+ "greenskins_heavy_conceded_1": {
+  "take": 1,
+  "heard": "Who was guarding that?"
+ },
+ "greenskins_heavy_conceded_2": {
+  "take": 2,
+  "heard": "Hmm. I will remember this"
+ },
+ "greenskins_heavy_down_1": {
+  "take": 1,
+  "heard": "Rah! My knees"
+ },
+ "greenskins_heavy_goal_2": {
+  "take": 1,
+  "heard": "Their gate is broken"
+ },
+ "greenskins_heavy_goal_3": {
+  "take": 3,
+  "heard": "Kneel, goalie"
+ },
+ "greenskins_heavy_lose_1": {
+  "take": 1,
+  "heard": "Nobody speaks of this"
+ },
+ "greenskins_heavy_mate_1": {
+  "take": 1,
+  "heard": "Good. You may eat tonight"
+ },
+ "greenskins_heavy_mate_2": {
+  "take": 2,
+  "heard": "Rah! The Horde scores!"
+ },
+ "greenskins_heavy_oof_3": {
+  "take": 1,
+  "heard": "You dare?"
+ },
+ "greenskins_heavy_puck_1": {
+  "take": 1,
+  "heard": "Stand aside or do not"
+ },
+ "greenskins_heavy_puck_2": {
+  "take": 1,
+  "heard": "Break them!"
+ },
+ "greenskins_heavy_steal_2": {
+  "take": 1,
+  "heard": "That belongs to me"
+ },
+ "greenskins_heavy_win_1": {
+  "take": 1,
+  "heard": "Victory! Loot everything"
+ },
+ "greenskins_heavy_win_2": {
+  "take": 1,
+  "heard": "Raise my banner"
+ },
+ "greenskins_monk_ability_1": {
+  "take": 1,
+  "heard": "Ha ha ha ha!"
+ },
+ "greenskins_monk_ability_2": {
+  "take": 2,
+  "heard": "Nine beads, nine blows"
+ },
+ "greenskins_monk_block_1": {
+  "take": 1,
+  "heard": "The bamboo bends"
+ },
+ "greenskins_monk_block_2": {
+  "take": 1,
+  "heard": "I was standing here"
+ },
+ "greenskins_monk_conceded_2": {
+  "take": 1,
+  "heard": "Meditate on that"
+ },
+ "greenskins_monk_down_1": {
+  "take": 2,
+  "heard": "Even mountains fall"
+ },
+ "greenskins_monk_goal_1": {
+  "take": 1,
+  "heard": "The mountain has moved."
+ },
+ "greenskins_monk_goal_2": {
+  "take": 1,
+  "heard": "Hmm. Good"
+ },
+ "greenskins_monk_goal_3": {
+  "take": 1,
+  "heard": "The gong sounds"
+ },
+ "greenskins_monk_hit_1": {
+  "take": 1,
+  "heard": "Lesson one"
+ },
+ "greenskins_monk_lose_1": {
+  "take": 1,
+  "heard": "A bitter tea. Drink"
+ },
+ "greenskins_monk_mate_1": {
+  "take": 1,
+  "heard": "Well aimed, student"
+ },
+ "greenskins_monk_mate_2": {
+  "take": 1,
+  "heard": "I foresaw that"
+ },
+ "greenskins_monk_oof_3": {
+  "take": 1,
+  "heard": "A fly landed"
+ },
+ "greenskins_monk_puck_1": {
+  "take": 1,
+  "heard": "The storm walks"
+ },
+ "greenskins_monk_puck_2": {
+  "take": 1,
+  "heard": "Now I hurry"
+ },
+ "greenskins_monk_steal_1": {
+  "take": 1,
+  "heard": "Empty hands, empty mind"
+ },
+ "greenskins_monk_steal_2": {
+  "take": 1,
+  "heard": "You did not need it"
+ },
+ "greenskins_monk_win_1": {
+  "take": 1,
+  "heard": "Ring every bell"
+ },
+ "greenskins_monk_win_2": {
+  "take": 1,
+  "heard": "Balance is restored. We won"
+ },
+ "greenskins_paladin_ability_1": {
+  "take": 1,
+  "heard": "Feel the thunder!"
+ },
+ "greenskins_paladin_ability_2": {
+  "take": 2,
+  "heard": "Rock, ice, break!"
+ },
+ "greenskins_paladin_block_1": {
+  "take": 2,
+  "heard": "Good. Again"
+ },
+ "greenskins_paladin_block_2": {
+  "take": 2,
+  "heard": "I eat pucks!"
+ },
+ "greenskins_paladin_conceded_2": {
+  "take": 1,
+  "heard": "Someone must be smashed"
+ },
+ "greenskins_paladin_down_2": {
+  "take": 1,
+  "heard": "Do it again"
+ },
+ "greenskins_paladin_goal_2": {
+  "take": 1,
+  "heard": "More! More!"
+ },
+ "greenskins_paladin_goal_3": {
+  "take": 1,
+  "heard": "The spikes are pleased"
+ },
+ "greenskins_paladin_hit_2": {
+  "take": 1,
+  "heard": "Hugged by spikes"
+ },
+ "greenskins_paladin_lose_1": {
+  "take": 1,
+  "heard": "I need to break something"
+ },
+ "greenskins_paladin_mate_1": {
+  "take": 1,
+  "heard": "Yes! Hit it again"
+ },
+ "greenskins_paladin_mate_2": {
+  "take": 3,
+  "heard": "Smash! I mean, score"
+ },
+ "greenskins_paladin_puck_1": {
+  "take": 1,
+  "heard": "I cannot be stopped!"
+ },
+ "greenskins_paladin_puck_2": {
+  "take": 1,
+  "heard": "I feel nothing"
+ },
+ "greenskins_paladin_steal_1": {
+  "take": 1,
+  "heard": "Give it here!"
+ },
+ "greenskins_paladin_steal_2": {
+  "take": 1,
+  "heard": "Mine! Mine!"
+ },
+ "greenskins_paladin_win_1": {
+  "take": 1,
+  "heard": "We smashed them!"
+ },
+ "greenskins_paladin_win_2": {
+  "take": 1,
+  "heard": "I love this game"
+ },
+ "greenskins_ranger_ability_1": {
+  "take": 1,
+  "heard": "Run. It's better"
+ },
+ "greenskins_ranger_block_1": {
+  "take": 1,
+  "heard": "Hide of iron"
+ },
+ "greenskins_ranger_block_2": {
+  "take": 1,
+  "heard": "Is that your best?"
+ },
+ "greenskins_ranger_conceded_1": {
+  "take": 1,
+  "heard": "We were sleeping"
+ },
+ "greenskins_ranger_conceded_2": {
+  "take": 1,
+  "heard": "I have their scent"
+ },
+ "greenskins_ranger_down_2": {
+  "take": 1,
+  "heard": "Ugh, I will hunt you for that"
+ },
+ "greenskins_ranger_goal_1": {
+  "take": 1,
+  "heard": "Clean kill"
+ },
+ "greenskins_ranger_goal_2": {
+  "take": 1,
+  "heard": "It never saw me"
+ },
+ "greenskins_ranger_hit_1": {
+  "take": 1,
+  "heard": "Down, beast!"
+ },
+ "greenskins_ranger_hit_2": {
+  "take": 1,
+  "heard": "Easy prey"
+ },
+ "greenskins_ranger_lose_1": {
+  "take": 1,
+  "heard": "The prey escaped."
+ },
+ "greenskins_ranger_mate_1": {
+  "take": 1,
+  "heard": "Good hunting"
+ },
+ "greenskins_ranger_mate_2": {
+  "take": 1,
+  "heard": "The pack eats"
+ },
+ "greenskins_ranger_oof_2": {
+  "take": 2,
+  "heard": "Ah."
+ },
+ "greenskins_ranger_oof_3": {
+  "take": 2,
+  "heard": "Careful, prey"
+ },
+ "greenskins_ranger_puck_1": {
+  "take": 1,
+  "heard": "One shot. Enough."
+ },
+ "greenskins_ranger_puck_2": {
+  "take": 1,
+  "heard": "I smell an open net"
+ },
+ "greenskins_ranger_steal_2": {
+  "take": 1,
+  "heard": "My catch"
+ },
+ "greenskins_ranger_win_1": {
+  "take": 1,
+  "heard": "Tonight we feast!"
+ },
+ "greenskins_ranger_win_2": {
+  "take": 1,
+  "heard": "Mount it on the wall"
+ },
+ "greenskins_rogue_ability_2": {
+  "take": 2,
+  "heard": "Can't see me"
+ },
+ "greenskins_rogue_block_1": {
+  "take": 2,
+  "heard": "Ah! Ow. That counts"
+ },
+ "greenskins_rogue_block_2": {
+  "take": 1,
+  "heard": "Blocked it with face"
+ },
+ "greenskins_rogue_conceded_1": {
+  "take": 2,
+  "heard": "That's stealing. Only I steal"
+ },
+ "greenskins_rogue_conceded_2": {
+  "take": 1,
+  "heard": "It wasn't me"
+ },
+ "greenskins_rogue_down_2": {
+  "take": 1,
+  "heard": "Not the good teeth"
+ },
+ "greenskins_rogue_goal_1": {
+  "take": 3,
+  "heard": "Stole a goal"
+ },
+ "greenskins_rogue_goal_2": {
+  "take": 1,
+  "heard": "Right in the pocket"
+ },
+ "greenskins_rogue_goal_3": {
+  "take": 1,
+  "heard": "Is there a prize?"
+ },
+ "greenskins_rogue_hit_1": {
+  "take": 1,
+  "heard": "I did that? Me?"
+ },
+ "greenskins_rogue_hit_2": {
+  "take": 1,
+  "heard": "Down you go"
+ },
+ "greenskins_rogue_lose_1": {
+  "take": 1,
+  "heard": "Nobody check my bag"
+ },
+ "greenskins_rogue_mate_1": {
+  "take": 1,
+  "heard": "Half of that's mine"
+ },
+ "greenskins_rogue_mate_2": {
+  "take": 1,
+  "heard": "Yes, boss. Nice one"
+ },
+ "greenskins_rogue_oof_3": {
+  "take": 1,
+  "heard": "Ow, ow, ow"
+ },
+ "greenskins_rogue_puck_1": {
+  "take": 2,
+  "heard": "Sneaky, sneaky"
+ },
+ "greenskins_rogue_puck_2": {
+  "take": 1,
+  "heard": "Shh. Watch this"
+ },
+ "greenskins_rogue_steal_1": {
+  "take": 1,
+  "heard": "Mine, mine, mine"
+ },
+ "greenskins_rogue_steal_2": {
+  "take": 1,
+  "heard": "Thank you kindly"
+ },
+ "greenskins_rogue_win_1": {
+  "take": 1,
+  "heard": "We're rich Are we rich?"
+ },
+ "greenskins_rogue_win_2": {
+  "take": 1,
+  "heard": "Grab the silver. Run!"
+ },
+ "greenskins_sorcerer_ability_2": {
+  "take": 1,
+  "heard": "Nobody touch it"
+ },
+ "greenskins_sorcerer_block_1": {
+  "take": 1,
+  "heard": "Ugh, I regret that"
+ },
+ "greenskins_sorcerer_block_2": {
+  "take": 2,
+  "heard": "Ow, Noble. Ow"
+ },
+ "greenskins_sorcerer_conceded_1": {
+  "take": 1,
+  "heard": "Wonderful just wonderful"
+ },
+ "greenskins_sorcerer_conceded_2": {
+  "take": 1,
+  "heard": "I work with fools"
+ },
+ "greenskins_sorcerer_down_1": {
+  "take": 1,
+  "heard": "I live here. I live here now"
+ },
+ "greenskins_sorcerer_goal_1": {
+  "take": 1,
+  "heard": "Wow, look at me"
+ },
+ "greenskins_sorcerer_goal_2": {
+  "take": 1,
+  "heard": "You're welcome"
+ },
+ "greenskins_sorcerer_goal_3": {
+  "take": 1,
+  "heard": "Too easy"
+ },
+ "greenskins_sorcerer_hit_1": {
+  "take": 1,
+  "heard": "Did that hurt? Good"
+ },
+ "greenskins_sorcerer_lose_1": {
+  "take": 1,
+  "heard": "I blame everyone else"
+ },
+ "greenskins_sorcerer_mate_1": {
+  "take": 1,
+  "heard": "Fine. That was good"
+ },
+ "greenskins_sorcerer_mate_2": {
+  "take": 1,
+  "heard": "I'm clapping on the inside"
+ },
+ "greenskins_sorcerer_oof_2": {
+  "take": 2,
+  "heard": "Ah! Ow. Rude"
+ },
+ "greenskins_sorcerer_puck_1": {
+  "take": 1,
+  "heard": "More of me? Lucky you"
+ },
+ "greenskins_sorcerer_puck_2": {
+  "take": 1,
+  "heard": "Guess. Guess wrong"
+ },
+ "greenskins_sorcerer_steal_1": {
+  "take": 1,
+  "heard": "That's mine, obviously"
+ },
+ "greenskins_sorcerer_steal_2": {
+  "take": 1,
+  "heard": "Shiny mine"
+ },
+ "greenskins_sorcerer_win_1": {
+  "take": 1,
+  "heard": "We won. Try to cope"
+ },
+ "greenskins_sorcerer_win_2": {
+  "take": 1,
+  "heard": "Yes"
+ },
+ "realm_cleric_ability_1": {
+  "take": 1,
+  "heard": "You're safe with me"
+ },
+ "realm_cleric_ability_2": {
+  "take": 1,
+  "heard": "Light, keep them!"
+ },
+ "realm_cleric_block_1": {
+  "take": 2,
+  "heard": "Ah, ow! Praise be"
+ },
+ "realm_cleric_block_2": {
+  "take": 1,
+  "heard": "I stopped it"
+ },
+ "realm_cleric_conceded_1": {
+  "take": 3,
+  "heard": "Oh dear, oh dear"
+ },
+ "realm_cleric_conceded_2": {
+  "take": 1,
+  "heard": "I forgive you all"
+ },
+ "realm_cleric_down_1": {
+  "take": 1,
+  "heard": "Ah, ah, mercy!"
+ },
+ "realm_cleric_down_2": {
+  "take": 2,
+  "heard": "Ugh. A small prayer, please"
+ },
+ "realm_cleric_goal_1": {
+  "take": 1,
+  "heard": "Oh, oh my, it went in!"
+ },
+ "realm_cleric_goal_2": {
+  "take": 1,
+  "heard": "Blessed be the puck"
+ },
+ "realm_cleric_goal_3": {
+  "take": 1,
+  "heard": "Did everyone see that?"
+ },
+ "realm_cleric_hit_1": {
+  "take": 1,
+  "heard": "Sorry. So sorry"
+ },
+ "realm_cleric_hit_2": {
+  "take": 1,
+  "heard": "Oh, it worked"
+ },
+ "realm_cleric_lose_1": {
+  "take": 1,
+  "heard": "Everyone tried very hard"
+ },
+ "realm_cleric_mate_1": {
+  "take": 1,
+  "heard": "I prayed for that"
+ },
+ "realm_cleric_mate_2": {
+  "take": 1,
+  "heard": "Bless you! Bless you!"
+ },
+ "realm_cleric_puck_1": {
+  "take": 1,
+  "heard": "Please go in"
+ },
+ "realm_cleric_puck_2": {
+  "take": 1,
+  "heard": "Faith knows the way"
+ },
+ "realm_cleric_steal_1": {
+  "take": 1,
+  "heard": "Excuse me. Thank you"
+ },
+ "realm_cleric_steal_2": {
+  "take": 1,
+  "heard": "I've got it"
+ },
+ "realm_cleric_win_1": {
+  "take": 1,
+  "heard": "We did it! Hymns for everyone"
+ },
+ "realm_cleric_win_2": {
+  "take": 1,
+  "heard": "What a blessed day!"
+ },
+ "realm_druid_ability_1": {
+  "take": 1,
+  "heard": "Rise, roots!"
+ },
+ "realm_druid_ability_2": {
+  "take": 1,
+  "heard": "Mind your ankles"
+ },
+ "realm_druid_block_1": {
+  "take": 1,
+  "heard": "Stout as bark"
+ },
+ "realm_druid_block_2": {
+  "take": 2,
+  "heard": "No, you don't"
+ },
+ "realm_druid_conceded_1": {
+  "take": 1,
+  "heard": "Weeds"
+ },
+ "realm_druid_conceded_2": {
+  "take": 1,
+  "heard": "Winter comes for us all"
+ },
+ "realm_druid_down_1": {
+  "take": 3,
+  "heard": "Hello, ground"
+ },
+ "realm_druid_goal_1": {
+  "take": 1,
+  "heard": "And the forest cheers"
+ },
+ "realm_druid_goal_2": {
+  "take": 1,
+  "heard": "Ah, that's grand"
+ },
+ "realm_druid_goal_3": {
+  "take": 1,
+  "heard": "Grew that one from seed"
+ },
+ "realm_druid_hit_1": {
+  "take": 1,
+  "heard": "Back to the soil!"
+ },
+ "realm_druid_hit_2": {
+  "take": 1,
+  "heard": "Fell like an oak"
+ },
+ "realm_druid_lose_1": {
+  "take": 1,
+  "heard": "Ah, well, spring will come"
+ },
+ "realm_druid_mate_1": {
+  "take": 1,
+  "heard": "Ah, lovely work"
+ },
+ "realm_druid_mate_2": {
+  "take": 1,
+  "heard": "Bloom, my friend!"
+ },
+ "realm_druid_oof_2": {
+  "take": 1,
+  "heard": "Ah, here now"
+ },
+ "realm_druid_puck_1": {
+  "take": 1,
+  "heard": "Feet be flippers"
+ },
+ "realm_druid_puck_2": {
+  "take": 1,
+  "heard": "Time for feathers"
+ },
+ "realm_druid_steal_1": {
+  "take": 1,
+  "heard": "nature reclaims it"
+ },
+ "realm_druid_steal_2": {
+  "take": 1,
+  "heard": "I'll mind that"
+ },
+ "realm_druid_win_1": {
+  "take": 1,
+  "heard": "What a harvest"
+ },
+ "realm_druid_win_2": {
+  "take": 1,
+  "heard": "Plant a tree for this one"
+ },
+ "realm_goalie_conceded_2": {
+  "take": 1,
+  "heard": "I was distracted"
+ },
+ "realm_goalie_lose_1": {
+  "take": 1,
+  "heard": "We shall never speak of this"
+ },
+ "realm_goalie_save_2": {
+  "take": 1,
+  "heard": "How quaint"
+ },
+ "realm_goalie_save_3": {
+  "take": 1,
+  "heard": "Do try harder"
+ },
+ "realm_heavy_ability_2": {
+  "take": 1,
+  "heard": "Mind your head!"
+ },
+ "realm_heavy_block_1": {
+  "take": 1,
+  "heard": "Ha. Chest like oak"
+ },
+ "realm_heavy_block_2": {
+  "take": 1,
+  "heard": "Is that all?"
+ },
+ "realm_heavy_conceded_1": {
+  "take": 1,
+  "heard": "Who let that in?"
+ },
+ "realm_heavy_conceded_2": {
+  "take": 1,
+  "heard": "Now I am cross!"
+ },
+ "realm_heavy_down_1": {
+  "take": 1,
+  "heard": "Ice is hard"
+ },
+ "realm_heavy_goal_1": {
+  "take": 5,
+  "heard": "Rah! Rah! It's in"
+ },
+ "realm_heavy_goal_2": {
+  "take": 3,
+  "heard": "Net is broken"
+ },
+ "realm_heavy_goal_3": {
+  "take": 1,
+  "heard": "Tell my mother"
+ },
+ "realm_heavy_hit_1": {
+  "take": 1,
+  "heard": "Rawr! Sit down"
+ },
+ "realm_heavy_hit_2": {
+  "take": 1,
+  "heard": "Fly, little man"
+ },
+ "realm_heavy_lose_1": {
+  "take": 1,
+  "heard": "No feast then"
+ },
+ "realm_heavy_mate_1": {
+  "take": 1,
+  "heard": "Ha! Good one, friend"
+ },
+ "realm_heavy_mate_2": {
+  "take": 1,
+  "heard": "I helped"
+ },
+ "realm_heavy_oof_3": {
+  "take": 1,
+  "heard": "Tickles"
+ },
+ "realm_heavy_puck_1": {
+  "take": 1,
+  "heard": "Stand in front, please"
+ },
+ "realm_heavy_puck_2": {
+  "take": 1,
+  "heard": "This goes through you"
+ },
+ "realm_heavy_steal_1": {
+  "take": 2,
+  "heard": "Mine now!"
+ },
+ "realm_heavy_win_1": {
+  "take": 2,
+  "heard": "Feast! Feast for everyone"
+ },
+ "realm_heavy_win_2": {
+  "take": 1,
+  "heard": "Rawr! We win. Who wants to wrestle?"
+ },
+ "realm_monk_ability_1": {
+  "take": 1,
+  "heard": "Ha ha ha ha."
+ },
+ "realm_monk_ability_2": {
+  "take": 1,
+  "heard": "Nine blows!"
+ },
+ "realm_monk_block_1": {
+  "take": 1,
+  "heard": "I am the wall"
+ },
+ "realm_monk_conceded_1": {
+  "take": 1,
+  "heard": "This too shall pass"
+ },
+ "realm_monk_conceded_2": {
+  "take": 1,
+  "heard": "I felt that one"
+ },
+ "realm_monk_down_1": {
+  "take": 3,
+  "heard": "The ice teaches"
+ },
+ "realm_monk_goal_1": {
+  "take": 1,
+  "heard": "The river finds the sea"
+ },
+ "realm_monk_goal_2": {
+  "take": 1,
+  "heard": "Ha, breathe that in"
+ },
+ "realm_monk_goal_3": {
+  "take": 1,
+  "heard": "The net was always full"
+ },
+ "realm_monk_hit_1": {
+  "take": 1,
+  "heard": "Be at rest"
+ },
+ "realm_monk_lose_1": {
+  "take": 1,
+  "heard": "We leave with nothing. Good"
+ },
+ "realm_monk_mate_1": {
+  "take": 1,
+  "heard": "Beautiful, my friend"
+ },
+ "realm_monk_mate_2": {
+  "take": 1,
+  "heard": "We are one and one up"
+ },
+ "realm_monk_oof_3": {
+  "take": 1,
+  "heard": "Ah, pain"
+ },
+ "realm_monk_puck_1": {
+  "take": 1,
+  "heard": "Like the wind"
+ },
+ "realm_monk_puck_2": {
+  "take": 1,
+  "heard": "Breathe and go"
+ },
+ "realm_monk_steal_1": {
+  "take": 1,
+  "heard": "You held on too tightly"
+ },
+ "realm_monk_steal_2": {
+  "take": 1,
+  "heard": "Thank you"
+ },
+ "realm_monk_win_1": {
+  "take": 3,
+  "heard": "Peace and also victory"
+ },
+ "realm_monk_win_2": {
+  "take": 1,
+  "heard": "Ring the bell for us"
+ },
+ "realm_paladin_ability_1": {
+  "take": 1,
+  "heard": "Be smitten!"
+ },
+ "realm_paladin_ability_2": {
+  "take": 1,
+  "heard": "The hammer falls"
+ },
+ "realm_paladin_block_1": {
+  "take": 1,
+  "heard": "Halted by heaven!"
+ },
+ "realm_paladin_block_2": {
+  "take": 1,
+  "heard": "Turned aside"
+ },
+ "realm_paladin_conceded_1": {
+  "take": 1,
+  "heard": "This will not stand"
+ },
+ "realm_paladin_conceded_2": {
+  "take": 1,
+  "heard": "Shame upon us all"
+ },
+ "realm_paladin_down_1": {
+  "take": 2,
+  "heard": "My best armor"
+ },
+ "realm_paladin_goal_1": {
+  "take": 1,
+  "heard": "By my oath it is in"
+ },
+ "realm_paladin_goal_2": {
+  "take": 1,
+  "heard": "For the realm!"
+ },
+ "realm_paladin_goal_3": {
+  "take": 1,
+  "heard": "Justice is served"
+ },
+ "realm_paladin_hit_1": {
+  "take": 1,
+  "heard": "Have at thee!"
+ },
+ "realm_paladin_hit_2": {
+  "take": 1,
+  "heard": "Forgive me"
+ },
+ "realm_paladin_lose_1": {
+  "take": 1,
+  "heard": "We lost, but politely"
+ },
+ "realm_paladin_mate_1": {
+  "take": 1,
+  "heard": "Nobly struck, friend"
+ },
+ "realm_paladin_mate_2": {
+  "take": 1,
+  "heard": "Well done. Well done indeed"
+ },
+ "realm_paladin_oof_2": {
+  "take": 1,
+  "heard": "Good sir"
+ },
+ "realm_paladin_puck_1": {
+  "take": 1,
+  "heard": "The light protects me"
+ },
+ "realm_paladin_puck_2": {
+  "take": 1,
+  "heard": "You may all try"
+ },
+ "realm_paladin_steal_1": {
+  "take": 1,
+  "heard": "I shall take that"
+ },
+ "realm_paladin_steal_2": {
+  "take": 1,
+  "heard": "Unhand it, villain!"
+ },
+ "realm_paladin_win_1": {
+  "take": 1,
+  "heard": "Victory! With honor too"
+ },
+ "realm_paladin_win_2": {
+  "take": 1,
+  "heard": "Sound the trumpets"
+ },
+ "realm_ranger_ability_1": {
+  "take": 1,
+  "heard": "Hold still"
+ },
+ "realm_ranger_block_1": {
+  "take": 2,
+  "heard": "Ugh. Ow. Worth it"
+ },
+ "realm_ranger_block_2": {
+  "take": 1,
+  "heard": "Not today"
+ },
+ "realm_ranger_conceded_1": {
+  "take": 1,
+  "heard": "Oh, for Leif's sake"
+ },
+ "realm_ranger_conceded_2": {
+  "take": 1,
+  "heard": "Fine. I'll fix it"
+ },
+ "realm_ranger_down_2": {
+  "take": 1,
+  "heard": "Ugh. I meant to do that"
+ },
+ "realm_ranger_goal_1": {
+  "take": 1,
+  "heard": "Never in doubt"
+ },
+ "realm_ranger_goal_2": {
+  "take": 1,
+  "heard": "Did you even see it?"
+ },
+ "realm_ranger_hit_2": {
+  "take": 1,
+  "heard": "Too slow"
+ },
+ "realm_ranger_lose_1": {
+  "take": 1,
+  "heard": "The wind was wrong"
+ },
+ "realm_ranger_mate_1": {
+  "take": 1,
+  "heard": "Nice shot. Mine are nicer"
+ },
+ "realm_ranger_mate_2": {
+  "take": 1,
+  "heard": "Oh, lovely"
+ },
+ "realm_ranger_oof_3": {
+  "take": 1,
+  "heard": "Mind the cloak"
+ },
+ "realm_ranger_puck_1": {
+  "take": 1,
+  "heard": "Watch the string"
+ },
+ "realm_ranger_puck_2": {
+  "take": 1,
+  "heard": "Somebody should guard me"
+ },
+ "realm_ranger_steal_1": {
+  "take": 1,
+  "heard": "I'll have that"
+ },
+ "realm_ranger_steal_2": {
+  "take": 1,
+  "heard": "Finders keepers"
+ },
+ "realm_ranger_win_1": {
+  "take": 1,
+  "heard": "Well, that was fun"
+ },
+ "realm_ranger_win_2": {
+  "take": 1,
+  "heard": "The songs will mention me"
+ },
+ "realm_rogue_ability_1": {
+  "take": 1,
+  "heard": "Now you see me"
+ },
+ "realm_rogue_ability_2": {
+  "take": 1,
+  "heard": "Find the smoke"
+ },
+ "realm_rogue_block_1": {
+  "take": 2,
+  "heard": "Ugh. Ow. On purpose"
+ },
+ "realm_rogue_block_2": {
+  "take": 1,
+  "heard": "That'll cost you"
+ },
+ "realm_rogue_conceded_1": {
+  "take": 1,
+  "heard": "Robbed? And I'd know"
+ },
+ "realm_rogue_conceded_2": {
+  "take": 1,
+  "heard": "Well, that's embarrassing"
+ },
+ "realm_rogue_down_1": {
+  "take": 1,
+  "heard": "Ah, whoa! Ah!"
+ },
+ "realm_rogue_down_2": {
+  "take": 1,
+  "heard": "Ugh. Tell them I ducked"
+ },
+ "realm_rogue_goal_1": {
+  "take": 1,
+  "heard": "Straight through the keyhole"
+ },
+ "realm_rogue_goal_2": {
+  "take": 1,
+  "heard": "Like taking sweets"
+ },
+ "realm_rogue_goal_3": {
+  "take": 1,
+  "heard": "Don't clap. Throw coins"
+ },
+ "realm_rogue_hit_1": {
+  "take": 1,
+  "heard": "Watch your step"
+ },
+ "realm_rogue_hit_2": {
+  "take": 1,
+  "heard": "That was you? Sorry"
+ },
+ "realm_rogue_lose_1": {
+  "take": 1,
+  "heard": "I took their purses anyway"
+ },
+ "realm_rogue_mate_1": {
+  "take": 1,
+  "heard": "Smooth. Very smooth"
+ },
+ "realm_rogue_mate_2": {
+  "take": 1,
+  "heard": "I loosened it for you"
+ },
+ "realm_rogue_oof_2": {
+  "take": 1,
+  "heard": "Not the face!"
+ },
+ "realm_rogue_puck_1": {
+  "take": 1,
+  "heard": "Nice and quiet"
+ },
+ "realm_rogue_puck_2": {
+  "take": 1,
+  "heard": "Look over there"
+ },
+ "realm_rogue_steal_1": {
+  "take": 1,
+  "heard": "You dropped this"
+ },
+ "realm_rogue_steal_2": {
+  "take": 1,
+  "heard": "Never felt a thing"
+ },
+ "realm_rogue_win_1": {
+  "take": 1,
+  "heard": "Check your pockets, friends"
+ },
+ "realm_rogue_win_2": {
+  "take": 1,
+  "heard": "The prize, if you please"
+ },
+ "realm_sorcerer_ability_2": {
+  "take": 1,
+  "heard": "Cold hands?"
+ },
+ "realm_sorcerer_block_1": {
+  "take": 2,
+  "heard": "Ah! Ow. Ha, blocked"
+ },
+ "realm_sorcerer_block_2": {
+  "take": 2,
+  "heard": "Ugh. Oh, my shins"
+ },
+ "realm_sorcerer_conceded_1": {
+  "take": 1,
+  "heard": "Oh, for pity's sake"
+ },
+ "realm_sorcerer_conceded_2": {
+  "take": 1,
+  "heard": "Right. New plan"
+ },
+ "realm_sorcerer_down_2": {
+  "take": 3,
+  "heard": "Everything spins"
+ },
+ "realm_sorcerer_goal_1": {
+  "take": 1,
+  "heard": "Precisely as calculated"
+ },
+ "realm_sorcerer_goal_2": {
+  "take": 3,
+  "heard": "Magic! Well, mostly sums"
+ },
+ "realm_sorcerer_goal_3": {
+  "take": 1,
+  "heard": "Small? Count the goals"
+ },
+ "realm_sorcerer_hit_1": {
+  "take": 1,
+  "heard": "Wee, but mighty!"
+ },
+ "realm_sorcerer_hit_2": {
+  "take": 1,
+  "heard": "Did I do that?"
+ },
+ "realm_sorcerer_lose_1": {
+  "take": 1,
+  "heard": "The theory was sound"
+ },
+ "realm_sorcerer_mate_1": {
+  "take": 1,
+  "heard": "Oh, well struck!"
+ },
+ "realm_sorcerer_mate_2": {
+  "take": 1,
+  "heard": "I'd have done it prettier"
+ },
+ "realm_sorcerer_oof_2": {
+  "take": 1,
+  "heard": "Hey, down here!"
+ },
+ "realm_sorcerer_puck_1": {
+  "take": 1,
+  "heard": "Which one's me?"
+ },
+ "realm_sorcerer_puck_2": {
+  "take": 1,
+  "heard": "Try the left one"
+ },
+ "realm_sorcerer_steal_1": {
+  "take": 1,
+  "heard": "Come to me, pet"
+ },
+ "realm_sorcerer_steal_2": {
+  "take": 1,
+  "heard": "I need that. Thanks"
+ },
+ "realm_sorcerer_win_1": {
+  "take": 1,
+  "heard": "That's off to us"
+ },
+ "realm_sorcerer_win_2": {
+  "take": 1,
+  "heard": "I'm writing this down"
+ }
+}

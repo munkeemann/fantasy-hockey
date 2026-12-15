@@ -1,0 +1,365 @@
+{
+ "about": "Who speaks for each skater and every word they say (#246). Edit a line here, then: python tools/make_voices.py --only=<skater>:<event>. [Square brackets] are how to say it: they are not spoken.",
+ "model": "eleven_v4",
+ "events": {
+  "goal": "Scores a goal",
+  "mate": "A teammate scores",
+  "conceded": "The other team scores",
+  "oof": "Takes a hit",
+  "down": "Knocked down",
+  "hit": "Lands a big hit",
+  "steal": "Steals the puck",
+  "ability": "Uses the ability (Y)",
+  "puck": "Uses the ability with the puck (Y)",
+  "block": "Blocks a shot",
+  "save": "Makes a save",
+  "win": "Wins the match",
+  "lose": "Loses the match"
+ },
+ "cast": [
+  {
+   "id": "realm_heavy", "class": "Barbarian", "faction": "Realm",
+   "voice_id": "ljo9gAlSqKOvF6D8sOsX", "voice_name": "Bjorn The Viking",
+   "voice": "Deep, gravelly Norseman",
+   "why": "A huge fur-caped brute: a chest like a barrel, cheerful about breaking things.",
+   "lines": {
+    "goal": ["[roaring] Raagh! It's in!", "[laughing] Net is broken!", "[shouting] Tell my mother!"],
+    "mate": ["[shouting] Ha! Good one, friend!", "[laughing] I helped!"],
+    "conceded": ["[growling] Who let that in?", "[angry] Now I am cross."],
+    "oof": ["[grunts] Hrrmph!", "[grunts] Oof!", "[amused] Hah. Tickles."],
+    "down": ["[groans] Urgh... ice is hard.", "[groans loudly] Ooof!"],
+    "hit": ["[roaring] Sit down!", "[laughing] Fly, little man!"],
+    "steal": ["[shouting] Mine now!", "[growling] Give!"],
+    "ability": ["[roaring] Raaaaagh!", "[shouting] Mind your head!"],
+    "puck": ["[growling] Stand in front. Please.", "[menacing] This goes through you."],
+    "block": ["[grunts] Hah! Chest like oak.", "[grunts] Is that all?"],
+    "win": ["[shouting joyfully] Feast! Feast for everyone!", "[roaring] We win! Who wants to wrestle?"],
+    "lose": ["[sad] No feast, then."]
+   }
+  },
+  {
+   "id": "realm_paladin", "class": "Paladin", "faction": "Realm",
+   "voice_id": "MdeqL1TMyZWz86QOELK8", "voice_name": "Arthur - Distinguished and Steady",
+   "voice": "Noble, resonant British knight",
+   "why": "A plate knight with a moustache: courteous, upright, very sure of his oath.",
+   "lines": {
+    "goal": ["[triumphant] By my oath, it is in!", "[shouting] For the Realm!", "[proud] Justice is served!"],
+    "mate": ["[cheering] Nobly struck, friend!", "[delighted] Well done! Well done indeed!"],
+    "conceded": ["[outraged] This will not stand!", "[sighs] Shame upon us all."],
+    "oof": ["[grunts] Ungh!", "[indignant] Good sir!", "[grunts] Hff!"],
+    "down": ["[groans] My best armour...", "[cries out] Aaagh!"],
+    "hit": ["[shouting] Have at thee!", "[courteous] Forgive me."],
+    "steal": ["[brisk] I shall take that.", "[shouting] Unhand it, villain!"],
+    "ability": ["[shouting] Be smitten!", "[shouting] The hammer falls!"],
+    "puck": ["[awed] The light protects me!", "[calm] You may all try."],
+    "block": ["[shouting] Halted, by heaven!", "[grunts] Turned aside!"],
+    "win": ["[triumphant] Victory! With honour, too!", "[joyful] Sound the trumpets!"],
+    "lose": ["[dignified, sad] We lost... but politely."]
+   }
+  },
+  {
+   "id": "realm_monk", "class": "Monk", "faction": "Realm",
+   "voice_id": "GgVe95NYpJD9JDAl1QHe", "voice_name": "Dev - Warm and Measured",
+   "voice": "Calm, warm and measured",
+   "why": "Shaven head, sash with a sun, never in a hurry: says a kind thing, then hits you nine times.",
+   "lines": {
+    "goal": ["[calm, pleased] The river finds the sea.", "[delighted] Ha! Breathe that in!", "[serene] The net was always full."],
+    "mate": ["[warmly] Beautiful, my friend.", "[pleased] We are one. And one up."],
+    "conceded": ["[exhales] This too shall pass.", "[sighs] I felt that one."],
+    "oof": ["[grunts] Hm!", "[exhales sharply] Hoh!", "[calm] Ah. Pain."],
+    "down": ["[winded] The ice teaches.", "[winded] Oof!"],
+    "hit": ["[calm] Be at rest.", "[sharp shout] Hah!"],
+    "steal": ["[gently] You held on too tightly.", "[calm] Thank you."],
+    "ability": ["[shouting rapidly] Ha! Ha! Ha-ha!", "[shouting] Nine blows!"],
+    "puck": ["[focused] Like the wind.", "[shouting] Breathe... and go!"],
+    "block": ["[grunts] I am the wall.", "[calm] No."],
+    "win": ["[warmly] Peace. And also, victory.", "[joyful] Ring the bell for us!"],
+    "lose": ["[sighs] We leave with nothing. Good."]
+   }
+  },
+  {
+   "id": "realm_ranger", "class": "Ranger", "faction": "Realm",
+   "voice_id": "3bMMFnv44fDwVPsFtKwZ", "voice_name": "Elowen - Sassy, Playful Elf",
+   "voice": "Quick, cheeky British elf",
+   "why": "The wood elf who shoots from anywhere and knows it.",
+   "lines": {
+    "goal": ["[smug] Never in doubt.", "[laughing] Did you even see it?", "[excited] Bullseye!"],
+    "mate": ["[cheerful] Nice shot. Mine are nicer.", "[excited] Oh, lovely!"],
+    "conceded": ["[annoyed] Oh, for leaf's sake!", "[sighs] Fine. I'll fix it."],
+    "oof": ["[yelps] Ow!", "[grunts] Ungh!", "[annoyed] Mind the cloak!"],
+    "down": ["[cries out] Aaah!", "[groans] I meant to do that."],
+    "hit": ["[smug] Timber!", "[laughing] Too slow!"],
+    "steal": ["[playful] I'll have that.", "[teasing] Finders, keepers!"],
+    "ability": ["[focused] Hold still...", "[shouting] Loose!"],
+    "puck": ["[confident] Watch the string.", "[smug] Somebody should guard me."],
+    "block": ["[winces] Ow. Worth it.", "[grunts] Not today!"],
+    "win": ["[laughing] Well, that was fun!", "[delighted] The songs will mention me!"],
+    "lose": ["[sulking] The wind was wrong."]
+   }
+  },
+  {
+   "id": "realm_druid", "class": "Druid", "faction": "Realm",
+   "voice_id": "dT5SO0OPYGxTs2qJ5Cg2", "voice_name": "Sean - Irish Narrator (Dublin)",
+   "voice": "Warm, easy Irishman",
+   "why": "A hooded elf who talks to trees: gentle, earthy, pleased with his garden.",
+   "lines": {
+    "goal": ["[joyful] And the forest cheers!", "[laughing] Ah, that's grand!", "[happy] Grew that one from seed."],
+    "mate": ["[warmly] Ah, lovely work!", "[cheering] Bloom, my friend!"],
+    "conceded": ["[groans] Ah, weeds.", "[sighs] Winter comes for us all."],
+    "oof": ["[grunts] Oof!", "[indignant] Ah, here now!", "[grunts] Hngh!"],
+    "down": ["[winded] Hello, ground.", "[cries out] Aagh!"],
+    "hit": ["[shouting] Back to the soil!", "[amused] Fell like an oak."],
+    "steal": ["[sly] Nature reclaims it.", "[cheerful] I'll mind that."],
+    "ability": ["[shouting] Rise, roots!", "[warning] Mind your ankles!"],
+    "puck": ["[excited] Feet, be flippers!", "[gleeful] Time for feathers!"],
+    "block": ["[grunts] Stout as bark!", "[grunts] Ah, no you don't."],
+    "win": ["[laughing warmly] What a harvest!", "[joyful] Plant a tree for this one!"],
+    "lose": ["[wistful] Ah well. Spring will come."]
+   }
+  },
+  {
+   "id": "realm_sorcerer", "class": "Sorcerer", "faction": "Realm",
+   "voice_id": "XoCXkGhESdrCEEK4uJOV", "voice_name": "Laura - Scottish Children's Storyteller",
+   "voice": "Brisk, bright Scottish woman",
+   "why": "A gnome sorceress, small and fully grown: the cleverest person on the ice, and busy.",
+   "lines": {
+    "goal": ["[delighted] Precisely as calculated!", "[gleeful] Magic! Well, mostly sums.", "[triumphant] Small? Count the goals!"],
+    "mate": ["[delighted] Oh, well struck!", "[teasing] I'd have done it prettier."],
+    "conceded": ["[exasperated] Oh, for pity's sake!", "[muttering] Right. New plan."],
+    "oof": ["[yelps] Oof!", "[indignant] Hey! Down here!", "[yelps] Ach!"],
+    "down": ["[yelps] Waaah!", "[dizzy] Everything spins."],
+    "hit": ["[triumphant] Wee, but mighty!", "[laughing] Did I do that?"],
+    "steal": ["[gleeful] Come to me, pet!", "[brisk] I need that, thanks."],
+    "ability": ["[shouting] Freeze!", "[mischievous] Cold hands?"],
+    "puck": ["[mischievous] Which one's me?", "[teasing] Try the left one."],
+    "block": ["[yelps] Ow! Ha! Blocked!", "[winces] Och, my shins!"],
+    "win": ["[cheering] Hats off to us!", "[delighted] I'm writing this down!"],
+    "lose": ["[huffs] The theory was sound."]
+   }
+  },
+  {
+   "id": "realm_cleric", "class": "Cleric", "faction": "Realm",
+   "voice_id": "bTrXJpbeuC5KgriLhQeC", "voice_name": "Peter",
+   "voice": "Eager young British tenor",
+   "why": "A round-faced halfling with a holy book, kind to everyone and astonished when it works.",
+   "lines": {
+    "goal": ["[amazed] Oh! Oh my, it went in!", "[joyful] Blessed be the puck!", "[excited] Did everyone see that?"],
+    "mate": ["[overjoyed] I prayed for that!", "[cheering] Bless you! Bless you!"],
+    "conceded": ["[dismayed] Oh dear, oh dear.", "[sighs] I forgive you all."],
+    "oof": ["[yelps] Oh!", "[startled] Goodness!", "[winded] Oof!"],
+    "down": ["[yelps] Aaah! Mercy!", "[groans] A small prayer, please."],
+    "hit": ["[horrified] Sorry! So sorry!", "[surprised] Oh! It worked!"],
+    "steal": ["[politely] Excuse me. Thank you!", "[excited] I've got it!"],
+    "ability": ["[shouting] You're safe with me!", "[shouting] Light, keep them!"],
+    "puck": ["[hopeful] Please go in...", "[confident] Faith knows the way."],
+    "block": ["[yelps] Ow! Praise be!", "[amazed] I stopped it!"],
+    "win": ["[overjoyed] We did it! Hymns for everyone!", "[joyful] What a blessed day!"],
+    "lose": ["[kindly] Everyone tried very hard."]
+   }
+  },
+  {
+   "id": "realm_rogue", "class": "Rogue", "faction": "Realm",
+   "voice_id": "AFkIMdmeB0MMrr1tgGds", "voice_name": "Cyrien - The Charming and Flirty Rogue",
+   "voice": "Smooth young charmer",
+   "why": "A feathered cap and quick fingers: charm first, purse second.",
+   "lines": {
+    "goal": ["[smug] Straight through the keyhole!", "[laughing] Like taking sweets.", "[cocky] Don't clap. Throw coins."],
+    "mate": ["[impressed] Smooth. Very smooth.", "[laughing] I loosened it for you."],
+    "conceded": ["[scoffs] Robbed! And I'd know.", "[sighs] Well, that's embarrassing."],
+    "oof": ["[grunts] Oof!", "[alarmed] Not the face!", "[grunts] Urk!"],
+    "down": ["[yelps] Whoa! Aaah!", "[groans] Tell them I ducked."],
+    "hit": ["[cheeky] Watch your step!", "[laughing] That was you? Sorry."],
+    "steal": ["[sly] You dropped this.", "[smug] Never felt a thing."],
+    "ability": ["[smug] Now you see me...", "[cheeky] Mind the smoke!"],
+    "puck": ["[whispers] Nice and quiet...", "[sly] Look over there!"],
+    "block": ["[winces] Ow! On purpose!", "[pained] That'll cost you."],
+    "win": ["[laughing] Check your pockets, friends!", "[triumphant] The prize, if you please!"],
+    "lose": ["[shrugging] I took their purses, anyway."]
+   }
+  },
+  {
+   "id": "realm_goalie", "class": "Goalie", "faction": "Realm",
+   "voice_id": "agL69Vji082CshT65Tcy", "voice_name": "Blackwood - Posh British Villain",
+   "voice": "Dry, aristocratic menace",
+   "why": "A horned black knight in goal, bored by your shot.",
+   "lines": {
+    "save": ["[dry, amused] No.", "[bored] How quaint.", "[cold] Do try harder."],
+    "conceded": ["[icy] Unacceptable.", "[dry] I was distracted."],
+    "win": ["[pleased] Naturally."],
+    "lose": ["[cold] We shall never speak of this."]
+   }
+  },
+  {
+   "id": "greenskins_heavy", "class": "Barbarian", "faction": "Greenskins",
+   "voice_id": "QjEdRoRdZC2i3ncmFpNy", "voice_name": "Obsidian",
+   "voice": "Deep, thundering warlord",
+   "why": "The orc warlord in full plate: every goal is a conquest, every teammate a subject.",
+   "lines": {
+    "goal": ["[roaring] CONQUERED!", "[booming] Their gate is broken!", "[darkly amused] Kneel, goalie."],
+    "mate": ["[booming] Good! You may eat tonight.", "[roaring] The horde scores!"],
+    "conceded": ["[furious] WHO was guarding that?", "[growling] I will remember this."],
+    "oof": ["[growls] Hrrgh!", "[grunts] Hmph!", "[growling] You dare?"],
+    "down": ["[roaring] Raaagh! My knees!", "[growls in pain] Grrraagh!"],
+    "hit": ["[roaring] CRUSHED!", "[contemptuous] Pathetic.", "[laughing] Next!"],
+    "steal": ["[growling] Tribute!", "[commanding] That belongs to me."],
+    "ability": ["[roaring] HEADS WILL ROLL!", "[growling] Hold still, worm."],
+    "puck": ["[menacing] Stand aside. Or do not.", "[shouting] Break them!"],
+    "block": ["[grunts] Walls do not move.", "[growling] Weak shot."],
+    "win": ["[roaring] Victory! Loot everything!", "[booming] Raise my banner!"],
+    "lose": ["[cold, low] Nobody speaks of this."]
+   }
+  },
+  {
+   "id": "greenskins_paladin", "class": "Paladin", "faction": "Greenskins",
+   "voice_id": "TDTTIZEngvvWARkECefs", "voice_name": "Villain - harsh, abrasive, and volatile",
+   "voice": "Harsh, unhinged berserker",
+   "why": "An orc covered in spikes, holy in his own way: pain is good news.",
+   "lines": {
+    "goal": ["[screaming with joy] YEEEAAAGH!", "[manic laughter] More! MORE!", "[shouting] The spikes are pleased!"],
+    "mate": ["[wild shout] Yes! Hit it again!", "[manic] Smash! I mean, score!"],
+    "conceded": ["[screaming] NOOOO!", "[seething] Someone must be smashed."],
+    "oof": ["[snarls] Grah!", "[manic] Harder!", "[grunts] Hurgh!"],
+    "down": ["[screaming] AAARGH!", "[dazed laugh] Heh... do it again."],
+    "hit": ["[roaring] SMASH!", "[manic laugh] Hugged by spikes!"],
+    "steal": ["[snarling] Give it here!", "[barking] Mine! Mine!"],
+    "ability": ["[screaming] Feel the THUNDER!", "[roaring] Break, ice! BREAK!"],
+    "puck": ["[ecstatic] I cannot be stopped!", "[manic] I feel NOTHING!"],
+    "block": ["[laughing in pain] Good! Again!", "[snarling] I eat pucks!"],
+    "win": ["[screaming with joy] WE SMASHED THEM!", "[hoarse, happy] I love this game."],
+    "lose": ["[whimpering rage] I need to break something."]
+   }
+  },
+  {
+   "id": "greenskins_monk", "class": "Monk", "faction": "Greenskins",
+   "voice_id": "7lJ2JuXZKHyck5zlS7XQ", "voice_name": "Romulus II Deep - Mysterious",
+   "voice": "Very deep, slow and dry",
+   "why": "A grey orc with prayer beads: a mountain that has opinions.",
+   "lines": {
+    "goal": ["[calm, deep] The mountain has moved.", "[deep laugh] Hmm. Good.", "[booming] The gong sounds!"],
+    "mate": ["[approving] Well aimed, student.", "[chuckles] I foresaw that."],
+    "conceded": ["[sighs] Disappointing.", "[stern] Meditate on that."],
+    "oof": ["[deep grunt] Hmph.", "[grunts] Hrrm!", "[unmoved] A fly landed."],
+    "down": ["[deep groan] Even mountains fall.", "[heavy grunt] Huuugh!"],
+    "hit": ["[stern] Lesson one.", "[sharp deep shout] HAH!"],
+    "steal": ["[calm] Empty hands, empty mind.", "[low] You did not need it."],
+    "ability": ["[shouting rapidly] Hah! Hah! Hah!", "[commanding] Nine beads, nine blows!"],
+    "puck": ["[intense] The storm walks.", "[growling] Now, I hurry."],
+    "block": ["[grunts] The bamboo bends.", "[dry] I was standing here."],
+    "win": ["[deep laugh] Ring every bell!", "[serene] Balance is restored. We won."],
+    "lose": ["[slowly] A bitter tea. Drink."]
+   }
+  },
+  {
+   "id": "greenskins_ranger", "class": "Ranger", "faction": "Greenskins",
+   "voice_id": "2Yg0KQ858zsEJOsoPmT2", "voice_name": "Kaisa - Strong and authoritative",
+   "voice": "Strong, cold Nordic huntress",
+   "why": "The orc huntress: few words, all of them about prey.",
+   "lines": {
+    "goal": ["[fierce shout] Clean kill!", "[cold, satisfied] It never saw me.", "[howling] Awooo!"],
+    "mate": ["[approving] Good hunting!", "[fierce] The pack eats!"],
+    "conceded": ["[bitter] We were sleeping.", "[cold] I have their scent."],
+    "oof": ["[grunts] Ngh!", "[hisses in pain] Tss! Ah!", "[growls] Careful, prey."],
+    "down": ["[cries out] Aagh!", "[groans] I will hunt you for that."],
+    "hit": ["[fierce] Down, beast!", "[cold] Easy prey."],
+    "steal": ["[sly] Snared.", "[fierce] My catch!"],
+    "ability": ["[low] Run. It's better.", "[shouting] Fly!"],
+    "puck": ["[cold] One shot. Enough.", "[low] I smell an open net."],
+    "block": ["[grunts] Hide of iron!", "[growling] Is that your best?"],
+    "win": ["[shouting joyfully] Tonight, we feast!", "[proud] Mount it on the wall!"],
+    "lose": ["[bitter] The prey escaped."]
+   }
+  },
+  {
+   "id": "greenskins_druid", "class": "Druid", "faction": "Greenskins",
+   "voice_id": "M5E055lOUxMi0kJpGyE9", "voice_name": "Gravel Midnight - Deep Character Voice",
+   "voice": "Old, rough and swampy",
+   "why": "A hooded orc with a mossy staff: his forest is a bog and he is very fond of it.",
+   "lines": {
+    "goal": ["[laughs] The bog provides!", "[shouting] Swallowed whole!", "[pleased] Rot and glory!"],
+    "mate": ["[fondly] Fine mushroom, that one.", "[laughs] The swamp is proud."],
+    "conceded": ["[groans] It festers.", "[muttering] The toads warned me."],
+    "oof": ["[grunts] Urgh!", "[grunts] Hrrm!", "[grumbling] Mind the moss!"],
+    "down": ["[long groan] Down I go...", "[growls in pain] Aargh!"],
+    "hit": ["[growling] Be compost!", "[chuckles] Squelch."],
+    "steal": ["[low] It sinks to me.", "[gravelly] The bog takes."],
+    "ability": ["[shouting] Grab them, vines!", "[ominous] The mud is hungry."],
+    "puck": ["[gleeful] Behold! A fat bird!", "[deadpan] Do not laugh."],
+    "block": ["[grunts] Stuck in the mud.", "[pleased] Soaked it up."],
+    "win": ["[laughing] Stew for all!", "[cheering] Bless the slime!"],
+    "lose": ["[gloomy] Everything rots. Especially us."]
+   }
+  },
+  {
+   "id": "greenskins_sorcerer", "class": "Sorcerer", "faction": "Greenskins",
+   "voice_id": "54Cze5LrTSyLgbO6Fhlc", "voice_name": "Cat - Droll and Dry",
+   "voice": "Droll, dry and unimpressed",
+   "why": "The goblin sorceress's half-shut eyes say it all.",
+   "lines": {
+    "goal": ["[deadpan] Wow. Look at me.", "[smug] You're welcome.", "[laughs] Ha! Too easy."],
+    "mate": ["[unimpressed] Fine. That was good.", "[dry] I'm clapping. On the inside."],
+    "conceded": ["[flat] Wonderful. Just wonderful.", "[sighs] I work with fools."],
+    "oof": ["[annoyed grunt] Ugh!", "[yelps] Ow! Rude!", "[offended] Really?"],
+    "down": ["[flat, winded] I live here now.", "[shrieks] Aaah!"],
+    "hit": ["[smug] Did that hurt? Good.", "[dry] Oops."],
+    "steal": ["[bored] That's mine. Obviously.", "[sly] Shiny. Mine."],
+    "ability": ["[dry] Chill.", "[snapping] Nobody touch it!"],
+    "puck": ["[smug] More of me. Lucky you.", "[dry] Guess. Guess wrong."],
+    "block": ["[groans] I regret that.", "[pained] Ow. Noble. Ow."],
+    "win": ["[dry, pleased] We won. Try to cope.", "[genuine delight] Ha! Ha ha! Yes!"],
+    "lose": ["[flat] I blame everyone else."]
+   }
+  },
+  {
+   "id": "greenskins_cleric", "class": "Cleric", "faction": "Greenskins",
+   "voice_id": "m2FyY53BxwLLDu7VNDFb", "voice_name": "Wendell - Grizzley troll character",
+   "voice": "Grumpy, raspy little old man",
+   "why": "A goblin temple monk who has waited years for the gods to pay up.",
+   "lines": {
+    "goal": ["[cackling] The gods owed me one!", "[shouting] Praise me! Them! Praise them!", "[wheezing laugh] Still got it!"],
+    "mate": ["[grumbling] Took you long enough!", "[cheering] A miracle! Finally!"],
+    "conceded": ["[outraged] Blasphemy!", "[grumbling] Ten prayers. Each of you."],
+    "oof": ["[wheezes] Oof!", "[grunts] Gah!", "[outraged] I'm clergy!"],
+    "down": ["[wailing] My hip!", "[groans] Gods... why?"],
+    "hit": ["[cackling] Repent!", "[raspy] You're forgiven. Stay down."],
+    "steal": ["[greedy] For the temple!", "[cheeky] Donations, please!"],
+    "ability": ["[shouting] Bless you, fool!", "[grumbling] Don't waste it!"],
+    "puck": ["[muttering] Gods, left a bit.", "[cackling] It knows the way!"],
+    "block": ["[wheezes] Ow! Sacred shins!", "[shouting] Heresy! Denied!"],
+    "win": ["[cackling] Pass the offering plate!", "[amazed] They listened! They listened!"],
+    "lose": ["[grumbling] Wrong gods. Knew it."]
+   }
+  },
+  {
+   "id": "greenskins_rogue", "class": "Rogue", "faction": "Greenskins",
+   "voice_id": "orASQhpwBqekbsFnmI9m", "voice_name": "Nib - Mischievous Goblin",
+   "voice": "Giggling, greedy goblin",
+   "why": "The goblin cutpurse: big ears, bigger pockets.",
+   "lines": {
+    "goal": ["[gleeful] Stole a goal!", "[gleeful] Right in the pocket!", "[excited] Is there a prize?"],
+    "mate": ["[gleeful] Half of that's mine!", "[excited] Yes, boss! Nice one!"],
+    "conceded": ["[whining] That's stealing! Only I steal!", "[nervous] Wasn't me."],
+    "oof": ["[squeals] Eek!", "[grunts] Guh!", "[whining] Ow, ow, ow!"],
+    "down": ["[shrieks] Waaah!", "[whimpering] Not the good teeth..."],
+    "hit": ["[amazed] I did that? Me?", "[cackling] Down you go!"],
+    "steal": ["[gleeful] Mine, mine, mine!", "[sly] Thank you kindly!"],
+    "ability": ["[giggling] Poof!", "[cackling] Can't see me!"],
+    "puck": ["[giggling whisper] Sneaky, sneaky...", "[whispers] Shhh. Watch this."],
+    "block": ["[squeals] Ow! That counts!", "[pained, proud] Blocked it. With face."],
+    "win": ["[ecstatic] We're rich! Are we rich?", "[gleeful] Grab the silver, run!"],
+    "lose": ["[sniffling] Nobody check my bag."]
+   }
+  },
+  {
+   "id": "greenskins_goalie", "class": "Goalie", "faction": "Greenskins",
+   "voice_id": "wXvR48IpOq9HACltTmt7", "voice_name": "Ancient Monster - Evil and Scary",
+   "voice": "Enormous growling troll",
+   "why": "A blue frost troll who thinks the net is a bridge.",
+   "lines": {
+    "save": ["[deep growl] Bridge is closed.", "[rumbling laugh] Yum.", "[roaring] NO!"],
+    "conceded": ["[sad moan] Ooooh.", "[growling] Puck is cheating."],
+    "win": ["[happy roar] Troll wins!"],
+    "lose": ["[sad rumble] Troll goes home."]
+   }
+  }
+ ]
+}

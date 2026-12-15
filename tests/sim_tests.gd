@@ -2266,9 +2266,9 @@ func _swing() -> void:
 	(its[0] as Intent).ability = true
 	m.step(its)
 	ok(b.state != Skater.State.SWING and b.has_puck, "with the puck, Y does nothing (state %s)" % Skater.State.keys()[b.state])
-	# Only the barbarian has it: Y does nothing for every other skater (the orc warlord too), whichever side he's on.
+	# Only the Barbarians have it (both factions', #254), whichever side they're on: Y is no swing for anyone else.
 	var none := []
-	for id in [1, 2, 3, 4, 5]:
+	for id in [1, 2, 4, 5]:
 		r = _swing_run(away, -1, Vector3.ZERO, 5, false, id)
 		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
 			none.append(r.m.skaters[id].look)
@@ -2277,7 +2277,7 @@ func _swing() -> void:
 	for k in Skater.ABILITIES:
 		if Skater.ABILITIES[k] == "shield" and String(k).ends_with("_cleric"):
 			continue     # #175: the Clerics' shield
-		if String(k) != "realm_heavy" and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
+		if not (Skater.ABILITIES[k] == "swing" and String(k).ends_with("_heavy")) and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
 				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")) \
 				and not (Skater.ABILITIES[k] == "freeze" and String(k).ends_with("_sorcerer")) \
 				and not (Skater.ABILITIES[k] == "smoke" and String(k).ends_with("_rogue")) \
@@ -2285,8 +2285,8 @@ func _swing() -> void:
 				and not (Skater.ABILITIES[k] == "flurry" and String(k).ends_with("_monk")):   # (#173: the Monks' flurry)
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
-			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
-			"only the barbarian swings, on either side, and no one in the usual line-up has another ability (others that swung: %s)" % str(none))
+			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "swing",
+			"only the Barbarians swing, on either side, and no one in the usual line-up has another ability (others that swung: %s)" % str(none))
 ## #168, the owner: "barbarian passive is that he lightly knocks back any medium or light character that contacts him".
 ## Skater `who` runs into the barbarian (skater 0, or `barb`) at `run` m/s; the rebuff events over `ticks` ticks (the
 ## other skater held against him with `lean` so the pair stays in contact).
@@ -2332,9 +2332,9 @@ func _rebuff() -> void:
 		var r := _rebuff_run(c[0], 3.0, 3)
 		none[c[1]] = r.n
 	ok(none.values().max() == 0, "#168: no rebuff for a heavy or a teammate (%s)" % str(none))
-	# Only the barbarian: the orc warlord (skater 3) doesn't rebuff the Realm's light (skater 2).
+	# The orc warlord (skater 3) is the Barbarian too (#254): he rebuffs the Realm's light (skater 2).
 	var rw := _rebuff_run(2, 3.0, 3, false, 3)
-	ok(rw.n == 0, "#168: the Greenskins' heavy has no rebuff")
+	ok(rw.n == 1, "#254: the orc warlord rebuffs a light opponent too (%d)" % rw.n)
 	# Leaning on him for a second: once each REBUFF_PAIR s, not every tick.
 	var rl := _rebuff_run(5, 1.0, 60, true)
 	ok(rl.n == int(ceil(1.0 / Match.REBUFF_PAIR)), "#168: leaned on for 1 s, he rebuffs once every %.1f s (%d times)"
@@ -2444,14 +2444,14 @@ func _blast() -> void:
 		m3.step(_intents(m3))
 		ok(was and not b3.blast and m3.puck.blast < 0 and _count(m3.events, "blast_lost") == 1,
 				"#160: %s before he shoots, the charge is lost" % how)
-	# Nobody else has it: Y with the puck does nothing for the orc warlord.
+	# The orc warlord has it too (#254): Y with the puck charges his shot, the swing's cooldown spent.
 	var m4 := _empty_match()
 	var w := m4.skaters[3]
 	m4.give_puck(w)
 	var its4 := _intents(m4)
 	(its4[3] as Intent).ability = true
 	m4.step(its4)
-	ok(not w.blast and w.ability_cd <= 0.0 and w.has_puck, "#160: the Greenskins' heavy has no blast")
+	ok(w.blast and w.ability_cd > 0.0 and w.has_puck, "#254: the orc warlord charges the blast too")
 	# Bots: in range with a defender in the lane, the barbarian charges it now and then; charged, he shoots.
 	var m5 := _empty_match()
 	var b5 := m5.skaters[0]

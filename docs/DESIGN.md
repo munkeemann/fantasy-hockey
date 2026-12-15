@@ -957,8 +957,8 @@ now testing the puck's real spot this tick rather than last tick's `puck.pos` (n
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
-warlord, the Greenskins' Barbarian, has none yet and will get his own later.
+skater that has one). Both Barbarians (#254) have the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); only the
+hidden Sniper and Dangler have none.
 
 **The cooldown icons** (#165, Sean: "The next thing I want to add is a small icon for using a power with a more
 visible cooldown timer. I also want a cooldown timer for hitting."; `scripts/view/cooldown_icons.gd`, `CooldownIcons`,
@@ -978,7 +978,7 @@ penguin, the Cleric's guided shot (a curving path with an arrowhead), the Rogue'
 burst (three chevrons). The two share one cooldown (`ability_cd`; all eight classes spend the same seconds either way),
 so only the symbol changes as the puck comes and goes: the sweep and the seconds go on (Claude's call: the icon says
 what the button would do, as the strip does). A fist landing a knock is the body check's. A skater without either
-ability (the orc warlord today) shows the fist only. While one recharges, its symbol dims
+ability (the hidden classes) shows the fist only. While one recharges, its symbol dims
 under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle (whole seconds
 rounded up, one decimal under 3 s: "7", "2.4"); when it's ready it lights up with a 0.45 s flash and a ring going
 out. Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E). They took the place of #123's thin
@@ -1045,8 +1045,8 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   "a burst (#131)" step (the person and the camera), log_check's "a respawn (#131)".
 
 **The barbarian's rebuff** (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
-character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: the barbarian, `realm_heavy`, only; the orc warlord
-hasn't it). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
+character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: both factions' Barbarians, the orc warlord
+since #254). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
 (`Skater.weight_of`; never a heavy, never a goalie) is knocked back from him (`Match.rebuffs`, `_rebuff`): its speed
 straight away from him is brought up to at least 3.5 m/s (`REBUFF_SPEED`), it is sluggish for 0.25 s (`REBUFF_STUN`,
 the stun a whiffed check gives) and rocks for 0.35 s (`REBUFF_WOBBLE`, 0.12 rad: a body check's stumble rocks 0.18).
@@ -1300,10 +1300,15 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
   plus her own velocity, at `ATTRACT_TURN` 30 m/s every second, never upward; she takes it as anyone does
   (`_pickups`). Never a puck on a stick or in a goalie's hold. `pull_t` counts up while she draws it (the ribbon);
   `attract` as a pull starts.
-- What you see and hear (the owner's picks, look 2 of both in `docs/concept/sorcerer_effects.jpg`; the wall's look made
-  small for the freeze): the frozen puck is `scripts/view/frozen_puck_view.gd` (`FrozenPuckView`, a child of
-  `PuckView`, from `Puck.frozen`: a clump of jagged translucent ice spikes round the puck, leaning out, a glassy dome
-  over it, a frosty patch and cracks; up in 0.12 s, melting over the last 0.3 s); the pull
+- What you see and hear: the frozen puck is an ice flower (#257, the owner: "we need an animation for the puck being
+  frozen in place by sorceress. use some meshy credits on that"; their pick, look 2 of `docs/concept/freeze_puck.jpg`;
+  before it, a clump of ice spikes), `scripts/view/frozen_puck_view.gd` (`FrozenPuckView`, a child of `PuckView`, from
+  `Puck.frozen`): seven crystal petals burst open out of the ice in 0.12 s with a kick of snow and feathery frost
+  racing out, snap shut over the puck by 0.24 s (a glint), hold it raised and tipped inside the clear bud, shiver and
+  glow from 0.45 s before the thaw, spring open in the last 0.13 s, and for 0.5 s after it fall flat while shards fly.
+  The puck is raised in the drawing only: the sim's never leaves the ice. One Meshy petal (`assets/fx/src/`, bowed by
+  `tools/prep_ice_petal.py`) drawn as every petal and shard; the frost is `tools/make_ice_frost.py`'s. The pull (the
+  owner's pick, look 2 in `docs/concept/sorcerer_effects.jpg`) is
   `scripts/view/attract_ribbon_view.gd` (`AttractRibbonView`: a wavy two-strand ribbon of pale blue magic with
   sparkles, from the puck to her blade, the waves travelling toward her, drawn mixed over the ice, since an added glow
   hardly shows on white ice). Separate pieces, so either look can be swapped; `SkaterView._sorcery` places the ribbon,
@@ -1692,6 +1697,32 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   (`Chip`: arrows, keypad) dark oak edged in iron, lit amber in focus; keycaps and gamepad caps oak; the HUD's panels
   oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
 - Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
+
+## What the skaters say (#246)
+
+The owner: "in the background, spin up some 11labs tasks to make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc."
+
+- **The cast**: 18 voices, one per body: the eight classes on both sides and the two goalies. The Sniper and the Dangler
+  have none (they are being hidden). Who, why and every line: `tools/voice_lines.json`; 25 lines a class (the orc
+  warlord 22: he has no ability), 7 a goalie. Voices from the ElevenLabs library, none cloned or made to sound like
+  anybody. Every line is Claude's, in character, medieval, nothing crude, until the owner says otherwise.
+- **The moments** (`scripts/voices.gd`, `MOMENTS`): scores, a teammate scores, conceded, takes a hit (stumble, knock-back,
+  pin), knocked down, lands a big one (a burst or a head off nearly always, a knockdown sometimes), steals, uses the
+  ability (Y), uses it with the puck, blocks a shot, saves, wins, loses. Not built: one-timers and pass calls (the shot's
+  own crack says it, and a call would sound like a teammate asking for the puck).
+- **Restraint**: one voice at a time in the whole rink. A goal (0.6 s in, after the horn's first blast) and the end
+  always speak and cut anybody off; the rest have a chance, wait 1.5-3.5 s after the last voice, and 6-12 s after that
+  skater's own. Small moments more than 22 m from everyone watching keep quiet (34 m for falls and abilities); a
+  person's own skater speaks up 1.3 times as often. Never the same take twice running. The same scorer again within 20 s
+  (a drill) is silent half the time. In a goal's replay nobody starts; the side that let it in may have its word after.
+- **How often** (sound_check, two bot matches of voiced classes, seen from the puck): 57 lines in 484 s,
+  7.1 a minute, 21% of the time: abilities 22, goals 9 of 9, conceded 6, saves 7, falls 4, big hits 3, grunts 2, the ends 4.
+- **A view only**: it listens to the events Audio gets, with its own random numbers, so the sim doesn't change, and
+  online each PC picks its own takes (two people may hear different lines for one goal): no new messages.
+- **The sound**: one player on its own bus, Voices (Settings' Voices volume, 90% at first; 0 off), straight to Master with
+  the arena's small reverb, quieter with distance but less than a skate is, since a shout carries. Each line is cut
+  (at most 3.2 s, gaps shortened) and levelled to -17 dBFS.
 
 ## Not in the first build
 

@@ -128,7 +128,8 @@ extends Node
 ## 39 (#242): the Sniper and the Dangler hidden and the heavy renamed the Barbarian: nothing new is sent (classes go by
 ## their keys, "heavy" still the heavy), but a host of 38 would step a person's or a bot's class onto a hidden one, and
 ## the two PCs would name and count the classes differently.
-## 41 (#251; 40 was the orc warlord made the Barbarian too, #254): the join screen's spots: a person's "spot" (their place in the line-up) and "picked" class and the steps
+## 40 (#254): the orc warlord plays the Barbarian's abilities.
+## 41 (#251): the join screen's spots: a person's "spot" (their place in the line-up) and "picked" class and the steps
 ## "side", "spot", "class", "ready" in LOBBY's people; presses "spot<team><place>" (a click on a spot), "class_prev",
 ## "class_next" (the arrows on one's own plank). START's line-ups go by spot, not by class order.
 const PROTO := 41

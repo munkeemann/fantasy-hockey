@@ -5,8 +5,8 @@ extends Node
 ## event of their own (a deke, a spin-o-rama, a check lunge, a poke, a dash) and the faceoff count are read off the
 ## skaters there. Menus calls Audio.ui() for its clicks; a focus change clicks by itself.
 ##
-## Four of everything, to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
-##   - Settings "music" 1-4: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
+## Four of everything (and the theme, #250), to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
+##   - Settings "music" 1-5: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
 ##     tools/loop_music.py);
 ##   - Settings "sound_set" 1-4: which take of every sound plays (assets/audio/sfx/<name>_<set>.wav). A set's file that
 ##     is missing falls back to another set's, so a sound never goes quiet because one take is gone.
@@ -16,7 +16,8 @@ extends Node
 ##
 ## Buses (default_bus_layout.tres; made here if the layout is missing): Master (a gentle limiter; Settings
 ## "master_vol", set by Game), Music ("music_vol"), SFX (a small arena reverb; "sfx_vol") and World, which sends into
-## SFX. Skater and puck sounds play on World; the game-wide ones (GLOBAL: horns, the crowd, the faceoff, menus) on SFX.
+## SFX, and Voices ("voices_vol"), what the skaters say (#246: scripts/voices.gd, a child of this node that gets the
+## same events). Skater and puck sounds play on World; the game-wide ones (GLOBAL: horns, the crowd, the faceoff, menus) on SFX.
 ## A goal ducks World for a moment (DUCK_DB, DUCK_SECS) so the horn and the cheer have room, and swells the crowd.
 ##
 ## Distance: a sound made on the ice is quieter the further it is from the nearest skater with a camera (each
@@ -29,8 +30,10 @@ extends Node
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const MUSIC_DIR := "res://assets/audio/music/"
-## Settings "music" 1-4, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
-const MUSIC := ["folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+## Settings "music" 1-5, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
+const MUSIC := ["frostbreak_theme", "folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+## A track played from its first note that loops back to here (s), not to its start (tools/loop_music.py, "whole").
+const MUSIC_LOOP_AT := {"frostbreak_theme": 14.494}
 const SETS := 4                # Settings "sound_set" 1-4: <name>_1.wav ... <name>_4.wav (make_sfx.py N_SETS)
 
 ## name -> db: the mix (on top of the file's own level, set by make_sfx.py), max: how many may play at once,
@@ -128,6 +131,7 @@ var last_stream := {}              # name -> the stream it played last (sound_ch
 var loaded := {}                   # file key -> how it loaded: "import", "file" or "missing"
 var music: AudioStreamPlayer
 var crowd: AudioStreamPlayer
+var voices: Voices                # what the skaters say (#246)
 var music_i := -1                  # the option looping now (0-3), -1 none
 var sound_set := 0                 # the set playing now (0-3)
 var _tracks := {}                  # music option index -> AudioStream (loaded on first use)
@@ -180,6 +184,10 @@ func _ready() -> void:
 	crowd.bus = &"SFX"
 	crowd.volume_db = -60.0
 	add_child(crowd)
+	voices = Voices.new()
+	voices.name = "Voices"
+	voices.audio = self
+	add_child(voices)
 	SoundPicks.refresh()
 	apply_settings()
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: ui("move"))
@@ -193,6 +201,9 @@ func _exit_tree() -> void:
 		if p != null:
 			(p as AudioStreamPlayer).stop()
 			(p as AudioStreamPlayer).stream = null
+	if voices != null:
+		voices.hush()
+		voices._streams.clear()
 	_streams.clear()
 	_tracks.clear()
 	var wi := AudioServer.get_bus_index("World")
@@ -226,12 +237,13 @@ static func _loop_wav(w: AudioStreamWAV) -> void:
 	w.loop_end = maxi(1, int(w.get_length() * w.mix_rate) - 1)
 
 
-## Music option i (0-3), loaded on first use.
+## Music option i (0-4), loaded on first use.
 func track(i: int) -> AudioStream:
 	if not _tracks.has(i):
 		var s: AudioStream = _load(MUSIC_DIR + String(MUSIC[i]) + ".ogg", "music_%d" % (i + 1))
 		if s is AudioStreamOggVorbis:
 			(s as AudioStreamOggVorbis).loop = true
+			(s as AudioStreamOggVorbis).loop_offset = float(MUSIC_LOOP_AT.get(MUSIC[i], 0.0))
 		_tracks[i] = s
 	return _tracks[i]
 
@@ -259,9 +271,9 @@ func takes(name: String) -> int:
 
 
 ## Master, Music, SFX and World, and their effects (default_bus_layout.tres has them all; this covers a missing
-## layout): a gentle limiter on Master, a small arena reverb on SFX.
+## layout): a gentle limiter on Master, a small arena reverb on SFX, the same on Voices.
 static func _make_buses() -> void:
-	for pair in [["Music", &"Master"], ["SFX", &"Master"], ["World", &"SFX"]]:
+	for pair in [["Music", &"Master"], ["SFX", &"Master"], ["World", &"SFX"], ["Voices", &"Master"]]:
 		if AudioServer.get_bus_index(pair[0]) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -272,8 +284,9 @@ static func _make_buses() -> void:
 		lim.ceiling_db = -0.5
 		lim.release = 0.12
 		AudioServer.add_bus_effect(0, lim)
-	var si := AudioServer.get_bus_index("SFX")
-	if _effect(si, "AudioEffectReverb") == null:
+	for si in [AudioServer.get_bus_index("SFX"), AudioServer.get_bus_index("Voices")]:
+		if _effect(si, "AudioEffectReverb") != null:
+			continue
 		var rv := AudioEffectReverb.new()
 		rv.room_size = 0.45
 		rv.damping = 0.6
@@ -295,14 +308,14 @@ static func _effect(bus: int, cls: String) -> AudioEffect:
 	return null
 
 
-## The settings onto the sound: the two volumes onto their buses, the music option (a new one starts from its top)
+## The settings onto the sound: the three volumes onto their buses, the music option (a new one starts from its top)
 ## and the sound set (the crowd loop swaps to that set's take). Called by Game.apply_settings.
 func apply_settings() -> void:
 	_make_buses()
 	if SoundPicks.music > 0 and SoundPicks.music_at > int(Settings.val("music_pick")):
 		Settings.put("music_pick", SoundPicks.music_at)
 		Settings.change("music", SoundPicks.music)
-	for pair in [["Music", "music_vol"], ["SFX", "sfx_vol"]]:
+	for pair in [["Music", "music_vol"], ["SFX", "sfx_vol"], ["Voices", "voices_vol"]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		var v := float(Settings.val(pair[1]))
 		AudioServer.set_bus_mute(i, v <= 0.001)
@@ -383,12 +396,18 @@ func play_at(name: String, pos: Vector3, db: float = 0.0, pitch: float = 1.0) ->
 
 ## dB down for a sound at pos (0 near the nearest listener, -FAR_DB far away).
 func distance_db(pos: Vector3) -> float:
-	var best := INF
-	for p in listeners():
-		best = minf(best, (p as Vector3).distance_to(pos))
+	var best := listener_distance(pos)
 	if best == INF:
 		return 0.0
 	return -FAR_DB * clampf((best - NEAR) / (FAR - NEAR), 0.0, 1.0)
+
+
+## Metres from pos to the nearest listener (INF: there is none).
+func listener_distance(pos: Vector3) -> float:
+	var best := INF
+	for p in listeners():
+		best = minf(best, (p as Vector3).distance_to(pos))
+	return best
 
 
 ## Where the sound is heard from: every skater with a camera (people's own), else the puck.
@@ -443,6 +462,8 @@ func _process(dt: float) -> void:
 	if music != null:
 		music.volume_db = move_toward(music.volume_db, float(MUSIC_DB.get(mode, -6.0)), 12.0 * dt)
 	_crowd(mode, dt)
+	if voices != null:
+		voices.step(dt)
 
 
 ## The crowd loop: under every match on screen (quieter paused, swelling after a goal), never in the menus.
@@ -508,6 +529,7 @@ func _ooh() -> void:
 func event(e: Dictionary) -> void:
 	if game == null or game.m == null:
 		return
+	voices.event(e)
 	var m: Match = game.m
 	var who: Skater = null
 	var wi := int(e.get("who", -1))
