@@ -199,11 +199,12 @@ func _check_carry(root: Node3D) -> void:
 						for a in [["RightForeArm", "RightHand", "over", 1.0], ["LeftForeArm", "LeftHand", "under", -1.0]]:
 							var hb := skel.find_bone(a[1])
 							var turn := (gt * skel.get_bone_global_pose(hb)).basis.orthonormalized() * (gt * skel.get_bone_global_rest(hb)).basis.orthonormalized().inverse()
-							var palm: float = (turn * Vector3.DOWN).y       # the rest pose's palms face down
+							var face := turn * Vector3.DOWN       # the rest pose's palms face down
 							if a[2] == "over":
-								worst.over = maxf(worst.over, palm)
+								worst.over = maxf(worst.over, face.y)
 							else:
-								worst.under = minf(worst.under, palm)
+								# across: toward the top hand's side of him, the back of the hand outside (ticket 263's photo)
+								worst.under = minf(worst.under, -face.dot(gt.basis.x.normalized()))
 						worst.high = maxf(worst.high, heel.y)
 			print("CARRY %-16s side %+d: puck drawn %.0f cm from the sim's at most; blade's middle to the drawn puck %.0f cm; heel %.0f..%.0f cm up; hands off the shaft %.0f / %.0f cm (the wrist sits %.0f); bottom hand at %.0f-%.0f%% of the shaft; a hand's fastest frame %.0f cm" % [
 					look, int(side), worst.shift * 100.0, worst.blade * 100.0, worst.low * 100.0, worst.high * 100.0, worst.top * 100.0,
@@ -220,9 +221,9 @@ func _check_carry(root: Node3D) -> void:
 					look, int(side), grips.min(), grips.max()])
 			_expect(blade.size() > 50 and worst.through < 0.01, "%s side %+d: the blade goes over the puck, not through it (%.1f cm in, %d points)" % [
 					look, int(side), worst.through * 100.0, blade.size()])
-			_expect(worst.over < -0.3 and worst.under > 0.3, "%s side %+d: the top hand over the stick, palm down (%.2f), the bottom one under it, palm up (%.2f)" % [
+			_expect(worst.over < -0.3 and worst.under > 0.6, "%s side %+d: the top hand over the stick, palm down (%.2f), the bottom one on its outer side, palm across to the top hand's side (%.2f)" % [
 					look, int(side), worst.over, worst.under])
-			print("CARRY %-16s side %+d: the blade %.1f cm into the drawn puck at most; the palms' up: top hand %.2f at most, bottom hand %.2f at least" % [
+			print("CARRY %-16s side %+d: the blade %.1f cm into the drawn puck at most; the top palm's up %.2f at most, the bottom palm's across %.2f at least" % [
 					look, int(side), worst.through * 100.0, worst.over, worst.under])
 			_expect(worst.jump < 0.20, "%s side %+d: no hand jumps through the moves (%.2f m in a frame)" % [look, int(side), worst.jump])
 		v.queue_free()
