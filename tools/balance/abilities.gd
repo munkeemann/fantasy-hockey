@@ -2,8 +2,8 @@ extends "res://tools/balance/kit.gd"
 ## The balance suite: what each ability wins, on and off (ticket 243): one on one, two on two, loose pucks.
 
 const PARTS := {"duel": "_part_duel", "twos": "_part_twos", "loose": "_part_loose", "uses": "_part_uses"}
-const DUELS := 45              # an attacker, a defender and a mode
-const TWOS := 100              # a class, a side and a mode
+const DUELS := 36              # an attacker, a defender and a mode
+const TWOS := 100              # a class, a side and a mode (by hand only: a use is too rare in it, see USES)
 const LOOSE := 300
 
 
@@ -135,20 +135,31 @@ func _part_loose() -> void:
 ## USES: each ability pressed on purpose in a staged moment, against the same moment without it (the same seed, so the
 ## same spots, speeds, sizes and goalies; the class's body and passive are in both). Two a side with goalies: class c (its
 ## ability) and a neutral mate against two neutral opponents, light, medium and heavy in turn (Dangler, Sniper, orc).
-## Everyone is a bot; c presses Y on the first tick with a bot's aim, never again, and plays on (an armed shot is shot
-## when its bot sees the moment). WINDOW s of play, less when a goal, a whistle or the other side's holding the puck (OVER) ends the rush.
+## Everyone is a bot; c presses Y once, with a bot's aim, never again, and plays on (an armed shot is shot
+## when its bot sees the moment). WINDOW s of play from the press, less when a goal, a whistle or the other side's holding
+## the puck (OVER) ends the rush.
 ## Three stages, each the same for every ability in it but for the distance (BANDS): "stop" (an opponent carries at our
 ## net, c off the puck), "help" (the mate carries at theirs), "carry" (c carries at theirs).
+## In "help" and "carry" the press is on the first tick; in "stop" the rush runs first (WARM) and the press comes when
+## the carrier is in the band and in front, as the bots ask, and no further than a distance drawn from its outer 60%
+## (up to WAIT; "used" is how often that came): a press at the cold start missed, in the pilot, far more than the same
+## bots' do in play (the swing 9% against 62%, 16 of 26), for the carrier turns at once.
+## The swing's and the flurry's fair moment is the bots' own test instead (EAGER: the first tick it is true): the carrier
+## alone rarely comes that close, and the swing also takes anyone by a loose puck.
 ## Two bands: "fair" is inside the ability's reach, spread evenly over it, not its best spot; "far" is past it or spoilt
 ## (a near miss, a worse aim, a worse spot). The numbers are what is drawn:
-## - swing, smite: m between c and the carrier when the blow lands, both skating on; flurry, freeze: to his puck;
+## - swing (far), smite: m between c and the carrier when the blow lands, both skating on; flurry (far), freeze: to his puck;
 ## - arrow, roots: m to the carrier now, and "off": rad the aim is off at most;
 ## - shield: m from the carrier to the checker coming at him; smoke: m from the carrier to the net;
 ## - holy_light, mirrors, blast: m from c to the defender coming / ahead / in his lane (blast, far: beside the lane);
 ## - rocket, guided, sneak, penguin, burst: m from c to the net (burst, far: a defender ahead; sneak, far: straight in).
 const WINDOW := 6.0
+const WARM := 20               # ticks a rush at our net runs before a press: the carrier is skating his own way by then
+const WAIT := 240              # ... and the latest the moment may come (else the rep has no use)
 const OVER := 90               # ticks the defending side has had the puck: the rush is over, if 3 s are up and nobody is down
-const USES := 300             # an ability and band "fair"; "far" plays every fourth of them
+const USES := 300              # an ability and band "fair"; "far" plays every fourth of them
+const MORE := {"swing": 4, "flurry": 4, "smite": 2, "freeze": 2, "arrow": 2, "roots": 2}      # x USES: the moment comes in some only
+const BOTS_OWN := ["swing", "flurry"]
 const SIZES := ["dangler", "sniper", "orc"]
 const SIZE_NAMES := ["light", "medium", "heavy"]
 const BANDS := {
@@ -172,10 +183,12 @@ const BANDS := {
 
 
 func _part_uses() -> void:
-	for k in reps(USES):
+	for k in reps(USES) * 4:
 		for ab in BANDS:
+			if k >= reps(USES) * int(MORE.get(ab, 1)):
+				continue
 			for far in [false, true]:
-				if far and k % 4 != 0:
+				if far and (k % 4 != 0 or ab == "freeze"):     # (the freeze out of reach: no cast, no cooldown spent)
 					continue
 				if not mine(k, 13 if far else 12):
 					continue
@@ -187,12 +200,12 @@ func _use(k: int, ab: String, far: bool) -> void:
 	var size := (k / 4 if far else k) % 3
 	var seed_was := rr.state
 	var on := _use_arm(ab, far, size, true)
-	rr.state = seed_was
-	var off := _use_arm(ab, far, size, false)
 	var key := "uses|%s|%s|%s" % [b[0], ab, "far" if far else "fair"]
 	add(key, "used", b01(on["used"]))
 	if not on["used"]:
-		return      # (the freeze out of reach: no cast and no cooldown spent)
+		return      # (no such moment came in this rush)
+	rr.state = seed_was
+	var off := _use_arm(ab, far, size, false)
 	add(key, "hit", b01(on["hit"]))
 	for x in ["gf", "ga", "puck"]:
 		add(key, "on_" + x, float(on[x]))
@@ -224,7 +237,6 @@ func _use_arm(ab: String, far: bool, size: int, press: bool) -> Dictionary:
 	var m := _mk([b[0], "sniper", "sniper"], [foe, foe, foe], [2, 5])
 	var stage: String = b[1]
 	var it0 := _stage(m, ab, b, far, foe)
-	it0.ability = true
 	var r := {"used": false, "hit": false, "gf": 0.0, "ga": 0.0, "puck": 0.0, "out": 0.0, "held": 0.0,
 		"first_out": 0.0, "first_held": 0.0}
 	var s := m.skaters[0]
@@ -235,16 +247,34 @@ func _use_arm(ab: String, far: bool, size: int, press: bool) -> Dictionary:
 	var counting := true
 	var most := roundi(WINDOW / Match.DT)
 	var at3 := roundi(3.0 / Match.DT)
-	for i in most:
+	var i := -1                   # ticks since the press; before it, the rush runs on just the same in both arms
+	for tick in most + WAIT:
 		var its := _none(m)
 		for j in [0, 1, 3, 4]:
 			its[j] = _think(m, j, OFF)
+		if i < 0 and stage == "stop":
+			if tick >= WARM and ab in BOTS_OWN and not far:
+				s.ability_cd = 0.0
+				var want := _think(m, 0, EAGER)
+				it0 = want if want.ability and not s.has_puck else null
+				s.ability_cd = 99.0
+			else:
+				it0 = _moment(m, ab, b, far) if tick >= WARM else null
+			if it0 == null and tick >= WAIT:
+				return r
+		if i >= 0 or it0 != null:
+			i += 1
 		if i == 0 and press:
+			it0.ability = true
 			s.ability_cd = 0.0
 			its[0] = it0
 		_step(m, its)
 		if i == 0 and press:
 			r["used"] = s.ability_cd > 1.0
+		if i < 0:
+			if m.phase != Match.Phase.PLAY:
+				return r
+			continue
 		for e in m.events:
 			if str(e["kind"]) == "goal":
 				r["gf" if int(e["team"]) == 0 else "ga"] = 1.0
@@ -274,7 +304,7 @@ func _use_arm(ab: String, far: bool, size: int, press: bool) -> Dictionary:
 				r["first_held"] += Match.DT
 			else:
 				counting = false
-		if m.phase != Match.Phase.PLAY or (i > at3 and lost > OVER and not busy):
+		if m.phase != Match.Phase.PLAY or i >= most - 1 or (i > at3 and lost > OVER and not busy):
 			break
 	r["whole"] = not counting
 	return r
@@ -336,25 +366,15 @@ func _stage(m: Match, ab: String, b: Array, far: bool, foe_is: String) -> Intent
 	var hi: float = b[4 if far else 3][1]
 	if b[1] == "stop":
 		var net := Rink.own_goal(0)
-		var lead: float = b[2]
-		var gap := Vector3.ZERO
-		# where they are now so that they are `d` apart at the blow, from any side; drawn again when it's off the ice or
-		# behind the net
-		for n in 200:
-			foe.pos = _out_from(net, 1.0, rr.randf_range(10.0, 24.0))
-			_go(foe, net, rr.randf_range(0.6, 1.0) * _top(foe_is) * Skater.PUCK_SLOW)
-			var d := rr.randf_range(lo, hi)
-			var an := rr.randf_range(-PI, PI)
-			gap = Vector3(sin(an), 0.0, cos(an)) * d      # from c to him at the blow
-			var my := gap.normalized() * rr.randf_range(0.0, 4.0)
-			s.pos = foe.pos + foe.vel * lead - gap - my * lead * 0.6     # (c slows through the move: Bot.SWING_LEAD's 0.6)
-			s.vel = my
-			if ab in ["freeze", "flurry"]:
-				s.pos += foe.blade() - foe.pos       # (theirs is the distance to his puck)
-			if Rink.board_sd(s.pos) < -1.0 and absf(s.pos.z) < Rink.GOAL_Z - 1.0 and s.pos.distance_to(foe.pos) > 0.95 \
-					and s.pos.distance_to(net) > 3.0 and (ab != "swing" or far or _swing_on(s, foe, gap)):
+		# the same rushes for all six: the carrier 12 to 26 m out at speed, c 4 to 12 m from him on our side of him
+		foe.pos = _out_from(net, 1.0, rr.randf_range(12.0, 26.0))
+		_go(foe, net, rr.randf_range(0.6, 1.0) * _top(foe_is) * Skater.PUCK_SLOW)
+		for n in 50:
+			var an := rr.randf_range(-1.4, 1.4)
+			s.pos = foe.pos + foe.forward().rotated(Vector3.UP, an) * rr.randf_range(4.0, 12.0)
+			if Rink.board_sd(s.pos) < -1.0 and s.pos.distance_to(net) > 4.0 and s.pos.z > net.z + 2.0:
 				break
-		_face(s, s.pos + gap)
+		_go(s, foe.pos, rr.randf_range(0.0, 4.0))
 		mate.pos = net.lerp(foe.pos, 0.45) + Vector3(rr.randf_range(-3.0, 3.0), 0.0, 0.0)
 		_face(mate, foe.pos)
 		var away := 1.0 if foe.pos.x < 0.0 else -1.0
@@ -362,14 +382,8 @@ func _stage(m: Match, ab: String, b: Array, far: bool, foe_is: String) -> Intent
 		_go(foe2, net, 5.0)
 		_apart(m)
 		_give(m, foe)
-		it.move = gap.normalized()
-		var off := rr.randf_range(-1.0, 1.0) * (float(b[5]) if far and b.size() > 5 else 0.0)
-		var to := foe.pos - s.pos
-		if ab == "arrow":
-			to += foe.vel * (Match.BOW_LOOSE + to.length() / Match.ARROW_SPEED)
-			it.target = s.pos + to.rotated(Vector3.UP, off) + Vector3(0.0, Match.body_h(foe) * 0.55, 0.0)
-		elif ab == "roots":
-			it.target = s.pos + to.rotated(Vector3.UP, off)
+		m.set_meta("from", lerpf(lo, hi, rr.randf_range(0.4, 1.0)))
+		m.set_meta("aim_off", rr.randf_range(-1.0, 1.0) * (float(b[5]) if far and b.size() > 5 else 0.0))
 		return it
 	# attacking: `c0` carries; the first defender's place is the ability's, the second's the same for all
 	var goal := Rink.target_goal(0)
@@ -417,11 +431,33 @@ func _stage(m: Match, ab: String, b: Array, far: bool, foe_is: String) -> Intent
 	return it
 
 
-## The swing's fair moment is the bots' (Bot._swing_at): he is close already (reach + 1.5 m) and in front, not only there
-## when it lands (a carrier coming from further off steers round c meanwhile).
-func _swing_on(s: Skater, o: Skater, gap: Vector3) -> bool:
-	var now := o.pos - s.pos
-	return now.length() < Match.SWING_REACH + 1.5 and now.dot(gap) > 0.0
+## A rush at our net, now: c's press (its aim, as the bots') if the carrier is as far off as the band says, else null.
+func _moment(m: Match, ab: String, b: Array, far: bool) -> Intent:
+	var s := m.skaters[0]
+	var foe := m.skaters[3]
+	if not s.can_act() or m.puck.holder != 3 or not foe.can_act():
+		return null
+	var lead: float = b[2]
+	var at := m.puck.pos if ab in ["freeze", "flurry"] else foe.pos
+	var now := _flat(at - s.pos)
+	var gap := now + foe.vel * lead - s.vel * lead * 0.6     # (c slows through the move: Bot.SWING_LEAD's 0.6)
+	var band: Array = b[4 if far else 3]
+	if gap.length() < float(band[0]) or gap.length() > float(m.get_meta("from")):
+		return null
+	var turn := absf(s.forward().signed_angle_to(now, Vector3.UP))
+	if ab == "swing" and (now.length() > Match.SWING_REACH + 1.5 or gap.dot(s.forward()) < 0.0):
+		return null
+	if (ab == "flurry" and turn > Bot.FLURRY_CONE) or (ab == "arrow" and turn > Bot.ARROW_CONE):
+		return null
+	var it := Intent.new()
+	it.move = gap.normalized()
+	var off := float(m.get_meta("aim_off"))
+	if ab == "arrow":
+		var to := now + foe.vel * (Match.BOW_LOOSE + now.length() / Match.ARROW_SPEED)
+		it.target = s.pos + to.rotated(Vector3.UP, off) + Vector3(0.0, Match.body_h(foe) * 0.55, 0.0)
+	elif ab == "roots":
+		it.target = s.pos + now.rotated(Vector3.UP, off)
+	return it
 
 
 ## A spot `d` m out from `net` (`sg`: the way out, +1 or -1 in z), within 50 degrees of straight in front.
