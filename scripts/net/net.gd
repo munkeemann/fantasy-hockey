@@ -128,7 +128,7 @@ extends Node
 ## 39 (#242): the Sniper and the Dangler hidden and the heavy renamed the Barbarian: nothing new is sent (classes go by
 ## their keys, "heavy" still the heavy), but a host of 38 would step a person's or a bot's class onto a hidden one, and
 ## the two PCs would name and count the classes differently.
-const PROTO := 39
+const PROTO := 40
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

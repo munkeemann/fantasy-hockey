@@ -60,14 +60,14 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
   175), as from a stick check.
 - **Within an opponent Cleric's silence** (ticket 175) his Y does nothing, the flurry and the burst alike: no
   cooldown spent.
-- **Cooldown:** 10 s (the Paladin's and the Sorcerer's), shared with the burst. The ability icon beside the crosshair (three stick jabs; with the puck, the burst's chevrons) counts it down (ticket 165).
+- **Cooldown:** 7.5 s (ticket 253, the owner: "reduce his cooldown without the puck by 25%"; 10 s before). He has one wait for both: after a flurry 7.5 s, after a burst 10 s. The ability icon beside the crosshair (three stick jabs; with the puck, the burst's chevrons) counts it down (ticket 165).
 
 ## With the puck (Y): Burst
 
-- For 2 s his top speeds (skating and sprinting) and his stride's push are 1.4 times his own: with the puck 13.4 m/s
-  skating and 16.8 m/s on a sprint (the Dangler's sprint is 14 without it). It lasts the whole 2 s, puck or not.
+- For 3 s (ticket 253, the owner: "increase his active with puck to 3s"; 2 s before) his top speeds (skating and sprinting) and his stride's push are 1.4 times his own: with the puck 13.4 m/s
+  skating and 16.8 m/s on a sprint (the Dangler's sprint is 14 without it). It lasts the whole 3 s, puck or not.
 - Measured: 1.5 s after Y he's skating at more than 1.25 times the speed of a Monk who didn't press it.
-- **Cooldown:** 10 s, shared with the flurry.
+- **Cooldown:** 10 s, the flurry waiting too.
 
 ## Passive: Tips
 
@@ -75,15 +75,18 @@ The game had no tips (docs/GAME_DESIGN.md section 12 plans them for everyone); t
 kept small (`Match._tips`, `TIP_*`).
 
 - A teammate's **shot** (LT, not an A pass), at 12 m/s or more and no higher than 1 m, passing within **0.9 m** of
-  his blade (or reaching his body, a shot from behind him) is redirected while he is free and **aiming at the net**: a
-  person's crosshair on the other team's net or goalie, a bot's target there (within 3 m of the goal).
-- It leaves his blade where it met it, **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
+  his blade (or reaching his body, a shot from behind him) is redirected while he is free, **whichever way he faces** (ticket 253, the owner:
+  "make it so his passive automatically redirects on net even if he isn't facing the net. he needs to be the ultimate
+  "don't let this little dude in front of the net" class").
+- With no aim at the net it goes low inside the post the goalie leaves more open, if he is within 11 m of that goal
+  and the puck is in front of it (`Match.tip_auto`, `TIP_AUTO`; Claude's numbers).
+- With his crosshair on the net or the goalie (a bot: its target there) it leaves his blade **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
   of its speed (18 m/s at least). It becomes his shot.
-- Otherwise (aiming elsewhere, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
+- Otherwise (too far from the net with no aim on it, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
 - "Better range": 0.9 m is 1.5 times the 0.6 m at which any skater takes a loose puck on the blade. "Better accuracy":
   the tip goes exactly where he aims.
 - Measured: a shot 0.5 m past his blade is tipped exactly to his crosshair; 1.15 m off it isn't; a Sniper in his place
-  doesn't tip; with his crosshair off the net, a lifted shot or a pass he doesn't.
+  doesn't tip, nor does he a lifted shot or a pass.
 
 ## How bots use it
 
@@ -126,7 +129,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 ## Counters: what beats it
 
 - **Keep the puck away from his front:** the flurry covers the half circle in front of him, nothing behind or beside.
-- **Pass, don't carry, past him,** or go round him; once it's used, 10 s with no flurry and no burst.
+- **Pass, don't carry, past him,** or go round him; once it's used, 7.5 s with no flurry and no burst (10 s after a burst).
 - **Close the lane:** the bots' burst waits for a breakaway; a defender in his line takes it away.
 - **Body-check him:** he's a medium, a touch lighter than the Sniper.
 - **Cover the man in front of the net:** his tips need a teammate's low shot to pass near him.
@@ -141,6 +144,6 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 ## Open questions
 
 - All numbers above, once the owner has played it: the flurry's reach (1.65 m) and blade (0.4 m), the burst (1.4
-  times, 2 s), the 10 s cooldown, the tip's reach (0.9 m) and the 85% it keeps.
+  times, 3 s), the 7.5 s and 10 s cooldowns, the tip's reach (0.9 m) and the 85% it keeps.
 - Tips are the Monk's only: section 12 plans weaker tips for everyone. Build those too?
 - A tip only on a shot, not a pass ("shot-pass"): should a hard pass across the slot tip as well?

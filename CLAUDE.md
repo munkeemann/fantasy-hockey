@@ -263,9 +263,9 @@ crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (f
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack: Y arms the next shot,
 read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if the goalie is sliding or slid within
 0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
-knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 10 s apart, #173 (with the puck Y is his burst
-instead: 1.4 times his speed for 2 s, the same cooldown; his passive, tips: a teammate's low shot passing within 0.9 m
-of his blade goes exactly to his crosshair on the net); beside the crosshair each person's view has the icon of what
+knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 7.5 s apart, #173, #253 (with the puck Y is his burst
+instead: 1.4 times his speed for 3 s; his passive, tips: a teammate's low shot passing within 0.9 m
+of his blade goes exactly to his crosshair on the net, or with none on it to the open side by itself, #253); beside the crosshair each person's view has the icon of what
 Y would do now (the ability, or with the puck the with-the-puck one) and the body check's (#165, Sean: "a small icon
 for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`,
 gold symbols on dark plates that dim under a clockwise sweep with the seconds left while recharging and flash when

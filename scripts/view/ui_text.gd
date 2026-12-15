@@ -28,7 +28,7 @@ const CLASSES := {
 		"move": "SMOKE"},
 	"cleric": {"weight": "Light", "line": "Y: a holy shield on a teammate. With the puck: her next shot curves to the corner. Silences Y near her.",
 		"move": "SHIELD"},
-	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots to your crosshair.",
+	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots on net, facing it or not.",
 		"move": "FLURRY"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
