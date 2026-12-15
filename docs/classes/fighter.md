@@ -2,7 +2,7 @@
 
 **Planned, ticket 176**: the Shaman takes the Fighter's place in the list of classes (the owner: "let's replace fighter
 with shaman too, i'll handle him later"). It is waiting for the owner's design. The Fighter as a class of his own
-(ticket 124) is dropped; his body stays in the game: the Realm's Sniper. What follows is the old plan for him.
+(ticket 124) is dropped; his body stays, as the Realm's Sniper, hidden since ticket 242 (nobody can pick it). What follows is the old plan for him.
 [All classes](README.md)
 
 ## The owner's words
@@ -14,7 +14,7 @@ with shaman too, i'll handle him later"). It is waiting for the owner's design. 
 
 ## Weight
 
-Medium (size 1). Today he is the Sniper (`Skater.ROLES["medium"]`): the hardest shot, and he takes the faceoffs.
+Medium (size 1). He was the Sniper (`Skater.ROLES["medium"]`, hidden since ticket 242): the hardest shot.
 
 | Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
 |---|---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Medium (size 1). Today he is the Sniper (`Skater.ROLES["medium"]`): the hardest 
 
 | The Realm | The Greenskins |
 |---|---|
-| the fighter (`realm_medium`, in the game) | today's Sniper there is the orc (`greenskins_medium`); whether he is the Greenskins' Fighter is the owner's call |
+| the fighter (`realm_medium`, hidden) | the old Sniper there is the orc (`greenskins_medium`); whether he is the Greenskins' Fighter is the owner's call |
 
 ## The stick
 
@@ -45,7 +45,7 @@ active; the old Sniper dash (a quarter-second burst to 1.25 times top speed) cou
 
 ## How bots use it
 
-Not designed yet. Today the Sniper bot plays without a class ability.
+Not designed yet. The Sniper bot played without a class ability.
 
 ## Effect and sound
 

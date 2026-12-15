@@ -117,7 +117,7 @@ It all runs in the sim, so it is the same on every screen online, in bot matches
 
 ## How bots use it
 
-A Sorcerer bot plays as a Dangler and, with the freeze ready and the puck in her range:
+A Sorcerer bot plays as any light and, with the freeze ready and the puck in her range:
 
 - **an opponent skater carrying it:** she freezes it now and then (8% of ticks);
 - **a loose puck an opponent will reach first** (one within 2 m of it, nearer than she and her teammates): 5% of ticks.
@@ -127,7 +127,7 @@ Never her own team's puck. The pull needs nothing from the bot: it's how she pic
 With the puck, carrying into a defender ahead within 5 m, she puts up her mirrors now and then (6% of ticks; the stick
 left, right or centred at random). Defending against a Sorcerer with mirrors up, the bot that presses her goes for the
 one it guessed: the real one 40% of the time, each mirror 30% (a popped one drops out of the guess), and checks it. Bots play the usual three
-classes; the Sorcerer plays when a person picks it, for themselves or for a bot (the join screen, ticket 200), or a
+classes (the Barbarian, the Ranger, the Rogue); the Sorcerer plays when a person picks it, for themselves or for a bot (the join screen, ticket 200), or a
 tool's line-up asks (selfplay `--lineup=sml,hsl`).
 
 ## Effect and sound

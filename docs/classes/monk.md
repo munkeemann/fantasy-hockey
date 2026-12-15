@@ -87,7 +87,7 @@ kept small (`Match._tips`, `TIP_*`).
 
 ## How bots use it
 
-A Monk bot plays as a Sniper, and:
+A Monk bot plays as any medium, and:
 
 - **flurries** (Y without the puck, ready) when an opponent's puck is within 1.85 m of him and in front (within 75
   degrees of the way he faces), a quarter of the ticks it's there;
@@ -96,12 +96,12 @@ A Monk bot plays as a Sniper, and:
 - **sets up for tips:** when a teammate has the puck or has shot, within 11 m of their net, he aims at the net (the
   shot spot), and his support spot near the net is in front of it, 2.8 m out on the carrier's line.
 
-Bots play the usual three classes; the Monk plays when a person picks it, for themselves or for a bot (the join screen,
+Bots play the usual three classes (the Barbarian, the Ranger, the Rogue); the Monk plays when a person picks it, for themselves or for a bot (the join screen,
 ticket 200), or a tool's line-up asks (selfplay `--lineup=hkl,hkl`: `k` for the Monk).
 
 In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
 flurries a game (40 of 45 knocked a puck loose), 11.7 bursts a game, 8 tips in all. A Monk on team 0 only (HKL v
-HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three (HML v HML) on the same seed:
+HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three of the time (HML v HML) on the same seed:
 12.0 goals a game, 36 to 36, save % 48.2 (the low save % is the master's, a known issue). The bots' bursts turn
 more rushes into breakaways: with a Monk on each side, 136 breakaway shots against 105.
 
