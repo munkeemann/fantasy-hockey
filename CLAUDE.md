@@ -943,6 +943,16 @@ Godot gotchas that cost time here:
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
+- **The skaters' voices** (#246, the owner: "make voices for each class. things like scoring a goal, taking a hit,
+  stealing a puck, etc."; ElevenLabs text-to-speech, paid, about 6 credits a line): who speaks for each body and every
+  word is `tools/voice_lines.json` (edit it there; [tags] say how, unspoken); `python tools/make_voices.py --dry`, then
+  `--only=realm_monk[:goal]` makes what has no take or new words, `--retake=<line>` another take. Free: `--swap=<line>:<take>`,
+  `--drop=<line>`, `--prep`. It writes `assets/audio/voices/<look>_<moment>_<n>.ogg` and `voices.json` (what there is, for
+  the game and the design page); raw takes in its `src/`. `--stt` reads them back with speech-to-text (cheap) and lists
+  garbled ones. Needs `BLENDER` (it encodes). In the game `scripts/voices.gd` speaks them from the match's events: one
+  voice at a time, chances, priorities and rests at its top (`MOMENTS`, `REST`); Settings' Voices volume, 0 off. A new
+  class: a `cast` entry per body, then `--import`; sound_check asks for every class's. The Sniper and the Dangler have
+  none (they are being hidden). `docs/DESIGN.md`, "What the skaters say".
 - **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
   `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above. To see whether a
   class is stronger rather than just different (#78, the owner: "we want to make sure there's similar balance and the

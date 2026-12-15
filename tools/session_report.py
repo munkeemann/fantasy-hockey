@@ -660,10 +660,10 @@ class Match:
         text = info.get("text")
         if text:
             keys = ["shot_mode", "precise_aim", "dir_pass", "icing", "offside", "cam_sens", "invert_y", "l3_puck_cam", "music", "sound_set", "master_vol",
-                    "music_vol", "sfx_vol", "display"]
+                    "music_vol", "sfx_vol", "voices_vol", "display"]
             names = {"shot_mode": "shooting mode", "precise_aim": "precision aim", "dir_pass": "directional passing", "icing": "icing", "offside": "offside",
                      "cam_sens": "camera", "invert_y": "invert Y", "l3_puck_cam": "puck cam on L3", "music": "music", "sound_set": "sounds",
-                     "master_vol": "volume", "music_vol": "music vol", "sfx_vol": "effects vol", "display": "display"}
+                     "master_vol": "volume", "music_vol": "music vol", "sfx_vol": "effects vol", "voices_vol": "voices vol", "display": "display"}
             print("  settings: " + ", ".join("%s %s" % (names[k], text[k]) for k in keys if k in text))
             if info.get("hands"):
                 print("  sides picked: " + ", ".join("%s %s" % (d, "right" if v > 0 else "left") for d, v in info["hands"].items()))

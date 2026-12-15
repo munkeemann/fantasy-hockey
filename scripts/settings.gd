@@ -68,6 +68,7 @@ const SPEC := {
 	"music_pick": {"section": "audio", "def": 0, "lo": 0, "hi": 9999999999},   # when the design page's soundtrack pick last came in (SoundPicks)
 	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
+	"voices_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},   # #246: what the skaters say (0 off)
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join
 	"shot_mode": {"section": "developer", "def": 1, "lo": 1, "hi": 2},   # SHOT_MODE_NAMES
 	"drill": {"section": "practice", "def": 1, "lo": 1, "hi": 7},   # DRILL_NAMES (the practice screen)
@@ -86,7 +87,7 @@ const SPEC := {
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
-		["sfx_vol", "Effects volume"], ["net_port", "Online port (host and join)"]]
+		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"]]
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
 		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"]]
@@ -260,7 +261,7 @@ static func text_of(key: String) -> String:
 			return DISPLAY_NAMES.get(v, str(v))
 		"cam_sens":
 			return "%.1f x" % v
-		"master_vol", "music_vol", "sfx_vol":
+		"master_vol", "music_vol", "sfx_vol", "voices_vol":
 			return "Off" if v <= 0.001 else "%d%%" % roundi(v * 100.0)
 		"music":
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
