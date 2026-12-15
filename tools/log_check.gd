@@ -188,8 +188,8 @@ func _main() -> void:
 	await process_frame
 	Settings.put("drill", 1)
 	var menus: Menus = game.menus
-	# Match 1: practice, Free skate, the Sniper.
-	game.start_practice("kb1", "medium")
+	# Match 1: practice, Free skate, the Ranger.
+	game.start_practice("kb1", "ranger")
 	await process_frame   # (the log's watcher joins the tree)
 	var m: Match = game.m
 	var me: int = game.humans.keys()[0]
@@ -282,7 +282,7 @@ func _main() -> void:
 	await process_frame
 	# Match 2: the Shooting drill: a shot at the net with the stick held (crosshair on a goal), then a release at the
 	# ice with the stick held (the drill keeps the skater still: the record shows what the stick did).
-	game.start_practice("kb1", "medium")
+	game.start_practice("kb1", "ranger")
 	await process_frame
 	_run(0.5)
 	var r_net := _release("net", true, 27)
@@ -334,7 +334,7 @@ func _main() -> void:
 	game.step_tick(DT)
 	_key(KEY_E, false)
 	_run(2.0)
-	# #115: the arrow, at the centre dummy (the Bruiser: it stumbles), the crosshair on its body.
+	# #115: the arrow, at the centre dummy (the Barbarian: it stumbles), the crosshair on its body.
 	var ce := dm.dummy(m4, DummyDrill.Kind.CENTRE)
 	s4.pos = ce.pos + Vector3(0.0, 0.0, -10.0 * signf(ce.pos.z if ce.pos.z != 0.0 else 1.0))
 	s4.vel = Vector3.ZERO
@@ -398,7 +398,7 @@ func _main() -> void:
 	# Match 6 (#103): practice's Goalie drill, the person in goal with the goalie's keys: Q the glove, Space a loose puck
 	# onto the stick and a pass, Space and R a clear, F a cover; then the drill's shooter fires.
 	Settings.put("drill", 4)
-	game.start_practice("kb1", "medium")
+	game.start_practice("kb1", "ranger")
 	await process_frame
 	var m6: Match = game.m
 	var g6 := m6.goalie(0)
@@ -581,7 +581,7 @@ func _main() -> void:
 	Settings.put("easy_pass", true)
 	Settings.put("drill", 6)
 	await process_frame
-	game.start_practice("kb1", "medium")
+	game.start_practice("kb1", "ranger")
 	await process_frame
 	var m10: Match = game.m
 	var s10: Skater = m10.skaters[game.humans.keys()[0]]
@@ -801,7 +801,7 @@ func _main() -> void:
 			and ahits4[0].tier == "stumble" and ahits4[0].has("@p"),
 			"crosshair on it %s; bows %d, arrows %d, hits %s" % [on_ce, bows4.size(), arrows4.size(), str(ahits4)])
 	# #123: the Paladin's smite in the log: the start line has the Paladin, V's "in" line started SMITE, the wind-up, the
-	# strike (where, how many) and a hit on each dummy in reach (the Sniper knocked back, the Bruiser shoved).
+	# strike (where, how many) and a hit on each dummy in reach (the Ranger knocked back, the Barbarian shoved).
 	var m7l := _match_lines(lines, 7)
 	var st7: Dictionary = starts[6] if starts.size() > 6 else {}
 	var in7 := m7l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")

@@ -88,9 +88,9 @@ func _ready() -> void:
 			cast[String(v.id)] = lines
 
 
-## Whether a take may play: the owner's picks can switch one off.
-static func may_play(_file: String) -> bool:
-	return true
+## Whether a take may play: the owner's picks can switch one off (#247: the design page's Sounds part).
+static func may_play(file: String) -> bool:
+	return not SoundPicks.voice_off(file)
 
 
 ## A new match: everybody forgets the last one, and the voices on the ice are loaded.

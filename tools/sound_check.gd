@@ -4,11 +4,14 @@ extends SceneTree
 ##   - every sound in Audio.SOUNDS has its four set files (assets/audio/sfx/<name>_<set>.wav) and they load, 0.06 to
 ##     16 s long; every .wav there is one of them; every hook (Audio.HOOKS) names sounds that exist, every sound is on
 ##     some hook, and every event a hook listens for is one the sim sends;
-##   - the four music options load, loop and are 60 to 120 s long;
+##   - the five music options load and loop, 60 to 120 s long (the theme whole, up to 200 s, looping back past its opening);
 ##   - the buses: a limiter on Master, a small reverb on SFX, World sending into SFX;
 ##   - each of the four sound sets resolves: with Settings "sound_set" N every sound plays its set-N file (and the
 ##     crowd loop swaps to set N's); a missing set's file falls back to another set's;
-##   - each of the four music options resolves: Settings "music" N loops track N on the Music bus;
+##   - the owner's picks from the design page (SoundPicks, #247): a picked sound plays its pick whatever the set, the
+##     rest the set; a picked soundtrack goes into Settings once; picks read from a file, changed and gone; a broken
+##     file is no picks;
+##   - each of the five music options resolves: Settings "music" N loops track N on the Music bus;
 ##   - the settings screen shows Music, Sound set and the two volumes; stepping them switches the track, the set and
 ##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
 ##   - the menus click (move, select, back);
@@ -175,9 +178,13 @@ func _check_game() -> void:
 		var t: AudioStream = au.track(i)
 		var ln := t.get_length() if t != null else 0.0
 		tracks.append("%s %.1f s" % [AUDIO.MUSIC[i], ln])
-		tr_ok = tr_ok and t is AudioStreamOggVorbis and (t as AudioStreamOggVorbis).loop and ln >= 60.0 and ln <= 120.0
-	_report("the four music options load, loop, 60 to 120 s: %s" % ", ".join(tracks), tr_ok and AUDIO.MUSIC.size() == 4
-			and Settings.MUSIC_NAMES.size() == 4)
+		tr_ok = tr_ok and t is AudioStreamOggVorbis and (t as AudioStreamOggVorbis).loop and ln >= 60.0 \
+				and ln <= (200.0 if AUDIO.MUSIC_LOOP_AT.has(AUDIO.MUSIC[i]) else 120.0) \
+				and is_equal_approx((t as AudioStreamOggVorbis).loop_offset, float(AUDIO.MUSIC_LOOP_AT.get(AUDIO.MUSIC[i], 0.0)))
+	_report("the five music options load, loop, 60 to 120 s (the theme whole): %s" % ", ".join(tracks), tr_ok and AUDIO.MUSIC.size() == 5
+			and Settings.MUSIC_NAMES.size() == 5)
+	var moved_on: Array = [Settings._theme_first(1), Settings._theme_first(2), Settings._theme_first(4)]
+	_report("a settings file from before the theme: the old default gets the theme, a picked track stays itself", moved_on == [1, 3, 5], str(moved_on))
 	# --- the buses
 	var wi := AudioServer.get_bus_index("World")
 	var lim := AUDIO._effect(0, "AudioEffectHardLimiter") as AudioEffectHardLimiter
@@ -218,15 +225,16 @@ func _check_game() -> void:
 			fb != null and fb != keep)
 	Settings.put("sound_set", 1)
 	game.apply_settings()
+	_check_picks(game, au)
 	# --- each music option resolves
 	var mus_bad := []
-	for k in range(1, 5):
+	for k in range(1, AUDIO.MUSIC.size() + 1):
 		Settings.put("music", k)
 		game.apply_settings()
 		if au.music_i != k - 1 or au.music.stream != au.track(k - 1) or not au.music.playing \
 				or not _is_file(au.music.stream, "%s%s.ogg" % [AUDIO.MUSIC_DIR, AUDIO.MUSIC[k - 1]]):
 			mus_bad.append(k)
-	_report("each of the 4 music options resolves and loops on the Music bus", mus_bad.is_empty(), str(mus_bad))
+	_report("each of the 5 music options resolves and loops on the Music bus", mus_bad.is_empty(), str(mus_bad))
 	Settings.put("music", 1)
 	game.apply_settings()
 	# --- the settings screen
@@ -238,11 +246,11 @@ func _check_game() -> void:
 			and rows.has("voices_vol")
 	var p0: int = int(au.plays.get("ui_move", 0))
 	menus._setting_step(1, "music")
-	var m2: bool = au.music_i == 1 and Settings.text_of("music") == "2  War drums"
+	var m2: bool = au.music_i == 1 and Settings.text_of("music") == "2  Folk rock"
 	menus._setting_step(1, "sound_set")
 	menus._setting_step(1, "sound_set")
 	var s3: bool = au.sound_set == 2 and Settings.text_of("sound_set") == "Set 3"
-	for i in 3:
+	for i in 4:
 		menus._setting_step(1, "music")
 	var wrap: bool = int(Settings.val("music")) == 1 and au.music_i == 0
 	var mi := AudioServer.get_bus_index("Music")
@@ -253,7 +261,7 @@ func _check_game() -> void:
 		menus._setting_step(-1, "sfx_vol")
 	var muted := AudioServer.is_bus_mute(si) and Settings.text_of("sfx_vol") == "Off"
 	var moved: int = int(au.plays.get("ui_move", 0)) - p0
-	_report("settings screen: Music, Sound set, Music volume, Effects volume, Voices volume rows; music 2 = %s, set 3 = %s, wraps 4 -> 1 %s; Music %s -> bus %.1f dB; Effects Off mutes SFX %s; not saved headless (%d writes)" % [
+	_report("settings screen: Music, Sound set, Music volume, Effects volume, Voices volume rows; music 2 = %s, set 3 = %s, wraps %s; Music %s -> bus %.1f dB; Effects Off mutes SFX %s; not saved headless (%d writes)" % [
 			m2, s3, wrap, Settings.text_of("music_vol"), m_db, muted, Settings.saves],
 			shown and m2 and s3 and wrap and absf(m_db - linear_to_db(0.6)) < 0.05 and muted and Settings.saves == 0
 			and not Settings.save() and moved >= 17)
@@ -346,10 +354,11 @@ func _check_game() -> void:
 			and int(counts.get("net", 0)) == int(ev.get("goal_line", 0)) and int(counts.get("end_horn", 0)) == 1)
 	var hits := int(ev.get("check", 0)) + int(ev.get("head_off", 0))   # a head-off (#63) plays the check's crack too
 	hits += int(ev.get("rebuff", 0)) + int(ev.get("blast_hit", 0))   # the barbarian's rebuff (#168) and blast (#160) too
+	var passes := int(ev.get("pass", 0)) + int(ev.get("smoke_throw", 0))   # the Rogue's bomb (#174) leaves his hand with the pass's sound
 	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks and heads off, %d/%d steals)" % [
-			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
+			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), passes,
 			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
-			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == int(ev.get("pass", 0))
+			int(counts.get("shot", 0)) == int(ev.get("shot", 0)) and int(counts.get("pass", 0)) == passes
 			and int(counts.get("check", 0)) == hits and int(counts.get("steal", 0)) >= int(ev.get("steal", 0))
 			and int(counts.get("steal", 0)) <= int(ev.get("steal", 0)) + int(ev.get("stick_hit", 0)))   # (a stick check's blade on a loose puck clacks too)
 	var strides: int = counts.get("stride", 0)
@@ -382,6 +391,39 @@ func _feed(au, e: Dictionary) -> Dictionary:
 		if d > 0:
 			out[n] = d
 	return out
+
+
+## The owner's favourites (#247), from a file of this check's own, as Audio's own look-every-second reads them.
+func _check_picks(game, au) -> void:
+	var f := "user://sound_picks_check.json"
+	var write := func(text: String) -> void:
+		var h := FileAccess.open(f, FileAccess.WRITE)
+		h.store_string(text)
+		h.close()
+		SoundPicks._seen = -1   # (two writes within one second look the same age)
+		SoundPicks.refresh(f)
+		game.apply_settings()
+	var heard := func(n: String) -> String:
+		au.last_stream.erase(n)
+		au.play(n)
+		return String(au.last_stream[n].resource_path).get_file()
+	Settings.put("sound_set", 2)
+	write.call('{"sfx": {"shot": 3, "nonsense": 9}, "music": 2, "music_at": 100, "voices_off": ["a_1.ogg"]}')
+	var got: Array = [heard.call("shot"), heard.call("pass"), au.music_i, SoundPicks.voice_off("a_1.ogg"), SoundPicks.voice_off("b_1.ogg")]
+	_report("a pick plays whatever the sound set, the rest the set, the picked soundtrack is on", got == ["shot_3.wav", "pass_2.wav", 1, true, false], str(got))
+	Settings.put("music", 4)
+	game.apply_settings()
+	_report("a soundtrack chosen in Settings after the pick stays", au.music_i == 3, "music %d" % (au.music_i + 1))
+	write.call('{"sfx": {"shot": 1}, "music": 3, "music_at": 200}')
+	got = [heard.call("shot"), au.music_i]
+	_report("changed picks are followed", got == ["shot_1.wav", 2], str(got))
+	write.call('{"sfx": [1], "music": "x"')
+	DirAccess.remove_absolute(f)
+	SoundPicks.refresh(f)
+	_report("no picks file: the sound set again", heard.call("shot") == "shot_2.wav", "")
+	for k in [["music", 1], ["music_pick", 0], ["sound_set", 1]]:
+		Settings.put(k[0], k[1])
+	game.apply_settings()
 
 
 func _check_moments(game, au, m: Match) -> void:

@@ -1,13 +1,13 @@
 class_name UiText
 extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
-## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
+## from the sim (Skater.ROLES[role].name: Barbarian, Ranger ...); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
+const ROLE_ORDER := ["heavy", "ranger", "paladin", "sorcerer", "druid",
 	"cleric",   # the Cleric (#175)
 	"rogue",    # the Rogue (#174)
 	"monk",     # the Monk (#173)
-]   # practice's class cards (#115, #123, #126, #141)
+]   # practice's class cards (#115, #123, #126, #141); the hidden classes have none (#242)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -36,7 +36,7 @@ const CLASSES := {
 }
 
 const FACTIONS := {
-	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
+	"realm": {"name": "REALM", "looks": {"heavy": "Human barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
 		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
@@ -160,15 +160,25 @@ static func control(what: String) -> Array:
 	return []
 
 
-## The class's name on screen: BRUISER, SNIPER, DANGLER (the sim's own names, upper case).
+## The class's name on screen: BARBARIAN, RANGER, ROGUE (the sim's own names, upper case).
 static func class_name_of(role: String) -> String:
 	var r: Dictionary = Skater.ROLES.get(role, Skater.ROLES["medium"])
 	return String(r["name"]).to_upper()
 
 
-## Every class a skater can be, in the sim's own order (Skater.ROLES, the goalie left out): the join screen's class
-## picker (#114) walks this list, so a class added to Skater.ROLES shows up there by itself.
+## Every class a person or a bot can be given, in the sim's own order (Skater.ROLES, the goalie and the hidden classes,
+## #242, left out): the join screen's class picker (#114) and the BOT cards (#200) walk this list, so a class added to
+## Skater.ROLES shows up there by itself.
 static func classes() -> Array[String]:
+	var out: Array[String] = []
+	for r in all_classes():
+		if not bool(Skater.ROLES[r].get("hidden", false)):
+			out.append(r)
+	return out
+
+
+## Every class there is, the hidden ones too (#242: the Sniper and the Dangler, which only tools and tests ask for).
+static func all_classes() -> Array[String]:
 	var out: Array[String] = []
 	for r in Skater.ROLES:
 		if String(r) != "goalie":

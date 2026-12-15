@@ -14,7 +14,7 @@ func _init() -> void:
 	var out := str(args.get("out", "user://shot_log"))
 	DirAccess.make_dir_recursive_absolute(out)
 	var f := FileAccess.open(out.path_join("log.jsonl"), FileAccess.WRITE)
-	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
+	var lineup := [Match.USUAL, Match.USUAL]
 	var gk := (Goalie as Script).get_script_constant_map()
 	var consts := {}
 	for k in ["MOVE_REACT", "REACT", "CATCH_MAX", "READ_ERR", "CUT_MAX", "NET_GREW"]:

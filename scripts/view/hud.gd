@@ -354,5 +354,9 @@ func piece_rects() -> Dictionary:
 	for it in [["banner", _banner], ["sub", _banner_sub], ["count", _count], ["toast", _toast], ["replay", _replay],
 			["replay_hint", _replay_hint]]:
 		if (it[1] as Control).visible:
-			out[it[0]] = (it[1] as Control).get_global_rect()
+			# (the words, not their box: the banner's is 1400 px wide, over practice's longer column, the word isn't)
+			var l := it[1] as Label
+			var r := l.get_global_rect()
+			var w := minf(l.get_minimum_size().x, r.size.x)
+			out[it[0]] = Rect2(r.get_center().x - w * 0.5, r.position.y, w, r.size.y)
 	return out

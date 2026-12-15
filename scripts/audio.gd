@@ -5,8 +5,8 @@ extends Node
 ## event of their own (a deke, a spin-o-rama, a check lunge, a poke, a dash) and the faceoff count are read off the
 ## skaters there. Menus calls Audio.ui() for its clicks; a focus change clicks by itself.
 ##
-## Four of everything, to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
-##   - Settings "music" 1-4: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
+## Four of everything (and the theme, #250), to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
+##   - Settings "music" 1-5: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
 ##     tools/loop_music.py);
 ##   - Settings "sound_set" 1-4: which take of every sound plays (assets/audio/sfx/<name>_<set>.wav). A set's file that
 ##     is missing falls back to another set's, so a sound never goes quiet because one take is gone.
@@ -30,8 +30,10 @@ extends Node
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const MUSIC_DIR := "res://assets/audio/music/"
-## Settings "music" 1-4, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
-const MUSIC := ["folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+## Settings "music" 1-5, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
+const MUSIC := ["frostbreak_theme", "folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+## A track played from its first note that loops back to here (s), not to its start (tools/loop_music.py, "whole").
+const MUSIC_LOOP_AT := {"frostbreak_theme": 14.494}
 const SETS := 4                # Settings "sound_set" 1-4: <name>_1.wav ... <name>_4.wav (make_sfx.py N_SETS)
 
 ## name -> db: the mix (on top of the file's own level, set by make_sfx.py), max: how many may play at once,
@@ -141,6 +143,7 @@ var _silent := false               # headless: count, don't start
 var _clock := 0.0                  # real seconds
 var _later: Array = []             # [time, name, db, pitch]: game-wide sounds waiting to start
 var _duck_until := -1.0            # _clock until which the World bus stays ducked
+var _picks_at := 1.0               # _clock when the owner's picks are next looked at (SoundPicks)
 var _swell_until := -1.0           # _clock until which the crowd is swelled
 var _ooh_t := -99.0                # _clock of the last gasp
 var _stride_t := -1.0              # _clock of the last stride heard
@@ -185,6 +188,7 @@ func _ready() -> void:
 	voices.name = "Voices"
 	voices.audio = self
 	add_child(voices)
+	SoundPicks.refresh()
 	apply_settings()
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: ui("move"))
 
@@ -233,22 +237,23 @@ static func _loop_wav(w: AudioStreamWAV) -> void:
 	w.loop_end = maxi(1, int(w.get_length() * w.mix_rate) - 1)
 
 
-## Music option i (0-3), loaded on first use.
+## Music option i (0-4), loaded on first use.
 func track(i: int) -> AudioStream:
 	if not _tracks.has(i):
 		var s: AudioStream = _load(MUSIC_DIR + String(MUSIC[i]) + ".ogg", "music_%d" % (i + 1))
 		if s is AudioStreamOggVorbis:
 			(s as AudioStreamOggVorbis).loop = true
+			(s as AudioStreamOggVorbis).loop_offset = float(MUSIC_LOOP_AT.get(MUSIC[i], 0.0))
 		_tracks[i] = s
 	return _tracks[i]
 
 
-## The stream a sound plays in the current set: that set's take, else the first set that has one; null if none.
+## The stream a sound plays: the owner's favourite (SoundPicks), else the current set's take, else the first set that has one; null if none.
 func stream(name: String) -> AudioStream:
 	var row: Array = _streams.get(name, [])
 	if row.is_empty():
 		return null
-	var s: AudioStream = row[clampi(sound_set, 0, row.size() - 1)]
+	var s: AudioStream = row[clampi(SoundPicks.set_for(name, sound_set), 0, row.size() - 1)]
 	if s != null:
 		return s
 	for o in row:
@@ -307,6 +312,9 @@ static func _effect(bus: int, cls: String) -> AudioEffect:
 ## and the sound set (the crowd loop swaps to that set's take). Called by Game.apply_settings.
 func apply_settings() -> void:
 	_make_buses()
+	if SoundPicks.music > 0 and SoundPicks.music_at > int(Settings.val("music_pick")):
+		Settings.put("music_pick", SoundPicks.music_at)
+		Settings.change("music", SoundPicks.music)
 	for pair in [["Music", "music_vol"], ["SFX", "sfx_vol"], ["Voices", "voices_vol"]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		var v := float(Settings.val(pair[1]))
@@ -433,6 +441,13 @@ func _mode() -> String:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	if _clock >= _picks_at:
+		_picks_at = _clock + 1.0
+		if SoundPicks.refresh():
+			apply_settings()
+			if crowd.stream != null and crowd.stream != stream("crowd"):
+				crowd.stop()
+				crowd.stream = null   # (_crowd starts the new one)
 	while not _later.is_empty() and float(_later[0][0]) <= _clock:
 		var it: Array = _later.pop_front()
 		play(String(it[1]), float(it[2]), float(it[3]))

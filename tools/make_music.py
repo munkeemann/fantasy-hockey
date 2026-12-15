@@ -1,4 +1,4 @@
-"""Makes Frostbreak's four soundtrack options with the ElevenLabs music API.
+"""Makes four of Frostbreak's five soundtrack options with the ElevenLabs music API (the first is the owner's theme).
 
     python tools/make_music.py [--seconds=120] [--track=folk_rock|all] [--force] [--credits] [--list]
 
@@ -6,7 +6,7 @@ Writes assets/audio/music/src/<track>.mp3 (Godot ignores that folder); tools/loo
 seamless loop the game plays (assets/audio/music/<track>.ogg). About 824 credits for 2 minutes.
 
 The four options are four clearly different directions for the same game (a fast, fun fantasy-medieval arcade hockey
-match in a torch-lit castle arena, Realm knights v Greenskins orcs and goblins). Settings "music" 1-4 picks one, in
+match in a torch-lit castle arena, Realm knights v Greenskins orcs and goblins). Settings "music" 1-5 picks one, in
 the order of TRACKS (scripts/audio.gd MUSIC). Each is instrumental, steady and loopable (no intro, no ending), and
 leaves the crowd to the sound effects.
 
@@ -24,7 +24,11 @@ COMMON = (" Instrumental only, no vocals, no singing, no chanting, no spoken wor
           "intensity the whole way through; it sits under the sound effects and the crowd of a fast video game.")
 
 ## name -> {"name": what the settings menu calls it, "bpm": its tempo (loop_music.py finds the beat near it), "text"}
+## "own": the owner's own file (src/<name>.mp3), never made here; "whole": the game plays it from its first note and
+## loops near its end (loop_music.py prints where back to: Audio.MUSIC_LOOP_AT).
 TRACKS = {
+    "frostbreak_theme": {"name": "Frostbreak Theme", "bpm": 113, "own": True, "whole": True, "text":
+        "The game's own theme, the owner's track (#250)."},
     "folk_rock": {"name": "Folk rock", "bpm": 132, "text":
         "Upbeat medieval folk-rock instrumental for a fast, fun fantasy ice hockey video game played in a torch-lit "
         "stone castle arena: two driving fiddles playing a catchy jig-like riff, strummed acoustic guitars and a "
@@ -109,6 +113,9 @@ def main() -> None:
     for track in names:
         if track not in TRACKS:
             sys.exit("unknown track %r; one of %s" % (track, ", ".join(TRACKS)))
+        if TRACKS[track].get("own"):
+            print("MUSIC %s is the owner's own track, left alone" % track)
+            continue
         out = os.path.join(OUT, "%s.mp3" % track)
         if os.path.exists(out) and not force:
             print("MUSIC %s exists, skipped (use --force to pay for a new one)" % track)

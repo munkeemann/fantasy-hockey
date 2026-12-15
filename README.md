@@ -5,7 +5,8 @@ rink, bot goalies, Slampipe's shooting (LT power, right stick aim). Godot 4.7.1.
 
 - New here? Read `CLAUDE.md` first: how this game is made with Claude, how to run and check it, where things are.
 - How the game plays, with pictures, diagrams and the skaters in 3D: double-click `docs/design/index.html` (it reads
-  `docs/GAME_DESIGN.md` and `docs/classes/` each time it opens).
+  `docs/GAME_DESIGN.md` and `docs/classes/` each time it opens). Open it with `design.bat` (needs Python 3) and the
+  sounds you pick there play in your game.
 - Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Sim (pure GDScript, headless): `scripts/sim/`. Views: `scripts/view/`. Tools and checks: `tools/`, `tests/`.
 
