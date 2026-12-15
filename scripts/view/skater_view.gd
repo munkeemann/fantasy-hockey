@@ -103,6 +103,8 @@ var _flipped := false                  # the stick changed sides this frame
 var _goalie := false                   # a goalie look: its goalie clips hold the stick in the right (blocker) hand,
                                        # the catching glove on the left; every other clip holds it on the left
 var _lean := 0.0
+var _hands: StickHands                 # the stickhandling layer (ticket 245: scripts/view/stick_hands.gd), null for a look without it
+var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
 
@@ -187,6 +189,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_tree = null
 	_player = null
 	_monk_fx = null
+	_hands = null
+	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -213,11 +217,14 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_tint(_model)
 	_build_tree()
 	_build_head()
+	_hands = StickHands.make(look, _model)
 
 
 ## Every rendered frame: where it is and what it is doing, from the sim's VIEW fields.
 func sync(s: Skater, dt: float) -> void:
 	_shape(s)
+	if s.has_puck:
+		PuckView.carry_shift = Vector3.ZERO     # (ticket 245: set below by a look that stickhandles)
 	position = s.pos
 	rotation = Vector3(0.0, s.facing, 0.0)
 	var model_x := Vector3(cos(s.facing), 0.0, -sin(s.facing))      # the model's +x (its left) in the world
@@ -274,6 +281,11 @@ func sync(s: Skater, dt: float) -> void:
 		_fallback_pose(s)
 		return
 	_drive(s, dt, lean_x, sim_x)
+	if _hands != null:
+		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
+		puck_shift = _hands.apply(s, dt, 1.0 - _w.act)
+	if s.has_puck:
+		PuckView.carry_shift = puck_shift
 	_head(s)
 	if s.state == Skater.State.SPIN:
 		# The spin clip turns the body (and the stick) round by itself; while it is still fading in (or, with a shot

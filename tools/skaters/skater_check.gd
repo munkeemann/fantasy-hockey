@@ -55,6 +55,7 @@ func _run() -> void:
 	_expect(v.fallback, "missing look falls back to the capsule")
 	_check_spin(root)
 	_check_shift(root)
+	_check_carry(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
 
@@ -114,6 +115,101 @@ func _check_spin(root: Node3D) -> void:
 		_expect(worst < 0.3, "spin side %+d: the blade heel stays at Skater.blade() (worst %.2f m, frame %d of %d)" % [
 				int(side), worst, worst_at, k])
 		print("SPIN side %+d: blade heel vs Skater.blade() worst %.2f m (frame %d of %d)" % [int(side), worst, worst_at, k])
+
+
+## Stickhandling (ticket 245: scripts/view/stick_hands.gd), for every look built with the hip carry, both stick sides:
+## standing, gliding and striding with the puck, the puck is drawn within StickHands.SWING of the sim's (well inside a
+## stick check's reach, Match.STICK_R), the blade's middle is beside the drawn puck, its heel on the ice but for the hop
+## over the puck, both hands are on the shaft (the bottom one about a third of the way down), and through a wind-up, a
+## shot, a deke, a dangle and a check and back no hand jumps (its fastest frame, in the skater's own frame: the shot's own swing moves a hand some 0.16 m
+## a frame, a hand popping off the shaft and back 0.2 m and more).
+func _check_carry(root: Node3D) -> void:
+	for look in LOOKS:
+		var v := SkaterView.new()
+		root.add_child(v)
+		v.setup(look, 0, Color(0.2, 0.55, 1.0))
+		if v.fallback or v._hands == null:
+			v.queue_free()
+			continue
+		var skel := v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var stick := skel.find_bone("fb_stick")
+		var info: Dictionary = JSON.parse_string(FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ).get_as_text())
+		var stick_len: float = info.get("stick_len", 1.0)
+		var size: float = float(info.get("height", 1.8)) / 1.8
+		for side in [1.0, -1.0]:
+			var s := _skater(String(ROLE_OF.get(look.get_slice("_", 1), look.get_slice("_", 1))), 0)
+			s.stick_side = side
+			s.has_puck = true
+			var worst := {"shift": 0.0, "blade": 0.0, "low": 0.0, "high": 0.0, "top": 0.0, "bottom": 0.0, "jump": 0.0}
+			var grips := []
+			var plan := [
+				["stand", 60, {"vel": Vector3.ZERO, "push": 0.0}],
+				["stride", 100, {"vel": Vector3(0, 0, 8), "push": 1.0}],
+				["glide", 80, {"vel": Vector3(0, 0, 7), "push": 0.0}],
+				["wind-up", 30, {"charge": 0.0}],
+				["shot", 18, {"state": Skater.State.SHOOT, "charge": -1.0}],
+				["glide", 30, {"state": Skater.State.SKATE}],
+				["deke", 27, {"state": Skater.State.DEKE, "deke_dir": 1.0}],
+				["glide", 30, {"state": Skater.State.SKATE}],
+				["across", 30, {"hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH), "hand_z": Match.BACKHAND_Z}],
+				["glide", 30, {"hand_f": Skater.HAND_F, "hand_z": Skater.HAND_Z}],
+				["check", 30, {"state": Skater.State.CHECK}],
+				["glide", 30, {"state": Skater.State.SKATE}],
+			]
+			var last := {}
+			for step in plan:
+				for k in step[2]:
+					if k == "state":
+						s.set_state(step[2][k])
+					else:
+						s.set(k, step[2][k])
+				for i in int(step[1]):
+					s.state_t = i * DT
+					if s.charge >= 0.0:
+						s.charge = minf(1.0, s.charge + DT * 1.5)
+					if s.push > 0.0:
+						s.stride = fposmod(s.stride + DT * 1.4, 1.0)
+					v.sync(s, DT)
+					var gt := skel.global_transform
+					var bp := skel.get_bone_global_pose(stick)
+					var top := gt * bp.origin
+					var heel := gt * (bp * Vector3(0.0, stick_len / gt.basis.y.length(), 0.0))
+					var d := (heel - top).normalized()
+					var carried: bool = step[0] in ["stand", "stride", "glide"] and v._hands.weight > 0.99
+					worst.shift = maxf(worst.shift, v.puck_shift.length())
+					for h in [["top", "RightHand"], ["bottom", "LeftHand"]]:
+						var hp := gt * skel.get_bone_global_pose(skel.find_bone(h[1])).origin
+						var along := (hp - top).dot(d)
+						if carried:
+							worst[h[0]] = maxf(worst[h[0]], (hp - (top + d * along)).length())
+							if h[0] == "bottom":
+								grips.append(along / stick_len)
+						var loc := (hp - s.pos).rotated(Vector3.UP, -s.facing)
+						if last.has(h[0]):
+							worst.jump = maxf(worst.jump, (loc - last[h[0]]).length())
+						last[h[0]] = loc
+					if carried:
+						var toe := Vector3(d.x, 0.0, d.z).normalized()
+						var mid := heel + toe * StickHands.BLADE_HALF * size
+						var pk := s.blade() + v.puck_shift
+						worst.blade = maxf(worst.blade, Vector2(mid.x - pk.x, mid.z - pk.z).length())
+						worst.low = minf(worst.low, heel.y)
+						worst.high = maxf(worst.high, heel.y)
+			print("CARRY %-16s side %+d: puck drawn %.0f cm from the sim's at most; blade's middle to the drawn puck %.0f cm; heel %.0f..%.0f cm up; hands off the shaft %.0f / %.0f cm (the wrist sits %.0f); bottom hand at %.0f-%.0f%% of the shaft; a hand's fastest frame %.0f cm" % [
+					look, int(side), worst.shift * 100.0, worst.blade * 100.0, worst.low * 100.0, worst.high * 100.0, worst.top * 100.0,
+					worst.bottom * 100.0, StickHands.HAND_OFF * size * 100.0, float(grips.min()) * 100.0, float(grips.max()) * 100.0,
+					worst.jump * 100.0])
+			_expect(worst.shift <= StickHands.SWING + 0.005 and worst.shift < Match.STICK_R * 0.5,
+					"%s side %+d: the puck is drawn within %.2f m of the sim's (%.3f)" % [look, int(side), StickHands.SWING, worst.shift])
+			_expect(worst.blade < StickHands.FACE + 0.05, "%s side %+d: the blade is beside the drawn puck (%.2f m)" % [look, int(side), worst.blade])
+			_expect(worst.low > -0.03 and worst.high < StickHands.LIFT + 0.04, "%s side %+d: the blade on the ice but for the hop (%.2f..%.2f m)" % [
+					look, int(side), worst.low, worst.high])
+			_expect(worst.top < 0.10 * size and worst.bottom < 0.10 * size, "%s side %+d: both hands on the shaft (%.2f / %.2f m off)" % [
+					look, int(side), worst.top, worst.bottom])
+			_expect(float(grips.min()) > 0.2 and float(grips.max()) < 0.45, "%s side %+d: the bottom hand about a third of the way down (%.2f..%.2f)" % [
+					look, int(side), grips.min(), grips.max()])
+			_expect(worst.jump < 0.20, "%s side %+d: no hand jumps through the moves (%.2f m in a frame)" % [look, int(side), worst.jump])
+		v.queue_free()
 
 
 func _expect(ok: bool, what: String) -> void:

@@ -35,6 +35,8 @@ var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
 static var smoke_hides := false # #174: the puck is in a Rogue's smoke as drawn (RogueFx.covers; Game and the picture
                                 # tools set it before sync): body, shadow, streak and marker hidden
+static var carry_shift := Vector3.ZERO   # ticket 245: the carrier's stickhandling draws the puck this far from the sim's
+                                # (its SkaterView sets it each frame before this syncs; a few cm, a view thing only)
 var _trail: GuidedTrail         # the Cleric's guided shot's golden trail (#175), built the first time one is guided
 var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
@@ -163,7 +165,7 @@ static func _puck_mesh(r: float, h: float) -> ArrayMesh:
 ## Every rendered frame: put the puck where the sim has it, turn it by its spin, lay its shadow on the ice and stretch
 ## the streak behind it.
 func sync(p: Puck, dt: float) -> void:
-	position = p.pos
+	position = p.pos + (carry_shift if p.holder >= 0 else Vector3.ZERO)
 	var h := Rink.PUCK_H * VIS
 	# The sim's pos is the true puck's centre: raise the bigger one so its bottom is where the true one's is.
 	_body.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)

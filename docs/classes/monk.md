@@ -39,6 +39,12 @@ Each carries the concept's staff-stick (Meshy), fitted by `tools/skaters/prep_mo
 a slant: stood up about 55 degrees, the heel found, the blade bent onto the ice): the Realm's a pale wooden staff
 bound in cloth, the Greenskins' a bamboo staff with a bent bamboo blade.
 
+The Realm's Monk is the first skater with the new stick-handling (ticket 245): the top hand at the end of the stick by
+his hip, the other a third of the way down, and with the puck he works it side to side in his stride, the blade hopping
+over it. Only how it's drawn: the puck the game plays with is where it always was.
+
+![The old hold above, the new one below](../skaters/carry_monk_before_after.jpg)
+
 ## Active (Y, without the puck): Flurry
 
 Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
@@ -136,6 +142,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 82: the weights and classes.
 - Ticket 125: the class planned (ticket 173 took its place).
 - Ticket 173: the class.
+- Ticket 245: the stick-handling (the Realm's Monk first).
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions
