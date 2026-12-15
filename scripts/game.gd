@@ -17,7 +17,7 @@ extends Node3D
 ## data, shown on its card with its name, weight, race and line; A confirms), then down to the button row (START, ARENA,
 ## BACK; left / right along it, A presses, up or B back to the card). B goes back a step; from the team step it gives
 ## up the card. A side may hold any mix of classes, two the same too; bots take the places nobody holds, on the usual
-## line-up's classes nobody there has (so with nobody joined it's Bruiser, Sniper, Dangler a side, as always). Each
+## line-up's classes nobody there has (so with nobody joined it's Barbarian, Ranger, Rogue a side, Match.USUAL: #242). Each
 ## side's faction is a picker (its arrows, or up from a card to it and left / right; UiText.faction_ids()); the two
 ## sides are never the same faction, and with two factions a step swaps them (SWAP FACTIONS went). Start / Enter plays
 ## at once from any step.
@@ -25,7 +25,7 @@ extends Node3D
 ## left or right handed in the pregame screen. And make the in game handedness reflect that."): their card says
 ## "Shoots: RIGHT" or "Shoots: LEFT", Settings keeps it for that device, and the match gives their skater that stick
 ## side (Match's hands).
-## Until a person picks, they shoot their class's usual side (Match.class_hand: the Sniper left, the rest right).
+## Until a person picks, they shoot their class's usual side (Match.class_hand: right).
 ## Practice has the same choice (a Shoots row, or X / H).
 ## Bots' classes (#200, the owner: "I want to be able to change the classes of bots on each team in addition to my
 ## own."): every BOT card, both sides, has < > arrows (the mouse) and a person's cursor reaches it: up from the button
@@ -44,9 +44,9 @@ extends Node3D
 ## devices' presses go to the host.
 ##
 ## Command line (after --):  --bots      skip the menus and watch six bots (the broadcast camera)
-##                           --quick     skip the menus: keyboard + mouse plays team 0's Sniper, bots the rest
-##                           --practice  skip the menus into practice (keyboard + mouse, a Sniper)
-##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Sniper)
+##                           --quick     skip the menus: keyboard + mouse plays team 0's Ranger, bots the rest
+##                           --practice  skip the menus into practice (keyboard + mouse, a Ranger)
+##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Ranger)
 ##                           --checking  skip the menus into practice's Checking drill (#87: three dummies)
 ##                           --goalie    skip the menus into practice's Goalie drill (#103: you in goal, shots coming)
 ##                           --tips, --passing, --onetimers   skip the menus into practice's Tip-ins, Passing or
@@ -72,7 +72,7 @@ extends Node3D
 
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
-const ROLES := ["heavy", "medium", "light"]
+const ROLES := Match.USUAL     # the usual line-up (#242: the Barbarian, the Ranger, the Rogue)
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
 const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd", "res://scripts/view/elven_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51), 3 Elven (#203)
@@ -105,7 +105,7 @@ var players: Array = []        # everyone with a camera, in split-screen order: 
 var humans := {}               # skater id -> device
 var tags := {}                 # skater id -> "P1".. for people
 var practice := false          # the match on is practice: one person, the puck, both goalies, no clock
-var practice_role := "medium"
+var practice_role := "ranger"
 var fixed_alpha := -1.0        # tools stepping by hand: draw at this interpolation fraction, not the engine's
 var ticks := 0                 # sim ticks stepped (smoke runs print it)
 var frames := 0
@@ -130,7 +130,7 @@ var drill: ShotDrill = null     # practice: the person's shots (their arcs), and
 var shot_arc: ShotArc = null    # practice: the arcs drawn
 var tracks: SkateTracks = null   # #184: the skates' marks on the ice (a view only)
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
-var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Sniper shooting
+var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Ranger shooting
 var sdrill: SkillDrill = null   # practice's Tip-ins, Passing and One-timers drills (#199): teammates as dummies
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
@@ -249,22 +249,22 @@ func _ready() -> void:
 		joined.clear()
 		_start_match()
 	elif "--quick" in args:
-		joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1", "hand": Settings.hand("kb1")}]
+		joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "hand": Settings.hand("kb1")}]
 		_start_match()
 	elif "--shooting" in args:
 		Settings.put("drill", 2)
-		start_practice("kb1", "medium")
+		start_practice("kb1")
 	elif "--checking" in args:
 		Settings.put("drill", 3)
-		start_practice("kb1", "medium")
+		start_practice("kb1")
 	elif "--goalie" in args:
 		Settings.put("drill", 4)
 		start_practice("kb1", "goalie")
 	elif "--tips" in args or "--passing" in args or "--onetimers" in args:
 		Settings.put("drill", 5 if "--tips" in args else (6 if "--passing" in args else 7))
-		start_practice("kb1", "medium")
+		start_practice("kb1")
 	elif "--practice" in args:
-		start_practice("kb1", "medium")
+		start_practice("kb1")
 	else:
 		enter_menu()
 
@@ -546,8 +546,9 @@ func online_info() -> Dictionary:
 
 
 ## Practice alone: this device plays team 0's `role`, with the puck and both goalies, no clock.
-func start_practice(dev: String, role: String = "medium") -> void:
-	practice_role = role if role in UiText.classes() else "medium"   # any class (#115: the Ranger too)
+func start_practice(dev: String, role: String = "ranger") -> void:
+	practice_role = role if role in UiText.all_classes() else "ranger"   # any class (#115; a hidden one, #242, only from
+                                                                  # tools: the practice screen has no card for it)
 	var d := dev if controls.has(dev) else "kb1"
 	var card := "goalie" if int(Settings.val("drill")) == 4 else practice_role   # #103: the Goalie drill puts you in goal
 	joined = [{"device": d, "team": 0, "role": card, "tag": "P1", "hand": Settings.hand(d)}]
@@ -709,8 +710,7 @@ func saved_hand(dev: String) -> float:
 	return Settings.hand(dev)
 
 
-## The side a joined person shoots from: their pick, else their class's usual side (Match.class_hand: the Sniper left,
-## the rest right).
+## The side a joined person shoots from: their pick, else their class's usual side (Match.class_hand: right).
 static func hand_of(j: Dictionary) -> float:
 	var h := float(j.get("hand", 0.0))
 	if h != 0.0:
@@ -751,7 +751,7 @@ func _top_bot_role(team: int) -> String:
 
 
 ## #200: the bots' picks from a command line or the host (--bot-classes=A,B,C/D,E,F; a list of two lists): any class
-## (no goalie), "" or "auto" for the usual fill.
+## (no goalie, no hidden class: #242), "" or "auto" for the usual fill.
 static func parse_bot_picks(v: Variant) -> Array:
 	var out := [["", "", ""], ["", "", ""]]
 	var sides: Array = []
@@ -872,8 +872,8 @@ func _goalie_of(team: int, skip: Dictionary = {}) -> Dictionary:
 
 
 ## Both teams' line-ups and who plays each place (#114: any mix of classes). Each side has three places: its people
-## (in joining order) with the class they picked, and bots on the classes of the usual line-up (ROLES: Bruiser,
-## Sniper, Dangler) that no person there has, first ones first, so with nobody joined it's the usual line-up. The
+## (in joining order) with the class they picked, and bots on the classes of the usual line-up (ROLES:
+## Barbarian, Ranger, Rogue) that no person there has, first ones first, so with nobody joined it's the usual line-up. The
 ## match's line (skaters t * 3 + 0..2) is those places in the class list's order, people before bots on the same class:
 ## people on different classes play the places they always did. Returns {lines: [[3 roles] x2], people: [[joined entry
 ## or null] x3] x2, cards: [[{role, j}] x3] x2}; cards are the join screen's, people first (a person's card stays put
@@ -889,7 +889,7 @@ func lineups() -> Dictionary:
 	var cards := [[], []]
 	var goalies := [null, null]
 	var bots := [[], []]
-	var order := UiText.classes()
+	var order := UiText.all_classes()
 	for t in 2:
 		var mine := []
 		var shown := []   # (the side's people in joining order, the goalie too: their cards)
@@ -1301,7 +1301,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			dummies = DummyDrill.new(int(players[0].id))
 			mine = m.skaters[dummies.who].team
 		if not players.is_empty() and m.skaters[int(players[0].id)].is_goalie():
-			gdrill = GoalieDrill.new(int(players[0].id))   # #103: the person in goal, the other team's Sniper shooting
+			gdrill = GoalieDrill.new(int(players[0].id))   # #103: the person in goal, the other team's Ranger shooting
 			gdrill.begin(m)
 		elif int(Settings.val("drill")) >= 5 and not players.is_empty():
 			# #199: Tip-ins, Passing, One-timers; the person's teammates are the dummies
@@ -2137,7 +2137,7 @@ func dev_clear() -> void:
 	dev.clear()
 
 
-## Names for the console: the people's tags with their class ("P2 SNIPER"), the bots' class.
+## Names for the console: the people's tags with their class ("P2 RANGER"), the bots' class.
 func _dev_names() -> Dictionary:
 	var out := {}
 	for s in m.skaters:

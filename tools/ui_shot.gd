@@ -112,8 +112,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"practice":
 			menus.press("practice")
 		"lobby":
-			# #114 mid-flow, four people each on their own step: P1 picking a class (the Sniper), P2 picking a team, P3
-			# ready on the Dangler with their cursor on START, P4 on their side's faction picker.
+			# #114 mid-flow, four people each on their own step: P1 picking a class (the Ranger), P2 picking a team, P3
+			# ready on the Rogue with their cursor on START, P4 on their side's faction picker.
 			menus.press("play")
 			for d in ["kb1", "pad0", "pad1", "pad2"]:
 				game.join(d)
@@ -127,7 +127,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game._lobby_input({"pad2": ["join"]})
 			game._lobby_input({"pad2": ["up"]})
 		"lobby_dup":
-			# #114: any mix of classes: two Danglers on one side (the bot there takes the Bruiser), both ready, one on START.
+			# #114: any mix of classes: two Rogues on one side (the bot there takes the Barbarian), both ready, one on START.
 			menus.press("play")
 			game.join("kb1")
 			game.join("pad0")
@@ -174,13 +174,13 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			# #169: Settings' Developer overlays on: each person's pass arrow and shot arc (in the wireframe) and console
 			Settings.put("dev_overlays", true)
 			if scene == "practice_dev":
-				game.start_practice("kb1", "medium")
+				game.start_practice("kb1", "ranger")
 				_run(game, 0.3)
 				hud.tick(5.0)
 			else:
 				var n2 := 1 if scene == "hud1_dev" else 2
 				for k in n2:
-					game.joined.append({"device": ["kb1", "pad0"][k], "team": k % 2, "role": ["medium", "light"][k],
+					game.joined.append({"device": ["kb1", "pad0"][k], "team": k % 2, "role": ["ranger", "rogue"][k],
 							"tag": "P%d" % (k + 1)})
 				game._start_match()
 				_run(game, 0.2)
@@ -191,7 +191,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_dev_busy(game)
 			Settings.put("dev_overlays", false)
 		"pause", "over", "hud1", "hud1_goal", "faceoff":
-			game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"}]
+			game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1"}]
 			game._start_match()
 			_run(game, 0.2)
 			if scene == "faceoff":
@@ -215,7 +215,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			var n := int(scene.substr(3))
 			var devs := ["kb1", "pad0", "pad1", "pad2"]
 			for k in n:
-				game.joined.append({"device": devs[k], "team": k % 2, "role": ["medium", "light", "heavy", "medium"][k],
+				game.joined.append({"device": devs[k], "team": k % 2, "role": ["ranger", "rogue", "heavy", "ranger"][k],
 						"tag": "P%d" % (k + 1)})
 			game._start_match()
 			_run(game, 0.2)
@@ -235,7 +235,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 		"practice_tips", "practice_passing", "practice_onetimers":
 			# #199: a skill drill a few reps in, its count on the HUD and a rep's toast up
 			Settings.put("drill", {"practice_tips": 5, "practice_passing": 6, "practice_onetimers": 7}[scene])
-			game.start_practice("kb1", "monk" if scene == "practice_tips" else "medium")
+			game.start_practice("kb1", "monk" if scene == "practice_tips" else "ranger")
 			var sd: SkillDrill = game.sdrill
 			for k in 60 * 30:
 				game.step_tick(DT)
@@ -244,7 +244,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.step_frame(DT)
 			Settings.put("drill", 1)
 		"practice_hud":
-			game.start_practice("kb1", "light")
+			game.start_practice("kb1", "rogue")
 			_run(game, 0.3)
 			hud.tick(5.0)   # the PRACTICE banner gone
 			game.step_frame(DT)
@@ -285,7 +285,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_waits(game, [[0.0, 0.0], [5.2, 0.0]])
 		"cd2", "cd4":
 			game.factions = ["realm", "greenskins"]
-			var roles: Array = ["sorcerer", "paladin"] if scene == "cd2" else ["ranger", "druid", "heavy", "light"]
+			var roles: Array = ["sorcerer", "paladin"] if scene == "cd2" else ["ranger", "druid", "heavy", "rogue"]
 			var devs := ["kb1", "pad0", "pad1", "pad2"]
 			for k in roles.size():
 				game.joined.append({"device": devs[k], "team": k % 2, "role": roles[k], "tag": "P%d" % (k + 1),

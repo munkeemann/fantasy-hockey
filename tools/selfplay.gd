@@ -1,7 +1,8 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
-## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123,
-## s sorcerer, #126, d druid, #141, c cleric, #175, g rogue, #174, k monk, #173), --trace (a line a second),
+## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hrg,hrg (the default: the usual line-up, Match.USUAL; h heavy, the Barbarian, r ranger, #115, p paladin, #123,
+## s sorcerer, #126, d druid, #141, c cleric, #175, g rogue, #174, k monk, #173; the hidden classes of #242: m medium, the Sniper, l light, the Dangler, so hml,hml
+## is the line-up every number before #242 was measured with), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -15,7 +16,7 @@ func _init() -> void:
 	var games := int(args.get("games", "4"))
 	var seed0 := int(args.get("seed", "1"))
 	var length := float(args.get("length", str(Match.LENGTH)))
-	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
+	var lineup := [Match.USUAL.duplicate(), Match.USUAL.duplicate()]
 	if args.has("lineup"):
 		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid"}
 		codes["c"] = "cleric"   # #175

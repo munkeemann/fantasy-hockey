@@ -104,9 +104,9 @@ class's shot, hers above her 42); a wrist shot runs from 26 to about 32 m/s up t
 
 ## How bots use it
 
-Bots play the usual three classes; the Ranger plays when a person picks it, for themselves or for a bot (the join
-screen, ticket 200), or a tool's line-up asks for it (selfplay
-`--lineup=hrl,hrl`, `balance_check`'s R). Then, in `scripts/sim/bot.gd` (`_arrow_at`), Claude's numbers:
+The Ranger is the medium of the bots' usual line-up since ticket 242 (it was the Sniper, now hidden), so there is one on
+every side nobody changes, and she takes the faceoffs; people pick her for themselves or for a bot (the join screen,
+ticket 200), and tools by `r` (selfplay `--lineup=hrg,hrg`, `balance_check`'s R). In `scripts/sim/bot.gd` (`_arrow_at`), Claude's numbers:
 
 - **The arrow:** at an opponent who has the puck, or is within 3 m of a loose one; 5 to 28 m away (closer, a check does
   the job; further, the target has time to turn); within 1.6 rad either side of the way it faces; no teammate within
@@ -153,10 +153,12 @@ screen, ticket 200), or a tool's line-up asks for it (selfplay
 - Ticket 162: the rocket, Y with the puck.
 - Ticket 198: the rocket arms the next shot; the deadeye from range; bots arm it far out and press her there.
 - Ticket 217: the three shots from LT; her full-power shot is the slap.
+- Ticket 242: the Sniper hidden; she is the bots' usual medium.
 
 ## Open questions
 
-- **Bots** don't pick the Ranger on their own. Should they, now that there are ten classes?
+- **Bots** play her by default since ticket 242 (the usual line-up's medium). Her rocket scores a good share of bot
+  matches' goals: is that right for the class every match now has on both sides?
 - **Balance.** `balance_check` has Ranger match-ups (RRR v HHH, MMM, LLL; HRL v HML) but no verdict is recorded in the
   design document yet.
 - **Several medium classes.** The Druid and the Monk came with their own `ROLES` entries too: does the Ranger stay its

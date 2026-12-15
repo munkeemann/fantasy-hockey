@@ -36,7 +36,11 @@ else:
 RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 3.0}
 STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "getup", "goalie", "butterfly", "save",
           "celebrate"]
-CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
+# A log names classes by their keys. "heavy" is the Barbarian (the Bruiser till #242: old logs say Barbarian too);
+# "medium" and "light", the Sniper and the Dangler, are hidden since #242 and live on in older logs.
+CLASS = {"heavy": "Barbarian", "medium": "Sniper", "light": "Dangler", "ranger": "Ranger", "paladin": "Paladin",
+         "sorcerer": "Sorcerer", "druid": "Druid", "rogue": "Rogue", "cleric": "Cleric", "monk": "Monk",
+         "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
               "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside", "goalie_out", "goalie_play"}
 GAIN = ("receive", "cover")
@@ -486,7 +490,7 @@ class Match:
                 p.dekes.append(self._after_deke(p.id, t))
             elif s == "spin":
                 p.spins += 1
-            elif s in ("poke", "stick"):   # the poke (#54; the Dangler's Dash) and the stick check (#77)
+            elif s in ("poke", "stick"):   # the poke (#54; the old Dash) and the stick check (#77)
                 p.pokes.append("steal" if any(e.get("who") == p.id and t - 0.02 <= e["t"] <= t + 0.35 for e in steals)
                                else "miss")
         if self.v < 2:   # no states: the checks that landed, by their events
@@ -799,7 +803,7 @@ class Match:
 
     def class_table(self):
         cols = []
-        for role in ("heavy", "medium", "light"):
+        for role in [r for r in CLASS if r != "goalie"]:
             ps = [p for p in self.players.values() if p.role == role]
             if ps:
                 cols.append(("%s x%d: total (each)" % (CLASS[role], len(ps)), ps))

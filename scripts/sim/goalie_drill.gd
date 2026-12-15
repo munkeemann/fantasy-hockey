@@ -1,7 +1,7 @@
 class_name GoalieDrill
 extends RefCounted
 ## Practice's Goalie drill (#103, the owner: "add a goalie mode where the user can play as the goalie"). The person is
-## their team's goalie; the other team's Sniper is a shooter with no AI: it gets the puck at one of SPOTS (a shuffled
+## their team's goalie; the other team's Ranger (the usual line-up's middle place) is a shooter with no AI: it gets the puck at one of SPOTS (a shuffled
 ## round of them: the slot, both faceoff circles, the high slot, the point, sharp angles), skates in a moment and shoots
 ## at a random spot in the net, at a random power, then waits for the next. The other skaters are off the ice (Game
 ## parks them as in every practice). Each shot ends as a goal (`goals`), a save (`saves`: on target and not in, or the
@@ -22,7 +22,7 @@ const FLY_MAX := 2.2           # s after the shot the result is in (a rebound ca
 
 var who := -1                  # the person's goalie
 var team := 0
-var shooter := -1              # the other team's Sniper
+var shooter := -1              # the other team's middle skater: the Ranger
 var state := State.WAIT
 var t := 0.0                   # s in this state
 var shots := 0
