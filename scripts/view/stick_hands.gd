@@ -1,0 +1,277 @@
+class_name StickHands
+extends RefCounted
+## Stickhandling, drawn (ticket 245, the owner: "skating with the puck, so the handler moves slightly side to side in
+## front of them, moving the stick over the puck to switch sides"). A layer on top of a skater's baked clips, for looks
+## built with the hip carry (tools/skaters/build_all.py CARRY "hip"; the look's .json says "carry": "hip"). Other looks
+## get none and are drawn exactly as before.
+##
+## The baked clips move the body, the legs and, roughly, the stick. While the skater carries the puck and no action
+## clip plays, this layer takes the stick and the arms over, the other way round from the clips: the PUCK drives.
+##  - the puck is drawn a little to either side of where the sim has it (puck_shift, at most SWING metres: a view
+##    thing only, the sim's puck never moves; SkaterView hands it to PuckView), once over and back per stride cycle
+##    while striding (Skater.stride, so it keeps the stride's rhythm), slower and smaller gliding, still when standing;
+##  - the blade goes with it: on the outside of the puck as it pushes it across, lifted over it half way, set down on
+##    its far side to catch it, cupped over it (rolled about the shaft) each time;
+##  - the stick is laid from the blade to the top hand (which swings the other way a little: it drives the stick, the
+##    bottom hand is the pivot), and both arms are solved onto the shaft: two-bone IK, the top hand at the butt, the
+##    bottom hand a third of the way down, slid to where that arm reaches;
+##  - the chest turns and tips with the puck, the head stays on the play.
+## Everything is worked out from the skater's fields and this view's own clock, every frame, after the clips: nothing
+## is kept in the sim, so online play and replays need nothing new, and the mirrored left shot is the same code (the
+## maths is done in the skeleton's own space, under the mirror).
+##
+## Its weight follows the action clips' fade (SkaterView hands it 1 - the action weight), so a shot, a pass, a deke, a
+## dangle or a check blends in and out of it as it does out of the skating clips: no hand jumps.
+
+const SWING := 0.11            # m: the drawn puck goes this far either side of the sim's (Match.STICK_R is 0.3)
+const GLIDE_SWING := 0.6       # of it while gliding ...
+const GLIDE_RATE := 1.0        # ... at this many times over and back a second
+const PHASE := 0.5             # of a stride cycle: where in the stride the puck is furthest out on the forehand (0.5: as
+                               # the off-side skate starts its push; the puck goes against the hips' sway)
+const FACE := 0.10             # m: the blade's middle sits this far outside the puck's middle (the puck is drawn big)
+const HOP := 2.6               # how sharply the blade changes sides (higher: a quicker hop over the puck)
+const LIFT := 0.075            # m: how high the blade's heel goes as it crosses over the puck
+const CUP := 22.0              # degrees the blade rolls over the puck on each side
+const TOP_SWING := 0.05        # m: the top hand swings the other way (the lever about the bottom hand)
+const GAP := 0.33              # the bottom hand this share of the stick below the top (skate_poses.HIP_GAP)
+const GAP_SLIDE := 0.025       # ... sliding this much up and down the shaft as the stick swings
+const CHEST_YAW := 5.0         # degrees the chest turns with the puck
+const CHEST_ROLL := 2.5        # ... and tips
+const FADE := 0.15             # s to take over after picking the puck up
+const BLADE_HALF := 0.14       # skate_poses.BLADE_HALF: the puck sits this far along the blade from its heel
+const HAND_OFF := 0.065        # build_skater.HAND_OFF: the wrist to the middle of the hand, for a 1.8 m body
+const ELBOW_TOP := Vector3(-0.25, -0.1, -1.0)     # model space (x its left, y up, z ahead): skate_poses.HIP_ELBOW
+const ELBOW_BOTTOM := Vector3(0.6, -0.7, -0.3)   # build_skater.solve's default
+const OUT_TOP := Vector3(-0.35, -0.6, 0.6)        # which way the top hand's fingers point off the shaft (build_skater)
+const OUT_BOTTOM := Vector3(0.3, -0.6, 0.7)
+
+static var _info := {}         # look -> its .json (or {})
+
+var puck_shift := Vector3.ZERO # world: where the puck is drawn, from the sim's
+var weight := 0.0              # how much of the pose is this layer's now
+
+var _skel: Skeleton3D
+var _stick := -1
+var _chest := -1
+var _head := -1
+var _arm := {}                 # "r" (top) / "l" (bottom): {up, lo, hand, a, b, d0u, d0f, h0, palm0, rest_*}
+var _len := 1.0                # the stick's length, m
+var _size := 1.0               # the body against a 1.8 m person
+var _carry := 0.0              # 0..1: carrying, faded
+var _amp := 0.0                # 0..1: how wide it swings now
+var _phase := 0.0              # the swing's cycle, 0..1 (0: the puck furthest out on the forehand)
+var _stick_rest := Basis.IDENTITY
+var _ms := Basis.IDENTITY      # model space (x its left, y up, z ahead) -> the skeleton's own space, directions
+
+
+## The layer for a look, or null when the look isn't built for it.
+static func make(look: String, model: Node3D) -> StickHands:
+	if not _info.has(look):
+		var d := {}
+		var f := FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ)
+		if f != null:
+			var j: Variant = JSON.parse_string(f.get_as_text())
+			if j is Dictionary:
+				d = j
+		_info[look] = d
+	var info: Dictionary = _info[look]
+	if String(info.get("carry", "")) != "hip":
+		return null
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		return null
+	var h := StickHands.new()
+	h._skel = found[0] as Skeleton3D
+	h._len = float(info.get("stick_len", 1.3))
+	h._size = float(info.get("height", 1.8)) / 1.8
+	var rel := Transform3D.IDENTITY     # the skeleton in the model's space (walking up to the model's root)
+	var n: Node = h._skel
+	while n != null and n != model:
+		if n is Node3D:
+			rel = (n as Node3D).transform * rel
+		n = n.get_parent()
+	h._ms = rel.basis.orthonormalized().inverse()
+	if not h._measure():
+		return null
+	return h
+
+
+func _measure() -> bool:
+	_stick = _skel.find_bone("fb_stick")
+	_chest = _skel.find_bone("Spine01")
+	_head = _skel.find_bone("Head")
+	if _stick < 0 or _chest < 0 or _head < 0:
+		return false
+	_stick_rest = _skel.get_bone_global_rest(_stick).basis
+	var back := _ms * Vector3(0, 0, -1)
+	var down := _ms * Vector3(0, -1, 0)
+	for side in [["r", "Right"], ["l", "Left"]]:
+		var up := _skel.find_bone(side[1] + "Arm")
+		var lo := _skel.find_bone(side[1] + "ForeArm")
+		var hand := _skel.find_bone(side[1] + "Hand")
+		if up < 0 or lo < 0 or hand < 0:
+			return false
+		var ru := _skel.get_bone_global_rest(up)
+		var rl := _skel.get_bone_global_rest(lo)
+		var rh := _skel.get_bone_global_rest(hand)
+		var d0u := (rl.origin - ru.origin).normalized()
+		var d0f := (rh.origin - rl.origin).normalized()
+		_arm[side[0]] = {"up": up, "lo": lo, "hand": hand, "a": (rl.origin - ru.origin).length(),
+				"b": (rh.origin - rl.origin).length(), "d0u": d0u, "d0f": d0f, "h0": back.cross(d0u).normalized(),
+				"palm0": (down - d0f * down.dot(d0f)).normalized(), "rest_up": ru.basis, "rest_lo": rl.basis,
+				"rest_hand": rh.basis}
+	return true
+
+
+## The rotation that takes the frame (a0 along, b0 beside) to (a1, b1): build_skater.frame_map.
+static func _frame_map(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3) -> Basis:
+	return _frame(a1, b1) * _frame(a0, b0).transposed()
+
+
+static func _frame(a: Vector3, b: Vector3) -> Basis:
+	var x := a.normalized()
+	var y := b - x * b.dot(x)
+	if y.length() < 1e-5:
+		y = x.cross(Vector3(0.3, 0.9, 0.2))
+	y = y.normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## The stick's frame for a shaft along d (build_skater.stick_frame): y along the shaft, x level across it.
+static func _stick_frame(d: Vector3, up: Vector3) -> Basis:
+	var y := d.normalized()
+	var x := y.cross(up)
+	if x.length() < 1e-4:
+		x = Vector3(1, 0, 0)
+	x = x.normalized()
+	return Basis(x, y, x.cross(y))
+
+
+## The swing at phase ph (0..1): [the puck's way out toward the forehand -1..1, the blade's side of it -1..1 (+ outside
+## on the forehand), the blade's lift 0..1]. A pure function: the checks and the pictures use it too.
+static func swing_at(ph: float) -> Array:
+	var c := cos(TAU * ph)
+	var g := sin(clampf(HOP * c, -1.0, 1.0) * PI * 0.5)
+	return [c, g, 1.0 - g * g]
+
+
+## Every frame, after the clips: lays the stick on the drawn puck and the hands on the stick. `free`: 1 with no action
+## clip showing, down to 0 as one fades in (SkaterView's action weight, the other way up). Returns puck_shift.
+func apply(s: Skater, dt: float, free: float) -> Vector3:
+	var want := s.has_puck and s.state == Skater.State.SKATE
+	_carry = move_toward(_carry, 1.0 if want else 0.0, dt / FADE) if dt > 0.0 else (1.0 if want else _carry)
+	weight = _carry * clampf(free, 0.0, 1.0)
+	# the swing's clock: the stride's while it strides, its own while it glides
+	var speed := Vector2(s.vel.x, s.vel.z).length()
+	if s.push > 0.05:
+		var to := fposmod(s.stride * (-1.0 if s.backward else 1.0) + PHASE, 1.0)
+		var gap := fposmod(to - _phase + 0.5, 1.0) - 0.5
+		_phase = fposmod(_phase + clampf(gap, -dt * 3.0, dt * 3.0), 1.0)
+	else:
+		_phase = fposmod(_phase + dt * GLIDE_RATE, 1.0)
+	var amp_to := 0.0
+	if speed > 0.8:
+		amp_to = 1.0 if s.push > 0.05 else GLIDE_SWING
+	_amp = move_toward(_amp, amp_to, dt * 2.5)
+	puck_shift = Vector3.ZERO
+	if weight <= 0.001:
+		return puck_shift
+	var sw := swing_at(_phase)
+	var out: float = sw[0] * _amp
+	var side: float = lerpf(1.0, sw[1], _amp)     # standing still the blade rests outside the puck, cupped over it
+	var lift: float = sw[2] * _amp
+	var fore := s.right() * s.stick_side                       # world: toward the forehand
+	puck_shift = fore * (out * SWING * weight)
+	# from here on in the skeleton's own space (under the mirror and the lean)
+	var X := _skel.global_transform
+	var Xi := X.affine_inverse()
+	var k := 1.0 / maxf(X.basis.y.length(), 1e-6)               # metres -> skeleton units
+	var up := (Xi.basis * Vector3.UP).normalized()
+	var L := _len * k
+	var bp := _skel.get_bone_global_pose(_stick)
+	var t_b := bp.origin
+	var d_b := bp.basis.y.normalized()
+	var heel_b := t_b + d_b * L
+	# the chest turns and tips with the puck; the head stays where it looked
+	var head_b := _skel.get_bone_global_pose(_head).basis
+	var cp := _skel.get_bone_global_pose(_chest)
+	var turn := Basis(up, deg_to_rad(CHEST_YAW) * out * weight) * Basis((_ms * Vector3(0, 0, 1)).normalized(), deg_to_rad(-CHEST_ROLL) * out * weight)
+	_skel.set_bone_global_pose(_chest, Transform3D(turn * cp.basis, cp.origin))
+	_skel.set_bone_global_pose(_head, Transform3D(head_b, _skel.get_bone_global_pose(_head).origin))
+	# the top hand swings against the blade; the blade's heel beside the drawn puck, lifted as it crosses over it
+	var t_des := t_b + _ms * Vector3(-TOP_SWING * out, 0.0, 0.02 * (1.0 - out)) * (k * _size)
+	var puck := Xi * (s.blade() + puck_shift)
+	puck -= up * puck.dot(up)                                   # on the ice
+	puck += up * (Xi * s.pos).dot(up)
+	var side_x := (Xi.basis * fore).normalized()               # skeleton space: toward the forehand
+	var heel := puck
+	var d := d_b
+	for i in 2:
+		var toe := d - up * d.dot(up)
+		toe = toe.normalized() if toe.length() > 1e-4 else _ms * Vector3(0, 0, 1)
+		# the blade's face looks across its toe: "outside the puck" is along that, not straight to the side (the shaft
+		# comes down across the body, so the blade lies at a slant)
+		var face := up.cross(toe).normalized()
+		if face.dot(side_x) < 0.0:
+			face = -face
+		heel = puck - toe * (BLADE_HALF * _size * k) + face * (side * FACE * k) + up * (lift * LIFT * k)
+		d = (heel - t_des).normalized()
+	# blended with the clips' own stick by this layer's weight; the blade's end is kept, the butt follows
+	var heel_f := heel_b.lerp(heel, weight)
+	var t_f := t_b.lerp(heel - d * L, weight)
+	var d_f := (heel_f - t_f).normalized()
+	t_f = heel_f - d_f * L
+	var roll := deg_to_rad(CUP) * side * weight
+	var rest_d := _stick_rest.y.normalized()
+	var sb := Basis(d_f, roll) * _stick_frame(d_f, up) * _stick_frame(rest_d, _ms * Vector3.UP).transposed() * _stick_rest
+	_skel.set_bone_global_pose(_stick, Transform3D(sb, t_f))
+	# the hands onto the shaft
+	var off := HAND_OFF * _size * k
+	var want_gap := (GAP + GAP_SLIDE * out) * L
+	_hand("r", t_f, d_f, 0.0, 0.0, 0.2 * L, _ms * OUT_TOP, _ms * ELBOW_TOP, off)
+	_hand("l", t_f, d_f, want_gap, 0.14 * L, 0.5 * L, _ms * OUT_BOTTOM, _ms * ELBOW_BOTTOM, off)
+	return puck_shift
+
+
+## One arm onto the shaft (top end t, along d): the grip `want` along it, slid within [lo, hi] to where the arm reaches;
+## blended with the clips' own arm by this layer's weight.
+func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: float, out_dir: Vector3, elbow: Vector3,
+		off: float) -> void:
+	var c: Dictionary = _arm[which]
+	var f := out_dir - d * out_dir.dot(d)
+	f = f.normalized() if f.length() > 1e-4 else d.cross(Vector3.UP).normalized()
+	var p := (d.cross(f) if which == "l" else f.cross(d)).normalized()
+	var sh := _skel.get_bone_global_pose(c.up).origin
+	var a: float = c.a
+	var b: float = c.b
+	var reach := (a + b) * 0.985
+	# the wrist for a grip g along the shaft is t + d g - f off: the grips within reach are between two roots
+	var cv := t - f * off - sh
+	var cd := cv.dot(d)
+	var disc := cd * cd - cv.length_squared() + reach * reach
+	var g := clampf(want, lo, hi)
+	if disc >= 0.0:
+		g = clampf(g, maxf(lo, -cd - sqrt(disc)), maxf(lo, minf(hi, -cd + sqrt(disc))))
+	else:
+		g = clampf(-cd, lo, hi)
+	var wrist := t + d * g - f * off
+	var hand_basis := _frame_map(c.d0f, c.palm0, f, p) * (c.rest_hand as Basis)
+	if weight < 0.999:
+		var hb := _skel.get_bone_global_pose(c.hand)
+		wrist = hb.origin.lerp(wrist, weight)
+		hand_basis = hb.basis.orthonormalized().slerp(hand_basis.orthonormalized(), weight)
+	# two bones: the elbow toward `elbow`
+	var to := wrist - sh
+	var dist := clampf(to.length(), absf(a - b) + 1e-4, (a + b) * 0.9995)
+	var dhat := to.normalized() if to.length() > 1e-6 else Vector3(0, -1, 0)
+	var pp := elbow - dhat * elbow.dot(dhat)
+	pp = pp.normalized() if pp.length() > 1e-5 else dhat.cross(Vector3(0, 0, 1)).normalized()
+	var cos_a := clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0)
+	var el := sh + (dhat * cos_a + pp * sqrt(maxf(0.0, 1.0 - cos_a * cos_a))) * a
+	var wn := sh + dhat * dist
+	var nrm := pp.cross(dhat).normalized()
+	var ru := _frame_map(c.d0u, c.h0, (el - sh).normalized(), nrm) * (c.rest_up as Basis)
+	var rf := _frame_map(c.d0f, c.h0, (wn - el).normalized(), nrm) * (c.rest_lo as Basis)
+	_skel.set_bone_global_pose(c.up, Transform3D(ru, sh))
+	_skel.set_bone_global_pose(c.lo, Transform3D(rf, el))
+	_skel.set_bone_global_pose(c.hand, Transform3D(hand_basis, wn))
