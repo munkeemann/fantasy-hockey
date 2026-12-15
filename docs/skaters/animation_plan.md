@@ -8,6 +8,11 @@ other hand near the top. today they hold the stick near the top with both hands 
 This page says what is wrong, what was tried on one skater (the Realm's Monk), what to do next, and what the owner
 needs to decide. Numbers come from `tools/skaters/carry_measure.gd`, which measures the skater as the game draws it.
 
+**Since the trial** (ticket 261, the owner: "Much better! ... switch his lower hand to be under the stick, and his higher
+hand to be on top. Second, make sure the stick goes over the puck instead of through it"): in the game on the Realm's Monk;
+the grip is a bat's (the top hand over the stick, the lower one under it: `monk_grip.jpg`), the top of the stick 9 cm further
+ahead so the lower wrist clears his tabard, and the blade is lifted 11 cm before it crosses. The rollout uses both.
+
 ## What is wrong today
 
 Measured on the Monk before any change:

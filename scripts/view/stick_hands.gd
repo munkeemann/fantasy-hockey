@@ -28,10 +28,14 @@ const GLIDE_SWING := 0.6       # of it while gliding ...
 const GLIDE_RATE := 1.0        # ... at this many times over and back a second
 const PHASE := 0.5             # of a stride cycle: where in the stride the puck is furthest out on the forehand (0.5: as
                                # the off-side skate starts its push; the puck goes against the hips' sway)
-const FACE := 0.10             # m: the blade's middle sits this far outside the puck's middle (the puck is drawn big)
-const HOP := 2.6               # how sharply the blade changes sides (higher: a quicker hop over the puck)
-const LIFT := 0.075            # m: how high the blade's heel goes as it crosses over the puck
-const CUP := 22.0              # degrees the blade rolls over the puck on each side
+const FACE := 0.15              # m: the blade's middle sits this far outside the puck's middle (the puck is drawn big: 9 cm
+                               # round, 6 cm high), so the blade, cupped, stands beside it and not in it
+# The hop (ticket 261, the owner: "make sure the stick goes over the puck instead of through it"), by how far out the
+# puck is (1 its furthest, 0 the middle): up before the blade moves across, across only while it is up, then down.
+const HOP_UP := 0.72           # the blade starts up
+const HOP_OVER := 0.45         # ... is all the way up, and goes across
+const LIFT := 0.115            # m: how high the blade's heel goes: its bottom edge clears the drawn puck's top
+const CUP := 14.0              # degrees the blade rolls over the puck on each side
 const TOP_SWING := 0.05        # m: the top hand swings the other way (the lever about the bottom hand)
 const GAP := 0.33              # the bottom hand this share of the stick below the top (skate_poses.HIP_GAP)
 const GAP_SLIDE := 0.025       # ... sliding this much up and down the shaft as the stick swings
@@ -42,8 +46,11 @@ const BLADE_HALF := 0.14       # skate_poses.BLADE_HALF: the puck sits this far 
 const HAND_OFF := 0.065        # build_skater.HAND_OFF: the wrist to the middle of the hand, for a 1.8 m body
 const ELBOW_TOP := Vector3(-0.25, -0.1, -1.0)     # model space (x its left, y up, z ahead): skate_poses.HIP_ELBOW
 const ELBOW_BOTTOM := Vector3(0.6, -0.7, -0.3)   # build_skater.solve's default
-const OUT_TOP := Vector3(-0.35, -0.6, 0.6)        # which way the top hand's fingers point off the shaft (build_skater)
-const OUT_BOTTOM := Vector3(0.3, -0.6, 0.7)
+# which way each hand's fingers point off the shaft: skate_poses.HIP_OUT_*. Both thumbs toward the blade, as on a bat:
+# the top hand over the stick, its palm down, the bottom hand under it, its palm up (ticket 261, the owner: "switch his
+# lower hand to be under the stick, and his higher hand to be on top")
+const OUT_TOP := Vector3(-0.67, 0.0, 0.74)
+const OUT_BOTTOM := Vector3(-0.87, -0.31, 0.38)
 
 static var _info := {}         # look -> its .json (or {})
 static var try_phase := PHASE  # the picture tools' knob (carry_strip.gd --phase=): the game never changes it
@@ -60,6 +67,7 @@ var _len := 1.0                # the stick's length, m
 var _size := 1.0               # the body against a 1.8 m person
 var _carry := 0.0              # 0..1: carrying, faded
 var _amp := 0.0                # 0..1: how wide it swings now
+var _hop := 0.0                # 0..1: how much the blade changes sides (1 moving, 0 standing: it rests outside)
 var _phase := 0.0              # the swing's cycle, 0..1 (0: the puck furthest out on the forehand)
 var _stick_rest := Basis.IDENTITY
 var _ms := Basis.IDENTITY      # model space (x its left, y up, z ahead) -> the skeleton's own space, directions
@@ -152,8 +160,7 @@ static func _stick_frame(d: Vector3, up: Vector3) -> Basis:
 ## on the forehand), the blade's lift 0..1]. A pure function: the checks and the pictures use it too.
 static func swing_at(ph: float) -> Array:
 	var c := cos(TAU * ph)
-	var g := sin(clampf(HOP * c, -1.0, 1.0) * PI * 0.5)
-	return [c, g, 1.0 - g * g]
+	return [c, sin(clampf(c / HOP_OVER, -1.0, 1.0) * PI * 0.5), 1.0 - smoothstep(HOP_OVER, HOP_UP, absf(c))]
 
 
 ## Every frame, after the clips: lays the stick on the drawn puck and the hands on the stick. `free`: 1 with no action
@@ -174,13 +181,15 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	if speed > 0.8:
 		amp_to = 1.0 if s.push > 0.05 else GLIDE_SWING
 	_amp = move_toward(_amp, amp_to, dt * 2.5)
+	_hop = move_toward(_hop, 1.0 if amp_to > 0.0 else 0.0, dt * 2.5)
 	puck_shift = Vector3.ZERO
 	if weight <= 0.001:
 		return puck_shift
 	var sw := swing_at(_phase)
 	var out: float = sw[0] * _amp
-	var side: float = lerpf(1.0, sw[1], _amp)     # standing still the blade rests outside the puck, cupped over it
-	var lift: float = sw[2] * _amp
+	var side: float = lerpf(1.0, sw[1], _hop)     # standing still the blade rests outside the puck, cupped over it
+	# up whenever it isn't beside the puck, starting and stopping too: never through it
+	var lift: float = maxf(sw[2] * _hop, smoothstep(0.0, 0.12, 1.0 - absf(side)))
 	var fore := s.right() * s.stick_side                       # world: toward the forehand
 	puck_shift = fore * (out * SWING * weight)
 	# from here on in the skeleton's own space (under the mirror and the lean)
@@ -241,7 +250,7 @@ func _hand(which: String, t: Vector3, d: Vector3, want: float, lo: float, hi: fl
 	var c: Dictionary = _arm[which]
 	var f := out_dir - d * out_dir.dot(d)
 	f = f.normalized() if f.length() > 1e-4 else d.cross(Vector3.UP).normalized()
-	var p := (d.cross(f) if which == "l" else f.cross(d)).normalized()
+	var p := (f.cross(d) if which == "l" else d.cross(f)).normalized()      # the thumb toward the blade
 	var sh := _skel.get_bone_global_pose(c.up).origin
 	var a: float = c.a
 	var b: float = c.b

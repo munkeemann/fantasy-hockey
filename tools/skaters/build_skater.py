@@ -231,7 +231,7 @@ P.carry = CARRY
 if CARRY == "low":         # the top hand out at the side of the hip, a little ahead of it, at the belt (#38)
     P.top_x, P.top_y, P.low_z = -0.20 * S, 0.08 * S, 0.10 * S
 if CARRY == "hip":         # the top hand out beside the hip, daylight between the arm and the body (ticket 245)
-    P.top_x, P.top_y, P.low_z = -0.28 * S, 0.12 * S, 0.04 * S
+    P.top_x, P.top_y, P.low_z = -0.28 * S, 0.21 * S, 0.04 * S
 print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
                                                                                          P.ank_z, P.sh_z, P.arm))
 
@@ -481,10 +481,12 @@ def solve(pose):
         f = out_dir - d * out_dir.dot(d)
         f = f.normalized() if f.length > 1e-4 else d.orthogonal().normalized()
         p = (d.cross(f) if s == "l" else f.cross(d)).normalized()
+        if CARRY == "hip":
+            p = -p          # both thumbs toward the blade: the top hand over the stick, the bottom one under it
         return {"W": at - f * HAND_OFF, "f": f, "p": p, "on_stick": True}
 
-    hands["r"] = grip_hand(T + d * slide, qs @ c2b((-0.35, 0.6, -0.6)), "r")
-    both_hand = grip_hand(T + d * gap, qs @ c2b((0.3, 0.7, -0.6)), "l")
+    hands["r"] = grip_hand(T + d * slide, qs @ c2b(SP.HIP_OUT_TOP if CARRY == "hip" else (-0.35, 0.6, -0.6)), "r")
+    both_hand = grip_hand(T + d * gap, qs @ c2b(SP.HIP_OUT_BOTTOM if CARRY == "hip" else (0.3, 0.7, -0.6)), "l")
     free = None
     if "hand_l" in pose:
         h = pose["hand_l"]
