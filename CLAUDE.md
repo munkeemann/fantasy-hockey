@@ -231,8 +231,8 @@ read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if
 knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 10 s apart, #173 (with the puck Y is his burst
 instead: 1.4 times his speed for 2 s, the same cooldown; his passive, tips: a teammate's low shot passing within 0.9 m
 of his blade goes exactly to his crosshair on the net); a gold
-bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
-second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
+bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back three
+seconds later (#157, Sean: "When a player is killed, make a 3 second respawn time.") on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or
