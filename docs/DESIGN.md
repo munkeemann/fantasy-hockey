@@ -654,7 +654,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   `kneel` event) as soon as it's free to (skating or stopping, in play); it takes `BLOCK_DOWN` 0.15 s to get down and
   stays down while A is held. Let go, the puck coming to its stick or play stopping gets it up (`BLOCK_UP`, a
   `kneel_up` event, `BLOCK_RISE` 0.25 s, then skating). People and bots alike; online the state rides in the snapshots
-  (online version 36).
+  (online version 37; 36 was the Druid's line of roots, #156, merged first).
 - **Down on the knee**: it glides to a stop fast (`BLOCK_DRAG` 9 m/s/s; a glide loses 0.55), can't sprint, body check,
   stick check, shoot or use its class ability, and turns slowly (`BLOCK_TURN` 2.5 rad/s, standing 7) toward the left
   stick: a person turns to face the shooter, a bot points it at him.
