@@ -1682,7 +1682,7 @@ taking a hit, stealing a puck, etc."
 
 - **The cast**: 18 voices, one per body: the eight classes on both sides and the two goalies. The Sniper and the Dangler
   have none (they are being hidden). Who, why and every line: `tools/voice_lines.json`; 25 lines a class (the orc
-  warlord 21: he has no ability), 7 a goalie. Voices from the ElevenLabs library, none cloned or made to sound like
+  warlord 22: he has no ability), 7 a goalie. Voices from the ElevenLabs library, none cloned or made to sound like
   anybody. Every line is Claude's, in character, medieval, nothing crude, until the owner says otherwise.
 - **The moments** (`scripts/voices.gd`, `MOMENTS`): scores, a teammate scores, conceded, takes a hit (stumble, knock-back,
   pin), knocked down, lands a big one (a burst or a head off nearly always, a knockdown sometimes), steals, uses the
