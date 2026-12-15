@@ -10,21 +10,25 @@ extends SceneTree
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/ui_shot.gd -- <out_dir> [--size=1600x900,1280x800]
 ##                                                                              [--only=front,lobby]
-## The cooldown icons (#165): cd1 (one person, the barbarian, both waits running), cd1_ready (both just ready: the
+## The cooldown icons (#165): cd1 (one person, the barbarian, both waits running, a wrist shot held), cd1_ready (both just ready: the
 ## flash), cd2 / cd4 (split screen, a mix of classes, one left-handed, one without an ability), cd_practice (practice
-## on a gamepad, mid-cooldown).
+## on a gamepad, mid-cooldown), cd_puck (two people, one carrying the puck: the icon shows the with-the-puck ability).
+## --icons also writes icons.json: every ability's symbol on its plate (CooldownIcons.symbol), ready, then two waiting;
+## ui_shot.py draws it as icons.png (docs/ui/cooldown_icons.png).
 ##   python tools/ui_shot.py <out_dir>          (draws <out_dir>/*.json to PNGs beside them)
 ## Ends with "ui_shot: N layouts, M problems".
 
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "settings", "pause", "over", "hud1", "hud1_goal", "faceoff",
-		"hud2", "hud4", "bots", "practice_hud", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice"]
+const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "lobby_bots", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
+		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
+		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
 
 var _out := ""
 var _problems := 0
 var _layouts := 0
+var icons := false             # --icons: also write icons.json (the symbols' sheet, #165)
 
 
 func _initialize() -> void:
@@ -41,6 +45,8 @@ func _main() -> void:
 				sizes.append(Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1))))
 		elif arg.begins_with("--only="):
 			only = Array(arg.substr(7).split(","))
+		elif arg == "--icons":
+			icons = true
 		elif not arg.begins_with("--"):
 			_out = arg.replace("\\", "/")
 	if _out == "":
@@ -48,6 +54,8 @@ func _main() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
+	if icons:
+		_icon_sheet()
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	root.content_scale_size = Vector2i(1600, 900)
@@ -90,6 +98,7 @@ func _spread(game) -> void:
 func _shoot(scene: String, size: Vector2i) -> void:
 	root.size = size
 	await process_frame
+	Settings.put("ice", 1)   # (#185: settings_ice's lake doesn't stay for the scenes after it)
 	var game = GAME.new()
 	root.add_child(game)
 	game.set_process(false)
@@ -130,11 +139,57 @@ func _shoot(scene: String, size: Vector2i) -> void:
 					a.assign(p[k])
 					typed[k] = a
 				game._lobby_input(typed)
+		"lobby_bots":
+			# #200: the bots' classes picked: P1 (team 0) and P2 (team 1) ready; P2's cursor on team 0's middle BOT card
+			# (up from the buttons, LB), P1's on team 1's bottom one; picks on both sides.
+			menus.press("play")
+			game.join("kb1")
+			game.join("pad0")
+			game.step_bot(0, 1, 1)
+			game.step_bot(1, 2, 1)
+			game.step_bot(1, 2, 1)
+			for p in [{"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["join"]}, {"pad0": ["join"]}, {"kb1": ["down"]},
+					{"pad0": ["down"]}, {"kb1": ["up"]}, {"kb1": ["team_next"]}, {"pad0": ["up"]}, {"pad0": ["team_prev"]},
+					{"pad0": ["up"]}]:
+				var typed := {}
+				for k in p:
+					var a: Array[String] = []
+					a.assign(p[k])
+					typed[k] = a
+				game._lobby_input(typed)
 		"lobby_empty":
 			menus.press("play")
 			game.step_faction(0, 1)   # (two factions: the sides swap)
 		"settings":
 			menus.press("settings")
+		"settings_ice":
+			# #185: the Ice row on Frozen lake (the lake laid behind the menus too)
+			Settings.put("ice", 4)
+			game.setting_changed("ice")
+			menus.press("settings")
+		"developer":
+			menus.press("settings")
+			menus.press("settings_dev")
+		"hud1_dev", "hud2_dev", "practice_dev":
+			# #169: Settings' Developer overlays on: each person's pass arrow and shot arc (in the wireframe) and console
+			Settings.put("dev_overlays", true)
+			if scene == "practice_dev":
+				game.start_practice("kb1", "medium")
+				_run(game, 0.3)
+				hud.tick(5.0)
+			else:
+				var n2 := 1 if scene == "hud1_dev" else 2
+				for k in n2:
+					game.joined.append({"device": ["kb1", "pad0"][k], "team": k % 2, "role": ["medium", "light"][k],
+							"tag": "P%d" % (k + 1)})
+				game._start_match()
+				_run(game, 0.2)
+				_spread(game)
+				game.m.phase = Match.Phase.PLAY
+				game.m.clock = 61.0
+				_run(game, 0.05)
+			_dev_busy(game)
+			Settings.put("dev_overlays", false)
 		"pause", "over", "hud1", "hud1_goal", "faceoff":
 			game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"}]
 			game._start_match()
@@ -177,6 +232,17 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.m.phase = Match.Phase.PLAY
 			game.m.clock = 95.0
 			_run(game, 0.6)
+		"practice_tips", "practice_passing", "practice_onetimers":
+			# #199: a skill drill a few reps in, its count on the HUD and a rep's toast up
+			Settings.put("drill", {"practice_tips": 5, "practice_passing": 6, "practice_onetimers": 7}[scene])
+			game.start_practice("kb1", "monk" if scene == "practice_tips" else "medium")
+			var sd: SkillDrill = game.sdrill
+			for k in 60 * 30:
+				game.step_tick(DT)
+				if sd.ended >= 2 and hud.match_state().toast != "" and sd.state == SkillDrill.State.WAIT:
+					break
+			game.step_frame(DT)
+			Settings.put("drill", 1)
 		"practice_hud":
 			game.start_practice("kb1", "light")
 			_run(game, 0.3)
@@ -198,9 +264,25 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.05)
 			if scene == "cd1":
 				_waits(game, [[4.3, 0.6]])
+				# a wrist shot held too (#217's word beside the meter): it must clear the icons
+				(game.split.hairs[game.players[0].id] as CrossHair).set_power(0.7, false, "WRIST")
 			else:
 				_waits(game, [[0.05, 0.05]])
 				_run(game, 0.2)   # both run out: the flash is under way
+		"cd_puck":
+			# two people, the Rogue (team 0) carrying the puck: his icon is the sneak attack's dagger; the Monk without
+			# it: the flurry's jabs
+			game.factions = ["realm", "greenskins"]
+			game.joined = [{"device": "kb1", "team": 0, "role": "rogue", "tag": "P1"},
+					{"device": "pad0", "team": 1, "role": "monk", "tag": "P2"}]
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 61.0
+			_run(game, 0.05)
+			game.m.give_puck(game.m.skaters[game.players[0].id])
+			_waits(game, [[0.0, 0.0], [5.2, 0.0]])
 		"cd2", "cd4":
 			game.factions = ["realm", "greenskins"]
 			var roles: Array = ["sorcerer", "paladin"] if scene == "cd2" else ["ranger", "druid", "heavy", "light"]
@@ -245,6 +327,31 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	await process_frame
 
 
+## #169: the first person carries the puck with LT held (the arc), the second holds A with it... the consoles get a
+## few lines from real-looking events.
+func _dev_busy(game) -> void:
+	var m: Match = game.m
+	var first := int(game.players[0].id)
+	var s: Skater = m.skaters[first]
+	m.give_puck(s)
+	s.charge = 0.7
+	s.set("charge_t", Match.FILL * 0.7)
+	var other := 3 if first < 3 else 0
+	var evs := [{"kind": "pass", "who": first, "to": -1, "stick": true}, {"kind": "receive", "who": first},
+			{"kind": "check", "who": other, "target": first, "tier": "stumble", "force": 7.5},
+			{"kind": "steal", "who": first, "from": other, "by": "stick"},
+			{"kind": "shot", "who": first, "power": 0.82, "on_target": true, "lifted": true},
+			{"kind": "save", "who": 7 if s.team == 0 else 6, "part": "glove"},
+			{"kind": "shot_end", "who": first, "result": "save"}]
+	for p in game.players:
+		evs.append({"kind": "check", "who": int(p.id), "target": other if int(p.id) != other else 1, "tier": "down",
+				"force": 15.2})
+	game._pass_was[first] = 0.6
+	game._charge_was[first] = 0.78
+	game._dev_events(evs)
+	game.step_frame(DT)
+
+
 ## A lot on the HUD at once: power held (and on the way down on some), stamina gone, a toast; a goal banner.
 func _busy(game, goal: bool) -> void:
 	var i := 0
@@ -263,6 +370,44 @@ func _busy(game, goal: bool) -> void:
 	else:
 		game.hud.toast("SAVE!", UiTheme.team(1), 5.0)
 	game.step_frame(DT)
+
+
+## The cooldown icons' sheet (#165): every symbol on its plate in rows, as CooldownIcons draws them: without the puck
+## (Skater.ABILITIES' names), with it (PUCK_ABILITIES'), then the fist ready and two symbols waiting.
+func _icon_sheet() -> void:
+	var rows := [[], [], ["check", "freeze", "check"]]
+	for a in Skater.ABILITIES.values():
+		if not rows[0].has(a):
+			rows[0].append(a)
+	for a in Skater.PUCK_ABILITIES.values():
+		if not rows[1].has(a):
+			rows[1].append(a)
+	var ic := CooldownIcons.new()
+	ic.k = 2.0
+	var shapes := []
+	var cols := 0
+	for y in rows.size():
+		cols = maxi(cols, rows[y].size())
+		for x in rows[y].size():
+			var out := []
+			var wait := 0.0 if y < 2 or x == 0 else (6.5 if x == 1 else 0.6)
+			ic._plate(out, Vector2(60 + x * 110, 60 + y * 110), 44.0, rows[y][x], wait, 10.0 if x == 1 else 1.0, 0.0)
+			for sh in out:
+				var pts := []
+				for q: Vector2 in (sh.poly if sh.has("poly") else sh.line):
+					pts.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1)])
+				var e := {"color": _col(sh.color)}
+				if sh.has("poly"):
+					e["poly"] = pts
+				else:
+					e["pline"] = pts
+					e["width"] = sh.width
+				shapes.append(e)
+	ic.free()
+	var f := FileAccess.open(_out.path_join("icons.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"size": [cols * 110 + 10, rows.size() * 110 + 10], "rows": rows, "shapes": shapes}))
+	f.close()
+	print("icons: %d symbols" % (rows[0].size() + rows[1].size()))
 
 
 ## The cooldown icons mid-wait (#165): each person in turn gets [ability_cd, cooldown] (s) from `waits`.
@@ -293,7 +438,9 @@ func _views(game, view: Vector2) -> Array:
 	for i in cells.size():
 		var cam: Camera3D = cells[i].cam
 		var r: Rect2 = rects[i] if i < rects.size() else Rect2(Vector2.ZERO, view)
-		out.append({"rect": _rect(r), "shapes": _project(game, cam, r)})
+		var shapes := _project(game, cam, r)
+		_dev_shapes(game, int(cells[i].id), cam, r, shapes)
+		out.append({"rect": _rect(r), "shapes": shapes})
 	return out
 
 
@@ -369,6 +516,24 @@ func _project(game, cam: Camera3D, cell: Rect2) -> Array:
 	return shapes
 
 
+## #169: a cell's own Developer overlay: the pass arrow on the ice and the shot's arc as dots (nobody else's).
+func _dev_shapes(game, id: int, cam: Camera3D, cell: Rect2, shapes: Array) -> void:
+	if not game.dev.has(id) or game.dev[id].overlay == null:
+		return
+	var ov: DevOverlay = game.dev[id].overlay
+	if ov.arrow_len > 0.0:
+		var v: PackedVector3Array = DevOverlay.arrow_mesh(ov.arrow_from, ov.arrow_way, ov.arrow_len).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_poly(shapes, cam, cell, [v[0], v[1], v[2], v[3]], DevOverlay.ARROW_HELD, Color(0, 0, 0, 0))
+		_poly(shapes, cam, cell, [v[4], v[5], v[6]], DevOverlay.ARROW_HELD, Color(0, 0, 0, 0))
+	var pts := ov.arc_points
+	for k in pts.size():
+		var p: Vector3 = pts[k]
+		var d := 0.07
+		var col := DevOverlay.END_COL if k == pts.size() - 1 else DevOverlay.ARC_COL
+		_poly(shapes, cam, cell, [p + Vector3(-d, -d, 0), p + Vector3(d, -d, 0), p + Vector3(d, d, 0), p + Vector3(-d, d, 0)],
+				col, Color(0.1, 0.2, 0.4, 0.8))
+
+
 func _half_width(z: float) -> float:
 	var cz := Rink.HALF_L - Rink.CORNER_R
 	if absf(z) <= cz:
@@ -442,6 +607,11 @@ func _col(c: Color) -> Array:
 
 
 func _box(sb: StyleBox) -> Dictionary:
+	if sb is StyleBoxTexture and (sb as StyleBoxTexture).texture != null:
+		# A painted piece stretched by 9-slice (#219): ui_shot.py stretches the same picture the same way.
+		var t := sb as StyleBoxTexture
+		return {"tex": t.texture.resource_path, "margins": [t.texture_margin_left, t.texture_margin_top,
+				t.texture_margin_right, t.texture_margin_bottom], "mod": _col(t.modulate_color)}
 	if not (sb is StyleBoxFlat):
 		return {}
 	var s := sb as StyleBoxFlat
@@ -492,6 +662,10 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 				d["halign"] = HORIZONTAL_ALIGNMENT_CENTER
 				d["valign"] = VERTICAL_ALIGNMENT_CENTER
 				d["pad"] = b.get_theme_stylebox(st).get_minimum_size().x
+				d["outline"] = b.get_theme_constant("outline_size")
+				d["outline_color"] = _col(b.get_theme_color("font_outline_color"))
+				if b.icon != null:
+					d["icon"] = b.icon.resource_path
 		elif c is PanelContainer:
 			keep = true
 			d["box"] = _box(c.get_theme_stylebox("panel"))
@@ -550,6 +724,7 @@ func _text(d: Dictionary, c: Control, text: String, font: Font, size: int, color
 	d["text"] = text
 	d["font"] = size
 	d["serif"] = font is SystemFont
+	d["face"] = font.resource_path if font is FontFile else ""   # a bundled font (#219): ui_shot.py draws with it
 	d["color"] = _col(color)
 	var one := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
 	d["text_w"] = snappedf(one.x, 0.1)

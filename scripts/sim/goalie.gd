@@ -53,13 +53,17 @@ const OUT_MORE := 1.45         # how much further out than before it plays in fr
 const SPEED := 5.55 * NET_GREW # m/s across the crease (5.2 before #11's net; x1.07 with its width, then x NET_GREW)
 const ACCEL := 32.0
 const REACT := 0.165           # s before it slides to a shot (#99), unless set (#130: 0.17 before) ...
-const REACT_SET := 0.12        # ... and when it was set as the shot left (#130)
+const REACT_SET := 0.08        # ... and when it was set as the shot left (#130)
 # Set (#130, the owner: "reduce reaction time of goalies slightly ... we want to reward players for putting goalies in a
 # position with little time to react"): a goalie that has been still across the puck's line (sliding slower than
 # SET_SPEED across the line from the middle of its net to the puck; stepping out or back along it is fine) and squared
 # to it (facing within SET_FACE) for SET_TIME as a shot leaves reads it quicker: REACT_SET and MOVE_REACT_SET. One
 # still sliding or turning (a pass across, a deke, a rebound) reads it at REACT and MOVE_REACT. `set_t`, `ai_move`.
 const SET_TIME := 0.3
+# #227 (the owner: "Yes, fix it", the five-hole a 5 m snap scored every time): a set goalie with the puck within
+# TIGHT_DIST of its net stands with its pads closed (`tight`): no five-hole in close, as a real goalie squeezes it shut.
+# Further out, or moving, the 10 cm gap is there to shoot at.
+const TIGHT_DIST := 8.0
 const SET_SPEED := 1.0
 const SET_FACE := 0.26        # rad (15 degrees)
 # The goalie's parts (#104), seen straight on: {name: [x from, x to, y from, y to]}, x to its right, y up, metres from
@@ -68,9 +72,11 @@ const SET_FACE := 0.26        # rad (15 degrees)
 # Sized for #102's wider net and wider goalies: x is 1.3 times the first sizes (the box went 0.54 to 0.72 m), except
 # the pads, back to the first sizes (#150, Sean: "Reduce the size of the goalie's pads back to what it was before the
 # rescaling of the goal net. Keep the speed the same."); the build's pads and stance went back with them.
+# #196 (the owner: "keep the smaller pads and make the goalie more effective"): the pads stand 2 cm closer (the
+# five-hole 10 cm, was 14), the same size.
 const STAND := {
 	"glove": [-0.83, -0.44, 0.70, 1.15], "blocker": [0.44, 0.75, 0.55, 1.00], "torso": [-0.44, 0.44, 0.55, 1.86],
-	"pad_l": [-0.55, -0.07, 0.00, 0.62], "pad_r": [0.07, 0.55, 0.00, 0.62], "stick": [-0.20, 0.39, 0.00, 0.10],
+	"pad_l": [-0.53, -0.05, 0.00, 0.62], "pad_r": [0.05, 0.53, 0.00, 0.62], "stick": [-0.20, 0.39, 0.00, 0.10],
 }
 const FLY := {                 # dropped in the butterfly (behind its net, covering): wide pads on the ice, lower
 	"glove": [-0.98, -0.49, 0.50, 1.00], "blocker": [0.49, 0.88, 0.38, 0.82], "torso": [-0.49, 0.49, 0.38, 1.25],
@@ -80,18 +86,20 @@ enum Move { NONE, GLOVE, BLOCKER, PAD_L, PAD_R, FIVE }
 const MOVE_NAMES := ["none", "glove", "blocker", "pad_l", "pad_r", "five"]   # (play logs, events)
 # Each move's parts at full stretch (the parts it doesn't name stay where they stand). The glove and the blocker reach
 # the top corners; a pad kicks out flat along the ice to the post, the body dropping that way; the five-hole drop
-# closes the pads in the middle and brings the shoulders down.
+# closes the pads in the middle and brings the shoulders down. #196: the kick stretches to 1.30 m (1.15), a leg reaching
+# the post: the pads keep their size, the goalie's reach grows.
 const OUT := {
 	Move.GLOVE: {"glove": [-1.27, -0.55, 0.70, 1.55], "torso": [-0.57, 0.39, 0.55, 1.86]},
 	Move.BLOCKER: {"blocker": [0.55, 1.23, 0.62, 1.50], "torso": [-0.39, 0.57, 0.55, 1.86]},
-	Move.PAD_L: {"pad_l": [-1.15, -0.05, 0.00, 0.45], "pad_r": [0.05, 0.50, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
-		"glove": [-1.04, -0.52, 0.55, 1.00]},
-	Move.PAD_R: {"pad_r": [0.05, 1.15, 0.00, 0.45], "pad_l": [-0.50, -0.05, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
-		"blocker": [0.52, 0.94, 0.45, 0.88]},
+	Move.PAD_L: {"pad_l": [-1.30, -0.05, 0.00, 0.45], "pad_r": [0.05, 0.50, 0.00, 0.50], "torso": [-0.57, 0.39, 0.45, 1.50],
+		"glove": [-1.32, -0.52, 0.40, 0.90]},   # #196: down over the kicked pad, no slot between
+	Move.PAD_R: {"pad_r": [0.05, 1.30, 0.00, 0.45], "pad_l": [-0.50, -0.05, 0.00, 0.50], "torso": [-0.39, 0.57, 0.45, 1.50],
+		"blocker": [0.52, 1.32, 0.40, 0.85]},   # #196: the same on the blocker side
 	Move.FIVE: {"pad_l": [-0.85, 0.02, 0.00, 0.42], "pad_r": [-0.02, 0.85, 0.00, 0.42], "torso": [-0.49, 0.49, 0.35, 1.30],
 		"glove": [-0.94, -0.49, 0.52, 1.00], "blocker": [0.49, 0.86, 0.40, 0.84], "stick": [-0.26, 0.26, 0.00, 0.10]},
 }
-const MOVE_OUT := 0.1         # s from the start of a move to the limb all the way out ...
+const MOVE_OUT := 0.07         # s from the start of a move to the limb all the way out ...
+const MOVE_LEAD := 0.05        # #196: a read shot's move starts this long, plus MOVE_OUT, before the puck arrives
 const MOVE_HOLD := 0.45        # ... held out until this long after the start ...
 const MOVE_BACK := 0.2         # ... then back to the stance over this
 const MOVE_SLIDE := [1.0, 0.6, 0.6, 0.35, 0.35, 0.3]   # of SPEED it can still slide during each move (none first)
@@ -100,7 +108,10 @@ const RECOVER := 0.3           # s into a move after which a new one can start (
                                # rebounds in: the held limb covers many of them)
 const MOVE_REACT := 0.17       # s after a shot before the AI starts its save move (#104's tuning to save % 75; #130:
                                # 0.175 before) ...
-const MOVE_REACT_SET := 0.13   # ... when it was set as the shot left (#130) ...
+const MOVE_REACT_SET := 0.08   # ... when it was set as the shot left (#130) ...
+const SCREEN_W := 0.45         # m: #196, a skater this close to the shot's line screens it (`screen`) ...
+const SCREEN_NEAR := 6.0       # ... standing no further out than this from the goalie ...
+const SCREEN_LATE := 0.05      # ... and the goalie, reading it as if moving, is this much later on top
 const READ_JITTER := 0.04      # ... give or take this, a fresh roll each shot
 const READ_ERR := 0.12         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll) ...
 const READ_ERR_MOVING := 0.2   # ... when it wasn't set as the shot left (#130: still sliding or turning, it misreads more)
@@ -116,6 +127,9 @@ const CHEST_Y := 0.85
 const REBOUND_SIDE := 1.2
 const REBOUND_BLOCKER := 1.8
 const REBOUND_KEEP := 0.32
+const READ_SIDE := 1.6         # #196: a save it read (its move under way as the puck reached it, not a reflex) turns the
+const READ_KEEP := 0.22        # ... rebound this much wider and keeps less speed: reacting in time controls the rebound
+const DEAD_KEEP := 0.08        # #196: a shot off the body or the stick's paddle keeps this share: it drops dead in front
 const LOOSE_GROW := 0.15       # m: a puck that isn't a shot (a rebound, a pass) is stopped this much wider of its parts
 const COVER_SPEED := 2.5       # m/s: a loose puck on the ice slower than this can be covered (#7) ...
 const COVER_REACH := 1.1       # ... when it is this close to the goalie's middle (its body and a pad or glove) ...
@@ -127,7 +141,8 @@ const POST_OUT := 0.35         # m: and this far out in front of the goal line
 const LATE_MAX := 0.6          # #99: the most likely it is to read a shot late (a hard one from far out) ...
 const LATE_FAR := Vector2(8.0, 20.0)    # ... m from the net: never late from closer than the first, most from the second
 const LATE_HARD := Vector2(18.0, 34.0)  # ... m/s: never late below the first, most from the second
-const LATE_T := 0.3            # ... and how late, s on top of REACT before it slides to the shot
+const LATE_T := 0.36           # ... and how late, s on top of REACT before it slides to the shot (#196: 0.3 before
+                               # its quicker reactions, which made a late read too short to matter)
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 # Cutting the angle (#105; Claude's numbers, see docs/DESIGN.md "Goalies"):
 const CUT_MAX := 2.4           # m out from the middle of the goal line at most: to the crease's edge (2.35); 2.8 or
@@ -190,6 +205,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		m.goalie_roam[g.team] = 0
 	elif _roam(m, g, dt):
 		g.set_t = 0.0
+		g.tight = false
 		return
 	var tgt: Vector3
 	var behind := (p.z - goal.z) * out <= BEHIND
@@ -235,6 +251,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
 	var to_p := Vector3(p.x - goal.x, 0.0, p.z - goal.z)
 	g.set_t = g.set_t + dt if not behind and is_set(g, to_p) else 0.0
+	g.tight = g.set_t >= SET_TIME and to_p.length() < TIGHT_DIST
 	if m.phase == Match.Phase.PLAY:
 		ai_move(m, g)
 	if g.move_t >= 0.0:
@@ -467,7 +484,8 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 		return {}
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)
-	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	var gv := read_vel(pk)
+	var v := Vector3(gv.x, 0.0, gv.z)
 	var come := -v.z * out                  # m/s toward the goal line
 	if come < 2.0:
 		return {}
@@ -600,7 +618,7 @@ static func late_read(dist: float, speed: float) -> float:
 ## net.
 static func coverable(m: Match, g: Skater, reach: float) -> bool:
 	var pk := m.puck
-	if g.has_puck or not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3:
+	if g.has_puck or not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or pk.frozen > 0.0:   # #159: frozen, nobody's
 		return false
 	if Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= COVER_SPEED:
 		return false
@@ -634,21 +652,55 @@ static func ai_move(m: Match, g: Skater) -> void:
 		g.react_at = -1.0
 		return
 	if pk.flight_t <= 0.0:
-		var was_set := g.set_t >= SET_TIME           # #130: set as it left, it reads the shot quicker
+		var screened := screen(m, g, pk)
+		var was_set := g.set_t >= SET_TIME and not screened   # #130: set as it left, it reads the shot quicker; #196: not through a screen
 		g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)
 		g.react_at = REACT_SET if was_set else REACT
+		if screened:
+			g.read_at += SCREEN_LATE
+			g.react_at += SCREEN_LATE
+		# #217: the read counts from the start of the wind-up it saw (Puck.warn: a slap's, a wrist shot's draw; none for
+		# a snap or a one-timer, nor through a screen, which Match._let_go already took off)
+		if pk.warn > 0.0:
+			g.read_at = maxf(g.read_at - pk.warn, 0.001)
+			g.react_at = maxf(g.react_at - pk.warn, 0.0)
 		return
 	if g.read_at < 0.0 or pk.flight_t < g.read_at or (g.move_t >= 0.0 and g.move_t < RECOVER):
 		return
+	if arrive_in(g, pk) > MOVE_OUT + MOVE_LEAD:
+		return     # #196: read, it squares up first and moves the limb as the puck gets there, not 0.5 s early
 	g.read_at = -1.0
 	var at := cross(g, pk)
 	if at.x == INF:
 		return
 	var err := READ_ERR if g.react_at >= 0.0 and g.react_at < REACT else READ_ERR_MOVING   # (#130: react_at says it was set)
+	err += pk.read_err     # #174: a shot through a Rogue's smoke, or his sneak attack, is misread more
 	at += Vector2(m.rng.randfn(0.0, err), m.rng.randfn(0.0, err))
 	var mv := move_for(at.x, at.y)
 	if mv != Move.NONE:
 		start_move(g, mv)
+
+
+## Is the shot screened (#196, the owner: "positioning, screens, redirects, etc. give an advantage"): a skater other
+## than the shooter, either side's, stands within SCREEN_W of the puck's line to the goalie and no more than SCREEN_NEAR
+## out in front of it, so the goalie can't see the puck leave the stick.
+static func screen(m: Match, g: Skater, pk: Puck) -> bool:
+	var a := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	var b := Vector3(g.pos.x, 0.0, g.pos.z)
+	var ab := b - a
+	var len2 := ab.length_squared()
+	if len2 < 1.0:
+		return false
+	for o in m.skaters:
+		if o.is_goalie() or o.id == pk.shot_by or o.out_of_play():
+			continue
+		var op := Vector3(o.pos.x, 0.0, o.pos.z)
+		var t := clampf((op - a).dot(ab) / len2, 0.0, 1.0)
+		if t <= 0.0 or t >= 1.0 or op.distance_to(b) > SCREEN_NEAR or op.distance_to(b) < 0.6:
+			continue
+		if (op - (a + ab * t)).length() < SCREEN_W:
+			return true
+	return false
 
 
 ## Where a puck flying on (gravity, no drag) crosses the goalie's front, in its own terms (x to its right, y up), or
@@ -656,14 +708,32 @@ static func ai_move(m: Match, g: Skater) -> void:
 static func cross(g: Skater, pk: Puck) -> Vector2:
 	var fw := g.forward()
 	var ahead := (pk.pos - g.pos).dot(fw)
-	var come := -pk.vel.dot(fw)
+	var pv := read_vel(pk)
+	var come := -pv.dot(fw)
 	if come < 2.0 or ahead < -0.2:
 		return Vector2(INF, INF)
 	var t := maxf(ahead, 0.0) / come
-	var at := pk.pos + pk.vel * t
-	if pk.airborne() or pk.vel.y > 0.5:
+	var at := pk.pos + pv * t
+	if pk.guide_t < 0.0 and (pk.airborne() or pk.vel.y > 0.5):
 		at.y = maxf(pk.pos.y + pk.vel.y * t - 0.5 * Puck.GRAVITY * t * t, pk.rest_y())
 	return Vector2((at - g.pos).dot(g.right()), at.y)
+
+
+## How long until the puck reaches the goalie's front (s), INF when it isn't coming at it.
+static func arrive_in(g: Skater, pk: Puck) -> float:
+	var fw := g.forward()
+	var come := -read_vel(pk).dot(fw)
+	if come < 2.0:
+		return INF
+	return maxf((pk.pos - g.pos).dot(fw), 0.0) / come
+
+
+## The way a goalie reads the puck as going (#175): its velocity, except a Cleric's guided shot, read by the corner it
+## is bound for (straight at it at its speed; Match.GUIDE_LATE later than a straight shot, through read_late).
+static func read_vel(pk: Puck) -> Vector3:
+	if pk.guide_t >= 0.0:
+		return (pk.guide_at - pk.pos).normalized() * pk.vel.length()
+	return pk.vel
 
 
 ## The move for a puck crossing at (x, y): a hand high, a pad low, the five-hole low in the middle; none for one at the
@@ -715,6 +785,9 @@ static func parts(g: Skater) -> Dictionary:
 			out[n] = [lerpf(a[0], b[0], k), lerpf(a[1], b[1], k), lerpf(a[2], b[2], k), lerpf(a[3], b[3], k)]
 		else:
 			out[n] = a
+	if g.tight and base == STAND:   # #227: the pads closed on the five-hole
+		out["pad_l"] = [float(out["pad_l"][0]), maxf(float(out["pad_l"][1]), 0.0), float(out["pad_l"][2]), float(out["pad_l"][3])]
+		out["pad_r"] = [minf(float(out["pad_r"][0]), 0.0), float(out["pad_r"][1]), float(out["pad_r"][2]), float(out["pad_r"][3])]
 	return out
 
 
@@ -765,8 +838,14 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 		side = REBOUND_BLOCKER              # turned away to the corner on its right
 	elif part in ["pad_l", "pad_r", "glove"]:
 		side = REBOUND_SIDE * signf(float(hit["x"]))
+	var keep := REBOUND_KEEP
+	if part in ["torso", "stick"]:
+		keep = DEAD_KEEP          # #196: off the body or the paddle it drops at its feet, to cover, not back into the slot
+	elif not reflex:
+		side *= READ_SIDE         # #196: it read the shot and was out in time: the rebound goes wider and softer
+		keep = READ_KEEP
 	var dir := (out + g.right() * (side + m.rng.randf_range(-0.6, 0.6))).normalized()
-	pk.vel = dir * sp * REBOUND_KEEP + Vector3(0.0, m.rng.randf_range(0.0, 2.5), 0.0)
+	pk.vel = dir * sp * keep + Vector3(0.0, m.rng.randf_range(0.0, 2.5), 0.0)
 	pk.pos = g.pos + out * 0.55 + g.right() * float(hit["x"]) * 0.5 + Vector3(0.0, maxf(pk.pos.y, Rink.PUCK_H), 0.0)
 	pk.flight_t = 0.0
 	pk.shot_by = -1
@@ -892,7 +971,8 @@ static func in_reach(m: Match, g: Skater) -> bool:
 	if coverable(m, g, COVER_REACH):
 		return true
 	var pk := m.puck
-	if not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= PLAY_SPEED:
+	if not pk.loose() or pk.in_goal >= 0 or pk.pos.y > 0.3 or pk.frozen > 0.0 \
+			or Vector3(pk.vel.x, 0.0, pk.vel.z).length() >= PLAY_SPEED:
 		return false
 	return g.pos.distance_to(Vector3(pk.pos.x, 0.0, pk.pos.z)) < COVER_REACH
 

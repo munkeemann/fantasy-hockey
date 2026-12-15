@@ -95,6 +95,8 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 			cam = Camera3D.new()
 			cam.near = broadcast.near
 			cam.far = broadcast.far
+		# #169: each camera sees only its own person's Developer overlays (none for a broadcast cell)
+		cam.cull_mask = DevOverlay.mask_for(id)
 		cell.cam = cam
 		if _split:
 			var box := SubViewportContainer.new()
@@ -133,6 +135,19 @@ func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dicti
 		hairs[cell.id] = hair
 		(cell.cam as PlayerCam).reset_behind(s)
 	_arrange()
+
+
+## One skater's name tag says `text` on every view, in gold when `gold`, else its team's colour (#199: practice's
+## Passing drill marks its target).
+func set_tag(id: int, text: String, gold: bool) -> void:
+	var all: Array = [_bcast_tags]
+	for cell in _cells:
+		all.append(cell.tags)
+		if cell.hair != null:
+			all.append((cell.hair as CrossHair).tags)
+	for t in all:
+		if t != null:
+			(t as NameTags).set_text(id, text, gold)
 
 
 ## A SubViewport renders like the main window does.
@@ -217,7 +232,7 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 				var hair := cell.hair as CrossHair
 				# The shot's meter (LT), or the pass's (A, #86: it fills and stays full, never falling).
 				var p := s.charge if s.charge >= 0.0 else (s.pass_charge if s.pass_charge >= 0.0 else -1.0)
-				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)))
+				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)), _shot_word(s))
 				hair.set_stamina(s.stamina, float(s.stats().get("stamina", 1.0)))
 				hair.set_cooldowns(s, dt)   # #165: the ability's and the body check's icons
 				hair.tags.update(skaters)
@@ -232,6 +247,15 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 
 
 ## A faceoff: every camera behind its skater facing the way its team attacks.
+## The word beside the shot's bar (#217): the shot a let-go would make now, "" when LT isn't held with the puck.
+static func _shot_word(s: Skater) -> String:
+	if s.slap_t >= 0.0:
+		return "SLAP"
+	if s.charge < 0.0 or not s.has_puck or s.charge_t < 0.0:
+		return ""
+	return String(Match.held_shot(s.charge_t)[0]).to_upper()
+
+
 func reset_behind(m: Match) -> void:
 	for id in cams:
 		(cams[id] as PlayerCam).reset_behind(m.skaters[id])

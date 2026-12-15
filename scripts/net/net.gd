@@ -7,11 +7,11 @@ extends Node
 ## The host (Game, with this node as its child "Net"):
 ##   - takes joins on its join screen: a joining PC's devices join and walk their own steps (team, class, ready; #114)
 ##     and cursors like local ones ("net<peer>:kb1", "net<peer>:pad0", ...; Start is the host's), and every change goes
-##     out as LOBBY (the join screen's people, their steps and cursors, the factions and the arena);
+##     out as LOBBY (the join screen's people, their steps and cursors, the factions, the arena and the bots' classes);
 ##   - at a match's start sends START (both line-ups, the factions, the arena, who plays which skater, a keyframe of the
 ##     whole match);
 ##   - every tick gives each remote person's skater their latest Intent before Match.step: skate, sprint, shoot, pass
-##     (A, #86) and stop as held, the camera's aim ray, the right stick, and the one-tick presses (X, class ability,
+##     (A, #86), stop and backwards (#216) as held, the camera's aim ray, the right stick, and the one-tick presses (X, class ability,
 ##     body check) as counters, so a lost packet loses no press. A skater whose PC goes quiet keeps its
 ##     last intent for SILENT_HOLD, then a bot plays it until its intents come back; a PC that leaves hands its skaters
 ##     to bots for good;
@@ -72,8 +72,55 @@ extends Node
 ## (cast_*, wall_*, pull_t) in the snapshots; "cast", "wall", "wall_fizzle", "wall_end", "wall_bump", "wall_puck",
 ## "attract" events. 15: the Druid (#141): a class "druid", Skater.State.ROOTS and the roots' and thorns' skater
 ## fields (roots_on, roots_at, roots_t, thorn_t, thorn_on, thorn_at, tangled); "roots_cast", "roots", "roots_none",
-## "thorns" events.
-const PROTO := 15
+## "thorns" events. 16: the Sorcerer's freeze (#159) in place of her ice wall: the puck's "frozen" field and no
+## skater wall_* fields or cast_dist in the snapshots; "freeze", "freeze_none", "thaw" events (no "cast" or "wall*").
+## 17: the Paladin's holy light (#161, Y with the puck): the skater field holy_t in the snapshots; "holy_light",
+## "holy_end", "holy_block" events and the check event's tier "holy".
+## 18: the Sorcerer's mirrors (#163): her skater fields mirror_t, mirror_spot, mirror_side, mirror_live, mirror_pop and
+## mirror_seed in the snapshots; "mirrors", "mirror_pop", "mirrors_end" events.
+## 19: the faceoff's draw (#167): the phase stays FACEOFF while the dropped puck falls and the centres tap X (the host's
+## sim decides); "draw_go", "draw_jump", "draw" events, and "faceoff" now comes as the puck is let go, not as play goes on.
+## 20: the Ranger's rocket (ticket 162): the puck's "rocket", "drag" and "drag_t" fields; a "rocket" event.
+## 21: the barbarian's blast and rebuff (#160, #168): the skater fields blast, blast_t, blast_at and the puck's blast in
+## the snapshots; "blast_arm", "blast_lost", "blast_hit", "rebuff" events.
+## 22: the Druid's penguin (ticket 164, Y with the puck): the skater fields penguin_t and shift_t in the snapshots;
+## "penguin", "penguin_end" events.
+## 23: holy light shrugs off the class abilities too (#177): "holy_block" with how "arrow", "roots", "swing",
+## "smite", "blast"; "arrow_end" where "holy"; a "roots" event with target -1 when he lit up mid-cast; no "rebuff" on him.
+## 24: the Cleric (#175): a class "cleric", Skater.State.BLESS, the skater fields shield_by, bless_on, bless_at and the
+## puck's guide_t, guide_at, guide_by in the snapshots; "shield", "shield_none", "guided", "guide_end", "silenced" events.
+## 25: the ice (#185): LOBBY and START carry the host's "ice" (Settings "ice", 1 Classic, 2 Polished, 3 Worn, 4 Frozen
+## lake), which every PC lays down for the match (a view only: nothing in the sim depends on it).
+## 26: the Rogue (#174): a class "rogue", Skater.State.THROW and the smoke bomb's, sneak attack's and pickpocket's
+## skater fields (smoke_at, bomb_t, bomb_from, smoke_t, sneak, slid_ago, pick_from, pick_cd) and the puck's read_err
+## in the snapshots; "smoke_throw", "bomb", "smoke", "smoke_end", "smoke_shot", "sneak_armed", "sneak", "pickpocket"
+## events and the steal event's "by" "pickpocket".
+## 27: the Monk (#173): a class "monk", Skater.State.FLURRY and the skater fields flurry_dir, burst_t, tip_t, tip_at in
+## the snapshots; "flurry", "flurry_hit", "monk_burst", "monk_burst_end", "tip" events, a steal's and a holy_block's
+## "flurry".
+## 28: the bots' classes (#200): LOBBY and START carry the host's "bots" (Game.bot_picks: each side's three places, a
+## class or "" for the usual fill), and PRESS has "bot00_prev" ... "bot12_next" (a click on a BOT card's arrows; team,
+## place). A person's cursor of -10 and below is on a BOT card (Game.bot_cursor).
+## 29: the armed shots (#198): Y with the puck arms the Ranger's rocket and the Cleric's guided shot for the next shot:
+## the skater fields rocket_armed, guide_armed in the snapshots; "rocket_arm", "guide_arm", "charge_lost" events; the
+## "rocket" event now comes with the armed shot (dist, edge, late).
+## 30: the elven arena (#203): LOBBY's and START's "arena" can be 3 (Elven). It is sent as a number, and a build
+## without it would clamp 3 to its last arena and play the tavern, so the two must not meet (a view only otherwise).
+## 31: easy passing (#212): INTENT's flags byte carries each person's own Developer setting (32: Intent.easy_pass, from
+## their PC's Settings), and the host's Match aims their A pass by it (Match.easy_aim); a host of version 30 would drop
+## the bit and play a client's easy passes plain. The pass event gains "easy" ({to, why, lead, ang}).
+## 32: backwards skating (#216): INTENT's flags byte carries RB / Z held (64: Intent.backward), and the snapshots the
+## skater field backward (the view's reversed stride); a host of version 31 would drop the bit and skate a client
+## forwards.
+## 33: the three shots from LT (#217): the skater fields slap_t, slap_go, slap_target and the puck's shot_type and warn
+## in the snapshots (the slap's wind-up drawn on clients); a "slap_windup" event, and the shot event's "type", "warn"
+## and "hidden".
+## 34 (#218): dangles: RB / Z with the puck rides INTENT's flag 64 as before, and the snapshots carry the new
+## skater fields (dangle, dangle_t, hand_f, hand_z, the move's ends, rb_t, fake_t, sold_t: the puck's spot on the
+## blade, Skater.blade), so a host of 33 would send a client a different skater layout.
+## 35 (#227): the goalie's "tight" (set with the puck in close: the pads closed on the five-hole) in the snapshots'
+## skater layout.
+const PROTO := 35
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -97,7 +144,8 @@ const PRESSES := 5               # INTENT's press counters: X (check), class abi
 const PERSON_BYTES := 35         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
                                  # aim, 7-byte aim_from, 7-byte target, u8 power, s8 x2 right stick, u8 the last save
                                  # move: Goalie.Move, #103). flags: 1 sprint,
-                                 # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86)
+                                 # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86), 32 easy passing (#212),
+                                 # 64 backwards (RB / Z held, #216)
 
 enum Role { OFF, HOST, CLIENT }
 enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
@@ -105,7 +153,9 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## device's, but START on the button row does nothing for them and BACK there only gives up their card: the host starts,
 ## and only the host leaves the screen).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
-		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next"]
+		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next",
+		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
+		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next"]
 
 var game: Node                   # scripts/game.gd
 var role := Role.OFF
@@ -503,7 +553,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 				_fail(String(d.get("why", "The host refused.")))
 			Msg.LOBBY:
 				game.net_lobby(d)
-				_log("lobby: %d joined, arena %s" % [(d.get("joined", []) as Array).size(), arena_text(game.arena)])
+				_log("lobby: %d joined, arena %s, ice %s, bots %s" % [(d.get("joined", []) as Array).size(),
+						arena_text(game.arena), ice_text(), game.bot_picks_text(game.bot_picks)])
 				_test_join(d.get("joined", []))
 			Msg.START:
 				_on_start(d)
@@ -619,7 +670,7 @@ func lobby_changed() -> void:
 	if role != Role.HOST:
 		return
 	var d := {"joined": game.joined.duplicate(true), "factions": (game.factions as Array).duplicate(),
-			"arena": int(game.arena)}
+			"arena": int(game.arena), "ice": int(Settings.val("ice")), "bots": (game.bot_picks as Array).duplicate(true)}
 	var key := var_to_str(d)
 	if key == _last_lobby:
 		return
@@ -734,7 +785,7 @@ func remote_player(id: int, dev: String) -> void:
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
-			"pass": false, "save": 0}
+			"pass": false, "easy": false, "backward": false, "save": 0}
 
 
 ## Host: whether another PC plays skater id.
@@ -761,8 +812,9 @@ func match_started() -> void:
 	for id in _remote:
 		roster.append("skater %d <- %s (%s, %s, shoots %s)" % [id, _remote[id].dev, game.tags.get(id, ""),
 				game.m.skaters[id].role, "left" if game.m.skaters[id].stick_side < 0.0 else "right"])
-	_log("match %d start, line-ups %s, factions %s, arena %s, clock %.0f, rules %s, %d people online: %s" % [_match_n,
-			lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena), game.m.clock,
+	_log("match %d start, line-ups %s, factions %s, arena %s, ice %s, clock %.0f, rules %s, %d people online: %s" % [
+			_match_n, lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena), ice_text(),
+			game.m.clock,
 			rules_text(game.m), _remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
 
@@ -774,9 +826,10 @@ func _start_msg() -> Dictionary:
 		if not s.is_goalie():
 			lines[s.team].append(s.role)
 	return {"n": _match_n, "lines": lines, "factions": (game.m.factions as Array).duplicate(), "arena": int(game.arena),
+			"ice": int(Settings.val("ice")),
 			"rules": {"icing": game.m.icing, "offside": game.m.offside},   # #107: the host's rules rule the match
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
-			"tick": _tick, "key": key}
+			"bots": (game.bot_picks as Array).duplicate(true), "tick": _tick, "key": key}
 
 
 ## The rules for the log (#107): "icing+offside", "icing", "offside" or "arcade" (neither).
@@ -789,7 +842,12 @@ static func rules_text(m: Match) -> String:
 	return "+".join(on) if not on.is_empty() else "arcade"
 
 
-## The arena for the log (#51): "castle", "tavern".
+## The ice laid down for the log (#185): RinkView's look ("classic", "polished", "worn", "lake").
+static func ice_text() -> String:
+	return RinkView.ice_look()
+
+
+## The arena for the log (#51): "castle", "tavern", "elven".
 static func arena_text(a: int) -> String:
 	return String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_lower()
 
@@ -838,6 +896,8 @@ func host_intent(id: int) -> Intent:
 	it.target = r.target
 	it.power = r.power
 	it.pass_held = r.pass
+	it.easy_pass = r.easy             # #212: that person's own Easy passing
+	it.backward = r.backward          # #216: skating backwards (RB / Z held)
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.ability = pend[1] > 0
@@ -949,6 +1009,8 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.stop = flags & 4 != 0
 		r.away = flags & 8 != 0
 		r.pass = flags & 16 != 0
+		r.easy = flags & 32 != 0
+		r.backward = flags & 64 != 0
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1012,9 +1074,9 @@ func _on_start(d: Dictionary) -> void:
 	var mine := []
 	for p in game.players:
 		mine.append(p.id)
-	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, clock %.0f, rules %s" % [_match_n,
-			first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)), arena_text(game.arena),
-			game.m.clock, rules_text(game.m)])
+	_log("match %d start at tick %d, my skaters %s, line-ups %s, factions %s, arena %s, ice %s, clock %.0f, rules %s" % [
+			_match_n, first, str(mine), lineup_text(game.m), "/".join(PackedStringArray(game.m.factions)),
+			arena_text(game.arena), ice_text(), game.m.clock, rules_text(game.m)])
 	if test and not mine.is_empty():
 		_test_move = {"id": mine[0], "from": -1, "to": -1}
 	if _leave_after > 0.0 and _left_at < 0.0:
@@ -1159,7 +1221,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 				_save_mv[id] = it.save
 		_cnt[id] = c
 		var flags := (1 if it.sprint else 0) | (2 if it.shoot else 0) | (4 if it.stop else 0) | (8 if away else 0) \
-				| (16 if it.pass_held else 0)
+				| (16 if it.pass_held else 0) | (32 if it.easy_pass else 0) | (64 if it.backward else 0)
 		b.put_u8(id)
 		b.put_u8(flags)
 		b.put_data(c)

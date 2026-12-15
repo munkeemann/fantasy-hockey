@@ -26,8 +26,11 @@ enum State {
 	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
-	CAST,       # the Sorcerer's class ability (#126): the staff raised and swept down, an ice wall rising ahead (Match.CAST_*)
+	CAST,       # the Sorcerer's class ability (#159): the staff raised and swept down as the puck freezes (Match.CAST_*)
 	ROOTS,      # the Druid's class ability (#141): the stick pointed at the target and stamped down, roots trip it (Match.ROOTS_*)
+	THROW,      # the Rogue's class ability (#174): a smoke bomb thrown overhand from the belt toward the crosshair (Match.SMOKE_*)
+	BLESS,      # the Cleric's class ability (#175): the stick raised to a teammate as the holy shield lands on it (Match.BLESS_*)
+	FLURRY,     # the Monk's class ability (#173): quick jabs of the stick across the half circle in front (Match.FLURRY_*)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -58,6 +61,20 @@ const ROLES := {
 	# thorns: its passive, a stick check on it tangles the checker's stick (Match.THORNS_*). Claude's numbers.
 	"druid": {"name": "Druid", "top": 10.2, "sprint": 12.8, "push": 12.0, "turn": 3.0, "weight": 1.0, "shot": 33.0,
 		"stamina": 1.3, "size": 1, "thorns": true},
+	# The Rogue (#174): a light (size 0, the Dangler's weight), a touch below the Dangler everywhere; pickpocket: its
+	# passive, a chance a second to lift an opposing carrier's puck from behind or beside him (Match._pickpocket).
+	# Claude's numbers.
+	"rogue": {"name": "Rogue", "top": 10.9, "sprint": 13.8, "push": 13.8, "turn": 3.5, "weight": 0.7, "shot": 31.0,
+		"stamina": 1.6, "size": 0, "pickpocket": true},
+	# The Cleric (#175): a light (size 0, the Dangler's weight), about the Sorcerer's body; silence: its passive's reach, m
+	# from her middle (Match.silencer: an opponent that close can't use Y). Claude's numbers.
+	"cleric": {"name": "Cleric", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 30.0,
+		"stamina": 1.6, "size": 0, "silence": 4.0},
+	# The Monk (#173): a medium (size 1), nimble: a touch quicker and lighter than the Sniper, turning well, a softer
+	# shot; tip: its passive, how far from his blade a teammate's shot is tipped (Match._tips; 1.5 x Match.TIP_R).
+	# Claude's numbers.
+	"monk": {"name": "Monk", "top": 10.3, "sprint": 12.9, "push": 12.5, "turn": 3.1, "weight": 0.95, "shot": 32.0,
+		"stamina": 1.4, "size": 1, "tip": 1.5},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -70,11 +87,51 @@ const ABILITIES := {
 	"greenskins_ranger": "arrow",
 	"realm_paladin": "smite",   # the Paladin (#123): the stick slammed on the ice, a ring of holy light (both factions')
 	"greenskins_paladin": "smite",
-	"realm_sorcerer": "wall",  # the Sorcerer (#126): an ice wall rises in front of her (both factions': the class's)
-	"greenskins_sorcerer": "wall",
+	"realm_sorcerer": "freeze",  # the Sorcerer (#159): she freezes the puck near her (both factions': the class's)
+	"greenskins_sorcerer": "freeze",
 	"realm_druid": "roots",     # the Druid (#141): roots burst up under the opponent in the crosshair (both factions')
 	"greenskins_druid": "roots",
+	"realm_rogue": "smoke",     # the Rogue (#174): a smoke bomb toward the crosshair that hides the puck (both factions')
+	"greenskins_rogue": "smoke",
+	"realm_cleric": "shield",     # the Cleric (#175): a holy shield on a teammate, 2 s of the Paladin's holy light (both factions')
+	"greenskins_cleric": "shield",
+	"realm_monk": "flurry",     # the Monk (#173): a flurry of stick checks across the half circle in front
+	"greenskins_monk": "flurry",
 }
+# The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
+# character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
+# warlord, the Greenskins' heavy, hasn't it.
+const REBUFF_LOOKS := ["realm_heavy"]
+# The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
+# addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
+# without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its
+# Match._puck_ability case returns false and Y with the puck does what it did before.
+const PUCK_ABILITIES := {
+	"realm_heavy": "blast",          # the barbarian (ticket 160): his next shot explodes through the first defender
+	"realm_paladin": "holy_light",   # the Paladin (ticket 161): 2 s that nothing knocks him down, about or off the puck
+	"greenskins_paladin": "holy_light",
+	"realm_ranger": "rocket",        # the Ranger (ticket 162, #198): her next shot extremely fast, deadly from range
+	"greenskins_ranger": "rocket",
+	"realm_sorcerer": "mirrors",     # the Sorcerer (ticket 163): two mirror copies, one each side
+	"greenskins_sorcerer": "mirrors",
+	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
+	"greenskins_druid": "penguin",
+	"realm_rogue": "sneak",          # the Rogue (#174): his next shot a sneak attack, late to read for a sliding goalie
+	"greenskins_rogue": "sneak",
+	"realm_cleric": "guided",        # the Cleric (#175, #198): her next shot curves to the corner nearest the crosshair
+	"greenskins_cleric": "guided",
+	"realm_monk": "burst",           # the Monk (#173): 2 s of a much faster stride
+	"greenskins_monk": "burst",
+}
+# The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
+# Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
+# times PENGUIN_BOOST meanwhile (stats(), weight()). The view draws the look here in his place (SkaterView).
+const PENGUIN_LOOKS := {"realm_druid": "realm_penguin", "greenskins_druid": "greenskins_penguin"}
+const PENGUIN_BOOST := 1.15    # Claude's number: 15% better while shifted
+# top and sprint speed, acceleration (push), turning, shot power, stamina, and weight: harder to knock down or off the
+# puck, and a harder hit (his size class stays a medium's, so he never explodes a heavy)
+const PENGUIN_STATS := ["top", "sprint", "push", "turn", "shot", "stamina", "weight"]
+static var _penguin_roles := {}  # role -> its stats boosted (made once)
 
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
@@ -92,8 +149,15 @@ var stride := 0.0              # VIEW: 0..1, the stride cycle: 0 = left skate st
 var push := 0.0                # VIEW: 0..1, how hard it's striding now (0 = gliding on both skates)
 var lean := 0.0                # VIEW: -1..1, leaning into a carve (+ = turning to its right)
 var crossover := false         # VIEW: carving hard enough to step over (crossover strides)
+var backward := false          # VIEW: skating backwards (#216: Intent.backward held without the puck, skating, stopping or shooting): the
+                               # body keeps its facing, the stick moves it any way (BACK_*); the view runs the stride
+                               # clip in reverse
 var has_puck := false          # VIEW
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
+var slap_t := -1.0             # VIEW: s since the slap shot's wind-up began (#217: the meter's top, or a bot's slap), the
+                               # stick drawn back and the skater slowing (Match.SLAP_SLOW); -1: no slap wound up
+var slap_go := false           # the slap is let go: it leaves once slap_t reaches Match.SLAP_WINDUP
+var slap_target := Vector3.ZERO   # a bot's slap: where it goes (a person's goes at the crosshair as it leaves)
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
@@ -108,6 +172,7 @@ var a_was := false
 var read_at := -1.0            # goalies (AI): the shot's flight_t at which it moves for it, -1 nothing to read (#104)
 var react_at := -1.0           # goalies (AI): the shot's flight_t at which it slides to it (#130: Goalie.REACT / REACT_SET)
 var set_t := 0.0               # goalies (AI): s it has been set: still across the puck's line, squared to it (#130)
+var tight := false             # goalies (#227): set with the puck in close, the pads closed on the five-hole
 var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's direction; EXPLODED: the way the bits fly)
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)
@@ -132,20 +197,24 @@ var arrow_vel := Vector3.ZERO  # VIEW: in flight its velocity; stuck, the way it
 var arrow_stuck := -1.0        # VIEW: -1 in flight, else s since it stopped (in the boards, the ice or a skater)
 var arrow_in := -1             # VIEW: the skater it's stuck in (-1: the boards or the ice) ...
 var arrow_off := Vector3.ZERO  # VIEW: ... and where, in that skater's own frame (x its right, z its forward)
-# The Sorcerer's ice wall (#126; Match._walls): one at a time (the cooldown is longer than a wall lasts), so it lives on
-# the caster and goes online and into replays with her other fields, as the Ranger's arrow does.
-var cast_dir := Vector3.ZERO   # CAST: the way the wall will rise from her (unit, on the ice) ...
-var cast_dist := 0.0           # ... and how far ahead (Match.WALL_NEAR..WALL_FAR)
-var wall_t := -1.0             # VIEW: s since the wall rose; -1: no wall
-var wall_pos := Vector3.ZERO   # VIEW: the middle of its foot, on the ice
-var wall_dir := Vector3.ZERO   # VIEW: unit, along its length
-var wall_len := 0.0            # VIEW: m end to end (Match.WALL_LEN, shorter when clipped)
+# The Sorcerer's freeze (#159; Match._freeze): the puck itself carries the freeze (Puck.frozen); she only turns to it.
+var cast_dir := Vector3.ZERO   # CAST: the way to the puck she froze (unit, on the ice)
 var pull_t := -1.0             # VIEW: s her passive has been drawing the loose puck to her blade (#126); -1: not pulling
+# The Sorcerer's mirrors (ticket 163; scripts/sim/mirrors.gd): plain data on her, so they go online and into replays
+# with her other fields (the view: scripts/view/mirror_view.gd). Spots across the row: -1 left, 0 middle, +1 right.
+var mirror_t := -1.0           # VIEW: s since the mirrors went up; -1: none showing (live or fading)
+var mirror_spot := 0           # VIEW: the real one's spot (the left stick at the cast)
+var mirror_side := Vector3.ZERO   # VIEW: the row's way, unit (her right as she faced the net at the cast)
+var mirror_live := 0           # VIEW: the mirrors still up, a bit per spot (Mirrors.bit)
+var mirror_pop := Vector3(-1.0, -1.0, -1.0)   # VIEW: s since the left / middle / right copy popped, -1: not fading
+var mirror_seed := 0           # bots' guesses at which one is real (Mirrors.chase_spot), new each cast
 # The Paladin's smite (#123; Match._smite_strike): the strike's light lives on him, so it goes online and into replays
 # with his other fields (the view: scripts/view/smite_fx.gd).
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
 var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
+var holy_t := -1.0             # VIEW: s since his holy light began (#161: Y with the puck, Match._holy_light), -1: none;
+                               # while it shows (up to Match.HOLY_TIME) nothing knocks him down, about or off the puck
 # The Druid's roots and thorns (#141; Match._roots_burst, Match._thorns): they live on her, so they go online and into
 # replays with her other fields (the view: scripts/view/roots_fx.gd).
 var roots_on := -1             # VIEW: ROOTS: the skater the roots are for (locked when Y was pressed); after, who they tripped
@@ -155,6 +224,55 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
+# The Rogue's smoke bomb, sneak attack and pickpocket (#174; Match._smoke, _sneak, _pickpocket): the bomb and its cloud
+# live on him, so they go online and into replays with his other fields (the view: scripts/view/rogue_fx.gd).
+var smoke_at := Vector3.ZERO   # VIEW: THROW: where the bomb will land (on the ice); after, the cloud's middle
+var bomb_t := -1.0             # VIEW: s since the bomb left his hand, -1: none in the air (it lands at Match.bomb_time)
+var bomb_from := Vector3.ZERO  # VIEW: where it left his hand
+var smoke_t := -1.0            # VIEW: s since the cloud burst, -1: none (up to Match.SMOKE_LIFE)
+var sneak := false             # VIEW: his next shot is a sneak attack (Y with the puck; spent by the next shot)
+var slid_ago := 99.0           # goalies: s since it last slid across its crease faster than Match.SNEAK_SLIDE
+var pick_from := -1            # the carrier he last picked a puck from ...
+var pick_cd := 0.0             # ... and how long before he can pick that one's pocket again (Match.PICK_AGAIN)
+# The Cleric's holy shield (#175; Match._shield): the shield is the Paladin's holy light on the teammate (holy_t), so the
+# same rules keep it; shield_by says it came from a Cleric (the view draws a bubble, not his glow).
+var shield_by := -1            # VIEW: the Cleric whose shield this skater is in (while holy_t runs), -1: none
+var bless_on := -1             # VIEW: BLESS: the teammate she is shielding (she turns to it)
+var bless_at := Vector3.ZERO   # BLESS: where that teammate was as she cast
+# The barbarian's blast (#160; Match._blast_arm, _blast_through): the charge and the fireball live on him, so they go
+# online and into replays with his other fields (the view: scripts/view/blast_fx.gd).
+var blast := false             # VIEW: his next shot is charged (Y with the puck): sparks on his blade
+var blast_t := -1.0            # VIEW: s since his blast shot burst through a defender, -1: none showing (Match.BLAST_FX)
+var blast_at := Vector3.ZERO   # VIEW: where (the puck as it went through)
+# The Ranger's rocket and the Cleric's guided shot, armed (#198; Match._rocket_arm, _guide_arm): Y with the puck arms the
+# next shot, as the blast does; on her, so they go online and into replays (the view: scripts/view/charge_fx.gd).
+var rocket_armed := false      # VIEW: her next shot is the rocket (the Ranger): a green glow on her blade
+var guide_armed := false       # VIEW: her next shot is guided (the Cleric): a gold glow on her blade
+# The Druid's penguin (ticket 164; Match._penguin): on him, so it goes online and into replays with his other fields.
+var penguin_t := 0.0           # VIEW: s left as the penguin (> 0: shifted; better stats, the penguin drawn)
+var shift_t := -1.0            # VIEW: s since he last shifted either way (the puff), -1: none showing (Match.SHIFT_FX)
+# The Monk's flurry and burst (#173; Match._flurry, Match._monk_burst): they live on him, so they go online and into
+# replays.
+var flurry_dir := Vector3.ZERO # VIEW: FLURRY: the way he faced as it began (the middle of the half circle, unit)
+var burst_t := -1.0            # VIEW: s since his burst began (Y with the puck), -1: none; while it lasts (up to
+                               # Match.MONK_BURST_TIME) his top speeds and stride are Match.MONK_BURST_SPEED times
+var tip_t := -1.0             # VIEW: s since he last tipped a teammate's shot (his passive, Match._tips), -1: none
+var tip_at := Vector3.ZERO    # VIEW: where the tip met the puck (its flash)
+# Dangles (#218; Match._dangle_input): RB / Z with the puck moves the puck round the body. The puck sits on the blade at
+# (hand_f, hand_z): hand_f across the body (m along right(), forehand positive: x stick_side), hand_z in front. Plain
+# fields, so they go online and into replays.
+var dangle := 0                # VIEW: the dangle under way (DANGLE_*), 0 none
+var dangle_t := -1.0           # VIEW: s since it began, -1 none
+var hand_f := HAND_F           # VIEW: the puck's spot across the body, m, forehand positive (blade())
+var hand_z := HAND_Z           # VIEW: ... and in front of the skates, m
+var dangle_f0 := HAND_F        # where the dangle's move started from ...
+var dangle_z0 := HAND_Z
+var dangle_f1 := HAND_F        # ... and where it goes (the shield's side: dangle_f1's sign)
+var dangle_z1 := HAND_Z
+var rb_t := -1.0               # s RB / Z has been held with the puck (a tap or the shield's hold), -1 not held
+var rb_ls := Vector2.ZERO      # the left stick as RB went down, relative to the skater (x right, y down: up ahead)
+var fake_t := -1.0             # s since this skater's meter ran out (the fake), -1 none (a fake into a dangle)
+var sold_t := -1.0             # s since a fake sold a dangle (Match.FAKE_*): the next shot within FAKE_SHOT is read late
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -181,7 +299,8 @@ const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5}
+	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
+	"rogue": 19.5, "monk": 18.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -190,14 +309,50 @@ const STAMINA_BACK := 0.16     # a second
 const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much is back
 const SPIN_EASE := 0.1         # the spin-o-rama's turn: 1 - this x the mean rate at its start and end, 1 + at its middle
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
+# Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
+# buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body keeps the facing it has (a shot's or a pass's wind-up still turns it to
+# the aim, as forwards) and the left stick pushes the skater any way, back, sideways or forwards, without turning: no
+# carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
+const BACK_TOP := 0.65         # x the class's top speed: a Bruiser 5.85 m/s, a Sniper 6.5, a Dangler 7.15
+const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it falls off toward the top): slower off the mark
+const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
+                               # along the stick's way, as forwards over the top; it brakes harder against the stick
+# No sprint going backwards: RT / Shift does nothing and costs no stamina while it's held (Claude's pick).
+# Where the puck rides on the blade when no dangle has moved it (#218: blade(); the numbers blade() always had).
+const HAND_F := 0.35           # m across toward the stick side (the forehand)
+const HAND_Z := 0.85           # m in front
+# The dangles (#218; Match._dangle_input, the numbers there). 0 none.
+const DANGLE_TOE := 1          # toe drag: RB tapped with the left stick back
+const DANGLE_ACROSS := 2       # puck across: RB tapped with the stick to a side (or centred)
+const DANGLE_SHIELD := 3       # puck shield: RB held
+const DANGLE_LEGS := 4         # between the legs: RB tapped with the stick ahead (the Dangler and the Rogue only)
+const DANGLE_NAMES := ["", "toe_drag", "across", "shield", "legs"]
 
 
 func stats() -> Dictionary:
+	if penguin_t > 0.0:
+		return penguin_stats(role)
 	return ROLES[role]
 
 
+## The class's stats as the Druid's penguin (ticket 164): PENGUIN_STATS times PENGUIN_BOOST, the rest as they are.
+static func penguin_stats(p_role: String) -> Dictionary:
+	if not _penguin_roles.has(p_role):
+		var d: Dictionary = (ROLES[p_role] as Dictionary).duplicate()
+		for k in PENGUIN_STATS:
+			if d.has(k):
+				d[k] = float(d[k]) * PENGUIN_BOOST
+		_penguin_roles[p_role] = d
+	return _penguin_roles[p_role]
+
+
 func weight() -> float:
-	return float(ROLES[role]["weight"])
+	return float(stats()["weight"])
+
+
+## The look drawn now: the penguin while the Druid is shifted (ticket 164), else his own.
+func drawn_look() -> String:
+	return String(PENGUIN_LOOKS.get(look, look)) if penguin_t > 0.0 else look
 
 
 ## The body check's size class (#75): heavy 2, medium 1, light 0.
@@ -215,6 +370,10 @@ static func weight_of(p_role: String) -> String:
 func top_speed(sprinting: bool) -> float:
 	var st := stats()
 	var t := float(st["sprint"] if sprinting else st["top"])
+	if burst_t >= 0.0:
+		t *= Match.MONK_BURST_SPEED     # the Monk's burst (#173)
+	if dangle == DANGLE_SHIELD and has_puck and rb_t >= 0.0:
+		t *= Match.shield_slow(role)    # the puck shield (#218): slower carrying it on the far side
 	return t * (PUCK_SLOW if has_puck else 1.0)
 
 
@@ -225,6 +384,7 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 	cooldown = maxf(cooldown - dt, 0.0)
 	ability_cd = maxf(ability_cd - dt, 0.0)
 	poke_cd = maxf(poke_cd - dt, 0.0)
+	pick_cd = maxf(pick_cd - dt, 0.0)
 	no_pick = maxf(no_pick - dt, 0.0)
 	stun = maxf(stun - dt, 0.0)
 	wobble = maxf(wobble - dt, 0.0)
@@ -240,8 +400,11 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		want = want.normalized()
 	if state == State.DOWN or state == State.GETUP or state == State.CELEBRATE or state == State.PINNED or out_of_play():
 		amount = 0.0
-	# Sprinting and stamina.
-	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE
+	# Backwards (#216): held without the puck, while skating, stopping or in a shot's follow-through; never a goalie.
+	backward = rb_backward(it) and not is_goalie() \
+			and (state == State.SKATE or state == State.STOP or state == State.SHOOT)
+	# Sprinting and stamina (no sprint backwards, #216).
+	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE and not backward
 	if sprinting:
 		stamina = maxf(stamina - SPRINT_DRAIN / float(st["stamina"]) * dt, 0.0)
 		if stamina <= 0.0:
@@ -251,6 +414,12 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		if stamina >= SPRINT_BACK:
 			sprint_lock = false
 	var top := top_speed(sprinting)
+	if slap_t >= 0.0:
+		# The slap shot's wind-up (#217): the stick drawn back, it slows to SLAP_SLOW of its top speed, braking hard.
+		top *= Match.SLAP_SLOW
+		if v > top:
+			v = maxf(v - Match.SLAP_BRAKE * dt, top)
+			vel = heading * v
 	push = 0.0
 	crossover = false
 	var turn_rate := float(st["turn"]) / 2.8
@@ -316,15 +485,34 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		if to.length() > 0.3:
 			facing = wrapf(rotate_toward(facing, atan2(to.x, to.z), Match.BOW_TURN * dt), -PI, PI)
 		return
+	if state == State.THROW:
+		# The Rogue's smoke bomb (#174): he glides on, slowing a little, and turns toward where it will land.
+		v = maxf(v - Match.SMOKE_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var tt := Vector3(smoke_at.x - pos.x, 0.0, smoke_at.z - pos.z)
+		if tt.length() > 0.3 and state_t < Match.SMOKE_THROW:
+			facing = wrapf(rotate_toward(facing, atan2(tt.x, tt.z), Match.SMOKE_TURN * dt), -PI, PI)
+		return
+	if state == State.BLESS:
+		# The Cleric's shield (#175): she glides on, slowing a little, and turns to the teammate she shields.
+		v = maxf(v - Match.BLESS_DRAG * dt, 0.0)
+		vel = heading * v if v > 0.0 else Vector3.ZERO
+		lean = move_toward(lean, 0.0, dt * 4.0)
+		var tb := Vector3(bless_at.x - pos.x, 0.0, bless_at.z - pos.z)
+		if tb.length() > 0.3:
+			facing = wrapf(rotate_toward(facing, atan2(tb.x, tb.z), Match.BLESS_TURN * dt), -PI, PI)
+		return
 	if state == State.CAST:
-		# The Sorcerer's ice wall (#126): the ice carries her on, slowing; she turns to face where the wall will rise.
+		# The Sorcerer's freeze (#159): the ice carries her on, slowing; she turns to face the puck she froze.
 		v = maxf(v - Match.CAST_DRAG * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if cast_dir != Vector3.ZERO:
 			facing = wrapf(rotate_toward(facing, atan2(cast_dir.x, cast_dir.z), Match.CAST_TURN * dt), -PI, PI)
 		return
-	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK:
+	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK \
+			or state == State.FLURRY:   # (the Monk's flurry, #173: he glides on as in a stick check)
 		# Match set the move's velocity when it began; the ice carries it.
 		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
 		if state == State.DEKE and state_t > Match.DEKE_TIME * Match.DEKE_OUT and deke_head != Vector3.ZERO:
@@ -333,10 +521,15 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			heading = heading.rotated(Vector3.UP, heading.signed_angle_to(deke_head, Vector3.UP) * minf(1.0, dt / left))
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		push = 0.6 if state == State.CHECK else 0.3
-		if state != State.SPIN and state != State.DEKE:     # the deke keeps the shoulders square up the ice
+		# the deke keeps the shoulders square up the ice; the flurry keeps them on flurry_dir (#173)
+		if state != State.SPIN and state != State.DEKE and state != State.FLURRY:
 			_turn_body(heading, dt)
 		return
 	var slow := 0.55 if stun > 0.0 else 1.0
+	if backward:
+		_skate_back(want, amount, slow, dt, events)
+		_turn_body(_face_target(it, heading, want, amount), dt)
+		return
 	var drag := GLIDE_DRAG + AIR_DRAG * v * v
 	if amount > 0.0 and (state == State.SKATE or state == State.SHOOT):
 		var ang := heading.signed_angle_to(want, Vector3.UP) if v > 0.5 else 0.0
@@ -369,6 +562,8 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 			var pulse := 0.35 + 1.3 * sin(PI * half) * sin(PI * half)    # mean 1
 			var room := clampf(1.0 - v / top, 0.0, 1.0)
 			var thrust := float(st["push"]) * (1.25 if sprinting else 1.0) * amount * slow * maxf(room, 0.0) * pulse
+			if burst_t >= 0.0:
+				thrust *= Match.MONK_BURST_SPEED   # the Monk's burst (#173): the stride too, not just the top
 			if v > top:
 				thrust = 0.0
 				v = maxf(v - 3.0 * dt, top)
@@ -397,11 +592,56 @@ func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float) ->
 		b.y = 0.0
 		if b.length() > 0.1:
 			return b.normalized()
+	if backward:
+		return forward()      # #216: backwards, the body keeps its facing
 	if vel.length() > 1.0:
 		return heading
 	if amount > 0.0:
 		return want
 	return forward()
+
+
+## Backwards (#216): no carving; the velocity eases toward the stick's way at BACK_TOP of the top speed, BACK_PUSH of the
+## class's push a second (slowed by a stun as forwards). Over BACK_TOP (from a forward rush) it eases down along the
+## stick's way at BACK_OVER. The stride runs as forwards (the view plays it in reverse); off the stick it glides.
+func _skate_back(want: Vector3, amount: float, slow: float, dt: float, events: Array) -> void:
+	var btop := back_top()
+	var v := vel.length()
+	lean = move_toward(lean, 0.0, dt * 4.0)
+	if amount <= 0.0:
+		v = maxf(v - (GLIDE_DRAG + AIR_DRAG * v * v) * dt, 0.0)
+		vel = vel.normalized() * v if v > 0.0 else Vector3.ZERO
+		return
+	var goal := want * amount * btop
+	var nv := vel.move_toward(goal, float(stats()["push"]) * BACK_PUSH * slow * dt)
+	if v > btop and vel.dot(want) > 0.0 and nv.length() < v - BACK_OVER * dt:
+		nv = nv.normalized() * (v - BACK_OVER * dt)   # too fast to push on: it eases down, as over the top forwards
+	vel = nv
+	var room := clampf(1.0 - vel.length() / btop, 0.0, 1.0)
+	var before := stride
+	stride = fmod(stride + dt * lerpf(STRIDE_RATE, STRIDE_RATE_TOP, 1.0 - room), 1.0)
+	if (before < 0.5 and stride >= 0.5) or stride < before:
+		events.append({"kind": "stride", "who": id, "foot": 1.0 if stride >= 0.5 else -1.0, "power": amount})
+	push = clampf(amount * (0.3 + 0.7 * room), 0.0, 1.0)
+
+
+## Whether RB / Z (Intent.backward) skates this skater backwards now (#216): only without the puck. The owner: RB
+## with the puck is the dangle button (#218: "and this one for when you have the puck. leave RB as the skate backwards
+## button otherwise for now"). With the puck RB dangles (Match._dangle_input: a tap by the left stick's way, a hold the
+## shield) and the skater skates forwards as usual; picking the puck up while RB is held goes back to normal skating
+## at once (Claude's pick), and the hold only counts as a dangle from a fresh press (Match._dangle_input).
+func rb_backward(it: Intent) -> bool:
+	if not it.backward:
+		return false
+	if has_puck:
+		return false      # RB with the puck: the dangles' (#218, Match._dangle_input)
+	return true
+
+
+## The top speed going backwards (#216): BACK_TOP of the forward one without the sprint (the Monk's burst counts as
+## forwards).
+func back_top() -> float:
+	return top_speed(false) * BACK_TOP
 
 
 func _turn_body(to: Vector3, dt: float) -> void:
@@ -424,12 +664,14 @@ func right() -> Vector3:
 ## Where the puck sits on this skater's stick blade (in front, a little to the shooting side). In a spin-o-rama the
 ## blade goes round with the body (spin_turn), so the puck sweeps round on it and ends where it started.
 func blade() -> Vector3:
-	var off := forward() * 0.85 + right() * 0.35 * stick_side
+	# (hand_f, hand_z): HAND_F, HAND_Z unless a dangle moved the puck round the body (#218)
+	var off := forward() * hand_z + right() * hand_f * stick_side
 	if state == State.DEKE:
 		# Out on the blade toward the move and back (#44: the hand never changes, the puck does the moving): wide on the
 		# forehand, DEKE_REACH past the stick side, or across the body to the backhand, DEKE_BACK past the middle.
-		var far := deke_dir * (0.35 + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
-		off += right() * (far - 0.35 * stick_side) * deke_out()
+		# From where a dangle left it (#218: a deke after a puck across starts on the backhand).
+		var far := deke_dir * (HAND_F + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
+		off += right() * (far - hand_f * stick_side) * deke_out()
 	if state == State.SPIN:
 		off = off.rotated(Vector3.UP, spin_turn())
 	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
@@ -457,6 +699,28 @@ func spin_turn() -> float:
 ## This skater's class ability (Y / V; #62): "" for none (then Y does nothing).
 func ability() -> String:
 	return String(ABILITIES.get(look, ""))
+
+
+## The class ability Y does WITH the puck (PUCK_ABILITIES; "" for none: Y with the puck then does ability() if that
+## one works with the puck, as the smite did).
+func puck_ability() -> String:
+	return String(PUCK_ABILITIES.get(look, ""))
+
+
+## Filled with holy light (#161, the Paladin's Y with the puck): checks, stick checks, bumps and (#177) the class
+## abilities can't move him or take his puck (Match.untouchable, which every hit path asks) until Match.HOLY_TIME is up.
+func holy() -> bool:
+	return holy_t >= 0.0
+
+
+## In a Cleric's holy shield (#175): holy light given by her (holy() is true as well).
+func shielded() -> bool:
+	return holy_t >= 0.0 and shield_by >= 0
+
+
+## In the Monk's burst (#173, Y with the puck): faster for Match.MONK_BURST_TIME (top_speed, skate).
+func bursting() -> bool:
+	return burst_t >= 0.0
 
 
 func is_goalie() -> bool:

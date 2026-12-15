@@ -69,6 +69,33 @@ Measured in the sim tests: a trip lands 8 ticks after Y; down 1.2 / 1.0 / 0.7 s 
 doesn't; a crosshair 0.7 m from the target's middle (0.25 m off its body) roots, 1.4 m off doesn't; the puck comes loose; a goalie in the crosshair is
 never rooted (no cast); a teammate in front is passed over for the opponent behind; Y held roots every 11.0 s.
 
+## With the puck (Y): the penguin
+
+Ticket 164 (in review), the owner: "Druid - shape shift into a penguin that has increased basic stats". Numbers are
+Claude's (`Match.PENGUIN_TIME`, `Skater.PENGUIN_BOOST`).
+
+![The penguin: the owner's pick, look 2](../concept/druid_penguin.jpg)
+
+- **Y (V) with the puck:** he turns into a stocky rockhopper penguin (feather crest, antler-and-leaf crown) in a puff
+  of leaves and feathers, keeping the puck and his staff-stick. The Realm's is navy with a blue scarf (`realm_penguin`),
+  the Greenskins' grey with an orange tabard and mushrooms (`greenskins_penguin`); Meshy models, the owner's look 2,
+  1.6 m on the ice.
+- **For 6 s, 15% better:** top and sprint speed, acceleration, turning, shot power, stamina and weight:
+
+  | | Top / sprint | Push | Turn | Weight | Shot | Stamina |
+  |---|---|---|---|---|---|---|
+  | Himself | 10.2 / 12.8 m/s | 12.0 | 3.0 | 1.0 | 33 m/s | 1.3 |
+  | Penguin | 11.7 / 14.7 m/s | 13.8 | 3.45 | 1.15 | 38 m/s | 1.5 |
+
+  (With the puck everyone skates at 93% of top speed: 10.9 m/s as the penguin.) The extra weight makes him harder to
+  knock down or check off the puck. He stays a medium.
+- **Ends early:** knocked down (or burst, or beheaded) he turns back at once, with a puff; a faceoff turns him back too.
+- **Cooldown:** the roots' 11 s, from the shift. Without the puck Y is still the roots.
+- **Bots** shift as they carry the puck into the offensive zone (from 2 m before the blue line).
+
+Measured in the sim tests: from a standstill with the puck, 9.8 m/s after 2 s as the penguin (8.6 himself); a full
+shot 37.9 m/s (33.0); back to himself after 6.0 s; Y held shifts again 11.0 s after the first.
+
 ## Passive: Thorns
 
 Claude's suggestion (the owner: "Passive idk"); one line in `ROLES` (`"thorns": true`) and the `THORNS_*` numbers, so
@@ -128,6 +155,7 @@ The owner's pick, look 2:
 
 - Ticket 82: the weights and classes.
 - Ticket 141: the class (in review).
+- Ticket 164: the penguin, his Y with the puck (in review).
 - Ticket 115: the Ranger, whose crosshair aiming and build-made cloak he shares.
 - Ticket 123: the Paladin, whose ability bar he shares.
 
@@ -135,5 +163,6 @@ The owner's pick, look 2:
 
 - All numbers above, once the owner has played it: the range (18 m), the trip times, the 11 s cooldown.
 - Thorns is Claude's: keep it, or another passive?
+- The penguin's 6 s, 15% and ending when knocked down are Claude's.
 - The orc body for the Greenskins is Claude's pick.
 - From the front the Realm elf's hood can read a little like long hair, and the robe a little "monk".

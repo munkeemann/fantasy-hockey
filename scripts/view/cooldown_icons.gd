@@ -4,16 +4,20 @@ extends Control
 ## add is a small icon for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.").
 ## CrossHair owns one per person's view (full screen or a split-screen cell); none for a person in goal.
 ##
-## Two gold symbols on dark round plates, drawn in code: the class ability's (bigger, nearest the crosshair: the swing's
-## bat, the arrow, the smite's hammer, the ice wall's spikes, the roots' vines; none for a class without one) and the
-## body check's (a fist). They sit level with the meters under the crosshair, on the side away from the skater (the
+## Two gold symbols on dark round plates, drawn in code: the class ability's (bigger, nearest the crosshair) and the
+## body check's (a fist). The ability's shows what Y would do right now: without the puck the class ability
+## (Skater.ability(): the swing's bat, the arrow, the smite's hammer, the freeze's snowflake, the roots' vines, the smoke
+## bomb, the holy shield, the flurry's jabs), with it the with-the-puck one where the class has one
+## (Skater.puck_ability(): the blast's burst, the rocket puck, the holy light's sun, the mirrors' three diamonds, the
+## penguin, the guided shot's curve, the sneak attack's dagger, the burst's chevrons); none for a skater without either.
+## The two share one cooldown (Skater.ability_cd), so only the symbol changes as the puck comes and goes. They sit level with the meters under the crosshair, on the side away from the skater (the
 ## camera is over the stick side's shoulder, so the skater is drawn on the other side). While one recharges its symbol
 ## is dimmed under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle
 ## (whole seconds, one decimal under 3 s); when it's ready again it lights up with a short flash and a ring going out.
 ## Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E).
 ##
-## It reads only Skater.ability(), Skater.ability_cd, Match.ability_cooldown and Skater.cooldown, so an ability's
-## change (a fizzled wall's 1 s, abilities with the puck) shows by itself. Skater.cooldown is shared: a deke sets it too
+## It reads only Skater.ability(), puck_ability(), has_puck, ability_cd, Match.ability_cooldown and Skater.cooldown, so
+## an ability's change (a wait that drops at once, a new ability with the puck) shows by itself. Skater.cooldown is shared: a deke sets it too
 ## (Match.DEKE_COOLDOWN, 0.8 s), and the body check waits for it either way, so the fist shows that wait as well.
 
 const PLATE := Color(0.05, 0.06, 0.09, 0.8)
@@ -30,7 +34,9 @@ const Y_OFF := 44.0            # ... and down (level with the meters)
 const FLASH := 0.45            # s of the "ready" flash
 const SEGS := 40               # a circle's sides
 
-var ability := ""              # Skater.ability() ("": none, only the fist)
+var ability := ""              # Skater.ability(): Y without the puck ("": none)
+var puck_ability := ""         # Skater.puck_ability(): Y with the puck ("": none, Y does `ability` then)
+var holding := false           # the skater has the puck (Skater.has_puck): the symbol is puck_ability's
 var pad := false               # the person's device is a gamepad (the hints say Y / LB, else V / E)
 var side := 1.0                # +1: right of the crosshair (a right-handed shot's camera), -1 left
 var k := 1.0                   # CrossHair's scale
@@ -64,9 +70,11 @@ func _label(col: Color) -> Label:
 	return l
 
 
-## A match starts: whose icons these are.
-func setup(p_ability: String, p_pad: bool) -> void:
+## A match starts: whose icons these are (Skater.ability(), the device, Skater.puck_ability()).
+func setup(p_ability: String, p_pad: bool, p_puck_ability: String = "") -> void:
 	ability = p_ability
+	puck_ability = p_puck_ability
+	holding = false
 	pad = p_pad
 	ab_left = 0.0
 	chk_left = 0.0
@@ -85,21 +93,33 @@ func _keys(row: Array) -> String:
 	return String(row[2] if pad else row[1]).replace("|", " ")
 
 
-## Every rendered frame: the skater's waits now (s), the ability's whole cooldown (Match.ability_cooldown) and the
-## stick side (+1 right).
-func update_waits(p_ab_left: float, ab_cd: float, p_chk_left: float, p_side: float, dt: float) -> void:
+## The ability whose symbol shows now: what Y would do (with the puck its with-the-puck one, when the class has one).
+## "": no ability plate.
+func shown() -> String:
+	if holding and puck_ability != "":
+		return puck_ability
+	return ability if ability != "" else puck_ability
+
+
+## Every rendered frame: the skater's waits now (s), the ability's whole cooldown (Match.ability_cooldown), the
+## stick side (+1 right) and whether it has the puck (the symbol: shown()).
+func update_waits(p_ab_left: float, ab_cd: float, p_chk_left: float, p_side: float, dt: float,
+		p_holding: bool = false) -> void:
 	var redraw := false
+	if p_holding != holding:
+		holding = p_holding
+		redraw = true
 	if p_side != side:
 		side = p_side
 		_layout()
 		redraw = true
-	# A wait that starts (or jumps up) runs over the ability's whole cooldown; one that drops at once (the Sorcerer's
-	# fizzled wall: 1 s left) starts a new, shorter turn of the sweep.
+	# A wait that starts (or jumps up) runs over the ability's whole cooldown; one that drops at once (a cooldown cut
+	# short) starts a new, shorter turn of the sweep.
 	if p_ab_left > ab_left + 0.001:
 		ab_whole = maxf(ab_cd, p_ab_left)
 	elif p_ab_left < ab_left - 0.25:
 		ab_whole = p_ab_left
-	if p_ab_left <= 0.0 and ab_left > 0.0 and ability != "":
+	if p_ab_left <= 0.0 and ab_left > 0.0 and shown() != "":
 		ab_flash = FLASH
 	if p_chk_left > chk_left + 0.001:
 		chk_whole = maxf(Match.CHECK_COOLDOWN, p_chk_left)
@@ -111,7 +131,7 @@ func update_waits(p_ab_left: float, ab_cd: float, p_chk_left: float, p_side: flo
 	chk_left = maxf(p_chk_left, 0.0)
 	ab_flash = maxf(ab_flash - dt, 0.0)
 	chk_flash = maxf(chk_flash - dt, 0.0)
-	_ab_num.text = _secs(ab_left) if ability != "" else ""
+	_ab_num.text = _secs(ab_left) if shown() != "" else ""
 	_chk_num.text = _secs(chk_left)
 	if redraw:
 		queue_redraw()
@@ -144,7 +164,7 @@ func _notification(what: int) -> void:
 func plates() -> Array:
 	var c := size * 0.5
 	var ab_c := c + Vector2(side * X_OFF, Y_OFF) * k
-	if ability == "":
+	if shown() == "":
 		return [null, {"c": ab_c + Vector2(0.0, (R_ABILITY - R_CHECK) * k), "r": R_CHECK * k}]
 	var chk_c := ab_c + Vector2(side * (R_ABILITY + GAP + R_CHECK), R_ABILITY - R_CHECK) * k
 	return [{"c": ab_c, "r": R_ABILITY * k}, {"c": chk_c, "r": R_CHECK * k}]
@@ -185,7 +205,7 @@ func mock_shapes() -> Array:
 	var out := []
 	var p := plates()
 	if p[0] != null:
-		_plate(out, p[0].c, p[0].r, ability, ab_left, ab_whole, ab_flash)
+		_plate(out, p[0].c, p[0].r, shown(), ab_left, ab_whole, ab_flash)
 	_plate(out, p[1].c, p[1].r, "check", chk_left, chk_whole, chk_flash)
 	return out
 
@@ -245,7 +265,8 @@ static func _ring(c: Vector2, r: float, n: int = 12) -> Array:
 	return out
 
 
-## The symbol for an ability (or "check": the body check's fist) on a plate of radius 1, as shapes:
+## The symbol for an ability (Skater.ABILITIES' and PUCK_ABILITIES' names; or "check": the body check's fist) on a plate
+## of radius 1, y down, as shapes:
 ## {pts} a filled polygon, {pts, w} a line of that width; cut: drawn in the plate's colour (a gap).
 static func symbol(what: String) -> Array:
 	var out := []
@@ -275,11 +296,13 @@ static func symbol(what: String) -> Array:
 				var c := Vector2(0.0, -0.23)
 				var r0 := 0.5 if absf(a + 90.0) < 1.0 else 0.56
 				out.append({"pts": [c + dir * r0, c + dir * (r0 + 0.2)], "w": 0.09})
-		"wall":    # the Sorcerer's ice wall: jagged spikes on a line of ice
-			out.append({"pts": [Vector2(-0.72, 0.52), Vector2(-0.5, -0.22), Vector2(-0.24, 0.52)]})
-			out.append({"pts": [Vector2(-0.3, 0.52), Vector2(0.0, -0.72), Vector2(0.3, 0.52)]})
-			out.append({"pts": [Vector2(0.24, 0.52), Vector2(0.48, -0.36), Vector2(0.72, 0.52)]})
-			out.append({"pts": [Vector2(-0.78, 0.5), Vector2(0.78, 0.5), Vector2(0.72, 0.64), Vector2(-0.72, 0.64)]})
+		"freeze":  # the Sorcerer's freeze: a snowflake, six arms with a fork on each
+			for i in 6:
+				var dir := Vector2.from_angle(TAU * i / 6.0 - PI * 0.5)
+				out.append({"pts": [dir * 0.12, dir * 0.76], "w": 0.1})
+				for o in [-1.0, 1.0]:
+					out.append({"pts": [dir * 0.46, dir * 0.46 + dir.rotated(o * 0.8) * 0.24], "w": 0.08})
+			out.append({"pts": _ring(Vector2.ZERO, 0.17, 6)})
 		"roots":   # the Druid's roots: vines curling up out of the ice, a leaf on each
 			out.append({"pts": [Vector2(-0.7, 0.62), Vector2(0.7, 0.62)], "w": 0.1})
 			for v in [[-0.34, 1.0, 1.25], [0.34, -1.0, 1.1], [0.0, 1.0, 0.75]]:
@@ -301,6 +324,79 @@ static func symbol(what: String) -> Array:
 					var a := TAU * i / 10.0
 					lf.append(leaf_at + Vector2(cos(a) * 0.15, sin(a) * 0.07).rotated(-sgn * 0.6) + Vector2(-sgn * 0.15, 0.0))
 				out.append({"pts": lf})
+		"smoke":   # the Rogue's smoke bomb: a round bomb with a lit fuse, smoke puffing up from it
+			out.append({"pts": _ring(Vector2(-0.18, 0.3), 0.36, 16)})
+			out.append({"pts": [Vector2(-0.3, -0.1), Vector2(-0.06, -0.1), Vector2(-0.06, 0.0), Vector2(-0.3, 0.0)]})
+			out.append({"pts": [Vector2(-0.18, -0.1), Vector2(-0.1, -0.3), Vector2(0.06, -0.36)], "w": 0.07})
+			for q in [[Vector2(0.28, -0.4), 0.18], [Vector2(0.5, -0.18), 0.15], [Vector2(0.18, -0.66), 0.12],
+					[Vector2(0.5, -0.58), 0.1]]:
+				out.append({"pts": _ring(q[0], q[1], 12)})
+		"shield":  # the Cleric's holy shield: a heater shield, a cross cut into it
+			out.append({"pts": [Vector2(-0.52, -0.62), Vector2(0.52, -0.62), Vector2(0.52, -0.02), Vector2(0.3, 0.42),
+					Vector2(0.0, 0.72), Vector2(-0.3, 0.42), Vector2(-0.52, -0.02)]})
+			out.append({"pts": [Vector2(0.0, -0.5), Vector2(0.0, 0.44)], "w": 0.12, "cut": true})
+			out.append({"pts": [Vector2(-0.36, -0.2), Vector2(0.36, -0.2)], "w": 0.12, "cut": true})
+		"flurry":  # the Monk's flurry: five stick jabs fanned across the half circle in front
+			for i in 5:
+				var dir := Vector2.from_angle(deg_to_rad(-160.0 + i * 35.0))
+				var c := Vector2(0.0, 0.4)
+				out.append({"pts": [c + dir * 0.26, c + dir * 0.64], "w": 0.09})
+				out.append({"pts": _ring(c + dir * 0.68, 0.08, 8)})
+			out.append({"pts": [Vector2(-0.28, 0.52), Vector2(0.28, 0.52)], "w": 0.1})
+		"blast":   # the barbarian's blast: a burst
+			var star := []
+			for i in 16:
+				star.append(Vector2.from_angle(TAU * i / 16.0 - PI * 0.5) * (0.78 if i % 2 == 0 else 0.4))
+			out.append({"pts": star})
+		"rocket":  # the Ranger's rocket: a puck streaking right, speed lines behind it
+			var puck := []
+			for i in 14:
+				var a := TAU * i / 14.0
+				puck.append(Vector2(0.4 + cos(a) * 0.3, 0.06 + sin(a) * 0.17))
+			out.append({"pts": puck})
+			out.append({"pts": [Vector2(0.1, 0.06), Vector2(0.7, 0.06)], "w": 0.06, "cut": true})
+			for q in [[-0.16, -0.62], [0.06, -0.8], [0.26, -0.56]]:
+				out.append({"pts": [Vector2(q[1], q[0] + 0.1), Vector2(-0.02, q[0] + 0.1)], "w": 0.09})
+		"holy_light":  # the Paladin's holy light: a sun, rays all round
+			out.append({"pts": _ring(Vector2.ZERO, 0.3, 16)})
+			for i in 8:
+				var dir := Vector2.from_angle(TAU * i / 8.0 - PI * 0.5)
+				out.append({"pts": [dir * 0.44, dir * (0.78 if i % 2 == 0 else 0.64)], "w": 0.1})
+		"mirrors": # the Sorcerer's mirrors: her in the middle, a copy (only an outline) each side
+			out.append({"pts": [Vector2(0.0, -0.56), Vector2(0.24, 0.0), Vector2(0.0, 0.56), Vector2(-0.24, 0.0)]})
+			for x in [-0.54, 0.54]:
+				out.append({"pts": [Vector2(x, -0.4), Vector2(x + 0.18, 0.0), Vector2(x, 0.4), Vector2(x - 0.18, 0.0),
+						Vector2(x, -0.4)], "w": 0.07})
+		"penguin": # the Druid's penguin, side on, facing right
+			var body := []
+			for i in 16:
+				var a := TAU * i / 16.0
+				body.append(Vector2(-0.04 + cos(a) * 0.32, 0.18 + sin(a) * 0.46))
+			out.append({"pts": body})
+			out.append({"pts": _ring(Vector2(0.04, -0.4), 0.22, 12)})
+			out.append({"pts": [Vector2(0.22, -0.46), Vector2(0.48, -0.38), Vector2(0.22, -0.32)]})
+			out.append({"pts": [Vector2(0.08, -0.44), Vector2(0.12, -0.44)], "w": 0.08, "cut": true})
+			for x in [-0.16, 0.1]:
+				out.append({"pts": [Vector2(x, 0.6), Vector2(x + 0.22, 0.6), Vector2(x + 0.22, 0.7), Vector2(x, 0.7)]})
+		"guided":  # the Cleric's guided shot: the puck's path curving to the net's corner, an arrowhead on it
+			var path := []
+			for i in 11:
+				var t := i / 10.0
+				path.append(Vector2(-0.56 + t * 0.86, 0.46 - 0.8 * t * t))
+			out.append({"pts": path, "w": 0.1})
+			var end: Vector2 = path[path.size() - 1]
+			var way := (end - (path[path.size() - 2] as Vector2)).normalized()
+			out.append({"pts": [end + way * 0.26, end + way.orthogonal() * 0.17, end - way.orthogonal() * 0.17]})
+			out.append({"pts": _ring(Vector2(-0.56, 0.46), 0.13, 10)})
+		"sneak":   # the Rogue's sneak attack: a dagger, point up and right
+			out.append({"pts": [_diag(0.8, 0.0), _diag(0.0, 0.14), _diag(-0.02, -0.14)]})
+			out.append({"pts": [_diag(-0.06, -0.34), _diag(-0.06, 0.34)], "w": 0.1})
+			out.append({"pts": [_diag(-0.1, 0.0), _diag(-0.5, 0.0)], "w": 0.12})
+			out.append({"pts": _ring(_diag(-0.6, 0.0), 0.1, 10)})
+			out.append({"pts": [_diag(0.06, 0.0), _diag(0.6, 0.0)], "w": 0.03, "cut": true})
+		"burst":   # the Monk's burst: three chevrons rushing right
+			for x in [-0.52, -0.1, 0.32]:
+				out.append({"pts": [Vector2(x, -0.42), Vector2(x + 0.3, 0.0), Vector2(x, 0.42)], "w": 0.13})
 		"check":   # the body check: a fist, and the knock it lands
 			out.append({"pts": [Vector2(-0.5, -0.14), Vector2(0.26, -0.14), Vector2(0.3, 0.38), Vector2(0.12, 0.5),
 					Vector2(-0.4, 0.5), Vector2(-0.54, 0.3)]})
@@ -319,6 +415,6 @@ static func symbol(what: String) -> Array:
 
 ## For tools: what is shown now.
 func debug_state() -> Dictionary:
-	return {"ability": ability, "ab_left": ab_left, "ab_whole": ab_whole, "ab_text": _ab_num.text, "ab_flash": ab_flash,
+	return {"ability": ability, "puck_ability": puck_ability, "holding": holding, "shown": shown(), "ab_left": ab_left, "ab_whole": ab_whole, "ab_text": _ab_num.text, "ab_flash": ab_flash,
 			"chk_left": chk_left, "chk_whole": chk_whole, "chk_text": _chk_num.text, "chk_flash": chk_flash,
 			"ab_key": _ab_key.text, "chk_key": _chk_key.text, "visible": is_visible_in_tree(), "side": side}

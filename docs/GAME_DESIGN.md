@@ -80,6 +80,9 @@ hockey tournament with the throne as the prize. More in section 12, with the own
   carries a Meshy staff-stick with an ice blade: the Realm's a twisting pale-wood staff with an ice orb in brass coils
   (`docs/concept/sorcerer_stick_realm.jpg`); the Greenskins' crooked dark wood with a green-white ice shard on top
   (`sorcerer_stick_greenskins.jpg`).
+- The Cleric (ticket 175): Meshy characters made for the game (`docs/concept/cleric.jpg`): the Realm's a halfling
+  cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes. Their Meshy sticks: the
+  Realm's white with a censer hanging from it, the Greenskins' wrapped in prayer cloth.
 - Bots play the usual three classes; the Ranger, the Paladin and the Sorcerer play when a person picks them.
 
 ## 3. The classes
@@ -91,17 +94,17 @@ than strength."
 
 | | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) |
 |---|---|---|---|---|---|---|
-| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | an ice wall on Y; loose pucks slide to her stick |
+| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | freezes the puck on Y; loose pucks slide to her stick |
 | Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s | 10.7 / 13.6 m/s |
 | Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Bruiser | a touch wider than the Dangler |
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s | about 5.3 s |
 | Hardest shot | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser | a light, as the Dangler |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, call for it | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the ice wall (both factions) |
+| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot; the orc warlord: none yet | none yet | none yet | the arrow (both factions) | the smite (both factions) | the freeze (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right |
 
-The Sniper takes the faceoffs. A body check that knocks the carrier back or harder jars the puck loose. Since the
+The Sniper takes the faceoffs (ticket 167: tap X the moment the puck hits the ice). A body check that knocks the carrier back or harder jars the puck loose. Since the
 checking tickets (75 and 76) heavier players have the edge in every hit and pin lighter ones to the boards longer.
 
 ### How even they are (ticket 90)
@@ -152,7 +155,8 @@ points):
 **Leads for later, not acted on** (things that make a class stronger, not only different):
 - Bots never use the Sniper's Dash, and the all-Sniper team is the weakest.
 - The barbarian bot swings at the other centre at a faceoff instead of taking the draw: he wins 6.5% of them.
-- Faceoffs are a race to the dropped puck, so the quickest starter wins them (the Dangler 72%, the Bruiser 16%).
+- Faceoffs were a race to the dropped puck, so the quickest starter won them (the Dangler 72%, the Bruiser 16%).
+  Since ticket 167 they are a tap of X instead (below), so these numbers are from before it.
 - The Bruiser's hip check (A without the puck) can't miss and floors a lighter skater nearly every time.
 - The Dangler's poke reaches further and comes back sooner than the others'.
 - The Sniper's 38 m/s shot is faster than a goalie can catch high, so it rebounds instead of being frozen.
@@ -176,6 +180,8 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Body check (no puck) | LB | E |
 | Stick check (no puck; the right stick aims it) / deke (with the puck) | X | Right mouse (a flick of the mouse aims it) |
 | Hockey stop | B | Ctrl or C |
+| Skate backwards (hold; without the puck, ticket 216) | RB | Z or the mouse's back side button |
+| Dangle (with the puck, ticket 218: tap with the left stick back, to a side or ahead; hold to shield) | RB | Z or the mouse's back side button |
 | Class ability | Y | V |
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
 | Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
@@ -203,7 +209,7 @@ crosshairs."
 A flick of the right stick past halfway starts a save; let it come back to the middle before the next. The keyboard's
 saves are Claude's pick: Q E Z C sit round the WASD hand like the net's four corners, X in the middle.
 
-RB does nothing in a match.
+RB (held, without the puck) skates backwards (ticket 216); with the puck it dangles (ticket 218, below).
 
 **How the check buttons got here.** Sean's PR 61 split the check button first: the hit on X / E (still the deke with
 the puck) and a poke check for every class on RB / right mouse. Tickets 75 and 77 built on it: the hit moved to LB,
@@ -221,8 +227,20 @@ and X became the stick check, which freed RB.
   to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
   FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
-  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), directional passing until
-  ticket 86), and the Arena: the castle or the tavern.
+  Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
+  Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle or the tavern, and the Ice (ticket 185): Classic,
+  Polished, Worn or Frozen lake.
+- **Developer overlays** (ticket 169, the owner: "make a developer mode toggle that turns on indicators for passing
+  direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to
+  the players experience"): off by default. On, each person sees on their own view an arrow on the ice from their
+  skates showing exactly where a pass on A would go (growing while A is held), the predicted flight of the shot as
+  dots while LT is held, and a small fading log in the corner of their own plays: shots and passes with their speed,
+  checks given and taken, steals, abilities, saves and goals. Practice and matches; a view only.
+- **Easy passing** (ticket 212, the owner: "i think passing is still too difficult. can you make a developer toggle for
+  "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory?"): off by default.
+  On, your pass on A goes to the teammate nearest the way your left stick points (straight ahead with it centred),
+  within 60 degrees, aimed at where he'll be when the puck gets there, at the speed you held it for. Nobody that way:
+  the usual pass. It is each player's own (online too), not the host's.
 
 ## 5. How it plays
 
@@ -235,6 +253,12 @@ and X became the stick check, which freed RB.
 - **Sprint** (RT / Shift): harder strides that use stamina. Run out and you can't sprint until about a third is back;
   it refills whenever you aren't sprinting.
 - **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Bruiser takes longest.
+- **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater keeps facing the way it faced when the
+  button went down, and the left stick moves it any way (back, sideways, forwards) without turning it. Slower: 65% of
+  the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
+  Bots use it to back off a carrier skating at them in their own half (gap control), facing him. The owner: "is there
+  a way we could add backwards skating next? do we have any free buttons?", then on RB: "sure"; and "leave RB as the
+  skate backwards button otherwise for now" (with the puck RB is the dangles, ticket 218, in section 12).
 
 ### The camera and the puck
 
@@ -249,9 +273,12 @@ front fades (ticket 5). The puck is drawn bigger than real, with a marker that m
 
 **In the game.**
 
-- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. Let go to shoot at that power: 22 m/s at the
-  bottom (a tap) up to the class's hardest shot at the top (ticket 130, the owner: "Make low-power shots faster"; 14 m/s
-  at the bottom before).
+- Hold LT: the meter fills in 0.75 s, then falls over the next 0.75 s. How long you hold it picks one of three shots
+  (ticket 217, below: "Three shots from one button"): **tap** it (let go within 0.15 s) for a **snap** shot, **hold**
+  it and let go part way up for a **wrist** shot at the meter's power, hold it to the **full** meter for a **slap**
+  shot (the bar turns ember on its way down: the slap is wound up until it empties). The HUD says SNAP, WRIST or SLAP
+  beside the bar. (Before ticket 217 a tap was the softest shot, 22 m/s, and the top the hardest; ticket 130 raised the
+  bottom from 14 m/s.)
 - Hold it to the bottom and nothing leaves the stick: a fake. You keep the puck.
 - **Precision aim** (a Developer setting): while LT is held the right stick aims slower, 40% by default. The owner
   (ticket 33): "holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments".
@@ -337,9 +364,12 @@ Nobody can stick check a carrier in the middle of a deke.
 
 - **Cooldown icons** (ticket 165, Sean: "The next thing I want to add is a small icon for using a power with a more
   visible cooldown timer. I also want a cooldown timer for hitting."): beside the meters under the crosshair, on the
-  side away from your skater, your class ability's icon (a gold symbol on a dark round plate: the bat, the arrow, the
-  hammer, the ice spikes, the vines) and a smaller fist for the body check; a class without an ability has the fist
-  only. While one recharges it dims under a dark sweep that unwinds clockwise, with the seconds left in the middle ("7",
+  side away from your skater, the icon of what Y would do right now (a gold symbol on a dark round plate: without the
+  puck the class ability, the bat, the arrow, the hammer, a snowflake for the freeze, the vines, the smoke bomb, the
+  shield, the flurry's jabs; with the puck the with-the-puck ability, the blast's burst, the rocket puck, the holy
+  light's sun, the mirrors' diamonds, the penguin, the guided shot's curve, the sneak attack's dagger, the burst's
+  chevrons; one cooldown for both, so only the symbol changes) and a smaller fist for the body check; a skater without
+  an ability has the fist only. While one recharges it dims under a dark sweep that unwinds clockwise, with the seconds left in the middle ("7",
   under 3 s "2.4"); when it's ready it flashes and lights up. Its button is under it (Y / V, LB / E). Each person's view
   has its own, in split screen too; none in goal. They replaced the thin gold bar (Claude's call).
 
@@ -363,6 +393,13 @@ Nobody can stick check a carrier in the middle of a deke.
   out of the abilities); a miss sticks in the boards or the ice for a second. 10 s between arrows; not with the puck.
   Its passive (the owner: "faster speed on max-strength shots"): let go with the meter in its top 5% and the shot
   leaves at 42 m/s, faster than the Sniper's 38; anywhere else it's the Ranger's own 34 m/s or less.
+- **In review** (tickets 162, 198): the Ranger's rocket, Y with the puck. The owner: "Ranger - Extremely fast shot that
+  loses less speed over time", then (#198) "make it power up the next shot rather than actually shooting ... I want
+  ranger to be the steph curry of this game; you get a body on her at center ice or she'll make you pay". Y arms her
+  next shot (a green glow on the blade; lost with the puck or a pass); that shot goes through the crosshair at up to
+  50 m/s, keeps a fifth of its usual drag till it is touched or bounces, and the further out she shoots it the likelier
+  the goalie reads it late: from 25-30 m about half score at a set goalie (a normal shot none), close in no more than
+  her full-power shot. It spends the arrow's 10 s cooldown (Claude's numbers).
 - **In review** (ticket 123): the Paladin's smite. The owner: "For his ability lets make him smite the area around
   him, knocking people back and knocking light players down." Y raises the stick overhead in both hands (0.4 s, a
   wind-up anyone can read; he can still turn toward the left stick in it) and slams it blade-first on the ice: a pillar
@@ -372,26 +409,50 @@ Nobody can stick check a carrier in the middle of a deke.
   for a light; a medium 0.8 of that, a heavy half): a light is knocked flat (down 1.1 s) and loses the puck; a medium
   is knocked back (slowed and wobbling, as a body check's knock-back) and loses the puck when thrown 5.5 m/s or harder
   (within about 2 m of him); a heavy only stumbles and keeps it. Goalies and teammates are untouched; he keeps a puck
-  he has (he can smite with it). 10 s between smites. An icon beside the crosshair counts any class ability's
-  cooldown down (ticket 165, below). Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
+  he has. Since ticket 161 the smite is Y without the puck only. 10 s between smites. An icon beside the crosshair counts any class
+  ability's cooldown down (ticket 165, below). Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
   is nearest a loose one). Its passive, from section 12 (the owner hasn't changed it): steadfast, can't be pinned
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
-- **In review** (ticket 126): the Sorcerer's ice wall and magic attraction. The owner: "I like ice wall for the
-  active. Make sure it's not long rang though. For passive let's make her have a longer range for picking up the puck
-  (with magic attraction)". Y (only without the puck) raises the staff and sweeps it down to the ice, and 0.35 s after Y
-  a wall of jagged ice spikes rises across her way, close in front: 2.2 m ahead along the left stick for a person,
-  1.5 to 3 m out for a bot, never further. It is 3 m long and 1.2 m high, stands 2 s, then shatters (the owner's pick,
-  look 2 of `docs/concept/sorcerer_effects.jpg`). Skaters bump off it, no harm done; the puck bounces off it; a puck
-  lifted over it flies over. It never rises in a skater or by the boards, a net or a crease: it keeps 1 m of room
-  everywhere, is cut short where something is in the way, so a skater always fits round both ends and nobody is
-  trapped or the crease sealed, and fizzles if less than 1.2 m is clear (the cooldown mostly back). 10 s between
-  walls. Bots raise it in front of a carrier rushing at them or across a passing lane they stand in. Its passive:
-  a loose puck on the ice within 2.75 m of her blade (everyone else's reach is 0.6 m) slides to her stick along a wavy
-  ribbon of pale blue magic with sparkles (the owner's pick, look 2), gently, in about half a second; never a puck on
-  a stick or in a goalie's hold, nor one in a crease, in the air or going faster than 9 m/s (passes and shots go by).
-  All numbers are Claude's.
+- **In review** (ticket 164): the Druid's penguin, his Y with the puck. The owner: "Druid - shape shift into a penguin
+  that has increased basic stats". In a puff of leaves and feathers he turns into a stocky rockhopper penguin with a
+  feather crest and an antler-and-leaf crown (the owner's pick, look 2: `docs/concept/druid_penguin.jpg`; the Realm's
+  navy with a blue scarf, the Greenskins' grey with an orange tabard), keeping the puck and his staff-stick. For 6 s
+  his top and sprint speed, acceleration, turning, shot power, stamina and weight are 15% better (harder to knock down
+  or off the puck); he stays a medium. Knocked down he turns back at once, and at a faceoff. It shares the roots' 11 s
+  cooldown; without the puck Y is still the roots. Bots shift as they carry the puck into the offensive zone. All
+  numbers are Claude's.
+- **In review** (ticket 161): the Paladin's holy light, his Y with the puck. The owner: "Paladin - cannot be knocked
+  down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light". For 2 s he glows gold (an aura
+  round him, a halo on the ice) and skates on with the puck: body checks bounce off him whatever their force (no
+  stumble, knock-back, knockdown, explode or pin), stick checks can't knock his puck loose, and skaters bumping into
+  him bounce off without moving him. It shares the smite's 10 s cooldown. Ticket 177 (the owner: "he should shrug
+  these off too. he shrugs off everything for 2s"): the class abilities can't get at him either (an arrow glances off,
+  roots can't trip him, a swing can't take his head, a smite can't throw him); only the Sorcerer's freeze, which acts
+  on the puck, still takes it off his stick. Bots use it carrying the puck when an opponent closes in.
+- **Built** (ticket 126, the active changed in ticket 159): the Sorcerer's freeze and magic attraction. The owner, in
+  ticket 159: "let's update mage so her active is different. let's have her freeze the puck for a moment if she's
+  within a short range. handlers lose control and it can't be picked up until it's unfrozen." (Her first active, in
+  ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
+  once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
+  included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
+  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like the old wall made small: a
+  clump of jagged ice round the puck (the owner's pick of the wall's look, look 2 of
+  `docs/concept/sorcerer_effects.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
+  picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
+  reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
+  gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the
+  air or going faster than 9 m/s (passes and shots go by). All numbers are Claude's.
+- **Built** (ticket 163): the Sorcerer's mirrors, her Y with the puck. The owner: "Sorceress - make two mirror copies
+  of the sorceress near her on either side, all facing the opposing net. moving LS left or right will switch her to that
+  side, while moving it forward or neutral will have her remain. the mirrors copy her moves exactly, but only the true
+  one has the puck." Three of her stand in a row across the ice, 1.75 m apart, all facing the net; the left stick picks
+  where the real one stands (left, right, or the middle for forward or centred). The copies move exactly as she does,
+  each with a puck on its stick, but only hers is real: her shot is the only shot. A body check or stick check on a
+  copy goes through it and pops it. They last 4 s, or until she shoots, passes or loses the puck. Her name tag and the
+  puck marker hide meanwhile. Bots use it carrying into a defender, and a defending bot guesses which one to chase (the
+  real one 40% of the time). The freeze's 10 s cooldown. All numbers are Claude's.
 - **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   A second after it's taken out it stands on one of the two faceoff dots in its own end, facing up the ice: the dot
@@ -449,7 +510,14 @@ the goal back. Controls: section 4, "In goal".
 - The owner (ticket 28): "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
   goalie catches the puck, or the goalie covers the puck after a rebound."
 - At the start and after a goal: centre ice. After a catch or cover: the whistle, a one-second pause, then the end-zone
-  dot on the side the puck was frozen. The puck drops and the first stick to it wins.
+  dot on the side the puck was frozen. The puck drops and the centres play the draw (below).
+- The draw (ticket 167: "make a mini game for the faceoffs. whichever center taps X soonest after the puck hits the
+  ice wins control"): the moment the dropped puck touches the ice, NOW! flashes and it clacks. The first centre to tap
+  X after that wins the puck on their stick. Tapping before it lands is a jump: TOO SOON!, locked out for 0.3 s, and
+  every tap meanwhile starts that again, so mashing loses. Nobody taps within a second: the puck lies on the dot and
+  the first stick to it has it (always so in practice). Bots react in 0.20 to 0.35 seconds, a Dangler a touch quicker,
+  a Bruiser a touch slower. The HUD says who won and how quick, and the play log keeps every reaction time. The
+  numbers and putting the puck on the winner's stick (rather than drawing it back to a winger) are Claude's.
 - 3-minute matches; a tie goes to sudden-death overtime.
 - No penalties. The puck never leaves the rink: netting above the glass keeps it in.
 - Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
@@ -495,6 +563,15 @@ free and skates back to its place. The HUD says CHECKING.
 shoots at a random place in the net at a random power, then the next spot. The HUD counts saves and goals, and a
 word says SAVE, GOAL or WIDE after each shot. Not yet: a shooting drill against a person in the far net.
 
+**Tip-ins, Passing, One-timers.** The owner (ticket 199): "make some quick practice modes for tip ins, passing, and
+one-timers. that will help me fine tune those parts of the game." Your own teammates stand in as dummies; each drill
+loops by itself with a count on the HUD and a word after every rep. **Tip-ins**: you stand in the slot; a teammate on
+the blue line winds up (SHOT COMING) and shoots low at your stick. The Monk tips it toward his crosshair; anyone
+holding LT one-times it. The HUD counts tips in, tips saved and misses. **Passing**: two teammates on new spots each
+time, one marked TARGET; pass to it with A. The HUD counts catches and misses and shows the pass's speed, and the
+target passes it back. **One-timers**: a teammate passes across to you from a new spot each time (PASS COMING); hold
+LT as it comes to one-time it. Goals, saves, wide and fumbles are counted.
+
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,
 pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. Matches are
@@ -529,6 +606,9 @@ bots. Setup: the README, "Playing online".
 - **The Rowdy Alehouse. In the game.** The owner (ticket 51): "a rink in the middle of a giant tavern with two
   levels. in the background are bars, patrons, tables, etc." A timber hall with a gallery, corner bars, hearths, a
   bard and 50 animated patrons round the same rink. Chosen in Settings or on the join screen; online, the host's.
+- **The ice. In review** (ticket 185, the owner: better looking ice, then "let's add all 3 and have the ice selectable
+  in settings"). Four looks in Settings' Ice row, in both arenas: Classic (the default), Polished arena ice, Worn game
+  ice and a Frozen lake. Changes at once, mid-match too; online, the host's.
 
 ## 8. Art direction
 
@@ -578,14 +658,18 @@ that the game downloads the latest version when out of date with github".
 | ticket 85 | Practice: Select brings the puck back | in the game |
 | ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in the game |
 | ticket 87 | Practice: a checking drill with three dummies | in the game |
+| ticket 199 | Practice: tip-in, passing and one-timer drills | in review |
+| ticket 212 | Easy passing: a Developer toggle that aims A's pass at the teammate nearest the stick, led | in review |
+| ticket 218 | Dangles on RB with the puck: toe drag, puck across, shield, between the legs, a fake into a dangle | in review |
 | ticket 88 | Left-handed skaters: the camera over the left shoulder | in the game |
 | ticket 89 | A goal replay, slow motion near the end | in the game |
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in progress |
 | ticket 124 | The Fighter (medium, today's Sniper): stick, ability, passive | planned |
 | ticket 125 | The Monk (medium): stick, ability, passive | planned |
 | ticket 126 | The Sorcerer (light, a gnome; a goblin for the Greenskins): stick, ability, passive | in review |
-| ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | planned |
-| ticket 128 | The Cleric (light): stick, ability, passive | planned |
+| ticket 163 | The Sorcerer's mirrors: two copies of her, Y with the puck | in review |
+| ticket 127 | The Rogue (light, today's Dangler): stick, ability, passive | in review (ticket 174) |
+| ticket 128 | The Cleric (light): stick, ability, passive | in review (ticket 175) |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | planned |
 
 ## 12. Bigger ideas for later
@@ -610,8 +694,8 @@ that the game downloads the latest version when out of date with github".
 | Weight | Classes, to start | A model in `assets/characters` today |
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
-| Medium | fighter, monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter and the ranger (both in the game, ticket 115); the druid (in review: the Realm's elf, the Greenskins' orc, ticket 141); none yet for a monk |
-| Light | sorcerer, rogue, cleric | the rogue (in the game), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric |
+| Medium | fighter, monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter and the ranger (both in the game, ticket 115); the druid (in review: the Realm's elf, the Greenskins' orc, ticket 141); the monk (in review: a human monk and an orc monk from Meshy, ticket 173) |
+| Light | sorcerer, rogue, cleric | the rogue (in review: the Realm's halfling and the Greenskins' goblin cutpurse from Meshy, ticket 174; the Realm's Dangler stays), the sorcerer (in review: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric (in review: a Meshy halfling cleric and goblin temple monk, ticket 175) |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
   are today's three classes' numbers (section 3), and the body check (ticket 75) makes size count in every hit.
@@ -628,15 +712,15 @@ that the game downloads the latest version when out of date with github".
 
 | Class | Active (Y) | Passive |
 |---|---|---|
-| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73) | can't be exploded: no rule of his own in the code; he is safe because he is a heavy (a smaller checker never explodes a bigger one, ticket 75, and an arrow only staggers a heavy), so every heavy shares it, and another heavy could in theory |
-| [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123) | steadfast: can't be pinned against the boards (in review, ticket 123) |
+| [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73); with the puck, Blast: his next shot bursts a light or medium defender in its way (floors a heavy) and flies on, never a goalie (in review, ticket 160) | rebuff: an opponent medium or light skater who bumps into him is knocked back a little, on its feet, puck kept (in review, ticket 168; it replaces "can't be exploded", which every heavy shares anyway) |
+| [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in review, ticket 161) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
-| [Monk](classes/monk.md) | to decide | to decide |
-| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115) |
-| [Sorcerer](classes/sorcerer.md) | ice wall: a short wall of jagged ice rises across her way 1.5-3 m ahead for 2 s, stopping skaters and the puck, never trapping anyone or sealing the crease (in review, ticket 126) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in review, ticket 126) |
-| [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
-| [Rogue](classes/rogue.md) | to decide | to decide |
-| [Cleric](classes/cleric.md) | to decide | to decide |
+| [Monk](classes/monk.md) | flurry: nine quick jabs of the stick swept across the half circle in front of him, knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end); with the puck, a burst: 1.4 times his speed for 2 s (in review, ticket 173) | tips: a teammate's low shot passing within 0.9 m of his blade goes exactly to his crosshair on the net (in review, ticket 173) |
+| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y arms the rocket for her next shot: up to 50 m/s, a fifth of the drag, deadly from centre ice (in review, tickets 162, 198) |
+| [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in review, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (ticket 126) |
+| [Druid](classes/druid.md) | Entangling Roots: the opponent in her crosshair, up to 18 m, is tripped at once by glowing vines and loses the puck; a light 1.2 s down, a medium 1.0, a heavy 0.7; no target, no cast (in review, ticket 141); with the puck, the penguin: 6 s as a penguin with 15% better speed, acceleration, turning, shot, stamina and weight (in review, ticket 164) | thorns: a stick check on her tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in review, ticket 141) |
+| [Rogue](classes/rogue.md) | smoke bomb: a cloud 4 m across for 2 s where the crosshair is (up to 15 m) hides the puck, and a shot through it is read later by the goalie; with the puck, sneak attack: the next shot is read a little later (about 60% goals on a sliding goalie, against 40%) if the goalie is sliding or just slid (in review, ticket 174) | pickpocket: beside or behind an opponent carrier, a 25% a second chance to lift its puck (in review, ticket 174) |
+| [Cleric](classes/cleric.md) | holy shield: the Paladin's holy light on a teammate (the one in her crosshair, else the nearest within 15 m) for 2 s; with the puck, Y arms her next shot to curve to the opponents' net's corner nearest the crosshair, a golden trail behind it (in review, tickets 175, 198) | silence: opponents within 4 m of her can't use Y (in review, ticket 175) |
 
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
 crosshair is, and what an action does must be visible.
@@ -645,17 +729,17 @@ crosshair is, and what an action does must be visible.
   check. Passive: steadfast, can't be pinned against the boards.
 - **Fighter.** Active: second wind, stamina refilled at once. Passive: shield arm, a hit from the same weight or
   lighter only makes him stumble.
-- **Monk.** Active: flurry, three quick stick checks in a row. Passive: sure hands, a stick check can't knock the puck
-  off his stick.
+- **Monk** (the owner picked his own in ticket 173, above; this was Claude's first idea). Active: flurry, three quick
+  stick checks in a row. Passive: sure hands, a stick check can't knock the puck off his stick.
 - **Ranger** (the owner picked his own in ticket 115, above; this was Claude's first idea). Active: hunter's mark, an opponent glows for everyone on the team (through walls) for a few seconds.
   Passive: long shot, a shot keeps its speed over any distance.
-- **Sorcerer** (the owner kept Claude's frost wall as the ice wall and picked her own passive in ticket 126, above).
+- **Sorcerer** (the owner kept Claude's frost wall as the ice wall and picked her own passive in ticket 126, above, then swapped the wall for a puck freeze in ticket 159).
   Active: frost wall, a short wall of ice that blocks a lane for two seconds. Passive: blink, a quick turn also slides
   a metre sideways.
-- **Rogue.** Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
+- **Rogue** (the owner picked his own in ticket 174, above; this was Claude's first idea). Active: shadow step, gone from sight (and from bots) for a second and a half. Passive: pickpocket, a
   stick check that touches the puck puts it on the rogue's stick (everyone else's only knocks it loose).
-- **Cleric.** Active: revive, a beheaded or exploded teammate comes back beside the cleric at once instead of on its
-  end-zone dot. Passive: blessing, teammates close by get their stamina back faster.
+- **Cleric** (the owner picked both in ticket 175, above; Claude's earlier suggestion was a revive and a stamina
+  blessing).
 
 ### The moves the Dash took (ticket 86)
 
@@ -693,9 +777,18 @@ leaves, how hard it is, and how much warning the goalie gets**. The goalie's rea
 shot, so a quick release beats a hard one from far out, and a big wind-up gives the goalie time.
 
 **Today's controls, for reference:** LT shoots (the meter), A passes, X dekes with the puck, Y is the class ability,
-LB body checks, B stops, RT sprints. **RB is free**, and L3 is the puck cam.
+LB body checks, B stops, RT sprints. RB skates backwards without the puck (ticket 216) and dangles with it (ticket 218), and L3 is
+the puck cam.
 
 #### Three shots from one button (LT), by how it is held
+
+**Built (ticket 217, the owner: "let's do this from the design doc next").** How it plays and the numbers (Claude's):
+`docs/DESIGN.md`, "Three shots from one button (#217)". In short (speeds from ticket 228: snap slowest, wrist between, slap
+fastest): a tap leaves at once, the slowest shot, the goalie reading it as quickly as any shot; a wrist shot runs from
+the snap's speed up the meter (the goalie sees the puck drawn back
+0.05 s); the slap's wind-up starts at the meter's top and lasts at least 0.3 s, the skater slowing to 55% of its top
+speed, and it leaves 15% above the class's shot speed with the goalie reading it from the wind-up's start and never late,
+unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 
 | Shot | How | What it does | Why pick it |
 |---|---|---|---|
@@ -708,11 +801,21 @@ LB body checks, B stops, RT sprints. **RB is free**, and L3 is the puck cam.
 - **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes
   standing in front of the net worth something.
 - **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
-  The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip.
+  The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip. (Built so
+  far for the Monk only, his passive, ticket 173: 0.9 m from his blade, exactly to his crosshair on the net.)
 - **Backhand:** a shot at a crosshair on the skater's backhand side is a little softer but just as exact.
 - **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
 
-#### Dangles: the puck moving round the body (RB, the free button)
+#### Dangles: the puck moving round the body (RB with the puck; without it RB skates backwards, ticket 216)
+
+**In the game (ticket 218).** The owner: "and this one for when you have the puck. leave RB as the skate backwards
+button otherwise for now". All five are built as in the table below. A **tap** of RB (let go within 0.2 s) dangles by
+the way the left stick points as RB goes down, relative to the skater: back, the toe drag; a side, the puck across to
+that side; ahead, between the legs (the Dangler and the Rogue; for the others ahead or centred is the puck across to the
+other side). **Held** past 0.2 s it is the shield, as long as it's held. The stick check hits the puck where it really
+is, so a check aimed where it was misses. Between the legs is the light classes' (the Dangler and, Claude's reading, the
+Rogue). Numbers and rules: `docs/DESIGN.md`, "Dangles". Bots tap one now and then against a stick check, and heavies
+shield when pressed.
 
 The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
 where the checker's stick isn't.
@@ -764,11 +867,14 @@ yes or a no: tick what you're happy with and say what to change.
   came from, and the neutral-zone dot on the puck's side.
 - [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
   the puck too.
+- [ ] Easy passing (ticket 212): a 60 degree cone round the stick's way, led by the teammate's velocity now (no
+  guess at turns), up to 3 s of puck travel; each player's own setting, not the host's.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.
 - [ ] 3-minute matches, sudden-death overtime on a tie.
 - [ ] The rink: 67.5 x 29.25 m, 12.5% bigger than the first 60 x 26 m ([PR 59]; you said 10 to 15%), without growing
   the nets, creases or goalies.
-- [ ] Faceoffs have no mini-game: the first stick to the dropped puck wins.
+- [ ] Faceoffs (ticket 167): tap X once the puck lands; 0.3 s lockout for a jump; bots 0.20-0.35 s; nobody within
+  1 s, the old race; the winner gets the puck on the stick, not drawn back to a winger.
 - [ ] At an end-zone faceoff, each team has a winger on the boards side; the defenders' other winger stands in front
   of their net, the attackers' back at the point.
 
@@ -815,6 +921,7 @@ yes or a no: tick what you're happy with and say what to change.
 
 - [ ] The castle stays the default; the arena is chosen in Settings and on the join screen; online, the host's is
   played ([PR 79]).
+- [ ] Classic stays the default ice; the other three looks are Settings' choice; online, the host's (ticket 185).
 - [ ] The tavern's raw Meshy models (17 MB) are kept in the repo so they can be rebuilt for free ([PR 79]).
 - [ ] The practice columns leave out the shooting hand, which can't change during play ([PR 60]).
 - [ ] Goal replays (ticket 89): 1.2 s of the live goal first; 3 s of play before the goal and 0.4 s after, the last 0.9 s

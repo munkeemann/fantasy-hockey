@@ -101,6 +101,33 @@ const IRON := Color(0.16, 0.16, 0.18)
 const CAP_WOOD := Color(0.30, 0.19, 0.12)
 const NET_RED := Color(0.78, 0.07, 0.10)
 
+## The ice's look (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings").
+## "classic" is the painted ice.jpg under a StandardMaterial3D (the look until #185, still the default); the others are
+## assets/rink/ice.gdshader with ICE_LOOKS' settings over the layers that tools/rink/make_rink_textures.py paints
+## (ice_marks, ice_layers, ice_snow). Settings' Ice row picks one (Game sets ice_pick and calls set_ice, mid-match too);
+## --ice=<look> picks one for a run (the game and the picture tools alike). The numbers are Claude's.
+const ICE_LOOK := "classic"
+static var ice_pick := ""      # the game's pick (Settings "ice", online the host's); "" = --ice or ICE_LOOK
+const ICE_LOOKS := {
+	# Polished arena ice: a fresh flood. Near-white, a strong glossy clear coat that throws back the sun and the braziers,
+	# the boards and kick plates faintly mirrored, a few fine scuffs.
+	"polished": {"ice_col": Color(0.86, 0.92, 0.98), "cloud_col": Color(0.78, 0.86, 0.94), "scratch_amt": 0.18,
+		"scratch_col": Color(0.74, 0.8, 0.86), "rough": 0.05, "scratch_rough": 0.25, "coat": 0.6, "coat_rough": 0.02,
+		"spec": 0.6, "refl_amt": 1.0, "stands_amt": 0.85},
+	# Worn game ice: late in the period. Dense skate cuts, snow shaved up along the boards (thickest in the corners) and
+	# in the creases, matte.
+	"worn": {"ice_col": Color(0.68, 0.76, 0.84), "cloud_col": Color(0.6, 0.69, 0.78), "scratch_amt": 1.0,
+		"scratch_patch": 1.0, "scratch_m": 4.0,
+		"scratch_col": Color(0.99, 1.0, 1.0), "snow_amt": 1.0, "rough": 0.42, "scratch_rough": 0.5, "coat": 0.15,
+		"coat_rough": 0.3, "spec": 0.45, "refl_amt": 0.06},
+	# Frozen-lake fantasy: deep blue-green water under a clear layer, cracks and trapped bubbles down in it (parallax),
+	# the lines and the crest painted on top, white skate cuts on the surface, a little snow at the boards.
+	"lake": {"ice_col": Color(0.6, 0.78, 0.82), "cloud_col": Color(0.5, 0.7, 0.75), "depth_amt": 1.0, "depth_m": 0.3,
+		"deep_col": Color(0.03, 0.2, 0.25), "deep_light": Color(0.12, 0.42, 0.46), "crack_amt": 0.8,
+		"bubble_amt": 0.45, "layer_m": 10.0, "scratch_amt": 0.3, "scratch_col": Color(0.85, 0.94, 0.97), "snow_amt": 0.45,
+		"rough": 0.1, "scratch_rough": 0.3, "coat": 0.9, "coat_rough": 0.03, "spec": 0.55, "refl_amt": 0.3},
+}
+
 var env_node: WorldEnvironment
 var _mats := {}
 var _texs := {}
@@ -409,6 +436,79 @@ func _fade_mat(key: String) -> ShaderMaterial:
 	return m
 
 
+## The ice look this run (#185): the game's pick, else --ice=<look>, else ICE_LOOK; anything not in ICE_LOOKS is the
+## classic ice.jpg.
+static func ice_look() -> String:
+	if ice_pick != "":
+		return ice_pick
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ice="):
+			return a.get_slice("=", 1)
+	return ICE_LOOK
+
+
+## ICE_LOOKS[look] as ice.gdshader's parameters, the rink's box for the boards' reflection included.
+static func ice_params(look: String) -> Dictionary:
+	var d: Dictionary = (ICE_LOOKS.get(look, {}) as Dictionary).duplicate()
+	d["rink"] = Vector4(Rink.HALF_W, Rink.HALF_L, Rink.BOARD_H, KICK_H)
+	d["kick0"] = team_color(0).darkened(0.1)
+	d["kick1"] = team_color(1).darkened(0.1)
+	d["cap_col"] = CAP_WOOD.darkened(0.4)
+	return d
+
+
+## A texture with mipmaps for sure (the fine scratches and lines shimmer without them; the import's defaults may skip
+## them): made here once, from the imported picture, when it has none.
+func _tex_mipped(file: String) -> Texture2D:
+	var t := _tex(file)
+	if t == null or _texs.has("mip_" + file):
+		return _texs.get("mip_" + file, t)
+	var img := t.get_image()
+	if img != null and not img.is_empty() and not img.has_mipmaps():
+		if img.is_compressed():
+			img.decompress()
+		img.generate_mipmaps()
+		t = ImageTexture.create_from_image(img)
+	_texs["mip_" + file] = t
+	return t
+
+
+## Puts ice look `look` on the ice standing (#185: Settings' Ice row, at once, mid-match too): only its material changes.
+func set_ice(look: String) -> void:
+	var mi := get_node_or_null("Ice") as MeshInstance3D
+	if mi == null or not (mi.mesh is ArrayMesh) or mi.mesh.get_surface_count() == 0:
+		return
+	(mi.mesh as ArrayMesh).surface_set_material(0, _ice_mat(look) if ICE_LOOKS.has(look) else _mat("ice"))
+
+
+## Which look the ice standing has: "classic" or a key of ICE_LOOKS (for the checks).
+func ice_now() -> String:
+	var mi := get_node_or_null("Ice") as MeshInstance3D
+	if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return ""
+	var mat := mi.mesh.surface_get_material(0)
+	for k in ICE_LOOKS:
+		if _mats.get("ice_" + k) == mat:
+			return k
+	return "classic"
+
+
+func _ice_mat(look: String) -> ShaderMaterial:
+	var key := "ice_" + look
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = load(TEX + "ice.gdshader") as Shader
+	m.set_shader_parameter("marks_tex", _tex_mipped("ice_marks.png"))
+	m.set_shader_parameter("layers_tex", _tex_mipped("ice_layers.png"))
+	m.set_shader_parameter("snow_tex", _tex("ice_snow.png"))
+	var prm := ice_params(look)
+	for k in prm:
+		m.set_shader_parameter(k, prm[k])
+	_mats[key] = m
+	return m
+
+
 # --- build ------------------------------------------------------------------------------------------------------------
 
 func build() -> void:
@@ -511,7 +611,15 @@ func _ice() -> void:
 			t.append(Vector2((q.x + Rink.HALF_W) / (2.0 * Rink.HALF_W), (q.z + Rink.HALF_L) / (2.0 * Rink.HALF_L)))
 			t2.append(Vector2(q.x, q.z) / 4.0)
 		p.quad([c, a, b, b], Vector3.UP, t, Color.WHITE, t2)
-	var mi := _emit(p, "ice", "Ice")
+	var look := ice_look()
+	var mi: MeshInstance3D
+	if ICE_LOOKS.has(look):
+		mi = MeshInstance3D.new()
+		mi.name = "Ice"
+		mi.mesh = p.commit(_ice_mat(look))
+		add_child(mi)
+	else:
+		mi = _emit(p, "ice", "Ice")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -986,4 +1094,25 @@ static func shot_info(world: Node) -> Dictionary:
 			density = float(e.get("fog_density", density))
 	return {"sky": ProjectSettings.globalize_path(sky) if sky != "" and FileAccess.file_exists(sky) else "",
 		"far": 500.0, "no_shadow": no_shadow,
-		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0}}
+		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0},
+		"ice": _ice_info()}
+
+
+## For render_shot.py (#185): the ice look and its parameters (colours as linear [r, g, b], as the shader sees them),
+## so tools/rink/ice_bake.py can paint what ice.gdshader draws.
+static func _ice_info() -> Dictionary:
+	var look := ice_look()
+	if not ICE_LOOKS.has(look):
+		return {"look": "classic"}
+	var prm := {}
+	var src := ice_params(look)
+	for k in src:
+		var v = src[k]
+		if v is Color:
+			var l := (v as Color).srgb_to_linear()
+			prm[k] = [l.r, l.g, l.b]
+		elif v is Vector4:
+			prm[k] = [v.x, v.y, v.z, v.w]
+		else:
+			prm[k] = float(v)
+	return {"look": look, "params": prm, "tex": ProjectSettings.globalize_path(TEX)}

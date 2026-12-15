@@ -1,7 +1,8 @@
 # The rink and the arenas
 
-Two arenas round the same rink: the castle (below, the first) and the tavern (#51, further down). Settings' Arena
-row and the join screen's ARENA button pick one; online the host's is played.
+Three arenas round the same rink: the castle (below, the first), the tavern (#51, further down) and the elven
+galleries (#203, last). Settings' Arena row and the join screen's ARENA button cycle them; online the host's is played.
+The elven arena's three concept looks and Meshy estimate (#197) are in `docs/rink/elven_arena_plan.md`.
 
 ## Concept (12 Dec 2026)
 
@@ -26,6 +27,17 @@ picture, the Frostbreak crest (centre ice, the banners, the puck).
   `tools/rink/make_rink_textures.py` from `scripts/sim/rink.gd`'s constants): red centre line, blue lines, goal lines,
   blue creases, faceoff circles with hash and L marks (NHL style, #56), solid red faceoff dots, goalie trapezoids, the crest at centre ice
   (turned to read from the broadcast side, -x). Fine scratches up close through a tiling detail texture.
+- **Ice looks (#185; the numbers are Claude's)**: Settings' Ice row (Classic, the above and the default; Polished; Worn;
+  Frozen lake; applied at once by `RinkView.set_ice`, online the host's) or `--ice=classic|polished|worn|lake` for one
+  run (the game and `tools/match_shot.gd` alike).
+  The three others are `assets/rink/ice.gdshader` with `RinkView.ICE_LOOKS`' settings over `ice_marks.png` (the
+  markings alone, painted last so they stay crisp), `ice_layers.png` (scratches, cracks, bubbles, cloud; tiling) and
+  `ice_snow.png` (snow along the boards and in the creases): five texture reads, no screen-space effects (Steam Deck).
+  1 polished: glossy clear coat, the boards and kick plates faintly mirrored (a ray against the rink's box, not SSR),
+  fine scuffs. 2 worn: dense white skate cuts, snow at the boards and creases, matte. 3 lake: deep blue-green water
+  under a clear layer, cracks and bubbles in it (parallax by the eye ray), snow at the boards, the lines on top.
+  Pictures: glTF can't carry the shader, so `tools/rink/render_shot.py` swaps in `tools/rink/ice_bake.py` (the
+  shader's twin in numpy, worked out per camera); the lighting and the sky's sheen are Blender's.
 - **Boards**: oak planks on Rink's outline (board_sd = 0) up to BOARD_H, a dark wooden cap; kick plates in the
   defending team's colour (blue in the -z half, orange in the +z half, changing at the centre line).
 - **Glass** 2 cm behind the boards' face up to GLASS_H, iron posts every ~2.4 m, a slim iron rail along the top (it
@@ -166,3 +178,74 @@ the first thing to trim for the Steam Deck (fewer real patrons, more painted).
 Not in the renders (Godot only): the crowd's flip, the flame flicker, glow, the animation (patrons are posed as their
 clip has them at that moment).
 
+## The elven galleries (#203, 14 Dec 2026)
+
+The owner, on the three concepts of #197: "#2 for the pictures looks amazing! i love the river running under the
+rink", and on the Meshy estimate: "120, no hand held lantern". `docs/concept/elven_arena_2.jpg` is the look: two tiers
+of white arched galleries round both ends and the far corners, packed with elves holding lanterns; the far side opens
+onto an avenue of great trees with lantern posts, a stream and an arched footbridge running into the woods; a stream
+runs under the rink, with a small fall under the near terrace; a moonlit night sky; blue banners at the -z end (team 0),
+orange at +z (team 1).
+
+### What's built (`scripts/view/elven_view.gd`: `ElvenView`, a `RinkView`)
+
+- **The rink** is RinkView's, untouched, as in the tavern.
+- **The ground**: pale stone paving (`assets/rink/elven/stone.jpg`, `make_rink_textures.py`'s `elven_stone`) out to the
+  galleries' backs and the terrace, lawn (`grass.jpg`) beyond, cut by the stream's channel.
+- **The stream** crosses under the rink at centre ice (|z| < 2 m): a channel cut 0.9 m below the near terrace and 0.5 m
+  below the far side, dark culverts under the boards on both sides with stone lintels, a fall of 1.6 m into a pool on
+  the near side and one from the avenue into the far channel. The water is a scrolling shader in the game
+  (`elven_water`, `elven_fall`); the pictures show the plain texture.
+- **The galleries**: Meshy gallery bays (two tiers of white arches, 9 m tall) 6.5 m out from the boards round both ends
+  and the far side's corners (the far side is open for 13.5 m each side of centre ice: the avenue), Meshy rotundas at
+  the four corners and where the far galleries meet the avenue; a balustrade and two hanging lanterns at every bay; in
+  code the upper floor, stepped rows behind, a back wall and a roof (built to the bays' measured sizes).
+- **The near side** is kept low so the broadcast camera sees across: a terrace with a balustrade 3.6 m out from the
+  boards, standing elves behind it, the stream's fall at centre ice.
+- **The avenue**: a Meshy archway over the stream where it leaves the far side, pairs of Meshy great trees and lantern
+  posts along it, the Meshy footbridge over the stream 32 m out; 34 more trees all round as woods (none on the near
+  side behind the broadcast camera).
+- **Light**: a moonlit painted sky (`sky.jpg`: night gradient, stars, the moon toward the +z end and two painted
+  treelines); a cool silver-blue moon light, the only shadows (boards, nets, skaters), 52 degrees up so the boards'
+  shadows stay short; six warm omni lights among the galleries; amber glow cards round every lantern (`glow.png`),
+  the lanterns themselves emissive; blue fog.
+- **Elves**: 46 animated (`MAX_REAL`; five lean elves, each holding the hanging lantern's model out at head height in
+  their "lantern" clip, plus cheer, wave, talk, idle) on the gallery rails, both tiers, and the near terrace, each
+  looping from a random point, no shadows. Behind them 618 painted ones (`crowd.png`: 10 elves, half holding
+  lanterns, in two frames) filling both tiers and the terrace; in the game each flips between its frames (the tavern's
+  shader).
+
+### Assets (`assets/rink/elven/`, made by `python tools/rink/elven_assets.py`)
+
+- `src/`: the eight Meshy props as downloaded (textures cut to 1024 px; Godot ignores the folder): gallery bay, gallery
+  corner (rotunda), balcony balustrade, archway over the stream, arched footbridge, hanging lantern, lantern post, great
+  old tree. Each made from a Gemini reference picture (`docs/concept/elven_<name>.jpg`, 8 pictures, the arena concept
+  given as the style reference), image-to-3D meshy-t2 with smart topology and texture, 15 credits each: 120 in all
+  (134 before, 14 after; no retries).
+- `props/`: the same, textures 512-1024 px, the many-placed ones decimated (bay 3500 triangles, balustrade 1200,
+  lantern 600, lantern post 1200, tree 3000).
+- `patrons/`: elf_m, elf_f (the D&D game's elves), ranger, wizard, rogue (its heroes), made lean by `build_patron.py`
+  (3000 triangles, 512 px) with `--lantern=props/hanging_lantern.glb`: the lantern skinned to the right hand, held up
+  in every clip.
+- `crowd.png` (`render_crowd.py`; `<glb>@lantern:1,lantern:16` draws the lantern bearers), `sky.jpg`, `stone.jpg`,
+  `grass.jpg`, `water.jpg`, `fall.png`, `glow.png` (`make_rink_textures.py --only=elven_...`).
+
+### Cost (rink check's STATS line)
+
+71 mesh nodes, 117 surfaces (46 of them skinned elves, the lantern a second surface on each), 600k triangles, 32
+materials, 7 lights (the moon and six warm omni), built in about 0.7 s: about the tavern's (80 nodes, 88 surfaces, 540k
+triangles). As in the tavern the animated elves are the main CPU cost, the first thing to trim for the Steam Deck.
+
+### Pictures (`python tools/rink/render_all.py --arena=elven`, `tools/match_shot.gd -- <out> --arena=elven`)
+
+| | |
+|---|---|
+| `elven_game_broadcast.png` | the game's broadcast camera at centre ice: the far galleries, the avenue, the stream under the near boards |
+| `elven_skater.png` | third person at centre ice toward the +z end: the orange end's galleries, the moon |
+| `elven_skater_back.png` | the same toward the -z end: the blue end |
+| `elven_end.png` | high behind the -z end, up the ice to the far end and the woods |
+| `elven_above.png` | high over the near +z corner: the galleries round the end, the avenue, the stream |
+| `elven_falls.png` | on the near terrace by the stream: the fall, the elves, the far galleries |
+| `elven_avenue.png` | from the far boards up the avenue: the archway, the stream, the trees, the lantern posts |
+
+Not in the renders (Godot only): the water's and falls' movement, the crowd's flip, glow, the animation.

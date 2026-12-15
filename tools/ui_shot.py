@@ -22,10 +22,21 @@ SERIF = ["C:/Windows/Fonts/palab.ttf", "C:/Windows/Fonts/BKANT.TTF", "C:/Windows
 _fonts = {}
 
 
-def font(px, serif=False):
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def res(path):
+    """A res:// path as a file in the repo."""
+    return os.path.join(REPO, path[6:]) if path.startswith("res://") else path
+
+
+def font(px, serif=False, face=""):
     px = max(6, int(round(px)))
-    key = (px, serif)
+    key = (px, serif, face)
     if key not in _fonts:
+        if face and os.path.exists(res(face)):
+            _fonts[key] = ImageFont.truetype(res(face), px)
+            return _fonts[key]
         for f in (SERIF if serif else SANS):
             if os.path.exists(f):
                 _fonts[key] = ImageFont.truetype(f, px)
@@ -70,10 +81,45 @@ def layer_draw(img, fn):
     return Image.alpha_composite(img, over)
 
 
+_tex = {}
+
+
+def nine_slice(path, margins, w, h, k):
+    """The picture stretched to w x h pixels the way Godot's StyleBoxTexture does: corners as painted (scaled by k,
+    the canvas-to-window factor), edges stretched one way, the middle both."""
+    if path not in _tex:
+        _tex[path] = Image.open(res(path)).convert("RGBA")
+    src = _tex[path]
+    sw, sh = src.size
+    ml, mt, mr, mb = [int(m) for m in margins]
+    dl, dt, dr, db = [int(round(m * k)) for m in margins]
+    if dl + dr > w:
+        f = w / max(1, dl + dr); dl, dr = int(dl * f), w - int(dl * f)
+    if dt + db > h:
+        f = h / max(1, dt + db); dt, db = int(dt * f), h - int(dt * f)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    xs = [(0, ml, 0, dl), (ml, sw - mr, dl, w - dr), (sw - mr, sw, w - dr, w)]
+    ys = [(0, mt, 0, dt), (mt, sh - mb, dt, h - db), (sh - mb, sh, h - db, h)]
+    for sx0, sx1, dx0, dx1 in xs:
+        for sy0, sy1, dy0, dy1 in ys:
+            if sx1 > sx0 and sy1 > sy0 and dx1 > dx0 and dy1 > dy0:
+                out.paste(src.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.LANCZOS), (dx0, dy0))
+    return out
+
+
 def draw_box(img, r, box, k, alpha):
     x0, y0, x1, y1 = r[0] * k, r[1] * k, (r[0] + r[2]) * k, (r[1] + r[3]) * k
     if x1 - x0 < 1 or y1 - y0 < 1 or not box:
         return img
+    if box.get("tex"):
+        piece = nine_slice(box["tex"], box["margins"], int(round(x1 - x0)), int(round(y1 - y0)), k)
+        m = box.get("mod", [1, 1, 1, 1])
+        if m[:3] != [1, 1, 1] or m[3] * alpha < 0.999:
+            bands = [b.point(lambda v, f=f: min(255, int(v * f))) for b, f in zip(piece.split(), m[:3] + [m[3] * alpha])]
+            piece = Image.merge("RGBA", bands)
+        over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        over.paste(piece, (int(round(x0)), int(round(y0))))
+        return Image.alpha_composite(img, over)
     rad = min(box.get("radius", 0) * k, (x1 - x0) / 2, (y1 - y0) / 2)
     bw = box.get("width", 0) * k
     if box.get("glow"):
@@ -114,7 +160,7 @@ def wrap(text, f, max_w, squeeze):
 def draw_text(img, n, k, alpha):
     r = n["rect"]
     size = n["font"] * k
-    f = font(size * 0.98, n.get("serif", False))
+    f = font(size * 0.98, n.get("serif", False), n.get("face", ""))
     text = n["text"]
     longest = max(text.split("\n"), key=lambda s: f.getlength(s))
     pil_w = max(f.getlength(longest), 1.0)
@@ -200,13 +246,46 @@ def render(path):
             r = n["rect"]
             bar = {"fill": n["bar"]["fill"], "border": [0, 0, 0, 0], "width": 0, "radius": 2}
             img = draw_box(img, [r[0], r[1], r[2] * n["bar"]["value"], r[3]], bar, k, alpha)
+        painted_focus = n.get("focus", {}).get("tex")   # Godot draws a button's focus box under its words
+        if painted_focus:
+            img = draw_box(img, n["rect"], n["focus"], k, alpha)
+        if n.get("icon") and n.get("text"):
+            ic = Image.open(res(n["icon"])).convert("RGBA")
+            ic = ic.resize((max(1, int(ic.width * k)), max(1, int(ic.height * k))), Image.LANCZOS)
+            r = n["rect"]
+            tw = n["text_w"] * k + ic.width + 4 * k
+            ix = int(r[0] * k + (r[2] * k - tw) / 2)
+            iy = int(r[1] * k + (r[3] * k - ic.height) / 2)
+            over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            over.paste(ic, (ix, iy))
+            img = Image.alpha_composite(img, over)
+            n = dict(n, rect=[r[0] + (ic.width / k + 4) / 2, r[1], r[2], r[3]])
         if n.get("text"):
             img = draw_text(img, n, k, alpha)
-        if n.get("focus"):
+        if n.get("focus") and not painted_focus:
             img = draw_box(img, n["rect"], n["focus"], k, alpha)
     out = os.path.splitext(path)[0] + ".png"
     img.convert("RGB").save(out)
     return out, data.get("problems", [])
+
+
+def render_icons(path):
+    """ui_shot.gd --icons' icons.json (#165): every ability's symbol on its plate, drawn 2x on the HUD's ice blue."""
+    data = json.load(open(path, encoding="utf-8"))
+    k = 2
+    img = Image.new("RGBA", (data["size"][0] * k, data["size"][1] * k), (196, 218, 236, 255))
+    for one in data["shapes"]:
+        def draw(d, over, s=one):
+            c = rgba(s["color"])
+            if "poly" in s:
+                d.polygon([(q[0] * k, q[1] * k) for q in s["poly"]], fill=c)
+            else:
+                d.line([(q[0] * k, q[1] * k) for q in s["pline"]], fill=c, width=max(1, int(round(s["width"] * k))),
+                       joint="curve")
+        img = layer_draw(img, draw)
+    out = os.path.splitext(path)[0] + ".png"
+    img.convert("RGB").save(out)
+    return out
 
 
 def main():
@@ -216,6 +295,10 @@ def main():
         print(__doc__)
         return 1
     files = sorted(glob.glob(os.path.join(args[0], "*.json")))
+    icons = os.path.join(args[0], "icons.json")
+    if icons in files:
+        files.remove(icons)
+        print("ok    %s" % render_icons(icons))
     if only:
         files = [f for f in files if any(os.path.basename(f).startswith(o + "_") for o in only[0])]
     bad = 0

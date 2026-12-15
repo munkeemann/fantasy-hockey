@@ -9,6 +9,8 @@ extends Control
 ## and stays full; #86), and below that the sprint's stamina while it isn't full (its length is
 ## the class's tank, Skater.ROLES[role].stamina). Beside them, the class ability's and the body check's icons with their
 ## cooldowns (#165: CooldownIcons; they took the place of #123's thin gold bar); none for a person in goal.
+## Beside the shot's bar, the shot a let-go would make (#217): SNAP for a tap, WRIST while it fills, SLAP once the top is
+## reached (the bar on its way down in ember: the slap is wound up until it empties, the fake).
 
 const WHITE := Color(0.95, 0.98, 1.0)
 const SHADOW := Color(0, 0, 0, 0.7)
@@ -30,6 +32,7 @@ var color := WHITE
 var split := false             # one of several cells: draw the border and the tag
 var power := -1.0              # 0..1 while shoot is held, else -1
 var falling := false           # the meter is past full, on its way back down
+var shot_word := ""            # #217: "SNAP", "WRIST" or "SLAP" beside the bar while shoot is held with the puck
 var stamina := 1.0
 var tank := 1.0
 var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none)
@@ -37,6 +40,7 @@ var tags: NameTags
 var icons: CooldownIcons       # #165: the ability's and the body check's cooldowns
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
+var _word: Label               # #217: shot_word
 var _top_inset := 0.0          # the tag starts this far down (SplitScreen: the score panel is over this cell's corner)
 
 
@@ -51,6 +55,9 @@ func _init() -> void:
 	_tag = UiTheme.over("", 26, WHITE, true)
 	_tag.position = Vector2(16, 8)
 	add_child(_tag)
+	_word = UiTheme.over("", 14, WHITE)
+	_word.visible = false
+	add_child(_word)
 
 
 ## pad: the person plays on a gamepad (the icons' button hints).
@@ -65,7 +72,7 @@ func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Di
 	_tag.add_theme_color_override("font_color", UiTheme.team(team))
 	_tag.visible = split
 	tags.setup(p_cam, s.id, tag_texts, teams)
-	icons.setup(s.ability(), pad)
+	icons.setup(s.ability(), pad, s.puck_ability())
 	icons.visible = marks
 	_resize()
 
@@ -83,6 +90,9 @@ func _resize() -> void:
 	tags.k = clampf(k, 0.75, 1.1)
 	if icons != null:
 		icons.set_scale_k(k)
+	_word.add_theme_font_size_override("font_size", int(maxf(14.0 * k, 11.0)))
+	var r := _power_rect()
+	_word.position = Vector2(r.end.x + 6.0 * k, r.position.y + r.size.y * 0.5 - 10.0 * k)
 
 
 ## SplitScreen: push the tag down by this much (0: the cell's own corner).
@@ -118,12 +128,17 @@ func _draw() -> void:
 			draw_rect(s.rect, s.color)
 
 
-## Every rendered frame: the shot's power (-1: not held) and whether it's on its way down.
-func set_power(p: float, p_falling: bool = false) -> void:
+## Every rendered frame: the shot's power (-1: not held), whether it's on its way down, and the shot's word (#217).
+func set_power(p: float, p_falling: bool = false, word: String = "") -> void:
 	if not is_equal_approx(p, power) or p_falling != falling:
 		power = p
 		falling = p_falling
 		queue_redraw()
+	if word != shot_word:
+		shot_word = word
+		_word.text = word
+		_word.visible = word != ""
+		_word.add_theme_color_override("font_color", POWER_DOWN if word == "SLAP" else POWER_UP)
 
 
 ## Every rendered frame: stamina (0..1) and the class's tank.
@@ -141,7 +156,7 @@ func set_stamina(p_stamina: float, p_tank: float) -> void:
 func set_cooldowns(s: Skater, dt: float) -> void:
 	var cd := Match.ability_cooldown(s.ability())
 	ability = 1.0 - s.ability_cd / cd if cd > 0.0 and s.ability_cd > 0.0 else -1.0   # #123's fraction, for tools
-	icons.update_waits(s.ability_cd, cd, s.cooldown, 1.0 if s.stick_side >= 0.0 else -1.0, dt)
+	icons.update_waits(s.ability_cd, cd, s.cooldown, 1.0 if s.stick_side >= 0.0 else -1.0, dt, s.has_puck)
 
 
 func _stamina_rect() -> Rect2:
@@ -190,5 +205,5 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 
 ## For tools: what is drawn now.
 func debug_state() -> Dictionary:
-	return {"power": power, "falling": falling, "stamina": stamina, "ability": ability, "tag": _tag.text, "tag_visible": _tag.visible,
+	return {"power": power, "falling": falling, "shot_word": shot_word, "stamina": stamina, "ability": ability, "tag": _tag.text, "tag_visible": _tag.visible,
 			"marks": marks}

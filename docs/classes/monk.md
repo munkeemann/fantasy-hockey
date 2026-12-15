@@ -1,56 +1,146 @@
 # The Monk (medium)
 
-**Not started** (ticket 125). No body yet. [All classes](README.md)
+**In review** (ticket 173): built on its own branch, waiting for the owner's review. A person picks it on the join
+screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
 
-> "medium will be fighter, monk, and ranger." (ticket 82)
+> "Monk: Active - A flurry of poke checks in a 180 degree arc in front of him that have a higher chance of dislodging
+> the puck. With puck - Significant speed boost for 2 seconds. Passive - better range and accuracy when trying to tip
+> a shot-pass on the net." (ticket 173)
 
-> "make new tickets to complete every class other than Barbarian. each one will need concept art for the new hockey
-> stick and any magic/arrows/etc." (ticket 125)
+> "medium will be fighter, monk, and ranger." (ticket 82)
 
 ## Weight
 
-Medium (size 1). Its own numbers are not set. Today's medium body, for reference: top 10 / sprint 12.5 m/s, turn 2.8,
-weight 1.0, shot 38 m/s, stamina 1.2.
+Medium: its own entry, `Skater.ROLES["monk"]`, size 1, a touch lighter than the Sniper (0.95) and quicker on his
+skates, with a softer shot.
+
+| Top / sprint | Push | Turn | Weight | Shot | Stamina | Size |
+|---|---|---|---|---|---|---|
+| 10.3 / 12.9 m/s | 12.5 m/s/s | 3.1 | 0.95 | 32 m/s | 1.4 (about 4.7 s of sprint) | 1 |
+
+His hockey stop brakes at 18 m/s/s (the Ranger's). `"tip": 1.5` in his `ROLES` entry is his passive (below).
 
 ## Bodies per faction
 
-None yet for either faction. Section 12: a monk needs a new model (Meshy, paid). Which body for each faction is the
-owner's call.
+| The Realm | The Greenskins |
+|---|---|
+| a human monk (`realm_monk`, 1.85 m on the ice): shaven head, cream robe and trousers, a blue sash and tabard with a sun on it (the team colour), wrapped forearms and shins | an orc monk (`greenskins_monk`, 2.0 m): grey-green skin, topknot, prayer beads, an orange robe (the team colour), wrapped shins |
+
+Both from the concept (`docs/concept/monk.jpg`, look 1), made and rigged by Meshy (paid for already), textures cut to
+1024 px. Both have the flurry, the burst and the tips: they are the class's, not one character's.
+
+![The Monk: the concept](../concept/monk.jpg)
 
 ## The stick
 
-Not designed yet. Concept art first (paid: confirm with the owner), then a Meshy model.
+Each carries the concept's staff-stick (Meshy), fitted by `tools/skaters/prep_monk_stick.py` (Meshy made them lying at
+a slant: stood up about 55 degrees, the heel found, the blade bent onto the ice): the Realm's a pale wooden staff
+bound in cloth, the Greenskins' a bamboo staff with a bent bamboo blade.
 
-## Active (Y)
+## Active (Y, without the puck): Flurry
 
-**Suggestion, not decided** (Claude's, section 12 and ticket 125): flurry, three quick stick checks in a row; or the
-spin-o-rama back (a 0.4 s full turn round a defender with the puck, the move the Dangler lost with the Dash, ticket 86;
-its clip is still in the game).
+Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
 
-## Passive
+- **The move:** 0.6 s. From 0.06 s to 0.5 s the stick, in his top hand, sweeps four times across the half circle in
+  front of him (from his stick side across and back, twice), jabbing out and back nine times along the way, out to
+  1.65 m from his middle at each jab's end and back to 0.9 m between (`Match.flurry_at`: the sim's blade; the
+  `flurry` clip, baked at 60 frames a second, draws it there: `skater_check` measures the drawn blade within 0.26 m
+  of it). He glides on, facing the way he faced.
+- **What it does:** a puck its blade passes within 0.4 m of, on the ice, loose or on an opponent's stick (not a
+  goalie's), pops loose as the stick check's does (ticket 77: away from him, and he can't take it himself for a
+  moment). Once a flurry. Bodies: nothing.
+- **"Higher chance of dislodging the puck":** a stick check's touch always knocks a puck loose; what can miss is the
+  touch. The plain stick check is one straight push 1.5 m out with a 0.3 m blade, aimed by the right stick. The
+  flurry covers the whole half circle in front of him, out to 1.8 m everywhere (2 m at a jab's end) with a 0.4 m
+  blade, several times over, without aiming. Measured: a carrier's puck anywhere on that half circle, 0.9 to 1.8 m
+  out, 28 of 28 knocked loose; a stick check straight ahead from the same spot gets 2 of them.
+- **A Paladin in holy light, or anyone in a Cleric's holy shield** (`Match.untouchable`) turns it away (tickets 161,
+  175), as from a stick check.
+- **Within an opponent Cleric's silence** (ticket 175) his Y does nothing, the flurry and the burst alike: no
+  cooldown spent.
+- **Cooldown:** 10 s (the Paladin's and the Sorcerer's), shared with the burst. The ability icon beside the crosshair (three stick jabs; with the puck, the burst's chevrons) counts it down (ticket 165).
 
-**Suggestion, not decided** (Claude's): sure hands, a stick check can't knock the puck off his stick.
+## With the puck (Y): Burst
+
+- For 2 s his top speeds (skating and sprinting) and his stride's push are 1.4 times his own: with the puck 13.4 m/s
+  skating and 16.8 m/s on a sprint (the Dangler's sprint is 14 without it). It lasts the whole 2 s, puck or not.
+- Measured: 1.5 s after Y he's skating at more than 1.25 times the speed of a Monk who didn't press it.
+- **Cooldown:** 10 s, shared with the flurry.
+
+## Passive: Tips
+
+The game had no tips (docs/GAME_DESIGN.md section 12 plans them for everyone); this is the Monk's, built first and
+kept small (`Match._tips`, `TIP_*`).
+
+- A teammate's **shot** (LT, not an A pass), at 12 m/s or more and no higher than 1 m, passing within **0.9 m** of
+  his blade (or reaching his body, a shot from behind him) is redirected while he is free and **aiming at the net**: a
+  person's crosshair on the other team's net or goalie, a bot's target there (within 3 m of the goal).
+- It leaves his blade where it met it, **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
+  of its speed (18 m/s at least). It becomes his shot.
+- Otherwise (aiming elsewhere, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
+- "Better range": 0.9 m is 1.5 times the 0.6 m at which any skater takes a loose puck on the blade. "Better accuracy":
+  the tip goes exactly where he aims.
+- Measured: a shot 0.5 m past his blade is tipped exactly to his crosshair; 1.15 m off it isn't; a Sniper in his place
+  doesn't tip; with his crosshair off the net, a lifted shot or a pass he doesn't.
 
 ## How bots use it
 
-Not designed yet.
+A Monk bot plays as a Sniper, and:
+
+- **flurries** (Y without the puck, ready) when an opponent's puck is within 1.85 m of him and in front (within 75
+  degrees of the way he faces), a quarter of the ticks it's there;
+- **bursts** (Y with the puck) on a breakaway: 14 to 50 m from the net, skating at it at 4 m/s or more, nobody of the
+  other team (but the goalie) ahead of him within 5 m of his line (10% of the ticks it lasts);
+- **sets up for tips:** when a teammate has the puck or has shot, within 11 m of their net, he aims at the net (the
+  shot spot), and his support spot near the net is in front of it, 2.8 m out on the carrier's line.
+
+Bots play the usual three classes; the Monk plays when a person picks it, or a tool's line-up asks (selfplay
+`--lineup=hkl,hkl`: `k` for the Monk).
+
+In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
+flurries a game (40 of 45 knocked a puck loose), 11.7 bursts a game, 8 tips in all. A Monk on team 0 only (HKL v
+HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three (HML v HML) on the same seed:
+12.0 goals a game, 36 to 36, save % 48.2 (the low save % is the master's, a known issue). The bots' bursts turn
+more rushes into breakaways: with a Monk on each side, 136 breakaway shots against 105.
+
+The Monk's side scores more in bot play. Seed 7, goals over 6 games: HML v HML 41 to 43; a Monk on team 0 56 to 35, on
+team 1 31 to 42. For comparison on the same seed, a Druid on team 0 63 to 23, a Ranger 41 to 26. Claude raised the
+cooldown from 8 s to 10 s for it (with 8 s: 62 to 29 on seed 3). The knobs: `MONK_BURST_SPEED`, `FLURRY_COOLDOWN`,
+the bots' `FLURRY_CHANCE` / `BURST_CHANCE`.
 
 ## Effect and sound
 
-Not designed yet.
+All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
+
+- **The flurry:** a pale trail behind the blade along the sim's path (the last 0.07 s of it), and a faint half disc
+  on the ice over the half circle it covers. The HUD says FLURRY! when a person is in it and the puck comes loose.
+- **The burst:** jade wind streaks trailing off him, a ring of light on the ice under him and a light on him,
+  flickering over the last 0.4 s. The HUD says BURST! for the one who pressed it.
+- **A tip:** a quick flash and a ring where his stick met the puck. TIPPED! for the shooter and the Monk.
+- **Sound** (all sounds the game has): the flurry, the deke's stick taps, high; a puck knocked loose, the steal's
+  clack; the burst, the magic pull's whoosh, low, and a hard stride; a tip, the receive's tap, sharp, and the crowd's
+  gasp.
 
 ## Counters: what beats it
 
-Not designed yet. For the suggestions: sure hands would leave body checks as the way to take his puck.
+- **Keep the puck away from his front:** the flurry covers the half circle in front of him, nothing behind or beside.
+- **Pass, don't carry, past him,** or go round him; once it's used, 10 s with no flurry and no burst.
+- **Close the lane:** the bots' burst waits for a breakaway; a defender in his line takes it away.
+- **Body-check him:** he's a medium, a touch lighter than the Sniper.
+- **Cover the man in front of the net:** his tips need a teammate's low shot to pass near him.
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 125: the class.
+- Ticket 125: the classes still to make (this one among them).
+- Ticket 173: the class (in review).
+- Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions
 
-- The active and the passive.
-- Both bodies (new models).
+- All numbers above, once the owner has played it: the flurry's reach (1.65 m) and blade (0.4 m), the burst (1.4
+  times, 2 s), the 10 s cooldown, the tip's reach (0.9 m) and the 85% it keeps.
+- Tips are the Monk's only: section 12 plans weaker tips for everyone. Build those too?
+- A tip only on a shot, not a pass ("shot-pass"): should a hard pass across the slot tip as well?
