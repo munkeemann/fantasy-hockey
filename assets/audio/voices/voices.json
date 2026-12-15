@@ -1617,6 +1617,34 @@
      ]
     },
     {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_heavy_ability_1.ogg",
+       "text": "HEADS WILL ROLL!"
+      },
+      {
+       "file": "greenskins_heavy_ability_2.ogg",
+       "text": "Hold still, worm."
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_heavy_puck_1.ogg",
+       "text": "Stand aside. Or do not."
+      },
+      {
+       "file": "greenskins_heavy_puck_2.ogg",
+       "text": "Break them!"
+      }
+     ]
+    },
+    {
      "event": "block",
      "label": "Blocks a shot",
      "takes": [

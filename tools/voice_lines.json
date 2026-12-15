@@ -202,6 +202,8 @@
     "down": ["[roaring] Raaagh! My knees!", "[growls in pain] Grrraagh!"],
     "hit": ["[roaring] CRUSHED!", "[contemptuous] Pathetic.", "[laughing] Next!"],
     "steal": ["[growling] Tribute!", "[commanding] That belongs to me."],
+    "ability": ["[roaring] HEADS WILL ROLL!", "[growling] Hold still, worm."],
+    "puck": ["[menacing] Stand aside. Or do not.", "[shouting] Break them!"],
     "block": ["[grunts] Walls do not move.", "[growling] Weak shot."],
     "win": ["[roaring] Victory! Loot everything!", "[booming] Raise my banner!"],
     "lose": ["[cold, low] Nobody speaks of this."]

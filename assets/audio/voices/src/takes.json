@@ -746,6 +746,30 @@
    }
   }
  },
+ "greenskins_heavy_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] HEADS WILL ROLL!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Hold still, worm.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
  "greenskins_heavy_block_1": {
   "use": 2,
   "takes": {
@@ -1008,6 +1032,30 @@
     "voice": "Obsidian",
     "model": "eleven_v4",
     "cost": 4.0
+   }
+  }
+ },
+ "greenskins_heavy_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[menacing] Stand aside. Or do not.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Break them!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 5.0
    }
   }
  },

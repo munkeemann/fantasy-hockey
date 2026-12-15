@@ -183,6 +183,14 @@
   "take": 1,
   "heard": "Rah! Troll wins"
  },
+ "greenskins_heavy_ability_1": {
+  "take": 1,
+  "heard": "Rawr! Heads will roll"
+ },
+ "greenskins_heavy_ability_2": {
+  "take": 1,
+  "heard": "Hold still, worm"
+ },
  "greenskins_heavy_block_1": {
   "take": 2,
   "heard": "Walls do not move"
@@ -226,6 +234,14 @@
  "greenskins_heavy_oof_3": {
   "take": 1,
   "heard": "You dare?"
+ },
+ "greenskins_heavy_puck_1": {
+  "take": 1,
+  "heard": "Stand aside or do not"
+ },
+ "greenskins_heavy_puck_2": {
+  "take": 1,
+  "heard": "Break them!"
  },
  "greenskins_heavy_steal_2": {
   "take": 1,
