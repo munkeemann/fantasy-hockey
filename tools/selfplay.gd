@@ -51,11 +51,13 @@ func _init() -> void:
 	var smite_reach := {}          # the Paladin's smites (#123): how many each strike reached (0, 1, 2 ...)
 	var smite_puck_goals := 0      # goals by the smiter's team within 5 s of a smite that knocked a puck loose
 	var last_smite_loose := [-1000, -1000]
-	var roots_by := {}             # the Druid's roots (#141): trips by the target's class
+	var roots_by := {}             # the Druid's roots (#156): skaters held, by class
+	var roots_per := {}            # casts by how many skaters each held (0, 1, 2 ...)
+	var roots_carrier := 0         # casts that held the puck carrier
+	var roots_puck_goals := 0      # goals by the Druid's team within 5 s of roots that held the carrier
+	var last_roots_carrier := [-1000, -1000]
 	var rogue_tag := {}            # the Rogue (#174): by shooter, the shot in flight went through smoke / was a sneak hit
 	var rogue_goals := {"smoke": 0, "sneak": 0}   # goals from those shots
-	var roots_puck_goals := 0      # goals by the Druid's team within 5 s of roots that knocked a puck loose
-	var last_roots_loose := [-1000, -1000]
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
 	var head_goals := 0
 	var last_head := [-1000, -1000]
@@ -220,12 +222,16 @@ func _init() -> void:
 					if e["result"] == "goal" and rogue_tag.has(int(e["who"])):
 						rogue_goals[rogue_tag[int(e["who"])]] += 1
 					rogue_tag.erase(int(e["who"]))
-				if e["kind"] == "roots" and int(e["target"]) >= 0:
-					var rr := String(m.skaters[int(e["target"])].role)
-					roots_by[rr] = int(roots_by.get(rr, 0)) + 1
-					if e.get("puck", false):
-						last_roots_loose[m.skaters[int(e["who"])].team] = ticks
-				if e["kind"] == "goal" and ticks - int(last_roots_loose[int(e["team"])]) <= 300:
+				if e["kind"] == "roots":
+					var held_r: Array = e.get("held", [])
+					roots_per[held_r.size()] = int(roots_per.get(held_r.size(), 0)) + 1
+					for h in held_r:
+						var rr := String(m.skaters[int(h)].role)
+						roots_by[rr] = int(roots_by.get(rr, 0)) + 1
+						if m.skaters[int(h)].has_puck:
+							roots_carrier += 1
+							last_roots_carrier[m.skaters[int(e["who"])].team] = ticks
+				if e["kind"] == "goal" and ticks - int(last_roots_carrier[int(e["team"])]) <= 300:
 					roots_puck_goals += 1
 				if e["kind"] == "smite_strike":
 					smite_reach[int(e["hits"])] = int(smite_reach.get(int(e["hits"]), 0)) + 1
@@ -382,9 +388,10 @@ func _init() -> void:
 			total["sneaks"][0] + total["sneaks"][1], total["sneak_hits"][0] + total["sneak_hits"][1], rogue_goals["sneak"],
 			total["pickpockets"][0] + total["pickpockets"][1]])
 	var rtn: int = total["roots"][0] + total["roots"][1]
-	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
-			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),
-			total["roots_loose"][0] + total["roots_loose"][1], roots_puck_goals, total["thorns"][0] + total["thorns"][1]])
+	var rhn: int = total["roots_held"][0] + total["roots_held"][1]
+	print("roots %d (%.1f a game), skaters held %d (%.2f a cast) %s (by class), casts by how many held %s, carriers held %d (goals by the Druid's team within 5 s %d), thorns %d" % [
+			rtn, rtn / float(maxi(games, 1)), rhn, rhn / float(maxi(rtn, 1)), str(roots_by), str(roots_per), roots_carrier,
+			roots_puck_goals, total["thorns"][0] + total["thorns"][1]])
 	# #175: the Cleric's shields on a teammate, guided shots, and Y pressed for nothing within her silence
 	var shn: int = total["shields"][0] + total["shields"][1]
 	var gdn: int = total["guided"][0] + total["guided"][1]

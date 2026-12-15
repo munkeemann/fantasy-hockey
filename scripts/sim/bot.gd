@@ -24,8 +24,8 @@ extends RefCounted
 ## - the Paladin's smite (#123): when it will reach two or more opponents, or free a puck (an opponent in reach has it,
 ##   or is nearest a loose one by him) (_smite_at), without the puck (#161). With it, his holy light when an opponent
 ##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
-## - the Druid's roots (#141): on a carrier rushing at its net in its own half, or on an opponent a loose pass is about
-##   to reach (_roots_at). A Druid plays as a Sniper otherwise.
+## - the Druid's roots (#141, #156: a line the way it aims, without the puck): along a line that holds the puck carrier
+##   in its own half, or an opponent a loose pass is about to reach (_roots_at). A Druid plays as a Sniper otherwise.
 ## - the Rogue (#174): a smoke bomb in front of the opposing net while a teammate carries the puck in the zone toward it
 ##   (_smoke_at); with the puck in the zone, Y arms the sneak attack when the goalie slides, and an armed one shoots
 ##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as a Dangler otherwise.
@@ -102,15 +102,16 @@ const HOLY_NEAR := 3.5         # m, middle to middle
 const HOLY_CLOSING := 1.0      # m/s toward him at least, from that far
 const HOLY_ELBOW := 1.8        # m: this close, coming or not
 const HOLY_CHANCE := 0.15      # a tick, while one is closing in (about 0.1 s to react)
-# The Druid's roots (#141). Claude's numbers: the owner's brief, "on the puck carrier rushing their net, or on a skater
-# about to take a pass". The roots lock at once, so no lead: the target's middle.
-const ROOTS_RUSH := 3.0        # m/s toward its net: a carrier coming at least this fast in its own half is rushing
-const ROOTS_CHANCE_RUSH := 0.012   # a tick, while a rushing carrier is in reach
-const ROOTS_CHANCE_PASS := 0.12    # a tick, while a pass is on its way to an opponent in reach
+# The Druid's roots (#141, #156: a line of roots from him the way he aims; Match.roots_line). Claude's numbers: cast down
+# a line that would hold the puck carrier in his own half (#141's brief: "on the puck carrier rushing their net"), or
+# an opponent a pass is about to reach. The roots hold at the stamp, so no lead: toward the middle of the one chosen.
+# Tuned on 20-game selfplay: casting at every carrier anywhere (5% a tick) or at any two opponents gave 30 casts a game
+# and 2-3 goals a game more than #141's trips.
+const ROOTS_CHANCE_CARRIER := 0.02  # a tick, while a line toward an opponent would hold the carrier in his own half
+const ROOTS_CHANCE_PASS := 0.08     # a tick, while a pass is on its way to an opponent a line would hold
 const ROOTS_PASS_LOOK := 1.0   # s: a loose puck whose path runs within ROOTS_PASS_OFF of an opponent this soon is its pass
 const ROOTS_PASS_OFF := 1.2    # m
-const ROOTS_MIN := 2.0         # m: closer, a stick check does the job
-const ROOTS_CONE := 1.4        # rad either side of the way it faces (a person's crosshair is roughly ahead too)
+const ROOTS_MIN := 1.5         # m: closer, a stick check does the job
 # The Druid's penguin (ticket 164). Claude's numbers: he shifts as he carries the puck into the offensive zone.
 const PENGUIN_FROM := 2.0      # m before the offensive blue line
 const TOP_CHANCE := 0.5        # a Ranger bot's hard shot hits the meter's top this often (its passive, Match.FULL_POWER)
@@ -1302,41 +1303,44 @@ static func _holy_at(m: Match, s: Skater, it: Intent) -> bool:
 	return true
 
 
-## The Druid's roots (#141): when it's ready and without the puck, on an opponent skater (never a goalie) on its feet,
-## ROOTS_MIN to 95% of Match.ROOTS_RANGE away, roughly in front: a carrier in her own half skating at her net at least
-## ROOTS_RUSH m/s (ROOTS_CHANCE_RUSH a tick), or one a loose, moving puck from its own team is about to reach (the
-## pass's path passes within ROOTS_PASS_OFF of it in the next ROOTS_PASS_LOOK s; ROOTS_CHANCE_PASS a tick). The target
-## is its middle (Intent.target: Match.roots_target takes the opponent there).
+## The Druid's roots (#141, #156): when it's ready and without the puck, it looks down the line toward each opponent
+## skater on its feet ROOTS_MIN to Match.ROOTS_LEN away (Match.roots_line, cut by the boards as the cast's is) and casts
+## that way if the line would hold the puck carrier in its own half (ROOTS_CHANCE_CARRIER a tick) or an opponent a
+## loose, moving puck from its own team is about to reach (the pass's path passes within ROOTS_PASS_OFF of it in the
+## next ROOTS_PASS_LOOK s; ROOTS_CHANCE_PASS a tick); the best such line. The way is Intent.target: that opponent's middle (Match.roots_way).
 static func _roots_at(m: Match, s: Skater, it: Intent) -> bool:
 	if s.ability() != "roots" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
 		return false
 	var pk := m.puck
-	var sg := Rink.attack_sign(s.team)
-	var goal := Rink.own_goal(s.team)
 	var pv := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	var passing := pk.holder < 0 and pv.length() > 5.0 and pk.pos.y < Match.PICK_HIGH
+	var from := Vector3(s.pos.x, 0.0, s.pos.z)
+	var best := 0.0
+	var at := Vector3.ZERO
 	for o in m.team_skaters(1 - s.team):
-		if o.tied_up() or o.out_of_play():
+		if o.tied_up() or o.out_of_play() or o.rooted > 0.0:
 			continue
 		var now := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
 		var dist := now.length()
-		if dist < ROOTS_MIN or dist > Match.ROOTS_RANGE * 0.95 or absf(s.forward().signed_angle_to(now, Vector3.UP)) > ROOTS_CONE:
+		if dist < ROOTS_MIN or dist > Match.ROOTS_LEN:
 			continue
+		var way := now / dist
+		var held := m.roots_line(s.team, from, way, Match.roots_reach(from, way))
 		var chance := 0.0
-		if o.has_puck and o.pos.z * sg < 0.0:
-			var to_net := Vector3(goal.x - o.pos.x, 0.0, goal.z - o.pos.z).normalized()
-			if o.vel.dot(to_net) >= ROOTS_RUSH:
-				chance = ROOTS_CHANCE_RUSH
-		elif pk.holder < 0 and pk.last_team == o.team and pv.length() > 5.0 and pk.pos.y < Match.PICK_HIGH:
-			if _off_line(pk.pos, pk.pos + pv * ROOTS_PASS_LOOK, o.pos) < ROOTS_PASS_OFF:
-				chance = ROOTS_CHANCE_PASS
-		if chance <= 0.0:
-			continue
-		if m.rng.randf() >= chance:
-			return false
-		it.target = Vector3(o.pos.x, 0.0, o.pos.z)
-		it.ability = true
-		return true
-	return false
+		for h in held:
+			if h.has_puck and h.pos.z * Rink.attack_sign(s.team) < 0.0:
+				chance = maxf(chance, ROOTS_CHANCE_CARRIER)
+			elif passing and pk.last_team == h.team and h.rooted <= 0.0 \
+					and _off_line(pk.pos, pk.pos + pv * ROOTS_PASS_LOOK, h.pos) < ROOTS_PASS_OFF:
+				chance = maxf(chance, ROOTS_CHANCE_PASS)
+		if chance > best:
+			best = chance
+			at = Vector3(o.pos.x, 0.0, o.pos.z)
+	if best <= 0.0 or m.rng.randf() >= best:
+		return false
+	it.target = at
+	it.ability = true
+	return true
 
 
 ## The Rogue's smoke bomb (#174): ready, without the puck, and a teammate carries it in the zone within SMOKE_NET of the

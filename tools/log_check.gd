@@ -514,8 +514,8 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
-	# Match 9 (#141): practice's Checking drill as the Druid: V with the crosshair on nothing (no cast), then on the
-	# centre dummy (the roots trip it); then the boards dummy stick checks her puck loose (thorns tangle its stick).
+	# Match 9 (#141, #156): practice's Checking drill as the Druid: V with the puck (his penguin, ticket 164: no cast), then without it aimed at
+	# the centre dummy (the line of roots holds it); then the boards dummy stick checks his puck loose (thorns tangle its stick).
 	Settings.put("drill", 3)
 	await process_frame
 	game.start_practice("kb1", "druid")
@@ -524,11 +524,6 @@ func _main() -> void:
 	var dm9: DummyDrill = game.dummies
 	var s9: Skater = m9.skaters[game.humans.keys()[0]]
 	_run(1.0)
-	s9.has_puck = false
-	m9.puck.holder = -1
-	m9.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
-	m9.puck.vel = Vector3.ZERO
-	s9.no_pick = 2.0
 	var ce9 := dm9.dummy(m9, DummyDrill.Kind.CENTRE)
 	s9.pos = ce9.pos + Vector3(0.0, 0.0, -10.0 * signf(ce9.pos.z if ce9.pos.z != 0.0 else 1.0))
 	s9.vel = Vector3.ZERO
@@ -537,13 +532,20 @@ func _main() -> void:
 	var to9 := ce9.pos - s9.pos
 	s9.facing = atan2(to9.x, to9.z)
 	var pc9: PlayerCam = game.split.cams[s9.id]
-	pc9.set_look(s9.facing + 1.2, PlayerCam.PITCH_MAX)    # off to the side, up: nobody in the crosshair
-	_run(0.5)
-	_key(KEY_V, true)
+	pc9.set_look(s9.facing, pc9.pitch)
+	if not s9.has_puck:
+		m9.give_puck(s9)
+	_key(KEY_V, true)        # with the puck: the penguin (ticket 164), no cast
 	game.step_tick(DT)
 	_key(KEY_V, false)
-	_run(0.3)
-	pc9.set_look(s9.facing, pc9.pitch)
+	game.step_tick(DT)
+	s9.ability_cd = 0.0      # (the penguin spent the shared cooldown: ready again for the roots)
+	s9.penguin_t = 0.0
+	s9.has_puck = false
+	m9.puck.holder = -1
+	m9.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
+	m9.puck.vel = Vector3.ZERO
+	s9.no_pick = 2.0
 	_run(0.5)
 	var on_ce9 := false
 	for k in 600:
@@ -825,22 +827,23 @@ func _main() -> void:
 			and in8[0].get("did", "") == "cast" and wl8.size() == 1 and int(wl8[0].get("from", 0)) == -1
 			and we8.size() == 1 and at8.size() >= 1 and wl8[0].has("@p") and wl8[0].has("pos"),
 			"in %s; freezes %s, thaws %s, pulls %d" % [str(in8), str(wl8), str(we8), at8.size()])
-	# #141: the Druid in the log: the start line has the Druid; V with nobody in the crosshair is a roots_none (its in
-	# line did nothing), V on the centre dummy started ROOTS (roots_cast) and the roots tripped it; a stick check that
-	# knocked her puck loose is a thorns line on the boards dummy.
+	# #141, #156: the Druid in the log: the start line has the Druid; V with the puck is his penguin (ticket 164: a
+	# "penguin" line, no cast), V aimed at the centre dummy started ROOTS (roots_cast) and the line of roots held it; a
+	# stick check that knocked his puck loose is a thorns line on the boards dummy.
 	var m9l := _match_lines(lines, 9)
 	var st9: Dictionary = starts[8] if starts.size() > 8 else {}
 	var in9 := m9l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
-	var none9 := m9l.filter(func(d): return d.kind == "roots_none")
+	var none9 := m9l.filter(func(d): return d.kind == "penguin")
 	var cast9 := m9l.filter(func(d): return d.kind == "roots_cast")
 	var r9 := m9l.filter(func(d): return d.kind == "roots")
 	var th9 := m9l.filter(func(d): return d.kind == "thorns")
-	_ok("the Druid's roots and thorns (#141): the start line has the Druid; V on nothing logged roots_none and no cast; V on "
-			+ "the centre dummy logged the cast and the roots tripping it (%.1f s down); the stick check's thorns" % float(r9[0].time if r9.size() > 0 else 0.0),
+	var held9: Array = (r9[0].get("held", []) as Array).map(func(h): return int(h)) if r9.size() > 0 else []   # (JSON: floats)
+	_ok("the Druid's roots and thorns (#141, #156): the start line has the Druid; V with the puck logged his penguin and no "
+			+ "cast; V at the centre dummy logged the cast and the line of roots holding it (held %s); the stick check's thorns" % str(held9),
 			on_ce9 and str(st9.get("people", st9)).contains("druid") and in9.size() == 2 and in9[0].get("did", "") == ""
 			and in9[1].get("did", "") == "roots" and none9.size() == 1 and cast9.size() == 1 and r9.size() == 1
-			and int(r9[0].target) == ce9.id and r9[0].has("@p") and th9.size() == 1 and int(th9[0].target) == bo9.id,
-			"crosshair on it %s; in %s; none %d, casts %d, roots %s, thorns %s" % [on_ce9, str(in9), none9.size(), cast9.size(),
+			and held9.has(ce9.id) and r9[0].has("@p") and th9.size() == 1 and int(th9[0].target) == bo9.id,
+			"crosshair on it %s; in %s; penguins %d, casts %d, roots %s, thorns %s" % [on_ce9, str(in9), none9.size(), cast9.size(),
 			str(r9), str(th9)])
 	var backs4 := m4l.filter(func(d): return d.kind == "respawn" and int(d.who) == la.id)
 	var bp: Array = backs4[0].pos if backs4.size() == 1 else []

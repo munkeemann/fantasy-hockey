@@ -403,24 +403,32 @@ const SMITE_LOOSE := 5.5       # m/s: a skater knocked back this hard or harder 
 # event), and bumps (_contacts' shoves) move the other skater, not him. The smite's cooldown (one ability_cd for both).
 # It lasts the whole HOLY_TIME with or without the puck after. #177 (the owner: "he should shrug these off too. he
 # shrugs off everything for 2s"): the class abilities too, through one check, untouchable(): an arrow glances off him,
-# roots don't trip him (nor lock on him), a swing doesn't take his head, an enemy smite doesn't throw him ("holy_block"
+# roots don't hold him, a swing doesn't take his head, an enemy smite doesn't throw him ("holy_block"
 # events, `how` what it was). The Sorcerer's freeze is on the puck, not him: his puck freezes and he loses it like anyone.
 const HOLY_TIME := 2.0         # s: the owner's "for 2 seconds"
 const HOLY_BOUNCE := 2.5       # m/s at most a checker bounces back off him (the brace's)
-# The Druid's class ability (#141, the owner: "Active is roots that instantly trip player in crosshairs"): Entangling
-# Roots. Timed on its clip (tools/skaters/skate_poses.py roots()): the stick swings up to point at the target, then the
-# blade is stamped down on the ice at ROOTS_HIT, when glowing vines burst up under the target and trip it; back to the
-# carry by ROOTS_TIME. Numbers chosen by Claude.
-const ROOTS_HIT := 0.12        # s from Y to the stamp: the roots burst and the target goes down (the owner's "instantly")
+# The Druid's class ability WITHOUT the puck (#141; #156, Sean: "The Druid's ability doesn't do anything despite the fact
+# that it says it adds roots. Make roots hold nearby characters in place for a short time." and "Instead of the druid
+# ability just being in an area around him, make it a line ability where he is aiming"): Entangling Roots. Y without the
+# puck always casts and always takes the cooldown (Y with it is his penguin, ticket 164). Timed on its clip
+# (tools/skaters/skate_poses.py roots()): the stick swings up to point the way he aims, then the blade is stamped down
+# on the ice at ROOTS_HIT, when glowing vines burst up along a straight line on the ice from him out that way, ROOTS_LEN
+# long (cut short by the boards), and every opponent skater (never a goalie, never a teammate, never one untouchable:
+# #177) whose body is within ROOTS_HALF of the line is held in place: its skates can't move (it stops in about a third
+# of a second, no skating, no skating backwards, no sprint, no body check or deke) for ROOTS_HOLD_TIME, but it stays on
+# its feet, keeps the puck and can still turn, pass, shoot and dangle. Back to the carry by ROOTS_TIME. Numbers chosen by
+# Claude.
+const ROOTS_HIT := 0.12        # s from Y to the stamp: the roots burst (#141, the owner's "instantly")
 const ROOTS_TIME := 0.5        # s: the whole move
-const ROOTS_RANGE := 18.0      # m, her middle to the target's: further, no cast (the owner's brief: about 15-20 m)
-const ROOTS_SLACK := 0.35      # m: the crosshair's ray may pass this far outside a body and still pick it (the marks' width)
-const ROOTS_DOWN := [1.2, 1.0, 0.7]   # s floored by size class: light, medium, heavy (then GETUP, as any knockdown)
-const ROOTS_HOLD := 0.3        # x its speed the tripped skater keeps: the roots hold its skates, it pitches over
+const ROOTS_LEN := 12.0        # m from his middle along the aim (#156: Claude's number; about the arrow's useful reach)
+const ROOTS_HALF := 0.75       # m: the vines' band is this far either side of the line; a body (Rink.SKATER_R) touching it is held (#156: Claude's number)
+const ROOTS_HOLD_TIME := [1.5, 1.5, 1.1]   # s held by size class: light, medium, heavy (a heavy tears free sooner; #156: Claude's numbers)
+const ROOTS_STOP := 28.0       # m/s/s: how hard the vines stop a held skater (flat out, 11 m/s, still in 0.4 s)
 const ROOTS_COOLDOWN := 11.0   # s from one cast to the next (a strong ability; the arrow's 10, a little longer)
-const ROOTS_TURN := 10.0       # rad/s she turns to face the target through the cast
-const ROOTS_DRAG := 3.0        # m/s/s: she slows a little through the cast
-const ROOTS_FX := 1.7          # s the vines show (Skater.roots_t): through the longest trip and the get-up
+const ROOTS_TURN := 10.0       # rad/s he turns to face the way the line goes through the cast
+const ROOTS_DRAG := 3.0        # m/s/s: he slows a little through the cast
+const ROOTS_FX := 1.0          # s the line of vines shows (Skater.roots_t); the vines round each held skater's feet show while it's held (Skater.root_t)
+const ROOTS_SINK := 0.35       # s the vines round a held skater's feet take to sink back after it's freed
 # The Druid's passive (#141): Thorns (Claude's suggestion; the owner hasn't picked: change Skater.ROLES["druid"]["thorns"]
 # or these). A stick check whose blade touches her or knocks her puck loose has its stick tangled: the checker stumbles
 # (slowed and wobbling, as a body check's stumble) and can't take the puck for THORNS_TIME; her puck still comes loose.
@@ -645,8 +653,8 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"posts", "covers", "on_target", "ot_saved", "ot_goals", "ot_blocked", "ot_other", "swings", "heads", "bounces",
 			"stumbles", "knockbacks", "explodes", "pins", "sticks", "stick_loose", "stick_touch", "icings", "offsides",
 			"offsides_delayed", "tag_ups", "arrows", "arrow_hits", "full_shots", "smites", "smite_hits", "smite_downs",
-			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_trips",
-			"roots_loose", "roots_none", "thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
+			"smite_loose", "braces", "freezes", "freeze_loose", "freeze_none", "attracts", "roots", "roots_held",
+			"thorns", "holy_lights", "holy_blocks", "mirrors", "mirror_pops", "draws", "draws_open",
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
@@ -733,10 +741,8 @@ func step(intents: Array, dt := DT) -> void:
 				s.shield_by = -1   # the Cleric's shield (#175) was holy light too
 		if s.roots_t >= 0.0:
 			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
-			if s.roots_on >= 0 and s.roots_on < skaters.size():   # the vines hold the skates: they follow it as it falls
-				var ro := skaters[s.roots_on]
-				if ro.state == Skater.State.DOWN or ro.state == Skater.State.GETUP:
-					s.roots_at = Vector3(ro.pos.x, 0.0, ro.pos.z)
+		if s.root_t >= 0.0:   # the vines round a held skater's feet (#156): through the hold, then sinking
+			s.root_t = s.root_t + dt if s.root_t + dt < s.root_for + ROOTS_SINK else -1.0
 		if s.thorn_t >= 0.0:
 			s.thorn_t = s.thorn_t + dt if s.thorn_t + dt < THORNS_FX else -1.0
 		if s.shift_t >= 0.0:
@@ -948,15 +954,13 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if y and s.ability_cd <= 0.0 and s.ability() == "smite":
 		_smite(s, it)
 		return
-	# The Druid's roots (#141): the stick points and stamps, so not with the puck (Claude's choice). No opponent in the
-	# crosshair within range: no cast and no cooldown spent (a "roots_none" event: the HUD says so).
+	# The Druid's roots (#141, #156): the stick points and stamps, so not with the puck (Y with it is his penguin, ticket
+	# 164: _puck_ability, above). Without it Y always casts along the way he aims and the cooldown always runs, whoever
+	# the line holds (no target needed, so no "roots_none" any more). The penguin shares the cooldown, so the roots are
+	# never ready while he is one.
 	if y and s.ability_cd <= 0.0 and s.ability() == "roots" and not s.has_puck:
-		var tgt := roots_target(s, it)
-		if tgt != null:
-			_roots(s, tgt)
-			return
-		events.append({"kind": "roots_none", "who": s.id})
-		stats["roots_none"][s.team] += 1
+		_roots(s, it)
+		return
 	# The Rogue's smoke bomb (#174): thrown with the bottom hand, so not with the puck (Y with it is his sneak attack).
 	if y and s.ability_cd <= 0.0 and s.ability() == "smoke" and not s.has_puck:
 		_smoke(s, it)
@@ -976,7 +980,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
-	if it.body and s.cooldown <= 0.0 and not s.has_puck:
+	if it.body and s.cooldown <= 0.0 and not s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no lunge
 		var dir := _move_dir(s, it)
 		var run := s.vel.dot(dir)
 		s.vel = dir * clampf(run + CHECK_LUNGE, CHECK_MIN, CHECK_MAX)
@@ -994,7 +998,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			s.stick_wait = 0.0
 		return
 	# X / right mouse with the puck: the deke.
-	if it.check and s.cooldown <= 0.0 and s.has_puck:
+	if it.check and s.cooldown <= 0.0 and s.has_puck and s.rooted <= 0.0:   # held by roots (#156): no deke
 		var side := signf(it.move.dot(s.right()))
 		if absf(it.move.dot(s.right())) < 0.25:
 			side = -s.stick_side
@@ -2022,7 +2026,7 @@ func _holy_light(s: Skater) -> bool:
 
 ## Untouchable (#177, the owner: "he shrugs off everything for 2s"): nothing another skater does gets at `o` now (the
 ## Paladin's holy light, #161). The one check every hit path asks: the body check (_hit), the stick check (_sticks), bumps
-## (_contacts), the arrow (_arrows), the roots (_rootable, _roots_burst), the swing (_swings) and the smite
+## (_contacts), the arrow (_arrows), the roots (roots_line, _roots_burst), the swing (_swings) and the smite
 ## (_smite_strike), the Monk's flurry (_flurries, #173). A new ability's hit path asks it too (and calls _shrug). Not
 ## the puck's own effects (the freeze).
 static func untouchable(o: Skater) -> bool:
@@ -2584,45 +2588,60 @@ static func ability_cooldown(ability: String) -> float:
 			"smoke": SMOKE_COOLDOWN, "flurry": FLURRY_COOLDOWN}.get(ability, 0.0))
 
 
-## Whom the Druid's roots are for (#141), or null. A person's: the crosshair picks, as the Ranger's arrow (#115): the
-## first opponent skater along the camera's ray through the crosshair whose body (an upright cylinder, body_h tall) the
-## ray meets or passes within ROOTS_SLACK of; no help beyond that. A bot's: the opponent nearest its Intent.target, within
-## 1.5 m of it. Either way never a teammate or a goalie (they are passed over), nobody down or out of play, and no
-## further than ROOTS_RANGE from her middle.
-func roots_target(s: Skater, it: Intent) -> Skater:
-	var best: Skater = null
-	var best_t := INF
+## The way the Druid's line of roots goes (#156, Sean: "make it a line ability where he is aiming"), a unit vector on
+## the ice. A person's: from him toward where the crosshair's ray meets the ice (more than 1 m off him), else the ray's
+## direction laid flat on the ice (aiming above the horizon). A bot's: toward its Intent.target. Neither: the way he faces.
+static func roots_way(s: Skater, it: Intent) -> Vector3:
+	var d := Vector3.ZERO
+	if it != null and it.aim != Vector3.ZERO:
+		d = Vector3(it.aim.x, 0.0, it.aim.z)
+		if it.aim.y < -0.01 and it.aim_from.y > 0.0:
+			var on_ice := it.aim_from + it.aim * (-it.aim_from.y / it.aim.y)
+			var to := Vector3(on_ice.x - s.pos.x, 0.0, on_ice.z - s.pos.z)
+			if to.length() > 1.0:
+				d = to
+	elif it != null and it.target != Vector3.ZERO:
+		d = Vector3(it.target.x - s.pos.x, 0.0, it.target.z - s.pos.z)
+	return d.normalized() if d.length() > 0.05 else s.forward()
+
+
+## How far the line of roots from `from` along `way` reaches before the boards (#156): ROOTS_LEN, or less where the
+## boards cut it (the vines stop a little inside them).
+static func roots_reach(from: Vector3, way: Vector3) -> float:
+	var l := 0.0
+	while l < ROOTS_LEN:
+		var nl := minf(l + 0.25, ROOTS_LEN)
+		if Rink.board_sd(Vector3(from.x + way.x * nl, 0.0, from.z + way.z * nl)) > -0.3:
+			break
+		l = nl
+	return l
+
+
+## Whom a line of roots from `from` along unit `way`, `reach` m long, holds (#156): every opponent skater of team
+## `team`'s (never a goalie, never a teammate) on its feet and in play whose body (Rink.SKATER_R round its middle) is
+## within ROOTS_HALF of the line and between its two ends, and not untouchable (#177: those on the line go into `lit`
+## instead, when it's given). Also the bots' look-ahead (Bot._roots_at).
+func roots_line(team: int, from: Vector3, way: Vector3, reach: float, lit: Array = []) -> Array[Skater]:
+	var out: Array[Skater] = []
 	for o in skaters:
-		if not _rootable(s, o):
+		if o.team == team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.DOWN \
+				or o.state == Skater.State.GETUP:
 			continue
-		var t := INF
-		if it.aim != Vector3.ZERO:
-			var d := it.aim.normalized()
-			var hit := Aim._ray_cylinder(it.aim_from, d, o.pos, Rink.SKATER_R + ROOTS_SLACK, body_h(o) + ROOTS_SLACK)
-			if hit > 0.0:
-				t = hit
-		elif it.target != Vector3.ZERO:
-			var g := Vector2(o.pos.x - it.target.x, o.pos.z - it.target.z).length()
-			if g < 1.5:
-				t = g
-		if t < best_t:
-			best_t = t
-			best = o
-	return best
+		var rel := Vector3(o.pos.x - from.x, 0.0, o.pos.z - from.z)
+		var along := rel.dot(way)
+		if along < -Rink.SKATER_R or along > reach + Rink.SKATER_R:
+			continue
+		if (rel - way * along).length() <= ROOTS_HALF + Rink.SKATER_R:
+			if untouchable(o):
+				lit.append(o)    # (#177: in holy light or a Cleric's shield: the vines can't hold him)
+			else:
+				out.append(o)
+	return out
 
 
-## Whether the Druid `s` can root `o` now (#141): an opponent skater (not a goalie), on its feet and in play, within
-## ROOTS_RANGE.
-func _rootable(s: Skater, o: Skater) -> bool:
-	if o.team == s.team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.DOWN \
-			or o.state == Skater.State.GETUP or untouchable(o):
-		return false     # (#177: one in holy light isn't a target: the crosshair passes over him)
-	return Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() <= ROOTS_RANGE
-
-
-## The Druid's cast starts (#141): the target is locked now (nothing to dodge), she turns to it and points the stick;
-## _timers stamps at ROOTS_HIT (_roots_burst).
-func _roots(s: Skater, o: Skater) -> void:
+## The Druid's cast starts (#141, #156): the way is locked now (roots_way), he turns to it and points the stick;
+## _timers stamps at ROOTS_HIT (_roots_burst). "roots_cast" event: who, way.
+func _roots(s: Skater, it: Intent) -> void:
 	s.set_state(Skater.State.ROOTS)
 	s.ability_cd = ROOTS_COOLDOWN
 	s.hit_any = false
@@ -2630,56 +2649,48 @@ func _roots(s: Skater, o: Skater) -> void:
 	s.charge = -1.0
 	s.one_timer = false
 	s.pass_t = -1.0
-	s.roots_on = o.id
-	s.roots_at = o.pos
-	var to := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
-	if to.length() > 0.3:
-		s.facing = wrapf(rotate_toward(s.facing, atan2(to.x, to.z), 0.6), -PI, PI)
-	events.append({"kind": "roots_cast", "who": s.id, "target": o.id, "dist": to.length()})
+	var way := roots_way(s, it)
+	s.roots_from = Vector3(s.pos.x, 0.0, s.pos.z)
+	s.roots_at = s.roots_from + way * ROOTS_LEN    # where he points (he turns to it); the burst sets the real end
+	s.roots_n = 0
+	s.facing = wrapf(rotate_toward(s.facing, atan2(way.x, way.z), 0.6), -PI, PI)
+	events.append({"kind": "roots_cast", "who": s.id, "way": way})
 	stats["roots"][s.team] += 1
 
 
-## The stamp (#141, the owner: "roots that instantly trip player in crosshairs"): glowing vines burst up through the
-## ice under the locked target and trip it: floored (DOWN) for ROOTS_DOWN by its size (a light longest, a heavy
-## shortest; every weight goes down), held where it stood (ROOTS_HOLD of its speed), the puck knocked off its stick to
-## lie near its feet. A target gone down or out of play meanwhile is spared (the vines still burst where it is).
-## Only in play. "roots" event: who, target (-1 spared), pos, time, puck.
+## The stamp (#156, Sean: "Make roots hold nearby characters in place for a short time"; "a line ability where he is
+## aiming"): glowing vines burst up along the line from where he is now, the way locked at Y, ROOTS_LEN long or to the
+## boards (roots_from .. roots_at, shown for ROOTS_FX), and every opponent skater roots_line finds is held: rooted for
+## ROOTS_HOLD_TIME by its size (Skater.skate stops it and keeps it from skating; it stays on its feet with the puck,
+## turns, passes and shoots), the vines round its feet (root_t, root_for). A move that carries it (a body check's lunge,
+## a deke, a hockey stop) ends there. Only in play. "roots" event: who, pos (the line's start), end, held (ids).
 func _roots_burst(s: Skater) -> void:
 	s.hit_any = true
-	var o: Skater = skaters[s.roots_on] if s.roots_on >= 0 and s.roots_on < skaters.size() else null
-	if o == null:
-		return
-	s.roots_at = o.pos
+	var way := Vector3(s.roots_at.x - s.roots_from.x, 0.0, s.roots_at.z - s.roots_from.z).normalized()
+	if way == Vector3.ZERO:
+		way = s.forward()
+	var from := Vector3(s.pos.x, 0.0, s.pos.z)
+	var reach := roots_reach(from, way)
+	s.roots_from = from
+	s.roots_at = from + way * reach
 	s.roots_t = 0.0
-	var ok := phase == Phase.PLAY and not o.out_of_play() and o.state != Skater.State.DOWN \
-			and o.state != Skater.State.GETUP and not o.is_goalie() and o.team != s.team
-	if ok and untouchable(o):
-		_shrug(o, s, "roots", o.pos)    # (#177: lit up between the cast and the stamp: the vines can't hold him)
-		ok = false
-	if not ok:
-		s.roots_on = -1
-		events.append({"kind": "roots", "who": s.id, "target": -1, "pos": s.roots_at, "time": 0.0, "puck": false})
-		return
-	var had := o.has_puck
-	var way := Vector3(o.vel.x, 0.0, o.vel.z)
-	way = way.normalized() if way.length() > 0.3 else o.forward()
-	if had:
-		_knock_loose(o, o.vel * 0.35)
-		stats["roots_loose"][s.team] += 1
-	var secs := float(ROOTS_DOWN[clampi(o.size(), 0, 2)])
-	o.vel = o.vel * ROOTS_HOLD
-	o.down_dir = way
-	o.set_state(Skater.State.DOWN)
-	o.hold_t = secs
-	o.charge_t = -1.0
-	o.charge = -1.0
-	o.one_timer = false
-	o.pass_t = -1.0
-	o.stick_wait = -1.0
-	o.stun = 0.0
-	o.wobble = 0.0
-	stats["roots_trips"][s.team] += 1
-	events.append({"kind": "roots", "who": s.id, "target": o.id, "pos": o.pos, "time": secs, "puck": had})
+	var held: Array[int] = []
+	if phase == Phase.PLAY:
+		var lit: Array = []
+		for o in roots_line(s.team, from, way, reach, lit):
+			var secs := float(ROOTS_HOLD_TIME[clampi(o.size(), 0, 2)])
+			o.rooted = maxf(o.rooted, secs)
+			o.root_t = 0.0
+			o.root_for = o.rooted
+			o.stick_wait = -1.0
+			if o.state in [Skater.State.CHECK, Skater.State.DEKE, Skater.State.SPIN, Skater.State.POKE, Skater.State.STOP]:
+				o.set_state(Skater.State.SKATE)
+			held.append(o.id)
+		for o in lit:
+			_shrug(o, s, "roots", o.pos)    # (#177: in holy light or a Cleric's shield: the vines can't hold him)
+	s.roots_n = held.size()
+	stats["roots_held"][s.team] += held.size()
+	events.append({"kind": "roots", "who": s.id, "pos": s.roots_from, "end": s.roots_at, "held": held})
 
 
 ## The Druid's thorns (#141, her passive): stick checker `c`'s stick is tangled on `d`: it stumbles (slowed and wobbling
@@ -4174,6 +4185,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 			s.charge_t = -1.0
 			s.pass_t = -1.0
 			s.stamina = 1.0
+			s.rooted = 0.0      # a faceoff frees anyone held by roots (#156)
 		var g := goalie(t)
 		g.pos = Rink.own_goal(t) + Vector3(0.0, 0.0, 0.6 * sg)
 		g.vel = Vector3.ZERO

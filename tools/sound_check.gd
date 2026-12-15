@@ -420,7 +420,7 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "holy_block", "who": 0, "by": 3, "how": "stick", "pos": near}, ["post"]],
 		[{"kind": "holy_end", "who": 0}, []],
 		[{"kind": "roots_cast", "who": 0, "target": 4, "dist": 12.0}, ["receive"]],   # #141: the Druid's roots
-		[{"kind": "roots", "who": 0, "target": 4, "pos": near, "time": 1.0, "puck": false}, ["roots", "knockdown"]],
+		[{"kind": "roots", "who": 0, "pos": near, "end": near + Vector3(0.0, 0.0, 6.0), "held": [4]}, ["roots"]],   # #156: a line, held on their feet
 		[{"kind": "thorns", "who": 0, "target": 4, "pos": near}, ["arrow_thunk", "steal"]],
 		[{"kind": "bomb", "who": 0, "pos": near, "at": near}, ["pass"]],   # #174: the Rogue
 		[{"kind": "smoke", "who": 0, "pos": near, "r": 2.0, "puck": false}, ["ice_shatter", "stop"]],

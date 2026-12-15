@@ -22,7 +22,7 @@ const CLASSES := {
 		"move": "FREEZE"},
 	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
 		"move": "SMITE"},
-	"druid": {"weight": "Medium", "line": "Y: roots trip the opponent in your crosshair. Stick checks on you tangle.",
+	"druid": {"weight": "Medium", "line": "Y: a line of roots where you aim holds opponents in place. Stick checks on you tangle.",
 		"move": "ROOTS"},
 	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck: a sneak attack on a sliding goalie. Picks pockets.",
 		"move": "SMOKE"},

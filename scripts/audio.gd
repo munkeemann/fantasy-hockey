@@ -89,7 +89,7 @@ const HOOKS := {
 	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
-	"roots_cast": ["receive"], "roots": ["roots", "knockdown"], "thorns": ["steal", "arrow_thunk"],
+	"roots_cast": ["receive"], "roots": ["roots"], "thorns": ["steal", "arrow_thunk"],
 	"bomb": ["pass"], "smoke": ["stop", "ice_shatter"], "sneak_armed": ["post"],   # #174: the Rogue (sounds the game has)
 	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
@@ -654,15 +654,15 @@ func event(e: Dictionary) -> void:
 				play_at("smite", who.pos, -7.0, 1.35)
 		"holy_block":
 			play_at("post", at, -8.0, 1.4)
-		# The Druid's roots (#141): the stick points (the receive's soft tap, low); the roots burst (synth: the ice
-		# cracking, the vines' groan, leaves) and the tripped skater thuds down. Thorns: a woody snap and a stick's clack.
+		# The Druid's roots (#141, #156): the stick points (the receive's soft tap, low); the roots burst along the line
+		# (synth: the ice cracking, the vines' groan, leaves), heard from its middle; nobody falls any more (#156: held on
+		# their feet). Thorns: a woody snap and a stick's clack.
 		"roots_cast":
 			if who != null:
 				play_at("receive", who.pos, -6.0, 0.7)
 		"roots":
-			play_at("roots", at, 1.0, randf_range(0.96, 1.04))
-			if int(e.get("target", -1)) >= 0:
-				play_at("knockdown", at, -1.0, 1.0)
+			var mid_r: Vector3 = (at + e.get("end", at)) * 0.5
+			play_at("roots", mid_r, 1.0, randf_range(0.96, 1.04))
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)

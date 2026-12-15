@@ -1879,11 +1879,14 @@ func _on_event(e: Dictionary) -> void:
 			split.kick_near(m.skaters[by6].pos, 0.5)
 			cam.kick(0.2)
 		"roots":
-			# the Druid's roots trip a skater (#141): the vines are the view's; a word and a shake there
+			# the Druid's line of roots (#156): the vines are the view's; a word when it holds anyone, a shake at each held
 			var by7 := int(e.get("who", 0))
-			if int(e.get("target", -1)) >= 0:
-				hud.toast("ROOTED!", UiTheme.team(m.skaters[by7].team), 0.9)
-				split.kick_near(m.skaters[int(e.get("target", by7))].pos, 0.4)
+			var held7: Array = e.get("held", [])
+			if held7.size() > 0:
+				hud.toast("ROOTED!" if held7.size() == 1 else "ROOTED x%d!" % held7.size(), UiTheme.team(m.skaters[by7].team), 0.9)
+			for h7 in held7:
+				if int(h7) >= 0 and int(h7) < m.skaters.size():
+					split.kick_near(m.skaters[int(h7)].pos, 0.3)
 		"holy_light":
 			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
 			if tags.has(int(e.get("who", -1))):
@@ -1948,10 +1951,6 @@ func _on_event(e: Dictionary) -> void:
 			# the Monk tips a teammate's shot (#173): a word for both of them
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
 				hud.toast("TIPPED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
-		"roots_none":
-			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
-			if tags.has(int(e.get("who", -1))):
-				hud.toast("NO TARGET", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
 		"penguin":
 			# the Druid shape-shifts into his penguin (ticket 164): the puff is the view's; a word for whoever plays him
 			if tags.has(int(e.get("who", -1))):
