@@ -139,6 +139,7 @@ var _silent := false               # headless: count, don't start
 var _clock := 0.0                  # real seconds
 var _later: Array = []             # [time, name, db, pitch]: game-wide sounds waiting to start
 var _duck_until := -1.0            # _clock until which the World bus stays ducked
+var _picks_at := 1.0               # _clock when the owner's picks are next looked at (SoundPicks)
 var _swell_until := -1.0           # _clock until which the crowd is swelled
 var _ooh_t := -99.0                # _clock of the last gasp
 var _stride_t := -1.0              # _clock of the last stride heard
@@ -179,6 +180,7 @@ func _ready() -> void:
 	crowd.bus = &"SFX"
 	crowd.volume_db = -60.0
 	add_child(crowd)
+	SoundPicks.refresh()
 	apply_settings()
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: ui("move"))
 
@@ -234,12 +236,12 @@ func track(i: int) -> AudioStream:
 	return _tracks[i]
 
 
-## The stream a sound plays in the current set: that set's take, else the first set that has one; null if none.
+## The stream a sound plays: the owner's favourite (SoundPicks), else the current set's take, else the first set that has one; null if none.
 func stream(name: String) -> AudioStream:
 	var row: Array = _streams.get(name, [])
 	if row.is_empty():
 		return null
-	var s: AudioStream = row[clampi(sound_set, 0, row.size() - 1)]
+	var s: AudioStream = row[clampi(SoundPicks.set_for(name, sound_set), 0, row.size() - 1)]
 	if s != null:
 		return s
 	for o in row:
@@ -297,6 +299,9 @@ static func _effect(bus: int, cls: String) -> AudioEffect:
 ## and the sound set (the crowd loop swaps to that set's take). Called by Game.apply_settings.
 func apply_settings() -> void:
 	_make_buses()
+	if SoundPicks.music > 0 and SoundPicks.music_at > int(Settings.val("music_pick")):
+		Settings.put("music_pick", SoundPicks.music_at)
+		Settings.change("music", SoundPicks.music)
 	for pair in [["Music", "music_vol"], ["SFX", "sfx_vol"]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		var v := float(Settings.val(pair[1]))
@@ -417,6 +422,13 @@ func _mode() -> String:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	if _clock >= _picks_at:
+		_picks_at = _clock + 1.0
+		if SoundPicks.refresh():
+			apply_settings()
+			if crowd.stream != null and crowd.stream != stream("crowd"):
+				crowd.stop()
+				crowd.stream = null   # (_crowd starts the new one)
 	while not _later.is_empty() and float(_later[0][0]) <= _clock:
 		var it: Array = _later.pop_front()
 		play(String(it[1]), float(it[2]), float(it[3]))

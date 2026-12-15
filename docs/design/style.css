@@ -94,5 +94,11 @@ figure { margin: 0 0 1.4em; } .ab svg { display: block; width: 100%; max-height:
 @media (max-width: 560px) {
   body { font-size: 17px; } main, .topbar { padding-left: 16px; padding-right: 16px; } .name { font-size: 1.6rem; } #find { flex: 1; min-width: 0; } #find input { width: 100%; } .toc { columns: 1; } .ask > li, .news li { grid-template-columns: minmax(0, 1fr); gap: 4px; } .ladder { grid-template-columns: 1fr; } .stat { grid-template-columns: 92px 1fr 78px; } .bars .stat { grid-template-columns: 105px 1fr 56px; } .arena .pics { grid-template-columns: repeat(2, 1fr); } .tool, .abl { padding: 14px; }
 }
+/* Sounds */
+.snd { list-style: none; padding: 0; max-width: 900px; margin-bottom: 2em; } .snd li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 10px 0; margin: 0; border-bottom: 1px solid var(--edge); } .snd b, .snd small { display: block; } .takes { display: flex; gap: 10px; } .take, .line1 { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); overflow: clip; }
+.hear, .fav { min-height: 44px; border: 0; background: none; font-weight: 800; } .hear { min-width: 46px; padding: 0 10px; } .hear::before { content: ""; display: inline-block; border: solid transparent; border-width: .36em 0 .36em .58em; border-left-color: var(--red); margin-right: .4em; } .hear.playing::before { border: 0; width: .6em; height: .66em; background: var(--red); } .hear.playing { background: var(--hush); } .hear:hover, .fav:hover { background: var(--hush); } .fav { border-left: 1px solid var(--edge); padding: 0 12px; color: var(--soft); } .fav[aria-pressed=true] { background: var(--green); color: var(--ice); } .fav[data-kind=voice][aria-pressed=true] { background: var(--red); }
+.lines { display: flex; flex-wrap: wrap; gap: 8px; } .hear.text { font-weight: 500; text-align: left; } .savebar { top: 80px; bottom: auto; margin-bottom: 28px; max-width: 900px; }
+@media (max-width: 1120px) { .savebar { top: 76px; } }
+@media (max-width: 760px) { .snd li { grid-template-columns: minmax(0, 1fr); } .takes { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .pk { display: none; } }
 @media print { .top, .foot, .toc, .view { display: none; } }
