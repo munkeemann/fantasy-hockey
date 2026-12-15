@@ -932,12 +932,14 @@ Godot gotchas that cost time here:
   On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
   Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
   updates".
-- **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
+- **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): the Frostbreak Theme, the default
+  (#250, the owner's own track: kept whole, "whole" in `make_music.py`'s TRACKS, looping back to
+  `Audio.MUSIC_LOOP_AT`), and four soundtrack options
   (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
   takes of every sound (`tools/make_sfx.py`), one per "sound set". The referee's whistle (#107) is free: `python
-  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-4, Sound set 1-4
+  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-5, Sound set 1-4
   and the two volumes; `scripts/audio.gd` plays everything from the match's events. `docs/sound_board.html` (open it
-  straight from the repo) plays the four tracks and every sound's four sets side by side. Free changes:
+  straight from the repo) plays the five tracks and every sound's four sets side by side. Free changes:
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.

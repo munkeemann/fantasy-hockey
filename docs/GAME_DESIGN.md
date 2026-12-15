@@ -661,8 +661,9 @@ Not planned yet: more factions, set plays. (Goal replays came with ticket 89, se
 
 ## 9. Sound and music
 
-**In the game.** Four soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
-compare in play: Settings, Music 1-4 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
+**In the game.** The Frostbreak Theme, the owner's own track (ticket 250: "add this as the default option for the game
+music"), four other soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
+compare in play: Settings, Music 1-5 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
 The owner (ticket 247): "put the sounds in there so I can listen to them, choose my favorite, and have that reflected in
 the game". `design.bat` opens the design page with saving on: a favourite picked there for a sound always plays, whatever
 the sound set, and a running game follows within a second. The picks are this PC's own until they are made the default.
