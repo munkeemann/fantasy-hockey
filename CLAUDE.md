@@ -62,6 +62,12 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   the join screen's class step, practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
   in `docs/DESIGN.md`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
+  Its page (#239, the owner: "an html page that always mirrors the design document, but is organized better for human
+  readability and interaction"): `docs/design/index.html`, double-click it. It keeps no copy of the text: it reads the
+  document, the class pages and `rink.gd` each time it opens (opened as a file, from GitHub's master), so edit the
+  documents, never the page. `parse.js` reads them, `diagrams.js` draws, `viewer.js` shows the models in 3D, `app.js`
+  lays it out. After changing the documents' headings or tables run its check (below); after a new or rebuilt skater
+  `python tools/design_portraits.py <look>`.
   One page per class in `docs/classes/` (#138; index `docs/classes/README.md`): when a class changes, update its page in the same commit.
 
 ## How the owner works with Claude
@@ -388,6 +394,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
+| design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
 
 Bot-match baseline (12 Dec, evening: after #1-#5 and the bigger net, #11; seeds 3 / 4 / 5): about 5 goals a match
