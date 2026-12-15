@@ -1,7 +1,7 @@
 # The Rogue (light)
 
-**In review** (ticket 174): built on its own branch, waiting for the owner's review. A person picks it on the join
-screen or in practice. All numbers are Claude's. [All classes](README.md)
+**In the game** (ticket 174). A person picks it on the join screen or in practice. All numbers are Claude's.
+[All classes](README.md)
 
 ## The owner's words
 
@@ -118,5 +118,5 @@ all on a sliding goalie (3 goals), 2 pickpockets.
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 127: the class planned.
+- Ticket 127: the class planned (ticket 174 took its place).
 - Ticket 174: the class built.

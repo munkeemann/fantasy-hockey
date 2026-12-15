@@ -1,6 +1,9 @@
 # The Fighter (medium)
 
-**Not started** as a class (ticket 124). His body is in the game: the Realm's Sniper. [All classes](README.md)
+**Planned, ticket 176**: the Shaman takes the Fighter's place in the list of classes (the owner: "let's replace fighter
+with shaman too, i'll handle him later"). It is waiting for the owner's design. The Fighter as a class of his own
+(ticket 124) is dropped; his body stays in the game: the Realm's Sniper. What follows is the old plan for him.
+[All classes](README.md)
 
 ## The owner's words
 
@@ -56,7 +59,8 @@ Not designed yet.
 
 - Ticket 82: the weights and classes.
 - Ticket 86: the Dash he lost.
-- Ticket 124: the class.
+- Ticket 124: the class (dropped).
+- Ticket 176: the Shaman, in his place.
 
 ## Open questions
 

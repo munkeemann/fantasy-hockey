@@ -12,15 +12,15 @@ changes in the same commit.
 
 | Class | Weight | Where it stands | In one line |
 |---|---|---|---|
-| [Barbarian](barbarian.md) | heavy | in the game (the Realm's Bruiser) | a slow baseball-bat swing of the war-cleaver that takes an opponent's head off; with the puck, Blast: his next shot bursts through the first defender in its way (ticket 160); rebuff: a medium or light opponent who bumps him is knocked back (ticket 168) |
-| [Paladin](paladin.md) | heavy | in review (ticket 123) | Smite: the hammer-stick slammed on the ice, a pillar of light and a sun-shaped crack 4 m out, throwing every opponent near him back and flooring a light; can't be pinned on the boards |
-| [Fighter](fighter.md) | medium | body in the game (the Realm's Sniper), class not started (ticket 124) | the hardest shot; ability and passive still to decide |
-| [Monk](monk.md) | medium | in review (ticket 173) | Flurry: nine quick jabs of the stick swept across the half circle in front, knocking loose any puck they touch; with the puck a 2 s burst of speed (1.4 x); tips a teammate's shot exactly to his crosshair from 0.9 m |
-| [Ranger](ranger.md) | medium | in the game (tickets 115, 122) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
-| [Druid](druid.md) | medium | in review (ticket 141) | Entangling Roots: a line of glowing vines bursts through the ice the way he aims (12 m) and holds every opponent on it in place, on its feet, 1.5 s (ticket 156); with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164, in review); thorns: a stick check on him tangles the checker |
-| [Sorcerer](sorcerer.md) | light | built (ticket 126; freeze, ticket 159) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
-| [Cleric](cleric.md) | light | in review (ticket 175) | Holy shield: the Paladin's holy light on a teammate for 2 s; with the puck a guided shot that curves to the net's corner nearest the crosshair, a golden trail behind it; silence: opponents within 4 m can't use Y |
-| [Rogue](rogue.md) | light | in review (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack the goalie reads late if it slid; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
+| [Barbarian](barbarian.md) | heavy | in the game (the Realm's Bruiser; tickets 63, 160, 168) | a slow baseball-bat swing of the war-cleaver that takes an opponent's head off; with the puck, Blast: his next shot bursts through the first defender in its way (ticket 160); rebuff: a medium or light opponent who bumps him is knocked back (ticket 168) |
+| [Paladin](paladin.md) | heavy | in the game (tickets 123, 155, 161) | Smite: the hammer-stick slammed on the ice, a pillar of light and a sun-shaped crack 4 m out, beheading an opponent within 1.5 m, throwing every other back and flooring a light; with the puck, 2 s of holy light; can't be pinned on the boards |
+| [Fighter](fighter.md) | medium | planned, ticket 176: the Shaman takes his place (ticket 124 dropped); his body stays in the game as the Realm's Sniper | the hardest shot; the Shaman's abilities are waiting for the owner's design |
+| [Monk](monk.md) | medium | in the game (ticket 173) | Flurry: nine quick jabs of the stick swept across the half circle in front, knocking loose any puck they touch; with the puck a 2 s burst of speed (1.4 x); tips a teammate's shot exactly to his crosshair from 0.9 m |
+| [Ranger](ranger.md) | medium | in the game (tickets 115, 122, 162, 198) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
+| [Druid](druid.md) | medium | in the game (tickets 141, 156, 164) | Entangling Roots: a line of glowing vines bursts through the ice the way he aims (12 m) and holds every opponent on it in place, on its feet, 1.5 s (ticket 156); with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164); thorns: a stick check on him tangles the checker |
+| [Sorcerer](sorcerer.md) | light | in the game (ticket 126; freeze, ticket 159; mirrors, ticket 163) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
+| [Cleric](cleric.md) | light | in the game (tickets 175, 198) | Holy shield: the Paladin's holy light on a teammate for 2 s; with the puck a guided shot that curves to the net's corner nearest the crosshair, a golden trail behind it; silence: opponents within 4 m can't use Y |
+| [Rogue](rogue.md) | light | in the game (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack the goalie reads late if it slid; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
 
 ## How the code holds them today
 
@@ -28,8 +28,9 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 (faction and class), in `scripts/sim/match.gd` with the bots' side in `scripts/sim/bot.gd`.
 
 - `heavy`, `medium` and `light` in `ROLES` are the three weights' bodies the game started with: the **Bruiser**, the
-  **Sniper** and the **Dangler**. Every team still plays them. They aren't classes of their own: on the Realm they are
-  the barbarian, the fighter and the rogue; on the Greenskins the orc warlord, the orc and the goblin.
+  **Sniper** and the **Dangler**. Bots play them unless someone picks another class. They aren't classes of their own:
+  on the Realm they are the barbarian, the fighter and the rogue; on the Greenskins the orc warlord, the orc and the
+  goblin.
 - An ability belongs to the character (the look), not the `ROLES` entry: `realm_heavy` (the barbarian) has the swing;
   `greenskins_heavy` (the orc warlord) is a Bruiser with nothing on Y.
 - `ranger` is the first class with its own `ROLES` entry (a medium, size 1) and the same ability on both factions.
@@ -58,8 +59,8 @@ sprints about 3 s from full, a Dangler about 6.)
 - The puck goes exactly where the crosshair is, and what an action does must be visible.
 - Goalies stay out of the class abilities (Claude's choice, so far for the swing, the arrow and the smite; the Druid's
   roots too, ticket 141; the Cleric's shield and silence, ticket 175; a Rogue never picks a goalie's pocket, ticket 174).
-- A skater taken out of play (a head off, a burst) is back a second later on one of its own end-zone faceoff dots
-  (ticket 131).
+- A skater taken out of play (a head off, a burst) is back 3 s later (ticket 157) on one of its own end-zone faceoff
+  dots (ticket 131).
 - Dangles (ticket 218, RB with the puck) are everyone's, by weight: a light class's take the puck furthest (x 1.0), a
   medium's x 0.85, a heavy's x 0.7 (`Match.DANGLE_REACH`), and the shield slows a light skater most (to 82% of its top
   speed, a medium 88%, a heavy 95%: it pairs with a heavy). Between the legs is the Dangler's and the Rogue's only

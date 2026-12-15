@@ -1,6 +1,6 @@
 # The Cleric (light)
 
-**In review** (ticket 175): built on its own branch, waiting for the owner's review. A person picks it on the join
+**In the game** (tickets 175, 198). A person picks it on the join
 screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words

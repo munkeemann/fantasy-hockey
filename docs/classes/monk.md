@@ -1,7 +1,7 @@
 # The Monk (medium)
 
-**In review** (ticket 173): built on its own branch, waiting for the owner's review. A person picks it on the join
-screen or in practice. All numbers are Claude's. [All classes](README.md)
+**In the game** (ticket 173). A person picks it on the join screen or in practice. All numbers are Claude's.
+[All classes](README.md)
 
 ## The owner's words
 
@@ -96,8 +96,8 @@ A Monk bot plays as a Sniper, and:
 - **sets up for tips:** when a teammate has the puck or has shot, within 11 m of their net, he aims at the net (the
   shot spot), and his support spot near the net is in front of it, 2.8 m out on the carrier's line.
 
-Bots play the usual three classes; the Monk plays when a person picks it, or a tool's line-up asks (selfplay
-`--lineup=hkl,hkl`: `k` for the Monk).
+Bots play the usual three classes; the Monk plays when a person picks it, for themselves or for a bot (the join screen,
+ticket 200), or a tool's line-up asks (selfplay `--lineup=hkl,hkl`: `k` for the Monk).
 
 In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
 flurries a game (40 of 45 knocked a puck loose), 11.7 bursts a game, 8 tips in all. A Monk on team 0 only (HKL v
@@ -134,8 +134,8 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 125: the classes still to make (this one among them).
-- Ticket 173: the class (in review).
+- Ticket 125: the class planned (ticket 173 took its place).
+- Ticket 173: the class.
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions
