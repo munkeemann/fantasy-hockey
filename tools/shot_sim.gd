@@ -169,7 +169,7 @@ static func _warn(ty: Dictionary) -> float:
 ## -1 when it never got there}.
 func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bool, seed_value: int, k: int) -> Dictionary:
 	var ty: Dictionary = TYPES[type]
-	var m := Match.new([["heavy", cls, "light"], ["heavy", "medium", "light"]])
+	var m := Match.new([["heavy", cls, "light"], ["heavy", "medium", "light"]])   # (only the shooter and the goalie play)
 	m.phase = Match.Phase.PLAY
 	m.puck = Puck.new()
 	m.rng.seed = seed_value

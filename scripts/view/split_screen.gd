@@ -60,7 +60,7 @@ static func layout(n: int, screen: Vector2) -> Array[Rect2]:
 	return out
 
 
-## tag_texts: skater id -> its name tag ("P1", "Sniper"; goalies left out); teams: skater id -> team.
+## tag_texts: skater id -> its name tag ("P1", "Ranger"; goalies left out); teams: skater id -> team.
 func setup(m: Match, players: Array, p_broadcast: BroadcastCam, tag_texts: Dictionary) -> void:
 	clear()
 	broadcast = p_broadcast

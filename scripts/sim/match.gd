@@ -92,7 +92,7 @@ const SNAP_T := 0.15           # s: LT let go within this is a snap shot ...
 # #228 (the owner: "snap should be slower than wrist, which is slower than slap ... snap shots are not fast, but they
 # come out quick. wrists are in between. slap shots are telegraphed but very fast"): the snap is the slowest shot, a
 # wrist shot runs from the snap's speed up the meter to WRIST_TOP, the slap is the class's shot times SLAP_BOOST.
-# The Sniper: snap 27, wrist 27-35, slap 44 m/s; the Dangler and the Rogue: 25, 25-29, 36.
+# The Sniper (hidden, #242): snap 27, wrist 27-35, slap 44 m/s; the Dangler and the Rogue: 25, 25-29, 36.
 const SNAP_POWER := 0.3        # ... at this much of the meter, no warning
 const WRIST_LOW := 0.3         # a wrist shot's power at the meter's bottom (the snap's) ...
 const WRIST_TOP := 0.8         # ... and at its top (35 m/s for the Sniper)
@@ -263,7 +263,7 @@ const FAKE_ERR := 0.1          # ... with this much more error (as the Rogue's s
 const POKE_TIME := 0.25        # (the POKE state's length: not entered since #86)
 const POKE_REACH := 1.9        # m in front: the Dangler's
 const POKE_COOLDOWN := 0.9
-const POKE_REACH_OTHER := 1.5  # the Sniper's and the Bruiser's
+const POKE_REACH_OTHER := 1.5  # the mediums' and the heavies'
 const POKE_COOLDOWN_OTHER := 1.3
 # The barbarian's class ability (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 # baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
@@ -614,23 +614,28 @@ var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from w
 var _shrugs := {}              # #177: "who:by:how" -> phase_t of its last "holy_block" event (one event a hit, _shrug)
 
 
+## The usual line-up (#242): what bots play when nobody picked their class, and selfplay's: the Barbarian, the Ranger and
+## the Rogue. Until #242 it was heavy, medium, light (the Bruiser, the Sniper and the Dangler; the last two are hidden).
+const USUAL := ["heavy", "ranger", "rogue"]
+
+
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
-## the third: Bruiser, Dangler), -1 left (the second: Sniper).
+## the third: Barbarian, Rogue), -1 left (the second: the Ranger).
 static func usual_hand(slot: int) -> float:
 	return 1.0 if slot % 2 == 0 else -1.0
 
 
 ## The side a person on class `role` shoots from until they choose (#44, #114: the join screen lets a team hold any
-## mix of classes, so a person's usual side goes by their class, not their place in the line): the Sniper left, every
-## other class right. Bots keep usual_hand by place (the same sides in the usual line-up).
+## mix of classes, so a person's usual side goes by their class, not their place in the line): every class right (the
+## Sniper, hidden since #242, left). Bots keep usual_hand by place.
 static func class_hand(role: String) -> float:
 	return -1.0 if role == "medium" else 1.0
 
 
-## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index}
+## lineup: for each team an Array of 3 role names (Skater.ROLES; the usual line-up if left out); humans: {skater index: person index}
 ## (6 and 7: the goalies, #103);
 ## hands: {skater index: +1.0 shoots right / -1.0 left}, the people's own choice (#44); the rest shoot usual_hand.
-func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
+func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		humans := {}, seed_value := 1, hands := {}) -> void:
 	factions = team_factions
 	rng.seed = seed_value
@@ -3544,7 +3549,7 @@ static func hit_tier(h: Skater, t: Skater, score: float) -> int:
 ## A check lands (#75): `h` hits `t` along `n` (from h to t), closing at `closing` m/s (hit_closing). By hit_tier: it
 ## bounces off; the target stumbles (slowed, a wobble, keeps the puck); is knocked back (pushed away, the puck jarred
 ## loose); is knocked down (the puck jarred loose); or explodes (_explode). Into the boards a stumble, knock-back or
-## knockdown pins instead (#76, _pin). (The Bruiser's hip check, "by": "hip", went with the Dash, #86.)
+## knockdown pins instead (#76, _pin). (The Barbarian's hip check, "by": "hip", went with the Dash, #86.)
 func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 	h.hit_any = true
 	if t.state == Skater.State.DOWN or t.state == Skater.State.PINNED or t.out_of_play():
