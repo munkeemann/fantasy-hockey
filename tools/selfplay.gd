@@ -335,6 +335,11 @@ func _init() -> void:
 		total["on_target"][0] + total["on_target"][1], shots, sv_all, gl_all, total["ot_blocked"][0] + total["ot_blocked"][1],
 		total["ot_other"][0] + total["ot_other"][1], 100.0 * sv_all / maxf(sv_all + gl_all, 1)])
 	print("goals by their shot: %s" % str(goal_from))
+	# #154: the block on one knee (A without the puck): bots kneeling in a shooter's lane, and the shots they stopped so
+	print("BLOCK on one knee (#154): kneels %d (%.1f a game), shots stopped kneeling %d (%.1f a game); on-target shots blocked by skaters %d" % [
+			total["kneels"][0] + total["kneels"][1], (total["kneels"][0] + total["kneels"][1]) / gm,
+			total["kneel_blocks"][0] + total["kneel_blocks"][1], (total["kneel_blocks"][0] + total["kneel_blocks"][1]) / gm,
+			total["ot_blocked"][0] + total["ot_blocked"][1]])
 	print("goalies out (more than %.1f m in front of the goal line, #105): %d times (%.1f a game), %.1f%% of play time, deepest %s, goals against while out %d" % [
 			OUT_AT, outings.size(), outings.size() / float(maxi(games, 1)), 100.0 * out_t / maxf(play_t * 2.0, 1.0),
 			_spread(outings), out_goals])

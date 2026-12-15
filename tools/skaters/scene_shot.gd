@@ -13,6 +13,7 @@ extends SceneTree
 ##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
 ##       [--cells=wrist_top,slap_start,slap]   (the wrist shot's draw and the slap's wind-up, #217)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
+##       [--looks=realm_medium,greenskins_light]   (the cells for each of these looks in turn, in place of --look)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
 ## stride cycle (stride 0, 0.125 ... 0.875; push 1), seen side on; goalie: both goalies' stance, butterfly and saves,
 ## seen from the shooter's side.
@@ -68,6 +69,10 @@ func _cell(what: String) -> Array:
 		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
 		"getup": return ["getup 0.22 s", Skater.State.GETUP, {"state_t": 0.22}]
 		"celebrate": return ["celebrate", Skater.State.CELEBRATE, {"state_t": 0.3}]
+		# the block on one knee (#154): Match.BLOCK_DOWN 0.15 s to get down, BLOCK_RISE 0.25 s back up
+		"block_down": return ["block: going down 0.07 s", Skater.State.BLOCK, {"state_t": 0.07}]
+		"block": return ["block: down on one knee", Skater.State.BLOCK, {"state_t": 0.6}]
+		"block_up": return ["block: getting up 0.12 s", Skater.State.BLOCK_UP, {"state_t": 0.12}]
 		# the barbarian's bat swing (#63): Match.SWING_* times it (wind-up to 0.45 s, the sweep to 0.65 s, then back)
 		"swing_windup": return ["swing: wind-up 0.40 s", Skater.State.SWING, {"state_t": 0.40}]
 		"swing_start": return ["swing 0.47 s", Skater.State.SWING, {"state_t": 0.47}]
@@ -177,8 +182,10 @@ func _run() -> void:
 				list += ["g_stance", "g_butterfly", "g_glove", "g_blocker", "g_pad_l", "g_pad_r", "g_five"]
 			if _flag("cells", "") != "":
 				list = Array(_flag("cells", "").split(","))
-			for w in list:
-				cells.append([look, w])
+			var looks: Array = Array(_flag("looks", "").split(",")) if _flag("looks", "") != "" else [look]
+			for lk in looks:
+				for w in list:
+					cells.append([lk, w])
 			var view := _flag("view", "three")
 			var dirs := {"three": Vector3(0.5, 0.32, 0.8), "front": Vector3(0, 0.2, 1), "side": Vector3(1, 0.15, 0),
 					"back": Vector3(-0.3, 0.4, -1), "top": Vector3(0, 1, 0.2)}

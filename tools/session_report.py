@@ -11,11 +11,11 @@ Sessions live in %APPDATA%/Godot/app_userdata/Frostbreak/sessions/<start time>/l
 the game; before #68 one per match). For each match: the score, who played on what, the settings and any changed
 mid-session, pauses; practice's drill; per person (and the bots' totals with a per-bot average, to compare) time with
 the puck, carries, passes (caught, picked off), shots (goals, saves, blocks, distance, power), fakes, checks (landed,
-floored, whiffed), dekes and how they ended, calls for a pass (#86; older logs: class moves), steals, hockey stops,
+floored, whiffed), dekes and how they ended, blocks on one knee (#154; calls for a pass before it, #86; older logs: class moves), steals, hockey stops,
 sprinting, speed; the classes side by side; every release by a person: what the crosshair was on, how the puck went
 (#86: a pass on A the left stick's way or straight ahead, a shot on LT exactly at the crosshair; older logs: each
 directional-passing release that went the crosshair's way with the stick pushed and why), the stick against the puck
-("pushed X, went Y"); the inputs (presses, wind-ups lost, A's passes and calls, the left stick); every goal with the possession that led to it; possessions; how the rink was used (zones by
+("pushed X, went Y"); the inputs (presses, wind-ups lost, A's passes and blocks, the left stick); every goal with the possession that led to it; possessions; how the rink was used (zones by
 the blue lines, lanes across, spread, pass directions); each goalie's save % on on-target shots (#55, the owner's
 target: about 75%). Version 1 logs (before #68) are read too, with what they can't
 tell said so.
@@ -196,7 +196,7 @@ class Player:
         self.spins = 0
         self.pokes = []         # outcome: steal / miss
         self.dashes = 0         # version 2 logs: the Dash (gone with #86)
-        self.calls = 0          # calls for a pass (A without the puck, #86)
+        self.calls = 0          # A without the puck: blocks on one knee (#154); in older logs calls for a pass (#86)
         self.steals = 0
         self.lost = 0           # the puck taken off it (steal events)
         self.stops = 0
@@ -498,8 +498,8 @@ class Match:
             p = self.players.get(d.get("who"))
             if p and d.get("k") == "special" and d.get("did") == "dash":
                 p.dashes += 1
-            if p and d.get("k") == "pass" and d.get("down") and d.get("did") == "call":
-                p.calls += 1
+            if p and d.get("k") == "pass" and d.get("down") and d.get("did") in ("call", "block"):
+                p.calls += 1   # (#154: a block on one knee; older logs: a call for a pass)
         for d in self.fake_lines:
             p = self.players.get(d.get("who"))
             if p and d.get("puck"):
@@ -770,7 +770,7 @@ class Match:
             ("  then kept / passed / shot / lost", " / ".join("%d" % sum(1 for p in ps for d in p.dangles if d[1] == o)
                                                               for o in ("kept", "passed", "shot", "lost"))),
             ("spin-o-ramas / dashes", "%d / %d" % (tot(lambda p: p.spins), tot(lambda p: p.dashes))),
-            ("calls for a pass (A)", cnt(lambda p: p.calls)),
+            ("blocks on one knee, or calls for a pass in older logs (A)", cnt(lambda p: p.calls)),
             ("poke / stick checks (puck won or knocked loose)", "%d (%d)" % (len(pokes), pokes.count("steal"))),
             ("steals / lost the puck", "%d / %d" % (tot(lambda p: p.steals), tot(lambda p: p.lost))),
             ("hockey stops", cnt(lambda p: p.stops)),
@@ -781,10 +781,10 @@ class Match:
         if self.v < 2:
             rows = [r for r in rows if not r[0].startswith(("  then kept", "dekes", "spin-o", "poke", "out of breath",
                                                             "  floored / landed / whiffed"))]
-        if self.v >= 3:   # #86: no Dash, the calls for a pass instead
+        if self.v >= 3:   # #86: no Dash, A without the puck instead (a call for a pass; #154: the block)
             rows = [r for r in rows if not r[0].startswith("spin-o")]
         else:
-            rows = [r for r in rows if not r[0].startswith("calls for a pass")]
+            rows = [r for r in rows if not r[0].startswith("blocks on one knee")]
         return rows
 
     def table(self, cols, rowf):
@@ -1138,8 +1138,10 @@ class Match:
                 sum(1 for d in ck if d.get("did") in ("poke", "stick", "wait")), sum(1 for d in ck if not d.get("did")), len(bd),
                 sum(1 for d in bd if d.get("did") == "check"),
                 "class move %d: %s" % (len(sp), ", ".join("%s %d" % kv for kv in did.items()) or "-") if self.v < 3 else
-                "A pressed %d: passes charged %d, calls for a pass %d" % (len(pa), sum(1 for d in pa if d.get("did") == "charge"),
-                                                                         sum(1 for d in pa if d.get("did") == "call"))))
+                "A pressed %d: passes charged %d, blocks %d%s" % (len(pa), sum(1 for d in pa if d.get("did") == "charge"),
+                    sum(1 for d in pa if d.get("did") == "block"),
+                    (", calls for a pass %d" % sum(1 for d in pa if d.get("did") == "call"))
+                    if any(d.get("did") == "call" for d in pa) else "")))
             print("      sprint held %.0f s, backwards held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns "
                   "%d; left stick lines %d" % (sprint, held_s["backward"],
                                                sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),

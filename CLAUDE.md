@@ -39,7 +39,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
-  one-timer; A without it calls for a pass.
+  one-timer; A held without it drops the skater to one knee to block shots (#154, below).
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
 - Three arenas round the same rink: the castle (the default), the tavern, the Rowdy Alehouse (#51, the owner: "a
@@ -192,9 +192,19 @@ half with it (`Bot.is_gapping`); online version 32 (INTENT's flag 64); see `docs
 (it was Sean's poke check, #54, until #77); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
 pass. pass is based on LS input. LT is now only to shoot and takes no input from LS.": hold and let go, the puck slides
 along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
-rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
-call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
-passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
+rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake;
+`Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
+passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); without the puck, A held is the block (#154, Sean: "Currently pressing
+the pass button when you don't have the puck doesn't do anything. Implement a blocking action that crouches your
+character down to one knee in order to block shots easier."): down on one knee while it's held (`Skater.State.BLOCK`,
+0.15 s to get down), up when it's let go or the puck comes (`BLOCK_UP`, 0.25 s); kneeling it glides to a stop fast,
+can't sprint, check or stick-check and turns slowly toward the left stick (not with RB held, #216: it keeps
+facing the play and doesn't skate backwards till it's up), and its body and the stick laid across the
+ice stop a puck 0.9 m either side of its middle, up to 0.95 m high (a higher shot goes over; standing, only its blade
+and body's reach under 0.55 m); a slow puck it takes, a hard one bounces back off it (`Match.BLOCK_*`,
+`_kneel_blocks`; the numbers are Claude's). Bots kneel in the lane of a carrier set to shoot at their net
+(`Bot._block_at`). The call for a pass (#86) went with it: bots no longer pass to a person's call; see `docs/DESIGN.md`,
+"The block"; Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the barbarian's is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
@@ -221,7 +231,7 @@ boards at most) and 1.5 m wide, holding every opponent skater on it in place (it
 or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a
 goalie, a teammate or one in holy light, #177), #156 (Sean: "Make roots hold nearby characters in place for a short
 time", "make it a line ability where he is aiming"; #141's crosshair trip did nothing unless the crosshair was on
-someone; online version 36): Y without the puck always casts, 11 s apart, #141 (with the puck Y is his penguin, ticket 164; his passive,
+someone; online version 38): Y without the puck always casts, 11 s apart, #141 (with the puck Y is his penguin, ticket 164; his passive,
 thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
 crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
@@ -233,8 +243,11 @@ read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if
 0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
 knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 10 s apart, #173 (with the puck Y is his burst
 instead: 1.4 times his speed for 2 s, the same cooldown; his passive, tips: a teammate's low shot passing within 0.9 m
-of his blade goes exactly to his crosshair on the net); a gold
-bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
+of his blade goes exactly to his crosshair on the net); beside the crosshair each person's view has the icon of what
+Y would do now (the ability, or with the puck the with-the-puck one) and the body check's (#165, Sean: "a small icon
+for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`,
+gold symbols on dark plates that dim under a clockwise sweep with the seconds left while recharging and flash when
+ready, Y / V and LB / E under them; they replaced the gold bar; see `docs/DESIGN.md`, "The cooldown icons"); a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
@@ -357,7 +370,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `711 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `729 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -518,6 +531,13 @@ Dangles (#218; bots tap one against a stick check now and then, heavies shield w
 (340 / 360); 9.9 / 8.8 dangles a game, 25 / 34 checks dodged. Seed 3, 6 games: 5.7 goals, save % 67.9, problems 0.
 `docs/DESIGN.md`, "Dangles".
 
+The block on one knee (#154; first measured on an older master, 14 Dec, seeds 100 / 200: goals a game 9.3 / 10.3 against
+master's 9.9 / 10.0, save % 56.6 / 51.7 against 53.3 / 50.7). Merged with master after the shot speeds (#228), 14
+Dec, 20 games on seed 100, master's own #228 numbers in brackets: goals a game 3.9 (4.2), save % 80.2 (80.6), on-target
+shots blocked by skaters 7; bots kneel 3.8 times a game and stopped 1 shot kneeling in 20 games: bots shoot only
+through a clear lane, so a kneeler in it mostly keeps the shot from coming (against a person winding up LT it is down
+in time). Problems 0.
+
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
 - After adding a script with a new `class_name`: `$GODOT --headless --path . --import -- --refresh`.
@@ -567,11 +587,12 @@ Godot gotchas that cost time here:
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
   every release by a person at its tick (what the crosshair was on, the stick, the meter, which way the puck went
   and why: A's pass the left stick's way or straight ahead, LT's shot at the crosshair; version 3 since #86), fakes, checks, dekes, every skater's state changes, everyone
-  every 0.25 s, practice's drill, screens, pauses and focus. About 3 KB a second. Tool runs log only with `--log`
+  every 0.25 s, practice's drill, screens, pauses and focus (A pressed without the puck: did "block", #154; "call"
+  before it). About 3 KB a second. Tool runs log only with `--log`
   or `--log-dir=PATH`. `python tools/session_report.py` summarises the newest session (`--list`, `--all`, a name or
   folder, `--releases` for every release): per person and per class, the releases (stick, ahead or crosshair; in
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
-  and calls), goals with the possession
+  and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
@@ -661,6 +682,16 @@ Godot gotchas that cost time here:
   own numbers, rebuild that look and add a cell to `scene_shot.gd` to look at it. Pictures: `scene_shot.gd -- <out>
   --look=realm_heavy --cells=swing_windup,swing_start,swing_contact,swing_end,swing_follow --cols=5`, and a victim's
   head coming off with `--look=<any> --cells=glide,headless,headless2`.
+  The block on one knee (#154): `block` in `skate_poses.CLIPS` for every skater (not the goalies; `block_pose`, down by
+  `KNEEL_AT` 0.2 s and held; the stick in the top hand rolled `BLOCK_ROLL` so its blade lies flat, the free glove up).
+  `skater_view.gd` plays its way down over `Match.BLOCK_DOWN` and back up over `BLOCK_RISE`; skater_check's `BLOCK`
+  line (the blade heel on the ice, no bone through it). Pictures (`--looks=` lists several looks):
+  `scene_shot.gd -- <out> --looks=realm_medium,greenskins_light --cells=glide,block_down,block,block_up --view=three
+  --cols=4 --h=0.6 --ortho=2.4`; `docs/skaters/block.jpg` (front), `block_side.jpg`, `block_moves.jpg`,
+  `block_left.jpg` (left shots). Merging master (14 Dec) brought the Meshy looks made since (the Rogues, Clerics, Monks
+  and the Druids' penguins); all eight were rebuilt with `block` (`build_all.py realm_rogue greenskins_rogue ...`),
+  which also gave each every other clip in `CLIPS` (throw, bless, flurry); `docs/skaters/block_meshy.jpg` (the Rogues
+  and the Monks, `--looks=realm_rogue,greenskins_rogue,realm_monk,greenskins_monk`).
 - **The Ranger** (#115, the owner: "I want the Ranger to be an elf with a cloak ... their hockey stick, which is also a
   bow"): `realm_ranger` is the D&D game's wood elf ranger (`hero_ranger`: her own hooded cloak and quiver, greens
   recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
@@ -857,7 +888,8 @@ Godot gotchas that cost time here:
   elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
   elves, the stream under the boards, the broadcast camera's room).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
-  [--size=1920x1080,1280x720] [--only=practice_hud]` dumps each screen's layout (and lists text off the screen or on
+  [--size=1920x1080,1280x720] [--only=practice_hud]` (the cooldown icons, #165: `cd1`, `cd1_ready`, `cd2`, `cd4`,
+  `cd_practice`, `cd_puck`; `--icons` also writes the sheet of every symbol, `icons.json`, drawn as `icons.png`) dumps each screen's layout (and lists text off the screen or on
   other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
   `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
 - **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):

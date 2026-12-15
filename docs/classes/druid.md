@@ -82,7 +82,7 @@ nothing at all, not even a word. In Free skate there is nobody to root anyway.
   penguin alike.
 - **The move:** he points the stick the way he aims and stamps the blade down (the `roots` clip: pointed by 0.07 s,
   stamped at 0.10 s, held, back by 0.5 s). He turns that way as he does and glides on, slowing.
-- **Cooldown:** 11 s. The gold bar under the crosshair fills while it recharges.
+- **Cooldown:** 11 s. The ability icon beside the crosshair (vines) counts it down (ticket 165).
 
 Measured in the sim tests: the line bursts 8 ticks after Y, 12 m long; a light, a medium and a heavy on it are held
 1.5 / 1.5 / 1.1 s, stop and stay put while their sticks push and sprint is held, turn to their sticks, stay on their
