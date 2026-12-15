@@ -1683,7 +1683,8 @@ options and four takes of every sound, picked in Settings; see `docs/sound_board
 ## Releases and updates
 
 The owner (ticket #9): "create a simple update function so that the game downloads the latest version when out of date
-with github". Ported from Slampipe's updater, Windows only for now.
+with github". Ported from Slampipe's updater; the Steam Deck since #237 (the owner: "make a steam deck build
+similar to how we've done it in the past. include a simple way to update it on the deck").
 
 - **What the player sees.** A Windows build asks GitHub, 2 s after it starts, which release is the newest. It never
   holds anything up (the request runs on a thread, or through Windows' curl.exe when an antivirus blocks Godot's secure
@@ -1714,4 +1715,19 @@ with github". Ported from Slampipe's updater, Windows only for now.
   GitHub on 127.0.0.1: the older one finds the newer, downloads it, replaces itself and restarts into it, from the
   front menu and headless; a silent GitHub doesn't hold up the menu; cut, stalled, damaged and missing downloads and a
   folder it can't write in all leave the game as it was).
-- **Not yet:** the Steam Deck (Linux) build and its update; release notes on the update button.
+- **The Steam Deck** (#237, as Slampipe's). `python tools/build_deck.py` exports the "Linux (Steam Deck)" preset (the
+  Windows-only `native/` helper left out) into `build/frostbreak-deck/` and packs `Frostbreak-steamdeck-build-<N>.tar.gz`
+  (a `Frostbreak/` folder with `Frostbreak.x86_64`, marked runnable, and `README.txt` from
+  `tools/build_readme_deck.txt`: installing it in Desktop Mode, adding it to Steam as a non-Steam game, the Gamepad
+  controller template, the Deck's button names). It adds `files.linux` to the same `frostbreak-build.json`
+  (`build_win.write_info` keeps the other system's entry for the same commit), so a release carries three files. On the
+  Deck the updater picks the `.tar.gz` (`Updater.ASSETS`, `platform`), unpacks it itself (`UpdateInstall.unpack_tar_gz`)
+  and renames each new file over the old one (Linux allows that even for the running program: no `.old` files). It
+  doesn't restart itself: started from inside the game the new build would run outside Steam's view of it and could
+  lose the Deck's controller layout, so the button turns into **QUIT TO FINISH** and the person presses Play in Steam
+  again. Same file name, so Steam's entry, the layout, settings and logs stay. Checked: update_tests' `deck` lines (a
+  `.tar.gz` built in the test, unpacked and swapped in a fake folder, junk refused, the button), and by hand in WSL:
+  the exported build runs headless (`--update-check` says `linux`), and `--update-now` against a fake release on
+  127.0.0.1 downloaded, checked and installed a 200 MB `.tar.gz` with nothing left over. `--update-platform=linux
+  --update-target=PATH` makes a Windows build install as the Deck does, onto a fake folder.
+- **Not yet:** release notes on the update button.

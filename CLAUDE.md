@@ -386,7 +386,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
-| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `31 passed, 0 failed` |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
 
@@ -603,7 +603,7 @@ Godot gotchas that cost time here:
   quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater (#9, from Slampipe's): a
   release build asks GitHub for the latest release, and UPDATE on the front menu downloads, checks and swaps in the
-  new build. Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
+  new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
 - `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
@@ -902,6 +902,12 @@ Godot gotchas that cost time here:
   as `build_stamp.txt`; privacy checks run on every build. Publishing is the owner's call: a release tagged
   `build-<N>` with both files (steps in `docs/DESIGN.md`, "Releases and updates"). Test exported builds headless
   with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`.
+- **Steam Deck build** (#237, as Slampipe's): `python tools/build_deck.py` writes `build/frostbreak-deck/` and
+  `Frostbreak-steamdeck-build-<N>.tar.gz`, and adds it to `frostbreak-build.json`; a release from the same commit
+  carries the zip, the `.tar.gz` and the one JSON. Installing on the Deck: its README (`tools/build_readme_deck.txt`).
+  On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
+  Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
+  updates".
 - **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
   (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
   takes of every sound (`tools/make_sfx.py`), one per "sound set". The referee's whistle (#107) is free: `python

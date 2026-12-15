@@ -2,27 +2,31 @@ class_name UpdateInstall
 extends RefCounted
 ## The file side of the in-game updater (scripts/updater.gd): unpacking a downloaded build, putting its files in place
 ## of this build's, and tidying up after. Plain static functions on paths, no network and no scene, so the Updater can
-## run them on a thread and tests can run them on a fake folder. Ported from Slampipe's (Windows only for now).
+## run them on a thread and tests can run them on a fake folder.
 ##
 ## Everything happens in one staging folder next to the game (STAGE), so the files land on the same disk as the game
 ## and a rename puts them in place:
-##   download.part   the zip as it downloads
-##   new/            the zip unpacked
-##   old.txt         after an update: the .old files the next start deletes
+##   download.part   the archive as it downloads
+##   new/            the archive unpacked
+##   old.txt         after a Windows update: the .old files the next start deletes
 ##
-## A running .exe (and the .dll it loaded) can't be overwritten on Windows but can be renamed. Each file being replaced
-## is renamed to <name>.old, the new one moved in, and if any step fails every step so far is undone, so the game is
-## exactly as it was. The next start deletes the .old files (cleanup).
+## Windows: a running .exe (and the .dll it loaded) can't be overwritten but can be renamed. Each file being replaced
+## is renamed to <name>.old, the new one moved in, and if any step fails every step so far is undone. The next start
+## deletes the .old files (cleanup).
+## Linux (the Steam Deck): rename() swaps the new file in over the old in one go, even over the running program (it
+## keeps running from the old copy until it quits), so there's nothing to undo or delete after.
 
-const STAGE := ".frostbreak-update"   # the staging folder, next to the game's executable
+const STAGE := ".frostbreak-update"     # the staging folder, next to the game's executable
 const PART := "download.part"
 const NEW := "new"
 const OLD_LIST := "old.txt"
 const MAX_UNPACKED := 1 << 30        # 1 GB: a download that unpacks to more than this is refused
-const BINARY := "Frostbreak.exe"     # the program in a release zip (tools/build_win.py)
-const MAGIC := [0x4D, 0x5A]          # "MZ": a Windows program
+const BINARY := {"windows": "Frostbreak.exe", "linux": "Frostbreak.x86_64"}
+const MAGIC := {"windows": [0x4D, 0x5A], "linux": [0x7F, 0x45, 0x4C, 0x46]}   # "MZ", "\x7fELF"
 const RENAME_TRIES := 12             # an antivirus may hold a fresh file for a moment: try again for about 2 s
 const RENAME_WAIT_MS := 180
+const PERMS := 511                   # 0777: the permission bits of a tar entry
+const RUNNABLE := 493                # 0755: rwxr-xr-x, the game itself
 
 
 static func stage_dir(target: String) -> String:
@@ -34,7 +38,7 @@ static func _err(why: String) -> Dictionary:
 
 
 ## Before a download: the staging folder can be made and written to, and the disk has room (about four times the
-## download: the zip, what it unpacks to, and the old files kept until the next start). "" or what's wrong.
+## download: the archive, what it unpacks to, and the old files kept until the next start). "" or what's wrong.
 static func prepare(target: String, download_size: int) -> String:
 	var dir := target.get_base_dir()
 	var no_write := no_write_words(dir)
@@ -111,7 +115,7 @@ static func _write(path: String, data: PackedByteArray) -> String:
 	return ""
 
 
-## Unpacks the release zip into out_dir. {ok, files: [{path, size}]} or {ok: false, why}.
+## Unpacks a .zip (the Windows build) into out_dir. {ok, files: [{path, size}]} or {ok: false, why}.
 static func unpack_zip(path: String, out_dir: String) -> Dictionary:
 	var z := ZIPReader.new()
 	if z.open(path) != OK:
@@ -142,32 +146,153 @@ static func unpack_zip(path: String, out_dir: String) -> Dictionary:
 	return {"ok": true, "files": files}
 
 
-## Where each unpacked file goes: the build's program (Frostbreak.exe) onto `target` (this game's own executable,
-## whatever it's called), everything else beside it under its own name. The zip's top folder ("Frostbreak/") is left
-## off. {ok, moves: [[from, to], ...] (the program first)} or {ok: false, why}.
-static func plan(unpacked: String, target: String) -> Dictionary:
+## Unpacks a .tar.gz (the Steam Deck build) into out_dir: a small tar reader (ustar with pax and GNU long names, as
+## Python's tarfile writes them), so it needs no tar program and runs the same on every system. The "may run" bit
+## comes along where the system has one. {ok, files: [{path, size, mode}]} or {ok: false, why}.
+static func unpack_tar_gz(path: String, out_dir: String) -> Dictionary:
+	var gz := FileAccess.get_file_as_bytes(path)
+	if gz.size() < 18 or gz[0] != 0x1F or gz[1] != 0x8B:
+		return _err("The download is damaged: it isn't a .tar.gz file.")
+	var tar := gz.decompress_dynamic(MAX_UNPACKED, FileAccess.COMPRESSION_GZIP)
+	if tar.size() < 512:
+		return _err("The download is damaged: it doesn't unpack.")
+	return unpack_tar(tar, out_dir)
+
+
+static func unpack_tar(tar: PackedByteArray, out_dir: String) -> Dictionary:
+	var files := []
+	var pos := 0
+	var pax := {}
+	var long_name := ""
+	while pos + 512 <= tar.size():
+		var h := tar.slice(pos, pos + 512)
+		if h.count(0) == 512:
+			break   # the end-of-archive blocks
+		var sum := 0
+		for i in 512:
+			sum += 32 if (i >= 148 and i < 156) else h[i]
+		if sum != _octal(h, 148, 8):
+			return _err("The download is damaged: its contents don't add up.")
+		var name := _cstr(h, 0, 100)
+		var mode := _octal(h, 100, 8)
+		var size := _octal(h, 124, 12)
+		var type := 48 if h[156] == 0 else h[156]   # "0": a plain file
+		if _cstr(h, 257, 5) == "ustar":
+			var prefix := _cstr(h, 345, 155)
+			if prefix != "":
+				name = prefix + "/" + name
+		pos += 512
+		if size < 0 or pos + size > tar.size():
+			return _err("The download is cut short.")
+		var body := tar.slice(pos, pos + size)
+		pos += (size + 511) / 512 * 512
+		match type:
+			120:   # "x": pax header for the next entry
+				pax = _pax(body)
+				continue
+			103:   # "g": global pax header
+				continue
+			76:    # "L": GNU long name for the next entry
+				long_name = _cstr(body, 0, body.size())
+				continue
+		if pax.has("path"):
+			name = String(pax.path)
+		elif long_name != "":
+			name = long_name
+		pax = {}
+		long_name = ""
+		var rel := safe_rel(name)
+		if rel == "":
+			return _err("The download has a file with a bad name in it (%s)." % name)
+		if type == 53:   # "5": a folder
+			DirAccess.make_dir_recursive_absolute(out_dir.path_join(rel))
+		elif type == 48 or type == 55:   # "0" / "7": a file
+			var to := out_dir.path_join(rel)
+			var why := _write(to, body)
+			if why != "":
+				return _err(why)
+			if OS.get_name() != "Windows":
+				FileAccess.set_unix_permissions(to, mode & PERMS)
+			files.append({"path": rel, "size": size, "mode": mode & PERMS})
+		# links and the like: a game build has none, so they're left out
+	if files.is_empty():
+		return _err("The download is empty.")
+	return {"ok": true, "files": files}
+
+
+static func _cstr(b: PackedByteArray, off: int, n: int) -> String:
+	var end := off
+	while end < off + n and end < b.size() and b[end] != 0:
+		end += 1
+	return b.slice(off, end).get_string_from_utf8()
+
+
+static func _octal(b: PackedByteArray, off: int, n: int) -> int:
+	var v := 0
+	var seen := false
+	for i in range(off, off + n):
+		var c := b[i]
+		if c >= 48 and c <= 55:
+			v = v * 8 + (c - 48)
+			seen = true
+		elif c == 0 or c == 32:
+			if seen:
+				break
+		else:
+			return -1
+	return v
+
+
+## pax records ("<length> <key>=<value>\n") -> {key: value}.
+static func _pax(b: PackedByteArray) -> Dictionary:
+	var out := {}
+	var pos := 0
+	while pos < b.size():
+		var sp := pos
+		while sp < b.size() and b[sp] != 32:
+			sp += 1
+		var n := b.slice(pos, sp).get_string_from_ascii().to_int()
+		if n <= 0 or pos + n > b.size():
+			break
+		var rec := b.slice(sp + 1, pos + n - 1).get_string_from_utf8()   # (without the newline)
+		var eq := rec.find("=")
+		if eq > 0:
+			out[rec.left(eq)] = rec.substr(eq + 1)
+		pos += n
+	return out
+
+
+## Where each unpacked file goes: the build's program (Frostbreak.exe / Frostbreak.x86_64) onto `target` (this game's own
+## executable, whatever it's called), everything else beside it under its own name. The archive's top folder
+## ("Frostbreak/") is left off. {ok, moves: [[from, to], ...] (the program first)} or {ok: false, why}.
+static func plan(platform: String, unpacked: String, target: String) -> Dictionary:
+	var bin: String = BINARY.get(platform, "")
+	if bin == "":
+		return _err("Frostbreak can't update itself on this system.")
 	var root := ""
 	for cand in [unpacked, unpacked.path_join("Frostbreak")]:
-		if FileAccess.file_exists(cand.path_join(BINARY)):
+		if FileAccess.file_exists(cand.path_join(bin)):
 			root = cand
 			break
 	if root == "" and DirAccess.dir_exists_absolute(unpacked):
 		for d in DirAccess.get_directories_at(unpacked):
-			if FileAccess.file_exists(unpacked.path_join(d).path_join(BINARY)):
+			if FileAccess.file_exists(unpacked.path_join(d).path_join(bin)):
 				root = unpacked.path_join(d)
 				break
 	if root == "":
-		return _err("The download doesn't have %s in it: it isn't a Frostbreak build for Windows." % BINARY)
-	var head := FileAccess.open(root.path_join(BINARY), FileAccess.READ)
-	var got := head.get_buffer(MAGIC.size()) if head != null else PackedByteArray()
+		return _err("The download doesn't have %s in it: it isn't the right build for this system." % bin)
+	var head := FileAccess.open(root.path_join(bin), FileAccess.READ)
+	var magic: Array = MAGIC[platform]
+	var got := head.get_buffer(magic.size()) if head != null else PackedByteArray()
 	if head != null:
 		head.close()
-	if Array(got) != MAGIC:
-		return _err("The download's %s isn't a Windows program: it isn't a Frostbreak build for Windows." % BINARY)
-	var moves := [[root.path_join(BINARY), target]]
+	if Array(got) != magic:
+		return _err("The download's %s isn't a %s program: it isn't the right build for this system." % [bin,
+				"Windows" if platform == "windows" else "Linux"])
+	var moves := [[root.path_join(bin), target]]
 	var dir := target.get_base_dir()
 	for rel in _walk(root, ""):
-		if rel != BINARY:
+		if rel != bin:
 			moves.append([root.path_join(rel), dir.path_join(rel)])
 	return {"ok": true, "moves": moves}
 
@@ -190,10 +315,11 @@ static func _rename(from: String, to: String) -> bool:
 	return false
 
 
-## Puts the new files in place (plan()'s moves): each file being replaced becomes <name>.old, listed in the staging
-## folder's old.txt for the next start to delete, and a failure undoes every step so far, so the game is exactly as it
-## was. {ok, olds: [...]} or {ok: false, why}.
-static func swap(moves: Array, stage: String) -> Dictionary:
+## Puts the new files in place (plan()'s moves). keep_old (Windows): each file being replaced becomes <name>.old,
+## listed in the staging folder's old.txt for the next start to delete, and a failure undoes every step so far, so the
+## game is exactly as it was. Without (Linux): each new file is renamed over the old one, the program first; if that
+## first one fails nothing has changed. {ok, olds: [...]} or {ok: false, why}.
+static func swap(moves: Array, keep_old: bool, stage: String) -> Dictionary:
 	var done := []   # [{to, old}]
 	var olds := []
 	for i in moves.size():
@@ -201,6 +327,14 @@ static func swap(moves: Array, stage: String) -> Dictionary:
 		var to: String = moves[i][1]
 		var name := to.get_file()
 		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
+		if not keep_old:
+			if i == 0 and OS.get_name() != "Windows":
+				FileAccess.set_unix_permissions(from, RUNNABLE)   # (the tar's own bit, made sure of)
+			if not _rename(from, to):
+				if i == 0:
+					return _err("Couldn't put the new %s in place. The game is as it was." % name)
+				return {"ok": true, "olds": [], "note": "%s wasn't updated." % name}
+			continue
 		var old := ""
 		if FileAccess.file_exists(to) or DirAccess.dir_exists_absolute(to):
 			old = to + ".old"
@@ -218,7 +352,7 @@ static func swap(moves: Array, stage: String) -> Dictionary:
 		done.append({"to": to, "old": old})
 		if old != "":
 			olds.append(old)
-	if not olds.is_empty():
+	if keep_old and not olds.is_empty():
 		DirAccess.make_dir_recursive_absolute(stage)
 		var f := FileAccess.open(stage.path_join(OLD_LIST), FileAccess.WRITE)
 		if f != null:
@@ -258,9 +392,9 @@ static func remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
-## At every start of a release build: deletes what the last update left (the .old files old.txt lists, and <this
-## program>.old in any case) and the staging folder (a download the game was closed during, too). Returns true when
-## everything is gone; false when something is still in use (the old game is still closing: try again in a moment).
+## At every start of a build: deletes what the last update left (the .old files old.txt lists, and <this program>.old
+## in any case) and the staging folder. Returns true when everything is gone; false when something is still in use
+## (the old game is still closing: try again in a moment).
 static func cleanup(target: String) -> bool:
 	var dir := target.get_base_dir()
 	var stage := dir.path_join(STAGE)
