@@ -3,7 +3,11 @@ extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
 ## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid"]   # practice's class cards (#115, #123, #126, #141)
+const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
+	"cleric",   # the Cleric (#175)
+	"rogue",    # the Rogue (#174)
+	"monk",     # the Monk (#173)
+]   # practice's class cards (#115, #123, #126, #141)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -12,14 +16,20 @@ const CLASSES := {
 		"move": "SHOULDER"},
 	"light": {"weight": "Light", "line": "Fastest, most stamina. The longest stick check.",
 		"move": "STICK CHECK"},
-	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. A full-power shot flies fastest.",
+	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. With the puck: arms a rocket shot, deadly from range.",
 		"move": "ARROW"},
-	"sorcerer": {"weight": "Light", "line": "Y: an ice wall rises in front of her. Loose pucks slide to her stick.",
-		"move": "ICE WALL"},
+	"sorcerer": {"weight": "Light", "line": "Y: freeze the puck near her. Nobody can take it till it thaws. Loose pucks slide to her stick.",
+		"move": "FREEZE"},
 	"paladin": {"weight": "Heavy", "line": "Y: smite the ice, throwing back all round. Can't be pinned to the boards.",
 		"move": "SMITE"},
 	"druid": {"weight": "Medium", "line": "Y: roots trip the opponent in your crosshair. Stick checks on you tangle.",
 		"move": "ROOTS"},
+	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck: a sneak attack on a sliding goalie. Picks pockets.",
+		"move": "SMOKE"},
+	"cleric": {"weight": "Light", "line": "Y: a holy shield on a teammate. With the puck: her next shot curves to the corner. Silences Y near her.",
+		"move": "SHIELD"},
+	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots to your crosshair.",
+		"move": "FLURRY"},
 	# #103: the join screen's goalie card (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
@@ -27,21 +37,25 @@ const CLASSES := {
 
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
-		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard"}},
+		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
+		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
-		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll"}},
+		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
+		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk"}},
 }
 
 ## What the front menu says under the button in focus.
 const MENU_TEXT := {
 	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
-	"practice": "Alone on the ice with the goalies, no clock: skate free, or the Shooting drill from between the dots.",
+	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
 
+## LT's row (#217, the three shots: Match.held_shot): a tap is a snap, held part way a wrist shot, to the top a slap.
+const SHOOT_ROW := "Shoot (tap snap, hold wrist, full slap)"
 const ABILITY_ROW := "Class ability"   # the pause card's row; practice's columns name the skater's own ability instead,
                                        # and leave the row out for a skater without one (#62)
 ## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them). #62, the
@@ -49,18 +63,22 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 ## go to Y", and the puck cam is L3 only. #75: "change LB to body check": the body check on LB / E. #77: "X becomes stick
 ## check": X / right mouse is the stick check without the puck (the right stick or a flick of the mouse aims it) and
 ## the deke with it; RB is free. #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
-## input. LT is now only to shoot": LT is Shoot, A / Space is Pass. #154, Sean: "Implement a blocking action that
-## crouches your character down to one knee": A / Space held without the puck is the Block, on the same row (a row of
-## its own made practice's left column too tall for a split-screen cell: the banner overlapped it).
+## input. LT is now only to shoot": LT is Shoot, A / Space is Pass. #216: RB (Z or the mouse's back button) held skates
+## backwards, without the puck only. #218, the owner: "and this one for when you have the puck": RB with the puck
+## dangles (a tap by the left stick: the toe drag, the puck across, between the legs; held, the shield).
+## #154, Sean: "Implement a blocking action that crouches your character down to one knee": A / Space held without
+## the puck is the Block, on the Pass row (a row of its own made practice's left column too tall for a split-screen cell).
 const CONTROLS := [
 	["Skate", "W A S D", "L stick"],
 	["Aim", "Mouse", "R stick"],
-	["Shoot (hold)", "LMB|Q", "LT"],
+	[SHOOT_ROW, "LMB|Q", "LT"],
 	["Pass (hold) / Block", "Space", "A"],
 	["Sprint", "Shift", "RT"],
 	["Body check", "E", "LB"],
 	["Stick check / deke", "RMB", "X"],
 	["Hockey stop", "Ctrl|C", "B"],
+	["Backwards (no puck)", "Z|MB4", "RB"],
+	["Dangle (with puck)", "Z|MB4", "RB"],
 	[ABILITY_ROW, "V", "Y"],
 	["Quick turn", "R|MMB", "R3"],
 	["Puck cam", "F", "L3"],
@@ -84,6 +102,10 @@ const GOALIE_SIDES := [
 	["Slide", "Cover / freeze", "Pass (hold)", "Clear", "Pause"],
 	["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"],
 ]
+## Rows a practice drill adds to the left column (#199: LT without the puck in the Tip-ins and One-timers drills).
+const DRILL_CONTROLS := [
+	["One-timer (hold, no puck)", "LMB|Q", "LT"],
+]
 ## Practice's own controls (#85), shown in its columns but not on the pause card (a match has none of them): the
 ## owner, "in practice tool, pressing select brings the puck back to you" (Select is the pad's Back).
 const PRACTICE_CONTROLS := [
@@ -93,9 +115,12 @@ const PRACTICE_CONTROLS := [
 const ABILITY_NAMES := {
 	"swing": "Bat swing",   # the barbarian's (#63)
 	"arrow": "Bow shot",    # the Ranger's (#115)
-	"wall": "Ice wall",     # the Sorcerer's (#126)
+	"freeze": "Freeze",     # the Sorcerer's (#159; #126's ice wall before it)
 	"smite": "Smite",       # the Paladin's (#123)
 	"roots": "Roots",       # the Druid's (#141)
+	"smoke": "Smoke bomb",  # the Rogue's (#174; with the puck his sneak attack)
+	"shield": "Holy shield",   # the Cleric's (#175; with the puck, the guided shot)
+	"flurry": "Flurry",     # the Monk's (#173)
 }
 
 
@@ -111,8 +136,8 @@ static func ability_name(ability: String) -> String:
 ## practice's puck back, #85: on the shorter column, clear of the banner); right:
 ## the moves and the camera. Every CONTROLS row is in one of them (the flow check makes sure), and PRACTICE_CONTROLS'.
 const PRACTICE_SIDES := [
-	["Skate", "Sprint", "Hockey stop", "Shoot (hold)", "Pass (hold) / Block", "Aim"],
-	["Body check", "Stick check / deke", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
+	["Skate", "Sprint", "Hockey stop", "Backwards (no puck)", SHOOT_ROW, "Pass (hold) / Block", "Aim"],
+	["Body check", "Stick check / deke", "Dangle (with puck)", ABILITY_ROW, "Quick turn", "Puck cam", "Puck back", "Pause"],
 ]
 
 
@@ -129,7 +154,7 @@ const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings
 
 ## The CONTROLS row called `what` ([] when there's none).
 static func control(what: String) -> Array:
-	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS:
+	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS + DRILL_CONTROLS:
 		if row[0] == what:
 			return row
 	return []

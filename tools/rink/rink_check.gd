@@ -8,7 +8,9 @@ extends SceneTree
 ## markings were made from these same constants (assets/rink/layout.json); the Spoken Realms props loaded; the puck's
 ## bottom sits on the ice, its shadow stays on the ice when it flies, the streak shows only at speed.
 ## Then the same rink checks for the tavern (TavernView, #51; its lines start "tavern"), its props and patrons, and
-## that it keeps the player camera's aisle round the boards clear, as the castle's walkway does.
+## that it keeps the player camera's aisle round the boards clear, as the castle's walkway does; then the elven
+## galleries (ElvenView, #203; lines "elven"): the same, its elves, the stream under the rink, the broadcast camera's
+## room over the near terrace.
 ## Prints CHECK lines, a STATS line per arena (what it costs to draw: draws are mesh surfaces, each skinned patron one
 ## of them; shadows add the boards and nets again), and exits 1 if anything failed.
 
@@ -77,6 +79,7 @@ func _init() -> void:
 	await process_frame
 	_arena(rink, "", ["Braziers", "Towers", "Keep", "Gatehouse"])
 	_stats(rink, ms, "castle")
+	_ice_looks(rink, "")
 	root.remove_child(rink)
 	rink.free()
 
@@ -88,9 +91,23 @@ func _init() -> void:
 	await process_frame
 	_arena(tav, "tavern ", TavernView.PROP_NODES)
 	_tavern(tav)
+	_ice_looks(tav, "tavern ")
 	_stats(tav, ms, "tavern")
 	root.remove_child(tav)
 	tav.free()
+
+	t0 = Time.get_ticks_msec()
+	var elv := ElvenView.new()
+	root.add_child(elv)
+	elv.build()
+	ms = Time.get_ticks_msec() - t0
+	await process_frame
+	_arena(elv, "elven ", ElvenView.PROP_NODES)
+	_elven(elv)
+	_ice_looks(elv, "elven ")
+	_stats(elv, ms, "elven")
+	root.remove_child(elv)
+	elv.free()
 
 	# Puck.
 	var pv := PuckView.new()
@@ -233,6 +250,33 @@ func _arena(rink: RinkView, pre: String, props: Array) -> void:
 				"prop %s: %d triangles, standing on y = %.2f" % [nm, tris, mi.get_aabb().position.y if mi != null else 0.0])
 
 
+## The ice looks (#185): every look builds ice.gdshader's material with its three textures, and every setting a look
+## names is one of the shader's uniforms (a typo would be dropped without a word).
+func _ice_looks(rink: RinkView, pre: String) -> void:
+	var sh := load(RinkView.TEX + "ice.gdshader") as Shader
+	var code := sh.code if sh != null else ""
+	for look in RinkView.ICE_LOOKS:
+		var m := rink._ice_mat(look)
+		var missing := []
+		for k in RinkView.ice_params(look):
+			if code.find(" " + String(k) + " ") < 0 and code.find(" " + String(k) + ";") < 0:
+				missing.append(k)
+		var texs := 0
+		for t in ["marks_tex", "layers_tex", "snow_tex"]:
+			if m.get_shader_parameter(t) is Texture2D:
+				texs += 1
+		_check(m.shader == sh and missing.is_empty() and texs == 3,
+				"%sice look %s: ice.gdshader, 3 textures (%d), unknown settings %s" % [pre, look, texs, missing])
+	# Settings' Ice row (#185) lays each look on the ice standing, and back to the classic ice.jpg.
+	var seen := []
+	for look in ["classic"] + RinkView.ICE_LOOKS.keys() + ["classic"]:
+		rink.set_ice(look)
+		seen.append(rink.ice_now())
+	_check(seen == ["classic"] + RinkView.ICE_LOOKS.keys() + ["classic"] and Settings.ICE_KEYS == ["classic"]
+			+ RinkView.ICE_LOOKS.keys(), "%sset_ice lays every look on the ice: %s (Settings' Ice keys %s)" % [pre,
+			"/".join(PackedStringArray(seen)), "/".join(PackedStringArray(Settings.ICE_KEYS))])
+
+
 func _check_in(pre: String, good: bool, what: String) -> void:
 	_check(good, pre + what)
 
@@ -288,6 +332,78 @@ func _tavern(tav: TavernView) -> void:
 	_check(absf(bc.x) > TavernView.HALL_X and lights <= 8 and sprites > 200 and near != null and near_x < 0.3,
 			"tavern hall: broadcast camera outside the near wall (x %.0f, wall %.0f), %d lights, %d painted patrons, near roof timbers to x %.2f" % [
 			bc.x, -TavernView.HALL_X, lights, sprites, near_x])
+
+
+## The elven galleries' own (#203): its elves (how many, looping, no shadows), the aisle round the boards (nothing within
+## RinkView.WALK of the boards above the ice's level and below a camera's height but the rink itself: the stream's
+## channel is cut below the ground), few lights, the painted crowd, the stream crossing under the boards on both sides
+## with its fall and the shaders the game swaps in, and nothing of the arena within reach of the broadcast camera's path
+## (it slides along the near side, x = BACK, at HEIGHT, as the puck goes up and down the ice).
+func _elven(elv: ElvenView) -> void:
+	var n := elv.patrons.size()
+	var looping := 0
+	var shadows := 0
+	var too_close := 1e9
+	for pt in elv.patrons:
+		var aps := pt.find_children("*", "AnimationPlayer", true, false)
+		if not aps.is_empty():
+			var ap := aps[0] as AnimationPlayer
+			if ap.is_playing() and ap.get_animation(ap.current_animation).loop_mode == Animation.LOOP_LINEAR:
+				looping += 1
+		for mi in pt.find_children("*", "GeometryInstance3D", true, false):
+			if (mi as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				shadows += 1
+		too_close = minf(too_close, Rink.board_sd(pt.position))
+	_check(n >= 30 and n <= 50 and looping == n and shadows == 0,
+			"elven elves: %d animated (want 30 to 50), %d looping, %d meshes casting shadows" % [n, looping, shadows])
+	var rink_parts := ["Ice", "Boards", "BoardTrim", "Glass", "GlassPosts", "NetFrameMinus", "NetFramePlus", "NettingMinus",
+			"NettingPlus"]
+	var cam_top := 6.5
+	var worst := 1e9
+	var worst_at := ""
+	var bc := Vector3(BroadcastCam.BACK, BroadcastCam.HEIGHT, 0.0)
+	var cam_room := 1e9
+	var cam_at := ""
+	for c in elv.get_children():
+		if not c is MeshInstance3D or rink_parts.has(String(c.name)):
+			continue
+		var mi := c as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			for p: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				if p.y > 0.05 and p.y < cam_top and Rink.board_sd(p) < worst:
+					worst = Rink.board_sd(p)
+					worst_at = "%s at (%.1f, %.1f, %.1f)" % [c.name, p.x, p.y, p.z]
+				var q := Vector3(bc.x, bc.y, clampf(p.z, -Rink.HALF_L, Rink.HALF_L))
+				if p.distance_to(q) < cam_room:
+					cam_room = p.distance_to(q)
+					cam_at = "%s at (%.1f, %.1f, %.1f)" % [c.name, p.x, p.y, p.z]
+	_check(worst >= RinkView.WALK and too_close >= RinkView.WALK,
+			"elven aisle: nothing within %.1f m of the boards from the ice to %.1f m (closest %.2f m: %s; elves %.2f m)" % [
+			RinkView.WALK, cam_top, worst, worst_at, too_close])
+	_check(cam_room > 8.0, "elven broadcast camera: nothing within 8 m of its path (closest %.1f m: %s)" % [cam_room, cam_at])
+	var lights := elv.find_children("*", "Light3D", true, false).size()
+	var crowd := elv.get_node_or_null("Crowd") as MeshInstance3D
+	var sprites := 0
+	if crowd != null:
+		sprites = (crowd.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 4
+	_check(lights <= 8 and sprites > 200, "elven lights and crowd: %d lights, %d painted elves" % [lights, sprites])
+	# the stream: water reaching the boards' feet on both sides, under the ice's level, a fall, the shaders on in the game
+	var water := elv.get_node_or_null("Water") as MeshInstance3D
+	var reach := [1e9, 1e9]
+	var low := -1e9
+	if water != null:
+		for p: Vector3 in water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			low = maxf(low, p.y)
+			var side := 0 if p.x < 0.0 else 1
+			reach[side] = minf(reach[side], absf(absf(p.x) - Rink.HALF_W))
+	var falls := elv.get_node_or_null("Falls") as MeshInstance3D
+	elv.set_wall_fade(true)
+	var live: bool = water != null and falls != null and water.material_override is ShaderMaterial \
+			and falls.material_override is ShaderMaterial
+	elv.set_wall_fade(false)
+	_check(water != null and falls != null and reach[0] < 0.5 and reach[1] < 0.5 and low < -0.1 and live,
+			"elven stream: under the boards on both sides (%.2f m, %.2f m from their faces), water at most y %.2f, falls, shaders in the game %s" % [
+			reach[0], reach[1], low, live])
 
 
 func _stats(rink: Node, ms: int, tag: String) -> void:

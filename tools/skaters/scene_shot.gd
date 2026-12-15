@@ -6,6 +6,12 @@ extends SceneTree
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
+##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
+##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
+##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
+##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak]   (the Rogue's smoke bomb and sneak attack, #174)
+##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
+##       [--cells=wrist_top,slap_start,slap]   (the wrist shot's draw and the slap's wind-up, #217)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
 ##       [--looks=realm_medium,greenskins_light]   (the cells for each of these looks in turn, in place of --look)
 ## poses: every state of one look in a grid (a puck at each Skater.blade()); stride: eight moments through one
@@ -48,6 +54,10 @@ func _cell(what: String) -> Array:
 		"windup": return ["wind-up charge 1", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
 		"windup_start": return ["wind-up charge 0.1", Skater.State.SKATE, {"has_puck": true, "charge": 0.1}]
 		"windup_half": return ["wind-up charge 0.4", Skater.State.SKATE, {"has_puck": true, "charge": 0.4}]
+		# the three shots (#217): a wrist shot at the meter's top, a slap's wind-up starting and wound up
+		"wrist_top": return ["wrist, meter top", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
+		"slap_start": return ["slap wind-up 0.1 s", Skater.State.SKATE, {"has_puck": true, "charge": 1.0, "slap_t": 0.1}]
+		"slap": return ["slap wound up", Skater.State.SKATE, {"has_puck": true, "charge": 1.0, "slap_t": 0.35}]
 		"one_timer": return ["one-timer ready", Skater.State.SKATE, {"one_timer": true}]
 		"release": return ["release +0.1 s", Skater.State.SHOOT, {"state_t": 0.1}]
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]
@@ -75,7 +85,7 @@ func _cell(what: String) -> Array:
 		"bow_full": return ["bow: full draw 0.43 s", Skater.State.BOW, {"state_t": 0.43}]
 		"bow_loose": return ["bow: loosed 0.50 s", Skater.State.BOW, {"state_t": 0.50}]
 		"bow_follow": return ["bow: follow-through 0.62 s", Skater.State.BOW, {"state_t": 0.62}]
-		# the Sorcerer's ice wall (#126): skate_poses.cast, timed to Match.CAST_AT 0.35 s and CAST_TIME 0.7 s
+		# the Sorcerer's freeze (#159; #126's wall before it): skate_poses.cast, the staff strikes at 0.35 s, CAST_TIME 0.7 s
 		"cast_raise": return ["cast: raising 0.12 s", Skater.State.CAST, {"state_t": 0.12}]
 		"cast_up": return ["cast: staff up 0.25 s", Skater.State.CAST, {"state_t": 0.25}]
 		"cast_sweep": return ["cast: sweeping 0.31 s", Skater.State.CAST, {"state_t": 0.31}]
@@ -87,11 +97,31 @@ func _cell(what: String) -> Array:
 		"smite_strike": return ["smite: strike 0.40 s", Skater.State.SMITE, {"state_t": 0.40}]
 		"smite_hold": return ["smite: held down 0.50 s", Skater.State.SMITE, {"state_t": 0.50}]
 		"smite_back": return ["smite: back up 0.68 s", Skater.State.SMITE, {"state_t": 0.68}]
+		# the Paladin's holy light (#161): Match.HOLY_TIME 2 s with the puck, the aura from holy_t
+		"holy_start": return ["holy light: 0.08 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.08}]
+		"holy": return ["holy light: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.8}]
+		"holy_end": return ["holy light: 1.85 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 1.85}]
+		# the Monk's burst (#173): Match.MONK_BURST_TIME 2 s with the puck, the wind from burst_t
+		"burst_start": return ["burst: 0.1 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 12), "push": 1.0, "burst_t": 0.1}]
+		"burst": return ["burst: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 14), "push": 1.0, "burst_t": 0.8}]
+		"burst_end": return ["burst: 1.85 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 14), "burst_t": 1.85}]
 		# the Druid's roots (#141): skate_poses.roots, timed to Match.ROOTS_HIT 0.12 s and ROOTS_TIME 0.5 s
 		"roots_point": return ["roots: pointing 0.08 s", Skater.State.ROOTS, {"state_t": 0.08}]
 		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]
 		"roots_hold": return ["roots: held down 0.24 s", Skater.State.ROOTS, {"state_t": 0.24}]
 		"roots_back": return ["roots: back up 0.38 s", Skater.State.ROOTS, {"state_t": 0.38}]
+		# the Rogue's smoke bomb (#174): skate_poses.throw, let go at Match.SMOKE_THROW 0.3 s, SMOKE_TIME 0.6 s; the
+		# dagger glint on the blade while the sneak attack is armed
+		"throw_pouch": return ["throw: to the pouch 0.10 s", Skater.State.THROW, {"state_t": 0.10}]
+		"throw_back": return ["throw: wound back 0.22 s", Skater.State.THROW, {"state_t": 0.22}]
+		"throw_let_go": return ["throw: let go 0.30 s", Skater.State.THROW, {"state_t": 0.30}]
+		"throw_follow": return ["throw: follow-through 0.42 s", Skater.State.THROW, {"state_t": 0.42}]
+		"sneak": return ["sneak attack armed", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "has_puck": true, "sneak": true}]
+		# the Cleric (#175): skate_poses.bless, Match.BLESS_TIME 0.6 s; her shield on a skater (holy_t, shield_by)
+		"bless_raise": return ["bless: raising 0.08 s", Skater.State.BLESS, {"state_t": 0.08}]
+		"bless_up": return ["bless: stick up 0.25 s", Skater.State.BLESS, {"state_t": 0.25}]
+		"bless_back": return ["bless: back 0.48 s", Skater.State.BLESS, {"state_t": 0.48}]
+		"shielded": return ["shielded: 0.8 s", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "holy_t": 0.8, "shield_by": 99}]
 		"headless": return ["head off 0.30 s", Skater.State.HEADLESS, {"state_t": 0.3, "head_dir": Vector3(1, 0, 0)}]
 		"headless2": return ["head off 0.70 s", Skater.State.HEADLESS, {"state_t": 0.7, "head_dir": Vector3(1, 0, 0)}]
 		"g_stance": return ["stance", Skater.State.GOALIE, {}]
@@ -106,6 +136,10 @@ func _cell(what: String) -> Array:
 		"g_pad_r": return ["bottom right: pad", Skater.State.SAVE, {"save_move": Goalie.Move.PAD_R, "move_t": 0.25, "save_dir": 1.0}]
 		"g_five": return ["five-hole", Skater.State.SAVE, {"save_move": Goalie.Move.FIVE, "move_t": 0.25}]
 		"g_glove_out": return ["glove 0.05 s", Skater.State.SAVE, {"save_move": Goalie.Move.GLOVE, "move_t": 0.05, "save_dir": -1.0}]
+	# any moment of the Monk's flurry (#173): flurry@0.2 is 0.2 s into it (a puck where the sim's blade is: Match.flurry_at)
+	if what.begins_with("flurry@"):
+		var ft := float(what.get_slice("@", 1))
+		return ["flurry %.2f s" % ft, Skater.State.FLURRY, {"state_t": ft}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))
@@ -215,11 +249,12 @@ func _run() -> void:
 			var cl := _cell(what)
 			label = cl[0]
 			_pose(v, s, cl[1], cl[2])
-		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN]:
+		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN,
+				Skater.State.FLURRY]:
 			var pk := MeshInstance3D.new()
 			pk.mesh = puck_mesh
 			pk.material_override = puck_mat
-			pk.position = s.blade()
+			pk.position = s.blade() if s.state != Skater.State.FLURRY else s.pos + Match.flurry_at(s, s.state_t)
 			pk.name = "puck_%d" % labels.size()
 			world.add_child(pk)
 		labels.append({"text": label if sheet != "goalie" else "%s: %s" % [lk.get_slice("_", 0), label],
@@ -231,6 +266,7 @@ func _run() -> void:
 			mi.skin = mi.skin.duplicate()
 	# export
 	var doc := GLTFDocument.new()
+	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE   # (hidden pieces of an effect left out, #173)
 	var state := GLTFState.new()
 	var err := doc.append_from_scene(world, state)
 	DirAccess.make_dir_recursive_absolute(out)

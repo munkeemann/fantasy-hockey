@@ -2,13 +2,15 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|smite|wall|attract|roots|thorns]
-##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern] [--hand=left|right] [--at=-0.15]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry]
+##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern|elven] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
 ## --arena=tavern (#51): the moment in the tavern; a camera outside the hall gets its "hide" list (TavernView.CUTAWAY).
+## --arena=elven (#203): the moment in the elven galleries.
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
+## rocket: as shot, for the Ranger's rocket (ticket 162: Y with the puck; the Ranger in team 0's middle place).
 ## drill: practice's Shooting drill (#35): team 0's Sniper on the spot between the dots takes three shots (low along
 ##   the ice, a wrist shot high, one lifted over the bar); the picture is as the third ends, the three arcs drawn
 ##   (scripts/view/shot_arc.gd). Also writes side.json: from the side of the slot, how high each flew.
@@ -35,8 +37,21 @@ extends SceneTree
 ## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
 ##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
+## flurry (#173): the Monk in team 0's middle place flurries at team 1's Sniper crossing 2 m ahead of him with the
+##   puck; --after s into the flurry (0.2 by default: the blade mid-jab, its trail across the half circle). The player
+##   camera behind him; flurry.json from his other side (the carrier's on his stick side), a little in front,
+##   flurry_top.json from above. --faction=greenskins: the orc monk.
 ## goalie (#103): a person in team 0's goal (sliding with the puck side to side), the player's camera the goalie camera
 ##   behind and over its net; --after seconds (0.2 by default) after a team 1 shot leaves the stick, past --min.
+## penguin (ticket 164): the Druid in team 0's middle place, carrying the puck up the ice, shifts into his penguin on Y;
+##   --after s past the shift (0.15: the puff of leaves and feathers; 1.0: the penguin skating on);
+##   --faction=greenskins for the orc's. The player camera behind him; penguin.json close, three-quarter from the front.
+## tracks (#184): the skate tracks (scripts/view/skate_tracks.gd) after --min seconds of bot play (15 by default):
+##   --after seconds (0.3 by default) after a team 0 skater's hockey stop starts, the camera behind it. tracks.json:
+##   from behind and above the stopper; tracks_top.json: from high above. Every moment draws the tracks; the GLB gets
+##   them baked as a plain mesh (SkateTracks.bake: the exporter can't carry the game's MultiMesh and shader).
+## --dev (#169): Settings' Developer overlays drawn on the camera's skater (with the puck): the pass arrow (the left
+##   stick --stick=x,y, right-forward by default) and the shot's arc for LT held at --meter (0.75) at the crosshair.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
 ## from the slot) and moment.txt (clock, score, who).
 
@@ -64,11 +79,11 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 and not args[0].begins_with("--") else "user://match_shots"
 	var moment := _flag("moment", "carry")
-	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else "6"))
+	var min_t := float(_flag("min", "3" if moment in ["burst", "pin", "stick", "cut", "roam"] else ("15" if moment == "tracks" else "6")))
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
-			"roam": "0.0", "goalie": "0.2", "wall": "0.8", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1"}.get(moment, "0.12")))
+			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
+			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -84,28 +99,51 @@ func _run() -> void:
 	# his right, the medium 2.8 m to his left, the heavy 3.4 m ahead); --after s past the strike (0.12: the pillar up,
 	# the crack spreading); --faction=greenskins puts the orc berserker on team 0. The player camera is behind him;
 	# smite.json from the side, smite_top.json from above.
-	# wall (#126): the Sorcerer in team 0's first place raises her ice wall with team 1's medium skating at it from 6 m
-	# ahead; --after s past the wall rising (0.8: mid-life, the skater bumped). attract (#126): a loose puck set 2.4 m off
+	# freeze (#159): the Sorcerer in team 0's first place freezes the puck team 1's medium carries at her from 3 m ahead;
+	# --after s past the freeze (0.5: the ice up, the carrier past it). attract (#126): a loose puck set 2.4 m off
 	# her blade, ahead and to her stick side; --after s into her pull (0.15: the ribbon out, the puck on its way). The player camera
-	# is behind her; wall.json and attract.json closer, from her stick side. --faction=greenskins: the goblin.
+	# is behind her; freeze.json and attract.json closer, from her stick side. --faction=greenskins: the goblin.
+	# blast (#160): the barbarian in team 0's first place charges his shot (Y with the puck) and shoots it straight up
+	# the ice through a team 1 skater 6 m ahead, by --tier (explode: the light one, down: the heavy); --at=charge (his
+	# blade glowing, 0.3 s after Y) or hit (--after s past the blast). blast.json from the side.
 	# roots (#141): the Druid in team 0's middle place roots a team 1 skater 12 m ahead, by --tier (light, medium,
 	# heavy); --after s past the trip (0.35: the vines up round the skates). thorns: the Druid carries the puck and team
 	# 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind her; roots.json / thorns.json
 	# close up from the side.
-	var mid_role: String = {"arrow": "ranger", "roots": "druid", "thorns": "druid"}.get(moment, "medium")
-	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["wall", "attract"] else "heavy"), mid_role, "light"],
+	# guided (#175): the Cleric in team 0's last place, the puck on her stick 11 m out and 3 m to the side of team 1's
+	# net, shoots it guided at the far top corner; --after s past the release (0.3: the trail curving in). The player
+	# camera behind her; guided.json side on from above the slot, guided_net.json behind her at the net. shield: she
+	# shields team 0's Bruiser 6 m ahead of her, a team 1 skater closing on him; --after s past the cast (0.35: the
+	# beam fading, the bubble up); shield.json side on.
+	# mirrors (#163): the Sorcerer in team 0's first place carries the puck up the ice at 6 m/s at team 1's Sniper 9 m
+	# ahead and puts up her mirrors, the stick --spot=left|middle|right (left: she takes the left spot); --after s past
+	# the cast (0.6: the three spread out and skating). --pop: team 1's Sniper body checks the copy on her right (the
+	# left one when she took the right) as they reach it; --after s past the pop (0.1: the shimmer). The player camera
+	# behind her; mirrors.json from ahead (the three facing the camera, the net behind it), mirrors_top.json from above
+	# behind, mirrors_pop.json the popped one close up. --faction=greenskins: the goblin.
+	var mir_spot: int = {"left": -1, "middle": 0, "right": 1}.get(_flag("spot", "left"), -1)
+	var mir_pop := "--pop" in args
+	# smoke (#174): the Rogue in team 0's middle place throws a smoke bomb 9 m ahead, onto a loose puck team 1's medium
+	# skates in after; --after s past the burst (0.7: the cloud full, the puck in it not drawn). The player camera
+	# behind him; smoke.json from the side, the cloud and him in the picture.
+	var mid_role: String = {"arrow": "ranger", "rocket": "ranger", "roots": "druid", "thorns": "druid", "penguin": "druid",
+			"smoke": "rogue", "flurry": "monk", "tips": "monk"}.get(moment, "medium")
+	var last_role := "cleric" if moment in ["guided", "shield"] else "light"
+	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
 			["heavy", "medium", "light"]],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
 	get_root().add_child(world)
 	var tavern := _flag("arena", "castle") == "tavern"
-	if tavern:
+	var elven := _flag("arena", "castle") == "elven"
+	if tavern or elven:
 		# (the exporter draws the first skinned character in a wrong pose, below: a patron would be first here)
-		var sp := (load(TavernView.TAV + "patrons/human_m.glb") as PackedScene).instantiate() as Node3D
+		var spare_path := TavernView.TAV + "patrons/human_m.glb" if tavern else ElvenView.ELV + "patrons/elf_m.glb"
+		var sp := (load(spare_path) as PackedScene).instantiate() as Node3D
 		sp.position = Vector3(0, -200, 0)
 		world.add_child(sp)
-	var rink: RinkView = TavernView.new() if tavern else RinkView.new()
+	var rink: RinkView = TavernView.new() if tavern else (ElvenView.new() if elven else RinkView.new())
 	world.add_child(rink)
 	rink.build()
 	# (the exporter draws the first skinned character of a scene in a wrong pose: a throwaway one goes first, far off)
@@ -122,6 +160,8 @@ func _run() -> void:
 		world.add_child(v)
 		v.setup(s.look, s.team, RinkView.team_color(s.team))
 		views.append(v)
+	var tracks := SkateTracks.new()   # #184
+	world.add_child(tracks)
 	var pv := PuckView.new()
 	pv.name = "Puck"
 	world.add_child(pv)
@@ -138,6 +178,7 @@ func _run() -> void:
 	var arcs: ShotArc = null
 	var rp: Replay = null
 	var replay_cam := []
+	var box_pop := -9          # mirrors --pop (#163): the spot of the copy that popped
 	if moment == "replay":
 		rp = Replay.new()
 		world.add_child(rp)
@@ -178,6 +219,55 @@ func _run() -> void:
 				if d.reset_count != resets:
 					break
 			print("DRILL shot %d: %s, %d points, top %.2f m" % [k + 1, d.result, d.arc.size(), _top(d.arc)])
+		found = true
+		t = max_t
+	if moment in ["tips", "passing", "onetimers"]:
+		# #199: practice's skill drills, the person in team 0's middle place (the Monk for tips): its second rep, the
+		# point shot on its way to his blade (tips), the pass on its way to the target (passing) or the feed on its way
+		# across (onetimers). The player camera behind the person; <moment>_top.json from above the drill.
+		who = 1
+		m.practice = true
+		var sd := SkillDrill.new(["tips", "passing", "onetimers"].find(moment), who)
+		sd.begin(m)
+		for s in m.skaters:
+			if not s.is_goalie() and s.id != who and not sd.is_dummy(s.id):
+				s.pos = Vector3(-9.0 + 4.0 * s.id, 0.0, -Rink.GOAL_Z - 1.0)   # at the far end, out of the picture
+				views[s.id].visible = false
+		cam.reset_behind(m.skaters[who])
+		for tick in 60 * 20:
+			var its: Array = []
+			for s in m.skaters:
+				its.append(Intent.new())
+			var me: Skater = m.skaters[who]
+			var it: Intent = its[who]
+			var g := Rink.own_goal(1) + Vector3(-0.9, 0.4, 0.0)
+			it.aim_from = me.pos - me.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
+			it.aim = (g - it.aim_from).normalized()
+			if moment == "onetimers":
+				it.shoot = true
+			if moment == "passing" and me.has_puck and sd.target >= 0 and sd.state == SkillDrill.State.FLY:
+				var to := m.skaters[sd.target].blade() - m.blade_spot(me)
+				me.facing = atan2(to.x, to.z)
+				it.pass_held = tick % 40 < 4
+			sd.before_step(m, its)
+			m.step(its, DT)
+			sd.after_step(m, DT)
+			for i in m.skaters.size():
+				views[i].sync(m.skaters[i], DT)
+			pv.sync(m.puck, DT)
+			cam.set_look(PlayerCam.yaw_for_team(me.team), 0.02)
+			cam.set_hand(me.stick_side)
+			cam.follow(me.pos, me.vel, DT)
+			var flying := m.puck.holder < 0 and sd.state == SkillDrill.State.FLY
+			if sd.reps >= 2 and flying and (moment != "passing" or sd.t > 0.25) \
+					and (moment == "passing" or m.puck.pos.distance_to(me.blade()) < 5.0):
+				break
+		var spots := []
+		for id in sd.ids:
+			spots.append("%d (%.1f, %.1f)" % [id, m.skaters[id].pos.x, m.skaters[id].pos.z])
+		print("SKILL %s: rep %d, %s; person (%.1f, %.1f); dummies %s; target %d; puck (%.1f, %.2f, %.1f)" % [moment,
+				sd.reps, sd.text(), m.skaters[who].pos.x, m.skaters[who].pos.z, ", ".join(spots), sd.target, m.puck.pos.x,
+				m.puck.pos.y, m.puck.pos.z])
 		found = true
 		t = max_t
 	while t < max_t:
@@ -268,7 +358,65 @@ func _run() -> void:
 					break
 				cam.set_look(pa2.facing, PlayerCam.PITCH_START)
 				cam.follow(pa2.pos, Vector3.ZERO, DT)
-		if moment in ["wall", "attract"]:
+		if moment == "mirrors":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var sm: Skater = m.team_skaters(0)[0]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				sm.pos = Vector3(-2.0, 0.0, 2.0)
+				sm.facing = 0.0
+				sm.vel = Vector3(0.0, 0.0, 6.0)
+				sm.ability_cd = 0.0
+				m.give_puck(sm)
+				m.puck.pos = m.blade_spot(sm)
+				var dm: Skater = m.team_skaters(1)[1]
+				dm.pos = sm.pos + Vector3(0.5, 0.0, 9.0)
+				dm.facing = PI
+				who = sm.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				var itm := intents[sm.id] as Intent
+				itm.ability = true
+				itm.move = sm.right() * float(mir_spot) if mir_spot != 0 else Vector3(0.0, 0.0, 1.0)
+				cam.reset_behind(sm)
+			elif staged:
+				var sm2: Skater = m.skaters[who]
+				var dm2: Skater = m.team_skaters(1)[1]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				(intents[sm2.id] as Intent).move = Vector3(0.0, 0.0, 1.0)
+				var tgt := 1 if sm2.mirror_spot != 1 else -1
+				if mir_pop and victim < 0 and sm2.mirror_t >= 0.25 and Mirrors.live(sm2, tgt):
+					# the Sniper comes at the copy from ahead, and checks it as they meet
+					var at_m := Mirrors.spot_pos(sm2, tgt)
+					if dm2.state != Skater.State.CHECK:
+						dm2.pos = at_m + Vector3(0.0, 0.0, 1.7)
+						dm2.facing = PI
+						dm2.vel = Vector3(0.0, 0.0, -3.0)
+						dm2.cooldown = 0.0
+						(intents[dm2.id] as Intent).body = true
+						(intents[dm2.id] as Intent).move = Vector3(0.0, 0.0, -1.0)
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == "mirrors" and not mir_pop:
+							shot_at = t
+						if e.kind == "mirror_pop" and mir_pop:
+							shot_at = t
+							victim = -1
+							box_pop = int(e.spot)
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(sm2.facing, PlayerCam.PITCH_START)
+				cam.follow(sm2.pos, sm2.vel, DT)
+		if moment in ["freeze", "attract"]:
 			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 				staged = true
 				var sc: Skater = m.team_skaters(0)[0]
@@ -284,12 +432,13 @@ func _run() -> void:
 				sc.no_pick = 0.0
 				m.puck.holder = -1
 				m.puck.vel = Vector3.ZERO
-				if moment == "wall":
-					m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, -8.0)
+				if moment == "freeze":
 					var md: Skater = m.team_skaters(1)[1]
-					md.pos = sc.pos + Vector3(0.4, 0.0, 6.0)
+					md.pos = sc.pos + Vector3(0.4, 0.0, 3.0)
 					md.facing = PI
 					md.vel = Vector3(0.0, 0.0, -5.0)
+					m.give_puck(md)
+					m.puck.pos = m.blade_spot(md)
 					(intents[sc.id] as Intent).clear()
 					(intents[sc.id] as Intent).ability = true
 				else:
@@ -305,10 +454,10 @@ func _run() -> void:
 				for o4 in m.skaters:
 					if not o4.is_goalie():
 						(intents[o4.id] as Intent).clear()
-				if moment == "wall":
+				if moment == "freeze":
 					if shot_at < 0.0:
 						for e in m.events:
-							if e.kind == "wall":
+							if e.kind == "freeze":
 								shot_at = t
 					elif t - shot_at >= after:
 						found = true
@@ -318,7 +467,54 @@ func _run() -> void:
 					break
 				cam.set_look(sc2.facing, PlayerCam.PITCH_START)
 				cam.follow(sc2.pos, Vector3.ZERO, DT)
-		if moment in ["roots", "thorns"]:
+		if moment == "blast":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var ba: Skater = m.team_skaters(0)[0]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				ba.pos = Vector3(-2.0, 0.0, 2.0)
+				ba.facing = 0.0
+				ba.ability_cd = 0.0
+				m.give_puck(ba)
+				m.puck.pos = m.blade_spot(ba)
+				var tg3: Skater = m.team_skaters(1)[0 if tier == "down" else 2]
+				tg3.pos = ba.pos + Vector3(0.0, 0.0, 6.0)
+				tg3.facing = PI
+				who = ba.id
+				victim = tg3.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				(intents[ba.id] as Intent).ability = true
+				cam.reset_behind(ba)
+			elif staged:
+				var ba2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if at_what == "charge":
+					if ba2.blast and m.phase_t > 0.0 and shot_at < 0.0:
+						shot_at = t
+					elif shot_at >= 0.0 and t - shot_at >= 0.3:
+						found = true
+						break
+				elif ba2.blast and ba2.has_puck:
+					m.release(ba2, Vector3(ba2.pos.x, 0.0, Rink.GOAL_Z), 30.0, true)
+				elif shot_at < 0.0:
+					for e in m.events:
+						if e.kind == "blast_hit":
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(ba2.facing, PlayerCam.PITCH_START)
+				cam.follow(ba2.pos, Vector3.ZERO, DT)
+		if moment in ["roots", "thorns", "penguin"]:
 			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 				staged = true
 				var dr: Skater = m.team_skaters(0)[1]
@@ -341,7 +537,13 @@ func _run() -> void:
 				for o3 in m.skaters:
 					if not o3.is_goalie():
 						(intents[o3.id] as Intent).clear()
-				if moment == "roots":
+				if moment == "penguin":
+					victim = -1
+					m.give_puck(dr)
+					dr.vel = Vector3(0.0, 0.0, 6.0)
+					var ip: Intent = intents[dr.id]
+					ip.ability = true
+				elif moment == "roots":
 					tg2.pos = dr.pos + Vector3(0.6, 0.0, 12.0)
 					tg2.facing = PI
 					tg2.vel = Vector3(0.0, 0.0, -4.0)
@@ -364,6 +566,8 @@ func _run() -> void:
 				for o4 in m.skaters:
 					if not o4.is_goalie():
 						(intents[o4.id] as Intent).clear()
+				if moment == "penguin":
+					(intents[dr2.id] as Intent).move = Vector3(0.0, 0.0, 1.0)   # he skates on up the ice
 				if shot_at < 0.0:
 					for e in m.events:
 						if e.kind == moment:
@@ -373,6 +577,140 @@ func _run() -> void:
 					break
 				cam.set_look(dr2.facing, PlayerCam.PITCH_START)
 				cam.follow(dr2.pos, Vector3.ZERO, DT)
+		if moment == "smoke":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var rg: Skater = m.team_skaters(0)[1]
+				var md2: Skater = m.team_skaters(1)[1]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				rg.pos = Vector3(-2.0, 0.0, -2.0)
+				rg.facing = 0.0
+				rg.ability_cd = 0.0
+				m.puck.holder = -1
+				m.puck.pos = rg.pos + Vector3(0.4, Rink.PUCK_H * 0.5, 9.0)
+				m.puck.vel = Vector3.ZERO
+				md2.pos = rg.pos + Vector3(2.6, 0.0, 12.5)
+				md2.facing = PI + 0.5
+				md2.vel = Vector3(-1.2, 0.0, -2.0)
+				who = rg.id
+				victim = md2.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				var isk: Intent = intents[rg.id]
+				isk.ability = true
+				isk.target = Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)
+				cam.reset_behind(rg)
+			elif staged:
+				var rg2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == "smoke":
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(rg2.facing, PlayerCam.PITCH_START)
+				cam.follow(rg2.pos, Vector3.ZERO, DT)
+		if moment in ["guided", "shield"]:
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var cl: Skater = m.team_skaters(0)[2]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3)) * Vector3(1, 1, signf(Rink.target_goal(0).z) * -1.0)
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				m.puck.holder = -1
+				m.puck.vel = Vector3.ZERO
+				var goal := Rink.target_goal(0)
+				var outw := Vector3(0.0, 0.0, -signf(goal.z))   # from the net toward the middle of the rink
+				cl.ability_cd = 0.0
+				who = cl.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				var ic2: Intent = intents[cl.id]
+				ic2.ability = true
+				if moment == "guided":
+					cl.pos = goal + outw * 11.0 + Vector3(3.0, 0.0, 0.0)
+					cl.facing = atan2(goal.x - cl.pos.x, goal.z - cl.pos.z)
+					m.give_puck(cl)
+					m.puck.pos = m.blade_spot(cl)
+					ic2.target = goal + Vector3(-Rink.NET_W * 0.5, Rink.NET_H, 0.0)   # the far top corner
+				else:
+					var br: Skater = m.team_skaters(0)[0]
+					cl.pos = Vector3(-2.0, 0.0, 0.0)
+					cl.facing = atan2(outw.x * -1.0, -outw.z)
+					br.pos = cl.pos - outw * 6.0
+					br.facing = cl.facing
+					m.give_puck(br)
+					m.puck.pos = m.blade_spot(br)
+					var op: Skater = m.team_skaters(1)[1]
+					op.pos = br.pos - outw * 2.2 + Vector3(1.2, 0.0, 0.0)
+					op.facing = atan2(br.pos.x - op.pos.x, br.pos.z - op.pos.z)
+					victim = br.id
+				cam.reset_behind(cl)
+			elif staged:
+				var cl2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if shot_at < 0.0:
+					for e in m.events:
+						if e.kind == moment:
+							shot_at = t
+				elif t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(cl2.facing, PlayerCam.PITCH_START)
+				cam.follow(cl2.pos, Vector3.ZERO, DT)
+		if moment == "flurry":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var mk: Skater = m.team_skaters(0)[1]
+				var cr: Skater = m.team_skaters(1)[1]
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				mk.pos = Vector3(-2.0, 0.0, 2.0)
+				mk.facing = 0.0
+				mk.vel = Vector3(0.0, 0.0, 1.5)
+				mk.ability_cd = 0.0
+				cr.pos = mk.pos + Vector3(1.6, 0.0, 1.5)
+				cr.facing = -PI * 0.5
+				cr.vel = Vector3(-3.0, 0.0, 0.0)
+				m.give_puck(cr)
+				m.puck.pos = m.blade_spot(cr)
+				who = mk.id
+				victim = cr.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				(intents[mk.id] as Intent).ability = true
+				cam.reset_behind(mk)
+			elif staged:
+				var mk2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				if mk2.state == Skater.State.FLURRY and mk2.state_t >= after:
+					found = true
+					break
+				cam.set_look(mk2.facing, PlayerCam.PITCH_START)
+				cam.follow(mk2.pos, Vector3.ZERO, DT)
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -460,9 +798,11 @@ func _run() -> void:
 		m.step(intents, DT)
 		t += DT
 		SkaterView.puck_at = m.puck.pos   # (#126: the Sorcerer's ribbon ends on the puck)
+		PuckView.smoke_hides = RogueFx.covers(m.skaters, m.puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
 		for i in m.skaters.size():
 			views[i].sync(m.skaters[i], DT)
 		pv.sync(m.puck, DT)
+		tracks.sync(m.skaters, DT, rp == null or not rp.active)
 		if rp != null:
 			rp.record(m)
 			if shot_at < 0.0 and t >= min_t:
@@ -477,8 +817,8 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns"]:
-			continue     # (#126, #141: staged above; the camera stays behind the Sorcerer / the Druid)
+		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry"]:
+			continue     # (#126, #141, #175, #174, #173: staged above; the camera stays behind the Sorcerer / the Druid / the Cleric / the Rogue / the Monk)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
 			if shot_at < 0.0 and t >= min_t:
@@ -503,6 +843,18 @@ func _run() -> void:
 		cam.set_look(lerp_angle(cam.yaw, want, 1.0 - exp(-4.0 * DT)), PlayerCam.PITCH_START)
 		cam.set_hand(me.stick_side)
 		cam.follow(me.pos, me.vel, DT)
+		if moment == "tracks":
+			if t < min_t:
+				continue
+			if shot_at < 0.0:
+				for e in m.events:
+					if e.kind == "stop" and m.skaters[int(e.who)].team == 0 and not m.skaters[int(e.who)].is_goalie():
+						shot_at = t
+						who = int(e.who)
+			elif t - shot_at >= after:
+				found = true
+				break
+			continue
 		if moment == "faceoff":
 			if m.phase == Match.Phase.FACEOFF and not m.faceoff_pos.is_zero_approx() and m.faceoff_t < 1.0:
 				who = m.centre(0).id
@@ -549,10 +901,10 @@ func _run() -> void:
 			continue
 		if t < min_t or (m.phase != Match.Phase.PLAY and shot_at < 0.0):
 			continue      # (once the shot is away, a goal still gets its picture, not the faceoff after it)
-		if moment == "shot":
+		if moment == "shot" or moment == "rocket":   # rocket: the Ranger's (ticket 162), as shot
 			if shot_at < 0.0:
 				for e in m.events:
-					if e.kind == "shot" and m.skaters[int(e.who)].team == 0:
+					if e.kind == moment and m.skaters[int(e.who)].team == 0:
 						shot_at = t
 						who = int(e.who)
 			elif t - shot_at >= after:
@@ -572,6 +924,38 @@ func _run() -> void:
 		print("  %d %-18s %-9s pos=(%5.1f, %5.1f) v=%4.1f puck=%s" % [s.id, s.look, Skater.State.keys()[s.state],
 				s.pos.x, s.pos.z, s.vel.length(), s.has_puck])
 	DirAccess.make_dir_recursive_absolute(out)
+	if "--dev" in OS.get_cmdline_user_args() and s0.has_puck:
+		# #169, Settings' Developer overlays on the skater the player camera is on: LT held at --meter (0.75) with the
+		# crosshair where the camera looks (the shot's arc), the left stick pushed --stick (right-forward by default:
+		# the pass arrow the way a pass would go)
+		# (the crosshair on the far net if a pitch of the camera puts it there, about 0.6 m up)
+		var to_net := Rink.target_goal(s0.team) - s0.pos
+		for k in 60:
+			cam.set_look(atan2(to_net.x, to_net.z), cam.pitch)
+			cam.follow(s0.pos, Vector3.ZERO, DT)
+		var best := 99.0
+		var best_p := cam.pitch
+		for k in 120:
+			var p := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0
+			cam.set_look(cam.yaw, p)
+			var hit := Aim.resolve(m, s0, cam.aim_from(), cam.aim_dir())
+			if String(hit["kind"]) == "net" and absf((hit["point"] as Vector3).y - 0.6) < best:
+				best = absf((hit["point"] as Vector3).y - 0.6)
+				best_p = p
+		cam.set_look(cam.yaw, best_p)
+		var dit := Intent.new()
+		dit.aim = cam.aim_dir()
+		dit.aim_from = cam.aim_from()
+		var st := _flag("stick", "0.7,-0.7").split(",")
+		var ax := cam.ground_axes()
+		dit.move = (ax[0] as Vector3) * float(st[0]) + (ax[1] as Vector3) * -float(st[1])
+		s0.charge = float(_flag("meter", "0.75"))
+		var dov := DevOverlay.new()
+		world.add_child(dov)
+		dov.setup(s0.id)
+		dov.sync(m, s0, s0.pos, dit, dit.aim_from, dit.aim)
+		print("DEV: arrow %.1f m way (%.2f, %.2f), arc %d dots, ends %s, aim %s" % [dov.arrow_len, dov.arrow_way.x,
+				dov.arrow_way.z, dov.arc_points.size(), dov.arc_end, Aim.resolve(m, s0, dit.aim_from, dit.aim)["kind"]])
 	# every skater its own skin (instances of one look share theirs, and the exporter would bind them all to one rig)
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -583,6 +967,8 @@ func _run() -> void:
 	var lights := []
 	for n in world.find_children("*", "Light3D", true, false):
 		var l := n as Light3D
+		if not l.is_visible_in_tree():
+			continue     # (#173: an effect's light that's off)
 		var d := {"pos": [l.global_position.x, l.global_position.y, l.global_position.z],
 			"color": [l.light_color.r, l.light_color.g, l.light_color.b], "energy": l.light_energy}
 		if l is DirectionalLight3D:
@@ -613,6 +999,12 @@ func _run() -> void:
 	if rp != null:
 		world.remove_child(rp)
 		rp.free()
+	print("TRACKS: %d marks (%d laid in %.1f s), %d snow puffs" % [tracks.count(), tracks._laid, t, tracks.puffs_made])
+	var baked := tracks.bake()
+	world.remove_child(tracks)
+	tracks.free()
+	if baked != null:
+		world.add_child(baked)
 	var doc := GLTFDocument.new()
 	doc.visibility_mode = GLTFDocument.VISIBILITY_MODE_EXCLUDE
 	var state := GLTFState.new()
@@ -653,7 +1045,7 @@ func _run() -> void:
 		var across := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized()
 		if (mid + across).length() > mid.length():
 			across = -across     # (from the middle of the rink's side, not from against the boards)
-		cams[moment if moment in ["burst", "pin", "stick", "arrow", "roots", "thorns"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
+		cams[moment if moment in ["burst", "pin", "stick", "arrow", "roots", "thorns", "blast"] else "swing"] = [mid + across * 5.5 + Vector3(0.0, 1.5, 0.0),
 				mid + Vector3(0.0, 1.2, 0.0), 50.0]
 		if moment == "arrow":     # #115: the two are 12 m apart: the whole flight from further off, and each close up
 			var fw := (b - a).normalized()
@@ -664,21 +1056,78 @@ func _run() -> void:
 			var fw2 := (b - a).normalized()
 			cams["roots"] = [b + across * 3.2 - fw2 * 1.2 + Vector3(0.0, 1.4, 0.0), b + Vector3(0.0, 0.4, 0.0), 45.0]
 			cams["roots_wide"] = [mid + across * 13.0 + Vector3(0.0, 2.0, 0.0), mid + Vector3(0.0, 0.8, 0.0), 55.0]
+		if moment == "smoke":    # #174: side on, him and the cloud; and the cloud close up
+			var sk2: Skater = m.skaters[who]
+			var ca := Vector3(sk2.smoke_at.x, 0.0, sk2.smoke_at.z)
+			var m3 := (a + ca) * 0.5
+			var ac := Vector3(ca.z - a.z, 0.0, a.x - ca.x).normalized()
+			if (m3 + ac).length() > m3.length():
+				ac = -ac
+			cams["smoke"] = [m3 + ac * 10.0 + Vector3(0.0, 2.6, 0.0), m3 + Vector3(0.0, 1.0, 0.0), 55.0]
+			cams["smoke_close"] = [ca + ac * 6.0 - (ca - a).normalized() * 2.0 + Vector3(0.0, 1.8, 0.0), ca + Vector3(0.0, 1.0, 0.0), 50.0]
 		if moment == "smite":    # #123: side on, the crack's whole reach in the picture, and from above
 			var pa3: Skater = m.skaters[who]
 			cams["smite"] = [a + Vector3(-8.5, 3.2, -2.5), pa3.smite_c + Vector3(0.0, 0.8, 0.5), 55.0]
 			cams["smite_top"] = [pa3.smite_c + Vector3(0.0, 13.0, -6.0), pa3.smite_c, 50.0]
+		if moment == "flurry":   # #173: from his other side, a little in front, and from above
+			var mk3: Skater = m.skaters[who]
+			var fw3 := mk3.forward()
+			var sd3 := mk3.right() * mk3.stick_side
+			cams["flurry"] = [a + fw3 * 2.2 - sd3 * 4.0 + Vector3(0.0, 2.4, 0.0), a + fw3 * 0.9 + Vector3(0.0, 0.5, 0.0),
+					50.0]
+			cams["flurry_top"] = [a + fw3 * 0.8 + Vector3(0.0, 7.5, -1.5), a + fw3 * 0.8, 50.0]
 		if moment == "pin":
 			var inward := Rink.board_normal(b)
 			cams["pin"] = [b + inward * 6.0 + Vector3(0.0, 1.8, -2.5), b + Vector3(0.0, 0.9, 0.0), 45.0]
-	if moment == "wall" and s0.wall_t >= 0.0:    # #126: three-quarter on from her stick side, the whole wall in
+	if moment == "tracks":                        # #184: behind and above the stopper, and from high above
+		var way := s0.vel.normalized() if s0.vel.length() > 0.5 else s0.forward()
+		cams["tracks"] = [s0.pos - way * 6.5 + Vector3(0.0, 4.5, 0.0), s0.pos + way * 1.5, 55.0]
+		cams["tracks_top"] = [s0.pos - way * 3.0 + Vector3(0.0, 14.0, 0.0), s0.pos - way * 1.0, 60.0]
+	if moment == "freeze":                        # #159: three-quarter on from her stick side, her and the frozen puck
 		var wr := s0.right() * s0.stick_side
-		cams["wall"] = [s0.pos - s0.forward() * 2.5 + wr * 4.5 + Vector3(0.0, 2.6, 0.0), s0.wall_pos + Vector3(0.0, 0.6, 0.0), 55.0]
+		cams["freeze"] = [s0.pos - s0.forward() * 1.5 + wr * 3.0 + Vector3(0.0, 1.8, 0.0), m.puck.pos + Vector3(0.0, 0.15, 0.0), 50.0]
+		cams["freeze_close"] = [m.puck.pos + wr * 1.1 + Vector3(0.0, 0.7, -0.6), m.puck.pos + Vector3(0.0, 0.08, 0.0), 45.0]
+	if moment == "guided":                        # #175: the curve from above the slot's side, and behind her at the net
+		var gl := Rink.target_goal(0)
+		var ow := Vector3(0.0, 0.0, -signf(gl.z))
+		cams["guided"] = [gl + ow * 6.0 + Vector3(9.0, 4.5, 0.0), gl + ow * 5.0 + Vector3(0.0, 0.5, 0.0), 55.0]
+		cams["guided_net"] = [s0.pos - (gl - s0.pos).normalized() * 2.5 + Vector3(0.0, 1.8, 0.0), gl + Vector3(0.0, 0.6, 0.0), 45.0]
+	if moment == "shield":                        # #175: side on, the Cleric and the shielded Bruiser
+		var bs: Skater = m.skaters[victim] if victim >= 0 else s0
+		var md := (s0.pos + bs.pos) * 0.5
+		cams["shield"] = [md + Vector3(7.0, 2.4, 0.0), md + Vector3(0.0, 0.8, 0.0), 50.0]
+	if moment == "mirrors":                       # #163: from ahead (the three face the net, so the camera), and above
+		var fw3 := s0.mirror_side.cross(Vector3.UP).normalized() * -1.0
+		if fw3.dot(Rink.target_goal(0) - s0.pos) < 0.0:
+			fw3 = -fw3
+		var mid3 := Mirrors.spot_pos(s0, 0) if s0.mirror_t >= 0.0 else s0.pos
+		cams["mirrors"] = [mid3 + fw3 * 5.5 + Vector3(0.0, 2.6, 0.0) - s0.mirror_side * 2.2, mid3 + Vector3(0.0, 0.7, 0.0), 50.0]
+		cams["mirrors_top"] = [mid3 - fw3 * 5.5 + Vector3(0.0, 6.5, 0.0), mid3 + fw3 * 1.0, 55.0]
+		if box_pop != -9:
+			var pp := Mirrors.spot_pos(s0, box_pop)
+			cams["mirrors_pop"] = [pp + fw3 * 3.0 + s0.mirror_side * float(box_pop if box_pop != 0 else 1) * 2.5
+					+ Vector3(0.0, 1.5, 0.0), pp + Vector3(0.0, 0.8, 0.0), 50.0]
+		print("MIRRORS: real spot %d, live %d, t %.2f, pops %s" % [s0.mirror_spot, s0.mirror_live, s0.mirror_t, str(s0.mirror_pop)])
+	if moment in ["tips", "passing", "onetimers"]:   # #199: from above and behind the person, the dummies in the picture
+		var pts: Array = [s0.pos]
+		for s in m.team_skaters(0):
+			pts.append(s.pos)
+		var lo := Vector3(INF, 0.0, INF)
+		var hi := Vector3(-INF, 0.0, -INF)
+		for q in pts:
+			lo = Vector3(minf(lo.x, q.x), 0.0, minf(lo.z, q.z))
+			hi = Vector3(maxf(hi.x, q.x), 0.0, maxf(hi.z, q.z))
+		var c := (lo + hi) * 0.5
+		var span := maxf(hi.x - lo.x, hi.z - lo.z) + 8.0
+		cams[moment + "_top"] = [c + Vector3(0.0, span * 0.9, -Rink.attack_sign(0) * span * 0.55), c, 60.0]
 	if moment == "attract":                       # #126: side on, close, the ribbon from the puck to her blade
 		var bl := s0.blade()
 		var mid2 := (bl + m.puck.pos) * 0.5
 		var ar := s0.right() * s0.stick_side
 		cams["attract"] = [mid2 + ar * 2.2 - s0.forward() * 1.6 + Vector3(0.0, 2.8, 0.0), mid2, 50.0]
+	if moment == "penguin":                       # ticket 164: close, three-quarter from the front, his stick side
+		var pr := s0.right() * s0.stick_side
+		cams["penguin"] = [s0.pos + s0.forward() * 3.4 + pr * 1.8 + Vector3(0.0, 1.3, 0.0), s0.pos + Vector3(0.0, 0.75, 0.0), 45.0]
 	if not replay_cam.is_empty():
 		cams["replay"] = replay_cam
 	for nm in cams:

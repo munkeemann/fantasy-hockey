@@ -27,10 +27,14 @@ extends Node3D
 ## side (Match's hands).
 ## Until a person picks, they shoot their class's usual side (Match.class_hand: the Sniper left, the rest right).
 ## Practice has the same choice (a Shoots row, or X / H).
+## Bots' classes (#200, the owner: "I want to be able to change the classes of bots on each team in addition to my
+## own."): every BOT card, both sides, has < > arrows (the mouse) and a person's cursor reaches it: up from the button
+## row onto the BOT cards (their own side's, else the other's), up / down along them, LB / RB (Q / E) to the other
+## side's, left / right its class (UiText.classes(), no goalie). The picks are bot_picks, by place; lineups uses them.
 ##
 ## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
 ## their own branches; loaded by path so this runs without them), else StandIn's. The arena (#51) is Settings' "arena":
-## the castle (rink_view.gd) or the tavern (tavern_view.gd, a RinkView); build_arena puts it up behind the menus, and a
+## the castle (rink_view.gd), the tavern (tavern_view.gd, a RinkView) or the elven galleries (elven_view.gd, #203); build_arena puts it up behind the menus, and a
 ## match is played in the one standing when it starts (a client: the host's, from LOBBY and START).
 ##
 ## Online (scripts/net/net.gd): one PC hosts and runs everything as above; a joined PC's devices are "net<peer>:<dev>"
@@ -45,12 +49,16 @@ extends Node3D
 ##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Sniper)
 ##                           --checking  skip the menus into practice's Checking drill (#87: three dummies)
 ##                           --goalie    skip the menus into practice's Goalie drill (#103: you in goal, shots coming)
+##                           --tips, --passing, --onetimers   skip the menus into practice's Tip-ins, Passing or
+##                                       One-timers drill (#199: teammate dummies, scripts/sim/skill_drill.gd)
 ##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
 ##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
 ##                           --start-when=N  hosting: start once N people from other PCs have cards
 ##                           --length=S  matches of S seconds (this run's; a host's go to its clients)
 ##                           --quit-after=S  quit after S seconds
-##                           --arena=castle|tavern  this run's arena (Settings "arena", not saved; online the host's
+##                           --bot-classes=A,B,C/D,E,F  the bots' picks, by place, team 0's / team 1's ("auto": the
+##                                       usual fill; #200, tools/net_check.py)
+##                           --arena=castle|tavern|elven  this run's arena (Settings "arena", not saved; online the host's
 ##                                       goes to its clients)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
@@ -67,14 +75,15 @@ enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 const ROLES := ["heavy", "medium", "light"]
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
-const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51)
+const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd", "res://scripts/view/elven_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51), 3 Elven (#203)
 const PUCK_VIEW := "res://scripts/view/puck_view.gd"
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid; a respawn too, #131)
 
 var mode := Mode.MENU
 var rink_view: Node3D          # the arena standing (build_arena)
-var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern; 0 before the first)
+var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; 0 before the first)
 var host_arena := 1            # a client: the host's arena (its LOBBY and START)
+var host_ice := 1              # a client: the host's ice (#185; Settings "ice", its LOBBY and START)
 var cam: BroadcastCam
 var split: SplitScreen
 var hud: Hud
@@ -90,6 +99,8 @@ var joined: Array = []         # the join screen's people, in joining order: [{d
                                # their side's faction picker, else on the button Menus.LOBBY_BUTTONS[btn]),
                                # hand (+1.0 shoots right, -1.0 left, 0.0 not picked: the card's usual side; #44)}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
+var bot_picks := [["", "", ""], ["", "", ""]]   # #200: each side's three places, the class picked for a bot on it
+                               # ("" not picked: the usual fill); a place a person holds keeps its pick for later
 var players: Array = []        # everyone with a camera, in split-screen order: [{id, tag, device}]
 var humans := {}               # skater id -> device
 var tags := {}                 # skater id -> "P1".. for people
@@ -117,8 +128,10 @@ var _log: PlayLog = null       # the play log of a match people play (none in te
 var _parked: Array[int] = []   # practice without the sim's own practice mode: the skaters kept off the ice
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
+var tracks: SkateTracks = null   # #184: the skates' marks on the ice (a view only)
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Sniper shooting
+var sdrill: SkillDrill = null   # practice's Tip-ins, Passing and One-timers drills (#199): teammates as dummies
 var net: Net                   # online play (scripts/net/net.gd): off unless hosting or joined
 var match_people := {}         # skater id -> {device, tag, index (in joined), hand (as in joined)}: who plays the match
                                # on (Net's START)
@@ -129,6 +142,10 @@ var _quit_at := -1.0           # --quit-after=S, or a test run that's done (quit
 var _run_t := 0.0              # seconds of ticks since the start
 var _paused_note := -99.0      # a client: when it last said the host paused
 var _goals_seen := 0           # the score's total at the last tick (a goal: it went up; #89)
+var dev := {}                  # #169, Settings' Developer overlays on: skater id -> {overlay (DevOverlay; null in
+                               # goal), console (DevConsole)} for each person on this PC (dev_build)
+var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
+var _pass_was := {}            # skater id -> its pass meter last tick (the console's pass line)
 
 
 ## The flags the game was started with: after `--` (our tools and checks) or straight on the command line (play.bat
@@ -149,11 +166,19 @@ func _ready() -> void:
 		if a.begins_with("--arena="):
 			var pick := Settings.ARENA_NAMES.find(a.substr(8).capitalize()) + 1
 			if pick < 1:
-				push_warning("--arena: castle or tavern, not \"%s\"" % a.substr(8))
+				push_warning("--arena: castle, tavern or elven, not \"%s\"" % a.substr(8))
 			Settings.put("arena", maxi(pick, 1))   # this run's (never saved: runs with user args keep no file)
+		elif a.begins_with("--ice="):
+			var ice := Settings.ICE_KEYS.find(a.substr(6)) + 1
+			if ice < 1:
+				push_warning("--ice: %s, not \"%s\"" % ["|".join(Settings.ICE_KEYS), a.substr(6)])
+			Settings.put("ice", maxi(ice, 1))     # (#185) this run's, as --arena
+		elif a.begins_with("--bot-classes="):
+			bot_picks = parse_bot_picks(a.substr(14))   # #200: this run's bot picks (tools/net_check.py)
 	build_arena(_arena_wanted())
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
+	cam.cull_mask = DevOverlay.mask_for(-1)   # #169: nobody's Developer overlays
 	add_child(cam)
 	cam.make_current()
 	puck_view = _make_view(PUCK_VIEW, StandIn.PuckStandIn)
@@ -185,6 +210,7 @@ func _ready() -> void:
 	replay.name = "Replay"
 	add_child(replay)
 	replay.setup(_skater_props)
+	replay.cam.cull_mask = DevOverlay.mask_for(-1)
 	net = Net.new()
 	net.name = "Net"
 	net.game = self
@@ -234,6 +260,9 @@ func _ready() -> void:
 	elif "--goalie" in args:
 		Settings.put("drill", 4)
 		start_practice("kb1", "goalie")
+	elif "--tips" in args or "--passing" in args or "--onetimers" in args:
+		Settings.put("drill", 5 if "--tips" in args else (6 if "--passing" in args else 7))
+		start_practice("kb1", "medium")
 	elif "--practice" in args:
 		start_practice("kb1", "medium")
 	else:
@@ -272,12 +301,27 @@ func _arena_wanted() -> int:
 	return host_arena if net != null and net.is_client() else int(Settings.val("arena"))
 
 
-## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern; #51) in place of the one standing, unless it's that one
-## already. The tavern falls back to the castle while its script is missing.
+## The ice that should be down (#185): a client's is the host's, everyone else's the setting (1 Classic ... 4 Frozen lake).
+func _ice_wanted() -> int:
+	return host_ice if net != null and net.is_client() else int(Settings.val("ice"))
+
+
+## Lays ice `i` (Settings "ice") on the arena standing, at once (a material swap: cheap enough for mid-match).
+func apply_ice(i: int) -> void:
+	var look: String = Settings.ICE_KEYS[clampi(i, 1, Settings.ICE_KEYS.size()) - 1]
+	RinkView.ice_pick = look
+	if rink_view != null and rink_view.has_method("set_ice"):
+		rink_view.call("set_ice", look)
+
+
+## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; #51, #203) in place of the one standing, unless it's that one
+## already. Another arena falls back to the castle while its script is missing.
 func build_arena(a: int) -> void:
 	a = clampi(a, 1, ARENA_VIEWS.size())
 	if a == arena and rink_view != null:
+		apply_ice(_ice_wanted())   # (#185: the arena stays; the ice may have changed, a client's to the host's)
 		return
+	RinkView.ice_pick = Settings.ICE_KEYS[clampi(_ice_wanted(), 1, Settings.ICE_KEYS.size()) - 1]   # (built with it)
 	if rink_view != null:
 		remove_child(rink_view)   # (out of the tree now: one WorldEnvironment, and the name is free)
 		rink_view.queue_free()
@@ -312,10 +356,16 @@ func apply_settings() -> void:
 ## Menus: a person changed this setting (it's saved already).
 func setting_changed(key: String) -> void:
 	apply_settings()
+	if key == "dev_overlays":
+		dev_build()   # #169: on or off mid-match (from the pause menu's settings)
 	if hud != null:
 		hud.settings_changed()   # (#109: practice's columns show L3 or "L3 off")
 	if key == "display":
 		Settings.apply_display()
+	elif key == "ice":
+		apply_ice(_ice_wanted())   # #185: at once, mid-match too (a client keeps the host's)
+		if mode == Mode.LOBBY:
+			_refresh_lobby()
 	elif key == "arena":
 		if m == null:
 			build_arena(_arena_wanted())   # behind the menus now; a match on keeps its arena until the next
@@ -354,6 +404,8 @@ func _on_joy(device: int, connected: bool) -> void:
 func enter_menu(screen: String = "front") -> void:
 	if net.online():
 		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
+	if net.is_client():
+		bot_picks = [["", "", ""], ["", "", ""]]   # #200: the host's picks stay with it too
 	net.stop()
 	_leave_match()
 	build_arena(_arena_wanted())   # (back from a client's: this PC's own again)
@@ -433,7 +485,9 @@ func net_lobby(d: Dictionary) -> void:
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
+	bot_picks = parse_bot_picks(d.get("bots", []))   # #200: the host's bot picks
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51: the host's arena stands here too
+	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185: and its ice
 	if mode != Mode.LOBBY:
 		enter_lobby()
 	else:
@@ -453,7 +507,9 @@ func net_start(d: Dictionary, state: Array) -> void:
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
+	bot_picks = parse_bot_picks(d.get("bots", []))   # #200 (the line-ups come in "lines": the match is the host's)
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # (a host without arenas had the castle)
+	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
@@ -622,8 +678,9 @@ func _first_role(team: int, skip: Dictionary = {}) -> String:
 	return ROLES[0]
 
 
-## A device joins (#114: A / Space): on the side with fewer people (team 0 on a tie), at the team step, on the first
-## class nobody on that side has. Three people a side at most.
+## A device joins (#114: A / Space): on the side with fewer people (team 0 on a tie), at the team step, taking the
+## side's top BOT card on the class it shows (#200: so a picked bot's class, else the first one nobody there has).
+## Three people a side at most.
 func join(device: String) -> void:
 	if not _person(device).is_empty():
 		return
@@ -640,7 +697,7 @@ func join(device: String) -> void:
 		if not ("P%d" % n) in used:
 			tag = "P%d" % n
 			break
-	joined.append({"device": device, "team": team, "role": _first_role(team), "tag": tag, "btn": -1, "step": "team",
+	joined.append({"device": device, "team": team, "role": _top_bot_role(team), "tag": tag, "btn": -1, "step": "team",
 			"hand": saved_hand(device)})
 
 
@@ -672,14 +729,126 @@ func _switch_hand(me: Dictionary) -> void:
 		Settings.set_hand(dev, float(me.hand))
 
 
-## The team step: the person moves to `team` (three people a side at most), starting on the first class nobody there
-## has. False when it's the same side or full.
+## The team step: the person moves to `team` (three people a side at most), taking its top BOT card on the class it
+## shows (#200). False when it's the same side or full.
 func _to_team(me: Dictionary, team: int) -> bool:
 	if team == int(me.team) or _team_count(team, me) >= 3:
 		return false
+	var role := _top_bot_role(team)
 	me.team = team
-	me.role = _first_role(team, me)
+	me.role = role
 	return true
+
+
+## #200: the class a side's top BOT card shows (the card a person joining the side takes: they start on it, and the
+## bots under it keep theirs; the place's pick is kept for when a bot plays it again). The first class nobody there
+## has when the side has no bot card.
+func _top_bot_role(team: int) -> String:
+	for c in lineups().cards[team]:
+		if c.j == null:
+			return String(c.role)
+	return _first_role(team)
+
+
+## #200: the bots' picks from a command line or the host (--bot-classes=A,B,C/D,E,F; a list of two lists): any class
+## (no goalie), "" or "auto" for the usual fill.
+static func parse_bot_picks(v: Variant) -> Array:
+	var out := [["", "", ""], ["", "", ""]]
+	var sides: Array = []
+	if v is String:
+		for part in String(v).split("/"):
+			sides.append(Array(part.split(",")))
+	elif v is Array:
+		sides = v
+	for t in mini(sides.size(), 2):
+		if not (sides[t] is Array):
+			continue
+		var side: Array = sides[t]
+		for k in mini(side.size(), 3):
+			var r := String(side[k]).strip_edges()
+			out[t][k] = r if r in UiText.classes() else ""
+	return out
+
+
+## #200: the bots' picks as text (logs): "auto,light,medium/ranger,light,heavy".
+static func bot_picks_text(picks: Array) -> String:
+	var sides := PackedStringArray()
+	for side in picks:
+		var names := PackedStringArray()
+		for r in side:
+			names.append(String(r) if String(r) != "" else "auto")
+		sides.append(",".join(names))
+	return "/".join(sides)
+
+
+## #200: a BOT card's class steps (dir +1 / -1) through every class (UiText.classes(), no goalie), round and round: the
+## bot on team `team`'s place `place` plays it (bot_picks). The side's other BOT cards are fixed on what they show, so
+## a pick never moves another bot (until then they follow the usual fill as people change classes). A client's goes to
+## the host as a press.
+func step_bot(team: int, place: int, dir: int, dev: String = "") -> void:
+	if team < 0 or team > 1 or place < 0 or place > 2:
+		return
+	if net.is_client():
+		var d := dev if dev != "" else (menus.last_dev if controls.has(menus.last_dev) else "kb1")
+		net.send_press(d, ["bot%d%d_%s" % [team, place, "next" if dir > 0 else "prev"]])
+		return
+	var role := ""
+	var cards: Array = lineups().cards[team]
+	for c in cards:
+		if int(c.get("bot", -1)) == place:
+			role = String(c.role)
+	if role == "":
+		return   # (a person holds that place)
+	for c in cards:
+		if int(c.get("bot", -1)) >= 0:
+			bot_picks[team][int(c.bot)] = String(c.role)   # the side's other BOT cards stay as they show (no refill)
+	var list := UiText.classes()
+	var i := list.find(role)
+	i = wrapi((i if i >= 0 else 0) + (1 if dir > 0 else -1), 0, list.size())
+	bot_picks[team][place] = list[i]
+	if mode == Mode.LOBBY:
+		_refresh_lobby()
+
+
+## #200: a person's cursor on a BOT card is btn BOT_CURSOR - (team * 3 + place); these read it back ([-1, -1] when
+## the cursor is elsewhere).
+const BOT_CURSOR := -10
+
+
+static func bot_cursor(team: int, place: int) -> int:
+	return BOT_CURSOR - (team * 3 + place)
+
+
+static func bot_at(btn: int) -> Vector2i:
+	if btn > BOT_CURSOR or btn < BOT_CURSOR - 5:
+		return Vector2i(-1, -1)
+	var i := BOT_CURSOR - btn
+	return Vector2i(i / 3, i % 3)
+
+
+## #200: the BOT place on `team` nearest place `k` (-1: the side has no bot card).
+func _near_bot(team: int, k: int, lu: Dictionary = {}) -> int:
+	var places: Array = (lu if not lu.is_empty() else lineups()).bots[team]
+	var best := -1
+	for p in places:
+		if best < 0 or absi(int(p) - k) < absi(best - k):
+			best = int(p)
+	return best
+
+
+## #200: a cursor on a BOT card that is no longer a bot's (someone took the place) moves to the nearest one on that
+## side, else the other side's, else back to the person's own card.
+func _fix_bot_cursors(lu: Dictionary) -> void:
+	for j in joined:
+		var at := bot_at(int(j.get("btn", -1)))
+		if at.x < 0 or int(at.y) in (lu.bots[at.x] as Array):
+			continue
+		var k := _near_bot(at.x, at.y, lu)
+		if k >= 0:
+			j["btn"] = bot_cursor(at.x, k)
+		else:
+			k = _near_bot(1 - at.x, at.y, lu)
+			j["btn"] = bot_cursor(1 - at.x, k) if k >= 0 else -1
 
 
 ## The class step: the next class (dir +1) or the one before (-1) in the class list (UiText.classes(), from the sim's
@@ -711,11 +880,15 @@ func _goalie_of(team: int, skip: Dictionary = {}) -> Dictionary:
 ## while they walk the classes). #103: a person who picked the goalie plays it (goalies: [team 0's joined entry or
 ## null, team 1's]; null: the AI) and takes none of the three places; their card stays among the side's (cards: 3, or 4
 ## with a person in goal).
+## #200: a side's people hold its first places (0, 1 ...), the bots the rest; a bot on place k plays bot_picks[t][k]
+## when one was picked (not in practice), else the usual fill (the line-up's classes nobody there has, picked bots'
+## included). A bot card's place is its "bot" (-1 on a person's); bots: [[the bots' places] x2].
 func lineups() -> Dictionary:
 	var lines := [[], []]
 	var people := [[], []]
 	var cards := [[], []]
 	var goalies := [null, null]
+	var bots := [[], []]
 	var order := UiText.classes()
 	for t in 2:
 		var mine := []
@@ -732,6 +905,12 @@ func lineups() -> Dictionary:
 		var left := []
 		for j in mine:
 			left.append(String(j.role))
+		var picked := []   # #200: the class each bot place was given, "" for the usual fill
+		for k in range(mine.size(), 3):
+			var pk := "" if practice else String(bot_picks[t][k])
+			picked.append(pk)
+			if pk != "":
+				left.append(pk)
 		var fill := []
 		for r in ROLES:
 			if r in left:
@@ -740,12 +919,18 @@ func lineups() -> Dictionary:
 				fill.append(r)
 		var places := []
 		for j in mine:
-			places.append({"role": String(j.role), "j": j})
+			places.append({"role": String(j.role), "j": j, "bot": -1})
+		var f := 0
 		for k in 3 - mine.size():
-			places.append({"role": String(fill[k]), "j": null})
+			var role := String(picked[k])
+			if role == "":
+				role = String(fill[f]) if f < fill.size() else String(ROLES[0])
+				f += 1
+			places.append({"role": role, "j": null, "bot": mine.size() + k})
+			bots[t].append(mine.size() + k)
 		cards[t] = []
 		for j in shown:
-			cards[t].append({"role": String(j.role), "j": j})
+			cards[t].append({"role": String(j.role), "j": j, "bot": -1})
 		cards[t].append_array(places.slice(mine.size()))
 		var keyed := []
 		for k in places.size():
@@ -755,7 +940,7 @@ func lineups() -> Dictionary:
 		for e in keyed:
 			lines[t].append(String(e[1].role))
 			people[t].append(e[1].j)
-	return {"lines": lines, "people": people, "cards": cards, "goalies": goalies}
+	return {"lines": lines, "people": people, "cards": cards, "goalies": goalies, "bots": bots}
 
 
 ## The join screen's presses, a batch per device (local devices from Controls, other PCs' from Net). The flow (#114,
@@ -765,6 +950,10 @@ func lineups() -> Dictionary:
 ## row, on START. B goes back a step (from the team step it gives up the card; on the button row, back to the card).
 ## Up from the card goes to their side's faction picker (left / right steps it; down, A or B back to the card).
 ## Enter / Start starts at once from anywhere; X / H switches the hand at any step.
+## #200: up from the button row goes onto the BOT cards (the bottom one of their side, else of the other side; a
+## side full of people has none): left / right step that bot's class, up / down walk the side's BOT cards (up from the
+## top one: their own card; down from the bottom one: back to the buttons), LB / RB (Q / E) jump to team 0's / team
+## 1's, A back to the buttons, B back to their card.
 func _lobby_input(presses: Dictionary) -> void:
 	for dev in presses:
 		var p: Array = presses[dev]
@@ -774,6 +963,9 @@ func _lobby_input(presses: Dictionary) -> void:
 			for d in [["next", 1], ["prev", -1]]:
 				if ("faction%d_%s" % [t, d[0]]) in p:
 					step_faction(t, d[1], dev)   # a click on a faction's arrow (another PC's too)
+				for k in 3:
+					if ("bot%d%d_%s" % [t, k, d[0]]) in p:
+						step_bot(t, k, d[1], dev)   # #200: a click on a BOT card's arrow (another PC's too)
 		var me := _person(dev)
 		if me.is_empty():
 			if "back" in p or "cancel" in p:
@@ -797,6 +989,27 @@ func _lobby_input(presses: Dictionary) -> void:
 			_switch_hand(me)   # at any step, on the button row alike
 		var btn := int(me.get("btn", -1))
 		var back := "back" in p or "cancel" in p
+		var at := bot_at(btn)
+		if at.x >= 0:
+			# #200: on a BOT card: left / right its class; up / down along the side's BOT cards; LB / RB the other side's.
+			if "left" in p:
+				step_bot(at.x, at.y, -1, dev)
+			elif "right" in p:
+				step_bot(at.x, at.y, 1, dev)
+			var lu := lineups()
+			var side: Array = lu.bots[at.x]
+			var to_side := 0 if "team_prev" in p else (1 if "team_next" in p else -1)
+			if to_side >= 0 and to_side != at.x and _near_bot(to_side, at.y, lu) >= 0:
+				me["btn"] = bot_cursor(to_side, _near_bot(to_side, at.y, lu))
+			elif "up" in p:
+				me["btn"] = bot_cursor(at.x, at.y - 1) if (at.y - 1) in side else -1
+			elif "down" in p:
+				me["btn"] = bot_cursor(at.x, at.y + 1) if (at.y + 1) in side else 0
+			elif "join" in p:
+				me["btn"] = 0
+			elif back:
+				me["btn"] = -1
+			continue
 		if btn == -2:
 			# On their side's faction picker: left / right step it; down, A or B back to the card.
 			if "left" in p:
@@ -813,8 +1026,10 @@ func _lobby_input(presses: Dictionary) -> void:
 				me["btn"] = maxi(btn - 1, 0)
 			elif "right" in p:
 				me["btn"] = mini(btn + 1, Menus.LOBBY_BUTTONS.size() - 1)
-			if "up" in p or back:
+			if back:
 				me["btn"] = -1
+			elif "up" in p:
+				me["btn"] = _bots_from_row(int(me.team))   # #200: up onto the BOT cards (else the card)
 			elif "join" in p and String(dev).begins_with("net"):
 				# Someone on another PC: START and ARENA are the host's, BACK gives up their card (it never leaves
 				# the screen).
@@ -863,6 +1078,17 @@ func _lobby_input(presses: Dictionary) -> void:
 			_start_match()
 
 
+## #200: where up from the button row goes: the bottom BOT card of the person's side, else the other side's, else
+## their own card (-1).
+func _bots_from_row(team: int) -> int:
+	var lu := lineups()
+	for t in [team, 1 - team]:
+		var side: Array = lu.bots[t]
+		if not side.is_empty():
+			return bot_cursor(t, int(side[-1]))
+	return -1
+
+
 ## A client's join screen: its own devices join, walk the steps and leave through the host (Start is the host's).
 ## Back without a card leaves the online game.
 func _client_lobby_input(presses: Dictionary) -> void:
@@ -884,14 +1110,22 @@ func _client_lobby_input(presses: Dictionary) -> void:
 
 func _refresh_lobby() -> void:
 	var lu := lineups()
+	if not net.is_client():
+		_fix_bot_cursors(lu)   # (#200: a BOT card someone just took)
 	var rows := []
 	for t in 2:
 		for place in lu.cards[t]:
 			var j: Variant = place.j
+			var on_bot := []   # #200: the people whose cursor is on this BOT card, [{tag, team}]
+			if j == null:
+				for q in joined:
+					if int(q.get("btn", -1)) == bot_cursor(t, int(place.bot)):
+						on_bot.append({"tag": q.tag, "team": int(q.team)})
 			rows.append({"role": String(place.role), "tag": j.tag if j != null else "",
 					"device": device_label(String(j.device)) if j != null else "",
 					"here": j == null or int(j.get("btn", -1)) == -1, "step": step_of(j) if j != null else "",
-					"hand": hand_of(j) if j != null else Match.class_hand(String(place.role)), "key": _hand_key(j)})
+					"hand": hand_of(j) if j != null else Match.class_hand(String(place.role)), "key": _hand_key(j),
+					"bot": int(place.get("bot", -1)), "cursors": on_bot})
 		for k in 4 - lu.cards[t].size():
 			rows.append({"hidden": true, "role": "heavy", "tag": ""})   # (#103: the 4th card shows a person in goal)
 	# Each person's cursor on the button row: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order; and on each side's
@@ -980,6 +1214,9 @@ func _leave_match() -> void:
 		v.queue_free()
 	skater_views.clear()
 	puck_view.visible = false
+	dev_clear()
+	_intents.clear()
+	_pass_was.clear()
 	split.clear()
 	players.clear()
 	humans.clear()
@@ -990,9 +1227,13 @@ func _leave_match() -> void:
 	drill = null
 	dummies = null
 	gdrill = null
+	sdrill = null
 	if shot_arc != null:
 		shot_arc.queue_free()
 		shot_arc = null
+	if tracks != null:
+		tracks.queue_free()
+		tracks = null
 	hud.drill_text = ""
 
 
@@ -1062,8 +1303,14 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		if not players.is_empty() and m.skaters[int(players[0].id)].is_goalie():
 			gdrill = GoalieDrill.new(int(players[0].id))   # #103: the person in goal, the other team's Sniper shooting
 			gdrill.begin(m)
+		elif int(Settings.val("drill")) >= 5 and not players.is_empty():
+			# #199: Tip-ins, Passing, One-timers; the person's teammates are the dummies
+			sdrill = SkillDrill.new(int(Settings.val("drill")) - 5, int(players[0].id))
+			sdrill.begin(m)
 		for s in m.skaters:
 			if gdrill != null and s.id == gdrill.shooter:
+				continue
+			if sdrill != null and sdrill.is_dummy(s.id):
 				continue
 			if not s.is_goalie() and not humans.has(s.id) and not (mine >= 0 and s.team != mine):
 				_parked.append(s.id)   # kept off the ice by hand (_hold_practice)
@@ -1091,6 +1338,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		v.visible = not s.id in _parked
 		skater_views.append(v)
 	puck_view.visible = true
+	tracks = SkateTracks.new()   # #184 (the arena's ice is at y = 0 in both arenas)
+	add_child(tracks)
 	_draw.clear()
 	_prev_pos.clear()
 	_prev_facing.clear()
@@ -1110,13 +1359,20 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			tag_texts[s.id] = tags.get(s.id, UiText.class_name_of(s.role).capitalize())
 			if dummies != null and dummies.is_dummy(s.id):
 				tag_texts[s.id] = "Dummy"
+			if sdrill != null and sdrill.is_dummy(s.id):
+				tag_texts[s.id] = sdrill.tag_of(s.id)
 	split.setup(m, players, cam, tag_texts)
+	if sdrill != null:
+		for id in sdrill.ids:
+			split.set_tag(int(id), sdrill.tag_of(int(id)), int(id) == sdrill.target)   # #199: the target's in gold
+	dev_build()   # #169: the Developer overlays, when Settings has them on
 	_mouse_hold = false
 	mode = Mode.MATCH
 	hud.show_mode("match")
 	hud.begin(m.factions, practice, String(players[0].device) if not players.is_empty() else "kb1",
 			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "",
-			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
+			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie(),
+			["One-timer (hold, no puck)"] if sdrill != null and sdrill.mode != SkillDrill.Mode.PASSING else [])
 	menus.set_goalie_controls(not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
 	menus.show_screen("")
 	if practice:
@@ -1127,6 +1383,10 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		elif dummies != null:
 			hud.drill_text = "CHECKING"   # the HUD names the drill where the clock is (#87)
 			hud.banner("CHECKING", UiTheme.GOLD, "Dummies: on the boards, skating laps, at centre ice", UiTheme.TEXT, 2.2)
+		elif sdrill != null:
+			hud.drill_text = sdrill.text()
+			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
+					"Pass to the one marked TARGET", "Hold LT as the pass comes: one-time it"][sdrill.mode], UiTheme.TEXT, 2.2)
 		else:
 			hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
 					if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
@@ -1261,6 +1521,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		dummies.before_step(m, intents)   # the dummies only skate: to their places, or the lap (#87)
 	if gdrill != null:
 		gdrill.before_step(m, intents)    # the shooter (#103)
+	if sdrill != null:
+		sdrill.before_step(m, intents)    # the teammate dummies (#199)
 	m.step(intents, dt)
 	if dummies != null:
 		dummies.after_step(m, dt)
@@ -1271,6 +1533,8 @@ func _play_tick(dt: float, presses: Dictionary) -> void:
 		_drill_tick(dt)
 	if gdrill != null:
 		_goalie_drill_tick(dt)
+	if sdrill != null:
+		_skill_drill_tick(dt)
 	net.host_step(m.events)   # hosting: the snapshot and these events to every PC
 	_after_tick(dt, m.events)
 
@@ -1305,6 +1569,27 @@ func _goalie_drill_tick(dt: float) -> void:
 				hud.toast("WIDE", UiTheme.TEXT, 0.8)
 
 
+## Practice's Tip-ins, Passing and One-timers drills after a tick (#199): the count on the HUD, a cue as a shot or feed
+## winds up, a toast as each rep ends, the target's name tag; a new rep's dummies drawn where they now stand.
+func _skill_drill_tick(dt: float) -> void:
+	var reps := sdrill.reps
+	var ended := sdrill.ended
+	var aim := sdrill.target
+	sdrill.after_step(m, dt)
+	hud.drill_text = sdrill.text()
+	if sdrill.ended != ended:
+		var to: Array = sdrill.toast()
+		hud.toast(String(to[0]), UiTheme.GOLD if to[1] == "good" else (UiTheme.FROST if to[1] == "saved" else UiTheme.TEXT),
+				1.0)
+	elif sdrill.reps != reps and sdrill.cue() != "":
+		hud.toast(sdrill.cue(), UiTheme.DIM, SkillDrill.WINDUP)
+	if sdrill.target != aim:
+		for id in sdrill.ids:
+			split.set_tag(int(id), sdrill.tag_of(int(id)), int(id) == sdrill.target)
+	if sdrill.reps != reps:
+		_mark_prev()   # (the dummies were put on new spots: drawn there, not sliding from the old ones)
+
+
 ## A person's intent on this PC: their device and camera (a --humans stand-in: a bot's; in goal, the AI's, #103).
 func _person_intent(id: int, presses: Dictionary) -> Intent:
 	var dev: String = humans[id]
@@ -1331,10 +1616,12 @@ func _person_intent(id: int, presses: Dictionary) -> Intent:
 			_camera_presses(id, pc, pr)
 		var axes := pc.ground_axes() if pc != null else cam.ground_axes()
 		c.fill(it, pr, axes[0], axes[1])
+	it.easy_pass = bool(Settings.val("easy_pass"))   # #212: this PC's Developer setting, carried with the intent
 	if pc != null:
 		# The aim: exactly the ray through the crosshair. No aim help of any kind.
 		it.aim = pc.aim_dir()
 		it.aim_from = pc.aim_from()
+	_intents[id] = it   # (#169: the pass arrow)
 	return it
 
 
@@ -1354,6 +1641,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 	for e in evs:
 		_on_event(e)
 		audio.event(e)
+	_dev_events(evs)   # #169 (before _track_charge: the meters as they were let go)
 	audio.tick(dt)
 	_track_charge()
 	_replay_tick()
@@ -1506,8 +1794,17 @@ func _on_event(e: Dictionary) -> void:
 			hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
 			cam.kick(0.6)
 			split.kick_near(m.puck.pos, 0.5)
-		"faceoff":
-			hud.toast("GO!", UiTheme.GOLD, 0.7)
+		"draw_go":
+			# #167: the dropped puck touched the ice: the signal, big, for the centres to tap X
+			hud.banner("NOW!", UiTheme.GOLD, "", UiTheme.TEXT, 0.6)
+		"draw_jump":
+			if tags.has(int(e.get("who", -1))):   # #167: a person's tap before the puck landed: locked out a moment
+				hud.toast("TOO SOON!", UiTheme.TEXT, 0.6)
+		"draw":
+			var dw := int(e.get("who", -1))
+			if dw >= 0:   # #167: who won it and how quick (the old rule, nobody tapped: nothing to say)
+				hud.toast("%s WINS THE DRAW  %.2f s" % [_who(dw).to_upper(), float(e.get("react", 0.0))],
+						UiTheme.team(m.skaters[dw].team), 1.2)
 		"respawn":
 			# back from a head-off or a burst on an own end-zone dot, facing up the ice (#131): a person's camera goes
 			# behind them there at once, as at a faceoff, instead of swinging round from where they fell
@@ -1555,12 +1852,25 @@ func _on_event(e: Dictionary) -> void:
 			hud.toast({"explode": "BOOM!", "down": "ARROW!", "stumble": "STAGGERED!"}.get(tier5, "ARROW!"),
 					UiTheme.team(m.skaters[by5].team), 0.9)
 			split.kick_near(m.skaters[int(e.get("target", by5))].pos, 0.6 if tier5 == "explode" else 0.4)
-		"wall":
-			# the Sorcerer's ice wall rises (#126)
+		"freeze":
+			# the Sorcerer freezes the puck (#159): a word for her, and for the carrier it was taken off
 			var by6 := int(e.get("who", 0))
-			if tags.has(by6):
-				hud.toast("ICE WALL!", UiTheme.team(m.skaters[by6].team), 0.7)
-			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.2)
+			if tags.has(by6) or tags.has(int(e.get("from", -1))):
+				hud.toast("FROZEN!", UiTheme.team(m.skaters[by6].team), 0.8)
+			split.kick_near(e.get("pos", m.skaters[by6].pos), 0.25)
+		"mirrors":
+			# her mirrors go up (#163): a word for her own screen only (the copies are the show)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("MIRRORS!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+		"mirror_pop":
+			# a check went through one of her copies (#163): a word for the one who checked it
+			if tags.has(int(e.get("by", -1))):
+				hud.toast("ILLUSION!", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.7)
+		"freeze_none":
+			# Y with the puck out of her reach (#159): no cast, no cooldown; say so to the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast({"frozen": "ALREADY FROZEN", "held": "NOT NOW"}.get(String(e.get("why", "")), "TOO FAR"),
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
 		"smite_strike":
 			# the Paladin's smite lands (#123): the pillar and the crack are the view's; a word when it reaches someone
 			var by6 := int(e.get("who", 0))
@@ -1574,10 +1884,78 @@ func _on_event(e: Dictionary) -> void:
 			if int(e.get("target", -1)) >= 0:
 				hud.toast("ROOTED!", UiTheme.team(m.skaters[by7].team), 0.9)
 				split.kick_near(m.skaters[int(e.get("target", by7))].pos, 0.4)
+		"holy_light":
+			# the Paladin's holy light (#161): the aura is the view's; the word for the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("HOLY LIGHT!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.9)
+		"smoke":
+			# the Rogue's smoke bomb bursts (#174): the cloud is the view's; a word for the one who threw it
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SMOKE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
+		"sneak_armed":
+			# his next shot armed (#174): the glint on the blade is the view's; the word for the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SNEAK ATTACK READY", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"sneak":
+			# the shot: a sneak attack on a sliding goalie, or a normal one (the charge spent either way)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SNEAK ATTACK!" if bool(e.get("hit", false)) else "NO OPENING",
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"pickpocket":
+			# the Rogue's passive (#174): he lifts a carrier's puck; a word for him and for the one robbed
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+				hud.toast("PICKPOCKET!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.8)
+		"shield":
+			# the Cleric's holy shield on a teammate (#175): the bubble is the view's; a word for the two of them
+			var by8 := int(e.get("who", 0))
+			if tags.has(by8):
+				hud.toast("HOLY SHIELD!", UiTheme.team(m.skaters[by8].team), 0.9)
+			elif tags.has(int(e.get("target", -1))):
+				hud.toast("SHIELDED!", UiTheme.team(m.skaters[by8].team), 0.9)
+		"shield_none":
+			# Y with no teammate to shield in reach (#175): no cast, no cooldown
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("NO TEAMMATE", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"rocket_arm", "guide_arm":
+			# #198: the Ranger's rocket or the Cleric's guided shot armed for the next shot (the glow on the blade is the view's)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("ROCKET READY" if String(e.get("kind", "")) == "rocket_arm" else "GUIDED SHOT READY",
+						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"rocket":
+			# #198: her armed shot away; from range (the deadeye) a word for her
+			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:
+				hud.toast("DEADEYE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"charge_lost":
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
+		"guided":
+			# the Cleric's guided shot (#175): the golden trail is the puck view's
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("GUIDED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"silenced":
+			# Y pressed within a Cleric's silence (#175): nothing happens, no cooldown; say why
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SILENCED", UiTheme.team(m.skaters[int(e.get("by", 0))].team), 0.6)
+		"flurry_hit":
+			# the Monk's flurry knocks a puck loose (#173): the blade trail is the view's; a word for whoever was in it
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+				hud.toast("FLURRY!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"monk_burst":
+			# the Monk's burst of speed with the puck (#173): the wind is the view's; the word for the one who pressed
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("BURST!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"tip":
+			# the Monk tips a teammate's shot (#173): a word for both of them
+			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("from", -1))):
+				hud.toast("TIPPED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"roots_none":
 			# Y with no opponent in the crosshair in range (#141): no cast, no cooldown; say so to the one who pressed
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("NO TARGET", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.5)
+		"penguin":
+			# the Druid shape-shifts into his penguin (ticket 164): the puff is the view's; a word for whoever plays him
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("PENGUIN!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"thorns":
 			# the Druid's thorns tangle a stick checker (#141)
 			if tags.has(int(e.get("who", -1))) or tags.has(int(e.get("target", -1))):
@@ -1587,6 +1965,20 @@ func _on_event(e: Dictionary) -> void:
 			var by4 := int(e.get("who", 0))
 			hud.toast("PINNED!", UiTheme.team(m.skaters[by4].team), 0.8)
 			split.kick_near(m.skaters[int(e.get("target", by4))].pos, 0.4)
+		"blast_arm":
+			# the barbarian charges his next shot (#160): a word for him (the sparks on his blade are the view's)
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("SHOT CHARGED!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"blast_lost":
+			if tags.has(int(e.get("who", -1))):
+				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)
+		"blast_hit":
+			# his charged shot bursts through a defender (#160); a light or medium also gets its burst's BOOM! below
+			var by8 := int(e.get("who", 0))
+			if String(e.get("tier", "")) == "down":
+				hud.toast("BLASTED!", UiTheme.team(m.skaters[by8].team), 0.9)
+			split.kick_near(e.get("pos", m.skaters[by8].pos), 0.5)
+			cam.kick(0.25)
 		"burst":
 			# a body check big enough explodes its target (#75): a cartoon burst, back on an own end-zone dot in a second (#131)
 			var by3 := int(e.get("who", 0))
@@ -1634,9 +2026,12 @@ func step_frame(dt: float) -> void:
 		return
 	_build_draw(alpha)
 	SkaterView.puck_at = _draw_puck.pos      # (#126: the Sorcerer's ribbon ends at the puck)
+	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)   # (#174: in a Rogue's smoke it isn't drawn)
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], dt if live else 0.0)
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
+	if tracks != null:
+		tracks.sync(_draw, dt if live else 0.0)
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)
 	cam.follow(_draw_puck.pos, dt)
@@ -1654,6 +2049,7 @@ func step_frame(dt: float) -> void:
 	else:
 		(controls["kb1"] as Controls).reset_look()
 	split.update(_draw, dt, falling)
+	_dev_frame(dt)
 	hud.update_match(m)
 
 
@@ -1665,11 +2061,15 @@ func _replay_frame(dt: float) -> bool:
 		return false
 	replay.pose(_draw, _draw_puck)
 	SkaterView.puck_at = _draw_puck.pos
+	PuckView.smoke_hides = RogueFx.covers(_draw, _draw_puck.pos)
 	var vdt := dt * replay.speed
 	for i in skater_views.size():
 		skater_views[i].call("sync", _draw[i], vdt)
 	puck_view.call("sync", _draw_puck, vdt)
+	if tracks != null:
+		tracks.sync(_draw, dt, false)   # #184: the replay lays no marks (live play's stay, fading)
 	replay.place_cam(_draw_puck.pos, dt)
+	_dev_frame(0.0)   # (#169: the overlays hidden; the replay camera never shows them anyway)
 	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)
 	hud.update_match(m)
 	return true
@@ -1697,6 +2097,95 @@ func _build_draw(alpha: float) -> void:
 		_draw_puck.pos = _prev_puck.lerp(p.pos, alpha)
 	else:
 		_draw_puck.pos = p.pos
+
+
+# --- Settings' Developer overlays (#169) ---
+
+## Builds (or, with the setting Off, takes down) the Developer overlays for each person on this PC: a DevOverlay in
+## the world (the pass arrow, the shot's arc; not for a person in goal) and a DevConsole in the corner of their view.
+## A view only: nothing here touches the sim.
+func dev_build() -> void:
+	dev_clear()
+	if m == null or not bool(Settings.val("dev_overlays")):
+		return
+	for p in players:
+		var id := int(p.id)
+		var hair: CrossHair = split.hairs.get(id)
+		var d := {"overlay": null, "console": null}
+		if not m.skaters[id].is_goalie():
+			var ov := DevOverlay.new()
+			ov.setup(id)
+			add_child(ov)
+			d.overlay = ov
+		var con := DevConsole.new()
+		con.setup(id)
+		if hair != null:
+			hair.add_child(con)
+		else:
+			hud.add_child(con)
+		d.console = con
+		dev[id] = d
+	_dev_frame(0.0)
+
+
+func dev_clear() -> void:
+	for id in dev:
+		for key in ["overlay", "console"]:
+			var n: Node = dev[id][key]
+			if n != null and is_instance_valid(n):
+				n.get_parent().remove_child(n)
+				n.queue_free()
+	dev.clear()
+
+
+## Names for the console: the people's tags with their class ("P2 SNIPER"), the bots' class.
+func _dev_names() -> Dictionary:
+	var out := {}
+	for s in m.skaters:
+		var c := "goalie" if s.is_goalie() else UiText.class_name_of(s.role)
+		out[s.id] = ("%s %s" % [tags[s.id], c]) if tags.has(s.id) else c
+	return out
+
+
+## A tick's events to each console, with what they don't carry: the meters as let go (last tick's), what the
+## crosshair was on (the person's last intent), the part of the goalie that made a save.
+func _dev_events(evs: Array) -> void:
+	if dev.is_empty() or m == null:
+		return
+	var part := ""
+	for e in evs:
+		if String(e.get("kind", "")) == "save":
+			part = String(e.get("part", ""))
+	var names := _dev_names()
+	for id in dev:
+		var con: DevConsole = dev[id].console
+		var s := m.skaters[id]
+		var ctx := {"part": part, "meter": maxf(float(_charge_was.get(id, -1.0)), Match.MIN_POWER),
+				"pass_meter": float(_pass_was.get(id, -1.0))}
+		var it: Intent = _intents.get(id)
+		if it != null and it.aim != Vector3.ZERO:
+			ctx["aim"] = String(Aim.resolve(m, s, it.aim_from, it.aim)["kind"])
+		con.feed(evs, m, names, ctx)
+		_pass_was[id] = s.pass_charge
+
+
+## Every drawn frame: the arrow and the arc follow the person's skater and crosshair; the console fades.
+func _dev_frame(dt: float) -> void:
+	if dev.is_empty() or m == null:
+		return
+	var live := mode == Mode.MATCH and not replay.active
+	for id in dev:
+		var ov: DevOverlay = dev[id].overlay
+		if ov != null:
+			var pc: PlayerCam = split.cams.get(id)
+			if live and pc != null:
+				ov.sync(m, m.skaters[id], _draw[id].pos, _intents.get(id), pc.aim_from(), pc.aim_dir())
+			else:
+				ov.hide_all()
+		var con: DevConsole = dev[id].console
+		var hair: CrossHair = split.hairs.get(id)
+		con.place(hair.size if hair != null else get_viewport().get_visible_rect().size)
+		con.tick(dt)
 
 
 func _close_log() -> void:

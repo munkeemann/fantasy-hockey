@@ -13,7 +13,12 @@ extends RefCounted
 ##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
 ##   stick     right mouse             X                   with the puck a deke; without it the stick check (#77),
 ##                                                         aimed by the right stick / a flick of the mouse
-##   (RB is free: it was Sean's poke check, #54, until the stick check took its place, #77)
+##   backwards Z or mouse back button RB             held, without the puck: skate backwards (#216): the body keeps its facing, the
+##                                                         left stick moves it any way without turning; slower, no
+##                                                         sprint. With the puck the dangles (#218, Match._dangle_input):
+##                                                         a tap by the left stick (back: toe drag; a side: the puck
+##                                                         across; ahead: between the legs, light classes), held: the
+##                                                         shield. (RB was Sean's poke check, #54, until #77)
 ##   stop      Ctrl or C               B                   hockey stop
 ##   pass      Space                   A                   with the puck, held: the pass's meter; let go to pass along
 ##                                                         the ice the way the left stick points (relative to the
@@ -133,6 +138,9 @@ func held() -> Dictionary:
 		h.body = _key(KEY_E)                        # #75: the body check (E was Sean's hit)
 		h.check = _mouse_btn(MOUSE_BUTTON_RIGHT)    # as X: the deke with the puck, the stick check without it (#77)
 		h.stop = _key(KEY_CTRL) or _key(KEY_C)
+		# #216: skate backwards. Z: free for a skater (a goalie's left pad), under Shift beside the WASD hand; the mouse's
+		# back side button too (Claude's picks)
+		h.backward = _key(KEY_Z) or _mouse_btn(MOUSE_BUTTON_XBUTTON1)
 		h.pass_btn = _key(KEY_SPACE)   # #86: the pass (Space was the Dash)
 		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space; V is melee in many games
 		h.pause = _key(KEY_ESCAPE)
@@ -165,6 +173,7 @@ func held() -> Dictionary:
 		h.body = _btn(JOY_BUTTON_LEFT_SHOULDER)     # #75, the owner: "change LB to body check"
 		h.check = _btn(JOY_BUTTON_X)                # the deke with the puck; without it the stick check (#77)
 		h.stop = _btn(JOY_BUTTON_B)
+		h.backward = _btn(JOY_BUTTON_RIGHT_SHOULDER)   # #216, held: skate backwards (on the join screen RB is team_next)
 		h.pass_btn = _btn(JOY_BUTTON_A)   # #86, the owner: "get rid of the dash and switch it with pass"
 		h.ability = _btn(JOY_BUTTON_Y)   # #62, the owner: ""Class ability" will go to Y". On the join screen Y is factions.
 		h.pause = _btn(JOY_BUTTON_START) or (back_pauses and _btn(JOY_BUTTON_BACK))
@@ -311,6 +320,7 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.sprint = h.sprint
 	it.shoot = h.shoot
 	it.stop = h.stop
+	it.backward = h.backward
 	it.body = "body" in pressed
 	it.check = "check" in pressed
 	it.rs = right_stick()

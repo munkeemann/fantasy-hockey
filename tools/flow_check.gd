@@ -20,7 +20,9 @@ extends SceneTree
 ## tavern behind the menus and the first matches are played in it; changed in a pause, the rematch is in the castle;
 ## the join screen's ARENA button steps it too (an online person's press does nothing). Goal replays (#89), in split
 ## screen: a goal starts one, it shows the seconds before the goal and ends on the puck in the net, slowing down near
-## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. Prints one line a step and
+## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. The Developer
+## overlays (#169): Off none; On the pass arrow, the shot's arc and the console in practice, each cell its own in split
+## screen, gone when turned Off from the pause menu. Prints one line a step and
 ## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -116,11 +118,14 @@ func _cam_pad_text(menus: Menus) -> String:
 	return "|".join(out)
 
 
-## The arena standing (#51): "tavern" (a TavernView), "castle" (a RinkView that is not one), else what it is.
+## The arena standing (#51): "tavern" (a TavernView), "elven" (an ElvenView, #203), "castle" (a RinkView that is
+## neither), else what it is.
 func _arena_kind() -> String:
 	var v: Node = game.rink_view
 	if v is TavernView:
 		return "tavern"
+	if v is ElvenView:
+		return "elven"
 	return "castle" if v is RinkView else str(v)
 
 
@@ -135,8 +140,9 @@ func _arena_missing() -> String:
 
 ## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
 ## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
-## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped again, the tavern stays up for
-## the matches that follow. Nothing is written (a run with user args).
+## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped back from it, the elven
+## galleries (#203: three arenas, the row wraps); once more, the tavern, which stays up for the matches that follow.
+## Nothing is written (a run with user args).
 func _arena_settings_checks(menus: Menus) -> void:
 	menus.press("settings")
 	var row: UiOption = menus._setting_rows["arena"]
@@ -149,10 +155,24 @@ func _arena_settings_checks(menus: Menus) -> void:
 			and old.get_parent() == null and Settings.saves == 0, "%s, %s" % [row.value_text(), _arena_kind()])
 	menus.press("settings_reset")
 	var reset := _arena_kind()
-	row.stepped.emit(-1)   # (two arenas: back round to the tavern)
-	_ok("settings: DEFAULTS puts the castle back up; stepped again, the tavern", reset == "castle"
-			and row.value_text() == "Tavern" and _arena_kind() == "tavern", "after DEFAULTS %s, then %s" % [reset,
-			_arena_kind()])
+	row.stepped.emit(-1)   # (three arenas: back round to the elven galleries, #203)
+	var elven := "%s, %s, %s" % [row.value_text(), _arena_kind(), game.arena]
+	row.stepped.emit(-1)
+	_ok("settings: DEFAULTS puts the castle back up; stepped back, the elven galleries (#203), then the tavern",
+			reset == "castle" and elven == "Elven, elven, 3" and row.value_text() == "Tavern" and _arena_kind() == "tavern",
+			"after DEFAULTS %s, then %s, then %s" % [reset, elven, _arena_kind()])
+	# The Ice row (#185, the owner: "let's add all 3 and have the ice selectable in settings"): Classic by default,
+	# each step lays the next look on the arena standing at once (no rebuild); Frozen lake stays for the match below.
+	var ice: UiOption = menus._setting_rows["ice"]
+	var tav: Node = game.rink_view
+	var first := "%s/%s" % [ice.value_text(), game.rink_view.call("ice_now")]
+	var seen := []
+	for i in 3:
+		ice.stepped.emit(1)
+		seen.append("%s/%s" % [ice.value_text(), game.rink_view.call("ice_now")])
+	_ok("settings: an Ice row, Classic by default; it steps Polished, Worn, Frozen lake, each laid on the ice at once (#185)",
+			first == "Classic/classic" and seen == ["Polished/polished", "Worn/worn", "Frozen lake/lake"]
+			and game.rink_view == tav and Settings.saves == 0, "%s, then %s" % [first, str(seen)])
 	menus.back()
 
 
@@ -259,6 +279,139 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 			and not game.rules_wanted()["offside"], menus.screen)
 
 
+## Settings' Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing
+## direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the
+## players experience"): a row on the Developer page, Off; Off, practice has none of them; stepped On, practice's
+## Shooting drill shows the pass arrow while carrying, longer while Space is held, a pass line in the console when let
+## go; Q held draws the shot's arc, let go a shot line; split screen: each camera sees only its own person's overlay;
+## turned Off mid-match (the pause menu's settings) they're gone at once.
+func _dev_overlay_checks(menus: Menus) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	_ok("dev overlays: a Developer overlays row, Off (#169)", rows.has("dev_overlays")
+			and (rows["dev_overlays"] as UiOption).value_text() == "Off", Settings.text_of("dev_overlays"))
+	_ok("dev overlays: the Developer page still fits the smallest window", _fits(rows["dev_overlays"]) == "",
+			_fits(rows["dev_overlays"]))
+	menus.back()
+	menus.back()
+	Settings.put("drill", 2)
+	game.start_practice("kb1", "medium")
+	_run(0.5)
+	_ok("dev overlays: Off, practice has none (no arrow, no arc, no console)", game.dev.is_empty()
+			and game.find_children("DevOverlay*", "", true, false).is_empty(), str(game.dev.keys()))
+	game.pause()
+	menus.press("leave")
+	menus.press("settings")
+	menus.press("settings_dev")
+	(menus._setting_rows["dev_overlays"] as UiOption).stepped.emit(1)
+	_ok("dev overlays: the row steps On", Settings.val("dev_overlays") == true
+			and (menus._setting_rows["dev_overlays"] as UiOption).value_text() == "On")
+	menus.back()
+	menus.back()
+	game.start_practice("kb1", "medium")
+	_run(0.5)
+	var me: int = game.humans.keys()[0]
+	var s: Skater = game.m.skaters[me]
+	var d: Dictionary = game.dev.get(me, {})
+	var ov: DevOverlay = d.get("overlay")
+	var con: DevConsole = d.get("console")
+	_ok("dev overlays: On, practice has the person's arrow and console", ov != null and con != null
+			and con.is_visible_in_tree() and s.has_puck and ov.arrow.visible
+			and is_equal_approx(ov.arrow_len, DevOverlay.ARROW_REST) and not ov.arc.visible,
+			"puck %s, arrow %.1f m" % [s.has_puck, ov.arrow_len if ov != null else -1.0])
+	if ov == null:
+		return
+	_key(KEY_SPACE, true)
+	_run(0.5)
+	var held := ov.arrow_len
+	var way := ov.arrow_way
+	_key(KEY_SPACE, false)
+	_run(0.1)
+	var lines := con.texts()
+	_ok("dev overlays: Space held grows the arrow; let go, the console has the pass", held > DevOverlay.ARROW_REST + 2.0
+			and not lines.is_empty() and lines[-1].begins_with("Pass "), "%.1f m, %s" % [held, str(lines)])
+	_run(1.8)   # (back on the spot with the puck)
+	_key(KEY_Q, true)
+	_run(0.3)
+	var pts := ov.arc_points.size()
+	var on := ov.arc.visible
+	var ends := ov.arc_end
+	_key(KEY_Q, false)
+	_run(0.1)
+	lines = con.texts()
+	_ok("dev overlays: Q held draws the shot's arc (%d dots, ends %s); let go, the console has the shot" % [pts, ends],
+			on and pts > 3 and not ov.arc.visible and lines[-1].begins_with("Shot "), str(lines))
+	_ok("dev overlays: only the person's own camera sees them", (game.split.cams[me] as Camera3D).cull_mask
+			& DevOverlay.layer_of(me) != 0 and game.cam.cull_mask & DevOverlay.layer_of(me) == 0
+			and ov.arrow.layers == DevOverlay.layer_of(me))
+	game.pause()
+	menus.press("settings_p")
+	(menus._setting_rows["dev_overlays"] as UiOption).stepped.emit(1)
+	_ok("dev overlays: turned Off from the pause menu, gone at once", Settings.val("dev_overlays") == false
+			and game.dev.is_empty() and (not is_instance_valid(ov) or ov.is_queued_for_deletion()))
+	menus.back()
+	game.resume()
+	game.pause()
+	menus.press("leave")
+	# Split screen, On: each cell its own.
+	Settings.put("dev_overlays", true)
+	game.joined = [{"device": "kb1", "team": 0, "role": "medium", "tag": "P1"},
+			{"device": "pad0", "team": 1, "role": "light", "tag": "P2"}]
+	game._start_match()
+	_run(0.3)
+	var ids: Array = game.dev.keys()
+	var own := ids.size() == 2
+	for id in ids:
+		var c: Camera3D = game.split.cams[id]
+		for other in ids:
+			var sees: bool = c.cull_mask & DevOverlay.layer_of(other) != 0
+			own = own and sees == (other == id)
+		own = own and (game.dev[id].console as DevConsole).get_parent() == game.split.hairs[id]
+	_ok("dev overlays: split screen, each cell sees its own arrow and arc and has its own console", own, str(ids))
+	game.pause()
+	menus.press("leave")
+	Settings.put("dev_overlays", false)
+	Settings.put("drill", 1)
+	game.joined.clear()
+
+
+## Easy passing (#212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your
+## LS input, adjusting for their trajectory"): a row on the Developer page, Off; stepped On it is saved and the person's
+## intent carries it into practice (Match.easy_aim reads it there); turned Off from the pause menu's settings, the next
+## tick's intent is plain again.
+func _easy_pass_checks(menus: Menus) -> void:
+	menus.press("settings")
+	menus.press("settings_dev")
+	var rows: Dictionary = menus._setting_rows
+	_ok("easy passing: a Developer row, Off (#212)", rows.has("easy_pass")
+			and (rows["easy_pass"] as UiOption).value_text() == "Off" and Settings.val("easy_pass") == false,
+			Settings.text_of("easy_pass"))
+	_ok("easy passing: the Developer page still fits the smallest window", _fits(rows["dev_overlays"]) == ""
+			and _fits(rows["easy_pass"]) == "", _fits(rows["dev_overlays"]) + _fits(rows["easy_pass"]))
+	(rows["easy_pass"] as UiOption).stepped.emit(1)
+	_ok("easy passing: the row steps On", Settings.val("easy_pass") == true
+			and (rows["easy_pass"] as UiOption).value_text() == "On")
+	menus.back()
+	menus.back()
+	game.start_practice("kb1", "medium")
+	_run(0.3)
+	var me: int = game.humans.keys()[0]
+	var it: Intent = game._intents.get(me)
+	_ok("easy passing: On, the person's intent carries it in practice", it != null and it.easy_pass)
+	game.pause()
+	menus.press("settings_p")
+	(menus._setting_rows["easy_pass"] as UiOption).stepped.emit(-1)
+	menus.back()
+	game.resume()
+	_run(0.1)
+	it = game._intents.get(me)
+	_ok("easy passing: turned Off from the pause menu, the next intents are plain", Settings.val("easy_pass") == false
+			and it != null and not it.easy_pass)
+	game.pause()
+	menus.press("leave")
+
+
 func _ability_checks(menus: Menus, hud: Hud) -> void:
 	var f0: Array = game.factions.duplicate()
 	game.factions = ["realm", "greenskins"]
@@ -350,9 +503,10 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
-	# The Sorcerer (#126): picked in practice (Free skate and the Checking drill, its dummies sent down the ice), V
-	# raises the staff (CAST) and an ice wall rises ahead of her, "Ice wall" on the strip, the ability bar showing; then
-	# a loose puck set inside her reach slides to her stick (her magic attraction) and she has it.
+	# The Sorcerer (#126, #159): picked in practice (Free skate and the Checking drill, its dummies sent down the ice), a
+	# loose puck 3.5 m behind her (in her freeze range, out of her pull's): V raises the staff (CAST) and the puck
+	# freezes, "Freeze" on the strip, the ability bar showing; it stays put till it thaws; then a loose puck set inside
+	# her reach slides to her stick (her magic attraction) and she has it.
 	for drill in [1, 3]:
 		Settings.put("drill", drill)
 		game.start_practice("kb1", "sorcerer")
@@ -363,7 +517,15 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 				o.pos = Vector3(-6.0 + 12.0 * float(o.id % 2), 0.0, -signf(me.pos.z + 0.01) * 18.0)
 				o.vel = Vector3.ZERO
 		_ability_ready(me)
-		var nw := int(game.event_counts.get("wall", 0))
+		if me.has_puck:
+			me.has_puck = false
+			game.m.puck.holder = -1
+		me.vel = Vector3.ZERO
+		game.m.puck.pos = me.pos - me.forward() * 3.5
+		game.m.puck.pos.y = Rink.PUCK_H * 0.5
+		game.m.puck.vel = Vector3.ZERO
+		var put: Vector3 = game.m.puck.pos
+		var nw := int(game.event_counts.get("freeze", 0))
 		_tap_key(KEY_V)
 		var cast := me.state == Skater.State.CAST
 		_run(0.6)
@@ -371,8 +533,13 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var hair2: CrossHair = cl2[0]["hair"] if cl2.size() > 0 else null
 		var bar2 := hair2 != null and float(hair2.debug_state().get("ability", -1.0)) >= 0.0
 		words = hud.match_state().strip_words
-		var walled := int(game.event_counts.get("wall", 0)) == nw + 1 and me.wall_t >= 0.0
-		_run(Match.WALL_LIFE)
+		var walled: bool = int(game.event_counts.get("freeze", 0)) == nw + 1 and game.m.puck.frozen > 0.0 \
+				and game.m.puck.loose() and game.m.puck.pos.distance_to(put) < 0.01
+		_run(Match.FREEZE_TIME)
+		walled = walled and game.m.puck.frozen <= 0.0
+		me.has_puck = false   # after the thaw her pull may have drawn the frozen puck to her (#159)
+		game.m.puck.holder = -1
+		me.no_pick = 0.0
 		me.vel = Vector3.ZERO
 		game.m.puck.pos = me.blade() + me.forward() * 2.2
 		game.m.puck.pos.y = Rink.PUCK_H * 0.5
@@ -380,9 +547,9 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var na2 := int(game.event_counts.get("attract", 0))
 		_run(1.0)
 		var drawn := int(game.event_counts.get("attract", 0)) == na2 + 1 and me.has_puck
-		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), an ice wall rises, \"Ice wall\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
-				% [Settings.text_of("drill"), me.look], me.role == "sorcerer" and cast and walled and "Ice wall" in words
-				and bar2 and drawn, "cast %s, wall %s, bar %s, drawn %s, %s" % [cast, walled, bar2, drawn, ", ".join(words)])
+		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), the puck 3.5 m off freezes and thaws, \"Freeze\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
+				% [Settings.text_of("drill"), me.look], me.role == "sorcerer" and cast and walled and "Freeze" in words
+				and bar2 and drawn, "cast %s, freeze %s, bar %s, drawn %s, %s" % [cast, walled, bar2, drawn, ", ".join(words)])
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
@@ -432,6 +599,38 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 				"no cast %s, cast %s, tripped %s, bar %s, %s" % [no_cast, cast, tripped, bar2, ", ".join(words)])
 		game.pause()
 		menus.press("leave")
+	Settings.put("drill", 1)
+	# #175: the Cleric in practice's Free skate (alone: no teammate to shield). V without the puck: NO TEAMMATE, no
+	# cast, no cooldown; "Holy shield" on the strip. V with the puck arms a guided shot (#198), Q shoots it.
+	game.start_practice("kb1", "cleric")
+	_run(3.0)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	_run(0.2)
+	var ns := int(game.event_counts.get("shield_none", 0))
+	_tap_key(KEY_V)
+	var no_shield := me.state != Skater.State.BLESS and me.ability_cd == 0.0 \
+			and int(game.event_counts.get("shield_none", 0)) == ns + 1
+	game.m.give_puck(me)
+	game.m.puck.pos = game.m.blade_spot(me)
+	_run(0.2)
+	var ng := int(game.event_counts.get("guided", 0))
+	_tap_key(KEY_V)
+	_run(0.1)
+	# #198: V arms her next shot (she keeps the puck); Q held and let go shoots it, guided
+	var armed: bool = me.guide_armed and me.has_puck and me.ability_cd > 0.0 and int(game.event_counts.get("guided", 0)) == ng
+	_key(KEY_Q, true)
+	_run(0.4)
+	_key(KEY_Q, false)
+	_run(0.1)
+	var guided: bool = armed and int(game.event_counts.get("guided", 0)) == ng + 1 and not me.has_puck and not me.guide_armed
+	words = hud.match_state().strip_words
+	_ok("practice (%s) as the Cleric (%s): V alone: no shield, no cooldown; V with the puck, then Q: a guided shot; \"Holy shield\" on the strip"
+			% [Settings.text_of("drill"), me.look], me.role == "cleric" and no_shield and guided and "Holy shield" in words,
+			"no shield %s, guided %s (cooldown %.1f, %s), %s" % [no_shield, guided, me.ability_cd,
+			Skater.State.keys()[me.state], ", ".join(words)])
+	game.pause()
+	menus.press("leave")
 	Settings.put("drill", 1)
 	# #131: a person burst (by the sim straight, as a body check or an arrow would) is back BURST_TIME later on the
 	# end-zone dot of its own zone on the side where it fell, and its camera goes behind it there, facing up the ice.
@@ -496,7 +695,7 @@ func _pass_checks(menus: Menus) -> void:
 	for it in Settings.DEVELOPER:
 		dev_keys.append(String(it[0]))
 	_ok("Developer page: no Directional passing row any more (#86)", not rows.has("dir_pass")
-			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside"], str(dev_keys))
+			and not Settings.SPEC.has("dir_pass") and dev_keys == ["shot_mode", "precise_aim", "icing", "offside", "easy_pass", "dev_overlays"], str(dev_keys))
 	menus.back()
 	menus.back()
 	menus.press("practice")
@@ -796,7 +995,7 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 			and not hair.marks and menus._controls_goalie and game.controls["kb1"].goalie == false,
 			"goalie human %d, cam %s, marks %s, pause card %s" % [g.human, pc.goalie_team if pc else -9,
 			hair.marks if hair else "-", menus._controls_goalie])
-	_run(2.6)
+	_run(3.0)   # (#167: the countdown, the puck's fall and the draw)
 	_ok("goalie match: play on, the person's goalie played by the person (Goalie.person_step)", m.phase == Match.Phase.PLAY
 			and g.played and game.controls["kb1"].goalie, "%s, played %s" % [Match.Phase.keys()[m.phase], g.played])
 	# The camera: behind and above the net, the goalie low in the picture, the slot and the blue line in it.
@@ -908,6 +1107,248 @@ func _goalie_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("leave")
 
 
+## Ticks for `secs`, as _run, gathering every toast the HUD showed.
+func _run_toasts(secs: float, hud: Hud) -> Array:
+	var seen := []
+	for i in int(secs * 60.0):
+		game.step_tick(DT)
+		if i % 4 == 0:
+			game.step_frame(DT * 4.0)
+		var tt: String = hud.match_state().toast
+		if tt != "" and (seen.is_empty() or seen[-1] != tt):
+			seen.append(tt)
+	return seen
+
+
+## The person's crosshair onto the net they attack, half a metre up `off` m across (the camera's pitch and yaw).
+func _aim_at_net(m: Match, s: Skater, pc: PlayerCam, off: float) -> bool:
+	var goal := Rink.own_goal(1 - s.team) + Vector3(off, 0.5, 0.0)
+	var to := goal - pc.aim_from()
+	pc.set_look(atan2(to.x, to.z), pc.pitch)
+	var best := 99.0
+	var best_p := pc.pitch
+	for k in 120:
+		var p := PlayerCam.PITCH_MIN + (PlayerCam.PITCH_MAX - PlayerCam.PITCH_MIN) * float(k) / 119.0
+		pc.set_look(pc.yaw, p)
+		var hit := Aim.resolve(m, s, pc.aim_from(), pc.aim_dir())
+		if String(hit["kind"]) == "net" and absf((hit["point"] as Vector3).y - 0.5) < best:
+			best = absf((hit["point"] as Vector3).y - 0.5)
+			best_p = p
+	pc.set_look(pc.yaw, best_p)
+	return best < 0.5
+
+
+## The skater's name tag on the person's own view (#199: the Passing drill's target): [text, colour].
+func _tag_on_view(me: int, id: int) -> Array:
+	var hair: CrossHair = game.split.hairs.get(me)
+	if hair == null or not hair.tags._labels.has(id):
+		return ["", Color()]
+	var l: Label = hair.tags._labels[id]
+	return [l.text, l.get_theme_color("font_color")]
+
+
+## Ticket 199, the owner: "make some quick practice modes for tip ins, passing, and one-timers. that will help me fine
+## tune those parts of the game." From the practice screen, as a person: the Drill row steps on to each; Tip-ins (the
+## Monk in the slot, the crosshair on the net: the point shots get tipped, the HUD counts, a toast a rep, SHOT COMING
+## before each), Passing (Space / A with the skater turned to the dummy marked TARGET in gold: caught, the pass's speed,
+## the puck back each time; then one at the other dummy, missed), One-timers (Q / LT held: the feeds one-timed, a
+## toast a rep; let go: a fumble); Back / G still brings the puck back.
+func _skill_checks(menus: Menus, hud: Hud) -> void:
+	menus.press("practice")
+	while Settings.text_of("drill") != "Tip-ins":
+		(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: the Drill steps on to Tip-ins (#199)", menus._practice_text.text.begins_with("In the slot"),
+			menus._practice_text.text)
+	menus.press("practice_monk")
+	var m: Match = game.m
+	var me: int = game.humans.keys()[0]
+	var s: Skater = m.skaters[me]
+	var sd: SkillDrill = game.sdrill
+	var pc: PlayerCam = game.split.cams[me]
+	var dev: String = game.humans[me]
+	var pad := dev.begins_with("pad")
+	_run(0.2)
+	var shooter := int(sd.ids[0]) if sd != null else -1
+	_ok("tip-ins: the Monk in the slot, a teammate on the blue line (seen, tagged Shooter), the HUD counts, the One-timer row",
+			sd != null and sd.mode == SkillDrill.Mode.TIPS and s.role == "monk" and s.pos.distance_to(sd.start_spot()) < 0.5
+			and game.skater_views[shooter].visible and m.skaters[shooter].team == s.team
+			and _tag_on_view(me, shooter)[0] == "Shooter" and hud.match_state().clock.begins_with("IN 0")
+			and "One-timer (hold, no puck)" in hud.match_state().strip_words,
+			"HUD %s, tag %s" % [hud.match_state().clock, str(_tag_on_view(me, shooter)[0])])
+	var aimed := _aim_at_net(m, s, pc, -1.0)
+	var toasts := _run_toasts(12.0, hud)
+	_ok("tip-ins: point shots keep coming (SHOT COMING first), the Monk tips them on the net, a toast a rep",
+			aimed and sd.ended >= 3 and sd.good + sd.saved >= 2 and "SHOT COMING" in toasts and toasts.size() >= 2 * sd.ended
+			and int(m.stats["tips"][s.team]) >= 2 and hud.match_state().clock == sd.text(),
+			"%s; toasts %s; tips %d" % [sd.text(), str(toasts), int(m.stats["tips"][s.team])])
+	game.pause()
+	menus.press("leave")
+	# Passing.
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: then Passing (#199)", Settings.text_of("drill") == "Passing"
+			and menus._practice_text.text.begins_with("Two teammates"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	m = game.m
+	me = game.humans.keys()[0]
+	s = m.skaters[me]
+	sd = game.sdrill
+	_run(0.2)
+	var tgt := sd.target
+	var other := int(sd.ids[0]) if int(sd.ids[1]) == tgt else int(sd.ids[1])
+	var tag: Array = _tag_on_view(me, tgt)
+	_ok("passing: two teammates on their spots, the target's tag says TARGET in gold, the other Dummy; the puck on the stick",
+			sd.ids.size() == 2 and tgt >= 0 and tag[0] == "TARGET" and tag[1] == UiTheme.GOLD
+			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, no puck)" in
+			hud.match_state().strip_words, "tags %s / %s, puck %s" % [str(tag), _tag_on_view(me, other)[0], s.has_puck])
+	var spots_seen := {}
+	toasts = []
+	for rep in 3:
+		for k in 120:
+			if s.has_puck and sd.state == SkillDrill.State.FLY and sd.target >= 0:
+				break
+			game.step_tick(DT)
+		spots_seen[str(sd.spots)] = true
+		var at := m.skaters[sd.target].blade() - m.blade_spot(s)
+		s.facing = atan2(at.x, at.z)   # (turned to the target: a pass with the stick centred goes straight ahead)
+		_press_real(pad, true, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+		s.facing = atan2(at.x, at.z)
+		_press_real(pad, false, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+		toasts.append_array(_run_toasts(2.5, hud))
+	_ok("passing: %s at the target three times: caught, the speed shown, the puck back each time, new spots each rep"
+			% ("A" if pad else "Space"), sd.good == 3 and sd.missed == 0 and spots_seen.size() == 3
+			and hud.match_state().clock.begins_with("CAUGHT 3  MISSED 0") and hud.match_state().clock.ends_with("m/s")
+			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT")),
+			"%s; toasts %s; %d spot pairs" % [sd.text(), str(toasts), spots_seen.size()])
+	for k in 180:
+		if s.has_puck and sd.state == SkillDrill.State.FLY and sd.target >= 0:
+			break
+		game.step_tick(DT)
+	other = int(sd.ids[0]) if int(sd.ids[1]) == sd.target else int(sd.ids[1])
+	var at2 := m.skaters[other].blade() - m.blade_spot(s)
+	s.facing = atan2(at2.x, at2.z)
+	_press_real(pad, true, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+	s.facing = atan2(at2.x, at2.z)
+	_press_real(pad, false, JOY_BUTTON_A, KEY_SPACE, MOUSE_BUTTON_NONE)
+	toasts = _run_toasts(4.0, hud)
+	_ok("passing: a pass at the other dummy slides past it: missed, and the puck comes back", sd.missed == 1
+			and toasts.any(func(x: String) -> bool: return x.begins_with("MISSED")) and s.has_puck,
+			"%s; toasts %s; puck %s" % [sd.text(), str(toasts), s.has_puck])
+	game.pause()
+	menus.press("leave")
+	# One-timers.
+	menus.press("practice")
+	(menus._drill_row as UiOption).stepped.emit(1)
+	_ok("practice: then One-timers (#199)", Settings.text_of("drill") == "One-timers"
+			and menus._practice_text.text.begins_with("A teammate passes"), Settings.text_of("drill"))
+	menus.press("practice_medium")
+	m = game.m
+	me = game.humans.keys()[0]
+	s = m.skaters[me]
+	sd = game.sdrill
+	pc = game.split.cams[me]
+	_run(0.2)
+	aimed = _aim_at_net(m, s, pc, 0.9)
+	_key(KEY_Q, true)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	toasts = _run_toasts(14.0, hud)
+	_key(KEY_Q, false)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	var shots := sd.good + sd.saved + sd.wide
+	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT held one-times them, a toast a rep",
+			aimed and shots >= 2 and "PASS COMING" in toasts and hud.match_state().clock.begins_with("GOALS")
+			and toasts.any(func(x: String) -> bool: return x in ["GOAL!", "SAVE", "WIDE"]),
+			"%s; toasts %s" % [sd.text(), str(toasts)])
+	var fum := sd.missed
+	toasts = _run_toasts(6.0, hud)
+	_ok("one-timers: without LT the feed is taken on the stick: a fumble", sd.missed > fum
+			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT: HOLD LT")), "%s; toasts %s" % [sd.text(),
+			str(toasts)])
+	# Back / G still brings the puck back.
+	for k in 300:
+		if sd.state == SkillDrill.State.FLY:
+			break
+		game.step_tick(DT)
+	if pad:
+		_tap_pad(JOY_BUTTON_BACK)
+	else:
+		_tap_key(KEY_G)
+	_ok("one-timers: the puck back (#85) works here too", s.has_puck and game.mode == game.Mode.MATCH)
+	_run(4.0)
+	_ok("one-timers: and the drill goes on after it", sd.ended > fum + 1 or sd.state != SkillDrill.State.WAIT,
+			"%s, state %d" % [sd.text(), sd.state])
+	Settings.put("drill", 1)
+	game.pause()
+	menus.press("leave")
+
+
+## #167, the owner: "make a mini game for the faceoffs. whichever center taps X soonest after the puck hits the ice
+## wins control". A person on the first gamepad plays the Sniper (team 0's centre) against bots: the puck lands, NOW!
+## on the HUD, their real X wins the draw, the puck on their stick. The next faceoff they tap as the puck falls (TOO
+## SOON!) and again just after it lands (still locked out): the bot centre wins it.
+func _faceoff_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	menus.press("play")
+	_press("pad0", ["join"])
+	_press("pad0", ["join"])    # the team step: team 0, A on
+	_press("pad0", ["right"])   # the class step: from the Bruiser to the Sniper (the centre)
+	_press("pad0", ["join"])    # ready
+	_press("pad0", ["start"])
+	var m: Match = game.m
+	var me := -1
+	for s in m.skaters:
+		if s.human >= 0:
+			me = s.id
+	_ok("faceoff: the person plays team 0's Sniper, the centre taking the draw", me >= 0 and m.centre(0).id == me
+			and m.draw_c[0] == me, "person on %d (%s), centre %d" % [me, m.skaters[maxi(me, 0)].role, m.centre(0).id])
+	if me < 0 or m.centre(0).id != me:
+		game.pause()
+		menus.press("leave")
+		return
+	var k := 0
+	while m.draw_land_t < 0.0 and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_ok("faceoff: the puck lands on the dot, NOW! on the HUD, still the faceoff", m.phase == Match.Phase.FACEOFF
+			and hud.match_state().banner == "NOW!" and m.puck.holder < 0, "%s, banner '%s'" % [Match.Phase.keys()[m.phase],
+			hud.match_state().banner])
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	game.step_tick(DT)
+	_ok("faceoff: the person's real X right after the landing wins the draw: the puck on their stick, play on, the HUD "
+			+ "says who and how quick", m.phase == Match.Phase.PLAY and m.puck.holder == me
+			and hud.match_state().toast.contains("WINS THE DRAW"), "holder %d, toast '%s'" % [m.puck.holder,
+			hud.match_state().toast])
+	# The next faceoff: X as the puck falls is a jump (TOO SOON!), X just after it lands is still locked out.
+	m._line_up(Vector3.ZERO)
+	k = 0
+	while not (m.drop and m.puck.pos.y < 0.35) and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	var early: String = hud.match_state().toast
+	k = 0
+	while m.draw_land_t < 0.0 and k < 60:
+		game.step_tick(DT)
+		k += 1
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	var locked := m.phase == Match.Phase.FACEOFF and int(m.draw_jumps[0]) == 2
+	k = 0
+	while m.phase == Match.Phase.FACEOFF and k < 120:
+		game.step_tick(DT)
+		k += 1
+	_ok("faceoff: X before the landing says TOO SOON!, X just after it is still locked out, the bot centre wins it",
+			early == "TOO SOON!" and locked and m.puck.holder == m.centre(1).id, "toast '%s', locked %s, holder %d" % [early,
+			locked, m.puck.holder])
+	game.pause()
+	menus.press("leave")
+
+
 ## A Y press and release on the first gamepad, one shell tick each.
 func _tap_y() -> void:
 	_pad_y(true)
@@ -961,7 +1402,7 @@ func _replay_checks() -> void:
 	var m: Match = game.m
 	var rp: Replay = game.replay
 	var vp: Viewport = game.get_viewport()
-	_run(2.5)
+	_run(3.0)   # (#167: the countdown, the puck's fall and the draw)
 	var seen: Array[Vector3] = []   # a bot's place after every tick (skater 1)
 	for i in 300:
 		game.step_tick(DT)
@@ -1027,7 +1468,7 @@ func _replay_checks() -> void:
 	_ok("replay: the views come back and the faceoff follows (%.2f s later)" % after, back and m.phase
 			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1, "views back %s, %s" % [back, Match.Phase.keys()[m.phase]])
 	# A second goal: a key skips its replay, and (offline) the faceoff comes straight after.
-	_run(3.0)
+	_run(3.5)   # (#167: past the draw, a person's centre not tapping: the old rule after DRAW_WAIT s)
 	_slide_in(m)
 	waited = 0
 	while not rp.active and waited < 240:
@@ -1382,6 +1823,101 @@ func _practice_hand_checks(menus: Menus) -> void:
 
 
 ## The join screen's six cards as drawn, team then top down.
+## #200 (the owner: "I want to be able to change the classes of bots on each team in addition to my own."): on the join
+## screen with P1 (keyboard) on team 0 and P2 (gamepad) on team 1, each at the team step: a click on a BOT card's >,
+## P2's cursor up from the buttons onto the BOT cards, left / right stepping their classes, up / down along them,
+## LB onto the other side's, down back to the buttons; a third person joining takes the top BOT card on its class
+## (the bots under it keep theirs, a cursor on the card taken moves on), and leaving gives the bot its pick back; then
+## START plays the match with the picked classes.
+func _bot_class_checks(menus: Menus) -> void:
+	var classes := UiText.classes()
+	var after := func(r: String, d: int) -> String: return classes[wrapi(classes.find(r) + d, 0, classes.size())]
+	var p1: Dictionary = game._person("kb1")
+	var p2: Dictionary = game._person("pad0")
+	var fresh: bool = game.bot_picks == [["", "", ""], ["", "", ""]] and p1.team == 0 and p2.team == 1 \
+			and _card_names(menus) == ["BRUISER", "SNIPER", "DANGLER", "BRUISER", "SNIPER", "DANGLER"]
+	var arrows_on: bool = not menus.state().slots[0].arrows and menus.state().slots[1].arrows \
+			and menus.state().slots[5].arrows and not menus.state().slots[3].arrows
+	# The mouse: > on team 1's bottom BOT card (the 7th slot: team 1's 3rd card; place 2), the Dangler's next class.
+	menus.press("lobbybot6_next")
+	var want_click: String = after.call("light", 1)
+	var clicked: bool = game.bot_picks[1][2] == want_click and menus.state().slots[5].name \
+			== UiText.class_name_of(want_click) and menus.state().slots[5].sub.contains(UiText.look_name(game.factions[1],
+			want_click)) and menus.state().slots[5].line == String(UiText.class_info(want_click).line) \
+			and menus.state().slots[5].who == "BOT"
+	_ok("a click on a BOT card's > steps its class: the card shows its name, weight, race and line (#200)", fresh
+			and arrows_on and clicked, "%s; arrows on the BOT cards only %s; %s" % [str(game.bot_picks), arrows_on,
+			_card_text(menus.state().slots[5])])
+	# The pad: P2 ready, down to START, up onto their side's bottom BOT card; right steps it; up to the one above; left
+	# steps that one back; LB to team 0's nearest; right; down, down: back on START.
+	_press("pad0", ["join"])
+	_press("pad0", ["join"])
+	_press("pad0", ["down"])
+	_press("pad0", ["up"])
+	var on_bottom: bool = p2.btn == GAME.bot_cursor(1, 2) and menus.state().slots[5].dev == "P2" \
+			and menus.state().slots[5].step.begins_with("<  CLASS") and String(menus.state().hint).contains("BOT card")
+	_press("pad0", ["right"])
+	var want_12: String = after.call(want_click, 1)
+	_press("pad0", ["up"])
+	var on_mid: bool = p2.btn == GAME.bot_cursor(1, 1) and menus.state().slots[4].dev == "P2"
+	_press("pad0", ["left"])
+	var want_11: String = after.call("medium", -1)
+	_press("pad0", ["team_prev"])
+	var on_other: bool = p2.btn == GAME.bot_cursor(0, 1) and menus.state().slots[1].dev == "P2"
+	_press("pad0", ["right"])
+	var want_01: String = after.call("medium", 1)
+	_press("pad0", ["down"])
+	var on_low: bool = p2.btn == GAME.bot_cursor(0, 2)
+	_press("pad0", ["down"])
+	var back_row: bool = p2.btn == 0 and menus.state().marks.lobby_start == ["P2"]
+	_ok("the pad: up from the buttons onto the BOT cards, left / right their class, up / down along them, LB the other "
+			+ "side's, down back to START (#200)", on_bottom and on_mid and on_other and on_low and back_row
+			and game.bot_picks == [["", want_01, "light"], ["", want_11, want_12]], "bottom %s, middle %s, team 0's %s, below %s, "
+			% [on_bottom, on_mid, on_other, on_low] + "START %s; picks %s" % [back_row, str(game.bot_picks)])
+	# A third person joins (team 0: fewer people on a tie goes to team 0), taking the top BOT card (place 1) on the class
+	# it showed; place 2 keeps its pick (the Dangler: a side's first bot pick fixes all its BOT cards as they showed). P2's cursor on that card moves to the one below. Leaving gives it back.
+	_press("pad0", ["up"])
+	_press("pad0", ["team_prev"])
+	_press("pad0", ["up"])
+	var on_01: bool = p2.btn == GAME.bot_cursor(0, 1)
+	game.join("pad1")
+	var p3: Dictionary = game._person("pad1")
+	game._refresh_lobby()
+	var took: bool = p3.team == 0 and p3.role == want_01 and game.bot_picks[0][1] == want_01 \
+			and p2.btn == GAME.bot_cursor(0, 2) and game.lineups().bots[0] == [2] \
+			and _card_names(menus).slice(0, 3) == [UiText.class_name_of("heavy"), UiText.class_name_of(want_01),
+			UiText.class_name_of("light")]
+	_press("pad1", ["back"])   # (from the team step B gives the card up)
+	var gave_back: bool = game._person("pad1").is_empty() and game.lineups().cards[0][1].role == want_01
+	_ok("a person joining takes the top BOT card on its class, the bots under it keep theirs, a cursor on it moves on; "
+			+ "leaving gives the bot its pick back (#200)", on_01 and took and gave_back, "on it %s; P3 %s on team %d, "
+			% [on_01, p3.role, p3.team] + "P2's cursor %d, cards %s; back %s" % [p2.btn, str(_card_names(menus)),
+			gave_back])
+	# START: the match plays the picked classes (team 0: P1's Bruiser, the picked bot, a Dangler; team 1: P2's Bruiser
+	# and the two picked bots), the line-up in the class list's order.
+	_press("pad0", ["cancel"])
+	var lu: Dictionary = game.lineups()
+	_press("kb1", ["start"])
+	var m: Match = game.m
+	var got := [[], []]
+	if m != null:
+		for sk in m.skaters:
+			if not sk.is_goalie():
+				got[sk.team].append(sk.role)
+	var want0 := ["heavy", want_01, "light"]
+	var want1 := ["heavy", want_11, want_12]
+	var same := func(a: Array, b: Array) -> bool:
+		var x := a.duplicate()
+		var y := b.duplicate()
+		x.sort()
+		y.sort()
+		return x == y
+	_ok("START: the match has the bots' picked classes on both sides (#200)", game.mode == game.Mode.MATCH and m != null
+			and same.call(got[0], want0) and same.call(got[1], want1) and got == lu.lines and m.skaters[0].human == 0
+			and m.skaters[3].human == 1, "match %s; picked %s v %s" % [str(got), str(want0), str(want1)])
+	game.enter_menu()
+
+
 func _card_names(menus: Menus) -> Array:
 	var out := []
 	for s in menus.state().slots:
@@ -1681,6 +2217,8 @@ func _main() -> void:
 	game.apply_settings()
 	_developer_checks(menus)
 	_rules_checks(menus, hud)
+	_dev_overlay_checks(menus)
+	_easy_pass_checks(menus)
 	_arena_settings_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
@@ -1746,6 +2284,7 @@ func _main() -> void:
 			and walk.has(UiText.class_name_of("paladin")) and classes.find("paladin") < classes.find("goalie")   # (#123)
 			and walk.has(UiText.class_name_of("sorcerer")) and classes.find("sorcerer") < classes.find("goalie")   # (#126)
 			and walk.has(UiText.class_name_of("druid")) and classes.find("druid") < classes.find("goalie")       # (#141)
+			and walk.has(UiText.class_name_of("cleric")) and classes.find("cleric") < classes.find("goalie")     # (#175)
 			and GAME.step_of(game.joined[0]) == "team", " > ".join(PackedStringArray(walk)))
 	# B goes back a step (class -> team), A comes back; P2 confirms the Sniper: ready. P1 confirms the team and the
 	# Bruiser it starts on.
@@ -1776,11 +2315,14 @@ func _main() -> void:
 			and game.mode == game.Mode.LOBBY
 	_press("pad0", ["left"])
 	_press("pad0", ["up"])
+	var to_bots: bool = p2.btn == GAME.bot_cursor(1, 2) and menus.state().marks.lobby_arena == []   # (#200)
+	_press("pad0", ["cancel"])
 	var to_card: bool = p2.btn == -1 and p2.role == "medium" and p2.team == 1 and menus.state().marks.lobby_arena == [] \
 			and GAME.step_of(p2) == "ready"
-	_ok("down from a ready card: the button row (START, ARENA, BACK); left / right along it; up back to the card",
-			on_start and on_arena_row and on_back and to_card and Menus.LOBBY_BUTTONS.size() == 3, ("START %s, ARENA %s, BACK %s, "
-			+ "card %s; %s") % [on_start, on_arena_row, on_back, to_card, str(menus.state().marks)])
+	_ok("down from a ready card: the button row (START, ARENA, BACK); left / right along it; up onto the side's bottom "
+			+ "BOT card (#200), B back to the card", on_start and on_arena_row and on_back and to_bots and to_card
+			and Menus.LOBBY_BUTTONS.size() == 3, ("START %s, ARENA %s, BACK %s, bots %s, card %s; %s") % [on_start,
+			on_arena_row, on_back, to_bots, to_card, str(menus.state().marks)])
 	# The faction pickers (#114, the owner: "Realm and Greenskins should be changeable, but for now just leave those two
 	# as the only options. later we'll want to add more factions"): up from a card is that side's picker, left / right
 	# step it; the sides are never the same faction, so with two factions a step swaps them (SWAP FACTIONS went). A click
@@ -1820,6 +2362,8 @@ func _main() -> void:
 	_ok("the match is in the tavern, the arena picked: its ice, boards and glass (#51)", _arena_kind() == "tavern"
 			and _arena_missing() == "", "%s%s" % [_arena_kind(), ("; missing " + _arena_missing()) if _arena_missing() != ""
 			else ""])
+	_ok("the match is on the ice picked: the frozen lake (#185)", game.rink_view.call("ice_now") == "lake",
+			str(game.rink_view.call("ice_now")))
 	var m: Match = game.m
 	_ok("people on the right skaters (their cards)", m.skaters[0].human == 0 and m.skaters[0].role == "heavy"
 			and m.skaters[4].human == 1 and m.skaters[4].role == "medium",
@@ -1827,7 +2371,7 @@ func _main() -> void:
 	_ok("the match: nobody picked a side, so everyone shoots their card's usual side (#44)",
 			_sides(m) == [1.0, -1.0, 1.0, 1.0, -1.0, 1.0], str(_sides(m)))
 	_ok("faceoff countdown on the HUD", hud.match_state().count != "", str(hud.match_state()))
-	_run(2.5)
+	_run(3.0)   # (#167: the countdown, the puck's fall and the draw)
 	_ok("puck dropped, play on", m.phase == Match.Phase.PLAY, Match.Phase.keys()[m.phase])
 	var moved := m.skaters[1].pos.distance_to(Vector3(-6.5 * 1.0, 0, -4.0)) > 0.5 or m.skaters[2].vel.length() > 0.1
 	_ok("bots skate", moved, str(m.skaters[1].pos))
@@ -1843,10 +2387,14 @@ func _main() -> void:
 	menus.press("settings_p")
 	_ok("settings from pause", menus.screen == "settings")
 	var in_match: Node = game.rink_view
-	(menus._setting_rows["arena"] as UiOption).stepped.emit(1)
+	(menus._setting_rows["arena"] as UiOption).stepped.emit(-1)   # (back from the tavern; #203 put the elven after it)
 	_ok("settings from pause: Arena back to Castle; the match on keeps the tavern (#51)", Settings.text_of("arena")
 			== "Castle" and game.rink_view == in_match and _arena_kind() == "tavern", "%s, %s" % [Settings.text_of("arena"),
 			_arena_kind()])
+	(menus._setting_rows["ice"] as UiOption).stepped.emit(1)
+	_ok("settings from pause: Ice round to Classic, laid on the match's ice at once (#185)", Settings.text_of("ice")
+			== "Classic" and game.rink_view == in_match and game.rink_view.call("ice_now") == "classic",
+			"%s, %s" % [Settings.text_of("ice"), game.rink_view.call("ice_now")])
 	menus.press("settings_dev")
 	menus.back()
 	menus.back()
@@ -1905,7 +2453,7 @@ func _main() -> void:
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
 	_ok("practice: the strip says Shoot, Pass and Puck back (#85), no Dash, and no ability row for a skater without one (#62, #86)",
-			hud.match_state().strip and "Pass (hold) / Block" in words and "Shoot (hold)" in words and not "Dash" in words
+			hud.match_state().strip and "Pass (hold) / Block" in words and UiText.SHOOT_ROW in words and not "Dash" in words
 			and not "Class move" in words and not UiText.ABILITY_ROW in words and "Puck back" in words
 			and words.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)
@@ -1918,6 +2466,8 @@ func _main() -> void:
 	await _shooting_checks(menus, hud)
 	await _checking_checks(menus, hud)
 	await _goalie_checks(menus, hud)
+	await _skill_checks(menus, hud)
+	_faceoff_checks(menus, hud)
 	_pass_checks(menus)
 	_ability_checks(menus, hud)
 	_replay_checks()
@@ -1992,6 +2542,8 @@ func _main() -> void:
 	var by_a := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	menus.press("lobby_arena")
 	var by_click := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
+	menus.press("lobby_arena")   # (#203: three arenas, round to the castle again)
+	var round_to := "%s, %s" % [menus.state().buttons.lobby_arena, _arena_kind()]
 	game.join("net9:kb1")
 	var online_p: Dictionary = game.joined[-1]
 	online_p["btn"] = at_arena
@@ -2001,10 +2553,11 @@ func _main() -> void:
 	for i in at_arena:
 		_press("kb1", ["left"])
 	_ok("join screen: ARENA steps the arena behind the menus (A, then a click); an online person's press does nothing",
-			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: CASTLE, castle"
-			and ignored and game.joined.size() == 2 and q1.btn == 0 and game.mode == game.Mode.LOBBY
-			and Settings.saves == 0, "was %s; on it %s; A: %s; click: %s; online press ignored %s" % [was_arena, on_arena,
-			by_a, by_click, ignored])
+			was_arena == "ARENA: CASTLE" and on_arena and by_a == "ARENA: TAVERN, tavern" and by_click == "ARENA: ELVEN, elven"
+			and round_to == "ARENA: CASTLE, castle" and ignored and game.joined.size() == 2 and q1.btn == 0
+			and game.mode == game.Mode.LOBBY and Settings.saves == 0,
+			"was %s; on it %s; A: %s; click: %s, %s; online press ignored %s" % [was_arena, on_arena, by_a, by_click, round_to,
+			ignored])
 	# Online (#114): a person on another PC walks the same steps through the host (Net sends their presses, the host's
 	# _lobby_input does them): A joins, A on the team, right to the next class, A, down to the row; their A on START does
 	# nothing (the host starts); a click on a faction arrow comes as a press and steps it.
@@ -2072,6 +2625,7 @@ func _main() -> void:
 			and Settings.hand("kb1") == -1.0 and Settings.hand("pad0") == -1.0 and Settings.saves == 0
 			and not Settings.keeps_file(), "left a step at a time %s; %s; %s; the file would say %s; written %d times" % [
 			gone, _card_text(again[0]), _card_text(again[3]), text.strip_edges().replace("\n", "  "), Settings.saves])
+	_bot_class_checks(menus)
 	# Practice, the keyboard's person (left, from the join screen): the Shoots row, H, and the skater it gives.
 	game.enter_menu()
 	menus.last_dev = "kb1"

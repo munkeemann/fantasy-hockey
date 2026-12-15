@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bots play whole matches headless; prints what happened. godot --headless --path . --script tools/selfplay.gd -- --games=4
 ## Flags: --games=N, --seed=S, --length=SECONDS, --lineup=hml,hml (h heavy, m medium, l light, r ranger, #115, p paladin, #123,
-## s sorcerer, #126, d druid, #141), --trace (a line a second),
+## s sorcerer, #126, d druid, #141, c cleric, #175, g rogue, #174, k monk, #173), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
@@ -18,6 +18,9 @@ func _init() -> void:
 	var lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
 	if args.has("lineup"):
 		var codes := {"h": "heavy", "m": "medium", "l": "light", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid"}
+		codes["c"] = "cleric"   # #175
+		codes["g"] = "rogue"    # #174
+		codes["k"] = "monk"     # #173
 		var parts: PackedStringArray = str(args["lineup"]).split(",")
 		for t in 2:
 			lineup[t] = []
@@ -29,6 +32,9 @@ func _init() -> void:
 	var dekes := 0
 	var deke_goals := 0          # goals scored within 1.5 s of the scorer's own deke (#42)
 	var deke_steals := 0         # the puck stolen within 1.5 s of the carrier's deke
+	var last_dangle := {}        # #218: tick of each skater's last dangle ...
+	var dangle_goals := 0        # ... goals within 1.5 s of the scorer's dangle
+	var dangle_steals := 0       # ... the puck stolen within 1.5 s of the carrier's dangle
 	var last_deke := {}
 	var pend := []
 	var beat := [0, 0, 0, 0, 0, 0]   # 1 s after a deke: past the defender with the puck, has it not past, passed, shot, lost it, down (#42)
@@ -40,10 +46,14 @@ func _init() -> void:
 	var last_shot := -1
 	var arrow_tiers := {}          # the Ranger's arrows that hit (#115), by outcome; and where the misses ended
 	var arrow_ends := {}
+	var rocket_on := false         # the Ranger's rocket (ticket 162): the shot in flight is one; how they ended
+	var rocket_ends := {"goal": 0, "save": 0}
 	var smite_reach := {}          # the Paladin's smites (#123): how many each strike reached (0, 1, 2 ...)
 	var smite_puck_goals := 0      # goals by the smiter's team within 5 s of a smite that knocked a puck loose
 	var last_smite_loose := [-1000, -1000]
 	var roots_by := {}             # the Druid's roots (#141): trips by the target's class
+	var rogue_tag := {}            # the Rogue (#174): by shooter, the shot in flight went through smoke / was a sneak hit
+	var rogue_goals := {"smoke": 0, "sneak": 0}   # goals from those shots
 	var roots_puck_goals := 0      # goals by the Druid's team within 5 s of roots that knocked a puck loose
 	var last_roots_loose := [-1000, -1000]
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
@@ -72,6 +82,8 @@ func _init() -> void:
 	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
 	var iced_by := {}              # #107: icings by what iced it ("pass", "shot")
 	var kinds = ShotKinds.new()    # #130: what made each shot and goal
+	var back_ticks := 0            # #216: skater ticks spent skating backwards (bots' gap control) ...
+	var back_spells := 0           # ... and how many times one started
 	for gi in games:
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
@@ -80,6 +92,7 @@ func _init() -> void:
 		var ticks := 0
 		last_head = [-1000, -1000]
 		last_deke.clear()
+		last_dangle.clear()
 		pend.clear()
 		var still := 0.0
 		var zone := [0.0, 0.0, 0.0]
@@ -95,6 +108,11 @@ func _init() -> void:
 			kinds.tick(m)
 			ticks += 1
 			for s in m.skaters:
+				if s.backward:
+					back_ticks += 1
+					if not bool(s.get_meta("was_back", false)):
+						back_spells += 1
+				s.set_meta("was_back", s.backward)
 				if s.state == Skater.State.DEKE and s.state_t <= Match.DT * 1.01:
 					dekes += 1
 					last_deke[s.id] = ticks
@@ -183,10 +201,25 @@ func _init() -> void:
 						pins[pp] = []
 					(pins[pp] as Array).append(float(e["time"]))
 					pin_loose += 1 if e.get("puck", false) else 0
+				if e["kind"] == "shot":
+					rocket_on = false
+				if e["kind"] == "rocket":
+					rocket_on = true
+				if rocket_on and e["kind"] in ["goal", "save"]:
+					rocket_ends[e["kind"]] += 1
+					rocket_on = false
 				if e["kind"] == "arrow_hit":
 					arrow_tiers[e["tier"]] = int(arrow_tiers.get(e["tier"], 0)) + 1
 				if e["kind"] == "arrow_end":
 					arrow_ends[e["where"]] = int(arrow_ends.get(e["where"], 0)) + 1
+				if e["kind"] == "smoke_shot":
+					rogue_tag[int(e["who"])] = "smoke"
+				if e["kind"] == "sneak" and e.get("hit", false):
+					rogue_tag[int(e["who"])] = "sneak"
+				if e["kind"] == "shot_end":
+					if e["result"] == "goal" and rogue_tag.has(int(e["who"])):
+						rogue_goals[rogue_tag[int(e["who"])]] += 1
+					rogue_tag.erase(int(e["who"]))
 				if e["kind"] == "roots" and int(e["target"]) >= 0:
 					var rr := String(m.skaters[int(e["target"])].role)
 					roots_by[rr] = int(roots_by.get(rr, 0)) + 1
@@ -222,6 +255,12 @@ func _init() -> void:
 					deke_goals += 1
 				if e["kind"] == "steal" and ticks - int(last_deke.get(e.get("from", -1), -1000)) <= 90:
 					deke_steals += 1
+				if e["kind"] == "dangle":     # #218
+					last_dangle[e["who"]] = ticks
+				elif e["kind"] == "goal" and ticks - int(last_dangle.get(e.get("who", -1), -1000)) <= 90:
+					dangle_goals += 1
+				if e["kind"] == "steal" and ticks - int(last_dangle.get(e.get("from", -1), -1000)) <= 90:
+					dangle_steals += 1
 				if e["kind"] == "goal" and last_shot >= 0:
 					goal_d[mini(last_shot, 7)] += 1
 					last_shot = -1
@@ -315,21 +354,58 @@ func _init() -> void:
 	var ah: int = total["arrow_hits"][0] + total["arrow_hits"][1]
 	print("arrows %d (%.1f a game), hits %d (%.0f%%) %s, misses ended %s, full-power shots %d" % [ar, ar / float(maxi(games, 1)),
 			ah, 100.0 * ah / maxf(ar, 1.0), str(arrow_tiers), str(arrow_ends), total["full_shots"][0] + total["full_shots"][1]])
-	# #126: the Sorcerer's ice walls and her magic attraction
-	var wl: int = total["walls"][0] + total["walls"][1]
-	print("ice walls %d (%.1f a game), fizzled %d, skaters bumped %d, pucks turned %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [
-			wl, wl / float(maxi(games, 1)), total["wall_fizzles"][0] + total["wall_fizzles"][1],
-			total["wall_bumps"][0] + total["wall_bumps"][1], total["wall_pucks"][0] + total["wall_pucks"][1],
+	var rk: int = total["rockets"][0] + total["rockets"][1]
+	print("rockets %d (%.1f a game): goals %d, saves %d (ticket 162)" % [rk, rk / float(maxi(games, 1)),
+			int(rocket_ends["goal"]), int(rocket_ends["save"])])
+	# #159: the Sorcerer's freezes; #126: her magic attraction
+	var wl: int = total["freezes"][0] + total["freezes"][1]
+	print("freezes %d (%.1f a game), taken off a carrier %d; pucks drawn to a Sorcerer %d (%.1f a game)" % [
+			wl, wl / float(maxi(games, 1)), total["freeze_loose"][0] + total["freeze_loose"][1],
 			total["attracts"][0] + total["attracts"][1], (total["attracts"][0] + total["attracts"][1]) / float(maxi(games, 1))])
+	# #163: her mirrors (Y with the puck), and the checks that popped one
+	var mr: int = total["mirrors"][0] + total["mirrors"][1]
+	print("mirrors %d (%.1f a game), mirrors popped by a check %d" % [mr, mr / float(maxi(games, 1)),
+			total["mirror_pops"][0] + total["mirror_pops"][1]])
 	var smn: int = total["smites"][0] + total["smites"][1]
 	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
 			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],
 			total["smite_hits"][0] + total["smite_hits"][1], total["smite_loose"][0] + total["smite_loose"][1],
 			smite_puck_goals, total["braces"][0] + total["braces"][1]])
+	# #161, #177: the Paladin's holy light (Y with the puck): how often, and the hits it turned away (checks, stick checks, abilities)
+	var hln: int = total["holy_lights"][0] + total["holy_lights"][1]
+	print("holy lights %d (%.1f a game), hits shrugged off %d (checks, stick checks, abilities)" % [hln, hln / float(maxi(games, 1)),
+			total["holy_blocks"][0] + total["holy_blocks"][1]])
+	# #174: the Rogue's smoke bombs (and shots read late through them), sneak attacks (on a sliding goalie) and pickpockets
+	var smk: int = total["smokes"][0] + total["smokes"][1]
+	print("smokes %d (%.1f a game), shots through smoke %d (goals %d), sneak attacks %d (on a sliding goalie %d, goals %d), pickpockets %d" % [
+			smk, smk / float(maxi(games, 1)), total["smoke_shots"][0] + total["smoke_shots"][1], rogue_goals["smoke"],
+			total["sneaks"][0] + total["sneaks"][1], total["sneak_hits"][0] + total["sneak_hits"][1], rogue_goals["sneak"],
+			total["pickpockets"][0] + total["pickpockets"][1]])
 	var rtn: int = total["roots"][0] + total["roots"][1]
 	print("roots %d (%.1f a game), trips %d %s (by the target's class), pucks knocked loose %d (goals within 5 s %d), thorns %d" % [
 			rtn, rtn / float(maxi(games, 1)), total["roots_trips"][0] + total["roots_trips"][1], str(roots_by),
 			total["roots_loose"][0] + total["roots_loose"][1], roots_puck_goals, total["thorns"][0] + total["thorns"][1]])
+	# #175: the Cleric's shields on a teammate, guided shots, and Y pressed for nothing within her silence
+	var shn: int = total["shields"][0] + total["shields"][1]
+	var gdn: int = total["guided"][0] + total["guided"][1]
+	print("shields %d (%.1f a game), guided shots %d (%.1f a game), silenced presses %d" % [shn,
+			shn / float(maxi(games, 1)), gdn, gdn / float(maxi(games, 1)), total["silenced"][0] + total["silenced"][1]])
+	# #160, #168: the barbarian's blast (charged, shot, through a defender, lost before the shot) and rebuffs
+	var tot := func(k: String) -> int: return int(total.get(k, [0, 0])[0]) + int(total.get(k, [0, 0])[1])
+	print("blasts charged %d (%.1f a game), shot %d, burst through a defender %d, lost before the shot %d; rebuffs %d (%.1f a game)" % [
+			tot.call("blasts"), tot.call("blasts") / float(maxi(games, 1)), tot.call("blast_shots"), tot.call("blast_hits"),
+			tot.call("blast_lost"), tot.call("rebuffs"), tot.call("rebuffs") / float(maxi(games, 1))])
+	print("backwards skating (#216, gap control): %d times (%.1f a game), %.1f s a game" % [back_spells,
+			back_spells / float(maxi(games, 1)), back_ticks * Match.DT / float(maxi(games, 1))])
+	var pgn: int = total["penguins"][0] + total["penguins"][1]
+	print("penguin shifts %d (%.1f a game), ended early knocked down %d (ticket 164)" % [pgn, pgn / float(maxi(games, 1)),
+			total["penguin_downs"][0] + total["penguin_downs"][1]])
+	# #173: the Monk's flurry (Y), burst (Y with the puck) and tips
+	var fln: int = total["flurries"][0] + total["flurries"][1]
+	print("flurries %d (%.1f a game), pucks knocked loose %d, loose pucks hit %d; bursts %d; tips %d" % [fln,
+			fln / float(maxi(games, 1)), total["flurry_loose"][0] + total["flurry_loose"][1],
+			total["flurry_touch"][0] + total["flurry_touch"][1], total["bursts"][0] + total["bursts"][1],
+			total["tips"][0] + total["tips"][1]])
 	# #75: the body check's outcomes, and the closing speeds of the ones that landed (Match.HIT_MEDIAN is their median)
 	var g := float(maxi(games, 1))
 	var tier_line := []
@@ -353,6 +429,12 @@ func _init() -> void:
 	print("stick checks %d (%.1f a game): knocked a carrier's puck loose %d, hit a loose puck %d" % [
 			total["sticks"][0] + total["sticks"][1], (total["sticks"][0] + total["sticks"][1]) / g,
 			total["stick_loose"][0] + total["stick_loose"][1], total["stick_touch"][0] + total["stick_touch"][1]])
+	# #218: dangles, and what they did
+	var tsum := func(k: String) -> int: return int(total[k][0]) + int(total[k][1])
+	print("dangles %d (%.1f a game): toe drags %d, pucks across %d, shields %d, between the legs %d (through %d, lost %d), sold by a fake %d; stick checks dodged %d, blocked by a shield %d; goals within 1.5 s of the scorer's dangle %d, steals within 1.5 s of the carrier's %d" % [
+			tsum.call("dangles"), tsum.call("dangles") / g, tsum.call("dangle_toe_drag"), tsum.call("dangle_across"),
+			tsum.call("dangle_shield"), tsum.call("dangle_legs"), tsum.call("legs_through"), tsum.call("legs_lost"),
+			tsum.call("dangle_sold"), tsum.call("dangle_dodges"), tsum.call("shield_blocks"), dangle_goals, dangle_steals])
 	# #76: pins to the boards, how long, by who pinned whom
 	var all_p: Array = []
 	for pp in pins:

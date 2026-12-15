@@ -204,6 +204,31 @@ func _main() -> void:
 	_key(KEY_SHIFT, false)
 	_key(KEY_W, false)
 	_ticks(10)
+	# Backwards (#216): Z held without the puck, the stick back (S): the skater backs off still facing the same way.
+	s.has_puck = false
+	s.no_pick = 3.0
+	m.puck.holder = -1
+	m.puck.pos = s.pos + Vector3(8.0, Rink.PUCK_H * 0.5, 0.0)
+	m.puck.vel = Vector3.ZERO
+	_ticks(60)
+	var back_face := s.facing
+	_key(KEY_Z, true)
+	_key(KEY_S, true)
+	_ticks(40)
+	var back_held := s.backward and absf(wrapf(s.facing - back_face, -PI, PI)) < 0.02 and s.vel.length() > 1.0
+	_key(KEY_Z, false)
+	_key(KEY_S, false)
+	_ticks(10)
+	# A dangle (#218): Z tapped with the puck and the stick back (S): the toe drag, the sim's dangle event in the log.
+	_take(m, s)
+	_ticks(5)
+	_key(KEY_S, true)
+	_key(KEY_Z, true)
+	_ticks(3)
+	_key(KEY_Z, false)
+	_ticks(2)
+	_key(KEY_S, false)
+	_ticks(40)
 	# A fake: shoot held with the puck past the meter's bottom (2 x FILL), then let go.
 	_take(m, s)
 	_ticks(2)
@@ -237,7 +262,7 @@ func _main() -> void:
 	_key(KEY_SPACE, true)
 	_ticks(10)
 	_key(KEY_SPACE, false)
-	_ticks(10)
+	_ticks(30)   # (up off the knee, Match.BLOCK_RISE, before the next shot winds up)
 	# A setting changed mid-session, then a shot on Q with the stick held: exactly at the crosshair (#86).
 	Settings.put("shot_mode", 2)
 	_ticks(2)
@@ -263,6 +288,11 @@ func _main() -> void:
 	var r_net := _release("net", true, 27)
 	_run(2.5)
 	var r_drill := _release("ice", true, 24, KEY_SPACE)
+	_run(2.5)
+	# #217: a tap of Q (a snap shot) and Q held to the meter's top (a slap) at the net
+	var r_snap := _release("net", false, 5)
+	_run(2.5)
+	var r_slap := _release("net", false, 50)
 	_run(2.5)
 	game.pause()
 	menus.press("leave")
@@ -447,9 +477,9 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
-	# Match 8 (#126): practice's Checking drill as the Sorcerer (the dummies sent off down the ice): V, the ice wall (the
-	# cast, the wall rising, standing its two seconds and shattering), then a loose puck set inside her reach: her magic
-	# draws it to her stick.
+	# Match 8 (#126, #159): practice's Checking drill as the Sorcerer (the dummies sent off down the ice): a loose puck
+	# 3.5 m behind her, V: the freeze (the cast, the puck frozen, then thawed), then a loose puck set inside her reach:
+	# her magic draws it to her stick.
 	Settings.put("drill", 3)
 	await process_frame
 	game.start_practice("kb1", "sorcerer")
@@ -460,10 +490,10 @@ func _main() -> void:
 	_run(1.0)
 	s8.has_puck = false
 	m8.puck.holder = -1
-	m8.puck.pos = Vector3(-8.0, Rink.PUCK_H * 0.5, 0.0)
-	m8.puck.vel = Vector3.ZERO
 	s8.pos = Vector3(0.0, 0.0, 0.0)
 	s8.vel = Vector3.ZERO
+	m8.puck.pos = s8.pos - s8.forward() * 3.5 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	m8.puck.vel = Vector3.ZERO
 	s8.state = Skater.State.SKATE
 	s8.ability_cd = 0.0
 	s8.no_pick = 0.0
@@ -474,7 +504,7 @@ func _main() -> void:
 	_key(KEY_V, true)
 	game.step_tick(DT)
 	_key(KEY_V, false)
-	_run(Match.WALL_LIFE + 1.0)
+	_run(Match.FREEZE_TIME + 1.0)
 	s8.vel = Vector3.ZERO
 	m8.puck.pos = s8.blade() + s8.forward() * 2.2
 	m8.puck.pos.y = Rink.PUCK_H * 0.5
@@ -543,6 +573,39 @@ func _main() -> void:
 	menus.press("leave")
 	await process_frame
 	Settings.put("drill", 1)
+	# Match 10 (#212): Easy passing on, practice's Passing drill: facing the TARGET dummy (the camera too), Space tapped
+	# with the stick centred: an easy pass at it, logged with who and why.
+	Settings.put("easy_pass", true)
+	Settings.put("drill", 6)
+	await process_frame
+	game.start_practice("kb1", "medium")
+	await process_frame
+	var m10: Match = game.m
+	var s10: Skater = m10.skaters[game.humans.keys()[0]]
+	var sd10: SkillDrill = game.sdrill
+	for k in 600:
+		if sd10.target >= 0 and s10.has_puck and m10.phase == Match.Phase.PLAY:
+			break
+		game.step_tick(DT)
+		if k % 4 == 0:
+			game.step_frame(DT * 4.0)
+	var tg10 := sd10.target
+	var to10 := m10.skaters[tg10].blade() - m10.blade_spot(s10) if tg10 >= 0 else Vector3.FORWARD
+	s10.facing = atan2(to10.x, to10.z)
+	var pc10: PlayerCam = game.split.cams[s10.id]
+	pc10.set_look(s10.facing, pc10.pitch)
+	_key(KEY_SPACE, false)   # (Space let go first: a test before may have left it down, held off since)
+	_ticks(2)
+	_key(KEY_SPACE, true)
+	_ticks(3)
+	_key(KEY_SPACE, false)
+	_run(1.5)
+	var res10 := sd10.result
+	game.pause()
+	menus.press("leave")
+	await process_frame
+	Settings.put("easy_pass", false)
+	Settings.put("drill", 1)
 	# Read it back.
 	var path := PlayLog.session_dir().path_join("log.jsonl")
 	var lines := _lines(path)
@@ -553,9 +616,9 @@ func _main() -> void:
 			and lines[0].get("kind") == "session" and int(lines[0].get("v", 0)) == 3 and lines[0].has("match")
 			and (lines[0]["match"] as Dictionary).has("FILL") and lines[0].has("controls") and lines[0].has("git"),
 			"%d lines, first %s" % [lines.size(), lines[0].get("kind") if not lines.is_empty() else "-"])
-	_ok("nine matches in one session: starts 1-9 and their ends (left, left, over, left, left, left, left, left, left)", starts.size() == 9
-			and ends.size() == 9 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8, 9]
-			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left", "left"],
+	_ok("ten matches in one session: starts 1-10 and their ends (left, left, over, left, left, left, left, left, left, left)", starts.size() == 10
+			and ends.size() == 10 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
@@ -568,8 +631,8 @@ func _main() -> void:
 	var rel := _of(played, "release")
 	var mine := rel.filter(func(d): return int(d.who) == me)
 	var rel3 := _of(_match_lines(lines, 3), "release")
-	_ok("a release record for each scripted release (6), and for the bot-driven person's (no aim; a pass through its "
-			+ "target, #86)", mine.size() == 6 and rel.size() == 6 and not rel3.is_empty()
+	_ok("a release record for each scripted release (8), and for the bot-driven person's (no aim; a pass through its "
+			+ "target, #86)", mine.size() == 8 and rel.size() == 8 and not rel3.is_empty()
 			and rel3.all(func(d): return d.why == "no aim" and d.how == ("target" if d.ev == "pass" else "crosshair")),
 			"%d releases, %s; bot-driven %d" % [rel.size(), mine.map(func(d): return "%s/%s" % [d.ev, d.how]), rel3.size()])
 	var a: Dictionary = mine[0] if mine.size() > 0 else {}
@@ -618,6 +681,24 @@ func _main() -> void:
 	_ok("release 5 (Shooting drill, %s, the stick held, Q): a shot at the crosshair" % r_net, d4.get("ev") == "shot"
 			and d4.get("how") == "crosshair" and d4.get("why") == "shoot only shoots" and d4.get("on", {}).get("kind") == "net"
 			and float(d4.get("raw", 0)) > 0.9, _rel_text(d4))
+	# #217: the shot's type in every shot's release record, and the power that type left with
+	var sn: Dictionary = mine[6] if mine.size() > 6 else {}
+	var sl: Dictionary = mine[7] if mine.size() > 7 else {}
+	_ok("#217: the release records say which shot: release 4 and 5 (Q held 0.4 s) wrist shots at the meter's power up to "
+			+ "WRIST_TOP; a tap (%s) a snap at SNAP_POWER; Q held to the top (%s) a slap at full power, the goalie warned "
+			% [r_snap, r_slap] + "for its wind-up", c.get("shot") == "wrist" and d4.get("shot") == "wrist"
+			and absf(float(c.get("power", 0)) - Match.wrist_power(Match.meter(23.0 * DT))) < 0.02
+			and sn.get("ev") == "shot" and sn.get("shot") == "snap" and absf(float(sn.get("power", 0)) - Match.SNAP_POWER) < 0.001
+			and float(sn.get("warn", -1)) == 0.0 and sl.get("ev") == "shot" and sl.get("shot") == "slap"
+			and float(sl.get("power", 0)) == 1.0 and float(sl.get("warn", 0)) >= Match.SLAP_WINDUP - 0.001,
+			"%s %s %s; %s %s %s; %s %s %s; %s %s %s" % [c.get("shot"), c.get("power"), c.get("warn"), d4.get("shot"),
+			d4.get("power"), d4.get("warn"), sn.get("shot"), sn.get("power"), sn.get("warn"), sl.get("shot"), sl.get("power"),
+			sl.get("warn")])
+	var wind := _of(_match_lines(lines, 2), "slap_windup")
+	var shots3 := rel3.filter(func(d): return d.ev == "shot")
+	_ok("#217: the slap's wind-up is logged (a slap_windup event); the bot-driven person's shots carry their type too",
+			wind.size() == 1 and shots3.all(func(d): return String(d.get("shot", "")) in ["snap", "wrist", "slap", "one_timer"]),
+			"%d wind-ups; %s" % [wind.size(), shots3.map(func(d): return d.get("shot"))])
 	var e5: Dictionary = mine[5] if mine.size() > 5 else {}
 	_ok("release 6 (Shooting drill, %s, the stick held, Space; the drill keeps the skater still): along the stick, read from "
 			% r_drill + "Intent.stick (ls right), the device's stick logged", e5.get("ev") == "pass"
@@ -628,7 +709,9 @@ func _main() -> void:
 	var pass_in := ins.filter(func(d): return d.k == "pass")
 	var up_at_release := true
 	for r in mine:
-		if r.via == "press" and not shoot_in.any(func(i): return i.down == false and is_equal_approx(float(i.t), float(r.t))):
+		# (#217: a slap leaves when its wind-up is long enough, at most SLAP_WINDUP after the let-go)
+		if r.via == "press" and not shoot_in.any(func(i): return i.down == false and (is_equal_approx(float(i.t), float(r.t))
+				or (r.get("shot") == "slap" and float(i.t) <= float(r.t) and float(r.t) - float(i.t) <= Match.SLAP_WINDUP + 0.001))):
 			up_at_release = false
 		if r.via == "pass" and not pass_in.any(func(i): return i.down == false and is_equal_approx(float(i.t), float(r.t))):
 			up_at_release = false
@@ -640,6 +723,16 @@ func _main() -> void:
 			and shoot_in.filter(func(d): return d.down == false).all(func(d): return d.has("meter") and d.has("held"))
 			and shoot_in.all(func(d): return d.has("aim") and d.has("stick")), "%d shoot edges, kinds %s" % [shoot_in.size(),
 			ins.map(func(d): return d.k)])
+	var back_in := ins.filter(func(d): return d.k == "backward")
+	var back_p := _of(played, "p").filter(func(d): return int(d.id) == me and String(d.btn).contains("W"))
+	_ok("backwards (#216): Z held logged as an input edge on and off, W in the p lines' buttons, the skater backing off its facing kept",
+			back_held and back_in.any(func(d): return d.on == true and d.puck == false)
+			and back_in.any(func(d): return d.on == false) and back_p.size() >= 1,
+			"%s; %d p lines with W" % [str(back_in), back_p.size()])
+	var dangles := _of(played, "dangle").filter(func(d): return int(d.who) == me)
+	_ok("dangles (#218): Z tapped with the puck and the stick back logged as a backward edge with the puck and a toe_drag dangle line",
+			back_in.any(func(d): return d.on == true and d.puck == true) and dangles.size() == 1
+			and dangles[0].dangle == "toe_drag" and dangles[0].has("from") and dangles[0].has("to"), str(dangles))
 	var fetch_in := ins.filter(func(d): return d.k == "fetch")
 	var fetch_ev := _of(played, "fetch").filter(func(d): return int(d.who) == me)
 	_ok("practice's puck back (#85): G logged as an input edge that fetched, and the fetch event", fetch_in.size() == 1
@@ -673,7 +766,7 @@ func _main() -> void:
 	var res := drill.filter(func(d): return d.do == "result")
 	_ok("the Shooting drill: the shot, how it ended, the reset", dos.has("shot") and dos.has("reset") and res.size() >= 1
 			and String(res[0].result) in ["goal", "save", "post", "wide", "short", "kept"]
-			and ends.size() > 1 and ends[1].has("drill") and int(ends[1].drill.shots) == 1, str(drill))
+			and ends.size() > 1 and ends[1].has("drill") and int(ends[1].drill.shots) == 3, str(drill))
 	var snaps := _of(lines, "snap")
 	var ok_snaps := snaps.all(func(d): return (d.r as Array).size() == 8 and (d.r[0] as Array).size() == 9)
 	var ev := lines.filter(func(d): return d.kind in ["shot", "pass", "receive", "faceoff"])
@@ -719,21 +812,19 @@ func _main() -> void:
 			and in7[0].get("did", "") == "smite" and sm7.size() == 1 and ss7.size() == 1 and int(ss7[0].hits) == 2
 			and tiers7 == ["back", "push"] and sh7[0].has("@p"),
 			"in %s; smites %d, strikes %s, hits %s" % [str(in7), sm7.size(), str(ss7), str(tiers7)])
-	# #126: the Sorcerer in the log: the start line has her; V's "in" line started CAST; the cast (which way, how far),
-	# the wall (where, how long), its end (shattered), and her magic drawing the loose puck (then she has it).
+	# #126, #159: the Sorcerer in the log: the start line has her; V's "in" line started CAST; the freeze (where, off
+	# nobody), the thaw, and her magic drawing the loose puck (then she has it).
 	var m8l := _match_lines(lines, 8)
 	var st8: Dictionary = starts[7] if starts.size() > 7 else {}
 	var in8 := m8l.filter(func(d): return d.kind == "in" and d.get("k", "") == "ability")
-	var cs8 := m8l.filter(func(d): return d.kind == "cast")
-	var wl8 := m8l.filter(func(d): return d.kind == "wall")
-	var we8 := m8l.filter(func(d): return d.kind == "wall_end")
+	var wl8 := m8l.filter(func(d): return d.kind == "freeze")
+	var we8 := m8l.filter(func(d): return d.kind == "thaw")
 	var at8 := m8l.filter(func(d): return d.kind == "attract")
-	_ok("the Sorcerer's ice wall and pull (#126): the start line has the Sorcerer; V started CAST; the cast, the wall, "
-			+ "its shattering and the pull are logged", str(st8.get("people", st8)).contains("sorcerer") and in8.size() == 1
-			and in8[0].get("did", "") == "cast" and cs8.size() == 1 and wl8.size() == 1
-			and absf(float(wl8[0].get("len", 0.0)) - Match.WALL_LEN) < 0.05 and we8.size() == 1
-			and we8[0].get("where", "") == "shatter" and at8.size() >= 1 and wl8[0].has("@p"),
-			"in %s; casts %d, walls %s, ends %s, pulls %d" % [str(in8), cs8.size(), str(wl8), str(we8), at8.size()])
+	_ok("the Sorcerer's freeze and pull (#126, #159): the start line has the Sorcerer; V started CAST; the freeze, the "
+			+ "thaw and the pull are logged", str(st8.get("people", st8)).contains("sorcerer") and in8.size() == 1
+			and in8[0].get("did", "") == "cast" and wl8.size() == 1 and int(wl8[0].get("from", 0)) == -1
+			and we8.size() == 1 and at8.size() >= 1 and wl8[0].has("@p") and wl8[0].has("pos"),
+			"in %s; freezes %s, thaws %s, pulls %d" % [str(in8), str(wl8), str(we8), at8.size()])
 	# #141: the Druid in the log: the start line has the Druid; V with nobody in the crosshair is a roots_none (its in
 	# line did nothing), V on the centre dummy started ROOTS (roots_cast) and the roots tripped it; a stick check that
 	# knocked her puck loose is a thorns line on the boards dummy.
@@ -792,6 +883,17 @@ func _main() -> void:
 	_ok("the Goalie drill: each shot's result logged; the end line counts them", dr6.size() >= 1
 			and String(dr6[0].result) in ["goal", "save", "wide"] and e6e.has("goalie_drill")
 			and int(e6e.goalie_drill.shots) >= 1, "%s; %s" % [str(dr6), str(e6e.get("goalie_drill"))])
+	# #212: Easy passing (match 10).
+	var st10: Dictionary = starts[9] if starts.size() > 9 else {}
+	var rl10 := _of(_match_lines(lines, 10), "release").filter(func(d): return d.ev == "pass")
+	var e10: Dictionary = rl10[0] if rl10.size() > 0 else {}
+	var ez10: Dictionary = e10.get("easy_pass", {})
+	_ok("easy passing (#212): the start line has it On; the pass's release line says easy, aimed at the TARGET dummy, why, "
+			+ "how \"easy\" and the puck the way it was sent; the drill says caught", st10.get("easy_pass") == true
+			and st10.get("settings", {}).get("easy_pass") == true and e10.get("easy") == true and int(ez10.get("to", -2)) == tg10
+			and String(ez10.get("why", "")).begins_with("nearest straight ahead") and e10.get("how") == "easy"
+			and e10.get("off") != null and float(e10.off) < 3.0 and res10 == "caught",
+			"start %s; release %s, easy %s; drill %s" % [st10.get("easy_pass"), _rel_text(e10), str(ez10), res10])
 	var size := FileAccess.get_file_as_bytes(path).size()
 	var secs := 0.0
 	for d in ends:

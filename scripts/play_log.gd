@@ -25,11 +25,15 @@ extends RefCounted
 ##            ({device: side}), pads [{dev, name}], rules ({icing, offside}: what the match plays by, #107; online the
 ##            host's); and as in version 1 shot_mode, precise_aim (version 2 also dir_pass)
 ##   <event>  a sim event (docs/CONTRACTS.md: faceoff, shot, pass, receive, check, steal, save, goal ...; not stride;
+##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won and its
+##            react, the seconds from the landing to the winning tap;
 ##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
-##            onside lines):
+##            onside lines; #218's dangles: dangle (who, dangle: toe_drag / across / shield / legs, sold: a fake sold
+##            it, from / to: the puck's spot on the blade [across, ahead] in m), dodge (a stick check aimed where a
+##            dangled puck was missed it), shield_block, fake_bite (who bit), sold_shot, a steal by "legs"):
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
-##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint and
-##            stop (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
+##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint,
+##            stop and backward (RB / Z: skating backwards without the puck, #216; with it the dangles, #218) (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
 ##            pressed; #62), puck_cam (on), quick_turn, fetch (Back / G, practice's puck back, #85; did: fetch, or ""
 ##            outside practice). (Version 2's special, A's Dash, went with #86.) All carry puck (had it as the tick
 ##            began) and state. shoot also: aim {kind, who, point} (what the crosshair was on, Aim.resolve), yaw /
@@ -38,7 +42,8 @@ extends RefCounted
 ##            before the deadzone); let go: meter (the meter as last shown; -1 none), falling (past full) and held (s
 ##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, on its cooldown or with the
 ##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77 / wait: it waits for the
-##            right stick; "": nothing, on its cooldown), dir, rs (the right stick: [x, y], x right, y down; the
+##            right stick; "": nothing, on its cooldown / draw: won a faceoff's draw / jump: a tap before the puck landed or
+##            while locked out, #167), dir, rs (the right stick: [x, y], x right, y down; the
 ##            keyboard's mouse flick). pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
 ##            (charge: a pass charging, with the puck / block: down on one knee to block, without it, #154; logs
 ##            before it said call, a call for a pass / "": nothing, the shot charging, busy or play stopped); let go:
@@ -59,20 +64,25 @@ extends RefCounted
 ##            for air), off (degrees between the puck's heading and the one `how` says; null when the puck was stopped or taken in the same tick),
 ##            taken, to, lifted; ls (the left stick, as in ls lines), facing (the skater's heading as it let go), ls_rel
 ##            (the stick's way from the skater: 0 straight ahead, +90 its right; null centred) and ls_off (degrees
-##            between that way on the ice and the puck's): "pushed X, went Y"
+##            between that way on the ice and the puck's): "pushed X, went Y"; easy (#212: the person's Easy passing
+##            setting as the intent carried it) and, for a pass made with it on, easy_pass ({to: the teammate aimed at, -1
+##            nobody; why: "nearest the stick's way, led 0.62 s", "nobody within 60 degrees", "out of reach"...; lead s;
+##            ang degrees off the stick's way}); how is "easy" when it aimed at someone (stick_hd then the led way)
 ##   ls       a person's left stick moved (more than 0.05 since the last ls line): who, ls ([x, y] in Godot's stick axes:
 ##            x right, y down, up -1), worked back from the intent (Match.left_stick), so a client's on the host too
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
 ##   act      a skater's state changed: who, s (skate, stop, shoot, check, deke, spin, poke, down, getup, goalie,
 ##            butterfly, save, celebrate), was, for (s in the old one), puck; dekes and spins side (-1 left, +1 right)
-##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, A pass (#86), R sprint, B stop held; L body check (#75), X check, Y ability, K puck back (#85)
+##   p        each person every 0.25 s: id, move, ls, aim, btn (S shoot, A pass (#86), R sprint, B stop, W backwards (#216) held; L body check (#75), X check, Y ability, K puck back (#85)
 ##            pressed that tick), stick (the device's), cam (puck cam on)
 ##   snap     every 0.25 s: ph (phase), clk, sc, ot, k {p, v (speed), h (holder)}, r: a row per skater by id [x, z,
 ##            speed, state, puck (0 / 1), stamina, meter (-1 none), sprinting (0 / 1), winded (0 / 1)]
 ##   set      a setting changed in a menu mid-session: key ("hand:<device>" for a side), value, was, text
 ##   drill    practice (the game's ShotDrill, a tick behind it): do shot {n} / pass {n} (the Shooting drill follows a
 ##            pass too) / result {n, result: goal, save, post, wide, short, kept, pass; secs} / reset {n}; the Goalie
-##            drill (#103): result {n (its shots so far), result: goal, save, wide; spot (GoalieDrill.SPOTS), goalie}
+##            drill (#103): result {n (its shots so far), result: goal, save, wide; spot (GoalieDrill.SPOTS), goalie};
+##            the Tip-ins, Passing and One-timers drills (#199): rep {mode (SkillDrill.NAMES), n (reps ended), result
+##            (SkillDrill.result), why, speed (a pass's m/s), spot}
 ##   screen   the screen on show changed (seen within a frame): from, to (match, pause, pause settings, over, menu
 ##            front ...), wall
 ##   focus    the window lost or got back focus: in, wall.   pad   a gamepad came or went: dev, on, name, wall
@@ -80,7 +90,8 @@ extends RefCounted
 ##            a draw), dur (s of match), clock, overtime, real (s it took, pauses in), wall, possession [team 0's s,
 ##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; practice: drill {shots, goals,
 ##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
-##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}
+##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}; the
+##            Tip-ins, Passing and One-timers drills (#199): skill_drill {mode, reps, good, saved, wide, missed}
 ##   quit     the game closed: how (window closed / exit), wall, date
 ## "wall": real seconds since the session began. Lines are flushed at least once a second and when a match ends.
 
@@ -120,6 +131,7 @@ var _poss := [0.0, 0.0]
 var _held := {}                # skater id -> s on its stick in play
 var _drill := {}               # the drill's counts as last seen
 var _gdrill_n := 0             # the Goalie drill (#103): its shots ended so far, as last seen
+var _sdrill_n := 0             # the Tip-ins, Passing and One-timers drills (#199): reps ended, as last seen
 var _results := {}             # drill result -> count
 
 
@@ -241,6 +253,10 @@ func close(m: Match) -> void:
 	if gd != null:   # the Goalie drill (#103): the shots at the person and how they ended
 		d["goalie_drill"] = {"shooter": int(gd.shooter), "shots": int(gd.shots), "saves": int(gd.saves),
 				"goals": int(gd.goals), "wide": int(gd.wide)}
+	var sd: Variant = _prop(_game_node(), "sdrill", null)
+	if sd != null:   # the Tip-ins, Passing and One-timers drills (#199): the reps and how they ended
+		d["skill_drill"] = {"mode": String(SkillDrill.NAMES[int(sd.mode)]), "reps": int(sd.ended), "good": int(sd.good),
+				"saved": int(sd.saved), "wide": int(sd.wide), "missed": int(sd.missed)}
 	_write(d)
 	_flush()
 
@@ -276,7 +292,8 @@ func _start(practice: bool, g: Node) -> void:
 			"drill": Settings.text_of("drill") if practice else "", "factions": _m.factions, "length": _m.clock,
 			"seed": _m.rng.seed, "build": _build(), "lineup": lineup, "settings": settings, "text": text,
 			"hands": Settings.hands, "pads": pads, "shot_mode": Settings.text_of("shot_mode"),
-			"precise_aim": Settings.val("precise_aim"), "rules": {"icing": _m.icing, "offside": _m.offside}})
+			"precise_aim": Settings.val("precise_aim"), "rules": {"icing": _m.icing, "offside": _m.offside},
+			"easy_pass": bool(Settings.val("easy_pass"))})   # #212: this PC's (online each person's own: release lines)
 	var dr: Variant = _prop(g, "drill", null)
 	if dr != null:
 		_drill = {"shots": int(dr.shots), "goals": int(dr.goals), "arcs": int(dr.arc_id), "resets": int(dr.reset_count),
@@ -308,7 +325,7 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			d["falling"] = float(w.charge_t) > Match.FILL
 			d["held"] = _since(t, w)
 		_write(d)
-	for k in ["sprint", "stop"]:
+	for k in ["sprint", "stop", "backward"]:
 		if bool(it.get(k)) != bool(w[k]):
 			var d2 := {"kind": "in", "t": t, "who": id, "k": k, "on": bool(it.get(k))}
 			d2.merge(base)
@@ -324,6 +341,11 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 			did = {Skater.State.DEKE: "deke", Skater.State.STICK: "stick"}.get(s.state, "")
 		if did == "" and s.stick_wait >= 0.0 and s.stick_wait < float(Match.DT) * 1.5:
 			did = "wait"   # (#77: waiting for the right stick to aim it)
+		for e in _m.events:   # #167: a faceoff's tap: it won the draw, or it was a jump (too soon, or still locked)
+			if e["kind"] == "draw" and int(e["who"]) == id:
+				did = "draw"
+			elif e["kind"] == "draw_jump" and int(e["who"]) == id:
+				did = "jump"
 		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z],
 				"rs": [it.rs.x, it.rs.y]}
 		d3.merge(base)
@@ -364,6 +386,8 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 	if it.ability:   # Y / V, the class ability (#62): did is the state it started ("" nothing: none, or not ready)
 		var da := {"kind": "in", "t": t, "who": id, "k": "ability", "did": _sname(s.state) if s.state != int(w.state) else "",
 				"dir": [it.move.x, it.move.z]}
+		if _m.events.any(func(e): return e["kind"] == "rocket" and int(e["who"]) == id):
+			da["did"] = "rocket"   # the Ranger's rocket (ticket 162): a shot, not a state of its own
 		da.merge(base)
 		_write(da)
 	var pc := _cam(g, id)
@@ -398,6 +422,13 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 	if via == "one_timer":
 		meter = s.charge
 		power = s.charge if s.charge > 0.0 else 0.75
+	# #217: which of the three shots it was (the shot event's type) and the power that type left with
+	var shot_type := String(e.get("type", ""))
+	if not is_pass and via == "press":
+		if shot_type == Match.SLAP:
+			power = 1.0
+		elif float(w.charge_t) >= 0.0:
+			power = float(Match.held_shot(float(w.charge_t))[1])
 	power = clampf(power, Match.MIN_POWER, 1.0)
 	var on := _aim(s, it, via != "one_timer")
 	var kind := String(on.kind)
@@ -414,6 +445,12 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		way = _m.pass_way(s, it).rotated(Vector3.UP, float(w.facing) - s.facing)
 		how = "stick" if stick_way != Vector3.ZERO else "ahead"
 		why = "stick pushed" if how == "stick" else "stick centred"
+		var ez: Dictionary = e.get("easy", {})
+		if not ez.is_empty():   # #212: an easy pass, as Match aimed it (the way it was sent, on the ice)
+			why = String(ez.get("why", ""))
+			if int(ez.get("to", -1)) >= 0 and e.get("way") is Vector3:
+				way = e["way"]
+				how = "easy"
 	var firm_ago: Variant = (t - float(w.firm_t)) if float(w.firm_t) >= 0.0 else null
 	var v := _m.puck.vel
 	var flat := Vector2(v.x, v.z)
@@ -436,7 +473,14 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 			"held": _since_pass(t, w) if is_pass else _since(t, w), "move": [it.move.x, it.move.z],
 			"firm_ago": firm_ago, "aim": it.aim, "aim_from": it.aim_from, "on": on,
 			"how": how, "why": why, "v": v, "speed": v.length(), "hd": hd, "stick_hd": stick_hd, "aim_hd": aim_hd,
-			"off": off, "taken": taken, "to": e.get("to", -1), "lifted": bool(e.get("lifted", false))}
+			"off": off, "taken": taken, "to": e.get("to", -1), "lifted": bool(e.get("lifted", false)),
+			"easy": it.easy_pass}
+	if not is_pass:
+		d["shot"] = shot_type          # #217: snap, wrist, slap, one_timer ("" a tip)
+		d["warn"] = float(e.get("warn", 0.0))
+		d["hidden"] = bool(e.get("hidden", false))
+	if e.has("easy"):
+		d["easy_pass"] = e["easy"]
 	var ist: Variant = it.get("stick")
 	if ist is Vector3 and ist != Vector3.ZERO:
 		d["istick"] = [ist.x, ist.z]
@@ -472,7 +516,7 @@ func _seen(id: int) -> Dictionary:
 	if _was.has(id):
 		return _was[id]
 	var s := _m.skaters[id]
-	_was[id] = {"shoot": false, "sprint": false, "stop": false, "puck": s.has_puck, "state": s.state, "charge": s.charge,
+	_was[id] = {"shoot": false, "sprint": false, "stop": false, "backward": false, "puck": s.has_puck, "state": s.state, "charge": s.charge,
 			"charge_t": s.charge_t, "faked": s.faked, "pass": false, "pass_charge": s.pass_charge, "pass_t0": -1.0,
 			"shoot_t": -1.0, "firm_t": -1.0,
 			"cam": false, "turning": false, "ls": Vector2.ZERO, "facing": s.facing}
@@ -494,6 +538,7 @@ func _remember(id: int, intents: Array, t: float, g: Node) -> void:
 		w.pass = it.pass_held
 		w.sprint = it.sprint
 		w.stop = it.stop
+		w.backward = it.backward
 	w.puck = s.has_puck
 	w.state = s.state
 	w.charge = s.charge
@@ -584,6 +629,13 @@ func _drill_lines(g: Node, t: float) -> void:
 			_write({"kind": "drill", "t": t, "do": "result", "n": int(gd.shots), "result": String(gd.result),
 					"spot": int(gd.spot_n), "goalie": true})
 		_gdrill_n = ended
+	var sd: Variant = _prop(g, "sdrill", null)
+	if sd != null:   # the Tip-ins, Passing and One-timers drills (#199): each rep, how it ended
+		if int(sd.ended) > int(_sdrill_n):
+			_write({"kind": "drill", "t": t, "do": "rep", "mode": String(SkillDrill.NAMES[int(sd.mode)]),
+					"n": int(sd.ended), "result": String(sd.result), "why": String(sd.why), "speed": float(sd.speed),
+					"spot": int(sd.spot_n)})
+		_sdrill_n = int(sd.ended)
 	var dr: Variant = _prop(g, "drill", null)
 	if dr == null or _drill.is_empty():
 		return
@@ -626,6 +678,7 @@ func _snap(intents: Array, t: float, g: Node) -> void:
 		b += "A" if it2.pass_held else ""   # the pass (#86), held
 		b += "R" if it2.sprint else ""
 		b += "B" if it2.stop else ""
+		b += "W" if it2.backward else ""  # skating backwards (#216), held
 		b += "L" if it2.body else ""      # the body check (#75)
 		b += "X" if it2.check else ""
 		b += "Y" if it2.ability else ""   # the class ability (#62)

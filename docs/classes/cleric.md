@@ -1,56 +1,124 @@
 # The Cleric (light)
 
-**Not started** (ticket 128). [All classes](README.md)
+**In review** (ticket 175): built on its own branch, waiting for the owner's review. A person picks it on the join
+screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
 
 > "light will be sorcerer, rogue, and cleric." (ticket 82)
 
-> "make new tickets to complete every class other than Barbarian. each one will need concept art for the new hockey
-> stick and any magic/arrows/etc." (ticket 128)
+> "Cleric: Active - place holy shield around ally, protecting them for 2s similar to the Paladins active. With puck -
+> Holy magic guides the shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as
+> it curves. Passive - Silence: prevents nearby opponents from using active abilities" (ticket 175)
+
+> "For "with puck" actives that power up the shot, make it power up the next shot rather than actually shooting."
+> (ticket 198)
 
 ## Weight
 
-Light (size 0). Its own numbers are not set. Today's light body, for reference: top 11 / sprint 14 m/s, turn 3.6,
-weight 0.7, shot 31 m/s, stamina 1.7.
+Light: its own entry, `Skater.ROLES["cleric"]`, size 0 and weight 0.7 (as the Dangler and the Sorcerer), a shade
+slower than the Dangler and the Sorcerer's soft shot.
+
+| Top / sprint | Push | Turn | Weight | Shot | Stamina | Size |
+|---|---|---|---|---|---|---|
+| 10.8 / 13.7 m/s | 13.5 m/s/s | 3.5 | 0.7 | 30 m/s | 1.6 (about 5.3 s of sprint) | 0 |
+
+Her hockey stop brakes at 19 m/s/s. Her silence's reach is in the same entry (`"silence": 4.0`).
 
 ## Bodies per faction
 
-Not decided. Section 12: a cleric model is in `assets/characters` (from the D&D game). Which body for each faction is
-the owner's call.
+| The Realm | The Greenskins |
+|---|---|
+| a Meshy halfling cleric made for the game (`realm_cleric`, `assets/characters/realm_cleric_anims.glb`, 1.2 m on the ice): a blue robe that takes the team colour, a holy book on the belt | a Meshy goblin temple monk (`greenskins_cleric`, `greenskins_cleric_anims.glb`, 1.3 m): orange robes that take the team colour |
+
+The concept art is `docs/concept/cleric.jpg`. Both are rigged by Meshy like the Paladin's knight; `team_shade.py`
+shades the robe of each.
 
 ## The stick
 
-Not designed yet. Concept art first (paid: confirm with the owner), then a Meshy model.
+Each carries a Meshy stick made with the character: the Realm's white staff-stick with a censer hanging from it, the
+Greenskins' wrapped in prayer cloth. `tools/skaters/prep_cleric_stick.py` (background Blender; `--preview` renders it)
+stands each on its blade into `assets/sticks/realm_cleric_stick.glb` / `greenskins_cleric_stick.glb`, the files
+`STICK_MODELS` names; textures cut to 1024 px.
 
-## Active (Y)
+## Active (Y), without the puck: holy shield
 
-**Suggestion, not decided** (Claude's, section 12 and ticket 128): revive, a beheaded or exploded teammate comes back
-beside the cleric at once instead of on its end-zone dot (written before ticket 131, when it was centre ice).
+The teammate in her crosshair (a person's: the camera's ray, up to 30 m, passing within 0.5 m of the body), or with
+nobody there the nearest teammate within 15 m, gets the Paladin's holy light for 2 s (`Skater.holy_t`, with
+`shield_by` naming her): no body check knocks him down, back, over or into the boards, no stick check takes his puck and
+no bump moves him, and (ticket 177's `Match.untouchable`) arrows, roots, swings, smites and
+blasts shrug off him too. It lands at once; she turns to him and raises the stick meanwhile (the `bless` clip, 0.6 s, slowing
+a little). Never herself and never a goalie (Claude's choices). Nobody to shield: no cast, no cooldown, the HUD says NO
+TEAMMATE. Cooldown 10 s (the Paladin's).
 
-## Passive
+Constants: `Match.SHIELD_RANGE`, `SHIELD_RANGE_AIM`, `SHIELD_SLACK`, `SHIELD_COOLDOWN`, `BLESS_TIME`; `Match.shield_target`,
+`_shield`.
 
-**Suggestion, not decided** (Claude's): blessing, teammates close by get their stamina back faster.
+## Active (Y), with the puck: the guided shot
+
+Y arms her next shot (ticket 198): no shot, a gold glow on her blade, GUIDED SHOT READY on her HUD, the cooldown spent
+then; losing the puck or passing it loses the charge (CHARGE LOST). Her next shot (LT, held and let go, at the meter's
+speed, exactly at the crosshair as any shot) is guided. In flight the puck curves to
+the corner of the opponents' net nearest where the crosshair points (0.32 m inside the post and the bar; a low corner
+0.2 m off the ice), on a circle's arc from the way it left, held up against gravity so it arrives. A crosshair more than
+52 degrees off the corner's way is brought in to that. Any touch (a save, a block, a stick, the boards, a post), the
+goal line or 2 s ends the magic, and the puck flies on as any puck. Goalies read it by the corner it's bound for, 0.04 s
+later than a straight shot: it is saveable. The same cooldown as the shield (one cooldown for both).
+
+Constants: `Match.GUIDE_POWER` (a bot's shot), `GUIDE_IN`, `GUIDE_LOW`, `GUIDE_OFF`, `GUIDE_MAX`, `GUIDE_LATE`;
+`Match.guide_corner`, `_guide_arm`, `_guided_shot`; `Puck.steer`, `Puck.guide_at`; `Goalie.read_vel`.
+
+## Passive: silence
+
+An opponent skater within 4 m of her (middle to middle) can't use Y: the press does nothing, spends no cooldown, and
+the HUD says SILENCED (a `silenced` event). Any Y move, with the puck or without; one already under way goes on. Only
+while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 
 ## How bots use it
 
-Not designed yet.
+- The shield: a teammate carrying the puck within 15 m with an opponent closing in on him (the Paladin's holy-light
+  test), now and then (12% a tick).
+- The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
+  she arms it, and armed there she shoots it (75% of the meter, 28 m/s) at the corner its usual shot would pick.
+- Otherwise she plays as a Dangler. A bot near an opponent Cleric doesn't press Y at all. Selfplay's `c`:
+  `--lineup=hmc,hml`.
 
 ## Effect and sound
 
-Not designed yet.
+- The shield: `scripts/view/shield_fx.gd`, a gold bubble round the teammate with two bands turning on it, a halo ring
+  on the ice and a gold light; it flashes as it lands and flickers in its last half second. The Paladin's gold.
+- The blessing: `scripts/view/cleric_fx.gd`, a thin gold beam from her raised stick to the teammate for the first 0.4 s.
+- The silence: the same file, a faint pale-gold ring on the ice at her 4 m reach, hidden while she is down or out.
+- The armed shot: `scripts/view/charge_fx.gd`, a gold glow round her blade with motes circling it (the Ranger's is
+  green).
+- The guided shot: `scripts/view/guided_trail.gd`, a golden ribbon along the puck's path, brightest at the puck, fading
+  behind it and fading out once the magic ends (the owner: "a golden trail as it curves").
+- Sounds (no new files): the shield rings the holy light's bell higher, the guided shot hums the Sorcerer's pull low, a
+  silenced press is a dull muffled tap.
+- HUD words: HOLY SHIELD! / SHIELDED!, NO TEAMMATE, GUIDED SHOT READY, GUIDED!, CHARGE LOST, SILENCED.
+
+Pictures: `scene_shot.gd -- <out> --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded`, and in a match
+`match_shot.gd -- <out> --moment=guided [--after=0.25]` (`guided.json` the curve from the side, `guided_net.json`
+behind her) or `--moment=shield` (`shield.json`).
 
 ## Counters: what beats it
 
-Not designed yet. For the revive suggestion: it only helps after a head-off or a burst, so it counters the barbarian,
-the Ranger's arrow and big checks.
+- The shield only helps the one teammate for 2 s, and a carrier can still lose the puck to a goalie, a pass picked off
+  or a shot blocked.
+- The guided shot is only her own soft shot (up to 30 m/s) and the goalie still reads where it is going; a skater in the
+  way ends the magic; armed, a check that takes her puck (or her pass) loses the charge.
+- The silence needs her within 4 m: a skater stays away from her before using Y, or knocks her down (then she
+  silences nobody).
 
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 128: the class.
+- Ticket 128: the class plan.
+- Ticket 175: the Cleric.
+- Ticket 198: Y with the puck arms the next shot instead of shooting.
 
 ## Open questions
 
-- The active and the passive.
-- Both bodies.
+- Whether the guided shot should have a cooldown of its own (today it shares the shield's).
+- Whether the shield should reach further than 15 m with nobody in the crosshair.
+- The numbers: shield and guided shot cooldown 10 s, silence 4 m, a bot's guided shot 75% power.
