@@ -26,7 +26,7 @@ What runs (about two minutes; the games run at below-normal priority):
      proto   --join=127.0.0.1 --net-proto=99         (after that one)        a game of another online version
   C  host    --host --start-when=1 --net-test --quit-after=30
      client  --join=127.0.0.1 --humans=1 --net-test --net-goalie --leave-after=8   (#103) its stand-in takes the
-                                                                             goalie's card, plays it as a person and
+                                                                             goal's spot, plays it as a person and
                                                                              starts the glove save; leaves 8 s in
 They log "net: H ..." / "net: C ..." lines (positions every 10 host ticks and at the final score, goals, who plays
 which skater), which this reads. --keep=DIR keeps the logs there.
@@ -44,7 +44,7 @@ Checks:
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
               join screen and its match lay down the host's ice
   bots        (#200) the host picked its bots' classes (--bot-classes): the client's join screen gets the picks with
-              LOBBY, and both PCs' matches have them (the client's person takes team 0's first card, an "auto" one)
+              LOBBY, and both PCs' matches have them (the client's person takes team 0's first spot, an "auto" one)
   rules       (#107) the host plays with icing and offside on, the client has both off: the client's match plays by the
               host's (START carries them)
   pass btn    (#86) the client's A, held after its test sprint (away from the puck), reaches the host as A's held
@@ -63,9 +63,9 @@ Checks:
   version     (B) the other build is turned away with "Update your game: the host has X, you have 0000000", and never
               gets a skater
   protocol    (B) the other online version is turned away with "... online version N, yours 99" (N: Net.PROTO)
-  goalie      (C, #103) the client's person took a goalie's card: the host plays that goalie (skater 6 or 7) from the
-              client's input (its glove save, sent from the client, starts on the host), and when the client leaves
-              the host's AI takes the goalie back
+  goalie      (C, #103) the client's person took team 1's goal on the join screen (#251: the spot, as a click there
+              does): the host plays that goalie (skater 7) from the client's input (its glove save, sent from the
+              client, starts on the host), and when the client leaves the host's AI takes the goalie back
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -327,13 +327,13 @@ def main():
           and len(ls_ice) > 0 and ls_ice[-1] == "lake",
           "host's match on %s; client's join screen (%d updates) %s, its match on %s"
           % (hi.group(1) if hi else "-", len(ls_ice), "/".join(sorted(set(ls_ice))) or "-", ci.group(1) if ci else "-"))
-    # bots (#200): the host's bot picks reach the client's join screen (LOBBY), and the match (START) has them: team 0
-    # the client's person's Barbarian (the "auto" card it took) and two Rangers, team 1 a Ranger, a Rogue and, for the
-    # hidden Dangler asked for (#242), the usual line-up's class nobody there has, a Barbarian
+    # bots (#200): the host's bot picks reach the client's join screen (LOBBY), and the match (START) has them, spot by
+    # spot (#251): team 0 the client's person as the Barbarian (the first spot, "auto") and two Rangers, team 1 a Ranger,
+    # a Rogue and, for the hidden Dangler asked for (#242), the usual line-up's class for that spot, a Rogue
     ls_bots = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena \w+, ice \w+, bots (\S+)")]
-    want = [sorted(["heavy", "ranger", "ranger"]), sorted(["ranger", "rogue", "heavy"])]
-    got_h = [sorted(x.split(",")) for x in hl.group(1).split(" v ")] if hl else []
-    got_c = [sorted(x.split(",")) for x in cl2.group(1).split(" v ")] if cl2 else []
+    want = [["heavy", "ranger", "ranger"], ["ranger", "rogue", "rogue"]]
+    got_h = [x.split(",") for x in hl.group(1).split(" v ")] if hl else []
+    got_c = [x.split(",") for x in cl2.group(1).split(" v ")] if cl2 else []
     check("bots", len(ls_bots) > 0 and set(ls_bots) == {BOT_PICKS} and got_h == want and got_c == want,
           "client's join screen (%d updates): %s; match line-ups host %s, client %s"
           % (len(ls_bots), "/".join(sorted(set(ls_bots))) or "-", hl.group(1) if hl else "-",
@@ -512,7 +512,7 @@ def main():
     gid = gmine[0] if gmine else -1
     gsave = find(HC, r"event save_move .*\"who\": %d" % gid)
     gbot = find(HC, r"skater %d -> bot \(left\)" % gid)
-    check("goalie", gmine in ([6], [7]) and gsent is not None and int(gsent.group(1)) == gid and gsave is not None
+    check("goalie", gmine == [7] and gsent is not None and int(gsent.group(1)) == gid and gsave is not None
           and gbot is not None,
           "host: goalie %s <- the client's person; its glove save sent %s, started on the host %s; the AI took it back "
           "when it left %s" % (gmine or "-", "yes" if gsent else "no", "yes" if gsave else "no", "yes" if gbot else "no"))

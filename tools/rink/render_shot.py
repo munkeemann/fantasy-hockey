@@ -236,6 +236,7 @@ for info_path, out in jobs:
     cam.location = conv(info["cam_pos"])
     cam.rotation_euler = (conv(info["cam_look"]) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.angle = info["fov"] * math.pi / 180.0
+    scene.render.resolution_x, scene.render.resolution_y = info.get("res", [1600, 900])
     scene.render.filepath = out
     bpy.ops.render.render(write_still=True)
     print("RENDERED", out)
