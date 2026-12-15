@@ -99,14 +99,17 @@ LOW_CROUCH = 0.10    # deeper knees, of the leg's length
 # body; knees bent, the chest open. It is the low carry with the top hand further out and the hands further apart.
 HIP_YAW = -16        # the chest turns less than the low carry's: open, toward the play
 HIP_ROLL = 8
-HIP_CROUCH = 0.07
+HIP_CROUCH = 0.12
+HIP_LEAN = 12        # degrees the body tips over the stick from the hips, and the chest again (ticket 263: the photo)
+HIP_LOOK = 0.6       # of that lean the head takes back: the eyes a little down, toward the puck
 HIP_GAP = 0.33       # the bottom hand this share of the stick's length below the top one (a third of the way down)
-# The hip carry's grip (ticket 261, the owner: "switch his lower hand to be under the stick, and his higher hand to be on
-# top"): both thumbs toward the blade, as on a bat; which way each hand's fingers point off the shaft (x its left, ahead,
+# The hip carry's grip (tickets 261 and 263, the owner, with a photo of a skater carrying the puck: "the bottom hand is too
+# far under. Use this as your gold standard"): both thumbs toward the blade, the top hand over the stick, the bottom one on
+# its outer side with the back of the hand outside; which way each hand's fingers point off the shaft (x its left, ahead,
 # up). StickHands has the same (OUT_TOP, OUT_BOTTOM).
-HIP_OUT_TOP = (-0.67, 0.74, 0.0)
-HIP_OUT_BOTTOM = (-0.87, 0.38, -0.31)
-HIP_ELBOW = (-0.25, -1.0, -0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
+HIP_OUT_TOP = (-0.87, 0.38, -0.31)
+HIP_OUT_BOTTOM = (0.0, -0.78, -0.62)
+HIP_ELBOW = (-0.9, -0.7, 0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
 LOW_CARRIES = ("low", "hip")
 
 
@@ -124,6 +127,13 @@ def carry_body(pose, P, w):
     out["head"] = (hp, hr - roll * w, hy - yaw * w)        # the eyes stay on the play
     x, yy, z = out.get("hips", (0, 0, 0))
     out["hips"] = (x, yy, z - crouch * P.L * w)
+    if kind == "hip":
+        p, r, y = out["chest"]
+        out["chest"] = (p + HIP_LEAN * w, r, y)
+        p, r, y = out.get("hips_rot", (0, 0, 0))
+        out["hips_rot"] = (p + HIP_LEAN * w, r, y)
+        p, r, y = out["head"]
+        out["head"] = (p - 2 * HIP_LEAN * HIP_LOOK * w, r, y)
     if kind == "hip" and "grip_gap" not in out and w > 0.5:
         out["grip_gap"] = HIP_GAP
     return out

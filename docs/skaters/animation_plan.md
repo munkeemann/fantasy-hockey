@@ -10,7 +10,8 @@ needs to decide. Numbers come from `tools/skaters/carry_measure.gd`, which measu
 
 **Since the trial** (ticket 261, the owner: "Much better! ... switch his lower hand to be under the stick, and his higher
 hand to be on top. Second, make sure the stick goes over the puck instead of through it"): in the game on the Realm's Monk;
-the grip is a bat's (the top hand over the stick, the lower one under it: `monk_grip.jpg`), the top of the stick 9 cm further
+the grip is a bat's (the top hand over the stick, the lower one, since ticket 263, on its outer side with the back of the
+hand outside, and the body tipped over the stick, both from the owner's photo: `monk_grip.jpg`), the top of the stick 9 cm further
 ahead so the lower wrist clears his tabard, and the blade is lifted 11 cm before it crosses. The rollout uses both.
 
 ## What is wrong today

@@ -44,13 +44,13 @@ const CHEST_ROLL := 2.5        # ... and tips
 const FADE := 0.15             # s to take over after picking the puck up
 const BLADE_HALF := 0.14       # skate_poses.BLADE_HALF: the puck sits this far along the blade from its heel
 const HAND_OFF := 0.065        # build_skater.HAND_OFF: the wrist to the middle of the hand, for a 1.8 m body
-const ELBOW_TOP := Vector3(-0.25, -0.1, -1.0)     # model space (x its left, y up, z ahead): skate_poses.HIP_ELBOW
+const ELBOW_TOP := Vector3(-0.9, 0.1, -0.7)     # model space (x its left, y up, z ahead): skate_poses.HIP_ELBOW
 const ELBOW_BOTTOM := Vector3(0.6, -0.7, -0.3)   # build_skater.solve's default
 # which way each hand's fingers point off the shaft: skate_poses.HIP_OUT_*. Both thumbs toward the blade, as on a bat:
-# the top hand over the stick, its palm down, the bottom hand under it, its palm up (ticket 261, the owner: "switch his
-# lower hand to be under the stick, and his higher hand to be on top")
-const OUT_TOP := Vector3(-0.67, 0.0, 0.74)
-const OUT_BOTTOM := Vector3(-0.87, -0.31, 0.38)
+# the top hand over the stick, its palm down; the bottom hand on the shaft's outer side, the back of the hand outside, its
+# palm across (ticket 263, the owner, with a photo: "the bottom hand is too far under. Use this as your gold standard")
+const OUT_TOP := Vector3(-0.87, -0.31, 0.38)
+const OUT_BOTTOM := Vector3(0.0, -0.62, -0.78)
 
 static var _info := {}         # look -> its .json (or {})
 static var try_phase := PHASE  # the picture tools' knob (carry_strip.gd --phase=): the game never changes it
