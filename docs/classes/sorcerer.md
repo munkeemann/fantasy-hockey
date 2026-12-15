@@ -1,7 +1,7 @@
 # The Sorcerer (light)
 
-**Built** (ticket 126); her active changed from an ice wall to a puck freeze in ticket 159; her active with the puck,
-the mirrors, came in ticket 163. A person picks it on the join screen or in practice. All numbers are Claude's.
+**In the game** (ticket 126); her active changed from an ice wall to a puck freeze in ticket 159; her active with the
+puck, the mirrors, came in ticket 163. A person picks it on the join screen or in practice. All numbers are Claude's.
 [All classes](README.md)
 
 ## The owner's words
@@ -127,9 +127,8 @@ Never her own team's puck. The pull needs nothing from the bot: it's how she pic
 With the puck, carrying into a defender ahead within 5 m, she puts up her mirrors now and then (6% of ticks; the stick
 left, right or centred at random). Defending against a Sorcerer with mirrors up, the bot that presses her goes for the
 one it guessed: the real one 40% of the time, each mirror 30% (a popped one drops out of the guess), and checks it. Bots play the usual three
-classes; the Sorcerer plays when a person picks it, or a tool's line-up asks (selfplay `--lineup=sml,hsl`).
-
-BOTSTATS
+classes; the Sorcerer plays when a person picks it, for themselves or for a bot (the join screen, ticket 200), or a
+tool's line-up asks (selfplay `--lineup=sml,hsl`).
 
 ## Effect and sound
 
