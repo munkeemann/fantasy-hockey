@@ -8,7 +8,7 @@ failed. Adapted from Slampipe's tools/net_check.py.
 What runs (about two minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
              --arena=elven --icing --offside                                 match the puck is put into a net (so the
-             --bot-classes=auto,medium,medium/ranger,light,heavy             (#200: the bots' classes picked)
+             --bot-classes=auto,ranger,ranger/ranger,rogue,light             (#200: the bots' classes picked; #242: the last one hidden)
                                                                              match has a goal); 30 s matches; it quits
                                                                              3 s after the final score; the elven
                                                                              arena (the client keeps its default)
@@ -36,7 +36,7 @@ Checks:
   connects    the client gets in (welcome) and the host lets it in (ok)
   card        the client's person took a card on the host's join screen, the host started, and the host plays that
               skater from the client's input while the client has it as its own (a camera)
-  hand        (#44) the side the client's person picked (left; their card, a Bruiser, usually shoots right) reaches
+  hand        (#44) the side the client's person picked (left; their card, a Barbarian, usually shoots right) reaches
               the host with its join: the host's match gives that skater it, the client builds its match from the
               host's START with the same sides for all six, and at the final score its mirror has the host's sides
   arena       (#51) the host plays in the elven galleries (--arena=elven, #203: arena 3; the tavern before it), the
@@ -77,7 +77,8 @@ import sys
 import tempfile
 import time
 
-BOT_PICKS = "auto,medium,medium/ranger,light,heavy"   # #200: the host's bots' classes (team 0 / team 1, by place)
+BOT_ASK = "auto,ranger,ranger/ranger,rogue,light"     # #200: the host's bots' classes asked for (team 0 / team 1, by place)
+BOT_PICKS = "auto,ranger,ranger/ranger,rogue,auto"    # ... and taken: "light", the Dangler, is hidden (#242), so the usual fill
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOL = 0.02          # m: the mirror's positions against the host's (snapshots round to 1 mm)
@@ -252,7 +253,7 @@ def main():
 
     # --- A: a whole match ---
     host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=elven", "--ice=lake",
-                          "--icing", "--offside", "--bot-classes=" + BOT_PICKS, "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
+                          "--icing", "--offside", "--bot-classes=" + BOT_ASK, "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
     client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
                             "--quit-after=%d" % (LIMIT - 20)] + common, logs["client"])
@@ -327,9 +328,10 @@ def main():
           "host's match on %s; client's join screen (%d updates) %s, its match on %s"
           % (hi.group(1) if hi else "-", len(ls_ice), "/".join(sorted(set(ls_ice))) or "-", ci.group(1) if ci else "-"))
     # bots (#200): the host's bot picks reach the client's join screen (LOBBY), and the match (START) has them: team 0
-    # the client's person's Bruiser (the "auto" card it took) and two Snipers, team 1 a Ranger, a Dangler, a Bruiser
+    # the client's person's Barbarian (the "auto" card it took) and two Rangers, team 1 a Ranger, a Rogue and, for the
+    # hidden Dangler asked for (#242), the usual line-up's class nobody there has, a Barbarian
     ls_bots = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena \w+, ice \w+, bots (\S+)")]
-    want = [sorted(["heavy", "medium", "medium"]), sorted(["ranger", "light", "heavy"])]
+    want = [sorted(["heavy", "ranger", "ranger"]), sorted(["ranger", "rogue", "heavy"])]
     got_h = [sorted(x.split(",")) for x in hl.group(1).split(" v ")] if hl else []
     got_c = [sorted(x.split(",")) for x in cl2.group(1).split(" v ")] if cl2 else []
     check("bots", len(ls_bots) > 0 and set(ls_bots) == {BOT_PICKS} and got_h == want and got_c == want,

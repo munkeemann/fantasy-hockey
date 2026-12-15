@@ -125,7 +125,10 @@ extends Node
 ## 38 (#156): the Druid's line of roots holds skaters in place instead of tripping one: the skater fields roots_from,
 ## roots_n, rooted, root_t, root_for in the snapshots (roots_on went); the "roots" event's held list and end (no
 ## target, time or puck), and no "roots_none" (Y without the puck always casts).
-const PROTO := 38
+## 39 (#242): the Sniper and the Dangler hidden and the heavy renamed the Barbarian: nothing new is sent (classes go by
+## their keys, "heavy" still the heavy), but a host of 38 would step a person's or a bot's class onto a hidden one, and
+## the two PCs would name and count the classes differently.
+const PROTO := 39
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

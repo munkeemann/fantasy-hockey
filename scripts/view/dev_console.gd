@@ -112,7 +112,7 @@ func feed(evs: Array, m: Match, names: Dictionary, ctx: Dictionary) -> void:
 
 
 ## The words for event `e` as seen by skater `me`, "" when it isn't about them. names: skater id -> how they're called
-## ("P2 SNIPER", "DANGLER"; missing: the class's name). ctx (Game fills it from the person's last intent and the
+## ("P2 RANGER", "ROGUE"; missing: the class's name). ctx (Game fills it from the person's last intent and the
 ## tick): meter (the shot's meter as let go, 0..1), aim (what the crosshair was on: Aim.resolve's kind), pass_meter
 ## (the pass's), part (a save's: the goalie's part that stopped it this tick).
 static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: Dictionary = {}) -> String:

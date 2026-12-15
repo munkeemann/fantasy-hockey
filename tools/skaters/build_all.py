@@ -32,7 +32,7 @@ LOOKS = {
     # the Ranger (#115, the owner: "I want the Ranger to be an elf with a cloak"): the D&D game's wood elf ranger, hooded
     # cloak and quiver her own; her green cloak and leathers the Realm's blue
     "realm_ranger": ("hero_ranger", 1.92, False, "green>blue"),
-    # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, mon_orc, nor
+    # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, hidden since #242, mon_orc, nor
     # the goblin Dangler), with a hooded cloak and a quiver modelled onto her (CLOAK)
     "greenskins_ranger": ("body_orc_f", 1.95, False, ""),
     # the Sorcerer (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"): both

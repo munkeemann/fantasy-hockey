@@ -8,24 +8,28 @@ extends SceneTree
 ##   $GODOT --headless --path . --script res://tools/balance_check.gd -- --quick
 ##
 ## Flags: --quick (10 games from each end per match-up, the default) or --long (50); --games=N (per end); --seed=N (game
-## k of every match-up, from both ends, uses seed N + k); --set=all|single|mix|ranger (#115: RANGER, the Ranger's four match-ups, R in a line-up); --only=HHH,MMM (one match-up: H Bruiser
-## (heavy), M Sniper (medium), L Dangler (light)); --factions=swap|greenskins|realm (below); --length=SECONDS
+## k of every match-up, from both ends, uses seed N + k); --set=all|single|mix|ranger (#115: RANGER, the Ranger's four match-ups, R in a line-up); --only=HHH,MMM (one match-up: H Barbarian
+## (heavy), M Sniper (medium), L Dangler (light), R Ranger, G Rogue); --factions=swap|greenskins|realm (below); --length=SECONDS
 ## (regulation, default Match.LENGTH); --ot-max=SECONDS (overtime play before a game counts as a draw, default 120);
 ## --out=FILE (the JSON summary; default res://build/balance/balance_<run>_seed<N>.json, which git ignores);
 ## --game-lines (a line per game).
+##
+## Since #242 the Sniper and the Dangler are hidden (nobody picks them; the game's usual line-up is the Barbarian, the
+## Ranger and the Rogue, HRG here). The single and mix sets still play H, M and L: the plainest heavy, medium and light,
+## and the line-ups every earlier number was measured with.
 ##
 ## Line-ups: a code names the three skaters; they take the line's slots in the order heavy, medium, light, so the slots'
 ## usual hands (Match.usual_hand: right, left, right) are the usual line-up's. Goalies are as always. Every pairing is
 ## played from both ends with the same seeds: A as team 0, then A as team 1 (side and faceoff ties cancel).
 ##
 ## Factions: they pick the models, and one thing more: a class ability belongs to the character (Skater.ABILITIES), and
-## only the Realm's Bruiser, the barbarian, has one, the bat swing that takes heads off (#63); the Greenskins' Bruiser,
+## of the heavies only the Realm's, the human barbarian, has one, the bat swing that takes heads off (#63); the Greenskins',
 ## the orc warlord, has none. --factions=swap (the default) plays the game as it is, Realm v Greenskins, with A's
 ## faction alternating from seed to seed (even k: A is the Realm), so each match-up is played both ways and the swing's
 ## effect is its own number: A's win share as the Realm and as the Greenskins, and the Realm's win share by how many
 ## barbarians its line-up has. --factions=greenskins makes both teams Greenskins (nobody can swing: the classes alone);
-## --factions=realm both Realm (every Bruiser swings). Before the match-ups, two games are played twice with the factions
-## swapped and compared (score, stats, every position every tick): without a Bruiser they must come out the same.
+## --factions=realm both Realm (every Barbarian swings). Before the match-ups, two games are played twice with the factions
+## swapped and compared (score, stats, every position every tick): without a Barbarian they must come out the same.
 ##
 ## Strength, per match-up, from line-up A's side: wins, losses and draws; A's win share (a draw counts half) with its
 ## 95% Wilson interval; goals for and against a game and the goal difference a game with its 95% interval; shots a game
@@ -42,9 +46,9 @@ extends SceneTree
 ## tick; the sim is not changed. The classes should differ here; the verdict counts the stats where the class with the
 ## most has 25% more than the class with the least.
 
-const CODE := {"H": "heavy", "M": "medium", "L": "light", "R": "ranger"}   # R: the Ranger (#115)
-const CLASSES := ["heavy", "medium", "light", "ranger"]
-const GROUPS := ["heavy", "medium", "light", "heavy_realm", "heavy_greenskins", "ranger"]
+const CODE := {"H": "heavy", "M": "medium", "L": "light", "R": "ranger", "G": "rogue"}   # R: the Ranger (#115); G: the Rogue
+const CLASSES := ["heavy", "medium", "light", "ranger", "rogue"]
+const GROUPS := ["heavy", "medium", "light", "heavy_realm", "heavy_greenskins", "ranger", "rogue"]
 const SINGLE := [["HHH", "MMM"], ["HHH", "LLL"], ["MMM", "LLL"]]
 const MIX := [["HML", "HHH"], ["HML", "MMM"], ["HML", "LLL"], ["HHM", "HML"], ["HHL", "HML"], ["MMH", "HML"],
 	["MML", "HML"], ["LLH", "HML"], ["LLM", "HML"]]
@@ -132,7 +136,7 @@ func _init() -> void:
 	print("BALANCE CHECK (%s): %d match-ups, %d games from each end (%d in all), seeds %d-%d, %.0f s matches, overtime up to %.0f s, factions: %s" % [
 		run, list.size(), games, list.size() * games * 2, seed0, seed0 + games - 1, length, ot_max,
 		{"swap": "Realm v Greenskins, A's faction alternating by seed", "greenskins": "both Greenskins (nobody swings)",
-		"realm": "both Realm (every Bruiser swings)"}[fmode]])
+		"realm": "both Realm (every Barbarian swings)"}[fmode]])
 
 	# Factions: the same games with the factions swapped.
 	var fc := _faction_check(seed0)
@@ -248,11 +252,11 @@ func _init() -> void:
 
 	# --- Style ------------------------------------------------------------------------------------------------------
 	print("")
-	print("STYLE per class, a skater's match, over every line-up (* : the most is %d%%+ above the least; the Bruiser also as each faction's)" % roundi((STYLE_DIFF - 1.0) * 100.0))
-	var fmt := "%-28s %9s %9s %9s   %-12s | %9s %9s | %9s"
-	print(fmt % ["", "Bruiser", "Sniper", "Dangler", "most/least", "barbarian", "warlord", "Ranger"])
+	print("STYLE per class, a skater's match, over every line-up (* : the most is %d%%+ above the least; the Barbarian also as each faction's)" % roundi((STYLE_DIFF - 1.0) * 100.0))
+	var fmt := "%-28s %9s %9s %9s   %-12s | %9s %9s | %9s %9s"
+	print(fmt % ["", "Barbarian", "Sniper", "Dangler", "most/least", "human", "warlord", "Ranger", "Rogue"])
 	print(fmt % ["skater-matches", cls["heavy"]["games"], cls["medium"]["games"], cls["light"]["games"], "",
-		cls["heavy_realm"]["games"], cls["heavy_greenskins"]["games"], cls["ranger"]["games"]])
+		cls["heavy_realm"]["games"], cls["heavy_greenskins"]["games"], cls["ranger"]["games"], cls["rogue"]["games"]])
 	var style := {}
 	var differ: Array = []
 	for row in ROWS:
@@ -267,17 +271,17 @@ func _init() -> void:
 		if sp >= STYLE_DIFF:
 			mark = " *"
 			differ.append([row[0], sp])
-		print(fmt % [row[0], cells[0], cells[1], cells[2], _spread_s(sp) + mark, cells[3], cells[4], cells[5]])
+		print(fmt % [row[0], cells[0], cells[1], cells[2], _spread_s(sp) + mark, cells[3], cells[4], cells[5], cells[6]])
 		style[row[0]] = {"heavy": vals[0], "medium": vals[1], "light": vals[2], "barbarian": vals[3], "warlord": vals[4],
-			"ranger": vals[5],
+			"ranger": vals[5], "rogue": vals[6],
 			"most_over_least": sp if sp < INF else -1.0}
 	differ.sort_custom(func(x: Array, y: Array) -> bool: return float(x[1]) > float(y[1]))
 
 	# --- The barbarian's swing ----------------------------------------------------------------------------------
 	print("")
-	print("THE BARBARIAN'S BAT SWING (only the Realm's Bruiser has a class ability)")
+	print("THE BARBARIAN'S BAT SWING (of the two heavies only the Realm's has a class ability)")
 	var fmt2 := "%-28s %9s %9s %9s %9s"
-	print(fmt2 % ["", "barbarian", "warlord", "Sniper", "Dangler"])
+	print(fmt2 % ["", "human", "warlord", "Sniper", "Dangler"])
 	var swing := {}
 	for row in SWING_ROWS:
 		var cells: Array = []
@@ -304,8 +308,8 @@ func _init() -> void:
 	var edge := {}
 	if fmode == "swap":
 		print("the Realm's win share by how many barbarians its line-up has (opponents vary): " + "; ".join(PackedStringArray(realm_s)))
-		# The swing's edge: in the match-ups where only one line-up has Bruisers, that line-up's win share with them as
-		# barbarians (it is the Realm) against with them as orc warlords (it is the Greenskins); same opponents, same seeds.
+		# The swing's edge: in the match-ups where only one line-up has Barbarians, that line-up's win share with them as
+		# humans, who swing (it is the Realm) against with them as orc warlords (it is the Greenskins); same opponents, same seeds.
 		var w := [0.0, 0]
 		var wo := [0.0, 0]
 		var used: Array = []
@@ -336,7 +340,7 @@ func _init() -> void:
 			edge = {"matchups": used, "with_barbarians": {"games": w[1], "win_share": p1, "win_share_95": c1},
 				"with_warlords": {"games": wo[1], "win_share": p0, "win_share_95": c0}, "edge": p1 - p0,
 				"edge_95": [p1 - p0 - 1.96 * se, p1 - p0 + 1.96 * se]}
-			swing_line = "the swing: where only one line-up has Bruisers, it won %.1f%% [%.1f-%.1f] with barbarians and %.1f%% [%.1f-%.1f] with orc warlords, an edge of %+.1f points [%+.1f, %+.1f] (%d match-ups, %d games each way)" % [
+			swing_line = "the swing: where only one line-up has Barbarians, it won %.1f%% [%.1f-%.1f] with the humans and %.1f%% [%.1f-%.1f] with orc warlords, an edge of %+.1f points [%+.1f, %+.1f] (%d match-ups, %d games each way)" % [
 				100.0 * p1, 100.0 * c1[0], 100.0 * c1[1], 100.0 * p0, 100.0 * c0[0], 100.0 * c0[1], 100.0 * (p1 - p0),
 				100.0 * (p1 - p0 - 1.96 * se), 100.0 * (p1 - p0 + 1.96 * se), used.size(), w[1]]
 			print(swing_line + ": " + ", ".join(PackedStringArray(used)))
@@ -510,7 +514,7 @@ func _game(lineup: Array, factions: Array, seed_value: int) -> Dictionary:
 		"stats": str(m.stats), "heads": heads}
 
 
-## The same games with the factions one way and then the other: one pairing without a Bruiser (must come out exactly
+## The same games with the factions one way and then the other: one pairing without a Barbarian (must come out exactly
 ## the same: factions are looks only there) and one with (the barbarian's swing: expected to differ).
 func _faction_check(seed0: int) -> Dictionary:
 	var pairs := [["MML", "LLM"], ["HML", "HML"]]
@@ -530,12 +534,12 @@ func _faction_check(seed0: int) -> Dictionary:
 	if not telling:
 		line = "the check can't tell games apart"
 	elif same[0]:
-		line = "looks only without a Bruiser (MML v LLM: the same game with the factions swapped, every position every tick); %s" % (
-			"with one they differ (HML v HML, %d heads off in the two games): the Realm's Bruiser, the barbarian, has the bat swing (Skater.ABILITIES)" % heads[1]
+		line = "looks only without a Barbarian (MML v LLM: the same game with the factions swapped, every position every tick); %s" % (
+			"with one they differ (HML v HML, %d heads off in the two games): the Realm's Barbarian has the bat swing, the orc warlord none (Skater.ABILITIES)" % heads[1]
 			if not same[1] else "with one too (HML v HML came out the same: no swing landed or was tried)")
 	else:
-		line = "NOT looks only: MML v LLM came out differently with the factions swapped, so the sim reads them beyond the Bruiser's ability"
-	return {"games": pairs.size() * 2, "no_bruiser_same": same[0], "bruiser_same": same[1], "telling": telling,
+		line = "NOT looks only: MML v LLM came out differently with the factions swapped, so the sim reads them beyond the Barbarian's ability"
+	return {"games": pairs.size() * 2, "no_barbarian_same": same[0], "barbarian_same": same[1], "telling": telling,
 		"heads_off": heads[1], "line": line}
 
 
@@ -668,7 +672,7 @@ static func _valid(code: String) -> bool:
 ## A line-up code's roles in slot order: heavy, medium, light.
 static func _roles(code: String) -> Array:
 	var out: Array = []
-	for ch in "HRML":     # (the line's order: the Ranger in the medium place, before a Sniper, #115)
+	for ch in "HRMGL":    # (the line's order: the Ranger in the medium place, before a Sniper, #115; the Rogue in the light)
 		for c in code:
 			if c == ch:
 				out.append(CODE[ch])

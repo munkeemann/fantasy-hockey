@@ -4,7 +4,7 @@ extends SceneTree
 ## to skate the rink's length (goal line to goal line) from a standstill, sprinting.
 
 func _init() -> void:
-	for role in ["heavy", "medium", "light"]:
+	for role in Match.USUAL:
 		var line := "%-6s" % role
 		for sprint in [false, true]:
 			var s := _fresh(role)
