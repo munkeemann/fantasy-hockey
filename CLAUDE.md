@@ -782,9 +782,12 @@ Godot gotchas that cost time here:
   the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_sorcerer_stick.py`
   (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
   0.7 s, `Match.CAST_TIME`) raises the staff in both hands and sweeps it down to the ice ahead as she freezes the
-  puck (#159). The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate view pieces:
-  `scripts/view/frozen_puck_view.gd` (the old wall's jagged ice spikes made small, round the frozen puck; PuckView
-  draws it from `Puck.frozen`) and
+  puck (#159). The effects are separate view pieces: `scripts/view/frozen_puck_view.gd` (#257, the owner's look 2 of
+  `docs/concept/freeze_puck.jpg`: an ice flower that snaps shut round the puck, holds it up in its bud and shatters as
+  it thaws; PuckView draws it from `Puck.frozen`; one Meshy petal, `assets/fx/src/ice_petal_meshy.glb`, bowed by
+  `tools/prep_ice_petal.py` in background Blender; the frost `tools/make_ice_frost.py`; a strip of moments:
+  `--moment=freeze` with `--after=0.06`, `0.18`, `0.28`, `0.8`, `1.46`, `1.62`) and, the owner's look 2 of
+  `docs/concept/sorcerer_effects.jpg`,
   `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
   `SkaterView.puck_at`, set before the views sync). Her mirrors (#163, Y with the puck): the sim is
   `scripts/sim/mirrors.gd` (`Mirrors`: plain `mirror_*` fields on her, no new Skater entries), the view
