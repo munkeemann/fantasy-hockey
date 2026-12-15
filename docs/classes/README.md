@@ -35,8 +35,8 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
   (`UiText.classes()`). Their bodies (the fighter and the hero rogue on the Realm, the orc and the goblin on the
   Greenskins) and numbers stay for tools, old play logs and these comparisons; take the flag off and they are back.
 - Bots play the Barbarian, the Ranger and the Rogue (`Match.USUAL`) unless someone picks another class.
-- An ability belongs to the character (the look), not the `ROLES` entry: `realm_heavy` (the barbarian) has the swing;
-  `greenskins_heavy` (the orc warlord) is a Barbarian with nothing on Y, until the owner decides.
+- `Skater.ABILITIES` is keyed by the body (the look), and both factions' bodies of a class have the same moves:
+  `realm_heavy` (the barbarian) and `greenskins_heavy` (the orc warlord, ticket 254) both have the swing.
 - `ranger` is the first class with its own `ROLES` entry (a medium, size 1) and the same ability on both factions.
   `Skater.weight_of` turns a class into its weight from its `size`.
 

@@ -96,7 +96,7 @@ Dangler, hidden since ticket 242: nobody can pick them) and a goalie:
   rename Bruiser to Barbarian"): the Sniper and the Dangler, the plain medium and light the game started with. Nobody
   can pick them, and bots don't play them. They are only hidden: their bodies and numbers stay (below), to compare with
   and in case they come back. The heavy they played beside, the Bruiser, is now called the Barbarian on both sides; the
-  Greenskins' is the orc warlord, who has no class ability yet.
+  Greenskins' is the orc warlord, with the same moves (ticket 254).
 
 ## 3. The classes
 
@@ -114,7 +114,7 @@ than strength."
 | Shot speed (a slap leaves 15% faster, ticket 228) | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s | 33 m/s | 31 m/s | 30 m/s | 32 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Barbarian | a light, as the Dangler | a medium, as the Sniper | a light, as the Dangler | a light, as the Dangler | a medium, a touch lighter than the Sniper |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, block on one knee (ticket 154) | the same | the same | the same | the same | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot; the orc warlord: none yet | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
+| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot (both factions) | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right | right | right | right | right |
 
 (The Sniper and the Dangler are hidden, ticket 242: their columns are what the others are compared with.)
@@ -819,8 +819,7 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Names.** Answered by ticket 242: the Bruiser is the Barbarian, the Sniper and the Dangler are hidden, and the weights
   are heavy, medium and light.
 - **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today
-  every class anyone can pick has a body on both sides; only the Barbarian's ability is the Realm's alone (the
-  Greenskins' orc warlord has none yet).
+  every class anyone can pick has a body and the same moves on both sides.
 - **Models.** Every class so far has its models (the monk's came with ticket 173). The Shaman (ticket 176) will need
   his.
 - **Bots** know when to use every active so far; the Shaman's will need the same.
@@ -919,8 +918,7 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
-- [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
-  orc, goblin; troll in goal).
+- [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
   "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a

@@ -948,8 +948,8 @@ now testing the puck's real spot this tick rather than last tick's `puck.pos` (n
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
-warlord, the Greenskins' Barbarian, has none yet and will get his own later.
+skater that has one). Both Barbarians (#254) have the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); only the
+hidden Sniper and Dangler have none.
 
 **The cooldown icons** (#165, Sean: "The next thing I want to add is a small icon for using a power with a more
 visible cooldown timer. I also want a cooldown timer for hitting."; `scripts/view/cooldown_icons.gd`, `CooldownIcons`,
@@ -969,7 +969,7 @@ penguin, the Cleric's guided shot (a curving path with an arrowhead), the Rogue'
 burst (three chevrons). The two share one cooldown (`ability_cd`; all eight classes spend the same seconds either way),
 so only the symbol changes as the puck comes and goes: the sweep and the seconds go on (Claude's call: the icon says
 what the button would do, as the strip does). A fist landing a knock is the body check's. A skater without either
-ability (the orc warlord today) shows the fist only. While one recharges, its symbol dims
+ability (the hidden classes) shows the fist only. While one recharges, its symbol dims
 under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle (whole seconds
 rounded up, one decimal under 3 s: "7", "2.4"); when it's ready it lights up with a 0.45 s flash and a ring going
 out. Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E). They took the place of #123's thin
@@ -1036,8 +1036,8 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   "a burst (#131)" step (the person and the camera), log_check's "a respawn (#131)".
 
 **The barbarian's rebuff** (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
-character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: the barbarian, `realm_heavy`, only; the orc warlord
-hasn't it). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
+character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: both factions' Barbarians, the orc warlord
+since #254). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
 (`Skater.weight_of`; never a heavy, never a goalie) is knocked back from him (`Match.rebuffs`, `_rebuff`): its speed
 straight away from him is brought up to at least 3.5 m/s (`REBUFF_SPEED`), it is sluggish for 0.25 s (`REBUFF_STUN`,
 the stun a whiffed check gives) and rocks for 0.35 s (`REBUFF_WOBBLE`, 0.12 rad: a body check's stumble rocks 0.18).

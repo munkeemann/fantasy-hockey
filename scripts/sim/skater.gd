@@ -87,9 +87,10 @@ const ROLES := {
 }
 
 # Class abilities (#62, Y / V; the owner: ""Class ability" will go to Y and be more like a fantasy ability"): look ->
-# its ability. An ability belongs to the character, not the class (the orc warlord gets his own, not the barbarian's).
+# its ability. Both factions' skaters of a class have the same one.
 const ABILITIES := {
-	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off
+	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off (both factions', #254)
+	"greenskins_heavy": "swing",
 	"realm_ranger": "arrow",  # the Ranger (#115): an arrow off the bow-stick (both factions' Rangers: it's the class's)
 	"greenskins_ranger": "arrow",
 	"realm_paladin": "smite",   # the Paladin (#123): the stick slammed on the ice, a ring of holy light (both factions')
@@ -106,15 +107,16 @@ const ABILITIES := {
 	"greenskins_monk": "flurry",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
-# character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
-# warlord, the Greenskins' heavy, hasn't it.
-const REBUFF_LOOKS := ["realm_heavy"]
+# character that contacts him"): the looks that rebuff (Match.rebuffs), both factions' Barbarians (#254,
+# the owner: "orc warlord should jsut be barbarian on greenskin team lol").
+const REBUFF_LOOKS := ["realm_heavy", "greenskins_heavy"]
 # The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
 # addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
 # without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its
 # Match._puck_ability case returns false and Y with the puck does what it did before.
 const PUCK_ABILITIES := {
 	"realm_heavy": "blast",          # the barbarian (ticket 160): his next shot explodes through the first defender
+	"greenskins_heavy": "blast",
 	"realm_paladin": "holy_light",   # the Paladin (ticket 161): 2 s that nothing knocks him down, about or off the puck
 	"greenskins_paladin": "holy_light",
 	"realm_ranger": "rocket",        # the Ranger (ticket 162, #198): her next shot extremely fast, deadly from range
