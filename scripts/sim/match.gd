@@ -12,7 +12,9 @@ extends RefCounted
 ## input."): A / Space with the puck passes along the ice exactly the way the left stick points relative to the skater
 ## (pass_way; #70's rule: up is the way it faces, right its right), straight ahead with the stick centred; held, it
 ## charges (pass_meter). A push of the stick in the last STICK_GRACE s of holding A still counts once the stick has
-## sprung back (#67: a pad's stick is back in the middle before its button is up). Without the puck, A calls for a pass.
+## sprung back (#67: a pad's stick is back in the middle before its button is up). Without the puck, A held is the
+## block (#154, Sean: "Implement a blocking action that crouches your character down to one knee in order to block shots
+## easier."): down on one knee while it's held (BLOCK), up again when it's let go (BLOCK_UP); the call for a pass went.
 ## Easy passing (#212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your
 ## LS input, adjusting for their trajectory"): a person's intent with `easy_pass` (Settings' Developer row, that PC's
 ## own; online it rides with each person's intent) sends A's pass at the teammate whose blade lies nearest the way the
@@ -106,7 +108,23 @@ const STICK_FIRM := 0.5        # ... a push of the left stick at least this far 
 const STICK_GRACE := 0.2       # ... while A is held still steers the pass this long after the stick let go
 const EASY_CONE := deg_to_rad(60.0)   # easy passing (#212; Claude's numbers): a teammate within this of the wanted way ...
 const EASY_LEAD_MAX := 3.0     # ... whom the puck reaches within this many seconds (led), else the plain pass
-const CALL_TIME := 1.0         # s: a call for a pass (A without the puck) lasts this long (Skater.call_t; bots answer it)
+# The block (#154): A / Space held without the puck drops the skater to one knee, the stick laid flat across the ice in
+# front; let go, it gets up. Kneeling it glides to a stop fast, can't sprint, check or stick-check, turns slowly, and
+# its body and stick stop a puck across a wider span than standing, along the ice and up to about the chest; a higher
+# puck goes over (_kneel_blocks). Numbers chosen by Claude (not yet played by Sean).
+const BLOCK_DOWN := 0.15       # s to get down on the knee: the wider block counts from then
+const BLOCK_RISE := 0.25       # s to get up again (BLOCK_UP)
+const BLOCK_DRAG := 9.0        # m/s/s: down on a knee it glides to a stop fast (a glide loses 0.55)
+const BLOCK_TURN := 2.5        # rad/s it turns toward the left stick while down (BODY_TURN 7 standing)
+const BLOCK_HALF := 0.9        # m either side of its middle the body and the stick laid across stop a puck (standing:
+                               # the body PICK_BODY round its middle, the blade PICK_BLADE round Skater.blade())
+const BLOCK_FRONT := 0.8       # m in front of its middle (the stick on the ice) ...
+const BLOCK_BACK := 0.3        # ... and behind it (the knee and the skate under it)
+const BLOCK_HIGH := 0.95       # m: a puck higher than this goes over its shoulders (standing: PICK_HIGH)
+const BLOCK_KEEP := 12.0       # m/s: a puck it stops slower than this is its own (it gets up with it); faster, it bounces
+                               # off the pads and stick ...
+const BLOCK_DEAD := 0.25       # ... turned back out the way it came with this much of its speed ...
+const BLOCK_NO_PICK := 0.35    # ... where the blocker can't take it for this long (the rebound is anyone's)
 const RECEIVE_MAX := 32.0      # m/s: a puck coming at a skater faster than this (relative) bounces off them
 const PICK_BLADE := 0.6        # m from the blade a loose puck is taken ...
 const PICK_BODY := 0.7         # ... or from the body
@@ -571,6 +589,7 @@ var _next_warn := 0.0
 var _firm_ls := {}             # The pass (#67, #86), by skater id: the last firm push of the left stick while A
 var _firm_age := {}            # was held (left_stick: x right, y down, unit length), and how many seconds ago
 var _a_was := {}               # by skater id: A was held last tick (a press is its first tick)
+var _a_block := {}             # by skater id: A went down without the puck and is still held: the block (#154)
 var _rb_was := {}              # by skater id: RB / Z was held last tick (#218: a dangle starts from a fresh press)
 var _dodged := {}              # by skater id: this stick check has already missed a dangled puck (#218: counted once)
 var _its: Array = []
@@ -631,7 +650,7 @@ func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
-			"legs_lost", "legs_through", "dangle_dodges"]:
+			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -987,17 +1006,25 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 ## (pass_t; the meter, pass_meter, fills in FILL s and stays full: no fake), and letting go passes along the ice the way
 ## the left stick points relative to the skater (pass_way), straight ahead when it's centred, at the meter's pass speed.
 ## Only a press made with the puck passes: holding A from before the puck came does nothing on the let-go. Not while
-## shoot is charging (nor shoot while this is). Without the puck a press calls for a pass (call_t, a "call" event; a bot
-## carrying the puck on that team passes to the caller when it can, Bot._carry). A bot presses it with `target` set
-## and power given: it passes through the target at once, the way it chose.
+## shoot is charging (nor shoot while this is). Without the puck it's the block (#154, people and bots alike): a press
+## made without the puck, held, drops the skater to one knee (BLOCK, a "kneel" event) as soon as it's free to (skating
+## or stopping, in play); letting go, the puck coming to its stick or play stopping gets it up (BLOCK_UP, "kneel_up").
+## A bot presses it with `target` set and power given: it passes through the target at once, the way it chose.
 func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> void:
 	var down: bool = it.pass_held and not bool(_a_was.get(s.id, false))
 	_a_was[s.id] = it.pass_held
-	if s.call_t >= 0.0:
-		s.call_t = s.call_t + dt if s.call_t + dt < CALL_TIME and not s.has_puck else -1.0
-	if down and free and phase == Phase.PLAY and not s.has_puck:
-		s.call_t = 0.0
-		events.append({"kind": "call", "who": s.id})
+	if down and not s.has_puck:
+		_a_block[s.id] = true
+	if not it.pass_held or s.has_puck:
+		_a_block[s.id] = false
+	if s.state == Skater.State.BLOCK and (not it.pass_held or s.has_puck or phase != Phase.PLAY):
+		s.set_state(Skater.State.BLOCK_UP)
+		events.append({"kind": "kneel_up", "who": s.id})
+	elif bool(_a_block.get(s.id, false)) and free and phase == Phase.PLAY and s.charge_t < 0.0:
+		s.set_state(Skater.State.BLOCK)
+		s.stick_wait = -1.0
+		events.append({"kind": "kneel", "who": s.id})
+		stats["kneels"][s.team] += 1
 	if not person:
 		if it.pass_held and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY and s.slap_t < 0.0 and not in_legs(s):
 			_bot_pass(s, it.target, it.power)
@@ -2550,7 +2577,7 @@ func _penguin_tick(s: Skater, dt: float) -> void:
 			stats["penguin_downs"][s.team] += 1
 
 
-## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
+## A class ability's whole cooldown, s (#123; #165: the HUD's ability icon sweeps over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
 			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN,
@@ -3287,6 +3314,9 @@ func _timers(s: Skater) -> void:
 		Skater.State.GETUP:
 			if s.state_t >= GETUP_TIME:
 				s.set_state(Skater.State.SKATE)
+		Skater.State.BLOCK_UP:
+			if s.state_t >= BLOCK_RISE - 0.0001:
+				s.set_state(Skater.State.SKATE)
 		Skater.State.SWING:
 			if s.state_t >= SWING_TIME - 0.0001:
 				s.set_state(Skater.State.SKATE)
@@ -3704,7 +3734,7 @@ func _puck(dt: float) -> void:
 				stats["posts"][maxi(puck.last_team, 0)] += 1
 		if puck.in_goal >= 0 or phase != Phase.PLAY:
 			continue
-		if _saves() or _tips() or _pickups():
+		if _saves() or _kneel_blocks() or _tips() or _pickups():
 			return
 
 
@@ -3728,6 +3758,54 @@ func _saves() -> bool:
 	return false
 
 
+## A skater down on one knee (#154, BLOCK, from BLOCK_DOWN s in) stops a loose puck that comes into the span its body
+## and the stick laid across the ice cover: BLOCK_HALF either side of its middle, BLOCK_FRONT ahead to BLOCK_BACK behind,
+## up to BLOCK_HIGH (a higher puck goes over). Slower than BLOCK_KEEP it's taken (and the blocker gets up with it);
+## faster it bounces off out in front, BLOCK_DEAD of its speed, and the blocker can't take it for BLOCK_NO_PICK. A shot
+## of the other team counts as blocked (stats blocks, kneel_blocks; the shot's end "block"). This span is all a kneeling
+## skater reaches (_pickups leaves it out); standing, its blade and body reach in _pickups are.
+func _kneel_blocks() -> bool:
+	if puck.pos.y > BLOCK_HIGH:
+		return false
+	for s in skaters:
+		if s.state != Skater.State.BLOCK or s.state_t < BLOCK_DOWN - 0.0001:
+			continue
+		var d := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
+		var f := s.forward()
+		var along := d.dot(f)
+		if along > BLOCK_FRONT or along < -BLOCK_BACK or absf(d.dot(s.right())) > BLOCK_HALF:
+			continue
+		var rel := puck.vel - s.vel
+		var n := f if along >= 0.0 else -f          # the face it comes in on: the front, or the back
+		var into := Vector3(rel.x, 0.0, rel.z).dot(n)
+		var was_shot := puck.shot_by >= 0 and puck.last_team != s.team
+		if rel.length() < BLOCK_KEEP:
+			if s.no_pick > 0.0:
+				continue
+			if was_shot:
+				stats["kneel_blocks"][s.team] += 1
+			give_puck(s)
+			events.append({"kind": "receive", "who": s.id})
+			return true
+		if into >= 0.0:
+			continue                                  # going away already (its own rebound)
+		var flat := Vector3(puck.vel.x, 0.0, puck.vel.z)
+		var out := (flat - n * flat.dot(n) * 2.0) * BLOCK_DEAD    # turned back off the face it hit, deadened
+		puck.vel = Vector3(out.x, minf(puck.vel.y, 0.0) * 0.3, out.z)
+		puck.flight_t = 0.0
+		if was_shot:
+			stats["blocks"][s.team] += 1
+			stats["kneel_blocks"][s.team] += 1
+		_shot_touch(s, false)
+		puck.shot_by = -1
+		puck.last_touch = s.id
+		puck.last_team = s.team
+		s.no_pick = BLOCK_NO_PICK
+		events.append({"kind": "block", "who": s.id, "pos": puck.pos, "kneel": true})
+		return true
+	return false
+
+
 ## The nearest free skater to a loose puck takes it, unless it's coming too hard (then it bounces off them).
 func _pickups() -> bool:
 	if puck.pos.y > PICK_HIGH:
@@ -3739,7 +3817,7 @@ func _pickups() -> bool:
 		if s.is_goalie() or s.no_pick > 0.0:
 			continue
 		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE):
-			continue
+			continue                                  # (down on a knee, #154: _kneel_blocks is its reach)
 		var db := Vector3(puck.pos.x - s.blade().x, 0.0, puck.pos.z - s.blade().z).length()
 		var dbody := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z).length()
 		var d := minf(db, dbody + 0.1)

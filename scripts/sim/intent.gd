@@ -23,7 +23,8 @@ var rs := Vector2.ZERO         # the right stick (#77): x right, y down (up is -
                                # the skater (Match.stick_aim)
 var pass_held := false         # held (A / Space; #86, it was the Dash): with the puck, charge a pass and let go to pass
                                # along the ice the way the left stick points relative to the skater (straight ahead
-                               # when it's centred; Match.pass_way); without it, a press calls for a pass (Match._a_button).
+                               # when it's centred; Match.pass_way); without it, held, the block on one knee (#154,
+                               # Match._a_button).
                                # Bots: pressed with `target` set, it passes there at once
 var easy_pass := false         # a person's Settings "Easy passing" (#212, Developer; their PC's): A's pass goes at the
                                # teammate nearest the stick's way, led (Match.easy_aim). Online it rides in INTENT's flags

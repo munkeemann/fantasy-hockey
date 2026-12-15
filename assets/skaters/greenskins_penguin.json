@@ -28,6 +28,10 @@
   "bow",
   "cast",
   "smite",
-  "roots"
+  "roots",
+  "throw",
+  "bless",
+  "flurry",
+  "block"
  ]
 }

@@ -65,8 +65,8 @@ ticket 159.
   a net (NOT NOW), or frozen already (ALREADY FROZEN).
 - **The move:** the staff comes up in both hands and sweeps down to strike the ice (the `cast` clip, 0.7 s). She turns
   toward the puck (6 rad/s) and slows a little (2.5 m/s every second), gliding on.
-- **Cooldown:** 10 s (as the Ranger's arrow and the Paladin's smite). A thin gold bar under the crosshair fills while
-  it recharges (the Paladin's bar, ticket 123).
+- **Cooldown:** 10 s (as the Ranger's arrow and the Paladin's smite). The ability icon beside the crosshair (a snowflake)
+  counts it down (ticket 165).
 
 She ends the cast facing the puck, so a puck that thaws within her pull's reach (2.75 m of her blade) slides straight
 to her. Freeze it from close in, and it is usually hers.
@@ -93,7 +93,7 @@ Numbers from `scripts/sim/mirrors.gd` (`Mirrors`), ticket 163. Y without the puc
   shimmer); the checker gets nothing, and she keeps the puck. Skating into one does nothing. The puck ignores them.
 - **They last 4 s,** or until she shoots, passes or loses the puck, or play stops; then the ones left vanish.
 - **No tells:** while they are up her name tag and the gold puck marker over her are hidden (they would give her away).
-- **Cooldown:** her freeze's 10 s (one cooldown for both; the same gold bar).
+- **Cooldown:** her freeze's 10 s (one cooldown for both). With the puck the icon shows her mirrors (ticket 165).
 
 Measured in the sim tests: the stick left, right, forward, centred, diagonal-forward and back-left give the left,
 right, middle, middle, middle and left spots, the row exactly 1.75 m apart and all facing the net; as she skates 16.7 m
