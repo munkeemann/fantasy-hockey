@@ -31,7 +31,7 @@ const TIP_SPOT := Vector2(0.0, Rink.GOAL_Z - 4.5)          # the slot, 4.5 m out
 const TIP_POINTS := [-8.5, -3.0, 3.0, 8.5]                  # the shooter's x on the blue line (just inside it)
 const TIP_Z := Rink.BLUE_Z + 0.8
 const TIP_JITTER := 0.45       # m: the point shot aims this far either side of the person's blade at most
-const TIP_POWER := 0.55        # the point shot's power (about 28 m/s for a Bruiser or a Sniper: under RECEIVE_MAX)
+const TIP_POWER := 0.55        # the point shot's power (about 28 m/s for a Barbarian or a Ranger: under RECEIVE_MAX)
 const PASS_START := Vector2(0.0, -4.0)                      # the person at centre ice
 const PASS_SPOTS := [Vector2(-9.0, 3.0), Vector2(9.0, 3.0), Vector2(-12.0, 10.0), Vector2(12.0, 10.0),
 		Vector2(-5.0, 13.0), Vector2(5.0, 13.0), Vector2(0.0, 8.0), Vector2(-7.0, 7.0), Vector2(7.0, 7.0)]

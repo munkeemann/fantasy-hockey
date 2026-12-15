@@ -17,18 +17,27 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - A / Space with the puck passes along the ice the way the left stick points relative to the skater (#86); held
   without it, the skater drops to one knee to block shots (#154, "The block" below). A pass arriving while LT is held
   is a one-timer (shot on arrival).
-- Three classes with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
+- Classes of three weights with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
   light fast + fragile, medium between with the best shot):
-  - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
-  - **medium** (Sniper): the hardest, longest shot.
-  - **light** (Dangler): fastest, most stamina, the longest stick check. (Its spin-o-rama, with a shot out of it, #29,
-    and its poke on A went with the Dash, #86.)
+  - **heavy** (the Barbarian, called the Bruiser until #242; the Paladin): slow to get going, heavy momentum, hardest checks, hard to knock down.
+  - **medium** (the Ranger, the Druid, the Monk): in between, with the better shots.
+  - **light** (the Rogue, the Sorcerer, the Cleric): fastest, most stamina, the longest stick check. (The light's
+    spin-o-rama, with a shot out of it, #29, and its poke on A went with the Dash, #86.)
+  - **Hidden** (#242, the owner: "hide the old Dangle and Sniper types, and officially rename Bruiser to Barbarian"):
+    the plain medium and light the game started with, the **Sniper** (`medium`) and the **Dangler** (`light`). They
+    have `"hidden": true` in `Skater.ROLES`: `UiText.classes()` leaves them out, so no class step, practice card, BOT
+    card, `--bot-classes` or online press reaches them, and the usual line-up (`Match.USUAL`, which `Game.ROLES` and
+    selfplay read) is the Barbarian, the Ranger and the Rogue. Their numbers, models and code stay, for old play logs,
+    for tools (selfplay `--lineup=hml,hml`, balance_check's M and L, `Game.start_practice` by role) and to bring them
+    back: take the flag off and add a card to `UiText.ROLE_ORDER`. Where this document compares a class with the Sniper
+    or the Dangler, it is with those numbers. The heavy's key is still `heavy` everywhere in code, saves and logs.
+    Online version 39.
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
   Body checks go where the left stick (WASD) points, straight ahead with the stick centred (the stick
   check, #77, where the right stick points); the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
-  crosshairs"). (The Bruiser's hip check on A, which hit everyone close round it, went with the Dash, #86.)
+  crosshairs"). (The heavy's hip check on A, which hit everyone close round it, went with the Dash, #86.)
 - Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
   currently called "steal")"). The **hit** (LB / E since #75; X / E before) is the body check below; with the puck X
   dekes. A
@@ -36,8 +45,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   The **poke check** (RB until #77 put the stick check in its place; then only the Dangler's Dash, gone with #86) was for every class: a quick jab
   of the stick where the left stick points that takes the puck off a carrier in reach in front, without hitting
   him; the poker usually picks it up. Reach and wait between pokes: the Dangler 1.9 m / 0.9 s (and its Dash
-  without the puck is the same poke, on its own cooldown), the Sniper and the Bruiser 1.5 m / 1.3 s. A carrier in a
-  spin-o-rama, a deke or the Bruiser's power stride can't be poked; a missed poke stumbles like a missed hit.
+  without the puck is the same poke, on its own cooldown), the others 1.5 m / 1.3 s. A carrier in a
+  spin-o-rama, a deke or the heavy's power stride can't be poked; a missed poke stumbles like a missed hit.
   Events: a poke's `steal` has `by: "poke"`, a hit's `by: "hit"`; a hit that jarred the puck loose has `loose` on
   its `check`. Stats: `pokes` (pokes that took the puck), `jarred` (hits that knocked it loose), `steals` (both, as
   before; `pokes` went with #86). Bots poked a carrier whose puck was in reach in front of them (since #77 they stick check it), and hit when
@@ -53,13 +62,13 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     going away in full and its coming at the checker only half (`TARGET_SHARE`): sprinting into the lunge counts most.
     The score (`hit_score`): impact x (checker's weight / target's)^0.75 (`Skater.ROLES` weight 1.6 / 1.0 / 0.7: heavy
     on light x1.86, heavy on medium x1.42, medium on light x1.31, equal x1, light on medium x0.77, medium on heavy
-    x0.70, light on heavy x0.54). (A target in a spin-o-rama took half, a Bruiser in a power stride 0.4, until #86.)
+    x0.70, light on heavy x0.54). (A target in a spin-o-rama took half, a heavy in a power stride 0.4, until #86.)
   - The tiers (`hit_tier`, score thresholds, Claude's numbers): under 3 nothing (it bounces off: the checker comes
     away, the target hardly moves); 3 a stumble (slowed 0.6 s with a small wobble, keeps the puck); 6 knocked back
     (pushed away, slowed 0.8 s with a big wobble, the puck jarred loose: a steal "by" the hit); 11 knocked down (as
     before, the puck jarred loose); 20 explodes. The hard cap: a checker smaller than its target (`Skater.size`:
     light 0, medium 1, heavy 2) never explodes it, at most a knockdown, whatever the force ("a light can never explode
-    a heavy"; Claude extended it to every smaller-on-bigger pair). (The Bruiser's hip check on A used the same tiers,
+    a heavy"; Claude extended it to every smaller-on-bigger pair). (The heavy's hip check on A used the same tiers,
     at most a knockdown, until #86.)
   - Calibrated on bot matches (20 games each on seeds 100 and 200, with these bots): the median body check landed in
     play closes at 7.3 / 7.8 m/s (`HIT_MEDIAN` 7.5; p10 2.5-3.3, p25 4.8-5.7, p75 9.3-9.6, p90 11.1-11.2, max 15.6),
@@ -80,8 +89,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     or "hip"); an explode also sends `burst`. Stats: `bounces`, `stumbles`, `knockbacks`, `knockdowns`, `explodes`
     (and `checks`, all of them). Picture: `tools/match_shot.gd -- <out> --moment=burst` (`docs/match/burst_*.jpg`).
   - Bots body check only when they expect a knock-back or more (`Bot.expected_tier`, from their lunge and the
-    target's speed): a light never hits a bigger skater coming at it head-on; a Bruiser goes after a Dangler carrier
-    sooner (it counts as nearer when choosing whom to press), from further and slower, and hits a Dangler racing it
+    target's speed): a light never hits a bigger skater coming at it head-on; a heavy goes after a light carrier
+    sooner (it counts as nearer when choosing whom to press), from further and slower, and hits a light racing it
     to a loose puck when it expects to floor it.
   - Online: LB is INTENT's fifth press counter (hit, dash, ability, poke, body; online version 6).
 - **Pinned to the boards** (#76, the owner: "body checking someone into the boards ties them up, again giving
@@ -98,7 +107,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - Events: the `check` event says `tier` "pin", with `pin` (seconds) and `would` (the tier it would have been in open
     ice); a `pin` event follows. Stats: `pins` (and `checks`, `jarred` when it had the puck; not counted as a
     knockdown).
-  - Bots: a Bruiser pressing a carrier along the boards comes at him from the ice side (and so drives him into them),
+  - Bots: a heavy pressing a carrier along the boards comes at him from the ice side (and so drives him into them),
     and any bot body checks a carrier when it expects to pin him 0.8 s or more (`Bot.expected_pin`, `PIN_WANT`).
   - Picture: `tools/match_shot.gd -- <out> --moment=pin` (`docs/match/pin_close.jpg`).
 - **The stick check** (#77, the owner: "X becomes stick check. when you click x, use RS input to move the stick in that
@@ -112,12 +121,12 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     way, half of it kept to the next tick). From the press to the end of the move the right stick and the mouse don't
     turn the camera (`Controls.aim_hold`, set by Game from the skater, and from the press for an online client).
   - The move (`Skater.State.STICK`, 0.32 s, `STICK_TIME`): the blade goes from where it is, straight the stick's way,
-    until it is the poke's reach from the skater's middle (the Dangler 1.9 m, the Sniper and the Bruiser 1.5 m;
+    until it is the poke's reach from the skater's middle (a light 1.9 m, a medium or a heavy 1.5 m;
     `Match.sweep_at`), fast then slowing, over 0.2 s (`STICK_SWEEP`). Each tick its path that tick is checked against
     the puck (`Match._sticks`): within 0.3 m of it (`STICK_R`), on the ice (not lifted past the stick), loose or on an
     opponent's stick (not a goalie's), the puck pops away along the push at 7 m/s (`STICK_POP`). The checker can't take
     it for 0.4 s (`STICK_NO_PICK`): it knocks the puck loose, it doesn't win it; the carrier loses it as to a hit
-    (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after the poke's wait (the Dangler 0.9 s, the others
+    (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after the poke's wait (a light 0.9 s, the others
     1.3 s); a miss stumbles 0.35 s, like a missed check. Claude's numbers.
   - The view plays the poke's jab, the body turned part way (60%, at most 75 degrees) toward the stick's way; the
     sound is the jab's whoosh, and the steal's clack (lighter) when it knocks a loose puck on. The HUD says KNOCKED
@@ -151,7 +160,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   puck goes out on the blade toward the move and back, 0.5 m wide on the forehand, or across the body to 0.15 m past
   its middle on the backhand (as far as these short-armed skaters carry the stick with both hands on), and can't be
   poked away during the move. At full speed that is 1.6 m over for
-  the Bruiser, 1.8 m for the Sniper, 1.9 m for the Dangler (`tools/skate_check.gd` prints it). It was 25 degrees and
+  the Barbarian, 1.8 m for a medium, 1.9 m for a light (`tools/skate_check.gd` prints it). It was 25 degrees and
   1.1 m in 0.28 s, then a slow drift while the skater carved back. Numbers: `DEKE_*` at the top of `match.gd`;
   `docs/skaters/deke_path.png` shows the old and new path from above.
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
@@ -263,7 +272,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   later; the landing is the signal: NOW! big on the HUD and the faceoff clack (the sound moved from the drop to the
   landing). Everyone stays in place meanwhile. Each centre (`Match.centre`) taps X (the stick-check button,
   `Intent.check`; right mouse on the keyboard): the first tap after the landing wins, the puck on that centre's stick
-  and play on; the HUD says who and how quick ("P1   SNIPER WINS THE DRAW  0.24 s"). A tap before the landing (the
+  and play on; the HUD says who and how quick ("P1   RANGER WINS THE DRAW  0.24 s"). A tap before the landing (the
   countdown too) is a jump: TOO SOON! and that centre is locked out 0.3 s (`JUMP_LOCK`); every tap while locked starts
   it again, so mashing never wins. Both in the same tick: a coin toss (the match's rng). Nobody tapping within 1 s of
   the landing (`DRAW_WAIT`): the old rule, the puck loose on the dot and the first stick to it has it; practice always
@@ -728,21 +737,22 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
 **The Dash is gone** (#86). These class moves on A vanished with it, for the owner to decide whether any comes back as
 a Y ability or a passive (see `docs/GAME_DESIGN.md`, section 12):
 - the Sniper's **dash** (a 0.25 s burst at 1.25 x top speed, every 1.5 s);
-- the Bruiser's **hip check** (without the puck: everyone within 2.4 m checked, at most a knockdown, every 2 s) and
+- the heavy's (then the Bruiser) **hip check** (without the puck: everyone within 2.4 m checked, at most a knockdown, every 2 s) and
   **power stride** (with it: a 0.6 s burst that couldn't be poked, and checks on him counted 0.4);
 - the Dangler's **A poke** (without the puck: the poke check, 1.9 m, every 0.9 s) and **spin-o-rama** (with it: a
   full turn round a defender, 0.4 s, checks on him counted half, and a shot pressed mid-spin left as it ended, #29).
 Their clips (`spin`, `spin_r`, `poke`) and the SPIN and POKE states stay (the stick check plays the poke clip), so a
-Y ability could bring them back cheaply. Bots no longer spin, dash or hip-check; Danglers and Bruisers now press a
-carrier with the body check and the stick check like the Sniper.
+Y ability could bring them back cheaply. Bots no longer spin, dash or hip-check; lights and heavies now press a
+carrier with the body check and the stick check like the mediums.
 
 **Left or right hand** (#44, the owner: "Let players choose if they want to be left or right handed in the pregame
 screen. And make the in game handedness reflect that."). On the join screen X (gamepad) or H (keyboard) switches the
 side a person shoots from; their card says "Shoots: RIGHT" or "Shoots: LEFT" beside that button. Practice has the same
 choice as a Shoots row under the Drill row (X / H work there too). The match gives that person's skater the side they
 picked for the whole match (`Skater.stick_side`: the side the puck is carried on). A person who never picks shoots
-their class's usual side, as before: the Bruiser and the Dangler right, the Sniper left (#114: by class, `Match.class_hand`,
-now that a side can hold two of one class; bots keep `Match.usual_hand` by their place, the same in the usual line-up). The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
+their class's usual side: right, every class (#114: by class, `Match.class_hand`, now that a side can hold two of one
+class; only the Sniper, hidden since #242, shot left). Bots keep `Match.usual_hand` by their place: right, left, right, so
+the usual line-up's bot Ranger shoots left. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
 
@@ -751,19 +761,19 @@ be changeable, but for now just leave those two as the only options. later we'll
 player choose the team they're on, then after they hit A they get to go left or right to choose their class, then A
 to confirm, then scroll to A and hit Start to begin the game."). Each joined person (`Game.joined`) has a `step`:
 `team` (left / right, or Q E / LB RB, moves their card to a side, three people a side at most; A on), `class` (left /
-right walk `UiText.classes()`, which is `Skater.ROLES` without the goalie, round and round; A confirms) and `ready`
+right walk `UiText.classes()`, which is `Skater.ROLES` without the goalie and the hidden classes (#242), round and round; A confirms) and `ready`
 (down or A to the button row, START / ARENA / BACK). B goes back a step; from `team` it gives up the card. Up from a
 card puts their cursor (`btn` -2) on their side's faction picker, where left / right step it. Start / Enter starts at
-once from any step. Each person's card shows their step ("<  TEAM  >   A: OK", "<  CLASS 2/3  >   A: OK", "READY");
+once from any step. Each person's card shows their step ("<  TEAM  >   A: OK", "<  CLASS 2/9  >   A: OK", "READY");
 the hint over the cards follows the earliest step anyone is on. X / H switches the hand at any step.
 - **Line-ups** (`Game.lineups`): a side's three places are its people (joining order) on the classes they picked and
-  bots on the usual line-up's classes (`Game.ROLES`: Bruiser, Sniper, Dangler) that no person there has, first ones
+  bots on the usual line-up's classes (`Game.ROLES`, `Match.USUAL`: Barbarian, Ranger, Rogue; Bruiser, Sniper, Dangler until #242) that no person there has, first ones
   first. Nobody joined: the usual line-up, as before. The match's line (skaters t * 3 + 0..2) is the places sorted by
   the class list, people before bots on a class, so people on different classes get the places they always did; the
   cards show people first (a card doesn't jump while its person walks the classes). The sim already took any three
   roles a side (`Match.new`'s lineup; balance_check plays HHH and the like); what changed is that a person's usual hand
   goes by class (`Match.class_hand`), and the host puts every person's resolved hand in START's people, so every PC
-  builds the same skaters. Faceoffs already pick the centre by class (`Match.centre`: Sniper, else Dangler, else
+  builds the same skaters. Faceoffs already pick the centre by class (`Match.centre`: a medium, else a light, else
   anyone), and bots play by role, not place.
 - **Factions** (`Game.step_faction`): `UiText.faction_ids()` is `UiText.FACTIONS` in order; a step goes to the next one
   the other side doesn't have, and when there is none (two factions) the sides swap. That is what SWAP FACTIONS did, so
@@ -819,8 +829,8 @@ otherwise for now".
   to backwards.
 - **While held** (`Skater.skate`, `_skate_back`): the body keeps the facing it had when the button went down; the left
   stick pushes the skater any way, back, sideways or forwards, with no carving and no turning. The velocity is eased
-  toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (a Bruiser 5.85 m/s, a Sniper 6.5, a Dangler
-  7.15; the Monk's burst counts) by `BACK_PUSH` (0.45) of its push a second (a Sniper 5.2 m/s/s, steady: 2.6 m/s after
+  toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (the Barbarian 5.85 m/s, the Ranger 6.76, the Rogue
+  7.09; the Monk's burst counts) by `BACK_PUSH` (0.45) of its push a second (the Sniper, hidden since, 5.2 m/s/s, steady: 2.6 m/s after
   0.5 s against 4.1 forwards). Pressed in a forward rush it eases down along the stick's way at `BACK_OVER` (3 m/s/s,
   as over the top forwards) and brakes harder if the stick points elsewhere. Off the stick it glides. **No sprint**:
   RT / Shift does nothing and costs no stamina meanwhile (Claude's pick: backwards is for holding a gap, not chasing).
@@ -863,7 +873,7 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
 - **Tap or hold.** A press made with the puck (picking it up with RB already held does nothing until a new press) starts
   the hold. Let go within **0.2 s** (`DANGLE_TAP`) and it is a **tap**: the dangle starts as RB comes up, picked by the
   left stick as RB went down (or its first firm push while held), relative to the skater as the pass reads it: **back**
-  (within 60 degrees) the toe drag; **ahead** (within 45 degrees) between the legs for the Dangler and the Rogue; a
+  (within 60 degrees) the toe drag; **ahead** (within 45 degrees) between the legs for the Rogue (and the hidden Dangler); a
   **side** the puck across to that side (forehand or backhand); **centred**, or ahead for any other class, across to
   the other side. **Held** past 0.2 s it is the **shield**, for as long as it's held. A new tap can start once the last
   dangle's move is done.
@@ -904,7 +914,7 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   on the backhand side go further than the arms carry the stick, so there the puck is a little off the blade. Not looked
   at in a moving picture: the owner should judge it in play. skater_check's DEKE line checks the across.
 - **Bots** (`Bot._dangle_at`, `_shield_hold`; modest): a carrier with an opponent's stick check sweeping at his puck
-  taps RB now and then (15% a tick in the check's first 60%): against a check from ahead between the legs (a Dangler or
+  taps RB now and then (15% a tick in the check's first 60%): against a check from ahead between the legs (a
   Rogue, half the time) or the toe drag (half the rest), else the puck across away from the checker. A heavy carrier
   with an opponent within 2.2 m starts the shield now and then (4% a tick) and holds it while one stays that close. A
   presser doesn't stick check into a shield's body.
@@ -938,8 +948,8 @@ now testing the puck's real spot this tick rather than last tick's `puck.pos` (n
 The owner (#62): ""Class ability" will go to Y and be more like a fantasy ability. Let's start with the barbarian."
 Y (V on the keyboard) is each character's own move, not the class's: `Skater.ABILITIES` maps a look to its ability,
 and a skater without one does nothing on Y (the strip in practice shows the row, named for the ability, only for a
-skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
-warlord, the other Bruiser, will get his own later.
+skater that has one). Both Barbarians (#254) have the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); only the
+hidden Sniper and Dangler have none.
 
 **The cooldown icons** (#165, Sean: "The next thing I want to add is a small icon for using a power with a more
 visible cooldown timer. I also want a cooldown timer for hitting."; `scripts/view/cooldown_icons.gd`, `CooldownIcons`,
@@ -959,7 +969,7 @@ penguin, the Cleric's guided shot (a curving path with an arrowhead), the Rogue'
 burst (three chevrons). The two share one cooldown (`ability_cd`; all eight classes spend the same seconds either way),
 so only the symbol changes as the puck comes and goes: the sweep and the seconds go on (Claude's call: the icon says
 what the button would do, as the strip does). A fist landing a knock is the body check's. A skater without either
-ability (the orc warlord today) shows the fist only. While one recharges, its symbol dims
+ability (the hidden classes) shows the fist only. While one recharges, its symbol dims
 under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle (whole seconds
 rounded up, one decimal under 3 s: "7", "2.4"); when it's ready it lights up with a 0.45 s flash and a ring going
 out. Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E). They took the place of #123's thin
@@ -1026,8 +1036,8 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   "a burst (#131)" step (the person and the camera), log_check's "a respawn (#131)".
 
 **The barbarian's rebuff** (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
-character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: the barbarian, `realm_heavy`, only; the orc warlord
-hasn't it). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
+character that contacts him"). His passive (`Skater.REBUFF_LOOKS`: both factions' Barbarians, the orc warlord
+since #254). Where two bodies touch and are shoved apart (`Match._contacts`), an opponent medium or light skater
 (`Skater.weight_of`; never a heavy, never a goalie) is knocked back from him (`Match.rebuffs`, `_rebuff`): its speed
 straight away from him is brought up to at least 3.5 m/s (`REBUFF_SPEED`), it is sluggish for 0.25 s (`REBUFF_STUN`,
 the stun a whiffed check gives) and rocks for 0.35 s (`REBUFF_WOBBLE`, 0.12 rad: a body check's stumble rocks 0.18).
@@ -1161,9 +1171,9 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
-weight 1.6, as the Bruiser), a touch slower (top 8.8 / sprint 10.8 m/s, push 9, turn 2.3, stamina 1.1, shot 30 m/s),
+weight 1.6, as the Barbarian), a touch slower (top 8.8 / sprint 10.8 m/s, push 9, turn 2.3, stamina 1.1, shot 30 m/s),
 `"steadfast": true`. Both factions' Paladins (`realm_paladin`, the Meshy knight; `greenskins_paladin`, the orc
-berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' Bruiser habits)
+berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' habits with a heavy)
 go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_*`):
 - The wind-up (`Skater.State.SMITE`, `smite` clip, `SMITE_TIME` 0.85 s): Y / V, without the puck (#161: with it, the
   holy light below). The stick
@@ -1511,10 +1521,10 @@ The choice is saved:
   practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
   have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies
   (`scripts/sim/dummy_drill.gd`; Game calls its begin, before_step and after_step round `Match.step`). For a person
-  attacking +z: the Sniper stands with its back against the right-hand side boards (+x) 5 m inside the blue line,
-  facing centre ice; the Dangler sprints (its stamina kept full) along x = -45% of the half width, turning round
+  attacking +z (by weight; in the usual line-up the Ranger, the Rogue and the Barbarian, #242): the medium stands with its back against the right-hand side boards (+x) 5 m inside the blue line,
+  facing centre ice; the light sprints (its stamina kept full) along x = -45% of the half width, turning round
   toward the middle once 7 m short of the goal line (the turn carries it to about the goal line; 13.7 m/s on the
-  straights); the Bruiser stands 3 m past the red line, facing the person. The person starts on their own blue line
+  straights); the heavy stands 3 m past the red line, facing the person. The person starts on their own blue line
   with the puck. Dummies get only a skating intent (to their place, or along the lap) and `no_pick` every tick: no
   checks, pokes, dashes or pickups. To the sim they are ordinary skaters, so any check lands on them (the body check, #75; the stick
   check, #77); a shove moves a standing dummy and it skates back, a body check into the boards pins the boards dummy
@@ -1604,7 +1614,7 @@ catches, covers and rebounds. Only who decides changes. Everything below is Clau
   That person's card stays among the side's cards, so a side with a person in goal shows four (the 4th card is hidden
   otherwise); the three skater places go to its other people and bots. Nobody on it: the AI plays the goal. A person
   joins on a skater class, so nobody lands in goal by accident.
-- **Practice: the Goalie drill** (`goalie_drill.gd`): the other team's Sniper carries the puck to one of ten spots
+- **Practice: the Goalie drill** (`goalie_drill.gd`): the other team's Ranger (the Sniper until #242) carries the puck to one of ten spots
   and shoots at a random place in the net at a random power; SAVES and GOALS on the HUD.
 - **Online.** Online version 11: the intent carries the save move and the cover press. The host runs the goalie like a
   local person's.
@@ -1674,6 +1684,32 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   (`Chip`: arrows, keypad) dark oak edged in iron, lit amber in focus; keycaps and gamepad caps oak; the HUD's panels
   oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
 - Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
+
+## What the skaters say (#246)
+
+The owner: "in the background, spin up some 11labs tasks to make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc."
+
+- **The cast**: 18 voices, one per body: the eight classes on both sides and the two goalies. The Sniper and the Dangler
+  have none (they are being hidden). Who, why and every line: `tools/voice_lines.json`; 25 lines a class (the orc
+  warlord 22: he has no ability), 7 a goalie. Voices from the ElevenLabs library, none cloned or made to sound like
+  anybody. Every line is Claude's, in character, medieval, nothing crude, until the owner says otherwise.
+- **The moments** (`scripts/voices.gd`, `MOMENTS`): scores, a teammate scores, conceded, takes a hit (stumble, knock-back,
+  pin), knocked down, lands a big one (a burst or a head off nearly always, a knockdown sometimes), steals, uses the
+  ability (Y), uses it with the puck, blocks a shot, saves, wins, loses. Not built: one-timers and pass calls (the shot's
+  own crack says it, and a call would sound like a teammate asking for the puck).
+- **Restraint**: one voice at a time in the whole rink. A goal (0.6 s in, after the horn's first blast) and the end
+  always speak and cut anybody off; the rest have a chance, wait 1.5-3.5 s after the last voice, and 6-12 s after that
+  skater's own. Small moments more than 22 m from everyone watching keep quiet (34 m for falls and abilities); a
+  person's own skater speaks up 1.3 times as often. Never the same take twice running. The same scorer again within 20 s
+  (a drill) is silent half the time. In a goal's replay nobody starts; the side that let it in may have its word after.
+- **How often** (sound_check, two bot matches of voiced classes, seen from the puck): 57 lines in 484 s,
+  7.1 a minute, 21% of the time: abilities 22, goals 9 of 9, conceded 6, saves 7, falls 4, big hits 3, grunts 2, the ends 4.
+- **A view only**: it listens to the events Audio gets, with its own random numbers, so the sim doesn't change, and
+  online each PC picks its own takes (two people may hear different lines for one goal): no new messages.
+- **The sound**: one player on its own bus, Voices (Settings' Voices volume, 90% at first; 0 off), straight to Master with
+  the arena's small reverb, quieter with distance but less than a skate is, since a shout carries. Each line is cut
+  (at most 3.2 s, gaps shortened) and levelled to -17 dBFS.
 
 ## Not in the first build
 

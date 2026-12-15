@@ -26,7 +26,7 @@ of energy under 150 Hz), cut (how loud it still was where "max" cut it), clippin
 peak limit kept it from reaching its loudness. Each sound's targets are its "kind" plus its own "atk" / "ring" /
 "hits" / "br" / "low". In src/scores.json, shown on the audition page.
 
-The audition page (docs/sound_board.html, rewritten by every run): the four soundtrack options, then every sound
+The audition page (docs/sound_board.html, rewritten by every run): the soundtrack options, then every sound
 with its four sets side by side, and per set a button that plays that whole set in a row. Relative paths only, so
 it works straight from the repo.
 
@@ -588,8 +588,8 @@ button.all { padding: 5px 10px; border-radius: 6px; border: 1px solid #f2c45a; b
 button.stop { padding: 5px 10px; border-radius: 6px; border: 1px solid #8a96ad; background: #162033; color: #e8ecf4; cursor: pointer; }
 </style></head><body>
 <h1>Frostbreak sound board</h1>
-<p>Four soundtrack options and four takes of every sound effect, made with ElevenLabs. In the game, Settings picks
-<b>Music</b> 1-4 and <b>Sound set</b> 1-4 (which take of every sound plays); the defaults are music 1 and set 1. Each take
+<p>The theme, four more soundtrack options and four takes of every sound effect, made with ElevenLabs (the theme is the owner's). In the game, Settings picks
+<b>Music</b> 1-5 and <b>Sound set</b> 1-4 (which take of every sound plays); the defaults are music 1 and set 1. Each take
 here is the exact file the game plays: trimmed and levelled. Hover a take for its prompt and numbers (score: lower is
 better by the numbers; set 1 is each sound's best-scoring take, but your ears decide).</p>
 <p>To change which take plays as which set, say for example "shot: set 1 should be take 3" (or run

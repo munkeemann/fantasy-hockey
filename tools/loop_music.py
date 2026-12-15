@@ -13,6 +13,9 @@ How (adapted from spoken-realms/tools/blender/loop_music.py, which cuts by sound
      n chosen so the sound (48-band spectrogram, 3 s either side) around b best matches the sound around a.
   3. the last XFADE seconds before b are blended (equal power) with the XFADE seconds before a, so the jump from b
      back to a is already playing what comes next.
+A track marked "whole" in TRACKS (the owner's theme, #250) keeps its opening: the file is track[0:b], with a any downbeat
+in its first WHOLE_A seconds and b late in the song, the pair that sounds most alike; the game jumps from b to a
+(put the printed a into Audio.MUSIC_LOOP_AT).
 """
 import os
 import sys
@@ -31,6 +34,8 @@ XFADE = 0.6             # seconds of blend at the seam (short: the cut is alread
 HOP = 0.01              # analysis frame, seconds
 MATCH = 3.0             # seconds either side of the seam that must sound alike
 MIN_LOOP = 60.0         # the loop is at least this long
+WHOLE_A = 40.0          # a "whole" track jumps back to somewhere in its first this many seconds ...
+WHOLE_CUT = 30.0        # ... from somewhere in its last this many at full strength
 PHRASE_SLACK = 0.04     # how much worse a match a whole number of 4-bar phrases may be and still win
 
 
@@ -127,13 +132,25 @@ def loop(TRACK: str) -> None:
     # so take the best multiple of 4 bars unless it matches clearly worse than the best of all.
     phrased = [x for x in scores if x[1] % 4 == 0]
     score, bars, b_s = phrased[0] if phrased and phrased[0][0] >= scores[0][0] - PHRASE_SLACK else scores[0]
+    whole = bool(TRACKS[TRACK].get("whole"))
+    if whole:
+        def at(s: float):
+            f = int(round(s / HOP))
+            w = feat[f - m:f + m].ravel()
+            return w / (np.linalg.norm(w) + 1e-9)
+        downs = np.arange(downbeat, min(end_s, (frames - 1) * HOP) - MATCH, bar)
+        pairs = sorted(((float(at(p) @ at(q)), float(p), float(q)) for p in downs if MATCH + XFADE < p < WHOLE_A
+                        for q in downs if q > end_s - WHOLE_CUT), reverse=True)
+        print("LOOP whole, best:", ", ".join("%.2f -> %.2f s %.3f" % (q, p, s) for s, p, q in pairs[:6]))
+        score, a_s, b_s = pairs[0]
+        bars = round((b_s - a_s) / bar)
     sa, sb = int(round(a_s * rate)), int(round(b_s * rate))
     print("LOOP a=%.3f s  b=%.3f s  loop %.3f s = %d bars  match %.3f" % (sa / rate, sb / rate, (sb - sa) / rate, bars, score))
 
     # --- 3. the blend
     x = int(XFADE * rate)
     tt = np.linspace(0, np.pi / 2, x, dtype=np.float32)[:, None]
-    body = pcm[sa:sb].copy()
+    body = pcm[0 if whole else sa:sb].copy()
     body[-x:] = pcm[sb - x:sb] * np.cos(tt) + pcm[sa - x:sa] * np.sin(tt)   # equal-power blend
     peak = float(np.abs(body).max())
     if peak > 0.98:
@@ -141,7 +158,7 @@ def loop(TRACK: str) -> None:
         peak = 0.98
     loud = 20 * np.log10(np.sqrt(np.mean(body ** 2)))
     # the seam: how big a jump the last sample to the first is, next to the track's typical sample step
-    jump = float(np.abs(body[0] - body[-1]).max())
+    jump = float(np.abs(body[sa if whole else 0] - body[-1]).max())
     typ = float(np.percentile(np.abs(np.diff(body[:, 0])), 99))
     print("LOOP peak %.3f  rms %.1f dBFS  seam step %.4f (99th percentile step %.4f)" % (peak, loud, jump, typ))
 

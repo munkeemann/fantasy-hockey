@@ -22,7 +22,7 @@ extends CanvasLayer
 ## Each person's hand (#44): a person's card on the join screen says "Shoots: RIGHT" or "Shoots: LEFT" beside the
 ## button that switches it (H on the keyboard, X on a gamepad; Game does the switching). Practice has a Shoots row
 ## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
-## card's usual side (Match.usual_hand).
+## card's usual side (Match.class_hand).
 ##
 ## For tools: show_screen(name), press(id), state().
 
@@ -48,7 +48,7 @@ var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shoot
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
-var _practice_role := "medium"  # the practice class card last in focus (its usual side shows until the person picks)
+var _practice_role := "ranger"  # the practice class card last in focus (its usual side shows until the person picks)
 const CARD_COLS := 4               # practice's class cards per row (#151: four of 290 px fit the 1600 px canvas)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
 var _cam_pad_cell: HBoxContainer   # #109: the pause card's gamepad button for the puck cam (L3, or "L3 off")
@@ -493,10 +493,10 @@ func _build_practice() -> void:
 	inner.add_child(_practice_dev)
 	inner.add_child(_centered(_button("back", "BACK", 260)))
 	v.add_child(_panel(inner))
-	_first["practice"] = _buttons["practice_medium"]
+	_first["practice"] = _buttons["practice_ranger"]
 	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_hand_row)
 	_hand_row.focus_neighbor_top = _hand_row.get_path_to(_drill_row)
-	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_buttons["practice_medium"])
+	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_buttons["practice_ranger"])
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
 			["Back", "Esc", "B"]])
 
@@ -508,7 +508,7 @@ func _drill_line() -> String:
 ## The side the practice player shoots from: their pick, else the usual side of the class card last in focus.
 func _practice_hand() -> float:
 	var h := Settings.hand(last_dev)
-	return h if h != 0.0 else Match.usual_hand(maxi(UiText.ROLE_ORDER.find(_practice_role), 0))
+	return h if h != 0.0 else Match.class_hand(_practice_role)
 
 
 func _show_practice_hand() -> void:
@@ -518,7 +518,7 @@ func _show_practice_hand() -> void:
 
 func _hand_line() -> String:
 	if Settings.hand(last_dev) == 0.0:
-		return "Not picked yet: each class its usual side, Bruiser and Dangler right, Sniper left."
+		return "Not picked yet: every class shoots right. X / H switches."
 	return "You shoot %s with every class, kept for next time. X / H switches." % \
 			("right" if Settings.hand(last_dev) > 0.0 else "left")
 
@@ -867,7 +867,8 @@ func _build_settings() -> void:
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
 		var o := _setting_row(inner, it)
-		o.custom_minimum_size.y = 44   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row, 12 rows fit)
+		o.custom_minimum_size.y = 40   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
+		                               # the Voices volume row, 13 rows fit)
 		order.append(o)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)

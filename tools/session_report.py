@@ -36,7 +36,11 @@ else:
 RINK = {"HALF_W": 13.0, "HALF_L": 30.0, "GOAL_Z": 26.0, "BLUE_Z": 8.5, "NET_W": 3.0}
 STATES = ["skate", "stop", "shoot", "check", "deke", "spin", "poke", "down", "getup", "goalie", "butterfly", "save",
           "celebrate"]
-CLASS = {"heavy": "Bruiser", "medium": "Sniper", "light": "Dangler", "goalie": "Goalie"}
+# A log names classes by their keys. "heavy" is the Barbarian (the Bruiser till #242: old logs say Barbarian too);
+# "medium" and "light", the Sniper and the Dangler, are hidden since #242 and live on in older logs.
+CLASS = {"heavy": "Barbarian", "medium": "Sniper", "light": "Dangler", "ranger": "Ranger", "paladin": "Paladin",
+         "sorcerer": "Sorcerer", "druid": "Druid", "rogue": "Rogue", "cleric": "Cleric", "monk": "Monk",
+         "goalie": "Goalie"}
 SIM_EVENTS = {"faceoff", "whistle", "stop", "shot", "pass", "receive", "boards", "post", "save", "cover", "check", "steal", "burst", "pin", "stick", "stick_hit",
               "goal", "over", "block", "goal_line", "shot_end", "offside_delayed", "onside", "goalie_out", "goalie_play"}
 GAIN = ("receive", "cover")
@@ -486,7 +490,7 @@ class Match:
                 p.dekes.append(self._after_deke(p.id, t))
             elif s == "spin":
                 p.spins += 1
-            elif s in ("poke", "stick"):   # the poke (#54; the Dangler's Dash) and the stick check (#77)
+            elif s in ("poke", "stick"):   # the poke (#54; the old Dash) and the stick check (#77)
                 p.pokes.append("steal" if any(e.get("who") == p.id and t - 0.02 <= e["t"] <= t + 0.35 for e in steals)
                                else "miss")
         if self.v < 2:   # no states: the checks that landed, by their events
@@ -656,10 +660,10 @@ class Match:
         text = info.get("text")
         if text:
             keys = ["shot_mode", "precise_aim", "dir_pass", "icing", "offside", "cam_sens", "invert_y", "l3_puck_cam", "music", "sound_set", "master_vol",
-                    "music_vol", "sfx_vol", "display"]
+                    "music_vol", "sfx_vol", "voices_vol", "display"]
             names = {"shot_mode": "shooting mode", "precise_aim": "precision aim", "dir_pass": "directional passing", "icing": "icing", "offside": "offside",
                      "cam_sens": "camera", "invert_y": "invert Y", "l3_puck_cam": "puck cam on L3", "music": "music", "sound_set": "sounds",
-                     "master_vol": "volume", "music_vol": "music vol", "sfx_vol": "effects vol", "display": "display"}
+                     "master_vol": "volume", "music_vol": "music vol", "sfx_vol": "effects vol", "voices_vol": "voices vol", "display": "display"}
             print("  settings: " + ", ".join("%s %s" % (names[k], text[k]) for k in keys if k in text))
             if info.get("hands"):
                 print("  sides picked: " + ", ".join("%s %s" % (d, "right" if v > 0 else "left") for d, v in info["hands"].items()))
@@ -799,7 +803,7 @@ class Match:
 
     def class_table(self):
         cols = []
-        for role in ("heavy", "medium", "light"):
+        for role in [r for r in CLASS if r != "goalie"]:
             ps = [p for p in self.players.values() if p.role == role]
             if ps:
                 cols.append(("%s x%d: total (each)" % (CLASS[role], len(ps)), ps))

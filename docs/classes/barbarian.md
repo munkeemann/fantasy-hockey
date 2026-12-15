@@ -1,6 +1,8 @@
 # The Barbarian (heavy)
 
-**In the game.** The Realm's Bruiser. [All classes](README.md)
+**In the game.** The heavy the game started with, called the Bruiser until ticket 242 (the owner: "officially rename
+Bruiser to Barbarian"). Both factions' Barbarians, the human and
+the orc warlord, are the same class with the same moves (ticket 254). [All classes](README.md)
 
 ## The owner's words
 
@@ -11,9 +13,12 @@
 > "for example barbarian's active is beheading with his sword-stick, and his passive is he can't be exploded."
 > (ticket 82, section 12 of the design document)
 
+> "orc warlord should jsut be barbarian on greenskin team lol"
+> (ticket 254)
+
 ## Weight
 
-Heavy: the Bruiser's body (`Skater.ROLES["heavy"]`). Slow to start, hard to stop, hits hardest.
+Heavy: the heaviest body (`Skater.ROLES["heavy"]`). Slow to start, hard to stop, hits hardest.
 
 | Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
 |---|---|---|---|---|---|---|
@@ -25,10 +30,9 @@ He carries the stick low (ticket 38, from the owner's photo) and stands a little
 
 | The Realm | The Greenskins |
 |---|---|
-| the barbarian (look `realm_heavy`) | none: the Greenskins' heavy is the orc warlord (`greenskins_heavy`), a Bruiser with no class ability |
+| the barbarian (look `realm_heavy`) | the orc warlord (`greenskins_heavy`): the same numbers, abilities and passive |
 
-The ability belongs to the character, not the weight (`Skater.ABILITIES`): the orc warlord is meant to get his own one
-day, not the swing.
+Until ticket 254 the orc warlord had no ability and no passive.
 
 ## The stick
 
@@ -97,7 +101,7 @@ Numbers from `scripts/sim/match.gd` (`REBUFF_*`), all Claude's.
 - Once a pair every 0.6 s, so a skater leaning on him isn't knocked every tick. Not while he is down, getting up or
   pinned.
 - A check on him is still a check; a rebuff is the bump.
-- Only the barbarian (`Skater.REBUFF_LOOKS`), not the orc warlord.
+- Only the Barbarians (`Skater.REBUFF_LOOKS`), on both factions.
 - Sound: a light thud (the body check's crack, low and soft). In bot matches about 13 a game.
 
 ### Before ticket 168: "can't be exploded"
@@ -109,7 +113,7 @@ safe from bursting anyway, because he is a heavy:
 - a Ranger's arrow only stumbles a heavy.
 
 The one gap is another heavy: two skaters of the same size can explode each other on a big enough check (a score of
-20; between heavies that needs a closing speed of about 20 m/s, more than two sprinting Bruisers reach, so it
+20; between heavies that needs a closing speed of about 20 m/s, more than two sprinting Barbarians reach, so it
 practically never happens). The same protection covers the orc warlord and the Paladin. See open questions.
 
 ## How bots use it
@@ -121,7 +125,7 @@ the match stays hockey".
 - A target: an opponent who has the puck, or is within 3 m of a loose puck (or of a teammate's).
 - He looks 0.55 s ahead (the wind-up and half the swing), both skating on: if the target will be within the 1.9 m reach
   in front of him (and is within 3.4 m now), he swings at it a quarter of the ticks it stays lined up.
-- Otherwise he plays as any Bruiser.
+- Otherwise he plays as any heavy.
 - In bot matches (13 Dec): about 2.7 to 3.2 swings and 1.3 to 1.7 heads off a game. In `tools/balance_check.gd` the
   swing gives the Realm no edge (+0 points, give or take 18; it was +27 before the stick check).
 - A known quirk (ticket 90's leads): at a faceoff he swings at the other centre instead of taking the draw, and wins
@@ -157,13 +161,13 @@ the match stays hockey".
 - Ticket 131: the respawn on the own end-zone dots.
 - Ticket 160: Blast, his ability with the puck.
 - Ticket 168: the passive, Rebuff.
+- Ticket 242: the Bruiser officially renamed the Barbarian, on both sides.
+- Ticket 254: the orc warlord gets the swing, the blast and the rebuff.
 
 ## Open questions
 
 - **Blast by size.** A heavy defender is knocked down, not burst (Claude's call): should it burst him too?
 - **The passive's reach.** Rebuff leaves his teammates alone and never costs the puck (Claude's choices): should a
   teammate bounce off him too, or a hard bump jar the puck loose?
-- **The orc warlord.** The Greenskins' heavy has no ability. Does he get the swing, his own move, or is the
-  Greenskins' heavy class a different one?
 - **Faceoffs.** The bot swinging instead of taking the draw.
 - **Respawn.** The owner's words say centre ice; ticket 131 moved it to the own end-zone dots.

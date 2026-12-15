@@ -2,6 +2,11 @@ extends SceneTree
 ## Sim checks: shooting goes exactly where aimed, the meter and fakes, one-timers, goals, saves, checks, the boards.
 ## godot --headless --path . --script tests/sim_tests.gd -- --check [--say: the passing checks too]
 
+# The line-up the game's bots played until #242 (heavy, medium, light: the Bruiser, now the Barbarian, the Sniper and the
+# Dangler; the last two are hidden now). Most checks below were measured on it and keep it: the plainest skater of each
+# weight, without an ability or a passive. The line-up played today is Match.USUAL (_hidden_classes).
+const OLD_LINES := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
+
 var fails := 0
 var passes := 0
 
@@ -10,6 +15,7 @@ func _init() -> void:
 	_meter()
 	_meter_speeds()
 	_hands()
+	_hidden_classes()
 	_exact_shot()
 	_exact_pass()
 	_fake()
@@ -279,7 +285,7 @@ func ok(cond: bool, what: String) -> void:
 
 
 func _empty_match() -> Match:
-	var m := Match.new()
+	var m := Match.new(OLD_LINES)
 	m.phase = Match.Phase.PLAY
 	m.puck = Puck.new()
 	for s in m.skaters:
@@ -346,15 +352,57 @@ func _sides(m: Match) -> Array:
 	return out
 
 
+## #242, the owner: "hide the old Dangle and Sniper types, and officially rename Bruiser to Barbarian": the two are on no
+## list people or bots choose from, but still exist (tools, old logs); the heavy, by the same key, is the Barbarian; the
+## usual line-up is Barbarian, Ranger, Rogue, whose medium, the Ranger, takes the draw; and a heavy bot racing for a
+## loose puck hunts the Rogue as it did the Dangler (by weight).
+func _hidden_classes() -> void:
+	var seen := UiText.classes()
+	ok(not seen.has("medium") and not seen.has("light") and seen.size() == 8 and seen[0] == "heavy"
+			and not UiText.picks().has("medium") and not UiText.picks().has("light") and UiText.picks().has("goalie"),
+			"#242: the Sniper and the Dangler are on no class list (%s)" % ", ".join(PackedStringArray(seen)))
+	var cards := UiText.ROLE_ORDER.duplicate()
+	cards.sort()
+	var want := Array(seen)
+	want.sort()
+	ok(cards == want, "#242: practice has a card for every class shown, and only those (%s)" % str(cards))
+	ok(Skater.ROLES.has("medium") and Skater.ROLES.has("light") and UiText.all_classes().size() == 10
+			and Skater.ROLES["medium"]["name"] == "Sniper" and Skater.ROLES["light"]["name"] == "Dangler",
+			"#242: both still exist for tools and old logs")
+	ok(Skater.ROLES["heavy"]["name"] == "Barbarian" and UiText.class_name_of("heavy") == "BARBARIAN",
+			"#242: the heavy is called Barbarian, its key still \"heavy\"")
+	var m := Match.new()
+	ok(m.skaters.slice(0, 3).map(func(s: Skater) -> String: return s.role) == Match.USUAL
+			and Match.USUAL.map(func(r: String) -> String: return Skater.weight_of(r)) == ["heavy", "medium", "light"]
+			and Match.USUAL.all(func(r: String) -> bool: return seen.has(r)) and m.centre(0).role == "ranger"
+			and m.centre(1).role == "ranger",
+			"#242: the usual line-up is %s, the Ranger at the faceoff" % ", ".join(PackedStringArray(Match.USUAL)))
+	# a heavy bot at a loose puck with a light racing it there: the body check, on either light
+	var hunts := []
+	for lr in ["light", "rogue", "ranger"]:
+		var h := Match.new([["heavy", "medium", "light"], ["heavy", "medium", lr]])
+		var a := h.skaters[0]
+		var o := h.skaters[5]
+		h.phase = Match.Phase.PLAY
+		a.pos = Vector3.ZERO
+		a.facing = 0.0
+		a.vel = Vector3(0.0, 0.0, 9.0)
+		o.pos = Vector3(0.0, 0.0, 2.2)
+		o.vel = Vector3(0.0, 0.0, -2.0)
+		h.puck.pos = Vector3(0.5, 0.0, 2.5)
+		hunts.append(Bot._hunt_loose(h, a, Intent.new()))
+	ok(hunts == [true, true, false], "#242: a heavy bot hunts any light racing it to a loose puck (Dangler, Rogue, Ranger: %s)" % str(hunts))
+
+
 ## #44: Match.new(..., hands) gives the people who picked a side that side; everyone else (bots, people who never
 ## picked) shoots their line slot's usual side: the first and third right, the second left.
 func _hands() -> void:
 	var lines := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
-	ok(_sides(Match.new()) == [1.0, -1.0, 1.0, 1.0, -1.0, 1.0], "no hands given: Bruiser and Dangler right, Sniper left (%s)"
-			% str(_sides(Match.new())))
+	ok(_sides(Match.new(OLD_LINES)) == [1.0, -1.0, 1.0, 1.0, -1.0, 1.0], "no hands given: the first and third right, the second left (%s)"
+			% str(_sides(Match.new(OLD_LINES))))
 	var m := Match.new(lines, ["realm", "greenskins"], {0: 0, 4: 1, 5: 2}, 1, {0: -1.0, 4: 1.0})
 	ok(m.skaters[0].stick_side == -1.0 and m.skaters[4].stick_side == 1.0,
-			"hands: the Bruiser picked left, the other Sniper right (%s)" % str(_sides(m)))
+			"hands: the Barbarian picked left, the other Sniper right (%s)" % str(_sides(m)))
 	ok(_sides(m) == [-1.0, -1.0, 1.0, 1.0, 1.0, 1.0], "hands: the rest, bots and the person who didn't pick, the usual (%s)"
 			% str(_sides(m)))
 	var o := Match.new([["light", "heavy", "medium"], ["medium", "light", "heavy"]], ["greenskins", "realm"], {}, 3,
@@ -510,7 +558,7 @@ func _drill_shot(m: Match, d: ShotDrill, at: Vector3, speed: float) -> void:
 ## path is kept from the blade to its end; after a goal, a save and a wide shot the shooter, the puck and the goalie are
 ## back; free practice keeps the arcs but moves nobody.
 func _drill() -> void:
-	var m := Match.new()
+	var m := Match.new(OLD_LINES)
 	var d := ShotDrill.new(1, true)
 	d.begin(m)
 	var s := m.skaters[1]
@@ -1193,7 +1241,7 @@ func _stick_contact() -> void:
 
 
 ## #54, #75: the body check (LB / E): a big hit floors the carrier and jars the puck loose (the check says so, it counts
-## as jarred, not as a poke), a Sniper's hard hit knocks a Bruiser back and strips it (a steal "by" the hit). With the
+## as jarred, not as a poke), a Sniper's hard hit knocks a Barbarian back and strips it (a steal "by" the hit). With the
 ## puck LB does nothing and X is still the deke; without it X pokes.
 func _hit_button() -> void:
 	for case in [["heavy", 10.0, true], ["medium", 7.0, false]]:
@@ -1304,10 +1352,10 @@ func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, ga
 
 
 ## #76, the owner: "body checking someone into the boards ties them up, again giving advantage to heaver players". At
-## the median hit straight into the boards: a Bruiser pins a Dangler about 2 s, a Sniper a Sniper about 1 s, a Dangler
-## a Bruiser only a blink (about half a second), and a weak one (a bounce) not at all. An explode still explodes. A
+## the median hit straight into the boards: a Barbarian pins a Dangler about 2 s, a Sniper a Sniper about 1 s, a Dangler
+## a Barbarian only a blink (about half a second), and a weak one (a bounce) not at all. An explode still explodes. A
 ## carrier's puck squirts away along the boards, the way the hit went; the checker is free; the pinned one is held
-## against the boards and can't play the puck. Away from the boards, or along them, no pin. A Bruiser bot expects a
+## against the boards and can't play the puck. Away from the boards, or along them, no pin. A Barbarian bot expects a
 ## long pin from a Dangler carrier along the boards.
 func _pins() -> void:
 	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE
@@ -1374,7 +1422,7 @@ func _pins() -> void:
 	bh.vel = Vector3(4.0, 0.0, 0.0)
 	var want := Bot.expected_pin(bh, bl, Vector3(1, 0, 0))
 	ok(want >= Bot.PIN_WANT and Bot.expected_pin(bh, bl, Vector3(0, 0, 1)) == 0.0,
-			"a Bruiser bot expects to pin a Dangler on the boards from the ice side (%.1f s), not along them" % want)
+			"a Barbarian bot expects to pin a Dangler on the boards from the ice side (%.1f s), not along them" % want)
 
 
 ## A body check through the real button (#75): `hr` (team 0) runs at `run` m/s straight at `tr` (team 1) 1.4 m ahead,
@@ -1422,8 +1470,8 @@ func _body_hit(hr: String, tr: String, run: float, tvel: float, puck: bool, holy
 
 ## #75: every tier through the real LB press, at closings worked out from the lunge (Match.CHECK_LUNGE on the run-up,
 ## at least CHECK_MIN) and the size factor: a light checking a heavy skating away bounces off; a light into a standing
-## heavy only rocks him (he keeps the puck); a Sniper into a Sniper knocks him back and jars the puck loose; a Bruiser
-## at the median hit floors a Dangler; a Bruiser at 13 m/s explodes one. And the tiers at the median hit for each pair
+## heavy only rocks him (he keeps the puck); a Sniper into a Sniper knocks him back and jars the puck loose; a Barbarian
+## at the median hit floors a Dangler; a Barbarian at 13 m/s explodes one. And the tiers at the median hit for each pair
 ## (the owner: "a heavy knocks down a light for an average impact").
 func _body_tiers() -> void:
 	var r := _body_hit("light", "heavy", 0.0, 4.0, false)
@@ -1441,11 +1489,11 @@ func _body_tiers() -> void:
 	r = _body_hit("heavy", "light", Match.HIT_MEDIAN - Match.CHECK_LUNGE, 0.0, true)
 	m = r.m
 	ok(r.tier == "down" and r.worst == Skater.State.DOWN and not r.kept and m.stats["knockdowns"][0] == 1,
-			"a Bruiser at the median hit (%.1f m/s) floors a Dangler and jars the puck loose (%s)" % [Match.HIT_MEDIAN, r.tier])
+			"a Barbarian at the median hit (%.1f m/s) floors a Dangler and jars the puck loose (%s)" % [Match.HIT_MEDIAN, r.tier])
 	r = _body_hit("heavy", "light", 10.0, 0.0, true)
 	m = r.m
 	ok(r.tier == "explode" and r.worst == Skater.State.EXPLODED and m.stats["explodes"][0] == 1 and not r.kept
-			and m.stats["jarred"][0] == 1, "a Bruiser at 13 m/s explodes a Dangler, the puck jarred loose (%s)" % r.tier)
+			and m.stats["jarred"][0] == 1, "a Barbarian at 13 m/s explodes a Dangler, the puck jarred loose (%s)" % r.tier)
 	# The median hit, pair by pair (scores, the sim's own functions):
 	var want := {"heavy>light": Match.Hit.DOWN, "heavy>medium": Match.Hit.BACK, "medium>light": Match.Hit.BACK,
 			"heavy>heavy": Match.Hit.BACK, "medium>medium": Match.Hit.BACK, "light>light": Match.Hit.BACK,
@@ -2218,9 +2266,9 @@ func _swing() -> void:
 	(its[0] as Intent).ability = true
 	m.step(its)
 	ok(b.state != Skater.State.SWING and b.has_puck, "with the puck, Y does nothing (state %s)" % Skater.State.keys()[b.state])
-	# Only the barbarian has it: Y does nothing for every other skater (the orc warlord too), whichever side he's on.
+	# Only the Barbarians have it (both factions', #254), whichever side they're on: Y is no swing for anyone else.
 	var none := []
-	for id in [1, 2, 3, 4, 5]:
+	for id in [1, 2, 4, 5]:
 		r = _swing_run(away, -1, Vector3.ZERO, 5, false, id)
 		if r.swing >= 0 or r.state1 == Skater.State.SWING or r.m.skaters[id].ability() != "":
 			none.append(r.m.skaters[id].look)
@@ -2229,7 +2277,7 @@ func _swing() -> void:
 	for k in Skater.ABILITIES:
 		if Skater.ABILITIES[k] == "shield" and String(k).ends_with("_cleric"):
 			continue     # #175: the Clerics' shield
-		if String(k) != "realm_heavy" and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
+		if not (Skater.ABILITIES[k] == "swing" and String(k).ends_with("_heavy")) and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
 				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")) \
 				and not (Skater.ABILITIES[k] == "freeze" and String(k).ends_with("_sorcerer")) \
 				and not (Skater.ABILITIES[k] == "smoke" and String(k).ends_with("_rogue")) \
@@ -2237,8 +2285,8 @@ func _swing() -> void:
 				and not (Skater.ABILITIES[k] == "flurry" and String(k).ends_with("_monk")):   # (#173: the Monks' flurry)
 			others_ok = false
 	ok(none.is_empty() and Skater.ABILITIES.get("realm_heavy") == "swing" and others_ok
-			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "",
-			"only the barbarian swings, on either side, and no one in the usual line-up has another ability (others that swung: %s)" % str(none))
+			and swapped.skaters[3].ability() == "swing" and swapped.skaters[0].ability() == "swing",
+			"only the Barbarians swing, on either side, and no one in the usual line-up has another ability (others that swung: %s)" % str(none))
 ## #168, the owner: "barbarian passive is that he lightly knocks back any medium or light character that contacts him".
 ## Skater `who` runs into the barbarian (skater 0, or `barb`) at `run` m/s; the rebuff events over `ticks` ticks (the
 ## other skater held against him with `lean` so the pair stays in contact).
@@ -2284,9 +2332,9 @@ func _rebuff() -> void:
 		var r := _rebuff_run(c[0], 3.0, 3)
 		none[c[1]] = r.n
 	ok(none.values().max() == 0, "#168: no rebuff for a heavy or a teammate (%s)" % str(none))
-	# Only the barbarian: the orc warlord (skater 3) doesn't rebuff the Realm's light (skater 2).
+	# The orc warlord (skater 3) is the Barbarian too (#254): he rebuffs the Realm's light (skater 2).
 	var rw := _rebuff_run(2, 3.0, 3, false, 3)
-	ok(rw.n == 0, "#168: the Greenskins' heavy has no rebuff")
+	ok(rw.n == 1, "#254: the orc warlord rebuffs a light opponent too (%d)" % rw.n)
 	# Leaning on him for a second: once each REBUFF_PAIR s, not every tick.
 	var rl := _rebuff_run(5, 1.0, 60, true)
 	ok(rl.n == int(ceil(1.0 / Match.REBUFF_PAIR)), "#168: leaned on for 1 s, he rebuffs once every %.1f s (%d times)"
@@ -2396,14 +2444,14 @@ func _blast() -> void:
 		m3.step(_intents(m3))
 		ok(was and not b3.blast and m3.puck.blast < 0 and _count(m3.events, "blast_lost") == 1,
 				"#160: %s before he shoots, the charge is lost" % how)
-	# Nobody else has it: Y with the puck does nothing for the orc warlord.
+	# The orc warlord has it too (#254): Y with the puck charges his shot, the swing's cooldown spent.
 	var m4 := _empty_match()
 	var w := m4.skaters[3]
 	m4.give_puck(w)
 	var its4 := _intents(m4)
 	(its4[3] as Intent).ability = true
 	m4.step(its4)
-	ok(not w.blast and w.ability_cd <= 0.0 and w.has_puck, "#160: the Greenskins' heavy has no blast")
+	ok(w.blast and w.ability_cd > 0.0 and w.has_puck, "#254: the orc warlord charges the blast too")
 	# Bots: in range with a defender in the lane, the barbarian charges it now and then; charged, he shoots.
 	var m5 := _empty_match()
 	var b5 := m5.skaters[0]
@@ -2617,7 +2665,7 @@ func _a_pass_letgo() -> void:
 ## reads the stick (Intent.stick), and a pass is followed like a shot so the drill puts everyone back after it, without
 ## counting it as a shot.
 func _a_pass_drill() -> void:
-	var m := Match.new()
+	var m := Match.new(OLD_LINES)
 	var d := ShotDrill.new(1, true)
 	d.begin(m)
 	var s := m.skaters[1]
@@ -2835,7 +2883,7 @@ func _dummy_run(m: Match, d: DummyDrill, ticks: int, pit: Intent = null) -> Dict
 ## drives the boards dummy into the boards (pinned there, #76, or down), and once free it goes back; a stick check (#77)
 ## at the centre dummy does nothing odd.
 func _dummies() -> void:
-	var m := Match.new()
+	var m := Match.new()   # (today's line-up, as the game plays the drill: the Ranger, the Rogue and the Barbarian, #242)
 	m.practice = true
 	var d := DummyDrill.new(1)
 	d.begin(m)
@@ -2846,12 +2894,12 @@ func _dummies() -> void:
 	var bo := d.dummy(m, DummyDrill.Kind.BOARDS)
 	var lap := d.dummy(m, DummyDrill.Kind.LAP)
 	var ce := d.dummy(m, DummyDrill.Kind.CENTRE)
-	ok(bo != null and lap != null and ce != null and bo.team == 1 and bo.role == "medium" and lap.role == "light"
+	ok(bo != null and lap != null and ce != null and bo.team == 1 and bo.role == "ranger" and lap.role == "rogue"
 			and ce.role == "heavy" and p.has_puck and m.phase == Match.Phase.PLAY
 			and bo.pos.x > Rink.HALF_W - Rink.SKATER_R - 0.1 and bo.pos.z > Rink.BLUE_Z and ce.pos.length() < 4.0,
 			"dummies: three of the other team's, on the boards, on the lap line and near centre ice; the person has the puck")
 	var r := _dummy_run(m, d, 60 * 12)
-	var sprint_top := float(Skater.ROLES["light"]["sprint"])
+	var sprint_top := float(Skater.ROLES["rogue"]["sprint"])
 	print("dummies: the lap dummy z %.1f to %.1f, %d turns, top %.1f m/s, %.2f m off its line" % [d.lap_lo, d.lap_hi,
 			d.turns, float(r.top), float(r.off_line)])
 	ok(d.lap_lo < -DummyDrill.LAP_END + 0.3 and d.lap_hi > DummyDrill.LAP_END - 0.3 and d.turns >= 2
@@ -3077,7 +3125,7 @@ func _person_goalie() -> void:
 ## Ticket 105 (the owner: "goalies can move further out of the paint towards the shooter to cut off the angle where
 ## beneficial"): team 1's goalie against team 0's Sniper carrying the puck `out` m in front of the goal line at `x`,
 ## standing still unless `vel`; `mate`: where team 0's Dangler is (x, m out; far away when INF), `block`: where team 1's
-## Bruiser is. Runs `ticks` and returns the goalie's {"depth": m out from the middle of the goal line, "off": m off the
+## Barbarian is. Runs `ticks` and returns the goalie's {"depth": m out from the middle of the goal line, "off": m off the
 ## line from the puck to the middle of the net, "cut": Goalie.cut_angle at the end}.
 func _cut_run(x: float, out: float, ticks := 60, vel := Vector3.ZERO, mate := Vector2(INF, 0), block := Vector2(INF, 0)) -> Dictionary:
 	var m := _empty_match()
@@ -3460,7 +3508,7 @@ func _offside() -> void:
 # --- The Paladin (#123) ------------------------------------------------------------------------------------------------
 
 ## A match with a Paladin in team 0's first place (skater 0) at (0, 0, 5) facing +z, everyone else far out of the way
-## (each at least 8 m from the next), team 1 the usual Bruiser (3), Sniper (4), Dangler (5).
+## (each at least 8 m from the next), team 1 the usual Barbarian (3), Sniper (4), Dangler (5).
 func _sorc_match(faction := "realm") -> Match:
 	var m := Match.new([["sorcerer", "medium", "light"], ["heavy", "medium", "light"]], [faction, "greenskins" if faction == "realm" else "realm"])
 	m.phase = Match.Phase.PLAY
@@ -4131,7 +4179,7 @@ func _paladin() -> void:
 	ok(sm.size() == 2 and absi(int(sm[1].tick) - int(Match.SMITE_COOLDOWN * 60.0)) <= 2,
 			"#123: the cooldown: Y held down smites again %.2f s after the first (want %.1f)" % [
 			(int(sm[1].tick) if sm.size() > 1 else -60) / 60.0, Match.SMITE_COOLDOWN])
-	# Steadfast: a Bruiser's median check into the boards pins a Bruiser but not a Paladin, who braces and skates on,
+	# Steadfast: a Barbarian's median check into the boards pins a Barbarian but not a Paladin, who braces and skates on,
 	# keeping the puck; out in open ice he takes the check like any heavy.
 	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE + 3.0
 	var rb := _board_hit("heavy", "heavy", run, 0.0, false, 1.0)
@@ -4140,7 +4188,7 @@ func _paladin() -> void:
 	var tp := ms.skaters[3]
 	ok(rb.check.get("tier", "") == "pin" and rb.pinned > 0 and rs.check.get("tier", "") == "brace" and rs.pinned == 0
 			and rs.pin.is_empty() and tp.has_puck and tp.state == Skater.State.SKATE and ms.stats["braces"][0] == 1,
-			"#123 steadfast: a Bruiser checked into the boards is pinned %.2f s (%s); a Paladin braces (%s), never pinned, keeps the puck"
+			"#123 steadfast: a Barbarian checked into the boards is pinned %.2f s (%s); a Paladin braces (%s), never pinned, keeps the puck"
 			% [rb.pinned / 60.0, str(rb.check.get("tier", "")), str(rs.check.get("tier", ""))])
 	var ro := _board_hit("heavy", "paladin", 14.0, 0.0, false, 6.0)
 	ok(String(ro.check.get("tier", "")) in ["stumble", "back", "down"],
@@ -4363,7 +4411,7 @@ func _holy_light() -> void:
 	var ss := _smite_run(ms, int(Match.SMITE_TIME * 60.0) + 2)
 	ok(ss.has("smite") and ss.has("smite_strike") and not ss.has("holy_light") and not ms.skaters[0].holy()
 			and ms.skaters[5].state == Skater.State.DOWN, "#161: Y without the puck still smites (a light beside him floored)")
-	# Body checks: a Bruiser at 13 m/s explodes a Dangler (#75) and floors a Paladin; on one in holy light it bounces off.
+	# Body checks: a Barbarian at 13 m/s explodes a Dangler (#75) and floors a Paladin; on one in holy light it bounces off.
 	var plain := _body_hit("heavy", "paladin", 13.0, 0.0, true)
 	var holy := _body_hit("heavy", "paladin", 13.0, 0.0, true, 0.0)
 	var ht: Skater = (holy.m as Match).skaters[3]
@@ -4371,7 +4419,7 @@ func _holy_light() -> void:
 	ok(plain.tier in ["down", "back", "explode"] and not plain.kept and holy.tier == "holy" and holy.worst == Skater.State.SKATE
 			and holy.kept and ht.stun <= 0.0 and ht.wobble <= 0.0 and ht.vel.length() < 0.1 and hh.vel.z < 0.0
 			and String(holy.ev.get("would", "")) == plain.tier and (holy.m as Match).stats["holy_blocks"][0] == 1,
-			"#161: a Bruiser's 13 m/s check: %s on a Paladin (puck lost); in holy light it bounces off (%s, would %s; he keeps the puck, no stumble, %.2f m/s)"
+			"#161: a Barbarian's 13 m/s check: %s on a Paladin (puck lost); in holy light it bounces off (%s, would %s; he keeps the puck, no stumble, %.2f m/s)"
 			% [plain.tier, holy.tier, str(holy.ev.get("would", "")), ht.vel.length()])
 	var lx := _body_hit("heavy", "light", 13.0, 0.0, false, 0.0)
 	ok(lx.tier == "holy" and lx.worst == Skater.State.SKATE,
@@ -5642,7 +5690,7 @@ func _cleric() -> void:
 	bi.target = m.skaters[1].pos
 	seen = _cleric_run(m, 2, 2, bi)
 	ok(m.skaters[1].shielded() and not m.skaters[0].holy(), "#175: a bot's shield goes to the teammate at its target")
-	# The shield blocks a check: a Bruiser at 13 m/s on the shielded Dangler bounces off, the puck kept; unshielded the
+	# The shield blocks a check: a Barbarian at 13 m/s on the shielded Dangler bounces off, the puck kept; unshielded the
 	# Dangler is exploded or floored. Then it ends after 2 s.
 	for on in [false, true]:
 		var mh := Match.new([["heavy", "medium", "light"], ["light", "medium", "cleric"]])
@@ -5681,7 +5729,7 @@ func _cleric() -> void:
 				worst = t.state
 		if on:
 			ok(tier == "holy" and worst == Skater.State.SKATE and t.has_puck and t.shielded(),
-					"#175: the shield on a Dangler: a Bruiser's 13 m/s check bounces off (%s), he keeps the puck" % tier)
+					"#175: the shield on a Dangler: a Barbarian's 13 m/s check bounces off (%s), he keeps the puck" % tier)
 		else:
 			ok(tier in ["down", "explode"] and not t.has_puck,
 					"#175: (without the shield the same check: %s, the puck lost)" % tier)
@@ -5972,7 +6020,7 @@ func _landed(m: Match) -> bool:
 ## ice wins control". The puck drops after the countdown and its landing is the signal; the first tap after it wins
 ## (the puck on that centre's stick); a tap before it locks that centre out JUMP_LOCK s; nobody: the old rule.
 func _draw() -> void:
-	var m := Match.new()
+	var m := Match.new(OLD_LINES)
 	var c0 := m.centre(0)
 	var c1 := m.centre(1)
 	ok(m.phase == Match.Phase.FACEOFF and m.draw_c == [c0.id, c1.id] and not m.drop, "draw: the line-up names the centres taking it")
@@ -5999,7 +6047,7 @@ func _draw() -> void:
 	# The other centre's later tap does nothing to it (play is on: a stick check, not a draw).
 	ok(int(m.stats["draws"][1]) == 1 and int(m.stats["draws"][0]) == 0, "draw: counted for team 1")
 	# Both in the same tick: one of them, a coin toss.
-	var mt := Match.new()
+	var mt := Match.new(OLD_LINES)
 	_draw_run(mt, _landed, 400)
 	evs = _draw_tick(mt, [mt.centre(0).id, mt.centre(1).id])
 	dr = _find(evs, "draw")
@@ -6007,7 +6055,7 @@ func _draw() -> void:
 			and mt.skaters[int(dr["who"])].has_puck, "draw: both tap in one tick: a coin toss gives it to one (%s)" % str(dr))
 	# A jump: a tap while the puck falls locks that centre out; its tap right after the landing doesn't count (it starts
 	# the lock again); the other centre's slower tap wins.
-	var mj := Match.new()
+	var mj := Match.new(OLD_LINES)
 	var j0 := mj.centre(0)
 	var j1 := mj.centre(1)
 	_draw_run(mj, func(x): return x.drop and x.puck.pos.y < 0.35, 400)
@@ -6027,7 +6075,7 @@ func _draw() -> void:
 	ok(not dr.is_empty() and int(dr["who"]) == j1.id and j1.has_puck and dr["jumps"] == [2, 0],
 			"draw: the other centre's slower tap (%.2f s) wins it" % float(dr.get("react", -1.0)))
 	# Mashing X from the drop on never wins: every tap restarts the lock.
-	var mm := Match.new()
+	var mm := Match.new(OLD_LINES)
 	_draw_run(mm, func(x): return x.drop, 400)
 	var mash_won := false
 	var other_at := -1.0
@@ -6043,7 +6091,7 @@ func _draw() -> void:
 			break
 	ok(not mash_won and other_at >= 0.3 and int(mm.draw_jumps[0]) > 20, "draw: mashing X never wins (the other centre at %.2f s)" % other_at)
 	# A jump in the countdown counts too, and the lock wears off: tap once early, wait, then a tap after the landing wins.
-	var ml := Match.new()
+	var ml := Match.new(OLD_LINES)
 	evs = _draw_tick(ml, [ml.centre(0).id])
 	ok(not _find(evs, "draw_jump").is_empty(), "draw: a tap during the countdown is a jump")
 	_draw_run(ml, _landed, 400)
@@ -6052,7 +6100,7 @@ func _draw() -> void:
 	dr = _find(evs, "draw")
 	ok(not dr.is_empty() and int(dr["who"]) == ml.centre(0).id, "draw: the lock wears off: a later tap after the landing still wins")
 	# Nobody taps: DRAW_WAIT s after the landing, the old rule: the puck loose on the dot, play on, first stick to it.
-	var mn := Match.new()
+	var mn := Match.new(OLD_LINES)
 	_draw_run(mn, _landed, 400)
 	evs = _draw_run(mn, func(x): return x.phase == Match.Phase.PLAY, 200)
 	dr = _find(evs, "draw")
@@ -6067,7 +6115,7 @@ func _draw() -> void:
 		mn.step(its)
 	ok(mn.puck.holder == mn.centre(0).id, "draw: then the first stick to it has it")
 	# Practice: the old rule at once.
-	var mp := Match.new()
+	var mp := Match.new(OLD_LINES)
 	mp.practice = true
 	_draw_run(mp, _landed, 400)
 	evs = _draw_run(mp, func(x): return x.phase == Match.Phase.PLAY, 5)
