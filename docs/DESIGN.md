@@ -14,8 +14,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Crosshair on something (the net, a teammate, the ice) = the puck goes exactly through that point at shot speed.
   Crosshair on open air = a real lifted shot along the crosshair at the held power. The power meter fills in 0.75 s
   then falls (bottom = fake), as in Slampipe. Since #86 LT only shoots; passes are A's (below, "Pass on A").
-- A / Space with the puck passes along the ice the way the left stick points relative to the skater; without it, it
-  calls for a pass (#86). A pass arriving while LT is held is a one-timer (shot on arrival).
+- A / Space with the puck passes along the ice the way the left stick points relative to the skater (#86); held
+  without it, the skater drops to one knee to block shots (#154, "The block" below). A pass arriving while LT is held
+  is a one-timer (shot on arrival).
 - Three classes with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
   light fast + fragile, medium between with the best shot):
   - **heavy** (Bruiser): slow to get going, heavy momentum, hardest checks, hard to knock down.
@@ -553,7 +554,7 @@ teammate in front); before the master merge, slapping from 10 m with nobody in f
 | Skate | Left stick (camera-relative) | WASD |
 | Aim / camera | Right stick | Mouse |
 | Shoot (exactly at the crosshair; #217: tap = snap, hold = wrist, full meter = slap) | LT | Left mouse or Q |
-| Pass (hold for power; the left stick's way, relative to the skater; without the puck: call for a pass; #86) | A | Space |
+| Pass (hold for power; the left stick's way, relative to the skater; #86) / without the puck, held: block on one knee (#154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck; where the left stick points; #75) | LB | E |
 | Stick check (no puck; where the right stick points; #77) / deke (with the puck) | X (+ right stick) | Right mouse (+ a flick of the mouse) |
@@ -642,10 +643,47 @@ Developer option on LT) and the Dash.
   0.6 m or a body within 0.7 m, under 32 m/s relative). A pass 3 degrees off a teammate 12 m away still reaches him
   (sim test). The pass event's `to` names the teammate nearest along that line, within 1.3 m of it (a hint for logs).
   Claude's choice: no aim assist (the owner wanted exactness in #70); a snap toward a teammate would be one constant.
-- **A without the puck calls for a pass** (Claude's choice; LT used to "call" too): a `call` event, `Skater.call_t`
-  for `CALL_TIME` (1 s) and the stick raised (the one-timer pose). A bot carrying the puck on that team passes to a
-  calling person when its lane is clear. Holding A from before the puck came passes nothing on the let-go: only a press
-  made with the puck passes. A pressed while LT charges is nothing, and LT while A charges is nothing.
+- **A without the puck** was a call for a pass (Claude's choice in #86, a `call` event that bots answered); since #154
+  it is the block (below). Holding A from before the puck came passes nothing on the let-go: only a press made with the
+  puck passes. A pressed while LT charges is nothing, and LT while A charges is nothing.
+
+**The block** (#154, Sean: "Currently pressing the pass button when you don't have the puck doesn't do anything.
+Implement a blocking action that crouches your character down to one knee in order to block shots easier."). The lead
+and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
+- **Down and up**: A / Space pressed without the puck and held drops the skater to one knee (`Skater.State.BLOCK`, a
+  `kneel` event) as soon as it's free to (skating or stopping, in play); it takes `BLOCK_DOWN` 0.15 s to get down and
+  stays down while A is held. Let go, the puck coming to its stick or play stopping gets it up (`BLOCK_UP`, a
+  `kneel_up` event, `BLOCK_RISE` 0.25 s, then skating). People and bots alike; online the state rides in the snapshots
+  (online version 37; 36 was the Druid's line of roots, #156, merged first).
+- **Down on the knee**: it glides to a stop fast (`BLOCK_DRAG` 9 m/s/s; a glide loses 0.55), can't sprint, body check,
+  stick check, shoot or use its class ability, and turns slowly (`BLOCK_TURN` 2.5 rad/s, standing 7) toward the left
+  stick: a person turns to face the shooter, a bot points it at him.
+- **With RB held** (#216, skating backwards without the puck; Claude's pick): the kneel wins. Down, it isn't skating
+  backwards (no reversed stride; it glides to a stop the way it was going) and it keeps the facing it has instead of
+  turning toward the stick, so a defender backing off a carrier with the stick pulled back kneels still facing him, not
+  turning its back. Up again with RB still held, it skates backwards once more (sim test `_block_backwards`).
+- **In practice's skill drills** (#199): A without the puck is the block there too, and none of them asks for it: the
+  One-timers and Tip-ins drills want LT held without the puck ("One-timer (hold, no puck)"), the Passing drill A with
+  it (a press made with the puck never kneels, even held on after the pass). Kneeling while waiting for a pass (the
+  Passing drill's return or the One-timers' feed, about 15 m/s) bounces it off like any puck over `BLOCK_KEEP`.
+- **What it stops** (`Match._kneel_blocks`): once down, its body and the stick laid flat across the ice stop a loose puck
+  that comes within `BLOCK_HALF` 0.9 m either side of its middle, from `BLOCK_FRONT` 0.8 m in front to `BLOCK_BACK`
+  0.3 m behind, up to `BLOCK_HIGH` 0.95 m (about the chest); a higher puck goes over. Standing, a skater only stops a
+  puck its blade (0.6 m round it) or body (0.7 m) reaches, under 0.55 m. A puck slower than `BLOCK_KEEP` 12 m/s it takes
+  (and gets up with it); a harder one bounces back off it the way it came with `BLOCK_DEAD` a quarter of its speed, and
+  the blocker can't take the rebound for `BLOCK_NO_PICK` 0.35 s. A shot of the other team stopped so counts as blocked
+  (the shot's end `block`, stats `blocks` and `kneel_blocks`).
+- **Bots** (`Bot._block_at`): a defender between an opponent carrier and its own net, within 0.8 m of the line from his
+  blade to the net's middle, 2.5 to 7 m from him, kneels when he is set to shoot (within 12 m of the net, in front of it,
+  facing it within 60 degrees), turned to him; it stays down while his shot is in flight or he still lines it up, at
+  most 1 s, then gets up. Kept modest on purpose: selfplay's `BLOCK` line counts the kneels and the shots they stopped.
+- **The look**: the `block` clip (`tools/skaters/skate_poses.py` `block_pose`, every skater, not the goalies): the
+  right knee on the ice, the left skate planted ahead, the body square to the shooter, the stick laid low across the
+  ice in front in the top hand with its blade flat, the free glove up in front of the chest. The view plays its way
+  down over `BLOCK_DOWN` and back up over `BLOCK_RISE`, mirrored for a left shot like every clip. Pictures:
+  `docs/skaters/block.jpg` (front) and `block_side.jpg`.
+- **Gone with it**: the call for a pass (#86): the `call` event, `Skater.call_t`, `Match.CALL_TIME` and bots passing to
+  a person's call.
 - **LT only shoots**: wherever the crosshair is (the net, a teammate, an opponent, the ice, the boards, open air), the
   puck goes exactly there at shot speed, a `shot` event; the left stick has no say. On a skater the point is where the
   ray meets his body (not his blade, as when it passed). The meter, the fake and the one-timer (LT held without the
@@ -903,6 +941,39 @@ and a skater without one does nothing on Y (the strip in practice shows the row,
 skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
 warlord, the other Bruiser, will get his own later.
 
+**The cooldown icons** (#165, Sean: "The next thing I want to add is a small icon for using a power with a more
+visible cooldown timer. I also want a cooldown timer for hitting."; `scripts/view/cooldown_icons.gd`, `CooldownIcons`,
+one on each person's crosshair overlay, so each split-screen cell has its own). Beside the meters under the crosshair,
+on the side away from the skater (the camera is over the stick side's shoulder, so a right-handed shot's skater is
+drawn left of the middle and the icons go right; a left-handed one's the other way), level with the meters: the class
+ability's icon (44 canvas px across, about 53 px at 1920x1080 full screen; never smaller in a split cell) and, further
+out, the body check's (28). Each is a gold symbol on a dark round plate with a gold rim, drawn in code
+(`CooldownIcons.symbol`; all of them: `docs/ui/cooldown_icons.png`). The ability's icon shows what Y would do right now
+(`CooldownIcons.shown`): without the puck the class ability (`Skater.ability()`): the barbarian's bat with a swoosh, the
+Ranger's arrow, the Paladin's war hammer in a burst of light, the Sorcerer's freeze as a snowflake, the Druid's curling
+vines, the Rogue's smoke bomb with its fuse and puffs, the Cleric's holy shield (a heater shield with a cross), the
+Monk's flurry (five stick jabs fanned across the half circle); with the puck the with-the-puck one where the class has
+it (`Skater.puck_ability()`, `has_puck`): the barbarian's blast as a burst, the Ranger's rocket (a puck with speed
+lines), the Paladin's holy light (a sun), the Sorcerer's mirrors (a solid diamond between two outlines), the Druid's
+penguin, the Cleric's guided shot (a curving path with an arrowhead), the Rogue's sneak attack (a dagger), the Monk's
+burst (three chevrons). The two share one cooldown (`ability_cd`; all eight classes spend the same seconds either way),
+so only the symbol changes as the puck comes and goes: the sweep and the seconds go on (Claude's call: the icon says
+what the button would do, as the strip does). A fist landing a knock is the body check's. A skater without either
+ability (the orc warlord today) shows the fist only. While one recharges, its symbol dims
+under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle (whole seconds
+rounded up, one decimal under 3 s: "7", "2.4"); when it's ready it lights up with a 0.45 s flash and a ring going
+out. Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E). They took the place of #123's thin
+gold bar under the crosshair (Claude's call). They read only `Skater.ability()`, `puck_ability()`, `has_puck`, `ability_cd`, `Match.ability_cooldown`
+and `Skater.cooldown`, so an ability's change shows by itself: a wait that drops at once starts a new, shorter turn of
+the sweep. `Skater.cooldown` is shared: a deke sets it too (0.8 s) and the
+body check waits for it either way, so the fist shows that wait as well. None for a person in goal. Online they work
+on a client as they are: snapshots carry every Skater field. Pictures: `tools/ui_shot.gd`'s `cd1`, `cd1_ready`,
+`cd2`, `cd4`, `cd_practice`, `cd_puck` (`docs/ui/cooldowns_*.png`; `cooldowns_puck_1920x1080.png`: the Rogue with
+the puck, his dagger), `--icons` for the sheet of every symbol (`docs/ui/cooldown_icons.png`); flow_check's `#165`
+steps. The icons sit beside #217's shot word (SNAP / WRIST / SLAP, right of the power bar) with room to spare: the
+word ends about 96 canvas px right of the middle, the ability's plate starts at 110 (`cd1` holds a wrist shot to show
+it).
+
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
 second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`; the clip is `swing` in
@@ -1118,8 +1189,8 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   ahead; the crack's rays ran out at random lengths (half stopped at 2.5-3.4 m) so its edge didn't read; and out there
   only a light lost the puck (`SMITE_LOOSE` 5.5 m/s: a medium within about 2 m, a heavy never), a heavy at the edge
   nudged 2.5 m/s.
-- The cost: 10 s from one smite to the next (`SMITE_COOLDOWN`, as the arrow). The HUD's thin gold bar under the
-  crosshair fills while any class ability recharges (`CrossHair.set_ability`, `Match.ability_cooldown`).
+- The cost: 10 s from one smite to the next (`SMITE_COOLDOWN`, as the arrow). The HUD's ability icon beside the
+  crosshair counts it down (#165, "The cooldown icons" above; `Match.ability_cooldown`).
 - The passive, steadfast (`Match.steadfast`, `_brace`): a body check that would pin him to the boards (#76, `pins`) is
   shrugged off: he braces, wobbles `STUMBLE_TIME`, keeps his speed (minus any push into the boards) and the puck; the
   checker bounces off. The check event's tier is `brace` (with `would`: what it would have been); stats `braces`.
@@ -1202,7 +1273,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
 - The cast (`Skater.State.CAST`, `cast` clip, `CAST_TIME` 0.7 s; the staff strikes the ice half way): she turns toward
   the puck (`cast_dir`) at 6 rad/s and slows 2.5 m/s every second. Ending it facing the puck, a puck that thaws in her
   pull's reach slides to her.
-- The cost: 10 s from one freeze to the next (`CAST_COOLDOWN`). The HUD's gold bar fills meanwhile.
+- The cost: 10 s from one freeze to the next (`CAST_COOLDOWN`). The HUD's ability icon counts it down (#165).
 - The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
   the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`), not frozen, and no faster than
   `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who

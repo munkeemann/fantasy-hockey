@@ -175,14 +175,14 @@ class SkaterStandIn extends Node3D:
 		rotation = Vector3(0.0, s.facing, 0.0)
 		var down := s.state == Skater.State.DOWN
 		body.rotation = Vector3(-PI * 0.45 if down else 0.15 * s.push, 0.0, -0.35 * s.lean)
-		body.position.y = 0.0 if not down else -0.5
+		body.position.y = -0.5 if down else (-0.35 if s.state == Skater.State.BLOCK else 0.0)   # (#154: on one knee)
 		# The stick: from the hands (in front, on the stick side) down to the blade (Skater.blade, in local terms).
 		# Local +x is the skater's left (Skater.right() is -x), so the stick side is at -x for a right shot.
 		var side := -s.stick_side
 		var lat := (s.blade() - s.pos).dot(s.right())
 		var hands := Vector3(0.25 * side, 0.95 * size, 0.3)
 		var tip := Vector3(-lat, 0.03, 0.85)
-		if s.one_timer or s.charge >= 0.0 or s.pass_charge >= 0.0 or s.call_t >= 0.0:
+		if s.one_timer or s.charge >= 0.0 or s.pass_charge >= 0.0:
 			tip = Vector3(0.6 * side, 0.6, 0.1)   # wound up
 		var mid := (hands + tip) * 0.5
 		var length := hands.distance_to(tip)

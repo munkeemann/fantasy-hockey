@@ -10,6 +10,11 @@ extends SceneTree
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/ui_shot.gd -- <out_dir> [--size=1600x900,1280x800]
 ##                                                                              [--only=front,lobby]
+## The cooldown icons (#165): cd1 (one person, the barbarian, both waits running, a wrist shot held), cd1_ready (both just ready: the
+## flash), cd2 / cd4 (split screen, a mix of classes, one left-handed, one without an ability), cd_practice (practice
+## on a gamepad, mid-cooldown), cd_puck (two people, one carrying the puck: the icon shows the with-the-puck ability).
+## --icons also writes icons.json: every ability's symbol on its plate (CooldownIcons.symbol), ready, then two waiting;
+## ui_shot.py draws it as icons.png (docs/ui/cooldown_icons.png).
 ##   python tools/ui_shot.py <out_dir>          (draws <out_dir>/*.json to PNGs beside them)
 ## Ends with "ui_shot: N layouts, M problems".
 
@@ -18,11 +23,12 @@ const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
 const SCENES := ["front", "practice", "lobby", "lobby_dup", "lobby_empty", "lobby_bots", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
-		"practice_tips", "practice_passing", "practice_onetimers"]
+		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
 
 var _out := ""
 var _problems := 0
 var _layouts := 0
+var icons := false             # --icons: also write icons.json (the symbols' sheet, #165)
 
 
 func _initialize() -> void:
@@ -39,6 +45,8 @@ func _main() -> void:
 				sizes.append(Vector2i(int(s.get_slice("x", 0)), int(s.get_slice("x", 1))))
 		elif arg.begins_with("--only="):
 			only = Array(arg.substr(7).split(","))
+		elif arg == "--icons":
+			icons = true
 		elif not arg.begins_with("--"):
 			_out = arg.replace("\\", "/")
 	if _out == "":
@@ -46,6 +54,8 @@ func _main() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
+	if icons:
+		_icon_sheet()
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	root.content_scale_size = Vector2i(1600, 900)
@@ -238,6 +248,55 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.3)
 			hud.tick(5.0)   # the PRACTICE banner gone
 			game.step_frame(DT)
+		"cd_practice":
+			game.start_practice("pad0", "heavy")
+			_run(game, 0.3)
+			hud.tick(5.0)
+			_waits(game, [[4.3, 0.6]])
+		"cd1", "cd1_ready":
+			game.factions = ["realm", "greenskins"]
+			game.joined = [{"device": "kb1", "team": 0, "role": "heavy", "tag": "P1"}]
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 133.0
+			_run(game, 0.05)
+			if scene == "cd1":
+				_waits(game, [[4.3, 0.6]])
+				# a wrist shot held too (#217's word beside the meter): it must clear the icons
+				(game.split.hairs[game.players[0].id] as CrossHair).set_power(0.7, false, "WRIST")
+			else:
+				_waits(game, [[0.05, 0.05]])
+				_run(game, 0.2)   # both run out: the flash is under way
+		"cd_puck":
+			# two people, the Rogue (team 0) carrying the puck: his icon is the sneak attack's dagger; the Monk without
+			# it: the flurry's jabs
+			game.factions = ["realm", "greenskins"]
+			game.joined = [{"device": "kb1", "team": 0, "role": "rogue", "tag": "P1"},
+					{"device": "pad0", "team": 1, "role": "monk", "tag": "P2"}]
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 61.0
+			_run(game, 0.05)
+			game.m.give_puck(game.m.skaters[game.players[0].id])
+			_waits(game, [[0.0, 0.0], [5.2, 0.0]])
+		"cd2", "cd4":
+			game.factions = ["realm", "greenskins"]
+			var roles: Array = ["sorcerer", "paladin"] if scene == "cd2" else ["ranger", "druid", "heavy", "light"]
+			var devs := ["kb1", "pad0", "pad1", "pad2"]
+			for k in roles.size():
+				game.joined.append({"device": devs[k], "team": k % 2, "role": roles[k], "tag": "P%d" % (k + 1),
+						"hand": -1.0 if k == 1 else 1.0})
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 61.0
+			_run(game, 0.05)
+			_waits(game, [[8.6, 0.0], [2.4, 0.7], [0.0, 0.3], [0.0, 0.45]])
 	await process_frame
 	await process_frame
 	var tag := "%s_%dx%d" % [scene, size.x, size.y]
@@ -310,6 +369,57 @@ func _busy(game, goal: bool) -> void:
 		game._on_event({"kind": "goal", "team": 0, "who": game.players[0].id})
 	else:
 		game.hud.toast("SAVE!", UiTheme.team(1), 5.0)
+	game.step_frame(DT)
+
+
+## The cooldown icons' sheet (#165): every symbol on its plate in rows, as CooldownIcons draws them: without the puck
+## (Skater.ABILITIES' names), with it (PUCK_ABILITIES'), then the fist ready and two symbols waiting.
+func _icon_sheet() -> void:
+	var rows := [[], [], ["check", "freeze", "check"]]
+	for a in Skater.ABILITIES.values():
+		if not rows[0].has(a):
+			rows[0].append(a)
+	for a in Skater.PUCK_ABILITIES.values():
+		if not rows[1].has(a):
+			rows[1].append(a)
+	var ic := CooldownIcons.new()
+	ic.k = 2.0
+	var shapes := []
+	var cols := 0
+	for y in rows.size():
+		cols = maxi(cols, rows[y].size())
+		for x in rows[y].size():
+			var out := []
+			var wait := 0.0 if y < 2 or x == 0 else (6.5 if x == 1 else 0.6)
+			ic._plate(out, Vector2(60 + x * 110, 60 + y * 110), 44.0, rows[y][x], wait, 10.0 if x == 1 else 1.0, 0.0)
+			for sh in out:
+				var pts := []
+				for q: Vector2 in (sh.poly if sh.has("poly") else sh.line):
+					pts.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1)])
+				var e := {"color": _col(sh.color)}
+				if sh.has("poly"):
+					e["poly"] = pts
+				else:
+					e["pline"] = pts
+					e["width"] = sh.width
+				shapes.append(e)
+	ic.free()
+	var f := FileAccess.open(_out.path_join("icons.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"size": [cols * 110 + 10, rows.size() * 110 + 10], "rows": rows, "shapes": shapes}))
+	f.close()
+	print("icons: %d symbols" % (rows[0].size() + rows[1].size()))
+
+
+## The cooldown icons mid-wait (#165): each person in turn gets [ability_cd, cooldown] (s) from `waits`.
+func _waits(game, waits: Array) -> void:
+	var i := 0
+	for p in game.players:
+		var w: Array = waits[mini(i, waits.size() - 1)]
+		var s: Skater = game.m.skaters[p.id]
+		s.ability_cd = float(w[0]) if s.ability() != "" else 0.0
+		s.cooldown = float(w[1])
+		i += 1
+	game.step_frame(DT)
 	game.step_frame(DT)
 
 
@@ -586,6 +696,22 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 					continue
 				shapes.append(e)
 			d["shapes"] = shapes
+		elif c is CooldownIcons:
+			keep = true
+			var shapes2 := []
+			var g := c.global_position
+			for s in (c as CooldownIcons).mock_shapes():
+				var pts := []
+				for q: Vector2 in (s.poly if s.has("poly") else s.line):
+					pts.append([snappedf(q.x + g.x, 0.1), snappedf(q.y + g.y, 0.1)])
+				var e := {"color": _col(s.color)}
+				if s.has("poly"):
+					e["poly"] = pts
+				else:
+					e["pline"] = pts
+					e["width"] = s.width
+				shapes2.append(e)
+			d["shapes"] = shapes2
 		if keep:
 			out.append(d)
 			my_path = path.duplicate()
@@ -674,13 +800,20 @@ func _check(nodes: Array, view: Vector2, top: int) -> Array:
 			continue
 		for s in d.shapes:
 			var sr := Rect2()
-			if s.has("rect"):
+			if s.has("poly") or s.has("pline"):   # the cooldown icons (#165): their own numbers and hints are on them
+				var pts: Array = s.get("poly", s.get("pline"))
+				sr = Rect2(Vector2(pts[0][0], pts[0][1]), Vector2.ZERO)
+				for q in pts:
+					sr = sr.expand(Vector2(q[0], q[1]))
+			elif s.has("rect"):
 				if s.get("outline", 0.0) > 0.0:
 					continue
 				sr = Rect2(s.rect[0], s.rect[1], s.rect[2], s.rect[3])
 			else:
 				sr = Rect2(Vector2(s.line[0], s.line[1]), Vector2.ZERO).expand(Vector2(s.line[2], s.line[3])).grow(1.0)
 			for t in texts:
+				if d.i in (t[0] as Dictionary).path:
+					continue
 				if (t[1] as Rect2).intersects(sr) and (t[0] as Dictionary).alpha > 0.05:
 					out.append("overlap: text '%s' and a crosshair mark (%s / %s)" % [String(t[0].get("text", "")).left(30), t[1], sr])
 	# Panels and buttons across each other (one inside the other is fine).

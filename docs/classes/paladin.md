@@ -78,7 +78,7 @@ Numbers from `scripts/sim/match.gd` (`SMITE_*`).
   A puck knocked loose squirts away along the throw. Past the rim, nothing.
 - **Never** a goalie (goalies stay out of the class abilities), a teammate, or anyone already down, getting up or out
   of play.
-- **Cooldown:** 10 s (as the Ranger's arrow). A thin gold bar under the crosshair fills while it recharges.
+- **Cooldown:** 10 s (as the Ranger's arrow). The ability icon beside the crosshair (a hammer) counts it down (ticket 165).
 
 Measured in the sim tests (distances from the strike point): every size 1 m out loses its head and the puck; a
 light 1.4 m out loses its head, 1.6 m out is floored, 3.9 m out floored, 4.1 m out untouched; 2.5 m out a light is

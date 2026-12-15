@@ -88,7 +88,7 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
   her full-power shot from there: none). Close in (8 m) no edge: the same as her full-power shot (31 and 31 of 48).
   The edge is in the puck, not the goalie's numbers, so it holds if the goalie's reactions are retuned (with them 30%
   quicker it was still about 4 in 10).
-- **Cooldown:** the arrow's 10 s, one bar for both.
+- **Cooldown:** the arrow's 10 s, one cooldown for both (with the puck the ability icon beside the crosshair shows the rocket, ticket 165).
 - **Look and sound:** arming: a green glow round the blade with motes circling it, a soft high bowstring; the shot: the
   puck's streak long, thick and bright green, the shot's crack and the bowstring's whoosh, low; DEADEYE! on her HUD
   from about 18 m out.

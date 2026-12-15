@@ -60,7 +60,7 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
   175), as from a stick check.
 - **Within an opponent Cleric's silence** (ticket 175) his Y does nothing, the flurry and the burst alike: no
   cooldown spent.
-- **Cooldown:** 10 s (the Paladin's and the Sorcerer's), shared with the burst. The gold bar under the crosshair fills while it recharges.
+- **Cooldown:** 10 s (the Paladin's and the Sorcerer's), shared with the burst. The ability icon beside the crosshair (three stick jabs; with the puck, the burst's chevrons) counts it down (ticket 165).
 
 ## With the puck (Y): Burst
 
