@@ -132,14 +132,19 @@ tool's line-up asks (selfplay `--lineup=sml,hsl`).
 
 ## Effect and sound
 
-The owner's picks, look 2 of both concepts:
+The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 2) for the pull:
+
+![The frozen puck: the concepts](../concept/freeze_puck.jpg)
+
+![The freeze in the game, moment by moment](../match/freeze_flower.jpg)
 
 ![Ice wall and magic attraction: the concepts](../concept/sorcerer_effects.jpg)
 
-- **The freeze** (`scripts/view/frozen_puck_view.gd`, its own piece, drawn by the puck's view): the wall's look made
-  small. A clump of jagged ice spikes bursts up round the puck in 0.12 s, leaning outward, with a glassy dome over the
-  puck, a frosty patch and cracks on the ice. Over the last 0.3 s the spikes sink and tip outward as they melt and the
-  frost fades. The HUD says FROZEN! to her and to the carrier it came off, with a small camera kick.
+- **The freeze** (`scripts/view/frozen_puck_view.gd`, its own piece, drawn by the puck's view; ticket 257):
+  an ice flower. Seven crystal petals burst open out of the ice round the puck, snow and frost flying out, and a
+  quarter of a second after she casts they have snapped shut over it. The puck hangs inside the clear bud for everyone
+  to see. Just before it thaws the bud shivers and glows, so you can time your stick; then the petals spring open and
+  break into shards, and the puck is loose. The HUD says FROZEN! to her and to the carrier it came off, with a small camera kick.
 - **The pull** (`scripts/view/attract_ribbon_view.gd`, its own piece): a swirling, wavy ribbon of pale blue magic with
   sparkles, curving from the puck to her blade, two strands twisting round each other, the waves travelling toward
   her. It is drawn over the ice, not added to it (an added glow hardly shows on white ice).
@@ -170,6 +175,7 @@ The owner's picks, look 2 of both concepts:
 - Ticket 126: the class, with the ice wall as her active.
 - Ticket 159: the freeze in place of the ice wall.
 - Ticket 163: the mirrors, Y with the puck.
+- Ticket 257: the frozen puck's ice flower.
 - Ticket 123: the Paladin, whose ability bar and Meshy body path she shares.
 
 ## Open questions

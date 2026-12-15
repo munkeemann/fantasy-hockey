@@ -110,6 +110,7 @@ var _last_action := ""
 
 static var _team_mats := {}
 static var _uniform_mats := {}
+static var _uniform_pics := {}         # "<look>_team<side>" -> its uniform's texture, or null (keep_uniform)
 static var _heads := {}                # look -> its head as a mesh of its own (#63; _head_mesh), or {} if it has none
 
 var _skel: Skeleton3D
@@ -1197,18 +1198,51 @@ func _tint(root: Node) -> void:
 static func uniform_material(p_look: String, side: int, body: BaseMaterial3D) -> BaseMaterial3D:
 	var key := "%s_team%d" % [p_look, side]
 	if not _uniform_mats.has(key):
-		var path := DIR + key + ".jpg"
+		if not _uniform_pics.has(key):
+			keep_uniform(p_look, side, uniform_image(p_look, side))
 		var u: BaseMaterial3D = null
-		if ResourceLoader.exists(path):
-			# mipmapped here: a plain imported picture has none, and the body is seen small across the rink
-			var img := (load(path) as Texture2D).get_image()
-			if img.is_compressed():
-				img.decompress()
-			img.generate_mipmaps()
+		if _uniform_pics[key] != null:
 			u = body.duplicate() as BaseMaterial3D
-			u.albedo_texture = ImageTexture.create_from_image(img)
+			u.albedo_texture = _uniform_pics[key]
 		_uniform_mats[key] = u
 	return _uniform_mats[key]
+
+
+## How high the top of the head (a helmet's horns too, roughly) is in the pose it's in: where the join screen hangs a
+## person's tag (#251).
+func head_top() -> float:
+	if _skel == null or _head_bone < 0:
+		return 2.1
+	return (global_transform.affine_inverse() * _skel.global_transform * _skel.get_bone_global_pose(_head_bone).origin).y + 0.45
+
+
+## The picture of a side's uniform, mipmapped (below). Null when the look has no team textures. The join screen's stage
+## (#251) takes the same steps bit by bit and hands it over with keep_uniform.
+static func uniform_image(p_look: String, side: int) -> Image:
+	var path := uniform_path(p_look, side)
+	return mipmapped((load(path) as Texture2D).get_image()) if path != "" else null
+
+
+static func uniform_path(p_look: String, side: int) -> String:
+	var path := "%s%s_team%d.jpg" % [DIR, p_look, side]
+	return path if ResourceLoader.exists(path) else ""
+
+
+## The slow part: a plain imported picture has no mipmaps, and the body is seen small across the rink. Only works on the
+## Image, so it may run on a worker thread (reading a texture there may not: it waits for the main thread).
+static func mipmapped(img: Image) -> Image:
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return img
+
+
+static func keep_uniform(p_look: String, side: int, img: Image) -> void:
+	_uniform_pics["%s_team%d" % [p_look, side]] = ImageTexture.create_from_image(img) if img != null else null
+
+
+static func has_uniform(p_look: String, side: int) -> bool:
+	return _uniform_pics.has("%s_team%d" % [p_look, side])
 
 
 ## The team colour, a little lit from within so it reads in shade (shared by every skater of that colour).

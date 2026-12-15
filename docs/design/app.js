@@ -141,7 +141,7 @@ const PARTS = {
       $$('.arena .view').forEach(v => { const id = v.dataset.view, bs = $$(`[data-for="${id}"]`); mount(id, { model: bs[0].dataset.prop }); bs.forEach(b => { b.onclick = () => { press(bs, b); viewers[id] && viewers[id].show({ model: b.dataset.prop }); }; }); });
     } };
   },
-  modes() { const s = S.by.modes[0]; return { html: `<h1>Modes</h1>${H(s.body)}` + sections(s.subs, x => ({ after: /match/i.test(x.text) ? pics([['docs/ui/lobby_bots_1920x1080.png', 'The join screen'], ['docs/ui/oak_lobby_1280x800.png', 'The same screen in oak and ice']]) : /practice/i.test(x.text) ? pics([['docs/ui/oak_practice_1280x800.png', 'Practice: pick a drill and a class']]) : '' })) }; },
+  modes() { const s = S.by.modes[0]; return { html: `<h1>Modes</h1>${H(s.body)}` + sections(s.subs, x => ({ after: /match/i.test(x.text) ? pics([['docs/ui/lobby_one_1920x1080.jpg', 'The join screen: one person picking a class'], ['docs/ui/lobby_1280x800.jpg', 'Four people at once, on the Steam Deck']]) : /practice/i.test(x.text) ? pics([['docs/ui/oak_practice_1280x800.png', 'Practice: pick a drill and a class']]) : '' })) }; },
   look() {
     return { html: '<h1>Look and sound</h1>' + sections(S.by.look, s => ({ after: /art/i.test(s.text) ? pics([['docs/skaters/team_colours.jpg', 'Every body in both team colours'], ['docs/ui/oak_front_1280x800.png', 'The menus: oak and ice'], ['docs/ui/cooldown_icons.png', 'The ability symbols'], ['docs/concept/paladin_smite.jpg', 'Concept: the Paladin’s smite'], ['docs/concept/druid_roots.jpg', 'Concept: the Druid’s roots'], ['docs/concept/rogue.jpg', 'Concept: the Rogue']]) : /sound/i.test(s.text) ? `<p><a href="#/sounds">Hear every sound and pick your favourites</a></p>` : '' })) };
   },
