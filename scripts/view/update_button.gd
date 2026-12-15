@@ -6,6 +6,8 @@ extends VBoxContainer
 ##   pressed                   DOWNLOADING 40%, then INSTALLING (the menus and matches carry on meanwhile)
 ##   installed                 RESTARTING: the new build starts a moment later, once the front menu shows (a match
 ##                             is never cut short: after one, the restart waits for the front menu)
+##   installed on the Deck     QUIT TO FINISH: the Deck's build doesn't restart itself (scripts/updater.gd says
+##                             why); a press quits, and the person starts it again from Steam
 ##   failed                    TRY THE UPDATE AGAIN, and why (the game is as it was)
 ##   just updated              "Updated to build 43." (no button)
 ## A dev run (the editor, play.bat), a quiet check that failed, or an up-to-date build: nothing shows.
@@ -51,6 +53,8 @@ func press() -> void:
 	if u != null and u.state in ["available", "failed"]:
 		Audio.ui("select")
 		u.install()
+	elif u != null and u.state == "done" and not u.restarts_itself() and not u.dry_run:
+		get_tree().quit()
 
 
 ## What it shows, in one line (tests and --update-menu).
@@ -68,7 +72,7 @@ func _process(dt: float) -> void:
 	if key != _shown:
 		_shown = key
 		refresh()
-	if u.state == "done" and is_visible_in_tree():
+	if u.state == "done" and is_visible_in_tree() and u.restarts_itself():
 		if _restart_t < 0.0:
 			_restart_t = RESTART_DELAY
 		_restart_t -= dt
@@ -89,17 +93,19 @@ func refresh() -> void:
 			button.text = "UPDATE TO BUILD %d" % build
 			line.text = "A newer build is out (you have build %d). UPDATE downloads it (%s), puts it in place of this " \
 					% [int(u.mine.build), Updater.size_text(int(u.asset().get("size", 0)))] \
-					+ "one and restarts the game. Your settings stay as they are."
+					+ ("one and restarts the game." if u.restarts_itself() else "one; then you start it again from Steam.") \
+					+ " Your settings stay as they are."
 		"downloading":
 			var pct := 0 if u.total <= 0 else clampi(u.downloaded * 100 / u.total, 0, 100)
 			button.text = "DOWNLOADING %d%%" % pct
-			line.text = "Build %d: %s of %s. You can keep playing; the game restarts when you're back on this menu." \
-					% [build, Updater.size_text(u.downloaded), Updater.size_text(u.total)]
+			line.text = "Build %d: %s of %s. You can keep playing; %s" % [build, Updater.size_text(u.downloaded),
+					Updater.size_text(u.total), "the game restarts when you're back on this menu." if u.restarts_itself()
+					else "once it's in place, quit and start Frostbreak again from Steam."]
 		"installing":
 			button.text = "INSTALLING ..."
 			line.text = "Putting build %d in place." % build
 		"done":
-			button.text = "RESTARTING ..."
+			button.text = "RESTARTING ..." if u.restarts_itself() else "QUIT TO FINISH"
 			line.text = u.message
 		"failed":
 			button.text = "TRY THE UPDATE AGAIN"

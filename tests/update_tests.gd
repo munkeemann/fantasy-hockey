@@ -3,7 +3,9 @@ extends SceneTree
 ## network: which build is newer (the version compare), reading GitHub's release JSON and frostbreak-build.json, a
 ## release-shaped zip unpacked into a fake game folder and put in place the Windows way (the old files renamed .old,
 ## every step undone when one fails, the .old files deleted at the next start), and the front menu's UPDATE following
-## the updater's state (the restart waits for the front menu). tools/update_check.py runs real builds end to end.
+## the updater's state (the restart waits for the front menu); the Steam Deck's (#237): its .tar.gz found in a release,
+## unpacked and renamed over the old files, and UPDATE asking to quit instead of restarting. tools/update_check.py runs
+## real builds end to end.
 ##   godot --headless --path . --script res://tests/update_tests.gd -- --check
 
 var fails := 0
@@ -30,7 +32,9 @@ func _main() -> void:
 	_versions()
 	_release_json()
 	_files()
+	_deck_files()
 	await _menu()
+	await _deck_menu()
 	UpdateInstall.remove_tree(_root)
 	print("update_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -109,6 +113,15 @@ func _release_json() -> void:
 			"build file: its build number, commit and day go on the release, and its checksum where GitHub gave none")
 	Updater.apply_info(rel, info)
 	ok(rel.asset.sha256 == sha, "build file: GitHub's own checksum stays when it gave one")
+	var deck := Updater.parse_release(_release("build-44", [
+			_asset("Frostbreak-windows-build-44.zip", 95233884),
+			_asset("Frostbreak-steamdeck-build-44.tar.gz", 40000000)]), "linux")
+	Updater.apply_info(deck, Updater.parse_info(JSON.stringify({"build": 44, "commit": "0e2e0e2", "date": "2026-12-13",
+			"files": {"windows": {"sha256": "11".repeat(32)}, "linux": {"sha256": "22".repeat(32)}}})))
+	ok(deck.asset.get("name") == "Frostbreak-steamdeck-build-44.tar.gz" and int(deck.asset.size) == 40000000
+			and deck.asset.sha256 == "22".repeat(32) and deck.assets.windows.sha256 == "11".repeat(32)
+			and Updater.parse_release(_release("build-44", [_asset("Frostbreak-windows-build-44.zip", 9)]), "linux").asset.is_empty(),
+			"release: on the Steam Deck its .tar.gz is the download, with the build file's checksum; no .tar.gz, none")
 	var bad := [Updater.parse_release("<html>rate limited</html>"), Updater.parse_release("{}"),
 			Updater.parse_release("[1, 2]"), Updater.parse_release(JSON.stringify({"tag_name": "x", "assets": "no"}))]
 	ok(bad.all(func(r): return not r.ok and String(r.why).length() > 10) and not Updater.parse_info("nope").ok
@@ -178,11 +191,11 @@ func _files() -> void:
 	names.sort()
 	ok(u.ok and names == ["Frostbreak/Frostbreak.exe", "Frostbreak/README.txt", "Frostbreak/steady_locale.dll"],
 			"files: the release zip unpacks (%s)" % [names])
-	var p := UpdateInstall.plan(stage.path_join("new"), exe)
+	var p := UpdateInstall.plan("windows", stage.path_join("new"), exe)
 	var tos: Array = p.get("moves", []).map(func(mv): return String(mv[1]).get_file())
 	ok(p.ok and tos.size() == 3 and tos[0] == "Frostbreak.exe" and String(p.moves[0][1]) == exe,
 			"files: the plan puts the program on this game's own file first, the rest beside it (%s)" % [tos])
-	var s := UpdateInstall.swap(p.moves, stage)
+	var s := UpdateInstall.swap(p.moves, true, stage)
 	ok(s.ok and _text(exe) == "MZ new exe\n" and _text(game.path_join("README.txt")) == "new readme\n"
 			and _text(exe + ".old") == "MZ old exe" and _text(game.path_join("steady_locale.dll.old")) == "MZ old dll"
 			and _text(game.path_join("my notes.txt")) == "mine" and s.olds.size() == 3
@@ -202,7 +215,7 @@ func _files() -> void:
 	stage = UpdateInstall.stage_dir(exe)
 	UpdateInstall.prepare(exe, 1000)
 	UpdateInstall.unpack_zip(zip, stage.path_join("new"))
-	s = UpdateInstall.swap(UpdateInstall.plan(stage.path_join("new"), exe).moves, stage)
+	s = UpdateInstall.swap(UpdateInstall.plan("windows", stage.path_join("new"), exe).moves, true, stage)
 	UpdateInstall.clear_stage(stage)
 	ok(not s.ok and String(s.why).contains("steady_locale.dll") and _text(exe) == "MZ old exe"
 			and _text(game.path_join("README.txt")) == "old readme" and _text(game.path_join("steady_locale.dll")) == "MZ old dll"
@@ -220,8 +233,8 @@ func _files() -> void:
 	UpdateInstall.unpack_zip(junk.path_join("notexe.zip"), junk.path_join("out3"))
 	var r4 := UpdateInstall.unpack_zip(junk.path_join("evil.zip"), junk.path_join("out4"))
 	ok(not r1.ok and String(r1.why).contains("isn't a zip")
-			and String(UpdateInstall.plan(junk.path_join("out2"), exe).why).contains("doesn't have Frostbreak.exe")
-			and String(UpdateInstall.plan(junk.path_join("out3"), exe).why).contains("isn't a Windows program")
+			and String(UpdateInstall.plan("windows", junk.path_join("out2"), exe).why).contains("doesn't have Frostbreak.exe")
+			and String(UpdateInstall.plan("windows", junk.path_join("out3"), exe).why).contains("isn't a Windows program")
 			and not r4.ok and String(r4.why).contains("bad name") and not FileAccess.file_exists(_root.path_join("evil.txt")),
 			"files: not a zip, no Frostbreak.exe in it, an exe that isn't a Windows program, a path climbing out: refused")
 	ok(UpdateInstall.no_write_words("C:/Program Files/Frostbreak").contains("Program Files")
@@ -288,6 +301,116 @@ func _menu() -> void:
 		await process_frame
 	ok(hidden_restarts == 0 and upd.restarts == 1 and waited >= 1000 and btn.summary().begins_with("RESTARTING"),
 			"menu: installed during a match, the restart waits for the front menu, then comes once %d ms later" % waited)
+	menus.queue_free()
+	upd.queue_free()
+	await process_frame
+
+
+# --- the Steam Deck's files (#237) ---
+
+## A .tar.gz at `path` holding these files (name -> text), as tools/build_deck.py packs a release (mode 0755 for the
+## game, 0644 for the rest; plain ustar headers).
+func _tar_gz(path: String, files: Dictionary) -> void:
+	var tar := PackedByteArray()
+	for name in files:
+		var body: PackedByteArray = String(files[name]).to_utf8_buffer()
+		var h := PackedByteArray()
+		h.resize(512)
+		h.fill(0)
+		var fields := [[0, String(name)], [100, "0000755" if String(name).ends_with(".x86_64") else "0000644"],
+				[108, "0000000"], [116, "0000000"], [124, "%011o" % body.size()], [136, "00000000000"],
+				[156, "0"], [257, "ustar"], [263, "00"]]
+		for f in fields:
+			var b: PackedByteArray = String(f[1]).to_utf8_buffer()
+			for i in b.size():
+				h[int(f[0]) + i] = b[i]
+		for i in 8:
+			h[148 + i] = 32
+		var sum := 0
+		for i in 512:
+			sum += h[i]
+		var cs := ("%06o" % sum).to_utf8_buffer()
+		for i in 6:
+			h[148 + i] = cs[i]
+		h[154] = 0
+		tar.append_array(h)
+		tar.append_array(body)
+		var pad := PackedByteArray()
+		pad.resize((512 - body.size() % 512) % 512)
+		pad.fill(0)
+		tar.append_array(pad)
+	var end := PackedByteArray()
+	end.resize(1024)
+	end.fill(0)
+	tar.append_array(end)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(tar.compress(FileAccess.COMPRESSION_GZIP))
+	f.close()
+
+
+func _deck_files() -> void:
+	var tgz := _root.path_join("release.tar.gz")
+	_tar_gz(tgz, {"Frostbreak/Frostbreak.x86_64": "\u007fELF new game\n", "Frostbreak/README.txt": "new deck readme\n"})
+	var game := _folder("deck", {"Frostbreak.x86_64": "\u007fELF old game", "README.txt": "old readme", "my notes.txt": "mine"})
+	var bin := game.path_join("Frostbreak.x86_64")
+	var stage := UpdateInstall.stage_dir(bin)
+	UpdateInstall.prepare(bin, 1000)
+	var u := UpdateInstall.unpack_tar_gz(tgz, stage.path_join("new"))
+	var names: Array = u.get("files", []).map(func(f): return f.path)
+	names.sort()
+	ok(u.ok and names == ["Frostbreak/Frostbreak.x86_64", "Frostbreak/README.txt"]
+			and u.files.any(func(f): return String(f.path).ends_with(".x86_64") and int(f.mode) == 493),
+			"deck: the release .tar.gz unpacks, the game marked runnable (%s)" % [u])
+	var p := UpdateInstall.plan("linux", stage.path_join("new"), bin)
+	ok(p.ok and String(p.moves[0][1]) == bin and p.moves.size() == 2,
+			"deck: the plan puts Frostbreak.x86_64 on this game's own file first")
+	var s := UpdateInstall.swap(p.moves, false, stage)
+	UpdateInstall.clear_stage(stage)
+	ok(s.ok and _text(bin) == "\u007fELF new game\n" and _text(game.path_join("README.txt")) == "new deck readme\n"
+			and _text(game.path_join("my notes.txt")) == "mine" and s.olds.is_empty()
+			and _sorted(DirAccess.get_files_at(game)) == ["Frostbreak.x86_64", "README.txt", "my notes.txt"],
+			"deck: the new files renamed over the old ones, nothing .old left, the player's own file kept (%s)" % [
+			Array(DirAccess.get_files_at(game))])
+	var junk := _folder("deckjunk", {"junk.tar.gz": "not a tar.gz at all"})
+	_tar_gz(junk.path_join("win.tar.gz"), {"Frostbreak/Frostbreak.x86_64": "MZ a windows program\n"})
+	_tar_gz(junk.path_join("evil.tar.gz"), {"Frostbreak/../../evil.txt": "out\n"})
+	var r1 := UpdateInstall.unpack_tar_gz(junk.path_join("junk.tar.gz"), junk.path_join("o1"))
+	UpdateInstall.unpack_tar_gz(junk.path_join("win.tar.gz"), junk.path_join("o2"))
+	var r3 := UpdateInstall.unpack_tar_gz(junk.path_join("evil.tar.gz"), junk.path_join("o3"))
+	ok(not r1.ok and String(r1.why).contains("isn't a .tar.gz")
+			and String(UpdateInstall.plan("linux", junk.path_join("o2"), bin).why).contains("isn't a Linux program")
+			and String(UpdateInstall.plan("linux", junk.path_join("o9"), bin).why).contains("doesn't have Frostbreak.x86_64")
+			and not r3.ok and String(r3.why).contains("bad name") and not FileAccess.file_exists(_root.path_join("evil.txt")),
+			"deck: not a .tar.gz, a game that isn't a Linux program, none in it, a path climbing out: refused")
+
+
+func _deck_menu() -> void:
+	var upd := Updater.new()
+	upd.name = "Updater"
+	upd.dry_run = true
+	root.add_child(upd)
+	var menus := Menus.new()
+	root.add_child(menus)
+	menus.show_screen("front")
+	await process_frame
+	await process_frame
+	var btn := get_first_node_in_group("update_button") as UpdateButton
+	var game := _folder("deckmenu", {"Frostbreak.x86_64": "\u007fELF old"})
+	upd.setup({"build": 43, "commit": "90a5b1f", "date": "2026-12-12"}, game.path_join("Frostbreak.x86_64"), "linux")
+	upd.release = {"build": 44, "asset": {"name": "Frostbreak-steamdeck-build-44.tar.gz", "size": 40000000, "url": "x"}}
+	upd.set_process(false)
+	upd.state = "available"
+	await process_frame
+	var avail := btn.summary()
+	upd.message = "Build 44 is in place. Quit, then start Frostbreak again from Steam to play it."
+	upd.state = "done"
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+	ok(upd.enabled() and not upd.restarts_itself() and avail.begins_with("UPDATE TO BUILD 44 / ") and avail.contains("from Steam")
+			and btn.summary().begins_with("QUIT TO FINISH / Build 44 is in place") and upd.restarts == 0,
+			"deck menu: UPDATE says it ends in Steam, and once installed the button asks to quit; no restart (%s | %s)"
+			% [avail, btn.summary()])
 	menus.queue_free()
 	upd.queue_free()
 	await process_frame
