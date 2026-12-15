@@ -192,6 +192,7 @@ class Player:
         self.checks = []        # outcome of each check thrown: landed / floored / whiff
         self.hit = []           # check events landed on it
         self.dekes = []         # outcome: kept / passed / shot / lost
+        self.dangles = []       # #218: each dangle's kind (toe_drag / across / shield / legs) and how it ended
         self.spins = 0
         self.pokes = []         # outcome: steal / miss
         self.dashes = 0         # version 2 logs: the Dash (gone with #86)
@@ -251,7 +252,7 @@ class Match:
         self.roots_ev = [d for d in lines if d.get("kind") in ("roots", "roots_none", "thorns")]
         self.smite_ev = [d for d in lines if d.get("kind") in ("smite_strike", "smite_hit")
                          or (d.get("kind") == "check" and d.get("tier") == "brace")]
-        self.sorc_ev = [d for d in lines if d.get("kind") in ("wall", "wall_fizzle", "wall_bump", "wall_puck", "attract")]
+        self.sorc_ev = [d for d in lines if d.get("kind") in ("freeze", "freeze_none", "attract")]
         ended = False
         for d in lines:
             ended = ended or d.get("kind") == "end"
@@ -468,6 +469,8 @@ class Match:
                 p.saves += 1
             elif k == "cover" and p:
                 p.covers += 1
+            elif k == "dangle" and p:   # #218: RB with the puck
+                p.dangles.append((e.get("dangle", "?"), self._after_deke(p.id, e["t"])))
         # What each check, deke, spin and poke came to (version 2: the states).
         checks = [e for e in self.ev if e.get("kind") == "check"]
         steals = [e for e in self.ev if e.get("kind") == "steal"]
@@ -762,6 +765,10 @@ class Match:
             ("hit by checks (floored)", "%d (%d)" % (len(hit), sum(1 for e in hit if e.get("down")))),
             ("dekes", cnt(lambda p: len(p.dekes))),
             ("  then kept / passed / shot / lost", " / ".join("%d" % dekes.count(o) for o in ("kept", "passed", "shot", "lost"))),
+            ("dangles (#218: toe drag / across / shield / legs)", "%d (%s)" % (tot(lambda p: len(p.dangles)), " / ".join(
+                "%d" % sum(1 for p in ps for d in p.dangles if d[0] == k) for k in ("toe_drag", "across", "shield", "legs")))),
+            ("  then kept / passed / shot / lost", " / ".join("%d" % sum(1 for p in ps for d in p.dangles if d[1] == o)
+                                                              for o in ("kept", "passed", "shot", "lost"))),
             ("spin-o-ramas / dashes", "%d / %d" % (tot(lambda p: p.spins), tot(lambda p: p.dashes))),
             ("calls for a pass (A)", cnt(lambda p: p.calls)),
             ("poke / stick checks (puck won or knocked loose)", "%d (%d)" % (len(pokes), pokes.count("steal"))),
@@ -855,21 +862,22 @@ class Match:
                                                                              r["braced"]))
 
     def sorcery(self):
-        """The Sorcerer (#126): per Sorcerer, ice walls raised and fizzled (no room), skaters that bumped into them
-        (either side's), pucks they turned, and loose pucks her magic drew to her stick."""
+        """The Sorcerer (#126, #159): per Sorcerer, freezes (and how many took the puck off a carrier), presses with
+        the puck out of reach (no cast), and loose pucks her magic drew to her stick."""
         if not self.sorc_ev:
             return
         per = {}
         for e in self.sorc_ev:
-            who = e.get("wall") if e["kind"] == "wall_bump" else e.get("who")
-            r = per.setdefault(who, {"wall": 0, "wall_fizzle": 0, "wall_bump": 0, "wall_puck": 0, "attract": 0})
+            who = e.get("who")
+            r = per.setdefault(who, {"freeze": 0, "carried": 0, "freeze_none": 0, "attract": 0})
             r[e["kind"]] += 1
+            if e["kind"] == "freeze" and int(e.get("from", -1)) >= 0:
+                r["carried"] += 1
         for who, r in sorted(per.items(), key=lambda kv: kv[0] if kv[0] is not None else -1):
             p = self.players.get(who)
             name = ("%s %s" % (p.tag or ("bot" if not p.person else "?"), p.role)) if p else str(who)
-            print("  sorcery (%s): %d ice walls (%d fizzled, no room), skaters bumped %d, pucks turned %d; loose pucks "
-                  "drawn to her stick %d" % (name, r["wall"], r["wall_fizzle"], r["wall_bump"], r["wall_puck"],
-                                             r["attract"]))
+            print("  sorcery (%s): %d freezes (%d off a carrier), %d presses out of reach; loose pucks drawn to her "
+                  "stick %d" % (name, r["freeze"], r["carried"], r["freeze_none"], r["attract"]))
     def roots(self):
         """The Druid's roots (#141): per Druid, casts that tripped someone (by the target's class), pucks knocked loose,
         presses with nobody in the crosshair (no cast), and stick checkers her thorns tangled. Practice too."""
@@ -1103,15 +1111,17 @@ class Match:
             did = {}
             for d in sp:
                 did[d.get("did") or "nothing (cooldown)"] = did.get(d.get("did") or "nothing (cooldown)", 0) + 1
-            sprint = 0.0
-            on_at = None
+            held_s = {"sprint": 0.0, "backward": 0.0}   # backward: RB / Z, skating backwards (#216)
+            on_at = {}
             for d in ins:
-                if d.get("k") == "sprint":
+                k = d.get("k")
+                if k in held_s:
                     if d.get("on"):
-                        on_at = d["t"]
-                    elif on_at is not None:
-                        sprint += d["t"] - on_at
-                        on_at = None
+                        on_at[k] = d["t"]
+                    elif on_at.get(k) is not None:
+                        held_s[k] += d["t"] - on_at[k]
+                        on_at[k] = None
+            sprint = held_s["sprint"]
             held = [d["held"] for d in ups if d.get("held", -1) >= 0]
             print("    %s" % p.name())
             print("      shoot pressed %d (%d with the puck), held %s s on average; fakes %d; wind-ups lost (no release, "
@@ -1124,8 +1134,9 @@ class Match:
                 "class move %d: %s" % (len(sp), ", ".join("%s %d" % kv for kv in did.items()) or "-") if self.v < 3 else
                 "A pressed %d: passes charged %d, calls for a pass %d" % (len(pa), sum(1 for d in pa if d.get("did") == "charge"),
                                                                          sum(1 for d in pa if d.get("did") == "call"))))
-            print("      sprint held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns %d; left stick "
-                  "lines %d" % (sprint, sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),
+            print("      sprint held %.0f s, backwards held %.0f s, hockey stop pressed %d, puck cam switched %d, quick turns "
+                  "%d; left stick lines %d" % (sprint, held_s["backward"],
+                                               sum(1 for d in ins if d.get("k") == "stop" and d.get("on")),
                                 sum(1 for d in ins if d.get("k") == "puck_cam"),
                                 sum(1 for d in ins if d.get("k") == "quick_turn"),
                                 sum(1 for d in self.ls if d.get("who") == p.id)))

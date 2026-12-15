@@ -23,15 +23,37 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   (`Skater.ROLES["sorcerer"]`, selfplay's `s`: `--lineup=hls,hsl`). See "The Sorcerer" under Pipelines.
   A seventh, the Druid (#141, the owner's "9th class"; a medium; the Realm's elf, the Greenskins' orc), the same way
   (`Skater.ROLES["druid"]`, selfplay's `d`: `--lineup=hdl,mdl`). See "The Druid" under Pipelines.
+  Another, the Rogue (#174; a light; the Realm's Meshy halfling, the Greenskins' Meshy goblin cutpurse), the same way
+  (`Skater.ROLES["rogue"]`, selfplay's `g`: `--lineup=hgl,hml`). See "The Rogue" under Pipelines.
+  An eighth, the Cleric (#175; a light; the Realm's Meshy halfling cleric, the Greenskins' Meshy goblin temple monk),
+  the same way (`Skater.ROLES["cleric"]`, selfplay's `c`: `--lineup=hmc,hml`). See "The Cleric" under Pipelines.
+  Another, the Monk (#173; a medium; a Meshy human monk and orc monk), the same way (`Skater.ROLES["monk"]`,
+  selfplay's `k`: `--lineup=hkl,hkl`). See "The Monk" under Pipelines.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
+  How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
+  is a snap (the slowest shot, no wind-up for the goalie), part way up a wrist shot (from the snap's speed up the meter),
+  the meter's top a slap (a wind-up of at least 0.3 s that slows the skater, 15% over the class's shot speed, the
+  fastest; #228, the owner: "snap shots are not fast, but they come out quick ... slap shots are telegraphed but very
+  fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
+  from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
+  from one button (#217)". Online version 33.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
   one-timer; A without it calls for a pass.
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
-- Two arenas round the same rink (#51): the castle (the default) and the tavern, the Rowdy Alehouse (the owner: "a
-  rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."). Settings'
-  Arena row or the join screen's ARENA button picks one; online the host's is played. `docs/rink/README.md`.
+- Three arenas round the same rink: the castle (the default), the tavern, the Rowdy Alehouse (#51, the owner: "a
+  rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."), and the
+  elven galleries (#203, the owner of the concept: "#2 for the pictures looks amazing! i love the river running under
+  the rink": two tiers of white arched galleries with lantern-holding elves, an avenue of great trees, a stream under
+  the rink, a moonlit sky). Settings' Arena row or the join screen's ARENA button cycles them; online the host's is
+  played (online version 30). `docs/rink/README.md`.
+- Four ices (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings"):
+  Settings' Ice row, next to Arena: Classic (the painted ice of before, the default: Claude's pick, nothing changes for
+  anyone who ignores it), Polished, Worn, Frozen lake. It applies at once, mid-match too (`Game.apply_ice`, a material
+  swap: `RinkView.set_ice`); online the host's (LOBBY and START carry "ice", online version 25); `--ice=classic|polished|
+  worn|lake` for a run (not saved). `assets/rink/ice.gdshader` + `RinkView.ICE_LOOKS`; pictures bake the shader through
+  `tools/rink/ice_bake.py`; `match_shot.gd --ice=` and ui_shot's `settings_ice` (`docs/ui/settings_ice_1280x800.png`). See "Ice looks" in `docs/rink/README.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): factions
   Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
   rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
@@ -107,6 +129,12 @@ a platformer). Follow it here unless the person you are working with says otherw
   with a `Co-Authored-By:` line for Claude.
 - The owner pushes `master` after each round. With more than one person on the repo: pull before starting, work on a
   branch, open a pull request, never force-push `master`.
+- Pull requests are squash-merged and their branch on GitHub is deleted with the merge (#132, Sean: "branches are
+  squashed and deleted after a merge into master"; the repo's settings: squash merging only, the commit titled with
+  the pull request's title, "Automatically delete head branches"). master gets one commit per pull request; the
+  branch's own commits stay on the local branch, which `tools/tickets.py used` needs: keep it until the ticket is
+  measured, then `git branch -D <name>` (a squashed branch never shows as merged, so `-d` refuses it).
+  `git fetch --prune` drops the deleted branches' `origin/` copies.
 
 **Art direction**
 - Medieval fantasy only: nothing that reads as modern (no fuel drums, no plastic). Wood, iron, stone, banners, torches.
@@ -123,7 +151,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--arena=castle|tavern` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -136,31 +164,77 @@ the crosshair, the left stick has no say, #86); RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
 knocks back, knocks down or explodes its target, a cartoon burst, and a smaller skater never explodes a bigger one;
 into the boards it pins its target there, longer the bigger the checker, #76; see `docs/DESIGN.md`, "The body check"
-and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it (#77, the owner: "X
+and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it, and at a faceoff the draw: the first centre to tap it
+after the dropped puck hits the ice (NOW! on the HUD) wins the puck, a tap before that locks them out 0.3 s, nobody in
+1 s and it's the old race to the puck (#167, the owner: "make a mini game for the faceoffs. whichever center taps X
+soonest after the puck hits the ice wins control"; `Match._draw`, see `docs/DESIGN.md`, "The draw") (#77, the owner: "X
 becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
 puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
 straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
-`docs/DESIGN.md`, "The stick check"); RB nothing (it was Sean's poke check, #54); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
+`docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
+(#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
+body keeps the facing it had, the left stick moves it back, sideways or forwards without turning it, at 65% of the
+class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backward`), no sprint; with the puck RB
+dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise for
+now"; `Match._dangle_input`, `docs/DESIGN.md` "Dangles"): a tap (let go within 0.2 s) by the left stick as RB went down,
+relative to the skater: back the toe drag (the puck pulled in close and across), a side the puck across (to the
+backhand or back, 0.15 s), ahead between the legs (the Dangler and the Rogue only: a short loose moment under the body
+no stick reaches but an opponent's blade on it takes), centred across to the other side; held, the puck shield (the
+puck beside the skates on the side away from the nearest opponent, slower: 82% / 88% / 95% top speed light / medium /
+heavy; stick checks from the other side meet the body); the meter's fake then a dangle within 0.6 s sells it
+(opponents near bite 0.4 s, the next shot read 0.06 s late); the puck rides at `Skater.hand_f` / `hand_z`
+(`Skater.blade`), the stick check and the flurry hit it where it really is, so a check aimed where it was misses; a
+light class's dangles reach furthest (`Match.DANGLE_REACH`); bots tap one against a stick check now and then and a
+heavy shields when pressed (`Bot._dangle_at`, `_shield_hold`); online version 34; picking the puck up with RB held goes
+back to normal skating (a dangle needs a new press); a wind-up still turns the body
+to the aim; goalies ignore it; the stride clip runs in reverse; bots back off a carrier coming at them in their own
+half with it (`Bot.is_gapping`); online version 32 (INTENT's flag 64); see `docs/DESIGN.md`, "Skating backwards"
+(it was Sean's poke check, #54, until #77); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
 pass. pass is based on LS input. LT is now only to shoot and takes no input from LS.": hold and let go, the puck slides
 along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
 rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake; without the puck a
 call for a pass, which bots answer; `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
 passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
-the barbarian's is a bat swing that knocks an opponent's head off, #63; the Ranger's an arrow off its bow-stick toward the
-crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; the Paladin's a smite, the stick slammed
-on the ice after a 0.4 s wind-up, 10 s apart, with or without the puck, #123; measured from where the stick hits
-(#155, Sean: "when you use it very close they are killed (similar to how the barbarian works), but if they are further
-away (within the boundary of where the marks are on the ground) they are knocked away and lose the puck"): within
-1.5 m an opponent's head comes off (the swing's head-off), out to the crack's rim, 4 m (`Match.SMITE_R`, the one
-number the sim and the crack share), every opponent is thrown straight away and loses the puck, a light floored (his
-passive, steadfast: a check can't pin him to the boards, #76's pin); the
-Sorcerer's an ice wall, a short wall of jagged ice rising across her way 1.5-3 m ahead 0.35 s after Y, 3 m long, for
-2 s, stopping skaters and the puck, never in anyone, by the boards, a net or a crease, 10 s apart, not with the puck,
-#126 (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+the barbarian's is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
+bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
+next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
+80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
+where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
+crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y arms the
+rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
+her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
+(her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
+deadeye: from 10 m out the goalie reads it later (up to 75% of the time 0.25 s late, from 26 m) and misreads it more
+(up to 0.15 m), so from 25-30 m about half score at a set goalie, against none of her full-power shots, and close in
+no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a smite, the stick slammed
+on the ice after a 0.4 s wind-up, 10 s apart, without the puck, #123; measured from where the stick hits (#155, Sean:
+"when you use it very close they are killed (similar to how the barbarian works), but if they are further away (within
+the boundary of where the marks are on the ground) they are knocked away and lose the puck"): within 1.5 m an
+opponent's head comes off (the swing's head-off), out to the crack's rim, 4 m (`Match.SMITE_R`, the one number the sim
+and the crack share), every opponent is thrown straight away and loses the puck, a light floored; one in holy light is
+left alone (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
+knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
+ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze still takes his puck), while he skates
+on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
+Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
+carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
+cooldown; 10 s apart, not with the puck, #126; with the puck her mirrors, #163: two copies of her either side, all
+facing the net, the left stick picking her spot, a check popping a copy, 4 s, the same cooldown (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
 Entangling Roots, vines bursting through the ice that trip the opponent in the crosshair at once (up to 18 m; a light
 1.2 s down, a medium 1.0, a heavy 0.7; the puck lost; never a goalie; nobody in the crosshair, nothing happens and no
 cooldown), 11 s apart, not with the puck, #141 (his passive, thorns: a stick check on him tangles the checker, a 0.5 s
-stumble); a gold
+stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
+crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
+with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
+meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
+apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
+crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
+goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack: Y arms the next shot,
+read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if the goalie is sliding or slid within
+0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
+knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 10 s apart, #173 (with the puck Y is his burst
+instead: 1.4 times his speed for 2 s, the same cooldown; his passive, tips: a teammate's low shot passing within 0.9 m
+of his blade goes exactly to his crosshair on the net); a gold
 bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
@@ -174,13 +248,27 @@ currently on A to "Dash", since that's what they are for the most part. "Class a
 a fantasy ability." (#86 then made A the pass.) V is Claude's pick for the keyboard: free, between C and Space, and melee in many games; the
 practice columns show the ability's row only for a skater that has one. Settings, DEVELOPER
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
-default; the Directional passing setting, #52, went with #86); Icing and Offside (#107, the owner: "add icing and
+default; the Directional passing setting, #52, went with #86); Easy passing (#212, the owner: "make a developer
+toggle for "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory"), Off /
+On, Off: on, a person's A pass goes to the teammate (no goalie) whose blade is nearest the left stick's way (straight
+ahead with it centred) within 60 degrees, led to where they'll be (their velocity, the pass's speed, the ice's drag:
+`Match.easy_aim`, `puck_run`), else the plain pass; each person's own (`Intent.easy_pass` from their PC's Settings,
+online version 31: INTENT's flag 32); the pass event's `easy` says who and why (play log, dev console; the dev
+overlay's arrow points there); see `docs/DESIGN.md`, "Easy passing" under "Pass on A"; Icing and Offside (#107, the owner: "add icing and
 offsides as toggles in developer settings"), Off / On, both Off (the arcade game). On, the real rules simplified for
 3v3 (`Match._rules`; never in practice; online the host's, in START, online version 9): icing is a shot or pass from
 behind the red line over the far goal line untouched (faceoff in the offender's end); offside is the puck brought over
 the blue line with a teammate already over it, carried in at once, passed or shot in delayed with tag-up (faceoff at
 the neutral-zone dot). HUD banner ICING / OFFSIDE and the referee's whistle; bots hold at the line and tag up. Run
-flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside". A firm push of the stick (half way or more) while A is
+flags `--icing` / `--offside` (the game and selfplay; not saved). See `docs/DESIGN.md`, "Icing and offside".
+Developer overlays (#169, the owner: "make a developer mode toggle that turns on indicators for passing direction (an
+arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to the players
+experience"), Off / On, Off: on, each person's own view gets the pass arrow on the ice from their skates
+(`Match.pass_way`, longer while A is held), the shot's predicted arc while LT is held (`Match.shot_velocity` and a
+throwaway Puck: `scripts/view/dev_overlay.gd`, one render layer a person, `DevOverlay.mask_for` on every camera) and
+a fading 8-line console of their plays (`scripts/view/dev_console.gd`, on their CrossHair); Game's `dev_build`.
+Practice and matches, a view only; see `docs/DESIGN.md`, "Developer overlays". Pictures: `match_shot.gd --dev`,
+`ui_shot.gd --only=developer,hud1_dev,hud2_dev,practice_dev`. A firm push of the stick (half way or more) while A is
 held still counts for 0.2 s after the stick is let go (#67: a pad's stick is back in the middle before its button is
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
@@ -211,6 +299,18 @@ we'll want to add more factions"): its arrows with the mouse, or up from a card 
 the same faction, and with the two there are a step swaps them, so SWAP FACTIONS and Y / F went (`Game.step_faction`;
 a new faction is a new `UiText.FACTIONS` entry plus its looks). Online version 10 (LOBBY's steps, PRESS's
 `faction0_prev` ... `faction1_next`); 11 a person in goal (#103).
+Bots' classes (#200, the owner: "I want to be able to change the classes of bots on each team in addition to my
+own."): every BOT card, both sides, has small < > arrows (the mouse), and a person's cursor goes up from the button row
+onto the BOT cards (their side's bottom one, else the other side's): left / right step its class through
+`UiText.classes()` (no goalie), up / down walk the side's BOT cards (up off the top: their own card; down off the
+bottom: START), LB / RB (Q / E) jump to the other side's, A back to START, B to their card; the card under a cursor is
+edged in that person's colour with their tag and "<  CLASS n/N  >". The picks are `Game.bot_picks` by place (a side's
+people hold its first places); `Game.lineups` plays them. Untouched, a side's bots follow the usual fill; its first pick
+fixes all its BOT cards on what they show. A person joining (or moving to) a side takes its top BOT card on the class
+it showed, the bots under it keep theirs, and the place's pick comes back when they leave. Practice ignores the picks;
+they last the session, never saved. Online version 28: LOBBY and START carry `bots`, PRESS `bot00_prev` ...
+`bot12_next` (team, place); `--bot-classes=A,B,C/D,E,F` sets them (net_check's host). Pictures:
+`docs/ui/lobby_bots_*.png`, `lobby_empty_*.png` (ui_shot's `lobby_bots`). See "The bots' classes" in `docs/DESIGN.md`.
 X / H switches the side you shoot from, at any step (#44, the owner: "Let players choose if they want to be left or right handed in
 the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
 "Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
@@ -241,13 +341,24 @@ Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render
 Goalie drill (#103): the person in goal; the other team's Sniper carries the puck to one of ten spots (shuffled) and
 shoots at a random place in the net at a random power, then the next (`scripts/sim/goalie_drill.gd`, `GoalieDrill`); the
 HUD counts saves and goals, a toast says SAVE / GOAL / WIDE. Not done: a shooting drill against a person in the other
-net.
+net. Tip-ins, Passing and One-timers (#199, the owner: "make some quick practice modes for tip ins, passing, and
+one-timers. that will help me fine tune those parts of the game."): the person's own teammates are dummies on spots
+(`scripts/sim/skill_drill.gd`, `SkillDrill`, one class with three modes; Game runs it round `Match.step`), the other
+team's AI goalie plays, each loops by itself with its count where the clock is and a toast per rep. Tip-ins: the person
+in the slot, a teammate on the blue line (one of four spots) winds up 0.8 s (SHOT COMING) and shoots low at their blade;
+the Monk's tips and anyone's LT one-timer are the sim's own rules; IN / SAVED / MISSED. Passing: two teammates on two
+of nine spots, new each rep, one name-tagged TARGET in gold (`SplitScreen.set_tag`); A at it is CAUGHT (else MISSED),
+the pass's speed shown, the target passes it back. One-timers: a teammate on one of eight spots feeds across to the
+person on the Shooting drill's spot (PASS COMING); LT held one-times it: GOALS / SAVES / WIDE / FUMBLES. Those two add a
+"One-timer (hold, no puck)" row to the practice columns. Spots and timings are Claude's (constants at the top of the
+file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --moment=tips|passing|onetimers` (render
+`player.json` and `<moment>_top.json`), `ui_shot.gd --only=practice_tips,practice_passing,practice_onetimers`.
 
 ## Checks (run before every commit that touches what they cover)
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `449 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `725 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -255,6 +366,7 @@ net.
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | class balance (#78; after balance changes) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
+| shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
@@ -346,6 +458,25 @@ breakaway goals left are bots' full-power shots from about 7 m (0.18 s to the go
 shoot with no wind-up (the online review, ticket 129). sim_tests' `_goalie_set`: 48 slot and angle shots beat a set
 goalie 3 times, a sliding one 12 (master: 6 and 12).
 
+Quick goalies with smaller pads (#196, the owner: "keep the smaller pads and make the goalie more effective to compensate.
+i want goalies to make saves because they react quickly enough"): the pads' shrink (ticket 150) had dropped bot save % to
+about 44-48%; quicker reads when set (0.08 s), quicker moves (0.07 s), moves timed to the puck's arrival, a kick that
+reaches the post with no slot above it, a 10 cm five-hole, screens, and read saves' rebounds wider. 20 games on seeds
+100 / 200: save % 69.3 / 68.7, goals 7.9 / 8.0 a game, breakaways scored 25% / 27% (the owner: NHL shootouts score
+about 30%, fine; their volume is the bots' ticket). `docs/DESIGN.md`, "Quick goalies with smaller pads".
+
+The shot simulator (#170, the owner: "make a simulator to test different types of shots. snap, wrist, and slap. then
+from different angles, aimed at different "holes" on the goalie"): `tools/shot_sim.gd` fires from 18 spots (five
+angles at 5-18 m) at 9 holes placed off `Goalie.parts` (five-hole, glove and blocker high and low, the pads' low
+corners, short and long side), against the match AI set or moving. Since #217 its types are the game's own three shots
+(`snap`, `wrist50`, `wrist100`, `slap`), shot through the game's code as a bot asks for them (`Intent.shot_type`);
+before, snap, wrist and slap were only the tool's model and today's one shot was `game35` / `game70` / `game100`.
+After #217 (6 trials): save % set / moving snap 88 / 82, wrist 94-96 / 84-88, slap 97 / 97; exploits: the snap at a
+set goalie's five-hole from 5 m at an angle (master's shot already scored there).
+14 Dec, 6 trials: today's shot at the five-hole of a set goalie scores 6 of 6 from 5 m at every angle and power, and 6
+of 6 at full meter from 8 m. Of all holes against a set goalie, 56% of five-hole shots go in, 11% or fewer anywhere
+else. After #196 (the quick goalie): the five-hole 7.9%, every hole 18% or less, no exploits; but from 5 m a set goalie's five-hole still went in nearly every time, closed by #227 (a set goalie with the puck within 8 m closes its pads: `Goalie.tight`, online version 35). Results and the reading: `docs/shots/shot_sim.md`.
+
 Goalies cut the angle (#105, `Goalie.cut_angle`: out to 2.4 m against a carrier 4-16 m out, less when a pass across
 would beat it back; `docs/DESIGN.md`, Goalies). 13 Dec, 20 games on seeds 100 / 200, the shared goalie base (master
 with Sean's squaring up) in brackets: save % 76.1 / 77.6 (75.4 / 78.8), goals a game 6.2 / 5.6 (6.1 / 5.5); seed 3, 6
@@ -362,6 +493,31 @@ off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 de
 0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
 6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
 Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
+The point man (#209; measured on master before the drills, elven arena and blast-path tickets; the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
+necessary"; `Bot.point_man`, `safety_man`; `docs/DESIGN.md`, "Bots: the point man"): one bot holds the offensive blue
+line while his team attacks (further out against a faster team), shoots from there now and then, and is the last man
+back on a turnover; the second defender stands in the carrier's shooting lane. 14 Dec, 20 games on seeds 100 / 200,
+master in brackets (its save % is low from the goalie ticket's issue): goals a game 7.0 / 6.4 (11.1 / 12.3), shots
+17.8 / 18.6 (24.1 / 22.6), save % 58.9 / 64.6 (50.6 / 42.6), breakaway share of shots 51% / 47% (67% / 73%), scoring
+44% / 37% (53% / 62%), shots from beyond 12 m 39-43% (4-5%), passes 927 / 953 (578 / 624), steals 345 / 330 (465 /
+531). `--lineup=lll,hhh`: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53% / 53% (51% / 48%). Seed 3, 6 games: 6.2
+goals, save % 62.8, problems 0.
+
+Shot speeds (#228; snap the slowest, slap the fastest), 14 Dec, 20 games on seeds 100 / 200, master with the five-hole
+fix in brackets: save % 80.6 / 81.9 (74.7 / 78.7), goals a game 4.2 / 4.0 (5.0 / 4.6); bots' snaps (80% of their goals)
+leave at 25 m/s; no exploits in the shot simulator.
+
+Backwards skating (#216; bots back off a carrier in their own half with it, `Bot.is_gapping`), 14 Dec, 20 games on
+seeds 100 / 200, master in brackets: goals a game 5.1 / 5.5 (6.6 / 5.5), shots 19.8 / 18.7 (20.1 / 18.6), save % 73.1 /
+69.3 (66.4 / 69.8), breakaway share of shots 46% / 45% (45% / 47%), breakaways scored 19% / 20% (31% / 27%); about 25
+backwards spells and 6.5 s a game. Seed 3, 6 games: 5.7 goals, save % 70.5, problems 0. `docs/DESIGN.md`, "Skating
+backwards".
+
+Dangles (#218; bots tap one against a stick check now and then, heavies shield when pressed: `Bot._dangle_at`,
+`_shield_hold`), 14 Dec, 20 games on seeds 100 / 200, master in brackets: goals a game 5.4 / 5.7 (5.1 / 5.5), save %
+72.1 / 69.2 (73.1 / 69.3), steals 327 / 287 (380 / 391), stick checks that knocked the carrier's puck loose 287 / 242
+(340 / 360); 9.9 / 8.8 dangles a game, 25 / 34 checks dodged. Seed 3, 6 games: 5.7 goals, save % 67.9, problems 0.
+`docs/DESIGN.md`, "Dangles".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -384,9 +540,12 @@ Godot gotchas that cost time here:
 
 - `scripts/sim/`: the game itself, pure GDScript, no physics engine, fixed 60 Hz steps, deterministic for a seed:
   `rink.gd` (geometry), `skater.gd` (skating, classes, states), `puck.gd`, `goalie.gd`, `aim.gd` (what the crosshair
-  is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd` and `dummy_drill.gd` (#87).
+  is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd`, `dummy_drill.gd` (#87),
+  `goalie_drill.gd` (#103) and `skill_drill.gd` (#199).
   Views never change the sim; they read it.
-- `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. `scripts/game.gd` runs a match
+- `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. The menus' look (#219, oak and ice: the owner's
+  "go with 1, it looks slick af") is `scripts/view/ui_theme.gd` on the painted pieces in `assets/ui/` (9-slice) and the
+  bundled Fira Sans Bold (`assets/fonts/`); `docs/DESIGN.md`, "The menus' look". `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`
   (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (5 s; no meshes,
@@ -401,6 +560,9 @@ Godot gotchas that cost time here:
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+- Skate tracks (#184): `scripts/view/skate_tracks.gd` (`SkateTracks`), thin marks the skates leave on the ice, wider
+  in hard turns and hockey stops, fading over 25 s, at most 4096 (one MultiMesh ring); a view only, made by Game per
+  match and fed the drawn skaters each frame (a replay lays none). `docs/DESIGN.md`, "Skate tracks".
 - `scripts/play_log.gd` (#68, as complete as Slampipe's): while a person plays, each launch of the game is logged to
   `%APPDATA%/Godot/app_userdata/Frostbreak/sessions/<time>/log.jsonl`, every match in it: the settings at the start
   and every change, each person's input edges (presses and let-gos with the meter, the left stick as it moves),
@@ -421,10 +583,12 @@ Godot gotchas that cost time here:
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
 - `scripts/view/rink_view.gd` builds the castle round the rink; `tavern_view.gd` (`TavernView`, a `RinkView`: the same
-  ice, boards, glass and nets) builds the tavern; `Game.build_arena` puts up the one Settings asks for (online, the
-  host's: LOBBY and START carry it). The arena is a view only: the sim never knows which.
+  ice, boards, glass and nets) builds the tavern; `elven_view.gd` (`ElvenView`, a `RinkView`, #203) the elven
+  galleries; `Game.build_arena` puts up the one Settings asks for (online, the host's: LOBBY and START carry it). The
+  arena is a view only: the sim never knows which.
 - `assets/rink/`: arena textures and props; `assets/rink/tavern/`: the tavern's props, patrons and crowd sheet
-  (`tools/rink/tavern_assets.py` makes them). `docs/`: design, contracts, reference pictures (`docs/match`,
+  (`tools/rink/tavern_assets.py` makes them); `assets/rink/elven/`: the elven arena's (`tools/rink/elven_assets.py`;
+  its sky, stone, grass, water and falls textures are `make_rink_textures.py`'s `elven_*`). `docs/`: design, contracts, reference pictures (`docs/match`,
   `docs/rink`, `docs/skaters`).
 
 ## Pipelines
@@ -549,8 +713,9 @@ Godot gotchas that cost time here:
   `python tools/make_sfx.py --set=smite:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_paladin
   --cells=smite_raise,smite_top,smite_strike,smite_hold,smite_back --cols=5 [--view=side]`, and in a match
   `match_shot.gd -- <out> --moment=smite [--after=0.12] [--tier=kill] [--faction=greenskins]` (the player camera behind him;
-  `smite.json` from the side, `smite_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Paladin's
-  smite", and `docs/classes/paladin.md`.
+  `smite.json` from the side, `smite_top.json` from above). His holy light (#161, Y with the puck) is
+  `scripts/view/holy_fx.gd` (`scene_shot.gd --cells=holy_start,holy,holy_end`). Rules, numbers and bots: `docs/DESIGN.md`,
+  "The Paladin's smite" and "The Paladin's holy light", and `docs/classes/paladin.md`.
 - **The Sorcerer** (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"):
   `realm_sorcerer` is a Meshy gnome sorceress made for the game (the owner's pick,
   `docs/concept/sorcerer_gnome_realm.jpg`; `assets/characters/gnome_sorceress_anims.glb`, as the Paladin's knight,
@@ -558,17 +723,21 @@ Godot gotchas that cost time here:
   staff-stick with an ice blade (`assets/sticks/realm_sorcerer_stick_meshy.glb`, `greenskins_sorcerer_stick_meshy.glb`,
   the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_sorcerer_stick.py`
   (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
-  0.7 s; its strike at 0.35 s must match `Match.CAST_AT` / `CAST_TIME`) raises the staff in both hands and sweeps it
-  down to the ice ahead. The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate
-  view pieces: `scripts/view/ice_wall_view.gd` (jagged ice spikes with cracks) and
+  0.7 s, `Match.CAST_TIME`) raises the staff in both hands and sweeps it down to the ice ahead as she freezes the
+  puck (#159). The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate view pieces:
+  `scripts/view/frozen_puck_view.gd` (the old wall's jagged ice spikes made small, round the frozen puck; PuckView
+  draws it from `Puck.frozen`) and
   `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
-  `SkaterView.puck_at`, set before the views sync). The sounds are free synth: `python tools/synth_ice.py`, then
+  `SkaterView.puck_at`, set before the views sync). Her mirrors (#163, Y with the puck): the sim is
+  `scripts/sim/mirrors.gd` (`Mirrors`: plain `mirror_*` fields on her, no new Skater entries), the view
+  `scripts/view/mirror_view.gd` (`MirrorView`: a SkaterView per copy, synced from a copy of her fields). The sounds are free synth: `python tools/synth_ice.py`, then
   `python tools/make_sfx.py --set=ice_rise:1,2,3,4`, `--set=ice_shatter:1,2,3,4` and `--set=magic_pull:1,2,3,4`
   (one `--set` a run). Pictures: `scene_shot.gd -- <out> --look=realm_sorcerer
   --cells=cast_raise,cast_up,cast_sweep,cast_strike,cast_back --cols=5 --view=side`, and in a match
-  `match_shot.gd -- <out> --moment=wall|attract [--after=0.8|0.15] [--faction=greenskins]` (the player camera behind
-  her; `wall.json` and `attract.json` closer, from her stick side). Rules, numbers and bots: `docs/DESIGN.md`, "The
-  Sorcerer's ice wall and magic attraction", and `docs/classes/sorcerer.md`.
+  `match_shot.gd -- <out> --moment=freeze|attract [--after=0.5|0.15] [--faction=greenskins]` (the player camera behind
+  her; `freeze.json`, `freeze_close.json` and `attract.json` closer), and `--moment=mirrors [--spot=left|middle|right]
+  [--after=0.6] [--pop]` (`mirrors.json` from ahead, `mirrors_top.json`, `mirrors_pop.json` with `--pop`). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  Sorcerer's freeze and magic attraction", and `docs/classes/sorcerer.md`.
 - **The Druid** (#141, the owner: "Medium elf for the realm. Hockey stick isn't just a leafy staff with a hockey
   blade. Active is roots that instantly trip player in crosshairs"): `realm_druid` is the D&D game's male elf
   (`body_elf_m`, `LOOKS` 1.95 m; his white trim recoloured `white>bark`), `greenskins_druid` the male orc (`body_orc_m`,
@@ -586,6 +755,64 @@ Godot gotchas that cost time here:
   --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (the player camera behind him;
   `roots.json` the tripped skater close up, `roots_wide.json` both) or `--moment=thorns` (`thorns.json`). Rules,
   numbers and bots: `docs/DESIGN.md`, "The Druid's roots and thorns", and `docs/classes/druid.md`.
+  His penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"; Y with the
+  puck): `realm_penguin` / `greenskins_penguin` are Meshy penguins made for it (the owner's look 2,
+  `docs/concept/druid_penguin.jpg`; `assets/characters/<look>_anims.glb`, rigged by Meshy like the knight and the gnome,
+  textures cut to 1024 px; `LOOKS` 1.6 m), each carrying its Druid's staff-stick (`STICK_MODELS`); the default lifted
+  carry reaches the flippers (`REACH` none). The Greenskins' orange beak is the tabard's colour: `team_shade.py`'s
+  `keep` rule leaves the model's pieces round it alone. `skater_view.gd` rebuilds the view as `Skater.drawn_look()`
+  while he is shifted (`_shape`) and draws the puff (`scripts/view/shift_puff_fx.gd`, from `shift_t`). Pictures:
+  `scene_shot.gd -- <out> --sheet=poses --look=realm_penguin` (`docs/skaters/poses_*_penguin.jpg`), and in a match
+  `match_shot.gd -- <out> --moment=penguin [--after=0.15|1.0] [--faction=greenskins]` (`penguin.json` close, from the
+  front). Rules and numbers: `docs/DESIGN.md`, "The Druid's penguin".
+- **The Rogue** (#174, the owner: "Throw a smoke bomb that obscures vision for 2 seconds ... With puck - Next shot is
+  "sneak attack" ... passive - chance to "pickpocket" nearby enemy puck handlers on defense"): `realm_rogue` is a
+  Meshy halfling rogue (`assets/characters/realm_rogue_anims.glb`, `LOOKS` 1.3 m), `greenskins_rogue` a Meshy goblin
+  cutpurse (`greenskins_rogue_anims.glb`, 1.3 m), both rigged by Meshy (paid; no more spending needed); the concept
+  is `docs/concept/rogue.jpg`; `team_shade.py` colours the halfling's cloak and the goblin's tunic. Each carries a
+  Meshy stick (`assets/sticks/realm_rogue_stick_meshy.glb`: a knife's blade as the hockey blade;
+  `greenskins_rogue_stick_meshy.glb`: a crooked branch with a hook lying on the ice), stood up by
+  `tools/skaters/prep_rogue_stick.py` (background Blender; `--preview` renders it) into the files `STICK_MODELS`
+  names. The `throw` clip (`skate_poses`, 0.6 s: the bottom hand to the pouch, wound back over the shoulder, let go
+  at 0.30 s in front, back to the shaft) goes with `Match.SMOKE_THROW` / `SMOKE_TIME`. The effects are a view piece,
+  `scripts/view/rogue_fx.gd` (the bomb's lob, the cloud, the dagger glint while the sneak attack is armed); the puck
+  in a cloud isn't drawn (`PuckView.smoke_hides`, from `RogueFx.covers`). Sounds are the game's own (the pass, the ice
+  shatter, the stop's spray, the post), no new files. Pictures: `scene_shot.gd -- <out> --look=realm_rogue
+  --cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak --cols=5 --view=side`, and in a match
+  `match_shot.gd -- <out> --moment=smoke [--after=0.7]` (the player camera behind him; `smoke.json` side on, him and
+  the cloud; `smoke_close.json` the cloud, the carrier in it hidden). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  Rogue's smoke bomb, sneak attack and pickpocket", and `docs/classes/rogue.md`.
+- **The Cleric** (#175, the owner: "Cleric: Active - place holy shield around ally ... With puck - Holy magic guides the
+  shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive -
+  Silence"): both bodies are Meshy characters made for the game and paid for with the ticket (`docs/concept/cleric.jpg`;
+  `assets/characters/realm_cleric_anims.glb`, a halfling cleric in a blue robe, `LOOKS` 1.2 m;
+  `greenskins_cleric_anims.glb`, a goblin temple monk in orange robes, 1.3 m), rigged by Meshy like the Paladin's
+  knight; `team_shade.py` shades each robe. Their Meshy sticks (`assets/sticks/realm_cleric_stick_meshy.glb`, white with
+  a hanging censer; `greenskins_cleric_stick_meshy.glb`, wrapped in prayer cloth) are stood up by
+  `tools/skaters/prep_cleric_stick.py` (background Blender; `--preview` renders it; its `flip` keeps a blade Meshy
+  already made toward +X) into the files `STICK_MODELS` names. The `bless` clip (`skate_poses`, 0.6 s,
+  `Match.BLESS_TIME`) raises the stick high toward the teammate and back. The effects are view pieces:
+  `scripts/view/shield_fx.gd` (the gold bubble on a shielded skater), `cleric_fx.gd` (her faint 4 m silence ring and
+  the blessing's beam) and `guided_trail.gd` (the golden ribbon behind a guided puck, a PuckView child); the armed
+  shot's gold glow on her blade (#198) is `charge_fx.gd`'s, as the Ranger's green one. No new sound
+  files: the smite's bell, the Sorcerer's pull and the receive's tap, pitched. Pictures: `scene_shot.gd -- <out>
+  --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded --cols=4`, and in a match `match_shot.gd --
+  <out> --moment=guided [--after=0.25]` (`guided.json`, `guided_net.json`) or `--moment=shield` (`shield.json`). Rules,
+  numbers and bots: `docs/DESIGN.md`, "The Cleric's holy shield, guided shot and silence", and `docs/classes/cleric.md`.
+- **The Monk** (#173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc in front of him ... With
+  puck - Significant speed boost for 2 seconds. Passive - better range and accuracy when trying to tip a shot-pass on
+  the net"): `realm_monk` (1.85 m) and `greenskins_monk` (2.0 m) are Meshy's rigged models of the concept
+  (`docs/concept/monk.jpg`, look 1; `assets/characters/*_monk_anims.glb`, textures cut to 1024 px), team colour on
+  the Realm's sash and tabard and the orc's robe (`team_shade.py`). Their staff-sticks (`assets/sticks/*_monk_stick_meshy.glb`)
+  are stood up by `tools/skaters/prep_monk_stick.py` (background Blender, `--preview`; Meshy made them at a slant).
+  The `flurry` clip (`skate_poses`, 0.6 s, one hand on the stick: the blade where `Match.flurry_at` puts the sim's)
+  is baked at 60 fps (a `CLIPS` entry's fourth item; the others 30) so its 20-a-second jabs show; `skater_check`
+  measures the drawn blade against the sim's (`FLURRY` line). The effects: `scripts/view/monk_fx.gd` (the blade's
+  trail, the half disc, the burst's wind, the tip's flash). Sounds the game has. Pictures: `scene_shot.gd -- <out>
+  --look=realm_monk --cells=flurry@0.08,flurry@0.18,flurry@0.28,burst --cols=4`, and in a match `match_shot.gd --
+  <out> --moment=flurry [--after=0.2] [--faction=greenskins]` (the player camera behind him; `flurry.json` from his
+  side, `flurry_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Monk's flurry, burst and tips",
+  and `docs/classes/monk.md`.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
@@ -595,29 +822,39 @@ Godot gotchas that cost time here:
   bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
   the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
   the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
-  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`);
+  `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`), the Rogues theirs (#174, `prep_rogue_stick.py`), the Monks theirs (#173,
+  `prep_monk_stick.py`);
   the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
   (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
 - **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
-  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
   coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
-  `burst.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
+  `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
   Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
-  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103) exports the scene and three cameras; then
+  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
+  after a team 0 hockey stop, with `tracks.json` and `tracks_top.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
   player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
   each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
-  tavern (its pictures: `docs/rink/tavern_*.png`).
+  tavern (its pictures: `docs/rink/tavern_*.png`) and `--arena=elven` for the elven galleries (`docs/rink/elven_*.png`).
 - **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
   (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
   props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated
   (`slim_prop.py`); 22 Spoken Realms characters made lean as patrons (`build_patron.py`: 3000 triangles, 512 px, eight
   clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
-  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks both arenas (the tavern keeps
+  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
   the player camera's aisle round the boards clear, 30-50 animated patrons).
+- **The elven arena's assets** (#203): `python tools/rink/elven_assets.py [--props] [--patrons[=elf_m,ranger]]
+  [--crowd]` (background Blender, nothing from Spoken Realms): the eight Meshy props in `assets/rink/elven/src/`
+  (textures already 1024 px) copied with smaller textures and the many-placed ones decimated; five elves from
+  `assets/characters` made lean (`build_patron.py --lantern=`: the hanging lantern's model held out in a "lantern" clip,
+  the owner: "no hand held lantern" model bought); the crowd sheet (`render_crowd.py`, `<glb>@lantern:1,lantern:16` for
+  the lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
+  elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
+  elves, the stream under the boards, the broadcast camera's room).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
   [--size=1920x1080,1280x720] [--only=practice_hud]` dumps each screen's layout (and lists text off the screen or on
   other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
@@ -680,7 +917,7 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
   branches, and not merge commits: work that only led to a merge, such as reviewing, merging and resolving conflicts,
   is shown as shared work and counted toward no ticket; #25). Start Claude in the repo folder or the worktree it works
-  in, and keep the branch until it's measured. Any `#N` (or "issue N") in a commit message counts as naming that
+  in, and keep the local branch until it's measured (its GitHub copy goes with the merge, #132). Any `#N` (or "issue N") in a commit message counts as naming that
   ticket, so mention other tickets without it ("the updater ticket").
 - Now and then, `python tools/tickets.py calibrate` compares the real average call with the one the estimates use
   (`PER_CALL`), and shows finished helper tasks next to the size they would have been. Adjust `SIZES` or `PER_CALL`

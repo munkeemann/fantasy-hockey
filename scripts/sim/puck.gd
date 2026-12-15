@@ -14,6 +14,7 @@ const POST_BOUNCE := 0.7
 const NET_BOUNCE := 0.25       # the netting and the cage's outside are dead
 const ICE_BOUNCE := 0.3        # a lifted puck landing
 const SUBSTEP := 0.08          # metres a puck may move per sub-step (the posts are 12 cm across)
+const ROCKET_DRAG := 0.2       # the Ranger's rocket (ticket 162): ICE_DRAG and AIR_DRAG times this while it flies
 
 var pos := Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)   # VIEW: its centre
 var vel := Vector3.ZERO                           # VIEW
@@ -26,6 +27,20 @@ var flight_t := 0.0                               # seconds since it was last sh
 var shot_by := -1                                 # who shot it last (-1: not a shot)
 var shot_speed := 0.0
 var read_late := 0.0                               # this shot: s the goalie is late reading it (#99: Goalie.late_read)
+var read_err := 0.0                               # this shot: m more the goalie misreads where it crosses (#174: smoke, sneak)
+var shot_type := ""                             # VIEW: this shot's type (#217: Match.SNAP / WRIST / SLAP, "one_timer";
+                                                  # "" for a tip, a goalie's clear or no shot)
+var warn := 0.0                                   # this shot: s of wind-up the goalie saw before it left (#217; 0
+                                                  # through a screen): Goalie.ai_move reads it that much sooner
+var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
+var guide_t := -1.0                               # VIEW: s since a Cleric's guided shot left (#175: Match._guided), -1: not guided
+var guide_at := Vector3.ZERO                      # VIEW: the net's corner it's bound for (Match.guide_corner)
+var guide_by := -1                                # the Cleric who shot it
+var rocket := false                               # VIEW: the Ranger's rocket in flight (ticket 162: Match._rocket):
+var drag := 1.0                                   # its drag factor (ICE_DRAG, AIR_DRAG) till anything touches it
+var drag_t := 0.0                                 # flight_t as this puck last saw it (a touch resets flight_t)
+var blast := -1                                   # VIEW: a barbarian's charged shot (#160: Match._blast_through): its
+                                                  # shooter; -1: an ordinary puck
 
 
 func loose() -> bool:
@@ -42,7 +57,7 @@ func airborne() -> bool:
 
 ## One tick of a loose puck. `events` gets boards / post / goal_line.
 func advance(dt: float, events: Array) -> void:
-	flight_t += dt
+	fly(dt)
 	var dist := vel.length() * dt
 	var n := maxi(1, ceili(dist / SUBSTEP))
 	var h := dt / float(n)
@@ -51,19 +66,51 @@ func advance(dt: float, events: Array) -> void:
 	spin = move_toward(spin, 0.0, 2.0 * dt)
 
 
+## A loose puck's clock, once a tick (advance, Match._puck): flight_t on by dt; a rocket that was touched since the last
+## tick (a save, a block, a stick: they reset flight_t) is over.
+func fly(dt: float) -> void:
+	if rocket and not is_equal_approx(flight_t, drag_t):
+		end_rocket()
+	flight_t += dt
+	drag_t = flight_t
+
+
+## The Ranger's rocket (ticket 162): from now this puck loses speed at `k` times the usual drag, till it is touched or
+## bounces (end_rocket).
+func start_rocket(k: float) -> void:
+	rocket = true
+	drag = k
+	drag_t = flight_t
+
+
+## Back to the usual drag: a touch, a bounce off the boards, a post or a net, a new release.
+func end_rocket() -> void:
+	rocket = false
+	drag = 1.0
+
+
 ## The on-target test for a shot (#55, the owner: "a on target puck that would go in if the goalie is not in the way"):
 ## a copy of a puck let go at `from` with `v` flies on with the same physics as advance() (gravity, drag, the ice, the
 ## posts and the crossbar) and nobody on the ice. Returns the team whose net it crosses the goal line into (between
 ## the posts, under the bar), or -1: wide, over, off the boards first (a hard hit), or stopped or still out after
 ## `max_t` s. Deterministic and cheap (at most max_t * 60 ticks).
-static func would_score(from: Vector3, v: Vector3, max_t := 3.0) -> int:
+static func would_score(from: Vector3, v: Vector3, max_t := 3.0, drag_k := 1.0, guide := Vector3.INF) -> int:
 	var p := Puck.new()
 	p.pos = from
 	p.vel = v
+	if drag_k < 1.0:
+		p.start_rocket(drag_k)
+	if guide != Vector3.INF:     # a Cleric's guided shot (#175): steered as Match._puck steers it, till the magic ends
+		p.guide_at = guide
+		p.guide_t = 0.0
 	var ev: Array = []
 	var t := 0.0
 	while t < max_t:
 		ev.clear()
+		if p.guide_t >= 0.0:
+			p.guide_t = p.guide_t + 1.0 / 60.0 if p.guide_t < Match.GUIDE_MAX else -1.0
+			if p.guide_t >= 0.0:
+				p.steer(1.0 / 60.0)
 		p.advance(1.0 / 60.0, ev)
 		t += 1.0 / 60.0
 		if p.in_goal >= 0:
@@ -71,9 +118,33 @@ static func would_score(from: Vector3, v: Vector3, max_t := 3.0) -> int:
 		for e in ev:
 			if e["kind"] == "boards":
 				return -1
+			if e["kind"] == "post":
+				p.guide_t = -1.0
 		if p.vel.length() < 0.5 and not p.airborne():
 			return -1
 	return -1
+
+
+## The Cleric's guided shot (#175), one tick: its way turns toward guide_at along a circle's arc (at 2 v sin(a) / d
+## rad/s: a the angle between its way and the corner, d the distance; the arc through the corner that leaves the way it
+## goes now), its speed kept, gravity held off; lifted off the ice when the corner is above it. Past the goal line or
+## right at the corner it flies on straight.
+func steer(dt: float) -> void:
+	var to := guide_at - pos
+	var d := to.length()
+	var sp := vel.length()
+	if d < 0.05 or sp < 0.5:
+		return
+	var a := vel.angle_to(to)
+	if a > 1e-4:
+		var turn := minf(a, 2.0 * sp * sin(minf(a, PI * 0.5)) / d * dt)
+		var ax := vel.cross(to)
+		if ax.length() > 1e-6:
+			vel = vel.rotated(ax.normalized(), turn)
+	if airborne() or vel.y > 0.0:
+		vel.y += GRAVITY * dt          # the magic carries it: no drop (sub_step takes GRAVITY off again)
+	if not airborne() and vel.y > 0.05:
+		pos.y = rest_y() + 0.011       # off the ice (sub_step leaves a puck on it alone while it's flat)
 
 
 func sub_step(h: float, events: Array) -> void:
@@ -82,7 +153,7 @@ func sub_step(h: float, events: Array) -> void:
 		vel.y = 0.0
 		pos.y = rest_y()
 		var sp := Vector2(vel.x, vel.z).length()
-		var slow := (ICE_DRAG + AIR_DRAG * sp * sp) * h
+		var slow := (ICE_DRAG + AIR_DRAG * sp * sp) * drag * h
 		if sp > 0.0:
 			var k := maxf(sp - slow, 0.0) / sp
 			vel.x *= k
@@ -91,7 +162,7 @@ func sub_step(h: float, events: Array) -> void:
 		vel.y -= GRAVITY * h
 		var sp3 := vel.length()
 		if sp3 > 0.0:
-			vel *= maxf(sp3 - AIR_DRAG * sp3 * sp3 * h, 0.0) / sp3
+			vel *= maxf(sp3 - AIR_DRAG * drag * sp3 * sp3 * h, 0.0) / sp3
 	var prev := pos
 	pos += vel * h
 	# The ice.
@@ -109,6 +180,7 @@ func sub_step(h: float, events: Array) -> void:
 		var nrm: Vector3 = kept["normal"]
 		var into := vel.dot(nrm)
 		if into < 0.0:
+			end_rocket()
 			var along := vel - nrm * into
 			vel = along * BOARD_SLIDE - nrm * into * BOARD_BOUNCE
 			spin += into * 3.0
@@ -145,6 +217,7 @@ func _posts(goal: Vector3, events: Array) -> void:
 func _bounce(nrm: Vector3, k: float, events: Array, kind: String) -> void:
 	var into := vel.dot(nrm)
 	if into < 0.0:
+		end_rocket()
 		vel -= nrm * into * (1.0 + k)
 		if kind != "" and -into > 1.0:
 			events.append({"kind": kind, "pos": pos, "speed": -into})

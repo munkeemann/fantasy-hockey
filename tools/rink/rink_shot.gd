@@ -3,9 +3,10 @@ extends SceneTree
 ## with a few pucks (PuckView: one at rest, one flying fast and lifted, one sliding at the crease) and exports it as one
 ## GLB plus a JSON per camera, the format tools/rink/render_shot.py renders in background Blender.
 ##   Godot_console --headless --path . --script res://tools/rink/rink_shot.gd -- <out_dir> [--cams=broadcast,...]
-##       [--cam=name:px,py,pz:lx,ly,lz[:fov]] [--arena=castle|tavern]
+##       [--cam=name:px,py,pz:lx,ly,lz[:fov]] [--arena=castle|tavern|elven]
 ## --arena=tavern builds the tavern (TavernView, #51) instead, its patrons posed as the moment finds them, and gives a
-## camera outside the hall the "hide" list (the near roof timbers the game hides from such a camera).
+## camera outside the hall the "hide" list (the near roof timbers the game hides from such a camera). --arena=elven
+## builds the elven galleries (ElvenView, #203), its elves posed as the moment finds them.
 ## Writes <out_dir>/rink.glb and <out_dir>/<name>.json for each camera. tools/rink/render_all.py runs this and the
 ## renders (at below-normal priority) and writes the PNGs.
 ## The named cameras:
@@ -23,6 +24,10 @@ extends SceneTree
 ##   game_broadcast  the game's own broadcast camera (BroadcastCam's BACK and HEIGHT, 42 degrees) at centre ice
 ##   hall       (the tavern) from the near end of the -z gallery, over its rail: both levels, the far gallery's crowd
 ##   floor      (the tavern) on the ground floor behind the +x tables, along the side: tables, patrons, the gallery
+##   elven_end  (the elven) high behind the -z end over its galleries, looking up the ice to the far end and the avenue
+##   elven_above  (the elven) high over the near +z corner: the galleries round the end, the avenue, the stream
+##   elven_falls  (the elven) on the near terrace by the stream: the fall, the culvert under the boards, the far side
+##   elven_avenue  (the elven) from the far boards up the avenue: the archway, the stream, the trees, the footbridge
 
 var CAMS := {
 	"broadcast": [Vector3(-25.0, 17.0, 0.0) * Rink.SCALE, Vector3(0.0, 0.0, 0.0), 55.0],
@@ -38,6 +43,10 @@ var CAMS := {
 	"game_broadcast": [Vector3(BroadcastCam.BACK, BroadcastCam.HEIGHT, 0.0), Vector3(0.0, 0.8, 0.0), 42.0],
 	"hall": [Vector3(-21.0 * Rink.SCALE, 7.5, -34.0 * Rink.SCALE), Vector3(14.0 * Rink.SCALE, 2.5, 8.0 * Rink.SCALE), 62.0],
 	"floor": [Vector3(15.2 * Rink.SCALE, 2.1, -25.0 * Rink.SCALE), Vector3(17.6 * Rink.SCALE, 2.8, 6.0 * Rink.SCALE), 62.0],
+	"elven_end": [Vector3(-6.0, 20.0, -Rink.HALF_L - 22.0), Vector3(4.0, 2.0, Rink.HALF_L * 0.6), 60.0],
+	"elven_above": [Vector3(-Rink.HALF_W - 30.0, 34.0, Rink.HALF_L + 18.0), Vector3(Rink.HALF_W * 0.6, 0.0, 4.0), 60.0],
+	"elven_falls": [Vector3(-Rink.HALF_W - 15.0, 3.2, -1.5), Vector3(-Rink.HALF_W - 3.0, -1.0, 0.5), 62.0],
+	"elven_avenue": [Vector3(Rink.HALF_W - 2.0, 4.0, -7.0), Vector3(Rink.HALF_W + 40.0, 4.0, 2.0), 62.0],
 }
 
 
@@ -69,9 +78,12 @@ func _init() -> void:
 	world.name = "World"
 	root.add_child(world)
 	var tavern := arena == "tavern"
+	var elven := arena == "elven"
 	if tavern:
-		_spare_patron(world)
-	var rink: RinkView = TavernView.new() if tavern else RinkView.new()
+		_spare_patron(world, TavernView.TAV + "patrons/human_m.glb")
+	elif elven:
+		_spare_patron(world, ElvenView.ELV + "patrons/elf_m.glb")
+	var rink: RinkView = TavernView.new() if tavern else (ElvenView.new() if elven else RinkView.new())
 	world.add_child(rink)
 	rink.build()
 	# Pucks: at rest, flying (lifted, fast), sliding into the slot.
@@ -87,7 +99,7 @@ func _init() -> void:
 		p.spin = 8.0
 		pv.sync(p, 0.1)
 	await process_frame
-	if tavern:
+	if tavern or elven:
 		await process_frame
 		_own_skins(world)
 	var env := RinkView.shot_info(world)
@@ -145,8 +157,8 @@ func _init() -> void:
 
 ## The glTF exporter draws the first skinned character of a scene in a wrong pose (tools/match_shot.gd): a throwaway
 ## patron goes first, far under the floor.
-static func _spare_patron(world: Node3D) -> void:
-	var sc := load(TavernView.TAV + "patrons/human_m.glb") as PackedScene
+static func _spare_patron(world: Node3D, path: String) -> void:
+	var sc := load(path) as PackedScene
 	if sc == null:
 		return
 	var spare := sc.instantiate() as Node3D
