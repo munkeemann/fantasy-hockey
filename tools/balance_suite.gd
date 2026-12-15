@@ -18,7 +18,7 @@ const FILES := {
 	"shoot": "shooting",
 	"tips": "tipins_passing", "pass": "tipins_passing",
 	"check": "checking", "stick": "checking", "block": "checking",
-	"duel": "abilities", "twos": "abilities", "loose": "abilities",
+	"duel": "abilities", "twos": "abilities", "loose": "abilities", "uses": "abilities",
 	"match": "matches", "skate": "matches", "factions": "matches",
 }
 
