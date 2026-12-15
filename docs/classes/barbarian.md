@@ -57,9 +57,51 @@ Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.
 - **Never** a teammate, a goalie, or a skater already down or out of play.
 - **Cooldown:** 7 s from one swing's start to the next, hit or miss.
 
-## Passive: can't be exploded
+## Active with the puck (Y): Blast (ticket 160)
 
-The owner's idea ("he can't be exploded"). **What the code does:** there is no passive written for the barbarian. He is
+> "Barbarian - it makes his next shot explode through the first defender it hits (not including the goalie)" (ticket 160)
+
+Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
+
+- **Y with the puck** charges his next shot: an ember glow and sparks on his blade, "SHOT CHARGED!" on his screen.
+  It spends the same 7 s cooldown as the swing (one cooldown for both).
+- The charged shot glows in flight. The **first opposing skater** it reaches, one that would block it or catch it,
+  or whose body it meets in the air (up to 1.8 m, ticket 201), is blasted: a **light or medium bursts** (as a huge body check; back on an own end-zone dot a second later), a
+  **heavy is knocked down** (1.2 s). A fireball goes off where it went through, and the puck carries on at 80% of its
+  speed, still his shot, on its own path: no bounce, no turn.
+- **His crosshair looks through opponents while the shot is charged** (ticket 208, the owner: "it still seems to bounce
+  off of whoever it hits. i want it to fly on it's original path instead"): aimed at the net past a defender, the
+  crosshair is on the net, not his body, so the shot flies at the net, bursts the defender in its lane, and flies on
+  into the net. (Before, the crosshair stopped on his body and the shot climbed at his chest, then sailed on up over
+  the net, which looked like a bounce off him.) Teammates and the goalie still catch the crosshair.
+- **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick
+  check, a freeze, or the puck slowing right down.
+- **Lost:** if he's knocked off the puck, or passes it, before he shoots (the cooldown stays spent).
+- **Bots:** with the puck in range (within about 15 m of the net, from a decent angle) and an opponent in his lane,
+  now and then he charges it, then shoots hard from the first good spot, through the traffic. About 1.5 a game.
+- **Look and sound:** the glow and sparks, then an orange fireball and flying sparks (`scripts/view/blast_fx.gd`); a
+  burst defender's own burst on top. A low magic hum on the charge; the check's crack and the boards' boom, deep, on
+  the blast.
+
+## Passive: Rebuff (ticket 168)
+
+> "barbarian passive is that he lightly knocks back any medium or light character that contacts him" (ticket 168)
+
+Numbers from `scripts/sim/match.gd` (`REBUFF_*`), all Claude's.
+
+- Any opponent **medium or light** skater whose body touches his is knocked back a little, straight away from him: at
+  least 3.5 m/s away, sluggish for 0.25 s, rocking for 0.35 s. It stays on its feet and **keeps the puck** ("lightly").
+- **Never** a heavy, a goalie, or a teammate (Claude's choice: the owner's "any" could mean teammates too; the switch
+  is `Match.REBUFF_MATES`).
+- Once a pair every 0.6 s, so a skater leaning on him isn't knocked every tick. Not while he is down, getting up or
+  pinned.
+- A check on him is still a check; a rebuff is the bump.
+- Only the barbarian (`Skater.REBUFF_LOOKS`), not the orc warlord.
+- Sound: a light thud (the body check's crack, low and soft). In bot matches about 13 a game.
+
+### Before ticket 168: "can't be exploded"
+
+The owner's first idea ("he can't be exploded"). There is no rule of his own for it. He is
 safe from bursting anyway, because he is a heavy:
 
 - a body check from a smaller skater can never explode a bigger one (ticket 75: "a light can never explode a heavy");
@@ -112,11 +154,14 @@ the match stays hockey".
 - Ticket 75: the body check and bursting (where "can't be exploded" comes from).
 - Tickets 78 and 90: the balance check and the numbers.
 - Ticket 131: the respawn on the own end-zone dots.
+- Ticket 160: Blast, his ability with the puck.
+- Ticket 168: the passive, Rebuff.
 
 ## Open questions
 
-- **The passive.** Is "can't be exploded" enough as it is (every heavy shares it), or should the barbarian get his own
-  passive? A rule only he has would be "not even another heavy can explode him", which almost never matters.
+- **Blast by size.** A heavy defender is knocked down, not burst (Claude's call): should it burst him too?
+- **The passive's reach.** Rebuff leaves his teammates alone and never costs the puck (Claude's choices): should a
+  teammate bounce off him too, or a hard bump jar the puck loose?
 - **The orc warlord.** The Greenskins' heavy has no ability. Does he get the swing, his own move, or is the
   Greenskins' heavy class a different one?
 - **Faceoffs.** The bot swinging instead of taking the draw.

@@ -17,6 +17,8 @@ m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 tea
 m.puck: Puck
 m.score: [int, int]; m.clock: float (seconds left); m.overtime: bool
 m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceoff_t (seconds to the drop)
+m.drop, m.draw_land_t, m.draw_c, m.draw_react   # #167: the draw (the puck let go; s since it landed, -1 before; the
+                                                 # centres taking it; bots' tap times after the landing)
 m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice, an end-zone dot (#28) or a
                                                  # neutral-zone dot (#107: after an offside)
 m.icing, m.offside: bool                         # #107: the rules on (Game sets them from Settings; online the host's;
@@ -35,13 +37,17 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 
 | kind | fields | when |
 |---|---|---|
-| `faceoff` | `pos` (centre ice or an end-zone dot) | the puck drops |
+| `faceoff` | `pos` (centre ice or an end-zone dot), `centres` ([team 0's, team 1's] taking the draw) | the countdown ends and the puck is let go over the dot (#167: the phase stays FACEOFF for the draw) |
+| `draw_go` | `pos`, `centres` | #167: the dropped puck touched the ice: the signal to tap X (the HUD's NOW!, the faceoff clack) |
+| `draw_jump` | `who` (a centre), `team`, `early` (before the landing; false: still locked out), `lock` (s) | #167: a tap too soon: locked out `lock` s, each tap meanwhile starts it again |
+| `draw` | `who` (the winner; -1 nobody tapped), `team`, `react` (s from the landing to its tap; -1), `how` ("tap", "tie": both in one tick, a coin toss; "none": nobody tapped in DRAW_WAIT s, "practice": the old rule, the puck loose on the dot), `lost` (the other centre), `jumps` ([team 0's, team 1's]), `pos` | #167: the draw is decided, play on (PLAY); a winner has the puck on its stick (a `receive` with `draw` true follows) |
 | `whistle` | `who` (goalie; -1 for a rule's call), `why` ("catch" / "cover"; #107: "icing" / "offside", with `team`, the offending team), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck, or (#107) icing or offside was called: play stops (WHISTLE), then the line-up at `dot` (#28) |
 | `offside_delayed` | `team` (the attackers), `pos` | #107: the puck went into `team`'s attacking zone, passed or shot in, with one of them over the line: the whistle comes if one of them touches it in the zone |
 | `onside` | `team` | #107: every attacker tagged up (back to the blue line): the delayed offside is waved off |
 | `stride` | `who`, `foot` (-1 left, +1 right), `power` 0..1 | a skate pushes off (scrape sound, ice chips) |
 | `stop` | `who`, `power` | a hockey stop starts (snow spray) |
-| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics) | a shot leaves the stick |
+| `shot` | `who`, `power`, `lifted`, `one_timer`, `on_target` (#55: with nobody on the ice it would cross the goal line of the net it attacks between the posts and under the bar; `Puck.would_score` flies a copy of the puck with the same physics), `blast`, `type` (#217: `snap`, `wrist`, `slap`, `one_timer`, or "" for a tip), `warn` (s of wind-up the goalie saw, 0 through a screen), `hidden` (a screen hid the wind-up) | a shot leaves the stick |
+| `slap_windup` | `who` | #217: a slap shot's wind-up starts (a person's meter at its top, or a bot's slap): `Skater.slap_t` counts from here |
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
 | `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
 | `call` | `who` | a person presses A without the puck: a call for a pass (#86; `Skater.call_t`) |
@@ -74,7 +80,8 @@ func sync(s: Skater, dt: float) -> void                      # every rendered fr
 ```
 
 Looks (`Skater.look`): `<faction>_<role>`, factions `realm` and `greenskins`, roles `heavy`, `medium`, `light`,
-`goalie`. Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
+`goalie` (and the later classes'). A view draws `Skater.drawn_look()`, which is `look` except while the Druid is
+shifted into his penguin (ticket 164: `realm_penguin`, `greenskins_penguin`; `Skater.PENGUIN_LOOKS`). Team colours: team 0 `Color(0.2, 0.55, 1.0)` (blue), team 1 `Color(1.0, 0.45, 0.1)` (orange)
 (`RinkView.TEAM_COLORS`). `setup` shades the uniform only for those two colours (each has its own texture, #50); any
 other colour tints only the ring and the stick tape.
 

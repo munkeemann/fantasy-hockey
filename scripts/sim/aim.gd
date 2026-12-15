@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## kinds: "net" (the net mouth or cage, a goalie: a shot exactly through the point), "skater" (anyone's body: the puck
 ## goes to their blade), "ice" (a spot on the ice: a pass along the ice through it), "wall" (the boards or glass: through
-## that point, off the boards), "air" (nothing: a real shot along the ray).
+## that point, off the boards), "air" (nothing: a real shot along the ray). A charged barbarian's crosshair looks through
+## opposing skaters (#208).
 
 const REACH := 70.0            # metres the ray is followed
 
@@ -14,9 +15,11 @@ static func resolve(m: Match, me: Skater, from: Vector3, dir: Vector3) -> Dictio
 	var best := {"kind": "air", "point": from + dir * REACH, "who": -1, "t": REACH}
 	if dir.length_squared() < 0.5:
 		return best
-	# Bodies: upright capsules (a skater 1.8 m tall; the goalie bigger).
+	# Bodies: upright capsules (a skater 1.8 m tall; the goalie bigger). A barbarian with his shot charged (#208,
+	# Skater.blast) sees through the other team's skaters (not its goalie): the blast goes through the first one in its
+	# way, so his crosshair is on what lies behind them (the net), the line the puck flies on after the burst.
 	for s in m.skaters:
-		if s == me:
+		if s == me or me.blast and s.team != me.team and not s.is_goalie():
 			continue
 		var r := Rink.GOALIE_R if s.is_goalie() else Rink.SKATER_R
 		var h := 1.7 if s.is_goalie() else 1.8

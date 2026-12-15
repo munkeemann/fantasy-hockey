@@ -742,6 +742,46 @@ def cast(t, P):
     return pose
 
 
+# ---------------------------------------------------------------- the Cleric's shield (#175)
+BLESS_UP, BLESS_HOLD, BLESS_TIME = 0.15, 0.36, 0.6   # s into "bless": the stick is up, still up, back (Match.BLESS_TIME)
+
+
+def bless(t, P):
+    """The Cleric's class ability without the puck (#175, the owner: "place holy shield around ally"): the stick raised
+    high in both hands toward the teammate she shields, like a priest lifting a holy staff, then back to the carry.
+    0-0.15 s both hands bring the stick up and out in front, the blade high over her head pointing ahead and up (the
+    sim turns her to the teammate meanwhile), the chest lifting and leaning back a little; held to 0.36 s, rising a
+    touch; back to the glide by BLESS_TIME. Keyed like the cast's: the top hand (round the body, out, up) and its aim."""
+    if t <= 0.0 or t >= BLESS_TIME:
+        return glide(0, P)
+    g = glide(0, P)
+    L, s = P.L, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": g["foot_l"], "foot_r": g["foot_r"]}
+    up = body((0, -0.04 * L, -0.10 * L), (4, 0, 0), (-4, 0, 0), (-10, 0, 0), (-14, 0, 0))
+    pose = keyed(t, [(0.0, gf), (BLESS_UP, up), (BLESS_HOLD, up), (BLESS_TIME, gf)])
+    T0, B0 = g["stick"]["T"], g["stick"]["B"]
+    d0 = norm(tuple(b - a for a, b in zip(T0, B0)))
+    psi0, r0 = math.degrees(math.atan2(T0[0], T0[1])), math.hypot(T0[0], T0[1])
+    yaw0, el0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2]))
+    z_up = P.sh_z + 0.10 * s
+    st = keyed(t, [
+        (0.0, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+        (BLESS_UP, {"hand": (8, 0.34, z_up), "aim": (2, 58), "carry": 0.0, "gap": 0.24}),
+        (BLESS_HOLD, {"hand": (8, 0.36, z_up + 0.03 * s), "aim": (2, 62), "carry": 0.0, "gap": 0.24}),
+        (BLESS_TIME, {"hand": (psi0, r0, T0[2]), "aim": (yaw0, el0), "carry": 1.0, "gap": 0.36}),
+    ])
+    psi, r, z = st["hand"]
+    T = (r * math.sin(math.radians(psi)), r * math.cos(math.radians(psi)), z)
+    pose["stick"] = {"T": T, "B": add(T, aim_dir(*st["aim"])), "anchor": "hand", "carry": st["carry"]}
+    pose["grip"] = "both"
+    pose["grip_gap"] = st["gap"]
+    return pose
+
+
 # ---------------------------------------------------------------- the Paladin's smite (#123)
 SMITE_LOAD, SMITE_TOP, SMITE_STRIKE, SMITE_SQUASH, SMITE_HOLD, SMITE_TIME = 0.25, 0.30, 0.40, 0.45, 0.52, 0.85   # Match.SMITE_WINDUP, SMITE_TIME
 SMITE_SPOT = (0.25, 1.2)   # m: Match.smite_spot, the pillar of light, 0.25 m to the stick side and 1.2 m ahead of his middle
@@ -918,6 +958,114 @@ def roots(t, P):
     pose["grip"] = "both"
     pose["grip_gap"] = st["gap"]
     return pose
+
+
+# ---------------------------------------------------------------- the Rogue's smoke bomb (#174)
+THROW_POUCH, THROW_BACK, THROW_AT, THROW_TIME = 0.10, 0.22, 0.30, 0.6   # Match.SMOKE_THROW, SMOKE_TIME
+
+
+def throw(t, P):
+    """The Rogue's class ability without the puck (#174, the owner: "Throw a smoke bomb that obscures vision for 2
+    seconds"): the stick kept in the top hand, its blade on the ice, the bottom hand takes a bomb from the belt pouch
+    and throws it overhand toward the crosshair. The sim lets go of it at THROW_AT (Match.SMOKE_THROW) and the view
+    draws its flight and the cloud.
+    0-0.10 s the bottom hand lets go of the shaft and drops to the pouch at the hip.
+    0.10-0.22 s it winds back up behind the shoulder, the chest turning that shoulder back.
+    0.22-0.30 s the throw: the arm whips over and forward, letting go out in front and above the head at 0.30 s, the
+    chest turning through. 0.30-0.6 s the follow-through, then back to the glide, the hand taking the shaft again."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= THROW_TIME:
+        return g
+    L, W, s = P.L, P.W, P.s
+    gf = {k: g[k] for k in ("hips", "hips_rot", "spine", "chest", "head", "foot_l", "foot_r")}
+
+    def body(hips, hips_rot, spine, chest, head):
+        return {"hips": hips, "hips_rot": hips_rot, "spine": spine, "chest": chest, "head": head,
+                "foot_l": g["foot_l"], "foot_r": g["foot_r"]}
+    hz = g["hips"][2]
+    pose = keyed(t, [
+        (0.0, gf),
+        (THROW_POUCH, body((0, -0.04 * L, hz), (20, 0, 6), (12, 0, 4), (8, -2, 6), (-28, 0, -8))),
+        (THROW_BACK, body((0, -0.06 * L, hz), (14, 0, 16), (8, 0, 12), (2, -4, 16), (-22, 0, -26))),
+        (THROW_AT, body((0, 0.02 * L, hz - 0.02 * L), (24, 0, -10), (16, 0, -10), (14, 2, -12), (-34, 0, 18))),
+        (0.42, body((0, 0.01 * L, hz - 0.02 * L), (24, 0, -8), (16, 0, -6), (12, 2, -8), (-32, 0, 10))),
+        (THROW_TIME, gf),
+    ])
+    # the stick stays where the glide carries it, in the top hand only
+    pose["stick"] = dict(g["stick"])
+    rest_l = (0.14 * s, 0.32 * s, P.sh_z - 0.30 * s)
+    pouch = (0.20 * s, 0.06 * s, P.hip_z + hz + 0.04 * s)
+    back = (0.34 * s, -0.30 * s, P.sh_z + hz + 0.30 * s)
+    let_go = (0.16 * s, 0.85 * s, P.sh_z + hz + 0.22 * s)
+    after = (0.0, 0.75 * s, P.sh_z + hz - 0.12 * s)
+    hand = keyed(t, [
+        (0.0, {"pos": rest_l, "f": (0.2, 0.6, -0.7), "p": (-0.5, 0.0, -0.5), "pole": (0.8, -0.4, -0.4)}),
+        (THROW_POUCH, {"pos": pouch, "f": (0.1, 0.3, -1.0), "p": (1.0, 0.0, 0.0), "pole": (1.0, -0.5, 0.0)}),
+        (THROW_BACK, {"pos": back, "f": (0.1, -0.6, 0.8), "p": (0.0, 0.2, 1.0), "pole": (1.0, -0.3, -0.6)}),
+        (THROW_AT, {"pos": let_go, "f": (0.0, 1.0, 0.3), "p": (0.0, 0.3, -1.0), "pole": (1.0, 0.0, -0.6)}),
+        (0.42, {"pos": after, "f": (-0.3, 0.8, -0.5), "p": (-0.3, 0.0, -1.0), "pole": (1.0, -0.4, -0.3)}),
+        (THROW_TIME, {"pos": rest_l, "f": (0.2, 0.6, -0.7), "p": (-0.5, 0.0, -0.5), "pole": (0.8, -0.4, -0.4)}),
+    ])
+    pose["hand_l"] = hand
+    pose["grip"] = "top"
+    if t < 0.06:
+        return blend(g, pose, ease(t / 0.06))
+    if t > 0.48:
+        return blend(pose, g, ease((t - 0.48) / (THROW_TIME - 0.48)))
+    return pose
+# The Monk's flurry (#173): Match.FLURRY_* (keep them the same). The clip is baked at FLURRY_FPS so the jabs it shows
+# are the sim's (Match.flurry_at): the blade drawn where the sim checks it.
+FLURRY_TIME, FLURRY_FROM, FLURRY_TO = 0.6, 0.06, 0.5
+FLURRY_SWEEPS, FLURRY_JABS = 4, 9
+FLURRY_NEAR, FLURRY_REACH = 0.9, 1.65
+FLURRY_FPS = 60
+
+
+def flurry_at(t):
+    """Match.flurry_at: (side, metres out, jab) of the blade t s in; side +1 the stick side (the model's +x)."""
+    u = min(1.0, max(0.0, (t - FLURRY_FROM) / (FLURRY_TO - FLURRY_FROM)))
+    k = min(int(u * FLURRY_SWEEPS), FLURRY_SWEEPS - 1)
+    f = u * FLURRY_SWEEPS - k
+    side = lerp(1.0, -1.0, f) if k % 2 == 0 else lerp(-1.0, 1.0, f)
+    jab = math.sin(math.pi * ((u * FLURRY_JABS) % 1.0))
+    return side, lerp(FLURRY_NEAR, FLURRY_REACH, jab), jab
+
+
+def flurry(t, P):
+    """The Monk's class ability (#173, the owner: "A flurry of poke checks in a 180 degree arc in front of him"): one
+    hand on the stick (the top hand), the blade jabbed out along the ice and swept across the half circle in front and
+    back, four sweeps, nine jabs (flurry_at: where the sim's blade is); low and square, the chest turning after the
+    blade, the free hand out for balance. Into it from the glide by FLURRY_FROM, back out after FLURRY_TO."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= FLURRY_TIME:
+        return g
+    s = P.s
+    side, r, jab = flurry_at(t)
+    a = side * math.pi * 0.5                       # + toward the model's +x (the stick side)
+    far = max(0.0, side)                           # how far round to the stick side
+    hz = -0.30 * P.L
+    body = merge({"hips": (0, 0.05 * P.L, hz), "hips_rot": (26, 0, side * 12 + far * 18), "spine": (12, 0, side * 10),
+                  "chest": (8, -side * 4, side * (22 + 14 * far)), "head": (-30, 0, -side * 14)},
+                 feet(P, P.W + 0.10 * P.L, -P.W - 0.10 * P.L, yl=0.12 * P.L, yr=-0.16 * P.L, rl=(0, 0, 10),
+                      rr=(0, 0, -14)))
+    # the top hand goes out after the blade, lower and further out the further the jab; to the stick side it has to
+    # reach across the body (the top hand is the other one), so there it goes further round and further out
+    ha = a * 0.8
+    rt = lerp(0.30, 0.78, jab) * s
+    T = (math.sin(ha) * rt - 0.08 * s * (1.0 - far), math.cos(ha) * rt + 0.05 * s, 0.0)
+    B = (math.sin(a) * r, math.cos(a) * r, 0.0)
+    h = math.hypot(B[0] - T[0], B[1] - T[1]) * (1.0 + 0.3 * jab)   # (out at full stretch the arm can't hold the
+    # hand quite where the stick wants it: aimed long, the blade lands at the sim's point; skater_check measures it)
+    tz = math.sqrt(max(0.09, P.stick_len ** 2 - h * h)) + 0.01
+    T = (T[0], T[1], min(max(tz, 0.35 * s), P.sh_z - 0.15 * s))
+    out = merge(body, {"stick": {"T": T, "B": B, "anchor": "reach"}, "grip": "top",
+                       "hand_l": {"pos": (-side * 0.35 * s + 0.25 * s, -0.10 * s, P.hip_z + hz + 0.30 * s),
+                                  "f": (0.3, -0.2, -0.8), "p": (0, 0, -1), "pole": (0.5, -1, -0.3)}})
+    if t < FLURRY_FROM:
+        return blend(g, out, ease(t / FLURRY_FROM))
+    if t > FLURRY_TO:
+        return blend(out, g, ease((t - FLURRY_TO) / (FLURRY_TIME - FLURRY_TO)))
+    return out
 
 
 # ---------------------------------------------------------------- goalies
@@ -1132,6 +1280,9 @@ CLIPS = {
     "cast": (cast, CAST_TIME, False),   # the Sorcerer's ice wall (#126)
     "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
     "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
+    "throw": (throw, THROW_TIME, False),     # the Rogue's smoke bomb (#174)
+    "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
+    "flurry": (flurry, FLURRY_TIME, False, FLURRY_FPS),   # the Monk (#173), baked at 60 fps: the sim's jabs
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

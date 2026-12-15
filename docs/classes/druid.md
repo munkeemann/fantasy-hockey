@@ -62,18 +62,24 @@ nothing at all, not even a word. In Free skate there is nobody to root anyway.
   above the horizon: the crosshair's direction laid on the ice). A bot's toward the opponent it picked.
 - **The line:** at the stamp, 0.13 s after Y (8 frames), vines burst up along a straight line on the ice from where he
   is, 12 m long, cut short by the boards, 1.5 m wide (0.75 m either side). Every opponent skater whose body touches
-  that band is held: never a goalie, never a teammate, nobody already down.
-- **Held in place:** its skates can't move. It stops (from full speed in about 0.4 s), can't skate, sprint, body check
-  or deke, but stays on its feet, turns toward its stick, keeps the puck and can pass, shoot and stick check. No trip,
-  no puck knocked loose any more.
+  that band is held: never a goalie, never a teammate, nobody already down, and never one in holy light (the
+  Paladin's, or a Cleric's shield, ticket 177: the vines can't hold him, a "holy_block"; lit up while held, he shrugs
+  them off at once).
+- **Held in place:** its skates can't move. It stops (from full speed in about 0.4 s), can't skate, skate backwards
+  (RB without the puck, ticket 216), sprint, body check or deke, but stays on its feet, turns toward its stick, keeps
+  the puck and can pass, shoot, stick check and dangle (RB with the puck, ticket 218: the toe drag, the puck across,
+  between the legs and the shield only move the puck on his blade, so they still work; Claude's call). No trip, no
+  puck knocked loose any more.
 
   | Light | Medium | Heavy |
   |---|---|---|
   | 1.5 s | 1.5 s | 1.1 s (tears free sooner) |
 
   A knockdown, a pin or a faceoff frees it early.
-- **Only without the puck** (both hands on the staff to stamp it). With the puck Y does nothing but the HUD says NOT
-  WITH THE PUCK, so a person knows why.
+- **Only without the puck** (both hands on the staff to stamp it). With the puck Y is his penguin (below, ticket 164);
+  the two share the 11 s cooldown, so the roots are never ready while he is a penguin.
+- **Silence:** within 4 m of an opponent Cleric Y does nothing (SILENCED, no cooldown; ticket 175), the roots and the
+  penguin alike.
 - **The move:** he points the stick the way he aims and stamps the blade down (the `roots` clip: pointed by 0.07 s,
   stamped at 0.10 s, held, back by 0.5 s). He turns that way as he does and glides on, slowing.
 - **Cooldown:** 11 s. The gold bar under the crosshair fills while it recharges.
@@ -84,6 +90,33 @@ feet, can't body check, and skate off once freed; a held carrier keeps the puck 
 line, 0.9 m past its end or behind him is held, and the cooldown still runs; aimed off to the side the line goes that
 way; a goalie and a teammate on the line are never held; aimed at the boards 5 m off the line stops at 4.5 m; Y held on
 open ice casts every 11.0 s.
+
+## With the puck (Y): the penguin
+
+Ticket 164 (in review), the owner: "Druid - shape shift into a penguin that has increased basic stats". Numbers are
+Claude's (`Match.PENGUIN_TIME`, `Skater.PENGUIN_BOOST`).
+
+![The penguin: the owner's pick, look 2](../concept/druid_penguin.jpg)
+
+- **Y (V) with the puck:** he turns into a stocky rockhopper penguin (feather crest, antler-and-leaf crown) in a puff
+  of leaves and feathers, keeping the puck and his staff-stick. The Realm's is navy with a blue scarf (`realm_penguin`),
+  the Greenskins' grey with an orange tabard and mushrooms (`greenskins_penguin`); Meshy models, the owner's look 2,
+  1.6 m on the ice.
+- **For 6 s, 15% better:** top and sprint speed, acceleration, turning, shot power, stamina and weight:
+
+  | | Top / sprint | Push | Turn | Weight | Shot | Stamina |
+  |---|---|---|---|---|---|---|
+  | Himself | 10.2 / 12.8 m/s | 12.0 | 3.0 | 1.0 | 33 m/s | 1.3 |
+  | Penguin | 11.7 / 14.7 m/s | 13.8 | 3.45 | 1.15 | 38 m/s | 1.5 |
+
+  (With the puck everyone skates at 93% of top speed: 10.9 m/s as the penguin.) The extra weight makes him harder to
+  knock down or check off the puck. He stays a medium.
+- **Ends early:** knocked down (or burst, or beheaded) he turns back at once, with a puff; a faceoff turns him back too.
+- **Cooldown:** the roots' 11 s, from the shift. Without the puck Y is still the roots.
+- **Bots** shift as they carry the puck into the offensive zone (from 2 m before the blue line).
+
+Measured in the sim tests: from a standstill with the puck, 9.8 m/s after 2 s as the penguin (8.6 himself); a full
+shot 37.9 m/s (33.0); back to himself after 6.0 s; Y held shifts again 11.0 s after the first.
 
 ## Passive: Thorns
 
@@ -112,6 +145,9 @@ brackets): 8.2 / 7.8 goals a game (8.1 / 8.7), save % 49.1 / 51.8 (50.3 / 45.6),
 17.7 trips), 1.07 / 1.06 skaters held a cast, 72% / 73% of casts held the carrier, about 3% held nobody, two at once
 1 cast in 10. With the bots casting at every carrier anywhere (5% of ticks) and at any two opponents they cast 30
 times a game and scored 10.9 / 10.2 goals a game: Claude cut that back to the carrier in his own half and passes.
+After the merge with the penguin and the newer master (14 Dec 2026; HDL v MDL, 20 games, seed 100, problems 0): 4.4
+goals a game (master's goalies and shots have changed since), save % 77.4, 17.7 casts a game, 1.08 held a cast, 207
+of 354 casts held the carrier, 18 held nobody; 6.5 penguin shifts a game.
 
 ## Effect and sound
 
@@ -138,7 +174,9 @@ The owner's pick, look 2:
 - **Keep the puck moving:** a held carrier keeps the puck and can still pass and shoot.
 - **Hit him first:** he's a medium; a body check doesn't get tangled (only a stick check does).
 - **Use a body check, not a stick check,** to take his puck.
-- **The cooldown** (11 s), and he can't cast with the puck.
+- **The cooldown** (11 s, shared with the penguin), and he can't cast with the puck.
+- **Holy light** (the Paladin's Y with the puck, a Cleric's shield): the vines can't hold him.
+- **A Cleric near him** (4 m): her silence stops his Y.
 - **Goalies** never are held.
 
 ## Tickets
@@ -146,6 +184,7 @@ The owner's pick, look 2:
 - Ticket 82: the weights and classes.
 - Ticket 141: the class (in review).
 - Ticket 156: the roots hold a line of skaters in place instead of tripping the one in the crosshair (in review).
+- Ticket 164: the penguin, his Y with the puck (in review).
 - Ticket 115: the Ranger, whose crosshair aiming and build-made cloak he shares.
 - Ticket 123: the Paladin, whose ability bar he shares.
 
@@ -153,7 +192,7 @@ The owner's pick, look 2:
 
 - All numbers above, once the owner has played it: the line (12 m long, 1.5 m wide), the hold (1.5 s, a heavy 1.1 s),
   the 11 s cooldown.
-- Not with the puck is still Claude's (ticket 141): cast with it too?
 - Thorns is Claude's: keep it, or another passive?
+- The penguin's 6 s, 15% and ending when knocked down are Claude's.
 - The orc body for the Greenskins is Claude's pick.
 - From the front the Realm elf's hood can read a little like long hair, and the robe a little "monk".

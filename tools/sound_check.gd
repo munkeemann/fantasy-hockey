@@ -13,7 +13,7 @@ extends SceneTree
 ##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
 ##   - the menus click (move, select, back);
 ##   - the moments, each event fed in by hand: a shot, a pass, the boards and the glass, a post (and the crowd's gasp
-##     after it), the net, a save (a hard one gasps), a block, a check and a knockdown, a steal, a stop, the faceoff, the whistle (#107);
+##     after it), the net, a save (a hard one gasps), a block, a check and a knockdown, a steal, a stop, the faceoff (the dropped puck landing, #167), the whistle (#107);
 ##     a goal (the horn, the cheer, the skaters ducked, the crowd swelled) and the end (the horn, then the cheer);
 ##   - the distance rule: full volume near the listener, FAR_DB down far away; strides from far away unheard;
 ##   - a whole bot match through Game's own tick: how often each sound started (printed), that every sound a bot
@@ -337,6 +337,7 @@ func _check_game() -> void:
 			int(counts.get("end_horn", 0))], int(counts.get("goal_horn", 0)) == goals and goals > 0
 			and int(counts.get("net", 0)) == int(ev.get("goal_line", 0)) and int(counts.get("end_horn", 0)) == 1)
 	var hits := int(ev.get("check", 0)) + int(ev.get("head_off", 0))   # a head-off (#63) plays the check's crack too
+	hits += int(ev.get("rebuff", 0)) + int(ev.get("blast_hit", 0))   # the barbarian's rebuff (#168) and blast (#160) too
 	_report("every shot, pass, check and steal sounded (%d/%d shots, %d/%d passes, %d/%d checks and heads off, %d/%d steals)" % [
 			int(counts.get("shot", 0)), int(ev.get("shot", 0)), int(counts.get("pass", 0)), int(ev.get("pass", 0)),
 			int(counts.get("check", 0)), hits, int(counts.get("steal", 0)), int(ev.get("steal", 0))],
@@ -383,7 +384,7 @@ func _check_moments(game, au, m: Match) -> void:
 	b.pos = m.puck.pos + Vector3(-1, 0, 0)
 	var near := m.puck.pos + Vector3(2, 0, 1)
 	var cases := [
-		[{"kind": "faceoff", "pos": Vector3.ZERO}, ["faceoff"]],
+		[{"kind": "draw_go", "pos": Vector3.ZERO}, ["faceoff"]],   # #167: the dropped puck lands (the draw's signal)
 		[{"kind": "whistle", "who": -1, "why": "icing", "team": 0, "pos": near, "dot": Vector3.ZERO}, ["whistle"]],   # #107
 		[{"kind": "whistle", "who": 7, "why": "cover", "pos": near, "dot": Vector3.ZERO}, ["whistle"]],
 		[{"kind": "shot", "who": 0, "power": 1.0, "lifted": false, "one_timer": true}, ["shot"]],
@@ -401,23 +402,34 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "steal", "who": 3, "from": 0}, ["steal"]],
 		[{"kind": "bow", "who": 0, "at": near}, ["receive"]],   # #115: the Ranger's arrow
 		[{"kind": "arrow", "who": 0, "pos": near, "vel": Vector3(0, 0, 45)}, ["bowstring"]],
+		[{"kind": "rocket", "who": 0, "pos": near, "vel": Vector3(0, 0, 54)}, ["bowstring"]],   # ticket 162: the rocket
 		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "explode", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk", "knockdown"]],
 		[{"kind": "arrow_hit", "who": 0, "target": 3, "tier": "stumble", "pos": near, "dir": Vector3.BACK, "puck": false}, ["arrow_thunk"]],
 		[{"kind": "arrow_end", "who": 0, "pos": near, "where": "boards"}, ["arrow_thunk"]],
-		[{"kind": "cast", "who": 0, "dir": Vector3.BACK, "dist": 2.2}, ["stop"]],   # #126: the Sorcerer
-		[{"kind": "wall", "who": 0, "pos": near, "dir": Vector3.RIGHT, "len": 3.0}, ["ice_rise"]],
-		[{"kind": "wall_end", "who": 0, "pos": near, "where": "shatter"}, ["ice_shatter"]],
-		[{"kind": "wall_fizzle", "who": 0, "pos": near}, ["ice_shatter"]],
-		[{"kind": "wall_bump", "who": 3, "wall": 0, "speed": 4.0}, ["boards"]],
-		[{"kind": "wall_puck", "who": 0, "pos": near, "speed": 5.0}, ["boards"]],
+		[{"kind": "freeze", "who": 0, "pos": near, "from": -1}, ["stop", "ice_rise"]],   # #126, #159: the Sorcerer
+		[{"kind": "thaw", "pos": near}, ["ice_shatter"]],
 		[{"kind": "attract", "who": 0, "pos": near}, ["magic_pull"]],
+		[{"kind": "mirrors", "who": 0, "spot": 0, "pos": near}, ["magic_pull"]],   # #163: her mirrors
+		[{"kind": "mirror_pop", "who": 0, "by": 3, "how": "body", "spot": 1, "pos": near}, ["ice_shatter"]],
+		[{"kind": "mirrors_end", "who": 0, "why": "time", "pos": near}, ["ice_shatter"]],
 		[{"kind": "smite", "who": 0, "puck": false}, ["stop"]],   # #123: the Paladin's smite
 		[{"kind": "smite_strike", "who": 0, "pos": near, "centre": near, "r": 4.0, "hits": 2, "puck": false}, ["smite"]],
 		[{"kind": "smite_hit", "who": 0, "target": 5, "tier": "down", "pos": near, "dir": Vector3.BACK, "speed": 6.0,
 				"dist": 2.0, "puck": false, "loose": false}, ["knockdown"]],
+		[{"kind": "holy_light", "who": 0, "pos": near}, ["smite"]],   # #161: the Paladin's holy light
+		[{"kind": "holy_block", "who": 0, "by": 3, "how": "stick", "pos": near}, ["post"]],
+		[{"kind": "holy_end", "who": 0}, []],
 		[{"kind": "roots_cast", "who": 0, "target": 4, "dist": 12.0}, ["receive"]],   # #141: the Druid's roots
 		[{"kind": "roots", "who": 0, "pos": near, "end": near + Vector3(0.0, 0.0, 6.0), "held": [4]}, ["roots"]],   # #156: a line, held on their feet
 		[{"kind": "thorns", "who": 0, "target": 4, "pos": near}, ["arrow_thunk", "steal"]],
+		[{"kind": "bomb", "who": 0, "pos": near, "at": near}, ["pass"]],   # #174: the Rogue
+		[{"kind": "smoke", "who": 0, "pos": near, "r": 2.0, "puck": false}, ["ice_shatter", "stop"]],
+		[{"kind": "sneak_armed", "who": 0}, ["post"]],
+		[{"kind": "shield", "who": 0, "target": 1, "pos": near, "dist": 6.0}, ["smite"]],   # #175: the Cleric
+		[{"kind": "shield_none", "who": 0}, []],
+		[{"kind": "guided", "who": 0, "corner": near, "pos": near}, ["magic_pull"]],
+		[{"kind": "guide_end", "pos": near}, []],
+		[{"kind": "silenced", "who": 3, "by": 0}, ["receive"]],
 		[{"kind": "stride", "who": 0, "foot": 1.0, "power": 1.0}, ["stride"]],
 		[{"kind": "swing", "who": 0}, ["stop"]],   # the barbarian's bat swing (#63); its whoosh comes off the state
 		[{"kind": "head_off", "who": 0, "target": 3, "pos": near, "dir": Vector3(1, 0, 0), "puck": false},

@@ -3,10 +3,11 @@ every camera in one background Blender session (tools/rink/render_shot.py), both
 running on the same PC keeps its frames. Pictures go to docs/rink/<camera>.jpg (docs/rink has a .gdignore, so Godot
 neither imports nor exports them).
 
-    python tools/rink/render_all.py [--cams=broadcast,skater] [--out=docs/rink] [--small] [--arena=tavern]
+    python tools/rink/render_all.py [--cams=broadcast,skater] [--out=docs/rink] [--small] [--arena=tavern|elven]
 
 --small renders at half size (quicker looks while iterating). --arena=tavern renders the tavern (#51) to
-docs/rink/tavern_<camera>.png (its own cameras by default: TAVERN_CAMS).
+docs/rink/tavern_<camera>.png (its own cameras by default: TAVERN_CAMS); --arena=elven the elven galleries (#203) to
+docs/rink/elven_<camera>.png (ELVEN_CAMS).
 """
 import os, shutil, subprocess, sys, tempfile
 
@@ -17,12 +18,15 @@ GODOT = os.environ.get("GODOT") or os.path.expanduser("~/OneDrive/Documents/Godo
 BLENDER = os.environ.get("BLENDER", r"E:/Blender/blender-5.2.2-windows-x64/blender.exe")
 CAMS = ["broadcast", "behind", "skater", "skater_back", "net", "puck", "corner", "top", "circle"]
 TAVERN_CAMS = ["game_broadcast", "hall", "floor", "skater"]
+ELVEN_CAMS = ["game_broadcast", "skater", "skater_back", "elven_end", "elven_above", "elven_falls", "elven_avenue"]
 LOW = 0x00004000 if os.name == "nt" else 0       # BELOW_NORMAL_PRIORITY_CLASS
 
 
 def run(cmd):
     print(">", " ".join(cmd[:4]), "...")
-    r = subprocess.run(cmd, cwd=ROOT, creationflags=LOW, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    # (a timeout: a script that fails to parse makes Godot hang instead of exiting)
+    r = subprocess.run(cmd, cwd=ROOT, creationflags=LOW, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=900)
     tail = "\n".join((r.stdout + r.stderr).splitlines()[-12:])
     if r.returncode != 0:
         print(tail)
@@ -45,7 +49,7 @@ def main():
         elif a == "--small":
             small = True
     if cams is None:
-        cams = TAVERN_CAMS if arena == "tavern" else CAMS
+        cams = TAVERN_CAMS if arena == "tavern" else (ELVEN_CAMS if arena == "elven" else CAMS)
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="rink_shot_")
     run([GODOT, "--headless", "--path", ROOT, "--script", "res://tools/rink/rink_shot.gd", "--", tmp, "--cams=" + ",".join(cams),
@@ -64,8 +68,8 @@ def main():
     from PIL import Image
     for c in cams:
         im = Image.open(os.path.join(tmp, c + ".png")).convert("RGB")
-        if arena == "tavern":
-            dst = os.path.join(out, "tavern_" + c + ".png")
+        if arena in ("tavern", "elven"):
+            dst = os.path.join(out, arena + "_" + c.replace("elven_", "") + ".png")
             im.save(dst, optimize=True)
         else:
             dst = os.path.join(out, c + ".jpg")

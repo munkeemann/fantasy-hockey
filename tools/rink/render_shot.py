@@ -8,7 +8,7 @@ shadows) and the night: with an "env" (ArenaView.shot_info) the camera sees the 
 is lit by the old flat night fill, every material gets the game's fog (Godot's formula: exponential with distance,
 plus height fog below env.fog.height, mixed toward the fog colour), the far plane is the game's, and the meshes the game
 draws without a shadow cast none here either. Emissive materials come through glTF. Not reproduced: glow/bloom, decals
-(the ball's shadow), labels, particles.
+(the ball's shadow), labels, particles. The ice's shader looks (#185, RinkView.ICE_LOOKS) come through ice_bake.py.
 """
 import bpy, json, math, os, re, sys
 from mathutils import Vector
@@ -133,6 +133,22 @@ def alpha_of(nt):
     return None
 
 
+# The ice's look (#185): a look other than the classic ice.jpg is ice.gdshader, which glTF can't carry; ice_bake.py works
+# it out for each camera and the ice gets a material drawing that (swapped in before the fog, so the fog covers it too).
+ice_bake = None
+ice_info = env.get("ice") or {}
+if ice_info.get("look", "classic") != "classic":
+    sys.dont_write_bytecode = True     # no __pycache__ in the repo
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ice_bake as _ib
+    ice_bake = _ib.IceBake(ice_info)
+    ice_objs = [o for o in bpy.data.objects if o.type == "MESH" and _base(o.name) == "Ice"]
+    for o in ice_objs:
+        mat = ice_bake.material(o.data.uv_layers[0].name)
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+    print("ICE LOOK", ice_info["look"], "on", [o.name for o in ice_objs])
+
 fog = env.get("fog")
 if fog:
     # Godot: amount = max(1 - exp(-distance * density), 1 - exp(min(0, (y - height) * height_density))), and the
@@ -215,6 +231,8 @@ for info_path, out in jobs:
     for o in bpy.data.objects:
         if o.type == "MESH":
             o.hide_render = _base(o.name) in hide
+    if ice_bake is not None:
+        ice_bake.bake(info["cam_pos"])
     cam.location = conv(info["cam_pos"])
     cam.rotation_euler = (conv(info["cam_look"]) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.angle = info["fov"] * math.pi / 180.0

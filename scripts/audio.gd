@@ -75,7 +75,7 @@ const GLOBAL := ["goal_horn", "cheer", "crowd", "end_horn", "ooh", "faceoff", "w
 ## (tick()), the crowd loop, or come from the menus (ui()). tools/sound_check.gd checks every sound here has its
 ## files, every file is here, every sound is used and every event is one the sim sends.
 const HOOKS := {
-	"faceoff": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
+	"draw_go": ["faceoff"], "whistle": ["whistle"], "stride": ["stride"], "stop": ["stop"],
 	"shot": ["shot"], "pass": ["pass"], "receive": ["receive"],
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
@@ -84,11 +84,17 @@ const HOOKS := {
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
-	"arrow_end": ["arrow_thunk"],
-	"cast": ["stop"], "wall": ["ice_rise"], "wall_end": ["ice_shatter"], "wall_fizzle": ["ice_shatter"],
-	"wall_bump": ["boards"], "wall_puck": ["boards"], "attract": ["magic_pull"],
+	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"], "rocket_arm": ["bowstring"], "guide_arm": ["magic_pull"],
+	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
+	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
+	"holy_light": ["smite"], "holy_block": ["post"],
 	"roots_cast": ["receive"], "roots": ["roots"], "thorns": ["steal", "arrow_thunk"],
+	"bomb": ["pass"], "smoke": ["stop", "ice_shatter"], "sneak_armed": ["post"],   # #174: the Rogue (sounds the game has)
+	"shield": ["smite"], "guided": ["magic_pull"], "silenced": ["receive"],
+	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
+	"penguin": ["roots"], "penguin_end": ["roots"],
+	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"],
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -497,7 +503,8 @@ func event(e: Dictionary) -> void:
 		who = m.skaters[wi]
 	var at: Vector3 = e.get("pos", who.pos if who != null else m.puck.pos)
 	match String(e.get("kind", "")):
-		"faceoff":
+		"draw_go":
+			# #167: the dropped puck hits the ice: the clack is the centres' signal to tap X, heard rink-wide
 			play("faceoff")
 		"whistle":
 			# #107: the referee's whistle: icing, offside, and a goalie freezing the puck (#28), heard rink-wide
@@ -590,6 +597,11 @@ func event(e: Dictionary) -> void:
 		"arrow":
 			if who != null:
 				play_at("bowstring", who.pos, 0.0, randf_range(0.97, 1.03))
+		# The Ranger's rocket (ticket 162): the shot's own crack comes with its "shot" event; on top, the bowstring's
+		# whoosh, lower and louder (the puck as the arrow).
+		"rocket":
+			if who != null:
+				play_at("bowstring", who.pos, 2.0, randf_range(0.78, 0.84))
 		"arrow_hit":
 			var tier := String(e.get("tier", ""))
 			play_at("arrow_thunk", at, 1.0, 0.85)
@@ -602,27 +614,26 @@ func event(e: Dictionary) -> void:
 		"arrow_end":
 			if String(e.get("where", "")) != "far" and String(e.get("where", "")) != "over":
 				play_at("arrow_thunk", at, -2.0, 1.0 if String(e.get("where", "")) == "boards" else 0.8)
-		# The Sorcerer (#126): her skates dig in as the staff comes up (the hockey stop's scrape, low and soft); the wall
-		# bursts up with a crack and grind (synth) and shatters with a glassy crash and tinkles (synth; a fizzle, a smaller
-		# one); a skater bumping it is the boards' thud, softer, and the puck off it a light knock; her magic drawing a
-		# loose puck is a rising shimmer (synth).
-		"cast":
+		# The Sorcerer (#126, #159): her skates dig in as the staff comes up (the hockey stop's scrape, low and soft) and
+		# the ice bursts up round the puck with a crack and grind (synth, pitched up: a smaller burst than #126's wall);
+		# it thaws with a glassy crash and tinkles (synth, soft); her magic drawing a loose puck is a rising shimmer.
+		"freeze":
 			if who != null:
 				play_at("stop", who.pos, -9.0, 1.1)
-		"wall":
-			play_at("ice_rise", at, 0.0, randf_range(0.96, 1.04))
-		"wall_end":
-			if String(e.get("where", "")) == "shatter":
-				play_at("ice_shatter", at, 0.0, randf_range(0.97, 1.03))
-		"wall_fizzle":
-			play_at("ice_shatter", at, -8.0, 1.3)
-		"wall_bump":
-			play_at("boards", who.pos if who != null else at, -4.0, 1.15)
-		"wall_puck":
-			play_at("boards", at, -6.0, 1.35)
+			play_at("ice_rise", at, -2.0, randf_range(1.2, 1.3))
+		"thaw":
+			play_at("ice_shatter", at, -6.0, randf_range(1.15, 1.25))
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))
+		# Her mirrors (#163): her pull's shimmer, higher and quicker, as they slide out; a popped one is a small glassy
+		# crash (the thaw's, pitched up), the ones left vanishing at the end a softer one.
+		"mirrors":
+			play_at("magic_pull", at, 1.0, randf_range(1.3, 1.36))
+		"mirror_pop":
+			play_at("ice_shatter", at, -4.0, randf_range(1.45, 1.55))
+		"mirrors_end":
+			play_at("ice_shatter", at, -11.0, randf_range(1.6, 1.7))
 		# The Paladin's smite (#123): his skates dig in as the stick goes up (the hockey stop's scrape, low); the strike is
 		# its own boom, crack and bell (synth); each skater it floors thuds down; a big one (two or more) gets the gasp.
 		"smite":
@@ -636,6 +647,13 @@ func event(e: Dictionary) -> void:
 		"smite_hit":
 			if String(e.get("tier", "")) == "down":
 				play_at("knockdown", at, -1.0, 1.0)
+		# His holy light (#161): the smite's bell, softer and higher, with no crack; a stick check that can't take his
+		# puck rings off it (the post's clang, quiet).
+		"holy_light":
+			if who != null:
+				play_at("smite", who.pos, -7.0, 1.35)
+		"holy_block":
+			play_at("post", at, -8.0, 1.4)
 		# The Druid's roots (#141, #156): the stick points (the receive's soft tap, low); the roots burst along the line
 		# (synth: the ice cracking, the vines' groan, leaves), heard from its middle; nobody falls any more (#156: held on
 		# their feet). Thorns: a woody snap and a stick's clack.
@@ -648,6 +666,56 @@ func event(e: Dictionary) -> void:
 		"thorns":
 			play_at("arrow_thunk", at, -4.0, 1.35)
 			play_at("steal", at, -5.0, 0.8)
+		# The Rogue (#174), from sounds the game has: the bomb leaves his hand with a soft flick (the pass, high and quiet);
+		# it bursts with a pop (the ice shatter, low) and a long hiss of smoke (the hockey stop's spray, slowed right down);
+		# arming the sneak attack rings a thin steel "shing" off the blade (the post's clang, quiet and high). The
+		# pickpocket is a steal (its own event).
+		"bomb":
+			if who != null:
+				play_at("pass", who.pos, -8.0, 1.5)
+		"smoke":
+			play_at("ice_shatter", at, -4.0, randf_range(0.55, 0.6))
+			play_at("stop", at, 0.0, randf_range(0.5, 0.55))
+		"rocket_arm", "guide_arm":
+			# #198: the Ranger's rocket or the Cleric's guided shot armed: the arrow tapped onto the string / the magic
+			# hum, soft (the shot's own sounds come with it)
+			if who != null:
+				if String(e.get("kind", "")) == "rocket_arm":
+					play_at("bowstring", who.pos, -8.0, 1.6)
+				else:
+					play_at("magic_pull", who.pos, -8.0, 1.3)
+		"sneak_armed":
+			if who != null:
+				play_at("post", who.pos, -10.0, 1.9)
+		# The Cleric (#175): her shield rings the holy light's bell on the teammate, higher still; the guided shot's
+		# magic hums off the stick (the Sorcerer's pull, low; the shot's own crack came with its shot event); a skater
+		# silenced near her presses Y for a dull, muffled tap.
+		"shield":
+			play_at("smite", at, -8.0, 1.55)
+		"guided":
+			play_at("magic_pull", at, -5.0, 0.8)
+		"silenced":
+			if who != null:
+				play_at("receive", who.pos, -9.0, 0.55)
+		# The Druid's penguin (ticket 164): the roots' leafy burst, soft and high, as he shifts and as he turns back.
+		"penguin", "penguin_end":
+			if who != null:
+				play_at("roots", who.pos, -7.0, 1.5 if String(e.get("kind", "")) == "penguin" else 1.25)
+		# The Monk (#173), sounds the game has: the flurry's rattle of jabs (the deke's stick taps, quick and high), its
+		# blade on the puck (the steal's clack); the burst (a rush of air: the magic pull's whoosh, low, and a hard
+		# stride); a tip (the receive's tap, sharp, and a gasp from the crowd when it goes in on net).
+		"flurry":
+			if who != null:
+				play_at("deke", who.pos, -2.0, 1.35)
+		"flurry_hit":
+			play_at("steal", at, -1.0, 1.2)
+		"monk_burst":
+			if who != null:
+				play_at("magic_pull", who.pos, 0.0, 0.7)
+				play_at("stride", who.pos, 0.0, 0.85)
+		"tip":
+			play_at("receive", at, 0.0, 1.6)
+			_ooh()
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)
@@ -655,6 +723,20 @@ func event(e: Dictionary) -> void:
 		"stick_hit":
 			if int(e.get("from", -1)) < 0:
 				play_at("steal", at, -3.0, 1.15)
+		# The barbarian's rebuff (#168): a light thud, the body check's crack low and soft.
+		"rebuff":
+			var tr := int(e.get("target", -1))
+			play_at("check", m.skaters[tr].pos if tr >= 0 and tr < m.skaters.size() else at, -9.0, 0.75)
+		# His blast (#160): charging it hums up (the magic pull's shimmer, low); the shot bursting through a defender is the
+		# check's crack and the boards' boom, deep (a burst adds its own thud, gasp and cheer; a floored heavy thuds down).
+		"blast_arm":
+			if who != null:
+				play_at("magic_pull", who.pos, -3.0, 0.6)
+		"blast_hit":
+			play_at("check", at, 3.0, 0.6)
+			play_at("boards", at, 2.0, 0.55)
+			if String(e.get("tier", "")) == "down":
+				play_at("knockdown", at, 0.0, 0.9)
 		# A body check that explodes its target (#75): the check's own crack and thud came with its check event; on top
 		# a second, deeper thud, the crowd's gasp and a cheer (sounds the game has).
 		"burst":
