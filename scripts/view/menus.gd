@@ -961,8 +961,8 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	head.add_child(_words(String(q.tag), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY, UiTheme.team(int(q.team)).lightened(0.1)))
 	head.add_child(_words(UiText.class_name_of(role), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY))
 	if n <= 2:
-		var sub := UiTheme.label("%s  -  %s" % [UiText.class_info(role).weight, UiText.look_name(String(game.factions[int(q.team)]), role)],
-				"Small", UiTheme.GOLD)
+		var look := UiText.look_name(String(game.factions[int(q.team)]), role)
+		var sub := UiTheme.label("%s  -  %s" % [UiText.class_info(role).weight, look] if n == 1 else look, "Small", UiTheme.GOLD)
 		sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(sub)
 	var fill := Control.new()
@@ -1318,7 +1318,7 @@ func update_online(info: Dictionary) -> void:
 	var start := _buttons["lobby_start"] as Button
 	start.disabled = client
 	start.text = "HOST STARTS" if client else "START"
-	(_buttons["lobby_back"] as Button).text = "STOP HOSTING" if role == "host" else "BACK"
+	(_buttons["lobby_back"] as Button).text = "STOP\nHOSTING" if role == "host" else "BACK"
 	(_buttons["rematch"] as Button).visible = not client
 	(_buttons["over_teams"] as Button).visible = role == "host"
 	(_buttons["over_menu"] as Button).text = "LEAVE" if client else ("STOP HOSTING" if role == "host" else "MENU")
