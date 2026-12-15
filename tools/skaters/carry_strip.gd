@@ -142,6 +142,8 @@ func _run() -> void:
 	var side := float(_flag("side", "1"))
 	var n := int(_flag("n", "8"))
 	var fps := float(_flag("fps", "20"))
+	if _flag("phase", "") != "":
+		StickHands.try_phase = float(_flag("phase", "0.5"))     # (trying the other rhythm: the puck with the hips' sway)
 	var times: Array = []
 	match mode:
 		"cycle":

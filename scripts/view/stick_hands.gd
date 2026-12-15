@@ -46,6 +46,7 @@ const OUT_TOP := Vector3(-0.35, -0.6, 0.6)        # which way the top hand's fin
 const OUT_BOTTOM := Vector3(0.3, -0.6, 0.7)
 
 static var _info := {}         # look -> its .json (or {})
+static var try_phase := PHASE  # the picture tools' knob (carry_strip.gd --phase=): the game never changes it
 
 var puck_shift := Vector3.ZERO # world: where the puck is drawn, from the sim's
 var weight := 0.0              # how much of the pose is this layer's now
@@ -164,7 +165,7 @@ func apply(s: Skater, dt: float, free: float) -> Vector3:
 	# the swing's clock: the stride's while it strides, its own while it glides
 	var speed := Vector2(s.vel.x, s.vel.z).length()
 	if s.push > 0.05:
-		var to := fposmod(s.stride * (-1.0 if s.backward else 1.0) + PHASE, 1.0)
+		var to := fposmod(s.stride * (-1.0 if s.backward else 1.0) + try_phase, 1.0)
 		var gap := fposmod(to - _phase + 0.5, 1.0) - 0.5
 		_phase = fposmod(_phase + clampf(gap, -dt * 3.0, dt * 3.0), 1.0)
 	else:

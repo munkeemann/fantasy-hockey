@@ -703,6 +703,21 @@ Godot gotchas that cost time here:
   and the Druids' penguins); all eight were rebuilt with `block` (`build_all.py realm_rogue greenskins_rogue ...`),
   which also gave each every other clip in `CLIPS` (throw, bless, flurry); `docs/skaters/block_meshy.jpg` (the Rogues
   and the Monks, `--looks=realm_rogue,greenskins_rogue,realm_monk,greenskins_monk`).
+  The hip carry and stickhandling (ticket 245, the owner: "skating with the puck, so the handler moves slightly side
+  to side in front of them, moving the stick over the puck to switch sides", "have the dominant hand about 1/3 of the
+  way down the shaft and the other hand near the top"; a trial on `realm_monk` only, the plan and the rollout in
+  `docs/skaters/animation_plan.md`): `CARRY` "hip" in `build_all.py` (the top hand at the butt beside the hip, the
+  bottom hand a third down, a deeper ready stance standing: `skate_poses.HIP_*`, the look's .json says `"carry":
+  "hip"`), with `ARM_SCALE` where the arms are short. For such a look `skater_view.gd` makes a `StickHands`
+  (`scripts/view/stick_hands.gd`): while the skater carries the puck it draws the puck up to `SWING` (0.11 m) either
+  side of the sim's in the stride's rhythm (`SkaterView.puck_shift`, `PuckView.carry_shift`: a view thing only, the
+  sim, online and replays untouched), lays the stick from the drawn puck to the top hand, hops the blade over the
+  puck and solves both arms onto the shaft each frame; it fades out under an action clip (`1 - _w.act`).
+  skater_check's `CARRY` lines check it on both stick sides. Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
+  [--role=monk]`. Frame strips and clips: `tools/skaters/carry_strip.gd -- <out_dir> --name=<n> --look=<look>
+  --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
+  `render_shot.py ... --frames=<dir> [--frame0=N]` (ten frames a run: many skinned characters in one scene render
+  slowly) and put side by side into a GIF by `python tools/skaters/make_clip.py`.
 - **The Ranger** (#115, the owner: "I want the Ranger to be an elf with a cloak ... their hockey stick, which is also a
   bow"): `realm_ranger` is the D&D game's wood elf ranger (`hero_ranger`: her own hooded cloak and quiver, greens
   recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
