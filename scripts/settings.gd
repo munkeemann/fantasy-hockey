@@ -11,8 +11,10 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const DISPLAYS := ["windowed", "borderless"]
 const DISPLAY_NAMES := {"windowed": "Window", "borderless": "Full screen"}
-## The four soundtrack options, "music" 1-4 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
-const MUSIC_NAMES := ["Folk rock", "War drums", "Celtic punk", "Castle rock"]
+## The five soundtrack options, "music" 1-5 (scripts/audio.gd MUSIC, tools/make_music.py TRACKS, in that order).
+## 1 is the owner's theme, the default (#250: "add this as the default option for the game music"); the others moved one
+## on, so a file from before it is read through _theme_first.
+const MUSIC_NAMES := ["Frostbreak Theme", "Folk rock", "War drums", "Celtic punk", "Castle rock"]
 ## The shooting modes, "shot_mode" 1-2 (#33, the owner: "make a setting to switch between shooting modes. Then make a
 ## new one where holding LT slows down how quickly you aim with RS, which makes it easier to make small adjustments").
 ## 1 Classic: the right stick aims at the same speed whatever LT does. 2 Precision: while LT is held (the power meter
@@ -60,8 +62,9 @@ const SPEC := {
 	# for that reason): L3 does nothing; F on the keyboard toggles the puck cam either way (Controls.l3_cam).
 	"l3_puck_cam": {"section": "controls", "def": false},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
-	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 4},       # which soundtrack option (MUSIC_NAMES)
+	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 5},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
+	"music_list": {"section": "audio", "def": 2, "lo": 1, "hi": 99},   # which list of tracks "music" counts in (2: the theme first)
 	"music_pick": {"section": "audio", "def": 0, "lo": 0, "hi": 9999999999},   # when the design page's soundtrack pick last came in (SoundPicks)
 	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -122,7 +125,15 @@ static func begin() -> void:
 		var s: Dictionary = SPEC[k]
 		if cf.has_section_key(s.section, k):
 			values[k] = _fit(k, cf.get_value(s.section, k))
+	if not cf.has_section_key("audio", "music_list"):
+		values.music = _theme_first(int(values.music))
 	read_hands(cf)
+
+
+## "music" from a settings file of before the theme (#250): 1 was the default and becomes the new one, the theme; a track
+## somebody picked (2-4) is kept, at its new number.
+static func _theme_first(old: int) -> int:
+	return old + 1 if old > 1 else 1
 
 
 static func val(key: String) -> Variant:

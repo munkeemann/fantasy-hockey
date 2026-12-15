@@ -5,8 +5,8 @@ extends Node
 ## event of their own (a deke, a spin-o-rama, a check lunge, a poke, a dash) and the faceoff count are read off the
 ## skaters there. Menus calls Audio.ui() for its clicks; a focus change clicks by itself.
 ##
-## Four of everything, to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
-##   - Settings "music" 1-4: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
+## Four of everything (and the theme, #250), to compare in the game (Settings, tools/make_music.py, tools/make_sfx.py):
+##   - Settings "music" 1-5: which soundtrack option loops (assets/audio/music/<MUSIC[i]>.ogg, cut on bar lines by
 ##     tools/loop_music.py);
 ##   - Settings "sound_set" 1-4: which take of every sound plays (assets/audio/sfx/<name>_<set>.wav). A set's file that
 ##     is missing falls back to another set's, so a sound never goes quiet because one take is gone.
@@ -29,8 +29,10 @@ extends Node
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const MUSIC_DIR := "res://assets/audio/music/"
-## Settings "music" 1-4, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
-const MUSIC := ["folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+## Settings "music" 1-5, in tools/make_music.py's TRACKS order (Settings.MUSIC_NAMES names them).
+const MUSIC := ["frostbreak_theme", "folk_rock", "war_drums", "celtic_punk", "castle_rock"]
+## A track played from its first note that loops back to here (s), not to its start (tools/loop_music.py, "whole").
+const MUSIC_LOOP_AT := {"frostbreak_theme": 14.494}
 const SETS := 4                # Settings "sound_set" 1-4: <name>_1.wav ... <name>_4.wav (make_sfx.py N_SETS)
 
 ## name -> db: the mix (on top of the file's own level, set by make_sfx.py), max: how many may play at once,
@@ -226,12 +228,13 @@ static func _loop_wav(w: AudioStreamWAV) -> void:
 	w.loop_end = maxi(1, int(w.get_length() * w.mix_rate) - 1)
 
 
-## Music option i (0-3), loaded on first use.
+## Music option i (0-4), loaded on first use.
 func track(i: int) -> AudioStream:
 	if not _tracks.has(i):
 		var s: AudioStream = _load(MUSIC_DIR + String(MUSIC[i]) + ".ogg", "music_%d" % (i + 1))
 		if s is AudioStreamOggVorbis:
 			(s as AudioStreamOggVorbis).loop = true
+			(s as AudioStreamOggVorbis).loop_offset = float(MUSIC_LOOP_AT.get(MUSIC[i], 0.0))
 		_tracks[i] = s
 	return _tracks[i]
 
