@@ -240,8 +240,11 @@ read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if
 0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
 knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 10 s apart, #173 (with the puck Y is his burst
 instead: 1.4 times his speed for 2 s, the same cooldown; his passive, tips: a teammate's low shot passing within 0.9 m
-of his blade goes exactly to his crosshair on the net); a gold
-bar under the crosshair fills while the ability recharges; a skater beheaded or burst comes back a
+of his blade goes exactly to his crosshair on the net); beside the crosshair each person's view has the icon of what
+Y would do now (the ability, or with the puck the with-the-puck one) and the body check's (#165, Sean: "a small icon
+for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`,
+gold symbols on dark plates that dim under a clockwise sweep with the seconds left while recharging and flash when
+ready, Y / V and LB / E under them; they replaced the gold bar; see `docs/DESIGN.md`, "The cooldown icons"); a skater beheaded or burst comes back a
 second later on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
 see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
@@ -879,7 +882,8 @@ Godot gotchas that cost time here:
   elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
   elves, the stream under the boards, the broadcast camera's room).
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
-  [--size=1920x1080,1280x720] [--only=practice_hud]` dumps each screen's layout (and lists text off the screen or on
+  [--size=1920x1080,1280x720] [--only=practice_hud]` (the cooldown icons, #165: `cd1`, `cd1_ready`, `cd2`, `cd4`,
+  `cd_practice`, `cd_puck`; `--icons` also writes the sheet of every symbol, `icons.json`, drawn as `icons.png`) dumps each screen's layout (and lists text off the screen or on
   other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
   `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
 - **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):

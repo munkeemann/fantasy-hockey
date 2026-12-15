@@ -2577,7 +2577,7 @@ func _penguin_tick(s: Skater, dt: float) -> void:
 			stats["penguin_downs"][s.team] += 1
 
 
-## A class ability's whole cooldown, s (#123: the HUD's ability bar fills over it); 0 for none.
+## A class ability's whole cooldown, s (#123; #165: the HUD's ability icon sweeps over it); 0 for none.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
 			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN,

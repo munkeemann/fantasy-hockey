@@ -941,6 +941,39 @@ and a skater without one does nothing on Y (the strip in practice shows the row,
 skater that has one). The barbarian (`realm_heavy`) has the bat swing, both Rangers the arrow (#115) and both Paladins the smite (#123), both Rogues the smoke bomb (#174); the orc
 warlord, the other Bruiser, will get his own later.
 
+**The cooldown icons** (#165, Sean: "The next thing I want to add is a small icon for using a power with a more
+visible cooldown timer. I also want a cooldown timer for hitting."; `scripts/view/cooldown_icons.gd`, `CooldownIcons`,
+one on each person's crosshair overlay, so each split-screen cell has its own). Beside the meters under the crosshair,
+on the side away from the skater (the camera is over the stick side's shoulder, so a right-handed shot's skater is
+drawn left of the middle and the icons go right; a left-handed one's the other way), level with the meters: the class
+ability's icon (44 canvas px across, about 53 px at 1920x1080 full screen; never smaller in a split cell) and, further
+out, the body check's (28). Each is a gold symbol on a dark round plate with a gold rim, drawn in code
+(`CooldownIcons.symbol`; all of them: `docs/ui/cooldown_icons.png`). The ability's icon shows what Y would do right now
+(`CooldownIcons.shown`): without the puck the class ability (`Skater.ability()`): the barbarian's bat with a swoosh, the
+Ranger's arrow, the Paladin's war hammer in a burst of light, the Sorcerer's freeze as a snowflake, the Druid's curling
+vines, the Rogue's smoke bomb with its fuse and puffs, the Cleric's holy shield (a heater shield with a cross), the
+Monk's flurry (five stick jabs fanned across the half circle); with the puck the with-the-puck one where the class has
+it (`Skater.puck_ability()`, `has_puck`): the barbarian's blast as a burst, the Ranger's rocket (a puck with speed
+lines), the Paladin's holy light (a sun), the Sorcerer's mirrors (a solid diamond between two outlines), the Druid's
+penguin, the Cleric's guided shot (a curving path with an arrowhead), the Rogue's sneak attack (a dagger), the Monk's
+burst (three chevrons). The two share one cooldown (`ability_cd`; all eight classes spend the same seconds either way),
+so only the symbol changes as the puck comes and goes: the sweep and the seconds go on (Claude's call: the icon says
+what the button would do, as the strip does). A fist landing a knock is the body check's. A skater without either
+ability (the orc warlord today) shows the fist only. While one recharges, its symbol dims
+under a dark sweep that unwinds clockwise from twelve o'clock, and the seconds left are in the middle (whole seconds
+rounded up, one decimal under 3 s: "7", "2.4"); when it's ready it lights up with a 0.45 s flash and a ring going
+out. Under each, its button for the person's device (UiText.CONTROLS: Y / V, LB / E). They took the place of #123's thin
+gold bar under the crosshair (Claude's call). They read only `Skater.ability()`, `puck_ability()`, `has_puck`, `ability_cd`, `Match.ability_cooldown`
+and `Skater.cooldown`, so an ability's change shows by itself: a wait that drops at once starts a new, shorter turn of
+the sweep. `Skater.cooldown` is shared: a deke sets it too (0.8 s) and the
+body check waits for it either way, so the fist shows that wait as well. None for a person in goal. Online they work
+on a client as they are: snapshots carry every Skater field. Pictures: `tools/ui_shot.gd`'s `cd1`, `cd1_ready`,
+`cd2`, `cd4`, `cd_practice`, `cd_puck` (`docs/ui/cooldowns_*.png`; `cooldowns_puck_1920x1080.png`: the Rogue with
+the puck, his dagger), `--icons` for the sheet of every symbol (`docs/ui/cooldown_icons.png`); flow_check's `#165`
+steps. The icons sit beside #217's shot word (SNAP / WRIST / SLAP, right of the power bar) with room to spare: the
+word ends about 96 canvas px right of the middle, the ability's plate starts at 110 (`cd1` holds a wrist shot to show
+it).
+
 **The barbarian's bat swing** (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
 second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`; the clip is `swing` in
@@ -1145,8 +1178,8 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
 - The puck: a floored skater always loses it; a medium or heavy one when thrown `SMITE_LOOSE` 5.5 m/s or harder (a
   medium within about 2 m of him; a heavy never). It squirts away along the throw at 3 m/s. His own stays on his
   stick through the smite.
-- The cost: 10 s from one smite to the next (`SMITE_COOLDOWN`, as the arrow). The HUD's thin gold bar under the
-  crosshair fills while any class ability recharges (`CrossHair.set_ability`, `Match.ability_cooldown`).
+- The cost: 10 s from one smite to the next (`SMITE_COOLDOWN`, as the arrow). The HUD's ability icon beside the
+  crosshair counts it down (#165, "The cooldown icons" above; `Match.ability_cooldown`).
 - The passive, steadfast (`Match.steadfast`, `_brace`): a body check that would pin him to the boards (#76, `pins`) is
   shrugged off: he braces, wobbles `STUMBLE_TIME`, keeps his speed (minus any push into the boards) and the puck; the
   checker bounces off. The check event's tier is `brace` (with `would`: what it would have been); stats `braces`.
@@ -1223,7 +1256,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
 - The cast (`Skater.State.CAST`, `cast` clip, `CAST_TIME` 0.7 s; the staff strikes the ice half way): she turns toward
   the puck (`cast_dir`) at 6 rad/s and slows 2.5 m/s every second. Ending it facing the puck, a puck that thaws in her
   pull's reach slides to her.
-- The cost: 10 s from one freeze to the next (`CAST_COOLDOWN`). The HUD's gold bar fills meanwhile.
+- The cost: 10 s from one freeze to the next (`CAST_COOLDOWN`). The HUD's ability icon counts it down (#165).
 - The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
   the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`), not frozen, and no faster than
   `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who

@@ -67,7 +67,7 @@ Numbers from `scripts/sim/match.gd` (`SMITE_*`).
   A loose puck squirts away along the throw.
 - **Never** a goalie (goalies stay out of the class abilities), a teammate, or anyone already down, getting up or out
   of play.
-- **Cooldown:** 10 s (as the Ranger's arrow). A thin gold bar under the crosshair fills while it recharges.
+- **Cooldown:** 10 s (as the Ranger's arrow). The ability icon beside the crosshair (a hammer) counts it down (ticket 165).
 
 Measured in the sim tests: a light at 1.5 m thrown 6.2 m/s and floored, a medium 4.8, a heavy 3.0; a medium at 1.5 m
 loses the puck (6.0 m/s), at 3.6 m keeps it (4.3); a heavy at 1.5 m keeps it (3.8).

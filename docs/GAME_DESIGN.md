@@ -324,6 +324,9 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
 
 ### Body checks
 
+- **In the game** (ticket 165, Sean: "I also want a cooldown timer for hitting."): a small fist icon beside the
+  crosshair counts the check's 1 s down and lights up when it's ready (see "Cooldown icons" under the class ability).
+
 - **In the game.** LB / E without the puck (ticket 75): a lunge where the left stick points. The force is your speed into the other skater,
   less their speed away, weighed by size. A big hit sends them sprawling; a light one bumps. A miss leaves you sluggish.
 - **In the game** (PR 61, Sean): the hit got its own button, X / E, before ticket 75 moved it to LB. The owner
@@ -362,6 +365,17 @@ Nobody can stick check a carrier in the middle of a deke.
 
 ### Dash (A, gone) and the class ability (Y)
 
+- **Cooldown icons** (ticket 165, Sean: "The next thing I want to add is a small icon for using a power with a more
+  visible cooldown timer. I also want a cooldown timer for hitting."): beside the meters under the crosshair, on the
+  side away from your skater, the icon of what Y would do right now (a gold symbol on a dark round plate: without the
+  puck the class ability, the bat, the arrow, the hammer, a snowflake for the freeze, the vines, the smoke bomb, the
+  shield, the flurry's jabs; with the puck the with-the-puck ability, the blast's burst, the rocket puck, the holy
+  light's sun, the mirrors' diamonds, the penguin, the guided shot's curve, the sneak attack's dagger, the burst's
+  chevrons; one cooldown for both, so only the symbol changes) and a smaller fist for the body check; a skater without
+  an ability has the fist only. While one recharges it dims under a dark sweep that unwinds clockwise, with the seconds left in the middle ("7",
+  under 3 s "2.4"); when it's ready it flashes and lights up. Its button is under it (Y / V, LB / E). Each person's view
+  has its own, in split screen too; none in goal. They replaced the thin gold bar (Claude's call).
+
 - **Gone** (ticket 86): A is the pass now. The class moves it took with it are listed in section 12, "The moves the
   Dash took", for the owner to bring back as a Y ability or a passive if wanted.
 
@@ -398,8 +412,8 @@ Nobody can stick check a carrier in the middle of a deke.
   for a light; a medium 0.8 of that, a heavy half): a light is knocked flat (down 1.1 s) and loses the puck; a medium
   is knocked back (slowed and wobbling, as a body check's knock-back) and loses the puck when thrown 5.5 m/s or harder
   (within about 2 m of him); a heavy only stumbles and keeps it. Goalies and teammates are untouched; he keeps a puck
-  he has. Since ticket 161 the smite is Y without the puck only. 10 s between smites. A gold bar under the crosshair fills while any class ability
-  recharges. Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
+  he has. Since ticket 161 the smite is Y without the puck only. 10 s between smites. An icon beside the crosshair counts any class
+  ability's cooldown down (ticket 165, below). Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
   is nearest a loose one). Its passive, from section 12 (the owner hasn't changed it): steadfast, can't be pinned
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In

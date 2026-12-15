@@ -219,7 +219,12 @@ def render(path):
             def shapes(d, over, n=n):
                 for s in n["shapes"]:
                     c = rgba(s["color"], alpha)
-                    if "rect" in s:
+                    if "poly" in s:   # the cooldown icons (#165)
+                        d.polygon([(q[0] * k, q[1] * k) for q in s["poly"]], fill=c)
+                    elif "pline" in s:
+                        d.line([(q[0] * k, q[1] * k) for q in s["pline"]], fill=c, width=max(1, int(round(s["width"] * k))),
+                               joint="curve")
+                    elif "rect" in s:
                         x, y, rw, rh = [v * k for v in s["rect"]]
                         if s.get("outline", 0) > 0:
                             d.rectangle([x, y, x + rw - 1, y + rh - 1], outline=c, width=max(1, int(s["outline"] * k)))
@@ -229,7 +234,12 @@ def render(path):
                         x0, y0, x1, y1 = [v * k for v in s["line"]]
                         d.line([(x0, y0), (x1, y1)], fill=(0, 0, 0, 180), width=max(2, int(s["width"] * k * 2)))
                         d.line([(x0, y0), (x1, y1)], fill=c, width=max(1, int(s["width"] * k)))
-            img = layer_draw(img, shapes)
+            if any("poly" in s or "pline" in s for s in n["shapes"]):
+                # see-through shapes over each other (the cooldown icons' sweep, #165): blended one at a time
+                for one in n["shapes"]:
+                    img = layer_draw(img, lambda d, over, one=one: shapes(d, over, {"shapes": [one]}))
+            else:
+                img = layer_draw(img, shapes)
         if n.get("box"):
             img = draw_box(img, n["rect"], n["box"], k, alpha)
         if n.get("bar"):
@@ -259,6 +269,25 @@ def render(path):
     return out, data.get("problems", [])
 
 
+def render_icons(path):
+    """ui_shot.gd --icons' icons.json (#165): every ability's symbol on its plate, drawn 2x on the HUD's ice blue."""
+    data = json.load(open(path, encoding="utf-8"))
+    k = 2
+    img = Image.new("RGBA", (data["size"][0] * k, data["size"][1] * k), (196, 218, 236, 255))
+    for one in data["shapes"]:
+        def draw(d, over, s=one):
+            c = rgba(s["color"])
+            if "poly" in s:
+                d.polygon([(q[0] * k, q[1] * k) for q in s["poly"]], fill=c)
+            else:
+                d.line([(q[0] * k, q[1] * k) for q in s["pline"]], fill=c, width=max(1, int(round(s["width"] * k))),
+                       joint="curve")
+        img = layer_draw(img, draw)
+    out = os.path.splitext(path)[0] + ".png"
+    img.convert("RGB").save(out)
+    return out
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     only = [a[7:].split(",") for a in sys.argv[1:] if a.startswith("--only=")]
@@ -266,6 +295,10 @@ def main():
         print(__doc__)
         return 1
     files = sorted(glob.glob(os.path.join(args[0], "*.json")))
+    icons = os.path.join(args[0], "icons.json")
+    if icons in files:
+        files.remove(icons)
+        print("ok    %s" % render_icons(icons))
     if only:
         files = [f for f in files if any(os.path.basename(f).startswith(o + "_") for o in only[0])]
     bad = 0

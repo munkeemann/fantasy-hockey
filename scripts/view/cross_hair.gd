@@ -7,8 +7,8 @@ extends Control
 ## Under it, two plain bars: the shot's power while shoot is held (Skater.charge: it fills in 0.75 s, then empties
 ## again in another colour; let go any time), or the pass's while A is held with the puck (Skater.pass_charge: it fills
 ## and stays full; #86), and below that the sprint's stamina while it isn't full (its length is
-## the class's tank, Skater.ROLES[role].stamina). Under those, a skater with a class ability (Y) sees a thin gold bar
-## fill while it recharges (#123: Skater.ability_cd over Match.ability_cooldown); none when it's ready.
+## the class's tank, Skater.ROLES[role].stamina). Beside them, the class ability's and the body check's icons with their
+## cooldowns (#165: CooldownIcons; they took the place of #123's thin gold bar); none for a person in goal.
 ## Beside the shot's bar, the shot a let-go would make (#217): SNAP for a tap, WRIST while it fills, SLAP once the top is
 ## reached (the bar on its way down in ember: the slap is wound up until it empties, the fake).
 
@@ -24,10 +24,6 @@ const STAMINA_H := 4.0
 const STAMINA_Y := 50.0
 const STAMINA_FILL := Color(0.95, 0.97, 1.0, 0.75)
 const STAMINA_BACK := Color(0, 0, 0, 0.45)
-const ABILITY_W := 56.0        # the class ability's recharge bar (#123)
-const ABILITY_H := 3.0
-const ABILITY_Y := 58.0
-const ABILITY_FILL := Color(1.0, 0.78, 0.36, 0.85)   # UiTheme.GOLD
 
 var cam: Camera3D
 var skater_id := -1
@@ -39,8 +35,9 @@ var falling := false           # the meter is past full, on its way back down
 var shot_word := ""            # #217: "SNAP", "WRIST" or "SLAP" beside the bar while shoot is held with the puck
 var stamina := 1.0
 var tank := 1.0
-var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none): no bar
+var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none)
 var tags: NameTags
+var icons: CooldownIcons       # #165: the ability's and the body check's cooldowns
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
 var _word: Label               # #217: shot_word
@@ -53,6 +50,8 @@ func _init() -> void:
 	tags = NameTags.new()
 	tags.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(tags)
+	icons = CooldownIcons.new()
+	add_child(icons)
 	_tag = UiTheme.over("", 26, WHITE, true)
 	_tag.position = Vector2(16, 8)
 	add_child(_tag)
@@ -61,7 +60,9 @@ func _init() -> void:
 	add_child(_word)
 
 
-func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Dictionary, teams: Dictionary) -> void:
+## pad: the person plays on a gamepad (the icons' button hints).
+func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Dictionary, teams: Dictionary,
+		pad: bool = false) -> void:
 	cam = p_cam
 	skater_id = s.id
 	team = s.team
@@ -71,6 +72,8 @@ func setup(p_cam: Camera3D, s: Skater, tag: String, p_split: bool, tag_texts: Di
 	_tag.add_theme_color_override("font_color", UiTheme.team(team))
 	_tag.visible = split
 	tags.setup(p_cam, s.id, tag_texts, teams)
+	icons.setup(s.ability(), pad, s.puck_ability())
+	icons.visible = marks
 	_resize()
 
 
@@ -85,6 +88,8 @@ func _resize() -> void:
 	_tag.add_theme_font_size_override("font_size", int(maxf(26.0 * k, 18.0)))
 	_tag.position = Vector2(16, 8 + _top_inset)
 	tags.k = clampf(k, 0.75, 1.1)
+	if icons != null:
+		icons.set_scale_k(k)
 	_word.add_theme_font_size_override("font_size", int(maxf(14.0 * k, 11.0)))
 	var r := _power_rect()
 	_word.position = Vector2(r.end.x + 6.0 * k, r.position.y + r.size.y * 0.5 - 10.0 * k)
@@ -146,18 +151,12 @@ func set_stamina(p_stamina: float, p_tank: float) -> void:
 		queue_redraw()
 
 
-## Every rendered frame: the class ability's recharge, 0..1 (-1: ready or none; #123).
-func set_ability(k: float) -> void:
-	k = -1.0 if k < 0.0 or k >= 0.999 else clampf(k, 0.0, 1.0)
-	if absf(k - ability) > 0.002:
-		ability = k
-		queue_redraw()
-
-
-func _ability_rect() -> Rect2:
-	var k := _scale()
-	var w := ABILITY_W * k
-	return Rect2(center() + Vector2(-w * 0.5, ABILITY_Y * k), Vector2(w, ABILITY_H * k))
+## Every rendered frame: the skater's waits for the icons (#165): its class ability's and its body check's, and its
+## stick side (the icons go on the side away from the skater).
+func set_cooldowns(s: Skater, dt: float) -> void:
+	var cd := Match.ability_cooldown(s.ability())
+	ability = 1.0 - s.ability_cd / cd if cd > 0.0 and s.ability_cd > 0.0 else -1.0   # #123's fraction, for tools
+	icons.update_waits(s.ability_cd, cd, s.cooldown, 1.0 if s.stick_side >= 0.0 else -1.0, dt, s.has_puck)
 
 
 func _stamina_rect() -> Rect2:
@@ -201,10 +200,6 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 		var r := _stamina_rect()
 		out.append({"rect": r.grow(1.5 * k), "color": STAMINA_BACK})
 		out.append({"rect": Rect2(r.position, Vector2(r.size.x * stamina, r.size.y)), "color": STAMINA_FILL})
-	if ability >= 0.0:
-		var r2 := _ability_rect()
-		out.append({"rect": r2.grow(1.5 * k), "color": STAMINA_BACK})
-		out.append({"rect": Rect2(r2.position, Vector2(r2.size.x * ability, r2.size.y)), "color": ABILITY_FILL})
 	return out
 
 
