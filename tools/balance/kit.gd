@@ -9,6 +9,7 @@ extends RefCounted
 ##   chance comes from `rr` (the setup) and m.rng (the match's own, seeded from rr by _mk): then a run repeats exactly and
 ##   doesn't depend on how many chunks it was cut into;
 ## - reps(N) gives N times --scale (1 the full run, about 0.12 the quick one);
+## - skip a class the run didn't ask for: `if not wants(c): continue`, before anything else of its rep;
 ## - keys are "drill|class|...", a yes/no is b01(x). The runner (tools/balance_suite.py) adds the chunks up and works out
 ##   Wilson intervals for yes/no metrics and normal ones for the rest;
 ## - only the game's own code decides what happens (Match.step); the tools never touch scripts/.
@@ -34,6 +35,7 @@ const MODE := ["off", "bot", "eager"]
 const PARK := Vector3(-11.0, 0.0, -31.0)
 const AFTER_SAVE := 45         # ticks: a rebound that trickles in within 0.75 s counts
 
+var only: PackedStringArray = []  # --classes=monk,druid: play only the reps these are in (empty: everyone)
 var acc := {}                  # {key: {metric: [n, sum, sum of squares]}}
 var games: Array = []          # matches: a row each
 var args := {}                 # the run's flags
@@ -68,6 +70,17 @@ func mine(k: int, salt: int) -> bool:
 		return false
 	rr.seed = hash([seed0, salt, k])
 	return true
+
+
+## Whether class `c` is asked for (--classes=). A skipped class changes nothing for the others: every class's rep starts
+## again from its own seed, so what is played with the filter on is number for number what the full run plays of it.
+func wants(c: String) -> bool:
+	return only.is_empty() or c in only
+
+
+## Whether class `c` has a Y at all (asked of the game, so an ability given to the orc is measured without a change here).
+func has_y(c: String) -> bool:
+	return Skater.ABILITIES.has("%s_%s" % [C[c][1], C[c][0]])
 
 
 func b01(x: bool) -> float:

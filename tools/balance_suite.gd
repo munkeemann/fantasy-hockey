@@ -8,7 +8,8 @@ extends SceneTree
 ##   $GODOT --headless --path . --script res://tools/balance_suite.gd -- --part=shoot --chunk=0 --chunks=8 --scale=1
 ##
 ## Flags: --part=NAME (FILES below); --chunk=I --chunks=N (this run does every Nth rep, from I); --scale=X (the reps times
-## X; 1 is the full run's); --seed=S (1); --sets=single,mixed,orc,mirror (part match); --out=PATH (the JSON).
+## X; 1 is the full run's); --seed=S (1);
+## --classes=monk,druid (only the reps they are in); --ability=burst (part uses: only that one); --sets=single,mixed,orc,mirror (part match); --out=PATH (the JSON).
 ##
 ## The parts are in tools/balance/, a file each; what they share, and the contract a part keeps, in tools/balance/kit.gd.
 ## THE JSON: {"part", "chunk", "chunks", "scale", "seed", "seconds", "acc": {key: {metric: [n, sum, sum of squares]}},
@@ -43,6 +44,8 @@ func _init() -> void:
 	p.chunk = int(args.get("chunk", "0"))
 	p.chunks = maxi(int(args.get("chunks", "1")), 1)
 	p.scale = float(args.get("scale", "1"))
+	if args.has("classes"):
+		p.only = str(args["classes"]).split(",")
 	p.seed0 = int(args.get("seed", "1"))
 	var t0 := Time.get_ticks_msec()
 	p.call(p.PARTS[part])

@@ -146,6 +146,8 @@ func _part_match(sets: PackedStringArray) -> void:
 		if k % chunks != chunk:
 			continue
 		var f: Array = list[k]
+		if not only.is_empty() and not (f[1] + f[2]).any(wants):
+			continue
 		for end in 2:
 			var row := {"set": f[0], "a": f[1], "b": f[2], "end": end, "seed": f[5]}
 			if args.has("list"):
@@ -350,6 +352,8 @@ func _close(_m: Match, u: Array, scored: int) -> void:
 ## the orc), which shows that the test can see a difference.
 func _part_factions() -> void:
 	for c in EIGHT:
+		if not wants(c):
+			continue
 		for k in reps(2):
 			if k % chunks != chunk:
 				continue
@@ -381,6 +385,8 @@ func _part_skate() -> void:
 	var up := Intent.new()
 	up.move = Vector3(0, 0, 1)
 	for c in TEN:
+		if not wants(c):
+			continue
 		for form in ["plain", "y"]:
 			if form == "y" and not c in ["monk", "druid"]:
 				continue

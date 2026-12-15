@@ -1,14 +1,25 @@
-"""Runs the balance suite (ticket 243) and adds it up.
+"""Runs the balance suite (ticket 243) and adds it up. docs/balance/README.md says which command a change needs.
 
-    python tools/balance_suite.py run [--quick] [--jobs=4] [--seed=1] [--parts=shoot,match] [--dir=build/balance_suite/full]
-    python tools/balance_suite.py show <dir> [prefix]      the numbers with their 95% intervals, as they stand
-    python tools/balance_suite.py fit <dir>                the class strengths, and what Y is worth in whole matches
-    python tools/balance_suite.py fitcheck [dir]           the fit tried on made-up results with known strengths (3 min)
-    python tools/balance_suite.py report <dir>             docs/balance/: results.json, the CSVs, tables.md, the charts
+    python tools/balance_suite.py check --class=monk           after a change to one class: every drill it is in, at the
+                                                               full run's size, old against new (add --matches: his 3v3s)
+    python tools/balance_suite.py check --ability=burst        ... to one ability: only what measures it
+    python tools/balance_suite.py check --part=shoot,tips      ... to one part of the game: every class in it
+    python tools/balance_suite.py check --quick                a look at everything, at an eighth of the size
+    python tools/balance_suite.py run                          the full run; then `save` and `report`
+    python tools/balance_suite.py save <dir> full|quick        keeps a run as the numbers later ones are set against
+    python tools/balance_suite.py report                       docs/balance/: the CSVs, tables.md, the charts
+    python tools/balance_suite.py compare <dir> full|quick|<another dir>    two runs against each other
+    python tools/balance_suite.py show <dir> [prefix]          the numbers with their 95% intervals, as they stand
+    python tools/balance_suite.py fit <dir>                    the class strengths, and what Y is worth in whole matches
+    python tools/balance_suite.py fitcheck [dir]               the fit tried on made-up results with known strengths (3 min)
 
-`run` cuts every part of tools/balance_suite.gd into chunks and runs `--jobs` of them at once at below-normal priority.
-Each chunk writes its own JSON when it's done, so a stopped run goes on where it was (the same command again). --quick
-is about 10 minutes; the full run about 80 with 4 jobs. Godot comes from the GODOT environment variable or the PATH.
+`run` and `check` take --jobs=4 --seed=1 --scale=X --dir=PATH --classes=a,b --parts=a,b too. They cut every part of
+tools/balance_suite.gd into chunks and run --jobs of them at once at below-normal priority. Each chunk writes its own JSON
+when it's done, so a stopped run goes on where it was (the same command again), unless the game's or the suite's code has
+changed since: then it starts over. Godot comes from the GODOT environment variable or the PATH.
+
+A check plays the very moments of the saved run again, from the same seeds. So what a change didn't touch comes out the
+same to the last digit, and what moved is said to be CHANGED or only inside the noise.
 
 Intervals: a yes/no metric's is Wilson's, any other's the normal one. Class strength in matches (`fit`): every skater is
 worth so much to its team, a team the sum of its three; a logistic fit on won or lost (Bradley-Terry with three a side)
@@ -17,6 +28,7 @@ refitting on resampled match-ups (both ends of a match-up stay together: they sh
 teams of the eight count for it.
 """
 import glob
+import hashlib
 import json
 import math
 import os
@@ -32,6 +44,9 @@ EIGHT = ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric"
 CHUNKS = {"match": 48, "uses": 10, "shoot": 10, "tips": 8, "pass": 6, "duel": 4, "check": 4, "stick": 2, "block": 2,
           "loose": 2, "factions": 1, "skate": 1}
 QUICK = 0.12
+DRILLS = [p for p in CHUNKS if p not in ("match", "factions")]
+FREE_Y_PARTS = "uses,duel,loose"               # what measures a Y without the puck, and one with it
+PUCK_Y_PARTS = "uses,duel,shoot,pass,check,stick,skate"
 
 
 def godot():
@@ -48,11 +63,13 @@ def run(opts):
     scale = float(opts.get("scale", QUICK if quick else 1.0))
     out = os.path.join(ROOT, opts.get("dir", "build/balance_suite/" + ("quick" if quick else "full")))
     os.makedirs(out, exist_ok=True)
+    fresh(out, opts, scale)
+    extra = ["--%s=%s" % (k, opts[k]) for k in ("classes", "ability", "sets") if k in opts]
     seed = opts.get("seed", "1")
     parts = opts["parts"].split(",") if "parts" in opts else list(CHUNKS)
     todo = []
     for p in parts:
-        n = CHUNKS[p] if not quick else max(1, round(CHUNKS[p] / 6))
+        n = max(1, round(CHUNKS[p] * min(scale * 1.4 * (0.4 if "classes" in opts else 1.0), 1.0)))
         for i in range(n):
             path = os.path.join(out, "%s_%d.json" % (p, i))
             if not os.path.exists(path):
@@ -68,7 +85,7 @@ def run(opts):
                 p, i, n, path = todo.pop(0)
                 cmd = [godot(), "--headless", "--path", ROOT, "--script", "res://tools/balance_suite.gd", "--",
                        "--part=" + p, "--chunk=%d" % i, "--chunks=%d" % n, "--scale=%s" % scale, "--seed=" + seed,
-                       "--out=" + path.replace(os.sep, "/")]
+                       "--out=" + path.replace(os.sep, "/")] + extra
                 log = open(path + ".log", "w")
                 running.append((subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, creationflags=flags), p, i, path,
                                 time.time(), log))
@@ -96,15 +113,84 @@ def run(opts):
     return 1 if failed else 0
 
 
+def fresh(out, opts, scale):
+    """Clears `out` if what is in it came from other code or other flags: old chunks must never pass for new ones."""
+    h = hashlib.sha256()
+    for f in sorted(glob.glob(os.path.join(ROOT, "scripts", "sim", "*.gd")) + glob.glob(os.path.join(ROOT, "tools", "balance", "*.gd"))):
+        with open(f, "rb") as fh:
+            h.update(fh.read().replace(b"\r\n", b"\n"))
+    mark = {"code": h.hexdigest(), "scale": scale, "seed": opts.get("seed", "1"), "classes": opts.get("classes", ""),
+            "ability": opts.get("ability", ""), "sets": opts.get("sets", "")}
+    path = os.path.join(out, "run.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            was = json.load(fh)
+    except (OSError, ValueError):
+        was = None
+    if was == mark:
+        return
+    old = [f for p in CHUNKS for f in glob.glob(os.path.join(out, p + "_*.json"))]
+    if old:
+        print("the game or the flags changed since %s was made: starting it over" % os.path.relpath(out, ROOT))
+    for f in old:
+        os.remove(f)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(mark, fh)
+
+
+def check(opts):
+    """Runs the part of the suite a change can touch and sets it against the saved run."""
+    rep = reporter()
+    name = "quick" if "quick" in opts else "full"
+    old = rep.saved(ROOT, name)
+    if old is None:
+        sys.exit("no docs/balance/results_%s.json to compare with: run the suite and `save` it first" % name)
+    for a, b in (("class", "classes"), ("part", "parts")):
+        if a in opts:
+            opts[b] = opts.pop(a)
+    ability = opts.get("ability")
+    if ability:
+        if ability not in rep.ABILITIES:
+            sys.exit("no ability %s (%s)" % (ability, ", ".join(rep.ABILITIES)))
+        opts["classes"] = rep.ABILITIES[ability]
+        opts.setdefault("parts", PUCK_Y_PARTS if ability in rep.PUCK else FREE_Y_PARTS)
+    classes = opts["classes"].split(",") if "classes" in opts else rep.NINE
+    for c in classes:
+        if c not in rep.NINE:
+            sys.exit("no class %s (%s)" % (c, ", ".join(rep.NINE)))
+    if "parts" not in opts and name == "full":
+        opts["parts"] = ",".join(DRILLS)
+    if "matches" in opts:
+        opts["parts"] = ",".join([p for p in opts["parts"].split(",") if p != "match"] + ["match"]) if "parts" in opts else None
+        if opts["parts"] is None:
+            del opts["parts"]
+        opts.setdefault("sets", "single,mixed")
+    opts.setdefault("seed", str(old["seed"]))
+    opts.setdefault("dir", "build/balance_suite/check_" + "_".join(
+        [name] + ([ability] if ability else classes if "classes" in opts else [])))
+    failed = run(opts)
+    out = os.path.join(ROOT, opts["dir"])
+    parts = opts["parts"].split(",") if "parts" in opts else None
+    print()
+    rep.compare(rep.read_run(out, parts), old, classes, parts)
+    return failed
+
+
+def reporter():
+    sys.path[:0] = [os.path.join(ROOT, "tools", "balance"), os.path.join(ROOT, "tools")]
+    import report
+    return report
+
+
 # --- Adding up -------------------------------------------------------------------------------------------------------
 
-def load(d):
-    """Every chunk in `d` added up: ({key: {metric: [n, sum, sumsq]}}, [games], {part: seconds})."""
+def load(d, parts=None):
+    """Every chunk in `d` (only of `parts`, if given) added up: ({key: {metric: [n, sum, sumsq]}}, [games], {part: seconds})."""
     acc, games, secs = {}, [], {}
     for f in sorted(glob.glob(os.path.join(d, "*.json"))):
         with open(f, encoding="utf-8") as fh:
             j = json.load(fh)
-        if "acc" not in j:
+        if "acc" not in j or parts and j["part"] not in parts:
             continue
         secs[j["part"]] = secs.get(j["part"], 0.0) + j["seconds"]
         games += j["games"]
@@ -126,13 +212,15 @@ def wilson(p, n, z=1.96):
     return c - h, c + h
 
 
-def stat(s):
-    """(mean, low, high, n) of a [n, sum, sumsq]."""
+def stat(s, metric=""):
+    """(mean, low, high, n) of a [n, sum, sumsq]. `metric` starting "d_" or "min_" is a difference (on less off), which
+    can be below nothing: never a yes/no, however few of them were."""
     n, t, q = s
     if n == 0:
         return float("nan"), float("nan"), float("nan"), 0
     m = t / n
-    if abs(t - q) < 1e-9 and 0 <= m <= 1:
+    signed = metric.startswith(("d_", "min_"))
+    if abs(t - q) < 1e-9 and 0 <= m <= 1 and not signed:
         lo, hi = wilson(m, n)
         return m, lo, hi, n
     se = math.sqrt(max(q / n - m * m, 0.0) / max(n - 1, 1))
@@ -453,7 +541,7 @@ def show(d, prefix=""):
     print("seconds of one process:", {k: round(v) for k, v in secs.items()})
     for k in sorted(acc):
         if k.startswith(prefix):
-            print(k, " ".join("%s %.3f [%.3f, %.3f]" % ((m,) + stat(v)[:3]) for m, v in acc[k].items()),
+            print(k, " ".join("%s %.3f [%.3f, %.3f]" % ((m,) + stat(v, m)[:3]) for m, v in acc[k].items()),
                   "n=%d" % max(v[0] for v in acc[k].values()))
     if games and (not prefix or prefix.startswith("match")):
         for s in sorted({g["set"] for g in games}):
@@ -463,22 +551,32 @@ def show(d, prefix=""):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("run", "show", "fit", "fitcheck", "report"):
+    todo = ("run", "check", "save", "report", "compare", "show", "fit", "fitcheck")
+    if len(sys.argv) < 2 or sys.argv[1] not in todo:
         sys.exit(__doc__)
+    what = sys.argv[1]
     pos = [a for a in sys.argv[2:] if not a.startswith("--")]
     opts = dict((a[2:].split("=", 1) + ["1"])[:2] for a in sys.argv[2:] if a.startswith("--"))
-    if sys.argv[1] == "run":
+    if what == "run":
         sys.exit(run(opts))
-    if sys.argv[1] == "fitcheck":
+    elif what == "check":
+        sys.exit(check(opts))
+    elif what == "fitcheck":
         sys.exit(fitcheck(pos[0] if pos else None))
-    if sys.argv[1] == "fit":
+    elif what == "fit":
         show_fit(pos[0])
-    elif sys.argv[1] == "show":
+    elif what == "show":
         show(pos[0], pos[1] if len(pos) > 1 else "")
+    elif what == "save":
+        print(os.path.relpath(reporter().save(pos[0], ROOT, pos[1], opts.get("commit", "")), ROOT))
+    elif what == "report":
+        reporter().write(ROOT)
     else:
-        sys.path.insert(0, os.path.join(ROOT, "tools", "balance"))
-        import report
-        report.write(pos[0], ROOT)
+        rep = reporter()
+        old = rep.read_run(pos[1]) if os.path.isdir(pos[1]) else rep.saved(ROOT, pos[1])
+        old.setdefault("date", pos[1])
+        old.setdefault("commit", "a run")
+        rep.compare(rep.read_run(pos[0]), old, opts["classes"].split(",") if "classes" in opts else rep.NINE)
 
 
 if __name__ == "__main__":

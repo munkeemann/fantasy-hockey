@@ -44,21 +44,21 @@ const PRESS_Y := {"paladin": "own", "monk": "own", "druid": "own", "sorcerer": "
 func _part_tips() -> void:
 	for k in reps(TIPS):
 		for c in TEN:
-			if mine(k, 2):
+			if wants(c) and mine(k, 2):
 				_tip_rep(c, "top")
 		for c in ["monk", "sniper"]:
 			for how in ["aim", "lifted"]:
-				if mine(k, 2):
+				if wants(c) and mine(k, 2):
 					_tip_rep(c, how)
 		for how in ["top", "direct"]:
-			if mine(k, 2):
+			if only.is_empty() and mine(k, 2):
 				_tip_rep("", how)
 	for k in reps(ONETIMERS):
 		for c in TEN:
 			for how in ["top", "mid", "catch"]:
 				if how == "catch" and k >= reps(CATCHES):
 					continue
-				if mine(k, 3):
+				if wants(c) and mine(k, 3):
 					_one_timer_rep(c, how)
 
 
@@ -206,7 +206,7 @@ func _part_pass() -> void:
 			for c in TEN:
 				if how == "pressed_y" and not PRESS_Y.has(c):
 					continue
-				if mine(k, 5):
+				if wants(c) and mine(k, 5):
 					_pass_rep(c, how)
 
 

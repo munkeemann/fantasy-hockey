@@ -78,6 +78,8 @@ func _part_shoot() -> void:
 			if not mine(job, 2):
 				continue
 			for c in NINE:
+				if not wants(c):
+					continue
 				for how in ["plain", "armed"]:
 					if how == "plain" or c in RISE or c == "barbarian":
 						mine(job, 2)
@@ -87,11 +89,15 @@ func _part_shoot() -> void:
 ## One rep of a cell for everyone, from the same seed.
 func _shots(job: int, salt: int, k: int, ty: String, spot: String, goalie: String, person: bool) -> void:
 	for c in TEN:
+		if not wants(c):
+			continue
 		mine(job, salt)
 		_shot_rep(c, ty, spot, k, goalie, "plain", false, person)
 		if c in RISE or c == "sorcerer" and goalie == "set":
 			mine(job, salt)
 			_shot_rep(c, ty, spot, k, goalie, "armed", false, person)
+	if not wants("rogue"):
+		return      # (the smoke is the Rogue's)
 	mine(job, salt)
 	_shot_rep("sniper", ty, spot, k, goalie, "smoke", false, person)
 

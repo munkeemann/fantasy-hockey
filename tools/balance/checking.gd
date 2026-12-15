@@ -51,6 +51,8 @@ func _part_check(stick: bool) -> void:
 		for where in (["open"] if stick else ["open", "boards"]):
 			for a in 9:
 				for d in 9:
+					if not (wants(NINE[a]) or wants(NINE[d])):
+						continue
 					var n := k * 9 + (a + d) % 9
 					if mine(n, 6 if where == "open" else 7):
 						_check_rep(NINE[a], NINE[d], where, stick, false)
@@ -195,10 +197,14 @@ func _check_rep(a: String, d: String, where: String, stick: bool, armed: bool) -
 func _part_block() -> void:
 	for k in reps(RACES):
 		for c in NINE:
+			if not wants(c):
+				continue
 			if mine(k, 4):
 				_block_rep(c, "race")
 			if k < reps(DASHES) and mine(k, 4):
 				_block_rep(c, "dash")
+		if not only.is_empty():
+			continue      # (the rest looks at no class)
 		for how in ["set", "stand", "side"]:
 			if mine(k, 4):
 				_block_rep("sniper", how)

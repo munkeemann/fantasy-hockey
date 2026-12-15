@@ -62,6 +62,8 @@ func _part_duel() -> void:
 	for k in reps(DUELS):
 		for a in NINE:
 			for d in NINE:
+				if not (wants(a) or wants(d)):
+					continue
 				for mode in [OFF, BOT]:
 					if not mine(k, 9):
 						continue
@@ -81,7 +83,7 @@ func _part_twos() -> void:
 	for k in reps(TWOS):
 		for c in NINE:
 			for mode in [OFF, BOT, EAGER]:
-				if mode != OFF and c == "orc":
+				if not wants(c) or mode != OFF and not has_y(c):
 					continue
 				for side in ["attack", "defend"]:
 					if not mine(k, 10 if side == "attack" else 11):
@@ -104,7 +106,7 @@ func _part_loose() -> void:
 	for k in reps(LOOSE):
 		for c in TEN:
 			for mode in [OFF, BOT, EAGER]:
-				if mode != OFF and c in ["orc", "sniper"]:
+				if not wants(c) or mode != OFF and not has_y(c):
 					continue
 				if not mine(k, 8):
 					continue
@@ -185,6 +187,8 @@ const BANDS := {
 func _part_uses() -> void:
 	for k in reps(USES) * 4:
 		for ab in BANDS:
+			if not wants(BANDS[ab][0]) or str(args.get("ability", ab)) != ab:
+				continue
 			if k >= reps(USES) * int(MORE.get(ab, 1)):
 				continue
 			for far in [false, true]:
