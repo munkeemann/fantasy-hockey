@@ -373,10 +373,12 @@ func _init() -> void:
 	print("mirrors %d (%.1f a game), mirrors popped by a check %d" % [mr, mr / float(maxi(games, 1)),
 			total["mirror_pops"][0] + total["mirror_pops"][1]])
 	var smn: int = total["smites"][0] + total["smites"][1]
-	print("smites %d (%.1f a game), reached %s (by how many), floored %d, hit %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
-			smn, smn / float(maxi(games, 1)), str(smite_reach), total["smite_downs"][0] + total["smite_downs"][1],
-			total["smite_hits"][0] + total["smite_hits"][1], total["smite_loose"][0] + total["smite_loose"][1],
-			smite_puck_goals, total["braces"][0] + total["braces"][1]])
+	var smkl: int = total["smite_kills"][0] + total["smite_kills"][1]
+	var smh: int = total["smite_hits"][0] + total["smite_hits"][1]
+	print("smites %d (%.1f a game), reached %s (by how many), heads off %d (%.1f a game), knocked away %d (%.1f a game), floored %d, pucks knocked loose %d (goals within 5 s %d), checks braced at the boards %d" % [
+			smn, smn / float(maxi(games, 1)), str(smite_reach), smkl, smkl / float(maxi(games, 1)), smh - smkl,
+			(smh - smkl) / float(maxi(games, 1)), total["smite_downs"][0] + total["smite_downs"][1],
+			total["smite_loose"][0] + total["smite_loose"][1], smite_puck_goals, total["braces"][0] + total["braces"][1]])
 	# #161, #177: the Paladin's holy light (Y with the puck): how often, and the hits it turned away (checks, stick checks, abilities)
 	var hln: int = total["holy_lights"][0] + total["holy_lights"][1]
 	print("holy lights %d (%.1f a game), hits shrugged off %d (checks, stick checks, abilities)" % [hln, hln / float(maxi(games, 1)),

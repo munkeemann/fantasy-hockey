@@ -1170,14 +1170,25 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   comes up overhead in both hands by 0.30 s, held, then slammed blade-first on the ice at 0.40 s (`SMITE_WINDUP`, the
   strike), held down to 0.55 s and back to the carry. He faces the left stick's way as Y goes down (straight ahead when
   centred) and can still turn that way at 3 rad/s through the wind-up; he slows 4 m/s every second, feet planted.
-- The strike (`Match._smite_strike`, in play only): every opponent skater within `SMITE_R` 4 m of his middle (never a
-  goalie, never a teammate, nobody already down, getting up or out of play) is thrown straight away from him at
-  `smite_push`: 9 m/s at his feet falling to 5 at the edge, times 1 / 0.8 / 0.5 for a light / medium / heavy
-  (`SMITE_SIZE`). A light one is floored (`DOWN`, `SMITE_DOWN` 1.1 s, then up); a medium one knocked back (stunned and
-  wobbling as a body check's knock-back); a heavy one stumbles. Whatever they were doing ends (a pinned one is freed).
-- The puck: a floored skater always loses it; a medium or heavy one when thrown `SMITE_LOOSE` 5.5 m/s or harder (a
-  medium within about 2 m of him; a heavy never). It squirts away along the throw at 3 m/s. His own stays on his
-  stick through the smite.
+- The strike (`Match._smite_strike`, in play only; #155, Sean: "The Paladin's ability only seems to work at a very short range. Make it so that when you use it very close they are killed (similar to how the barbarian works), but if they are further away (within the boundary of where the marks are on the ground) they are knocked away and lose the puck."): measured from the strike point
+  (`Match.smite_spot`, 1.2 m ahead and 0.25 m to his stick side, where the pillar rises and the crack is centred; it was
+  his middle) to each opponent skater's middle (never a goalie, never a teammate, nobody already down, getting up or
+  out of play):
+  - within `SMITE_KILL_R` 1.5 m (Claude's number) the head comes off: the swing's `_behead` (the puck dropped,
+    `HEADLESS`, out of play, `_respawn` on an own end-zone dot after `HEAD_TIME`), the `head_off` event and `heads`
+    stat, plus `smite_kills`; the `smite_hit` tier is `head`. Every size.
+  - out to `SMITE_R` 4 m, the crack's edge (the marks on the ice), thrown straight away from the strike at
+    `smite_push`: 10 m/s at the kill ring falling to 6 at the edge, times 1 / 0.8 / 0.5 for a light / medium / heavy
+    (`SMITE_SIZE`), and the puck knocked off the stick along the throw at 3 m/s, every size. A light one is floored
+    (`DOWN`, `SMITE_DOWN` 1.1 s, then up); a medium one knocked back (stunned and wobbling as a body check's
+    knock-back); a heavy one stumbles. Whatever they were doing ends (a pinned one is freed).
+  - past `SMITE_R`, nothing.
+  - one in holy light (`Match.untouchable`, #177) anywhere in it is left alone: no head off, not thrown, keeps the
+    puck (a `holy_block`). He never has the puck when he smites: Y with it is his holy light (#161).
+  Why it felt short before (#155, measured): the reach was from his middle while the eye follows the pillar 1.2 m
+  ahead; the crack's rays ran out at random lengths (half stopped at 2.5-3.4 m) so its edge didn't read; and out there
+  only a light lost the puck (`SMITE_LOOSE` 5.5 m/s: a medium within about 2 m, a heavy never), a heavy at the edge
+  nudged 2.5 m/s.
 - The cost: 10 s from one smite to the next (`SMITE_COOLDOWN`, as the arrow). The HUD's ability icon beside the
   crosshair counts it down (#165, "The cooldown icons" above; `Match.ability_cooldown`).
 - The passive, steadfast (`Match.steadfast`, `_brace`): a body check that would pin him to the boards (#76, `pins`) is
@@ -1185,17 +1196,23 @@ go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_
   checker bounces off. The check event's tier is `brace` (with `would`: what it would have been); stats `braces`.
   In open ice he takes checks like any heavy. "Pinned" means the #76 pin: nothing else holds a skater on the boards.
 - What you see and hear (the owner's pick, look 2 of `docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd`
-  (`SmiteFx`, a separate piece so the look can be swapped), driven by `Skater.smite_t` / `smite_at` / `smite_c` (the
-  strike point `Match.smite_spot`, 1.2 m ahead, and where he stood): a pillar of golden light 7 m up from the strike,
-  white at its core, gone in 0.5 s; a flash at the blade; a sun-shaped crack round where he stood, its rays reaching
-  the 4 m reach (`assets/fx/smite_crack.png`, `python tools/make_smite_crack.py`), spreading out in 0.14 s and fading
+  (`SmiteFx`, a separate piece so the look can be swapped), driven by `Skater.smite_t` / `smite_at` / `smite_c` (both
+  the strike point `Match.smite_spot` since #155): a pillar of golden light 7 m up from the strike, white at its core,
+  gone in 0.5 s; a flash at the blade; a sun-shaped crack round the strike point (`assets/fx/smite_crack.png`,
+  `python tools/make_smite_crack.py`), its long rays running into a thin rim crack that lies exactly on `SMITE_R`
+  (the texture's rim is at `EDGE` 0.96 of its half-width, `SmiteFx.CRACK_EDGE` the same, the decal sized
+  `SMITE_R * 2 / CRACK_EDGE`), and a faint gold ring at `SMITE_KILL_R` (#155), spreading out in 0.14 s and fading
   out by `SMITE_FX` 1.6 s; gold sparks and ice chips thrown up and falling back. The HUD says SMITE! when it reaches
   someone, with a camera kick. Sounds: his skates dig in for the wind-up (the hockey stop's scrape, low); the strike is
   `smite` (free synth, `python tools/synth_smite.py`, then `make_sfx.py --set=smite:1,2,3,4`: a deep falling boom, ice
   crackle and a bell-like shimmer); a light floored adds the knockdown's thud; two or more reached, the gasp and a cheer.
-- Bots (`Bot._smite_at`): with the smite ready and, where everyone will be at the strike, two or more opponents
-  within 85% of the reach (4% a tick), or one who has the puck, or the puck loose by him with an opponent in reach
-  nearer it than any teammate (2% a tick), never while he has it (#161), facing the carrier or the crowd's middle.
+- Bots (`Bot._smite_at`): with the smite ready, never while he has the puck (#161), looking at where everyone will be
+  at the strike and where the stick will land (`Match.smite_spot_from`, facing the way it turns), and leaving out
+  anyone in holy light (#177): an opponent it can face inside 80% of the kill ring (`SMITE_CHANCE_KILL` 6% a tick,
+  facing it); otherwise, facing the carrier or the crowd's middle, two or more opponents within 85% of the reach (4% a
+  tick), or one who has the puck, or the puck loose by him with an opponent in reach nearer it than any teammate (3% a
+  tick, #155; was 2%). Before master's holy light, in PML v PML bot matches (20 games, seeds 100 / 200) that was about
+  30 smites and 10-11 heads off a game (9-10 smites, no heads before #155), goals 10.1 / 10.6 a game (9.8 / 11.2).
 - Online: the smite lives on him (`smite_t`, `smite_at`, `smite_c`), so it goes out in the snapshots and into goal
   replays; events `smite`, `smite_strike`, `smite_hit`, the check event's tier `brace`; online version 13. The play log
   writes those events; `session_report.py` prints a smite line per Paladin; selfplay prints a `smites` line.

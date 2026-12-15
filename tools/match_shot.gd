@@ -96,8 +96,10 @@ func _run() -> void:
 	var at_what := _flag("at", "hit")
 	var fac0 := _flag("faction", "realm")
 	# smite (#123): the Paladin in team 0's first place smites the three of team 1 brought round him (the light 2 m to
-	# his right, the medium 2.8 m to his left, the heavy 3.4 m ahead); --after s past the strike (0.12: the pillar up,
-	# the crack spreading); --faction=greenskins puts the orc berserker on team 0. The player camera is behind him;
+	# his right, the medium 2.8 m to his left, the heavy 3.4 m ahead: all three between the kill ring and the crack's
+	# edge, #155, so knocked away); --tier=kill puts the light 1 m in front of the strike point instead (its head comes
+	# off); --after s past the strike (0.12: the pillar up, the crack spreading); --faction=greenskins puts the orc
+	# berserker on team 0. The player camera is behind him;
 	# smite.json from the side, smite_top.json from above.
 	# freeze (#159): the Sorcerer in team 0's first place freezes the puck team 1's medium carries at her from 3 m ahead;
 	# --after s past the freeze (0.5: the ice up, the carrier past it). attract (#126): a loose puck set 2.4 m off
@@ -333,7 +335,8 @@ func _run() -> void:
 				pa.pos = Vector3(-2.0, 0.0, 2.0)
 				pa.facing = 0.0
 				pa.ability_cd = 0.0
-				var rows := [[2, Vector3(-2.0, 0.0, 0.6)], [1, Vector3(2.8, 0.0, 0.4)], [0, Vector3(0.3, 0.0, 3.4)]]
+				var rows := [[2, Vector3(-2.0, 0.0, 0.6) if tier != "kill" else Vector3(0.5, 0.0, 2.1)],
+						[1, Vector3(2.8, 0.0, 0.4)], [0, Vector3(0.3, 0.0, 3.4)]]
 				for r in rows:
 					var o2: Skater = m.team_skaters(1)[int(r[0])]
 					o2.pos = pa.pos + (r[1] as Vector3)

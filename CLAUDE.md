@@ -217,8 +217,12 @@ her next shot (LT exactly through the crosshair as always, whatever the meter) i
 deadeye: from 10 m out the goalie reads it later (up to 75% of the time 0.25 s late, from 26 m) and misreads it more
 (up to 0.15 m), so from 25-30 m about half score at a set goalie, against none of her full-power shots, and close in
 no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a smite, the stick slammed
-on the ice after a 0.4 s wind-up, throwing every opponent within 4 m straight away from him and flooring a light, 10 s
-apart, without the puck, #123 (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
+on the ice after a 0.4 s wind-up, 10 s apart, without the puck, #123; measured from where the stick hits (#155, Sean:
+"when you use it very close they are killed (similar to how the barbarian works), but if they are further away (within
+the boundary of where the marks are on the ground) they are knocked away and lose the puck"): within 1.5 m an
+opponent's head comes off (the swing's head-off), out to the crack's rim, 4 m (`Match.SMITE_R`, the one number the sim
+and the crack share), every opponent is thrown straight away and loses the puck, a light floored; one in holy light is
+left alone (with the puck, #161, Y is his holy light instead: for 2 s, glowing gold, no body check
 knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
 ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze still takes his puck), while he skates
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
@@ -370,7 +374,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `723 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `731 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -738,10 +742,11 @@ Godot gotchas that cost time here:
   holds, then rises to the carry. Any moment: `scene_shot.gd --cells=smite@0.25,smite@0.40`. The
   effect is the owner's look 2 (`docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd` (a pillar of gold
   light, a flash, sparks and ice chips) and the sun-shaped crack decal `assets/fx/smite_crack.png`
-  (`python tools/make_smite_crack.py`, Pillow). The sound is free synth: `python tools/synth_smite.py`, then
+  (`python tools/make_smite_crack.py`, Pillow; its rim, `EDGE`, must match `SmiteFx.CRACK_EDGE`: that puts the marks'
+  edge exactly on `Match.SMITE_R`, #155; a faint ring shows `SMITE_KILL_R`). The sound is free synth: `python tools/synth_smite.py`, then
   `python tools/make_sfx.py --set=smite:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_paladin
   --cells=smite_raise,smite_top,smite_strike,smite_hold,smite_back --cols=5 [--view=side]`, and in a match
-  `match_shot.gd -- <out> --moment=smite [--after=0.12] [--faction=greenskins]` (the player camera behind him;
+  `match_shot.gd -- <out> --moment=smite [--after=0.12] [--tier=kill] [--faction=greenskins]` (the player camera behind him;
   `smite.json` from the side, `smite_top.json` from above). His holy light (#161, Y with the puck) is
   `scripts/view/holy_fx.gd` (`scene_shot.gd --cells=holy_start,holy,holy_end`). Rules, numbers and bots: `docs/DESIGN.md`,
   "The Paladin's smite" and "The Paladin's holy light", and `docs/classes/paladin.md`.

@@ -414,7 +414,10 @@ Nobody can stick check a carrier in the middle of a deke.
   (within about 2 m of him); a heavy only stumbles and keeps it. Goalies and teammates are untouched; he keeps a puck
   he has. Since ticket 161 the smite is Y without the puck only. 10 s between smites. An icon beside the crosshair counts any class
   ability's cooldown down (ticket 165, below). Bots smite when two or more opponents will be in reach, or to free a puck (an opponent by him has it, or
-  is nearest a loose one). Its passive, from section 12 (the owner hasn't changed it): steadfast, can't be pinned
+  is nearest a loose one). Ticket 155 (Sean: "The Paladin's ability only seems to work at a very short range. Make it so that when you use it very close they are killed (similar to how the barbarian works), but if they are further away (within the boundary of where the marks are on the ground) they are knocked away and lose the puck."): measured from where the stick strikes, within 1.5 m
+  (Claude's number) an opponent's head comes off as with the barbarian's swing; out to the crack's rim at 4 m every
+  opponent is knocked away and loses the puck, whatever its size; past the rim, nothing. A faint gold ring shows the
+  kill ring and a thin rim crack the reach; bots smite to take a head too. Its passive, from section 12 (the owner hasn't changed it): steadfast, can't be pinned
   against the boards. In the game, "pinned" is the body check's pin (ticket 76): a check that would pin him is shrugged
   off instead: he braces against the boards, wobbles, and keeps his speed and the puck; the checker bounces off. In
   open ice he takes checks like any heavy. All numbers are Claude's.
@@ -716,7 +719,7 @@ that the game downloads the latest version when out of date with github".
 | Class | Active (Y) | Passive |
 |---|---|---|
 | [Barbarian](classes/barbarian.md) | the beheading swing with the sword-stick (in the game, PR 73); with the puck, Blast: his next shot bursts a light or medium defender in its way (floors a heavy) and flies on, never a goalie (in review, ticket 160) | rebuff: an opponent medium or light skater who bumps into him is knocked back a little, on its feet, puck kept (in review, ticket 168; it replaces "can't be exploded", which every heavy shares anyway) |
-| [Paladin](classes/paladin.md) | smite: the stick slammed on the ice throws back every opponent within 4 m, floors a light (in review, ticket 123); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in review, ticket 161) | steadfast: can't be pinned against the boards (in review, ticket 123) |
+| [Paladin](classes/paladin.md) | smite: the stick slammed on the ice beheads an opponent within 1.5 m of the strike, throws back every other within 4 m (the crack's rim) and knocks the puck off them, floors a light (in review, tickets 123, 155); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in review, ticket 161) | steadfast: can't be pinned against the boards (in review, ticket 123) |
 | [Fighter](classes/fighter.md) | to decide | to decide |
 | [Monk](classes/monk.md) | flurry: nine quick jabs of the stick swept across the half circle in front of him, knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end); with the puck, a burst: 1.4 times his speed for 2 s (in review, ticket 173) | tips: a teammate's low shot passing within 0.9 m of his blade goes exactly to his crosshair on the net (in review, ticket 173) |
 | [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y arms the rocket for her next shot: up to 50 m/s, a fifth of the drag, deadly from centre ice (in review, tickets 162, 198) |

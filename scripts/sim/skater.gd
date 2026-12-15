@@ -213,7 +213,7 @@ var mirror_seed := 0           # bots' guesses at which one is real (Mirrors.cha
 # with his other fields (the view: scripts/view/smite_fx.gd).
 var smite_t := -1.0            # VIEW: s since his stick struck the ice, -1: none showing (up to Match.SMITE_FX)
 var smite_at := Vector3.ZERO   # VIEW: where the stick struck (Match.smite_spot): the pillar of light
-var smite_c := Vector3.ZERO    # VIEW: where he stood (his middle): the crack's rays reach SMITE_R from here
+var smite_c := Vector3.ZERO    # VIEW: the crack's centre, the strike point (#155; it was his middle): its edge is SMITE_R out
 var holy_t := -1.0             # VIEW: s since his holy light began (#161: Y with the puck, Match._holy_light), -1: none;
                                # while it shows (up to Match.HOLY_TIME) nothing knocks him down, about or off the puck
 # The Druid's roots and thorns (#141, #156; Match._roots_burst, Match._thorns): they live on him, so they go online and

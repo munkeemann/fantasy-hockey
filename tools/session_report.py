@@ -834,7 +834,7 @@ class Match:
               "end-zone dot" % (how["head_off"], how["burst"], how["arrow_hit"], len(backs), own))
 
     def smites(self):
-        """The Paladin's smite (#123): per Paladin, strikes, who they reached (floored / knocked back / shoved), pucks
+        """The Paladin's smite (#123): per Paladin, strikes, who they reached (heads off #155 / floored / knocked back / shoved), pucks
         knocked loose and strikes that reached nobody; and checks his steadfast passive shrugged off at the boards."""
         if not self.smite_ev:
             return
@@ -842,10 +842,10 @@ class Match:
         for e in self.smite_ev:
             if e["kind"] == "check":
                 who = e.get("target")
-                r = per.setdefault(who, {"strikes": 0, "empty": 0, "down": 0, "back": 0, "push": 0, "loose": 0, "braced": 0})
+                r = per.setdefault(who, {"strikes": 0, "empty": 0, "head": 0, "down": 0, "back": 0, "push": 0, "loose": 0, "braced": 0})
                 r["braced"] += 1
                 continue
-            r = per.setdefault(e.get("who"), {"strikes": 0, "empty": 0, "down": 0, "back": 0, "push": 0, "loose": 0,
+            r = per.setdefault(e.get("who"), {"strikes": 0, "empty": 0, "head": 0, "down": 0, "back": 0, "push": 0, "loose": 0,
                                               "braced": 0})
             if e["kind"] == "smite_strike":
                 r["strikes"] += 1
@@ -856,9 +856,10 @@ class Match:
         for who, r in sorted(per.items(), key=lambda kv: kv[0] if kv[0] is not None else -1):
             p = self.players.get(who)
             name = ("%s %s" % (p.tag or ("bot" if not p.person else "?"), p.role)) if p else str(who)
-            print("  smite (%s): %d strikes (%d reached nobody), floored %d, knocked back %d, shoved %d, pucks knocked loose "
-                  "%d; checks braced at the boards %d" % (name, r["strikes"], r["empty"], r["down"], r["back"], r["push"],
-                                                          r["loose"], r["braced"]))
+            print("  smite (%s): %d strikes (%d reached nobody), heads off %d, floored %d, knocked back %d, shoved %d, "
+                  "pucks knocked loose %d; checks braced at the boards %d" % (name, r["strikes"], r["empty"], r["head"],
+                                                                             r["down"], r["back"], r["push"], r["loose"],
+                                                                             r["braced"]))
 
     def sorcery(self):
         """The Sorcerer (#126, #159): per Sorcerer, freezes (and how many took the puck off a carrier), presses with

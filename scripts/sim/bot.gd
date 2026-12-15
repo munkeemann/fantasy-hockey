@@ -21,9 +21,10 @@ extends RefCounted
 ##   (_onside). From its own half a bot doesn't pass to a teammate over the red line, a pass that ices if missed.
 ## - the barbarian's bat swing (#63): now and then, when an opponent who has the puck, or is right by it, will be in
 ##   reach in front of him as the stick comes round (_swing_at).
-## - the Paladin's smite (#123): when it will reach two or more opponents, or free a puck (an opponent in reach has it,
-##   or is nearest a loose one by him) (_smite_at), without the puck (#161). With it, his holy light when an opponent
-##   closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise (Skater.weight_of).
+## - the Paladin's smite (#123, #155): when an opponent will be close enough to lose its head, or it will reach two or
+##   more, or free a puck (an opponent in reach has it, or is nearest a loose one by him) (_smite_at), without the puck
+##   (#161). With it, his holy light when an opponent closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise
+##   (Skater.weight_of).
 ## - the Druid's roots (#141, #156: a line the way it aims, without the puck): along a line that holds the puck carrier
 ##   in its own half, or an opponent a loose pass is about to reach (_roots_at). A Druid plays as a Sniper otherwise.
 ## - the Rogue (#174): a smoke bomb in front of the opposing net while a teammate carries the puck in the zone toward it
@@ -90,11 +91,14 @@ const ARROW_MIN := 5.0         # m: closer, a check or a stick check does the jo
 const ARROW_MAX := 28.0        # m: further, the target has time to turn away
 const ARROW_CLEAR := 1.2       # m: a teammate this close to the line: hold
 const ARROW_CONE := 1.6        # rad either side of the way it faces it will turn to shoot (it turns in the draw)
-# The Paladin's smite (#123). Claude's numbers: when it reaches two or more opponents, or one who has the puck (or is
-# nearer a loose puck by him than any teammate): freeing the puck. Not every tick it could: a person waits a moment too.
+# The Paladin's smite (#123, #155). Claude's numbers: when an opponent will be inside the kill ring (a head off), when it
+# reaches two or more, or one who has the puck (or is nearer a loose puck by him than any teammate): freeing the puck.
+# Not every tick it could: a person waits a moment too.
 const SMITE_REACH := 0.85      # of Match.SMITE_R: where they will be at the strike, a margin inside the reach
+const SMITE_KILL_IN := 0.8     # of Match.SMITE_KILL_R: a margin inside the kill ring
+const SMITE_CHANCE_KILL := 0.06    # a tick, with an opponent to behead
 const SMITE_CHANCE_CROWD := 0.04   # a tick, with two or more in reach
-const SMITE_CHANCE_PUCK := 0.02    # a tick, with the puck to free
+const SMITE_CHANCE_PUCK := 0.03    # a tick, with the puck to free (#155: the smite always frees it now; was 0.02)
 const SMITE_NEAR_PUCK := 2.5   # m: a loose puck this close to him is one to free
 # The Paladin's holy light (#161). Claude's numbers: carrying the puck, when an opponent skater is about to reach him
 # (within HOLY_NEAR and coming at him, or already at his elbow); now and then, as a person reacts.
@@ -1226,11 +1230,13 @@ static func _freeze_at(m: Match, s: Skater, it: Intent) -> bool:
 	return true
 
 
-## The Paladin's smite (#123): when it's ready and, at the strike (Match.SMITE_WINDUP from now, everyone skating on), two
-## or more opponent skaters will be within SMITE_REACH of the reach, or one who has the puck, or the puck is loose by
-## him with an opponent in reach nearer it than any of his teammates: now and then (SMITE_CHANCE_*), it smites, facing
-## the one with the puck (or the middle of the crowd). Not with the puck since #161 (Y with it is the holy light).
-## Never for a goalie (the smite leaves goalies alone).
+## The Paladin's smite (#123, #155): when it's ready and he hasn't the puck (#161: Y with it is the holy light, _holy_at),
+## looking at where everyone will be at the strike (Match.SMITE_WINDUP from now, everyone skating on) and where the stick
+## will land (Match.smite_spot_from, facing the way it turns to): an opponent skater (never a goalie, never one in holy
+## light, #177) it can face that will be inside SMITE_KILL_IN of the kill ring (SMITE_CHANCE_KILL a tick: its head comes
+## off); otherwise facing the one with the puck (or the middle of the crowd), two or more within SMITE_REACH of the
+## reach, or one who has the puck, or the puck loose by him with an opponent in reach nearer it than any of his
+## teammates (SMITE_CHANCE_*).
 static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	if s.ability() != "smite" or s.ability_cd > 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY:
 		return false
@@ -1239,27 +1245,58 @@ static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	var pk := m.puck
 	var lead := Match.SMITE_WINDUP
 	var me := s.pos + s.vel * (lead * 0.5)
+	me.y = 0.0
 	var reach := Match.SMITE_R * SMITE_REACH
-	var crowd := 0
-	var mid := Vector3.ZERO
-	var free_it: Skater = null
-	var loose_by := pk.holder < 0 and Vector2(pk.pos.x - s.pos.x, pk.pos.z - s.pos.z).length() < SMITE_NEAR_PUCK + Match.SMITE_R
+	var side := float(s.stick_side)
+	var foes: Array = []           # [skater, where it will be]
 	for o in m.team_skaters(1 - s.team):
 		if o.tied_up() or o.out_of_play() or Match.untouchable(o):
 			continue      # (#177: the smite can't move one in holy light)
-		var at := o.pos + o.vel * lead - me
+		var at := o.pos + o.vel * lead
 		at.y = 0.0
-		if at.length() > reach:
+		foes.append([o, at])
+	# a head to take: face it and see whether it will be inside the kill ring
+	for f in foes:
+		var to: Vector3 = f[1] - me
+		if to.length() < 0.2:
+			continue
+		var fw := to.normalized()
+		var c := Match.smite_spot_from(me, fw, Vector3(-fw.z, 0.0, fw.x) * side)
+		if c.distance_to(f[1]) <= Match.SMITE_KILL_R * SMITE_KILL_IN:
+			if m.rng.randf() >= SMITE_CHANCE_KILL:
+				return false
+			it.move = fw
+			it.ability = true
+			return true
+	# otherwise the crowd or the puck: which way it would face, then who that strike reaches
+	var face := Vector3.ZERO
+	var holder: Skater = null
+	for f in foes:
+		if (f[0] as Skater).has_puck:
+			holder = f[0]
+			face = f[1] - me
+	if holder == null:
+		for f in foes:
+			if (f[1] - me).length() < Match.SMITE_R + 1.2:
+				face += f[1] - me
+	face.y = 0.0
+	var fwd := face.normalized() if face.length() > 0.2 else s.forward()
+	var cen := Match.smite_spot_from(me, fwd, Vector3(-fwd.z, 0.0, fwd.x) * side)
+	var crowd := 0
+	var free_it: Skater = null
+	var loose_by := pk.holder < 0 and Vector2(pk.pos.x - s.pos.x, pk.pos.z - s.pos.z).length() < SMITE_NEAR_PUCK + Match.SMITE_R
+	for f in foes:
+		var o: Skater = f[0]
+		if cen.distance_to(f[1]) > reach:
 			continue
 		crowd += 1
-		mid += at
 		if o.has_puck:
 			free_it = o
 		elif loose_by and free_it == null:
 			var od := o.pos.distance_to(pk.pos)
 			var mates_nearer := false
-			for f in m.team_skaters(s.team):
-				if not f.tied_up() and not f.out_of_play() and f.pos.distance_to(pk.pos) < od:
+			for t in m.team_skaters(s.team):
+				if not t.tied_up() and not t.out_of_play() and t.pos.distance_to(pk.pos) < od:
 					mates_nearer = true
 					break
 			if not mates_nearer and od < SMITE_NEAR_PUCK + 1.0:
@@ -1267,13 +1304,11 @@ static func _smite_at(m: Match, s: Skater, it: Intent) -> bool:
 	var chance := 0.0
 	if crowd >= 2:
 		chance = SMITE_CHANCE_CROWD
-	elif free_it != null and not s.has_puck:
-		chance = SMITE_CHANCE_PUCK
+	if free_it != null and not s.has_puck:
+		chance = maxf(chance, SMITE_CHANCE_PUCK)
 	if chance <= 0.0 or m.rng.randf() >= chance:
 		return false
-	var face := (free_it.pos - s.pos) if free_it != null else mid
-	face.y = 0.0
-	it.move = face.normalized() if face.length() > 0.2 else s.forward()
+	it.move = fwd
 	it.ability = true
 	return true
 
