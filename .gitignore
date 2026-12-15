@@ -3,3 +3,7 @@
 .claude/
 build_stamp.txt
 /build/
+sound_picks.json
+design_answers.json
+sound_picks.tmp
+design_answers.tmp

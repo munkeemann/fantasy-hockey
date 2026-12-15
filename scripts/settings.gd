@@ -62,6 +62,7 @@ const SPEC := {
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 4},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
+	"music_pick": {"section": "audio", "def": 0, "lo": 0, "hi": 9999999999},   # when the design page's soundtrack pick last came in (SoundPicks)
 	"sound_set": {"section": "audio", "def": 1, "lo": 1, "hi": 4},   # which take of every sound effect plays
 	"sfx_vol": {"section": "audio", "def": 0.9, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"net_port": {"section": "online", "def": 7777, "lo": 1024, "hi": 65535},   # online play: the port to host on and join

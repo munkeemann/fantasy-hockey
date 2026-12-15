@@ -8,6 +8,9 @@ extends SceneTree
 ##   - the buses: a limiter on Master, a small reverb on SFX, World sending into SFX;
 ##   - each of the four sound sets resolves: with Settings "sound_set" N every sound plays its set-N file (and the
 ##     crowd loop swaps to set N's); a missing set's file falls back to another set's;
+##   - the owner's picks from the design page (SoundPicks, #247): a picked sound plays its pick whatever the set, the
+##     rest the set; a picked soundtrack goes into Settings once; picks read from a file, changed and gone; a broken
+##     file is no picks;
 ##   - each of the four music options resolves: Settings "music" N loops track N on the Music bus;
 ##   - the settings screen shows Music, Sound set and the two volumes; stepping them switches the track, the set and
 ##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
@@ -211,6 +214,7 @@ func _check_game() -> void:
 			fb != null and fb != keep)
 	Settings.put("sound_set", 1)
 	game.apply_settings()
+	_check_picks(game, au)
 	# --- each music option resolves
 	var mus_bad := []
 	for k in range(1, 5):
@@ -374,6 +378,39 @@ func _feed(au, e: Dictionary) -> Dictionary:
 		if d > 0:
 			out[n] = d
 	return out
+
+
+## The owner's favourites (#247), from a file of this check's own, as Audio's own look-every-second reads them.
+func _check_picks(game, au) -> void:
+	var f := "user://sound_picks_check.json"
+	var write := func(text: String) -> void:
+		var h := FileAccess.open(f, FileAccess.WRITE)
+		h.store_string(text)
+		h.close()
+		SoundPicks._seen = -1   # (two writes within one second look the same age)
+		SoundPicks.refresh(f)
+		game.apply_settings()
+	var heard := func(n: String) -> String:
+		au.last_stream.erase(n)
+		au.play(n)
+		return String(au.last_stream[n].resource_path).get_file()
+	Settings.put("sound_set", 2)
+	write.call('{"sfx": {"shot": 3, "nonsense": 9}, "music": 2, "music_at": 100, "voices_off": ["a_1.ogg"]}')
+	var got: Array = [heard.call("shot"), heard.call("pass"), au.music_i, SoundPicks.voice_off("a_1.ogg"), SoundPicks.voice_off("b_1.ogg")]
+	_report("a pick plays whatever the sound set, the rest the set, the picked soundtrack is on", got == ["shot_3.wav", "pass_2.wav", 1, true, false], str(got))
+	Settings.put("music", 4)
+	game.apply_settings()
+	_report("a soundtrack chosen in Settings after the pick stays", au.music_i == 3, "music %d" % (au.music_i + 1))
+	write.call('{"sfx": {"shot": 1}, "music": 3, "music_at": 200}')
+	got = [heard.call("shot"), au.music_i]
+	_report("changed picks are followed", got == ["shot_1.wav", 2], str(got))
+	write.call('{"sfx": [1], "music": "x"')
+	DirAccess.remove_absolute(f)
+	SoundPicks.refresh(f)
+	_report("no picks file: the sound set again", heard.call("shot") == "shot_2.wav", "")
+	for k in [["music", 1], ["music_pick", 0], ["sound_set", 1]]:
+		Settings.put(k[0], k[1])
+	game.apply_settings()
 
 
 func _check_moments(game, au, m: Match) -> void:
