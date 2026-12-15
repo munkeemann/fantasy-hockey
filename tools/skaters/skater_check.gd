@@ -136,11 +136,12 @@ func _check_carry(root: Node3D) -> void:
 		var info: Dictionary = JSON.parse_string(FileAccess.open("res://assets/skaters/%s.json" % look, FileAccess.READ).get_as_text())
 		var stick_len: float = info.get("stick_len", 1.0)
 		var size: float = float(info.get("height", 1.8)) / 1.8
+		var blade := _blade_points(v._model, skel, stick, stick_len)
 		for side in [1.0, -1.0]:
 			var s := _skater(String(ROLE_OF.get(look.get_slice("_", 1), look.get_slice("_", 1))), 0)
 			s.stick_side = side
 			s.has_puck = true
-			var worst := {"shift": 0.0, "blade": 0.0, "low": 0.0, "high": 0.0, "top": 0.0, "bottom": 0.0, "jump": 0.0}
+			var worst := {"shift": 0.0, "blade": 0.0, "low": 0.0, "high": 0.0, "top": 0.0, "bottom": 0.0, "jump": 0.0, "through": 0.0, "over": -1.0, "under": 1.0}
 			var grips := []
 			var plan := [
 				["stand", 60, {"vel": Vector3.ZERO, "push": 0.0}],
@@ -194,6 +195,15 @@ func _check_carry(root: Node3D) -> void:
 						var pk := s.blade() + v.puck_shift
 						worst.blade = maxf(worst.blade, Vector2(mid.x - pk.x, mid.z - pk.z).length())
 						worst.low = minf(worst.low, heel.y)
+						worst.through = maxf(worst.through, _blade_in_puck(gt * bp, blade, pk))
+						for a in [["RightForeArm", "RightHand", "over", 1.0], ["LeftForeArm", "LeftHand", "under", -1.0]]:
+							var hb := skel.find_bone(a[1])
+							var turn := (gt * skel.get_bone_global_pose(hb)).basis.orthonormalized() * (gt * skel.get_bone_global_rest(hb)).basis.orthonormalized().inverse()
+							var palm: float = (turn * Vector3.DOWN).y       # the rest pose's palms face down
+							if a[2] == "over":
+								worst.over = maxf(worst.over, palm)
+							else:
+								worst.under = minf(worst.under, palm)
 						worst.high = maxf(worst.high, heel.y)
 			print("CARRY %-16s side %+d: puck drawn %.0f cm from the sim's at most; blade's middle to the drawn puck %.0f cm; heel %.0f..%.0f cm up; hands off the shaft %.0f / %.0f cm (the wrist sits %.0f); bottom hand at %.0f-%.0f%% of the shaft; a hand's fastest frame %.0f cm" % [
 					look, int(side), worst.shift * 100.0, worst.blade * 100.0, worst.low * 100.0, worst.high * 100.0, worst.top * 100.0,
@@ -208,8 +218,63 @@ func _check_carry(root: Node3D) -> void:
 					look, int(side), worst.top, worst.bottom])
 			_expect(float(grips.min()) > 0.2 and float(grips.max()) < 0.45, "%s side %+d: the bottom hand about a third of the way down (%.2f..%.2f)" % [
 					look, int(side), grips.min(), grips.max()])
+			_expect(blade.size() > 50 and worst.through < 0.01, "%s side %+d: the blade goes over the puck, not through it (%.1f cm in, %d points)" % [
+					look, int(side), worst.through * 100.0, blade.size()])
+			_expect(worst.over < -0.3 and worst.under > 0.3, "%s side %+d: the top hand over the stick, palm down (%.2f), the bottom one under it, palm up (%.2f)" % [
+					look, int(side), worst.over, worst.under])
+			print("CARRY %-16s side %+d: the blade %.1f cm into the drawn puck at most; the palms' up: top hand %.2f at most, bottom hand %.2f at least" % [
+					look, int(side), worst.through * 100.0, worst.over, worst.under])
 			_expect(worst.jump < 0.20, "%s side %+d: no hand jumps through the moves (%.2f m in a frame)" % [look, int(side), worst.jump])
 		v.queue_free()
+
+
+## Points all over the drawn stick's blade end (past 9 tenths of the shaft), in the stick bone's own space.
+func _blade_points(model: Node3D, skel: Skeleton3D, stick: int, stick_len: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var from := stick_len * 0.9 / skel.global_transform.basis.y.length()
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if m.skin == null:
+			continue
+		var bind := -1
+		for i in m.skin.get_bind_count():
+			if m.skin.get_bind_name(i) == "fb_stick" or m.skin.get_bind_bone(i) == stick:
+				bind = i
+		if bind < 0:
+			continue
+		for su in m.mesh.get_surface_count():
+			var ar := m.mesh.surface_get_arrays(su)
+			var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var bo: PackedInt32Array = ar[Mesh.ARRAY_BONES]
+			var we: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+			var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX]
+			var per := bo.size() / maxi(1, vs.size())
+			for t in range(0, ix.size() - 2, 3):
+				var tri := PackedVector3Array()
+				for c in 3:
+					var i := ix[t + c]
+					for j in per:
+						if bo[i * per + j] == bind and we[i * per + j] > 0.5:
+							var q: Vector3 = m.skin.get_bind_pose(bind) * vs[i]
+							if q.y > from:
+								tri.append(q)
+				if tri.size() == 3:
+					out.append_array(tri)
+					out.append((tri[0] + tri[1] + tri[2]) / 3.0)
+					for c in 3:
+						out.append((tri[c] + tri[(c + 1) % 3]) * 0.5)
+	return out
+
+
+## How deep (m) any of the blade's points is inside the puck as it is drawn, standing on the ice at pk.
+func _blade_in_puck(xf: Transform3D, pts: PackedVector3Array, pk: Vector3) -> float:
+	var r := Rink.PUCK_R * PuckView.VIS
+	var h := Rink.PUCK_H * PuckView.VIS
+	var deep := 0.0
+	for p in pts:
+		var q := xf * p
+		deep = maxf(deep, minf(r - Vector2(q.x - pk.x, q.z - pk.z).length(), h - q.y))
+	return deep
 
 
 func _expect(ok: bool, what: String) -> void:

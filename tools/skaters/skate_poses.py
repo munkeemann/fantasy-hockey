@@ -101,6 +101,11 @@ HIP_YAW = -16        # the chest turns less than the low carry's: open, toward t
 HIP_ROLL = 8
 HIP_CROUCH = 0.07
 HIP_GAP = 0.33       # the bottom hand this share of the stick's length below the top one (a third of the way down)
+# The hip carry's grip (ticket 261, the owner: "switch his lower hand to be under the stick, and his higher hand to be on
+# top"): both thumbs toward the blade, as on a bat; which way each hand's fingers point off the shaft (x its left, ahead,
+# up). StickHands has the same (OUT_TOP, OUT_BOTTOM).
+HIP_OUT_TOP = (-0.67, 0.74, 0.0)
+HIP_OUT_BOTTOM = (-0.87, 0.38, -0.31)
 HIP_ELBOW = (-0.25, -1.0, -0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
 LOW_CARRIES = ("low", "hip")
 

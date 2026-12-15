@@ -738,7 +738,10 @@ Godot gotchas that cost time here:
   side of the sim's in the stride's rhythm (`SkaterView.puck_shift`, `PuckView.carry_shift`: a view thing only, the
   sim, online and replays untouched), lays the stick from the drawn puck to the top hand, hops the blade over the
   puck and solves both arms onto the shaft each frame; it fades out under an action clip (`1 - _w.act`).
-  skater_check's `CARRY` lines check it on both stick sides. Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
+  The grip (ticket 261, the owner: "switch his lower hand to be under the stick, and his higher hand to be on top"): both
+  thumbs toward the blade (`skate_poses.HIP_OUT_*`, the same as StickHands' `OUT_*`). "Make sure the stick goes over the
+  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`).
+  skater_check's `CARRY` lines check it on both stick sides (the blade's own mesh against the drawn puck, the palms). Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
   [--role=monk]`. Frame strips and clips: `tools/skaters/carry_strip.gd -- <out_dir> --name=<n> --look=<look>
   --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
   `render_shot.py ... --frames=<dir> [--frame0=N]` (ten frames a run: many skinned characters in one scene render

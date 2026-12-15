@@ -40,10 +40,10 @@ a slant: stood up about 55 degrees, the heel found, the blade bent onto the ice)
 bound in cloth, the Greenskins' a bamboo staff with a bent bamboo blade.
 
 The Realm's Monk is the first skater with the new stick-handling (ticket 245): the top hand at the end of the stick by
-his hip, the other a third of the way down, and with the puck he works it side to side in his stride, the blade hopping
-over it. Only how it's drawn: the puck the game plays with is where it always was.
+his hip, over it, the other a third of the way down, under it (ticket 261), and with the puck he works it side to side in
+his stride, the blade lifting over it. Only how it's drawn: the puck the game plays with is where it always was.
 
-![The old hold above, the new one below](../skaters/carry_monk_before_after.jpg)
+![The grip: the top hand over the stick, the lower one under it](../skaters/monk_grip.jpg)
 
 ## Active (Y, without the puck): Flurry
 
@@ -143,6 +143,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 125: the class planned (ticket 173 took its place).
 - Ticket 173: the class.
 - Ticket 245: the stick-handling (the Realm's Monk first).
+- Ticket 261: its grip, and the blade clear of the puck as it goes over.
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions
