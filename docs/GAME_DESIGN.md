@@ -738,6 +738,7 @@ replay. Settings has a Voices volume (0 turns them off).
 | ticket 174 | The Rogue (light): stick, abilities, passive (in place of ticket 127) | in the game |
 | ticket 175 | The Cleric (light): stick, abilities, passive (in place of ticket 128) | in the game |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | in the game |
+| ticket 245 | Stick-handling: the stick held at the hip, the puck worked side to side; the Realm's Monk first (the plan for the rest: `docs/skaters/animation_plan.md`) | in the game |
 
 ## 12. Bigger ideas for later
 

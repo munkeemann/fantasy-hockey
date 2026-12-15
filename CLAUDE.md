@@ -730,7 +730,7 @@ Godot gotchas that cost time here:
   and the Monks, `--looks=realm_rogue,greenskins_rogue,realm_monk,greenskins_monk`).
   The hip carry and stickhandling (ticket 245, the owner: "skating with the puck, so the handler moves slightly side
   to side in front of them, moving the stick over the puck to switch sides", "have the dominant hand about 1/3 of the
-  way down the shaft and the other hand near the top"; a trial on `realm_monk` only, the plan and the rollout in
+  way down the shaft and the other hand near the top"; in the game on `realm_monk` only so far (the owner: "Put stick handling on now"), the plan and the rollout in
   `docs/skaters/animation_plan.md`): `CARRY` "hip" in `build_all.py` (the top hand at the butt beside the hip, the
   bottom hand a third down, a deeper ready stance standing: `skate_poses.HIP_*`, the look's .json says `"carry":
   "hip"`), with `ARM_SCALE` where the arms are short. For such a look `skater_view.gd` makes a `StickHands`
