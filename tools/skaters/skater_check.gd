@@ -6,7 +6,8 @@ extends SceneTree
 ## heel lies on the ice within reach of Skater.blade() (the puck sits on the blade 0.14 m from its heel), and through a
 ## deke both ways the drawn blade stays on the puck as it goes out and back (its DEKE line; #44), and on a dangle's
 ## puck across on the backhand (#218, the DEKE line's "across"). A missing look must
-## fall back to the capsule without errors.
+## fall back to the capsule without errors. Every skater (not the goalies) has the block on one knee (#154): held down,
+## the stick's blade heel lies on the ice and no bone goes through it (its BLOCK line).
 
 const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"greenskins_heavy", "greenskins_medium", "greenskins_light", "greenskins_goalie",
@@ -190,6 +191,8 @@ func _check_look(root: Node3D, look: String) -> void:
 		want.append("bless")   # the Cleric's stick raised to a teammate (#175)
 	if ability == "flurry":
 		want.append("flurry")  # the Monk's jabs across the half circle (#173)
+	if not goalie:
+		want.append("block")   # down on one knee to block (#154)
 	var missing := []
 	for c in want:
 		if not v._len.has(c):
@@ -250,6 +253,9 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["bless", Skater.State.BLESS, {}])
 		if ability == "flurry":
 			runs.insert(runs.size() - 2, ["flurry", Skater.State.FLURRY, {}])
+		if not goalie:
+			runs.insert(runs.size() - 2, ["block", Skater.State.BLOCK, {}])      # #154: down, then held
+			runs.insert(runs.size() - 2, ["block_up", Skater.State.BLOCK_UP, {}])
 		if goalie:
 			runs += [
 				["goalie", Skater.State.GOALIE, {}],
@@ -315,6 +321,21 @@ func _check_look(root: Node3D, look: String) -> void:
 					if not (is_finite(o.x) and is_finite(o.y) and is_finite(o.z)):
 						_expect(false, "%s %s bone %s finite" % [look, run[0], skel.get_bone_name(b)])
 						break
+			if run[0] == "block":
+				# #154: held down on the knee: the blade heel on the ice, nothing through it (a knee, a skate)
+				var bpk := skel.get_bone_global_pose(stick)
+				var gtk := skel.global_transform
+				var heel_k := gtk * (bpk * Vector3(0.0, stick_len / gtk.basis.y.length(), 0.0))
+				var low := INF
+				var low_name := ""
+				for b in skel.get_bone_count():
+					var y := (gtk * skel.get_bone_global_pose(b).origin).y
+					if y < low and skel.get_bone_name(b) != "fb_stick":
+						low = y
+						low_name = skel.get_bone_name(b)
+				print("BLOCK %-18s side %+d: blade heel %.2f m up; lowest bone %s %.2f m" % [look, int(side), heel_k.y, low_name, low])
+				_expect(absf(heel_k.y) < 0.08 and low > -0.04, "%s side %+d: on one knee, the blade on the ice (%.2f m) and nothing through it (%s %.2f m)" % [
+						look, int(side), heel_k.y, low_name, low])
 			if run[0] == "headless" and not goalie:
 				# #63: the head is off (its bone shrunk to nothing) and its copy is flying
 				_expect(v._head_bone >= 0 and v._head_fly != null and skel.get_bone_pose_scale(v._head_bone).x < 0.01

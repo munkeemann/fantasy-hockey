@@ -120,7 +120,9 @@ extends Node
 ## blade, Skater.blade), so a host of 33 would send a client a different skater layout.
 ## 35 (#227): the goalie's "tight" (set with the puck in close: the pads closed on the five-hole) in the snapshots'
 ## skater layout.
-const PROTO := 35
+## 37: the block (#154; 36 is the Druid's line of roots, the roots ticket, merged first): Skater.State.BLOCK and BLOCK_UP, the skater field call_t gone (A without the puck
+## kneels instead of calling for a pass); "kneel", "kneel_up" events, the "call" event gone.
+const PROTO := 37
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -924,7 +926,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
-		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["call", "save_move"]):
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["kneel", "save_move"]):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
 	if test and m.phase == Match.Phase.OVER:
 		game.quit_soon(TEST_QUIT)
@@ -1243,7 +1245,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 
 ## --net-test: for 1.5 s from 0.2 s after the first puck drop, the client's first skater sprints toward its own end (no
 ## bot would: they all go for the puck), so the host's log shows the client's input moving it. Then it holds A for 0.1 s
-## (#86: away from the puck, a call for a pass), so the host's log shows A's held flag arriving.
+## (away from the puck: the block, #154, down on one knee), so the host's log shows A's held flag arriving.
 func _test_input(id: int, it: Intent) -> void:
 	if _test_move.is_empty() or int(_test_move.id) != id:
 		return

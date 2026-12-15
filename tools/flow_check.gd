@@ -422,7 +422,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 	_ability_ready(me)
 	var words: Array = hud.match_state().strip_words
 	_ok("practice as the barbarian: the strip says Pass and Bat swing, no Dash (#62, #63, #86)", me.look == "realm_heavy"
-			and "Pass (hold)" in words and not "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
+			and "Pass (hold) / Block" in words and not "Dash" in words and "Bat swing" in words, "%s: %s" % [me.look, ", ".join(words)])
 	var offs := 0
 	for n in hud._side_grids[1].find_children("*", "Label", true, false):
 		if (n as Label).text == UiText.PAD_OFF and not n.is_queued_for_deletion():
@@ -1569,7 +1569,7 @@ func _practice_sides(hud: Hud) -> void:
 	for rect in st2.sides:
 		if not view.encloses(rect) or (rect as Rect2).intersects(marks):
 			fits = false
-	var want := ["Space: Pass (hold)", "Shift: Sprint"] if was_pad else ["A: Pass (hold)", "RT: Sprint"]
+	var want := ["Space: Pass (hold) / Block", "Shift: Sprint"] if was_pad else ["A: Pass (hold) / Block", "RT: Sprint"]
 	_ok("practice: the columns follow the device (keyboard / gamepad buttons)", st2.pad != was_pad and fits
 			and want[0] in other[0] and want[1] in other[0],
 			"left %s; right %s" % [other[0], other[1]])
@@ -2453,7 +2453,7 @@ func _main() -> void:
 	_ok("practice: no clock", is_equal_approx(m.clock, c0) and hud.match_state().clock == "PRACTICE", hud.match_state().clock)
 	var words: Array = hud.match_state().strip_words
 	_ok("practice: the strip says Shoot, Pass and Puck back (#85), no Dash, and no ability row for a skater without one (#62, #86)",
-			hud.match_state().strip and "Pass (hold)" in words and UiText.SHOOT_ROW in words and not "Dash" in words
+			hud.match_state().strip and "Pass (hold) / Block" in words and UiText.SHOOT_ROW in words and not "Dash" in words
 			and not "Class move" in words and not UiText.ABILITY_ROW in words and "Puck back" in words
 			and words.size() == UiText.CONTROLS.size() + UiText.PRACTICE_CONTROLS.size() - 1, ", ".join(words))
 	await _practice_sides(hud)

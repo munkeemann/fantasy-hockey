@@ -302,8 +302,11 @@ random spread.
   stick points from your skater (up is straight ahead, right its right), straight ahead with the stick centred. A tap
   is a soft pass (15 m/s); held 0.75 s it's a hard one (24 m/s). The owner: "get rid of the dash and switch it with
   pass. pass is based on LS input. LT is now only to shoot and takes no input from LS."
-- Press A without the puck to call for a pass; your stick comes up for a second, and a bot teammate with the puck
-  passes to you if the lane is clear.
+- Hold A without the puck to block (ticket 154, Sean: "Implement a blocking action that crouches your character down
+  to one knee in order to block shots easier."): your skater drops to one knee with the stick laid across the ice in
+  front and stays down while you hold it; let go and it gets up. Down there it slows to a stop and turns slowly, but a
+  shot along the ice or up to about chest height across a wider span than standing hits it (a high one goes over).
+  Bots do it too when they stand in a shooter's lane. (Before, A without the puck called for a pass.)
 - Hold LT without the puck and a pass reaching you goes at once, where the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
 
 ### Directional passing (gone)
@@ -875,10 +878,14 @@ yes or a no: tick what you're happy with and say what to change.
 **Shooting and passing**
 
 - [ ] The pass on A (ticket 86): no aim assist (it goes exactly the stick's way); a tap 15 m/s, full 24 m/s after
-  0.75 s, no fake; the body faces the crosshair while A charges; A without the puck calls for a pass (bots answer);
+  0.75 s, no fake; the body faces the crosshair while A charges; A without the puck is the block (ticket 154, below);
   LT on a teammate or the ice is a shot-speed puck, not a pass; the Directional passing setting is gone.
 - [ ] Its let-go ([PR 69], kept for A): the last push is remembered for 0.2 s; a push counts from half way; only
   pushes while A is held count.
+- [ ] The block on one knee (ticket 154; Claude's numbers): hold A without the puck; 0.15 s to get down, 0.25 s to get
+  up; down there it stops a puck 0.9 m either side of its middle up to 0.95 m high (a puck over that goes over); a slow
+  puck it keeps, a hard shot bounces back off it; it can't sprint, check or stick-check and turns slowly. Bots kneel in
+  a shooter's lane 2.5-7 m from him. The call for a pass it replaced is gone.
 - [ ] Precision aim at 40% speed by default.
 - [ ] The class moves on A are gone (ticket 86): the Sniper's dash, the Bruiser's hip check and power stride, the
   Dangler's poke and spin-o-rama. Bring any back (section 12)?

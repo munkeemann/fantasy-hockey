@@ -451,6 +451,43 @@ def getup(t, P):
     return blend(kneel, up, ease((a - 0.45) / 0.55))
 
 
+# ---------------------------------------------------------------- the block (#154)
+KNEEL_AT = 0.2      # s: down on the knee by here, held after (skater_view.gd KNEEL_AT; the sim's Match.BLOCK_DOWN is the
+                    # time it takes in play: the view plays this part of the clip over it)
+
+
+BLOCK_ROLL = -90.0   # degrees the stick turns about its shaft: the blade laid flat on the ice, toe out, not standing up off it
+
+
+def block_pose(P):
+    """Down on one knee to block a shot (#154, Sean: "crouches your character down to one knee in order to block shots
+    easier"): the right knee on the ice with its skate behind, the left skate planted ahead, the body square to the
+    shooter and leaning over the stick, the stick laid low across the front in the top hand: the blade flat on the ice
+    out on the stick side, the shaft running across in front of the knees to the top hand low on the other side (these
+    short arms can't take the shaft that low in both hands). The free hand is up in front of the chest, the palm to
+    the shooter: a glove to stop the puck too."""
+    hz = -(P.hip_z - 0.46 * P.L - 0.07 * P.s)
+    hk = P.hip_z + hz                                   # the hips' height, kneeling
+    B = (0.62 * P.s, 0.62 * P.s, 0.0)                   # the heel, the blade's toe out toward +x along the shaft's line
+    T = (-0.34 * P.s, 0.42 * P.s, hk - 0.12 * P.s)      # the top hand, low in front of the right knee
+    L = getattr(P, "stick_len", 1.0)
+    slide = max(0.0, L - math.dist(T, B))
+    sx = getattr(P, "sh_x", 0.2 * P.s)
+    glove = (sx + 0.02 * P.s, 0.42 * P.s, hk + 0.30 * P.s)
+    return merge({"hips": (0, 0.02 * P.L, hz), "hips_rot": (34, 0, 0), "spine": (6, 0, 0), "chest": (2, 0, 0),
+                  "head": (-40, 0, 0)},
+                 {"foot_l": {"pos": (P.W + 0.10 * P.L, 0.38 * P.L, 0.0), "rot": (0, 0, 12), "pole": (0.25, 1, 0.3)},
+                  "foot_r": {"pos": (-P.W - 0.04 * P.L, -0.52 * P.L, 0.10 * P.L), "rot": (70, 0, 0),
+                             "pole": (-0.1, 0.3, -1)}},
+                 {"stick": {"T": T, "B": B, "anchor": "blade"}, "grip": "top", "top_slide": slide, "stick_roll": BLOCK_ROLL,
+                  "hand_l": {"pos": glove, "f": (0.1, 0.2, 1.0), "p": (0.0, 1.0, 0.0), "pole": (0.8, -0.2, -0.6)}})
+
+
+def block(t, P):
+    """From the glide down to the knee over KNEEL_AT, then held (the view plays it back up for BLOCK_UP)."""
+    return blend(glide(0, P), block_pose(P), ease(t / KNEEL_AT))
+
+
 def celebrate(t, P):
     """Gliding on, the stick thrust up high in the top hand, out to that side, and the other fist pumped at the sky,
     twice. (Held across over the head in both hands, these short arms put the shaft over the face; #31.)"""
@@ -1283,6 +1320,7 @@ CLIPS = {
     "throw": (throw, THROW_TIME, False),     # the Rogue's smoke bomb (#174)
     "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
     "flurry": (flurry, FLURRY_TIME, False, FLURRY_FPS),   # the Monk (#173), baked at 60 fps: the sim's jabs
+    "block": (block, 0.4, False),            # the block on one knee (#154), every skater
 }
 GOALIE_CLIPS = {
     "goalie_stance": (goalie_stance, 2.0, True),

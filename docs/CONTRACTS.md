@@ -29,7 +29,8 @@ m.stats: {name: [team 0, team 1]}                # counts: shots, goals, saves, 
                                                  # the shooting team, ot_saved / ot_goals / ot_blocked / ot_other (how the
                                                  # on-target shots ended) by the defending team: goalie t's save % is
                                                  # ot_saved[t] / (ot_saved[t] + ot_goals[t]); #107: icings, offsides (by the
-                                                 # offending team), offsides_delayed, tag_ups
+                                                 # offending team), offsides_delayed, tag_ups; #154: kneels, kneel_blocks
+                                                 # (shots of the other team stopped by a skater down on one knee)
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
 ```
 
@@ -50,7 +51,9 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `slap_windup` | `who` | #217: a slap shot's wind-up starts (a person's meter at its top, or a bot's slap): `Skater.slap_t` counts from here |
 | `shot_end` | `who` (shooter), `team` (shooter's), `on_target`, `result`: `goal`, `save` (its goalie stopped it, and it didn't go in before anyone else touched it), `block` (a defending skater stopped or took it), `other` (a teammate touched it, the whistle, the next release, the match ended) | a shot ends (#55); the same tick as the `goal` / the touch |
 | `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
-| `call` | `who` | a person presses A without the puck: a call for a pass (#86; `Skater.call_t`) |
+| `kneel` | `who` | A held without the puck: down on one knee to block shots (#154; `Skater.State.BLOCK`). The call for a pass (#86's `call` event and `Skater.call_t`) went with it |
+| `kneel_up` | `who` | it gets up from the block (#154; `Skater.State.BLOCK_UP`): A let go, the puck came or play stopped |
+| `block` | `who`, `pos`, `kneel` (#154: true when it was down on one knee) | a skater stopped a puck coming too hard to take: it bounces off them |
 | `receive` | `who` | someone takes the puck on their stick |
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |

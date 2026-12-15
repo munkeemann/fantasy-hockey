@@ -29,6 +29,9 @@
   "cast",
   "smite",
   "roots",
-  "throw"
+  "throw",
+  "bless",
+  "flurry",
+  "block"
  ]
 }
