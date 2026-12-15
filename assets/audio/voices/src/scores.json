@@ -683,6 +683,30 @@
   "hz": 316,
   "kb": 22.3
  },
+ "greenskins_heavy_ability_1": {
+  "raw_s": 3.12,
+  "clip": 0,
+  "lead_ms": 95,
+  "gap_s": 0.4,
+  "cut": false,
+  "s": 2.57,
+  "loud": -17.1,
+  "peak": -4.9,
+  "hz": 336,
+  "kb": 18.2
+ },
+ "greenskins_heavy_ability_2": {
+  "raw_s": 3.04,
+  "clip": 0,
+  "lead_ms": 75,
+  "gap_s": 0.38,
+  "cut": false,
+  "s": 2.42,
+  "loud": -17.0,
+  "peak": -1.6,
+  "hz": 251,
+  "kb": 18.3
+ },
  "greenskins_heavy_block_1": {
   "raw_s": 3.28,
   "clip": 0,
@@ -898,6 +922,30 @@
   "peak": -1.6,
   "hz": 190,
   "kb": 18.8
+ },
+ "greenskins_heavy_puck_1": {
+  "raw_s": 3.36,
+  "clip": 0,
+  "lead_ms": 115,
+  "gap_s": 0.44,
+  "cut": false,
+  "s": 2.71,
+  "loud": -17.4,
+  "peak": -1.1,
+  "hz": 90,
+  "kb": 20.7
+ },
+ "greenskins_heavy_puck_2": {
+  "raw_s": 1.36,
+  "clip": 0,
+  "lead_ms": 175,
+  "gap_s": 0.09,
+  "cut": false,
+  "s": 0.99,
+  "loud": -17.0,
+  "peak": -5.4,
+  "hz": 364,
+  "kb": 9.4
  },
  "greenskins_heavy_steal_1": {
   "raw_s": 2.64,

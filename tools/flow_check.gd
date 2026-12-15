@@ -662,9 +662,8 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 			str(pcb.pivot)])
 	game.pause()
 	menus.press("leave")
-	# A skater with no ability (since #242 only the Greenskins' Barbarian, the orc warlord): V and Y do nothing.
-	game.factions = ["greenskins", "realm"]
-	game.start_practice("kb1", "heavy")
+	# A skater with no ability (since #254 only the hidden classes, the Sniper here): V and Y do nothing.
+	game.start_practice("kb1", "medium")
 	_run(3.0)     # (past the faceoff: abilities are for play)
 	me = game.m.skaters[game.humans.keys()[0]]
 	_ability_ready(me)
@@ -681,6 +680,19 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 			and dicons.debug_state().ab_text == "", str(dicons.debug_state()))
 	game.pause()
 	menus.press("leave")
+	# #254: the orc warlord is the Barbarian on the Greenskins: V is the bat swing.
+	game.factions = ["greenskins", "realm"]
+	game.start_practice("kb1", "heavy")
+	_run(3.0)
+	me = game.m.skaters[game.humans.keys()[0]]
+	_ability_ready(me)
+	n0 = int(game.event_counts.get("swing", 0))
+	_tap_key(KEY_V)
+	words = hud.match_state().strip_words
+	_ok("practice as the orc warlord: V is the bat swing (#254)", me.look == "greenskins_heavy"
+			and int(game.event_counts.get("swing", 0)) == n0 + 1 and "Bat swing" in words, ", ".join(words))
+	game.pause()
+	menus.press("leave")
 	game.factions = f0
 
 
@@ -688,7 +700,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 ## hitting." The barbarian in practice on a gamepad, a second after his swing: the bat's icon counts down (seconds in
 ## the middle, "Y" under it) and lights up with a flash when the swing is ready again; LB's body check starts the fist's
 ## second (1.0 s, "LB" under it), which lights up the same way; with the puck the icon is his blast's (what Y would do
-## then). The orc warlord (no ability) has the fist only.
+## then). A skater with no ability has the fist only.
 func _cooldown_icon_checks(me: Skater) -> void:
 	var hair: CrossHair = game.split.hairs.get(me.id)
 	var icons: CooldownIcons = hair.icons if hair != null else null

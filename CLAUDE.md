@@ -14,8 +14,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, elf ranger, halfling rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc huntress, goblin cutpurse; troll in goal). Classes of three weights, as in Slampipe:
   heavy (slow, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
-  game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, who has no class ability
-  yet); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
+  game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, with the same
+  moves since #254, the owner: "orc warlord should jsut be barbarian on greenskin team lol"); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
   officially rename Bruiser to Barbarian": the Sniper (`medium`) and the Dangler (`light`) are hidden, `"hidden": true`
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
@@ -223,7 +223,7 @@ and body's reach under 0.55 m); a slow puck it takes, a hard one bounces back of
 `_kneel_blocks`; the numbers are Claude's). Bots kneel in the lane of a carrier set to shoot at their net
 (`Bot._block_at`). The call for a pass (#86) went with it: bots no longer pass to a person's call; see `docs/DESIGN.md`,
 "The block"; Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
-the barbarian's is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
+the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
 80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
@@ -960,12 +960,12 @@ Godot gotchas that cost time here:
   each other (HHH v MMM, HHH v LLL, MMM v LLL; H Barbarian, M Sniper, L Dangler: the last two hidden since #242, kept
   here as the plain medium and light), their one-of-each line-up (HML) against each, and
   every two-of-one-plus-one line-up (HHM ... LLM) against HML. Each pairing is played from both ends and with
-  the factions both ways: of these only the Realm's Barbarian has a class ability (the swing), so the factions
-  matter for him alone. It prints the strength per match-up (wins, win share and goal difference with 95% intervals;
+  the factions both ways (until #254 only the Realm's Barbarian had the swing; now both do, and the factions are
+  looks only). It prints the strength per match-up (wins, win share and goal difference with 95% intervals;
   LOPSIDED when the win-share interval lies wholly outside 40-60% or the goal-difference interval wholly beyond 1 goal
   a game, "leans" when an interval only misses 50% or 0), the style per class, the swing's edge and a `VERDICT` line,
   and writes `build/balance/*.json`. `--only=HHH,MMM` runs one match-up; also `--games=N`, `--seed=N`,
-  `--factions=greenskins` (nobody swings: the classes alone) or `realm`. The Ranger (#115, R): `RANGER`, four more
+  `--factions=greenskins` or `realm`. The Ranger (#115, R): `RANGER`, four more
   match-ups in the default set (RRR v HHH, MMM, LLL, and HRL v HML: the Ranger in the Sniper's place), alone with
   `--set=ranger`; the style table has Ranger and Rogue columns (G in a line-up: today's usual one is HRG).
   Baseline (13 Dec, master with the poke button, the bigger rink and the swing; `--quick`, seed 1): strength even, no
