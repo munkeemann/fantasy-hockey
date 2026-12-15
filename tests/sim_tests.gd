@@ -1504,7 +1504,7 @@ func _body_explode() -> void:
 	var back := -1
 	var ev := {}
 	var out := true
-	for k in 150:
+	for k in int(Match.BURST_TIME * 60.0) + 90:
 		m.step(its)
 		(its[0] as Intent).body = false
 		for e in m.events:
@@ -2152,7 +2152,7 @@ func _swing() -> void:
 	var away := Vector3(0.0, 0.0, -12.0)        # out from centre ice
 	# In reach, straight ahead, with the puck: the head comes off as the stick passes in front (half way through the
 	# swing), the puck drops where it was on his stick, and he's back on his own end-zone dot a second later (#131).
-	var r := _swing_run(away, 4, Vector3(0.0, 0.0, 1.5), 140, true)
+	var r := _swing_run(away, 4, Vector3(0.0, 0.0, 1.5), int(Match.HEAD_TIME * 60.0) + 80, true)
 	var m: Match = r.m
 	var v := m.skaters[4]
 	var hit_t := (int(r.head) + 1) * dt
@@ -2167,9 +2167,9 @@ func _swing() -> void:
 			"the victim drops the puck where it was on his stick, still (%.2f m off, %.2f m/s)" % [Vector2(pa.x - ba.x, pa.z - ba.z).length(), pv.length()])
 	var rp: Vector3 = r.get("respawn_pos", Vector3.INF)
 	var vd := _own_dot(v.team, 1.0 if rp.x >= 0.0 else -1.0)
-	ok(r.respawn - r.head == 60 and rp.is_equal_approx(vd) and v.pos.distance_to(vd) < 0.3
+	ok(r.respawn - r.head == roundi(Match.HEAD_TIME * 60.0) and rp.is_equal_approx(vd) and v.pos.distance_to(vd) < 0.3
 			and v.state == Skater.State.SKATE and v.forward().z < -0.99,
-			"the victim respawns on his own end-zone dot 1.0 s later (%d ticks), facing the net he attacks (at %s, %s)"
+			"the victim respawns on his own end-zone dot HEAD_TIME later (%d ticks), facing the net he attacks (at %s, %s)"
 			% [r.respawn - r.head, str(rp), Skater.State.keys()[v.state]])
 	ok(not v.has_puck and m.puck.holder != 4 and int(m.stats["heads"][0]) == 1 and int(m.stats["swings"][0]) == 1,
 			"he doesn't take the puck with him; the stats count the swing and the head (%s, %s)" % [m.stats["swings"], m.stats["heads"]])
@@ -4527,7 +4527,7 @@ func _respawn_dots() -> void:
 						m._arrow_hit(foe, v, v.pos + Vector3.UP)
 				var out := v.out_of_play()
 				var at := Vector3.INF
-				for k in 120:
+				for k in int(maxf(Match.HEAD_TIME, Match.BURST_TIME) * 60.0) + 60:
 					m.step(_intents(m))
 					for e in m.events:
 						if e.kind == "respawn" and int(e.who) == v.id:
