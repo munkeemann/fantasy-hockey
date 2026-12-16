@@ -710,7 +710,12 @@ func _tour_prepare() -> void:
 	tour_log = {"round": tour.round_now() + 1, "rival": Tournament.team_name(int(foe.lord)), "strength": foe.strength,
 			"skill": foe.skill, "teamwork": foe.teamwork}
 	m.rng.seed = hash("match %d %d" % [tour.seed_, tour.round_now()])
-	Tournament.prepare(m, 1, foe)
+	Tournament.prepare(m, 1, foe, tour.round_now())
+	tour_log["gold"] = tour.gold   # #312: the camp's purse and cards
+	tour_log["cards"] = tour.cards.duplicate(true)
+	tour_log["odds"] = tour.odds()
+	for k in 3:
+		Camp.equip(m.skaters[k], tour.cards[k])
 
 
 ## The final score of a tournament match: the round is settled and kept at once, so closing the game here loses nothing.
@@ -719,17 +724,36 @@ func _tour_over() -> void:
 		return
 	var foe := tour.lord_of(tour.rival())
 	var round_ := String(Tournament.ROUNDS[tour.round_now()])
-	if not tour.settle(m.score[0], m.score[1], m.overtime):
+	var points := 0   # #312: the purse: the best total score among the people here, and whether one of them was the match's best
+	for id in humans:
+		points = maxi(points, m.box.points(id))
+	if not tour.settle(m.score[0], m.score[1], m.overtime, points, m.box.mvp(0) in humans):
 		return   # (a draw: there are none, sudden death; it would be played again)
 	_tour_keep()
 	var mine: bool = m.score[0] > m.score[1]
 	menus.show_end("%s WIN" % Tournament.team_name(tour.my_lord if mine else foe).to_upper(), UiTheme.team(0 if mine else 1),
-			"%d  -  %d" % [m.score[0], m.score[1]], "%s%s" % [round_, ", after overtime" if m.overtime else ""])
+			"%d  -  %d" % [m.score[0], m.score[1]], "%s%s" % [round_, ", after overtime" if m.overtime else ""]
+			+ ("" if tour.night.is_empty() else ".  %d gold won" % (int(tour.night.pay) + int(tour.night.tips) + int(tour.night.best))))
 
 
-## CONTINUE on the final score: the bracket with the round's results, or how it ended.
+## CONTINUE on the final score: the camp (#312), then the bracket with the round's results; or how it ended.
 func tour_next() -> void:
-	enter_menu("tour_end" if tour.over() else "tour_bracket")
+	enter_menu("tour_end" if tour.over() else ("tour_bracket" if tour.night.is_empty() else "tour_camp"))
+
+
+## The camp's presses (CampView), each kept at once. False: it can't be had.
+func tour_buy(page: int, i: int) -> bool:
+	var done := tour.buy(page, i)
+	if done:
+		_tour_keep()
+	return done
+
+
+func tour_redeal() -> bool:
+	var done := tour.redeal()
+	if done:
+		_tour_keep()
+	return done
 
 
 ## enter_menu: out of a tournament match. True when the final score is being left for the front menu: the bracket first.

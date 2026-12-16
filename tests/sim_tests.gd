@@ -107,6 +107,7 @@ func _init() -> void:
 	_box_score()
 	_concentration()
 	_tournament()
+	_camp()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -9846,3 +9847,128 @@ func _tournament() -> void:
 	ok(range(8).all(func(i): return m.skaters[i].pos == m2.skaters[i].pos) and m.rng.state == m2.rng.state,
 			"#306: three stars is the plain game to the tick")
 	ok(not ("form" in NetSnap.fields().skater), "#306: nothing of it in the online snapshots")
+
+
+## #312: the camp between two rounds: the crowd's odds, what a win pays, the cards dealt, bought, kept and what they do.
+func _camp() -> void:
+	# The odds: longer the worse the chance, and a win at longer odds pays more.
+	var pay := []
+	for p in [0.9, 0.8, 0.65, 0.5, 0.35, 0.2, 0.1]:
+		pay.append(Camp.pays(Camp.odds(p)))
+	var up := range(6).all(func(i): return pay[i + 1] > pay[i])
+	ok(up and pay[3] == 100 and Camp.odds_text(Camp.odds(0.5)) == "even money" and Camp.odds_text(Camp.odds(0.25)) == "3 to 1 against you"
+			and Camp.odds_text(Camp.odds(0.75)) == "3 to 1 on you" and int(pay[0]) >= int(Camp.PRICE[0]),
+			"#312: the longer the odds, the more a win pays; the surest win still buys a common card (%s)" % str(pay))
+	var t := Tournament.begin(31, ["ranger", "heavy", "rogue"], 2)
+	var strong := t.teams[t.rival()] as Dictionary
+	strong.strength = 5
+	strong.skill = 5
+	var hard := Camp.pays(t.odds())
+	strong.strength = 1
+	strong.skill = 1
+	var easy := Camp.pays(t.odds())
+	ok(hard >= 2 * easy, "#312: beating a five-star team pays at least twice what a one-star team does (%d, %d)" % [hard, easy])
+	# A win: the purse adds up; three cards a page, a common one first, all different.
+	var o := t.odds()
+	t.settle(3, 2, false, 300, true)
+	var n := t.night
+	ok(n.pay == Camp.pays(o) and n.tips == 60 and n.best == Camp.BEST and t.gold == n.pay + 60 + Camp.BEST and n.round == 1,
+			"#312: a win pays the odds, a coin for every five points and more for the best on the ice (%d gold)" % t.gold)
+	var fine := true
+	for k in 400:
+		var r := RandomNumberGenerator.new()
+		r.seed = k
+		var owned := [["whetstone", "boots"], ["hide"], []]
+		for who in [[0, 0, 0], [1, 2, 1]]:
+			var d := Camp.deal(r, who, ["monk", "paladin", "druid"], owned)
+			var ids := d.map(func(c): return c[1])
+			fine = fine and d.size() == 3 and int(Camp.CARDS[ids[0]].rank) == Camp.COMMON and ids[0] != ids[1] and ids[1] != ids[2] \
+					and ids[0] != ids[2] and range(3).all(func(i): return int(d[i][0]) == who[i] and not ids[i] in owned[who[i]] \
+					and Camp.fits(ids[i], ["monk", "paladin", "druid"][who[i]]))
+	ok(fine and not Camp.fits("beads", "monk") and Camp.fits("beads", "heavy"),
+			"#312: three different cards, one of them common, none owned already nor a passive the class has itself")
+	# Buying: one a page, paid for, kept; new cards cost and leave a bought page alone. Saved and read back as it was.
+	t.gold = 500
+	var first: Array = t.page(0)[1]
+	var mates_was := t.page(1).duplicate(true)
+	var bought := t.buy(0, 1)
+	var twice := t.buy(0, 2)
+	var left := t.gold
+	var yours := t.page(0).duplicate(true)
+	var dealt := t.redeal()
+	ok(bought and not twice and left == 500 - Camp.price(first[1]) and t.cards[0] == [first[1]] and dealt and t.gold == left - Camp.DRAW
+			and t.page(0) == yours and t.page(1) != mates_was, "#312: one card a page a night, paid for; new cards only where none is bought")
+	var back := Tournament.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
+	ok(back.to_dict() == t.to_dict() and back.buy(1, 0) and back.cards[int(t.page(1)[0][0])].size() == 1, "#312: the camp is saved as it stands")
+	t.gold = 10
+	ok(not t.buy(1, 0) and not t.redeal() and "short" in t.cannot_buy(1, 0), "#312: no gold, no card, and it says how much is missing")
+	var old := t.to_dict()
+	for k in ["gold", "cards", "night"]:
+		old.erase(k)
+	var before := Tournament.from_dict(JSON.parse_string(JSON.stringify(old)))
+	ok(before != null and before.gold == 0 and before.cards == [[], [], []] and before.night.is_empty(), "#312: a run saved before the camp goes on")
+	var out := Tournament.begin(5, ["monk", "cleric", "druid"], 0)
+	out.settle(0, 1, false, 500, true)
+	ok(out.gold == 0 and out.night.is_empty(), "#312: no purse for a loss")
+	# What they do: each skater its own stats; nobody else's change; every card changes something.
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]])
+	Camp.equip(m.skaters[0], ["whetstone", "hide", "dragonstick", "veil"])
+	Camp.equip(m.skaters[1], [])
+	var s: Skater = m.skaters[0]
+	var plain: Dictionary = Skater.ROLES.heavy
+	ok(is_equal_approx(s.stats().top, plain.top * 1.04) and is_equal_approx(s.weight(), plain.weight * 1.15)
+			and is_equal_approx(Match.shot_speed_for(s.stats(), 1.0), Match.shot_speed_for(plain, 1.0) * 1.15)
+			and is_equal_approx(Match.shot_speed_for(s.stats(), 0.5), Match.shot_speed_for(plain, 0.5))
+			and m.skaters[1].form.is_empty() and m.skaters[3].stats() == plain and not plain.has("silence") and not plain.has("full_shot"),
+			"#312: the cards change that skater's speed, weight and full-power shot, nobody else's")
+	var all_do := Camp.CARDS.keys().all(func(id):
+		var x := Skater.new()
+		x.role = "cleric" if id in ["beads", "thorns"] else "monk" if id != "beads" else "heavy"
+		Camp.equip(x, [id])
+		return x.stats() != Skater.ROLES[x.role] or not x.boon.is_empty())
+	ok(all_do, "#312: every card does something")
+	# The veil: an opponent within 3 m can't use Y; further off he can.
+	m.phase = Match.Phase.PLAY
+	s.pos = Vector3(0, 0, 0)
+	for i in range(1, 6):
+		m.skaters[i].pos = Vector3(20, 0, 5 + i)
+	m.skaters[3].pos = Vector3(2.5, 0, 0)
+	var near := m.silencer(m.skaters[3])
+	m.skaters[3].pos = Vector3(3.5, 0, 0)
+	ok(near == s and m.silencer(m.skaters[3]) == null, "#312: the Veil of Silence works on a Barbarian, within 3 m")
+	# The waits: the swing back in three quarters of its time, checks in 65%, and the HUD's ring knows the shorter wait.
+	var waits := []
+	for ids in [[], ["hourglass", "gauntlets"]]:
+		var q := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]])
+		q.phase = Match.Phase.PLAY
+		Camp.equip(q.skaters[0], ids)
+		for i in 6:
+			q.skaters[i].pos = Vector3(-10 + i * 4, 0, 8 if i else 0)
+		q.puck.pos = Vector3(0, 0, -10)
+		var its := []
+		for i in 8:
+			its.append(Intent.new())
+		(its[0] as Intent).ability = true
+		q.step(its)
+		waits.append(q.skaters[0].ability_cd)
+		waits.append(Match.wait_whole(q.skaters[0], q.skaters[0].ability_cd))
+		(its[0] as Intent).ability = false
+		for k in 12:
+			q.step(its)
+		waits.append(q.skaters[0].ability_cd)
+	ok(absf(waits[3] / waits[0] - 0.75) < 0.01 and absf(waits[4] / waits[1] - 0.75) < 0.001 and waits[3] - waits[5] < 0.25 and waits[0] > 5.0,
+			"#312: Sands of Haste: the swing is ready in three quarters of the time, cut once (%s)" % str(waits))
+	# A whole match of bots with every kind of card on one side.
+	var b := Match.new([["heavy", "ranger", "rogue"], ["monk", "cleric", "druid"]], ["realm", "greenskins"], {}, 7)
+	var ids: Array = Camp.CARDS.keys()
+	for i in 3:
+		Camp.equip(b.skaters[i], ids.filter(func(id): return ids.find(id) % 3 == i and Camp.fits(id, b.skaters[i].role)))
+	var sane := true
+	for k in 60 * 60:
+		var its := []
+		for i in 8:
+			its.append(null if i > 5 else Bot.think(b, i))
+		b.step(its)
+		for x in b.skaters:
+			sane = sane and x.pos.is_finite() and x.vel.length() < 40.0
+	ok(sane and b.stats.shots[0] + b.stats.shots[1] > 0, "#312: a minute of bots carrying every card plays on (%s shots)" % str(b.stats.shots))

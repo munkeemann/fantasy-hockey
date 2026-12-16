@@ -27,7 +27,8 @@ extends CanvasLayer
 ## For tools: show_screen(name), press(id), state().
 
 const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice",
-		"tour_home", "tour_start", "tour_bracket", "tour_end"]   # (#306: TournamentView)
+		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
+		"tour_camp"]   # (#312: CampView)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
 const LOBBY_BUTTONS := ["lobby_start", "lobby_back"]

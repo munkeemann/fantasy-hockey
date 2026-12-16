@@ -696,9 +696,27 @@ them. Anyone can have one, bots and goalies too; own goals don't count, and ther
 on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
 bracket of 32 lords' teams. One loss ends the run; win the final and your lord wears the crown. The bracket shows the next
 rival's classes and its stars, one to five, for strength, skill and teamwork; the other matches are simulated. The run is
-kept between matches, and a match left midway starts over. People on other pads can play the teammates. No gold, upgrades,
-levels or online play yet. The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
+kept between matches, and a match left midway starts over. People on other pads can play the teammates. No levels or
+online play yet. The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
 only roughly measured. Details: [DESIGN.md](DESIGN.md), "The tournament (#306)".
+
+**The camp** (ticket 312, the owner: "make it like everyone else is betting on games and we make more for winning as the
+underdog"). After every win but the last you camp for the night:
+
+- **The crowd bets on every match.** The bracket shows its odds. A win pays at those odds: about 60 gold when you were the
+  clear favourite, 100 at even money, 200 at 3 to 1 against you, 300 at 5 to 1.
+- **Coins for your play:** one gold for every five points of your total score, and 25 more if you were the best on the ice.
+- **Cards:** three for you and three for your teammates. Buy one of each, or deal new ones for 25 gold. What you don't
+  spend is kept. Cards last until the tournament ends.
+
+| Rank | Price | Cards |
+|---|---|---|
+| Common | 60 | Whetstone (4% faster), Ox-hide Guard (15% heavier), Full Waterskin (sprints 30% longer), Hare's Foot (up to speed 15% quicker), Keen Edges (turns 15% tighter), Oaken Shaft (shoots 8% harder) |
+| Fine | 100 | Sands of Haste (Y ready 25% sooner), Quicksilver Grips (checks ready 35% sooner), Winged Skates (sprints 9% faster), Giant's Draught (30% heavier, shoots 5% harder), Dragon's Breath (full-power shots 15% harder), Smith's Bellows (breath back 70% quicker) |
+| Royal | 160 | Another class's passive: Calling Gauntlet (Sorcerer), Bramble Shield (Druid), Thief's Ring (Rogue), Prayer Beads (Monk), Oath of the Wall (Paladin), Veil of Silence (Cleric) |
+
+Rivals camp too: each night makes them about 1% better at everything. All these numbers are Claude's first guesses, not
+measured yet.
 
 ### Practice
 
@@ -825,7 +843,7 @@ Only what isn't in the game yet. What is in it is in sections 2 to 10.
 
 ## 12. Campaign and progression
 
-**Planned.** The owner's idea (16 Dec, ticket 304). Only the barebones tournament is built (ticket 306, section 6); the pictures are mockups. What is the
+**Planned.** The owner's idea (16 Dec, ticket 304). The barebones tournament (ticket 306) and its camp (ticket 312) are built (section 6); the pictures are mockups. What is the
 owner's and what is Claude's is marked.
 
 > "The core is a 32-team, 5-round hockey tournament. Each team belongs to a different lord, and the winner becomes king
@@ -955,7 +973,8 @@ Leave to them: a map of stops to pick from, referees to bribe, a roster of odd h
 
 ### What to build first
 
-Claude's order. Each step is playable, and the first shows whether the idea is fun before the rest is paid for. Step 1 is in the game (ticket 306). Sizes: S
+Claude's order. Each step is playable, and the first shows whether the idea is fun before the rest is paid for. Steps 1 (ticket 306)
+and 2 (ticket 312) are in the game. Sizes: S
 under an hour, M a few hours, L a day of rounds, XL more.
 
 | Step | What | Size |

@@ -52,7 +52,7 @@ func build() -> void:
 ## Each frame: `s` the Cleric, `owner_xf` the owner view's transform this frame.
 func update(s: Skater, owner_xf: Transform3D) -> void:
 	var inv := owner_xf.affine_inverse()
-	var reach := float(Skater.ROLES.get(s.role, {}).get("silence", 4.0))
+	var reach := float(s.stats().get("silence", 4.0))
 	var on := not s.out_of_play() and s.state != Skater.State.DOWN and s.state != Skater.State.GETUP
 	var at := Vector3(s.pos.x, 0.025, s.pos.z)
 	var breathe := 0.5 + 0.5 * sin(float(s.id) + _phase(s))

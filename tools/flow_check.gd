@@ -2909,6 +2909,34 @@ func _tournament_checks(menus: Menus) -> void:
 			and not (menus._buttons["over_menu"] as Button).visible and t.round_now() == 1 and int(t.my_game(0).w) == 0,
 			"%s, %s" % [menus.screen, (menus._buttons["rematch"] as Button).text])
 	await _tap_ui(JOY_BUTTON_A)
+	# #312: the camp: the cursor on a card that can be had, A buys it, one a page; saved at once; B goes on to the bracket,
+	# CAMP comes back.
+	var focus1 := str(menus.state().focus)
+	t.gold = 400
+	var camp_up := menus.screen == "tour_camp" and focus1.begins_with("camp_card")
+	var want: Array = t.page(0)[0]
+	view.camp.open().grab_focus()
+	await _tap_ui(JOY_BUTTON_A)
+	var mine: Array = t.cards[0].duplicate()
+	await _tap_ui(JOY_BUTTON_A)
+	var again: bool = t.cards[0] == mine
+	var paid := t.gold
+	for k in 3:
+		await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	var on_mate := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_A)
+	_ok("camp: CONTINUE after a win opens it on a card; A buys one for you and one for a teammate, once each", camp_up and mine == [want[1]] and again
+			and paid == 400 - Camp.price(want[1]) and on_mate == "camp_card3" and t.cards[1].size() + t.cards[2].size() == 1
+			and "taken" in view.state().texts, "%s, %s, %s, %d gold" % [focus1, str(t.cards), on_mate, t.gold])
+	menus.back()
+	var there := menus.screen
+	menus.press("tour_camp")
+	var back_in := menus.screen
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	var foot := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_A)
+	_ok("camp: back goes on to the bracket, CAMP returns, and the foot leads to the bracket", there == "tour_bracket" and back_in == "tour_camp"
+			and foot == "camp_on" and menus.screen == "tour_bracket", "%s %s %s %s" % [there, back_in, foot, menus.screen])
 	_ok("tournament: CONTINUE: the bracket with the round's 16 results, the next opponent", menus.screen == "tour_bracket"
 			and (t.results[0] as Array).size() == 16 and "ROUND OF 16" in view.state().texts and game.m == null and not game.tour_on,
 			menus.screen)
@@ -2919,6 +2947,8 @@ func _tournament_checks(menus: Menus) -> void:
 	var mates: Array = view.state().mates
 	game.tour_play("pad0")
 	m = game.m
+	var cards_on: bool = not m.skaters[0].form.is_empty() and (m.skaters[1].form.is_empty() != m.skaters[2].form.is_empty())
+	_ok("camp: the next match is played with the cards", cards_on)
 	var two: bool = game.humans.size() == 2 and game.humans.has(0) and game.humans.has(2)
 	_run(3.0)
 	game.pause()
@@ -2930,7 +2960,7 @@ func _tournament_checks(menus: Menus) -> void:
 	menus.press("tournament")
 	var home := menus.screen
 	menus.press("tour_continue")
-	_ok("tournament: TOURNAMENT with a run on offers CONTINUE or NEW", home == "tour_home" and menus.screen == "tour_bracket", home)
+	_ok("tournament: TOURNAMENT with a run on offers CONTINUE (to the camp) or NEW", home == "tour_home" and menus.screen == "tour_camp", home)
 	game.tour_play("pad0")
 	var by := t.rival()
 	_tour_end_match([1, 2])
