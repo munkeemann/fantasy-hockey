@@ -603,6 +603,8 @@ level (selfplay `--difficulty=`; Expert is the bots of before, the same numbers 
 5.75, 5.15 / 4.85 (7.1, 6.55, 5.8, 5.0). Goals fall mostly because more shots miss; save % rises only a little
 (Claude's reading: shots aimed at the corners that stay on target drift in toward the goalie as often as not). 20 games is noisy (about 1.5 points either
 way on the on-target share; neighbouring spreads 0.0185 and 0.020 measured 81.4 and 78.1).
+With the range-shot goalie (#270) merged, the same runs: on target 94.7 / 89.4 / 84.7 / 80.3%, save % 69.7 / 70.9 / 73.7
+/ 73.1, goals a game 8.0 / 7.05 / 6.1 / 5.8 (Expert / Hard / Normal / Easy, seeds 100 and 200 averaged); problems 0.
 
 Low shots to the shooter's left and goals from range (#269, #270; Sean: "it is impossible to shoot low" to the left;
 scoring from the hash marks or the blue line "seems way too hard without a perfect shot, even when using powers"), 15
