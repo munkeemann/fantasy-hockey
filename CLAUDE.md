@@ -87,6 +87,15 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   `user://tournament.json`, never touched by runs with user args. `docs/DESIGN.md`, "The tournament (#306)". Pictures:
   ui_shot's `tour_home`, `tour_start`, `tour_bracket`, `tour_later`, `tour_over`, `tour_out`, `tour_crown`. What the stars
   are worth: `tools/tournament_sim.gd -- --b=5,5,5 [--a=3,3,3] --games=60`, only when the owner asks for a balance run.
+- The tournament's camp (#312, the owner: "Gold depends on in-game performance and strength of team beaten. make it like
+  everyone else is betting on games and we make more for winning as the underdog"; the cards in "the tome/scroll theme
+  from the compendium", "a consistent style"): after each win, gold at the crowd's odds and cards to buy, one for you and
+  one for a teammate a night. `scripts/sim/camp.gd` (`Camp`: odds, prices, `CARDS`, what a card does), Tournament's
+  `gold`, `cards`, `night`, `buy`, `redeal`, `scripts/view/camp_view.gd` (the screen). A card is the class's stats times
+  something or a borrowed passive (`Skater.form`), or shorter waits (`Skater.boon`, `quicken`), so read a passive or a
+  stat through `Skater.stats()`, never `Skater.ROLES[role]`. A new card needs a row in `Camp.CARDS` and
+  `assets/ui/cards/<id>.webp`: drawn by `tools/make_image.py` with the same words and `--ref` as the others, then
+  `tools/make_cards.py` (numpy). `docs/DESIGN.md`, "The camp (#312)". Pictures: `tour_camp`, `tour_camp_bought`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
   Its page (#239, the owner: "an html page that always mirrors the design document, but is organized better for human
   readability and interaction"): `docs/design/index.html`, double-click it. It keeps no copy of the text: it reads the
@@ -461,7 +470,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `964 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `978 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

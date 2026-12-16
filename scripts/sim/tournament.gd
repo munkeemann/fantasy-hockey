@@ -92,6 +92,12 @@ var draw: Array = []           # the 32 places of the first round, top to bottom
 var results: Array = []        # a round each, its games from the top: {a, b (teams), score [a's, b's], ot, w (the winner)}
 var out_by := -1               # the team that knocked the person out, -1: not yet
 var out_round := -1
+# The camp (#312; its rules are Camp's):
+var gold := 0
+var cards: Array = [[], [], []]   # the cards bought for the person and the two teammates (Camp.CARDS' ids)
+var night := {}                # the camp after the last win: {round (the one to come), beat (a lord), odds [n, d], pay, points,
+                               # tips, best (gold), draws, you, mates (three [skater, card] each), bought [on you, on mates] (which
+                               # of the three, -1)}; {} before the first win
 
 
 static func begin(p_seed: int, p_roles: Array, p_lord: int, p_faction: String = "realm") -> Tournament:
@@ -263,13 +269,22 @@ static func loser(g: Dictionary) -> int:
 ## The person's match is over, mine to theirs: the round's other games are played too. Knocked out, the rest of the
 ## tournament is played at once (who takes the crown). False, and nothing happens, for a draw (there are none: sudden
 ## death) or with no match to play.
-func settle(mine: int, theirs: int, ot: bool) -> bool:
+## points and best (#312): the person's total score and whether they were the best on the ice, for the purse of a win.
+func settle(mine: int, theirs: int, ot: bool, points: int = 0, best: bool = false) -> bool:
 	if rival() < 0 or mine == theirs:
 		return false
+	var o := odds()
+	var foe := lord_of(rival())
 	_play_round({"mine": mine, "theirs": theirs, "ot": ot})
 	if not alive():
 		while not over():
 			_play_round({})
+	night = {}
+	if alive() and not over():
+		night = {"round": round_now(), "beat": foe, "odds": o, "pay": Camp.pays(o), "points": points, "tips": Camp.tips(points),
+				"best": Camp.BEST if best else 0, "draws": 0, "you": [], "mates": [], "bought": [-1, -1]}
+		gold += int(night.pay) + int(night.tips) + int(night.best)
+		_deal()
 	return true
 
 
@@ -322,11 +337,76 @@ func simulate(a: int, b: int, r: RandomNumberGenerator) -> Dictionary:
 	return {"a": a, "b": b, "score": s, "ot": ot, "w": a if a_won else b}
 
 
+# --- the camp (#312) ---
+
+## The crowd's chance for the person in the next match: the stars, their cards, and the rival's (one night's a round).
+func my_chance() -> float:
+	var foe := power(teams[rival()]) + Camp.NIGHT * round_now()
+	var mine := power(teams[0])
+	for c in cards:
+		mine += Camp.worth(c)
+	return 1.0 / (1.0 + exp(foe - mine))
+
+
+func odds() -> Array:
+	return Camp.odds(my_chance()) if rival() >= 0 else [1, 1]
+
+
+## The night's three for the person and three for the teammates (two for one of them, one for the other), on every page
+## with none bought yet.
+func _deal() -> void:
+	var r := _rng("camp", int(night.round), int(night.draws))
+	var bought: Array = night.bought
+	if int(bought[0]) < 0:
+		night.you = Camp.deal(r, [0, 0, 0], my_roles, cards)
+	if int(bought[1]) < 0:
+		var one := r.randi_range(1, 2)
+		night.mates = Camp.deal(r, [one, 3 - one, r.randi_range(1, 2)], my_roles, cards)
+
+
+func page(p: int) -> Array:
+	return night.get("you" if p == 0 else "mates", [])
+
+
+## "" when card `i` of page `p` (0 yours, 1 the teammates') can be bought now, else why not.
+func cannot_buy(p: int, i: int) -> String:
+	if night.is_empty() or i < 0 or i >= page(p).size():
+		return "No camp tonight."
+	if int(night.bought[p]) >= 0:
+		return "One card a night for %s." % ("you" if p == 0 else "your teammates")
+	var short := Camp.price(String(page(p)[i][1])) - gold
+	return "You are %d gold short." % short if short > 0 else ""
+
+
+func buy(p: int, i: int) -> bool:
+	if cannot_buy(p, i) != "":
+		return false
+	var c: Array = page(p)[i]
+	gold -= Camp.price(String(c[1]))
+	(cards[int(c[0])] as Array).append(String(c[1]))
+	night.bought[p] = i
+	return true
+
+
+func can_redeal() -> bool:
+	return not night.is_empty() and gold >= Camp.DRAW and (int(night.bought[0]) < 0 or int(night.bought[1]) < 0)
+
+
+func redeal() -> bool:
+	if not can_redeal():
+		return false
+	gold -= Camp.DRAW
+	night.draws = int(night.draws) + 1
+	_deal()
+	return true
+
+
 # --- in the match ---
 
-## Makes side `t` of match `m` the team given: its strength and its skill (teamwork is its classes).
-static func prepare(m: Match, t: int, team: Dictionary) -> void:
-	var f: float = FORM[clampi(int(team.strength), 1, 5) - 1]
+## Makes side `t` of match `m` the team given: its strength and its skill (teamwork is its classes); nights: how often it
+## has camped (#312), each a little on its strength.
+static func prepare(m: Match, t: int, team: Dictionary, nights: int = 0) -> void:
+	var f: float = FORM[clampi(int(team.strength), 1, 5) - 1] * (1.0 + Camp.NIGHT_FORM * nights)
 	for s in m.skaters:
 		if s.team == t and not s.is_goalie() and f != 1.0:
 			s.form = {"own": scaled(Skater.ROLES[s.role], f), "penguin": scaled(Skater.penguin_stats(s.role), f)}
@@ -376,7 +456,7 @@ static func dull(m: Match, s: Skater, it: Intent) -> void:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "seed": seed_, "lord": my_lord, "faction": faction, "roles": my_roles.duplicate(),
 			"teams": teams.duplicate(true), "draw": draw.duplicate(), "results": results.duplicate(true),
-			"out_by": out_by, "out_round": out_round}
+			"out_by": out_by, "out_round": out_round, "gold": gold, "cards": cards.duplicate(true), "night": night.duplicate(true)}
 
 
 ## A run back from to_dict's Dictionary (JSON's floats and all), null when it isn't one this version can play.
@@ -400,12 +480,34 @@ static func from_dict(d: Variant) -> Tournament:
 		for g in round_:
 			games.append({"a": int(g.a), "b": int(g.b), "score": [int(g.score[0]), int(g.score[1])], "ot": bool(g.ot), "w": int(g.w)})
 		t.results.append(games)
+	t._camp_from(d)
 	var known := UiText.classes()
 	var fits := t.teams.size() == TEAMS and t.draw.size() == TEAMS and t.faction in UiText.faction_ids()
 	for x in t.teams:
 		fits = fits and (x.roles as Array).size() == 3 and x.roles.all(func(r): return r in known) \
 				and x.lord >= 0 and x.lord < TEAMS
 	return t if fits else null
+
+
+## The purse, the cards and the night out of to_dict's Dictionary (a run from before #312 has none; a card this version
+## doesn't know is left out).
+func _camp_from(d: Dictionary) -> void:
+	gold = int(d.get("gold", 0))
+	var all: Array = d.get("cards", [])
+	for k in 3:
+		cards[k] = (all[k] as Array).filter(func(id): return Camp.CARDS.has(id)) if k < all.size() else []
+	var n: Dictionary = d.get("night", {})
+	if n.is_empty():
+		return
+	for p in ["you", "mates"]:
+		if not (n[p] as Array).all(func(c): return Camp.CARDS.has(c[1])):
+			return
+	for k in ["round", "beat", "pay", "points", "tips", "best", "draws"]:
+		night[k] = int(n[k])
+	for k in ["odds", "bought"]:
+		night[k] = [int(n[k][0]), int(n[k][1])]
+	for p in ["you", "mates"]:
+		night[p] = (n[p] as Array).map(func(c): return [int(c[0]), String(c[1])])
 
 
 func write(path: String = PATH) -> bool:

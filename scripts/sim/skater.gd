@@ -153,6 +153,9 @@ var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
 var form := {}                 # #306: a tournament rival's own stats, {own, penguin} (Tournament.prepare); {}: the class's.
                                # (A Dictionary, so online snapshots leave it out: the tournament is offline.)
+var boon := {}                 # #312: what else its cards do: "wait" (ability_cd times this), "hands" (poke_cd and cooldown),
+                               # "breath" (stamina back a second). Dictionaries, as form: offline only.
+var _waits := {}               # the waits as quicken() left them
 var role := "medium"           # VIEW: heavy, medium, light or goalie
 var look := ""                 # VIEW: the model, e.g. "realm_medium", "greenskins_goalie" (Looks in docs/CONTRACTS.md)
 var name := ""                 # VIEW: shown over the head
@@ -351,6 +354,16 @@ const DANGLE_LEGS := 4         # between the legs: RB tapped with the stick ahea
 const DANGLE_NAMES := ["", "toe_drag", "across", "shield", "legs"]
 
 
+## The match's end of a tick (#312): a wait that began in it is cut by the cards' boon.
+func quicken() -> void:
+	for w in [["ability_cd", "wait"], ["poke_cd", "hands"], ["cooldown", "hands"]]:
+		var left: float = get(w[0])
+		if left > float(_waits.get(w[0], 0.0)) + 0.001 and boon.has(w[1]):
+			left *= float(boon[w[1]])
+			set(w[0], left)
+		_waits[w[0]] = left
+
+
 func stats() -> Dictionary:
 	if not form.is_empty():
 		return form["penguin" if penguin_t > 0.0 else "own"]   # #306: a tournament team's strength
@@ -450,7 +463,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		if stamina <= 0.0:
 			sprint_lock = true
 	else:
-		stamina = minf(stamina + STAMINA_BACK * dt, 1.0)
+		stamina = minf(stamina + STAMINA_BACK * float(boon.get("breath", 1.0)) * dt, 1.0)   # (#312: the bellows)
 		if stamina >= SPRINT_BACK:
 			sprint_lock = false
 	var top := top_speed(sprinting)

@@ -5,9 +5,10 @@ extends RefCounted
 ## - "tour_start": the person's class, two teammates, whose bodies the team has, and one of eight lords.
 ## - "tour_bracket": 32 crests, the lines, every finished game's score, the next opponent with its stars, PLAY.
 ## - "tour_end": knocked out (by whom, when, and who took the crown), or the crown.
+## - "tour_camp": the night after a win (#312), a page of its own: CampView.
 ## Game owns the run (Game.tour, a Tournament) and what happens; this draws it and passes on the presses.
 
-const SCREENS := ["tour_home", "tour_start", "tour_bracket", "tour_end"]
+const SCREENS := ["tour_home", "tour_start", "tour_bracket", "tour_end", "tour_camp"]
 const HIGH := 740.0                # the bracket's height on the 900 canvas, from TOP
 const TOP := 92.0
 const CREST := 38.0                # the first round's crests; a round on, 4 larger
@@ -31,6 +32,7 @@ var _board: Control
 var _home_box: VBoxContainer
 var _end_box: VBoxContainer
 var _mates: Array[UiOption] = []
+var camp: CampView
 
 
 func _init(p_menus: Menus) -> void:
@@ -43,6 +45,12 @@ func build() -> void:
 	_build_start()
 	_build_bracket()
 	_build_end()
+	camp = CampView.new()
+	camp.game = game
+	camp.menus = menus
+	menus._root.add_child(camp)
+	menus._screens["tour_camp"] = camp
+	menus._footer("tour_camp", [["Move", "A D", "D-pad"], ["Buy", "Enter", "A"], ["Bracket", "Esc", "B"]])
 
 
 ## Menus.show_screen: this screen is up, with the run as it stands.
@@ -56,12 +64,16 @@ func opened(name: String) -> void:
 			_show_bracket()
 		"tour_end":
 			_show_end()
+		"tour_camp":
+			menus._first[name] = camp.open()
 
 
 func press(id: String) -> void:
 	match id:
 		"tour_continue":
-			menus.show_screen("tour_bracket")
+			menus.show_screen("tour_bracket" if (game.tour as Tournament).night.is_empty() else "tour_camp")
+		"tour_camp":
+			menus.show_screen("tour_camp")
 		"tour_new":
 			menus.show_screen("tour_start")
 		"tour_begin":
@@ -76,6 +88,9 @@ func press(id: String) -> void:
 
 ## Esc / B, and every BACK here.
 func back() -> void:
+	if menus.screen == "tour_camp":
+		menus.show_screen("tour_bracket")
+		return
 	if menus.screen == "tour_bracket" and game.tour != null and (game.tour as Tournament).over():
 		menus.show_screen("tour_end")
 		return
@@ -351,18 +366,23 @@ func _show_bracket() -> void:
 	else:
 		var foe: Dictionary = t.teams[t.rival()]
 		box.add_child(_words("NEXT OPPONENT", 18, UiTheme.DIM))
-		box.add_child(Heraldry.crest(int(foe.lord), 84.0))
+		box.add_child(Heraldry.crest(int(foe.lord), 70.0))
 		box.add_child(_words(Tournament.team_name(int(foe.lord)), 26, UiTheme.GOLD))
-		box.add_child(_words(Tournament.lord_name(int(foe.lord)), 18))
 		box.add_child(_words(classes_text(foe.roles), 20, UiTheme.WOOD_TEXT, 376))
 		box.add_child(_rating("STRENGTH", foe.strength))
 		box.add_child(_rating("SKILL", foe.skill))
 		box.add_child(_rating("TEAMWORK", foe.teamwork))
-		first = menus._button("tour_play", "PLAY", 190)
+		# The crowd's odds (#312): what a win pays.
+		var bet := t.odds()
+		box.add_child(_words("%s: a win pays %d gold" % [Camp.odds_text(bet).capitalize() if bet[0] == bet[1] else Camp.odds_text(bet), Camp.pays(bet)], 19, UiTheme.GOLD))
+		var camp_up := not t.night.is_empty()
+		first = menus._button("tour_play", "PLAY", 140 if camp_up else 190)
 		var row := UiTheme.hbox(10)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(first)
-		row.add_child(menus._button("tour_board_back", "BACK", 176, true, "tour_menu"))
+		if camp_up:
+			row.add_child(menus._button("tour_camp", "CAMP", 116))
+		row.add_child(menus._button("tour_board_back", "BACK", 116 if camp_up else 176, true, "tour_menu"))
 		box.add_child(row)
 		# Other people on this PC can take the teammates (offline split screen, as any match).
 		if game.tour_devices().size() > 0:
@@ -442,5 +462,5 @@ func _show_end() -> void:
 ## For tools and checks: what the open screen says.
 func state() -> Dictionary:
 	var node: Node = menus._screens.get(menus.screen)
-	return {"texts": Menus._texts(node) if menus.screen in SCREENS else [], "mates": _mates.map(func(o): return o.value_text()),
+	return {"camp": camp.state() if menus.screen == "tour_camp" else {}, "texts": Menus._texts(node) if menus.screen in SCREENS else [], "mates": _mates.map(func(o): return o.value_text()),
 			"rows": _rows.map(func(o): return o.value_text()), "lord": lord}

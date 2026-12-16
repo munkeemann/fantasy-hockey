@@ -2356,3 +2356,37 @@ similar to how we've done it in the past. include a simple way to update it on t
   127.0.0.1 downloaded, checked and installed a 200 MB `.tar.gz` with nothing left over. `--update-platform=linux
   --update-target=PATH` makes a Windows build install as the Deck does, onto a fake folder.
 - **Not yet:** release notes on the update button.
+
+## The camp (#312)
+
+The owner: "yeah let's do that. Gold depends on in-game performance and strength of team beaten. make it like everyone
+else is betting on games and we make more for winning as the underdog. Give power ups your best shot, and use gemini to
+make the art for the cards. also stick with like the tome/scroll theme from the compendium for the cards. make sure they
+all have a consistent style." It is step 2 of the campaign (GAME_DESIGN.md, section 12). Every number is Claude's first
+guess; no balance run has been made (only when the owner asks).
+
+**Rules** (`scripts/sim/camp.gd`; the run's `gold`, `cards` and `night` are Tournament's and saved with it; a run saved
+before the camp goes on with an empty purse):
+
+- The crowd's odds: `Tournament.my_chance()` (the stars as in the simulated games, plus `Camp.WORTH` a card of yours,
+  minus `Camp.NIGHT` a night of the rival's), put on the nearest rung of `Camp.LADDER`. A win pays `STAKE` (50) x (1 +
+  odds), in fives. They are settled before the round is, so the bracket's promise is what is paid.
+- Your play: `TIP` (0.2) gold a point of the box score's total (#295; the best of the people on this PC), `BEST` (25) if one of
+  them has the most points on the winning side. A loss pays nothing: the run is over.
+- The cards: `Camp.deal` gives each page three different ones, the first always common so there is something to afford, none
+  the skater has, none lending a passive its class has. One a page a night; `DRAW` (25) deals the unbought pages anew.
+- What they do: `Camp.equip` gives the skater its own stats (`Skater.form`, as a rival's strength) and `Skater.boon` for the
+  waits (`Skater.quicken`, at the end of a tick, cuts a wait that began in it) and the breath. The royal cards only put a
+  passive's key (`attract`, `thorns`, `pickpocket`, `tip`, `steadfast`, `silence`) into those stats.
+- Rivals camp too: `NIGHT_FORM` (1.2%) on their basic stats a night.
+
+**The screen** (`scripts/view/camp_view.gd`): the compendium's table, book, fonts and inks; the cards are scrolls on it. A
+rank shows in the price's silk: blue, red, gold. Gold leaf lies behind the card in focus.
+
+**The pictures** (Gemini, gemini-3.1-flash-image, 19 pictures, about $1.30 at the earlier rate): `boots` was drawn first, with a picture of the
+compendium as `--ref` ("as if by a monk in the old tome shown in the reference picture: sepia pen and ink with fine
+cross-hatching, muted watercolour washes in oxblood red, azure blue, ochre and sage green, small touches of gold leaf
+[...] one single object large in the middle [...] plain warm cream parchment"); every other one with `boots` as its `--ref`
+("another illustration for the same set [...] by the same hand: identical style, the same sepia pen outline weight
+[...] Subject (instead of the boots): ..."). `tools/make_cards.py` takes the parchment out and cuts the scroll to shape.
+`docs/ui/tournament_camp_*.jpg`.

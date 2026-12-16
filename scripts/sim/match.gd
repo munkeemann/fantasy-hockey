@@ -834,6 +834,9 @@ func step(intents: Array, dt := DT) -> void:
 	_see_puck()
 	if not practice:
 		box.step(self)   # #295 (it only reads this tick's events)
+	for s in skaters:
+		if not s.boon.is_empty():
+			s.quicken()   # #312: a tournament card's shorter waits
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------
@@ -2591,11 +2594,11 @@ func silencer(s: Skater) -> Skater:
 	if s.is_goalie():
 		return null
 	for c in skaters:
-		if c.team == s.team or c.is_goalie() or not Skater.ROLES[c.role].has("silence"):
+		if c.team == s.team or c.is_goalie() or not c.stats().has("silence"):
 			continue
 		if c.out_of_play() or c.state == Skater.State.DOWN or c.state == Skater.State.GETUP:
 			continue
-		if Vector2(c.pos.x - s.pos.x, c.pos.z - s.pos.z).length() <= float(Skater.ROLES[c.role]["silence"]):
+		if Vector2(c.pos.x - s.pos.x, c.pos.z - s.pos.z).length() <= float(c.stats()["silence"]):
 			return c
 	return null
 
@@ -2768,7 +2771,7 @@ static func ability_cooldown(ability: String) -> float:
 static func wait_whole(s: Skater, left: float) -> float:
 	var whole := INF
 	for a: String in [s.ability(), s.puck_ability()]:
-		var cd := ability_cooldown(a)
+		var cd := ability_cooldown(a) * float(s.boon.get("wait", 1.0))   # (#312)
 		if cd >= left - 0.001:
 			whole = minf(whole, cd)
 	return whole if whole < INF else left

@@ -1066,7 +1066,7 @@ func _holy(s: Skater) -> void:
 ## pops first (ShieldFx.pop). Placed in this view's frame.
 func _cleric(s: Skater, dt: float) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, s.facing), s.pos)
-	if Skater.ROLES.get(s.role, {}).has("silence"):
+	if s.stats().has("silence"):   # (or lent by a card, #312)
 		if _cleric_fx == null:
 			_cleric_fx = ClericFx.new()
 			_cleric_fx.build()
