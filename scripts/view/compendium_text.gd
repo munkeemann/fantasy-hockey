@@ -146,7 +146,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("BAT SWING", "swing", "A slow, hard swing of his war-cleaver. Any opposing skater it catches loses its head and sits out for %s." % secs(Match.HEAD_TIME),
 						["Reach " + metres(Match.SWING_REACH), "Wind-up " + secs(Match.SWING_WINDUP)]),
-					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. Lost if he loses or passes the puck.",
+					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. Lost if he passes or loses the puck, or is knocked down.",
 						["The shot keeps %s of its speed" % pct(Match.BLAST_KEEP)]),
 					move("REBUFF", "", "Light and medium opponents who bump into him are knocked back. They stay on their feet and keep the puck.", [])],
 				"good": ["Carriers who skate right at him", "Shots through a crowd: Blast clears the lane", "Fights along the boards"],
@@ -166,7 +166,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("BOW SHOT", "arrow", "Looses an arrow at your crosshair. It bursts a light skater, knocks down a medium and makes a heavy stumble.",
 						["Takes %s to draw" % secs(Match.BOW_LOOSE)]),
-					move("ROCKET", "rocket", "Charges her next shot. The farther out she shoots it, the faster it flies and the harder it is to read. Lost if she loses or passes the puck.",
+					move("ROCKET", "rocket", "Charges her next shot. The farther out she shoots it, the faster it flies and the harder it is to read. Lost if she passes or loses the puck, or is knocked down.",
 						["Up to " + speed(Match.ROCKET_SPEED), "At its best from %s out" % metres(Match.RANGE_FAR)]),
 					move("FULL-POWER SHOT", "", "With the meter full, her slap shot is the hardest of all.",
 						[speed(Match.shot_speed_for(r, 1.0))] if not r.is_empty() else [])],
@@ -175,7 +175,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 		"druid":
 			return {"line": "He roots defenders to the ice, then rushes past them as a penguin.",
 				"moves": [
-					move("ROOTS", "roots", "A line of vines bursts from the ice where you aim and holds every opponent on it. They can still turn, pass and shoot.",
+					move("ROOTS", "roots", "A line of vines bursts from the ice where you aim and holds every opponent on it. They can still turn, pass and shoot. Knock him down and they are free.",
 						["Reach " + metres(Match.ROOTS_LEN), "Holds " + secs(Match.ROOTS_HOLD_TIME[0]), "A heavy " + secs(Match.ROOTS_HOLD_TIME[2])]),
 					move("PENGUIN", "penguin", "Turns into a penguin: faster, stronger and harder to knock down. A knockdown ends it early.",
 						["Lasts " + secs(Match.PENGUIN_TIME), "%s better at everything" % pct(Skater.PENGUIN_BOOST - 1.0)]),
@@ -208,10 +208,10 @@ static func page(role: String, pad: bool) -> Dictionary:
 		"sorcerer":
 			return {"line": "The puck does what she wants: it freezes, slides to her stick, or hides among her mirrors.",
 				"moves": [
-					move("FREEZE", "freeze", "Freezes the puck if it is near her. Whoever had it loses it, and nobody can take it until it thaws.",
+					move("FREEZE", "freeze", "Freezes the puck if it is near her. Whoever had it loses it, and nobody can take it until it thaws. Knock her down and it thaws at once.",
 						["Reach " + metres(Match.FREEZE_RANGE), "Lasts " + secs(Match.FREEZE_TIME)]),
-					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy." if pad
-						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy.",
+					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy. Both go if she is knocked down." if pad
+						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy. Both go if she is knocked down.",
 						["%s apart" % metres(Mirrors.GAP), "Last " + secs(Mirrors.TIME)]),
 					move("MAGIC ATTRACTION", "", "A loose puck near her blade slides to her stick. Fast passes and shots go by.",
 						["Within " + metres(float(r.get("attract", 0.0)))])],
@@ -220,9 +220,9 @@ static func page(role: String, pad: bool) -> Dictionary:
 		"cleric":
 			return {"line": "The best friend on the ice. She shields teammates and silences the other side.",
 				"moves": [
-					move("HOLY SHIELD", "shield", "Shields the teammate in your crosshair, or else the nearest one. No check, stick or ability gets at them.",
+					move("HOLY SHIELD", "shield", "Shields the teammate in your crosshair, or else the nearest one. No check, stick or ability gets at them. Knock her down and it ends.",
 						["Lasts " + secs(Match.HOLY_TIME), "Aimed up to " + metres(Match.SHIELD_RANGE_AIM), "Nearest within " + metres(Match.SHIELD_RANGE)]),
-					move("GUIDED SHOT", "guided", "Charges her next shot. It curves to the corner of the net nearest your crosshair. Lost if she loses or passes the puck.", []),
+					move("GUIDED SHOT", "guided", "Charges her next shot. It curves to the corner of the net nearest your crosshair. Lost if she passes or loses the puck, or is knocked down.", []),
 					move("SILENCE", "", "Opponents near her can't use their class ability.",
 						["Within " + metres(float(r.get("silence", 0.0)))])],
 				"good": ["Keeping a puck carrier on his feet", "Teams that lean on their abilities", "Shots from the side"],
@@ -321,6 +321,7 @@ static func topic(id: String, pad: bool) -> Array:
 			return [[UiText.ABILITY_ROW, "Every class has one ability without the puck and another with it. They are on its page under Classes."],
 				["", "The icon beside your crosshair shows what it does right now, and counts down until it is ready again."],
 				["", "Each class also has a passive, which is always on."],
+				["", "CONCENTRATION: a frozen puck, mirrors, roots, a shield or a charged shot lasts only while its caster stays up. Knock the caster down and it ends at once."],
 				["", "Goalies and your own teammates are never hurt by an ability."]]
 		"goalie":
 			return [["", "To play in goal, pick the goal spot on the join screen. Nobody there? The computer plays it."],

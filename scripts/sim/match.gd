@@ -582,6 +582,12 @@ const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much lat
 # skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
 # cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
 # without; one already under way goes on. Only while she's in play (not out of play, not down); goalies have no Y.
+# Concentration (#301, the owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a
+# mage freezes a puck, knocking them to the ground or blowing them up ends the spell."): what a skater holds up after
+# it's cast (concentration(): the Sorcerer's frozen puck and mirrors, the Druid's hold on rooted skaters, the Cleric's
+# shield on a teammate, an armed next shot) lasts only while its caster is up: floored or killed, it all ends at once
+# (_conc_broken, called wherever a skater goes DOWN or out of play). A stumble, a bump or a pin doesn't.
+const CONC_FX := 1.0           # s the broken spell's cue shows over its caster (Skater.conc_t; scripts/view/conc_fx.gd)
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
 # with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
 # Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
@@ -704,7 +710,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
-			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "drops"]:
+			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "drops", "conc_ends"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -784,8 +790,7 @@ func step(intents: Array, dt := DT) -> void:
 		if s.holy_t >= 0.0:      # the Paladin's holy light (#161)
 			s.holy_t = s.holy_t + dt if s.holy_t + dt < HOLY_TIME else -1.0
 			if s.holy_t < 0.0:
-				events.append({"kind": "holy_end", "who": s.id, "shield": s.shield_by})
-				s.shield_by = -1   # the Cleric's shield (#175) was holy light too
+				_holy_over(s)
 		if s.roots_t >= 0.0:
 			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
 		if s.root_t >= 0.0:   # the vines round a held skater's feet (#156): through the hold, then sinking
@@ -800,6 +805,8 @@ func step(intents: Array, dt := DT) -> void:
 				events.append({"kind": "monk_burst_end", "who": s.id})
 		if s.tip_t >= 0.0:
 			s.tip_t = s.tip_t + dt if s.tip_t + dt < TIP_FX else -1.0
+		if s.conc_t >= 0.0:
+			s.conc_t = s.conc_t + dt if s.conc_t + dt < CONC_FX else -1.0
 	_sticks()
 	_flurries()
 	_legs_loose()      # #218: between the legs' loose moment
@@ -1745,6 +1752,7 @@ func _freeze(s: Skater) -> void:
 	puck.spin = 0.0
 	puck.shot_by = -1
 	puck.frozen = FREEZE_TIME
+	puck.frozen_by = s.id      # hers to hold (#301: concentration)
 	puck.end_rocket()
 	for o in skaters:
 		o.pull_t = -1.0
@@ -1982,7 +1990,7 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 			_knock_loose(o, n * 4.0 + o.vel * 0.3)
 		o.down_dir = n
 		o.vel = Vector3.ZERO
-		_take_out(o, Skater.State.EXPLODED)
+		_take_out(o, Skater.State.EXPLODED, s.id)
 		_arrow_gone(s, "")
 	else:
 		s.arrow_pos = at + n * 0.3       # the head buried in the body, not on the cylinder's skin
@@ -2001,6 +2009,7 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 			o.charge_t = -1.0
 			o.pass_t = -1.0
 			o.wobble = 0.0
+			_conc_broken(o, s.id)
 		else:
 			o.vel = o.vel * 0.6 + n * ARROW_PUSH * 0.5
 			o.stun = maxf(o.stun, STUMBLE_TIME)
@@ -2135,10 +2144,19 @@ func _rocket_shot(s: Skater) -> void:
 ## The smite's cooldown. A "holy_light" event ("holy_end" when it's over).
 func _holy_light(s: Skater) -> bool:
 	s.holy_t = 0.0
+	s.shield_by = -1               # his own now, whoever had shielded him (#301: no Cleric's fall ends it)
 	s.ability_cd = SMITE_COOLDOWN
 	events.append({"kind": "holy_light", "who": s.id, "pos": s.pos})
 	stats["holy_lights"][s.team] += 1
 	return true
+
+
+## Skater `s`'s holy light goes out (#161), his own or a Cleric's shield (#175): its time is up, or the Cleric went down
+## (#301). "holy_end" event: who, shield (the Cleric, -1 his own).
+func _holy_over(s: Skater) -> void:
+	s.holy_t = -1.0
+	events.append({"kind": "holy_end", "who": s.id, "shield": s.shield_by})
+	s.shield_by = -1
 
 
 ## Untouchable (#177, the owner: "he shrugs off everything for 2s"): nothing another skater does gets at `o` now (the
@@ -2837,6 +2855,7 @@ func _roots_burst(s: Skater) -> void:
 			o.rooted = maxf(o.rooted, secs)
 			o.root_t = 0.0
 			o.root_for = o.rooted
+			o.root_by = s.id
 			if o.state in [Skater.State.CHECK, Skater.State.DEKE, Skater.State.SPIN, Skater.State.POKE, Skater.State.STOP]:
 				o.set_state(Skater.State.SKATE)
 			held.append(o.id)
@@ -2952,6 +2971,7 @@ func _smite_strike(s: Skater) -> void:
 			o.hold_t = SMITE_DOWN
 			o.one_timer = false
 			o.wobble = 0.0
+			_conc_broken(o, s.id)
 			stats["smite_downs"][s.team] += 1
 		elif tier == "back":
 			o.stun = maxf(o.stun, KNOCKBACK_TIME)
@@ -3039,7 +3059,7 @@ func _behead(s: Skater, o: Skater, sweep: Vector3) -> void:
 	o.head_dir = (sweep * 0.8 + out * 0.5).normalized()
 	o.vel = o.vel * 0.3 + o.head_dir * 2.5
 	o.down_dir = o.head_dir
-	_take_out(o, Skater.State.HEADLESS)
+	_take_out(o, Skater.State.HEADLESS, s.id)
 	events.append({"kind": "head_off", "who": s.id, "target": o.id, "pos": o.pos, "dir": o.head_dir, "puck": had})
 	stats["heads"][s.team] += 1
 
@@ -3053,12 +3073,13 @@ func _explode(h: Skater, t: Skater, n: Vector3) -> void:
 		_knock_loose(t, n * 4.0 + t.vel * 0.3)
 	t.down_dir = n
 	t.vel = Vector3.ZERO
-	_take_out(t, Skater.State.EXPLODED)
+	_take_out(t, Skater.State.EXPLODED, h.id)
 	events.append({"kind": "burst", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": had})
 
 
-## Out of play until _respawn (HEADLESS #63, EXPLODED #75): whatever it was doing stops.
-func _take_out(o: Skater, state: Skater.State) -> void:
+## Out of play until _respawn (HEADLESS #63, EXPLODED #75): whatever it was doing stops, and what it was holding up
+## ends (#301). `by`: the skater who did it.
+func _take_out(o: Skater, state: Skater.State, by: int) -> void:
 	o.set_state(state)
 	o.charge_t = -1.0
 	o.charge = -1.0
@@ -3066,6 +3087,58 @@ func _take_out(o: Skater, state: Skater.State) -> void:
 	o.pass_t = -1.0
 	o.stun = 0.0
 	o.wobble = 0.0
+	_conc_broken(o, by)
+
+
+## What skater `s` is holding up now that ends when it's floored or killed (#301, concentration): "freeze" (the puck she
+## froze), "roots" (skaters his vines hold), "shield" (hers on a teammate), "mirrors", and an armed next shot: "blast",
+## "rocket", "guided". Not here, so they go on without their caster: the Rogue's smoke, a shot already in flight, the
+## Monk's burst; the Druid's penguin ends in _penguin_tick as before. A new ability that lasts adds itself here and its
+## ending to _conc_broken.
+func concentration(s: Skater) -> Array[String]:
+	var out: Array[String] = []
+	if puck.frozen > 0.0 and puck.frozen_by == s.id:
+		out.append("freeze")
+	if skaters.any(func(o: Skater) -> bool: return o.rooted > 0.0 and o.root_by == s.id):
+		out.append("roots")
+	if skaters.any(func(o: Skater) -> bool: return o.shielded() and o.shield_by == s.id):
+		out.append("shield")
+	if Mirrors.up(s):
+		out.append("mirrors")
+	if s.blast:
+		out.append("blast")
+	if s.rocket_armed:
+		out.append("rocket")
+	if s.guide_armed:
+		out.append("guided")
+	return out
+
+
+## Skater `s` was just floored or killed by skater `by` (#301): all it was holding up ends at once, each with its own
+## usual ending (the ice thaws, the vines sink, the bubble goes, the mirrors vanish, the charge is lost); the cooldown
+## stays spent. A "conc_end" event for each (who, what, by, pos), and the cue over `s` (Skater.conc_t). Every place a
+## skater goes DOWN or out of play calls this (_take_out does it for the kills).
+func _conc_broken(s: Skater, by: int) -> void:
+	for what in concentration(s):
+		match what:
+			"freeze":
+				_thaw()
+			"roots":
+				for o in skaters:
+					if o.rooted > 0.0 and o.root_by == s.id:
+						o.rooted = 0.0
+						o.root_for = minf(o.root_for, maxf(o.root_t, 0.0))   # the vines sink from now (RootsFx)
+			"shield":
+				for o in skaters:
+					if o.shielded() and o.shield_by == s.id:
+						_holy_over(o)
+			"mirrors":
+				Mirrors.end(self, s, "conc")
+			_:
+				_charge_lost(s)
+		s.conc_t = 0.0
+		events.append({"kind": "conc_end", "who": s.id, "what": what, "by": by, "pos": s.pos})
+		stats["conc_ends"][1 - s.team] += 1
 
 
 ## Back from a head-off (#63), an explode (#75) or a Ranger's arrow that bursts it (#115): whole again, on one of its
@@ -3122,21 +3195,26 @@ func _blast_arm(s: Skater) -> bool:
 	return true
 
 
+## An armed next shot is lost (#160, #198): the barbarian's (a "blast_lost" event), the Ranger's or the Cleric's ("charge_lost").
+func _charge_lost(s: Skater) -> void:
+	if s.blast:
+		s.blast = false
+		stats["blast_lost"][s.team] += 1
+		events.append({"kind": "blast_lost", "who": s.id})
+	if s.rocket_armed or s.guide_armed:
+		events.append({"kind": "charge_lost", "who": s.id, "what": "rocket" if s.rocket_armed else "guided"})
+		stats["charge_lost"][s.team] += 1
+		s.rocket_armed = false
+		s.guide_armed = false
+
+
 ## Every tick, after the puck moved (#160): a charge on a skater who no longer has the puck is lost (knocked off it,
 ## passed it, the whistle: a "blast_lost" event); a blast shot that anyone touched (a goalie's save too), that slowed
 ## below BLAST_MIN, froze, went in or left play is spent; the fireball's clock (Skater.blast_t).
 func _blast_upkeep(dt: float) -> void:
 	for s in skaters:
-		if s.blast and not s.has_puck:
-			s.blast = false
-			stats["blast_lost"][s.team] += 1
-			events.append({"kind": "blast_lost", "who": s.id})
-		if (s.rocket_armed or s.guide_armed) and not s.has_puck:
-			# #198: the Ranger's and the Cleric's armed shots are lost the same way (a "charge_lost" event)
-			events.append({"kind": "charge_lost", "who": s.id, "what": "rocket" if s.rocket_armed else "guided"})
-			stats["charge_lost"][s.team] += 1
-			s.rocket_armed = false
-			s.guide_armed = false
+		if not s.has_puck:
+			_charge_lost(s)      # #198: the Ranger's and the Cleric's armed shots are lost the same way
 		if s.blast_t >= 0.0:
 			s.blast_t = s.blast_t + dt if s.blast_t + dt < BLAST_FX else -1.0
 	if puck.blast >= 0 and (puck.holder >= 0 or puck.shot_by != puck.blast or puck.frozen > 0.0 or puck.in_goal >= 0
@@ -3168,6 +3246,7 @@ func _blast_through(o: Skater) -> void:
 		o.one_timer = false
 		o.pass_t = -1.0
 		o.wobble = 0.0
+		_conc_broken(o, sh.id)
 	puck.vel *= BLAST_KEEP
 	stats["blast_hits"][sh.team] += 1
 	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
@@ -3764,6 +3843,7 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 			t.charge_t = -1.0
 			t.pass_t = -1.0
 			t.wobble = 0.0
+			_conc_broken(t, h.id)
 		Hit.EXPLODE:
 			h.vel *= 0.5
 			if had:
@@ -3910,7 +3990,7 @@ func _puck(dt: float) -> void:
 		puck.spin = 0.0
 		puck.frozen = maxf(puck.frozen - dt, 0.0)
 		if puck.frozen <= 0.0:
-			events.append({"kind": "thaw", "pos": puck.pos})
+			_thaw()
 		return
 	# The Cleric's guided shot (#175): the magic steers it this tick, unless something has touched it since.
 	if puck.guide_t >= 0.0:
@@ -3939,6 +4019,13 @@ func _puck(dt: float) -> void:
 			continue
 		if _saves() or _kneel_blocks() or _tips() or _pickups():
 			return
+
+
+## The frozen puck thaws where it is (#159), loose and still, for anyone: its time is up, or she went down (#301).
+func _thaw() -> void:
+	puck.frozen = 0.0
+	puck.frozen_by = -1
+	events.append({"kind": "thaw", "pos": puck.pos})
 
 
 ## A goalie in the puck's way stops it.
@@ -4360,6 +4447,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		s.smoke_t = -1.0
 		s.shield_by = -1  # and the Cleric's shield (#175) with it
 		s.burst_t = -1.0  # and the Monk's burst (#173)
+		s.conc_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

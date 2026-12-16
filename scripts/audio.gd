@@ -88,7 +88,7 @@ const HOOKS := {
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
 	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"], "rocket_arm": ["bowstring"], "guide_arm": ["magic_pull"],
-	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
+	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"], "conc_end": ["magic_pull", "ice_shatter"],
 	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
@@ -657,6 +657,12 @@ func event(e: Dictionary) -> void:
 			play_at("ice_rise", at, -2.0, randf_range(1.2, 1.3))
 		"thaw":
 			play_at("ice_shatter", at, -6.0, randf_range(1.15, 1.25))
+		# #301: a caster floored or killed, the spell she held up ends: its magic runs down (the pull's shimmer, slowed and
+		# low) over her; the Cleric's bubble pops (a small glassy crash; the ice and the mirrors have their own).
+		"conc_end":
+			play_at("magic_pull", at, 1.0, 0.6)
+			if String(e.get("what", "")) == "shield":
+				play_at("ice_shatter", at, -6.0, 1.75)
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))

@@ -137,6 +137,9 @@ var _rogue_fx: RogueFx                 # the Rogue's bomb, cloud and dagger glin
 var _monk_fx: MonkFx                   # the Monk's flurry, burst and tip (#173: scripts/view/monk_fx.gd), while one shows
 var _blast_fx: BlastFx                 # the barbarian's blast (#160: scripts/view/blast_fx.gd), a child while it shows
 var _charge_fx: ChargeFx               # the Ranger's / the Cleric's armed shot (#198: scripts/view/charge_fx.gd)
+var _conc_fx: ConcFx                   # the broken spell's cue over its caster (#301: scripts/view/conc_fx.gd), a child while it shows
+var _pop_t := -1.0                     # s since a Cleric's shield on this skater was cut short (#301: ShieldFx.pop), -1: not popping
+var _pop_at := Vector3.ZERO            # ... and where he was the frame before
 var _puff_fx: ShiftPuffFx              # the Druid's shape-shift puff (ticket 164: scripts/view/shift_puff_fx.gd), a child while it shows
 static var _shapes := {}               # look -> its PackedScene, loaded at setup for a look that can shift (no hitch mid-match)
 var _burst_node: Node3D                # EXPLODED (#75): the puff and the bits, a child while it lasts
@@ -181,6 +184,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_blast_fx = null
 	_charge_fx = null
 	_puff_fx = null
+	_conc_fx = null
+	_pop_t = -1.0
 	_burst_node = null
 	_bits.clear()
 	_puffs.clear()
@@ -264,7 +269,8 @@ func sync(s: Skater, dt: float) -> void:
 	_mirrors(s, dt)
 	_smite(s)
 	_holy(s)
-	_cleric(s)
+	_cleric(s, dt)
+	_conc(s)
 	_druid_fx(s)
 	_rogue(s)
 	_puff(s)
@@ -1056,8 +1062,9 @@ func _holy(s: Skater) -> void:
 
 
 ## Each frame (#175): a Cleric's own light (a ClericFx child: her silence ring, her blessing's beam), and on anyone in a
-## Cleric's shield (Skater.shielded()) a ShieldFx bubble, dropped when it's over. Placed in this view's frame.
-func _cleric(s: Skater) -> void:
+## Cleric's shield (Skater.shielded()) a ShieldFx bubble, dropped when it's over; cut short (she went down, #301) it
+## pops first (ShieldFx.pop). Placed in this view's frame.
+func _cleric(s: Skater, dt: float) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, s.facing), s.pos)
 	if Skater.ROLES.get(s.role, {}).has("silence"):
 		if _cleric_fx == null:
@@ -1071,11 +1078,38 @@ func _cleric(s: Skater) -> void:
 		_shield_fx.build()
 		add_child(_shield_fx)
 	elif not on and _shield_fx != null:
-		remove_child(_shield_fx)
-		_shield_fx.queue_free()
-		_shield_fx = null
+		# (its own end fades it out first; a faceoff's line-up, the skater put elsewhere, just drops it)
+		if _pop_t < 0.0 and _shield_fx.seen < Match.HOLY_TIME - ShieldFx.FADE_OUT and s.pos.distance_to(_pop_at) < 1.0:
+			_pop_t = 0.0
+		elif _pop_t >= 0.0:
+			_pop_t += dt
+		if _pop_t < 0.0 or _pop_t >= ShieldFx.POP:
+			remove_child(_shield_fx)
+			_shield_fx.queue_free()
+			_shield_fx = null
+			_pop_t = -1.0
+		else:
+			_shield_fx.pop(s, xf, _pop_t)
+	_pop_at = s.pos
 	if on:
+		_pop_t = -1.0
 		_shield_fx.update(s, xf)
+
+
+## Each frame (#301): while a spell this skater held up breaks (Skater.conc_t >= 0: floored or killed with it up) a ConcFx
+## child draws the cue over it, placed in this view's frame; dropped when it's done.
+func _conc(s: Skater) -> void:
+	var on := s.conc_t >= 0.0
+	if on and _conc_fx == null:
+		_conc_fx = ConcFx.new()
+		_conc_fx.build(s.id, s.role)
+		add_child(_conc_fx)
+	elif not on and _conc_fx != null:
+		remove_child(_conc_fx)
+		_conc_fx.queue_free()
+		_conc_fx = null
+	if on:
+		_conc_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
 # ---------------------------------------------------------------- the Ranger's arrow (#115)

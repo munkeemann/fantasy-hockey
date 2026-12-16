@@ -143,3 +143,4 @@ In selfplay (`--lineup=hgl,hml`, 6 games, seed 3): 3.3 bombs a game, 6 shots thr
 - Ticket 127: the class planned (ticket 174 took its place).
 - Ticket 174: the class built.
 - Ticket 283: the sneak attack became a wrap-around.
+- Ticket 301: concentration leaves his smoke alone: it's a thrown thing, and stands when he is floored (Claude's choice).

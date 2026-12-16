@@ -31,6 +31,10 @@ extends SceneTree
 ##   puck --carrier m out in front of team 1's net (9 by default, at x 2.5), standing; the rest of both teams far up
 ##   the ice. The picture is 1.2 s later, the goalie stepped out. cut.json: side on to the goalie and its crease;
 ##   cut_top.json: from above the net.
+## conc (#301): team 1's caster floored with her spell up, staged: --spell=freeze (the Sorcerer, the default), roots (the
+##   Druid, two held) or shield (the Cleric); team 0's Barbarian body checks her 0.5 s into it. The picture is --after s
+##   (0.3 by default) past the break, the cue over her, the spell's ending; the camera behind him. conc.json: close, from
+##   the side; conc_top.json: from higher up, the spell in it too.
 ## roam: a goalie out of its net for a loose puck (#106), staged: a puck sliding slow into team 1's end (8.5 m/s from
 ##   24 m out), nobody near it, team 1's Rogue open on the far wing; the picture is as the goalie gets to the puck
 ##   (--after 0 by default; 0.6 for the pass away). roam.json and roam_top.json as for cut.
@@ -87,7 +91,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2"}.get(moment, "0.12")))
+			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2", "conc": "0.3"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -140,7 +144,7 @@ func _run() -> void:
 			"smoke": "rogue", "flurry": "monk", "wrap": "rogue", "tips": "monk"}.get(moment, "ranger")
 	var last_role := "cleric" if moment in ["guided", "shield"] else "rogue"
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
-			Match.USUAL],
+			[{"roots": "druid", "shield": "cleric"}.get(_flag("spell", "freeze"), "sorcerer"), "ranger", "rogue"] if moment == "conc" else Match.USUAL],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
@@ -185,6 +189,7 @@ func _run() -> void:
 	var t := 0.0
 	var found := false
 	var staged := false
+	var staged_at := 0.0
 	var arcs: ShotArc = null
 	var rp: Replay = null
 	var replay_cam := []
@@ -691,6 +696,58 @@ func _run() -> void:
 					break
 				cam.set_look(cl2.facing, PlayerCam.PITCH_START)
 				cam.follow(cl2.pos, Vector3.ZERO, DT)
+		if moment == "conc":
+			var bb: Skater = m.team_skaters(0)[0]
+			var cs: Skater = m.team_skaters(1)[0]
+			for o in m.skaters:
+				if not o.is_goalie():
+					(intents[o.id] as Intent).clear()
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				staged_at = t
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				bb.pos = Vector3(-2.0, 0.0, -2.6)
+				bb.facing = 0.0
+				cs.pos = Vector3(-1.4, 0.0, 2.6)
+				cs.facing = PI * 0.5
+				cs.ability_cd = 0.0
+				m.puck.holder = -1
+				m.puck.vel = Vector3.ZERO
+				m.puck.pos = Vector3(1.0, Rink.PUCK_H * 0.5, 3.4)
+				var sp := _flag("spell", "freeze")
+				if sp == "roots":
+					m.team_skaters(0)[1].pos = Vector3(2.4, 0.0, 2.6)
+					m.team_skaters(0)[2].pos = Vector3(4.4, 0.0, 2.4)
+				elif sp == "shield":
+					m.team_skaters(1)[1].pos = Vector3(1.6, 0.0, 3.6)
+				(intents[cs.id] as Intent).ability = true
+				(intents[cs.id] as Intent).target = Vector3(8.0, 0.0, 2.6) if sp == "roots" else Vector3(1.6, 0.0, 3.6)
+				who = bb.id
+				victim = cs.id
+				cam.reset_behind(bb)
+			elif staged and shot_at < 0.0:
+				var way := Vector3(cs.pos.x - bb.pos.x, 0.0, cs.pos.z - bb.pos.z)
+				if t - staged_at > 0.4:
+					(intents[bb.id] as Intent).move = way.normalized()
+					if way.length() > 2.3:
+						bb.vel = way.normalized() * 7.0      # (a run up)
+					elif not bb.hit_any and bb.state == Skater.State.SKATE:
+						(intents[bb.id] as Intent).body = true
+				for e in m.events:
+					if e.kind == "conc_end":
+						shot_at = t
+						print("CONC: %s ended, %s by %s" % [e.what, Skater.State.keys()[cs.state], bb.look])
+			elif staged and t - shot_at >= after:
+				found = true
+				break
+			if staged:
+				cam.set_look(0.0, PlayerCam.PITCH_START)
+				cam.follow(bb.pos, Vector3.ZERO, DT)
 		if moment == "flurry":
 			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 				staged = true
@@ -869,7 +926,7 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry", "wrap"]:
+		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry", "wrap", "conc"]:
 			continue     # (#126, #141, #175, #174, #173: staged above; the camera stays behind the Sorcerer / the Druid / the Cleric / the Rogue / the Monk)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
@@ -1086,6 +1143,11 @@ func _run() -> void:
 		var up := Rink.attack_sign(0)
 		cams["wrap"] = [gw + Vector3(3.6 * wx, 2.0, -4.2 * up), gw + Vector3(0.9 * wx, 0.6, 0.3 * up), 45.0]
 		cams["wrap_top"] = [gw + Vector3(0.0, 8.5, -1.5 * up), gw + Vector3(0.0, 0.0, 0.4 * up), 45.0]
+	if moment == "conc":
+		var cq := m.skaters[victim].pos
+		cams["conc"] = [cq + Vector3(-5.0, 2.0, -1.2), cq + Vector3(0.6, 1.1, 0.2), 50.0]
+		cams["conc_top"] = [cq + Vector3(0.6, 5.5, -5.5), cq + Vector3(0.9, 0.8, 0.3), 50.0]
+		victim = -1
 	if moment in ["cut", "roam"]:
 		var gk := m.goalie(1)
 		var goal := Rink.own_goal(1)

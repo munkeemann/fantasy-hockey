@@ -53,13 +53,17 @@ blasts shrug off him too. It lands at once; she turns to him and raises the stic
 a little). Never herself and never a goalie (Claude's choices). Nobody to shield: no cast, no cooldown, the HUD says NO
 TEAMMATE. Cooldown 10 s (the Paladin's).
 
+**Concentration** (ticket 301): the shield lasts only while SHE stays up. Knocked down or killed, the bubble on her
+teammate pops at once; the cooldown stays spent. A stumble, a knock-back or a pin doesn't end it. (A shielded Paladin who
+lights up himself is in his own light from then on: her fall doesn't end that.)
+
 Constants: `Match.SHIELD_RANGE`, `SHIELD_RANGE_AIM`, `SHIELD_SLACK`, `SHIELD_COOLDOWN`, `BLESS_TIME`; `Match.shield_target`,
 `_shield`.
 
 ## Active (Y), with the puck: the guided shot
 
 Y arms her next shot (ticket 198): no shot, a gold glow on her blade, GUIDED SHOT READY on her HUD, the cooldown spent
-then; losing the puck or passing it loses the charge (CHARGE LOST). Her next shot (LT, held and let go, at the meter's
+then; losing the puck, passing it or being knocked down or killed (ticket 301) loses the charge (CHARGE LOST). Her next shot (LT, held and let go, at the meter's
 speed, exactly at the crosshair as any shot) is guided. In flight the puck curves to
 the corner of the opponents' net nearest where the crosshair points (0.32 m inside the post and the bar; a low corner
 0.2 m off the ice), on a circle's arc from the way it left, held up against gravity so it arrives. A crosshair more than
@@ -105,6 +109,7 @@ behind her) or `--moment=shield` (`shield.json`).
 
 ## Counters: what beats it
 
+- Knock HER down: the shield on her teammate pops (ticket 301).
 - The shield only helps the one teammate for 2 s, and a carrier can still lose the puck to a goalie, a pass picked off
   or a shot blocked.
 - The guided shot is only her own soft shot (up to 30 m/s) and the goalie still reads where it is going; a skater in the
@@ -119,6 +124,7 @@ behind her) or `--moment=shield` (`shield.json`).
 - Ticket 175: the Cleric.
 - Ticket 198: Y with the puck arms the next shot instead of shooting.
 - Ticket 280: the shield reaches 25% less far.
+- Ticket 301: concentration: floored or killed, her shield and her armed shot end.
 
 ## Open questions
 

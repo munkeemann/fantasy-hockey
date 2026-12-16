@@ -16,7 +16,8 @@ extends RefCounted
 ## They are illusions: a body check (an opponent's lunge reaching a mirror's body) or a stick check (the blade's path
 ## over a mirror's body or its fake puck) passes through it, and that mirror pops (vanishes in a shimmer, POP_FADE);
 ## nothing else touches them (skaters skate through them, the puck ignores them). They last TIME, or until she no longer
-## has the puck (a shot, a pass, a check or a steal) or play stops (a whistle, a goal); then the ones left vanish too.
+## has the puck (a shot, a pass, a check or a steal), is floored or killed (#301) or play stops (a whistle, a goal);
+## then the ones left vanish too.
 ## One wait for both her moves (ability_cd): COOLDOWN after the mirrors, Match.CAST_COOLDOWN after a freeze (#303, the
 ## owner: "There needs to be a tradeoff between offensive and defensive use of abilities").
 ##
@@ -138,7 +139,7 @@ static func step(m: Match, dt: float) -> void:
 			elif s.mirror_t >= TIME:
 				why = "time"
 			if why != "":
-				_end(m, s, why)
+				end(m, s, why)
 			else:
 				_pops(m, s)
 		if s.mirror_live == 0 and s.mirror_pop.x < 0.0 and s.mirror_pop.y < 0.0 and s.mirror_pop.z < 0.0:
@@ -191,8 +192,9 @@ static func pop(m: Match, s: Skater, spot: int, by := -1, how := "") -> void:
 		m.stats["mirror_pops"][m.skaters[by].team] += 1
 
 
-## The mirrors left vanish ("mirrors_end" event: why: "puck" she no longer has it, "play" stopped, "time" ran out).
-static func _end(m: Match, s: Skater, why: String) -> void:
+## The mirrors left vanish ("mirrors_end" event: why: "puck" she no longer has it, "play" stopped, "time" ran out,
+## "conc" she was floored or killed, #301: Match._conc_broken).
+static func end(m: Match, s: Skater, why: String) -> void:
 	for j in spots(s):
 		if live(s, j):
 			_set_pop(s, j, 0.0)

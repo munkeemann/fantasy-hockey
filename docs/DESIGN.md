@@ -1756,6 +1756,48 @@ tick); within `TIP_READY` 11 m of their net while a teammate has the puck or a t
 and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online version 27. The class page:
 `docs/classes/monk.md`.
 
+## Concentration (#301)
+
+The owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a mage freezes a puck,
+knocking them to the ground or blowing them up ends the spell."
+
+An ability that goes on after it's cast lasts only while its caster is up. Floored or killed, everything the caster
+holds up ends that tick, each with its own usual ending; the cooldown stays spent.
+
+| Held up (concentration) | Ends as |
+|---|---|
+| the Sorcerer's frozen puck | the ice shatters, the puck is live where it is (`thaw`) |
+| the Sorcerer's mirrors | the ones left vanish (`mirrors_end`, why "conc") |
+| the Druid's roots on those he holds | they're free, the vines sink from now |
+| the Cleric's shield on a teammate | the bubble pops (`holy_end`); it goes by HER fall (the teammate can't fall in it) |
+| the armed next shot: the Ranger's rocket, the Cleric's guided shot, the Barbarian's blast | the charge is lost, a wind-up held with it too (`charge_lost`, `blast_lost`) |
+
+Not concentration (Claude's list: the owner can overrule any of it): everything that's over at once (the swing, the
+arrow, the smite, the flurry, the wrap-around); a shot already in flight, rocket, guided or blast; the Rogue's smoke
+(a thrown thing, not held up by him); the Monk's burst and the Druid's penguin (their own bodies: the burst runs on, the
+penguin ends on a knockdown as it did before); the Paladin's holy light (nothing can floor him in it). And only a fall or
+a kill breaks it: a stumble, a knock-back, a bump, a pin, thorns, silence or losing the puck do what they did before. A
+cast still in its wind-up when its caster is floored (the roots' stamp) never comes, as before.
+
+One path: `Match.concentration(s)` lists what `s` holds up now ("freeze", "roots", "shield", "mirrors", "blast",
+"rocket", "guided") and `Match._conc_broken(s, by)` ends it all. Every place a skater goes DOWN calls it (the body
+check, the arrow, the smite, the blast), and `_take_out` for every kill (an exploding check, the arrow's and the blast's
+burst, the swing's and the smite's head-off). A new way to floor someone must call it too: sim_tests' `_concentration`
+plays bots and fails when a skater who is down still holds anything up. A new lasting ability adds its name to the one
+and its ending to the other. Who holds what: `Puck.frozen_by`, `Skater.root_by`, `Skater.shield_by`.
+
+A `conc_end` event for each thing ended (who, what, by, pos), logged; `stats.conc_ends` by the breaker's team; selfplay
+prints them. The cue: `Skater.conc_t` (`CONC_FX` 1 s) and `scripts/view/conc_fx.gd`, a ring of the class's colour over the
+caster that flashes and snaps in two; SPELL BROKEN! (CHARGE BROKEN! for an armed shot) for the two people in it; the
+magic pull's shimmer slowed down, and a glassy pop for the bubble (`ShieldFx.pop`). The ice flower breaks where it stands
+however early it thaws (`FrozenPuckView.place`). All of it is fields and events a snapshot and a replay already carry.
+A bot rule was tried and left out: a skater within
+2.4 m of a caster holding a spell up, with a check that would floor her, took it. It broke more spells (53
+freezes against 34, 23 shields against 7, in 40 games of Paladin, Ranger, Druid against Sorcerer, Ranger, Cleric), but the side using it most
+did worse: 113-143 on goals with it, 120-128 without, and outshot by more on both seeds (100, 200). So bots break a
+spell only when they were hitting her anyway: in those 40 games 34 of 194 freezes, 9 of 120 mirrors, 7 of 288 shields, none of
+204 roots (he casts from afar) and no armed shot (one tends to be fired, or the puck stolen, first).
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each

@@ -67,6 +67,7 @@ func _init() -> void:
 	var roots_carrier := 0         # casts that held the puck carrier
 	var roots_puck_goals := 0      # goals by the Druid's team within 5 s of roots that held the carrier
 	var last_roots_carrier := [-1000, -1000]
+	var conc := {}                 # #301: spells cast that are held up, and broken by flooring their caster, by what
 	var rogue_tag := {}            # the Rogue (#174): by shooter, the shot in flight went through smoke / was a wrap-around's
 	var rogue_goals := {"smoke": 0, "wrap": 0}   # goals from those shots
 	var head_puck := 0             # head-offs (#63) that knocked the puck loose, and goals by the swinger's team within 5 s
@@ -245,6 +246,13 @@ func _init() -> void:
 							last_roots_carrier[m.skaters[int(e["who"])].team] = ticks
 				if e["kind"] == "goal" and ticks - int(last_roots_carrier[int(e["team"])]) <= 300:
 					roots_puck_goals += 1
+				var held_up := String({"freeze": "freeze", "roots": "roots", "shield": "shield", "mirrors": "mirrors", "blast_arm": "blast",
+						"rocket_arm": "rocket", "guide_arm": "guided", "conc_end": "end"}.get(e["kind"], ""))
+				if held_up != "" and not (held_up == "roots" and (e.get("held", []) as Array).is_empty()):
+					var what := String(e["what"]) if held_up == "end" else held_up
+					if not conc.has(what):
+						conc[what] = [0, 0]
+					conc[what][1 if held_up == "end" else 0] += 1
 				if e["kind"] == "smite_strike":
 					smite_reach[int(e["hits"])] = int(smite_reach.get(int(e["hits"]), 0)) + 1
 				if e["kind"] == "smite_hit" and e.get("loose", false):
@@ -438,6 +446,11 @@ func _init() -> void:
 	print("blasts charged %d (%.1f a game), shot %d, burst through a defender %d, lost before the shot %d; rebuffs %d (%.1f a game)" % [
 			tot.call("blasts"), tot.call("blasts") / float(maxi(games, 1)), tot.call("blast_shots"), tot.call("blast_hits"),
 			tot.call("blast_lost"), tot.call("rebuffs"), tot.call("rebuffs") / float(maxi(games, 1))])
+	var cl: Array[String] = []     # #301
+	for what in {"freeze": 1, "mirrors": 1, "roots": 1, "shield": 1, "guided": 1, "rocket": 1, "blast": 1}:
+		if conc.has(what):
+			cl.append("%s %d of %d (%.2f a game)" % [what, conc[what][1], conc[what][0], conc[what][1] / float(maxi(games, 1))])
+	print("concentration broken (#301, the caster floored or killed), of those cast: %s" % ", ".join(PackedStringArray(cl)))
 	print("backwards skating (#216, gap control): %d times (%.1f a game), %.1f s a game" % [back_spells,
 			back_spells / float(maxi(games, 1)), back_ticks * Match.DT / float(maxi(games, 1))])
 	var pgn: int = total["penguins"][0] + total["penguins"][1]

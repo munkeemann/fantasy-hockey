@@ -154,6 +154,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 261: its grip, and the blade clear of the puck as it goes over.
 - Ticket 263: the lower hand and the stance matched to the owner's photo.
 - Ticket 276: a crosshair on the goalie picks the corner; LT gives a real one-timer (`docs/shots/tip_sim.md`).
+- Ticket 301: concentration leaves his burst alone: it's his own legs, and runs on as before (Claude's choice).
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions

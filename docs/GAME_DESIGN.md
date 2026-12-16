@@ -577,6 +577,13 @@ where the checker's stick isn't.
   front of his own net.
 - **In the game** (tickets 160, 141, 156, 173, 174, 175): the barbarian's blast shot, the Druid's roots, and the Monk's,
   the Rogue's and the Cleric's abilities. Each is on its class page.
+- **In the game** (ticket 301): concentration. The owner: "I also like concentration for "channeled" actives. If a ranger
+  charges her shot, or a mage freezes a puck, knocking them to the ground or blowing them up ends the spell." What a
+  skater holds up after casting it ends the moment she's knocked down or killed: the Sorcerer's frozen puck and mirrors,
+  the Druid's roots, the Cleric's shield on a teammate, and the charged next shot of the Ranger, the Cleric and the
+  Barbarian. The wait stays spent. A stumble, a bump or a pin doesn't end anything. A ring of magic snaps in two over the
+  caster, so everyone sees why. Claude's choices: the Rogue's smoke, the Monk's burst, the Druid's penguin (it already
+  ended on a knockdown), the Paladin's holy light and a shot already in the air are left as they were.
 - **Planned, ticket 176**: the Shaman, in the Fighter's place. Its abilities are waiting for the owner's design.
 
 ### Goalies
@@ -1002,6 +1009,8 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
+- [ ] What concentration (ticket 301) leaves out: the Rogue's smoke, the Monk's burst, the Druid's penguin, the Paladin's
+  holy light, a shot already in the air.
 - [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no

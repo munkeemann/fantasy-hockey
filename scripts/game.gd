@@ -2155,6 +2155,14 @@ func _on_event(e: Dictionary) -> void:
 			# #198: her armed shot away; from range (the deadeye) a word for her
 			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:
 				hud.toast("DEADEYE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"conc_end":
+			# #301: floored or killed, a caster loses the spell she held up (the cue over her is the view's): a word for her
+			# and for whoever did it, after this tick's others (the hit's own BOOM! or BIG HIT!)
+			var by9 := int(e.get("by", -1))
+			if tags.has(int(e.get("who", -1))) or tags.has(by9):
+				var armed := String(e.get("what", "")) in ["blast", "rocket", "guided"]
+				hud.toast.call_deferred("CHARGE BROKEN!" if armed else "SPELL BROKEN!",
+						UiTheme.team(m.skaters[by9].team) if by9 >= 0 else UiTheme.TEXT, 1.0)
 		"charge_lost":
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("CHARGE LOST", UiTheme.TEXT, 0.6)

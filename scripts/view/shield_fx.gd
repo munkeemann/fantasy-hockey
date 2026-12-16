@@ -19,6 +19,7 @@ const FADE_OUT := 0.3          # s at the end
 const FLICKER := 0.5           # s before the end it flickers
 const FLASH_TIME := 0.3
 const SPIN := 1.4              # rad/s the bands turn
+const POP := 0.22              # s a bubble cut short takes to pop (#301: its Cleric was floored): it jumps out and is gone
 
 var _shell: MeshInstance3D
 var _rim: MeshInstance3D
@@ -26,6 +27,7 @@ var _rim2: MeshInstance3D
 var _ring: MeshInstance3D
 var _flash: MeshInstance3D
 var _light: OmniLight3D
+var seen := 0.0                # holy_t as last drawn (SkaterView: cut short, or run out?)
 
 
 func build() -> void:
@@ -65,15 +67,24 @@ static func strength(t: float) -> float:
 ## Each frame: `s` the shielded skater, `owner_xf` the owner view's transform this frame (this node sits in that frame,
 ## so everything is placed from the world back into it).
 func update(s: Skater, owner_xf: Transform3D) -> void:
-	var t := maxf(s.holy_t, 0.0)
+	seen = maxf(s.holy_t, 0.0)
+	_draw(s, owner_xf, seen, 0.0)
+
+
+## `pt` s into its pop (#301, SkaterView): the bubble jumps outward and its bands fly apart, gone by POP.
+func pop(s: Skater, owner_xf: Transform3D, pt: float) -> void:
+	_draw(s, owner_xf, seen, clampf(pt / POP, 0.0, 1.0))
+
+
+func _draw(s: Skater, owner_xf: Transform3D, t: float, gone: float) -> void:
 	var inv := owner_xf.affine_inverse()
 	var h := Match.body_h(s)
 	var r := maxf(h * 0.55, 0.8)                     # round the whole body, skates to head
 	var mid := Vector3(s.pos.x, h * 0.5, s.pos.z)
-	var k := strength(t)
+	var k := strength(t) if gone <= 0.0 else 1.6 * (1.0 - gone)
 	var grow := clampf(t / GROW, 0.0, 1.0)
 	grow = 1.0 - (1.0 - grow) * (1.0 - grow)
-	var rr := r * (0.35 + 0.65 * grow) * (1.0 + 0.025 * sin(t * 6.0))
+	var rr := r * (0.35 + 0.65 * grow) * (1.0 + 0.025 * sin(t * 6.0)) * (1.0 + 0.45 * sqrt(gone))
 	var squash := Vector3(rr, rr * h / (2.0 * r) * 1.08, rr)   # a little taller than wide for a tall body
 	_shell.transform = inv * Transform3D(Basis.IDENTITY.scaled(squash), mid)
 	_set_alpha(_shell, 0.16 * k)

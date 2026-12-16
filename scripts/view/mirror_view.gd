@@ -118,6 +118,7 @@ func _ghost(s: Skater, g: Skater) -> void:
 	g.smite_t = -1.0
 	g.roots_t = -1.0
 	g.thorn_t = -1.0
+	g.conc_t = -1.0
 
 
 ## The fake puck: PuckView's mesh and look, and its shadow blob (no marker, no streak: it sits on a stick).
