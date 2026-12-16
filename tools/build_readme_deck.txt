@@ -70,6 +70,7 @@ CONTROLS ON THE DECK
   block             A (hold, without the puck: down on one knee)
   quick turn        R3 (click the right stick)
   pause             Menu button (three lines, right of the screen)
+  scoreboard        View button (two squares, left of the screen; hold, in a match)
   puck back         View button (two squares, left of the screen; practice only)
 
   The game's own help shows Xbox names: LT / RT / LB / RB are L2 / R2 / L1 / R1 on the Deck,

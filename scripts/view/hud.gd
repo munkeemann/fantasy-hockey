@@ -5,7 +5,8 @@ extends CanvasLayer
 ## faceoff countdown, the GOAL banner with the scorer, short toasts (SAVE, POST, BIG HIT ...), and in practice the
 ## controls in two columns down the left and right edges (#57), and during a goal's replay (#89) a REPLAY mark in the top
 ## left corner with what skips it along the bottom. Each person's own bits (crosshair, power, stamina, name tags) are CrossHair's, on
-## their own view. The menus are Menus'. The look is UiTheme's.
+## their own view. While a person holds Back / Tab in a match the box score is up over it all (#295, show_board), the
+## big words under it put away. The menus are Menus'. The look is UiTheme's.
 
 const BANNER_DY := -236.0      # the banner's top, from the middle of the screen
 const BANNER_H := 96.0
@@ -15,6 +16,9 @@ const TOAST_H := 48.0
 
 var _root: Control
 var _match_ui: Control
+var _mid: Control              # the words across the middle (banner, count, toast): away while the board is up
+var _board_panel: PanelContainer   # #295: the box score, held
+var board: ScoreBoard
 var _names: Array[Label] = []
 var _scores: Array[Label] = []
 var _clock: Label
@@ -52,6 +56,10 @@ func _ready() -> void:
 	_match_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_match_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_match_ui)
+	_mid = Control.new()
+	_mid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_match_ui.add_child(_mid)
 	_build_score()
 	_banner = _centre_label(UiTheme.F_BANNER, BANNER_DY, BANNER_H, 1400, true)
 	_banner_sub = _centre_label(UiTheme.F_H2, BANNER_DY + BANNER_H - 6.0, SUB_H, 1200, true)
@@ -60,6 +68,7 @@ func _ready() -> void:
 	_toast = _centre_label(UiTheme.F_TOAST, TOAST_DY, TOAST_H, 900, true)
 	_build_replay()
 	_build_strip()
+	_build_board()
 	show_mode("menu")
 
 
@@ -95,6 +104,42 @@ func _build_score() -> void:
 	row.add_child(_clock)
 	row.add_child(_scores[1])
 	row.add_child(_names[1])
+
+
+## The box score held over the match (#295), under the score and the clock: the whole window in split screen too (a cell
+## is too small to read it in on a Steam Deck).
+func _build_board() -> void:
+	_board_panel = PanelContainer.new()
+	_board_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_board_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_board_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_board_panel.offset_top = 30.0
+	_board_panel.offset_bottom = 30.0
+	_board_panel.modulate.a = 0.95
+	_board_panel.visible = false
+	board = ScoreBoard.new()
+	var col := UiTheme.vbox(0)
+	var title := UiTheme.label("SCOREBOARD", "H2", UiTheme.WOOD_TEXT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	col.add_child(board)
+	_board_panel.add_child(ScoreBoard.framed(col, 6))
+	_match_ui.add_child(_board_panel)
+
+
+## The box score is up (a person holds Back / Tab), or not.
+func show_board(on: bool, m: Match = null, tags: Dictionary = {}) -> void:
+	on = on and m != null
+	if on:
+		board.show_match(m, tags)
+	if on != _board_panel.visible:
+		_board_panel.visible = on
+		_mid.visible = not on
+
+
+func board_up() -> bool:
+	return _board_panel.visible and _match_ui.visible
 
 
 ## The goal replay's mark, top left, and its hint along the bottom (#89).
@@ -138,7 +183,7 @@ func _centre_label(font: int, dy: float, h: float, w: float, serif_font: bool) -
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.clip_text = true
 	l.visible = false
-	_match_ui.add_child(l)
+	_mid.add_child(l)
 	return l
 
 
@@ -228,6 +273,8 @@ func settings_changed() -> void:
 func show_mode(mode: String) -> void:
 	_match_ui.visible = mode in ["match", "pause", "over"]
 	_show_sides(practice and mode == "match")
+	if mode != "match":
+		show_board(false)
 
 
 ## A match starts: the factions' names on the score, practice or not (device: whose controls the strip shows; ability:
@@ -244,6 +291,7 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 	_banner.visible = false
 	_banner_sub.visible = false
 	_toast.visible = false
+	show_board(false)
 	if device.begins_with("pad") != _strip_pad or ability != _strip_ability or goalie != _strip_goalie \
 			or bool(Settings.val("l3_puck_cam")) != _strip_l3 or extra != _strip_extra:
 		_fill_strip(device.begins_with("pad"), ability, goalie, extra)

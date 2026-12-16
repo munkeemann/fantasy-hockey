@@ -13,6 +13,9 @@ extends SceneTree
 ## The cooldown icons (#165): cd1 (one person, the barbarian, both waits running, a wrist shot held), cd1_ready (both just ready: the
 ## flash), cd2 / cd4 (split screen, a mix of classes, one left-handed, one without an ability), cd_practice (practice
 ## on a gamepad, mid-cooldown), cd_puck (two people, one carrying the puck: the icon shows the with-the-puck ability).
+## The box score (#295): board1 / board2 / board4 (the scoreboard held by one, two and four people), over / over2 / over_host
+## (the final score, one person, two, and hosting online), pops1 / pops1_left / pops2 / pops4 (the pop-up points, with a
+## goal's banner, a toast and the icons up; _left: a left-handed shooter).
 ## --icons also writes icons.json: every ability's symbol on its plate (CooldownIcons.symbol), ready, then two waiting;
 ## ui_shot.py draws it as icons.png (docs/ui/cooldown_icons.png).
 ## --stage (#251): the join screen's scenes also write what stands behind their planks, the arena with the skaters at
@@ -30,7 +33,8 @@ const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
 const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
-		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
+		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
+		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4"]   # (#295)
 
 var _out := ""
 var _problems := 0
@@ -209,6 +213,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			elif scene == "over":
 				game.m.score = [3, 2]
 				game.m.phase = Match.Phase.OVER
+				_fill_box(game.m)
 				game._show_over()
 			elif scene == "hud1" or scene == "hud1_goal":
 				_busy(game, scene == "hud1_goal")
@@ -226,6 +231,41 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.m.overtime = scene == "hud4"
 			_run(game, 0.05)
 			_busy(game, false)
+		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4":
+			# #295: people on both sides, a match well under way
+			var n3 := 1 if scene in ["pops1", "pops1_left", "board1"] else (4 if scene.ends_with("4") else 2)
+			var devs3 := ["kb1", "pad0", "pad1", "pad2"]
+			for k in n3:
+				game.joined.append({"device": devs3[k], "team": k % 2, "role": ["ranger", "rogue", "heavy", "goalie"][k],
+						"tag": "P%d" % (k + 1), "hand": -1.0 if scene == "pops1_left" else 1.0})
+			game._start_match()
+			_run(game, 0.2)
+			_spread(game)
+			game.m.phase = Match.Phase.PLAY
+			game.m.clock = 94.0
+			game.m.score = [3, 2]
+			_run(game, 0.05)
+			_fill_box(game.m)
+			if scene.begins_with("board"):
+				_waits(game, [[4.3, 0.6], [2.0, 0.0], [0.0, 0.3], [0.0, 0.0]])
+				game.show_board(true)
+				game.step_frame(DT)
+			elif scene.begins_with("over"):
+				game.m.phase = Match.Phase.OVER
+				game._show_over()
+				if scene == "over_host":
+					menus.update_online({"role": "host", "line": "", "sub": ""})
+			else:
+				_waits(game, [[4.3, 0.6], [2.0, 0.7], [0.0, 0.3], [0.0, 0.0]])
+				for id in game.split.hairs:
+					var was := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
+					var now := PackedInt32Array([1, 1, 0, 1, 0, 0, 1, 0])
+					(game.split.hairs[id] as CrossHair).pops.gained(was, now)
+				if scene == "pops4":
+					game.hud.toast("SAVE!", UiTheme.team(1), 5.0)
+				else:
+					game._on_event({"kind": "goal", "team": 0, "who": game.players[0].id})
+				game.step_frame(DT)
 		"bots":
 			game._start_match()
 			_run(game, 0.2)
@@ -469,6 +509,14 @@ func _dev_busy(game) -> void:
 	game._charge_was[first] = 0.78
 	game._dev_events(evs)
 	game.step_frame(DT)
+
+
+## A box score as after most of a match (#295).
+func _fill_box(m: Match) -> void:
+	var lines := [[2, 0, 6, 5, 0, 0, 5, 0], [1, 2, 4, 4, 1, 0, 4, 0], [0, 1, 5, 3, 0, 2, 3, 0], [0, 1, 3, 2, 4, 1, 1, 0],
+			[1, 1, 12, 10, 0, 0, 14, 0], [1, 0, 2, 2, 1, 0, 2, 0], [0, 1, 0, 0, 0, 0, 0, 12], [0, 0, 0, 0, 0, 0, 0, 9]]
+	for id in lines.size():
+		m.box.rows[id] = PackedInt32Array(lines[id])
 
 
 ## A lot on the HUD at once: power held (and on the way down on some), stamina gone, a toast; a goal banner.

@@ -22,6 +22,7 @@ var _cells: Array[Dictionary] = []   # {id (-1: broadcast), cam, box (SubViewpor
 var _split := false
 var _bcast_tags: NameTags      # bots only: the broadcast camera's tags, full screen
 var replaying := false         # a goal's replay is on screen (show_replay)
+var covered := false           # #295: the scoreboard is over the views: their crosshairs and tags away (cover)
 
 
 func _ready() -> void:
@@ -274,6 +275,8 @@ func kick_near(at: Vector3, amount: float) -> void:
 ## main window draws the scene again while it's on).
 func show_replay(replay_cam: Camera3D) -> void:
 	replaying = true
+	for id in hairs:
+		(hairs[id] as CrossHair).pops.clear()   # (#295: not left over after it)
 	if _split:
 		get_viewport().disable_3d = false
 	for cell in _cells:
@@ -287,6 +290,19 @@ func show_replay(replay_cam: Camera3D) -> void:
 	replay_cam.make_current()
 
 
+## The scoreboard is held over the views (#295), or let go: their crosshairs, icons and name tags away meanwhile.
+func cover(on: bool) -> void:
+	if on == covered:
+		return
+	covered = on
+	for cell in _cells:
+		for key in ["hair", "tags"]:
+			if cell[key] != null:
+				(cell[key] as CanvasItem).visible = not covered and not replaying
+	if _bcast_tags != null:
+		_bcast_tags.visible = not covered and not replaying
+
+
 ## The replay is over: the views as they were.
 func end_replay() -> void:
 	if not replaying:
@@ -295,11 +311,11 @@ func end_replay() -> void:
 	for cell in _cells:
 		for key in ["box", "hair", "tags"]:
 			if cell[key] != null and is_instance_valid(cell[key]):
-				(cell[key] as CanvasItem).visible = true
+				(cell[key] as CanvasItem).visible = key == "box" or not covered
 		if cell.vp != null and is_instance_valid(cell.vp):
 			(cell.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _bcast_tags != null:
-		_bcast_tags.visible = true
+		_bcast_tags.visible = not covered
 	if _split:
 		get_viewport().disable_3d = true
 	elif _cells.size() == 1:
@@ -310,6 +326,7 @@ func end_replay() -> void:
 
 func clear() -> void:
 	replaying = false
+	covered = false
 	for cell in _cells:
 		for key in ["hair", "tags", "box", "cam"]:
 			var n: Node = cell[key]

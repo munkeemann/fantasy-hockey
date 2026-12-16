@@ -1688,6 +1688,120 @@ func _slide_in(m: Match) -> void:
 	m._last_by_team[0] = 0
 
 
+## The scoreboard held (#295): the pad's Back and the keyboard's Tab, for real, in split screen: up while it is held, play
+## going on under it, gone when let go; both at once stay up until the last lets go; its words are the box score; the
+## views' crosshairs are away meanwhile. Then the pop-up points: in the earner's own view only, off the crosshair.
+func _board_checks(m: Match, hud: Hud) -> void:
+	game.step_tick(DT)
+	for how in ["pad", "keyboard"]:
+		var t0 := m.clock
+		var at := m.skaters[2].pos
+		_hold_board(how, true)
+		game.step_tick(DT)
+		var up := hud.board_up()
+		var hairs_away: bool = game.split.hairs.values().all(func(h): return not (h as CrossHair).is_visible_in_tree())
+		_run(0.5)
+		game.step_frame(DT)
+		var still: bool = hud.board_up() and game.mode == game.Mode.MATCH
+		_hold_board(how, false)
+		game.step_tick(DT)
+		var gone := not hud.board_up()
+		var back: bool = game.split.hairs.values().all(func(h): return (h as CrossHair).is_visible_in_tree())
+		_ok("scoreboard: held on the %s (%s) it is up, play goes on, let go it is gone (#295)" % [how, "Back" if how == "pad" else "Tab"],
+				up and still and gone and hairs_away and back and (m.clock < t0 or m.skaters[2].pos.distance_to(at) > 0.01),
+				"up %s, still %s, gone %s; crosshairs away %s, back %s; clock %.2f to %.2f" % [up, still, gone, hairs_away, back, t0, m.clock])
+	_hold_board("pad", true)
+	game.step_tick(DT)
+	_hold_board("keyboard", true)
+	game.step_tick(DT)
+	_hold_board("pad", false)
+	game.step_tick(DT)
+	var one_left := hud.board_up()
+	m.box.add(4, BoxScore.KILLS, 1)
+	game.step_tick(DT)
+	game.step_frame(DT)
+	var bad := _board_wrong(hud.board.state(), m)
+	var popped: Array = game.split.hairs[4].pops.state()
+	_hold_board("keyboard", false)
+	game.step_tick(DT)
+	_ok("scoreboard: two people hold it, it goes with the last; every count and score is the match's, in order, people's lines lit (#295)",
+			one_left and not hud.board_up() and bad == "", bad)
+	# The points popping up.
+	for id in game.split.hairs:
+		game.split.hairs[id].pops.clear()
+	m.box.add(0, BoxScore.GOALS, 1)
+	m.box.add(0, BoxScore.SHOTS, 1)
+	m.box.add(0, BoxScore.ON_GOAL, 1)
+	game.step_tick(DT)
+	game.step_frame(DT)
+	await process_frame
+	game.step_frame(DT)
+	var mine: Array = game.split.hairs[0].pops.state()
+	var other: Array = game.split.hairs[4].pops.state()
+	var hair: CrossHair = game.split.hairs[0]
+	var mid := Rect2(hair.get_global_rect().get_center(), Vector2.ZERO).grow(30.0 * hair.pops.k)
+	var off: bool = mine.all(func(p): return not (p[1] as Rect2).intersects(mid) and hair.get_global_rect().encloses(p[1]))
+	_ok("points: a goal pops up in the scorer's own view, off the crosshair, and in nobody else's (#295)", popped.size() == 1
+			and popped[0][0] == "+%d KILL" % BoxScore.POINTS["kills"] and mine.size() == 3 and mine[2][0] == "+%d GOAL" % BoxScore.POINTS["goals"]
+			and other.is_empty() and off, "%s; the other %s" % [str(mine), str(other)])
+	for i in int(PointPops.LIFE * 60.0) + 2:
+		game.step_frame(DT)
+	_ok("points: gone %.1f s later" % PointPops.LIFE, game.split.hairs[0].pops.state().is_empty())
+	m.box.add(0, BoxScore.GOALS, -1)     # (made up: out again)
+	m.box.add(0, BoxScore.SHOTS, -1)
+	m.box.add(0, BoxScore.ON_GOAL, -1)
+	m.box.add(4, BoxScore.KILLS, -1)
+	game.step_tick(DT)
+
+
+func _hold_board(how: String, down: bool) -> void:
+	if how == "pad":
+		_pad_btn(JOY_BUTTON_BACK, down)
+	else:
+		_key(KEY_TAB, down)
+
+
+## What a board's words (ScoreBoard.state) get wrong about match `m` ("" when nothing).
+func _board_wrong(st: Dictionary, m: Match) -> String:
+	for t in 2:
+		if String(st.teams[t][1]) != str(m.score[t]):
+			return "team %d's goals say %s, %d" % [t, st.teams[t][1], m.score[t]]
+		var ids := m.box.order(t)
+		for i in 4:
+			var id: int = ids[i]
+			var row: Array = st.rows[t][i]
+			var want := []
+			for k in BoxScore.STATS.size():
+				want.append("" if k == BoxScore.SAVES and id < 6 else str(m.box.count(id, k)))
+			if row[1] != want or row[2] != str(m.box.points(id)):
+				return "skater %d's line says %s %s, want %s %d" % [id, str(row[1]), row[2], str(want), m.box.points(id)]
+			if bool(row[4]) != game.tags.has(id):
+				return "skater %d lit %s" % [id, row[4]]
+	return ""
+
+
+## The final score's box score (#295): the match's own counts, adding up, one MVP on the winning side, and the buttons
+## still walked to with the pad.
+func _final_box_checks(m: Match, menus: Menus) -> void:
+	game.step_frame(DT)
+	var st := menus.over_board.state()
+	var bad := _board_wrong(st, m)
+	var stars := []
+	for t in 2:
+		for i in 4:
+			if bool(st.rows[t][i][3]):
+				stars.append(m.box.order(t)[i])
+	var w := 0 if m.score[0] > m.score[1] else 1
+	_ok("final score: the box score on it is the match's, the MVP the winners' best (#295)", bad == "" and m.box.wrong(m) == ""
+			and stars == [m.box.mvp(w)] and m.box.order(w)[0] == stars[0], "%s %s; MVP %s" % [bad, m.box.wrong(m), str(stars)])
+	await process_frame
+	var at: Array[String] = [menus.state().focus]
+	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]:
+		await _tap_ui(b)
+		at.append(menus.state().focus)
+	_ok("final score: the D-pad walks the buttons in their row", at[0] == "rematch" and at[1] != "rematch" and at[2] == "rematch", ", ".join(at))
+
+
 ## Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"), two people in split
 ## screen: a frame drawn every tick.
 func _replay_checks() -> void:
@@ -2865,6 +2979,7 @@ func _main() -> void:
 	_camera_checks(m)
 	_camera_side_checks("the match, split screen (a right shot and a left one)")
 	_camera_mirror_checks()
+	await _board_checks(m, hud)
 	# Pause, settings from pause, back, resume.
 	game.pause()
 	_ok("pause", game.mode == game.Mode.PAUSE and menus.screen == "pause" and menus.state().focus == "resume")
@@ -2909,8 +3024,11 @@ func _main() -> void:
 			m.overtime, ", the winner put in by hand" if forced else ""])
 	_ok("final score screen", menus.screen == "over" and menus.state().focus == "rematch" and menus.state().over_score != "",
 			"%s / %s" % [menus.state().over, menus.state().over_score])
+	await _final_box_checks(m, menus)
 	print("      events: %s" % str(game.event_counts))
 	menus.press("rematch")
+	_ok("rematch: the box score starts over (#295)", range(8).all(func(i): return game.m.box.points(i) == 0)
+			and not hud.board_up())
 	_ok("rematch", game.mode == game.Mode.MATCH and game.m != m and game.m.score == [0, 0] and game.split.cams.size() == 2)
 	_ok("rematch: in the castle, as picked in the pause; its ice, boards and glass (#51)", _arena_kind() == "castle"
 			and game.arena == 1 and _arena_missing() == "", _arena_kind())
@@ -2964,11 +3082,20 @@ func _main() -> void:
 	game._start_match()
 	_run(3.0)
 	_ok("bots only: broadcast camera", game.split.cams.is_empty() and game.cam.current and game.m.phase == Match.Phase.PLAY)
-	# #85: outside practice the gamepad's Back still pauses, as before.
+	# #295: with nobody playing any device holds the scoreboard up; Back doesn't pause a match any more, Start does.
+	_pad_btn(JOY_BUTTON_BACK, true)
+	game.step_tick(DT)
+	var back_board: bool = game.mode == game.Mode.MATCH and hud.board_up()
+	_pad_btn(JOY_BUTTON_BACK, false)
+	game.step_tick(DT)
+	var back_down: bool = not hud.board_up()
+	_tap_pad(JOY_BUTTON_START)
+	var start_paused: bool = game.mode == game.Mode.PAUSE
 	_tap_pad(JOY_BUTTON_BACK)
-	var back_paused: bool = game.mode == game.Mode.PAUSE and (game.controls["pad0"] as Controls).back_pauses
-	game.resume()
-	_ok("a match (not practice): the gamepad's Back still pauses (#85)", back_paused)
+	_ok("bots only: the gamepad's Back holds the scoreboard up, Start pauses, and Back closes the pause (#295)", back_board
+			and back_down and start_paused and game.mode == game.Mode.MATCH, "%s %s %s" % [back_board, back_down, start_paused])
+	if game.mode == game.Mode.PAUSE:
+		game.resume()
 	# The join screen once more (#114), two people on one side, both Rogues (any mix, two the same too): both cursors on
 	# the row at once, B a step back at a time (the row, then the card's class), and down + A on START starts the match.
 	game.enter_menu()

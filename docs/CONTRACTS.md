@@ -31,6 +31,10 @@ m.stats: {name: [team 0, team 1]}                # counts: shots, goals, saves, 
                                                  # ot_saved[t] / (ot_saved[t] + ot_goals[t]); #107: icings, offsides (by the
                                                  # offending team), offsides_delayed, tag_ups; #154: kneels, kneel_blocks
                                                  # (shots of the other team stopped by a skater down on one knee)
+m.box: BoxScore                                  # #295: everyone's counts (count(id, BoxScore.GOALS ...), points(id), order(team),
+                                                 # mvp(winner)), fed from this tick's events at the end of step; none in
+                                                 # practice; a client's are the host's (NetSnap). It adds no events: a new
+                                                 # way to stop a shot, take a puck or kill must send the events it reads
 Bot.think(m, i) -> Intent                        # a bot's intent for skater i (scripts/sim/bot.gd)
 ```
 

@@ -98,6 +98,7 @@ func _init() -> void:
 	_low_corners_269()
 	_range_270()
 	_centre_ice_274()
+	_box_score()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -8734,3 +8735,168 @@ func _range_270() -> void:
 	ok(int(got[10.0]) >= 4 and int(got[10.0]) <= 32 and int(got[20.0]) >= 6 and int(got[20.0]) <= 40,
 			"#270: good shots from the hash marks and the blue line go in sometimes (%d and %d of 80; want 4-32 and 6-40; 2 and 1 before)" % [got[10.0], got[20.0]])
 	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])
+
+
+# --- the box score (#295) ---
+
+## A match whose box score is fed made-up ticks: each tick a list of events.
+func _box_of(ticks: Array, m: Match = null) -> BoxScore:
+	if m == null:
+		m = _empty_match()
+	var b := BoxScore.new()
+	for t in ticks:
+		m.events.assign(t)
+		b.step(m)
+	m.events.clear()
+	return b
+
+
+## Skater `id`'s line as text: "g a s/on k b st sv".
+func _box_line(b: BoxScore, id: int) -> String:
+	var r := b.rows[id]
+	return "%dg %da %ds/%d %dk %db %dst %dsv" % [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]]
+
+
+## The box score (#295, the owner: "track things like shots, shots on goal, goals, assists, kills, blocks, and steals"):
+## what each count takes, on made-up events; the kills, a tip, a block and an own goal on real plays; whole bot matches
+## adding up; the MVP; and the snapshot's copy.
+func _box_score() -> void:
+	var got := func(who: int) -> Dictionary: return {"kind": "receive", "who": who}
+	var pass_by := func(who: int) -> Dictionary: return {"kind": "pass", "who": who, "to": -1}
+	var shot := func(who: int, on: bool) -> Dictionary: return {"kind": "shot", "who": who, "on_target": on}
+	var ended := func(result: String) -> Dictionary: return {"kind": "shot_end", "result": result}
+	var goal := func(who: int) -> Dictionary: return {"kind": "goal", "who": who, "team": 0}
+	var steal := func(who: int, from: int, by: String) -> Dictionary: return {"kind": "steal", "who": who, "from": from, "by": by}
+	var save := func(who: int) -> Dictionary: return {"kind": "save", "who": who}
+	# Goals and assists.
+	var b := _box_of([[got.call(0)], [pass_by.call(0)], [got.call(1)], [pass_by.call(1)], [got.call(2)], [shot.call(2, true)],
+			[ended.call("goal"), goal.call(2)]])
+	ok(_box_line(b, 2) == "1g 0a 1s/1 0k 0b 0st 0sv" and b.count(1, BoxScore.ASSISTS) == 1 and b.count(0, BoxScore.ASSISTS) == 1
+			and b.points(2) == 120 and b.points(1) == 50, "box: a goal off two passes: the scorer %s (%d points), an assist each" % [
+			_box_line(b, 2), b.points(2)])
+	b = _box_of([[got.call(6)], [pass_by.call(6)], [got.call(0)], [pass_by.call(0)], [got.call(1)], [pass_by.call(1)], [got.call(2)],
+			[pass_by.call(2)], [got.call(1)], [shot.call(1, true)], [ended.call("goal"), goal.call(1)]])
+	ok(b.count(2, BoxScore.ASSISTS) == 1 and b.count(0, BoxScore.ASSISTS) == 1 and b.count(6, BoxScore.ASSISTS) == 0
+			and b.count(1, BoxScore.ASSISTS) == 0, "box: at most two assists, the last two others; none to the scorer himself")
+	b = _box_of([[pass_by.call(6)], [got.call(1)], [shot.call(1, true)], [ended.call("goal"), goal.call(1)]])
+	ok(b.count(6, BoxScore.ASSISTS) == 1, "box: a goalie's pass gets an assist")
+	b = _box_of([[got.call(0)], [pass_by.call(0)], [got.call(4)], [steal.call(1, 4, "pickpocket")], [shot.call(1, true)],
+			[ended.call("goal"), goal.call(1)]])
+	ok(b.count(0, BoxScore.ASSISTS) == 0 and b.count(1, BoxScore.STEALS) == 1,
+			"box: an opponent has had the puck since the pass: no assist across the steal")
+	b = _box_of([[got.call(0)], [pass_by.call(0)], [got.call(1)], [steal.call(4, 1, "stick")], [got.call(2)], [shot.call(2, true)],
+			[ended.call("goal"), goal.call(2)]])
+	ok(b.count(1, BoxScore.ASSISTS) == 1 and b.count(0, BoxScore.ASSISTS) == 1 and b.count(4, BoxScore.STEALS) == 1,
+			"box: knocked loose and picked up by a teammate: the same possession, the steal counted")
+	b = _box_of([[got.call(0)], [pass_by.call(0)], [{"kind": "faceoff"}], [got.call(1)], [shot.call(1, true)],
+			[ended.call("goal"), goal.call(1)]])
+	ok(b.count(0, BoxScore.ASSISTS) == 0, "box: no assist from before a faceoff")
+	b = _box_of([[got.call(4)], [shot.call(4, false)], [{"kind": "goal", "who": -1, "team": 0}]])
+	ok(range(8).all(func(i): return b.count(i, BoxScore.GOALS) == 0 and b.count(i, BoxScore.ASSISTS) == 0),
+			"box: an own goal is nobody's")
+	b = _box_of([[got.call(0)], [pass_by.call(0)], [goal.call(0)]])
+	ok(_box_line(b, 0) == "1g 0a 1s/1 0k 0b 0st 0sv", "box: a pass that slides in is a goal, a shot and a shot on goal (%s)" % _box_line(b, 0))
+	# Shots on goal and saves.
+	b = _box_of([[shot.call(0, false)], [ended.call("save"), save.call(7)]])
+	ok(_box_line(b, 0) == "0g 0a 1s/0 0k 0b 0st 0sv" and b.count(7, BoxScore.SAVES) == 0, "box: a shot going wide is no shot on goal, caught or not")
+	b = _box_of([[shot.call(0, true)], [save.call(7)], [], [ended.call("save")], [got.call(1)]])
+	ok(b.count(0, BoxScore.ON_GOAL) == 1 and b.count(7, BoxScore.SAVES) == 1, "box: a shot on target saved: one on goal, one save")
+	b = _box_of([[shot.call(0, true)], [save.call(7)], [ended.call("goal"), goal.call(0)]])
+	ok(_box_line(b, 0) == "1g 0a 1s/1 0k 0b 0st 0sv" and b.count(7, BoxScore.SAVES) == 0, "box: in off the goalie: a goal, no save")
+	b = _box_of([[shot.call(0, true)], [save.call(7)], [ended.call("save")], [got.call(1)], [shot.call(1, true)], [ended.call("goal"), goal.call(1)]])
+	ok(b.count(7, BoxScore.SAVES) == 1 and b.count(0, BoxScore.ASSISTS) == 1, "box: a rebound put in: the save stands and the first shooter assists")
+	# Blocks.
+	var blk := func(who: int) -> Dictionary: return {"kind": "block", "who": who}
+	b = _box_of([[shot.call(0, true)], [ended.call("block"), blk.call(4)], [blk.call(4)]])
+	ok(b.count(4, BoxScore.BLOCKS) == 1 and b.count(0, BoxScore.ON_GOAL) == 0 and b.count(0, BoxScore.SHOTS) == 1,
+			"box: a blocked shot: one block, a shot and not on goal")
+	b = _box_of([[shot.call(0, true)], [ended.call("other"), blk.call(1)]])
+	var b2 := _box_of([[shot.call(0, true)], [{"kind": "boards"}], [ended.call("block"), blk.call(4)]])
+	var b3 := _box_of([[pass_by.call(0)], [blk.call(4)]])
+	ok(b.count(1, BoxScore.BLOCKS) == 0 and b2.count(4, BoxScore.BLOCKS) == 0 and b3.count(4, BoxScore.BLOCKS) == 0,
+			"box: no block for a teammate's shot, one back off the boards, or a pass")
+	b = _box_of([[shot.call(0, true)], [ended.call("block"), got.call(4)]])
+	b2 = _box_of([[shot.call(0, false)], [ended.call("block"), got.call(4)]])
+	ok(b.count(4, BoxScore.BLOCKS) == 1 and b2.count(4, BoxScore.BLOCKS) == 0, "box: a shot on target taken on the blade is a block; one going wide isn't")
+	# Kills: each by a real play.
+	ok(int((_swing_run(Vector3(0.0, 0.0, -12.0), 4, Vector3(0.0, 0.0, 1.5), 60).m as Match).box.count(0, BoxScore.KILLS)) == 1,
+			"box: the barbarian's bat takes a head: a kill")
+	ok(int((_blast_run(5).m as Match).box.count(0, BoxScore.KILLS)) == 1, "box: the blast shot bursts a light: a kill")
+	var kills := {}
+	for id in [5, 4]:
+		var am := _ranger_match()
+		am.skaters[id].pos = Vector3(1.0, 0.0, 10.0)
+		_arrow_run(am, am.skaters[id].pos + Vector3(0.0, 1.0, 0.0), 50)
+		var n := 0
+		for i in 3:
+			n += am.box.count(i, BoxScore.KILLS)
+		kills[id] = n
+	ok(kills[5] == 1 and kills[4] == 0, "box: an arrow that bursts a light is a kill, one that floors a medium isn't (%s)" % str(kills))
+	var cm := _empty_match()
+	cm.skaters[0].pos = Vector3(0.0, 0.0, -12.0)
+	cm.skaters[0].facing = 0.0
+	cm.skaters[5].pos = Vector3(0.0, 0.0, -10.6)
+	cm.give_puck(cm.skaters[5])
+	cm.skaters[0].vel = Vector3(0.0, 0.0, 10.0)
+	var its := _intents(cm)
+	(its[0] as Intent).body = true
+	(its[0] as Intent).move = Vector3(0, 0, 1)
+	var burst := 0
+	for k in 60:
+		cm.step(its)
+		(its[0] as Intent).body = false
+		burst += 1 if not _find(cm.events, "burst").is_empty() else 0
+	ok(burst == 1 and cm.box.count(0, BoxScore.KILLS) == 1, "box: a check that bursts a light: a kill (%d bursts)" % burst)
+	b = _box_of([[{"kind": "head_off", "who": 1, "target": 4}], [{"kind": "checked", "who": 1, "target": 5, "tier": "down"}]])
+	ok(b.count(1, BoxScore.KILLS) == 1 and b.points(1) == int(BoxScore.POINTS["kills"]), "box: the smite's head is a kill, a knockdown isn't")
+	# A tipped goal: the tipper's, the shooter's an assist.
+	b = _box_of([[got.call(0)], [shot.call(0, true)], [ended.call("other"), shot.call(1, true), {"kind": "tip", "who": 1, "from": 0}],
+			[ended.call("goal"), goal.call(1)]])
+	ok(_box_line(b, 1) == "1g 0a 1s/1 0k 0b 0st 0sv" and _box_line(b, 0) == "0g 1a 1s/0 0k 0b 0st 0sv",
+			"box: a tipped goal is the tipper's, the shooter assists (%s; %s)" % [_box_line(b, 1), _box_line(b, 0)])
+	# The order and the MVP.
+	b = BoxScore.new()
+	ok(b.mvp(0) == -1, "box: no MVP when nobody has a point")
+	b.add(1, BoxScore.ASSISTS, 2)
+	b.add(2, BoxScore.STEALS, 4)
+	b.add(2, BoxScore.SHOTS, 4)
+	b.add(4, BoxScore.GOALS, 3)
+	b.add(6, BoxScore.SAVES, 4)
+	ok(b.order(0) == ([1, 2, 6, 0] as Array[int]) and b.mvp(0) == 1 and b.mvp(1) == 4 and b.mvp(-1) == 4,
+			"box: the most points first, a tie to more goals, then assists; the MVP is the winners' best (%s)" % str(b.order(0)))
+	# Whole bot matches, and the snapshot's copy.
+	var bad := []
+	var same := true
+	for g in 3:
+		var bm := Match.new([["heavy", "ranger", "rogue"], ["paladin", "druid", "medium"]], ["realm", "greenskins"], {}, 41 + g)
+		bm.clock = 60.0
+		var copy := Match.new(OLD_LINES)
+		var ticks := 0
+		while bm.phase != Match.Phase.OVER and ticks < 60 * 240:
+			var bi: Array = []
+			for i in bm.skaters.size():
+				bi.append(Bot.think(bm, i))
+			bm.step(bi)
+			ticks += 1
+		if bm.box.wrong(bm) != "":
+			bad.append(bm.box.wrong(bm))
+		var buf := StreamPeerBuffer.new()
+		buf.data_array = NetSnap.new().encode(NetSnap.grab(bm), 0, true)
+		var known := []
+		same = NetSnap.decode(buf, known) and same
+		NetSnap.apply(copy, known)
+		same = same and copy.box.rows == bm.box.rows
+	ok(bad.is_empty(), "box: three bot matches add up: on goal = saves + goals, the steals the match's own (%s)" % str(bad))
+	b = BoxScore.new()
+	for id in 8:
+		for i in 8:
+			b.add(id, i, 255 if id == 3 else id * 8 + i)
+	b2 = BoxScore.new()
+	b2.unpack(b.pack())
+	ok(same and b2.rows == b.rows, "box: a snapshot's bytes carry every count to a client, 255 of each at most")
+	# Practice counts nothing.
+	var pm := _empty_match()
+	pm.practice = true
+	_shot_at(pm, Vector3(0.0, 0.5, Rink.GOAL_Z))
+	_ended(pm, 60)
+	ok(range(8).all(func(i): return pm.box.points(i) == 0), "box: practice keeps none")

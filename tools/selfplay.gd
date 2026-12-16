@@ -36,6 +36,8 @@ func _init() -> void:
 			push_error("--difficulty: expert, hard, normal or easy, not \"%s\"" % args["difficulty"])
 			level = 1
 	var total := {}
+	var box := {}                  # #295: the box score by class: role -> {n: lines, each stat, points}; and the MVPs
+	var mvps := {}
 	var t0 := Time.get_ticks_msec()
 	var problems := 0
 	var dekes := 0
@@ -308,6 +310,22 @@ func _init() -> void:
 			gi + 1, m.score[0], m.score[1], " OT" if m.overtime else "", st["shots"], st["goals"], st["saves"],
 			st["posts"], st["passes"], st["received"], st["checks"], st["knockdowns"], st["steals"], st["blocks"],
 			zone[0], zone[1], zone[2], held[0], held[1], stuck_max])
+		# #295: the box score adds up, and each class's lines
+		var odd := m.box.wrong(m)
+		if odd != "":
+			problems += 1
+			print("  problem: the box score: " + odd)
+		for line in m.box.lines():
+			var role: String = m.skaters[line.id].role
+			if not box.has(role):
+				box[role] = {"n": 0}
+			box[role]["n"] += 1
+			for k in line:
+				if k != "id":
+					box[role][k] = int(box[role].get(k, 0)) + int(line[k])
+		var best := m.box.mvp(0 if m.score[0] > m.score[1] else (1 if m.score[1] > m.score[0] else -1))
+		if best >= 0:
+			mvps[m.skaters[best].role] = int(mvps.get(m.skaters[best].role, 0)) + 1
 		for k in st:
 			if not total.has(k):
 				total[k] = [0, 0]
@@ -471,7 +489,30 @@ func _init() -> void:
 	for pp in pkeys:
 		print("  %s: %d, seconds %s" % [pp, (pins[pp] as Array).size(), _spread(pins[pp])])
 	print(kinds.report(games))
+	_box_report(box, mvps)
 	quit(0)
+
+
+## #295: the box score by class, each line the average a match of one of that class; then for the six skaters together
+## (the goalies apart) how much of the points each stat makes.
+static func _box_report(box: Dictionary, mvps: Dictionary) -> void:
+	print("BOX SCORE (#295), a match, each: class | points | " + " | ".join(PackedStringArray(BoxScore.STATS)) + " | MVPs")
+	var all := {"n": 0}
+	for role in box:
+		var b: Dictionary = box[role]
+		var n := float(b["n"])
+		var cols := PackedStringArray()
+		for st in BoxScore.STATS:
+			cols.append("%.2f" % (b[st] / n))
+		print("  %-8s | %5.0f | %s | %d" % [role, b["points"] / n, " | ".join(cols), int(mvps.get(role, 0))])
+		if role != "goalie":
+			for k in b:
+				all[k] = int(all.get(k, 0)) + int(b[k])
+	var parts := PackedStringArray()
+	for st in BoxScore.STATS:
+		var worth: float = int(all[st]) * int(BoxScore.POINTS[st])
+		parts.append("%s %.0f (%.0f%%)" % [st, worth / all["n"], 100.0 * worth / maxf(all["points"], 1.0)])
+	print("  a skater's points by stat: " + ", ".join(parts))
 
 
 ## "median M (p10 a, p25 b, p75 c, p90 d, max e)" of a list of numbers.

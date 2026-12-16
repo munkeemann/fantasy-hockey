@@ -40,6 +40,7 @@ var _wait_whole := 0.0           # s: the whole of the ability's wait now (#253,
 var _wait_was := 0.0             # s: what was left of it last frame
 var tags: NameTags
 var icons: CooldownIcons       # #165: the ability's and the body check's cooldowns
+var pops: PointPops            # #295: the points this person just earned
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
 var _tag: Label
 var _word: Label               # #217: shot_word
@@ -54,6 +55,8 @@ func _init() -> void:
 	add_child(tags)
 	icons = CooldownIcons.new()
 	add_child(icons)
+	pops = PointPops.new()
+	add_child(pops)
 	_tag = UiTheme.over("", 26, WHITE, true)
 	_tag.position = Vector2(16, 8)
 	add_child(_tag)
@@ -164,6 +167,7 @@ func set_cooldowns(s: Skater, dt: float) -> void:
 	var cd := _wait_whole
 	ability = 1.0 - s.ability_cd / cd if cd > 0.0 and s.ability_cd > 0.0 else -1.0   # #123's fraction, for tools
 	icons.update_waits(s.ability_cd, cd, s.cooldown, 1.0 if s.stick_side >= 0.0 else -1.0, dt, s.has_puck)
+	pops.tick(dt, icons.side, _scale())
 
 
 func _stamina_rect() -> Rect2:
