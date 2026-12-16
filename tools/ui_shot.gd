@@ -831,13 +831,14 @@ func _box(sb: StyleBox) -> Dictionary:
 
 
 ## Depth first, in draw order. path: indices of the ancestors in `out` (for "is inside" questions).
-func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
+func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array, tint: Color = Color.WHITE) -> void:
 	var my_path := path
 	if n is CanvasItem:
 		var ci := n as CanvasItem
 		if not ci.visible:
 			return
 		alpha *= ci.modulate.a * ci.self_modulate.a
+		tint *= Color(ci.modulate, 1.0)
 	if n is Control:
 		var c := n as Control
 		var d := {"i": out.size(), "class": c.get_class(), "name": String(c.name), "layer": layer, "alpha": snappedf(alpha, 0.01),
@@ -888,7 +889,7 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 				d["figure"] = true
 			else:
 				d["box"] = {"tex": (c as TextureRect).texture.resource_path, "margins": [0, 0, 0, 0], "mod": [1, 1, 1, 1]}
-		elif c is PanelContainer:
+		elif c is PanelContainer or c is Panel:
 			keep = true
 			d["box"] = _box(c.get_theme_stylebox("panel"))
 		elif c is ColorRect:
@@ -935,11 +936,21 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 				shapes2.append(e)
 			d["shapes"] = shapes2
 		if keep:
+			if tint != Color.WHITE:
+				_dim(d, tint)
 			out.append(d)
 			my_path = path.duplicate()
 			my_path.append(d.i)
 	for ch in n.get_children():
-		_walk(ch, layer, alpha, out, my_path)
+		_walk(ch, layer, alpha, out, my_path, tint)
+
+
+## What a darkened or coloured parent does to it (the camp's cards, #313).
+func _dim(d: Dictionary, tint: Color) -> void:
+	for pair in [[d, "color"], [d.get("box", {}), "fill"], [d.get("box", {}), "border"], [d.get("box", {}), "mod"]]:
+		if (pair[0] as Dictionary).has(pair[1]):
+			var c: Array = pair[0][pair[1]]
+			pair[0][pair[1]] = [c[0] * tint.r, c[1] * tint.g, c[2] * tint.b, c[3]]
 
 
 func _text(d: Dictionary, c: Control, text: String, font: Font, size: int, color: Color) -> void:

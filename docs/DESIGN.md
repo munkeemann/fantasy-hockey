@@ -2380,8 +2380,9 @@ before the camp goes on with an empty purse):
   passive's key (`attract`, `thorns`, `pickpocket`, `tip`, `steadfast`, `silence`) into those stats.
 - Rivals camp too: `NIGHT_FORM` (1.2%) on their basic stats a night.
 
-**The screen** (`scripts/view/camp_view.gd`): the compendium's table, book, fonts and inks; the cards are scrolls on it. A
-rank shows in the price's silk: blue, red, gold. Gold leaf lies behind the card in focus.
+**The screen** (`scripts/view/camp_view.gd`): a campfire (#313, below); it was first a spread of the compendium's book. The
+cards are scrolls, in the compendium's fonts and inks. A rank shows in the price's silk: blue, red, gold. Gold leaf lies
+behind the card in focus.
 
 **The pictures** (Gemini, gemini-3.1-flash-image, 19 pictures, about $1.30 at the earlier rate): `boots` was drawn first, with a picture of the
 compendium as `--ref` ("as if by a monk in the old tome shown in the reference picture: sepia pen and ink with fine
@@ -2389,4 +2390,23 @@ cross-hatching, muted watercolour washes in oxblood red, azure blue, ochre and s
 [...] one single object large in the middle [...] plain warm cream parchment"); every other one with `boots` as its `--ref`
 ("another illustration for the same set [...] by the same hand: identical style, the same sepia pen outline weight
 [...] Subject (instead of the boots): ..."). `tools/make_cards.py` takes the parchment out and cuts the scroll to shape.
-`docs/ui/tournament_camp_*.jpg`.
+
+### The campfire (#313)
+
+The owner: "can you change the camp to a campfire scene? like we're chilling around the fire with our hockey sticks in the
+background while a travelling vendor showcases his wares from a cart? make them generic characters from the game for now,
+it doesn't have to be the characters in the party". Two concepts were drawn, from the side and from behind the skaters;
+he picked "B, from behind". The rules, prices and gold are #312's.
+
+- The scene is laid out on the painting's own 1600 x 900 and covers the screen: on a taller one (the Deck) it loses a little
+  at the sides, on a wider one the sides fade into the dark. Layers, back to front: the night with the cart, snow, the
+  fire's light (flickering), the stones, two copies of one painted flame swaying in `flames.gdshader`, sparks, the three
+  skaters, then the cards and the parchments. It only moves while it is the screen up.
+- A card has room for two lines (`brief` in `Camp.CARDS`); the strip at the foot says the whole of it for the one in focus,
+  and what that skater carries. Cards that can't be had any more tonight hang in the shade.
+- The paintings (Gemini, gemini-3.1-flash-image, 14 pictures with the concepts and the tries, about $1): it would not
+  paint the cart wide enough for six cards from words, so it got a stretched sketch of its own concept to redraw "from
+  scratch as a crisp finished painting with the same composition and proportions"; the skaters and the stones apart, on
+  magenta, the flames on black. `tools/make_camp.py` cuts them out.
+
+`docs/ui/tournament_camp_*.jpg` (drawn by ui_shot: no fire light, snow or sparks in them).

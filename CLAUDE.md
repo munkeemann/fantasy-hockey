@@ -91,9 +91,10 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   everyone else is betting on games and we make more for winning as the underdog"; the cards in "the tome/scroll theme
   from the compendium", "a consistent style"): after each win, gold at the crowd's odds and cards to buy, one for you and
   one for a teammate a night. `scripts/sim/camp.gd` (`Camp`: odds, prices, `CARDS`, what a card does), Tournament's
-  `gold`, `cards`, `night`, `buy`, `redeal`, `scripts/view/camp_view.gd` (the screen). A card is the class's stats times
+  `gold`, `cards`, `night`, `buy`, `redeal`, `scripts/view/camp_view.gd` (the screen: a campfire and a goblin's cart, #313, painted in
+  layers in `assets/ui/camp`, `tools/make_camp.py`; the cards hang on the cart's rail). A card is the class's stats times
   something or a borrowed passive (`Skater.form`), or shorter waits (`Skater.boon`, `quicken`), so read a passive or a
-  stat through `Skater.stats()`, never `Skater.ROLES[role]`. A new card needs a row in `Camp.CARDS` and
+  stat through `Skater.stats()`, never `Skater.ROLES[role]`. A new card needs a row in `Camp.CARDS` (`brief`: two lines on the card) and
   `assets/ui/cards/<id>.webp`: drawn by `tools/make_image.py` with the same words and `--ref` as the others, then
   `tools/make_cards.py` (numpy). `docs/DESIGN.md`, "The camp (#312)". Pictures: `tour_camp`, `tour_camp_bought`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
