@@ -638,6 +638,10 @@ rockets scored 21% / 26% (36% / 41%), problems 0. `docs/DESIGN.md`, "Long shots 
 The 16 Dec balance round (#278-#282, the heavies' speed #285, the Rogue's wrap-around #283), 20 games on seeds 100 / 200,
 #274's in brackets: save % 72.5 / 70.7 (76.7 / 72.9), goals a game 7.1 / 7.5 (5.9 / 7.0), rockets scored 22% / 25% (21% /
 26%), heads off by the bat swing 3.3 / 3.4 a game, wrap-arounds 12 / 16 in all (4 / 8 of them goals), problems 0.
+The heavies' turning back (#291), the stick check on the left stick (#294) and the heavies' bots in front of the net (#292),
+together, 20 games on seeds 100 / 200, with only the turning in brackets: goals a game 6.8 / 7.6 (7.5 / 6.9), save % 71.0 /
+67.8 (71.5 / 72.4), stick checks 390 / 365 (420 / 455) that knocked a carrier's puck loose 232 / 236 times (184 / 192),
+steals 300 / 289 (240 / 235), bodies burst 2.5 / 2.5 a game, problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
