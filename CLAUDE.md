@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
