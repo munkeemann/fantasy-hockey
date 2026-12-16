@@ -93,6 +93,7 @@ func _init() -> void:
 	_difficulty()
 	_low_corners_269()
 	_range_270()
+	_centre_ice_274()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -5146,6 +5147,64 @@ func _deadeye() -> void:
 	ok(Match.range_edge(Match.RANGE_NEAR) == 0.0 and Match.range_edge(9.0) == 0.0 and Match.range_edge(Match.RANGE_FAR) == 1.0
 			and is_equal_approx(Match.rocket_speed(42.0, 5.0), 42.0) and is_equal_approx(Match.rocket_speed(42.0, 40.0), Match.ROCKET_SPEED),
 			"#198: the edge and the speed by range: none from %.0f m in, all from %.0f m out" % [Match.RANGE_NEAR, Match.RANGE_FAR])
+
+
+## #274, Sean: "the goalie is not reacting at all when the shot comes from too far away. I can shoot the puck using the
+## ranger's power from center ice and it just goes right in without the goalie doing anything." Her armed rockets from
+## centre ice (29 m), at a goalie set or sliding across as she shoots: it must make a save move (or a save) before the
+## puck crosses its line on nearly every one, and a sliding goalie must stop most of them.
+func _centre_ice_274() -> void:
+	var n := 36
+	var half := Rink.NET_W * 0.5
+	for sliding in [false, true]:
+		var moved := 0
+		var goals := 0
+		for k in n:
+			var m := _ranger_match()
+			m.rng.seed = 2740 + k
+			var s := m.skaters[1]
+			s.pos = Vector3([-4.0, 0.0, 4.0][k % 3], 0.0, Rink.GOAL_Z - 29.0)
+			s.facing = 0.0
+			m.give_puck(s)
+			var g := m.goalie(1)
+			g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+			g.facing = PI
+			for t in 90:
+				m.step(_intents(m))
+			s.vel = Vector3.ZERO
+			s.rocket_armed = true
+			if sliding:
+				g.vel = g.right() * 4.0 * (1.0 if k % 2 == 0 else -1.0)
+			var its := _intents(m)
+			var it := its[1] as Intent
+			it.shoot = true
+			it.power = 1.0
+			it.target = Vector3((half - 0.25) * (1.0 if (k / 3) % 2 == 0 else -1.0), 1.3 if (k / 6) % 2 == 0 else 0.12, Rink.GOAL_Z)
+			var did := false
+			var done := false
+			for t in 300:
+				m.step(its)
+				its = _intents(m)
+				if g.save_move != Goalie.Move.NONE:
+					did = true
+				for e in m.events:
+					if e.kind == "goal":
+						goals += 1
+					if e.kind == "save":
+						did = true
+					if e.kind in ["goal", "save", "cover"]:
+						done = true
+				if done:
+					break
+			if did:
+				moved += 1
+		print("centre ice (#274): %s goalie, %d of %d armed rockets met by a save move, %d scored"
+				% ["a sliding" if sliding else "a set", moved, n, goals])
+		ok(moved >= roundi(n * 0.9) and goals <= (n * 0.5 if sliding else n * 0.6),
+				"#274: from centre ice at %s goalie it moves for %d of %d rockets (want %d+), %d go in"
+				% ["a sliding" if sliding else "a set", moved, n, roundi(n * 0.9), goals])
+	ok(Goalie.late_cap(29.0, 50.0) < INF and Goalie.late_cap(15.0, 30.0) == INF,
+			"#274: a late read from centre ice comes by %.2f s (a 50 m/s rocket; none closer in)" % Goalie.late_cap(29.0, 50.0))
 
 
 # --- The Druid's penguin (ticket 164) ---------------------------------------------------------------------------------

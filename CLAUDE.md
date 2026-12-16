@@ -249,8 +249,9 @@ crosshair that bursts a light skater, floors a medium and staggers a heavy, #115
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
 her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
 (her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
-deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m, only 0.12 s before it gets there:
-#270) and misreads it more (up to 0.15 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
+deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m; #270, but always in time to move for
+it, #274, Sean: "the goalie is not reacting at all when the shot comes from too far away") and misreads it more (up to
+0.55 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
 full-power shots, and close in no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a
 smite, the stick slammed
 on the ice after a 0.4 s wind-up, 10 s apart, without the puck, #123; measured from where the stick hits (#155, Sean:
@@ -421,7 +422,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `754 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `757 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -617,6 +618,9 @@ breakaways scored 24% / 24% (18% / 17%), rockets scored 36% / 41% (42% / 36%). S
 problems 0. Shot simulator by distance (5 / 8 / 12 / 18 / 20 m): set 3.8 / 2.0 / 6.5 / 5.7 / 5.1% (3.8 / 0.8 / 2.5 /
 0.6 / 1.9), moving 18.5 / 17.6 / 10.9 / 12.7 / 14.4% (18.5 / 16.5 / 4.1 / 3.1 / 6.5); no exploits.
 `LATE_MAX` is the knob: 0 gave 74.6 / 71.1, 0.3-0.4 about 66.
+Long shots read in time (#274: `Goalie.late_cap`, an unread shot's goalie plants, the deadeye misreads 0.55 m), 16 Dec,
+20 games on seeds 100 / 200, #270's in brackets: save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3),
+rockets scored 21% / 26% (36% / 41%), problems 0. `docs/DESIGN.md`, "Long shots are always read in time (#274)".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

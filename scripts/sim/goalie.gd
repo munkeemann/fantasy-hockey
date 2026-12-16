@@ -150,6 +150,10 @@ const LATE_T := 0.36           # ... and how late, s on top of REACT before it s
                                # its quicker reactions, which made a late read too short to matter) ...
 const LATE_LEFT := 0.12        # ... #270: or later, so that it reads it no sooner than this before the puck gets there
                                # (from the blue line LATE_T alone left it time to slide across and save)
+const LATE_CAP := Vector2(22.0, 0.08)   # #274 (Sean: "the goalie is not reacting at all when the shot comes from too
+                               # far away"): from the first distance (m) out, a late read comes no later than its
+                               # reaction (REACT) plus the second (s) before the puck gets there: late_cap. Before, a
+                               # rocket from centre ice was read 0.1 s before it arrived, too late to move at all
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 # Cutting the angle (#105; Claude's numbers, see docs/DESIGN.md "Goalies"):
 const CUT_MAX := 2.4           # m out from the middle of the goal line at most: to the crease's edge (2.35); 2.8 or
@@ -245,7 +249,10 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		want = want.normalized() * top
 	var blind := not go and not behind and unread(m, g)
 	if blind:
-		want = g.vel           # #270: a shot it hasn't read yet: it carries on as it was, no tracking the puck in flight
+		# #270: a shot it hasn't read yet: no tracking the puck in flight. #274: it plants where it is (it saw the
+		# release) instead of carrying on as it was: mid-slide it slid on away from a rocket from centre ice it then couldn't
+		# reach (squaring up to the shooter instead let more in: it was still on its way back when it read the shot)
+		want = Vector3.ZERO
 	g.vel = g.vel.move_toward(want, ACCEL * dt)
 	g.pos += g.vel * dt
 	g.pos.y = 0.0
@@ -535,9 +542,18 @@ static func unread(m: Match, g: Skater) -> bool:
 
 
 ## How late a late read is for a shot from `dist` m at `speed` (#270): LATE_T, or more for a long shot, so it reads it
-## only LATE_LEFT before the puck reaches it (the Ranger's deadeye too, Match._rocket_shot).
+## only LATE_LEFT before the puck reaches it (the Ranger's deadeye too, Match._rocket_shot), at most late_cap (#274).
 static func late_by(dist: float, speed: float) -> float:
-	return maxf(LATE_T, dist / maxf(speed, 1.0) - LATE_LEFT)
+	return minf(maxf(LATE_T, dist / maxf(speed, 1.0) - LATE_LEFT), late_cap(dist, speed))
+
+
+## The latest a goalie may read a shot from `dist` m at `speed` (#274): from LATE_CAP.x out, never less than
+## LATE_CAP.y plus its reaction (REACT) before the puck gets there, whatever adds to the late read (LATE_T, the
+## deadeye's RANGE_LATE); INF closer in. Without it a rocket from centre ice was read 0.1 s before it arrived.
+static func late_cap(dist: float, speed: float) -> float:
+	if dist <= LATE_CAP.x:
+		return INF
+	return maxf(0.0, dist / maxf(speed, 1.0) - LATE_CAP.y - REACT)
 
 
 ## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.
