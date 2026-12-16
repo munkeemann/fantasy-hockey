@@ -22,7 +22,8 @@ extends SceneTree
 ## screen: a goal starts one, it shows the seconds before the goal and ends on the puck in the net, slowing down near
 ## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. The Developer
 ## overlays (#169): Off none; On the pass arrow, the shot's arc and the console in practice, each cell its own in split
-## screen, gone when turned Off from the pause menu. Prints one line a step and
+## screen, gone when turned Off from the pause menu. The compendium (#284): opened, every class in both bodies, its
+## chart and words, the D-pad's way round it, every How to play topic, and out again. Prints one line a step and
 ## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -920,6 +921,155 @@ func _practice_dpad(menus: Menus) -> void:
 	_ok("practice: D-pad left / right walk the class cards, up to Shoots and back", walk == want
 			and Settings.text_of("drill") == drill_was and str(menus.state().practice_hand) == hand_was,
 			"%s, drill %s, hand %s" % [", ".join(walk), Settings.text_of("drill"), menus.state().practice_hand])
+
+
+## A tap of the first gamepad's button, for real, a drawn frame and a tick of the shell each way.
+func _tap_ui(b: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		game.step_tick(DT)
+		game.step_frame(DT)
+		await process_frame
+
+
+## #284, the owner: "let's also make a compendium on the main menu." Opened from the front menu with a gamepad, every
+## class and both its bodies, its chart, its words (all there, all fitting), the way round it with the D-pad and the
+## shortcuts, every How to play topic for both devices, and out again with the models let go. Then each class's
+## with-the-puck ability is used in a match: its cooldown is the one the page says.
+func _compendium_checks(menus: Menus) -> void:
+	var classes := UiText.classes()
+	var now_was: bool = game.stage_now
+	game.stage_now = true
+	menus.show_screen("front")
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	(menus._buttons["compendium"] as Button).grab_focus()
+	await _tap_ui(JOY_BUTTON_A)
+	var comp: Compendium = menus._compendium
+	var st: ClassStage = game.class_stage
+	_ok("compendium: A on the front menu's COMPENDIUM opens it on the first class, its 3D stage up (#284)",
+			menus.screen == "compendium" and st != null and st.cam.current and comp.role == classes[0]
+			and str(menus.state().focus) == "comp_" + classes[0], "%s, focus %s" % [menus.screen, menus.state().focus])
+	if st == null:
+		return
+	var bad: Array[String] = []
+	var seen: Array[String] = []
+	for r in classes:
+		for side in 2:
+			game.step_tick(DT)
+			game.step_frame(DT)
+			await process_frame
+			var look := "%s_%s" % [UiText.faction_ids()[side], r]
+			var up: Array = st.spots.filter(func(s: Dictionary) -> bool: return s.view != null and s.view.visible)
+			if comp.role != r or comp.side != side or up.size() != 1 or String(up[0].shown) != look:
+				bad.append("%s: %s" % [look, up.map(func(s: Dictionary) -> String: return String(s.shown))])
+			else:
+				seen.append(look)
+			bad.append_array(comp.overflow())
+			await _tap_ui(JOY_BUTTON_Y)   # the other faction's body (and back to the Realm's after the second)
+		await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	_ok("compendium: D-pad right through all %d classes, Y the other faction's body: the right one model each time, the words fit"
+			% classes.size(), bad.is_empty() and seen.size() == classes.size() * 2 and comp.role == classes[0], str(bad))
+	bad.clear()
+	for r in classes:
+		var c := CompendiumText.chart(r)
+		if c.size() != CompendiumText.AXES.size() or c.any(func(v: float) -> bool: return not (v >= 0.0 and v <= 1.0)):
+			bad.append("%s's chart %s" % [r, c])
+		for pad in [false, true]:
+			var d := CompendiumText.page(r, pad)
+			var moves: Array = d.get("moves", [])
+			if String(d.get("line", "")) == "" or moves.size() != 3 or (d.good as Array).size() != 3 or (d.watch as Array).size() != 3 \
+					or moves.any(func(m: Dictionary) -> bool: return String(m.name) == "" or String(m.text) == ""):
+				bad.append("%s's page" % r)
+			elif String(moves[0].ability) != Skater.ABILITIES.get("realm_" + r, "") \
+					or String(moves[1].ability) != Skater.PUCK_ABILITIES.get("realm_" + r, ""):
+				bad.append("%s's abilities are %s and %s" % [r, moves[0].ability, moves[1].ability])
+	for i in CompendiumText.AXES.size():
+		var col := classes.map(func(r: String) -> float: return CompendiumText.chart(r)[i])
+		if not (is_equal_approx(col.min(), 0.0) and is_equal_approx(col.max(), 1.0)):
+			bad.append("%s runs %s" % [CompendiumText.AXES[i][0], col])
+	_ok("compendium: every class has its page (a line, three moves, three good, three bad) and a chart in 0..1, each axis from the lowest class to the highest",
+			bad.is_empty(), str(bad))
+	# Turning it by hand: the right stick, and the way round with the D-pad.
+	var yaw := st.yaw
+	_pad_axis(JOY_AXIS_RIGHT_X, 1.0)
+	for i in 10:
+		game.step_tick(DT)
+		game.step_frame(DT)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	var turned := angle_difference(yaw, st.yaw)
+	yaw = st.yaw
+	game.step_frame(DT)
+	_ok("compendium: the right stick turns the skater, and let go it rests a moment", turned > 0.2
+			and is_equal_approx(yaw, st.yaw), "%.2f rad" % turned)
+	var way: Array[String] = []
+	for b in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_UP,
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_RIGHT_SHOULDER,
+			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN]:
+		await _tap_ui(b)
+		way.append(str(menus.state().focus).trim_prefix("comp_"))
+	var want := ["faction", "faction", "faction", classes[0], "classes", "play", "topic_match", "topic_skating", classes[0],
+			"topic_skating", "topic_match", "play", "back", "topic_match"]
+	_ok("compendium: the D-pad and LB / RB reach the classes, the faction, both sections and BACK", way == want, ", ".join(way))
+	bad.clear()
+	for t in CompendiumText.TOPICS:
+		for pad in [true, false]:
+			comp.set_device("pad0" if pad else "kb1")
+			(comp._topics[t[0]] as Button).grab_focus()
+			await process_frame
+			bad.append_array(comp.overflow())
+			var rows := CompendiumText.topic(t[0], pad)
+			if comp.topic != t[0] or rows.size() < 3 or rows.any(func(r: Array) -> bool: return String(r[1]) == "") \
+					or rows.any(func(r: Array) -> bool: return r[0] != "" and UiText.control(String(r[0])).is_empty()):
+				bad.append(String(t[0]))
+	_ok("compendium: all %d How to play topics, for a gamepad and for the keyboard, fit their board" % CompendiumText.TOPICS.size(),
+			bad.is_empty() and not st.shown, str(bad))
+	var ref: WeakRef = weakref(st)
+	st = null
+	await _tap_ui(JOY_BUTTON_B)
+	await process_frame
+	_ok("compendium: B goes back to the front menu, on COMPENDIUM, and the stage and its models are gone", menus.screen == "front"
+			and str(menus.state().focus) == "compendium" and game.class_stage == null and ref.get_ref() == null
+			and game.cam.current, "%s, focus %s" % [menus.screen, menus.state().focus])
+	# As a player gets it, the models read in the background: usable at once, left while they are loading.
+	game.stage_now = false
+	menus.press("compendium")
+	game.step_tick(DT)
+	game.step_frame(DT)
+	var early: bool = comp.role == classes[0] and game.class_stage != null and not game.class_stage.is_up(0)
+	var frames := 0
+	while game.class_stage != null and not game.class_stage.is_up(0) and frames < 2000:
+		game.step_frame(DT)
+		await process_frame
+		frames += 1
+	var up_later: bool = game.class_stage != null and game.class_stage.is_up(0)
+	(comp._chips[classes[-1]] as Button).grab_focus()
+	game.step_frame(DT)
+	await _tap_ui(JOY_BUTTON_B)
+	_ok("compendium: the page is there at once, the model follows from the background, and it can be left while one is loading",
+			early and up_later and menus.screen == "front" and game.class_stage == null,
+			"early %s, then up %s after %d frames, left to %s" % [early, up_later, frames, menus.screen])
+	game.stage_now = now_was
+	bad.clear()
+	for r in classes:
+		var m := Match.new([[r, "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"], {0: 0}, 3)
+		m.phase = Match.Phase.PLAY
+		var s: Skater = m.skaters[0]
+		s.pos = Vector3.ZERO
+		m.give_puck(s)
+		var its: Array = []
+		for i in m.skaters.size():
+			its.append(Intent.new())
+		its[0].ability = true
+		m.step(its, DT)
+		var says := CompendiumText.cooldown(s.puck_ability())
+		if says >= 0.0 and absf(s.ability_cd - says) > DT * 1.5:
+			bad.append("%s: %.2f s, the page says %.2f" % [s.puck_ability(), s.ability_cd, says])
+	_ok("compendium: every with-the-puck ability costs the cooldown its page says", bad.is_empty(), str(bad))
 
 
 ## Practice's Shooting drill (#35), from the practice screen: the Drill row steps to Shooting; the skater starts on the
@@ -2772,6 +2922,7 @@ func _main() -> void:
 			and not game.drill.resets and game.shot_arc != null)
 	game.pause()
 	menus.press("leave")
+	await _compendium_checks(menus)
 	await _shooting_checks(menus, hud)
 	await _checking_checks(menus, hud)
 	await _goalie_checks(menus, hud)

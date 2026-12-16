@@ -50,6 +50,7 @@ const MENU_TEXT := {
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
+	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
 	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
