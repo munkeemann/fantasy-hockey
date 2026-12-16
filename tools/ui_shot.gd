@@ -18,6 +18,7 @@ extends SceneTree
 ## --stage (#251): the join screen's scenes also write what stands behind their planks, the arena with the skaters at
 ## centre ice (JoinStage), as <scene>_stage.glb (once a scene, a minute or two) with its camera and lights at each size in
 ## <scene>_<size>_stage.json (the game's own --arena=castle, tavern or elven picks the arena). Render them, then draw:
+## (The compendium's scenes: only the figure, on nothing, which ui_shot.py draws on the page, #286.)
 ## ui_shot.py puts <scene>_<size>_stage.png behind the layout instead of the wireframe.
 ##   blender -b --factory-startup --python tools/rink/render_shot.py -- lobby_stage.glb lobby_1600x900_stage.json
 ##                                                                      lobby_1600x900_stage.png [<another size> ...]
@@ -298,7 +299,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.05)
 			_waits(game, [[8.6, 0.0], [2.4, 0.7], [0.0, 0.3], [0.0, 0.45]])
 	if scene.begins_with("compendium"):
-		# "compendium" (the Barbarian), "compendium_<class>", "compendium_<class>_greenskins" (that faction's body) or
+		# "compendium" (the Barbarian), "compendium_<class>", "compendium_<class>_greenskins" (that faction's body),
+		# "compendium_<class>_faction" (the focus on the faction row) or
 		# "compendium_play_<topic>" (How to play, CompendiumText.TOPICS); "_pad" at the end: a gamepad's buttons.
 		game.stage_now = true
 		var words := scene.trim_prefix("compendium").trim_prefix("_").trim_suffix("_pad").split("_", false)
@@ -311,8 +313,10 @@ func _shoot(scene: String, size: Vector2i) -> void:
 				(comp._topics[words[1]] as Button).grab_focus()
 		elif words.size() > 0:
 			(comp._chips[words[0]] as Button).grab_focus()
-			if words.size() > 1:
+			if "greenskins" in words:
 				menus.compendium_press("factions")
+			if "faction" in words:
+				comp._faction.grab_focus()
 	if game.stage != null or game.class_stage != null:
 		await process_frame
 		for k in 30:
@@ -375,28 +379,36 @@ func _export_stage(game, scene: String, path: String, size: Vector2i) -> void:
 	spare.position = Vector3(0.0, -200.0, 0.0)
 	world.add_child(spare)
 	var st: JoinStage = game.stage if game.stage != null else game.class_stage
-	game.remove_child(st)
+	var alone: bool = game.class_stage != null   # (the compendium's figure, #286: nothing round it)
+	var view := Vector2(size)
+	if alone:
+		view = ClassStage.VIEW * 2.0
+	st.get_parent().remove_child(st)
 	game.stage = null
 	game.class_stage = null
-	game.rink_view.get_parent().remove_child(game.rink_view)
-	game.rink_view.call("set_wall_fade", false)   # (its shaders, and the crowd's, don't export: the plain materials do)
-	world.add_child(game.rink_view)
+	if not alone:
+		game.rink_view.get_parent().remove_child(game.rink_view)
+		game.rink_view.call("set_wall_fade", false)   # (its shaders, and the crowd's, don't export: the plain materials do)
+		world.add_child(game.rink_view)
 	world.add_child(st)
 	await process_frame
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.skin != null:
 			mi.skin = mi.skin.duplicate()
-	var info := {"res": [size.x, size.y], "fov": st.cam.fov}
+	var info := {"res": [int(view.x), int(view.y)], "fov": st.cam.fov, "clear": alone}
 	var p := st.cam.global_position
 	var lk := p - st.cam.global_basis.z * 10.0
 	info["cam_pos"] = [p.x, p.y, p.z]
 	info["cam_look"] = [lk.x, lk.y, lk.z]
-	if game.rink_view is TavernView and absf(p.x) > TavernView.HALL_X:
+	if not alone and game.rink_view is TavernView and absf(p.x) > TavernView.HALL_X:
 		info["hide"] = TavernView.CUTAWAY
 	var env := RinkView.shot_info(world)
-	var e: Environment = game.rink_view.env_node.environment
+	var e: Environment = (st as ClassStage).world_env.environment if alone else game.rink_view.env_node.environment
 	env["ambient"] = [e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b, e.ambient_light_energy]
+	if alone:
+		env.erase("fog")
+		env["sky"] = ""
 	info["env"] = env
 	var lights := []
 	for n in world.find_children("*", "Light3D", true, false):
@@ -766,13 +778,25 @@ func _walk(n: Node, layer: int, alpha: float, out: Array, path: Array) -> void:
 			if b.text != "":
 				_text(d, b, b.text, b.get_theme_font("font"), b.get_theme_font_size("font_size"),
 						b.get_theme_color("font_focus_color" if b.has_focus() else "font_color"))
-				d["halign"] = HORIZONTAL_ALIGNMENT_CENTER
+				d["halign"] = b.alignment
+				if b.alignment == HORIZONTAL_ALIGNMENT_LEFT:
+					d["inset"] = b.get_theme_stylebox(st).get_margin(SIDE_LEFT)
 				d["valign"] = VERTICAL_ALIGNMENT_CENTER
+				d["lift"] = (b.get_theme_stylebox(st).get_margin(SIDE_BOTTOM) - b.get_theme_stylebox(st).get_margin(SIDE_TOP)) * 0.5
 				d["pad"] = b.get_theme_stylebox(st).get_minimum_size().x
 				d["outline"] = b.get_theme_constant("outline_size")
 				d["outline_color"] = _col(b.get_theme_color("font_outline_color"))
 				if b.icon != null:
 					d["icon"] = b.icon.resource_path
+		elif c is TextureRect and (c.has_meta("figure") or (c as TextureRect).texture != null):
+			# A painted picture stretched over its place (the compendium's book, #286), or the compendium's 3D figure,
+			# which ui_shot.py puts there from the --stage render.
+			keep = true
+			d["plain"] = true
+			if c.has_meta("figure"):
+				d["figure"] = true
+			else:
+				d["box"] = {"tex": (c as TextureRect).texture.resource_path, "margins": [0, 0, 0, 0], "mod": [1, 1, 1, 1]}
 		elif c is PanelContainer:
 			keep = true
 			d["box"] = _box(c.get_theme_stylebox("panel"))
@@ -832,6 +856,10 @@ func _text(d: Dictionary, c: Control, text: String, font: Font, size: int, color
 	d["font"] = size
 	d["serif"] = font is SystemFont
 	d["face"] = font.resource_path if font is FontFile else ""   # a bundled font (#219): ui_shot.py draws with it
+	if font is FontVariation:   # (the compendium's, #286)
+		d["face"] = (font as FontVariation).base_font.resource_path
+		d["weight"] = CompendiumArt.BODY_WEIGHT if not (font as FontVariation).variation_opentype.is_empty() else 0
+		d["bold"] = (font as FontVariation).variation_embolden
 	d["color"] = _col(color)
 	var one := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
 	d["text_w"] = snappedf(one.x, 0.1)

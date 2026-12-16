@@ -13,13 +13,14 @@ import json
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features
 
 SANS = ["C:/Windows/Fonts/seguisb.ttf", "C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
 SERIF = ["C:/Windows/Fonts/palab.ttf", "C:/Windows/Fonts/BKANT.TTF", "C:/Windows/Fonts/cambriab.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"] + SANS
 _fonts = {}
+LINING = {"features": ["lnum"]} if features.check("raqm") else {}   # the compendium's figures (#286)
 
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,12 +31,14 @@ def res(path):
     return os.path.join(REPO, path[6:]) if path.startswith("res://") else path
 
 
-def font(px, serif=False, face=""):
+def font(px, serif=False, face="", weight=0):
     px = max(6, int(round(px)))
-    key = (px, serif, face)
+    key = (px, serif, face, weight)
     if key not in _fonts:
         if face and os.path.exists(res(face)):
             _fonts[key] = ImageFont.truetype(res(face), px)
+            if weight:
+                _fonts[key].set_variation_by_axes([weight])
             return _fonts[key]
         for f in (SERIF if serif else SANS):
             if os.path.exists(f):
@@ -137,8 +140,8 @@ def draw_box(img, r, box, k, alpha):
         outline = rgba(box["border"], alpha) if bw > 0 else None
         d.rounded_rectangle([x0, y0, x1, y1], radius=rad, fill=fill, outline=outline, width=max(1, int(round(bw))) if outline else 0)
         wb = box.get("width_bottom", 0) * k
-        if outline and wb > bw + 0.5:
-            d.rectangle([x0 + rad, y1 - wb, x1 - rad, y1], fill=outline)
+        if wb > bw + 0.5:   # (an entry of the compendium, #286, has only this one)
+            d.rectangle([x0 + rad, y1 - wb, x1 - rad, y1], fill=rgba(box["border"], alpha))
     return layer_draw(img, body)
 
 
@@ -160,7 +163,7 @@ def wrap(text, f, max_w, squeeze):
 def draw_text(img, n, k, alpha):
     r = n["rect"]
     size = n["font"] * k
-    f = font(size * 0.98, n.get("serif", False), n.get("face", ""))
+    f = font(size * 0.98, n.get("serif", False), n.get("face", ""), n.get("weight", 0))
     text = n["text"]
     longest = max(text.split("\n"), key=lambda s: f.getlength(s))
     pil_w = max(f.getlength(longest), 1.0)
@@ -168,7 +171,7 @@ def draw_text(img, n, k, alpha):
     lines = wrap(text, f, r[2] * k, squeeze) if n.get("wrap") else text.split("\n")
     line_h = (n.get("line_h") or n["text_h"] / max(1, text.count("\n") + 1)) * k
     total_h = line_h * len(lines)
-    y = r[1] * k
+    y = (r[1] - n.get("lift", 0)) * k
     va = n.get("valign", 0)
     if va == 1:
         y += (r[3] * k - total_h) / 2
@@ -188,11 +191,15 @@ def draw_text(img, n, k, alpha):
         if out_w >= 1 and out_c[3] > 0:
             td.text((pad, pad), line, font=f, fill=col, stroke_width=int(round(out_w)), stroke_fill=out_c)
         else:
-            td.text((pad, pad), line, font=f, fill=col)
+            td.text((pad, pad), line, font=f, fill=col, **LINING if n.get("weight") else {})
+            if n.get("bold"):   # (Godot's embolden, roughly: the same letters a little to the side)
+                side = Image.new("RGBA", tile.size, (0, 0, 0, 0))
+                ImageDraw.Draw(side).text((pad + 1, pad), line, font=f, fill=col[:3] + (int(col[3] * 0.5),))
+                tile = Image.alpha_composite(side, tile)
         if abs(squeeze - 1.0) > 0.02:
             tile = tile.resize((max(1, int(round(tile.width * squeeze))), tile.height), Image.LANCZOS)
         line_w = w * squeeze
-        x = r[0] * k
+        x = (r[0] + n.get("inset", 0)) * k
         ha = n.get("halign", 0)
         if ha == 1:
             x += (r[2] * k - line_w) / 2
@@ -206,18 +213,54 @@ def draw_text(img, n, k, alpha):
     return img
 
 
+def engraved(path, w, h):
+    """The compendium's 3D figure as assets/ui/tome/engraving.gdshader draws it (#286): colours worn toward sepia, an ink
+    line round it and along its edges, pen strokes in its shadows, faded out at the picture's rim."""
+    ink, paper = (43, 23, 13), (1.0, 0.94, 0.82)
+    c = Image.open(path).convert("RGBA").resize((w, h), Image.LANCZOS)
+    a = c.getchannel("A")
+    rgb = c.convert("RGB")
+    y = rgb.convert("L")
+    old = Image.merge("RGB", [y.point(lambda v, f=f: min(255, int(v * f))) for f in (1.08, 0.94, 0.74)])
+    col = Image.blend(old, rgb, 0.72)
+    col = Image.merge("RGB", [b.point(lambda v, f=f: int(v * f)) for b, f in zip(col.split(), paper)])
+    pen = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(pen)
+    for t in range(0, w + h, 5):
+        d.line([(t, 0), (t - h, h)], fill=255, width=2)
+    dark = y.point(lambda v: int(max(0.0, min(1.0, (87 - v) / 61.0)) * 115))
+    col.paste(ink, (0, 0), ImageChops.multiply(pen, dark))
+    edge = rgb.convert("L").filter(ImageFilter.FIND_EDGES).point(lambda v: int(max(0.0, min(1.0, (v - 60) / 110.0)) * 140))
+    col.paste(ink, (0, 0), ImageChops.multiply(edge, a))
+    out = Image.new("RGB", (w, h), ink)
+    out.paste(col, (0, 0), a)
+    rim = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(rim).rectangle([8, 8, w - 9, h - 9], fill=255)
+    wide = ImageChops.lighter(a, a.filter(ImageFilter.MaxFilter(3)).point(lambda v: int(v * 0.9)))
+    out.putalpha(ImageChops.multiply(wide, rim.filter(ImageFilter.GaussianBlur(4))))
+    return out
+
+
 def render(path):
     data = json.load(open(path, encoding="utf-8"))
     w, h = data["window"]
     k = w / data["canvas"][0]
     behind = os.path.splitext(path)[0] + "_stage.png"   # the join screen's 3D, rendered (#251: ui_shot.gd --stage)
-    if os.path.exists(behind):
+    figure = any(n.get("figure") for n in data["nodes"])   # the compendium's goes on its page instead (#286)
+    if os.path.exists(behind) and not figure:
         img = Image.open(behind).convert("RGBA").resize((w, h), Image.LANCZOS)
     else:
         img = backdrop(w, h, data.get("views", []), k)
     for n in data["nodes"]:
         alpha = n.get("alpha", 1.0)
         if alpha < 0.02 or n.get("view"):
+            continue
+        if n.get("figure"):
+            if os.path.exists(behind):
+                x, y, fw, fh = [int(round(v * k)) for v in n["rect"]]
+                over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+                over.paste(engraved(behind, fw, fh), (x, y))
+                img = Image.alpha_composite(img, over)
             continue
         if n.get("shapes"):
             def shapes(d, over, n=n):
