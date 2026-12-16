@@ -1480,7 +1480,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
 - The cast (`Skater.State.CAST`, `cast` clip, `CAST_TIME` 0.7 s; the staff strikes the ice half way): she turns toward
   the puck (`cast_dir`) at 6 rad/s and slows 2.5 m/s every second. Ending it facing the puck, a puck that thaws in her
   pull's reach slides to her.
-- The cost: 10 s from one freeze to the next (`CAST_COOLDOWN`). The HUD's ability icon counts it down (#165).
+- The cost: 15 s from one freeze to her next Y (`CAST_COOLDOWN`, #303; 10 before). The HUD's ability icon counts it down (#165).
 - The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
   the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`), not frozen, and no faster than
   `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who
@@ -1519,12 +1519,12 @@ neutral will have her remain. the mirrors copy her moves exactly, but only the t
 ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability` calls `Mirrors.cast`). All in
 `scripts/sim/mirrors.gd` (`Mirrors`); every number is Claude's:
 - Y / V with the puck, on her feet in play: she is turned to face the net she attacks (her speed kept, now along that
-  way), and the row's way is fixed as her right (`mirror_side`). Spots -1 left, 0 middle, +1 right, `GAP` 1.75 m apart,
+  way), and the row's way is fixed as her right (`mirror_side`). Spots -1 left, 0 middle, +1 right, `GAP` 3.5 m apart (#303; 1.75 before),
   the middle where she stood. The real one's spot (`mirror_spot`) is the left stick (`Intent.stick`, else `move`):
   across at least `SIDE_MIN` 0.35 and more across than forward, that side; else the middle. The others are the mirrors
-  (`mirror_live`, a bit each). Over `SPREAD` 0.2 s all three slide out from her (`Mirrors.spread`, eased; she is moved
-  along the row with them, kept inside the boards). `mirrors` event: who, spot, pos. Cooldown: `CAST_COOLDOWN`, her
-  freeze's (one `ability_cd`).
+  (`mirror_live`, a bit each). Over `SPREAD` 0.3 s all three slide out from her (`Mirrors.spread`, eased; she is moved
+  along the row with them, kept inside the boards). `mirrors` event: who, spot, pos. Cooldown: `Mirrors.COOLDOWN` 10 s
+  (a freeze's is 15 s, #303), in the freeze's own `ability_cd`: one wait for both.
 - A copy is drawn at `Mirrors.spot_pos`: her place plus its offset along the row, kept inside the boards; it has her
   velocity, facing, state and clip, and a fake puck at her puck's offset. The sim gives them nothing else: no body for
   contacts, no pickups, nothing for the puck or goalies.
@@ -1537,7 +1537,7 @@ ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability
   is out of play: the ones left pop together (`mirrors_end` event: why `time` / `puck` / `play`). Each fades for
   `POP_FADE` 0.35 s; `mirror_t` goes back to -1 when nothing shows.
 - Bots: a Sorcerer carrying into a defender ahead within `Bot.MIRRORS_NEAR` 5 m uses it at `MIRRORS_CHANCE` 6% a tick
-  (before passing when pressed or the deke), the stick left, right or centred at random (`Bot._mirrors_at`). The bot
+  (before passing when pressed or the deke), the stick left, right or centred at random, ahead when the side has no room at the boards (`Bot._mirrors_at`, #303). The bot
   that presses a carrier with mirrors up chases the copy it guessed (`Mirrors.chase_spot`: fixed per cast from
   `mirror_seed` and its id; the real one `REAL_PICK` 40%, each live mirror the rest shared, a popped one dropped) and
   checks it (`Bot._press_mirror`: the body check within 2.4 m, else the stick check at its fake puck).

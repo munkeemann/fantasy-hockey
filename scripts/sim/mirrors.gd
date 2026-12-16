@@ -17,15 +17,18 @@ extends RefCounted
 ## over a mirror's body or its fake puck) passes through it, and that mirror pops (vanishes in a shimmer, POP_FADE);
 ## nothing else touches them (skaters skate through them, the puck ignores them). They last TIME, or until she no longer
 ## has the puck (a shot, a pass, a check or a steal) or play stops (a whistle, a goal); then the ones left vanish too.
-## The cooldown is her freeze's (Match.CAST_COOLDOWN, one ability_cd for both).
+## One wait for both her moves (ability_cd): COOLDOWN after the mirrors, Match.CAST_COOLDOWN after a freeze (#303, the
+## owner: "There needs to be a tradeoff between offensive and defensive use of abilities").
 ##
 ## Plain data on her Skater (mirror_* fields: VIEW, so they go online and into replays by themselves): no new Skater
 ## entries, so nothing that walks Match.skaters changes. Views draw the copies (scripts/view/mirror_view.gd). Bots
 ## defending pick one of the three to chase (chase_spot): a fair guess, the real one a little more often (REAL_PICK).
 ## Pure maths on the Match, as ShotDrill and DummyDrill: Match calls cast() and step(). Numbers chosen by Claude.
 
-const GAP := 1.75             # m between neighbours in the row (her middle to a mirror's)
-const SPREAD := 0.2           # s for the three to slide out from her to their spots
+const GAP := 3.5              # m between neighbours in the row (her middle to a mirror's; #303, the owner: "increase the
+# horizontal distance of the clones by 100%"; 1.75 before)
+const SPREAD := 0.3           # s for the three to slide out from her to their spots (0.2 before they went twice as far)
+const COOLDOWN := 10.0        # s from the mirrors to her next Y
 const TIME := 4.0             # s they last (unless she loses the puck first)
 const POP_FADE := 0.35        # s a popped (or ended) mirror shimmers away
 const SIDE_MIN := 0.35        # the left stick this far to a side (and more to the side than forward) picks that side
@@ -54,7 +57,7 @@ static func cast(m: Match, s: Skater, it: Intent) -> bool:
 			s.mirror_live |= bit(j)
 	s.mirror_pop = Vector3(-1.0, -1.0, -1.0)
 	s.mirror_seed = m.rng.randi() % 100000
-	s.ability_cd = Match.CAST_COOLDOWN
+	s.ability_cd = COOLDOWN
 	m.events.append({"kind": "mirrors", "who": s.id, "spot": s.mirror_spot, "pos": s.pos})
 	m.stats["mirrors"][s.team] += 1
 	return true
