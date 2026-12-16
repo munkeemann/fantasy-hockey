@@ -570,7 +570,7 @@ func _main() -> void:
 	bo9.state = Skater.State.SKATE
 	bo9.facing = atan2(-s9.right().x * s9.stick_side, -s9.right().z * s9.stick_side)
 	bo9.poke_cd = 0.0
-	m9._stick_check(bo9, Bot._rs_at(bo9, pk9))
+	m9._stick_check(bo9, Bot._stick_at(bo9, pk9))
 	_run(0.6)
 	game.pause()
 	menus.press("leave")

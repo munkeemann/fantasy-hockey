@@ -198,7 +198,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Pass (hold for power; the left stick's way) / block on one knee (hold; no puck, ticket 154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck) | LB | E |
-| Stick check (no puck; the right stick aims it) / deke (with the puck) | X | Right mouse (a flick of the mouse aims it) |
+| Stick check (no puck; the left stick aims it) / deke (with the puck) | X | Right mouse (WASD aims it) |
 | Hockey stop | B | Ctrl or C |
 | Skate backwards (hold; without the puck, ticket 216) | RB | Z or the mouse's back side button |
 | Dangle (with the puck, ticket 218: tap with the left stick back, to a side or ahead; hold to shield) | RB | Z or the mouse's back side button |
@@ -208,8 +208,8 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Pause | Start | Esc |
 | Puck back (practice only) | Back (Select) | G |
 
-Body checks, passes and dekes go where the left stick points (straight ahead when it's centred); the right stick
-aims shots (and the stick check). The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
+Body checks, stick checks, passes and dekes go where the left stick points (straight ahead when it's centred); the right stick
+aims shots. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
 crosshairs."
 
 ### In goal (ticket 103)
@@ -375,12 +375,16 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
 - **Was in the game.** Only the Dangler poked (A without the puck): a jab that took the puck off a carrier in front.
   Gone with the Dash (ticket 86).
 - **Was in the game** (PR 61, Sean): every class poked, on RB / right mouse. Replaced by the stick check (ticket 77).
-- **In the game** (ticket 77): the stick check on X / right mouse without the puck, swept the way the right stick
-  points (straight ahead when centred; on the keyboard, the way the mouse is flicked). If the blade touches the puck,
-  it pops loose; the checker doesn't win it. The lights reach furthest and wait least. The owner: "when you click x, use RS input to move the
-  stick in that direction. making contact with the puck will knock it loose."
+- **In the game** (ticket 77): the stick check on X / right mouse without the puck, swept the way the left stick
+  points (straight ahead when centred), like the body check. If the blade touches the puck,
+  it pops loose; the checker doesn't win it. The heavies reach furthest (1.9 m; a medium 1.6 m, a light 1.4 m)
+  and the lights wait least (0.8 s; a medium 1.2 s, a heavy 1.6 s). The owner: "making contact with the puck will knock it
+  loose", and (ticket 294) "similar to body check, should be determined by LS instead of RS. Light skaters should have less
+  reach than heavies, but quicker recharge time."
 
-Nobody can stick check a carrier in the middle of a deke.
+A carrier in the middle of a deke or a dangle is easier to stick check, as long as the puck is on the checker's side of
+them: deke away from a stick, not into it. The owner (ticket 294): "if i try to dangle to the left past a defender on my
+left and he pokes me, that makes sense because i'm leaving the puck unprotected in front of him".
 
 ### Dekes and the spin-o-rama
 
@@ -715,7 +719,7 @@ replay. Settings has a Voices volume (0 turns them off).
 | [PR 61] | Hit and poke check on separate buttons (Sean) | in the game |
 | [ticket 75] | Body check on LB, five outcomes by size and force | in the game |
 | [ticket 76] | A check into the boards ties the skater up | in the game |
-| [ticket 77] | Stick check on X, swept with the right stick | in the game |
+| [ticket 77] | Stick check on X (swept with the left stick since ticket 294) | in the game |
 | [ticket 78] | A class balance checker | in the game |
 | ticket 85 | Practice: Select brings the puck back | in the game |
 | ticket 86 | Pass on A along the left stick; LT only shoots; the Dash goes | in the game |
@@ -993,13 +997,12 @@ yes or a no: tick what you're happy with and say what to change.
 
 - [ ] The deke: a 40-degree cut of about 0.4 s. Nobody publishes measured NHL numbers; these are worked out from rink
   and body sizes and coaching advice.
-- [ ] Sean's poke ([PR 61]), whose reach and wait the stick check (ticket 77) kept: a light 1.9 m reach and 0.9 s
-  between, the others 1.5 m and 1.3 s.
+- [ ] Sean's poke ([PR 61]), whose reach and wait the stick check (ticket 77) kept until ticket 294: now a light 1.4 m and
+  0.8 s between, a medium 1.6 m and 1.2 s, a heavy 1.9 m and 1.6 s.
 - [ ] The body check ([ticket 75]): "an average impact" is the typical landed hit in bot matches; an explosion is a
   cartoon puff with no gore; equal sizes need a big hit to knock down and a huge one to explode; E on the keyboard.
 - [ ] Pinned on the boards ([ticket 76]): the checker can skate away any time.
-- [ ] The stick check ([ticket 77]): on the keyboard it sweeps the way the mouse last moved; during the sweep the right
-  stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
+- [ ] The stick check ([ticket 77]): in the middle of a deke the puck is hit from 0.55 m instead of 0.3 m (ticket 294); a touched puck pops loose but doesn't go to the checker; RB is left free.
 - [ ] V is the keyboard's class ability key ([PR 72]).
 - [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
 - [ ] The bat swing ([PR 73]): its timings, 5.25 s between swings, 2.375 m reach (ticket 282); it never hits teammates or goalies; no

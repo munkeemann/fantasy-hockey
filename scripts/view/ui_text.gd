@@ -14,7 +14,7 @@ const CLASSES := {
 		"move": "BIG HIT"},
 	"medium": {"weight": "Medium", "line": "The hardest, longest shot.",
 		"move": "SHOULDER"},
-	"light": {"weight": "Light", "line": "Fastest, most stamina. The longest stick check.",
+	"light": {"weight": "Light", "line": "Fastest, most stamina. The quickest stick check.",
 		"move": "STICK CHECK"},
 	"ranger": {"weight": "Medium", "line": "Y: an arrow off the bow-stick. With the puck: arms a rocket shot, deadly from range.",
 		"move": "ARROW"},
@@ -62,7 +62,7 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 ## The controls, [what, keyboard + mouse, gamepad] (the pause menu's card and practice's columns use them). #62, the
 ## owner: "rename what is currently on A to "Dash", since that's what they are for the most part. "Class ability" will
 ## go to Y", and the puck cam is L3 only. #75: "change LB to body check": the body check on LB / E. #77: "X becomes stick
-## check": X / right mouse is the stick check without the puck (the right stick or a flick of the mouse aims it) and
+## check": X / right mouse is the stick check without the puck (the left stick aims it, #294) and
 ## the deke with it; RB is free. #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
 ## input. LT is now only to shoot": LT is Shoot, A / Space is Pass. #216: RB (Z or the mouse's back button) held skates
 ## backwards, without the puck only. #218, the owner: "and this one for when you have the puck": RB with the puck

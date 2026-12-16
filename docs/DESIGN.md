@@ -21,7 +21,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   light fast + fragile, medium between with the best shot):
   - **heavy** (the Barbarian, called the Bruiser until #242; the Paladin): slow to get going, heavy momentum, hardest checks, hard to knock down.
   - **medium** (the Ranger, the Druid, the Monk): in between, with the better shots.
-  - **light** (the Rogue, the Sorcerer, the Cleric): fastest, most stamina, the longest stick check. (The light's
+  - **light** (the Rogue, the Sorcerer, the Cleric): fastest, most stamina, the stick check that is ready again soonest. (The light's
     spin-o-rama, with a shot out of it, #29, and its poke on A went with the Dash, #86.)
   - **Hidden** (#242, the owner: "hide the old Dangle and Sniper types, and officially rename Bruiser to Barbarian"):
     the plain medium and light the game started with, the **Sniper** (`medium`) and the **Dangler** (`light`). They
@@ -34,8 +34,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     Online version 39.
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
-  Body checks go where the left stick (WASD) points, straight ahead with the stick centred (the stick
-  check, #77, where the right stick points); the crosshair
+  Body checks and (since #294) stick checks go where the left stick (WASD) points, straight ahead with the stick
+  centred; the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
   crosshairs"). (The heavy's hip check on A, which hit everyone close round it, went with the Dash, #86.)
 - Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
@@ -112,22 +112,27 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - Picture: `tools/match_shot.gd -- <out> --moment=pin` (`docs/match/pin_close.jpg`).
 - **The stick check** (#77, the owner: "X becomes stick check. when you click x, use RS input to move the stick in that
   direction. making contact with the puck will knock it loose."). X / right mouse without the puck (with it, the deke
-  as before); RB is free (Sean's poke check, #54, gave way to it; the Dangler's A poke went with the Dash, #86).
-  - The aim: the right stick, relative to the skater, as the left stick aims passes (#70, #86): up is the way
-    it faces, right its right, down behind it; centred, straight ahead (`Match.stick_aim`). Pushed half way or more
-    as X goes down (`RS_FIRM`), it goes at once; else it waits up to 0.12 s (`STICK_WINDOW`) for a flick of the
-    stick and goes the moment it comes, or straight ahead (the stick's way, if pushed a little) when the window is up.
-    The keyboard's right stick is a flick of the mouse (`Controls.right_stick`: 4 px a tick wakes it, 16 px is all the
-    way, half of it kept to the next tick). From the press to the end of the move the right stick and the mouse don't
-    turn the camera (`Controls.aim_hold`, set by Game from the skater, and from the press for an online client).
+  as before). **#294**, the owner: "the direction of stick check, similar to body check, should be determined by LS instead
+  of RS. Light skaters should have less reach than heavies, but quicker recharge time. and skaters in the middle of a deke
+  should be especially susceptible to stick checks, unless the puck is away from the stick check itself. but like if i try
+  to dangle to the left past a defender on my left and he pokes me, that makes sense because i'm leaving the puck
+  unprotected in front of him". RB is free (Sean's poke check, #54, gave way to it; the Dangler's A poke went with the Dash, #86).
+  - The aim: the left stick (WASD), exactly as the body check's (`Match._move_dir`): where it points on the ice, straight
+    ahead with it centred. It goes as X goes down (until #294 the right stick aimed it, with a short wait for a flick);
+    the right stick and the mouse keep turning the camera.
+  - In the middle of a deke or a dangle (`Match.exposed`: the whole deke, a dangle until the puck has got where it's going;
+    not the shield) the puck is hit by a blade passing within 0.55 m (`DEKE_R`), not 0.3 m, if it is nearer the checker
+    than its carrier's body is (`Match.stick_r`). So a deke or a dangle into a checker's side gives him the puck, and one
+    away from him keeps it as safe as before. Between the legs no stick reaches it, as before.
   - The move (`Skater.State.STICK`, 0.32 s, `STICK_TIME`): the blade goes from where it is, straight the stick's way,
-    until it is the poke's reach from the skater's middle (a light 1.9 m, a medium or a heavy 1.5 m;
-    `Match.sweep_at`), fast then slowing, over 0.2 s (`STICK_SWEEP`). Each tick its path that tick is checked against
+    until it is its reach from the skater's middle (a light 1.4 m, a medium 1.6 m, a heavy 1.9 m: `POKE_REACH`; until
+    #294 a light 1.9 m, the others 1.5 m), coming over to that line as it goes, so a puck the stick is pointed at is hit
+    (`Match.sweep_at`), fast then slowing, over 0.2 s (`STICK_SWEEP`). Each tick its path that tick is checked against
     the puck (`Match._sticks`): within 0.3 m of it (`STICK_R`), on the ice (not lifted past the stick), loose or on an
     opponent's stick (not a goalie's), the puck pops away along the push at 7 m/s (`STICK_POP`). The checker can't take
     it for 0.4 s (`STICK_NO_PICK`): it knocks the puck loose, it doesn't win it; the carrier loses it as to a hit
-    (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after the poke's wait (a light 0.9 s, the others
-    1.3 s); a miss stumbles 0.35 s, like a missed check. Claude's numbers.
+    (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after a light's 0.8 s, a medium's 1.2 s,
+    a heavy's 1.6 s (`POKE_COOLDOWN`; 0.9 s and 1.3 s before #294); a miss stumbles 0.35 s, like a missed check. Claude's numbers.
   - The view plays the poke's jab, the body turned part way (60%, at most 75 degrees) toward the stick's way; the
     sound is the jab's whoosh, and the steal's clack (lighter) when it knocks a loose puck on. The HUD says KNOCKED
     LOOSE! for a carrier's puck.
@@ -136,9 +141,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     a puck lost). Stats: `sticks` (stick checks), `stick_loose` (a carrier's puck knocked loose; counted in `steals`
     too), `stick_touch` (a loose puck knocked on).
   - Bots stick check a carrier whose puck will be in reach a tenth of a second from now (`Bot._stick_reaches`), aimed
-    at it as a person would push the stick (`Bot._rs_at`), where they used to poke.
-  - Online: the right stick rides in INTENT every tick (two signed bytes, x and y); the poke's press counter is gone
-    (check, dash, ability, body; online version 7).
+    at it as a person would push the left stick (`Bot._stick_at`), and one caught in a deke toward them from a little further.
+  - Online: nothing of its own (the left stick and X's press counter ride in INTENT); version 45 took out the right stick's
+    two bytes (they came with version 7).
   - Picture: `tools/match_shot.gd -- <out> --moment=stick` (`docs/match/stick_close.jpg`: the Sniper's blade out at
     the goblin's puck, the puck popping away).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
@@ -694,7 +699,7 @@ problems 0. The plain shots' range table from 12 m out against a moving goalie i
 | Pass (hold for power; the left stick's way, relative to the skater; #86) / without the puck, held: block on one knee (#154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck; where the left stick points; #75) | LB | E |
-| Stick check (no puck; where the right stick points; #77) / deke (with the puck) | X (+ right stick) | Right mouse (+ a flick of the mouse) |
+| Stick check (no puck; where the left stick points; #77, #294) / deke (with the puck) | X (+ left stick) | Right mouse (+ WASD) |
 | Hockey stop | B | Ctrl or C |
 | Skate backwards (held, without the puck; #216) | RB | Z or the mouse's back side button |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
@@ -1041,7 +1046,8 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   `fake_bite`, `sold_shot`.
 - **The stick check finds the real puck.** `Match._sticks` (and the Monk's flurry) test the blade's path against the
   puck where its carrier's blade holds it this tick (`blade_spot`), not last tick's `puck.pos`: after a toe drag or a
-  puck across, a check aimed where the puck was misses (a `dodge` event, `dangle_dodges` stat); a check from the side
+  puck across, a check aimed where the puck was misses. But while the puck is on its way (the first 0.12 s of a toe drag,
+  0.15 s of a puck across, a deke) it is easier to hit, from its own side (#294, "The stick check" above) (a `dodge` event, `dangle_dodges` stat); a check from the side
   away from a shielded puck (the checker more than 0.2 m over on the other side of the body, the puck at least 0.45 m
   out on its side) meets the body (`shield_block`, nothing happens; `Match.shield_blocks`); from the puck's side it
   takes it as before. A check along the line of a toe drag from straight in front of the old spot still misses (the

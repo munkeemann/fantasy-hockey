@@ -805,7 +805,7 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		it.body = true
 	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c) and not Match.shield_blocks(c, s):
 		it.check = true      # the stick check (#77), aimed at his puck (not into a shield's body, #218)
-		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+		it.move = _stick_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
 
 
 ## The Sorcerer's mirrors (#163): `s` carries the puck into a defender close ahead; with the ability ready, now and
@@ -838,7 +838,7 @@ static func _press_mirror(m: Match, s: Skater, c: Skater, spot: int, it: Intent)
 		it.body = true
 	elif s.poke_cd <= 0.0:
 		it.check = true
-		it.rs = _rs_at(s, m.puck.pos + (at - Vector3(c.pos.x, 0.0, c.pos.z)))
+		it.move = _stick_at(s, m.puck.pos + (at - Vector3(c.pos.x, 0.0, c.pos.z)))
 
 
 ## Whether a stick check now would reach `c`'s puck (#77): it on his stick, in reach of `s` (Match.poke_reach) where it
@@ -848,18 +848,15 @@ static func _stick_reaches(m: Match, s: Skater, c: Skater) -> bool:
 		return false
 	var at := m.puck.pos + (c.vel - s.vel) * STICK_LEAD - s.pos
 	at.y = 0.0
-	return at.length() < Match.poke_reach(s) - 0.1 and at.length() > 0.4
+	var more := Match.stick_r(s, c, m.puck.pos) - Match.STICK_R      # (#294: a deke toward him is in reach from further)
+	return at.length() < Match.poke_reach(s) - 0.1 + more and at.length() > 0.4
 
 
-## The right stick (x right, y down) that aims a stick check from `s` at `p` (#77): pushed all the way, the way from
-## the blade to p relative to the skater (Match.stick_aim's reverse).
-static func _rs_at(s: Skater, p: Vector3) -> Vector2:
-	var d := p - s.blade()
+## The left stick (Intent.move) that aims a stick check from `s` at `p` (#294): pushed all the way, straight at it.
+static func _stick_at(s: Skater, p: Vector3) -> Vector3:
+	var d := p - s.pos
 	d.y = 0.0
-	if d.length() < 0.01:
-		return Vector2(0.0, -1.0)
-	d = d.normalized()
-	return Vector2(d.dot(s.right()), -d.dot(s.forward()))
+	return d.normalized() if d.length() > 0.01 else s.forward()
 
 
 ## Whether a body check on `c` (at `dist` along `dir`, closing at `closing`) is worth it (#75): in reach and coming in
@@ -1127,7 +1124,7 @@ static func _safety(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	_gap_back(s, c, it)
 	if s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
 		it.check = true
-		it.rs = _rs_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+		it.move = _stick_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
 
 
 ## Gap control (#216): `s`, defending against carrier `c`, skates backwards (Intent.backward, no sprint, no stop)

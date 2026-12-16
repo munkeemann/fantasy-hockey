@@ -108,7 +108,7 @@ func _check_rep(a: String, d: String, where: String, stick: bool, armed: bool) -
 			if stick:
 				if Bot._stick_reaches(m, h, c):
 					its[0].check = true
-					its[0].rs = Bot._rs_at(h, m.puck.pos + (c.vel - h.vel) * Bot.STICK_LEAD).rotated(aim_err)
+					its[0].move = Bot._stick_at(h, m.puck.pos + (c.vel - h.vel) * Bot.STICK_LEAD).rotated(Vector3.UP, aim_err)
 					pressed = i
 			elif dist < 2.3:
 				its[0].body = true

@@ -23,7 +23,7 @@ enum State {
 	HEADLESS,   # its head knocked off by a swing (#63): out of play, lying on the ice, until it respawns on an own end-zone dot (#131)
 	EXPLODED,   # burst in a cartoon puff by a huge body check (#75): out of play, gone, until it respawns on an own end-zone dot (#131)
 	PINNED,     # checked into the boards (#76): pressed to them, can't skate or play the puck for hold_t s
-	STICK,      # a stick check (#77): the blade pushed out the way the right stick points (Match._sticks)
+	STICK,      # a stick check (#77): the blade pushed out the way the left stick points (Match._sticks)
 	BOW,        # the Ranger's class ability (#115): an arrow drawn from the quiver and loosed off the bow-stick (Match.BOW_*)
 	SMITE,      # the Paladin's class ability (#123): the stick raised overhead and slammed on the ice, a ring of holy light (Match.SMITE_*)
 	CAST,       # the Sorcerer's class ability (#159): the staff raised and swept down as the puck freezes (Match.CAST_*)
@@ -191,8 +191,6 @@ var down_dir := Vector3.ZERO   # VIEW: the way it's sliding when DOWN (the hit's
 var wobble := 0.0              # VIEW: s left of the wobble after a body check rocked it (#75: a stumble or a knock-back)
 var wobble_amp := 0.0          # VIEW: how hard it wobbles, radians (Match.STUMBLE_WOBBLE, KNOCKBACK_WOBBLE)
 var stick_dir := Vector3.ZERO  # VIEW: STICK (#77): the way the stick check goes on the ice (unit)
-var stick_wait := -1.0         # VIEW: the stick check's window (#77): s since X went down, waiting for the right stick;
-                               # -1 none (Match.STICK_WINDOW). The camera holds still meanwhile (Controls.aim_hold)
 var sweep_from := Vector3.ZERO # STICK: where the blade started, from the skater's middle (Match.sweep_at)
 var sweep_f := 0.0             # STICK: how far through the sweep it was at the last tick (0..1)
 var pass_charge := -1.0        # VIEW: 0..1 while a person holds A with the puck (#86: the pass's meter, Match.pass_meter;

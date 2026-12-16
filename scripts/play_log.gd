@@ -41,10 +41,9 @@ extends RefCounted
 ##            device's stick after its deadzone, screen space, x right, y down; the keyboard's WASD) and raw (its length
 ##            before the deadzone); let go: meter (the meter as last shown; -1 none), falling (past full) and held (s
 ##            since the press). body (LB / E, the body check, #75): did (check; "": nothing, on its cooldown or with the
-##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77 / wait: it waits for the
-##            right stick; "": nothing, on its cooldown / draw: won a faceoff's draw / jump: a tap before the puck landed or
-##            while locked out, #167), dir, rs (the right stick: [x, y], x right, y down; the
-##            keyboard's mouse flick). pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
+##            puck), dir. check (X / right mouse): did (deke / stick: the stick check, #77, where dir
+##            points since #294; logs before it also said wait, and rs, the right stick; "": nothing, on its cooldown / draw: won a faceoff's draw / jump: a tap before the puck landed or
+##            while locked out, #167), dir. pass: ls (the left stick, as in ls lines), move, stick, raw; pressed: did
 ##            (charge: a pass charging, with the puck / block: down on one knee to block, without it, #154; logs
 ##            before it said call, a call for a pass / "": nothing, the shot charging, busy or play stopped); let go:
 ##            meter (the pass's meter as last shown; -1 none), held.
@@ -339,15 +338,12 @@ func _inputs(id: int, intents: Array, t: float, g: Node) -> void:
 		var did := ""
 		if s.state != int(w.state):
 			did = {Skater.State.DEKE: "deke", Skater.State.STICK: "stick"}.get(s.state, "")
-		if did == "" and s.stick_wait >= 0.0 and s.stick_wait < float(Match.DT) * 1.5:
-			did = "wait"   # (#77: waiting for the right stick to aim it)
 		for e in _m.events:   # #167: a faceoff's tap: it won the draw, or it was a jump (too soon, or still locked)
 			if e["kind"] == "draw" and int(e["who"]) == id:
 				did = "draw"
 			elif e["kind"] == "draw_jump" and int(e["who"]) == id:
 				did = "jump"
-		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z],
-				"rs": [it.rs.x, it.rs.y]}
+		var d3 := {"kind": "in", "t": t, "who": id, "k": "check", "did": did, "dir": [it.move.x, it.move.z]}
 		d3.merge(base)
 		_write(d3)
 	if it.pass_held != bool(w.pass):   # A / Space, the pass (#86)
