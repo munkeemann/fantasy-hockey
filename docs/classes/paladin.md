@@ -137,7 +137,12 @@ a Barbarian in the same spot is held 1.48 s; the Paladin isn't held at all.
 
 ## How bots use it
 
-A Paladin bot plays as any heavy and, with the smite ready, looks at where everyone will be at the strike and where
+A Paladin bot plays as a heavy (ticket 292; the owner: "they probably do best near the net; obstructing goalie vision
+and shooting rebounds on offense, clearing bodies and pucks from the net of defense. slamming people into the boards,
+etc."): in front of the net while his team attacks, outside the crease and on the goalie's line to the puck, shooting
+rebounds as he takes them, with a lighter mate at the point; and a body check on anyone in reach when it frees the puck,
+pins him or (near the puck or a net) floors him. Numbers and what was tried: [the design document](../DESIGN.md), "Bots:
+the heavies". With the smite ready, he looks at where everyone will be at the strike and where
 the stick will land (it turns toward the way it smites), and smites when:
 
 - an opponent it can face will be well inside the kill ring (80% of it; 6% of ticks), facing that one, or

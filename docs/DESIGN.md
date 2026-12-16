@@ -329,7 +329,8 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
 
 - **Who plays the point** (`Bot.point_man`): while a team attacks (the puck on one of its skaters' sticks, or loose,
   from `POINT_EARLY` 3 m before the offensive blue line in), one of its bot skaters, never the carrier or a person's: the
-  one nearest the point, a heavy counting 3 m nearer (`POINT_HEAVY`) and a medium 1.5. Nearest the spot keeps the one
+  one nearest the point, a medium counting 1.5 m nearer (`POINT_MEDIUM`) and a heavy only when nobody else can (since
+  #292; he was the first choice before, 3 m nearer, which kept him away from the net). Nearest the spot keeps the one
   already there as play moves, so nothing flips back and forth; when he takes the puck in, whoever is now nearest takes
   the point. Without a point man in the play (the puck in the neutral zone or behind) the bots play as before.
 - **Where** (`Bot.point_spot`): `POINT_IN` 1.5 m inside the blue line, across the ice at a third of the puck's x (at most
@@ -358,6 +359,40 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   37% (62%). Light against heavy (`--lineup=lll,hhh`), seeds 100 / 200: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53%
   / 53% (51% / 48%) scoring 35% / 35% (44% / 45%); the light team still wins 19 and 16 of 20. Passes went up by about
   half (927 / 953 from 578 / 624), steals down by a third. sim_tests' `_point_man` stages it.
+
+## Bots: the heavies (#292)
+
+The owner, on the Barbarian and the Paladin: "Also think about bot strategy for them. I have a feeling they are not
+taking advantage of their bonuses. they probably do best near the net; obstructing goalie vision and shooting rebounds on
+offense, clearing bodies and pucks from the net of defense. slamming people into the boards, etc. i'm guessing they try
+to play like everyone else and it puts them at a disadvantage". They did worse than that: a heavy was the first choice
+for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim/bot.gd`; the numbers are Claude's):
+
+- **In front of the net** (`front_man`, `front_spot`): from 4 m before centre ice on (`FRONT_EARLY`; he is slow to
+  start), one heavy, never the carrier or the point man, goes to the goalie's line to the puck, 1.35 m in front of the
+  goalie and at least 3 m out, outside the crease (2.35 m). There he hides the puck (the goalie's screen, #196) and
+  one-times what reaches him. With the puck low or behind the net he waits in the middle. Two or three heavies: one at
+  the net, the others as any bot.
+- **Rebounds** (`_rebound_ready`): a loose puck within 7 m of him there goes back at the net the moment he takes it.
+- **The point** goes to a lighter skater (above).
+- **Slams** (`_slam`): an opponent within 2.4 m in front of him gets the body check, not the poke, when it would knock
+  the puck loose or pin him for 0.8 s; no run-up asked for, his weight does it. One without the puck gets it too, within
+  6 m of the puck or 9 m of a net, if it would floor, burst or pin him: that clears the front of his own net. A loose
+  puck he is nearer to comes first, and at a run he doesn't stop for a mere knockdown.
+- **Behind their net with the puck** (`_from_behind`): he passes out front or skates out round the post (bots aim for the
+  slot straight through the net; he stood there pushing at it).
+- **Tried and left out** (they measured no better, or worse): passing early to a faster mate on the way up, charging the
+  carrier at full speed, running at opponents away from the puck, leaving loose pucks to the mates, mates shooting
+  sooner with him in front, keeping to the slot while a lighter mate presses, and throwing the puck out of the zone
+  when pressed.
+- Teams without a heavy play exactly as before. sim_tests' `_heavy_bots` stages it.
+- **Measured** (16 Dec, bots, 95% intervals): the same line-up on both sides (one heavy, two others), the new bots
+  against the old ones in one match, 96 matches: 69% won (+-9), 1.2 goals a match better (+-0.5), about the same for
+  both. The heavy a match, new (old): in front of the net 4.7 s (0.9), shots 5.3 (2.8), goals 1.6 (0.6), of them off
+  rebounds 0.7 (0.2), body checks 7.2 (2.6), knockdowns 3.1 (0.9), bursts 1.0 (0.2), pins 0.4 (0.1), pucks freed
+  2.2 (0.9). Screened shots stay rare (0.3 a match): bots seldom shoot from range.
+- **More goals**: the usual line-up has a heavy on each side, so its matches open up: seeds 100 / 200, 20 games each,
+  goals a game 9.8 / 8.9 (7.5 / 6.9 before), shots 33.0 / 30.9 (28.5 / 26.3), save % 67.3 / 68.7 (71.5 / 72.4).
 
 ## Bot difficulty (#271)
 
