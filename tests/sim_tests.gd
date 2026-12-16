@@ -7106,6 +7106,60 @@ func _monk() -> void:
 	ok(Match.tip_reach(_monk_match().skaters[1]) > Match.PICK_BLADE + 0.2 and Match.tip_reach(_monk_match().skaters[0]) == 0.0,
 			"#173: his tip reaches %.2f m from the blade (a blade takes a puck at %.2f); others don't tip"
 			% [Match.tip_reach(_monk_match().skaters[1]), Match.PICK_BLADE])
+	# #276: a crosshair on the goalie is no aim (he tips it inside a post); on the corner past the goalie it's exactly
+	# there. LT held, a shot his blade can take is a full one-timer, not a tip; one just outside a blade's reach, or too
+	# hot to take, he still tips.
+	var aims := {}
+	for key in ["goalie", "corner"]:
+		var ma := _monk_match()
+		var ka := ma.skaters[1]
+		ka.pos = goal + out * 4.0
+		ka.facing = atan2(-out.x, -out.z)
+		ma.goalie(1).pos = goal + out * 1.0
+		ma.goalie(1).facing = atan2(out.x, out.z)
+		ma.puck.pos = ka.blade()
+		var want := goal + Vector3(0.1, 0.9, 0.0) if key == "goalie" else corner
+		var ia := Intent.new()
+		_monk_aim(ma, ia, want)
+		aims[key] = [ma.tip_aim(ka, ia), want]
+	var ag: Vector3 = aims["goalie"][0]
+	var ac: Vector3 = aims["corner"][0]
+	ok(absf(absf(ag.x - goal.x) - (Rink.NET_W * 0.5 - Match.TIP_IN)) < 0.01 and ag.y < 0.5,
+			"#276: his crosshair on the goalie, the tip goes inside a post (%.2f, %.2f)" % [ag.x - goal.x, ag.y])
+	ok(Vector2(ac.x - corner.x, ac.y - corner.y).length() < 0.05,
+			"#276: his crosshair on the corner beside the goalie, the tip goes exactly there (%.2f, %.2f)" % [ac.x - goal.x, ac.y])
+	var lts := {}
+	for key in ["reach", "wide", "hot"]:
+		var mlt := _monk_match()
+		var kl := mlt.skaters[1]
+		kl.pos = goal + out * 4.0
+		kl.facing = atan2(-out.x, -out.z)
+		var shl := mlt.skaters[0]
+		shl.pos = goal + out * 14.0 + Vector3(-1.0, 0.0, 0.0)
+		mlt.give_puck(shl)
+		mlt.goalie(1).pos = goal + out * 6.0 + Vector3(-11.0, 0.0, 0.0)
+		var bl := kl.blade()
+		mlt.release(shl, Vector3(bl.x + signf(bl.x - kl.pos.x) * (0.75 if key == "wide" else 0.2), 0.0, bl.z), 38.0 if key == "hot" else 24.0, true)
+		var got_lt := {"tip": false, "one_timer": false, "speed": 0.0}
+		for k in 60:
+			var itl := _intents(mlt)
+			(itl[1] as Intent).shoot = true
+			(itl[1] as Intent).power = 1.0
+			(itl[1] as Intent).target = goal + Vector3(kl.pos.x, 0.3, 0.0)   # (straight ahead: he doesn't turn)
+			mlt.step(itl)
+			for e in mlt.events:
+				if e.kind == "tip":
+					got_lt["tip"] = true
+				if e.kind == "shot" and int(e["who"]) == 1:
+					got_lt["one_timer"] = bool(e["one_timer"])
+					got_lt["speed"] = Vector2(mlt.puck.vel.x, mlt.puck.vel.z).length()
+			if float(got_lt["speed"]) > 0.0 or mlt.phase != Match.Phase.PLAY:
+				break
+		lts[key] = got_lt
+	ok(bool(lts["reach"]["one_timer"]) and not bool(lts["reach"]["tip"]) and float(lts["reach"]["speed"]) > 24.0,
+			"#276: LT held, a shot he can reach is a one-timer, not a tip (%s)" % str(lts["reach"]))
+	ok(bool(lts["wide"]["tip"]) and bool(lts["hot"]["tip"]),
+			"#276: LT held, he still tips one just out of a blade's reach (%s) or too hot to take (%s)" % [lts["wide"], lts["hot"]])
 	# Bots: the flurry on a carrier whose puck is in front within reach, not one 4 m off; the burst on a breakaway, not
 	# with a defender ahead; aiming for tips near the net while a teammate carries.
 	var bf := {}

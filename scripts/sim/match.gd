@@ -488,6 +488,7 @@ const TIP_NET := 3.0           # m: the aim must be this close to the other team
 const TIP_AUTO := 11.0         # m from the other team's goal: closer, he needs no aim (#253; about the faceoff dots and in)
 const TIP_IN := 0.3            # m inside the post ...
 const TIP_LOW := 0.2           # ... and off the ice: where a tip with no aim goes (tip_auto)
+const TIP_OFF := 0.1            # m: a crosshair whose line to the net passes this close to the goalie is on it (#276): no aim
 const TIP_FX := 0.45           # s the tip's flash shows (Skater.tip_t)
 # The Rogue's class ability (#174, the owner: "Throw a smoke bomb that obscures vision for 2 seconds (hides puck and makes
 # it harder for goalie to react if puck is shot through cloud)"): Y / V without the puck. Timed on its clip
@@ -2184,7 +2185,8 @@ static func tip_reach(s: Skater) -> float:
 
 
 ## Where the Monk would tip a teammate's shot to (#173): a person's crosshair on the other team's net or goalie
-## (Aim.resolve's point), a bot's Intent.target near that goal, else the net by itself (tip_auto, #253).
+## (Aim.resolve's point), a bot's Intent.target near that goal, else the net by itself (tip_auto, #253). A crosshair on
+## the goalie is no aim (#276, the owner: "Yes let's do that"): the tip would go into it, so he picks the corner himself.
 func tip_aim(s: Skater, it: Intent) -> Vector3:
 	if it == null:
 		return tip_auto(s)
@@ -2194,11 +2196,49 @@ func tip_aim(s: Skater, it: Intent) -> Vector3:
 		var res := Aim.resolve(self, s, it.aim_from, it.aim)
 		if String(res["kind"]) == "net":
 			at = res["point"]
+			if _tip_into_goalie(s, at):
+				var open := tip_auto(s)
+				if open != Vector3.INF:      # (further than TIP_AUTO out: his aim as it is)
+					return open
 	elif it.target != Vector3.ZERO:
 		at = it.target
 	if at == Vector3.INF or Vector2(at.x - goal.x, at.z - goal.z).length() > TIP_NET:
 		return tip_auto(s)
 	return at
+
+
+## Would a tip from where the puck is to `at` on the net meet the goalie as it stands now (#276): one of its parts
+## within TIP_OFF of the straight line, as it passes the goalie?
+func _tip_into_goalie(s: Skater, at: Vector3) -> bool:
+	var g := goalie(1 - s.team)
+	var fw := g.forward()
+	var ahead := (puck.pos - g.pos).dot(fw)
+	var past := ahead - (at - g.pos).dot(fw)
+	if ahead <= 0.0 or past <= 0.0 or past < ahead:   # (the goalie isn't between the puck and that spot)
+		return false
+	var p := puck.pos.lerp(at, ahead / past) - g.pos
+	var x := p.dot(g.right())
+	var parts := Goalie.parts(g)
+	for n in parts:
+		var r: Array = parts[n]
+		if x > float(r[0]) - TIP_OFF and x < float(r[1]) + TIP_OFF and p.y > float(r[2]) - TIP_OFF and p.y < float(r[3]) + TIP_OFF:
+			return true
+	return false
+
+
+## LT held, the Monk one-times the shot like anyone (#276: his tip took the puck first and sent it on slower, 35% goals
+## against a Ranger's 51%). He still tips what his one-timer can't have: a puck too hot to take (RECEIVE_MAX), or one
+## going by just outside a blade's reach, at its nearest to him.
+func _leaves_to_one_timer(s: Skater) -> bool:
+	if not s.one_timer or (puck.vel - s.vel).length() > RECEIVE_MAX:
+		return false
+	var b := s.blade()
+	var to_blade := Vector2(b.x - puck.pos.x, b.z - puck.pos.z)
+	var to_body := Vector2(s.pos.x - puck.pos.x, s.pos.z - puck.pos.z)
+	if puck.pos.y <= PICK_HIGH and (to_blade.length() < PICK_BLADE or to_body.length() < PICK_BODY):
+		return true
+	var rel := Vector2(puck.vel.x - s.vel.x, puck.vel.z - s.vel.z)
+	return rel.dot(to_blade) > 0.0 or rel.dot(to_body) > 0.0     # still coming
 
 
 ## The Monk's tip without an aim (#253): low inside the post of the other team's net that its goalie leaves more open,
@@ -2237,7 +2277,7 @@ func _tips() -> bool:
 		var b := s.blade()
 		var d := minf(Vector2(puck.pos.x - b.x, puck.pos.z - b.z).length(),
 				Vector2(puck.pos.x - s.pos.x, puck.pos.z - s.pos.z).length() + 0.1)
-		if reach <= 0.0 or d > reach:
+		if reach <= 0.0 or d > reach or _leaves_to_one_timer(s):
 			continue
 		var it: Intent = _its[s.id] if s.id < _its.size() and _its[s.id] != null else null
 		var at := tip_aim(s, it)

@@ -191,6 +191,8 @@ func _table(at: String, title: String, cuts: Array, who: Array) -> void:
 	_say(head)
 	_say(line)
 	for cut in cuts:
+		if not sums.has("%s|%s|%s" % [at, cut, who[0]]):
+			continue                          # (a small --reps never got to this spot or shot)
 		var n: int = sums["%s|%s|%s" % [at, cut, who[0]]][0]
 		var row := "| %s | %d |" % [str(cut).trim_prefix("cell/").trim_prefix("spot/").trim_prefix("face/") \
 				.trim_prefix("from/").trim_prefix("shot/").replace("/", ", facing "), n]
