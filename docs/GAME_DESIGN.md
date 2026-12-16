@@ -847,6 +847,8 @@ What could make a team strong or weak (Claude's suggestion):
 
 ### Two paths for getting stronger
 
+The two the owner started from; the game takes both (below).
+
 **Path one, roguelite (the owner's).** Between rounds you spend experience and gold: raise stats, shorten cooldowns, pick
 up gear, improve an ability or swap it for a better one. It all ends with the run.
 
@@ -860,9 +862,10 @@ up gear, improve an ability or swap it for a better one. It all ends with the ru
 
 ![Mockup: levelling up at camp, which opens new choices](concept/campaign_camp.jpg)
 
-### Claude's suggestion: both, each with one job
+### The path: both, each with one job
 
-The owner's last sentence already joins the two paths. Split them like this:
+**Decided by the owner** (16 Dec, ticket 304): Claude's split of both paths. Gold buys power for one run, experience buys
+choices for good. The details under the table are Claude's, to be tuned in play.
 
 | | Gold | Experience |
 |---|---|---|
@@ -908,7 +911,6 @@ under an hour, M a few hours, L a day of rounds, XL more.
 
 ### Open questions
 
-- **Which path:** the roguelite, the lasting character, or Claude's split of gold for power and experience for choices?
 - **Losing:** does one loss end the run, or is there one second chance?
 - **Your teammates:** do they stay the same three all run, or can you swap one at camp?
 - **Factions and classes:** can any lord field any class, or does each have its own list? Today every class has a body
