@@ -453,7 +453,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `940 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `953 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -664,6 +664,8 @@ the carrier's puck and a mate would be first to it, burst down a lane nobody can
 of the net for tips before any heavy (`tip_man`; a heavy beside him takes the point). Line-ups without a Monk play the same
 to the tick. With a Monk a side (`--lineup=hkg,hkg`, 20 games, seed 100; before in brackets): goals a game 8.1 (7.0), save %
 64.8 (70.4), flurries 9.2 a game (4.3), tips 16 in all (1), problems 0.
+Every bot goes round a net in its way, by the shorter side (#309; `Bot._round_net`, run on each bot's move in `Bot.think`):
+pushing into one fell from 1.8-2.0 s a game (all six skaters, 6 games each of three line-ups) to 0.2 s.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

@@ -241,6 +241,10 @@ const FRONT_EARLY := 4.0       # m: the puck (ours or loose) this far short of c
                                # (he is slow to start: from the blue line on he came too late)
 const FRONT_OUT := 3.0         # m out from the goal line's middle at least: outside the crease (Rink.CREASE_R 2.35) ...
 const FRONT_GOALIE := 1.35     # ... and this far in front of the goalie's middle, on its line to the puck (Goalie.screen)
+# Round a net instead of into it (#309, _round_net)
+const NET_LOOK := 1.2          # m ahead he looks for one
+const NET_BEYOND := 3.0        # m: what he's after counts as this far on, to pick the side
+const NET_CLEAR := 0.15        # m he gives its corners
 const FRONT_LOW := 1.5         # m: a puck no further out from the goal line than this (or behind it): he stands in the middle ...
 const FRONT_ACROSS := 0.8      # ... this much to the side away from it
 const FRONT_REBOUND := 7.0     # m: a loose puck this close to him in front of the net: ready to shoot it as he takes it ...
@@ -298,6 +302,7 @@ static func think(m: Match, i: int) -> Intent:
 		pk.vel = real[1]
 		pk.holder = real[2]
 	_tip_ready(m, m.skaters[i], it)
+	_round_net(m.skaters[i], it)
 	if it.ability and m.silencer(m.skaters[i]) != null:
 		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
@@ -371,6 +376,51 @@ static func _onside(m: Match, s: Skater, it: Intent) -> void:
 		want.z = 0.0                           # along the line, not over it
 	it.move = want.limit_length(1.0)
 	it.sprint = false
+
+
+## Round a net, not into it (#309): with one within NET_LOOK the way he skates, he goes by the corner that makes the shorter
+## way to what's beyond it. Whatever he was after (the puck, its carrier, his spot) hasn't changed. Not in a check or a deke.
+static func _round_net(s: Skater, it: Intent) -> void:
+	var way := Vector2(it.move.x, it.move.z)
+	if s.is_goalie() or way.length() < 0.2 or it.check or it.body:
+		return
+	var at := Vector2(s.pos.x, s.pos.z)
+	var dir := way.normalized()
+	for t in 2:
+		var box := Rink.net_box(Rink.own_goal(t))
+		var net := Rect2(box[0].x, box[0].z, box[1].x - box[0].x, box[1].z - box[0].z).grow(Rink.SKATER_R - 0.02)
+		if not _crosses(net, at, at + dir * NET_LOOK * minf(way.length(), 1.0)):
+			continue
+		var beyond := at + dir * NET_BEYOND
+		var wide := net.grow(NET_CLEAR)
+		var best := Vector2.INF
+		var bd := INF
+		for c: Vector2 in [wide.position, wide.end, Vector2(wide.position.x, wide.end.y), Vector2(wide.end.x, wide.position.y)]:
+			var d := at.distance_to(c) + c.distance_to(beyond)
+			if d < bd and at.distance_to(c) > 0.05 and not _crosses(net, at, c):
+				bd = d
+				best = c
+		if best != Vector2.INF:
+			var to := (best - at).normalized() * way.length()
+			it.move = Vector3(to.x, it.move.y, to.y)
+		return
+
+
+## Does the line from `a` to `b` go into `r`?
+static func _crosses(r: Rect2, a: Vector2, b: Vector2) -> bool:
+	var t0 := 0.0
+	var t1 := 1.0
+	for k in 2:
+		var d := b[k] - a[k]
+		if absf(d) < 0.00001:
+			if a[k] <= r.position[k] or a[k] >= r.end[k]:
+				return false
+			continue
+		var u := (r.position[k] - a[k]) / d
+		var v := (r.end[k] - a[k]) / d
+		t0 = maxf(t0, minf(u, v))
+		t1 = minf(t1, maxf(u, v))
+	return t0 < t1
 
 
 static func _think(m: Match, i: int) -> Intent:

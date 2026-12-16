@@ -422,6 +422,14 @@ for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim
 - **More goals**: the usual line-up has a heavy on each side, so its matches open up: seeds 100 / 200, 20 games each,
   goals a game 9.8 / 8.9 (7.5 / 6.9 before), shots 33.0 / 30.9 (28.5 / 26.3), save % 67.3 / 68.7 (71.5 / 72.4).
 
+## Bots: round the net (#309)
+
+A bot steered straight at what it was after (the puck, its carrier, its spot, the slot), and a net in between stopped it
+dead. Now `Bot.think` ends with `_round_net`: a net within 1.2 m the way the bot skates, and it goes by the corner that
+makes the shorter way to what's beyond. Checks and dekes are left alone, and so is a bot standing in front of the net.
+Claude's numbers. 6 games of each of three line-ups, seconds a game a skater pushed into a net: 1.8, 2.0, 1.9 before,
+0.2, 0.2, 0.2 after.
+
 ## Bots: the Monk (#302)
 
 The owner: "work on the monk bot. have him use his Y to dislodge pucks more often, use his "with puck" Y to get

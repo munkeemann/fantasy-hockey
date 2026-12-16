@@ -90,6 +90,7 @@ func _init() -> void:
 	_hat_shower()
 	_point_man()
 	_heavy_bots()
+	_net_round()
 	_monk_bots()
 	_skill_drills()
 	_easy_pass()
@@ -7736,6 +7737,44 @@ func _point_man() -> void:
 	ok(first and goal_side and Bot.safety_man(m, 0, c) == m.skaters[0],
 			"#209: after a turnover the point man is first back: the last man, goal side of the carrier (him %.1f, carrier %.1f)" % [m.skaters[0].pos.z * sg, c.pos.z * sg])
 	ok(none_now, "#209: the side without the puck has no point man")
+
+
+## Bots go round a net, not into it (#309), at both ends: carrying out from behind it, and after a puck across it.
+func _net_round() -> void:
+	for t in 2:
+		var g := Rink.own_goal(t)
+		var out := -signf(g.z)                   # toward centre ice
+		for x: float in [-1.2, 0.0, 0.7]:
+			for behind: bool in [true, false]:
+				var from := Vector3(x, 0.0, g.z + out * (-2.1 if behind else 0.8))
+				var to := Vector3(x * 0.5, 0.0, g.z + out * (5.0 if behind else -2.6))
+				var m := Match.new([["medium", "medium", "light"], ["medium", "medium", "light"]], ["realm", "greenskins"], {}, 5)
+				m.phase = Match.Phase.PLAY
+				for s in m.skaters:
+					s.pos = Vector3(-8.0 + 2.0 * s.id, 0.0, 0.0)     # everyone else well away
+				var s := m.skaters[0]
+				s.pos = from
+				s.vel = Vector3.ZERO
+				m.puck.holder = -1
+				m.puck.pos = Vector3(0.0, 0.05, 0.0)
+				m.puck.vel = Vector3.ZERO
+				var took := -1
+				for k in 240:
+					var its := _intents(m)
+					its[0].move = Vector3(to.x - s.pos.x, 0.0, to.z - s.pos.z).normalized()
+					Bot._round_net(s, its[0])
+					m.step(its)
+					if Vector2(s.pos.x - to.x, s.pos.z - to.z).length() < 0.8:
+						took = k
+						break
+				ok(took >= 0, "#309: team %d's net, from %s it at x %.1f: round to the other side in %.1f s" % [t, "behind" if behind else "in front of", x, took / 60.0])
+	var s := Match.new([["medium", "medium", "light"], ["medium", "medium", "light"]]).skaters[0]
+	s.pos = Vector3(0.0, 0.0, Rink.own_goal(0).z - signf(Rink.own_goal(0).z) * 2.8)
+	var it := Intent.new()
+	it.move = Vector3(0.0, 0.0, signf(Rink.own_goal(0).z))
+	var want := it.move
+	Bot._round_net(s, it)
+	ok(it.move == want, "#309: standing 2.8 m out in front of it he isn't turned away")
 
 
 ## #292, the owner on the heavies' bots: "they probably do best near the net; obstructing goalie vision and shooting
