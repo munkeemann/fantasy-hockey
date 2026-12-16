@@ -18,7 +18,7 @@ the goalies' work on long shots. So not every shift below is the round's.
 |---|---|---|---|---|---|---|
 | 1 | Sorcerer | 67% | 63% [60, 66] | +0.66 | +0.66 | no change that luck can't explain |
 | 2 | Druid | 56% | 57% [53, 61] | +0.33 | +0.29 | no change |
-| 3 | Rogue | 54% | 57% [54, 60] | +0.12 | +0.29 | **better**, +0.35 goals [+0.09, +0.60] |
+| 3 | Rogue | 54% | 57% [54, 60] | +0.12 | +0.29 | +0.35 goals [+0.09, +0.60], but see the second set below |
 | 4 | Ranger | 52% | 55% [52, 58] | +0.21 | +0.14 | can't tell: -0.27 [-0.55, +0.01] |
 | 5 | Cleric | 52% | 55% [51, 58] | +0.06 | +0.24 | can't tell: +0.27 [-0.01, +0.55] |
 | 6 | Monk | 48% | 50% [47, 53] | -0.19 | +0.03 | can't tell: +0.23 [-0.04, +0.50] |
@@ -29,10 +29,16 @@ the goalies' work on long shots. So not every shift below is the round's.
 The win shares are against the average of all eight, so when one class falls the others rise a little without having changed.
 The last column is the surer test: his own matches, the very same ones, then and now.
 
+**The same code once more, on GitHub's machines** (ticket 290; its matches come out differently there, so it is a second,
+independent set of 948), win shares of the two sets: Sorcerer 63 / 64%, Druid 57 / 58, Cleric 55 / 56, Rogue 57 / 52,
+Ranger 55 / 53, Monk 50 / 50, Paladin 38 / 40, Barbarian 28 / 28. Against 15 December the Barbarian lost 0.33 and 0.26 goals a
+match and the Paladin 0.30 and 0.14, the Cleric gained 0.27 and 0.32, and **the Rogue's +0.35 did not come back (+0.05): call it
+luck.** Two or three points of win share are nothing even in the full suite.
+
 - **The middle closed up.** Six classes lie between 50% and 63%.
 - **The Sorcerer is still first, by less.** Three of her won 80% of their matches against the other classes' teams (91%).
 - **The heavies are further behind.** See "The heavies' speed" below.
-- **The Rogue's wrap-around works:** it does its job 67% of the time (the sneak attack before it 44%) and is worth +0.20 goals
+- **The Rogue's wrap-around works**, though not enough to show in whole matches: it does its job 67% of the time (the sneak attack before it 44%) and is worth +0.20 goals
   a press (-0.04); his one-on-one rushes score 24% (15%).
 - **The Barbarian's swing** went from -0.06 to +0.04 goals a press [change +0.01, +0.19].
 - **The Ranger's rocket from close in** scores 51% (64%), at a set goalie 18% (30%).
@@ -315,7 +321,7 @@ and what moved is marked CHANGED (more than luck explains) or "inside the noise"
 | ... and how it does in 3v3 | `check --class=monk --matches` | 17 min (6 for the drills, 11 for his 258 matches) |
 | One part of the game (tips, passing, checks, blocks, shots) | `check --part=tips` | 5 min (tips; by their size 1 to 14 for the others) |
 | The goalie, the bots, the puck: anything everyone feels | `check --quick` | 12 to 13 min |
-| A new class, several classes at once, or before a release | `run`, then `save <dir> full` and `report` | 50 min with `--jobs=10` (75 with 4) |
+| A new class, several classes at once, or before a release | on GitHub (below), 7 min; or here `run`, then `save <dir> full` and `report` | 50 min with `--jobs=10` (75 with 4) |
 
 Times are wall-clock on the owner's PC with 4 Godots at once (`--jobs=4`) while other work was running. The full run had a fifth for its first 41 minutes.
 
@@ -330,6 +336,27 @@ Times are wall-clock on the owner's PC with 4 Godots at once (`--jobs=4`) while 
   his four one-on-one numbers moved, all inside the noise, and the rest stayed the same to the last digit.
 - `results_full.json` and `results_quick.json` are the saved runs. How it works: the top of `tools/balance_suite.py` and
   `tools/balance/kit.gd`.
+
+### All pieces at once, on GitHub's machines
+
+The owner: "how do we break this up to run all pieces at once? you mentioned something about github?" (ticket 290). The repo
+is public, so GitHub's machines are free, 20 at a time, and this PC stays free too:
+
+```
+gh workflow run balance.yml -f size=full
+gh workflow run balance.yml --ref my-branch -f size=full -f classes=barbarian,paladin -f parts=match
+```
+
+or the repo's Actions page, "Balance suite", "Run workflow". `size=quick` is the small one. The full suite took 6.5 minutes there on 16 December, the quick one 3. Each machine plays a twentieth
+(`run --share=3/20`); the last job prints old against new on the run's own page. It writes nothing to the repo: to keep a
+run, `gh run download <id> -n balance-run -D build/balance_suite/<name>`, then `save <dir> full` and `report`.
+
+- It plays the branch as it is on GitHub: push first.
+- **Every drill comes out as on a Windows PC, to the last digit; the matches don't.** Linux rounds the last digit of a sine
+  differently, and a match is long enough for that to grow into another game. So `results_full.json` and `results_quick.json`
+  are GitHub's runs from 16 December on: compare whole matches with a run made there. Old matches against new ones on a
+  Windows PC: make both runs on it (`compare <new dir> <old dir>`).
+- It is started by hand only, never by a push or a pull request.
 
 **What made the first run slow:** the matches. 948 of them took half of the 5.5 hours of computing; each is about 11 s of one
 process, because six bots and two goalies think 60 times a second. The rest is the sheer number of tries needed to tell
