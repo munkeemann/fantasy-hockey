@@ -648,6 +648,28 @@ most of the new ones are from range); rockets scored 36% / 41% (42% / 36%). The 
 goalie, 25-30 m) 32% of armed rockets (47%). The with-the-puck abilities' wrist shots from 18-20 m: the rocket at a
 set goalie 24-25% (0-2%), the guided shot 8-16% (3%), and against a moving goalie every ability 14-36% (0-17%).
 
+### Long shots are always read in time (#274)
+
+Sean: "There is a bug where the goalie is not reacting at all when the shot comes from too far away. I can shoot the
+puck using the ranger's power from center ice and it just goes right in without the goalie doing anything." Since
+#270 a goalie didn't move for a shot it hadn't read, and the deadeye's late read from centre ice came 0.1 s before the
+rocket arrived (`LATE_T` 0.36 s and `RANGE_LATE` were floors under it); a goalie sliding as she shot slid on away from
+it. In the new sim test (`_centre_ice_274`: 36 armed rockets from 29 m, at the four corners from three angles) a
+sliding goalie moved for 3 and let in all 36.
+- **A late read never comes too late to move** (`Goalie.late_cap`): from `LATE_CAP` 22 m out it comes at least 0.08 s
+  plus its reaction (`REACT` 0.165 s) before the puck gets there, whatever adds to it.
+  Closer in nothing changes (#270's hash-mark and blue-line shots).
+- **An unread shot, it plants** (`Goalie.unread`'s goalie stops where it is instead of carrying on as it was): mid-slide
+  it no longer slides away from a long shot. (Squaring up to the shooter instead let more in.)
+- **The deadeye fools it instead** (`Match.RANGE_ERR` 0.55 m, 0.15 before): the goalie moves for the rocket, to the
+  wrong spot more often, so the Ranger from centre ice is still a threat (the owner, #198: "you get a body on her at
+  center ice or she'll make you pay").
+Claude's numbers. After: `_centre_ice_274` a set goalie moves for 34 of 36, 11 score; a sliding one moves for 33, 16
+score. `_deadeye` (a set goalie, 25-30 m) 32% of armed rockets (32%). Shot simulator, armed rockets, set / moving: 29 m
+6.9 / 18.1% (25.0 / 94.4%), 26 m 2.8 / 16.7% (41.7 / 72.2%), 20 m 38.9 / 25.0% (27.8 / 38.9%). Bots (20 games, seeds
+100 / 200): save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3), rockets scored 21% / 26% (36% / 41%);
+problems 0. The plain shots' range table from 12 m out against a moving goalie is a few points under #270's (the plant).
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
@@ -1262,7 +1284,8 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   squared, and when it comes the goalie reads it at least `Goalie.late_by` late (only `LATE_LEFT` 0.12 s before the
   puck gets there). `_deadeye`: 32% of armed rockets from 25-30 m, 10% of her full-power shots; bots' rockets in matches
   score as before (36-41%); from 18-20 m a set goalie lets in about a quarter (none before). See "Good shots from range
-  go in sometimes (#270)".
+  go in sometimes (#270)". #274: from 22 m out it is read in time to move for it, and misread
+  more (`RANGE_ERR` 0.55): "Long shots are always read in time (#274)".
 - Goalies: the goal grid at 50 m/s (sim test, close in) has 38 of 75 score, as the grid's 38 m/s column (36 of 75).
 - What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
   bright fletching green while `Puck.rocket` is set; arming: the bowstring, soft and high; the shot's crack plus the

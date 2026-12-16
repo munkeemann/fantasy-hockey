@@ -351,7 +351,7 @@ const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m
 const RANGE_CHANCE := 0.9      # the chance at RANGE_FAR that the goalie reads it late (less closer: #270, by the square
                                # of range_edge; 0.75 in proportion before)
 const RANGE_LATE := 0.25       # s later it reads it when it does (on top of any late read, #99)
-const RANGE_ERR := 0.15        # m more error in where it reads it crossing, at RANGE_FAR
+const RANGE_ERR := 0.55        # m more error in where it reads it crossing, at RANGE_FAR
 # The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
 # range. handlers lose control and it can't be picked up until it's unfrozen."; it took the place of #126's ice wall):
 # Y / V, without the puck (the stick is her staff). With the puck within FREEZE_RANGE of her middle, it freezes where it
@@ -2035,6 +2035,7 @@ func _rocket_shot(s: Skater) -> void:
 		# (Goalie.unread), so with RANGE_LATE alone (and a goalie's own late read faded out past the blue line,
 		# Goalie.LATE_FADE) the deadeye from 25-30 m fell to 8% at 0.36 s; at 0.45 s the bots' rockets scored 54%
 		puck.read_late = maxf(puck.read_late + RANGE_LATE, Goalie.late_by(dist, puck.vel.length()))
+		puck.read_late = minf(puck.read_late, Goalie.late_cap(dist, puck.vel.length()))   # #274: always in time to move
 	puck.read_err += RANGE_ERR * edge
 	events.append({"kind": "rocket", "who": s.id, "pos": puck.pos, "vel": puck.vel, "dist": dist, "edge": edge,
 			"late": late})
