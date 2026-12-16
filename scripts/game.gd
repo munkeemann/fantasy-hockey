@@ -1518,9 +1518,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	net.match_started()
 
 
-## Practice: the other skaters are kept off the ice by hand (the sim has no bench yet): each tick they're put back in
-## the far corners behind the nets, standing still, unable to take the puck, and their views are hidden. (Without
-## the sim's own practice mode the clock is held full too.)
+## Practice: the other skaters are kept off the ice by hand: each tick they're put back on the bench, off the ice behind
+## the end boards (Match.bench_spot), standing still, unable to take the puck, and their views are hidden. Match.benched
+## makes them no bodies (#268, Sean: "some kind of invisible wall near the boards to the goalie's right side": they
+## stood hidden in the corners behind the nets and were still solid). (Without the sim's own practice mode the clock is
+## held full too.)
 func _hold_practice() -> void:
 	if not practice or m == null:
 		return
@@ -1528,11 +1530,12 @@ func _hold_practice() -> void:
 		m.clock = Match.LENGTH
 	for k in _parked.size():
 		var s := m.skaters[_parked[k]]
-		var sx := 1.0 if k % 2 == 0 else -1.0
 		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
 		if drill != null and drill.resets:
 			sz = -Rink.attack_sign(m.skaters[drill.who].team)   # the Shooting drill: all at the far end, out of the way
-		s.pos = Vector3(sx * 9.0, 0.0, sz * 27.0) * Rink.SCALE   # in the corners, wherever the rink's size puts them (#56)
+		if "benched" in m:
+			m.benched[s.id] = true
+		s.pos = Match.bench_spot(k, sz)
 		s.vel = Vector3.ZERO
 		if "no_pick" in s:
 			s.set("no_pick", 1.0)

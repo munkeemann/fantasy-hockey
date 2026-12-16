@@ -1524,14 +1524,19 @@ and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online versi
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each
 shot. In the practice mode also show the arc of the shot". The practice screen has a Drill row above the class cards.
-The choice is saved:
+The choice is saved. The skaters a drill doesn't use are on the bench (#268, Sean: "In practice mode it seems like
+there is some kind of invisible wall near the boards to the goalie's right side. This is true for both sides of the ice."):
+they used to wait hidden in the corners behind the nets, about 1.5 m off the curved boards, and the sim still treated them
+as bodies, so a person skating the corner ran into an invisible skater. Now Game marks them `Match.benched` and puts them
+off the ice behind the end boards (`Match.bench_spot`): the sim neither moves them nor lets anyone touch them, and the
+crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at both ends.
 - **Free skate**: alone on the whole rink with the puck and both goalies, as before.
 - **Shooting**: the skater stands with the puck on the spot between the two end-zone faceoff dots of the end it
   attacks (6 m out from the goal line), facing the net, with the goalie in it. Aiming and shooting work as usual;
   skating, sprint, checks, dekes and class abilities are off; the pass on A works (#86). A shot ends when it goes in, is saved, hits the boards, is
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
-  the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
+  the goals, and a shot wide of the net says WIDE. The other skaters wait on the bench behind the far end.
 - **Checking** (#87, the owner: "make a practice scenario for testing. Put one enemy dummy against the boards so I can
   practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
   have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies

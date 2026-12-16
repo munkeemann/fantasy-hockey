@@ -73,6 +73,7 @@ func _init() -> void:
 	_on_target()
 	_fetch()
 	_dummies()
+	_bench_no_wall()
 	_person_goalie()
 	_icing()
 	_offside()
@@ -2876,6 +2877,93 @@ func _dummy_run(m: Match, d: DummyDrill, ticks: int, pit: Intent = null) -> Dict
 	return {"top": top, "off_line": off_line, "took": took}
 
 
+
+## #268, Sean: "In practice mode it seems like there is some kind of invisible wall near the boards to the goalie's right
+## side. This is true for both sides of the ice." The skaters Game holds out of a drill stood hidden in the corners behind
+## the nets (Game._hold_practice) and were still solid. Now they are benched (Match.benched, Match.bench_spot): off the
+## ice, touching nobody. A person skating along the boards round every corner, at both ends and at three distances from
+## the boards, is never slowed; a benched skater standing where they used to stand is no body either; and the crosshair
+## looks through one.
+func _bench_no_wall() -> void:
+	var worst := INF
+	var where := ""
+	for gap in [0.6, 1.2, 2.0]:
+		for sz in [1.0, -1.0]:
+			for sx in [1.0, -1.0]:
+				var m := Match.new()
+				m.practice = true
+				m.phase = Match.Phase.PLAY
+				var held := []
+				for s in m.skaters:
+					if not s.is_goalie() and s.id != 1:
+						held.append(s.id)
+				for k in held.size():   # as Game._hold_practice benches them (five: every end and side)
+					m.benched[int(held[k])] = true
+				var p := m.skaters[1]
+				p.pos = Vector3(sx * (Rink.HALF_W - gap), 0.0, sz * 12.0)
+				p.facing = 0.0 if sz > 0.0 else PI
+				var its := _intents(m)
+				var got := false
+				var low := INF
+				for t in 60 * 20:
+					for k in held.size():
+						var b := m.skaters[int(held[k])]
+						b.pos = Match.bench_spot(k, 1.0 if (k / 2) % 2 == 0 else -1.0)
+						b.vel = Vector3.ZERO
+						b.no_pick = 1.0
+					var it := Intent.new()
+					var n := Rink.board_normal(p.pos)
+					var tan := Vector3(-n.z, 0.0, n.x)
+					var want := Vector3(0, 0, sz) if absf(p.pos.z) < Rink.HALF_L - Rink.CORNER_R else Vector3(-sx, 0, 0)
+					if tan.dot(want) < 0.0:
+						tan = -tan
+					it.move = (tan + n * clampf((Rink.board_sd(p.pos) + gap) * 2.0, -0.6, 0.6)).normalized()
+					its[1] = it
+					m.step(its)
+					var sp := p.vel.length()
+					got = got or sp > 8.0
+					if got:
+						low = minf(low, sp)
+					if absf(p.pos.x) < 2.0:
+						break
+				if low < worst:
+					worst = low
+					where = "x %+d z %+d, %.1f m off the boards" % [int(sx), int(sz), gap]
+				if gap == 0.6 and sx > 0.0 and sz > 0.0:
+					var off := INF
+					for k in held.size():
+						off = minf(off, Rink.board_sd(m.skaters[int(held[k])].pos))
+					ok(off > 3.0, "#268: the benched skaters stand off the ice (the nearest %.1f m past the boards)" % off)
+	print("#268: round every corner along the boards, the slowest after getting going %.2f m/s (%s)" % [worst, where])
+	ok(worst > 7.0, "#268: no invisible wall: skating round every corner along the boards at full speed, never slowed below 7 m/s (%.2f, %s)"
+			% [worst, where])
+	# One benched where the old corner spot was: the person skates straight through it; the crosshair looks through it.
+	var m2 := Match.new()
+	m2.practice = true
+	m2.phase = Match.Phase.PLAY
+	var b2 := m2.skaters[0]
+	var p2 := m2.skaters[1]
+	for s in m2.skaters:
+		if not s.is_goalie() and s.id != 1:
+			m2.benched[s.id] = true
+			s.pos = Match.bench_spot(s.id, -1.0)
+	b2.pos = Vector3(9.0, 0.0, 27.0) * Rink.SCALE
+	p2.pos = b2.pos + Vector3(-3.0, 0.0, 0.0)
+	p2.vel = Vector3(9.0, 0.0, 0.0)
+	p2.facing = PI * 0.5
+	var its2 := _intents(m2)
+	var it2 := Intent.new()
+	it2.move = Vector3(1.0, 0.0, 0.0)
+	its2[1] = it2
+	var crossed := false
+	for t in 40:
+		m2.step(its2)
+		crossed = crossed or p2.pos.x > b2.pos.x + 1.0
+	ok(crossed and b2.pos.distance_to(Vector3(9.0, 0.0, 27.0) * Rink.SCALE) < 0.01,
+			"#268: a benched skater is no body: the person skates through where it stands, and it isn't moved (%.2f m past)" % (p2.pos.x - b2.pos.x))
+	var aim := Aim.resolve(m2, p2, b2.pos + Vector3(-4.0, 1.0, 0.0), Vector3(1.0, 0.0, 0.0))
+	ok(String(aim["kind"]) != "skater", "#268: the crosshair looks through a benched skater (%s)" % str(aim["kind"]))
+
 ## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
 ## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary
 ## near center ice."): three of the other team's skaters in their places, the person with the puck; the lap dummy flat
@@ -2888,9 +2976,10 @@ func _dummies() -> void:
 	var d := DummyDrill.new(1)
 	d.begin(m)
 	var p := m.skaters[1]
-	for k in [0, 2]:   # the person's teammates parked in the corners, as Game._hold_practice does (#168: the
-		m.skaters[k].pos = Vector3(9.0 if k == 0 else -9.0, 0.0, 27.0) * Rink.SCALE   # barbarian rebuffs a lap dummy
-		m.skaters[k].no_pick = 99.0                                                    # that runs into him)
+	for k in [0, 2]:   # the person's teammates on practice's bench, off the ice, as Game._hold_practice does (#268)
+		m.benched[k] = true
+		m.skaters[k].pos = Match.bench_spot(k, 1.0)
+		m.skaters[k].no_pick = 99.0
 	var bo := d.dummy(m, DummyDrill.Kind.BOARDS)
 	var lap := d.dummy(m, DummyDrill.Kind.LAP)
 	var ce := d.dummy(m, DummyDrill.Kind.CENTRE)

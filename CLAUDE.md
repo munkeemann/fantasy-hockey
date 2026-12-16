@@ -382,7 +382,7 @@ right mouse; a body check into the boards pins the boards dummy there, #76), and
 place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
 places are Claude's pick (constants at the top of `dummy_drill.gd`). Under it a Shoots
 row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
-they pick it shows the usual side of the class card in focus. Back / G brings the puck back in every drill
+they pick it shows the usual side of the class card in focus. The skaters a drill doesn't use wait on the bench, off the ice behind an end (#268: hidden in the corners they had been an invisible wall; `Match.benched`, `bench_spot`). Back / G brings the puck back in every drill
 (#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
@@ -406,7 +406,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `739 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `743 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

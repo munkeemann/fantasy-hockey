@@ -591,6 +591,11 @@ var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an 
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
+## Practice's bench (#268, Sean: "some kind of invisible wall near the boards to the goalie's right side"): skater id ->
+## true for the skaters Game keeps out of a drill (Game._hold_practice). They stand off the ice behind an end's glass
+## (bench_spot), aren't moved or kept in by the boards, touch nobody (_contacts) and are nothing to the crosshair (Aim).
+## Before, they stood hidden in the corners and were still solid: the invisible wall. Never online (not a MATCH_FIELD).
+var benched := {}
 var icing := false             # #107: the icing rule on (Settings' Developer page; online the host's; never practice)
 var offside := false           # #107: the offside rule on (the same)
 var delayed := [false, false]  # #107: a delayed offside against team t (VIEW: the HUD and bots read it)
@@ -3439,8 +3444,17 @@ func _timers(s: Skater) -> void:
 
 # --- Bodies --------------------------------------------------------------------------------------------------------
 
+## Practice's bench (#268): where Game keeps the `k`th skater it holds out of a drill, off the ice behind the end
+## boards at z sign `sz` (+-1), x apart so none stand on another: out of reach of every body, stick, arrow and crosshair.
+static func bench_spot(k: int, sz: float) -> Vector3:
+	return Vector3((float(k % 4) - 1.5) * 3.0, 0.0, signf(sz) * (Rink.HALF_L + 4.0 + float(k / 4) * 2.0))
+
+
 func _move_bodies(dt: float) -> void:
 	for s in skaters:
+		if benched.has(s.id):
+			s.vel = Vector3.ZERO
+			continue      # practice's bench (#268): off the ice, where Game put it
 		if not s.is_goalie():
 			s.pos += s.vel * dt
 		s.pos.y = 0.0
@@ -3482,11 +3496,11 @@ func _contacts() -> void:
 	var n_all := skaters.size()
 	for i in n_all:
 		var a := skaters[i]
-		if a.out_of_play():
-			continue      # out of play (#63, #75): nothing bumps it
+		if a.out_of_play() or benched.has(a.id):
+			continue      # out of play (#63, #75), or on practice's bench (#268): nothing bumps it
 		for j in range(i + 1, n_all):
 			var b := skaters[j]
-			if b.out_of_play():
+			if b.out_of_play() or benched.has(b.id):
 				continue
 			var ra := Rink.GOALIE_R if a.is_goalie() else Rink.SKATER_R
 			var rb := Rink.GOALIE_R if b.is_goalie() else Rink.SKATER_R

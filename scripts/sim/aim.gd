@@ -19,7 +19,7 @@ static func resolve(m: Match, me: Skater, from: Vector3, dir: Vector3) -> Dictio
 	# Skater.blast) sees through the other team's skaters (not its goalie): the blast goes through the first one in its
 	# way, so his crosshair is on what lies behind them (the net), the line the puck flies on after the burst.
 	for s in m.skaters:
-		if s == me or me.blast and s.team != me.team and not s.is_goalie():
+		if s == me or me.blast and s.team != me.team and not s.is_goalie() or m.benched.has(s.id):   # (#268: off the ice)
 			continue
 		var r := Rink.GOALIE_R if s.is_goalie() else Rink.SKATER_R
 		var h := 1.7 if s.is_goalie() else 1.8
