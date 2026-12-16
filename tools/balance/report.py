@@ -164,7 +164,7 @@ def compare(new, old, classes, parts=None, say=print):
             if a[0] == b[0] and abs(a[1] - b[1]) < 1e-3 and abs(a[2] - b[2]) < 1e-3:
                 verdict, d = "same", (0.0, 0.0, 0.0)
             else:
-                d = s.diff(b, a)
+                d = s.diff(b, a, metric)
                 if part == "skate":
                     verdict = "CHANGED"           # (no luck in it)
                 else:
@@ -184,7 +184,7 @@ def compare(new, old, classes, parts=None, say=print):
     if new["games"] and old["games"]:
         match_compare(new, old, classes, say)
     if moved:
-        say("\n%d numbers moved, %d of them by more than luck explains; luck alone gives about %.0f such in %d."
+        say("\n%d numbers moved, %d of them by more than luck explains; luck alone gives about %.0f such in %d\n(classes with the same shot share their shots, so one lucky goal can count for several)."
             % (moved, sure, 0.05 * moved, moved))
     return out
 
@@ -216,7 +216,7 @@ def match_compare(new, old, classes, say):
         m = sum(v) / len(v)
         h = 1.96 * math.sqrt(sum((x - m) ** 2 for x in v) / max(len(v) - 1, 1) / len(v))
         say("  %s: %+.2f goals a match a skater [%+.2f, %+.2f] over the %d match-ups played again: %s" % (
-            c.capitalize(), m, m - h, m + h, len(v), "CHANGED" if abs(m) > h else "inside the noise"))
+            c.capitalize(), m, m - h, m + h, len(v), "the same" if not any(v) else ("CHANGED" if abs(m) > h else "inside the noise")))
         if len(again) > 0.95 * len(mine):
             say("    win share %.1f%% [%.1f, %.1f] -> %.1f%% [%.1f, %.1f] (his matches new, the others' as saved)" % tuple(
                 100 * x for x in f0[c]["win"] + f1[c]["win"]))

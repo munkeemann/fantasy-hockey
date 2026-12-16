@@ -209,7 +209,7 @@ def wilson(p, n, z=1.96):
     d = 1 + z * z / n
     c = (p + z * z / (2 * n)) / d
     h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return c - h, c + h
+    return max(c - h, 0.0), min(c + h, 1.0)
 
 
 def stat(s, metric=""):
@@ -237,11 +237,15 @@ def pool(acc, metric, want):
     return s
 
 
-def diff(a, b):
-    """(a - b, low, high) of two [n, sum, sumsq], as if separate samples (they share reps, so it's on the wide side)."""
+def diff(a, b, metric=""):
+    """(a - b, low, high) of two [n, sum, sumsq], as if separate samples (they share reps, so it's on the wide side). Two
+    shares get Newcombe's interval, from their two Wilson ones: the normal one is far too sure near 0 or 100%."""
     if not a[0] or not b[0]:
         return float("nan"), float("nan"), float("nan")
     ma, mb = a[1] / a[0], b[1] / b[0]
+    if not metric.startswith(("d_", "min_")) and all(abs(v[1] - v[2]) < 1e-6 and 0 <= v[1] <= v[0] for v in (a, b)):
+        (al, ah), (bl, bh) = wilson(ma, a[0]), wilson(mb, b[0])
+        return ma - mb, ma - mb - math.hypot(ma - al, bh - mb), ma - mb + math.hypot(ah - ma, mb - bl)
     va = max(a[2] / a[0] - ma * ma, 0) / max(a[0] - 1, 1)
     vb = max(b[2] / b[0] - mb * mb, 0) / max(b[0] - 1, 1)
     h = 1.96 * math.sqrt(va + vb)
