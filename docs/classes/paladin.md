@@ -22,6 +22,9 @@ where the marks are on the ground) they are knocked away and lose the puck."
 > "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them to change
 > direction. that will be the downside of their increased weight." (ticket 285)
 
+> "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now."
+> (ticket 291)
+
 ## Weight
 
 Heavy: its own entry, `Skater.ROLES["paladin"]`, size 2 and weight 1.6 (as the Barbarian), a touch slower and
@@ -29,11 +32,10 @@ steadier than the Barbarian.
 
 | Top / sprint | Push | Turn | Weight | Shot | Stamina | Size |
 |---|---|---|---|---|---|---|
-| 9.6 / 12.0 m/s (8.8 / 10.8 before ticket 285) | 9.0 m/s/s | 1.7 (2.3 before) | 1.6 | 30 m/s | 1.1 (about 3.7 s of sprint) | 2 |
+| 9.6 / 12.0 m/s (8.8 / 10.8 before ticket 285) | 9.0 m/s/s | 2.6 (2.3 before ticket 285, 1.7 with it) | 1.6 | 30 m/s | 1.1 (about 3.7 s of sprint) | 2 |
 
-Its hockey stop brakes at 11 m/s/s (13 before ticket 285), and pulling the stick back against his run brakes at 70% of
-everyone else's rate (`"reverse": 0.7`). Measured sprinting, alone (before, then the Sniper): 30 m from rest 3.6 s (3.8;
-3.3), a 90 degree turn 1.6 s and 11.5 m wide (1.1 s, 7.0 m; 1.0 s, 7.9 m), turning right round 2.7 s (1.7; 1.7).
+Its hockey stop brakes at 13 m/s/s. Measured sprinting, alone (before ticket 285, then the Sniper): 30 m from rest 3.6 s
+(3.8; 3.3), a 90 degree turn 1.03 s and 7.5 m wide (1.05 s, 6.9 m; 1.02 s, 7.7 m), turning right round 1.7 s (1.7; 1.7).
 Heavy-only rules (the heavy check's reach, the bots' habits with a heavy) go by
 `Skater.weight_of`, so they hold for him too.
 
