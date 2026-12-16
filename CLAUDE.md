@@ -407,6 +407,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | class balance (#78; after balance changes) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
+| balance suite (#243; not a step for every change) | after a class or ability change only its own check: `python tools/balance_suite.py check --ability=burst` (3 min), `check --class=monk` (6 min), with `--matches` for its 3v3s (17 min), `check --part=tips` (5 min), `check --quick` for what everyone feels (13 min); the full `run` (75 min) only for a new class, after a round of tuning or before a release | no pass mark: it prints old against new and says CHANGED or inside the noise; `docs/balance/README.md` |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
 | shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
@@ -987,6 +988,9 @@ Godot gotchas that cost time here:
   voice at a time, chances, priorities and rests at its top (`MOMENTS`, `REST`); Settings' Voices volume, 0 off. A new
   class: a `cast` entry per body, then `--import`; sound_check asks for every class's. The Sniper and the Dangler have
   none (they are being hidden). `docs/DESIGN.md`, "What the skaters say".
+- **Balance, the suite** (#243): every class in every part of the game, each ability on against off, and 3v3 matches with a
+  fitted ranking: `tools/balance_suite.py`, the drills in `tools/balance/` (contract: `kit.gd`), report and saved numbers in
+  `docs/balance/`. Which command after which change: `docs/balance/README.md`.
 - **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
   `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above. To see whether a
   class is stronger rather than just different (#78, the owner: "we want to make sure there's similar balance and the
