@@ -27,7 +27,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
 
@@ -109,6 +109,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	root.size = size
 	await process_frame
 	Settings.put("ice", 1)   # (#185: settings_ice's lake doesn't stay for the scenes after it)
+	Settings.put("difficulty", 1)   # (#271: nor lobby_difficulty's level)
 	var game = GAME.new()
 	root.add_child(game)
 	game.set_process(false)
@@ -154,6 +155,11 @@ func _shoot(scene: String, size: Vector2i) -> void:
 						"sub": "1 PC joined.   Read your address out to whoever joins."})
 		"lobby_empty":
 			_lobby(game, 1)
+		"lobby_difficulty":
+			# #271: one person ready, their cursor up past the faction and the arena onto the BOTS plank, stepped to Normal.
+			_lobby(game, 1)
+			_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "join"], ["kb1", "up"],
+					["kb1", "up"], ["kb1", "team_next"], ["kb1", "join"], ["kb1", "join"]])
 		"settings":
 			menus.press("settings")
 		"settings_ice":

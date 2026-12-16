@@ -193,6 +193,8 @@ func press(id: String) -> void:
 			game.lobby_start(last_dev)
 		"lobby_arena":
 			game.step_arena()
+		"lobby_bots":
+			game.step_difficulty()   # #271
 		_:
 			if id.begins_with("lobbybot"):
 				# #200: a bot's arrows, "lobbybot<slot>_prev" / "_next": that spot's bot (team, place)
@@ -251,7 +253,8 @@ func state() -> Dictionary:
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
 			"notice": _notice_text.text, "buttons": {"lobby_start": (_buttons["lobby_start"] as Button).visible,
 			"lobby_back": (_buttons["lobby_back"] as Button).text,
-			"lobby_arena": (_buttons["lobby_arena"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
+			"lobby_arena": (_buttons["lobby_arena"] as Button).text,
+			"lobby_bots": (_buttons["lobby_bots"] as Button).text, "rematch": (_buttons["rematch"] as Button).visible,
 			"over_teams": (_buttons["over_teams"] as Button).visible, "over_menu": (_buttons["over_menu"] as Button).text,
 			"leave": (_buttons["leave"] as Button).text}}
 
@@ -617,11 +620,16 @@ func _build_lobby() -> void:
 	for i in 2:
 		chains.add_child(UiGlyph.make("chain", Vector2(6, 12), UiTheme.IRON))
 	top.add_child(chains)
-	var arena := _button("lobby_arena", "ARENA: CASTLE", 310, false)
-	arena.custom_minimum_size.y = 52
-	arena.add_theme_font_size_override("font_size", UiTheme.F_BODY)
-	top.add_child(_centered(arena))
-	_lobby_marks["lobby_arena"] = _mark_row(arena)
+	# The arena's plank and, beside it, the bots' level (#271), hanging under the devices'.
+	var hang := UiTheme.hbox(12)
+	hang.alignment = BoxContainer.ALIGNMENT_CENTER
+	for it in [["lobby_arena", "ARENA: CASTLE"], ["lobby_bots", "BOTS: EXPERT"]]:
+		var pl := _button(it[0], it[1], 276, false)
+		pl.custom_minimum_size.y = 52
+		pl.add_theme_font_size_override("font_size", UiTheme.F_BODY)
+		hang.add_child(pl)
+		_lobby_marks[it[0]] = _mark_row(pl)
+	top.add_child(_centered(hang))
 	# Online play: where to reach the host (hosting) or who this PC joined, and a line under it.
 	_lobby_net = PanelContainer.new()
 	_lobby_net.theme_type_variation = "HudPanel"
@@ -705,7 +713,7 @@ func _build_lobby() -> void:
 	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -38
 	s.add_child(strip)
-	_footer("lobby", [["Faction, arena", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"],
+	_footer("lobby", [["Faction, arena, bots", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"],
 			["Start now", "Enter", "Start"], ["Back", "Esc", "B"]])
 	var foot: Control = _footers["lobby"]
 	foot.offset_top = -36
@@ -795,7 +803,7 @@ func _mark_row(b: Button) -> HBoxContainer:
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	row.offset_top = 3
 	row.offset_bottom = 28
-	if b == _buttons["lobby_arena"]:
+	if b == _buttons["lobby_arena"] or b == _buttons.get("lobby_bots"):
 		row.alignment = BoxContainer.ALIGNMENT_BEGIN
 		row.offset_left = 22
 		row.offset_top = 12
@@ -841,7 +849,7 @@ func update_lobby(d: Dictionary) -> void:
 		_set_tags(_lobby_marks["faction%d" % t], d.marks["faction%d" % t])
 	for i in mini(d.rows.size(), _slots.size()):
 		_show_spot(i, d.rows[i])
-	for id in LOBBY_BUTTONS + ["lobby_arena"]:
+	for id in LOBBY_BUTTONS + ["lobby_arena", "lobby_bots"]:
 		_mark_button(id, d.marks[id])
 	for old in _lobby_devices.get_children():
 		_lobby_devices.remove_child(old)
@@ -1022,7 +1030,9 @@ func _keys_for(q: Dictionary) -> Array:
 	if btn == -2:
 		return [["Faction", lr[0], lr[1]], ["Back", "S", "B"], ["Arena", "W", "Up"]]
 	if btn == -3:
-		return [["Arena", lr[0], lr[1]], ["Back", "Esc", "B"]]
+		return [["Arena", lr[0], lr[1]], ["Bots' level", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
+	if btn == -4:
+		return [["Bots' level", lr[0], lr[1]], ["Arena", "Q|E", "LB|RB"], ["Back", "Esc", "B"]]
 	if btn <= -10:
 		return [["Bot's class", lr[0], lr[1]], ["Back", "Esc", "B"], ["Next bot", "W|S", "Up|Down"], ["Other side", "Q|E", "LB|RB"]]
 	match String(q.step):
@@ -1042,6 +1052,14 @@ func _keys_for(q: Dictionary) -> Array:
 func update_arena(a: int, client: bool) -> void:
 	var b := _buttons["lobby_arena"] as Button
 	b.text = "ARENA: %s" % String(Settings.ARENA_NAMES[clampi(a - 1, 0, Settings.ARENA_NAMES.size() - 1)]).to_upper()
+	b.disabled = client
+
+
+## The join screen's BOTS plank (#271): the bots' level `d` (Settings "difficulty": 1 Expert, 2 Hard, 3 Normal, 4 Easy).
+## A client's shows the host's and can't be pressed, as the arena's.
+func update_difficulty(d: int, client: bool) -> void:
+	var b := _buttons["lobby_bots"] as Button
+	b.text = "BOTS: %s" % String(Bot.LEVEL_NAMES[clampi(d - 1, 0, Bot.LEVEL_NAMES.size() - 1)]).to_upper()
 	b.disabled = client
 
 
@@ -1110,8 +1128,8 @@ func _build_settings() -> void:
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
 		var o := _setting_row(inner, it)
-		o.custom_minimum_size.y = 40   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
-		                               # the Voices volume row, 13 rows fit)
+		o.custom_minimum_size.y = 37   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
+		                               # the Voices volume row; #271: 40 until the Bot difficulty row, 14 rows fit)
 		order.append(o)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)

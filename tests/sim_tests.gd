@@ -90,6 +90,7 @@ func _init() -> void:
 	_dangles()
 	_block()
 	_block_backwards()
+	_difficulty()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -8127,3 +8128,89 @@ func _dg_fake() -> void:
 	_dg_rb(mb, cb, Vector2.ZERO)
 	ok(_dangle_events(mb).size() == 1 and not _dangle_events(mb)[0].sold and cb.sold_t < 0.0,
 			"dangles: without the fake a dangle sells nothing")
+
+
+## Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
+## accuracy and lower the accuracy of each difficulty by 5%"): the setting (Expert by default, four levels, a Settings
+## row), and Bot.aim_error: Expert leaves a bot's shot where it aimed and draws nothing from the RNG; each level below
+## misses the net more often than the one above, the same for a seed; practice and goalies are left alone.
+func _difficulty() -> void:
+	var sp: Dictionary = Settings.SPEC["difficulty"]
+	ok(int(sp["def"]) == 1 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
+			and Bot.LEVEL_NAMES == ["Expert", "Hard", "Normal", "Easy"] and Settings.DIFFICULTY_KEYS.size() == 4,
+			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Expert by default")
+	Settings.begin()
+	var names := []
+	for k in 4:
+		Settings.put("difficulty", k + 1)
+		names.append(Settings.text_of("difficulty"))
+	Settings.put("difficulty", 4)
+	var wraps: int = Settings.stepped("difficulty", 1)
+	Settings.begin()
+	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 1,
+			"#271: the row shows %s and steps round from Easy to Expert (%d)" % [str(names), wraps])
+	ok(float(Bot.AIM_ERROR[0]) == 0.0 and float(Bot.AIM_ERROR[1]) > 0.0 and float(Bot.AIM_ERROR[1]) < float(Bot.AIM_ERROR[2])
+			and float(Bot.AIM_ERROR[2]) < float(Bot.AIM_ERROR[3]) and Match.new(OLD_LINES).difficulty == 1,
+			"#271: Expert's spread is none, each level's wider (%s); a new match is Expert" % str(Bot.AIM_ERROR))
+	# A bot 14 m out in front of the net, 2 m off the middle, shooting at the low far corner, 600 times a level.
+	var spot := Vector3(-(Rink.NET_W * 0.5 - 0.15), 0.18, Rink.target_goal(0).z)
+	var inside := []
+	var same := true
+	for lv in [1, 2, 3, 4]:
+		var m := _empty_match()
+		m.difficulty = lv
+		m.rng.seed = 271
+		var s := m.skaters[0]
+		s.pos = Vector3(2.0, 0.0, spot.z + 14.0 * -Rink.attack_sign(0))
+		var before := m.rng.state
+		var n_in := 0
+		var moved := 0
+		for k in 600:
+			var it := Intent.new()
+			it.shoot = true
+			it.target = spot
+			Bot.aim_error(m, s, it)
+			if it.target != spot:
+				moved += 1
+			if absf(it.target.x) < Rink.NET_W * 0.5 - 0.04 and it.target.y < Rink.NET_H - 0.04:
+				n_in += 1
+		inside.append(n_in)
+		if lv == 1:
+			ok(moved == 0 and m.rng.state == before, "#271: Expert: every shot where the bot aimed, nothing drawn from the RNG")
+		# The same seed, the same misses.
+		var m2 := _empty_match()
+		m2.difficulty = lv
+		m2.rng.seed = 271
+		m2.skaters[0].pos = s.pos
+		var a := Intent.new()
+		a.shoot = true
+		a.target = spot
+		var b := Intent.new()
+		b.shoot = true
+		b.target = spot
+		m.rng.seed = 271
+		Bot.aim_error(m, s, a)
+		Bot.aim_error(m2, m2.skaters[0], b)
+		same = same and a.target == b.target
+	ok(inside[0] == 600 and inside[0] > inside[1] and inside[1] > inside[2] and inside[2] > inside[3] and same,
+			"#271: in the net from 14 m, of 600 a level: %s (each level fewer); the same seed misses the same" % str(inside))
+	# Practice, a goalie and an intent with no shot: untouched.
+	var mp := _empty_match()
+	mp.difficulty = 4
+	mp.practice = true
+	var ip := Intent.new()
+	ip.shoot = true
+	ip.target = spot
+	Bot.aim_error(mp, mp.skaters[0], ip)
+	var mg := _empty_match()
+	mg.difficulty = 4
+	var ig := Intent.new()
+	ig.shoot = true
+	ig.target = spot
+	Bot.aim_error(mg, mg.goalie(0), ig)
+	var ipass := Intent.new()
+	ipass.pass_held = true
+	ipass.target = spot
+	Bot.aim_error(mg, mg.skaters[0], ipass)
+	ok(ip.target == spot and ig.target == spot and ipass.target == spot,
+			"#271: practice, goalies and passes are left alone at Easy")

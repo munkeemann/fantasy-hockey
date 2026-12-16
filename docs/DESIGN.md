@@ -344,6 +344,38 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   / 53% (51% / 48%) scoring 35% / 35% (44% / 45%); the light team still wins 19 and 16 of 20. Passes went up by about
   half (927 / 953 from 578 / 624), steals down by a third. sim_tests' `_point_man` stages it.
 
+## Bot difficulty (#271)
+
+Sean: "Another part of the reason why the bots score so much is because their accuracy is too perfect. I would be
+interested to see what the goalie's save percentage is like when the bots lose accuracy. Add a button to select bot
+difficulty where the hardest difficulty is their current accuracy and lower the accuracy of each difficulty by 5%. Make
+steps expert (current accuracy), hard, normal, and easy."
+
+- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the bots of before,
+  unchanged to the shot (no draw from the match's RNG either), and the default (Claude's pick: nothing changes for anyone
+  who ignores it).
+- Accuracy is the share of the bots' shots on target, the same measure as the goalie's save % (#55: the shot would
+  cross the goal line between the posts and under the bar with everyone taken away). Below Expert, `Bot.aim_error`
+  moves every shot's target (any shot a bot asks for: the plain shot, the point shot, one-timers, the armed abilities'
+  shots) off the spot the bot picked by a random angle seen from the puck, a normal spread of `Bot.AIM_ERROR` radians
+  across and up and down (a target under the ice stays on it). So it misses by more from further out, as a person
+  would. It runs at the end of `Bot.think` through the match's RNG, so a seed plays the same every time and online the
+  host's sim decides.
+- "5% a step" is read as 5 points of on-target share a level (Claude's reading). The spreads, 0.0083, 0.013 and 0.0195
+  rad, were tuned on selfplay, 20 games on seeds 100 and 200 a level: on target 94.6% (Expert), 90.0 (Hard), 84.7
+  (Normal), 79.9 (Easy); goalie save % 72.0, 73.8, 73.1, 76.2; goals a game 7.1, 6.55, 5.8, 5.0. Goals fall mostly
+  because more shots miss; save % rises a little. 20 games is noisy (about 1.5 points either way).
+- Untouched: goalies, the bots' skating, passing and checking, people's shots (exactly at the crosshair, always),
+  practice (its drills and dummies play as before whatever the setting: `Match.difficulty` stays 1 there).
+- Where: Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA (up from a skater to the
+  faction, up to the arena, then LB / RB, Q / E or up across to it; left / right or A step it; a click steps it).
+  Saved like the arena; `--difficulty=expert|hard|normal|easy` for a run (the game and selfplay), not saved. Online the
+  host's: LOBBY and START carry "difficulty" (online version 43); a client's plank shows the host's and does nothing,
+  as its ARENA. selfplay prints a `DIFFICULTY` line (level, spread, on-target share, save %, goals a game).
+- Checks: sim_tests' `_difficulty` (the setting, Expert untouched and drawing nothing, each level missing more from 14 m,
+  the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
+  steps, net_check's `difficulty`.
+
 ## The net (issue #11)
 
 The owner: "make the goal larger. look to typical dimensions of NHL nets and goalies with pads relative to the
