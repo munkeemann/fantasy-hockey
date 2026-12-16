@@ -47,10 +47,12 @@ enum State {
 # reverse (1 when it isn't there): how hard it brakes with the stick pulled back against the run, x REVERSE_BRAKE. #285, the
 # owner: "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them to change
 # direction. that will be the downside of their increased weight.": the two heavies' top, sprint up (9 / 11 and 8.8 /
-# 10.8 before), turn (2.2, 2.3), reverse (1) and STOP_DECEL (13) down.
+# 10.8 before). Its slower turning, braking and stopping went again with #291, the owner: "i want them to be slower to turn
+# relative to the field, but not slower than they were before": turn 2.5 / 2.6 (2.2 / 2.3 before #285, 1.6 / 1.7 with it), so
+# at the new speed a quarter turn takes them what it did at the old one, still the longest of all. No class has "reverse" now.
 const ROLES := {
-	"heavy":  {"name": "Barbarian", "top": 9.8, "sprint": 12.2, "push": 9.0, "turn": 1.6, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.0, "size": 2, "reverse": 0.7},
+	"heavy":  {"name": "Barbarian", "top": 9.8, "sprint": 12.2, "push": 9.0, "turn": 2.5, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.0, "size": 2},
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
 		"stamina": 1.2, "size": 1, "hidden": true},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
@@ -62,8 +64,8 @@ const ROLES := {
 		"full_shot": 42.0, "stamina": 1.4, "size": 1},
 	# The Paladin (#123): a heavy (size 2, as the Barbarian), a touch slower than him and steadier (steadfast: its passive,
 	# never pinned to the boards, Match.pins). Claude's numbers.
-	"paladin": {"name": "Paladin", "top": 9.6, "sprint": 12.0, "push": 9.0, "turn": 1.7, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.1, "size": 2, "reverse": 0.7, "steadfast": true},
+	"paladin": {"name": "Paladin", "top": 9.6, "sprint": 12.0, "push": 9.0, "turn": 2.6, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.1, "size": 2, "steadfast": true},
 	# The Sorcerer (#126): a light (size 0, the Dangler's weight), a touch slower and softer-shooting than the Dangler;
 	# attract: her passive's reach, m from the blade (Match._attract: a loose puck that close slides to her stick).
 	# Claude's numbers.
@@ -315,8 +317,8 @@ const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
 const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
 const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
-const STOP_DECEL := {"heavy": 11.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 11.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
+const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
+	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
 	"rogue": 19.5, "monk": 18.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
