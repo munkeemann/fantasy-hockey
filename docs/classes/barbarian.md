@@ -139,7 +139,12 @@ the match stays hockey".
 - A target: an opponent who has the puck, or is within 3 m of a loose puck (or of a teammate's).
 - He looks 0.55 s ahead (the wind-up and half the swing), both skating on: if the target will be within the 2.375 m reach
   in front of him (and is within 3.9 m now), he swings at it a quarter of the ticks it stays lined up.
-- Otherwise he plays as any heavy.
+- Otherwise he plays as a heavy (ticket 292), the orc warlord too. The owner: "they probably do best near the net;
+  obstructing goalie vision and shooting rebounds on offense, clearing bodies and pucks from the net of defense. slamming
+  people into the boards, etc." So while his team attacks he stands in front of the net, outside the crease, on the
+  goalie's line to the puck, one-times what comes to him and shoots rebounds as he takes them; a lighter mate has the
+  point. He body checks anyone in reach when it frees the puck, pins him or (near the puck or a net) floors him. Numbers
+  and what was tried: [the design document](../DESIGN.md), "Bots: the heavies".
 - In bot matches (13 Dec): about 2.7 to 3.2 swings and 1.3 to 1.7 heads off a game. In `tools/balance_check.gd` the
   swing gives the Realm no edge (+0 points, give or take 18; it was +27 before the stick check).
 - A known quirk (ticket 90's leads): at a faceoff he swings at the other centre instead of taking the draw, and wins
