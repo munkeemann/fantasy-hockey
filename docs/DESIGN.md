@@ -304,7 +304,26 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   (`BOT_REACT`), a light class 0.02 s quicker and a heavy 0.02 s slower (measured: 0.19-0.35 s, mean 0.27). Online the
   host's sim decides (the taps travel as intents, as every press does). Events `draw_go`, `draw_jump`, `draw` (with
   `react`, the winner's seconds from the landing); the play log has them and marks a person's X as did "draw" /
-  "jump". The puck on the stick (not drawn back to a winger) is Claude's call, as are all the numbers.
+  "jump". The puck on the stick was Claude's call, as are all the numbers.
+- **Aiming the draw (#299)** (the owner: "I like faceoff direction a lot! LS is direction and X is still to win.").
+  Who wins is as above; the winner's left stick at the tap says where the puck goes (`Match.draw_aim`, the numbers and
+  choices Claude's). It is read as a pass's is (`Match.stick_way`): relative to the skater, the camera's turn taken out, and
+  a firm push let go up to 0.2 s before the tap still counts.
+  - Centred: on the winner's own stick, exactly the old result.
+  - Back (within 45 degrees): a 13 m/s pass to the blade of the teammate nearest their own net, the defender. The safe one.
+  - Left or right: the same to the teammate on that side. The line-up has one on each side of every dot, 4 to 11 m away (there in
+    0.25 to 0.8 s); one of the two is also the one back. A bot it's sent to takes it (`Bot._take_draw`):
+    the defender skates up onto it, a winger holds his place; a person's draws to bots, 180 of 180 caught, and still the
+    winners' 3 s later 84% of the time.
+  - Forward (within 45 degrees): the puck goes loose at 5 m/s exactly the way the stick points, past the other centre, who can't take
+    it for 1 s. The risky one: bots' winners got to it first 2 times in 3, and had it 3 s later 44% of the time.
+  It counts as a pass, never as icing. Bots send it back 75% of the time and to the other wing 25%; on the half they
+  attack 60 / 20 and 20 forward (`Bot.DRAW_WAYS`). The HUD prompts each person who takes the draw, high in their own
+  picture, from the line-up to the tap: their stick, AIM THE PUCK, their button, ON NOW!; the line after says WINS THE DRAW
+  BACK / TO THE WING / FORWARD. It doesn't show what the stick says now: in split screen the other centre would
+  see it. The `draw` event has `way` and `to` (the play log and the Developer console say them). Online the stick is
+  in every intent already and the host decides. selfplay's `DRAWS` lines: who has the puck 3 s after a draw won, by the
+  way it went. Pictures: `docs/ui/faceoff_aim_*.png`.
   3 minutes, golden-goal overtime on a tie.
 - **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
   Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real
@@ -402,6 +421,50 @@ for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim
   2.2 (0.9). Screened shots stay rare (0.3 a match): bots seldom shoot from range.
 - **More goals**: the usual line-up has a heavy on each side, so its matches open up: seeds 100 / 200, 20 games each,
   goals a game 9.8 / 8.9 (7.5 / 6.9 before), shots 33.0 / 30.9 (28.5 / 26.3), save % 67.3 / 68.7 (71.5 / 72.4).
+
+## Bots: the Monk (#302)
+
+The owner: "work on the monk bot. have him use his Y to dislodge pucks more often, use his "with puck" Y to get
+breakaways, and when his team is in the offensive zone he like to stand in front for tip ins." Only the bots changed, not
+his abilities or their numbers (`scripts/sim/bot.gd`, its last part; the numbers are Claude's):
+
+- **The flurry** (`_flurry_at`): `flurry_meets` runs the sim's own blade path (`Match.flurry_at`) ahead, him and the
+  carrier skating on as they are: would it meet the puck within 0.25 s, and which way would the puck pop? Three times in
+  five a carrier had his own freed puck back half a second later, so `_ours_after` asks who would be first to it. One of
+  ours: he presses at once. One of theirs: only in his own zone, or now and then (1% a tick). Ready, he counts 3 m nearer
+  the carrier when the bots pick who presses him. While he is in the flurry (0.6 s, he can't steer) his mates go for the
+  puck (`_quickest_to_puck` leaves him out).
+- **The burst** (`burst_lane`, `_lane_time`): 12 to 52 m out with the puck he looks, every fourth tick, at the straight
+  way to their net and twelve ways round (4, 8 or 12 m to a side, at a third or half of the way), with the burst's speed
+  and push from the speed he has, against every opponent on his feet, from where he is and how he is moving at 90% of his
+  sprint. A way nobody can reach before him: Y. Then (`_burst_run`) he skates that lane, no pass and no early shot, and
+  from 11 m cuts across the front of the net, away from the side he came in on, and shoots from 4.5 m. A lane that closes:
+  he plays on as any carrier.
+- **In front of their net** (`tip_man`, before any heavy in `front_man`): from 6 m short of the blue line, his team on the
+  puck or it loose, he takes the spot the heavies' bots use (#292: the goalie's line to the puck, outside the crease), LT
+  held, so a pass or a shot that reaches him is a one-timer, and the rest of what passes his blade a tip. A mate's shot on
+  its way: he stays (`_tip_wait`). A mate 7 to 24 m out with a lane to his blade shoots low at it now and then
+  (`_feed_tip`, 6% a tick). Out of there as soon as they have the puck.
+- **The point** still goes to one of his mates, never to him with anyone else off the puck. **With a heavy beside him**
+  the Monk has the net and the heavy the point: tried both ways round it was even for the team (83 matches, +0.3 goals
+  for the Monk in front, +-0.6), and the Monk scored 2.3 a match in front against 1.0.
+- **Tried and left out** (no better, or worse): skating straight at the carrier's puck with the flurry ready instead of
+  pressing as any bot (fewer pucks freed: he gave up his stick check), flurries at loose pucks an opponent was about to
+  take (theirs all the same), shooting from 6 to 13 m in a burst (staged breakaways: 7 to 8% from 8.7 m without the cut;
+  39% with it, 34 to 35% from 1 m nearer or 1.5 m further; the old bots 18%), shooting the moment the goalie left room.
+- Teams without a Monk play exactly as before (six line-ups and seeds, the same to the tick). sim_tests' `_monk_bots`
+  stages it all.
+- **Measured** (16 Dec, bots, 95% intervals), the same line-up on both sides, the new bots against the old ones in one
+  match. One Monk and two of the other classes, 104 matches: +0.35 goals a match (+-0.49), 53% won (+-10): better by the
+  middle figure, not proven. Three Monks, 48 matches: +1.33 (+-0.74), 67% won (+-13). The lone Monk a match, new (old):
+  flurries 4.2 (2.2), carriers' pucks freed 2.2 (1.5; 52% of the presses, 69% before), picked up by his team 1.0 (0.35),
+  their goals within 8 s of one 0.32 (0.12); bursts 1.8 (2.0), breakaways off them (past everyone within 16 m of the net)
+  1.5 (0.9), his team's goals within 5 s of one the same, 0.7 (0.7); in front of the net 3.6 s (0.35), one-timers 2.7
+  (0.04) with 1.1 goals (0.03), tips 0.5 (0.06) with 0.16 goals (0); his goals 2.2 (0.8).
+- A flurry spends the wait he shares with the burst, so more flurries alone didn't win more (every test of them by
+  themselves was level or a little behind); the burst and the net front are what paid (+0.8 and +0.7 goals each, +-0.7, 78 matches).
+- **More goals** with a Monk a side (selfplay `--lineup=hkg,hkg`, 20 games, seed 100): 8.1 a game (7.0 before), save %
+  64.8 (70.4), flurries 9.2 (4.3), tips 16 in all (1), problems 0.
 
 ## Bot difficulty (#271)
 
@@ -906,6 +969,36 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   nobody in the cone, Off unchanged, `puck_run` against the sim.
 - In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a pass
   (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
+
+### The drop pass (#298)
+
+The owner: "let's add drop pass though." With the puck, A **tapped** with the left stick pulled **straight back** leaves the
+puck lying for a teammate coming behind, and the carrier skates on. The ticket's design; the numbers are Claude's but the
+angle (constants `Match.DROP_*`).
+- **When it's one** (`Match.is_drop`): A let go within `DROP_TAP` (0.2 s, as RB's tap), the stick within `DROP_CONE` (35
+  degrees) of straight back relative to the skater, as every pass reads it (`stick_way`, its 0.2 s of grace too), and
+  pushed at least half way (`STICK_FIRM`: a stick resting a little low is still the soft pass). Held longer, or further
+  round, it's the pass back as before. A person in goal has none.
+- **What happens** (`Match.drop_puck`): the puck leaves the blade at `DROP_SPEED` (1 m/s backwards), whatever the skater's
+  own speed, rolls about half a metre and stops. It's a loose puck at once: whoever gets there has it, opponents too.
+  The dropper can't take it for `DROP_NO_PICK` (1 s: long enough to skate past it); once anyone else has had it that is
+  the 0.3 s of any pass, so a give and go works. No swing of the stick: his state doesn't change.
+- **Easy passing** doesn't aim it: a tap straight back is the drop whoever else is in the cone, held it's the easy pass.
+  The dev overlay's pass arrow shows which (`pass_way`).
+- **The event** is a `pass` like any other (counted in `passes`, and `received` when a teammate picks it up) with `drop`
+  true; `to` is the nearest teammate behind the puck within `DROP_NEAR` (8 m), -1 nobody. Stat `drops`. The play log's
+  release line gains `drop` (power 0); the dev console says "Drop pass, for NAME" or "nobody behind".
+- **Online**: nothing new is sent. A's held flag, the stick and the crosshair are in the intent already, and the host
+  decides; the event goes out with the rest.
+- **Bots** (`Bot._drop_at`): a carrier past his own blue line, skating at 3 m/s or more with an opponent in front of him within
+  4.5 m, and a teammate coming up 1 to 8 m behind the puck who'd have it within 0.9 s and 0.2 s before any opponent
+  (`_reach_time`: distance, speed toward it and the class's push), drops it with a chance of 0.25 a tick. With offside on,
+  not in the 8 m before the line (he'd be over it before the puck). A bot asks with `Intent.power` `Match.DROP_POWER`.
+  Bots against bots, 20 games on seed 200: 14 drops (0.7 a game), 9 picked up by the team, 5 by an opponent, after 0.6 s
+  (median); in the 5 s after them 4 goals for and none against. Goals, save % and passes caught stayed as they were.
+- **Round a dropped puck** (`Match.dropper`, while he's barred): `_quickest_to_puck` leaves the dropper out, else he'd count
+  as the nearest, go back for a puck he can't take and keep the others away from it. He goes to a supporting spot up ice,
+  and the one behind goes for the puck, the point man too if it's his. A person's drop is treated the same.
 
 **The Dash is gone** (#86). These class moves on A vanished with it, for the owner to decide whether any comes back as
 a Y ability or a passive:
@@ -1480,7 +1573,7 @@ light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Matc
 - The cast (`Skater.State.CAST`, `cast` clip, `CAST_TIME` 0.7 s; the staff strikes the ice half way): she turns toward
   the puck (`cast_dir`) at 6 rad/s and slows 2.5 m/s every second. Ending it facing the puck, a puck that thaws in her
   pull's reach slides to her.
-- The cost: 10 s from one freeze to the next (`CAST_COOLDOWN`). The HUD's ability icon counts it down (#165).
+- The cost: 15 s from one freeze to her next Y (`CAST_COOLDOWN`, #303; 10 before). The HUD's ability icon counts it down (#165).
 - The passive, magic attraction (`Match._attract`, once a tick before the puck moves): with the puck loose in play, on
   the ice (up to `PICK_HIGH`), not in a net, not in either crease (`Match._in_crease`), not frozen, and no faster than
   `ATTRACT_MAX` 9 m/s, the Sorcerer nearest it whose blade is within her reach (`ROLES` `attract`, 2.75 m) and who
@@ -1519,12 +1612,12 @@ neutral will have her remain. the mirrors copy her moves exactly, but only the t
 ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability` calls `Mirrors.cast`). All in
 `scripts/sim/mirrors.gd` (`Mirrors`); every number is Claude's:
 - Y / V with the puck, on her feet in play: she is turned to face the net she attacks (her speed kept, now along that
-  way), and the row's way is fixed as her right (`mirror_side`). Spots -1 left, 0 middle, +1 right, `GAP` 1.75 m apart,
+  way), and the row's way is fixed as her right (`mirror_side`). Spots -1 left, 0 middle, +1 right, `GAP` 3.5 m apart (#303; 1.75 before),
   the middle where she stood. The real one's spot (`mirror_spot`) is the left stick (`Intent.stick`, else `move`):
   across at least `SIDE_MIN` 0.35 and more across than forward, that side; else the middle. The others are the mirrors
-  (`mirror_live`, a bit each). Over `SPREAD` 0.2 s all three slide out from her (`Mirrors.spread`, eased; she is moved
-  along the row with them, kept inside the boards). `mirrors` event: who, spot, pos. Cooldown: `CAST_COOLDOWN`, her
-  freeze's (one `ability_cd`).
+  (`mirror_live`, a bit each). Over `SPREAD` 0.3 s all three slide out from her (`Mirrors.spread`, eased; she is moved
+  along the row with them, kept inside the boards). `mirrors` event: who, spot, pos. Cooldown: `Mirrors.COOLDOWN` 10 s
+  (a freeze's is 15 s, #303), in the freeze's own `ability_cd`: one wait for both.
 - A copy is drawn at `Mirrors.spot_pos`: her place plus its offset along the row, kept inside the boards; it has her
   velocity, facing, state and clip, and a fake puck at her puck's offset. The sim gives them nothing else: no body for
   contacts, no pickups, nothing for the puck or goalies.
@@ -1537,7 +1630,7 @@ ability with the puck (`Skater.PUCK_ABILITIES` `"mirrors"`; `Match._puck_ability
   is out of play: the ones left pop together (`mirrors_end` event: why `time` / `puck` / `play`). Each fades for
   `POP_FADE` 0.35 s; `mirror_t` goes back to -1 when nothing shows.
 - Bots: a Sorcerer carrying into a defender ahead within `Bot.MIRRORS_NEAR` 5 m uses it at `MIRRORS_CHANCE` 6% a tick
-  (before passing when pressed or the deke), the stick left, right or centred at random (`Bot._mirrors_at`). The bot
+  (before passing when pressed or the deke), the stick left, right or centred at random, ahead when the side has no room at the boards (`Bot._mirrors_at`, #303). The bot
   that presses a carrier with mirrors up chases the copy it guessed (`Mirrors.chase_spot`: fixed per cast from
   `mirror_seed` and its id; the real one `REAL_PICK` 40%, each live mirror the rest shared, a popped one dropped) and
   checks it (`Bot._press_mirror`: the body check within 2.4 m, else the stick check at its fake puck).
@@ -1719,12 +1812,51 @@ net even if he isn't facing the net"): low inside the post the goalie leaves mor
 one-timer (`_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
 drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and
-ring, the tip's flash). Bots (`Bot._flurry_at`, `_burst_at`, `_tip_ready`): flurry a carrier's puck within
-`FLURRY_IN` 90% of his reach and `FLURRY_CONE` in front (`FLURRY_CHANCE` a tick); burst on a breakaway (14-50 m out,
-going at the net at 4 m/s or more, no opponent skater ahead within `BURST_LANE` 5 m of his line, `BURST_CHANCE` a
-tick); within `TIP_READY` 11 m of their net while a teammate has the puck or a teammate's shot flies, aim at the net,
-and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online version 27. The class page:
+ring, the tip's flash). Bots: "Bots: the Monk (#302)"; before it they flurried a carrier's
+puck in reach now and then, burst only with nobody ahead within 5 m, and stood at the point. Online version 27. The class page:
 `docs/classes/monk.md`.
+
+## Concentration (#301)
+
+The owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a mage freezes a puck,
+knocking them to the ground or blowing them up ends the spell."
+
+An ability that goes on after it's cast lasts only while its caster is up. Floored or killed, everything the caster
+holds up ends that tick, each with its own usual ending; the cooldown stays spent.
+
+| Held up (concentration) | Ends as |
+|---|---|
+| the Sorcerer's frozen puck | the ice shatters, the puck is live where it is (`thaw`) |
+| the Sorcerer's mirrors | the ones left vanish (`mirrors_end`, why "conc") |
+| the Druid's roots on those he holds | they're free, the vines sink from now |
+| the Cleric's shield on a teammate | the bubble pops (`holy_end`); it goes by HER fall (the teammate can't fall in it) |
+| the armed next shot: the Ranger's rocket, the Cleric's guided shot, the Barbarian's blast | the charge is lost, a wind-up held with it too (`charge_lost`, `blast_lost`) |
+
+Not concentration (Claude's list: the owner can overrule any of it): everything that's over at once (the swing, the
+arrow, the smite, the flurry, the wrap-around); a shot already in flight, rocket, guided or blast; the Rogue's smoke
+(a thrown thing, not held up by him); the Monk's burst and the Druid's penguin (their own bodies: the burst runs on, the
+penguin ends on a knockdown as it did before); the Paladin's holy light (nothing can floor him in it). And only a fall or
+a kill breaks it: a stumble, a knock-back, a bump, a pin, thorns, silence or losing the puck do what they did before. A
+cast still in its wind-up when its caster is floored (the roots' stamp) never comes, as before.
+
+One path: `Match.concentration(s)` lists what `s` holds up now ("freeze", "roots", "shield", "mirrors", "blast",
+"rocket", "guided") and `Match._conc_broken(s, by)` ends it all. Every place a skater goes DOWN calls it (the body
+check, the arrow, the smite, the blast), and `_take_out` for every kill (an exploding check, the arrow's and the blast's
+burst, the swing's and the smite's head-off). A new way to floor someone must call it too: sim_tests' `_concentration`
+plays bots and fails when a skater who is down still holds anything up. A new lasting ability adds its name to the one
+and its ending to the other. Who holds what: `Puck.frozen_by`, `Skater.root_by`, `Skater.shield_by`.
+
+A `conc_end` event for each thing ended (who, what, by, pos), logged; `stats.conc_ends` by the breaker's team; selfplay
+prints them. The cue: `Skater.conc_t` (`CONC_FX` 1 s) and `scripts/view/conc_fx.gd`, a ring of the class's colour over the
+caster that flashes and snaps in two; SPELL BROKEN! (CHARGE BROKEN! for an armed shot) for the two people in it; the
+magic pull's shimmer slowed down, and a glassy pop for the bubble (`ShieldFx.pop`). The ice flower breaks where it stands
+however early it thaws (`FrozenPuckView.place`). All of it is fields and events a snapshot and a replay already carry.
+A bot rule was tried and left out: a skater within
+2.4 m of a caster holding a spell up, with a check that would floor her, took it. It broke more spells (53
+freezes against 34, 23 shields against 7, in 40 games of Paladin, Ranger, Druid against Sorcerer, Ranger, Cleric), but the side using it most
+did worse: 113-143 on goals with it, 120-128 without, and outshot by more on both seeds (100, 200). So bots break a
+spell only when they were hitting her anyway: in those 40 games 34 of 194 freezes, 9 of 120 mirrors, 7 of 288 shields, none of
+204 roots (he casts from afar) and no armed shot (one tends to be fired, or the puck stolen, first).
 
 ## Practice drills
 
@@ -1876,6 +2008,42 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
   stopper, two skate lines leading in).
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
   none while down, the fade, the cap, and no skater field touched.
+
+## Hats for a hat trick (#300)
+
+The owner: "Let's also add hats for a hat trick." A skater's third goal of the match, and the sixth, the ninth ...: the
+crowd throws its hats on the ice. The rest is Claude's: `scripts/view/hat_shower.gd` (`HatShower`), constants at its top.
+
+- **Who gets one.** The sim counts (`Match.goals_by`, skater id -> goals) and the `goal` event carries the scorer's goal
+  number, `n`. An own goal counts for nobody, practice never counts, a goalie's goal counts like anyone's, a bot's hat
+  trick like a person's. Online the event goes to every client as it is, so everyone's hats fall for the same goal (and
+  the same hats: the seed is the scorer and `n`).
+- **When** (seconds of the goal's pause). 0: GOAL!, the horn and cheer, the first hats leave the stands at 0.1, a gasp.
+  0.8: a second, louder cheer. 0.9: HAT TRICK! in gold, the scorer and their goals under it (`Hud.hat_trick`). 1.3 to 3:
+  the hats come down. 3.0: the goal replay, 1.8 s later than another goal's (`HatShower.LEAD`), without the hats (they
+  weren't there yet). After it, or after a skip, 1.0 s of live ice with the hats lying on it (`TAIL`, 0.3 for another
+  goal); over the last 0.35 s they shrink away, so they are gone when the skaters line up. The whole pause is 2.5 s longer
+  than another goal's, only for a hat trick (`HatShower.hold`, into `Match.goal_hold`). Online that is the host's
+  pause for everyone; a client that skips its replay sees the hats lie there until the host's pause ends, and a skip
+  never holds anyone up. The replay's ring stops recording once it has the goal, so the late start still shows all 3 s.
+- **How they fly.** 120 hats, each thrown from where that arena's crowd is (the castle's stands, the tavern's floor and
+  gallery rail, the elven terraces and upper galleries, not the avenue of trees), high enough to come over the glass,
+  most toward the goal's end and round the goal, some all round the rink. They tumble, land the way they will lie (on the
+  brim, upside down or on their side), hop once, slide a little and lie there, never on the boards or in a net. They
+  touch nothing: a view only. One flying close past a camera fades out (inside 2.2 m), so it never covers the picture.
+- **The hats.** Five, built in code (`HatShower._build`) and painted by `tools/make_hats.py` (Pillow, free, one sheet,
+  `assets/fx/hats.png`): a plum wizard's hat with gold stars, a russet felt cap with a feather, a straw hat with a wine
+  ribbon, a jester's cap with bells, an iron kettle helm. Neither team's colour, no green (the Greenskins'). One and a
+  half times life size so they read from the player's camera.
+- **Cost.** Six draw calls (a MultiMesh a kind, one for the soft shadows; no shadow maps), made as the match starts, so
+  nothing is loaded at the goal; hidden otherwise. 320 to 660 triangles a hat. Placing all 120 takes about 1 ms a
+  frame for the 3 s they move (measured headless on a busy PC; their flights are worked out a few a frame), nothing once they lie still. The first match of a run
+  builds the five shapes and loads their paint (0.2 s).
+- **Pictures.** `match_shot.gd -- <out> --moment=hattrick [--after=1.9|3.6] [--arena=...]` (the player camera behind the
+  scorer, `hats.json` from behind the net, `hats_top.json`, `hats_low.json` along the ice; `--kinds` a row of every hat,
+  `kinds.json`): `docs/match/hats_air.jpg`, `docs/match/hats_kinds.jpg`.
+- **Checks.** sim_tests' `_hat_tricks` (the count) and `_hat_shower` (over the glass, off the boards and nets, down in
+  time, gone after, in every arena); flow_check's `hat trick:` steps (three goals in split screen).
 
 ## The menus' look: oak and ice (#219)
 

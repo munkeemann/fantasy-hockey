@@ -80,7 +80,7 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
 
 - **Y** (V) **with the puck** arms her next shot: no shot, a green glow on her blade, ROCKET READY on her HUD. The
   cooldown is spent as she arms it. Losing the puck or passing it loses the charge (CHARGE LOST), as the barbarian's
-  blast.
+  blast; so does being knocked down or killed, a shot she is winding up with it (concentration, ticket 301).
 - **Her next shot** (LT, held and let go, exactly through the crosshair as always) is the rocket. How much
   faster it leaves than the same shot without it depends on the shot (ticket 278, `ROCKET_SHARE`): a snap gets a quarter
   of the bonus, a wrist shot half, a slap three quarters. The whole bonus is up to 50 m/s from 26 m out and up to her
@@ -171,6 +171,7 @@ ticket 200), and tools by `r` (selfplay `--lineup=hrg,hrg`, `balance_check`'s R)
 - Ticket 198: the rocket arms the next shot; the deadeye from range; bots arm it far out and press her there.
 - Ticket 217: the three shots from LT; her full-power shot is the slap.
 - Ticket 242: the Sniper hidden; she is the bots' usual medium.
+- Ticket 301: concentration: floored or killed, the armed rocket is lost.
 - Ticket 278: the rocket's speed bonus by shot type: a quarter for a snap, half for a wrist shot, three quarters for a slap.
 
 ## Open questions

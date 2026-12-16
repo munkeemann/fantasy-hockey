@@ -268,7 +268,7 @@ const FACTS = {
   arrowCd: ['ranger', 'Cooldown: ' + N + ' s from one arrow'], rocketV: ['ranger', N + ' m/s from [\\d.]+ m out'],
   rocketFar: ['ranger', '[\\d.]+ m/s from ' + N + ' m out'], rocketNear: ['ranger', 'From ' + N + ' m out it grows'],
   freezeR: ['sorcerer', 'middle within ' + N + ' m of hers'], freezeT: ['sorcerer', 'Frozen for ' + N + ' s'],
-  freezeCd: ['sorcerer', 'Cooldown: ' + N + " s \\(as"], mirrorGap: ['sorcerer', 'across the ice, ' + N + ' m apart'],
+  freezeCd: ['sorcerer', 'Cooldown: ' + N + ' s \\(ticket 303'], mirrorCd: ['sorcerer', 'Cooldown: ' + N + ' s to her next Y'], mirrorGap: ['sorcerer', 'across the ice, ' + N + ' m apart'],
   mirrorT: ['sorcerer', 'They last ' + N + ' s'], pullR: ['sorcerer', 'ice within ' + N + ' m of her blade'],
   rootsL: ['druid', 'where he is, ' + N + ' m long'], rootsW: ['druid', 'cut short by the boards, ' + N + ' m wide'],
   rootsT: ['druid', 'Light Medium Heavy ' + N + ' s'], rootsTH: ['druid', 'Light Medium Heavy [\\d.]+ s [\\d.]+ s ' + N + ' s'],

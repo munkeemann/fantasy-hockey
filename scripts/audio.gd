@@ -83,12 +83,12 @@ const HOOKS := {
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
 	"check": ["check", "knockdown"], "steal": ["steal"],
-	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
+	"goal": ["goal_horn", "cheer", "ooh"], "over": ["end_horn", "cheer"],
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
 	"arrow_end": ["arrow_thunk"], "rocket": ["bowstring"], "rocket_arm": ["bowstring"], "guide_arm": ["magic_pull"],
-	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"],
+	"freeze": ["stop", "ice_rise"], "thaw": ["ice_shatter"], "attract": ["magic_pull"], "conc_end": ["magic_pull", "ice_shatter"],
 	"mirrors": ["magic_pull"], "mirror_pop": ["ice_shatter"], "mirrors_end": ["ice_shatter"],
 	"smite": ["stop"], "smite_strike": ["smite", "cheer", "ooh"], "smite_hit": ["knockdown"],
 	"holy_light": ["smite"], "holy_block": ["post"],
@@ -604,6 +604,10 @@ func event(e: Dictionary) -> void:
 			_later.clear()   # no gasp over the horn
 			play("goal_horn")
 			play("cheer", 0.0, randf_range(0.98, 1.02))
+			if HatShower.is_trick(int(e.get("n", 0))):   # #300: a hat trick: the crowd gasps, roars again, louder, and swells longer
+				_after(0.25, "ooh", 3.0, 1.05)
+				_after(0.8, "cheer", 4.0, 1.05)
+				_swell_until = _clock + CROWD_SWELL_SECS * 2.0
 		"over":
 			play("end_horn")
 			_after(0.6, "cheer", -1.0)
@@ -657,6 +661,12 @@ func event(e: Dictionary) -> void:
 			play_at("ice_rise", at, -2.0, randf_range(1.2, 1.3))
 		"thaw":
 			play_at("ice_shatter", at, -6.0, randf_range(1.15, 1.25))
+		# #301: a caster floored or killed, the spell she held up ends: its magic runs down (the pull's shimmer, slowed and
+		# low) over her; the Cleric's bubble pops (a small glassy crash; the ice and the mirrors have their own).
+		"conc_end":
+			play_at("magic_pull", at, 1.0, 0.6)
+			if String(e.get("what", "")) == "shield":
+				play_at("ice_shatter", at, -6.0, 1.75)
 		"attract":
 			if who != null:
 				play_at("magic_pull", who.pos, 0.0, randf_range(0.98, 1.02))

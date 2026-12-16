@@ -22,6 +22,9 @@ extends RefCounted
 ## there (easy_aim: their velocity, the pass's speed and the ice's drag). Nobody in the cone, or out of reach: the pass
 ## goes the stick's way as without it. Off: untouched.
 ##
+## The drop pass (#298, the owner: "let's add drop pass though"): A tapped with the left stick pulled straight back leaves
+## the puck where it is for a teammate coming behind (is_drop, drop_puck). Held longer it's the pass back.
+##
 ## Faceoffs (#28, the owner: "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
 ## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
 ## catches or covers the puck the whistle goes (WHISTLE, WHISTLE_TIME s, play stopped), then at the end-zone dot in that
@@ -36,6 +39,9 @@ extends RefCounted
 ## again, so mashing never wins. Both in the same tick: a coin toss (the match's rng). Nobody in DRAW_WAIT s (and always
 ## in practice): the old rule, the puck lies on the dot and the first stick to it has it ("draw" with who -1). Bots tap
 ## BOT_REACT s after the landing (drawn from the rng as it lands; Bot._think). Online the host's sim decides.
+## Aiming it (#299, the owner: "LS is direction and X is still to win"): the winner's left stick at the tap (stick_way,
+## with its grace) sends the puck back to the defender, to the wing on that side, or forward, loose past the other centre
+## (draw_aim); centred it stays on his stick. The "draw" event has `way` and `to`; sent on, a "pass" follows, not "receive".
 ##
 ## Icing and offside (#107, the owner: "add icing and offsides as toggles in developer settings"): off by default (the
 ## arcade game: "No offside, no icing"); Game turns them on from Settings' Developer page (`icing`, `offside`; online
@@ -67,6 +73,12 @@ const DRAW_WAIT := 1.0         # s after the landing with no tap: the old rule (
 const JUMP_LOCK := 0.3         # s a centre who tapped before the landing (or while locked) can't win the draw
 const BOT_REACT := Vector2(0.20, 0.35)   # s: a bot centre taps this long after the landing, evenly spread ...
 const BOT_REACT_CLASS := {"light": -0.02, "heavy": 0.02}   # ... a light skater a touch quicker, a heavy slower
+# Aiming the draw (#299, the owner: "I like faceoff direction a lot! LS is direction and X is still to win."; Claude's numbers)
+const DRAW_AHEAD := 0.7        # the stick within 45 degrees of straight ahead or back (cos); between them: that side's wing
+const DRAW_PASS := 13.0        # m/s along the ice to the teammate's blade (4 to 11 m away: there in 0.25 to 0.8 s)
+const DRAW_PUSH := 5.0         # m/s forward, past the other centre, loose ...
+const DRAW_BEAT := 1.0         # ... who can't take it for this long (beaten: it goes by him and he has to turn); about
+                               # even: bots' winners had it 3 s later 44% of the time (faster, or a shorter wait: 10-20%)
 
 const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
 const PASS_MIN := 9.0          # m/s along the ice at the meter's bottom and top
@@ -105,6 +117,15 @@ const SLAP_SLOW := 0.55        # of its top speed: a skater winding up a slap sl
 const SLAP_BRAKE := 8.0        # ... braking this hard (m/s/s)
 const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
 const PASS_TAP := 0.4          # the pass (A, #86): a tap passes at this much of the meter (15 m/s) ...
+# The drop pass (#298; Claude's numbers, the 35 degrees the ticket's): let go of A within DROP_TAP s, the stick within
+# DROP_CONE of straight back, pushed firmly (STICK_FIRM).
+const DROP_TAP := 0.2          # s: as RB's DANGLE_TAP; held longer it's the pass back on the meter
+const DROP_CONE := deg_to_rad(35.0)
+const DROP_SPEED := 1.0        # m/s backwards as it's left: it rolls about half a metre and stops
+const DROP_NO_PICK := 1.0      # s the dropper can't take it himself, unless someone else has had it (then 0.3 s, as after
+                               # any pass): long enough to skate past it
+const DROP_NEAR := 8.0         # m: the pass event's `to`, the nearest teammate behind the puck within this
+const DROP_POWER := -1.0       # a bot's way of asking for one: its pass (pass_held, a target) with this as Intent.power
 const STICK_FIRM := 0.5        # ... a push of the left stick at least this far (#67) ...
 const STICK_GRACE := 0.2       # ... while A is held still steers the pass this long after the stick let go
 const EASY_CONE := deg_to_rad(60.0)   # easy passing (#212; Claude's numbers): a teammate within this of the wanted way ...
@@ -368,7 +389,8 @@ const RANGE_ERR := 0.55        # m more error in where it reads it crossing, at 
 # turning to the puck. Out of range (or the puck in a goalie's hold or a net, or frozen already): no cast and no
 # cooldown ("freeze_none": the HUD says so). Numbers chosen by Claude.
 const CAST_TIME := 0.7         # s: the whole move (the staff strikes the ice half way, the clip's)
-const CAST_COOLDOWN := 10.0    # s from one freeze to the next (as the Ranger's arrow)
+const CAST_COOLDOWN := 15.0    # s from a freeze to her next Y (#303, the owner: "increase the timer on her freeze by 50%"; 10
+# before; Mirrors.COOLDOWN after her mirrors, so the freeze costs her more than they do)
 const CAST_TURN := 6.0         # rad/s she turns through the cast to face the puck
 const CAST_DRAG := 2.5         # m/s/s: she slows a little through the cast, gliding on
 const FREEZE_RANGE := 3.0      # m from her middle to the puck's: a short-range move (#279, the owner: "reduce range by 25%"; 4 before)
@@ -569,6 +591,12 @@ const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much lat
 # skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
 # cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
 # without; one already under way goes on. Only while she's in play (not out of play, not down); goalies have no Y.
+# Concentration (#301, the owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a
+# mage freezes a puck, knocking them to the ground or blowing them up ends the spell."): what a skater holds up after
+# it's cast (concentration(): the Sorcerer's frozen puck and mirrors, the Druid's hold on rooted skaters, the Cleric's
+# shield on a teammate, an armed next shot) lasts only while its caster is up: floored or killed, it all ends at once
+# (_conc_broken, called wherever a skater goes DOWN or out of play). A stumble, a bump or a pin doesn't.
+const CONC_FX := 1.0           # s the broken spell's cue shows over its caster (Skater.conc_t; scripts/view/conc_fx.gd)
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
 # with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
 # Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
@@ -595,7 +623,10 @@ var draw_c := [-1, -1]         # who takes the draw for each team (centre(t) at 
 var draw_lock := [0.0, 0.0]    # s each centre is still locked out for a jump
 var draw_jumps := [0, 0]       # jumps by each centre at this faceoff
 var draw_react := [-1.0, -1.0] # bots: s after the landing each centre taps (drawn as the puck lands)
+var draw_to := -1              # the teammate the draw just won was sent to (#299; -1 none): a bot waits for it (Bot._take_draw)
+var draw_roll := [0.0, 0.0]    # bots: 0..1, where each would send it (#299, Bot.draw_way; drawn with draw_react)
 var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an own goal
+var goals_by := {}             # #300: skater id -> goals this match (own goals and practice count for nobody)
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
@@ -616,6 +647,7 @@ var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: G
 var rng := RandomNumberGenerator.new()
 var box := BoxScore.new()      # #295: everyone's box score (goals, assists, shots ... and the total), fed by step's events
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
+var drop_by := -1              # who left the puck lying with a drop pass (#298), until someone has it (dropper)
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
 var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
@@ -690,7 +722,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
-			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks"]:
+			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "drops", "conc_ends"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -770,8 +802,7 @@ func step(intents: Array, dt := DT) -> void:
 		if s.holy_t >= 0.0:      # the Paladin's holy light (#161)
 			s.holy_t = s.holy_t + dt if s.holy_t + dt < HOLY_TIME else -1.0
 			if s.holy_t < 0.0:
-				events.append({"kind": "holy_end", "who": s.id, "shield": s.shield_by})
-				s.shield_by = -1   # the Cleric's shield (#175) was holy light too
+				_holy_over(s)
 		if s.roots_t >= 0.0:
 			s.roots_t = s.roots_t + dt if s.roots_t + dt < ROOTS_FX else -1.0
 		if s.root_t >= 0.0:   # the vines round a held skater's feet (#156): through the hold, then sinking
@@ -786,6 +817,8 @@ func step(intents: Array, dt := DT) -> void:
 				events.append({"kind": "monk_burst_end", "who": s.id})
 		if s.tip_t >= 0.0:
 			s.tip_t = s.tip_t + dt if s.tip_t + dt < TIP_FX else -1.0
+		if s.conc_t >= 0.0:
+			s.conc_t = s.conc_t + dt if s.conc_t + dt < CONC_FX else -1.0
 	_sticks()
 	_flurries()
 	_legs_loose()      # #218: between the legs' loose moment
@@ -1034,7 +1067,8 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 ## shoot is charging (nor shoot while this is). Without the puck it's the block (#154, people and bots alike): a press
 ## made without the puck, held, drops the skater to one knee (BLOCK, a "kneel" event) as soon as it's free to (skating
 ## or stopping, in play); letting go, the puck coming to its stick or play stopping gets it up (BLOCK_UP, "kneel_up").
-## A bot presses it with `target` set and power given: it passes through the target at once, the way it chose.
+## A bot presses it with `target` set and power given: it passes through the target at once, the way it chose (power
+## DROP_POWER: a drop pass, #298).
 func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> void:
 	var down: bool = it.pass_held and not bool(_a_was.get(s.id, false))
 	_a_was[s.id] = it.pass_held
@@ -1051,7 +1085,10 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 		stats["kneels"][s.team] += 1
 	if not person:
 		if it.pass_held and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY and s.slap_t < 0.0 and not in_legs(s):
-			_bot_pass(s, it.target, it.power)
+			if it.power == DROP_POWER:
+				drop_puck(s, -s.forward())
+			else:
+				_bot_pass(s, it.target, it.power)
 		s.pass_t = -1.0
 		s.pass_charge = -1.0
 		return
@@ -1065,7 +1102,9 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 	elif not it.pass_held:
 		if s.pass_t >= 0.0 and s.has_puck and free and phase == Phase.PLAY:
 			var way := stick_way(s, it)
-			if it.easy_pass:
+			if is_drop(s, it):
+				drop_puck(s, way, true)
+			elif it.easy_pass:
 				_easy_pass(s, way, pass_meter(s.pass_t))
 			else:
 				pass_puck(s, way if way != Vector3.ZERO else s.forward(), pass_meter(s.pass_t), way != Vector3.ZERO)
@@ -1084,11 +1123,11 @@ static func pass_meter(t: float) -> float:
 ## Which way a person's pass goes (#86), on the ice, unit: the left stick's way relative to the skater (stick_way), or
 ## straight ahead (the way it faces) when the stick is centred.
 ## With easy passing on (#212, `it.easy_pass`, not a goalie) it is where easy_aim would send it now, at the meter as it
-## stands (a tap's while A isn't held): the dev overlay's pass arrow (#169) shows that.
+## stands (a tap's while A isn't held): the dev overlay's pass arrow (#169) shows that. A drop pass (#298) isn't aimed.
 func pass_way(s: Skater, it: Intent) -> Vector3:
 	var way := stick_way(s, it)
 	var base := way if way != Vector3.ZERO else s.forward()
-	if it.easy_pass and not s.is_goalie():
+	if it.easy_pass and not s.is_goalie() and not is_drop(s, it):
 		var ez := easy_aim(s, base, pass_meter(s.pass_t) if s.pass_t >= 0.0 else PASS_TAP, way == Vector3.ZERO)
 		if ez.has("way"):
 			return ez["way"]
@@ -1207,6 +1246,50 @@ func pass_puck(s: Skater, way: Vector3, power: float, by_stick := false) -> void
 	_let_go(s, way * lerpf(PASS_MIN, PASS_MAX, power), false, to, false, power)
 	events[-1]["way"] = way
 	events[-1]["stick"] = by_stick
+
+
+## The drop pass (#298): whether A let go now is one for this person: a tap so far (DROP_TAP), the left stick pulled
+## firmly (now, or within STICK_GRACE s, as stick_way) to within DROP_CONE of straight back from the skater.
+func is_drop(s: Skater, it: Intent) -> bool:
+	if s.is_goalie() or s.pass_t > DROP_TAP:
+		return false
+	if left_stick(it).length() < STICK_FIRM and _firm_age.get(s.id, INF) > STICK_GRACE:
+		return false
+	return stick_way(s, it).angle_to(-s.forward()) <= DROP_CONE
+
+
+## Leaves the puck where it is (#298): off the blade at DROP_SPEED along `way` (straight back), whatever the skater's own
+## speed, so he skates on and it stays. Anyone may take it, opponents too, but not he for DROP_NO_PICK s. A "pass" event
+## like any other with `drop` true; its `to` is the nearest teammate behind the puck within DROP_NEAR (-1 nobody), a
+## hint for the logs. No swing of the stick: the skater's state stays as it was.
+func drop_puck(s: Skater, way: Vector3, by_stick := false) -> void:
+	way = Vector3(way.x, 0.0, way.z).normalized()
+	var from := blade_spot(s)
+	var to := -1
+	var best := DROP_NEAR
+	for o in team_skaters(s.team):
+		var d := Vector3(o.pos.x - from.x, 0.0, o.pos.z - from.z)
+		if o != s and not o.out_of_play() and d.dot(s.forward()) < 0.0 and d.length() < best:
+			best = d.length()
+			to = o.id
+	var was := [s.state, s.state_t]
+	_let_go(s, way * DROP_SPEED, false, to, false, 0.0)
+	s.state = was[0]
+	s.state_t = was[1]
+	s.no_pick = DROP_NO_PICK
+	drop_by = s.id
+	stats["drops"][s.team] += 1
+	events[-1]["way"] = way
+	events[-1]["stick"] = by_stick
+	events[-1]["drop"] = true
+
+
+## Who left the puck lying with a drop pass and can't take it back yet (#298), null when it's no such puck any more: the
+## bots leave it to the others.
+func dropper() -> Skater:
+	if drop_by < 0 or not puck.loose() or puck.last_touch != drop_by or skaters[drop_by].no_pick <= 0.0:
+		return null
+	return skaters[drop_by]
 
 
 ## A bot's pass (#86): along the ice through `target` (a teammate's stick, led), the way it chose, at `power`.
@@ -1681,6 +1764,7 @@ func _freeze(s: Skater) -> void:
 	puck.spin = 0.0
 	puck.shot_by = -1
 	puck.frozen = FREEZE_TIME
+	puck.frozen_by = s.id      # hers to hold (#301: concentration)
 	puck.end_rocket()
 	for o in skaters:
 		o.pull_t = -1.0
@@ -1918,7 +2002,7 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 			_knock_loose(o, n * 4.0 + o.vel * 0.3)
 		o.down_dir = n
 		o.vel = Vector3.ZERO
-		_take_out(o, Skater.State.EXPLODED)
+		_take_out(o, Skater.State.EXPLODED, s.id)
 		_arrow_gone(s, "")
 	else:
 		s.arrow_pos = at + n * 0.3       # the head buried in the body, not on the cylinder's skin
@@ -1937,6 +2021,7 @@ func _arrow_hit(s: Skater, o: Skater, at: Vector3) -> void:
 			o.charge_t = -1.0
 			o.pass_t = -1.0
 			o.wobble = 0.0
+			_conc_broken(o, s.id)
 		else:
 			o.vel = o.vel * 0.6 + n * ARROW_PUSH * 0.5
 			o.stun = maxf(o.stun, STUMBLE_TIME)
@@ -2071,10 +2156,19 @@ func _rocket_shot(s: Skater) -> void:
 ## The smite's cooldown. A "holy_light" event ("holy_end" when it's over).
 func _holy_light(s: Skater) -> bool:
 	s.holy_t = 0.0
+	s.shield_by = -1               # his own now, whoever had shielded him (#301: no Cleric's fall ends it)
 	s.ability_cd = SMITE_COOLDOWN
 	events.append({"kind": "holy_light", "who": s.id, "pos": s.pos})
 	stats["holy_lights"][s.team] += 1
 	return true
+
+
+## Skater `s`'s holy light goes out (#161), his own or a Cleric's shield (#175): its time is up, or the Cleric went down
+## (#301). "holy_end" event: who, shield (the Cleric, -1 his own).
+func _holy_over(s: Skater) -> void:
+	s.holy_t = -1.0
+	events.append({"kind": "holy_end", "who": s.id, "shield": s.shield_by})
+	s.shield_by = -1
 
 
 ## Untouchable (#177, the owner: "he shrugs off everything for 2s"): nothing another skater does gets at `o` now (the
@@ -2664,7 +2758,7 @@ static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
 			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN,
 			"smoke": SMOKE_COOLDOWN, "flurry": FLURRY_COOLDOWN, "burst": MONK_BURST_COOLDOWN,
-			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN}.get(ability, 0.0))
+			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN, "mirrors": Mirrors.COOLDOWN}.get(ability, 0.0))
 
 
 ## The whole of the wait `s` has just started, s (#281, #282: a class's two abilities share one wait but not always one
@@ -2773,6 +2867,7 @@ func _roots_burst(s: Skater) -> void:
 			o.rooted = maxf(o.rooted, secs)
 			o.root_t = 0.0
 			o.root_for = o.rooted
+			o.root_by = s.id
 			if o.state in [Skater.State.CHECK, Skater.State.DEKE, Skater.State.SPIN, Skater.State.POKE, Skater.State.STOP]:
 				o.set_state(Skater.State.SKATE)
 			held.append(o.id)
@@ -2888,6 +2983,7 @@ func _smite_strike(s: Skater) -> void:
 			o.hold_t = SMITE_DOWN
 			o.one_timer = false
 			o.wobble = 0.0
+			_conc_broken(o, s.id)
 			stats["smite_downs"][s.team] += 1
 		elif tier == "back":
 			o.stun = maxf(o.stun, KNOCKBACK_TIME)
@@ -2975,7 +3071,7 @@ func _behead(s: Skater, o: Skater, sweep: Vector3) -> void:
 	o.head_dir = (sweep * 0.8 + out * 0.5).normalized()
 	o.vel = o.vel * 0.3 + o.head_dir * 2.5
 	o.down_dir = o.head_dir
-	_take_out(o, Skater.State.HEADLESS)
+	_take_out(o, Skater.State.HEADLESS, s.id)
 	events.append({"kind": "head_off", "who": s.id, "target": o.id, "pos": o.pos, "dir": o.head_dir, "puck": had})
 	stats["heads"][s.team] += 1
 
@@ -2989,12 +3085,13 @@ func _explode(h: Skater, t: Skater, n: Vector3) -> void:
 		_knock_loose(t, n * 4.0 + t.vel * 0.3)
 	t.down_dir = n
 	t.vel = Vector3.ZERO
-	_take_out(t, Skater.State.EXPLODED)
+	_take_out(t, Skater.State.EXPLODED, h.id)
 	events.append({"kind": "burst", "who": h.id, "target": t.id, "pos": t.pos, "dir": n, "puck": had})
 
 
-## Out of play until _respawn (HEADLESS #63, EXPLODED #75): whatever it was doing stops.
-func _take_out(o: Skater, state: Skater.State) -> void:
+## Out of play until _respawn (HEADLESS #63, EXPLODED #75): whatever it was doing stops, and what it was holding up
+## ends (#301). `by`: the skater who did it.
+func _take_out(o: Skater, state: Skater.State, by: int) -> void:
 	o.set_state(state)
 	o.charge_t = -1.0
 	o.charge = -1.0
@@ -3002,6 +3099,58 @@ func _take_out(o: Skater, state: Skater.State) -> void:
 	o.pass_t = -1.0
 	o.stun = 0.0
 	o.wobble = 0.0
+	_conc_broken(o, by)
+
+
+## What skater `s` is holding up now that ends when it's floored or killed (#301, concentration): "freeze" (the puck she
+## froze), "roots" (skaters his vines hold), "shield" (hers on a teammate), "mirrors", and an armed next shot: "blast",
+## "rocket", "guided". Not here, so they go on without their caster: the Rogue's smoke, a shot already in flight, the
+## Monk's burst; the Druid's penguin ends in _penguin_tick as before. A new ability that lasts adds itself here and its
+## ending to _conc_broken.
+func concentration(s: Skater) -> Array[String]:
+	var out: Array[String] = []
+	if puck.frozen > 0.0 and puck.frozen_by == s.id:
+		out.append("freeze")
+	if skaters.any(func(o: Skater) -> bool: return o.rooted > 0.0 and o.root_by == s.id):
+		out.append("roots")
+	if skaters.any(func(o: Skater) -> bool: return o.shielded() and o.shield_by == s.id):
+		out.append("shield")
+	if Mirrors.up(s):
+		out.append("mirrors")
+	if s.blast:
+		out.append("blast")
+	if s.rocket_armed:
+		out.append("rocket")
+	if s.guide_armed:
+		out.append("guided")
+	return out
+
+
+## Skater `s` was just floored or killed by skater `by` (#301): all it was holding up ends at once, each with its own
+## usual ending (the ice thaws, the vines sink, the bubble goes, the mirrors vanish, the charge is lost); the cooldown
+## stays spent. A "conc_end" event for each (who, what, by, pos), and the cue over `s` (Skater.conc_t). Every place a
+## skater goes DOWN or out of play calls this (_take_out does it for the kills).
+func _conc_broken(s: Skater, by: int) -> void:
+	for what in concentration(s):
+		match what:
+			"freeze":
+				_thaw()
+			"roots":
+				for o in skaters:
+					if o.rooted > 0.0 and o.root_by == s.id:
+						o.rooted = 0.0
+						o.root_for = minf(o.root_for, maxf(o.root_t, 0.0))   # the vines sink from now (RootsFx)
+			"shield":
+				for o in skaters:
+					if o.shielded() and o.shield_by == s.id:
+						_holy_over(o)
+			"mirrors":
+				Mirrors.end(self, s, "conc")
+			_:
+				_charge_lost(s)
+		s.conc_t = 0.0
+		events.append({"kind": "conc_end", "who": s.id, "what": what, "by": by, "pos": s.pos})
+		stats["conc_ends"][1 - s.team] += 1
 
 
 ## Back from a head-off (#63), an explode (#75) or a Ranger's arrow that bursts it (#115): whole again, on one of its
@@ -3058,21 +3207,26 @@ func _blast_arm(s: Skater) -> bool:
 	return true
 
 
+## An armed next shot is lost (#160, #198): the barbarian's (a "blast_lost" event), the Ranger's or the Cleric's ("charge_lost").
+func _charge_lost(s: Skater) -> void:
+	if s.blast:
+		s.blast = false
+		stats["blast_lost"][s.team] += 1
+		events.append({"kind": "blast_lost", "who": s.id})
+	if s.rocket_armed or s.guide_armed:
+		events.append({"kind": "charge_lost", "who": s.id, "what": "rocket" if s.rocket_armed else "guided"})
+		stats["charge_lost"][s.team] += 1
+		s.rocket_armed = false
+		s.guide_armed = false
+
+
 ## Every tick, after the puck moved (#160): a charge on a skater who no longer has the puck is lost (knocked off it,
 ## passed it, the whistle: a "blast_lost" event); a blast shot that anyone touched (a goalie's save too), that slowed
 ## below BLAST_MIN, froze, went in or left play is spent; the fireball's clock (Skater.blast_t).
 func _blast_upkeep(dt: float) -> void:
 	for s in skaters:
-		if s.blast and not s.has_puck:
-			s.blast = false
-			stats["blast_lost"][s.team] += 1
-			events.append({"kind": "blast_lost", "who": s.id})
-		if (s.rocket_armed or s.guide_armed) and not s.has_puck:
-			# #198: the Ranger's and the Cleric's armed shots are lost the same way (a "charge_lost" event)
-			events.append({"kind": "charge_lost", "who": s.id, "what": "rocket" if s.rocket_armed else "guided"})
-			stats["charge_lost"][s.team] += 1
-			s.rocket_armed = false
-			s.guide_armed = false
+		if not s.has_puck:
+			_charge_lost(s)      # #198: the Ranger's and the Cleric's armed shots are lost the same way
 		if s.blast_t >= 0.0:
 			s.blast_t = s.blast_t + dt if s.blast_t + dt < BLAST_FX else -1.0
 	if puck.blast >= 0 and (puck.holder >= 0 or puck.shot_by != puck.blast or puck.frozen > 0.0 or puck.in_goal >= 0
@@ -3104,6 +3258,7 @@ func _blast_through(o: Skater) -> void:
 		o.one_timer = false
 		o.pass_t = -1.0
 		o.wobble = 0.0
+		_conc_broken(o, sh.id)
 	puck.vel *= BLAST_KEEP
 	stats["blast_hits"][sh.team] += 1
 	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
@@ -3297,6 +3452,7 @@ func release_velocity(s: Skater, point: Vector3, speed: float, at := Vector3.INF
 func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float, drag := 1.0,
 		at := Vector3.INF) -> void:
 	puck.holder = -1
+	drop_by = -1
 	s.has_puck = false
 	s.hold_t = 0.0
 	puck.pos = blade_spot(s) if at == Vector3.INF else at
@@ -3699,6 +3855,7 @@ func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 			t.charge_t = -1.0
 			t.pass_t = -1.0
 			t.wobble = 0.0
+			_conc_broken(t, h.id)
 		Hit.EXPLODE:
 			h.vel *= 0.5
 			if had:
@@ -3816,6 +3973,9 @@ func fetch_puck(s: Skater) -> bool:
 
 func give_puck(s: Skater) -> void:
 	_shot_touch(s, true)
+	if drop_by >= 0:                 # a dropped puck picked up (#298): give and go, the dropper may take it again
+		skaters[drop_by].no_pick = minf(skaters[drop_by].no_pick, 0.3)
+		drop_by = -1
 	puck.holder = s.id
 	puck.vel = Vector3.ZERO
 	puck.shot_by = -1
@@ -3842,7 +4002,7 @@ func _puck(dt: float) -> void:
 		puck.spin = 0.0
 		puck.frozen = maxf(puck.frozen - dt, 0.0)
 		if puck.frozen <= 0.0:
-			events.append({"kind": "thaw", "pos": puck.pos})
+			_thaw()
 		return
 	# The Cleric's guided shot (#175): the magic steers it this tick, unless something has touched it since.
 	if puck.guide_t >= 0.0:
@@ -3871,6 +4031,13 @@ func _puck(dt: float) -> void:
 			continue
 		if _saves() or _kneel_blocks() or _tips() or _pickups():
 			return
+
+
+## The frozen puck thaws where it is (#159), loose and still, for anyone: its time is up, or she went down (#301).
+func _thaw() -> void:
+	puck.frozen = 0.0
+	puck.frozen_by = -1
+	events.append({"kind": "thaw", "pos": puck.pos})
 
 
 ## A goalie in the puck's way stops it.
@@ -4015,7 +4182,9 @@ func _goal(team_net: int) -> void:
 		last_scorer = -1
 	phase = Phase.GOAL
 	phase_t = 0.0
-	events.append({"kind": "goal", "team": scoring, "who": last_scorer})
+	if last_scorer >= 0 and not practice:
+		goals_by[last_scorer] = int(goals_by.get(last_scorer, 0)) + 1
+	events.append({"kind": "goal", "team": scoring, "who": last_scorer, "n": int(goals_by.get(last_scorer, 0))})
 	for s in skaters:
 		if s.team == scoring and not s.is_goalie() and not s.out_of_play():
 			s.set_state(Skater.State.CELEBRATE)
@@ -4181,7 +4350,10 @@ func _draw(dt: float) -> void:
 	for t in 2:
 		draw_lock[t] = maxf(float(draw_lock[t]) - dt, 0.0)
 		var c := int(draw_c[t])
-		if c < 0 or c >= _its.size() or _its[c] == null or not (_its[c] as Intent).check:
+		if c < 0 or c >= _its.size() or _its[c] == null:
+			continue
+		_draw_stick(skaters[c], _its[c], dt)
+		if not (_its[c] as Intent).check:
 			continue
 		if not landed or float(draw_lock[t]) > 0.0:
 			draw_lock[t] = JUMP_LOCK
@@ -4205,6 +4377,7 @@ func _draw(dt: float) -> void:
 		for t in 2:
 			var c: Skater = skaters[int(draw_c[t])] if int(draw_c[t]) >= 0 else centre(t)
 			draw_react[t] = bot_react(c.role, rng.randf())
+			draw_roll[t] = rng.randf()
 		events.append({"kind": "draw_go", "pos": faceoff_pos, "centres": draw_c.duplicate()})
 
 
@@ -4213,10 +4386,52 @@ static func bot_react(role: String, x: float) -> float:
 	return lerpf(BOT_REACT.x, BOT_REACT.y, clampf(x, 0.0, 1.0)) + float(BOT_REACT_CLASS.get(Skater.weight_of(role), 0.0))
 
 
-## Team t's centre won the draw (#167): the puck on its stick, play on. `tie`: both tapped in the same tick (a coin
-## toss decided it).
+## A centre's left stick during the draw (#299): a firm push is remembered as a pass's is while A is held
+## (_remember_stick), so letting go of the stick and tapping X together still counts as the push (stick_way).
+func _draw_stick(s: Skater, it: Intent, dt: float) -> void:
+	var ls := left_stick(it)
+	if ls.length() >= STICK_FIRM:
+		_firm_ls[s.id] = ls.normalized()
+		_firm_age[s.id] = 0.0
+	elif _firm_age.has(s.id):
+		_firm_age[s.id] += dt
+
+
+## Where the draw goes if centre `s` wins it with the stick pushed `want` on the ice (#299; ZERO: centred): {way, to}.
+## way "keep": on its own stick (centred). "back": to the teammate nearest their own net (the defender). "left" /
+## "right" (`s`'s own): to the teammate on that side. "forward": past the other centre, loose (to -1). Pure.
+func draw_aim(s: Skater, want: Vector3) -> Dictionary:
+	want.y = 0.0
+	if want.length() < 0.001:
+		return {"way": "keep", "to": -1}
+	want = want.normalized()
+	var ahead := want.dot(s.forward())
+	if ahead >= DRAW_AHEAD:
+		return {"way": "forward", "to": -1}
+	var side := signf(want.dot(s.right()))
+	var best: Skater = null
+	var best_v := -INF
+	for o in team_skaters(s.team):
+		if o == s or o.out_of_play():
+			continue
+		var d := o.pos - s.pos
+		var v := -d.dot(s.forward()) if ahead <= -DRAW_AHEAD else d.dot(s.right()) * side
+		if v > best_v:
+			best_v = v
+			best = o
+	if best == null:
+		return {"way": "keep", "to": -1}
+	return {"way": "back" if ahead <= -DRAW_AHEAD else ("right" if side > 0.0 else "left"), "to": best.id}
+
+
+## Team t's centre won the draw (#167), play on: the puck where its left stick points (#299, draw_aim: a person's as a
+## pass reads it, stick_way; a bot's is its move), on its own stick with it centred. `tie`: both tapped in the same tick
+## (a coin toss decided it). A puck sent on is a pass (the "pass" event, `draw` true) to the teammate's blade, and no icing.
 func _draw_won(t: int, tie: bool) -> void:
 	var s := skaters[int(draw_c[t])]
+	var it: Intent = _its[s.id]
+	var want := stick_way(s, it) if it.aim != Vector3.ZERO else Vector3(it.move.x, 0.0, it.move.z)
+	var aim := draw_aim(s, want)
 	var react := draw_land_t
 	_draw_over()
 	puck = Puck.new()
@@ -4224,8 +4439,22 @@ func _draw_won(t: int, tie: bool) -> void:
 	puck.pos = blade_spot(s)
 	stats["draws"][t] += 1
 	events.append({"kind": "draw", "who": s.id, "team": t, "react": react, "how": "tie" if tie else "tap",
-			"lost": int(draw_c[1 - t]), "jumps": draw_jumps.duplicate(), "pos": faceoff_pos})
-	events.append({"kind": "receive", "who": s.id, "draw": true})
+			"lost": int(draw_c[1 - t]), "jumps": draw_jumps.duplicate(), "pos": faceoff_pos,
+			"way": aim["way"], "to": aim["to"]})
+	if aim["way"] == "keep":
+		events.append({"kind": "receive", "who": s.id, "draw": true})
+		return
+	var v := want.normalized() * DRAW_PUSH
+	if int(aim["to"]) >= 0:
+		var at := blade_spot(skaters[int(aim["to"])])
+		v = release_velocity(s, Vector3(at.x, 0.0, at.z), DRAW_PASS)
+	else:
+		var beaten := skaters[int(draw_c[1 - t])]
+		beaten.no_pick = maxf(beaten.no_pick, DRAW_BEAT)
+	_let_go(s, v, false, int(aim["to"]), false, v.length())
+	draw_to = int(aim["to"])
+	events[-1]["draw"] = true
+	_ice = {}
 
 
 ## Nobody tapped in DRAW_WAIT s (or practice, #167): the old rule, the puck loose on the dot, the first stick to it.
@@ -4235,7 +4464,7 @@ func _draw_open() -> void:
 	puck.vel = Vector3.ZERO
 	stats["draws_open"][0] += 1
 	events.append({"kind": "draw", "who": -1, "team": -1, "react": -1.0, "how": "practice" if practice else "none",
-			"lost": -1, "jumps": draw_jumps.duplicate(), "pos": faceoff_pos})
+			"lost": -1, "jumps": draw_jumps.duplicate(), "pos": faceoff_pos, "way": "", "to": -1})
 
 
 ## The draw is decided: play on.
@@ -4243,6 +4472,8 @@ func _draw_over() -> void:
 	phase = Phase.PLAY
 	phase_t = 0.0
 	drop = false
+	for c in draw_c:
+		_firm_age.erase(int(c))    # (#299: the draw's stick never steers a pass after it)
 	_rules_reset()
 
 
@@ -4281,6 +4512,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	draw_lock = [0.0, 0.0]
 	draw_jumps = [0, 0]
 	draw_react = [-1.0, -1.0]
+	draw_roll = [0.0, 0.0]
+	draw_to = -1
 	puck = Puck.new()
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:
@@ -4292,6 +4525,7 @@ func _line_up(spot := Vector3.ZERO) -> void:
 		s.smoke_t = -1.0
 		s.shield_by = -1  # and the Cleric's shield (#175) with it
 		s.burst_t = -1.0  # and the Monk's burst (#173)
+		s.conc_t = -1.0
 	for t in 2:
 		var sg := Rink.attack_sign(t)
 		var c := centre(t)

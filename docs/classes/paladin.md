@@ -215,6 +215,7 @@ end on a thin rim crack at exactly 4 m from the strike point, and a faint gold r
 - Ticket 155: the kill ring and the knock-away with the puck lost out to the marks; the reach measured from the
   strike point and the crack's rim drawn exactly on it.
 - Ticket 76: the pin he can't be held by.
+- Ticket 301: concentration has nothing to end in his holy light: nothing can floor him in it.
 
 ## Open questions
 

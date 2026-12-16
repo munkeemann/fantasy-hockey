@@ -78,6 +78,8 @@ nothing at all, not even a word. In Free skate there is nobody to root anyway.
   | 1.5 s | 1.5 s | 1.1 s (tears free sooner) |
 
   A knockdown, a pin or a faceoff frees it early.
+- **Concentration** (ticket 301): the hold lasts only while he stays up. Knocked down or killed, everyone he holds is
+  free at once, the vines sinking back; the cooldown stays spent. A stumble, a knock-back or a pin doesn't end it.
 - **Only without the puck** (both hands on the staff to stamp it). With the puck Y is his penguin (below, ticket 164);
   the two share one wait, 16.5 s after the roots and 11 s after the penguin, so the roots are never ready while he is a
   penguin.
@@ -175,7 +177,8 @@ The owner's pick, look 2:
 - **Stay off his line:** beyond 12 m, or out to the side of where he's aiming; a held skater can still pass, so get
   the puck to a teammate who isn't held.
 - **Keep the puck moving:** a held carrier keeps the puck and can still pass and shoot.
-- **Hit him first:** he's a medium; a body check doesn't get tangled (only a stick check does).
+- **Hit him first:** he's a medium; a body check doesn't get tangled (only a stick check does). Floor him and whoever
+  he holds is free (ticket 301).
 - **Use a body check, not a stick check,** to take his puck.
 - **The cooldown** (16.5 s after the roots, 11 s after the penguin), and he can't cast with the puck.
 - **Holy light** (the Paladin's Y with the puck, a Cleric's shield): the vines can't hold him.
@@ -189,6 +192,7 @@ The owner's pick, look 2:
 - Ticket 156: the roots hold a line of skaters in place instead of tripping the one in the crosshair.
 - Ticket 164: the penguin, his Y with the puck.
 - Ticket 281: the roots' cooldown half as long again; the penguin keeps its 11 s.
+- Ticket 301: concentration: floored or killed, his hold ends. (The penguin ended on a knockdown already.)
 - Ticket 115: the Ranger, whose crosshair aiming and build-made cloak he shares.
 - Ticket 123: the Paladin, whose ability bar he shares.
 

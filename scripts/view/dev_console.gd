@@ -137,11 +137,25 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				bits.append("lifted")
 			bits.append("on target" if bool(e.get("on_target", false)) else "off target")
 			return _join(bits)
+		"draw":
+			# #299: a faceoff won: where it was sent
+			var sent := String(e.get("way", ""))
+			var where := String({"keep": "kept it", "forward": "forward, past them"}.get(sent,
+					"%s to %s" % [sent, _name(names, m, int(e.get("to", -1)))]))
+			if mine:
+				return "Won the draw %.2f s: %s" % [float(e.get("react", 0.0)), where]
+			if int(e.get("to", -1)) == me:
+				return "%s won the draw to you" % _name(names, m, who)
+			if int(e.get("lost", -1)) == me:
+				return "Lost the draw to %s" % _name(names, m, who)
 		"pass":
-			if not mine:
+			if not mine or bool(e.get("draw", false)):   # (a draw's is said above, #299)
 				return ""
 			var bits2 := []
 			var pm := float(ctx.get("pass_meter", -1.0))
+			if bool(e.get("drop", false)):   # #298
+				var mate := int(e.get("to", -1))
+				return _join(["Drop pass", ("for " + _name(names, m, mate)) if mate >= 0 else "nobody behind"])
 			if pm >= 0.0:
 				bits2.append("Pass %d m/s" % roundi(lerpf(Match.PASS_MIN, Match.PASS_MAX, clampf(pm, Match.MIN_POWER, 1.0))))
 				bits2.append("meter %d%%" % roundi(pm * 100.0))
@@ -249,6 +263,14 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				return "Thorns tangled %s" % _name(names, m, target)
 			if target == me:
 				return "Tangled in %s's thorns" % _name(names, m, who)
+		"conc_end":
+			# #301: floored or killed, the caster's spell ended
+			var what := String({"freeze": "the freeze", "roots": "the roots", "shield": "the shield", "mirrors": "the mirrors",
+					"blast": "the charged shot", "rocket": "the rocket", "guided": "the guided shot"}.get(String(e.get("what", "")), "the spell"))
+			if mine:
+				return "Concentration broken by %s: %s ended" % [_name(names, m, int(e.get("by", -1))), what]
+			if int(e.get("by", -1)) == me:
+				return "Broke %s's concentration: %s ended" % [_name(names, m, who), what]
 		"holy_light":
 			return "Ability: holy light" if mine else ""
 		"holy_end":

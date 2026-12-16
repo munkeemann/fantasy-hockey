@@ -38,7 +38,8 @@ extends Node
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
 ## --net-hand=left|right (a client's --humans stand-ins join having picked that side, as if saved),
 ## --net-goalie (#103: a client's stand-in takes team 1's goal (#251: spot13), plays it as a person standing still and starts
-## the glove save 0.2 s after the first puck drop).
+## the glove save 0.2 s after the first puck drop), --net-draw (#299: a client's stand-in takes team 0's centre's spot and
+## plays the faceoffs as a person: the left stick back, X as the puck has landed).
 
 ## 1: the first online play (12 Dec 2026). 2: each person's hand (#44): PRESS carries a joining device's saved side
 ## ("hand"), "hand" is a join screen press, and LOBBY's people and START's carry it. 3: Directional passing (#52):
@@ -146,7 +147,10 @@ extends Node
 ## 46: the box score (#295): the snapshots' match object ends with everyone's counts (BoxScore.pack: goals, assists,
 ## shots, on goal, kills, blocks, steals, saves; 16 ints, sent as they change and in every keyframe), which the host counts
 ## and a client's scoreboard, pop-up points and final score show. A host of 45 would send a shorter match.
-const PROTO := 46
+## 47: the round of #298-#303: concentration (Skater.root_by and conc_t, Puck.frozen_by, "conc_end" events), the aimed
+## draw (the "draw" event's way and to, its pass's draw), the drop pass (the pass event's drop), the hats (the goal event's
+## n, a longer goal pause) and the Sorcerer's waits and mirrors, which both PCs count. A host of 46 would send less.
+const PROTO := 47
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -239,8 +243,10 @@ var _fakes_sent := false
 var _leave_after := -1.0         # --leave-after: seconds into the first match
 var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
+var _test_go := false            # client --net-draw: the faceoff's puck has landed, X next
 var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
 var test_goalie := false         # client --net-goalie (#103): its stand-in takes a goal
+var test_draw := false           # client --net-draw (#299): its stand-in takes the centre's spot and the draw, the stick back
 var _over_logged := false
 var _pending := []               # client: packets that came in with the host's disconnect (see _stash)
 var _t := 0.0
@@ -272,6 +278,8 @@ func _ready() -> void:
 			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
 		elif a == "--net-goalie":
 			test_goalie = true
+		elif a == "--net-draw":
+			test_draw = true
 
 
 func _exit_tree() -> void:
@@ -619,7 +627,7 @@ func _test_join(list: Array) -> void:
 			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
 		# --net-goalie (#103): straight onto team 1's goal in one batch (#251: as a click there does; the host may start
 		# at once)
-		send_press(dev, ["spot13"] if test_goalie else ["join"], Settings.hand(dev))
+		send_press(dev, ["spot13"] if test_goalie else (["spot01"] if test_draw else ["join"]), Settings.hand(dev))
 
 
 # --- host: joining ---
@@ -945,6 +953,14 @@ func host_intent(id: int) -> Intent:
 	return it
 
 
+## Tools (#299): the stick and aim of skater id's last intent from its PC.
+func host_stick(id: int) -> Intent:
+	var it := Intent.new()
+	it.move = _remote[id].move
+	it.aim = _remote[id].aim
+	return it
+
+
 ## Host, after Match.step: the snapshot and the step's events to every client.
 func host_step(evs: Array[Dictionary]) -> void:
 	if role != Role.HOST:
@@ -958,8 +974,11 @@ func host_step(evs: Array[Dictionary]) -> void:
 		_over_logged = m.phase == Match.Phase.OVER
 		_log_pos(m, _tick)
 	for e in evs:
-		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["kneel", "save_move"]):
+		if String(e.get("kind", "")) in ["goal", "over", "faceoff"] or (test and String(e.get("kind", "")) in ["kneel", "save_move", "draw"]):
 			_log("event %s at host tick %d: %s" % [e.kind, _tick, str(e)])
+			if e.kind == "draw":   # (#299: where each client's person's stick points as it's decided, won or not)
+				for id in _remote:
+					_log("draw stick of skater %d: %s" % [id, game.m.draw_aim(m.skaters[id], m.stick_way(m.skaters[id], host_stick(id)))["way"]])
 	if test and m.phase == Match.Phase.OVER:
 		game.quit_soon(TEST_QUIT)
 	if peer_count() == 0:
@@ -1192,7 +1211,9 @@ func client_advance() -> Array[Dictionary]:
 	for e in out:
 		var kind := String(e.get("kind", ""))
 		events_in[kind] = int(events_in.get(kind, 0)) + 1
-		if kind in ["goal", "over", "faceoff"]:
+		if kind == "draw_go":
+			_test_go = true
+		if kind in ["goal", "over", "faceoff"] or (test and kind == "draw"):
 			_log("event %s at host tick %d: %s" % [kind, next, str(e)])
 	NetSnap.apply(game.m, _state_at(next))
 	_rt = next
@@ -1278,6 +1299,14 @@ func _test_input(id: int, it: Intent) -> void:
 	if _test_move.is_empty() or int(_test_move.id) != id:
 		return
 	var m: Match = game.m
+	if test_draw and m.phase == Match.Phase.FACEOFF:
+		# (#299: as a person, the left stick straight back all along, X once the landing has come over)
+		it.clear()
+		it.aim = m.skaters[id].forward()
+		it.move = -it.aim
+		it.check = _test_go
+		_test_go = false
+		return
 	if int(_test_move.from) < 0:
 		if m.phase == Match.Phase.PLAY:
 			_test_move.from = _rt + 12

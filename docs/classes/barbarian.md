@@ -95,7 +95,8 @@ Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
   the net, which looked like a bounce off him.) Teammates and the goalie still catch the crosshair.
 - **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick
   check, a freeze, or the puck slowing right down.
-- **Lost:** if he's knocked off the puck, or passes it, before he shoots (the cooldown stays spent).
+- **Lost:** if he's knocked off the puck, passes it, or is knocked down or killed (concentration, ticket 301) before he
+  shoots (the cooldown stays spent).
 - **Bots:** with the puck in range (within about 15 m of the net, from a decent angle) and an opponent in his lane,
   now and then he charges it, then shoots hard from the first good spot, through the traffic. About 1.5 a game.
 - **Look and sound:** the glow and sparks, then an orange fireball and flying sparks (`scripts/view/blast_fx.gd`); a
@@ -184,6 +185,7 @@ the match stays hockey".
 - Ticket 131: the respawn on the own end-zone dots.
 - Ticket 160: Blast, his ability with the puck.
 - Ticket 168: the passive, Rebuff.
+- Ticket 301: concentration: floored or killed, the charged shot is lost.
 - Ticket 242: the Bruiser officially renamed the Barbarian, on both sides.
 - Ticket 254: the orc warlord gets the swing, the blast and the rebuff.
 

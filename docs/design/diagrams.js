@@ -35,7 +35,7 @@ D.abilities = F => ({
   sorcerer: {
     active: { time: [0, F.freezeT, F.freezeCd], up: 5.4, down: 4.8, who: 'Puck', mark: 'puck', noWeight: 1, at: [1.8, 2.4], shapes: [{ ring: F.freezeR, hot: 1, tag: F.freezeR + ' m' }],
       hit: (x, y) => len(x, y) <= F.freezeR ? ['Frozen', `For ${F.freezeT} s. Whoever had it loses it, and nobody can take it.`] : ['Too far', 'Nothing happens, and no cooldown is spent.'] },
-    puck: { time: [0, F.mirrorT, F.freezeCd], up: 3, down: 2, shapes: [{ ghost: 1, x: -F.mirrorGap, tag: 'copy' }, { ghost: 1, x: F.mirrorGap, tag: 'copy' }, { gap: F.mirrorGap, tag: F.mirrorGap + ' m' }] },
+    puck: { time: [0, F.mirrorT, F.mirrorCd], up: 3, down: 2, shapes: [{ ghost: 1, x: -F.mirrorGap, tag: 'copy' }, { ghost: 1, x: F.mirrorGap, tag: 'copy' }, { gap: F.mirrorGap, tag: F.mirrorGap + ' m' }] },
     passive: { up: 4.4, down: 2.6, who: 'Loose puck', mark: 'puck', noWeight: 1, at: [1.8, 2.2], shapes: [{ ring: F.pullR, x: 0.5, y: 0.85, hot: 1, tag: F.pullR + ' m' }],
       hit: (x, y) => len(x - 0.5, y - 0.85) <= F.pullR ? ['Slides to her stick', 'If it’s loose, slow and on the ice.'] : ['Stays put', 'Out of the pull’s reach.'] },
   },

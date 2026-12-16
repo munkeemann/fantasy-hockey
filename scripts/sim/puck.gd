@@ -33,6 +33,7 @@ var shot_type := ""                             # VIEW: this shot's type (#217: 
 var warn := 0.0                                   # this shot: s of wind-up the goalie saw before it left (#217; 0
                                                   # through a screen): Goalie.ai_move reads it that much sooner
 var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
+var frozen_by := -1                               # the Sorcerer who froze it (#301: it thaws if she's floored), -1: not frozen
 var guide_t := -1.0                               # VIEW: s since a Cleric's guided shot left (#175: Match._guided), -1: not guided
 var guide_at := Vector3.ZERO                      # VIEW: the net's corner it's bound for (Match.guide_corner)
 var guide_by := -1                                # the Cleric who shot it

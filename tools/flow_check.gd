@@ -1638,8 +1638,37 @@ func _faceoff_checks(menus: Menus, hud: Hud) -> void:
 		game.step_tick(DT)
 		k += 1
 	_ok("faceoff: X before the landing says TOO SOON!, X just after it is still locked out, the bot centre wins it",
-			early == "TOO SOON!" and locked and m.puck.holder == m.centre(1).id, "toast '%s', locked %s, holder %d" % [early,
-			locked, m.puck.holder])
+			early == "TOO SOON!" and locked and int(m.stats["draws"][1]) == 1 and hud.match_state().toast.contains("WINS THE DRAW"),
+			"toast '%s', locked %s, draws %s, then '%s'" % [early, locked, str(m.stats["draws"]), hud.match_state().toast])
+	# #299: the next one with the real left stick pulled back: the puck goes to the defender, and the HUD and the prompt say so.
+	m._line_up(Vector3.ZERO)
+	game.step_tick(DT)
+	game.step_frame(DT)
+	var lines: Array = hud.match_state().draws
+	_pad_axis(JOY_AXIS_LEFT_Y, 1.0)
+	k = 0
+	while m.draw_land_t < 0.0 and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	_pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	var sent: String = hud.match_state().toast
+	var won := {}
+	for e in m.events:
+		if e["kind"] == "draw":
+			won = e
+	k = 0
+	while m.puck.holder < 0 and k < 90:
+		game.step_tick(DT)
+		k += 1
+	game.step_frame(DT)
+	_ok("faceoff: the prompt (the stick aims, X on NOW!) is up till the draw's won; the real left stick pulled back with X "
+			+ "sends the puck to the defender (#299)", lines.size() == 1 and String(lines[0][0]).contains("AIM THE PUCK")
+			and (hud.match_state().draws as Array).is_empty() and won.get("way", "") == "back" and sent.contains("DRAW BACK")
+			and m.puck.holder == int(won.get("to", -1)), "prompt %s, '%s', sent %s to %s, holder %d" % [str(lines), sent,
+			won.get("way", ""), won.get("to", ""), m.puck.holder])
 	game.pause()
 	menus.press("leave")
 
@@ -1895,6 +1924,41 @@ func _replay_checks() -> void:
 	_ok("replay: a button (Q) skips it, and the faceoff comes %.2f s later" % after, skipped and m.phase
 			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1 and m.score == [2, 0], "started %s, skipped %s, score %s"
 			% [started, skipped, str(m.score)])
+	# #300: the same skater's third goal: the hats, HAT TRICK!, a later replay without hats, hats again, then none.
+	var hats: HatShower = game.hats
+	var none_yet := hats != null and not hats.visible and hats.on_ice() == 0
+	_run(3.5)
+	_slide_in(m)
+	var banners := []
+	var air := 0
+	waited = 0
+	while not rp.active and waited < 400:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		game.hud.tick(DT)
+		air = maxi(air, hats.flying())
+		var bn := String(game.hud.match_state().banner)
+		if bn != "" and not bn in banners:
+			banners.append(bn)
+		waited += 1
+	_ok("hat trick: none for the first two goals, hats in the air for the third, GOAL! then HAT TRICK!", none_yet
+			and m.goals_by == {0: 3} and air >= 40 and banners.has("HAT TRICK!") and banners.find("GOAL!") >= 0
+			and banners.find("GOAL!") < banners.find("HAT TRICK!"), "%d in the air at once, banners %s" % [air, banners])
+	_ok("hat trick: its replay waits for the hats, and shows none", rp.active and absf(m.phase_t - HatShower.LEAD) < 0.05
+			and rp.u <= -Replay.BEFORE + 0.05 and not hats.visible and is_equal_approx(m.goal_hold, HatShower.hold(3)),
+			"after %.2f s from %.2f s, hold %.2f" % [m.phase_t, rp.u, m.goal_hold])
+	_run(0.5)
+	_tap_key(KEY_Q)
+	game.step_frame(DT)
+	var lie := hats.on_ice() if hats.visible else 0
+	after = 0.0
+	while m.phase == Match.Phase.GOAL and after < 10.0:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		after += DT
+	_ok("hat trick: a skipped replay leaves a moment of the hats on the ice, none at the faceoff", lie > 60
+			and m.phase == Match.Phase.FACEOFF and absf(after - HatShower.TAIL) < 0.1 and not hats.visible and hats.on_ice() == 0,
+			"%d lying for %.2f s" % [lie, after])
 	# Practice (#85, #87): a goal there, and G putting the puck back on the stick after it, start no replay.
 	game.enter_menu()
 	game.start_practice("kb1", "ranger")
@@ -1913,6 +1977,7 @@ func _replay_checks() -> void:
 		game.step_tick(DT)
 		game.step_frame(DT)
 		any_replay = any_replay or rp.active or rp.pending
+	_ok("hat trick: no hats in practice", game.hats == null)
 	_ok("replay: none in practice, after a goal or G (puck back)", scored and not any_replay and m.goal_hold == 0.0
 			and not game.split.replaying, "scored %s, a replay %s, hold %.2f" % [scored, any_replay, m.goal_hold])
 	game.enter_menu()
@@ -2651,7 +2716,9 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam on", pc.puck_cam and game.hud.match_state().toast.contains("PUCK CAM"), game.hud.match_state().toast)
 	var off: Array[float] = []
 	var tick := 0
-	while tick < 60 * 8 or (off.size() < 120 and tick < 60 * 20):    # 8 s of play, longer if a goal cut it short
+	# 8 s of play, longer if a goal cut it short; at least 400 frames with the puck away from the skater (#299: with 120, 4 s
+	# of it, one fast rush across the picture decided the median: the camera glides after the puck, about 5 degrees behind)
+	while tick < 60 * 8 or (off.size() < 400 and tick < 60 * 60):
 		game.step_tick(DT)
 		if tick % 2 == 0:
 			game.step_frame(DT * 2.0)

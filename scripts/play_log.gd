@@ -25,8 +25,9 @@ extends RefCounted
 ##            ({device: side}), pads [{dev, name}], rules ({icing, offside}: what the match plays by, #107; online the
 ##            host's); and as in version 1 shot_mode, precise_aim (version 2 also dir_pass)
 ##   <event>  a sim event (docs/CONTRACTS.md: faceoff, shot, pass, receive, check, steal, save, goal ...; not stride;
-##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won and its
-##            react, the seconds from the landing to the winning tap;
+##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won, its
+##            react, the seconds from the landing to the winning tap, and where it was sent (#299): way (keep / back /
+##            left / right / forward) and to (the teammate, -1); its pass line carries draw true and has no release line;
 ##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
 ##            onside lines; #218's dangles: dangle (who, dangle: toe_drag / across / shield / legs, sold: a fake sold
 ##            it, from / to: the puck's spot on the blade [across, ahead] in m), dodge (a stick check aimed where a
@@ -66,7 +67,8 @@ extends RefCounted
 ##            between that way on the ice and the puck's): "pushed X, went Y"; easy (#212: the person's Easy passing
 ##            setting as the intent carried it) and, for a pass made with it on, easy_pass ({to: the teammate aimed at, -1
 ##            nobody; why: "nearest the stick's way, led 0.62 s", "nobody within 60 degrees", "out of reach"...; lead s;
-##            ang degrees off the stick's way}); how is "easy" when it aimed at someone (stick_hd then the led way)
+##            ang degrees off the stick's way}); how is "easy" when it aimed at someone (stick_hd then the led way);
+##            drop (true, only on a drop pass, #298: power 0, to the nearest teammate behind)
 ##   ls       a person's left stick moved (more than 0.05 since the last ls line): who, ls ([x, y] in Godot's stick axes:
 ##            x right, y down, up -1), worked back from the intent (Match.left_stick), so a client's on the host too
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
@@ -193,7 +195,7 @@ func tick(m: Match, intents: Array) -> void:
 		row["@k"] = m.puck.pos
 		_write(row)
 	for e in m.events:
-		if (e["kind"] == "shot" or e["kind"] == "pass") and _people.has(int(e["who"])):
+		if (e["kind"] == "shot" or (e["kind"] == "pass" and not e.get("draw", false))) and _people.has(int(e["who"])):
 			_release(e, intents, t)
 	for id in _people:
 		var s := m.skaters[int(id)]
@@ -482,6 +484,9 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		d["hidden"] = bool(e.get("hidden", false))
 	if e.has("easy"):
 		d["easy_pass"] = e["easy"]
+	if bool(e.get("drop", false)):   # #298: a drop pass, left where it was
+		d["drop"] = true
+		d["power"] = 0.0
 	var ist: Variant = it.get("stick")
 	if ist is Vector3 and ist != Vector3.ZERO:
 		d["istick"] = [ist.x, ist.z]

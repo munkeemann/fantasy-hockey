@@ -91,7 +91,7 @@ static func speed_at(x: float) -> float:
 
 ## After every sim tick (not while the replay plays: what it shows stays put).
 func record(m: Match) -> void:
-	if active:
+	if active or (pending and ready_to_start()):   # (enough of this goal: a late start, #300, keeps all of BEFORE)
 		return
 	var n := m.skaters.size()
 	if _ring.is_empty():

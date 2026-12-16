@@ -125,7 +125,7 @@ speed. but make it harder for them to change direction. that will be the downsid
 the turning back: "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now." At full speed a quarter turn takes them what it did before they got faster, the longest of all classes, and they
 stop longer than anyone.
 
-A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice). A
+A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice; ticket 299: the left stick says where it goes). A
 body check that knocks the carrier back or harder jars the puck loose. Since the checking tickets (75 and 76) heavier
 players have the edge in every hit and pin lighter ones to the boards longer.
 
@@ -203,7 +203,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Skate | Left stick | WASD |
 | Aim (turns the camera) | Right stick | Mouse |
 | Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
-| Pass (hold for power; the left stick's way) / block on one knee (hold; no puck, ticket 154) | A | Space |
+| Pass (hold for power; the left stick's way; a tap with it straight back is a drop pass, ticket 298) / block on one knee (hold; no puck, ticket 154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck) | LB | E |
 | Stick check (no puck; the left stick aims it) / deke (with the puck) | X | Right mouse (WASD aims it) |
@@ -367,6 +367,10 @@ random spread.
   stick points from your skater (up is straight ahead, right its right), straight ahead with the stick centred. A tap
   is a soft pass (15 m/s); held 0.75 s it's a hard one (24 m/s). The owner: "get rid of the dash and switch it with
   pass. pass is based on LS input. LT is now only to shoot and takes no input from LS."
+- **Drop pass** (ticket 298, the owner: "let's add drop pass though"): tap A with the left stick pulled straight back
+  and the puck stays where it is for a teammate coming behind, while you skate on. Hold A and it's the pass back as
+  before. Anyone can take the puck, opponents too; you can't have it back for a second unless someone else touches it.
+  Bots drop it now and then when someone closes in from the front and a teammate is right behind.
 - Hold A without the puck to block (ticket 154, Sean: "Implement a blocking action that crouches your character down
   to one knee in order to block shots easier."): your skater drops to one knee with the stick laid across the ice in
   front and stays down while you hold it; let go and it gets up. Down there it slows to a stop and turns slowly, but a
@@ -546,8 +550,8 @@ where the checker's stick isn't.
   ticket 126, was an ice wall.) Y (only without the puck), with the puck within 3 m of her (ticket 279, the owner: "sorcerer freeze reduce range by
   25%"; 4 m before): it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
-  included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
-  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
+  included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 15 s from
+  a freeze to her next Y (ticket 303; 10 s before). Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
   crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
   owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
   picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
@@ -557,12 +561,12 @@ where the checker's stick isn't.
 - **In the game** (ticket 163): the Sorcerer's mirrors, her Y with the puck. The owner: "Sorceress - make two mirror
   copies of the sorceress near her on either side, all facing the opposing net. moving LS left or right will switch her
   to that side, while moving it forward or neutral will have her remain. the mirrors copy her moves exactly, but only
-  the true one has the puck." Three of her stand in a row across the ice, 1.75 m apart, all facing the net; the left
+  the true one has the puck." Three of her stand in a row across the ice, 3.5 m apart (ticket 303; 1.75 m before), all facing the net; the left
   stick picks where the real one stands (left, right, or the middle for forward or centred). The copies move exactly as
   she does, each with a puck on its stick, but only hers is real: her shot is the only shot. A body check or stick check
   on a copy goes through it and pops it. They last 4 s, or until she shoots, passes or loses the puck. Her name tag and
   the puck marker hide meanwhile. Bots use it carrying into a defender, and a defending bot guesses which one to chase
-  (the real one 40% of the time). The freeze's 10 s cooldown. All numbers are Claude's.
+  (the real one 40% of the time). Her next Y comes 10 s later, against 15 s after a freeze.
 - **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   Three seconds after it's taken out (ticket 157; it was one second) it stands on one of the two faceoff dots in its own
@@ -573,6 +577,18 @@ where the checker's stick isn't.
   front of his own net.
 - **In the game** (tickets 160, 141, 156, 173, 174, 175): the barbarian's blast shot, the Druid's roots, and the Monk's,
   the Rogue's and the Cleric's abilities. Each is on its class page.
+- **In the game** (ticket 301): concentration. The owner: "I also like concentration for "channeled" actives. If a ranger
+  charges her shot, or a mage freezes a puck, knocking them to the ground or blowing them up ends the spell." What a
+  skater holds up after casting it ends the moment she's knocked down or killed: the Sorcerer's frozen puck and mirrors,
+  the Druid's roots, the Cleric's shield on a teammate, and the charged next shot of the Ranger, the Cleric and the
+  Barbarian. The wait stays spent. A stumble, a bump or a pin doesn't end anything. A ring of magic snaps in two over the
+  caster, so everyone sees why. Claude's choices: the Rogue's smoke, the Monk's burst, the Druid's penguin (it already
+  ended on a knockdown), the Paladin's holy light and a shot already in the air are left as they were.
+- **In the game** (ticket 302): how a computer Monk plays. The owner: "have him use his Y to dislodge pucks more often, use
+  his "with puck" Y to get breakaways, and when his team is in the offensive zone he like to stand in front for tip ins."
+  He flurries when a teammate would get the freed puck, bursts when nobody can cut him off on the way to the net, and
+  stands in front of the net with LT held while a teammate with a clear lane shoots low at his stick. With a heavy beside
+  him, the heavy takes the point (Claude's choice).
 - **Planned, ticket 176**: the Shaman, in the Fighter's place. Its abilities are waiting for the owner's design.
 
 ### Goalies
@@ -630,7 +646,12 @@ the goal back. Controls: section 4, "In goal".
   every tap meanwhile starts that again, so mashing loses. Nobody taps within a second: the puck lies on the dot and
   the first stick to it has it (always so in practice). Bots react in 0.20 to 0.35 seconds, a light a touch quicker,
   a heavy a touch slower. The HUD says who won and how quick, and the play log keeps every reaction time. The
-  numbers and putting the puck on the winner's stick (rather than drawing it back to a winger) are Claude's.
+  numbers are Claude's.
+- Aiming the draw (ticket 299: "LS is direction and X is still to win"): the winner's left stick at the tap picks where
+  the puck goes. Back: to the defender's stick. Left or right: to the teammate on that side. Forward: loose past the
+  other centre, who can't take it for a second; a gamble, the winner still has it three seconds later a bit less than
+  half the time. Centred: on their own stick, as before. Bots mostly go back, sometimes to a wing, and forward now and
+  then in the end they attack.
 - 3-minute matches; a tie goes to sudden-death overtime.
 - No penalties. The puck never leaves the rink: netting above the glass keeps it in.
 - Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
@@ -662,6 +683,12 @@ both teams, everyone's counts and score, the best first, people's lines lit. The
 the MVP marked, the best of the winners. "+100 GOAL" pops up beside your own crosshair as you earn it. A goal is worth
 100, an assist 50, a kill 30, a block 30, a save 25, a steal 15, a shot 10 and 10 more on goal. Not in practice. What
 counts as what: [DESIGN.md](DESIGN.md), "Box score".
+
+**Hats for a hat trick.** The owner (ticket 300): "Let's also add hats for a hat trick." A skater's third goal of the
+match (and the sixth, the ninth) and the crowd throws its hats on the ice: wizard's hats, feathered caps, straw hats,
+jester's caps and iron helms tumble in over the glass from the stands all round, with HAT TRICK! and the scorer's name
+on the screen and a bigger roar. The replay waits for them, then they lie on the ice a moment before the faceoff clears
+them. Anyone can have one, bots and goalies too; own goals don't count, and there are none in practice.
 
 ### Practice
 
@@ -784,12 +811,6 @@ Only what isn't in the game yet. What is in it is in sections 2 to 10.
 
 | | What | Status |
 |---|---|---|
-| ticket 298 | The drop pass: tap A with the left stick straight back and the puck stays for the teammate behind | in progress |
-| ticket 299 | Aimed faceoffs: X still wins the draw, the left stick picks where the puck goes | in progress |
-| ticket 300 | Hats on the ice for a hat trick | in progress |
-| ticket 301 | Concentration: knock a caster down, or blow it up, and the spell it is holding ends | in progress |
-| ticket 302 | The Monk's bot: Y for loose pucks, the burst for breakaways, in front of the net for tips | in progress |
-| ticket 303 | The Sorcerer: her freeze waits half as long again, her mirrors stand twice as far apart | in progress |
 | ticket 306 | The tournament, barebones: 32 teams, five rounds, one crown (section 12) | in progress |
 | ticket 176 | The Shaman, in the Fighter's place: waiting for the owner's design | planned |
 
@@ -998,6 +1019,8 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
+- [ ] What concentration (ticket 301) leaves out: the Rogue's smoke, the Monk's burst, the Druid's penguin, the Paladin's
+  holy light, a shot already in the air.
 - [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
@@ -1017,7 +1040,9 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The rink: 67.5 x 29.25 m, 12.5% bigger than the first 60 x 26 m ([PR 59]; you said 10 to 15%), without growing
   the nets, creases or goalies.
 - [ ] Faceoffs (ticket 167): tap X once the puck lands; 0.3 s lockout for a jump; bots 0.20-0.35 s; nobody within
-  1 s, the old race; the winner gets the puck on the stick, not drawn back to a winger.
+  1 s, the old race; the winner gets the puck on the stick with the left stick centred.
+- [ ] Aiming the draw (ticket 299): back and the wings 13 m/s to the teammate's stick; forward 5 m/s past the other
+  centre, who can't take it for 1 s.
 - [ ] At an end-zone faceoff, each team has a winger on the boards side; the defenders' other winger stands in front
   of their net, the attackers' back at the point.
 
@@ -1077,6 +1102,9 @@ yes or a no: tick what you're happy with and say what to change.
   at 0.3 speed (about 5.8 s on screen; the goal's pause is 7.3 s instead of 3.5); a side camera inside the boards;
   every goal, the overtime winner too; any button but pause skips it (offline straight to the faceoff, online only
   your own screen's replay); the sound effects stay quiet during it (no replayed sounds; the crowd and music go on).
+- [ ] Hats for a hat trick (ticket 300): every third goal by one skater, not only the first three; 120 hats of five kinds;
+  the hats fall first and the replay comes after them, so a hat trick's pause is 2.5 s longer than another goal's, online
+  too.
 
 **Open questions the tickets leave unanswered**
 
