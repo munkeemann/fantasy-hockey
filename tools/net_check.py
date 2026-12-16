@@ -506,7 +506,7 @@ def main():
     for sid in botted:
         path = [after[k][1][sid] for k in sorted(after)]
         moved.append(sum(far(p, q) for p, q in zip(path, path[1:])))
-    back = find(HB, r"skater \d+ back to its player")
+    back = find(since(HB, "peer %s left" % bid), r"skater \d+ back to its player")   # (before it left: a stall it came back from)
     check("leave", gone is not None and bmine and sorted(botted) == sorted(bmine) and moved and min(moved) > 1.0
           and back is None,
           "host: the client's skater %s -> bot when it left; afterwards it moved %s over %d host ticks"

@@ -273,12 +273,12 @@ func reset_look() -> void:
 	_mouse = Vector2.ZERO
 
 
-## Names of the controls pressed this tick (held now, not held last tick).
 ## Whether control `what` was held at the last presses() (#295: the scoreboard is up while `scores` is).
 func holding(what: String) -> bool:
 	return bool(_was.get(what, false))
 
 
+## Names of the controls pressed this tick (held now, not held last tick).
 func presses() -> Array[String]:
 	var h := held()
 	var out: Array[String] = []
