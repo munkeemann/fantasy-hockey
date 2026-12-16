@@ -556,6 +556,30 @@ and every shot taken within 0.6 s of getting the puck, as the design says the sn
 0.05 s sooner and leaves a little softer, so it scores less. Bots hardly ever slap now (the point shot with a
 teammate in front); before the master merge, slapping from 10 m with nobody in front gave 1 goal in 57.
 
+### The crosshair looks through the goalie (#269)
+
+Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it seems
+impossible to score that way." "Left" was the shooter's left looking at the net, which is the goalie's right, its
+blocker side (the other reading, the goalie's left, is the glove side, where low shots went in as aimed).
+
+The cause was the aim, not the goalie. `Aim.resolve` stopped the crosshair's ray on a goalie, modelled as an upright
+cylinder 0.7 m round and 1.7 m tall, and the shot went exactly there. The camera sits 2-3 m up over the stick-side
+shoulder and 5.4 m back, so from the slot the ray to a low corner passes the goalie's plane 0.6-0.7 m up. On the
+glove side that is under the glove (0.70 m up); on the blocker side it is in the blocker (from 0.55 m) and inside the
+cylinder. A right shot's crosshair on the low left corner met the goalie 0.8-0.9 m up and the puck flew there, chest
+high, into the goalie; the low right went in low. A left shot had the same on its right. Measured with the goalie
+sliding across (sim_tests' new `_low_corners_269`, 40 shots a corner a hand): right shots low left 2 goals, low right
+17; left shots 17 and 5. The puck itself was never stopped by anything invisible: with no goalie it crossed the goal
+line exactly at the crosshair from every spot, both hands, both ends.
+
+Now the crosshair looks through the goalies (as a charged barbarian's looks through skaters, #208): the shot goes
+exactly to the spot on the net the crosshair covers, and the goalie stops it only if its parts (`Goalie.parts`) are in
+the puck's real path, which starts low on the blade, not at the camera. What the goalie hides from the camera is not
+what it hides from the puck. After: right shots 12 and 17, left shots 17 and 17 of 40; every low corner crosses the
+goal line within 3 mm of the crosshair. A set goalie still saves the low corners from 5.5-7 m (that is #270's
+question, scoring from range). Skaters still stop the crosshair (a pass to the blade); goalies no longer do, so a
+crosshair on a goalie with nothing behind it goes on to the ice, the boards or the air behind it.
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |

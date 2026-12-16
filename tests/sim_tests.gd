@@ -89,6 +89,7 @@ func _init() -> void:
 	_dangles()
 	_block()
 	_block_backwards()
+	_low_corners_269()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -8038,3 +8039,97 @@ func _dg_fake() -> void:
 	_dg_rb(mb, cb, Vector2.ZERO)
 	ok(_dangle_events(mb).size() == 1 and not _dangle_events(mb)[0].sold and cb.sold_t < 0.0,
 			"dangles: without the fake a dangle sells nothing")
+
+
+## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it
+## seems impossible to score that way." A person in the slot, the camera where PlayerCam puts it (over the stick-side
+## shoulder), the crosshair on a low corner of the net with the AI goalie out in front, cutting the angle: for both ends,
+## both hands and both corners the crosshair is on the net there (not on the goalie: Aim looks through goalies) and the
+## puck crosses the goal line there, low. Before, a right shot's crosshair on the low corner to its left (the goalie's
+## blocker side) met the goalie's 0.7 m cylinder 0.8-0.9 m up and the puck went there, into the goalie (a left shot the
+## same on its right). Then, against the AI goalie sliding across, low shots to the left score about as often as to the right, per hand.
+func _low_corners_269() -> void:
+	var off := 0.0
+	var worst := ""
+	var goals := {}
+	for team in 2:
+		for hand in [1.0, -1.0]:
+			for corner in [1.0, -1.0]:      # +1 the shooter's left, -1 its right
+				for spot in [Vector2(0.0, 7.0), Vector2(1.5, 6.5), Vector2(-1.5, 6.5), Vector2(0.0, 5.5)]:
+					for k in 5:
+						var power := 0.2 + 0.2 * k
+						var r := _corner_shot(team, hand, spot, Vector2(1.2 * corner, 0.12), power, 100 + k)
+						var miss: float = r["off"]
+						if k == 2 and miss > off:
+							off = miss
+							worst = "team %d, %s shot, %s corner, from %s: %s %s" % [team, "right" if hand > 0.0 else "left",
+									"left" if corner > 0.0 else "right", spot, r["kind"], r["cross"]]
+						var key := "%+d%+d" % [int(hand), int(corner)]
+						goals[key] = int(goals.get(key, 0)) + (1 if r["goal"] else 0)
+	ok(off < 0.06, "#269: a crosshair on a low corner from the slot, with the goalie out in front: the puck crosses the goal line there, low, both ends, both hands, both corners (worst off by %.3f m: %s)" % [off, worst])
+	for hand in [1, -1]:
+		var l := int(goals["%+d%+d" % [hand, 1]])
+		var r := int(goals["%+d%+d" % [hand, -1]])
+		ok(l > 0 and r > 0 and absi(l - r) <= maxi(3, int(0.4 * maxi(l, r))),
+				"#269: %s shots low to the left score about as often as low to the right against the AI goalie sliding across (%d and %d of 40)"
+				% ["right" if hand > 0 else "left", l, r])
+
+
+## One #269 shot: skater 1 + 3 * team (shooting `hand`) at `spot` (x metres to its left, y out from the goal line it
+## attacks), the AI goalie settled against it for 1 s, then the crosshair from PlayerCam's place on `at` (on the goal line:
+## x to the shooter's left, y up) and LT held to `power`, the goalie sliding across at MOVING_269 (one way for an even
+## seed, the other for an odd one: a set goalie saves every low corner from here, #270). Returns what the crosshair is on, where the puck as let go would
+## cross the goal line with nobody in the way and how far that is from `at`, and whether it scored.
+const MOVING_269 := 4.0       # m/s: the goalie sliding across its crease as the shot leaves (as tools/shot_sim.gd --moving)
+
+
+func _corner_shot(team: int, hand: float, spot: Vector2, at: Vector2, power: float, seed_value: int) -> Dictionary:
+	var m := _empty_match()
+	m.rng.seed = seed_value
+	var sh := m.skaters[1 + 3 * team]
+	sh.stick_side = hand
+	var goal := Rink.target_goal(team)
+	var fwd := Vector3(0.0, 0.0, Rink.attack_sign(team))
+	var left := Vector3(fwd.z, 0.0, 0.0)   # the shooter's left as it faces the goal (Skater.right() is (-cos, 0, sin))
+	sh.pos = goal - fwd * spot.y + left * spot.x
+	m.give_puck(sh)
+	var g := m.goalie(1 - team)
+	g.pos = goal + fwd * -0.8
+	g.facing = atan2(-fwd.x, -fwd.z)
+	var its := _intents(m)
+	for i in 60:
+		sh.facing = atan2(goal.x - sh.pos.x, goal.z - sh.pos.z)
+		m.step(its)
+	g.vel = g.right() * MOVING_269 * (1.0 if seed_value % 2 == 0 else -1.0)   # sliding across as the shot leaves
+	var target := goal + left * at.x + Vector3(0.0, at.y, 0.0)
+	# The camera as PlayerCam.place puts it for a crosshair on `target`: the orbit point HEAD over the skater, the boom's
+	# anchor SHOULDER to the stick side and RISE up, then DIST back along the view (pitch down: the boom goes up).
+	var from := sh.pos + Vector3(0.0, PlayerCam.HEAD + PlayerCam.RISE, 0.0)
+	var dir := (target - from).normalized()
+	for i in 12:
+		var yaw := atan2(dir.x, dir.z)
+		var pitch := asin(clampf(dir.y, -1.0, 1.0))
+		var bp := pitch if pitch <= PlayerCam.BOOM_UP else PlayerCam.BOOM_UP + (pitch - PlayerCam.BOOM_UP) * PlayerCam.BOOM_FOLLOW
+		var back := Vector3(sin(yaw) * cos(bp), sin(bp), cos(yaw) * cos(bp))
+		from = sh.pos + Vector3(0.0, PlayerCam.HEAD + PlayerCam.RISE, 0.0) + Vector3(-cos(yaw), 0.0, sin(yaw)) * PlayerCam.SHOULDER * hand - back * PlayerCam.DIST
+		dir = (target - from).normalized()
+	var res := Aim.resolve(m, sh, from, dir)
+	# Where it would go with nobody in the way: the velocity the shot leaves with (Match.shot_velocity) flown alone.
+	var ghost := _empty_match()
+	ghost.puck.pos = m.blade_spot(sh)
+	ghost.puck.vel = m.shot_velocity(sh, from, dir, power)
+	var cross := _fly_to_z(ghost, goal.z)
+	var scored := false
+	var hold := int(round(power * Match.FILL * 60.0)) + 1
+	for k in hold + 120:
+		var it := Intent.new()
+		it.aim_from = from
+		it.aim = dir
+		it.shoot = k < hold
+		its[sh.id] = it
+		m.step(its)
+		for e in m.events:
+			scored = scored or e["kind"] == "goal"
+		if scored:
+			break
+	return {"kind": res["kind"], "off": cross.distance_to(target) if cross.x != INF else 99.0, "cross": cross, "goal": scored}

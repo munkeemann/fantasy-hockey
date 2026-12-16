@@ -3,10 +3,19 @@ extends RefCounted
 ## What a person's crosshair is on, from the camera's ray (Intent.aim_from, Intent.aim). Slampipe's rule: on something
 ## the puck goes exactly through that point; on open air it's a real shot along the ray at the held power. No help.
 ##
-## kinds: "net" (the net mouth or cage, a goalie: a shot exactly through the point), "skater" (anyone's body: the puck
-## goes to their blade), "ice" (a spot on the ice: a pass along the ice through it), "wall" (the boards or glass: through
-## that point, off the boards), "air" (nothing: a real shot along the ray). A charged barbarian's crosshair looks through
+## kinds: "net" (the net mouth or cage: a shot exactly through the point), "skater" (anyone's body: the puck goes to
+## their blade), "ice" (a spot on the ice: a pass along the ice through it), "wall" (the boards or glass: through that
+## point, off the boards), "air" (nothing: a real shot along the ray). A charged barbarian's crosshair looks through
 ## opposing skaters (#208).
+##
+## The crosshair looks through the goalies to the net behind them (#269, Sean: "When I try to make a shot at the left
+## side of the net while it is impossible to shoot low. In addition it seems impossible to score that way."): a shot goes
+## exactly to the spot on the net the crosshair covers, and the goalie stops it only if its parts are in the puck's real
+## path (Match._saves). The camera sits 2-3 m up over the stick-side shoulder, 5.4 m back, the blade low on the other
+## side: what the goalie hides from the camera isn't what it hides from the puck. Before, a goalie stopped the ray (an
+## upright cylinder 0.7 m round, 1.7 m tall): from the slot a right shot's crosshair on the low corner to its left (the
+## goalie's blocker side, the blocker hanging lower than the glove) met the goalie 0.8-0.9 m up, and the puck went
+## there, into the goalie, never low; a left shot had the same on its right.
 
 const REACH := 70.0            # metres the ray is followed
 
@@ -15,20 +24,15 @@ static func resolve(m: Match, me: Skater, from: Vector3, dir: Vector3) -> Dictio
 	var best := {"kind": "air", "point": from + dir * REACH, "who": -1, "t": REACH}
 	if dir.length_squared() < 0.5:
 		return best
-	# Bodies: upright capsules (a skater 1.8 m tall; the goalie bigger). A barbarian with his shot charged (#208,
+	# Bodies: upright capsules 1.8 m tall (not the goalies: looked through, #269). A barbarian with his shot charged (#208,
 	# Skater.blast) sees through the other team's skaters (not its goalie): the blast goes through the first one in its
 	# way, so his crosshair is on what lies behind them (the net), the line the puck flies on after the burst.
 	for s in m.skaters:
-		if s == me or me.blast and s.team != me.team and not s.is_goalie():
+		if s == me or s.is_goalie() or me.blast and s.team != me.team:
 			continue
-		var r := Rink.GOALIE_R if s.is_goalie() else Rink.SKATER_R
-		var h := 1.7 if s.is_goalie() else 1.8
-		var t := _ray_cylinder(from, dir, s.pos, r, h)
+		var t := _ray_cylinder(from, dir, s.pos, Rink.SKATER_R, 1.8)
 		if t > 0.0 and t < float(best["t"]):
-			if s.is_goalie():
-				best = {"kind": "net", "point": from + dir * t, "who": s.id, "t": t}
-			else:
-				best = {"kind": "skater", "point": s.blade(), "who": s.id, "t": t}
+			best = {"kind": "skater", "point": s.blade(), "who": s.id, "t": t}
 	# The nets: the mouth and the cage.
 	for team in 2:
 		var box := Rink.net_box(Rink.own_goal(team))
