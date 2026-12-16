@@ -22,6 +22,9 @@ extends RefCounted
 ## there (easy_aim: their velocity, the pass's speed and the ice's drag). Nobody in the cone, or out of reach: the pass
 ## goes the stick's way as without it. Off: untouched.
 ##
+## The drop pass (#298, the owner: "let's add drop pass though"): A tapped with the left stick pulled straight back leaves
+## the puck where it is for a teammate coming behind (is_drop, drop_puck). Held longer it's the pass back.
+##
 ## Faceoffs (#28, the owner: "I want to add faceoffs that happen when one of these things happen. A goal is scored, the
 ## goalie catches the puck, or the goalie covers the puck after a rebound."): after a goal at centre ice; after a goalie
 ## catches or covers the puck the whistle goes (WHISTLE, WHISTLE_TIME s, play stopped), then at the end-zone dot in that
@@ -105,6 +108,15 @@ const SLAP_SLOW := 0.55        # of its top speed: a skater winding up a slap sl
 const SLAP_BRAKE := 8.0        # ... braking this hard (m/s/s)
 const CARRY_INHERIT := 0.5     # a real shot (crosshair on open air) takes this much of the skater's run
 const PASS_TAP := 0.4          # the pass (A, #86): a tap passes at this much of the meter (15 m/s) ...
+# The drop pass (#298; Claude's numbers, the 35 degrees the ticket's): let go of A within DROP_TAP s, the stick within
+# DROP_CONE of straight back, pushed firmly (STICK_FIRM).
+const DROP_TAP := 0.2          # s: as RB's DANGLE_TAP; held longer it's the pass back on the meter
+const DROP_CONE := deg_to_rad(35.0)
+const DROP_SPEED := 1.0        # m/s backwards as it's left: it rolls about half a metre and stops
+const DROP_NO_PICK := 1.0      # s the dropper can't take it himself, unless someone else has had it (then 0.3 s, as after
+                               # any pass): long enough to skate past it
+const DROP_NEAR := 8.0         # m: the pass event's `to`, the nearest teammate behind the puck within this
+const DROP_POWER := -1.0       # a bot's way of asking for one: its pass (pass_held, a target) with this as Intent.power
 const STICK_FIRM := 0.5        # ... a push of the left stick at least this far (#67) ...
 const STICK_GRACE := 0.2       # ... while A is held still steers the pass this long after the stick let go
 const EASY_CONE := deg_to_rad(60.0)   # easy passing (#212; Claude's numbers): a teammate within this of the wanted way ...
@@ -615,6 +627,7 @@ var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: G
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
+var drop_by := -1              # who left the puck lying with a drop pass (#298), until someone has it (dropper)
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
 var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
@@ -689,7 +702,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
-			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks"]:
+			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "drops"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -1031,7 +1044,8 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 ## shoot is charging (nor shoot while this is). Without the puck it's the block (#154, people and bots alike): a press
 ## made without the puck, held, drops the skater to one knee (BLOCK, a "kneel" event) as soon as it's free to (skating
 ## or stopping, in play); letting go, the puck coming to its stick or play stopping gets it up (BLOCK_UP, "kneel_up").
-## A bot presses it with `target` set and power given: it passes through the target at once, the way it chose.
+## A bot presses it with `target` set and power given: it passes through the target at once, the way it chose (power
+## DROP_POWER: a drop pass, #298).
 func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> void:
 	var down: bool = it.pass_held and not bool(_a_was.get(s.id, false))
 	_a_was[s.id] = it.pass_held
@@ -1048,7 +1062,10 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 		stats["kneels"][s.team] += 1
 	if not person:
 		if it.pass_held and s.has_puck and it.target != Vector3.ZERO and free and phase == Phase.PLAY and s.slap_t < 0.0 and not in_legs(s):
-			_bot_pass(s, it.target, it.power)
+			if it.power == DROP_POWER:
+				drop_puck(s, -s.forward())
+			else:
+				_bot_pass(s, it.target, it.power)
 		s.pass_t = -1.0
 		s.pass_charge = -1.0
 		return
@@ -1062,7 +1079,9 @@ func _a_button(s: Skater, it: Intent, person: bool, free: bool, dt: float) -> vo
 	elif not it.pass_held:
 		if s.pass_t >= 0.0 and s.has_puck and free and phase == Phase.PLAY:
 			var way := stick_way(s, it)
-			if it.easy_pass:
+			if is_drop(s, it):
+				drop_puck(s, way, true)
+			elif it.easy_pass:
 				_easy_pass(s, way, pass_meter(s.pass_t))
 			else:
 				pass_puck(s, way if way != Vector3.ZERO else s.forward(), pass_meter(s.pass_t), way != Vector3.ZERO)
@@ -1081,11 +1100,11 @@ static func pass_meter(t: float) -> float:
 ## Which way a person's pass goes (#86), on the ice, unit: the left stick's way relative to the skater (stick_way), or
 ## straight ahead (the way it faces) when the stick is centred.
 ## With easy passing on (#212, `it.easy_pass`, not a goalie) it is where easy_aim would send it now, at the meter as it
-## stands (a tap's while A isn't held): the dev overlay's pass arrow (#169) shows that.
+## stands (a tap's while A isn't held): the dev overlay's pass arrow (#169) shows that. A drop pass (#298) isn't aimed.
 func pass_way(s: Skater, it: Intent) -> Vector3:
 	var way := stick_way(s, it)
 	var base := way if way != Vector3.ZERO else s.forward()
-	if it.easy_pass and not s.is_goalie():
+	if it.easy_pass and not s.is_goalie() and not is_drop(s, it):
 		var ez := easy_aim(s, base, pass_meter(s.pass_t) if s.pass_t >= 0.0 else PASS_TAP, way == Vector3.ZERO)
 		if ez.has("way"):
 			return ez["way"]
@@ -1204,6 +1223,50 @@ func pass_puck(s: Skater, way: Vector3, power: float, by_stick := false) -> void
 	_let_go(s, way * lerpf(PASS_MIN, PASS_MAX, power), false, to, false, power)
 	events[-1]["way"] = way
 	events[-1]["stick"] = by_stick
+
+
+## The drop pass (#298): whether A let go now is one for this person: a tap so far (DROP_TAP), the left stick pulled
+## firmly (now, or within STICK_GRACE s, as stick_way) to within DROP_CONE of straight back from the skater.
+func is_drop(s: Skater, it: Intent) -> bool:
+	if s.is_goalie() or s.pass_t > DROP_TAP:
+		return false
+	if left_stick(it).length() < STICK_FIRM and _firm_age.get(s.id, INF) > STICK_GRACE:
+		return false
+	return stick_way(s, it).angle_to(-s.forward()) <= DROP_CONE
+
+
+## Leaves the puck where it is (#298): off the blade at DROP_SPEED along `way` (straight back), whatever the skater's own
+## speed, so he skates on and it stays. Anyone may take it, opponents too, but not he for DROP_NO_PICK s. A "pass" event
+## like any other with `drop` true; its `to` is the nearest teammate behind the puck within DROP_NEAR (-1 nobody), a
+## hint for the logs. No swing of the stick: the skater's state stays as it was.
+func drop_puck(s: Skater, way: Vector3, by_stick := false) -> void:
+	way = Vector3(way.x, 0.0, way.z).normalized()
+	var from := blade_spot(s)
+	var to := -1
+	var best := DROP_NEAR
+	for o in team_skaters(s.team):
+		var d := Vector3(o.pos.x - from.x, 0.0, o.pos.z - from.z)
+		if o != s and not o.out_of_play() and d.dot(s.forward()) < 0.0 and d.length() < best:
+			best = d.length()
+			to = o.id
+	var was := [s.state, s.state_t]
+	_let_go(s, way * DROP_SPEED, false, to, false, 0.0)
+	s.state = was[0]
+	s.state_t = was[1]
+	s.no_pick = DROP_NO_PICK
+	drop_by = s.id
+	stats["drops"][s.team] += 1
+	events[-1]["way"] = way
+	events[-1]["stick"] = by_stick
+	events[-1]["drop"] = true
+
+
+## Who left the puck lying with a drop pass and can't take it back yet (#298), null when it's no such puck any more: the
+## bots leave it to the others.
+func dropper() -> Skater:
+	if drop_by < 0 or not puck.loose() or puck.last_touch != drop_by or skaters[drop_by].no_pick <= 0.0:
+		return null
+	return skaters[drop_by]
 
 
 ## A bot's pass (#86): along the ice through `target` (a teammate's stick, led), the way it chose, at `power`.
@@ -3294,6 +3357,7 @@ func release_velocity(s: Skater, point: Vector3, speed: float, at := Vector3.INF
 func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, power: float, drag := 1.0,
 		at := Vector3.INF) -> void:
 	puck.holder = -1
+	drop_by = -1
 	s.has_puck = false
 	s.hold_t = 0.0
 	puck.pos = blade_spot(s) if at == Vector3.INF else at
@@ -3813,6 +3877,9 @@ func fetch_puck(s: Skater) -> bool:
 
 func give_puck(s: Skater) -> void:
 	_shot_touch(s, true)
+	if drop_by >= 0:                 # a dropped puck picked up (#298): give and go, the dropper may take it again
+		skaters[drop_by].no_pick = minf(skaters[drop_by].no_pick, 0.3)
+		drop_by = -1
 	puck.holder = s.id
 	puck.vel = Vector3.ZERO
 	puck.shot_by = -1

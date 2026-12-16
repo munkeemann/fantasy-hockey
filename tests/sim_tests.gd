@@ -89,6 +89,7 @@ func _init() -> void:
 	_heavy_bots()
 	_skill_drills()
 	_easy_pass()
+	_drop_pass()
 	_shot_types()
 	_backwards()
 	_dangles()
@@ -2081,10 +2082,11 @@ func _a_pass() -> void:
 	var ice := Vector3(6.0, 0.0, 11.0)   # the crosshair (the camera looks a little to the skater's left at facing 0)
 	for facing in [0.0, PI * 0.5, -2.4]:
 		for st in [Vector2(1.0, 0.0), Vector2(-0.6, -0.8), Vector2(0.0, 1.0)]:
-			var r := _release_run("a", ice, st, facing, 3)
+			var hold := 18 if st.y > 0.9 else 3      # straight back: held, a tap is a drop pass (#298)
+			var r := _release_run("a", ice, st, facing, hold)
 			var v: Vector3 = r.vel
 			var want: Vector3 = r.want
-			var speed := lerpf(Match.PASS_MIN, Match.PASS_MAX, Match.pass_meter(3.0 / 60.0))
+			var speed := lerpf(Match.PASS_MIN, Match.PASS_MAX, Match.pass_meter(hold / 60.0))
 			var ang := rad_to_deg(absf(_flat_dir(v).signed_angle_to(want, Vector3.UP)))
 			ok(r.ev.get("kind", "") == "pass" and bool(r.ev.get("stick", false)) and not r.held and ang < 0.5
 					and absf(v.y) < 0.05 and absf(_flat_speed(v) - speed) < 0.3,
@@ -7845,7 +7847,7 @@ func _easy_pass() -> void:
 			"#212: two teammates, 45 degrees either side: the stick up-left passes to the left one (%d), up-right to the right one (%d)"
 			% [left.got, right.got])
 	# Nobody in the cone (the stick pulled back, both ahead): the plain pass the stick's way, and the log says why.
-	var back := _easy_run(true, Vector2(0.0, 1.0), two, 1)
+	var back := _easy_run(true, Vector2(0.0, 1.0), two, 15)   # (held: a tap pulled straight back is a drop pass, #298)
 	var bez: Dictionary = back.ev.get("easy", {})
 	ok(int(bez.get("to", 0)) == -1 and String(bez.get("why", "")).begins_with("nobody within 60") and _flat_dir(back.vel).dot(-Vector3(sin(back.face), 0.0, cos(back.face))) > 0.999,
 			"#212: nobody within 60 degrees of the stick: the plain pass the stick's way (%s)" % String(bez.get("why", "")))
@@ -7859,6 +7861,168 @@ func _easy_pass() -> void:
 	var ran := pk.pos.z + 10.0
 	ok(absf(ran - Match.puck_run(20.0, 1.5)) < 0.15, "#212: puck_run matches the sim's sliding puck (%.2f m, reckoned %.2f)"
 			% [ran, Match.puck_run(20.0, 1.5)])
+
+
+## A person (skater 1, hand `hand`) skating up the ice at `run` m/s with the puck taps A for `hold` ticks with the left
+## stick at `ls` (the camera behind), then lets go of both. `pos`: where others are, from him in his frame (x right, z
+## ahead), by skater index. Returns the match, the pass event, the puck's velocity and spot as it left, the way the
+## dev overlay's arrow pointed the tick before, and after `after` more ticks, everybody standing but him, who had it first.
+func _drop_run(ls: Vector2, hold := 6, run := 7.0, hand := 1.0, easy := false, pos := {}, after := 90) -> Dictionary:
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, -8.0)
+	s.facing = 0.0
+	s.stick_side = hand
+	for id in pos:
+		var sp: Vector3 = pos[id]
+		m.skaters[id].pos = s.pos + s.right() * sp.x + s.forward() * sp.z
+	s.vel = s.forward() * run
+	m.give_puck(s)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	it.aim_from = s.pos + Vector3(0.0, 2.4, -3.5)
+	it.aim = Vector3(0.0, -0.1, 1.0).normalized()
+	it.move = _cam_move(it, ls)
+	it.easy_pass = easy
+	var shown := Vector3.ZERO
+	for k in hold:
+		it.pass_held = true
+		m.step(its)
+		shown = m.pass_way(s, it)
+	it.pass_held = false
+	m.step(its)
+	var ev := _find(m.events, "pass")
+	var v0 := m.puck.vel
+	var at := m.puck.pos
+	it.move = Vector3.ZERO
+	var first := -1
+	var was := m.skaters[1].state
+	for k in after:
+		m.step(its)
+		if m.puck.holder >= 0 and first < 0:
+			first = m.puck.holder
+	return {"m": m, "ev": ev, "vel": v0, "at": at, "shown": shown, "first": first, "state": was}
+
+
+## #298, the owner: "let's add drop pass though": A tapped with the left stick straight back leaves the puck where it is.
+func _drop_pass() -> void:
+	var back := Vector2(0.0, 1.0)
+	for hand in [1.0, -1.0]:
+		var r := _drop_run(back, 6, 7.0, hand)
+		var m: Match = r.m
+		var gone := m.puck.pos.distance_to(r.at)
+		var off := Vector2(m.skaters[1].pos.x - m.puck.pos.x, m.skaters[1].pos.z - m.puck.pos.z).length()
+		ok(bool(r.ev.get("drop", false)) and bool(r.ev.get("stick", false)) and _flat_speed(r.vel) <= Match.DROP_SPEED
+				and r.vel.z < 0.0 and int(m.stats["passes"][0]) == 1 and int(m.stats["drops"][0]) == 1,
+				"#298: A tapped with the stick straight back (hand %+d): a drop pass, let go at %.2f m/s" % [int(hand), _flat_speed(r.vel)])
+		ok(r.first == -1 and gone < 0.7 and off > 2.0 and m.skaters[1].pos.z > m.puck.pos.z,
+				"#298: the puck stays (%.2f m in 1.5 s), he skates on over it without taking it back (%.1f m past)" % [gone, off])
+	ok(_drop_run(back).state == Skater.State.SKATE, "#298: no swing of the stick: he's skating as he was")
+	# The cone, the tap and how firmly the stick is pulled.
+	var at := func(deg: float) -> Vector2: return Vector2(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)))
+	var said := []
+	for deg in [-50.0, -30.0, 30.0, 50.0]:
+		said.append(bool(_drop_run(at.call(deg), 6, 7.0, 1.0, false, {}, 0).ev.get("drop", false)))
+	ok(said == [false, true, true, false], "#298: 30 degrees either side of straight back drops it, 50 passes (%s)" % str(said))
+	var held := _drop_run(back, 45, 7.0, 1.0, false, {}, 0)
+	var short := _drop_run(back, 15, 7.0, 1.0, false, {}, 0)
+	ok(not held.ev.has("drop") and _flat_speed(held.vel) > Match.PASS_MAX - 0.5 and held.vel.z < 0.0
+			and not short.ev.has("drop") and _flat_speed(short.vel) > 15.0,
+			"#298: A held is still the pass back (0.25 s %.1f m/s, 0.75 s %.1f m/s)" % [_flat_speed(short.vel), _flat_speed(held.vel)])
+	var ahead := _drop_run(Vector2.ZERO, 6, 7.0, 1.0, false, {}, 0)
+	var soft := _drop_run(back * 0.3, 6, 7.0, 1.0, false, {}, 0)
+	ok(not ahead.ev.has("drop") and _flat_speed(ahead.vel) > 14.0 and not soft.ev.has("drop") and _flat_speed(soft.vel) > 14.0,
+			"#298: a tap with the stick centred, or barely pulled back, is the soft pass as before")
+	# Easy passing on: a drop all the same, whoever else is in the cone; held, it's the easy pass to the one behind.
+	var mates := {0: Vector3(1.0, 0.0, -9.0), 2: Vector3(0.0, 0.0, 12.0)}
+	var easy := _drop_run(back, 6, 7.0, 1.0, true, mates, 0)
+	var easy_held := _drop_run(back, 30, 7.0, 1.0, true, mates, 0)
+	ok(bool(easy.ev.get("drop", false)) and not easy.ev.has("easy") and _flat_speed(easy.vel) <= Match.DROP_SPEED
+			and _flat_dir(easy.vel).dot(easy.shown) > 0.999 and int(easy_held.ev.get("easy", {}).get("to", -1)) == 0,
+			"#298: the same with Easy passing on (the dev arrow points straight back); held, the easy pass to the one behind")
+	# Anyone may have it: the teammate coming behind (the event's `to`), or an opponent standing there.
+	var mate := _drop_run(back, 6, 7.0, 1.0, false, {0: Vector3(0.0, 0.0, 1.9), 2: Vector3(0.0, 0.0, -5.0)})
+	ok(mate.first == 0, "#298: a teammate at the spot has it (skater %d)" % mate.first)
+	var foe := _drop_run(back, 6, 7.0, 1.0, false, {3: Vector3(0.0, 0.0, 1.9), 2: Vector3(0.0, 0.0, -5.0)})
+	ok(foe.first == 3 and int(foe.ev.get("to", -1)) == 2, "#298: so does an opponent (skater %d); the event's `to` is the teammate behind (%d)"
+			% [foe.first, int(foe.ev.get("to", -1))])
+	var said_behind := DevConsole.line_for(foe.ev, foe.m, 1, {2: "ROGUE"}, {"pass_meter": 0.5})
+	var said_alone := DevConsole.line_for(soft.ev.merged({"drop": true, "to": -1}, true), soft.m, 1, {})
+	ok(said_behind.begins_with("Drop pass") and said_behind.contains("ROGUE") and said_alone.contains("nobody behind"),
+			"#298: the dev console says so (\"%s\", \"%s\")" % [said_behind, said_alone])
+	# The bar: standing still over it he has it again once it's up, not before; a teammate's touch lifts it.
+	var still := _drop_run(back, 6, 0.0, 1.0, false, {}, 50)
+	ok(still.first == -1, "#298: standing still over it he can't take it straight back (0.8 s)")
+	var m2: Match = still.m
+	var b := m2.skaters[1]
+	m2.give_puck(m2.skaters[0])
+	ok(m2.drop_by == -1 and b.no_pick <= 0.3 and m2.dropper() == null, "#298: once a teammate has had it, give and go: no longer barred (%.2f s)" % b.no_pick)
+	var long := _drop_run(back, 6, 0.0, 1.0, false, {}, 90)
+	ok(long.first == 1, "#298: nobody else takes it, he has it back after the second")
+	# A goalie's tap back is his pass as before.
+	var gm := _empty_match()
+	var g := gm.goalie(0)
+	g.pass_t = 0.05
+	var git := Intent.new()
+	git.aim = Vector3(0.0, 0.0, -1.0) if g.forward().z < 0.0 else Vector3(0.0, 0.0, 1.0)
+	git.move = -git.aim
+	ok(not gm.is_drop(g, git), "#298: a person in goal has no drop pass")
+	_drop_bots()
+
+
+## #298: bots. The Realm's skater 1 with the puck, `gap` m ahead of him an opponent backing off, a teammate 3.5 m behind
+## coming up at 8 m/s.
+func _drop_bot_match(gap := 3.5, mate_z := -3.5, seed_value := 1) -> Match:
+	var m := _empty_match()
+	m.rng.seed = seed_value
+	var up := Rink.attack_sign(0)
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, -4.0 * up)
+	for o in m.skaters:
+		if not o.is_goalie():
+			o.facing = 0.0 if up > 0.0 else PI
+	m.skaters[2].pos = Vector3(-11.0, 0.0, -20.0 * up)
+	m.skaters[4].pos = Vector3(-9.0, 0.0, 14.0 * up)
+	m.skaters[5].pos = Vector3(9.0, 0.0, 14.0 * up)
+	for g in 2:
+		m.goalie(g).pos = Rink.own_goal(g) + Vector3(0.0, 0.0, Rink.attack_sign(g) * 0.8)
+	m.skaters[3].pos = s.pos + Vector3(0.5, 0.0, gap * up)
+	m.skaters[3].vel = Vector3(0.0, 0.0, 6.0 * up)
+	m.skaters[0].pos = s.pos + Vector3(0.6, 0.0, mate_z * up)
+	m.skaters[0].vel = Vector3(0.0, 0.0, 8.0 * up)
+	s.vel = Vector3(0.0, 0.0, 7.0 * up)
+	m.give_puck(s)
+	s.had_t = 0.6
+	return m
+
+
+func _drop_bots() -> void:
+	# How often a bot in that spot asks for one, and never with nobody behind or the opponent on top of the puck.
+	var n := [0, 0, 0]
+	for k in 200:
+		var ms := [_drop_bot_match(3.5, -3.5, k), _drop_bot_match(3.5, -14.0, k), _drop_bot_match(1.4, -3.5, k)]
+		ms[2].skaters[3].vel = -ms[2].skaters[3].vel * 0.5
+		for j in 3:
+			var it := Bot.think(ms[j], 1)
+			n[j] += 1 if it.pass_held and it.power == Match.DROP_POWER else 0
+	ok(n[0] > 20 and n[0] < 90 and n[1] == 0 and n[2] == 0,
+			"#298: a bot pressed from the front with a teammate close behind drops it now and then (%d of 200 ticks), never with nobody close (%d) or an opponent on it (%d)" % n)
+	# Dropped: the one behind goes and gets it, the dropper skates on, up the ice.
+	var m := _drop_bot_match()
+	var up := Rink.attack_sign(0)
+	var s := m.skaters[1]
+	m.drop_puck(s, -s.forward())
+	var z0 := s.pos.z * up
+	ok(m.dropper() == s and Bot._quickest_to_puck(m, 0) == m.skaters[0], "#298: bots: the puck left there is the next man's, not the dropper's")
+	var t := 0
+	while m.puck.holder < 0 and t < 120:
+		var its := []
+		for i in m.skaters.size():
+			its.append(Bot.think(m, i))
+		m.step(its)
+		t += 1
+	ok(m.puck.holder == 0 and t < 60 and s.pos.z * up > z0 + 1.0,
+			"#298: bots: the teammate behind has it after %.2f s (skater %d), the dropper %.1f m on up the ice" % [t / 60.0, m.puck.holder, s.pos.z * up - z0])
 
 
 ## #217, the owner: "let's do this from the design doc next" (docs/GAME_DESIGN.md, "Three shots from one button (LT), by

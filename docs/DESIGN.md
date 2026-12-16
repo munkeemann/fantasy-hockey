@@ -906,6 +906,36 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
 - In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a pass
   (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
 
+### The drop pass (#298)
+
+The owner: "let's add drop pass though." With the puck, A **tapped** with the left stick pulled **straight back** leaves the
+puck lying for a teammate coming behind, and the carrier skates on. The ticket's design; the numbers are Claude's but the
+angle (constants `Match.DROP_*`).
+- **When it's one** (`Match.is_drop`): A let go within `DROP_TAP` (0.2 s, as RB's tap), the stick within `DROP_CONE` (35
+  degrees) of straight back relative to the skater, as every pass reads it (`stick_way`, its 0.2 s of grace too), and
+  pushed at least half way (`STICK_FIRM`: a stick resting a little low is still the soft pass). Held longer, or further
+  round, it's the pass back as before. A person in goal has none.
+- **What happens** (`Match.drop_puck`): the puck leaves the blade at `DROP_SPEED` (1 m/s backwards), whatever the skater's
+  own speed, rolls about half a metre and stops. It's a loose puck at once: whoever gets there has it, opponents too.
+  The dropper can't take it for `DROP_NO_PICK` (1 s: long enough to skate past it); once anyone else has had it that is
+  the 0.3 s of any pass, so a give and go works. No swing of the stick: his state doesn't change.
+- **Easy passing** doesn't aim it: a tap straight back is the drop whoever else is in the cone, held it's the easy pass.
+  The dev overlay's pass arrow shows which (`pass_way`).
+- **The event** is a `pass` like any other (counted in `passes`, and `received` when a teammate picks it up) with `drop`
+  true; `to` is the nearest teammate behind the puck within `DROP_NEAR` (8 m), -1 nobody. Stat `drops`. The play log's
+  release line gains `drop` (power 0); the dev console says "Drop pass, for NAME" or "nobody behind".
+- **Online**: nothing new is sent. A's held flag, the stick and the crosshair are in the intent already, and the host
+  decides; the event goes out with the rest.
+- **Bots** (`Bot._drop_at`): a carrier past his own blue line, skating at 3 m/s or more with an opponent in front of him within
+  4.5 m, and a teammate coming up 1 to 8 m behind the puck who'd have it within 0.9 s and 0.2 s before any opponent
+  (`_reach_time`: distance, speed toward it and the class's push), drops it with a chance of 0.25 a tick. With offside on,
+  not in the 8 m before the line (he'd be over it before the puck). A bot asks with `Intent.power` `Match.DROP_POWER`.
+  Bots against bots, 20 games on seed 200: 14 drops (0.7 a game), 9 picked up by the team, 5 by an opponent, after 0.6 s
+  (median); in the 5 s after them 4 goals for and none against. Goals, save % and passes caught stayed as they were.
+- **Round a dropped puck** (`Match.dropper`, while he's barred): `_quickest_to_puck` leaves the dropper out, else he'd count
+  as the nearest, go back for a puck he can't take and keep the others away from it. He goes to a supporting spot up ice,
+  and the one behind goes for the puck, the point man too if it's his. A person's drop is treated the same.
+
 **The Dash is gone** (#86). These class moves on A vanished with it, for the owner to decide whether any comes back as
 a Y ability or a passive (see `docs/GAME_DESIGN.md`, section 12):
 - the Sniper's **dash** (a 0.25 s burst at 1.25 x top speed, every 1.5 s);

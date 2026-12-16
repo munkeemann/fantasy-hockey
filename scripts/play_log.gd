@@ -66,7 +66,8 @@ extends RefCounted
 ##            between that way on the ice and the puck's): "pushed X, went Y"; easy (#212: the person's Easy passing
 ##            setting as the intent carried it) and, for a pass made with it on, easy_pass ({to: the teammate aimed at, -1
 ##            nobody; why: "nearest the stick's way, led 0.62 s", "nobody within 60 degrees", "out of reach"...; lead s;
-##            ang degrees off the stick's way}); how is "easy" when it aimed at someone (stick_hd then the led way)
+##            ang degrees off the stick's way}); how is "easy" when it aimed at someone (stick_hd then the led way);
+##            drop (true, only on a drop pass, #298: power 0, to the nearest teammate behind)
 ##   ls       a person's left stick moved (more than 0.05 since the last ls line): who, ls ([x, y] in Godot's stick axes:
 ##            x right, y down, up -1), worked back from the intent (Match.left_stick), so a client's on the host too
 ##   fake     a person's meter ran out (held to the bottom: nothing until let go): who, puck, held
@@ -477,6 +478,9 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		d["hidden"] = bool(e.get("hidden", false))
 	if e.has("easy"):
 		d["easy_pass"] = e["easy"]
+	if bool(e.get("drop", false)):   # #298: a drop pass, left where it was
+		d["drop"] = true
+		d["power"] = 0.0
 	var ist: Variant = it.get("stick")
 	if ist is Vector3 and ist != Vector3.ZERO:
 		d["istick"] = [ist.x, ist.z]
