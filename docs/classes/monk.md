@@ -101,19 +101,30 @@ kept small (`Match._tips`, `TIP_*`).
 
 ## How bots use it
 
-A Monk bot plays as any medium, and:
+(Ticket 302, the owner: "work on the monk bot. have him use his Y to dislodge pucks more often, use his "with puck" Y to
+get breakaways, and when his team is in the offensive zone he like to stand in front for tip ins.") A Monk bot plays as any
+medium, and:
 
-- **flurries** (Y without the puck, ready) when an opponent's puck is within 1.85 m of him and in front (within 75
-  degrees of the way he faces), a quarter of the ticks it's there;
-- **bursts** (Y with the puck) on a breakaway: 14 to 50 m from the net, skating at it at 4 m/s or more, nobody of the
-  other team (but the goalie) ahead of him within 5 m of his line (10% of the ticks it lasts);
-- **sets up for tips:** when a teammate has the puck or has shot, within 11 m of their net, he aims at the net (the
-  shot spot), and his support spot near the net is in front of it, 2.8 m out on the carrier's line.
+- **flurries** (Y without the puck) the moment its blade would reach the carrier's puck within a quarter of a second and
+  one of his own would be first to it; in his own zone wherever the puck goes. Ready, he is the one who presses the
+  carrier a little more often, and while he flurries his mates go for the puck;
+- **bursts** (Y with the puck) when there is a lane to the net nobody can cut off at that speed, straight or round them,
+  12 to 52 m out. He skates it, cuts across the front of the net and shoots from 4.5 m;
+- **stands in front of their net** while his team has the puck near or in the zone, outside the crease on the goalie's
+  line to the puck, LT held: passes and shots that reach him are one-timers, the rest he tips. Now and then a mate with a
+  lane shoots low at his blade. A mate has the point (a heavy, if he is the only other one), and he skates back as soon as
+  the puck is lost.
+
+Measured (16 Dec, the new bots against the old in one match, the same line-up; new, old in brackets): a lone Monk a
+match flurries 4.2 times (2.2) and frees 2.2 pucks (1.5), his team getting 1.0 of them (0.35); bursts 1.8 times (2.0)
+for 1.5 breakaways (0.9); scores 2.2 goals (0.8), 1.3 of them one-timers and tips in front of the net (0.03). His team:
++0.35 goals a match (+-0.49, 104 matches); three Monks +1.33 (+-0.74, 48 matches). More in `docs/DESIGN.md`, "Bots: the
+Monk (#302)".
 
 Bots play the usual three classes (the Barbarian, the Ranger, the Rogue); the Monk plays when a person picks it, for themselves or for a bot (the join screen,
 ticket 200), or a tool's line-up asks (selfplay `--lineup=hkl,hkl`: `k` for the Monk).
 
-In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
+Before ticket 302: in bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
 flurries a game (40 of 45 knocked a puck loose), 11.7 bursts a game, 8 tips in all. A Monk on team 0 only (HKL v
 HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three of the time (HML v HML) on the same seed:
 12.0 goals a game, 36 to 36, save % 48.2 (the low save % is the master's, a known issue). The bots' bursts turn
@@ -122,7 +133,7 @@ more rushes into breakaways: with a Monk on each side, 136 breakaway shots again
 The Monk's side scores more in bot play. Seed 7, goals over 6 games: HML v HML 41 to 43; a Monk on team 0 56 to 35, on
 team 1 31 to 42. For comparison on the same seed, a Druid on team 0 63 to 23, a Ranger 41 to 26. Claude raised the
 cooldown from 8 s to 10 s for it (with 8 s: 62 to 29 on seed 3). The knobs: `MONK_BURST_SPEED`, `FLURRY_COOLDOWN`,
-the bots' `FLURRY_CHANCE` / `BURST_CHANCE`.
+and the bots' numbers at the top of `scripts/sim/bot.gd`.
 
 ## Effect and sound
 
@@ -141,7 +152,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 
 - **Keep the puck away from his front:** the flurry covers the half circle in front of him, nothing behind or beside.
 - **Pass, don't carry, past him,** or go round him; once it's used, 7.5 s with no flurry and no burst (10 s after a burst).
-- **Close the lane:** the bots' burst waits for a breakaway; a defender in his line takes it away.
+- **Close the lane:** a bot bursts only when nobody can get across in time; stay goal side of him, not beside him.
 - **Body-check him:** he's a medium, a touch lighter than the Sniper.
 - **Cover the man in front of the net:** his tips need a teammate's low shot to pass near him.
 
@@ -154,6 +165,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 261: its grip, and the blade clear of the puck as it goes over.
 - Ticket 263: the lower hand and the stance matched to the owner's photo.
 - Ticket 276: a crosshair on the goalie picks the corner; LT gives a real one-timer (`docs/shots/tip_sim.md`).
+- Ticket 302: the bots' flurries, bursts and tips.
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions

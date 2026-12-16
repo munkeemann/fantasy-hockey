@@ -87,6 +87,7 @@ func _init() -> void:
 	_skate_tracks()
 	_point_man()
 	_heavy_bots()
+	_monk_bots()
 	_skill_drills()
 	_easy_pass()
 	_shot_types()
@@ -7384,7 +7385,8 @@ func _monk() -> void:
 	var bf := {}
 	for case in ["near", "far"]:
 		var mf := _monk_match()
-		_monk_carrier(mf, 1, 1.4 if case == "near" else 4.0, 20.0)
+		mf.skaters[1].pos = Vector3(0.0, 0.0, -18.0 * Rink.attack_sign(0))     # (in his own zone: wherever the puck goes, #302)
+		mf.puck.pos = _monk_carrier(mf, 1, 1.4 if case == "near" else 4.0, 20.0).blade()
 		var fired := false
 		for k in 60:
 			if Bot.think(mf, 1).ability:
@@ -7405,6 +7407,7 @@ func _monk() -> void:
 			mbb.skaters[3].pos = kb.pos + to_g * 8.0 + Vector3(1.0, 0.0, 0.0)
 		var fired := false
 		for k in 60:
+			mbb.clock -= Match.DT      # (he looks for a lane every fourth tick, #302)
 			if Bot.think(mbb, 1).ability:
 				fired = true
 				break
@@ -7587,6 +7590,139 @@ func _heavy_bots() -> void:
 	ok(downed["heavy"] and downed["paladin"] and not downed["medium"],
 			"#292: a Barbarian and a Paladin body check a light parked in front of their net, a medium doesn't")
 	ok(not downed["puck"], "#292: ... but a loose puck nearer him comes first")
+
+
+## #302, the owner: "work on the monk bot. have him use his Y to dislodge pucks more often, use his "with puck" Y to get
+## breakaways, and when his team is in the offensive zone he like to stand in front for tip ins."
+func _monk_bots() -> void:
+	var sg := Rink.attack_sign(0)
+	var g := Rink.target_goal(0)
+	# The flurry: exactly where Match would touch the puck; not behind him, not on a mate's puck.
+	var same := 0
+	var cases := 0
+	var freed := 0
+	for dist: float in [1.0, 1.5, 2.1, 2.6]:
+		for deg: float in [-80.0, -30.0, 0.0, 45.0, 85.0, 150.0]:
+			var m := _monk_match()
+			_monk_carrier(m, 1, dist, deg)
+			var says: bool = float(Bot.flurry_meets(m, m.skaters[1])[0]) < INF
+			var does := _monk_poke(m, 1, int(Match.FLURRY_TIME / Match.DT) + 1)
+			cases += 1
+			freed += 1 if does else 0
+			same += 1 if says == does else 0
+	ok(same >= cases - 2 and freed >= 8 and freed <= 16, "#302: the bot knows whether its flurry would touch the puck (%d of %d the same, %d freed)" % [same, cases, freed])
+	# He goes for a carrier with it: from 6 m off, turned well away from him, he gets him in front and frees the puck.
+	var got := 0
+	for side: float in [-1.0, 1.0]:
+		for off: float in [3.0, 6.0]:
+			var m := _monk_match()
+			var c := m.skaters[4]
+			m.skaters[1].pos = Vector3(side * off, 0.0, -10.0 * sg)
+			m.skaters[1].facing = 0.0 if sg > 0.0 else PI
+			m.skaters[1].vel = Vector3(0.0, 0.0, 3.0 * sg)
+			c.pos = Vector3(0.0, 0.0, -4.0 * sg)
+			c.facing = PI if sg > 0.0 else 0.0
+			c.vel = Vector3(0.0, 0.0, -5.0 * sg)
+			m.give_puck(c)
+			for k in 180:
+				var its := _intents(m)
+				its[1] = Bot.think(m, 1)
+				if c.has_puck:
+					(its[4] as Intent).move = Vector3(0.0, 0.0, -sg) * 0.6
+				m.step(its)
+				var by := ""
+				for e in m.events:
+					if e["kind"] == "steal" and int(e["who"]) == 1:
+						by = String(e.get("by", "stick"))
+				if by != "":
+					got += 1 if by == "flurry" else 0
+					break
+	ok(got >= 3, "#302: ready, he skates at a carrier and frees the puck with the flurry (%d of 4)" % got)
+	# The burst: a lane past a defender level with him or coming across too late; not into one square ahead, nor a wall.
+	var press := {}
+	for case in ["beside", "ahead", "wall"]:
+		var m := _monk_match()
+		var k := m.skaters[1]
+		k.pos = Vector3(-4.0, 0.0, -2.0 * sg)
+		k.facing = 0.0 if sg > 0.0 else PI
+		k.vel = Vector3(0.0, 0.0, 8.0 * sg)
+		m.give_puck(k)
+		var spots: Array = {"beside": [Vector3(4.0, 0.0, 0.0)], "ahead": [Vector3(-3.5, 0.0, 8.0)],
+				"wall": [Vector3(-9.0, 0.0, 10.0), Vector3(0.0, 0.0, 10.0), Vector3(9.0, 0.0, 10.0)]}[case]
+		for j in spots.size():
+			m.skaters[3 + j].pos = Vector3(spots[j].x, 0.0, spots[j].z * sg)
+		var at := Vector3.INF
+		for n in 8:
+			m.clock -= Match.DT
+			if Bot.think(m, 1).ability:
+				at = k.pos
+		press[case] = at != Vector3.INF
+	ok(press["beside"] and not press["ahead"] and not press["wall"],
+			"#302: he bursts past a defender beside him (%s), not into one ahead (%s) or a wall (%s)" % [press["beside"], press["ahead"], press["wall"]])
+	# ... and then skates it to the net and shoots from close in himself.
+	var from := []
+	for x: float in [-6.0, 0.0, 7.0]:
+		var m := _monk_match()
+		var k := m.skaters[1]
+		k.pos = Vector3(x, 0.0, -2.0 * sg)
+		k.facing = 0.0 if sg > 0.0 else PI
+		k.vel = Vector3(0.0, 0.0, 8.0 * sg)
+		m.give_puck(k)
+		m.skaters[0].pos = Vector3(-x, 0.0, 12.0 * sg)     # a mate open on the way: no pass
+		var shot := 99.0
+		for n in 240:
+			var its := _intents(m)
+			its[1] = Bot.think(m, 1)
+			m.step(its)
+			for e in m.events:
+				if e["kind"] in ["shot", "pass"] and shot == 99.0:
+					shot = k.pos.distance_to(g) if e["kind"] == "shot" else 50.0
+			if shot < 99.0:
+				break
+		from.append(shot)
+	ok(from.max() < 7.5, "#302: in a burst he carries it to the net and shoots from close in (%s m)" % str(from))
+	# In front of their net for tips, a mate at the point; back out of it as soon as they have the puck.
+	var t := _point_stage([["monk", "medium", "light"], ["medium", "medium", "light"]], 240)
+	var mk := t.skaters[0]
+	var out := Vector2(mk.pos.x - g.x, mk.pos.z - g.z).length()
+	ok(Bot.front_man(t, 0) == mk and Bot.point_man(t, 0) == t.skaters[1] and out > Rink.CREASE_R + 0.1 and out < 4.5
+			and Bot._seg_dist(mk.pos, t.puck.pos, t.goalie(1).pos) < 0.8,
+			"#302: the Monk stands in front of their net on the puck's line (%.1f m out), the other medium at the point" % out)
+	var h := _point_stage([["monk", "heavy", "light"], ["medium", "medium", "light"]], 60)
+	ok(Bot.front_man(h, 0) == h.skaters[0] and Bot.point_man(h, 0) == h.skaters[1], "#302: with a heavy beside him the Monk still has the front of the net, the heavy the point")
+	# A mate shoots low at his blade now and then, and it goes in off him or his one-timer more than once.
+	var fed := 0
+	var his := 0
+	for n in 12:
+		var m := _point_stage([["monk", "medium", "light"], ["medium", "medium", "light"]], 0)
+		m.rng.seed = 50 + n
+		for s in m.skaters:
+			if s.team == 1 and not s.is_goalie():
+				s.pos = Vector3(10.0, 0.0, -5.0 * sg)
+		m.skaters[0].pos = Bot.front_spot(m, 0)
+		m.skaters[2].pos = Vector3(-5.0 + n, 0.0, (Rink.BLUE_Z + 4.0) * sg)
+		m.skaters[2].facing = 0.0 if sg > 0.0 else PI
+		m.give_puck(m.skaters[2])
+		m.skaters[0].pos = Bot.front_spot(m, 0)
+		for k in 150:
+			var its := _intents(m)
+			its[0] = Bot.think(m, 0)
+			its[2] = Bot.think(m, 2)
+			(its[2] as Intent).move = Vector3.ZERO
+			(its[2] as Intent).sprint = false
+			m.step(its)
+			var done := false
+			for e in m.events:
+				if e["kind"] == "shot" and int(e["who"]) == 2:
+					fed += 1
+				elif e["kind"] == "tip" or (e["kind"] == "shot" and int(e["who"]) == 0):
+					his += 1
+					done = true
+			if done:
+				break
+	ok(fed >= 4 and his >= 3, "#302: a mate with a lane shoots low at his blade (%d of 12) and he tips or one-times it (%d)" % [fed, his])
+	t.give_puck(t.skaters[5])
+	ok(Bot.front_man(t, 0) == null and Bot.point_man(t, 0) == null, "#302: the puck lost, nobody waits in front of their net")
 
 
 # --- Practice's skill drills (#199) ------------------------------------------------------------------------------------
