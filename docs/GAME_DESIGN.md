@@ -952,6 +952,55 @@ goalie's read first (no new buttons), then screens and tips, then the RB dangles
 the saucer pass. Each is its own ticket. The goalie tickets (103-106) change the goalie's reactions, so the read-time
 idea should land after them.
 
+### More hockey and more D&D (ticket 296)
+
+The owner (16 Dec): "also think about other hockey mechanics that are missing from the game, and how we could add them.
+do the same for D&D."
+
+**Ideas, Claude's, for the owner to pick from; none is decided or built.** Nearly every pad button is taken, so each uses a
+button's free moment, or the D-pad, which does nothing during a match. The puck still goes exactly where the crosshair is.
+Size is the work: S under an hour, M a few hours, L a day of rounds.
+
+#### Hockey
+
+| Mechanic | How it would work | What it adds | Size |
+|---|---|---|---|
+| **Tips for everyone** | In front of their net, hold LT as a teammate's shot passes the blade: it deflects to the crosshair. About 0.3 m from the blade; the Monk keeps his 0.9 m and needs no button | A reason to stand in front, and for shots from the point | S |
+| **Saucer pass** | Hold A past the meter's top: the pass lifts over sticks and kneeling blockers and lands flat a few metres on | An answer to a stick or a block in the lane | S |
+| **Drop pass** | Tap A with the left stick straight back: the puck stays where it is for the mate behind | Two-man rushes | S |
+| **Stick lift** | X from behind or beside an opponent without the puck lifts their stick for 0.6 s: no pass taken, no one-timer, no tip | Defence away from the puck, and the answer to tips | M |
+| **Winning the draw to someone** | The left stick as X wins the faceoff picks where the puck goes: back, or to a wing | Set plays; today the winner just has it | S |
+| **Pulling the goalie** | Losing in the last 45 s, D-pad down: the goalie skates off and a fourth skater (a bot) comes on, the net empty | The best last minute in sport | M |
+| **Penalty shot** | Flooring a skater from behind who is alone on the goalie: the play stops and they go in alone | Breakaways finish; a first, small rule. A toggle | M |
+| **Shootout** | Overtime still level after 2 minutes: best of three, one at a time, and its own mode on the menu | A quick mode for two people on one couch | M |
+| **Dropping the gloves** | After a kill or a pin, both hold LB: the play stops for a short punch-up (tap X on the beat). The winner's team starts with abilities ready | A show, rarely; once a match | L |
+| **Hat trick** | Three goals by one skater: the crowd throws its hats on the ice | Pure fun, no rule | S |
+
+Left out on purpose: line changes (three skaters a side, no bench), minor penalties (two against three for long is no fun
+to sit through; a kill already gives three seconds of it) and more stoppages.
+
+#### D&D
+
+| Mechanic | How it would work | What it adds | Size |
+|---|---|---|---|
+| **Levels in a match** | The total score of the scoreboard (ticket 295) is experience. At 150 and 400 points a level: pick one of two perks with the D-pad, play going on (a longer reach, a quicker ability, a harder check). Gone after the match. The team behind gets a little more for each play, so a lead doesn't snowball | Every play counts toward something, and matches differ | L |
+| **Saving throws** | When roots, the smite's outer ring or the smoke is about to land, B in the last quarter second saves: half the effect. The weight decides how long that moment is per ability | Abilities get an answer that is skill, not luck | M |
+| **Concentration** | Burst, penguin, mirrors and holy light on a mate are held spells: a body check that floors the caster ends them | A reason to hit the caster; a balance lever for the strongest classes | S |
+| **Counterspell** | Your Y in the moment an opponent within 6 m starts an ability fizzles both, both on cooldown | Mind games between casters | M |
+| **Flanking** | Two teammates on opposite sides of the carrier: their stick checks reach a little further and free the puck more surely | Rewards defending together; pairs with the Rogue | S |
+| **Bardic inspiration** | Taking a pass within 2 s of a teammate's steal or block gives a glowing die: the next shot is read a touch later. Spent by shooting | Team play you can see. Also the seed of a Bard class | M |
+| **Helping the fallen** | A skater taken out leaves a spirit where it fell; a teammate skating through it brings them back there at once instead of after 3 s | Rescue or keep attacking: a choice | M |
+| **Treasure on the ice** | Once or twice a match a chest slides out at centre: a potion of speed, a scroll (ability ready), an iron puck (heavy, hard to stop). Who breaks it open has it | Swing moments, something to fight over. A toggle | M |
+| **Lair actions** | Once a match the arena acts, the horn warning first: the alehouse's patrons roll a barrel across, the elven stream freezes a slick of faster ice, the castle's portcullis drops a wall for 5 s | The three arenas play differently. A toggle | L |
+| **Natural 20** | The die decides nothing. A goal earned by skill on skill (a deke, a dangle or a tip, then in) rolls a 20 on the scoreboard and the crowd goes mad | D&D's best moment, without luck in the sim | S |
+
+Left out on purpose: dice that decide hits or shots (the owner's rule: no random spread for people) and health points
+(a check's five outcomes do that job already).
+
+**Claude's order**, if asked: tips for everyone, the saucer pass and concentration first (small, and they use what is
+there), then pulling the goalie, then levels in a match once the scoreboard is in: that one could become what sets the
+game apart.
+
 ## 13. Decided by Claude, not yet confirmed by the owner
 
 Claude makes sensible default choices instead of stopping to ask, and says which were its own. These still wait for a

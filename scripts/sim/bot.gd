@@ -48,10 +48,16 @@ extends RefCounted
 ##   arms it now and then, and armed she shoots it from the first spot with a lane (_rocket_at). Defending a Ranger who
 ##   carries it out at range with her rocket ready or armed, the presser closes on her flat out (_ranger_threat).
 ## - the point man (#209): while the puck (ours or loose) is in or coming into the offensive zone, one bot stays near the
-##   offensive blue line (point_man: the one nearest the point, a heavy first, never the carrier or a person), deeper
+##   offensive blue line (point_man: the one nearest the point, a heavy only when there is no one else, #292, never the
+##   carrier or a person), deeper
 ##   against a faster team (_fast); he takes loose pucks near him (keeping it in at the line), passes back to the point,
 ##   and shoots from there now and then with a lane (more with a teammate in front of the net). When they get the puck
 ##   outside our zone, our last man back plays goal side of the carrier (_safety) instead of pressing.
+## - the heavies (#292: the Barbarian, the orc warlord, the Paladin, by Skater.weight_of): while their team attacks, one
+##   stands in front of the net on the goalie's line to the puck (front_man, _net_front), one-times what comes to him and
+##   shoots a rebound as he takes it (_rebound_ready); a body in reach gets the check rather than the poke when it would
+##   knock the puck loose, and one without the puck, near it or a net, when it would floor, burst or pin him (_slam);
+##   with the puck behind their goal line he passes out front or skates out round the post (_from_behind).
 ## - backwards skating (#216): the presser or the last man back, goal side in his own half of a carrier skating at him
 ##   no faster than he can skate backwards, backs off holding RB (Intent.backward), still facing him (_gap_back).
 ## - dangles (#218), modestly: a carrier with an opponent's stick check coming at his puck now and then taps RB (one
@@ -194,7 +200,8 @@ const POINT_FAST := 0.2        # ... their average sprint this share above ours 
 const POINT_PRESSED := 3.0     # m more he drifts out while our carrier is pressed, against that much faster a team
 const POINT_X := 0.35          # his spot across the ice: this share of the puck's x, ...
 const POINT_X_MAX := 5.0       # ... at most this far from the middle
-const POINT_HEAVY := 3.0       # m: picking him, a heavy counts this much nearer the spot (a medium half), ...
+const POINT_MEDIUM := 1.5      # m: picking him, a medium counts this much nearer the spot than a light ...
+const POINT_HEAVY := 100.0     # ... and a heavy this much further (#292: in front of the net is his place; so only when no one else can), ...
 const POINT_KEEP := 7.0        # ... and a loose puck this close to him is his (keeping it in at the line); further, he holds
 const POINT_SHOT_CHANCE := 0.10    # a tick: with the puck at the point, a lane and a teammate in front of the net, he shoots
 const POINT_SHOT_ALONE := 0.04    # a tick, with nobody in front of the net
@@ -202,6 +209,22 @@ const POINT_SHOT_NET := 5.0    # m: that teammate this close to the net (a scree
 const POINT_SHOT_FAR := 25.0   # m from the goal at most
 const POINT_PASS := 0.6        # added to the point man's spot value when a pressed carrier deep in the zone looks for a pass
 const POINT_OPEN := 4.0        # m: ... and nobody of theirs this close to him
+# The heavies (#292, the owner: "they probably do best near the net; obstructing goalie vision and shooting rebounds on
+# offense, clearing bodies and pucks from the net of defense. slamming people into the boards, etc."). Claude's numbers.
+const FRONT_EARLY := 4.0       # m: the puck (ours or loose) this far short of centre ice, he heads for the front of their net
+                               # (he is slow to start: from the blue line on he came too late)
+const FRONT_OUT := 3.0         # m out from the goal line's middle at least: outside the crease (Rink.CREASE_R 2.35) ...
+const FRONT_GOALIE := 1.35     # ... and this far in front of the goalie's middle, on its line to the puck (Goalie.screen)
+const FRONT_LOW := 1.5         # m: a puck no further out from the goal line than this (or behind it): he stands in the middle ...
+const FRONT_ACROSS := 0.8      # ... this much to the side away from it
+const FRONT_REBOUND := 7.0     # m: a loose puck this close to him in front of the net: ready to shoot it as he takes it ...
+const FRONT_SHOOT := 9.0       # ... from this close to the net
+const SLAM_REACH := 2.4        # m: a body check on an opponent who will be this close ...
+const SLAM_LEAD := 0.15        # ... this many seconds on
+const SLAM_PUCK := 6.0         # m: without the puck, only one this near it ...
+const SLAM_NET := 9.0          # ... or this near either net
+const SLAM_RUN := 5.0          # m/s: skating faster than this he leaves his run only to burst or pin someone, not to floor him ...
+const SLAM_AT_PUCK := 2.5      # ... unless that one is this near a loose puck
 const SAFETY_GAP := 5.0        # m (#209): the last man back keeps this far goal side of a carrier outside our zone, ...
 const SAFETY_FAST := 3.0       # ... this much more against a much faster team
 const LANE_SHARE := 0.45       # the second defender (#209): in the carrier's lane, this share of the way out to him ...
@@ -367,10 +390,14 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if _flurry_at(m, s, it):
 		return it
+	if _slam(m, s, it):
+		return it
 	if pk.holder >= 0:
 		var c := m.skaters[pk.holder]
 		if c.team == s.team:
-			if point_man(m, s.team) == s:
+			if front_man(m, s.team) == s:
+				_net_front(m, s, it)       # #292
+			elif point_man(m, s.team) == s:
 				_play_point(m, s, it)      # #209
 			else:
 				_support(m, s, c, it)
@@ -426,6 +453,9 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 				it.power = 0.9     # a Ranger misses the meter's top half the time, as a person would (#115)
 			it.shot_type = shot_type(s, dist, near_d, false)
 			return
+	if depth < 0.8 and Skater.weight_of(s.role) == "heavy":
+		_from_behind(m, s, it)         # #292
+		return
 	# A defender close ahead: the Sorcerer's mirrors (#163), now and then.
 	if near and ahead and near_d < MIRRORS_NEAR and _mirrors_at(m, s, it, to_g):
 		return
@@ -901,6 +931,11 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 	var pm := point_man(m, s.team)
 	var keep := pm != null and Vector2(pk.pos.x - pm.pos.x, pk.pos.z - pm.pos.z).length() < POINT_KEEP
 	var fastest := _quickest_to_puck(m, s.team, null if keep else pm)
+	if front_man(m, s.team) == s:
+		_rebound_ready(m, s, it)        # #292
+		if fastest != s:
+			_net_front(m, s, it)
+			return
 	if fastest == s:
 		if _hunt_loose(m, s, it):
 			return
@@ -970,7 +1005,8 @@ static func _puck_time(m: Match, o: Skater) -> float:
 
 ## Team `team`'s point man while it attacks (the puck on one of its skaters' sticks, or loose, POINT_EARLY before the
 ## offensive blue line or further in): of its skaters, not the carrier, not a person's, not out of play, the one
-## nearest his spot (point_spot), a heavy counting POINT_HEAVY nearer and a medium half that. Nearest the spot keeps the
+## nearest his spot (point_spot), a medium counting POINT_MEDIUM nearer, a heavy only when nobody else can (#292:
+## POINT_HEAVY; three heavies: the nearest). Nearest the spot keeps the
 ## one already there as play moves; the others re-pick by themselves. Null when it isn't attacking.
 static func point_man(m: Match, team: int) -> Skater:
 	if m.phase != Match.Phase.PLAY or m.practice:
@@ -988,7 +1024,7 @@ static func point_man(m: Match, team: int) -> Skater:
 			continue
 		var w := Skater.weight_of(o.role)
 		var d := Vector2(o.pos.x - spot.x, o.pos.z - spot.z).length() \
-				- (POINT_HEAVY if w == "heavy" else (POINT_HEAVY * 0.5 if w == "medium" else 0.0))
+				+ (POINT_HEAVY if w == "heavy" else (-POINT_MEDIUM if w == "medium" else 0.0))
 		if d < bd:
 			bd = d
 			best = o
@@ -1059,6 +1095,130 @@ static func _open_by(m: Match, s: Skater) -> float:
 		if not o.out_of_play():
 			open = minf(open, o.pos.distance_to(s.pos))
 	return open
+
+
+# --- The heavies (#292) ----------------------------------------------------------------------------------------------
+
+## Team `team`'s net-front man while it has the puck or it's loose, from FRONT_EARLY short of centre ice in: of its
+## heavies, not the carrier, the point man, a person's or out of play, the one nearest their net. At most one; null
+## without a heavy (everyone then plays as before).
+static func front_man(m: Match, team: int) -> Skater:
+	if m.phase != Match.Phase.PLAY or m.practice:
+		return null
+	var pk := m.puck
+	if pk.holder >= 0 and (m.skaters[pk.holder].team != team or m.skaters[pk.holder].is_goalie()):
+		return null
+	if pk.pos.z * Rink.attack_sign(team) < -FRONT_EARLY:
+		return null
+	var g := Rink.target_goal(team)
+	var pm: Skater = null
+	var asked := false
+	var best: Skater = null
+	var bd := INF
+	for o in m.team_skaters(team):
+		if Skater.weight_of(o.role) != "heavy" or o.id == pk.holder or o.human >= 0 or o.out_of_play():
+			continue
+		if not asked:
+			pm = point_man(m, team)
+			asked = true
+		var d := o.pos.distance_to(g)
+		if o != pm and d < bd:
+			bd = d
+			best = o
+	return best
+
+
+## His spot: on the goalie's line to the puck, FRONT_GOALIE in front of it and never nearer the goal line's middle than
+## FRONT_OUT (so outside the crease): the goalie reads a shot late through him. With the puck down by the goal line or
+## behind it there is nothing to hide: the middle, a little to the far side, open for the pass out.
+static func front_spot(m: Match, team: int) -> Vector3:
+	var g := Rink.target_goal(team)
+	var sg := Rink.attack_sign(team)
+	var at := Vector3(m.puck.pos.x, 0.0, m.puck.pos.z)
+	if (g.z - at.z) * sg < FRONT_LOW:
+		return g + Vector3(-signf(at.x) * FRONT_ACROSS, 0.0, -sg * FRONT_OUT)
+	var gk := m.goalie(1 - team).pos
+	gk.y = 0.0
+	var off := gk + (at - gk).normalized() * FRONT_GOALIE - g
+	if off.length() < FRONT_OUT:
+		off = off.normalized() * FRONT_OUT
+	return g + off
+
+
+static func _net_front(m: Match, s: Skater, it: Intent) -> void:
+	var spot := front_spot(m, s.team)
+	_hold_at(it, s, spot)
+	it.sprint = s.pos.distance_to(spot) > 8.0 and s.stamina > 0.3
+	_ready_one_timer(m, s, it)
+
+
+## A loose puck near him in front of their net: he holds the shot, so it goes back at the net as he takes it.
+static func _rebound_ready(m: Match, s: Skater, it: Intent) -> void:
+	var g := Rink.target_goal(s.team)
+	if s.pos.distance_to(g) < FRONT_SHOOT and (g.z - s.pos.z) * Rink.attack_sign(s.team) > 1.0 \
+			and m.puck.pos.distance_to(s.pos) < FRONT_REBOUND:
+		it.shoot = true
+		it.target = _shot_spot(m, s)
+		it.power = 1.0
+
+
+## A heavy without the puck body checks an opponent skater in front of him who will be in reach (SLAM_REACH): the carrier
+## when the check would knock the puck loose or pin him (as _hit_worth, with no run-up needed: his weight does it), before
+## any of the others; one without the puck only near it or a net, and only when the check would floor, burst or pin him;
+## never while he is as near a loose puck himself (the puck first), and at a run (SLAM_RUN) not for a mere knockdown.
+static func _slam(m: Match, s: Skater, it: Intent) -> bool:
+	if Skater.weight_of(s.role) != "heavy" or s.cooldown > 0.0 or not s.can_act() or m.practice:
+		return false
+	var pk := m.puck
+	var most := 0.0
+	var way := Vector3.ZERO
+	for o in m.team_skaters(1 - s.team):
+		if o.tied_up() or o.out_of_play() or Match.untouchable(o) or o.state == Skater.State.DOWN or o.state == Skater.State.GETUP:
+			continue
+		var d := o.pos + (o.vel - s.vel) * SLAM_LEAD - s.pos
+		d.y = 0.0
+		var dist := d.length()
+		if dist > SLAM_REACH or dist < 0.2 or d.dot(s.forward()) < 0.0:
+			continue
+		var dir := d / dist
+		var tier := expected_tier(s, o, dir)
+		var pinned := expected_pin(s, o, dir) >= PIN_WANT
+		var worth := 0.0
+		if o.has_puck:
+			worth = 10.0 + tier if tier >= HIT_WANT or pinned else 0.0
+		elif tier >= Match.Hit.DOWN or pinned:
+			var od := o.pos.distance_to(pk.pos)
+			var near := od < SLAM_PUCK or o.pos.distance_to(Rink.own_goal(0)) < SLAM_NET or o.pos.distance_to(Rink.own_goal(1)) < SLAM_NET
+			var mine := pk.loose() and s.pos.distance_to(pk.pos) < od + 0.5
+			var only_down := tier < Match.Hit.EXPLODE and not pinned and s.vel.length() > SLAM_RUN \
+					and not (pk.loose() and od < SLAM_AT_PUCK)
+			if near and not mine and not only_down:
+				worth = float(tier)
+		if worth > most:
+			most = worth
+			way = dir
+	if most <= 0.0:
+		return false
+	it.move = way
+	it.body = true
+	return true
+
+
+## A heavy with the puck behind their goal line (a rebound he followed in): a pass to a mate out in front, else he skates
+## out wide of the post. (_carry's way to the slot leads through the net, and he stood there pushing at it.)
+static func _from_behind(m: Match, s: Skater, it: Intent) -> void:
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var mate := _best_pass(m, s)
+	if mate != null and s.had_t > 0.3 and (g.z - mate.pos.z) * sg > 2.0:
+		_pass_to(s, mate, it)
+		return
+	var side := 1.0 if s.pos.x >= 0.0 else -1.0
+	var post := Rink.NET_W * 0.5
+	var to := Vector3(side * (post + 1.8), 0.0, g.z - sg * 2.5)
+	if absf(s.pos.x) < post + 0.9:
+		to = Vector3(side * (post + 2.2), 0.0, s.pos.z)      # still behind the net: out to the side first
+	it.move = Vector3(to.x - s.pos.x, 0.0, to.z - s.pos.z).normalized()
 
 
 ## The shot from the point (#209): with the puck in the zone, near the blue line (within 7 m inside it) and no further

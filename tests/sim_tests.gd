@@ -86,6 +86,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_point_man()
+	_heavy_bots()
 	_skill_drills()
 	_easy_pass()
 	_shot_types()
@@ -7466,18 +7467,18 @@ func _point_stage(lineup: Array, ticks: int) -> Match:
 
 
 ## #209, the owner: "normally, a skater stays near the offensive blueline to drop back and defend if necessary. and you
-## can still shoot from there." In a staged offensive-zone possession one bot (the heavy: the furthest back, the
-## heaviest) skates out to the point and stays within a few metres of the blue line; the other stays in the zone. Against
+## can still shoot from there." In a staged offensive-zone possession one bot (the furthest back; not a heavy since #292,
+## so these line-ups have none) skates out to the point and stays within a few metres of the blue line; the other stays in the zone. Against
 ## a much faster team it sits further out. After a turnover he is first back: the last man, goal side of the carrier.
 func _point_man() -> void:
 	var sg := Rink.attack_sign(0)
 	var line := Rink.BLUE_Z + Match.BLUE_HALF
-	var m := _point_stage([["heavy", "medium", "light"], ["heavy", "medium", "light"]], 240)
+	var m := _point_stage([["medium", "medium", "light"], ["medium", "medium", "light"]], 240)
 	var pm := Bot.point_man(m, 0)
 	var hz := m.skaters[0].pos.z * sg
 	var mz := m.skaters[1].pos.z * sg
 	ok(pm == m.skaters[0] and absf(hz - line) < 3.0 and mz > line + 6.0,
-			"#209: in a staged zone possession the heavy plays the point, %.1f m from the blue line (the medium %.1f m in)" % [hz - line, mz - line])
+			"#209: in a staged zone possession the one furthest back plays the point, %.1f m from the blue line (the other %.1f m in)" % [hz - line, mz - line])
 	var held := true
 	for k in 120:
 		var its := _intents(m)
@@ -7488,7 +7489,7 @@ func _point_man() -> void:
 			m.give_puck(m.skaters[2])
 		held = held and absf(m.skaters[0].pos.z * sg - line) < 3.0
 	ok(held, "#209: he stays within 3 m of the line for 2 s more")
-	var fm := _point_stage([["heavy", "medium", "light"], ["light", "light", "light"]], 240)
+	var fm := _point_stage([["medium", "medium", "light"], ["light", "light", "light"]], 240)
 	var fz := fm.skaters[0].pos.z * sg
 	ok(Bot._fast(fm, 0) > 0.3 and Bot._fast(m, 0) == 0.0 and fz < hz - 1.0 and absf(fz - line) < 3.0,
 			"#209: against a faster team he sits further out (%.1f m from the line, %.1f against an even team; fast %.2f)" % [fz - line, hz - line, Bot._fast(fm, 0)])
@@ -7515,6 +7516,78 @@ func _point_man() -> void:
 	ok(first and goal_side and Bot.safety_man(m, 0, c) == m.skaters[0],
 			"#209: after a turnover the point man is first back: the last man, goal side of the carrier (him %.1f, carrier %.1f)" % [m.skaters[0].pos.z * sg, c.pos.z * sg])
 	ok(none_now, "#209: the side without the puck has no point man")
+
+
+## #292, the owner on the heavies' bots: "they probably do best near the net; obstructing goalie vision and shooting
+## rebounds on offense, clearing bodies and pucks from the net of defense. slamming people into the boards, etc."
+func _heavy_bots() -> void:
+	var sg := Rink.attack_sign(0)
+	var g := Rink.target_goal(0)
+	# The net-front man: his line-up mate, though he stood further from it, takes the point.
+	var m := _point_stage([["heavy", "medium", "light"], ["medium", "medium", "light"]], 240)
+	var h := m.skaters[0]
+	var gk := m.goalie(1)
+	var out := Vector2(h.pos.x - g.x, h.pos.z - g.z).length()
+	var off := Bot._seg_dist(h.pos, m.puck.pos, gk.pos)
+	ok(Bot.point_man(m, 0) == m.skaters[1] and Bot.front_man(m, 0) == h,
+			"#292: the medium takes the point though the heavy stood nearer it, the heavy the front of the net")
+	ok(out > Rink.CREASE_R + 0.1 and out < 4.5 and off < 0.8 and (g.z - h.pos.z) * sg > 0.5,
+			"#292: the heavy stands in front of the net outside the crease (%.1f m out), %.2f m off the goalie's line to the puck" % [out, off])
+	# A rebound loose by him: he shoots it the moment he has it.
+	m.puck.holder = -1
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.pos = Vector3(h.pos.x + 1.2, m.puck.rest_y(), h.pos.z - sg * 0.8)
+	m.puck.vel = Vector3.ZERO
+	m.puck.last_team = 1
+	m.puck.last_touch = gk.id
+	m.puck.shot_by = -1
+	var shot := -1
+	var had := -1
+	for k in 120:
+		var its := _intents(m)
+		its[0] = Bot.think(m, 0)
+		m.step(its)
+		for e in m.events:
+			if int(e.get("who", -1)) == 0 and e["kind"] == "receive" and had < 0:
+				had = k
+			if int(e.get("who", -1)) == 0 and e["kind"] == "shot" and shot < 0:
+				shot = k
+		if shot >= 0:
+			break
+	ok(shot >= 0 and had >= 0 and shot - had <= 2, "#292: a rebound by him goes back at the net at once (on it at tick %d, shot at %d)" % [had, shot])
+	# Only heavies: one of them has the point all the same, and one the front of the net.
+	var hm := _point_stage([["heavy", "heavy", "heavy"], ["medium", "medium", "light"]], 60)
+	var hp := Bot.point_man(hm, 0)
+	var hf := Bot.front_man(hm, 0)
+	ok(hp != null and hf != null and hp != hf, "#292: three heavies: one at the point, one in front of the net")
+	var lm := _point_stage([["medium", "medium", "light"], ["heavy", "medium", "light"]], 30)
+	ok(Bot.front_man(lm, 0) == null, "#292: no heavy, no net-front man")
+	# Clearing bodies: a light parked in front of the heavy's net gets the body check; not when the puck is loose nearer
+	# the heavy (the puck first), and a medium in his place leaves him be.
+	var downed := {}
+	for case in ["heavy", "paladin", "medium", "puck"]:
+		var role := "heavy" if case == "puck" else String(case)
+		var dm := _point_stage([[role, "medium", "light"], ["light", "medium", "light"]], 0)
+		var own := Rink.own_goal(0)
+		var s := dm.skaters[0]
+		var o := dm.skaters[3]
+		s.pos = own + Vector3(0.0, 0.0, sg * 3.0)
+		s.facing = 0.0 if sg > 0.0 else PI
+		o.pos = own + Vector3(0.3, 0.0, sg * 4.8)
+		dm.skaters[4].pos = own + Vector3(9.0, 0.0, sg * 9.0)
+		dm.skaters[5].pos = own + Vector3(-9.0, 0.0, sg * 12.0)
+		dm.give_puck(dm.skaters[4])
+		if case == "puck":
+			dm.puck.holder = -1
+			dm.skaters[4].has_puck = false
+			dm.puck.pos = Vector3(s.pos.x - 1.4, dm.puck.rest_y(), s.pos.z)
+			dm.puck.vel = Vector3.ZERO
+		var it := Bot.think(dm, 0)
+		downed[case] = it.body
+	ok(downed["heavy"] and downed["paladin"] and not downed["medium"],
+			"#292: a Barbarian and a Paladin body check a light parked in front of their net, a medium doesn't")
+	ok(not downed["puck"], "#292: ... but a loose puck nearer him comes first")
 
 
 # --- Practice's skill drills (#199) ------------------------------------------------------------------------------------

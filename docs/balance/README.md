@@ -1,6 +1,27 @@
 # How balanced are the classes?
 
-Measured twice: 15 December 2026 (ticket 243, before any tuning) and 16 December (ticket 288, after the round below).
+Measured three times: 15 December 2026 (ticket 243, before any tuning), 16 December (ticket 288, after that day's balance
+round) and later on 16 December (tickets 291, 292 and 294: the heavies' turning, their bots, the new stick check).
+
+## Later on 16 December: the heavies catch up
+
+The owner: "let's up the turning radius on heavies. ... I think their lack of mobility is a huge factor in their win rate right
+now", "Also think about bot strategy for them. ... they probably do best near the net", and the stick check on the left
+stick with a reach by weight. The full suite on GitHub after each step, the same 948 matches, win shares:
+
+| Class | Before | Turning only | + the stick check | + heavy bots at the net: now | His own matches, before to now |
+|---|---|---|---|---|---|
+| Sorcerer | 64% | | 62% | **59%** [56, 62] | worse, -0.44 goals [-0.79, -0.09] |
+| Druid | 58% | | 53% | **52%** [49, 55] | no change |
+| Rogue | 52% | | 55% | **51%** [48, 54] | can't tell: -0.24 [-0.62, +0.14] |
+| Cleric | 56% | | 53% | **50%** [47, 54] | no change |
+| Ranger | 53% | | 50% | **50%** [47, 53] | can't tell: -0.28 [-0.63, +0.06] |
+| Paladin | 40% | 42% | 44% | **49%** [46, 52] | **better**, +0.56 goals [+0.20, +0.93] |
+| Barbarian | 28% | 40% | 37% | **45%** [42, 48] | **better**, +0.94 goals [+0.59, +1.29] |
+| Monk | 50% | | 47% | **45%** [42, 47] | worse, -0.47 goals [-0.84, -0.10] |
+
+From 28-64% to 45-59%: the closest the eight have been. The lowest are now the Monk and the Barbarian, the highest still the
+Sorcerer. These are bots' matches: what a person gets out of a class can differ.
 
 ## 16 December: where the balance round brought them
 
@@ -72,7 +93,7 @@ The turning, nearly all of it. The speed by itself gained nothing there, and no 
 won in all three): those races are short, and the push off the line is as it was. So the owner gave the turning back (ticket
 291), and their bots are to play to their strengths (ticket 292).
 
-[tables.md](tables.md), the CSVs, `abilities.png` and `ranking.png` are the 16 December run. **Everything from here down is the
+[tables.md](tables.md), the CSVs, `abilities.png` and `ranking.png` are the latest run (the top of this page). **Everything from here down is the
 15 December report**, kept for its reading of the parts; where a number differs, tables.md is the newer one.
 
 # The 15 December report
