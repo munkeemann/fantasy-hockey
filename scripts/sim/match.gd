@@ -642,6 +642,7 @@ var delayed := [false, false]  # #107: a delayed offside against team t (VIEW: t
 var _ice := {}                 # #107: a release from behind the red line that may ice: {team, who, x}
 var _in_zone := [false, false] # #107: the puck was in team t's attacking zone last tick
 var _delay_touch := [-1, -1]   # #107: puck.last_touch when team t's delayed offside began (a new touch by t: whistle)
+var wits := [{}, {}]            # #306: how well each side's bots play (Tournament.WITS); {}: as `difficulty` says
 var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: Game's goal replay; 0 in tools, less
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()

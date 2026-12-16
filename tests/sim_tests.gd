@@ -106,6 +106,7 @@ func _init() -> void:
 	_centre_ice_274()
 	_box_score()
 	_concentration()
+	_tournament()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -9733,3 +9734,115 @@ func _concentration_keeps() -> void:
 				if (s.state == Skater.State.DOWN or s.state == Skater.State.GETUP or s.out_of_play()) and not mb.concentration(s).is_empty():
 					bad += 1
 	ok(bad == 0 and broke > 0, "#301: two minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
+## The tournament (#306): 32 teams of their own lords, an unrigged draw, the same every time from a seed and through a save;
+## five rounds to the crown, one loss and out; teamwork's rule; a rival's strength and skill in a match, and nothing of it in
+## any other match.
+func _tournament() -> void:
+	var t := Tournament.begin(77, ["ranger", "heavy", "rogue"], 3)
+	var lords := {}
+	var sane := true
+	for x in t.teams:
+		lords[x.lord] = true
+		sane = sane and (x.roles as Array).size() == 3 and x.roles.all(func(r): return r in UiText.classes()) \
+				and x.teamwork == Tournament.teamwork(x.roles) and [x.strength, x.skill, x.teamwork].all(func(v): return v >= 1 and v <= 5)
+	var names := {}
+	for l in Tournament.LORDS:
+		names[l[1]] = true
+	var drawn := t.draw.duplicate()
+	drawn.sort()
+	ok(t.teams.size() == 32 and lords.size() == 32 and names.size() == 32 and sane and drawn == range(32) and t.teams[0].lord == 3
+			and t.lord_of(0) == 3, "#306: 32 teams, a lord each, three classes and 1-5 stars, every team in the draw once")
+	var again := Tournament.begin(77, ["ranger", "heavy", "rogue"], 3)
+	var other := Tournament.begin(78, ["ranger", "heavy", "rogue"], 3)
+	ok(again.to_dict() == t.to_dict() and other.draw != t.draw and other.teams != t.teams,
+			"#306: the same seed gives the same teams and draw, another seed others")
+	# Teamwork.
+	var tw := {}
+	for q in [["heavy", "ranger", "rogue"], ["monk", "cleric", "druid"], ["paladin", "ranger", "cleric"], ["heavy", "rogue", "druid"],
+			["heavy", "paladin", "monk"], ["heavy", "heavy", "ranger"], ["rogue", "rogue", "rogue"]]:
+		tw["".join(PackedStringArray(q))] = Tournament.teamwork(q)
+	ok(tw.values() == [5, 5, 4, 3, 2, 3, 1] and UiText.classes().all(func(r): return Tournament.JOBS.has(r)),
+			"#306: teamwork: three jobs 5, a front man and a shooter 4, two others 3, one 2, a class twice one less (%s)" % str(tw))
+	# A run to the crown, saved and read back after every round: the same results as one never saved.
+	var fair := true
+	for r in 5:
+		var foe := t.rival()
+		fair = fair and t.round_now() == r and foe > 0 and t.places(r).size() == 32 >> r and foe in t.places(r)
+		again.settle(4, 2, false)
+		t = Tournament.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
+		fair = fair and t.settle(4, 2, false) and not (foe in t.places(r + 1)) and 0 in t.places(r + 1)
+		for g in t.results[r]:
+			fair = fair and int(g.score[0]) != int(g.score[1]) and int(g.w) == (int(g.a) if int(g.score[0]) > int(g.score[1]) else int(g.b)) \
+					and (not g.ot or absi(int(g.score[0]) - int(g.score[1])) == 1)
+	ok(fair and t.over() and t.won() and t.champion() == 0 and t.rival() == -1 and not t.settle(1, 0, false) and t.to_dict() == again.to_dict(),
+			"#306: five wins, saved and read back between them, take the crown; no ties, every winner goes on")
+	# A loss ends it, and the rest is played: someone else takes the crown.
+	var lost := Tournament.begin(5, ["monk", "cleric", "druid"], 0, "greenskins")
+	lost.settle(3, 1, false)
+	var by := lost.rival()
+	var draw_no := lost.settle(2, 2, false)
+	lost.settle(1, 2, true)
+	ok(not draw_no and not lost.alive() and lost.out_by == by and lost.out_round == 1 and lost.over() and not lost.won()
+			and lost.champion() > 0 and lost.rival() == -1 and lost.my_game(1).ot and Tournament.score_text(lost.my_game(1)) == "2 - 1",
+			"#306: one loss and out, by whom and when; the rest is played to a champion")
+	# The draw over many tournaments: teams of every kind, not all alike; a person at even odds meets better ones later.
+	var stars := {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+	var met := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var hardest_first := 0
+	var upsets := 0
+	var games := 0
+	var goals := 0
+	for k in 300:
+		var x := Tournament.begin(1000 + k, ["ranger", "heavy", "rogue"], k % 8)
+		for i in range(1, 32):
+			stars[int(x.teams[i].strength)] += 1
+		var best := 1
+		for i in range(1, 32):
+			if Tournament.power(x.teams[i]) > Tournament.power(x.teams[best]):
+				best = i
+		hardest_first += 1 if x.rival() == best else 0
+		for r in 5:
+			met[r] += Tournament.power(x.teams[x.rival()]) / 300.0
+			x.settle(3, 2, false)
+		for round_ in x.results:
+			for g in round_:
+				if int(g.a) != 0 and int(g.b) != 0:
+					games += 1
+					goals += int(g.score[0]) + int(g.score[1])
+					upsets += 1 if Tournament.power(x.teams[g.w]) < Tournament.power(x.teams[Tournament.loser(g)]) else 0
+	ok(stars.values().all(func(n): return n > 300 * 31 * 0.08) and met[4] > met[2] and met[2] > met[0] and absf(met[0]) < 0.35
+			and hardest_first > 0 and hardest_first < 40 and upsets > games * 0.1 and upsets < games * 0.4
+			and goals > games * 4 and goals < games * 9,
+			"#306: 300 draws: every number of stars; opponents' worth by round %s; the best team first %d times; %d%% upsets, %.1f goals a game (%s)"
+			% [str(met.map(func(v): return snappedf(v, 0.01))), hardest_first, 100 * upsets / games, float(goals) / games, str(stars)])
+	ok(Tournament.from_dict({}) == null and Tournament.from_dict({"version": 99}) == null and Tournament.from_dict(null) == null
+			and Tournament.from_dict({"version": Tournament.VERSION, "teams": [], "draw": []}) == null,
+			"#306: a file that is no tournament is no run")
+	# The file between matches (a path of its own here; the game's is Tournament.PATH).
+	var path := "user://tournament_test.json"
+	lost.write(path)
+	var back := Tournament.read(path)
+	Tournament.forget(path)
+	ok(back != null and back.to_dict() == lost.to_dict() and Tournament.read(path) == null and not FileAccess.file_exists(path),
+			"#306: written, read back the same, forgotten")
+	# In the match: the stars of one side, and only of it.
+	var m := Match.new()
+	Tournament.prepare(m, 1, {"strength": 1, "skill": 1})
+	var weak: Skater = m.skaters[3]
+	var plain: Skater = m.skaters[0]
+	ok(is_equal_approx(float(weak.stats()["sprint"]), 12.2 * Tournament.FORM[0]) and plain.stats() == Skater.ROLES["heavy"]
+			and weak.size() == 2 and m.skaters[7].form.is_empty() and (m.wits[0] as Dictionary).is_empty() and not (m.wits[1] as Dictionary).is_empty(),
+			"#306: strength scales that side's stats (%.2f m/s), not the other's, the goalie's or the size class" % float(weak.stats()["sprint"]))
+	Tournament.prepare(m, 1, {"strength": 3, "skill": 3})
+	m = Match.new()
+	Tournament.prepare(m, 1, {"strength": 3, "skill": 3})
+	var m2 := Match.new()
+	for k in 600:
+		for x in [m, m2]:
+			var its := []
+			for i in 8:
+				its.append(Bot.think(x, i))
+			x.step(its)
+	ok(range(8).all(func(i): return m.skaters[i].pos == m2.skaters[i].pos) and m.rng.state == m2.rng.state,
+			"#306: three stars is the plain game to the tick")
+	ok(not ("form" in NetSnap.fields().skater), "#306: nothing of it in the online snapshots")

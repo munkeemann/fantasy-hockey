@@ -47,6 +47,7 @@ const FACTIONS := {
 ## What the front menu says under the button in focus.
 const MENU_TEXT := {
 	"play": "Keyboard + mouse and every gamepad play one skater each. Bots fill the rest.",
+	"tournament": "32 lords, five rounds, one crown. Pick your three and a lord; lose once and you are out.",
 	"practice": "Alone on the ice with the goalies, no clock: skate free, or pick a drill.",
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",

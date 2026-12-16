@@ -151,6 +151,8 @@ static var _penguin_roles := {}  # role -> its stats boosted (made once)
 
 var id := 0                    # VIEW: index in Match.skaters
 var team := 0                  # VIEW: 0 or 1
+var form := {}                 # #306: a tournament rival's own stats, {own, penguin} (Tournament.prepare); {}: the class's.
+                               # (A Dictionary, so online snapshots leave it out: the tournament is offline.)
 var role := "medium"           # VIEW: heavy, medium, light or goalie
 var look := ""                 # VIEW: the model, e.g. "realm_medium", "greenskins_goalie" (Looks in docs/CONTRACTS.md)
 var name := ""                 # VIEW: shown over the head
@@ -350,6 +352,8 @@ const DANGLE_NAMES := ["", "toe_drag", "across", "shield", "legs"]
 
 
 func stats() -> Dictionary:
+	if not form.is_empty():
+		return form["penguin" if penguin_t > 0.0 else "own"]   # #306: a tournament team's strength
 	if penguin_t > 0.0:
 		return penguin_stats(role)
 	return ROLES[role]

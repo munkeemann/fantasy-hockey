@@ -299,6 +299,7 @@ func _start(practice: bool, g: Node) -> void:
 			"seed": _m.rng.seed, "build": _build(), "lineup": lineup, "settings": settings, "text": text,
 			"hands": Settings.hands, "pads": pads, "shot_mode": Settings.text_of("shot_mode"),
 			"precise_aim": Settings.val("precise_aim"), "rules": {"icing": _m.icing, "offside": _m.offside},
+			"tournament": _prop(g, "tour_log", {}),   # #306: {} outside one, else the round and the rival's stars
 			"easy_pass": bool(Settings.val("easy_pass"))})   # #212: this PC's (online each person's own: release lines)
 	var dr: Variant = _prop(g, "drill", null)
 	if dr != null:
