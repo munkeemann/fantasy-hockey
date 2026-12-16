@@ -83,7 +83,7 @@ const HOOKS := {
 	"boards": ["boards", "glass"], "post": ["post", "ooh"], "goal_line": ["net"],
 	"save": ["save", "ooh"], "block": ["save"], "cover": ["save"],
 	"check": ["check", "knockdown"], "steal": ["steal"],
-	"goal": ["goal_horn", "cheer"], "over": ["end_horn", "cheer"],
+	"goal": ["goal_horn", "cheer", "ooh"], "over": ["end_horn", "cheer"],
 	"swing": ["stop"], "head_off": ["check", "knockdown", "cheer", "ooh"], "respawn": ["ui_select"],
 	"burst": ["knockdown", "cheer", "ooh"], "pin": ["boards"], "stick_hit": ["steal"],
 	"bow": ["receive"], "arrow": ["bowstring"], "arrow_hit": ["arrow_thunk", "knockdown", "cheer", "ooh"],
@@ -604,6 +604,10 @@ func event(e: Dictionary) -> void:
 			_later.clear()   # no gasp over the horn
 			play("goal_horn")
 			play("cheer", 0.0, randf_range(0.98, 1.02))
+			if HatShower.is_trick(int(e.get("n", 0))):   # #300: a hat trick: the crowd gasps, roars again, louder, and swells longer
+				_after(0.25, "ooh", 3.0, 1.05)
+				_after(0.8, "cheer", 4.0, 1.05)
+				_swell_until = _clock + CROWD_SWELL_SECS * 2.0
 		"over":
 			play("end_horn")
 			_after(0.6, "cheer", -1.0)

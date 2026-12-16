@@ -85,6 +85,8 @@ func _init() -> void:
 	_draw()
 	_dev_overlays()
 	_skate_tracks()
+	_hat_tricks()
+	_hat_shower()
 	_point_man()
 	_heavy_bots()
 	_skill_drills()
@@ -6571,6 +6573,72 @@ func _dev_overlays() -> void:
 	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
 	ok(line == "Shot 30 m/s, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
+
+
+## #300: the sim counts each skater's goals and the goal event carries the scorer's number `n`: the third (sixth ...) is
+## a hat trick; own goals and practice count for nobody, a person's or a bot's goalie like anyone.
+func _hat_tricks() -> void:
+	var m := _empty_match()
+	var ns := []
+	var goal := func(who: int, touch: int) -> Dictionary:
+		m.phase = Match.Phase.PLAY
+		m._last_by_team[m.skaters[who].team] = who
+		m.puck.last_touch = touch
+		m.events.clear()
+		m._goal(1 - m.skaters[who].team)
+		return m.events.filter(func(e): return e["kind"] == "goal")[0]
+	for who in [1, 2, 1, 1, 4, 1, 1, 1]:
+		ns.append(goal.call(who, who)["n"])
+	ok(ns == [1, 1, 2, 3, 1, 4, 5, 6], "#300: the goal event has the scorer's goal number (%s)" % str(ns))
+	ok(not HatShower.is_trick(0) and not HatShower.is_trick(2) and HatShower.is_trick(3) and not HatShower.is_trick(4)
+			and HatShower.is_trick(6), "#300: the third goal is a hat trick, and every third after")
+	var own: Dictionary = goal.call(2, 3)   # (put in by team 1's first skater)
+	ok(own["who"] == -1 and own["n"] == 0 and m.goals_by == {1: 6, 2: 1, 4: 1}, "#300: an own goal counts for nobody")
+	var g: Dictionary = goal.call(6, 6)
+	ok(g["who"] == 6 and g["n"] == 1, "#300: a goalie's goal counts like anyone's")
+	m.practice = true
+	ok(goal.call(1, 1)["n"] == 6 and m.goals_by[1] == 6, "#300: practice goals don't count")
+	ok(is_equal_approx(HatShower.hold(1), Replay.hold()) and HatShower.hold(3) > Replay.hold() + 2.0,
+			"#300: only a hat trick's pause is longer (%.1f s, %.1f s)" % [HatShower.hold(1), HatShower.hold(3)])
+
+
+## #300: the hats themselves (a view only), in every arena: they come over the glass, come down off the boards and out of
+## the nets, most by the replay's start, all still before the live ice after it, shrunk away when the pause ends.
+func _hat_shower() -> void:
+	for arena in [1, 2, 3]:
+		var hs := HatShower.new()
+		hs.setup(arena)
+		ok(not hs.visible and hs.flying() == 0 and hs.on_ice() == 0, "#300: no hats before a hat trick (arena %d)" % arena)
+		hs.start(Vector3(0.4, 0.0, Rink.GOAL_Z + 0.3), 303)
+		hs._more(HatShower.CAP)
+		var low := INF
+		for h in hs._hats:
+			for k in 60:
+				var s: float = float(h.dur) * k / 60.0
+				var p: Vector3 = (h.from as Vector3).lerp(h.to, k / 60.0)
+				if absf(Rink.board_sd(p)) < 0.15:
+					low = minf(low, (h.from as Vector3).y + float(h.vy) * s - 0.5 * HatShower.FALL * s * s)
+		ok(low > Rink.GLASS_H + 0.3, "#300: every hat comes in over the glass (the lowest %.1f m up, arena %d)" % [low, arena])
+		var bad := hs.spots().filter(func(p): return not HatShower._free(p)).size()
+		ok(hs.spots().size() == HatShower.CAP and bad == 0, "#300: %d hats lie off the boards and the nets (%d don't, arena %d)"
+				% [hs.spots().size(), bad, arena])
+		var most := 0
+		for k in roundi(HatShower.LEAD * 60.0):
+			hs.sync(Match.DT)
+			most = maxi(most, hs.flying())
+		ok(most >= 40 and hs.on_ice() >= HatShower.CAP * 0.8, "#300: %d in the air at once, %d down as the replay starts (arena %d)"
+				% [most, hs.on_ice(), arena])
+		hs.hide_for_replay(Replay.length())
+		ok(not hs.visible, "#300: none in the replay")
+		hs.sync(Match.DT, HatShower.TAIL)
+		var still := hs.now[0]
+		ok(hs.visible and hs._still and hs.on_ice() == HatShower.CAP and still.basis.get_scale().x > 0.99,
+				"#300: all lying on the ice after it (arena %d)" % arena)
+		hs.sync(Match.DT, 0.001)
+		ok(hs.now[0].basis.get_scale().x < 0.01, "#300: shrunk away as the pause ends")
+		hs.clear()
+		ok(not hs.visible and hs.on_ice() == 0, "#300: and gone")
+		hs.free()
 
 
 ## #184: the skate tracks (a view only): marks laid behind a skating skater, wider ones in a hard turn and a hockey stop,

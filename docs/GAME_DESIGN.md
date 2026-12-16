@@ -594,6 +594,12 @@ on the side of the ice, following the puck; it slows to a third of the speed for
 "REPLAY" shows in the corner, and any button skips it. The score and clock stand still; the faceoff follows. In split
 screen everyone watches the one replay; online each PC shows its own. Not in practice.
 
+**Hats for a hat trick.** The owner (ticket 300): "Let's also add hats for a hat trick." A skater's third goal of the
+match (and the sixth, the ninth) and the crowd throws its hats on the ice: wizard's hats, feathered caps, straw hats,
+jester's caps and iron helms tumble in over the glass from the stands all round, with HAT TRICK! and the scorer's name
+on the screen and a bigger roar. The replay waits for them, then they lie on the ice a moment before the faceoff clears
+them. Anyone can have one, bots and goalies too; own goals don't count, and there are none in practice.
+
 ### Practice
 
 **In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink),
@@ -742,6 +748,7 @@ replay. Settings has a Voices volume (0 turns them off).
 | ticket 237 | A Steam Deck build, with UPDATE on the Deck | in the game |
 | ticket 88 | Left-handed skaters: the camera over the left shoulder | in the game |
 | ticket 89 | A goal replay, slow motion near the end | in the game |
+| ticket 300 | Hats for a hat trick | in the game |
 | ticket 115 | The Ranger (medium): bow-stick, ability, passive | in the game |
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in the game |
 | ticket 124 | The Fighter as a class (medium, the old Sniper): replaced by the Shaman; his body stays, hidden since ticket 242 | gone |
@@ -1073,6 +1080,9 @@ yes or a no: tick what you're happy with and say what to change.
   at 0.3 speed (about 5.8 s on screen; the goal's pause is 7.3 s instead of 3.5); a side camera inside the boards;
   every goal, the overtime winner too; any button but pause skips it (offline straight to the faceoff, online only
   your own screen's replay); the sound effects stay quiet during it (no replayed sounds; the crowd and music go on).
+- [ ] Hats for a hat trick (ticket 300): every third goal by one skater, not only the first three; 120 hats of five kinds;
+  the hats fall first and the replay comes after them, so a hat trick's pause is 2.5 s longer than another goal's, online
+  too.
 
 **Open questions the tickets leave unanswered**
 

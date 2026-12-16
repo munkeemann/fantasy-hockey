@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap|hattrick]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern|elven] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -54,6 +54,10 @@ extends SceneTree
 ##   --after seconds (0.3 by default) after a team 0 skater's hockey stop starts, the camera behind it. tracks.json:
 ##   from behind and above the stopper; tracks_top.json: from high above. Every moment draws the tracks; the GLB gets
 ##   them baked as a plain mesh (SkateTracks.bake: the exporter can't carry the game's MultiMesh and shader).
+## hattrick (#300): once team 0 has the puck close in after --min it goes in, taken as that skater's third: the crowd's hats, --after s
+##   past it (1.9 by default: many in the air; 3.6: lying on the ice). The player camera behind the scorer; hats.json up
+##   the ice from the net, hats_top.json from above, hats_low.json along the ice. --kinds: one of each hat in a row at
+##   centre ice instead (each also lying over), kinds.json close up.
 ## --dev (#169): Settings' Developer overlays drawn on the camera's skater (with the puck): the pass arrow (the left
 ##   stick --stick=x,y, right-forward by default) and the shot's arc for LT held at --meter (0.75) at the crosshair.
 ## Writes match.glb, player.json, broadcast.json, end.json, net.json and own_net.json (each net and its goalie, close,
@@ -87,7 +91,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2"}.get(moment, "0.12")))
+			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2", "hattrick": "1.9"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -172,6 +176,9 @@ func _run() -> void:
 		views.append(v)
 	var tracks := SkateTracks.new()   # #184
 	world.add_child(tracks)
+	var hats := HatShower.new()       # #300
+	world.add_child(hats)
+	hats.setup(3 if elven else (2 if tavern else 1))
 	var pv := PuckView.new()
 	pv.name = "Puck"
 	world.add_child(pv)
@@ -855,6 +862,38 @@ func _run() -> void:
 			views[i].sync(m.skaters[i], DT)
 		pv.sync(m.puck, DT)
 		tracks.sync(m.skaters, DT, rp == null or not rp.active)
+		if moment == "hattrick":
+			hats.sync(DT)
+			if shot_at < 0.0 and t >= min_t:
+				for e in m.events:
+					if e.kind == "goal" and int(e.who) >= 0 and int(e.who) < 3:
+						shot_at = t
+						who = int(e.who)
+						if not "--kinds" in args:
+							hats.start((m.puck.pos + m.skaters[who].pos) * 0.5, 300)
+			if shot_at >= 0.0:
+				if t - shot_at >= after:
+					found = true
+					print("HATS: %d in the air, %d on the ice, %.1f s after the goal" % [hats.flying(), hats.on_ice(), t - shot_at])
+					break
+			else:
+				for q in m.team_skaters(0):
+					if q.has_puck:
+						who = q.id
+				var net := Rink.target_goal(0)
+				if t >= min_t and m.skaters[who].has_puck and m.skaters[who].pos.distance_to(net) < 11.0:   # (staged: in it goes)
+					m.skaters[who].has_puck = false
+					m.puck.holder = -1
+					m.puck.pos = net + Vector3(0.6, m.puck.rest_y(), -Rink.attack_sign(0) * 0.05)
+					m.puck.vel = Vector3(0.0, 0.0, Rink.attack_sign(0) * 8.0)
+					m.puck.last_touch = who
+					m.puck.last_team = 0
+					m._last_by_team[0] = who
+			var gw := Rink.target_goal(0) - m.skaters[who].pos
+			cam.set_look(lerp_angle(cam.yaw, atan2(gw.x, gw.z), 1.0 - exp(-4.0 * DT)) if shot_at < 0.0 else cam.yaw, PlayerCam.PITCH_START)
+			cam.set_hand(m.skaters[who].stick_side)
+			cam.follow(m.skaters[who].pos, m.skaters[who].vel, DT)
+			continue
 		if rp != null:
 			rp.record(m)
 			if shot_at < 0.0 and t >= min_t:
@@ -1055,6 +1094,14 @@ func _run() -> void:
 	var baked := tracks.bake()
 	world.remove_child(tracks)
 	tracks.free()
+	world.add_child(hats.bake([cp, Rink.target_goal(0) + Vector3(4.5, 3.4, 2.6 * Rink.attack_sign(0))]))
+	for k in HatShower.KINDS:
+		(env["no_shadow"] as Array).append("Hats_%s_" % k)   # (the game draws them without: their soft shadows instead)
+	(env["no_shadow"] as Array).append("HatShadows_")
+	world.remove_child(hats)
+	hats.free()
+	if "--kinds" in args:
+		world.add_child(HatShower.row(Vector3(0.0, 0.0, 6.0)))
 	if baked != null:
 		world.add_child(baked)
 	var doc := GLTFDocument.new()
@@ -1080,6 +1127,13 @@ func _run() -> void:
 		"own_net": [Rink.own_goal(0) + Vector3(1.6, 1.5, Rink.attack_sign(0) * 7.0),
 				Rink.own_goal(0) + Vector3(0.0, 0.9, -Rink.attack_sign(0) * 0.2), 45.0],
 	}
+	if moment == "hattrick":   # #300
+		var hg := Rink.target_goal(0)
+		var hs := Rink.attack_sign(0)
+		cams["hats"] = [hg + Vector3(4.5, 3.4, 2.6 * hs), hg + Vector3(-1.0, 1.6, -12.0 * hs), 75.0]
+		cams["hats_top"] = [hg + Vector3(0.0, 24.0, -12.0 * hs), hg + Vector3(0.0, 0.0, -9.5 * hs), 60.0]
+		cams["hats_low"] = [hg + Vector3(-5.0, 0.9, -12.0 * hs), hg + Vector3(0.5, 0.3, -3.0 * hs), 55.0]
+		cams["kinds"] = [Vector3(0.0, 2.2, 1.8), Vector3(0.0, 0.25, 6.4), 58.0]
 	if moment == "wrap":   # #283: from in front of the net on his side, and from above
 		var gw := Rink.target_goal(0)
 		var wx := float(_flag("way", "1"))

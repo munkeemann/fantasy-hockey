@@ -142,6 +142,8 @@ var _parked: Array[int] = []   # practice without the sim's own practice mode: t
 var drill: ShotDrill = null     # practice: the person's shots (their arcs), and in the Shooting drill the resets (#35)
 var shot_arc: ShotArc = null    # practice: the arcs drawn
 var tracks: SkateTracks = null   # #184: the skates' marks on the ice (a view only)
+var hats: HatShower = null       # #300: the crowd's hats for a hat trick (a view only; none in practice)
+var _goal_n := 0                 # #300: the last goal was its scorer's nth (0: an own goal, practice)
 var dummies: DummyDrill = null  # practice's Checking drill (#87): the other team's three skaters as dummies
 var gdrill: GoalieDrill = null  # practice's Goalie drill (#103): the person in goal, the other team's Ranger shooting
 var sdrill: SkillDrill = null   # practice's Tip-ins, Passing and One-timers drills (#199): teammates as dummies
@@ -1408,6 +1410,10 @@ func _leave_match() -> void:
 	if tracks != null:
 		tracks.queue_free()
 		tracks = null
+	if hats != null:
+		hats.queue_free()
+		hats = null
+	_goal_n = 0
 	hud.drill_text = ""
 
 
@@ -1518,6 +1524,10 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	puck_view.visible = true
 	tracks = SkateTracks.new()   # #184 (the arena's ice is at y = 0 in both arenas)
 	add_child(tracks)
+	if not practice:
+		hats = HatShower.new()   # #300
+		hats.setup(arena)
+		add_child(hats)
 	_draw.clear()
 	_prev_pos.clear()
 	_prev_facing.clear()
@@ -1854,12 +1864,14 @@ func _replay_tick() -> void:
 	if scored and m.phase == Match.Phase.GOAL:
 		replay.mark_goal()
 		if not net.is_client():
-			m.goal_hold = Replay.hold()
+			m.goal_hold = HatShower.hold(_goal_n)   # (Replay.hold(), longer for a hat trick, #300)
 	if m.phase != Match.Phase.GOAL:
 		if replay.active:
 			_end_replay()
 		replay.pending = false
-	elif replay.pending and mode == Mode.MATCH and m.phase_t >= Replay.LEAD and replay.ready_to_start():
+		if hats != null:
+			hats.clear()
+	elif replay.pending and mode == Mode.MATCH and m.phase_t >= HatShower.lead(_goal_n) and replay.ready_to_start():
 		_start_replay()
 
 
@@ -1872,7 +1884,7 @@ func _start_replay() -> void:
 	audio.replay_quiet = true
 	if net.test:
 		net.say("test: replay start at %.2f s into the goal's pause, score %d-%d, hold %.2f" % [m.phase_t, m.score[0],
-				m.score[1], Replay.hold()])
+				m.score[1], HatShower.hold(_goal_n)])
 
 
 ## The replay is over (its end, the pause's end, leaving the match), or skipped: then, offline, the faceoff comes
@@ -1888,7 +1900,7 @@ func _end_replay(skipped: bool = false) -> void:
 	hud.show_replay(false)
 	audio.replay_quiet = false
 	if skipped and was and not net.online() and m != null and m.phase == Match.Phase.GOAL:
-		m.goal_hold = m.phase_t + Replay.TAIL - Match.GOAL_TIME   # (less than none when skipped early)
+		m.goal_hold = m.phase_t + HatShower.tail(_goal_n) - Match.GOAL_TIME   # (less than none when skipped early)
 
 
 ## Any button skips a replay (not pause, and not a stick or WASD nudge: those are moves, not presses).
@@ -1976,7 +1988,12 @@ func _on_event(e: Dictionary) -> void:
 		"goal":
 			var team := int(e.get("team", 0))
 			var who := int(e.get("who", -1))
-			hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
+			_goal_n = int(e.get("n", 0))
+			if hats != null and HatShower.is_trick(_goal_n):   # #300
+				hud.hat_trick(UiTheme.team(team), _who(who), _goal_n)
+				hats.start((m.puck.pos + m.skaters[who].pos) * 0.5, 300 + who * 10 + _goal_n)
+			else:
+				hud.banner("GOAL!", UiTheme.team(team), "OWN GOAL" if who < 0 else _who(who), UiTheme.team(team), 2.8)
 			cam.kick(0.6)
 			split.kick_near(m.puck.pos, 0.5)
 		"draw_go":
@@ -2223,6 +2240,9 @@ func step_frame(dt: float) -> void:
 	puck_view.call("sync", _draw_puck, dt if live else 0.0)
 	if tracks != null:
 		tracks.sync(_draw, dt if live else 0.0)
+	if hats != null:   # #300: gone by the faceoff (a client's pause is the host's, as long as hold() says)
+		hats.sync(dt if live else 0.0, Match.GOAL_TIME + (HatShower.hold(_goal_n) if net.is_client() else m.goal_hold)
+				- m.phase_t)
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)
 	cam.follow(_draw_puck.pos, dt)
@@ -2255,6 +2275,8 @@ func _replay_frame(dt: float) -> bool:
 	puck_view.call("sync", _draw_puck, vdt)
 	if tracks != null:
 		tracks.sync(_draw, dt, false)   # #184: the replay lays no marks (live play's stay, fading)
+	if hats != null:
+		hats.hide_for_replay(dt)   # #300: (they weren't there yet)
 	replay.place_cam(_draw_puck.pos, dt)
 	_dev_frame(0.0)   # (#169: the overlays hidden; the replay camera never shows them anyway)
 	(controls["kb1"] as Controls).reset_look()   # (the mouse doesn't turn anyone's camera meanwhile)

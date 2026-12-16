@@ -255,6 +255,7 @@ static func topic(id: String, pad: bool) -> Array:
 		"match":
 			return [["", "Three skaters and a goalie on each side. Most goals after %s minutes wins." % num(Match.LENGTH / 60.0)],
 				["", "A tie goes to overtime, and the next goal wins it."],
+				["", "Hat trick: every %s goals by one skater, the crowd throws its hats on the ice." % num(HatShower.EVERY)],
 				["", "There are no penalties, and the puck never leaves the rink."],
 				["", "A skater who bursts or loses its head is back after %s, on a faceoff dot in its own end." % secs(Match.BURST_TIME)],
 				["Pause", "Pause the match. The list of every button is there too."]]
