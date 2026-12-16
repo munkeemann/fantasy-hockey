@@ -63,6 +63,8 @@ ticket 159.
 - **Frozen for 1.5 s:** nothing moves it and nobody takes it. That covers its old carrier skating over it, anyone
   standing on it, the goalie (no cover, no play), a stick check, and her own pull.
 - **Then it thaws:** loose and still, for whoever gets there first. Standing on it, you have it the next frame.
+- **Concentration** (ticket 301): the ice lasts only while she stays up. Knocked down or killed, it shatters at once
+  and the puck is live; the cooldown stays spent. A stumble, a knock-back or a pin doesn't end it.
 - **Out of range:** no cast and no cooldown spent; the HUD says TOO FAR. The same with the puck in a goalie's hold or
   a net (NOT NOW), or frozen already (ALREADY FROZEN).
 - **The move:** the staff comes up in both hands and sweeps down to strike the ice (the `cast` clip, 0.7 s). She turns
@@ -93,7 +95,8 @@ Numbers from `scripts/sim/mirrors.gd` (`Mirrors`), ticket 163. Y without the puc
   come from her, and the puck's rules only know her.
 - **Illusions:** a body check or a stick check on a mirror goes straight through it, and that mirror pops (gone in a
   shimmer); the checker gets nothing, and she keeps the puck. Skating into one does nothing. The puck ignores them.
-- **They last 4 s,** or until she shoots, passes or loses the puck, or play stops; then the ones left vanish.
+- **They last 4 s,** or until she shoots, passes or loses the puck, is knocked down or killed (concentration, ticket
+  301), or play stops; then the ones left vanish.
 - **No tells:** while they are up her name tag and the gold puck marker over her are hidden (they would give her away).
 - **Cooldown:** her freeze's 10 s (one cooldown for both). With the puck the icon shows her mirrors (ticket 165).
 
@@ -166,7 +169,8 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 - **Wait by it:** it thaws in 1.5 s, loose and still. Be the one standing on it.
 - **Pass hard:** a puck over 9 m/s goes past her pull (though she can still freeze it in range).
 - **She can't freeze while she has the puck,** and the pull never takes a carried puck.
-- **She's a light:** a body check knocks her about, a hard one floors her.
+- **She's a light:** a body check knocks her about, a hard one floors her, and that ends her freeze (ticket 301): the
+  ice breaks and the puck is anyone's.
 - **The cooldown** (10 s).
 - **The mirrors:** check them. A check on a mirror pops it, so a guess that misses still narrows it down, and in 4 s
   they're gone. Her shot gives her away (it only comes from her); the puck itself doesn't follow the copies.
@@ -178,6 +182,7 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 - Ticket 159: the freeze in place of the ice wall.
 - Ticket 163: the mirrors, Y with the puck.
 - Ticket 257: the frozen puck's ice flower.
+- Ticket 301: concentration: floored or killed, her freeze and her mirrors end.
 - Ticket 123: the Paladin, whose ability bar and Meshy body path she shares.
 
 ## Open questions

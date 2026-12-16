@@ -98,6 +98,7 @@ func _init() -> void:
 	_low_corners_269()
 	_range_270()
 	_centre_ice_274()
+	_concentration()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -8734,3 +8735,293 @@ func _range_270() -> void:
 	ok(int(got[10.0]) >= 4 and int(got[10.0]) <= 32 and int(got[20.0]) >= 6 and int(got[20.0]) <= 40,
 			"#270: good shots from the hash marks and the blue line go in sometimes (%d and %d of 80; want 4-32 and 6-40; 2 and 1 before)" % [got[10.0], got[20.0]])
 	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])
+
+
+# --- Concentration (#301) --------------------------------------------------------------------------------------------
+
+## A match with `caster` as skater 0 at (0, 0, 0) facing +z, his teammates 1 (heavy) and 2 (medium), and `killer` as
+## skater 3 with 4 (medium) and 5 (light); everyone but skater 0 far off.
+func _conc_match(caster: String, killer: String) -> Match:
+	var m := Match.new([[caster, "heavy", "medium"], [killer, "medium", "light"]])
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		s.pos = Vector3(-12.0 + (s.id % 4) * 8.0, 0.0, -22.0 if s.id < 4 else 22.0)
+		s.vel = Vector3.ZERO
+		s.state = Skater.State.GOALIE if s.is_goalie() else Skater.State.SKATE
+	for g in [m.goalie(0), m.goalie(1)]:
+		g.pos = Rink.own_goal(g.team) + Vector3(0.0, 0.0, -signf(Rink.own_goal(g.team).z) * 0.8)
+	m.skaters[0].pos = Vector3.ZERO
+	m.skaters[0].facing = 0.0
+	m.puck.pos = Vector3(-9.0, Rink.PUCK_H * 0.5, -12.0)
+	return m
+
+
+const CONC_CASTER := {"freeze": "sorcerer", "mirrors": "sorcerer", "roots": "druid", "shield": "cleric", "guided": "cleric",
+		"rocket": "ranger", "blast": "heavy"}
+
+
+## Skater 0 casts `what` for real (Y); steps till it's up. An armed shot is then held wound up (LT) as it goes on.
+func _conc_cast(m: Match, what: String) -> void:
+	var s := m.skaters[0]
+	match what:
+		"freeze":
+			m.puck.pos = Vector3(0.0, Rink.PUCK_H * 0.5, 2.6)
+		"roots":
+			m.skaters[4].pos = Vector3(0.0, 0.0, 6.0)
+			m.skaters[5].pos = Vector3(0.3, 0.0, 8.0)
+		"shield":
+			m.skaters[2].pos = Vector3(6.0, 0.0, 4.0)
+		_:
+			m.give_puck(s)
+			m.puck.pos = m.blade_spot(s)
+	for k in 40:
+		var its := _intents(m)
+		var it: Intent = its[0]
+		it.ability = k == 0
+		it.shoot = k > 0 and what in ["guided", "rocket", "blast"]
+		it.aim_from = s.pos + Vector3(0.0, 2.4, -4.0)
+		it.aim = (Vector3(0.0, 0.0, 8.0) - it.aim_from).normalized()
+		m.step(its)
+		if m.concentration(s).has(what) and (k >= 12 or not it.shoot):
+			return
+
+
+## Skater 3 goes for skater 0 by `how`, from the side (-x), as a bot would press it; steps till she's floored or killed
+## (or 90 ticks). Returns the events by kind (with their ticks), what was up the tick before and just after, and `tick`.
+func _conc_hit(m: Match, how: String, speed := 9.0) -> Dictionary:
+	var s := m.skaters[0]
+	var h := m.skaters[3]
+	var out := {"tick": -1, "before": [], "after": []}
+	h.pos = s.pos + Vector3({"check": -1.9, "swing": -1.3, "smite": -2.9, "smite_head": -1.0, "arrow": -5.0, "blast": -9.0}[how], 0.0, 0.0)
+	h.facing = PI * 0.5
+	h.vel = Vector3(speed, 0.0, 0.0) if how == "check" else Vector3.ZERO
+	if how == "blast":
+		s.set_state(Skater.State.SKATE)     # (a skater mid-cast isn't in a puck's way: _pickups)
+		m.puck.holder = -1
+		m.puck.pos = s.pos + Vector3(-3.0, Rink.PUCK_H * 0.5, 0.0)
+		m.puck.vel = Vector3(28.0, 0.0, 0.0)
+		m.puck.blast = 3
+		m.puck.shot_by = 3
+		m.puck.last_team = 1
+	for k in 90:
+		out.before = m.concentration(s)
+		var its := _intents(m)
+		var it: Intent = its[3]
+		it.move = Vector3(1.0, 0.0, 0.0)
+		if k == 0:
+			it.body = how == "check"
+			it.ability = how == "arrow"
+			if how == "swing":                # (straight to it: a Cleric's silence would stop his Y this close)
+				m._swing(h, it)
+			elif how.begins_with("smite"):
+				m._smite(h, it)
+		else:
+			it.move = Vector3.ZERO
+		it.target = s.pos + Vector3(0.0, Match.body_h(s) * 0.55, 0.0) if how == "arrow" else Vector3.ZERO
+		var mine: Intent = its[0]
+		mine.shoot = s.has_puck and s.charge_t >= 0.0 and s.charge_t < Match.FILL * 1.6
+		mine.aim_from = s.pos + Vector3(0.0, 2.4, -4.0)
+		mine.aim = (Vector3(0.0, 0.0, 8.0) - mine.aim_from).normalized()
+		m.step(its)
+		for e in m.events:
+			if not out.has(e.kind):
+				out[e.kind] = []
+			(out[e.kind] as Array).append(e.merged({"tick": k}))
+		if s.state == Skater.State.DOWN or s.out_of_play():
+			out.tick = k
+			out.after = m.concentration(s)
+			return out
+	out.after = m.concentration(s)
+	return out
+
+
+## #301, the owner: "I also like concentration for "channeled" actives. If a ranger charges her shot, or a mage freezes a
+## puck, knocking them to the ground or blowing them up ends the spell." Every spell that's held up, by every way of
+## being floored or killed: it ends that tick with its own ending and one "conc_end" event; the cooldown stays spent.
+## Not by a stumble, a knock-back or a pin. The smoke, a shot in flight and a cast that never came are as before.
+func _concentration() -> void:
+	for what: String in CONC_CASTER:
+		var role: String = CONC_CASTER[what]
+		var ways := [["check", "heavy", 7.0], ["check", "heavy", 12.0], ["swing", "heavy", 0.0], ["smite_head", "paladin", 0.0], ["arrow", "ranger", 0.0]]
+		if Skater.weight_of(role) == "light":
+			ways.append(["smite", "paladin", 0.0])
+		if what in ["roots", "shield"]:
+			ways.append(["blast", "heavy", 0.0])
+		for w in ways:
+			if role == "heavy" and w[0] == "arrow":
+				continue                    # (an arrow only staggers a heavy)
+			var m := _conc_match(role, w[1])
+			var s := m.skaters[0]
+			_conc_cast(m, what)
+			var up := m.concentration(s)
+			var speed: float = w[2] + (3.0 if role == "heavy" else 0.0)
+			var cd0 := s.ability_cd
+			var r := _conc_hit(m, w[0], speed)
+			var ends: Array = r.get("conc_end", [])
+			var gone := false
+			match what:
+				"freeze":
+					gone = m.puck.frozen <= 0.0 and m.puck.frozen_by == -1 and r.get("thaw", []).size() == 1 and m.puck.loose() \
+							and m.puck.vel.length() < 0.01 and m.puck.pos.distance_to(Vector3(0.0, Rink.PUCK_H * 0.5, 2.6)) < 0.01
+				"mirrors":
+					gone = s.mirror_live == 0 and r.get("mirrors_end", []).size() == 1 and String(r["mirrors_end"][0].why) == "conc"
+				"roots":
+					gone = m.skaters[4].rooted <= 0.0 and m.skaters[5].rooted <= 0.0 and m.skaters[4].root_t >= m.skaters[4].root_for
+				"shield":
+					gone = not m.skaters[2].holy() and m.skaters[2].shield_by == -1 and r.get("holy_end", []).size() == 1
+				"blast":
+					gone = not s.blast and r.get("blast_lost", []).size() == 1 and not r.has("shot")
+				_:
+					gone = not s.rocket_armed and not s.guide_armed and r.get("charge_lost", []).size() == 1 and not r.has("shot")
+			ok(up == [what] and int(r.tick) >= 0 and (r.before as Array) == [what] and (r.after as Array).is_empty() and gone
+					and ends.size() == 1 and String(ends[0].what) == what and int(ends[0].by) == 3 and int(ends[0].who) == 0
+					and int(ends[0].tick) == int(r.tick) and s.conc_t >= 0.0 and s.ability_cd > cd0 - 1.6 and s.ability_cd > 0.0
+					and int(m.stats["conc_ends"][1]) == 1,
+					"#301: %s ends the tick its caster is %s by a %s (%.0f m/s): up %s, before %s, after %s, gone %s, ends %s" % [what,
+					Skater.State.keys()[s.state], w[0], speed, up, r.before, r.after, gone, ends])
+	_concentration_keeps()
+
+
+func _concentration_keeps() -> void:
+	# Not by less: a stumble or a knock-back (a medium's check on a medium, a smite on one) and a pin leave it up, to its
+	# own time.
+	for c in [["check", "light", 1.0, "bumped"], ["smite", "paladin", 0.0, "thrown back"], ["pin", "heavy", 6.0, "pinned"]]:
+		var m := _conc_match("druid", c[1])
+		var s := m.skaters[0]
+		if c[0] == "pin":
+			s.pos = Vector3(Rink.HALF_W - Rink.SKATER_R - 0.05, 0.0, 0.0)
+		_conc_cast(m, "roots")
+		if c[0] == "pin":
+			m.skaters[4].rooted = 1.5       # (the line ran along the boards: hold one for him)
+			m.skaters[4].root_by = 0
+			m.skaters[4].root_t = 0.0
+			m.skaters[4].root_for = 1.5
+		var left := m.skaters[4].rooted
+		var r := _conc_hit(m, "check" if c[0] == "pin" else c[0], c[2])
+		var touched: bool = r.has("check") or r.has("smite_hit")
+		ok(touched and int(r.tick) < 0 and not r.has("conc_end") and left > 0.9 and s.conc_t < 0.0 and (c[0] != "pin" or r.has("pin")),
+				"#301: %s (not floored) the Druid keeps his hold (it runs its time out): touched %s, ended %s" % [c[3], touched, r.has("conc_end")])
+		var m2 := _conc_match("cleric", "medium")
+		_conc_cast(m2, "shield")
+		m2.skaters[0].set_state(Skater.State.PINNED)
+		m2.skaters[0].hold_t = 0.5
+		m2.step(_intents(m2))
+		ok(m2.skaters[2].shielded(), "#301: pinned, the Cleric's shield stays up")
+	# The puck kept (no way to be floored leaves it on the stick today; if one ever does): the armed shot is lost with it
+	# there, a slap wound up and let go doesn't leave, and the skater gets up with a plain shot.
+	for what: String in ["rocket", "guided", "blast"]:
+		var m := _conc_match(CONC_CASTER[what], "heavy")
+		var s := m.skaters[0]
+		_conc_cast(m, what)
+		s.slap_t = 0.3
+		s.slap_go = true
+		s.set_state(Skater.State.DOWN)
+		s.hold_t = 0.2
+		m._conc_broken(s, 3)
+		var shot := false
+		for k in 60:
+			m.step(_intents(m))
+			shot = shot or _count(m.events, "shot") > 0
+		ok(s.has_puck and m.concentration(s).is_empty() and not shot and s.slap_t < 0.0,
+				"#301: %s: floored with the puck kept, the charge is lost all the same and the wind-up goes nowhere" % what)
+	# The thawed puck is live at once: an opponent on it takes it in the next ticks; a goalie whose crease it was frozen in
+	# plays it; a frozen puck whose Sorcerer was floored can be frozen again by another.
+	var mt := _conc_match("sorcerer", "heavy")
+	_conc_cast(mt, "freeze")
+	mt.skaters[5].pos = Vector3(0.2, 0.0, 3.0)
+	_conc_hit(mt, "check", 12.0)
+	for k in 4:
+		mt.step(_intents(mt))
+	ok(mt.puck.holder == 5, "#301: thawed early, the puck is live: an opponent standing at it has it at once (holder %d)" % mt.puck.holder)
+	var mg := _conc_match("sorcerer", "heavy")
+	var gk := mg.goalie(1)
+	var inw := -signf(gk.pos.z)
+	mg.skaters[0].pos = gk.pos + Vector3(0.0, 0.0, inw * 3.4)
+	mg.puck.pos = gk.pos + Vector3(0.2, Rink.PUCK_H * 0.5, inw * 0.8)
+	var ig := _intents(mg)
+	(ig[0] as Intent).ability = true
+	mg.step(ig)
+	var froze := mg.puck.frozen > 0.0
+	mg._take_out(mg.skaters[0], Skater.State.EXPLODED, 3)
+	var took := false
+	for k in 240:
+		mg.step(_intents(mg))
+		took = took or mg.puck.holder == gk.id or mg.phase == Match.Phase.WHISTLE
+	ok(froze and took and mg.puck.frozen <= 0.0, "#301: thawed early in the crease, the goalie has it (and may whistle it down)")
+	# Not held up by him: the Rogue's smoke stands; a guided shot in flight still curves in; a cast floored in its wind-up
+	# never comes and breaks nothing.
+	var ms := _conc_match("rogue", "heavy")
+	ms.skaters[0].smoke_t = 0.2
+	ms.skaters[0].smoke_at = Vector3(5.0, 0.0, 5.0)
+	var rs := _conc_hit(ms, "check", 12.0)
+	ok(int(rs.tick) >= 0 and ms.skaters[0].smoke_t > 0.2 and not rs.has("conc_end"), "#301: the Rogue burst, his smoke still stands")
+	var mf := _conc_match("cleric", "heavy")
+	_conc_cast(mf, "guided")
+	for k in 30:                        # (armed: LT held half a second, then let go)
+		var itf := _intents(mf)
+		(itf[0] as Intent).shoot = k < 28
+		(itf[0] as Intent).aim_from = Vector3(0.0, 2.4, -4.0)
+		(itf[0] as Intent).aim = (Rink.target_goal(0) + Vector3(0.8, 0.9, 0.0) - Vector3(0.0, 2.4, -4.0)).normalized()
+		mf.step(itf)
+	var flying := mf.puck.guide_t >= 0.0
+	mf._take_out(mf.skaters[0], Skater.State.EXPLODED, 3)
+	mf.step(_intents(mf))
+	ok(flying and mf.puck.guide_t >= 0.0 and mf.skaters[0].conc_t < 0.0, "#301: her guided shot in flight flies on when she's burst (flying %s, guide_t %.2f, cue %.2f)" % [flying, mf.puck.guide_t, mf.skaters[0].conc_t])
+	var mw := _conc_match("druid", "heavy")
+	mw.skaters[4].pos = Vector3(0.0, 0.0, 6.0)
+	var iw := _intents(mw)
+	(iw[0] as Intent).ability = true
+	mw.step(iw)
+	mw._take_out(mw.skaters[0], Skater.State.HEADLESS, 3)
+	var held := 0
+	for k in 40:
+		mw.step(_intents(mw))
+		held += _count(mw.events, "roots") + _count(mw.events, "conc_end")
+	ok(held == 0 and mw.skaters[0].ability_cd > 0.0, "#301: floored in the roots' wind-up: no roots, nothing to break, the wait spent")
+	# A Paladin shielded by her who lights up himself: the light is his own, her fall doesn't end it.
+	var mp := _cleric_match()
+	var pl := Match.new([["cleric", "paladin", "medium"], ["heavy", "medium", "light"]])
+	pl.phase = Match.Phase.PLAY
+	pl._shield(pl.skaters[0], pl.skaters[1])
+	pl._holy_light(pl.skaters[1])
+	pl._take_out(pl.skaters[0], Skater.State.EXPLODED, 3)
+	ok(pl.skaters[1].holy() and mp != null, "#301: the Paladin's own light stays when the Cleric who had shielded him goes down")
+	# The cue's clock, and all of it through a snapshot (online).
+	var mn := _conc_match("sorcerer", "heavy")
+	_conc_cast(mn, "freeze")
+	var mirror := _conc_match("sorcerer", "heavy")
+	NetSnap.apply(mirror, NetSnap.grab(mn))
+	var fz_seen := mirror.puck.frozen > 0.0 and mirror.puck.frozen_by == 0
+	_conc_hit(mn, "swing")
+	NetSnap.apply(mirror, NetSnap.grab(mn))
+	var cue_seen := mirror.skaters[0].conc_t >= 0.0 and mirror.puck.frozen <= 0.0
+	for k in int(Match.CONC_FX * 60.0) + 2:
+		mn.step(_intents(mn))
+	ok(fz_seen and cue_seen and mn.skaters[0].conc_t < 0.0, "#301: the freeze, its early end and the cue go through a snapshot; the cue ends")
+	# Bots play it: in two minutes nobody lying down or out of play holds anything up, whoever floored them and however.
+	var bad := 0
+	var broke := 0
+	for sd in 2:
+		var mb := Match.new([["sorcerer", "druid", "heavy"], ["cleric", "paladin", "ranger"]], ["realm", "greenskins"], {}, 40 + sd)
+		for k in 60 * 120:
+			var its: Array = []
+			for i in mb.skaters.size():
+				its.append(Bot.think(mb, i))
+			mb.step(its)
+			broke += _count(mb.events, "conc_end")
+			for s in mb.skaters:
+				if (s.state == Skater.State.DOWN or s.state == Skater.State.GETUP or s.out_of_play()) and not mb.concentration(s).is_empty():
+					bad += 1
+	ok(bad == 0 and broke > 0, "#301: four minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
+	# A bot beside a Sorcerer holding the puck frozen floors her for it; with nothing up he leaves her to it.
+	for up in [true, false]:
+		var md := _conc_match("sorcerer", "medium")
+		if up:
+			_conc_cast(md, "freeze")
+		md.skaters[0].ability_cd = 5.0
+		md.skaters[3].pos = Vector3(-2.0, 0.0, 0.0)
+		md.skaters[3].vel = Vector3(6.0, 0.0, 0.0)
+		md.skaters[3].facing = PI * 0.5
+		var it := Intent.new()
+		ok(Bot._break_spell(md, md.skaters[3], it) == up and it.body == up, "#301: a bot beside her %s" % ("checks the Sorcerer whose freeze holds the puck" if up else "with no spell up doesn't"))

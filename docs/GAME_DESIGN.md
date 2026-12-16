@@ -512,6 +512,13 @@ left and he pokes me, that makes sense because i'm leaving the puck unprotected 
   front of his own net.
 - **In the game** (tickets 160, 141, 156, 173, 174, 175): the barbarian's blast shot, the Druid's roots, and the Monk's,
   the Rogue's and the Cleric's abilities. Each is in section 12's class table and on its class page.
+- **In the game** (ticket 301): concentration. The owner: "I also like concentration for "channeled" actives. If a ranger
+  charges her shot, or a mage freezes a puck, knocking them to the ground or blowing them up ends the spell." What a
+  skater holds up after casting it ends the moment she's knocked down or killed: the Sorcerer's frozen puck and mirrors,
+  the Druid's roots, the Cleric's shield on a teammate, and the charged next shot of the Ranger, the Cleric and the
+  Barbarian. The wait stays spent. A stumble, a bump or a pin doesn't end anything. A ring of magic snaps in two over the
+  caster, so everyone sees why. Claude's choices: the Rogue's smoke, the Monk's burst, the Druid's penguin (it already
+  ended on a knockdown), the Paladin's holy light and a shot already in the air are left as they were.
 - **Planned, ticket 176**: the Shaman, in the Fighter's place. Its abilities are waiting for the owner's design.
 
 ### Goalies
@@ -753,6 +760,7 @@ replay. Settings has a Voices volume (0 turns them off).
 | ticket 163 | The Sorcerer's mirrors: two copies of her, Y with the puck | in the game |
 | tickets 160, 161, 162, 164 | Y with the puck: the barbarian's blast, the Paladin's holy light, the Ranger's rocket, the Druid's penguin | in the game |
 | ticket 168 | The barbarian's passive, rebuff | in the game |
+| ticket 301 | Concentration: floor or kill a caster and the spell she holds up ends | in the game |
 | ticket 174 | The Rogue (light): stick, abilities, passive (in place of ticket 127) | in the game |
 | ticket 175 | The Cleric (light): stick, abilities, passive (in place of ticket 128) | in the game |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | in the game |
@@ -974,7 +982,7 @@ to sit through; a kill already gives three seconds of it) and more stoppages.
 |---|---|---|---|
 | **Levels in a match** | The total score of the scoreboard (ticket 295) is experience. At 150 and 400 points a level: pick one of two perks with the D-pad, play going on (a longer reach, a quicker ability, a harder check). Gone after the match. The team behind gets a little more for each play, so a lead doesn't snowball | Every play counts toward something, and matches differ | L |
 | **Saving throws** | When roots, the smite's outer ring or the smoke is about to land, B in the last quarter second saves: half the effect. The weight decides how long that moment is per ability | Abilities get an answer that is skill, not luck | M |
-| **Concentration** | Burst, penguin, mirrors and holy light on a mate are held spells: a body check that floors the caster ends them | A reason to hit the caster; a balance lever for the strongest classes | S |
+| **Concentration** (in the game, ticket 301) | What a caster holds up (a frozen puck, mirrors, roots, a shield on a mate, a charged shot) ends when she's floored or killed. The burst and the penguin stayed out: their own bodies | A reason to hit the caster; a balance lever for the strongest classes | S |
 | **Counterspell** | Your Y in the moment an opponent within 6 m starts an ability fizzles both, both on cooldown | Mind games between casters | M |
 | **Flanking** | Two teammates on opposite sides of the carrier: their stick checks reach a little further and free the puck more surely | Rewards defending together; pairs with the Rogue | S |
 | **Bardic inspiration** | Taking a pass within 2 s of a teammate's steal or block gives a glowing die: the next shot is read a touch later. Spent by shooting | Team play you can see. Also the seed of a Bard class | M |
@@ -997,6 +1005,8 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
+- [ ] What concentration (ticket 301) leaves out: the Rogue's smoke, the Monk's burst, the Druid's penguin, the Paladin's
+  holy light, a shot already in the air.
 - [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no

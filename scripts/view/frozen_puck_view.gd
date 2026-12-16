@@ -145,8 +145,8 @@ func place(left: float, puck: Vector3, dt: float) -> void:
 	if left > 0.0:
 		_broke = -1.0
 		_spot = Vector3(puck.x, 0.0, puck.z)
-	elif _was > 0.0 and _was < SPRING:
-		_broke = 0.0           # thawed (a freeze cut short, by a faceoff's new puck, just goes)
+	elif _was > 0.0 and (_was < SPRING or (puck.y < 0.1 and Vector2(puck.x - _spot.x, puck.z - _spot.z).length() < 0.6)):
+		_broke = 0.0           # thawed, or cut short where it stands (#301: she was floored; a faceoff's new puck just goes)
 	elif _broke >= 0.0:
 		_broke += dt
 	_was = left

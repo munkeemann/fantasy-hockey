@@ -458,6 +458,8 @@ func _check_moments(game, au, m: Match) -> void:
 		[{"kind": "arrow_end", "who": 0, "pos": near, "where": "boards"}, ["arrow_thunk"]],
 		[{"kind": "freeze", "who": 0, "pos": near, "from": -1}, ["stop", "ice_rise"]],   # #126, #159: the Sorcerer
 		[{"kind": "thaw", "pos": near}, ["ice_shatter"]],
+		[{"kind": "conc_end", "who": 0, "what": "freeze", "by": 3, "pos": near}, ["magic_pull"]],   # #301: a spell broken
+		[{"kind": "conc_end", "who": 0, "what": "shield", "by": 3, "pos": near}, ["magic_pull", "ice_shatter"]],
 		[{"kind": "attract", "who": 0, "pos": near}, ["magic_pull"]],
 		[{"kind": "mirrors", "who": 0, "spot": 0, "pos": near}, ["magic_pull"]],   # #163: her mirrors
 		[{"kind": "mirror_pop", "who": 0, "by": 3, "how": "body", "spot": 1, "pos": near}, ["ice_shatter"]],

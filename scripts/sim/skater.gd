@@ -237,6 +237,9 @@ var roots_n := 0               # VIEW: how many skaters the last line of roots h
 var rooted := 0.0              # s it is still held
 var root_t := -1.0             # VIEW: s since the vines took its feet, -1: none showing (up to root_for + Match.ROOTS_SINK)
 var root_for := 0.0            # VIEW: how long that hold is, s
+var root_by := -1              # the Druid whose roots hold it (while rooted; #301: floored, his hold ends)
+var conc_t := -1.0             # VIEW: s since this skater was floored or killed with a spell up and it broke (#301, Match._conc_broken),
+                               # -1: none (up to Match.CONC_FX; the cue: scripts/view/conc_fx.gd)
 var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checker's stick, -1: none (up to Match.THORNS_FX)
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
