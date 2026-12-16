@@ -220,6 +220,15 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 		"freeze_none":
 			if mine:
 				return "Freeze: %s" % {"frozen": "already frozen", "held": "not now"}.get(String(e.get("why", "")), "too far")
+		"wrap":
+			if mine:
+				return "Ability: wrap-around"
+		"wrap_none":
+			if mine:
+				return "Wrap-around: %s" % ("not skating across" if String(e.get("why", "")) == "moving" else "not behind their net")
+		"wrap_lost":
+			if mine:
+				return "Wrap-around broken up (%s)" % String(e.get("why", ""))
 		"smite_strike":
 			if mine:
 				return "Ability: smite, %d hit" % int(e.get("hits", 0))

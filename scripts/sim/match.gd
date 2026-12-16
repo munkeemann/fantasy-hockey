@@ -88,6 +88,7 @@ const MIN_POWER := 0.12
 const SNAP := "snap"
 const WRIST := "wrist"
 const SLAP := "slap"
+const WRAP := "wrap"            # the Rogue's wrap-around (#283): a tuck round the post, no wind-up
 const SNAP_T := 0.15           # s: LT let go within this is a snap shot ...
 # #228 (the owner: "snap should be slower than wrist, which is slower than slap ... snap shots are not fast, but they
 # come out quick. wrists are in between. slap shots are telegraphed but very fast"): the snap is the slowest shot, a
@@ -501,7 +502,7 @@ const TIP_FX := 0.45           # s the tip's flash shows (Skater.tip_t)
 # by Claude.
 const SMOKE_THROW := 0.30      # s from Y to the bomb leaving his hand (the clip's)
 const SMOKE_TIME := 0.6        # s: the whole move
-const SMOKE_COOLDOWN := 10.0   # s from one bomb to the next (as the arrow and the freeze); the sneak attack's too
+const SMOKE_COOLDOWN := 10.0   # s from one bomb to the next (as the arrow and the freeze); the wrap-around's too
 const SMOKE_RANGE := 15.0      # m from his middle at most
 const SMOKE_SPEED := 18.0      # m/s the bomb flies (bomb_time; at least SMOKE_FLY_MIN)
 const SMOKE_FLY_MIN := 0.2     # s
@@ -512,15 +513,9 @@ const SMOKE_LATE := 0.15       # s later the goalie reads a shot through it
 const SMOKE_ERR := 0.15        # m more error in that read
 const SMOKE_TURN := 8.0        # rad/s he turns toward where it lands, until he lets go
 const SMOKE_DRAG := 2.0        # m/s/s: he slows a little through the throw
-# With the puck (#174, the owner: "Next shot is "sneak attack" that is harder to react to, but only if shooting while the
-# goalie is or has recently slid across"): Y arms his next shot (Skater.sneak; the cooldown is spent then). That shot,
-# whenever he takes it, is a sneak attack if the goalie it's on slid across its crease faster than SNEAK_SLIDE within
-# SNEAK_RECENT (sliding now counts): it reads it SNEAK_LATE later with SNEAK_ERR more error. Otherwise it is a
-# normal shot, and the charge is spent either way (a "sneak" event, "hit" true or false). Numbers chosen by Claude.
-const SNEAK_SLIDE := 1.2       # m/s across (x) the goalie's slide counts from (its top is Goalie.SPEED, about 6)
-const SNEAK_RECENT := 0.5      # s since it slid
-const SNEAK_LATE := 0.015      # s later it reads the shot (on top of any late read, #99): small, its read is close
-const SNEAK_ERR := 0.04        # m more error   (tuned in sim_tests: about 60% goals on a sliding goalie, 40% without)
+# With the puck (#174, then #283, the owner: "Change the sneak attack to be sort of an automated wrap-around attempt"):
+# behind the net he attacks and skating across, Y takes him round the near post by itself: scripts/sim/wraparound.gd
+# (Wraparound, its numbers too), on the bomb's cooldown.
 # The Rogue's passive (#174, the owner: "chance to "pickpocket" nearby enemy puck handlers on defense"): an opposing
 # skater (never a goalie) carrying the puck within PICK_NEAR of his middle, with him beside or behind (not in front: the
 # carrier's forward and the way to him at most PICK_FRONT), has PICK_RATE a second of losing it clean to the Rogue's
@@ -576,6 +571,8 @@ const SHIFT_FX := 0.6          # s the puff of leaves and feathers shows as he s
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
+var wraps := {}                    # the Rogues' wrap-arounds under way (#283): skater id -> Wraparound's working
+var wrap_plans := {}               # bot Rogues: whether this carry goes for one, and on which side (Bot._wrap_at)
 var score := [0, 0]
 var clock := LENGTH            # seconds left; counts down in PLAY only
 var overtime := false          # tied at 0:00: the next goal wins
@@ -687,7 +684,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
-	for k in ["smokes", "smoke_shots", "sneaks", "sneak_hits", "pickpockets"]:   # the Rogue (#174)
+	for k in ["smokes", "smoke_shots", "wraps", "wrap_shots", "wrap_lost", "wrap_none", "pickpockets"]:   # the Rogue (#174)
 		stats[k] = [0, 0]
 	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden"]:   # the three shots (#217)
 		stats[k] = [0, 0]
@@ -743,6 +740,8 @@ func step(intents: Array, dt := DT) -> void:
 			continue
 		_actions(s, it, dt)
 		s.skate(it, dt, events)
+		if s.state == Skater.State.WRAP:
+			Wraparound.step(self, s, dt)
 		_penguin_tick(s, dt)
 		s.had_t = s.had_t + dt if s.has_puck else 0.0
 		_timers(s)
@@ -751,7 +750,6 @@ func step(intents: Array, dt := DT) -> void:
 	for t in 2:
 		var g := goalie(t)
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
-	_slides(dt)
 	_move_bodies(dt)
 	_swings(dt)
 	_arrows(dt)
@@ -786,6 +784,7 @@ func step(intents: Array, dt := DT) -> void:
 	_attract(dt)
 	_pickpocket(dt)
 	_puck(dt)
+	Wraparound.upkeep(self)
 	_blast_upkeep(dt)
 	_rules()
 	_see_puck()
@@ -986,7 +985,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if y and s.ability_cd <= 0.0 and s.ability() == "roots" and not s.has_puck:
 		_roots(s, it)
 		return
-	# The Rogue's smoke bomb (#174): thrown with the bottom hand, so not with the puck (Y with it is his sneak attack).
+	# The Rogue's smoke bomb (#174): thrown with the bottom hand, so not with the puck (Y with it is his wrap-around).
 	if y and s.ability_cd <= 0.0 and s.ability() == "smoke" and not s.has_puck:
 		_smoke(s, it)
 		return
@@ -1974,7 +1973,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return _penguin(s)  # the Druid (ticket 164)
 
 		"sneak":
-			return _sneak(s)    # the Rogue (#174)
+			return Wraparound.start(self, s)   # the Rogue (#283: scripts/sim/wraparound.gd)
 		"guided":
 			return _guide_arm(s)   # the Cleric (#175; #198: arms her next shot)
 		"burst":
@@ -2422,40 +2421,6 @@ func _smoke_shot(s: Skater, v: Vector3) -> void:
 		events.append({"kind": "smoke_shot", "who": s.id, "by": r.id, "pos": r.smoke_at})
 		stats["smoke_shots"][r.team] += 1
 		return
-
-
-## Y with the puck (#174): his next shot is armed as a sneak attack (Skater.sneak; the dagger glint is the view's).
-## The cooldown is spent now. Already armed: nothing.
-func _sneak(s: Skater) -> bool:
-	if s.sneak:
-		return false
-	s.sneak = true
-	s.ability_cd = SMOKE_COOLDOWN
-	events.append({"kind": "sneak_armed", "who": s.id})
-	return true
-
-
-## His shot is away (#174): an armed sneak attack is spent; if the goalie it's on is sliding across its crease or slid
-## within SNEAK_RECENT, it reads it SNEAK_LATE later with SNEAK_ERR more error. "sneak" event: who, hit, the goalie.
-func _sneak_shot(s: Skater) -> void:
-	if not s.sneak:
-		return
-	s.sneak = false
-	var g := goalie(1 - s.team)
-	var hit := g.slid_ago <= SNEAK_RECENT
-	if hit:
-		puck.read_late += SNEAK_LATE
-		puck.read_err += SNEAK_ERR
-		stats["sneak_hits"][s.team] += 1
-	stats["sneaks"][s.team] += 1
-	events.append({"kind": "sneak", "who": s.id, "hit": hit, "goalie": g.id, "slid_ago": minf(g.slid_ago, 9.0)})
-
-
-## Each tick (#174): how long since each goalie last slid across its crease (|vel.x| over SNEAK_SLIDE).
-func _slides(dt: float) -> void:
-	for t in 2:
-		var g := goalie(t)
-		g.slid_ago = 0.0 if absf(g.vel.x) > SNEAK_SLIDE else minf(g.slid_ago + dt, 99.0)
 
 
 ## Could Rogue `s` pick carrier `c`'s pocket now (#174)? An opponent skater (never a goalie) with the puck, not in holy
@@ -3352,7 +3317,6 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 				if hidden:
 					stats["slaps_hidden"][s.team] += 1
 		_smoke_shot(s, v)
-		_sneak_shot(s)
 		if s.sold_t >= 0.0:
 			# a fake sold a dangle just before (#218): the goalie bit too
 			puck.read_late += FAKE_LATE

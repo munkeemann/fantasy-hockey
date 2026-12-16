@@ -1,9 +1,9 @@
 class_name RogueFx
 extends Node3D
-## The Rogue's smoke bomb and sneak attack, drawn (#174, the owner: "Throw a smoke bomb that obscures vision for 2
+## The Rogue's smoke bomb and sneak attack (since #283 a wrap-around), drawn (#174, the owner: "Throw a smoke bomb that obscures vision for 2
 ## seconds (hides puck ...)", "Next shot is "sneak attack""). A view piece of its own so the look can be swapped:
-## SkaterView makes one while its skater has a bomb in the air, a cloud standing or a sneak attack armed, and drops it
-## after; everything is worked out from his fields (bomb_t, bomb_from, smoke_at, smoke_t, sneak), so a client, a replay
+## SkaterView makes one while its skater has a bomb in the air, a cloud standing or a wrap-around under way, and drops it
+## after; everything is worked out from his fields (bomb_t, bomb_from, smoke_at, smoke_t, wrap_side), so a client, a replay
 ## and the picture tools all see the same.
 ##
 ## - the bomb: a small black iron ball with a burning fuse, lobbed from his hand to where it lands (Match.bomb_pos);
@@ -98,7 +98,7 @@ func build(seed_id: int) -> void:
 
 ## Is anything of it showing for `s` (SkaterView keeps one while so).
 static func showing(s: Skater) -> bool:
-	return s.bomb_t >= 0.0 or s.smoke_t >= 0.0 or s.sneak
+	return s.bomb_t >= 0.0 or s.smoke_t >= 0.0 or s.wrap_side != 0.0
 
 
 ## How thick the cloud is `t` s after it burst (0..1): up over FILL_TIME, out over the last FADE_OUT.
@@ -165,7 +165,7 @@ func update(s: Skater, owner_xf: Transform3D) -> void:
 	for g in _glint:
 		(g as MeshInstance3D).transform = NONE
 	_glint_light.light_energy = 0.0
-	if s.sneak:
+	if s.wrap_side != 0.0:
 		var b := s.blade() + Vector3(0.0, 0.12, 0.0)
 		var tw := s.state_t + s.had_t
 		var flash := 0.55 + 0.45 * absf(sin(tw * 5.0))

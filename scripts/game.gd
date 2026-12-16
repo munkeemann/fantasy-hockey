@@ -2060,14 +2060,14 @@ func _on_event(e: Dictionary) -> void:
 			# the Rogue's smoke bomb bursts (#174): the cloud is the view's; a word for the one who threw it
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("SMOKE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
-		"sneak_armed":
-			# his next shot armed (#174): the glint on the blade is the view's; the word for the one who pressed
+		"wrap":
+			# his sneak attack, the wrap-around (#283), is under way: the word for the one who pressed
 			if tags.has(int(e.get("who", -1))):
-				hud.toast("SNEAK ATTACK READY", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
-		"sneak":
-			# the shot: a sneak attack on a sliding goalie, or a normal one (the charge spent either way)
+				hud.toast("SNEAK ATTACK!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"wrap_none":
+			# Y with the puck where he can't wrap it round: nothing spent; say why to the one who pressed
 			if tags.has(int(e.get("who", -1))):
-				hud.toast("SNEAK ATTACK!" if bool(e.get("hit", false)) else "NO OPENING",
+				hud.toast("SKATE ACROSS BEHIND THE NET" if String(e.get("why", "")) == "moving" else "GET BEHIND THE NET",
 						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"pickpocket":
 			# the Rogue's passive (#174): he lifts a carrier's puck; a word for him and for the one robbed

@@ -6563,6 +6563,7 @@ func _rogue() -> void:
 			and Skater.PUCK_ABILITIES.get("realm_rogue") == "sneak" and Skater.PUCK_ABILITIES.get("greenskins_rogue") == "sneak"
 			and _rogue_match("greenskins").skaters[2].look == "greenskins_rogue" and _rogue_match().skaters[2].look == "realm_rogue",
 			"#174 the Rogue: a light (size 0), pickpocket, the smoke bomb on Y and the sneak attack with the puck, both sides")
+	_wraparound()
 	var sg := Rink.attack_sign(0)
 	# The throw: the crosshair on the ice 10 m ahead. THROW, the bomb away at SMOKE_THROW, the cloud bursts where he
 	# aimed after its flight, stands SMOKE_LIFE, then thins out; the cooldown spent.
@@ -6647,85 +6648,6 @@ func _rogue() -> void:
 			and absf(float(reads[1][2]) - float(reads[0][2]) - Match.SMOKE_LATE) < 0.001,
 			"#174: a shot through the smoke is read %.2f s later (goalie moves at %.3f s, not %.3f), %.2f m more error" % [
 			float(reads[1][0]) - float(reads[0][0]), float(reads[1][2]), float(reads[0][2]), float(reads[1][1])])
-	# The sneak attack: Y with the puck arms it (no throw, the cooldown spent); a shot while the goalie slides is read
-	# SNEAK_LATE later; with a still goalie it's a normal shot; either way the charge is spent.
-	for sliding in [true, false]:
-		var mn := _rogue_match()
-		var rn := mn.skaters[2]
-		var goal := Rink.target_goal(0)
-		rn.pos = goal - Vector3(-2.0, 0.0, 9.0 * sg)
-		mn.give_puck(rn)
-		var sa := _smoke_run(mn, Vector3.ZERO, 1)
-		var armed := rn.sneak and sa.has("sneak_armed") and not sa.has("smoke_throw") and rn.has_puck \
-				and rn.ability_cd > Match.SMOKE_COOLDOWN - 0.1
-		var g := mn.goalie(1)
-		for k in 40:
-			g.vel = Vector3(3.0 if sliding else 0.0, 0.0, 0.0)
-			if not sliding:
-				g.vel = Vector3.ZERO
-			mn.step(_intents(mn))
-		var base := 0.0
-		mn.release(rn, goal + Vector3(-0.9, 0.2, 0.0), 30.0, true)
-		var sev := {}
-		for e in mn.events:
-			if e.kind == "sneak":
-				sev = e
-		ok(armed and not rn.sneak and not sev.is_empty() and bool(sev.get("hit", false)) == sliding
-				and absf(mn.puck.read_late - base - (Match.SNEAK_LATE if sliding else 0.0)) < 0.001
-				and absf(mn.puck.read_err - (Match.SNEAK_ERR if sliding else 0.0)) < 0.001
-				and mn.stats["sneaks"][0] == 1 and mn.stats["sneak_hits"][0] == (1 if sliding else 0),
-				"#174: Y with the puck arms the sneak attack; shot with the goalie %s: %s (read %.3f s late)" % [
-				"sliding" if sliding else "still", "a sneak attack" if sliding else "a normal shot, the charge spent",
-				mn.puck.read_late])
-	# "or has recently slid": the slide stops, the shot within SNEAK_RECENT is still one; well after, not.
-	for wait in [Match.SNEAK_RECENT - 0.15, Match.SNEAK_RECENT + 0.3]:
-		var mr := _rogue_match()
-		var rr2 := mr.skaters[2]
-		var goal := Rink.target_goal(0)
-		rr2.pos = goal - Vector3(-2.0, 0.0, 9.0 * sg)
-		mr.give_puck(rr2)
-		rr2.sneak = true
-		var g := mr.goalie(1)
-		g.vel = Vector3(4.0, 0.0, 0.0)
-		mr.step(_intents(mr))
-		for k in int(round(wait * 60.0)):
-			g.vel = Vector3.ZERO
-			mr.step(_intents(mr))
-			g.vel = Vector3.ZERO
-		mr.release(rr2, goal + Vector3(-0.9, 0.2, 0.0), 30.0, true)
-		var hit := false
-		for e in mr.events:
-			hit = hit or (e.kind == "sneak" and bool(e.hit))
-		ok(hit == (wait < Match.SNEAK_RECENT), "#174: shot %.2f s after the goalie stopped sliding: %s" % [wait,
-				"still a sneak attack" if hit else "a normal shot"])
-	# The sneak attack beats the goalie more often: 40 shots from the slot to a corner as it slides across, with and
-	# without the charge.
-	var goals := [0, 0]
-	for armed in [0, 1]:
-		for k in 40:
-			var mg := _rogue_match()
-			mg.rng.seed = 500 + k
-			var rg := mg.skaters[2]
-			var goal := Rink.target_goal(0)
-			rg.pos = goal - Vector3(-1.5 + 0.075 * k, 0.0, 9.0 * sg)
-			mg.give_puck(rg)
-			rg.sneak = armed == 1
-			var g := mg.goalie(1)
-			g.pos.x = -1.0
-			for t in 6:
-				g.vel = Vector3(2.5, 0.0, 0.0)
-				mg.step(_intents(mg))
-			var side := 1.0 if k % 2 == 0 else -1.0
-			mg.release(rg, goal + Vector3(side * (Rink.NET_W * 0.5 - 0.3), 0.25, 0.0), 30.0, true)
-			for t in 90:
-				mg.step(_intents(mg))
-				if mg.phase == Match.Phase.GOAL:
-					goals[armed] += 1
-					break
-	# (the coordinator: a sneak on a sliding goalie should score about 55-65%, against about 40% for a normal shot; #196's
-	# quicker goalie stops more of both, so the test holds the edge: the sneak scores at least twice as often, 8+ more of 40)
-	ok(goals[1] >= 12 and goals[1] <= 26 and goals[0] * 2 <= goals[1] and goals[1] - goals[0] >= 8,
-			"#174: 40 shots on a sliding goalie: %d goals as sneak attacks (want 12-26), %d without (want half or fewer)" % [goals[1], goals[0]])
 	# Pickpocket: beside or behind an opposing carrier, the Rogue lifts his puck about PICK_RATE a second; in front of
 	# him never; never a goalie's.
 	var took := 0
@@ -6794,7 +6716,7 @@ func _rogue() -> void:
 	ca.holy_t = -1.0
 	ok(ma.can_pick(ra, ca), "#174 pickpocket: the cooldown over, he can again")
 	# Bots: a Rogue throws the smoke in front of the net while a teammate carries the puck in the zone toward it; arms the
-	# sneak attack when the goalie slides; never smokes alone.
+	# smoke alone never.
 	var mt := _rogue_match()
 	var goal_t := Rink.target_goal(0)
 	var cr := mt.skaters[1]
@@ -6815,26 +6737,145 @@ func _rogue() -> void:
 	for k in 300:
 		quiet = quiet and not Bot.think(mq, 2).ability
 	ok(quiet, "#174: a Rogue bot doesn't throw with nothing on")
-	var mk := _rogue_match()
-	var rk := mk.skaters[2]
-	rk.pos = Rink.target_goal(0) - Vector3(-2.0, 0.0, 11.0 * sg)
-	mk.give_puck(rk)
-	rk.had_t = 1.0
-	var gk2 := mk.goalie(1)
-	gk2.slid_ago = 3.0
-	var still_y := Bot.think(mk, 2).ability
-	gk2.slid_ago = 0.0
-	ok(not still_y and Bot.think(mk, 2).ability, "#174: a Rogue bot with the puck arms the sneak attack when the goalie slides")
-	# Online: the cloud and the charge go in the snapshots.
+	# Online: the cloud and a wrap-around go in the snapshots.
 	var mw := _rogue_match()
 	_smoke_run(mw, mw.skaters[2].pos + Vector3(0.0, 0.0, 8.0 * sg), 50)
-	mw.skaters[2].sneak = true
+	mw.skaters[2].wrap_side = -1.0
+	mw.skaters[2].wrap_t = 0.1
 	var mirror := _rogue_match()
 	NetSnap.apply(mirror, NetSnap.grab(mw))
 	var a := mw.skaters[2]
 	var b := mirror.skaters[2]
-	ok(a.smoke_t >= 0.0 and is_equal_approx(b.smoke_t, a.smoke_t) and b.smoke_at.distance_to(a.smoke_at) < 0.01 and b.sneak,
-			"#174: the smoke cloud (smoke_at, smoke_t) and the sneak charge go online")
+	ok(a.smoke_t >= 0.0 and is_equal_approx(b.smoke_t, a.smoke_t) and b.smoke_at.distance_to(a.smoke_at) < 0.01
+			and b.wrap_side == -1.0 and is_equal_approx(b.wrap_t, 0.1),
+			"#174: the smoke cloud (smoke_at, smoke_t) and a wrap-around (wrap_side, wrap_t) go online")
+
+
+## #283, the owner: "Change the sneak attack to be sort of an automated wrap-around attempt ... as long as he's behind the
+## opposing net and moving laterally, pressing y will cause him to wrap around the goal and try to sneak it into the close
+## corner. ignore crosshair aim for this one."
+## A Rogue (team `team`, everyone else out of the way) with the puck `u` m toward the post at x side `side` from the net's
+## middle, `deep` m behind the goal line, the goalie settled, then skating `v` m/s across toward that post.
+func _wrap_setup(team: int, side: float, u: float, deep: float, v: float, hand := 1.0, seed_value := 1) -> Match:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"], {}, seed_value)
+	m.phase = Match.Phase.PLAY
+	for s in m.skaters:
+		if not s.is_goalie():
+			s.pos = Vector3(-10.0 + 3.5 * s.id, 0.0, 0.0)
+	var r := m.skaters[team * 3 + 2]
+	r.stick_side = hand
+	var at := Rink.target_goal(team) + Vector3(u * side, 0.0, deep * Rink.attack_sign(team))
+	m.give_puck(r)
+	for k in 30:
+		r.pos = at
+		r.vel = Vector3.ZERO
+		r.facing = atan2(side, 0.0)
+		m.step(_intents(m))
+	r.vel = Vector3(side * v, 0.0, 0.0)
+	return m
+
+
+## Y pressed once, then up to `ticks` more: {events by kind, "inside": ticks the carried puck was inside the cage}.
+func _wrap_run(m: Match, r: Skater, ticks: int, aim := Vector3.ZERO) -> Dictionary:
+	var seen := {"inside": 0}
+	var g := Rink.target_goal(r.team)
+	for k in ticks:
+		var its := _intents(m)
+		its[r.id].ability = k == 0
+		if aim != Vector3.ZERO:
+			its[r.id].aim_from = r.pos + Vector3(0.0, 2.5, 0.0)
+			its[r.id].aim = aim
+		m.step(its)
+		if r.has_puck and absf(m.puck.pos.x) < Rink.NET_W * 0.5 and (m.puck.pos.z - g.z) * Rink.attack_sign(r.team) > 0.0 \
+				and (m.puck.pos.z - g.z) * Rink.attack_sign(r.team) < Rink.NET_DEPTH:
+			seen["inside"] += 1
+		for e in m.events:
+			if not seen.has(e.kind):
+				seen[e.kind] = e.merged({"tick": k, "puck": m.puck.pos, "cd": r.ability_cd, "state": r.state})
+		if m.phase == Match.Phase.GOAL:
+			break
+	return seen
+
+
+func _wraparound() -> void:
+	# Both ends, both ways round, both hands, the crosshair up in the far corner: round the near post (the one he skates
+	# toward), the puck let go in front of the goal line beside it and on its way inside that post.
+	var good := 0
+	var bad := ""
+	for team in [0, 1]:
+		for side in [1.0, -1.0]:
+			for hand in [1.0, -1.0]:
+				var m := _wrap_setup(team, side, -2.5, 2.2, 7.0, hand)
+				var r := m.skaters[team * 3 + 2]
+				var sg := Rink.attack_sign(team)
+				var seen := _wrap_run(m, r, 60, Vector3(-side, 0.1, -sg).normalized())
+				var sh: Dictionary = seen.get("wrap_shot", {})
+				var fine := false
+				if seen.has("wrap") and not sh.is_empty() and seen.has("shot"):
+					var p: Vector3 = sh["puck"]
+					fine = float(seen["wrap"]["side"]) == side and p.x * side > 0.9 and (p.z - Rink.target_goal(team).z) * sg < 0.1 \
+							and bool(seen["shot"]["on_target"]) and seen["shot"]["type"] == Match.WRAP and int(seen["inside"]) == 0 \
+							and float(seen["wrap"]["cd"]) > Match.SMOKE_COOLDOWN - 0.1
+				good += 1 if fine else 0
+				if not fine:
+					bad += " team %d side %d hand %d: %s" % [team, side, hand, seen]
+	ok(good == 8, "#283: the wrap-around goes round the post he skates toward and in by it, wherever he aims, both ends, ways and hands (%d of 8)%s" % [good, bad])
+	# Where it doesn't start, nothing is spent: in front of the net, not moving across, past the post he is heading for.
+	var why: Array = []
+	for c in [[-2.0, -4.0, 7.0], [0.0, 2.2, 0.5], [3.2, 2.2, 7.0]]:
+		var m := _wrap_setup(0, 1.0, c[0], c[1], c[2])
+		var r := m.skaters[2]
+		var seen := _wrap_run(m, r, 2)
+		why.append(String((seen.get("wrap_none", {}) as Dictionary).get("why", "started")) if r.has_puck and r.ability_cd <= 0.0 else "spent")
+	ok(why == ["behind", "moving", "behind"], "#283: in front of the net, standing still or past the post: no wrap-around, no cooldown (%s)" % [why])
+	# Saveable, and better the further he comes from: against the AI goalie.
+	var goals := {}
+	for u in [-3.0, -0.3, 1.3]:
+		goals[u] = 0
+		for k in 60:
+			var m := _wrap_setup(k % 2, 1.0 if k % 4 < 2 else -1.0, u, 2.2, 8.0, 1.0 if k % 8 < 4 else -1.0, 700 + k)
+			_wrap_run(m, m.skaters[(k % 2) * 3 + 2], 75)
+			goals[u] += 1 if m.phase == Match.Phase.GOAL else 0
+	ok(goals[-3.0] >= 24 and goals[-3.0] <= 44 and goals[-0.3] < goals[-3.0] and goals[1.3] <= 12,
+			"#283: 60 wrap-arounds each from 3 m the far side, the middle and the near post: %d, %d, %d goals (want 24-44, fewer, 12 or fewer)" % [
+			goals[-3.0], goals[-0.3], goals[1.3]])
+	# A body check on the way ends it: no shot, he's no longer wrapping.
+	var mc := _wrap_setup(0, 1.0, -3.0, 2.2, 7.0)
+	var rc := mc.skaters[2]
+	_wrap_run(mc, rc, 6)
+	rc.set_state(Skater.State.DOWN)
+	rc.hold_t = 1.0
+	rc.has_puck = false
+	mc.puck.holder = -1
+	var after := _wrap_run(mc, rc, 40)
+	ok(after.has("wrap_lost") and not after.has("wrap_shot") and rc.wrap_side == 0.0 and mc.wraps.is_empty(),
+			"#283: knocked down on the way round, the wrap-around is over")
+	# The puck poked off him on the way: over, he skates on.
+	var mp := _wrap_setup(0, 1.0, -3.0, 2.2, 7.0)
+	var rp := mp.skaters[2]
+	_wrap_run(mp, rp, 6)
+	rp.has_puck = false
+	mp.puck.holder = -1
+	mp.puck.pos = Vector3.ZERO
+	var lost := _wrap_run(mp, rp, 3)
+	ok(lost.has("wrap_lost") and rp.state == Skater.State.SKATE and rp.hand_f == Skater.HAND_F,
+			"#283: the puck knocked off his stick, the wrap-around is over and he skates on")
+	# Bots: one carrying it near the net with Y ready goes for it in some of his carries.
+	var tried := 0
+	for k in 30:
+		var mb := _rogue_match()
+		mb.rng.seed = 40 + k
+		var rb := mb.skaters[2]
+		rb.pos = Rink.target_goal(0) + Vector3(5.0, 0.0, 1.0)
+		mb.give_puck(rb)
+		for t in 120:
+			var its := _intents(mb)
+			its[2] = Bot.think(mb, 2)
+			mb.step(its)
+			if rb.state == Skater.State.WRAP:
+				tried += 1
+				break
+	ok(tried >= 4 and tried <= 24, "#283: a Rogue bot deep in the corner wraps it round now and then (%d of 30)" % tried)
 
 
 # --- The Monk (#173) ---------------------------------------------------------------------------------------------------

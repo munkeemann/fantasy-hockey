@@ -178,7 +178,7 @@ func report(games: int) -> String:
 		100.0 * quick / maxf(goals, 1), open_g, _median(g_all), _median(s_all)])
 	# #217: the three shots (Match.SNAP / WRIST / SLAP; one_timer; "" a tip or anything else)
 	out.append("SHOT TYPES (#217): type | goals (share) | shots (scored) | the goalie's warning mean s | screened | shot m/s | of them by kind")
-	for ty in ["snap", "wrist", "slap", "one_timer", ""]:
+	for ty in ["snap", "wrist", "slap", "wrap", "one_timer", ""]:
 		var g_n := 0
 		var s_n := 0
 		var warn := 0.0

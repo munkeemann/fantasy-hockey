@@ -197,7 +197,7 @@ func _eager(m: Match, s: Skater, it: Intent) -> void:
 						return
 					Bot._mirrors_at(m, s, it, _flat(g - s.pos))
 				_:
-					return      # the penguin and the sneak attack have no dice: the bot presses them at once already
+					return      # the penguin has no dice, and the wrap-around is a whole carry's plan (Bot._wrap_at)
 		else:
 			match s.ability():
 				"swing":

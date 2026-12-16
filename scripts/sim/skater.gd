@@ -34,6 +34,7 @@ enum State {
 	BLOCK,      # down on one knee to block shots (#154: A / Space held without the puck; Match.BLOCK_*): the stick laid across
 	            # the ice in front, a wider, lower body for the puck (Match._kneel_blocks)
 	BLOCK_UP,   # getting up from the block (#154: A let go, or the puck came), Match.BLOCK_RISE s
+	WRAP,       # the Rogue's wrap-around (#283): round the back of the net and the near post by himself (Wraparound)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -125,7 +126,7 @@ const PUCK_ABILITIES := {
 	"greenskins_sorcerer": "mirrors",
 	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
 	"greenskins_druid": "penguin",
-	"realm_rogue": "sneak",          # the Rogue (#174): his next shot a sneak attack, late to read for a sliding goalie
+	"realm_rogue": "sneak",          # the Rogue (#174, #283): behind the net, a wrap-around (Wraparound)
 	"greenskins_rogue": "sneak",
 	"realm_cleric": "guided",        # the Cleric (#175, #198): her next shot curves to the corner nearest the crosshair
 	"greenskins_cleric": "guided",
@@ -236,14 +237,14 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
-# The Rogue's smoke bomb, sneak attack and pickpocket (#174; Match._smoke, _sneak, _pickpocket): the bomb and its cloud
+# The Rogue's smoke bomb, wrap-around and pickpocket (#174, #283; Match._smoke, Wraparound, Match._pickpocket): the bomb and its cloud
 # live on him, so they go online and into replays with his other fields (the view: scripts/view/rogue_fx.gd).
 var smoke_at := Vector3.ZERO   # VIEW: THROW: where the bomb will land (on the ice); after, the cloud's middle
 var bomb_t := -1.0             # VIEW: s since the bomb left his hand, -1: none in the air (it lands at Match.bomb_time)
 var bomb_from := Vector3.ZERO  # VIEW: where it left his hand
 var smoke_t := -1.0            # VIEW: s since the cloud burst, -1: none (up to Match.SMOKE_LIFE)
-var sneak := false             # VIEW: his next shot is a sneak attack (Y with the puck; spent by the next shot)
-var slid_ago := 99.0           # goalies: s since it last slid across its crease faster than Match.SNEAK_SLIDE
+var wrap_side := 0.0           # VIEW: WRAP: the post he wraps round, its x's sign (+1 / -1); 0: none
+var wrap_t := -1.0             # VIEW: WRAP: s since the stick started round the post (the shot at Wraparound.REACH_T), -1: not yet
 var pick_from := -1            # the carrier he last picked a puck from ...
 var pick_cd := 0.0             # ... and how long before he can pick that one's pocket again (Match.PICK_AGAIN)
 # The Cleric's holy shield (#175; Match._shield): the shield is the Paladin's holy light on the teammate (holy_t), so the
@@ -550,6 +551,8 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		if cast_dir != Vector3.ZERO:
 			facing = wrapf(rotate_toward(facing, atan2(cast_dir.x, cast_dir.z), Match.CAST_TURN * dt), -PI, PI)
 		return
+	if state == State.WRAP:
+		return                 # the Rogue's wrap-around (#283): Wraparound.step carries him along its path
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK \
 			or state == State.FLURRY:   # (the Monk's flurry, #173: he glides on as in a stick check)
 		# Match set the move's velocity when it began; the ice carries it.

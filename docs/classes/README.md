@@ -20,7 +20,7 @@ changes in the same commit.
 | [Druid](druid.md) | medium | in the game (tickets 141, 156, 164) | Entangling Roots: a line of glowing vines bursts through the ice the way he aims (12 m) and holds every opponent on it in place, on its feet, 1.5 s (ticket 156); with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164); thorns: a stick check on him tangles the checker |
 | [Sorcerer](sorcerer.md) | light | in the game (ticket 126; freeze, ticket 159; mirrors, ticket 163) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
 | [Cleric](cleric.md) | light | in the game (tickets 175, 198) | Holy shield: the Paladin's holy light on a teammate for 2 s; with the puck a guided shot that curves to the net's corner nearest the crosshair, a golden trail behind it; silence: opponents within 4 m can't use Y |
-| [Rogue](rogue.md) | light | in the game (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack the goalie reads late if it slid; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
+| [Rogue](rogue.md) | light | in the game (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack: behind their net and skating across, he wraps it round into the near corner by himself; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
 
 ## How the code holds them today
 

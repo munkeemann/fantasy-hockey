@@ -28,8 +28,8 @@ extends RefCounted
 ## - the Druid's roots (#141, #156: a line the way it aims, without the puck): along a line that holds the puck carrier
 ##   in its own half, or an opponent a loose pass is about to reach (_roots_at). A Druid plays as any medium otherwise.
 ## - the Rogue (#174): a smoke bomb in front of the opposing net while a teammate carries the puck in the zone toward it
-##   (_smoke_at); with the puck in the zone, Y arms the sneak attack when the goalie slides, and an armed one shoots
-##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as any light otherwise.
+##   (_smoke_at); with the puck near the net and Y ready, now and then he takes it in behind the net and wraps it
+##   round (#283, _wrap_at). His pickpocket is the sim's. A Rogue plays as any light otherwise.
 ## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
 ##   their own stick (think).
 ## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
@@ -155,12 +155,12 @@ const FREEZE_CHANCE := 0.08    # a tick, on a carrier in reach
 const FREEZE_LOOSE_CHANCE := 0.05   # a tick, on a loose puck an opponent is nearer than any of her team
 const FREEZE_LOOSE_NEAR := 2.0 # m: that opponent this close to it
 # The Rogue (#174). Claude's numbers: the smoke when a teammate carries the puck in the zone within SMOKE_NET of the
-# opposing net, landing SMOKE_OUT in front of it toward the carrier (his shot goes through it); the sneak when the
-# goalie slides with him in shooting range.
+# opposing net, landing SMOKE_OUT in front of it toward the carrier (his shot goes through it).
 const SMOKE_CHANCE := 0.03     # a tick, while that's so
 const SMOKE_NET := 16.0        # m: the carrier this close to the net he attacks
 const SMOKE_OUT := 3.5         # m out from the goal line toward the carrier: the cloud's middle
-const SNEAK_NET := 15.0        # m: the Rogue this close to the net to arm the sneak attack (or shoot it)
+const WRAP_NET := 14.0         # m: the Rogue carrying it this close to the net makes up his mind about a wrap-around (#283) ...
+const WRAP_CHANCE := 0.4       # ... this often he goes for it
 # The Cleric (#175). Claude's numbers: the shield on a teammate carrier as an opponent closes in on him (the Paladin's
 # holy light's HOLY_NEAR / HOLY_CLOSING / HOLY_ELBOW), now and then; the guided shot from GUIDE_MIN to GUIDE_FAR out in
 # front of the net, now and then while she carries it there (closer in, an ordinary shot).
@@ -349,7 +349,7 @@ static func _think(m: Match, i: int) -> Intent:
 				_shield_hold(m, s, it)
 		_penguin_at(m, s, it)
 		_holy_at(m, s, it)
-		_sneak_at(m, s, it)
+		_wrap_at(m, s, it)
 		_guided_at(m, s, it)
 		_burst_at(m, s, it)
 		return it
@@ -1464,28 +1464,37 @@ static func _shield_at(m: Match, s: Skater, c: Skater, it: Intent) -> bool:
 	return true
 
 
-## The Rogue's sneak attack (#174), carrying the puck within SNEAK_NET of the net it attacks: not armed, ready and the
-## goalie sliding: Y arms it. Armed, the goalie sliding (or just slid) and a lane to the net: it shoots now (as _carry
-## would) so the shot is a sneak attack.
-static func _sneak_at(m: Match, s: Skater, it: Intent) -> void:
-	if s.puck_ability() != "sneak" or not s.has_puck or not s.can_act() or m.phase != Match.Phase.PLAY:
+## The Rogue's wrap-around (#283), carrying the puck with Y ready: once within WRAP_NET of the net he attacks he makes up
+## his mind for this carry (WRAP_CHANCE, Match.wrap_plans): then, unless _carry has a shot or a pass for him, he skates
+## down past the near post and in behind the net, and presses Y once he is going across behind it.
+static func _wrap_at(m: Match, s: Skater, it: Intent) -> void:
+	if s.puck_ability() != "sneak" or not s.can_act() or m.phase != Match.Phase.PLAY or s.ability_cd > 0.0:
 		return
 	var g := Rink.target_goal(s.team)
-	var dist := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z).length()
-	var gk := m.goalie(1 - s.team)
-	if dist > SNEAK_NET or (s.pos.z - g.z) * -Rink.attack_sign(s.team) < 1.0:
+	if Vector2(s.pos.x - g.x, s.pos.z - g.z).length() > WRAP_NET:
+		m.wrap_plans.erase(s.id)
 		return
-	if not s.sneak:
-		if s.ability_cd <= 0.0 and gk.slid_ago <= 0.0 and not it.shoot and not it.pass_held:
-			it.ability = true
+	if not m.wrap_plans.has(s.id):
+		m.wrap_plans[s.id] = [m.rng.randf() < WRAP_CHANCE, 1.0 if s.pos.x >= 0.0 else -1.0]
+	var plan: Array = m.wrap_plans[s.id]
+	if not bool(plan[0]) or it.shoot or it.pass_held:
 		return
-	if gk.slid_ago <= Match.SNEAK_RECENT * 0.6 and not it.shoot and not it.pass_held and s.had_t > 0.15:
-		var spot := _shot_spot(m, s)
-		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
-			it.shoot = true
-			it.target = spot
-			it.power = 1.0 if dist > 7.0 else 0.85
-			it.check = false
+	var sg := Rink.attack_sign(s.team)
+	var near: float = plan[1]                        # the side he goes down on
+	var deep := (s.pos.z - g.z) * sg
+	it.ability = false
+	it.check = false
+	it.backward = false
+	if deep > Wraparound.DEEP and s.vel.x * near < -Wraparound.MOVING and Wraparound.why_not(s) == "":
+		it.ability = true
+		m.wrap_plans.erase(s.id)
+		return
+	var post := Rink.NET_W * 0.5
+	var to := Vector3(near * (post + 1.6), 0.0, g.z + sg * 0.9)
+	if deep > 0.2:
+		to = Vector3(0.0, 0.0, g.z + sg * Wraparound.LANE)
+	it.move = Vector3(to.x - s.pos.x, 0.0, to.z - s.pos.z).normalized()
+	it.sprint = false
 
 
 ## The Cleric's guided shot (#175, #198): carrying the puck GUIDE_MIN to GUIDE_FAR in front of the net (not from a

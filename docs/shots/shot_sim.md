@@ -1510,7 +1510,7 @@ Sean: "Generally scoring from medium distance (near the hash marks in front of t
 blue line) seems way too hard without a perfect shot, even when using powers." The goalie no longer tracks a shot it
 hasn't read (`Goalie.unread`), and reads a hard shot late more often from 6-24 m (`late_read`, `late_by`); see
 `docs/DESIGN.md`, "Good shots from range go in sometimes (#270)". The tool has two new flags for it: `--dists=` (the
-spots' distances, 5,8,12,18 by default) and `--ability=rocket|guided|blast|sneak` (the shooter is that class, its
+spots' distances, 5,8,12,18 by default) and `--ability=rocket|guided|blast` (the shooter is that class, its
 with-the-puck ability armed; the blast puts a defender 3 m out in the shot's path); and a "By distance" table.
 
 The usual run (`--trials=6 --both`), before (the branch's base) and after, goal % of on-target shots by distance, all

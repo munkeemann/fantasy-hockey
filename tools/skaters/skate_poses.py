@@ -1092,6 +1092,56 @@ def throw(t, P):
     if t > 0.48:
         return blend(pose, g, ease((t - 0.48) / (THROW_TIME - 0.48)))
     return pose
+
+
+# The Rogue's wrap-around (#283): Wraparound.REACH_T, TIME and the puck's way round the post (keep them the same): from
+# where it rides (PUCK) to WRAP_TO at the shot, across by the square of the time, out by the time.
+WRAP_REACH, WRAP_OUT, WRAP_TIME = 0.22, 0.32, 0.62
+WRAP_TO = (0.78, 1.07)
+
+
+def wrap(t, P, side):
+    """Round the post (#283, the owner: "wrap around the goal and try to sneak it into the close corner ... look up images
+    for wrap around goal in hockey as reference"). In the pictures the skater comes round low beside the post, leaning
+    over the near knee with the far leg driving out behind, and reaches the stick round the post at full stretch in one
+    hand, the blade flat on the ice in front of the goal line, the eyes on the corner, the other arm out for balance.
+    side +1: the net on the stick side (the forehand), -1: across the body (the backhand).
+    0-0.22 s the bottom hand lets go and the blade goes round the post; the puck leaves it at 0.22 s; on through the
+    crease to 0.32 s; back up to the glide by 0.62 s."""
+    g = glide(0, P)
+    if t <= 0.0 or t >= WRAP_TIME:
+        return g
+    s, L = P.s, P.L
+    k = min(1.0, t / WRAP_REACH)
+    on = ease(max(0.0, t - WRAP_REACH) / (WRAP_OUT - WRAP_REACH))          # the follow-through
+    bx = lerp(PUCK[0], side * WRAP_TO[0], k * k) + side * 0.22 * on
+    by = lerp(PUCK[1], WRAP_TO[1], k) - 0.16 * on
+    e = ease(k)
+    low = -0.34 * L
+    near, far = P.W + 0.10 * L, P.W + 0.46 * L
+    # the near skate (the net's side) under him, the far one driven out and back
+    if side > 0:
+        legs = feet(P, near, -far, yl=0.30 * L, yr=-0.42 * L, rl=(0, 10, 22), rr=(6, 16, -30))
+    else:
+        legs = feet(P, far, -near, yl=-0.42 * L, yr=0.30 * L, rl=(6, -16, 30), rr=(0, -10, -22))
+    body = merge({"hips": (side * 0.05 * L, 0.05 * L, low), "hips_rot": (30, side * 10, side * 20),
+                  "spine": (12, side * 5, side * 12), "chest": (10, side * 4, side * 18 - 6),
+                  "head": (-34, 0, side * 10)}, legs)
+    # the top hand (the right) goes out after the blade: across the chest to the forehand, straight out to the backhand
+    T = (bx * 0.46 - (0.04 if side > 0 else 0.06) * s, 0.34 * s + 0.16 * s * e, 0.0)
+    h = math.hypot(bx - T[0], by - T[1])
+    tz = math.sqrt(max(0.09, P.stick_len ** 2 - h * h)) + 0.01
+    T = (T[0], T[1], min(max(tz, 0.34 * s), P.sh_z - 0.18 * s))
+    free = {"pos": (0.52 * s, -0.22 * s, P.hip_z + low + 0.34 * s) if side < 0 else
+            (0.40 * s, -0.34 * s, P.hip_z + low + 0.30 * s), "f": (0.5, -0.5, -0.5), "p": (0, 0, -1), "pole": (0.6, -1, 0.2)}
+    out = merge(body, {"stick": {"T": T, "B": (bx, by, 0.0), "anchor": "reach"}, "grip": "top", "hand_l": free})
+    if t < 0.12:
+        return blend(g, out, ease(t / 0.12))
+    if t > 0.36:
+        return blend(out, g, ease((t - 0.36) / (WRAP_TIME - 0.36)))
+    return out
+
+
 # The Monk's flurry (#173): Match.FLURRY_* (keep them the same). The clip is baked at FLURRY_FPS so the jabs it shows
 # are the sim's (Match.flurry_at): the blade drawn where the sim checks it.
 FLURRY_TIME, FLURRY_FROM, FLURRY_TO = 0.6, 0.06, 0.5
@@ -1360,6 +1410,8 @@ CLIPS = {
     "smite": (smite, SMITE_TIME, False),     # the Paladin (#123)
     "roots": (roots, ROOTS_TIME, False),     # the Druid (#141)
     "throw": (throw, THROW_TIME, False),     # the Rogue's smoke bomb (#174)
+    "wrap": (lambda t, P: wrap(t, P, 1), WRAP_TIME, False, 60),      # the Rogue's wrap-around (#283), forehand ...
+    "wrap_b": (lambda t, P: wrap(t, P, -1), WRAP_TIME, False, 60),   # ... and backhand
     "bless": (bless, BLESS_TIME, False),     # the Cleric (#175)
     "flurry": (flurry, FLURRY_TIME, False, FLURRY_FPS),   # the Monk (#173), baked at 60 fps: the sim's jabs
     "block": (block, 0.4, False),            # the block on one knee (#154), every skater

@@ -219,6 +219,10 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		g.tight = false
 		return
 	var tgt: Vector3
+	# #283: a Rogue wrapping round its net: it plays the puck behind its net, where it saw it a moment ago
+	var lost := Wraparound.seen_x(m, g.team)
+	if lost != INF:
+		p = Vector3(lost, p.y, goal.z - out * 0.5)
 	var behind := (p.z - goal.z) * out <= BEHIND
 	var go := m.phase == Match.Phase.PLAY and coverable(m, g, COVER_GO)
 	if go and g.pos.distance_to(Vector3(p.x, 0.0, p.z)) < COVER_REACH and not (g.state == Skater.State.SAVE and g.state_t < 0.2):
@@ -529,7 +533,7 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 ## shot, even when using powers."): before, its positioning went on following the puck in flight (out from the middle of
 ## its net toward the puck) from the moment it left, read or not, so it slid with every shot for free and the reaction
 ## time, the late read and the abilities' late reads only delayed the save move. Now a shot it reads late (the shot's
-## read_late: `late_read` from range, the Ranger's deadeye, smoke, the sneak attack, a guided shot, a sold fake) it
+## read_late: `late_read` from range, the Ranger's deadeye, smoke, a guided shot, a sold fake) it
 ## doesn't see till REACT (REACT_SET when set) plus that: it carries on as it was meanwhile. A shot read on time it
 ## follows as before.
 static func unread(m: Match, g: Skater) -> bool:
@@ -726,7 +730,7 @@ static func ai_move(m: Match, g: Skater) -> void:
 	if at.x == INF:
 		return
 	var err := READ_ERR if g.react_at >= 0.0 and g.react_at < REACT else READ_ERR_MOVING   # (#130: react_at says it was set)
-	err += pk.read_err     # #174: a shot through a Rogue's smoke, or his sneak attack, is misread more
+	err += pk.read_err     # #174: a shot through a Rogue's smoke is misread more
 	at += Vector2(m.rng.randfn(0.0, err), m.rng.randfn(0.0, err))
 	var mv := move_for(at.x, at.y)
 	if mv != Move.NONE:

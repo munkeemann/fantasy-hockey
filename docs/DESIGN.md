@@ -509,8 +509,7 @@ much higher percentage of shot volume in this game", so breakaway volume is the 
 a game (11.6 / 13.8), breakaways scored 25% / 27% (51% / 60%). The goals left: breakaways 45-50% of them (as a share of
 all shots breakaways are about 55%: ticket 209), rebounds 33-36% (44-51% of rebound shots score: the next lever).
 sim_tests restated for a goalie beaten by position: the slot shot to the top corner is sure to score only on a goalie
-still sliding (`_goalie_gap`), and the Rogue's sneak attack scores at least twice as often as a plain shot on a sliding
-goalie (#174's test). New: `_goalie_196` (the kicked pad's slot and reach, the five-hole, screens, `arrive_in`).
+still sliding (`_goalie_gap`). New: `_goalie_196` (the kicked pad's slot and reach, the five-hole, screens, `arrive_in`).
 
 ### The five-hole in close (#227)
 
@@ -628,7 +627,7 @@ post, at a set goalie): 2 of 80 from 10 m, 1 of 80 from 20 m.
 What changed (Claude's numbers):
 - **A shot it hasn't read, it doesn't see** (`Goalie.unread`): until REACT (REACT_SET when set) plus the shot's
   `read_late`, the goalie carries on as it was, no tracking, its facing kept. A shot read on time it follows as before.
-  This one rule covers every late read: from range, the Ranger's deadeye, smoke, the sneak attack, a guided shot, a
+  This one rule covers every late read: from range, the Ranger's deadeye, smoke, a guided shot, a
   sold fake.
 - **The late read from the hash marks to the blue line** (`Goalie.late_read`): none inside `LATE_FAR.x` 6 m, all of it
   from 10 m (8-20 m before), fading out again from `LATE_FADE` 16 m to none from 24 m (centre ice is the Ranger's
@@ -1274,7 +1273,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
 - **The deadeye** (#198): the edge grows with the distance from the goal as it leaves (`Match.range_edge`: 0 from
   `RANGE_NEAR` in, 1 from `RANGE_FAR` out). With `RANGE_CHANCE` 0.75 times the edge the goalie reads it `RANGE_LATE`
   0.25 s late, and it always misreads where it crosses by `RANGE_ERR` 0.15 m times the edge more (the puck's
-  `read_late` and `read_err`, on top of the shot's own late read, #99, as smoke and the sneak attack add theirs). The
+  `read_late` and `read_err`, on top of the shot's own late read, #99, as smoke adds its own). The
   edge is on the puck, not in the goalie's numbers, so it holds when the goalie's reactions are retuned (ticket 196):
   tuned with the reactions as they are (25 m 65%, 28 m 44%, 30 m 41% of 96 corner shots) and about 30% quicker
   (`MOVE_REACT_SET` 0.09, `MOVE_OUT` 0.07: 40%, 42%, 41%), where her full-power shot scores none from any of them.
@@ -1561,20 +1560,34 @@ Realm's halfling and the Greenskins' goblin cutpurse (Meshy models). Y (V) witho
 `seen_holder`, where it was last seen, which bots (`Bot.think`) use instead of the real puck (a carrier's own bot
 still knows). A shot whose line from the release to the goal line crosses a standing cloud (`_smoke_shot`) gets
 `SMOKE_LATE` 0.15 s on `Puck.read_late` and `SMOKE_ERR` 0.15 m on `Puck.read_err` (added to `Goalie.ai_move`'s error).
-Cooldown `SMOKE_COOLDOWN` 10 s. Y with the puck: `_sneak` arms `sneak` (`PUCK_ABILITIES` "sneak"; 10 s cooldown;
-false if already armed); the next shot (`_sneak_shot`) is a sneak attack if the goalie it's shot at has `slid_ago`
-<= `SNEAK_RECENT` 0.5 s (`_slides`: 0 while it moves across at `SNEAK_SLIDE` 1.2 m/s or more): `SNEAK_LATE` 0.015 s
-and `SNEAK_ERR` 0.04 m more (tuned: 24 of 40 sneak shots on a sliding goalie score in the sim tests, 16 of 40 without); otherwise a normal shot, the charge spent. The passive, pickpocket (`ROLES`'
+Cooldown `SMOKE_COOLDOWN` 10 s. Y with the puck is the wrap-around, below (#283). The passive, pickpocket (`ROLES`'
 `"pickpocket": true`, `_pickpocket`, `can_pick`): an opponent carrier (never a goalie, never a Paladin in holy light)
 within `PICK_NEAR` 1.8 m, he not in front of it (the cosine off its front under `PICK_FRONT` 0.3), `PICK_RATE` 25% a
 second to take its puck (a steal by "pickpocket"); not the same carrier for `PICK_AGAIN` 3 s (`pick_from`,
-`pick_cd`). Events `smoke_throw`, `bomb`, `smoke`, `smoke_end`, `smoke_shot`, `sneak_armed`, `sneak` (hit, goalie,
-slid_ago), `pickpocket`; stats `smokes`, `smoke_shots`, `sneaks`, `sneak_hits`, `pickpockets`. The view:
-`scripts/view/rogue_fx.gd` (the bomb, the cloud of puffs, the dagger glint while armed) and `PuckView.smoke_hides`
+`pick_cd`). Events `smoke_throw`, `bomb`, `smoke`, `smoke_end`, `smoke_shot`, `pickpocket`; stats
+`smokes`, `smoke_shots`, `pickpockets`. The view:
+`scripts/view/rogue_fx.gd` (the bomb, the cloud of puffs, the dagger glint on his way round the net) and `PuckView.smoke_hides`
 (`RogueFx.covers`, set by the game, the replay and match_shot). Bots: `Bot._smoke_at` (a teammate carrying it in the
 zone they attack, 4.5-16 m from the net: `SMOKE_CHANCE` 3% a tick, the cloud `SMOKE_OUT` 3.5 m out toward the
-carrier) and `Bot._sneak_at` (within `SNEAK_NET` 15 m, the goalie sliding: arm; armed and it slid within 0.3 s: shoot).
-Online version 26. The class page: `docs/classes/rogue.md`.
+carrier) and `Bot._wrap_at`. Online version 26. The class page: `docs/classes/rogue.md`.
+
+**The Rogue's wrap-around** (#283, the owner: "Change the sneak attack to be sort of an automated wrap-around attempt ...
+as long as he's behind the opposing net and moving laterally, pressing y will cause him to wrap around the goal and try to
+sneak it into the close corner. ignore crosshair aim for this one. and try to animate it too."): `scripts/sim/wraparound.gd`
+(`Wraparound`), in place of #174's armed shot. `why_not`: `DEEP` 0.3 m behind the goal line or more, at most `FAR` 4.5 m
+outside the far post and `PAST` 0.7 m past the near one, moving across at `MOVING` 1.5 m/s; else a `wrap_none` event
+("behind" or "moving", the HUD's hint) and nothing spent. `start` puts him in `State.WRAP` (`wrap_side` the post's x) and
+`step` skates him along `_path`: `LANE` behind the goal line at `SPEED` 9.5 m/s, round the post at `TURN_SPEED` 8, to `END`
+beside it. So that he arrives as the stick does, `wrap_t` starts `REACH_T` 0.22 s before: the puck (`hand_f`, `hand_z`)
+goes round the post, and at `REACH_T` `_shoot` sends it at `SHOT_SPEED` 16 m/s along the ice to `IN` 0.3 m inside the post
+(shot type `Match.WRAP`). The follow-through ends at `TIME` 0.62 s. `upkeep` ends it when his puck or his feet go
+(`wrap_lost`). The goalie follows the puck behind its own net from `seen_x`, `LOST` 0.36 s late give or take `LOST_MORE`
+0.20, rolled once (`Goalie.step`): that is the knob for how often it scores (0.26 gave 36% from the far side, 0.42 95%).
+Cooldown `SMOKE_COOLDOWN`. Bots: `Bot._wrap_at`, 40% of carries within `WRAP_NET` 14 m. The clips `wrap` / `wrap_b`
+(`skate_poses.wrap`; `Wraparound.forehand` picks) share its timing; skater_check measures the drawn blade against the sim's
+puck. Pictures: `match_shot.gd -- <out> --moment=wrap [--after=0.2] [--way=-1]` (`wrap.json`, `wrap_top.json`),
+`scene_shot.gd --cells=wrap@0.10,wrap@0.22,wrapb@0.22`. Online version 44.
+
 **The Cleric's holy shield, guided shot and silence** (#175, the owner: "Cleric: Active - place holy shield around
 ally, protecting them for 2s similar to the Paladins active. With puck - Holy magic guides the shot to the corner of
 the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive - Silence: prevents nearby

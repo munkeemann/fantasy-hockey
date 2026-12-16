@@ -138,7 +138,10 @@ extends Node
 ## host's "difficulty", and every PC's match plays by it (Match.difficulty: below Expert Bot.aim_error moves a bot's shot
 ## off its spot through the match's RNG). A client's BOTS plank shows the host's and does nothing, as its ARENA (the host
 ## picks; no new press). A host of 42 would send none and a client of 43 would build its match at Expert.
-const PROTO := 43
+## 44: the Rogue's wrap-around (#283): Skater.State.WRAP, the skater fields wrap_side and wrap_t (sneak and slid_ago went);
+## "wrap", "wrap_shot", "wrap_lost", "wrap_none" events (no "sneak_armed", "sneak"). And #278-#282, #285: the rocket's
+## speed, the freeze's and shield's range, the roots' and swing's waits and the heavies' skating, which both PCs count.
+const PROTO := 44
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

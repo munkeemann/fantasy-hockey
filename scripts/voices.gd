@@ -48,7 +48,7 @@ const SAVE_SPEED := 18.0     # m/s: slower saves say nothing
 ## ability used: without the puck, and with it.
 const HEARS := ["goal", "over", "check", "burst", "head_off", "arrow_hit", "smite_hit", "blast_hit", "steal", "block", "save", "shot"]
 const ABILITY := ["swing", "smite", "freeze", "roots_cast", "bow", "smoke_throw", "shield", "flurry"]
-const PUCK_ABILITY := ["blast_arm", "holy_light", "mirrors", "penguin", "rocket_arm", "guide_arm", "sneak_armed", "monk_burst"]
+const PUCK_ABILITY := ["blast_arm", "holy_light", "mirrors", "penguin", "rocket_arm", "guide_arm", "wrap", "monk_burst"]
 
 signal spoke(who: int, moment: String, file: String)   # (tools count these)
 

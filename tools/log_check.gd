@@ -700,7 +700,7 @@ func _main() -> void:
 	var wind := _of(_match_lines(lines, 2), "slap_windup")
 	var shots3 := rel3.filter(func(d): return d.ev == "shot")
 	_ok("#217: the slap's wind-up is logged (a slap_windup event); the bot-driven person's shots carry their type too",
-			wind.size() == 1 and shots3.all(func(d): return String(d.get("shot", "")) in ["snap", "wrist", "slap", "one_timer"]),
+			wind.size() == 1 and shots3.all(func(d): return String(d.get("shot", "")) in ["snap", "wrist", "slap", "wrap", "one_timer"]),
 			"%d wind-ups; %s" % [wind.size(), shots3.map(func(d): return d.get("shot"))])
 	var e5: Dictionary = mine[5] if mine.size() > 5 else {}
 	_ok("release 6 (Shooting drill, %s, the stick held, Space; the drill keeps the skater still): along the stick, read from "

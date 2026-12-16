@@ -154,7 +154,8 @@ func _part_loose() -> void:
 ## - arrow, roots: m to the carrier now, and "off": rad the aim is off at most;
 ## - shield: m from the carrier to the checker coming at him; smoke: m from the carrier to the net;
 ## - holy_light, mirrors, blast: m from c to the defender coming / ahead / in his lane (blast, far: beside the lane);
-## - rocket, guided, sneak, penguin, burst: m from c to the net (burst, far: a defender ahead; sneak, far: straight in).
+## - rocket, guided, penguin, burst: m from c to the net (burst, far: a defender ahead);
+## - sneak (the wrap-around, #283): m across the rink from c to the post he wraps it round, behind the net.
 const WINDOW := 6.0
 const WARM := 20               # ticks a rush at our net runs before a press: the carrier is skating his own way by then
 const WAIT := 240              # ... and the latest the moment may come (else the rep has no use)
@@ -179,7 +180,7 @@ const BANDS := {
 	"rocket": ["ranger", "carry", 0.0, [18.0, 32.0], [9.0, 18.0]],
 	"penguin": ["druid", "carry", 0.0, [8.0, 21.0], [21.0, 35.0]],
 	"mirrors": ["sorcerer", "carry", 0.0, [2.0, 5.0], [5.0, 9.0]],
-	"sneak": ["rogue", "carry", 0.0, [5.0, 14.0], [5.0, 14.0]],
+	"sneak": ["rogue", "carry", 0.0, [2.0, 6.0], [0.5, 2.0]],
 	"guided": ["cleric", "carry", 0.0, [7.0, 20.0], [20.0, 28.0]],
 }
 
@@ -351,7 +352,7 @@ func _hit_of(ab: String, e: Dictionary) -> int:
 		"guided":
 			return -1 if kind == "guided" else -2
 		"sneak":
-			return -1 if kind == "sneak" and bool(e["hit"]) else -2
+			return -1 if kind == "wrap_shot" else -2
 		"mirrors":
 			return -1 if kind == "mirror_pop" else -2
 		"penguin", "burst":
@@ -413,8 +414,11 @@ func _stage(m: Match, ab: String, b: Array, far: bool, foe_is: String) -> Intent
 	else:
 		foe.pos = c0.pos + way * clampf(out * 0.4, 2.5, 8.0) + across * rr.randf_range(1.6, 4.0)
 		_go(foe, c0.pos, rr.randf_range(0.0, 3.0))
-	if ab == "sneak" and not far:
-		c0.vel = across * rr.randf_range(4.0, 7.0)       # across the front: the goalie slides with him
+	if ab == "sneak":
+		# the wrap-around (#283): behind the net, skating across toward a post
+		var to_post := 1.0 if rr.randf() < 0.5 else -1.0
+		c0.pos = goal + Vector3(to_post * (Rink.NET_W * 0.5 - out), 0.0, rr.randf_range(Wraparound.LANE, 2.8))
+		_go(c0, c0.pos + Vector3(to_post * 5.0, 0.0, 0.0), rr.randf_range(4.0, 9.0))
 	other.pos = _in(c0.pos + across * rr.randf_range(5.0, 9.0) - way * rr.randf_range(0.0, 3.0))
 	_go(other, goal, 5.0)
 	if ab == "burst" and not far:
