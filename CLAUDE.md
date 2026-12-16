@@ -267,8 +267,8 @@ ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze sti
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 3 m of her (#279) freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
-cooldown; 10 s apart, not with the puck, #126; with the puck her mirrors, #163: two copies of her either side, all
-facing the net, the left stick picking her spot, a check popping a copy, 4 s, the same cooldown (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+cooldown; her next Y 15 s later (#303), not with the puck, #126; with the puck her mirrors, #163: two copies of her 3.5 m either side, all
+facing the net, the left stick picking her spot, a check popping a copy, 4 s, her next Y 10 s later (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
 Entangling Roots, a line of vines bursting through the ice from him the way he aims, 0.13 s after Y, 12 m long (to the
 boards at most) and 1.5 m wide, holding every opponent skater on it in place (it stops and can't skate, skate backwards
 or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a

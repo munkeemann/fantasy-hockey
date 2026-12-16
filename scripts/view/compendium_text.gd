@@ -18,7 +18,7 @@ const PUCK_COOLDOWNS := {
 	"blast": Match.BLAST_COOLDOWN,
 	"holy_light": Match.SMITE_COOLDOWN,
 	"rocket": Match.BOW_COOLDOWN,
-	"mirrors": Match.CAST_COOLDOWN,
+	"mirrors": Mirrors.COOLDOWN,
 	"penguin": Match.PENGUIN_COOLDOWN,
 	"guided": Match.SHIELD_COOLDOWN,
 	"burst": Match.MONK_BURST_COOLDOWN,
@@ -211,7 +211,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Reach " + metres(Match.FREEZE_RANGE), "Lasts " + secs(Match.FREEZE_TIME)]),
 					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy." if pad
 						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy.",
-						["Last " + secs(Mirrors.TIME)]),
+						["%s apart" % metres(Mirrors.GAP), "Last " + secs(Mirrors.TIME)]),
 					move("MAGIC ATTRACTION", "", "A loose puck near her blade slides to her stick. Fast passes and shots go by.",
 						["Within " + metres(float(r.get("attract", 0.0)))])],
 				"good": ["Puck carriers who come close", "Loose pucks", "Beating one last defender"],

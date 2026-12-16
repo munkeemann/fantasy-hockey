@@ -848,6 +848,10 @@ static func _mirrors_at(m: Match, s: Skater, it: Intent, to_g: Vector3) -> bool:
 	var side := Vector3(-fwd.z, 0.0, fwd.x)     # her right as she faces the net (Skater.right)
 	var r := m.rng.randi() % 3
 	it.move = fwd if r == 0 else (side if r == 1 else -side)
+	if r != 0:      # #303: they stand twice as far out now: no side step into the boards
+		var spot := s.pos + it.move * Mirrors.GAP
+		if (Rink.keep_in(spot, Rink.SKATER_R)["pos"] as Vector3).distance_to(spot) > 0.3:
+			it.move = fwd
 	it.ability = true
 	return true
 

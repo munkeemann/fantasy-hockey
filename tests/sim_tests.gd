@@ -3760,7 +3760,7 @@ func _sorcerer() -> void:
 			and UiText.ROLE_ORDER.has("sorcerer") and Match.ability_cooldown("freeze") == Match.CAST_COOLDOWN,
 			"#159 the Sorcerer: a light (size 0), a pull reach of %.2f m (2.5..3), the freeze on Y on both sides" % float(ss.get("attract", 0.0)))
 	ok(Match.FREEZE_RANGE >= 3.0 and Match.FREEZE_RANGE <= 5.0 and Match.FREEZE_TIME >= 1.0 and Match.FREEZE_TIME <= 2.0
-			and Match.CAST_COOLDOWN >= 8.0 and Match.CAST_COOLDOWN <= 12.0,
+			and is_equal_approx(Match.CAST_COOLDOWN, 15.0),
 			"#159: the brief's numbers: a short range (%.1f m), a moment (%.1f s), %.0f s cooldown" % [Match.FREEZE_RANGE,
 			Match.FREEZE_TIME, Match.CAST_COOLDOWN])
 	var ft := int(round(Match.FREEZE_TIME * 60.0))
@@ -4030,7 +4030,7 @@ func _mir_run(m: Match, ticks: int, stick := Vector3.ZERO, its_at := Callable())
 ## use of it; online.
 func _mirrors() -> void:
 	ok(Skater.PUCK_ABILITIES.get("realm_sorcerer") == "mirrors" and Skater.PUCK_ABILITIES.get("greenskins_sorcerer") == "mirrors"
-			and Mirrors.GAP >= 1.5 and Mirrors.GAP <= 2.0 and Mirrors.TIME >= 3.0 and Mirrors.TIME <= 5.0,
+			and is_equal_approx(Mirrors.GAP, 3.5) and Mirrors.TIME >= 3.0 and Mirrors.TIME <= 5.0,
 			"#163: the Sorcerer's Y with the puck is her mirrors; %.2f m apart, %.1f s" % [Mirrors.GAP, Mirrors.TIME])
 	# The spot by the stick: she starts turned well away from the net (1.2 rad); after the cast all three face it.
 	var want_side := Vector3(-1.0, 0.0, 0.0)           # her right facing +z, the net team 0 attacks
@@ -4147,8 +4147,8 @@ func _mirrors() -> void:
 	var scd := _mir_run(mcd, 60, Vector3.ZERO, func(m2: Match, k: int, its: Array) -> void:
 		if k == 30:
 			(its[0] as Intent).ability = true)
-	ok((scd.get("mirrors", []) as Array).size() == 1 and absf(pcd.ability_cd - (Match.CAST_COOLDOWN - 1.0)) < 0.05,
-			"#163: the freeze's cooldown (%.0f s): one cast, Y again meanwhile nothing" % Match.CAST_COOLDOWN)
+	ok((scd.get("mirrors", []) as Array).size() == 1 and absf(pcd.ability_cd - (Mirrors.COOLDOWN - 1.0)) < 0.05 and Mirrors.COOLDOWN < Match.CAST_COOLDOWN,
+			"#163, #303: the mirrors' own cooldown (%.0f s, shorter than the freeze's): one cast, Y again meanwhile nothing" % Mirrors.COOLDOWN)
 	# Bots defending guess: over many casts the real one about REAL_PICK of the time, each mirror sometimes; one that
 	# popped is never chased.
 	var counts := {-1: 0, 0: 0, 1: 0}

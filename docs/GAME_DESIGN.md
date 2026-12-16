@@ -485,8 +485,8 @@ left and he pokes me, that makes sense because i'm leaving the puck unprotected 
   ticket 126, was an ice wall.) Y (only without the puck), with the puck within 3 m of her (ticket 279, the owner: "sorcerer freeze reduce range by
   25%"; 4 m before): it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
-  included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
-  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
+  included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 15 s from
+  a freeze to her next Y (ticket 303; 10 s before). Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
   crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
   owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
   picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
@@ -496,12 +496,12 @@ left and he pokes me, that makes sense because i'm leaving the puck unprotected 
 - **In the game** (ticket 163): the Sorcerer's mirrors, her Y with the puck. The owner: "Sorceress - make two mirror
   copies of the sorceress near her on either side, all facing the opposing net. moving LS left or right will switch her
   to that side, while moving it forward or neutral will have her remain. the mirrors copy her moves exactly, but only
-  the true one has the puck." Three of her stand in a row across the ice, 1.75 m apart, all facing the net; the left
+  the true one has the puck." Three of her stand in a row across the ice, 3.5 m apart (ticket 303; 1.75 m before), all facing the net; the left
   stick picks where the real one stands (left, right, or the middle for forward or centred). The copies move exactly as
   she does, each with a puck on its stick, but only hers is real: her shot is the only shot. A body check or stick check
   on a copy goes through it and pops it. They last 4 s, or until she shoots, passes or loses the puck. Her name tag and
   the puck marker hide meanwhile. Bots use it carrying into a defender, and a defending bot guesses which one to chase
-  (the real one 40% of the time). The freeze's 10 s cooldown. All numbers are Claude's.
+  (the real one 40% of the time). Her next Y comes 10 s later, against 15 s after a freeze.
 - **In the game** (ticket 131): where a skater comes back after losing its head, bursting from a body check or bursting
   from an arrow. The owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice".
   Three seconds after it's taken out (ticket 157; it was one second) it stands on one of the two faceoff dots in its own

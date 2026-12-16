@@ -368,7 +368,8 @@ const RANGE_ERR := 0.55        # m more error in where it reads it crossing, at 
 # turning to the puck. Out of range (or the puck in a goalie's hold or a net, or frozen already): no cast and no
 # cooldown ("freeze_none": the HUD says so). Numbers chosen by Claude.
 const CAST_TIME := 0.7         # s: the whole move (the staff strikes the ice half way, the clip's)
-const CAST_COOLDOWN := 10.0    # s from one freeze to the next (as the Ranger's arrow)
+const CAST_COOLDOWN := 15.0    # s from a freeze to her next Y (#303, the owner: "increase the timer on her freeze by 50%"; 10
+# before; Mirrors.COOLDOWN after her mirrors, so the freeze costs her more than they do)
 const CAST_TURN := 6.0         # rad/s she turns through the cast to face the puck
 const CAST_DRAG := 2.5         # m/s/s: she slows a little through the cast, gliding on
 const FREEZE_RANGE := 3.0      # m from her middle to the puck's: a short-range move (#279, the owner: "reduce range by 25%"; 4 before)
@@ -2661,7 +2662,7 @@ static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
 			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN,
 			"smoke": SMOKE_COOLDOWN, "flurry": FLURRY_COOLDOWN, "burst": MONK_BURST_COOLDOWN,
-			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN}.get(ability, 0.0))
+			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN, "mirrors": Mirrors.COOLDOWN}.get(ability, 0.0))
 
 
 ## The whole of the wait `s` has just started, s (#281, #282: a class's two abilities share one wait but not always one
