@@ -210,7 +210,11 @@ def render(path):
     data = json.load(open(path, encoding="utf-8"))
     w, h = data["window"]
     k = w / data["canvas"][0]
-    img = backdrop(w, h, data.get("views", []), k)
+    behind = os.path.splitext(path)[0] + "_stage.png"   # the join screen's 3D, rendered (#251: ui_shot.gd --stage)
+    if os.path.exists(behind):
+        img = Image.open(behind).convert("RGBA").resize((w, h), Image.LANCZOS)
+    else:
+        img = backdrop(w, h, data.get("views", []), k)
     for n in data["nodes"]:
         alpha = n.get("alpha", 1.0)
         if alpha < 0.02 or n.get("view"):
@@ -294,7 +298,7 @@ def main():
     if not args:
         print(__doc__)
         return 1
-    files = sorted(glob.glob(os.path.join(args[0], "*.json")))
+    files = sorted(f for f in glob.glob(os.path.join(args[0], "*.json")) if not f.endswith("_stage.json"))
     icons = os.path.join(args[0], "icons.json")
     if icons in files:
         files.remove(icons)

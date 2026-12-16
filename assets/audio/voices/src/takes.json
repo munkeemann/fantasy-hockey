@@ -1,0 +1,5479 @@
+{
+ "greenskins_cleric_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Bless you, fool!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grumbling] Don't waste it!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wheezes] Ow! Sacred shins!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[wheezes] Ow! Sacred shins!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Heresy! Denied!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[outraged] Blasphemy!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_cleric_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grumbling] Ten prayers. Each of you.",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_cleric_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wailing] My hip!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_cleric_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] Gods... why?",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[groans] Gods... why?",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_cleric_goal_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[cackling] The gods owed me one!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[cackling] The gods owed me one!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_cleric_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Praise me! Them! Praise them!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "greenskins_cleric_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wheezing laugh] Still got it!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_cleric_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cackling] Repent!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_cleric_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[raspy] You're forgiven. Stay down.",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_cleric_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grumbling] Wrong gods. Knew it.",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_cleric_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grumbling] Took you long enough!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_cleric_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheering] A miracle! Finally!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_cleric_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wheezes] Oof!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_cleric_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Gah!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_cleric_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[outraged] I'm clergy!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_cleric_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[muttering] Gods, left a bit.",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cackling] It knows the way!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[cackling] It knows the way!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[greedy] For the temple!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_cleric_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheeky] Donations, please!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_cleric_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cackling] Pass the offering plate!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_cleric_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amazed] They listened! They listened!",
+    "voice_id": "m2FyY53BxwLLDu7VNDFb",
+    "voice": "Wendell - Grizzley troll character",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_druid_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Grab them, vines!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[ominous] The mud is hungry.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Stuck in the mud.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[pleased] Soaked it up.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] It festers.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_druid_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[muttering] The toads warned me.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_druid_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[long groan] Down I go...",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[long groan] Down I go...",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growls in pain] Aargh!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughs] The bog provides!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Swallowed whole!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[pleased] Rot and glory!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Be compost!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[chuckles] Squelch.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_druid_lose_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[gloomy] Everything rots. Especially us.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 9.0
+   },
+   "2": {
+    "text": "[gloomy] Everything rots. Especially us.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "greenskins_druid_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[fondly] Fine mushroom, that one.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_druid_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughs] The swamp is proud.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Urgh!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_druid_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hrrm!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_druid_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grumbling] Mind the moss!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[grumbling] Mind the moss!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Behold! A fat bird!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[gleeful] Behold! A fat bird!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_druid_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[deadpan] Do not laugh.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[low] It sinks to me.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gravelly] The bog takes.",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Stew for all!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_druid_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheering] Bless the slime!",
+    "voice_id": "M5E055lOUxMi0kJpGyE9",
+    "voice": "Gravel Midnight - Deep Character Voice",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_goalie_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sad moan] Ooooh.",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_goalie_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Puck is cheating.",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_goalie_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sad rumble] Troll goes home.",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_goalie_save_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[deep growl] Bridge is closed.",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_goalie_save_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[rumbling laugh] Yum.",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[rumbling laugh] Yum.",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_goalie_save_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] NO!",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_goalie_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[happy roar] Troll wins!",
+    "voice_id": "wXvR48IpOq9HACltTmt7",
+    "voice": "Ancient Monster - Evil and Scary",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_heavy_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] HEADS WILL ROLL!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Hold still, worm.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[grunts] Walls do not move.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[grunts] Walls do not move.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Weak shot.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_heavy_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[furious] WHO was guarding that?",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_conceded_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[growling] I will remember this.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[growling] I will remember this.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] Raaagh! My knees!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growls in pain] Grrraagh!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] CONQUERED!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_heavy_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[booming] Their gate is broken!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_goal_3": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[laughs darkly] Kneel, little goalie.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[laughs darkly] Kneel, little goalie.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "3": {
+    "text": "[darkly amused] Kneel, goalie.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] CRUSHED!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_heavy_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[contemptuous] Pathetic.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_heavy_hit_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Next!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_heavy_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold, low] Nobody speaks of this.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[booming] Good! You may eat tonight.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_heavy_mate_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[roaring] The horde scores!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[roaring] The horde scores!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_heavy_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growls] Hrrgh!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 3.0
+   },
+   "2": {
+    "text": "[growls] Hrrgh!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_heavy_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hmph!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_heavy_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] You dare?",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 4.0
+   },
+   "2": {
+    "text": "[growling] You dare?",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_heavy_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[menacing] Stand aside. Or do not.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Break them!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_heavy_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Tribute!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_heavy_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[commanding] That belongs to me.",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_heavy_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] Victory! Loot everything!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_heavy_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[booming] Raise my banner!",
+    "voice_id": "QjEdRoRdZC2i3ncmFpNy",
+    "voice": "Obsidian",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting rapidly] Hah! Hah! Hah!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_monk_ability_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[commanding] Nine beads, nine blows!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[commanding] Nine beads, nine blows!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_monk_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] The bamboo bends.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry] I was standing here.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] Disappointing.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[stern] Meditate on that.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_down_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[deep groan] Even mountains fall.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[deep groan] Even mountains fall.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_monk_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[heavy grunt] Huuugh!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm, deep] The mountain has moved.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_monk_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[deep laugh] Hmm. Good.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[booming] The gong sounds!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[stern] Lesson one.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_monk_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sharp deep shout] HAH!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[slowly] A bitter tea. Drink.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[approving] Well aimed, student.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_monk_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[chuckles] I foresaw that.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[deep grunt] Hmph.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_monk_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hrrm!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_monk_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[unmoved] A fly landed.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[intense] The storm walks.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Now, I hurry.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_monk_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm] Empty hands, empty mind.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_monk_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[low] You did not need it.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[deep laugh] Ring every bell!",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_monk_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[serene] Balance is restored. We won.",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "voice": "Romulus II Deep - Mysterious",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_paladin_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[screaming] Feel the THUNDER!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_paladin_ability_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[roaring] Break, ice! BREAK!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[roaring] Break, ice! BREAK!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_paladin_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[laughing in pain] Good! Again!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[laughing in pain] Good! Again!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_block_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[snarling] I eat pucks!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[snarling] I eat pucks!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_paladin_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[screaming] NOOOO!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_paladin_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[seething] Someone must be smashed.",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_paladin_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[screaming] AAARGH!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_paladin_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dazed laugh] Heh... do it again.",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[screaming with joy] YEEEAAAGH!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[manic laughter] More! MORE!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_paladin_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] The spikes are pleased!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] SMASH!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_paladin_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[manic laugh] Hugged by spikes!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[manic laugh] Hugged by spikes!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[whimpering rage] I need to break something.",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 10.0
+   }
+  }
+ },
+ "greenskins_paladin_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wild shout] Yes! Hit it again!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_mate_2": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[manic laugh] Smash! I mean, score!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[manic laugh] Smash! I mean, score!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "3": {
+    "text": "[manic] Smash! I mean, score!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_paladin_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[snarls] Grah!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_paladin_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[manic] Harder!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_paladin_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hurgh!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_paladin_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[ecstatic] I cannot be stopped!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_paladin_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[manic] I feel NOTHING!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_paladin_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[snarling] Give it here!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_paladin_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[barking] Mine! Mine!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_paladin_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[screaming with joy] WE SMASHED THEM!",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_paladin_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[hoarse, happy] I love this game.",
+    "voice_id": "TDTTIZEngvvWARkECefs",
+    "voice": "Villain - harsh, abrasive, and volatile",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_ranger_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[low] Run. It's better.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Fly!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_ranger_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hide of iron!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Is that your best?",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_ranger_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[bitter] We were sleeping.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_ranger_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold] I have their scent.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_ranger_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cries out] Aagh!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_ranger_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] I will hunt you for that.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_ranger_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[fierce shout] Clean kill!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_ranger_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold, satisfied] It never saw me.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_ranger_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[howling] Awooo!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_ranger_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[fierce] Down, beast!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold] Easy prey.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_ranger_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[bitter] The prey escaped.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_ranger_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[approving] Good hunting!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[fierce] The pack eats!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Ngh!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_ranger_oof_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[hisses in pain] Tss! Ah!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[hisses in pain] Tss! Ah!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_oof_3": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[growls] Careful, prey.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[growls] Careful, prey.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold] One shot. Enough.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_ranger_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[low] I smell an open net.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_ranger_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sly] Snared.",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_ranger_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[fierce] My catch!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_ranger_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting joyfully] Tonight, we feast!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_ranger_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proud] Mount it on the wall!",
+    "voice_id": "2Yg0KQ858zsEJOsoPmT2",
+    "voice": "Kaisa - Strong and authoritative",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_rogue_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[giggling] Poof!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_rogue_ability_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[cackling] Can't see me!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[cackling] Can't see me!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_rogue_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[squeals] Ow! That counts!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[squeals] Ow! That counts!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_rogue_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[pained, proud] Blocked it. With face.",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[pained, proud] Blocked it. With face.",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_rogue_conceded_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[whining] That's stealing! Only I steal!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 9.0
+   },
+   "2": {
+    "text": "[whining] That's stealing! Only I steal!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "greenskins_rogue_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[nervous] Wasn't me.",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_rogue_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shrieks] Waaah!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_rogue_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[whimpering] Not the good teeth...",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[whimpering] Not the good teeth...",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_rogue_goal_1": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[cackling] Stole a goal! Stole it!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[cackling] Stole a goal! Stole it!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "3": {
+    "text": "[gleeful] Stole a goal!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_rogue_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Right in the pocket!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_rogue_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] Is there a prize?",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_rogue_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amazed] I did that? Me?",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_rogue_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cackling] Down you go!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[cackling] Down you go!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_rogue_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sniffling] Nobody check my bag.",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_rogue_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Half of that's mine!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_rogue_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] Yes, boss! Nice one!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_rogue_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[squeals] Eek!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_rogue_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Guh!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_rogue_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[whining] Ow, ow, ow!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[whining] Ow, ow, ow!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_rogue_puck_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[giggling whisper] Sneaky, sneaky...",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[giggling whisper] Sneaky, sneaky...",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_rogue_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[whispers] Shhh. Watch this.",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_rogue_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Mine, mine, mine!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_rogue_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sly] Thank you kindly!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_rogue_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[ecstatic] We're rich! Are we rich?",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_rogue_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Grab the silver, run!",
+    "voice_id": "orASQhpwBqekbsFnmI9m",
+    "voice": "Nib - Mischievous Goblin",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_sorcerer_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry] Chill.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_sorcerer_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[snapping] Nobody touch it!",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_sorcerer_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] I regret that.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_sorcerer_block_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[pained] Ow. Noble. Ow.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[pained] Ow. Noble. Ow.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_sorcerer_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[flat] Wonderful. Just wonderful.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_sorcerer_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] I work with fools.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_sorcerer_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[flat, winded] I live here now.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[flat, winded] I live here now.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_sorcerer_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shrieks] Aaah!",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "greenskins_sorcerer_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[deadpan] Wow. Look at me.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_sorcerer_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] You're welcome.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_sorcerer_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughs] Ha! Too easy.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_sorcerer_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Did that hurt? Good.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_sorcerer_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry] Oops.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 2.0
+   }
+  }
+ },
+ "greenskins_sorcerer_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[flat] I blame everyone else.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_sorcerer_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[unimpressed] Fine. That was good.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_sorcerer_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry] I'm clapping. On the inside.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_sorcerer_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[annoyed grunt] Ugh!",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_sorcerer_oof_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[yelps] Ow! Rude!",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 4.0
+   },
+   "2": {
+    "text": "[yelps] Ow! Rude!",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_sorcerer_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[offended] Really?",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_sorcerer_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] More of me. Lucky you.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "greenskins_sorcerer_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry] Guess. Guess wrong.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "greenskins_sorcerer_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[bored] That's mine. Obviously.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "greenskins_sorcerer_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sly] Shiny. Mine.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "greenskins_sorcerer_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry, pleased] We won. Try to cope.",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "greenskins_sorcerer_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[genuine delight] Ha! Ha ha! Yes!",
+    "voice_id": "54Cze5LrTSyLgbO6Fhlc",
+    "voice": "Cat - Droll and Dry",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] You're safe with me!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Light, keep them!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_cleric_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[yelps] Ow! Praise be!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[yelps] Ow! Praise be!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_cleric_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amazed] I stopped it!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_cleric_conceded_1": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[dismayed] Oh dear. Oh dear, oh dear.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[dismayed] Oh dear. Oh dear, oh dear.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "3": {
+    "text": "[dismayed] Oh dear, oh dear.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_cleric_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] I forgive you all.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_cleric_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Aaah! Mercy!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_cleric_down_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[groans] A small prayer, please.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[groans] A small prayer, please.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amazed] Oh! Oh my, it went in!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[joyful] Blessed be the puck!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_cleric_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] Did everyone see that?",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[horrified] Sorry! So sorry!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_cleric_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[surprised] Oh! It worked!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_cleric_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[kindly] Everyone tried very hard.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[overjoyed] I prayed for that!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheering] Bless you! Bless you!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Oh!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 2.0
+   }
+  }
+ },
+ "realm_cleric_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[startled] Goodness!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_cleric_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[winded] Oof!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_cleric_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[hopeful] Please go in...",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_cleric_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[confident] Faith knows the way.",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[politely] Excuse me. Thank you!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_cleric_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] I've got it!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_cleric_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[overjoyed] We did it! Hymns for everyone!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_cleric_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[joyful] What a blessed day!",
+    "voice_id": "bTrXJpbeuC5KgriLhQeC",
+    "voice": "Peter",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Rise, roots!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_druid_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[warning] Mind your ankles!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Stout as bark!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_druid_block_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[grunts] Ah, no you don't.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[grunts] Ah, no you don't.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] Ah, weeds.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_druid_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] Winter comes for us all.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_druid_down_1": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[groans] Uuugh... hello, ground.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[groans] Uuugh... hello, ground.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "3": {
+    "text": "[winded] Hello, ground.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_druid_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cries out] Aagh!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_druid_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[joyful] And the forest cheers!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_druid_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Ah, that's grand!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[happy] Grew that one from seed.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_druid_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Back to the soil!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amused] Fell like an oak.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[wistful] Ah well. Spring will come.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_druid_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[warmly] Ah, lovely work!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_druid_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheering] Bloom, my friend!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Oof!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_druid_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[indignant] Ah, here now!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_druid_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hngh!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_druid_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] Feet, be flippers!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Time for feathers!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sly] Nature reclaims it.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_druid_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheerful] I'll mind that.",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_druid_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing warmly] What a harvest!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_druid_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[joyful] Plant a tree for this one!",
+    "voice_id": "dT5SO0OPYGxTs2qJ5Cg2",
+    "voice": "Sean - Irish Narrator (Dublin)",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_goalie_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[icy] Unacceptable.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_goalie_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry] I was distracted.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_goalie_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold] We shall never speak of this.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_goalie_save_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dry, amused] No.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_goalie_save_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[bored] How quaint.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_goalie_save_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cold] Do try harder.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_goalie_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[pleased] Naturally.",
+    "voice_id": "agL69Vji082CshT65Tcy",
+    "voice": "Blackwood - Posh British Villain",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] Raaaaagh!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Mind your head!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_heavy_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hah! Chest like oak.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_heavy_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Is that all?",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Who let that in?",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_heavy_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[angry] Now I am cross.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] Urgh... ice is hard.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[groans] Urgh... ice is hard.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_heavy_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans loudly] Ooof!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_goal_1": {
+  "use": 5,
+  "takes": {
+   "1": {
+    "text": "[roaring] Raaagh! It goes in!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4_turbo",
+    "cost": 3.0
+   },
+   "2": {
+    "text": "[roaring] Raaagh! It goes in!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "3": {
+    "text": "[roaring] Raagh! It goes in!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "4": {
+    "text": "[roaring] Raagh! It goes in!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "5": {
+    "text": "[roaring] Raagh! It's in!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_goal_2": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[laughing loudly] Net is broken. Good!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[laughing loudly] Net is broken. Good!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "3": {
+    "text": "[laughing] Net is broken!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Tell my mother!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_heavy_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] Sit down!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Fly, little man!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_heavy_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sad] No feast, then.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Ha! Good one, friend!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_heavy_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] I helped!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_oof_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hrrmph!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4_turbo",
+    "cost": 2.0
+   },
+   "2": {
+    "text": "[grunts] Hrrmph!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Oof!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_heavy_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[amused] Hah. Tickles.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_heavy_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Stand in front. Please.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[growling] Stand in front. Please.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_heavy_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[menacing] This goes through you.",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_heavy_steal_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[shouting] Mine now!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4_turbo",
+    "cost": 2.0
+   },
+   "2": {
+    "text": "[shouting] Mine now!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[growling] Give!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_heavy_win_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[shouting joyfully] Feast! Feast for everyone!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4_turbo",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[shouting joyfully] Feast! Feast for everyone!",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 10.0
+   }
+  }
+ },
+ "realm_heavy_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[roaring] We win! Who wants to wrestle?",
+    "voice_id": "ljo9gAlSqKOvF6D8sOsX",
+    "voice": "Bjorn The Viking",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_monk_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting rapidly] Ha! Ha! Ha-ha!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Nine blows!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_monk_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] I am the wall.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_monk_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm] No.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 2.0
+   }
+  }
+ },
+ "realm_monk_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[exhales] This too shall pass.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] I felt that one.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_monk_down_1": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[groans] The ice... teaches.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[groans] The ice... teaches.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "3": {
+    "text": "[winded] The ice teaches.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_monk_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[winded] Oof!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_monk_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm, pleased] The river finds the sea.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_monk_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] Ha! Breathe that in!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[serene] The net was always full.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm] Be at rest.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_monk_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sharp shout] Hah!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_monk_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] We leave with nothing. Good.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_monk_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[warmly] Beautiful, my friend.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[pleased] We are one. And one up.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hm!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_monk_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[exhales sharply] Hoh!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_monk_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm] Ah. Pain.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_monk_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[focused] Like the wind.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_monk_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Breathe... and go!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_monk_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gently] You held on too tightly.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm] Thank you.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_monk_win_1": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[laughs warmly] Peace. And also, victory.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 9.0
+   },
+   "2": {
+    "text": "[laughs warmly] Peace. And also, victory.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 9.0
+   },
+   "3": {
+    "text": "[warmly] Peace. And also, victory.",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_monk_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[joyful] Ring the bell for us!",
+    "voice_id": "GgVe95NYpJD9JDAl1QHe",
+    "voice": "Dev - Warm and Measured",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_paladin_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Be smitten!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] The hammer falls!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_block_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Halted, by heaven!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Turned aside!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[outraged] This will not stand!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_paladin_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] Shame upon us all.",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_down_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[groans] My best armour...",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   },
+   "2": {
+    "text": "[groans] My best armour...",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cries out] Aaagh!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_paladin_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] By my oath, it is in!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_paladin_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] For the Realm!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[proud] Justice is served!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Have at thee!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[courteous] Forgive me.",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[dignified, sad] We lost... but politely.",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_paladin_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheering] Nobly struck, friend!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_paladin_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] Well done! Well done indeed!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_paladin_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Ungh!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_paladin_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[indignant] Good sir!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Hff!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_paladin_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[awed] The light protects me!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[calm] You may all try.",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_paladin_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[brisk] I shall take that.",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_paladin_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Unhand it, villain!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_paladin_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] Victory! With honour, too!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_paladin_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[joyful] Sound the trumpets!",
+    "voice_id": "MdeqL1TMyZWz86QOELK8",
+    "voice": "Arthur - Distinguished and Steady",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_ranger_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[focused] Hold still...",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_ranger_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Loose!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_ranger_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[winces] Ow. Worth it.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[winces] Ow. Worth it.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_ranger_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Not today!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_ranger_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[annoyed] Oh, for leaf's sake!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_ranger_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] Fine. I'll fix it.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_ranger_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cries out] Aaah!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_ranger_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] I meant to do that.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_ranger_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Never in doubt.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_ranger_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Did you even see it?",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_ranger_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] Bullseye!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_ranger_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Timber!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_ranger_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Too slow!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_ranger_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sulking] The wind was wrong.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_ranger_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheerful] Nice shot. Mine are nicer.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_ranger_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[excited] Oh, lovely!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_ranger_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Ow!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 2.0
+   }
+  }
+ },
+ "realm_ranger_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Ungh!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_ranger_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[annoyed] Mind the cloak!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_ranger_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[confident] Watch the string.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_ranger_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Somebody should guard me.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_ranger_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[playful] I'll have that.",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_ranger_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[teasing] Finders, keepers!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_ranger_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Well, that was fun!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_ranger_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] The songs will mention me!",
+    "voice_id": "3bMMFnv44fDwVPsFtKwZ",
+    "voice": "Elowen - Sassy, Playful Elf",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_rogue_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Now you see me...",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheeky] Mind the smoke!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[winces] Ow! On purpose!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[winces] Ow! On purpose!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_block_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[pained] That'll cost you.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_rogue_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[scoffs] Robbed! And I'd know.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sighs] Well, that's embarrassing.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Whoa! Aaah!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_rogue_down_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[groans] Tell them I ducked.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_rogue_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Straight through the keyhole!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_rogue_goal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Like taking sweets.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cocky] Don't clap. Throw coins.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheeky] Watch your step!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] That was you? Sorry.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   },
+   "2": {
+    "text": "[laughing] That was you? Sorry.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shrugging] I took their purses, anyway.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_rogue_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[impressed] Smooth. Very smooth.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] I loosened it for you.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_rogue_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Oof!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_rogue_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[alarmed] Not the face!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[grunts] Urk!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_rogue_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[whispers] Nice and quiet...",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_rogue_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sly] Look over there!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[sly] You dropped this.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_rogue_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[smug] Never felt a thing.",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_rogue_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Check your pockets, friends!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 9.0
+   }
+  }
+ },
+ "realm_rogue_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] The prize, if you please!",
+    "voice_id": "AFkIMdmeB0MMrr1tgGds",
+    "voice": "Cyrien - The Charming and Flirty Rogue",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_sorcerer_ability_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[shouting] Freeze!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 4.0
+   }
+  }
+ },
+ "realm_sorcerer_ability_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[mischievous] Cold hands?",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_sorcerer_block_1": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[yelps] Ow! Ha! Blocked!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[yelps] Ow! Ha! Blocked!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_sorcerer_block_2": {
+  "use": 2,
+  "takes": {
+   "1": {
+    "text": "[winces] Och, my shins!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   },
+   "2": {
+    "text": "[winces] Och, my shins!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_sorcerer_conceded_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[exasperated] Oh, for pity's sake!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ },
+ "realm_sorcerer_conceded_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[muttering] Right. New plan.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_down_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Waaah!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_sorcerer_down_2": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[dizzy] I'm fine. Everything spins.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[dizzy] I'm fine. Everything spins.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "3": {
+    "text": "[dizzy] Everything spins.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_sorcerer_goal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] Precisely as calculated!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_sorcerer_goal_2": {
+  "use": 3,
+  "takes": {
+   "1": {
+    "text": "[laughing] Magic! Well, mostly sums.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "2": {
+    "text": "[laughing] Magic! Well, mostly sums.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   },
+   "3": {
+    "text": "[gleeful] Magic! Well, mostly sums.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_sorcerer_goal_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] Small? Count the goals!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_sorcerer_hit_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[triumphant] Wee, but mighty!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_hit_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[laughing] Did I do that?",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 5.0
+   }
+  }
+ },
+ "realm_sorcerer_lose_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[huffs] The theory was sound.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_mate_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] Oh, well struck!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_mate_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[teasing] I'd have done it prettier.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 8.0
+   }
+  }
+ },
+ "realm_sorcerer_oof_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Oof!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_sorcerer_oof_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[indignant] Hey! Down here!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_oof_3": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[yelps] Ach!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 3.0
+   }
+  }
+ },
+ "realm_sorcerer_puck_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[mischievous] Which one's me?",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_puck_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[teasing] Try the left one.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_steal_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[gleeful] Come to me, pet!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_steal_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[brisk] I need that, thanks.",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_win_1": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[cheering] Hats off to us!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 6.0
+   }
+  }
+ },
+ "realm_sorcerer_win_2": {
+  "use": 1,
+  "takes": {
+   "1": {
+    "text": "[delighted] I'm writing this down!",
+    "voice_id": "XoCXkGhESdrCEEK4uJOV",
+    "voice": "Laura - Scottish Children's Storyteller",
+    "model": "eleven_v4",
+    "cost": 7.0
+   }
+  }
+ }
+}

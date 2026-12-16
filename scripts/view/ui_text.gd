@@ -30,7 +30,7 @@ const CLASSES := {
 		"move": "SHIELD"},
 	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots on net, facing it or not.",
 		"move": "FLURRY"},
-	# #103: the join screen's goalie card (empty: the AI plays it)
+	# #103: the join screen's goal spot (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
 }
@@ -167,7 +167,7 @@ static func class_name_of(role: String) -> String:
 
 
 ## Every class a person or a bot can be given, in the sim's own order (Skater.ROLES, the goalie and the hidden classes,
-## #242, left out): the join screen's class picker (#114) and the BOT cards (#200) walk this list, so a class added to
+## #242, left out): the join screen's class step (#114) and its bots (#200) walk this list, so a class added to
 ## Skater.ROLES shows up there by itself.
 static func classes() -> Array[String]:
 	var out: Array[String] = []
@@ -186,10 +186,33 @@ static func all_classes() -> Array[String]:
 	return out
 
 
-## The class step's choices (#103): the classes, then the goalie (a person in goal; nobody picks it: the AI plays it).
+## Everything a person can play (#103): the classes, then the goalie (on the join screen a side's goal spot, #251).
 static func picks() -> Array[String]:
 	var out := classes()
 	out.append("goalie")
+	return out
+
+
+## A class's SPD / SHOT / HIT bars on the join screen (#251), 1..BAR_MAX notches each, from the sim's own numbers
+## (Skater.ROLES: its sprint and shot speeds and its weight, what a check is made of) set between the lowest and the
+## highest of the classes a person can pick. The goalie has none ({}).
+const BAR_MAX := 4
+const BARS := {"spd": "sprint", "shot": "shot", "hit": "weight"}
+
+
+static func bars(role: String) -> Dictionary:
+	var out := {}
+	if role == "goalie" or not Skater.ROLES.has(role):
+		return out
+	for b in BARS:
+		var lo := INF
+		var hi := -INF
+		for r in classes():
+			var v := float(Skater.ROLES[r][BARS[b]])
+			lo = minf(lo, v)
+			hi = maxf(hi, v)
+		var t := clampf(inverse_lerp(lo, hi, float(Skater.ROLES[role][BARS[b]])), 0.0, 1.0) if hi > lo else 1.0
+		out[b] = 1 + roundi(t * (BAR_MAX - 1))
 	return out
 
 

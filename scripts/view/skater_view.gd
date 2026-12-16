@@ -103,11 +103,14 @@ var _flipped := false                  # the stick changed sides this frame
 var _goalie := false                   # a goalie look: its goalie clips hold the stick in the right (blocker) hand,
                                        # the catching glove on the left; every other clip holds it on the left
 var _lean := 0.0
+var _hands: StickHands                 # the stickhandling layer (ticket 245: scripts/view/stick_hands.gd), null for a look without it
+var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
 
 static var _team_mats := {}
 static var _uniform_mats := {}
+static var _uniform_pics := {}         # "<look>_team<side>" -> its uniform's texture, or null (keep_uniform)
 static var _heads := {}                # look -> its head as a mesh of its own (#63; _head_mesh), or {} if it has none
 
 var _skel: Skeleton3D
@@ -186,6 +189,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_tree = null
 	_player = null
 	_monk_fx = null
+	_hands = null
+	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
 	add_child(_lean_node)
@@ -212,11 +217,14 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_tint(_model)
 	_build_tree()
 	_build_head()
+	_hands = StickHands.make(look, _model)
 
 
 ## Every rendered frame: where it is and what it is doing, from the sim's VIEW fields.
 func sync(s: Skater, dt: float) -> void:
 	_shape(s)
+	if s.has_puck:
+		PuckView.carry_shift = Vector3.ZERO     # (ticket 245: set below by a look that stickhandles)
 	position = s.pos
 	rotation = Vector3(0.0, s.facing, 0.0)
 	var model_x := Vector3(cos(s.facing), 0.0, -sin(s.facing))      # the model's +x (its left) in the world
@@ -273,6 +281,11 @@ func sync(s: Skater, dt: float) -> void:
 		_fallback_pose(s)
 		return
 	_drive(s, dt, lean_x, sim_x)
+	if _hands != null:
+		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
+		puck_shift = _hands.apply(s, dt, 1.0 - _w.act)
+	if s.has_puck:
+		PuckView.carry_shift = puck_shift
 	_head(s)
 	if s.state == Skater.State.SPIN:
 		# The spin clip turns the body (and the stick) round by itself; while it is still fading in (or, with a shot
@@ -1185,18 +1198,51 @@ func _tint(root: Node) -> void:
 static func uniform_material(p_look: String, side: int, body: BaseMaterial3D) -> BaseMaterial3D:
 	var key := "%s_team%d" % [p_look, side]
 	if not _uniform_mats.has(key):
-		var path := DIR + key + ".jpg"
+		if not _uniform_pics.has(key):
+			keep_uniform(p_look, side, uniform_image(p_look, side))
 		var u: BaseMaterial3D = null
-		if ResourceLoader.exists(path):
-			# mipmapped here: a plain imported picture has none, and the body is seen small across the rink
-			var img := (load(path) as Texture2D).get_image()
-			if img.is_compressed():
-				img.decompress()
-			img.generate_mipmaps()
+		if _uniform_pics[key] != null:
 			u = body.duplicate() as BaseMaterial3D
-			u.albedo_texture = ImageTexture.create_from_image(img)
+			u.albedo_texture = _uniform_pics[key]
 		_uniform_mats[key] = u
 	return _uniform_mats[key]
+
+
+## How high the top of the head (a helmet's horns too, roughly) is in the pose it's in: where the join screen hangs a
+## person's tag (#251).
+func head_top() -> float:
+	if _skel == null or _head_bone < 0:
+		return 2.1
+	return (global_transform.affine_inverse() * _skel.global_transform * _skel.get_bone_global_pose(_head_bone).origin).y + 0.45
+
+
+## The picture of a side's uniform, mipmapped (below). Null when the look has no team textures. The join screen's stage
+## (#251) takes the same steps bit by bit and hands it over with keep_uniform.
+static func uniform_image(p_look: String, side: int) -> Image:
+	var path := uniform_path(p_look, side)
+	return mipmapped((load(path) as Texture2D).get_image()) if path != "" else null
+
+
+static func uniform_path(p_look: String, side: int) -> String:
+	var path := "%s%s_team%d.jpg" % [DIR, p_look, side]
+	return path if ResourceLoader.exists(path) else ""
+
+
+## The slow part: a plain imported picture has no mipmaps, and the body is seen small across the rink. Only works on the
+## Image, so it may run on a worker thread (reading a texture there may not: it waits for the main thread).
+static func mipmapped(img: Image) -> Image:
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return img
+
+
+static func keep_uniform(p_look: String, side: int, img: Image) -> void:
+	_uniform_pics["%s_team%d" % [p_look, side]] = ImageTexture.create_from_image(img) if img != null else null
+
+
+static func has_uniform(p_look: String, side: int) -> bool:
+	return _uniform_pics.has("%s_team%d" % [p_look, side])
 
 
 ## The team colour, a little lit from within so it reads in shade (shared by every skater of that colour).

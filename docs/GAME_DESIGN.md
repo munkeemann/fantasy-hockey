@@ -96,7 +96,7 @@ Dangler, hidden since ticket 242: nobody can pick them) and a goalie:
   rename Bruiser to Barbarian"): the Sniper and the Dangler, the plain medium and light the game started with. Nobody
   can pick them, and bots don't play them. They are only hidden: their bodies and numbers stay (below), to compare with
   and in case they come back. The heavy they played beside, the Bruiser, is now called the Barbarian on both sides; the
-  Greenskins' is the orc warlord, who has no class ability yet.
+  Greenskins' is the orc warlord, with the same moves (ticket 254).
 
 ## 3. The classes
 
@@ -114,7 +114,7 @@ than strength."
 | Shot speed (a slap leaves 15% faster, ticket 228) | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s | 33 m/s | 31 m/s | 30 m/s | 32 m/s |
 | Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Barbarian | a light, as the Dangler | a medium, as the Sniper | a light, as the Dangler | a light, as the Dangler | a medium, a touch lighter than the Sniper |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, block on one knee (ticket 154) | the same | the same | the same | the same | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot; the orc warlord: none yet | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
+| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot (both factions) | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right | right | right | right | right |
 
 (The Sniper and the Dangler are hidden, ticket 242: their columns are what the others are compared with.)
@@ -234,14 +234,18 @@ and X became the stick check, which freed RB.
 ### Menus
 
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
-- **Join screen** (ticket 114, the owner: "Let each player choose the team they're on, then after they hit A they get
-  to go left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."):
-  A / Space joins. Left / right picks your team, A. Left / right picks your class (its name, weight, race and what
-  it's good at on your card), or Goalie after the classes (ticket 103; one a side, else the AI plays it), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
-  hold any mix of classes, two of the same too; bots fill the places left. Each side's faction is a picker (the owner:
+- **Join screen** (ticket 251, the owner: "have them in-game at center ice though and load the actual models. let players
+  enter the game, choose a side, select a spot, then cycle between classes"): both sides' skaters stand at centre ice in
+  the arena picked, facing each other across the red line, a plank at each one's feet with its class and who plays it.
+  A / Space joins. Left / right picks your side, A. Left / right picks your spot: one of the three skaters or the goal
+  behind them (ticket 103), A. Left / right walks the classes, the skater changing in front of you, A. Down to START, A.
+  B goes back a step. Everyone on their own pad at once, up to four people; the mouse works too (click a skater to take
+  its spot). Your spot is your place in the line-up. A spot somebody has can't be taken; a bot's can, and the bot is back
+  when you leave it. A team can hold any mix of classes, two of the same too. Your panel along the bottom shows your
+  class's speed, shot and hit, set against the other classes. Each side's faction is a picker (ticket 114, the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
-  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
-  FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
+  the top changes the arena round them. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
   Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle, the tavern or the
@@ -464,9 +468,9 @@ Nobody can stick check a carrier in the middle of a deke.
   ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
   included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
-  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like the old wall made small: a
-  clump of jagged ice round the puck (the owner's pick of the wall's look, look 2 of
-  `docs/concept/sorcerer_effects.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
+  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
+  crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
+  owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
   picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
   reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
   gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the air
@@ -495,7 +499,7 @@ Nobody can stick check a carrier in the middle of a deke.
 ### Goalies
 
 **In the game.** The computer plays any goal nobody took. A person can play goalie: the owner (ticket 103): "add a
-goalie mode where the user can play as the goalie". Pick Goalie in the join screen's class step (after the classes),
+goalie mode where the user can play as the goalie". Take the goal on the join screen (each side's fourth spot),
 or practice's Goalie drill. In goal you slide across the crease with the left stick and flick the right stick toward a
 corner for a save: glove, blocker, either pad or the five-hole. Cover a loose puck in reach for a whistle; with the
 puck held, pass it out (A) or clear it high and hard (LT), or freeze it for a faceoff. Hold it past 3 seconds and the
@@ -562,7 +566,7 @@ the goal back. Controls: section 4, "In goal".
 
 ### Match
 
-**In the game.** Everyone at the PC joins on the join screen and picks a team and a class, the screen splits, and bots play the rest. Each
+**In the game.** Everyone at the PC joins on the join screen and picks a side, a spot and a class, the screen splits, and bots play the rest. Each
 person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
 handed in the pregame screen."
 
@@ -670,6 +674,12 @@ the sound set, and a running game follows within a second. The picks are this PC
 Strides, stops, shots, hits, the horn and a crowd that swells on a goal, quieter the further from your skater. They
 are made with ElevenLabs, a paid service, so new ones need a yes first.
 
+**In the game.** Every class speaks (ticket 246), the owner: "make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc." Sixteen voices, one for each class and side, and one for each goalie: the Realm's
+Barbarian is a booming Norseman, the Greenskins' Sorcerer a goblin who could not be less impressed. A goal always gets a
+shout from the scorer; hits, falls, abilities, steals and saves only now and then, one voice at a time, none in a
+replay. Settings has a Voices volume (0 turns them off).
+
 ## 10. Releases and the updater
 
 **In the game.** The first release, build 380, came out on 14 Dec 2026 for Windows and the Steam Deck. The owner (ticket
@@ -708,6 +718,7 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | ticket 185 | Four looks for the ice | in the game |
 | ticket 200 | Join screen: change the bots' classes | in the game |
 | ticket 203 | The elven galleries, a third arena | in the game |
+| ticket 251 | Join screen: the skaters at centre ice; pick a side, a spot, a class | in the game |
 | ticket 209 | Bots keep a point man and a last man back | in the game |
 | tickets 219, 222 | Menus and HUD in oak and ice | in the game |
 | ticket 237 | A Steam Deck build, with UPDATE on the Deck | in the game |
@@ -727,6 +738,7 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | ticket 174 | The Rogue (light): stick, abilities, passive (in place of ticket 127) | in the game |
 | ticket 175 | The Cleric (light): stick, abilities, passive (in place of ticket 128) | in the game |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | in the game |
+| ticket 245 | Stick-handling: the stick held at the hip, the puck worked side to side; the Realm's Monk first (the plan for the rest: `docs/skaters/animation_plan.md`) | in the game |
 
 ## 12. Bigger ideas for later
 
@@ -819,8 +831,7 @@ class's active (Paladin, Fighter); the power stride a passive ("can't be poked w
 - **Names.** Answered by ticket 242: the Bruiser is the Barbarian, the Sniper and the Dangler are hidden, and the weights
   are heavy, medium and light.
 - **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today
-  every class anyone can pick has a body on both sides; only the Barbarian's ability is the Realm's alone (the
-  Greenskins' orc warlord has none yet).
+  every class anyone can pick has a body and the same moves on both sides.
 - **Models.** Every class so far has its models (the monk's came with ticket 173). The Shaman (ticket 176) will need
   his.
 - **Bots** know when to use every active so far; the Shaman's will need the same.
@@ -919,8 +930,7 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
-- [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
-  orc, goblin; troll in goal).
+- [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
   "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a

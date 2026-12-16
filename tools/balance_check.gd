@@ -22,12 +22,12 @@ extends SceneTree
 ## usual hands (Match.usual_hand: right, left, right) are the usual line-up's. Goalies are as always. Every pairing is
 ## played from both ends with the same seeds: A as team 0, then A as team 1 (side and faceoff ties cancel).
 ##
-## Factions: they pick the models, and one thing more: a class ability belongs to the character (Skater.ABILITIES), and
-## of the heavies only the Realm's, the human barbarian, has one, the bat swing that takes heads off (#63); the Greenskins',
-## the orc warlord, has none. --factions=swap (the default) plays the game as it is, Realm v Greenskins, with A's
+## Factions: they pick the models, and one thing more: until #254 only the
+## Realm's Barbarian had a class ability (Skater.ABILITIES), the bat swing that takes heads off (#63). Both factions' have it
+## now, so the factions should come out the same and the "swing's edge" below is noise. --factions=swap (the default) plays the game as it is, Realm v Greenskins, with A's
 ## faction alternating from seed to seed (even k: A is the Realm), so each match-up is played both ways and the swing's
 ## effect is its own number: A's win share as the Realm and as the Greenskins, and the Realm's win share by how many
-## barbarians its line-up has. --factions=greenskins makes both teams Greenskins (nobody can swing: the classes alone);
+## barbarians its line-up has. --factions=greenskins makes both teams Greenskins (since #254 they swing too);
 ## --factions=realm both Realm (every Barbarian swings). Before the match-ups, two games are played twice with the factions
 ## swapped and compared (score, stats, every position every tick): without a Barbarian they must come out the same.
 ##
@@ -279,7 +279,7 @@ func _init() -> void:
 
 	# --- The barbarian's swing ----------------------------------------------------------------------------------
 	print("")
-	print("THE BARBARIAN'S BAT SWING (of the two heavies only the Realm's has a class ability)")
+	print("THE BARBARIAN'S BAT SWING (since #254 the orc warlord swings too: the columns should be alike)")
 	var fmt2 := "%-28s %9s %9s %9s %9s"
 	print(fmt2 % ["", "human", "warlord", "Sniper", "Dangler"])
 	var swing := {}
@@ -535,8 +535,8 @@ func _faction_check(seed0: int) -> Dictionary:
 		line = "the check can't tell games apart"
 	elif same[0]:
 		line = "looks only without a Barbarian (MML v LLM: the same game with the factions swapped, every position every tick); %s" % (
-			"with one they differ (HML v HML, %d heads off in the two games): the Realm's Barbarian has the bat swing, the orc warlord none (Skater.ABILITIES)" % heads[1]
-			if not same[1] else "with one too (HML v HML came out the same: no swing landed or was tried)")
+			"with one they differ (HML v HML, %d heads off in the two games): since #254 both Barbarians have the same moves, so this is news" % heads[1]
+			if not same[1] else "with one too (both Barbarians have the same moves, #254)")
 	else:
 		line = "NOT looks only: MML v LLM came out differently with the factions swapped, so the sim reads them beyond the Barbarian's ability"
 	return {"games": pairs.size() * 2, "no_barbarian_same": same[0], "barbarian_same": same[1], "telling": telling,
