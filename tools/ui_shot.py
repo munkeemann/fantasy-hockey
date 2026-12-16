@@ -11,6 +11,7 @@ Writes <name>.png beside each <name>.json, at the window's real pixel size. Need
 import glob
 import json
 import os
+import re
 import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features
@@ -185,13 +186,25 @@ def draw_text(img, n, k, alpha):
         if not line:
             continue
         w = f.getlength(line)
+        if n.get("weight"):   # (the compendium's: drawn 4 times larger and reduced, as small letters round their widths here)
+            exact = font(size * 0.98 * 4, False, n.get("face", ""), n["weight"])
+            starts = [m.start() for m in re.finditer(r"\S+", line)]
+            along = lambda i: exact.getlength(line[:i]) / 4 + line[:i].count(" ") * n.get("gap", 0) * k
+            w, squeeze = along(len(line)), 1.0
         pad = int(out_w) + 4
         tile = Image.new("RGBA", (int(w) + pad * 2 + 2, asc + desc + pad * 2), (0, 0, 0, 0))
         td = ImageDraw.Draw(tile)
         if out_w >= 1 and out_c[3] > 0:
             td.text((pad, pad), line, font=f, fill=col, stroke_width=int(round(out_w)), stroke_fill=out_c)
+        elif n.get("weight"):
+            big = Image.new("L", (tile.width * 4, tile.height * 4), 0)
+            for at, word in zip(starts, line.split()):
+                ImageDraw.Draw(big).text(((pad + along(at)) * 4, (pad + asc) * 4), word, font=exact, fill=255, anchor="ls", **LINING)
+            ink = Image.new("RGBA", tile.size, col[:3] + (255,))
+            ink.putalpha(big.resize(tile.size, Image.BOX).point(lambda v: v * col[3] // 255))
+            tile = ink
         else:
-            td.text((pad, pad), line, font=f, fill=col, **LINING if n.get("weight") else {})
+            td.text((pad, pad), line, font=f, fill=col)
             if n.get("bold"):   # (Godot's embolden, roughly: the same letters a little to the side)
                 side = Image.new("RGBA", tile.size, (0, 0, 0, 0))
                 ImageDraw.Draw(side).text((pad + 1, pad), line, font=f, fill=col[:3] + (int(col[3] * 0.5),))

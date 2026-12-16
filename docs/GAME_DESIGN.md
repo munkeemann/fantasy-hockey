@@ -238,7 +238,7 @@ and X became the stick check, which freed RB.
 ### Menus
 
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
-- **Compendium** (ticket 284): Classes shows each class in 3D (either faction's body, turned with the right stick or a
+- **Compendium** (ticket 284; since ticket 286 the open pages of an ancient tome): Classes shows each class in 3D (either faction's body, turned with the right stick or a
   drag), a spider chart against the average class, its two abilities and its passive with their numbers, what it is good
   against and what to watch out for. How to play explains the game in 13 short topics with the buttons of the device in
   use. LB / RB or Q / E switch between the two, Y / F the faction, B / Esc goes back.

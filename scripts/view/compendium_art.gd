@@ -16,6 +16,7 @@ extends UiGlyph
 const HEAD_FONT := "res://assets/fonts/IMFellEnglishSC-Regular.ttf"
 const BODY_FONT := "res://assets/fonts/Alegreya.ttf"
 const BODY_WEIGHT := 600
+const BODY_GAP := 2              # px more between words: they run together small
 const HEAD_BOLD := 0.35         # the old type is thin: a little more ink
 
 const TOME := "res://assets/ui/tome/"
@@ -60,6 +61,7 @@ static func font(head: bool) -> Font:
 			if head:
 				f.variation_embolden = HEAD_BOLD
 			else:
+				f.spacing_space = BODY_GAP
 				f.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}   # (full-height figures)
 				f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): BODY_WEIGHT}
 			f.fallbacks = [UiTheme.serif()]

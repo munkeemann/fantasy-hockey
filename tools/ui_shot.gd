@@ -859,6 +859,7 @@ func _text(d: Dictionary, c: Control, text: String, font: Font, size: int, color
 	if font is FontVariation:   # (the compendium's, #286)
 		d["face"] = (font as FontVariation).base_font.resource_path
 		d["weight"] = CompendiumArt.BODY_WEIGHT if not (font as FontVariation).variation_opentype.is_empty() else 0
+		d["gap"] = (font as FontVariation).spacing_space
 		d["bold"] = (font as FontVariation).variation_embolden
 	d["color"] = _col(color)
 	var one := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size)

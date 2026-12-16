@@ -1852,7 +1852,7 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   on a plank, the planks under it, the arena left in view on the right (the dim over it 0.12, was 0.5).
 - **One font everywhere.** Fira Sans Bold (SIL Open Font License, `assets/fonts/OFL.txt`) for headings, buttons and
   banners, bundled so the Steam Deck looks like the PC (it fell back to the system's Palatino before). It is a little
-  taller than Palatino: the banner is 74 (78).
+  taller than Palatino: the banner is 74 (78). Only the compendium has others (#286).
 - **Pictures.** `tools/ui_shot.gd` records a painted box (its picture and margins) and a bundled face, and
   `tools/ui_shot.py` stretches the same pictures the same way, so its PNGs show the wood. Every screen at 1600x900,
   1280x720 and 1280x800 has no layout problem but practice's footer, which already overlapped on master.
@@ -1864,7 +1864,7 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
 - Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
 
-## The compendium (#284)
+## The compendium (#284, #286)
 
 The owner: "let's also make a compendium on the main menu. make it similar to the html page created yesterday in terms of
 content, but only focus on in-game mechanics and classes descriptions. give me 3d models, a spider chart of strengths and
@@ -1877,11 +1877,31 @@ COMPENDIUM on the front menu, between HOST / JOIN and SETTINGS (its planks are 5
 the prompts). Two sections, `Compendium` (`scripts/view/compendium.gd`):
 
 - **Classes.** A row of the classes a person can pick (`UiText.classes()`; hidden ones stay hidden). On the left the class
-  stands at centre ice in its team's colour, the Realm's body in blue or the Greenskins' in orange, turning slowly; the
+  stands in an arch, the page's picture, in its team's colour, the Realm's body in blue or the Greenskins' in orange, turning slowly; the
   right stick or a drag of the mouse turns it by hand, and 2.5 s later it goes on by itself. Beside it: weight, what it's
   for, the spider chart, its ability without the puck, the one with it and its passive, good against / watch out for.
 - **How to play.** Thirteen topics, each a few short lines with the buttons of the device in use (the gamepad's or the
-  keyboard's: it changes as soon as the other one is touched), three with a drawing (the meter, the net, the rink).
+  keyboard's: it changes as soon as the other one is touched), three with a drawing (the meter, the net, the rink),
+  the others with an emblem.
+
+**An ancient tome** (#286, the owner: "for the compendium, let's change the UI and background to look like a page in an
+ancient tome. the content is organized very well though! nice job"). What is on each page and its order stayed; the planks
+and the arena went. Only the compendium looks like this: the other menus keep oak and ice.
+
+- **The book** lies open on a dark table and fills the screen: stained parchment, ragged edges, leather and brass corners
+  at the rim, a gutter down the middle that no text crosses (so the classes stand four to a page). The art is painted by
+  `tools/make_tome.py` (numpy and Pillow, no pictures from anywhere else) into `assets/ui/tome/`; run `--import` after it.
+- **Ink on the page**: sepia for the text, oxblood for names and facts, faded blue for the notes
+  (`CompendiumArt.SEPIA`, `RUBRIC`, `AZURE`). Ink rules and flourishes part the pieces, each heading starts with a letter on
+  gold leaf, and the chart, symbols, meter, net and rink are pen drawings (`compendium_art.gd`).
+- **Picked and focused**: the section and BACK are silk ribbons over the top edge, red for the one that's open, blue for the
+  others, gold with the focus. A class or topic is an inked heading: the focus is always gold leaf, and the picked one,
+  when the focus is elsewhere, is red on a tint. Both have a red line under them.
+- **Two fonts of its own** (SIL Open Font License, licences beside them): IM Fell English SC for headings, Alegreya at
+  weight 600 for everything else. `HEAD_FONT`, `BODY_FONT` and `BODY_WEIGHT` in `compendium_art.gd` are the only place to
+  change them; what they lack comes from Fira Sans Bold.
+- **Contrast**: every word is at least 4.5 : 1 against the darkest parchment behind it. flow_check measures it on the art.
+- **A page turn**: the new writing fades in over 0.2 s (`TURN_T`). The focus, the picked name and the keys never wait for it.
 
 **The words** are all in `CompendiumText` (`scripts/view/compendium_text.gd`), one place to change when the game does. The
 numbers in them are not typed there: they are read from `Match` and `Skater.ROLES` when the page is built. Cooldowns come
@@ -1904,7 +1924,10 @@ Each runs from the lowest of the playable classes (0) to the highest (1), so the
 real number stands under the axis's name. A 0 is drawn a little out from the middle (`CompendiumArt.FLOOR`), so the weakest
 is still a shape. The dashed line is the average of all of them.
 
-**The model** is the join screen's stage (`JoinStage`) with one place and a camera of its own: `ClassStage`. The page is
+**The model** is the join screen's stage (`JoinStage`) with one place, a camera, a world and a light of its own:
+`ClassStage`, in a viewport with nothing else in it, so the arena's light and colours never reach it, and the arena isn't
+drawn while the book is open. `assets/ui/tome/engraving.gdshader` gives it the page's look: an ink outline, some hatching in
+the shadows, colours a little towards sepia. Small classes are drawn up to 1.18 times larger to fill the arch. The page is
 there at once and the model follows, read on a thread; both factions' bodies of the class are kept ready, so switching is
 instant, and the other classes are read while the person looks. Game makes it when the screen opens and frees it, models
 and all, when it closes (`show_class_stage`).
@@ -1912,8 +1935,8 @@ and all, when it closes (`show_class_stage`).
 **Getting round it** (`Compendium._neighbours`): whatever has the focus is shown at once. Left / right the classes (the ends
 join up), down to the faction, up to the two sections and BACK; up / down the topics. LB / RB or Q / E switch the section,
 Y / F the faction, B / Esc goes back to the front menu. The page is laid out on 1600 x 900 in the middle of the canvas, so it
-is the same on every screen; `Compendium.overflow` names a board whose words no longer fit, which flow_check asks of every
-page. Pictures: ui_shot's `compendium`, `compendium_<class>[_greenskins]`, `compendium_play_<topic>`, each with `_pad`
+is the same on every screen; `Compendium.overflow` names a piece whose words no longer fit, which flow_check asks of every
+page. Pictures: ui_shot's `compendium`, `compendium_<class>[_greenskins]` (`_faction`: the focus on the faction), `compendium_play_<topic>`, each with `_pad`
 at the end for a gamepad's buttons, and `--stage` for the model.
 
 ## What the skaters say (#246)

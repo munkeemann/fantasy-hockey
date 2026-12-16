@@ -599,7 +599,7 @@ func _figure(kind: String) -> CompendiumArt:
 				a.label_at(["Glove", "Blocker", "Left pad", "Right pad", "Five-hole"][i], at + Vector2(0, 27), 130, 22, CompendiumArt.SEPIA)
 				a.label_at(String(c[2] if _pad else c[1]).replace("|", " or ").replace("RS ", ""), at + Vector2(0, 54), 190, 20, CompendiumArt.RUBRIC)
 		"rink":
-			a.label_at("Blue, red, blue: the lines", Vector2(mid, a.size.y - 54), 330, 21, CompendiumArt.FAINT)
+			a.label_at("Blue, red, blue: the lines", Vector2(mid, a.size.y - 57), 330, 21, CompendiumArt.FAINT)
 			a.label_at("Dashed: an icing", Vector2(mid, a.size.y - 28), 330, 21, CompendiumArt.FAINT)
 	return a
 

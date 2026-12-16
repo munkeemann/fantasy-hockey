@@ -392,9 +392,12 @@ strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/
 watch out for) and How to play (13 topics). **All its words are in `scripts/view/compendium_text.gd` (`CompendiumText`),
 every number read from `Match` / `Skater` as the page is built: when you change how a class or a rule works, check its
 sentence there; a new class needs an entry in `page()`, a new with-the-puck ability or a cooldown of its own a line in
-`PUCK_COOLDOWNS`** (flow_check compares that with a match). Drawings: `compendium_art.gd`. The model stands on
-`ClassStage` (`class_stage.gd`, a `JoinStage` with one place), which Game owns only while the screen is up
-(`show_class_stage`). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compendium_*.jpg`.
+`PUCK_COOLDOWNS`** (flow_check compares that with a match). It looks like an ancient tome (#286),
+the only menu that isn't oak and ice: ink colours, drawings and the two fonts (`HEAD_FONT`, `BODY_FONT`) are in
+`compendium_art.gd`, the art in `assets/ui/tome/` comes from `python tools/make_tome.py` (numpy, Pillow), then `--import`;
+flow_check wants every word at 4.5 : 1 on the parchment. The model stands on `ClassStage` (`class_stage.gd`, a `JoinStage`
+with one place and a world of its own), which Game owns only while the screen is up (`show_class_stage`; the arena isn't
+drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compendium_*.jpg`.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
 dots in front of the net, put back there with the puck after every shot; the HUD counts the shots) or Checking (#87,
 the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
