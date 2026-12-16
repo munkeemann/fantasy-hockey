@@ -11,12 +11,19 @@ changes, change it here in the same commit.
 to my slampipe game for inspiration. instead of robots we're using the fantasy models from the D&D game. for shooting
 the puck, keep the same LT for shot power and RS for aim. make them skate instead of run. the arena is a hockey rink."
 
-- "Frostbreak" is a working title. Two teams: the Realm (barbarian, fighter, rogue; dark knight in goal) and the
-  Greenskins (orc warlord, orc, goblin; troll in goal). Three classes per team, as in Slampipe: heavy (Bruiser: slow,
-  hits hard, hard to knock down), medium (Sniper: hardest shot), light (Dangler: fastest, best stamina, longest stick check).
+- "Frostbreak" is a working title. Two teams: the Realm (barbarian, elf ranger, halfling rogue; dark knight in goal) and the
+  Greenskins (orc warlord, orc huntress, goblin cutpurse; troll in goal). Classes of three weights, as in Slampipe:
+  heavy (slow, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
+  game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, with the same
+  moves since #254, the owner: "orc warlord should jsut be barbarian on greenskin team lol"); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
+  officially rename Bruiser to Barbarian": the Sniper (`medium`) and the Dangler (`light`) are hidden, `"hidden": true`
+  in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
+  them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
+  The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
-  data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice; bots play the usual three unless a person
-  or a tool's line-up asks (selfplay `--lineup=hrl,hrl`, balance_check's R). See "The Ranger" under Pipelines.
+  data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
+  line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
   A fifth, the Paladin (#123; a heavy; the Realm's Meshy plate knight, the Greenskins' orc berserker), the same way
   (`Skater.ROLES["paladin"]`, selfplay's `p`: `--lineup=pml,pml`). See "The Paladin" under Pipelines.
   A sixth, the Sorcerer (#126; a light; the Realm's Meshy gnome sorceress, the Greenskins' goblin), the same way
@@ -24,7 +31,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   A seventh, the Druid (#141, the owner's "9th class"; a medium; the Realm's elf, the Greenskins' orc), the same way
   (`Skater.ROLES["druid"]`, selfplay's `d`: `--lineup=hdl,mdl`). See "The Druid" under Pipelines.
   Another, the Rogue (#174; a light; the Realm's Meshy halfling, the Greenskins' Meshy goblin cutpurse), the same way
-  (`Skater.ROLES["rogue"]`, selfplay's `g`: `--lineup=hgl,hml`). See "The Rogue" under Pipelines.
+  (`Skater.ROLES["rogue"]`, selfplay's `g`). See "The Rogue" under Pipelines.
   An eighth, the Cleric (#175; a light; the Realm's Meshy halfling cleric, the Greenskins' Meshy goblin temple monk),
   the same way (`Skater.ROLES["cleric"]`, selfplay's `c`: `--lineup=hmc,hml`). See "The Cleric" under Pipelines.
   Another, the Monk (#173; a medium; a Meshy human monk and orc monk), the same way (`Skater.ROLES["monk"]`,
@@ -46,7 +53,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   rink in the middle of a giant tavern with two levels. in the background are bars, patrons, tables, etc."), and the
   elven galleries (#203, the owner of the concept: "#2 for the pictures looks amazing! i love the river running under
   the rink": two tiers of white arched galleries with lantern-holding elves, an avenue of great trees, a stream under
-  the rink, a moonlit sky). Settings' Arena row or the join screen's ARENA button cycles them; online the host's is
+  the rink, a moonlit sky). Settings' Arena row or the join screen's ARENA plank cycles them; online the host's is
   played (online version 30). `docs/rink/README.md`.
 - Four ices (#185, the owner: better looking ice, then "let's add all 3 and have the ice selectable in settings"):
   Settings' Ice row, next to Arena: Classic (the painted ice of before, the default: Claude's pick, nothing changes for
@@ -58,10 +65,21 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
   rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
   number, `Rink.SCALE`, 1.125 times the first build's 60 x 26 m; see `docs/DESIGN.md`, The rink).
-- A person can play goalie (#103, the owner: "add a goalie mode where the user can play as the goalie"): Goalie in
-  the join screen's class step, practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
+- A person can play goalie (#103, the owner: "add a goalie mode where the user can play as the goalie"): a side's goal
+  is its fourth spot on the join screen (#251), practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
   in `docs/DESIGN.md`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
+  Its page (#239, the owner: "an html page that always mirrors the design document, but is organized better for human
+  readability and interaction"): `docs/design/index.html`, double-click it. It keeps no copy of the text: it reads the
+  document, the class pages and `rink.gd` each time it opens (opened as a file, from GitHub's master), so edit the
+  documents, never the page. `parse.js` reads them, `diagrams.js` draws, `viewer.js` shows the models in 3D, `app.js`
+  lays it out. After changing the documents' headings or tables run its check (below); after a new or rebuilt skater
+  `python tools/design_portraits.py <look>`.
+  Saving (#247, the owner: "listen to them, choose my favorite, and have that reflected in the game"): `design.bat` opens
+  the page through `tools/design_server.py` (this PC only, 127.0.0.1:8532), which saves the Sounds part's favourites to
+  `sound_picks.json` and the Decisions answers to `design_answers.json` (read it when the owner says they answered), both
+  at the repo root and out of git. `scripts/sound_picks.gd` plays the favourites, in a running game too; headless runs
+  ignore them. Builds carry none: to make the picks everyone's, put each first with `make_sfx.py --set=`.
   One page per class in `docs/classes/` (#138; index `docs/classes/README.md`): when a class changes, update its page in the same commit.
 
 ## How the owner works with Claude
@@ -178,7 +196,7 @@ class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backw
 dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise for
 now"; `Match._dangle_input`, `docs/DESIGN.md` "Dangles"): a tap (let go within 0.2 s) by the left stick as RB went down,
 relative to the skater: back the toe drag (the puck pulled in close and across), a side the puck across (to the
-backhand or back, 0.15 s), ahead between the legs (the Dangler and the Rogue only: a short loose moment under the body
+backhand or back, 0.15 s), ahead between the legs (the Rogue only, and the hidden Dangler: a short loose moment under the body
 no stick reaches but an opponent's blade on it takes), centred across to the other side; held, the puck shield (the
 puck beside the skates on the side away from the nearest opponent, slower: 82% / 88% / 95% top speed light / medium /
 heavy; stick checks from the other side meet the body); the meter's fake then a dangle within 0.6 s sells it
@@ -205,7 +223,7 @@ and body's reach under 0.55 m); a slow puck it takes, a hard one bounces back of
 `_kneel_blocks`; the numbers are Claude's). Bots kneel in the lane of a carrier set to shoot at their net
 (`Bot._block_at`). The call for a pass (#86) went with it: bots no longer pass to a person's call; see `docs/DESIGN.md`,
 "The block"; Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
-the barbarian's is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
+the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
 80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
@@ -299,41 +317,49 @@ is a whistle. The camera stays behind and above the own net (`PlayerCam.goalie_t
 Claude's pick: Q / E / Z / C round the WASD hand like the four corners, X the middle. The practice columns and the pause
 card list them.
 
-Join screen (#114, the owner: "Let each player choose the team they're on, then after they hit A they get to go left or
-right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."): each person walks
-their own steps on their own pad. A / Space joins (on the side with fewer people); the team step, left / right (or Q E /
-LB RB) moves their card to a side, A on; the class step, left / right walks every class in `Skater.ROLES` (the goalie
-left out: `UiText.classes()`, so a new class shows up by itself) and then the goalie (#103: `UiText.picks()`; one a
-side, nobody on it: the AI plays it; that person's card joins the side's three), the card showing its name, weight, race (the faction's
-look) and line, A confirms; ready, down (or A) moves their cursor to START / ARENA / BACK (#14: left / right along them,
-A presses, up or B back to the card). B goes back a step (from the team step it gives up the card); Start / Enter starts
-at once from any step. A side holds any mix of classes, two the same too; bots take the places left, on the usual
-line-up's classes nobody there has, so with nobody joined it is Bruiser, Sniper, Dangler a side (`Game.lineups`: the
-match's line is sorted by the class list, people before bots on a class). Each side's faction is a picker, "<  REALM  >"
-(the owner: "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later
-we'll want to add more factions"): its arrows with the mouse, or up from a card and left / right; the sides are never
-the same faction, and with the two there are a step swaps them, so SWAP FACTIONS and Y / F went (`Game.step_faction`;
-a new faction is a new `UiText.FACTIONS` entry plus its looks). Online version 10 (LOBBY's steps, PRESS's
-`faction0_prev` ... `faction1_next`); 11 a person in goal (#103).
+Join screen (#251, the owner: "let's revamp the "join the match" screen to look more like this mockup", "have them
+in-game at center ice though and load the actual models. let players enter the game, choose a side, select a spot, then
+cycle between classes"; #114 before it): the picture is the arena picked, with both sides' skaters standing at centre ice
+(`scripts/view/join_stage.gd`, `JoinStage`: the real `SkaterView`s in their faction's look and side's colour, its own
+camera from the -x side so the red line runs down the middle; Game opens it with the screen, frees it when the screen
+goes, and hands it who stands where from `_refresh_lobby`), and Menus lays planks over it (`Menus.lay_stage`). A side has
+four spots: places 0, 1, 2 its skaters (0 the outer one, nearest the camera), place 3 its goal (#103). **A person's spot is
+their place in the line-up** (skater t * 3 + place, or 6 + t in goal; `Game.lineups`, no sorting by class any more), bots on
+every spot nobody holds, on the class picked for it or the usual line-up's for that place (`Match.USUAL`). Each person
+walks their own steps on their own pad (`Game.joined`'s `step`, `spot`, `picked`): A / Space joins (the side with fewer
+people, its first free spot, as the bot there); `side`, left / right (or Q E / LB RB), A on; `spot`, left / right along the
+side's spots nobody else has, A on; `class`, left / right through `UiText.classes()` (a new class in `Skater.ROLES` shows
+up by itself; the hidden ones, #242, don't; the goal has none to pick), A confirms; `ready`, down (or A) to START / BACK
+(#14). B goes back a step (from `side` it leaves). A class picked goes with its person to another spot; the bot they
+displaced is back when they go. Up from a skater is its side's faction ("<  REALM  >", the owner: "Realm and Greenskins
+should be changeable, but for now just leave those two as the only options. later we'll want to add more factions";
+`Game.step_faction`: never the same on both sides, so with two a step swaps them; a new faction is a new `UiText.FACTIONS`
+entry plus its looks), up again the ARENA plank (left / right, A; the host's only). Start / Enter starts at once from any
+step. The mouse plays the keyboard's person: a click on a skater or its plank takes that spot (joining too), < > on a
+plank step the class. On the screen: the devices and who has each (top plank), a tag with the step over each person's
+head, a plank at every skater's feet, and a panel for each person here with their class's SPD / SHOT / HIT bars
+(`UiText.bars`: `Skater.ROLES`' sprint, shot and weight between the lowest and the highest of the classes shown) and the
+buttons for what they're choosing. The models are read on `ResourceLoader`'s threads and the uniforms' mipmaps made
+by a worker task (never load or touch a texture in one: leaving the screen would hang), at most one is put together a
+frame, and they are kept while the screen is up (`JoinStage.now` loads at once, for tools). Online version 41:
+LOBBY's people carry `spot`, PRESS takes `spot<team><place>`, `class_prev` / `class_next`.
 Bots' classes (#200, the owner: "I want to be able to change the classes of bots on each team in addition to my
-own."): every BOT card, both sides, has small < > arrows (the mouse), and a person's cursor goes up from the button row
-onto the BOT cards (their side's bottom one, else the other side's): left / right step its class through
-`UiText.classes()` (no goalie), up / down walk the side's BOT cards (up off the top: their own card; down off the
-bottom: START), LB / RB (Q / E) jump to the other side's, A back to START, B to their card; the card under a cursor is
-edged in that person's colour with their tag and "<  CLASS n/N  >". The picks are `Game.bot_picks` by place (a side's
-people hold its first places); `Game.lineups` plays them. Untouched, a side's bots follow the usual fill; its first pick
-fixes all its BOT cards on what they show. A person joining (or moving to) a side takes its top BOT card on the class
-it showed, the bots under it keep theirs, and the place's pick comes back when they leave. Practice ignores the picks;
-they last the session, never saved. Online version 28: LOBBY and START carry `bots`, PRESS `bot00_prev` ...
-`bot12_next` (team, place); `--bot-classes=A,B,C/D,E,F` sets them (net_check's host). Pictures:
-`docs/ui/lobby_bots_*.png`, `lobby_empty_*.png` (ui_shot's `lobby_bots`). See "The bots' classes" in `docs/DESIGN.md`.
+own."): every bot's plank has small < > arrows (the mouse), and a person's cursor goes up from the button row onto the
+bots (their side's nearest the camera, else the other side's): left / right step its class through `UiText.classes()` (no
+goalie), up / down walk the side's bots (up past the last: their own skater; down past the first: START), LB / RB (Q / E)
+jump to the other side's, A back to START, B to their skater; a lit plank and "<  P2: BOT  >" over its head say whose
+cursor it is. The picks are `Game.bot_picks` by place, and each is its own (#251: no other bot changes with it, or with
+who joins). Practice ignores the picks; they last the session, never saved. Online version 28: LOBBY and START carry
+`bots`, PRESS `bot00_prev` ... `bot12_next` (team, place); `--bot-classes=A,B,C/D,E,F` sets them (net_check's host).
+Pictures: `docs/ui/lobby_*.jpg` (ui_shot's `lobby`, `lobby_one`, `lobby_empty`, `lobby_bots` with `--stage`, rendered by
+`tools/rink/render_shot.py`). See "The join screen at centre ice" in `docs/DESIGN.md`.
 X / H switches the side you shoot from, at any step (#44, the owner: "Let players choose if they want to be left or right handed in
-the pregame screen. And make the in game handedness reflect that."): each person's card says "Shoots: RIGHT" or
+the pregame screen. And make the in game handedness reflect that."): each person's panel says "Shoots: RIGHT" or
 "Shoots: LEFT" beside that button, and the match gives their skater that `stick_side` (`Match.new`'s last argument,
 `hands`), and their camera goes over that shoulder (#88, the owner: "if the skater is left handed, the camera should
 be over the left should instead": `PlayerCam.side`, mirrored with its quick turn; the crosshair stays the middle of the
-picture and the aim ray, so the puck still goes exactly there; flow_check checks both hands). Until a person picks, they shoot their class's usual side (#114: `Match.class_hand`, the Sniper
-left, the rest right; bots keep `Match.usual_hand` by place), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
+picture and the aim ray, so the puck still goes exactly there; flow_check checks both hands). Until a person picks, they shoot their class's usual side (#114: `Match.class_hand`,
+right for every class shown; bots keep `Match.usual_hand` by place, the middle one left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
 Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
@@ -342,9 +368,9 @@ dots in front of the net, put back there with the puck after every shot; the HUD
 the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
 speed back and forth, up and down the rink in a line. have one dummy stationary near center ice."): the other team's
 three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Game runs it round `Match.step` like the
-ShotDrill): the Sniper with its back to the right-hand side boards in the zone the person attacks, the Dangler
+ShotDrill; by weight): the Ranger with its back to the right-hand side boards in the zone the person attacks, the Rogue
 sprinting flat out (stamina kept full) down a line on the left half, end zone to end zone, turning toward the middle
-at each end, and the Bruiser just past centre ice facing the person. No AI: they only skate, never check or poke, and
+at each end, and the Barbarian just past centre ice facing the person. No AI: they only skate, never check or poke, and
 never take the puck (`no_pick`); the sim hits them like anyone (the body check on LB / E, the stick check on X /
 right mouse; a body check into the boards pins the boards dummy there, #76), and once free they skate back to their
 place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
@@ -354,7 +380,7 @@ they pick it shows the usual side of the class card in focus. Back / G brings th
 (#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
-Goalie drill (#103): the person in goal; the other team's Sniper carries the puck to one of ten spots (shuffled) and
+Goalie drill (#103): the person in goal; the other team's Ranger carries the puck to one of ten spots (shuffled) and
 shoots at a random place in the net at a random power, then the next (`scripts/sim/goalie_drill.gd`, `GoalieDrill`); the
 HUD counts saves and goals, a toast says SAVE / GOAL / WIDE. Not done: a shooting drill against a person in the other
 net. Tip-ins, Passing and One-timers (#199, the owner: "make some quick practice modes for tip ins, passing, and
@@ -374,7 +400,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `731 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `737 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -386,9 +412,10 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (19 of 19) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (22 of 22) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
+| design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
 
 Bot-match baseline (12 Dec, evening: after #1-#5 and the bigger net, #11; seeds 3 / 4 / 5): about 5 goals a match
@@ -535,6 +562,11 @@ Dangles (#218; bots tap one against a stick check now and then, heavies shield w
 72.1 / 69.2 (73.1 / 69.3), steals 327 / 287 (380 / 391), stick checks that knocked the carrier's puck loose 287 / 242
 (340 / 360); 9.9 / 8.8 dangles a game, 25 / 34 checks dodged. Seed 3, 6 games: 5.7 goals, save % 67.9, problems 0.
 `docs/DESIGN.md`, "Dangles".
+
+Today's usual line-up (#242: Barbarian, Ranger, Rogue), 15 Dec, 20 games on seed 100, the old one (`--lineup=hml,hml`)
+in brackets: goals a game 6.7 (4.7), shots 26.9 (21.1), save % 73.7 (76.7), steals 276 (343). The Ranger's rockets are
+53 of the 134 goals (6.5 rockets a game). Seed 3, 6 games: 4.8 goals, save % 76.7, problems 0. Measurements before this
+one are the old line-up's.
 
 The block on one knee (#154; first measured on an older master, 14 Dec, seeds 100 / 200: goals a game 9.3 / 10.3 against
 master's 9.9 / 10.0, save % 56.6 / 51.7 against 53.3 / 50.7). Merged with master after the shot speeds (#228), 14
@@ -697,6 +729,27 @@ Godot gotchas that cost time here:
   and the Druids' penguins); all eight were rebuilt with `block` (`build_all.py realm_rogue greenskins_rogue ...`),
   which also gave each every other clip in `CLIPS` (throw, bless, flurry); `docs/skaters/block_meshy.jpg` (the Rogues
   and the Monks, `--looks=realm_rogue,greenskins_rogue,realm_monk,greenskins_monk`).
+  The hip carry and stickhandling (ticket 245, the owner: "skating with the puck, so the handler moves slightly side
+  to side in front of them, moving the stick over the puck to switch sides", "have the dominant hand about 1/3 of the
+  way down the shaft and the other hand near the top"; in the game on `realm_monk` only so far (the owner: "Put stick handling on now"), the plan and the rollout in
+  `docs/skaters/animation_plan.md`): `CARRY` "hip" in `build_all.py` (the top hand at the butt beside the hip, the
+  bottom hand a third down, a deeper ready stance standing: `skate_poses.HIP_*`, the look's .json says `"carry":
+  "hip"`), with `ARM_SCALE` where the arms are short. For such a look `skater_view.gd` makes a `StickHands`
+  (`scripts/view/stick_hands.gd`): while the skater carries the puck it draws the puck up to `SWING` (0.11 m) either
+  side of the sim's in the stride's rhythm (`SkaterView.puck_shift`, `PuckView.carry_shift`: a view thing only, the
+  sim, online and replays untouched), lays the stick from the drawn puck to the top hand, hops the blade over the
+  puck and solves both arms onto the shaft each frame; it fades out under an action clip (`1 - _w.act`).
+  The grip and stance are the owner's photo of a skater carrying the puck (ticket 263: "the bottom hand is too far under.
+  Use this as your gold standard"; not in the repo, it's someone else's): the top hand over the stick at the waist, its
+  elbow out; the lower hand on the shaft's outer side, the back of the hand outside, the thumb toward the blade; the body
+  tipped over the stick, knees deep, eyes down (`skate_poses.HIP_OUT_*`, the same as StickHands' `OUT_*`; `HIP_LEAN`,
+  `HIP_CROUCH`, `HIP_LOOK`, `HIP_ELBOW`). Every skater that gets the hip carry is held to it. "Make sure the stick goes over the
+  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`).
+  skater_check's `CARRY` lines check it on both stick sides (the blade's own mesh against the drawn puck, the palms). Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
+  [--role=monk]`. Frame strips and clips: `tools/skaters/carry_strip.gd -- <out_dir> --name=<n> --look=<look>
+  --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
+  `render_shot.py ... --frames=<dir> [--frame0=N]` (ten frames a run: many skinned characters in one scene render
+  slowly) and put side by side into a GIF by `python tools/skaters/make_clip.py`.
 - **The Ranger** (#115, the owner: "I want the Ranger to be an elf with a cloak ... their hockey stick, which is also a
   bow"): `realm_ranger` is the D&D game's wood elf ranger (`hero_ranger`: her own hooded cloak and quiver, greens
   recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
@@ -759,9 +812,12 @@ Godot gotchas that cost time here:
   the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_sorcerer_stick.py`
   (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
   0.7 s, `Match.CAST_TIME`) raises the staff in both hands and sweeps it down to the ice ahead as she freezes the
-  puck (#159). The effects are the owner's look 2 of both (`docs/concept/sorcerer_effects.jpg`), separate view pieces:
-  `scripts/view/frozen_puck_view.gd` (the old wall's jagged ice spikes made small, round the frozen puck; PuckView
-  draws it from `Puck.frozen`) and
+  puck (#159). The effects are separate view pieces: `scripts/view/frozen_puck_view.gd` (#257, the owner's look 2 of
+  `docs/concept/freeze_puck.jpg`: an ice flower that snaps shut round the puck, holds it up in its bud and shatters as
+  it thaws; PuckView draws it from `Puck.frozen`; one Meshy petal, `assets/fx/src/ice_petal_meshy.glb`, bowed by
+  `tools/prep_ice_petal.py` in background Blender; the frost `tools/make_ice_frost.py`; a strip of moments:
+  `--moment=freeze` with `--after=0.06`, `0.18`, `0.28`, `0.8`, `1.46`, `1.62`) and, the owner's look 2 of
+  `docs/concept/sorcerer_effects.jpg`,
   `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
   `SkaterView.puck_at`, set before the views sync). Her mirrors (#163, Y with the puck): the sim is
   `scripts/sim/mirrors.gd` (`Mirrors`: plain `mirror_*` fields on her, no new Skater entries), the view
@@ -869,9 +925,9 @@ Godot gotchas that cost time here:
   camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
   angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
   its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
-  coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Dangler, #75, with
-  `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Dangler to the boards, #76, with `pin.json`; stick: a stick check that knocks a
-  Dangler's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
+  coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Rogue, #75, with
+  `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Rogue to the boards, #76, with `pin.json`; stick: a stick check that knocks a
+  Rogue's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
   `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
   after a team 0 hockey stop, with `tracks.json` and `tracks_top.json`) exports the scene and three cameras; then
   `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
@@ -896,7 +952,9 @@ Godot gotchas that cost time here:
 - **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
   [--size=1920x1080,1280x720] [--only=practice_hud]` (the cooldown icons, #165: `cd1`, `cd1_ready`, `cd2`, `cd4`,
   `cd_practice`, `cd_puck`; `--icons` also writes the sheet of every symbol, `icons.json`, drawn as `icons.png`) dumps each screen's layout (and lists text off the screen or on
-  other text); `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
+  other text); `--stage [--arena=elven]` also writes the join screen's 3D, `<scene>_stage.glb` and a camera a size, `<scene>_<size>_stage.json`
+  (render them with `tools/rink/render_shot.py` to `<scene>_<size>_stage.png` and the next step puts the planks over it, #251);
+  `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
   `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
 - **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
@@ -909,15 +967,27 @@ Godot gotchas that cost time here:
   On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
   Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
   updates".
-- **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): four soundtrack options
+- **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): the Frostbreak Theme, the default
+  (#250, the owner's own track: kept whole, "whole" in `make_music.py`'s TRACKS, looping back to
+  `Audio.MUSIC_LOOP_AT`), and four soundtrack options
   (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
   takes of every sound (`tools/make_sfx.py`), one per "sound set". The referee's whistle (#107) is free: `python
-  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-4, Sound set 1-4
+  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-5, Sound set 1-4
   and the two volumes; `scripts/audio.gd` plays everything from the match's events. `docs/sound_board.html` (open it
-  straight from the repo) plays the four tracks and every sound's four sets side by side. Free changes:
+  straight from the repo) plays the five tracks and every sound's four sets side by side. Free changes:
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
+- **The skaters' voices** (#246, the owner: "make voices for each class. things like scoring a goal, taking a hit,
+  stealing a puck, etc."; ElevenLabs text-to-speech, paid, about 6 credits a line): who speaks for each body and every
+  word is `tools/voice_lines.json` (edit it there; [tags] say how, unspoken); `python tools/make_voices.py --dry`, then
+  `--only=realm_monk[:goal]` makes what has no take or new words, `--retake=<line>` another take. Free: `--swap=<line>:<take>`,
+  `--drop=<line>`, `--prep`. It writes `assets/audio/voices/<look>_<moment>_<n>.ogg` and `voices.json` (what there is, for
+  the game and the design page); raw takes in its `src/`. `--stt` reads them back with speech-to-text (cheap) and lists
+  garbled ones. Needs `BLENDER` (it encodes). In the game `scripts/voices.gd` speaks them from the match's events: one
+  voice at a time, chances, priorities and rests at its top (`MOMENTS`, `REST`); Settings' Voices volume, 0 off. A new
+  class: a `cast` entry per body, then `--import`; sound_check asks for every class's. The Sniper and the Dangler have
+  none (they are being hidden). `docs/DESIGN.md`, "What the skaters say".
 - **Balance, the suite** (#243): every class in every part of the game, each ability on against off, and 3v3 matches with a
   fitted ranking: `tools/balance_suite.py`, the drills in `tools/balance/` (contract: `kit.gd`), report and saved numbers in
   `docs/balance/`. Which command after which change: `docs/balance/README.md`.
@@ -925,21 +995,22 @@ Godot gotchas that cost time here:
   `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the baseline above. To see whether a
   class is stronger rather than just different (#78, the owner: "we want to make sure there's similar balance and the
   difference is playstyle rather than strength"), run `tools/balance_check.gd`. It plays the single-class teams against
-  each other (HHH v MMM, HHH v LLL, MMM v LLL; H Bruiser, M Sniper, L Dangler), the usual line-up against each, and
-  every two-of-one-plus-one line-up (HHM ... LLM) against the usual one. Each pairing is played from both ends and with
-  the factions both ways: only the Realm's Bruiser, the barbarian, has a class ability (the swing), so the factions
-  matter for him alone. It prints the strength per match-up (wins, win share and goal difference with 95% intervals;
+  each other (HHH v MMM, HHH v LLL, MMM v LLL; H Barbarian, M Sniper, L Dangler: the last two hidden since #242, kept
+  here as the plain medium and light), their one-of-each line-up (HML) against each, and
+  every two-of-one-plus-one line-up (HHM ... LLM) against HML. Each pairing is played from both ends and with
+  the factions both ways (until #254 only the Realm's Barbarian had the swing; now both do, and the factions are
+  looks only). It prints the strength per match-up (wins, win share and goal difference with 95% intervals;
   LOPSIDED when the win-share interval lies wholly outside 40-60% or the goal-difference interval wholly beyond 1 goal
   a game, "leans" when an interval only misses 50% or 0), the style per class, the swing's edge and a `VERDICT` line,
   and writes `build/balance/*.json`. `--only=HHH,MMM` runs one match-up; also `--games=N`, `--seed=N`,
-  `--factions=greenskins` (nobody swings: the classes alone) or `realm`. The Ranger (#115, R): `RANGER`, four more
+  `--factions=greenskins` or `realm`. The Ranger (#115, R): `RANGER`, four more
   match-ups in the default set (RRR v HHH, MMM, LLL, and HRL v HML: the Ranger in the Sniper's place), alone with
-  `--set=ranger`; the style table has a Ranger column.
+  `--set=ranger`; the style table has Ranger and Rogue columns (G in a line-up: today's usual one is HRG).
   Baseline (13 Dec, master with the poke button, the bigger rink and the swing; `--quick`, seed 1): strength even, no
   match-up lopsided, 3 lean (LLL beat MMM 70%, HML beat MMM 70%, HML beat HHM 60% by 1.6 goals a game). By line-up,
   LLL 60% down to MMM 33%. The swing's edge: +0 points [-18, +18]. Style: the classes differ on 14 of 20 stats. The
   Dangler has the most shots, pokes and steals, wins 72% of its faceoffs and is fastest. The Sniper scores the best share
-  of its shots (31%), dekes most and never dashes. The Bruiser gives 3.8 knockdowns a game (the others 0.2-0.6) and is
+  of its shots (31%), dekes most and never dashes. The Barbarian gives 3.8 knockdowns a game (the others 0.2-0.6) and is
   hardly ever knocked down. A quick run's intervals are wide (about +-20 points); use `--long` (50 games from each end)
   before deciding a tuning question.
 

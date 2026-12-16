@@ -1,0 +1,3008 @@
+{
+ "voices": [
+  {
+   "id": "realm_heavy",
+   "class": "Barbarian",
+   "faction": "Realm",
+   "voice": "Deep, gravelly Norseman",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_heavy_goal_1.ogg",
+       "text": "Raagh! It's in!"
+      },
+      {
+       "file": "realm_heavy_goal_2.ogg",
+       "text": "Net is broken!"
+      },
+      {
+       "file": "realm_heavy_goal_3.ogg",
+       "text": "Tell my mother!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_heavy_mate_1.ogg",
+       "text": "Ha! Good one, friend!"
+      },
+      {
+       "file": "realm_heavy_mate_2.ogg",
+       "text": "I helped!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_heavy_conceded_1.ogg",
+       "text": "Who let that in?"
+      },
+      {
+       "file": "realm_heavy_conceded_2.ogg",
+       "text": "Now I am cross."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_heavy_oof_1.ogg",
+       "text": "Hrrmph!"
+      },
+      {
+       "file": "realm_heavy_oof_2.ogg",
+       "text": "Oof!"
+      },
+      {
+       "file": "realm_heavy_oof_3.ogg",
+       "text": "Hah. Tickles."
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_heavy_down_1.ogg",
+       "text": "Urgh... ice is hard."
+      },
+      {
+       "file": "realm_heavy_down_2.ogg",
+       "text": "Ooof!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_heavy_hit_1.ogg",
+       "text": "Sit down!"
+      },
+      {
+       "file": "realm_heavy_hit_2.ogg",
+       "text": "Fly, little man!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_heavy_steal_1.ogg",
+       "text": "Mine now!"
+      },
+      {
+       "file": "realm_heavy_steal_2.ogg",
+       "text": "Give!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_heavy_ability_1.ogg",
+       "text": "Raaaaagh!"
+      },
+      {
+       "file": "realm_heavy_ability_2.ogg",
+       "text": "Mind your head!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_heavy_puck_1.ogg",
+       "text": "Stand in front. Please."
+      },
+      {
+       "file": "realm_heavy_puck_2.ogg",
+       "text": "This goes through you."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_heavy_block_1.ogg",
+       "text": "Hah! Chest like oak."
+      },
+      {
+       "file": "realm_heavy_block_2.ogg",
+       "text": "Is that all?"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_heavy_win_1.ogg",
+       "text": "Feast! Feast for everyone!"
+      },
+      {
+       "file": "realm_heavy_win_2.ogg",
+       "text": "We win! Who wants to wrestle?"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_heavy_lose_1.ogg",
+       "text": "No feast, then."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_paladin",
+   "class": "Paladin",
+   "faction": "Realm",
+   "voice": "Noble, resonant British knight",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_paladin_goal_1.ogg",
+       "text": "By my oath, it is in!"
+      },
+      {
+       "file": "realm_paladin_goal_2.ogg",
+       "text": "For the Realm!"
+      },
+      {
+       "file": "realm_paladin_goal_3.ogg",
+       "text": "Justice is served!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_paladin_mate_1.ogg",
+       "text": "Nobly struck, friend!"
+      },
+      {
+       "file": "realm_paladin_mate_2.ogg",
+       "text": "Well done! Well done indeed!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_paladin_conceded_1.ogg",
+       "text": "This will not stand!"
+      },
+      {
+       "file": "realm_paladin_conceded_2.ogg",
+       "text": "Shame upon us all."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_paladin_oof_1.ogg",
+       "text": "Ungh!"
+      },
+      {
+       "file": "realm_paladin_oof_2.ogg",
+       "text": "Good sir!"
+      },
+      {
+       "file": "realm_paladin_oof_3.ogg",
+       "text": "Hff!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_paladin_down_1.ogg",
+       "text": "My best armour..."
+      },
+      {
+       "file": "realm_paladin_down_2.ogg",
+       "text": "Aaagh!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_paladin_hit_1.ogg",
+       "text": "Have at thee!"
+      },
+      {
+       "file": "realm_paladin_hit_2.ogg",
+       "text": "Forgive me."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_paladin_steal_1.ogg",
+       "text": "I shall take that."
+      },
+      {
+       "file": "realm_paladin_steal_2.ogg",
+       "text": "Unhand it, villain!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_paladin_ability_1.ogg",
+       "text": "Be smitten!"
+      },
+      {
+       "file": "realm_paladin_ability_2.ogg",
+       "text": "The hammer falls!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_paladin_puck_1.ogg",
+       "text": "The light protects me!"
+      },
+      {
+       "file": "realm_paladin_puck_2.ogg",
+       "text": "You may all try."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_paladin_block_1.ogg",
+       "text": "Halted, by heaven!"
+      },
+      {
+       "file": "realm_paladin_block_2.ogg",
+       "text": "Turned aside!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_paladin_win_1.ogg",
+       "text": "Victory! With honour, too!"
+      },
+      {
+       "file": "realm_paladin_win_2.ogg",
+       "text": "Sound the trumpets!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_paladin_lose_1.ogg",
+       "text": "We lost... but politely."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_monk",
+   "class": "Monk",
+   "faction": "Realm",
+   "voice": "Calm, warm and measured",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_monk_goal_1.ogg",
+       "text": "The river finds the sea."
+      },
+      {
+       "file": "realm_monk_goal_2.ogg",
+       "text": "Ha! Breathe that in!"
+      },
+      {
+       "file": "realm_monk_goal_3.ogg",
+       "text": "The net was always full."
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_monk_mate_1.ogg",
+       "text": "Beautiful, my friend."
+      },
+      {
+       "file": "realm_monk_mate_2.ogg",
+       "text": "We are one. And one up."
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_monk_conceded_1.ogg",
+       "text": "This too shall pass."
+      },
+      {
+       "file": "realm_monk_conceded_2.ogg",
+       "text": "I felt that one."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_monk_oof_1.ogg",
+       "text": "Hm!"
+      },
+      {
+       "file": "realm_monk_oof_2.ogg",
+       "text": "Hoh!"
+      },
+      {
+       "file": "realm_monk_oof_3.ogg",
+       "text": "Ah. Pain."
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_monk_down_1.ogg",
+       "text": "The ice teaches."
+      },
+      {
+       "file": "realm_monk_down_2.ogg",
+       "text": "Oof!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_monk_hit_1.ogg",
+       "text": "Be at rest."
+      },
+      {
+       "file": "realm_monk_hit_2.ogg",
+       "text": "Hah!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_monk_steal_1.ogg",
+       "text": "You held on too tightly."
+      },
+      {
+       "file": "realm_monk_steal_2.ogg",
+       "text": "Thank you."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_monk_ability_1.ogg",
+       "text": "Ha! Ha! Ha-ha!"
+      },
+      {
+       "file": "realm_monk_ability_2.ogg",
+       "text": "Nine blows!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_monk_puck_1.ogg",
+       "text": "Like the wind."
+      },
+      {
+       "file": "realm_monk_puck_2.ogg",
+       "text": "Breathe... and go!"
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_monk_block_1.ogg",
+       "text": "I am the wall."
+      },
+      {
+       "file": "realm_monk_block_2.ogg",
+       "text": "No."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_monk_win_1.ogg",
+       "text": "Peace. And also, victory."
+      },
+      {
+       "file": "realm_monk_win_2.ogg",
+       "text": "Ring the bell for us!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_monk_lose_1.ogg",
+       "text": "We leave with nothing. Good."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_ranger",
+   "class": "Ranger",
+   "faction": "Realm",
+   "voice": "Quick, cheeky British elf",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_ranger_goal_1.ogg",
+       "text": "Never in doubt."
+      },
+      {
+       "file": "realm_ranger_goal_2.ogg",
+       "text": "Did you even see it?"
+      },
+      {
+       "file": "realm_ranger_goal_3.ogg",
+       "text": "Bullseye!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_ranger_mate_1.ogg",
+       "text": "Nice shot. Mine are nicer."
+      },
+      {
+       "file": "realm_ranger_mate_2.ogg",
+       "text": "Oh, lovely!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_ranger_conceded_1.ogg",
+       "text": "Oh, for leaf's sake!"
+      },
+      {
+       "file": "realm_ranger_conceded_2.ogg",
+       "text": "Fine. I'll fix it."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_ranger_oof_1.ogg",
+       "text": "Ow!"
+      },
+      {
+       "file": "realm_ranger_oof_2.ogg",
+       "text": "Ungh!"
+      },
+      {
+       "file": "realm_ranger_oof_3.ogg",
+       "text": "Mind the cloak!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_ranger_down_1.ogg",
+       "text": "Aaah!"
+      },
+      {
+       "file": "realm_ranger_down_2.ogg",
+       "text": "I meant to do that."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_ranger_hit_1.ogg",
+       "text": "Timber!"
+      },
+      {
+       "file": "realm_ranger_hit_2.ogg",
+       "text": "Too slow!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_ranger_steal_1.ogg",
+       "text": "I'll have that."
+      },
+      {
+       "file": "realm_ranger_steal_2.ogg",
+       "text": "Finders, keepers!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_ranger_ability_1.ogg",
+       "text": "Hold still..."
+      },
+      {
+       "file": "realm_ranger_ability_2.ogg",
+       "text": "Loose!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_ranger_puck_1.ogg",
+       "text": "Watch the string."
+      },
+      {
+       "file": "realm_ranger_puck_2.ogg",
+       "text": "Somebody should guard me."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_ranger_block_1.ogg",
+       "text": "Ow. Worth it."
+      },
+      {
+       "file": "realm_ranger_block_2.ogg",
+       "text": "Not today!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_ranger_win_1.ogg",
+       "text": "Well, that was fun!"
+      },
+      {
+       "file": "realm_ranger_win_2.ogg",
+       "text": "The songs will mention me!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_ranger_lose_1.ogg",
+       "text": "The wind was wrong."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_druid",
+   "class": "Druid",
+   "faction": "Realm",
+   "voice": "Warm, easy Irishman",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_druid_goal_1.ogg",
+       "text": "And the forest cheers!"
+      },
+      {
+       "file": "realm_druid_goal_2.ogg",
+       "text": "Ah, that's grand!"
+      },
+      {
+       "file": "realm_druid_goal_3.ogg",
+       "text": "Grew that one from seed."
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_druid_mate_1.ogg",
+       "text": "Ah, lovely work!"
+      },
+      {
+       "file": "realm_druid_mate_2.ogg",
+       "text": "Bloom, my friend!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_druid_conceded_1.ogg",
+       "text": "Ah, weeds."
+      },
+      {
+       "file": "realm_druid_conceded_2.ogg",
+       "text": "Winter comes for us all."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_druid_oof_1.ogg",
+       "text": "Oof!"
+      },
+      {
+       "file": "realm_druid_oof_2.ogg",
+       "text": "Ah, here now!"
+      },
+      {
+       "file": "realm_druid_oof_3.ogg",
+       "text": "Hngh!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_druid_down_1.ogg",
+       "text": "Hello, ground."
+      },
+      {
+       "file": "realm_druid_down_2.ogg",
+       "text": "Aagh!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_druid_hit_1.ogg",
+       "text": "Back to the soil!"
+      },
+      {
+       "file": "realm_druid_hit_2.ogg",
+       "text": "Fell like an oak."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_druid_steal_1.ogg",
+       "text": "Nature reclaims it."
+      },
+      {
+       "file": "realm_druid_steal_2.ogg",
+       "text": "I'll mind that."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_druid_ability_1.ogg",
+       "text": "Rise, roots!"
+      },
+      {
+       "file": "realm_druid_ability_2.ogg",
+       "text": "Mind your ankles!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_druid_puck_1.ogg",
+       "text": "Feet, be flippers!"
+      },
+      {
+       "file": "realm_druid_puck_2.ogg",
+       "text": "Time for feathers!"
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_druid_block_1.ogg",
+       "text": "Stout as bark!"
+      },
+      {
+       "file": "realm_druid_block_2.ogg",
+       "text": "Ah, no you don't."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_druid_win_1.ogg",
+       "text": "What a harvest!"
+      },
+      {
+       "file": "realm_druid_win_2.ogg",
+       "text": "Plant a tree for this one!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_druid_lose_1.ogg",
+       "text": "Ah well. Spring will come."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_sorcerer",
+   "class": "Sorcerer",
+   "faction": "Realm",
+   "voice": "Brisk, bright Scottish woman",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_sorcerer_goal_1.ogg",
+       "text": "Precisely as calculated!"
+      },
+      {
+       "file": "realm_sorcerer_goal_2.ogg",
+       "text": "Magic! Well, mostly sums."
+      },
+      {
+       "file": "realm_sorcerer_goal_3.ogg",
+       "text": "Small? Count the goals!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_sorcerer_mate_1.ogg",
+       "text": "Oh, well struck!"
+      },
+      {
+       "file": "realm_sorcerer_mate_2.ogg",
+       "text": "I'd have done it prettier."
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_sorcerer_conceded_1.ogg",
+       "text": "Oh, for pity's sake!"
+      },
+      {
+       "file": "realm_sorcerer_conceded_2.ogg",
+       "text": "Right. New plan."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_sorcerer_oof_1.ogg",
+       "text": "Oof!"
+      },
+      {
+       "file": "realm_sorcerer_oof_2.ogg",
+       "text": "Hey! Down here!"
+      },
+      {
+       "file": "realm_sorcerer_oof_3.ogg",
+       "text": "Ach!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_sorcerer_down_1.ogg",
+       "text": "Waaah!"
+      },
+      {
+       "file": "realm_sorcerer_down_2.ogg",
+       "text": "Everything spins."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_sorcerer_hit_1.ogg",
+       "text": "Wee, but mighty!"
+      },
+      {
+       "file": "realm_sorcerer_hit_2.ogg",
+       "text": "Did I do that?"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_sorcerer_steal_1.ogg",
+       "text": "Come to me, pet!"
+      },
+      {
+       "file": "realm_sorcerer_steal_2.ogg",
+       "text": "I need that, thanks."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_sorcerer_ability_1.ogg",
+       "text": "Freeze!"
+      },
+      {
+       "file": "realm_sorcerer_ability_2.ogg",
+       "text": "Cold hands?"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_sorcerer_puck_1.ogg",
+       "text": "Which one's me?"
+      },
+      {
+       "file": "realm_sorcerer_puck_2.ogg",
+       "text": "Try the left one."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_sorcerer_block_1.ogg",
+       "text": "Ow! Ha! Blocked!"
+      },
+      {
+       "file": "realm_sorcerer_block_2.ogg",
+       "text": "Och, my shins!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_sorcerer_win_1.ogg",
+       "text": "Hats off to us!"
+      },
+      {
+       "file": "realm_sorcerer_win_2.ogg",
+       "text": "I'm writing this down!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_sorcerer_lose_1.ogg",
+       "text": "The theory was sound."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_cleric",
+   "class": "Cleric",
+   "faction": "Realm",
+   "voice": "Eager young British tenor",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_cleric_goal_1.ogg",
+       "text": "Oh! Oh my, it went in!"
+      },
+      {
+       "file": "realm_cleric_goal_2.ogg",
+       "text": "Blessed be the puck!"
+      },
+      {
+       "file": "realm_cleric_goal_3.ogg",
+       "text": "Did everyone see that?"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_cleric_mate_1.ogg",
+       "text": "I prayed for that!"
+      },
+      {
+       "file": "realm_cleric_mate_2.ogg",
+       "text": "Bless you! Bless you!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_cleric_conceded_1.ogg",
+       "text": "Oh dear, oh dear."
+      },
+      {
+       "file": "realm_cleric_conceded_2.ogg",
+       "text": "I forgive you all."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_cleric_oof_1.ogg",
+       "text": "Oh!"
+      },
+      {
+       "file": "realm_cleric_oof_2.ogg",
+       "text": "Goodness!"
+      },
+      {
+       "file": "realm_cleric_oof_3.ogg",
+       "text": "Oof!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_cleric_down_1.ogg",
+       "text": "Aaah! Mercy!"
+      },
+      {
+       "file": "realm_cleric_down_2.ogg",
+       "text": "A small prayer, please."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_cleric_hit_1.ogg",
+       "text": "Sorry! So sorry!"
+      },
+      {
+       "file": "realm_cleric_hit_2.ogg",
+       "text": "Oh! It worked!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_cleric_steal_1.ogg",
+       "text": "Excuse me. Thank you!"
+      },
+      {
+       "file": "realm_cleric_steal_2.ogg",
+       "text": "I've got it!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_cleric_ability_1.ogg",
+       "text": "You're safe with me!"
+      },
+      {
+       "file": "realm_cleric_ability_2.ogg",
+       "text": "Light, keep them!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_cleric_puck_1.ogg",
+       "text": "Please go in..."
+      },
+      {
+       "file": "realm_cleric_puck_2.ogg",
+       "text": "Faith knows the way."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_cleric_block_1.ogg",
+       "text": "Ow! Praise be!"
+      },
+      {
+       "file": "realm_cleric_block_2.ogg",
+       "text": "I stopped it!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_cleric_win_1.ogg",
+       "text": "We did it! Hymns for everyone!"
+      },
+      {
+       "file": "realm_cleric_win_2.ogg",
+       "text": "What a blessed day!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_cleric_lose_1.ogg",
+       "text": "Everyone tried very hard."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_rogue",
+   "class": "Rogue",
+   "faction": "Realm",
+   "voice": "Smooth young charmer",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "realm_rogue_goal_1.ogg",
+       "text": "Straight through the keyhole!"
+      },
+      {
+       "file": "realm_rogue_goal_2.ogg",
+       "text": "Like taking sweets."
+      },
+      {
+       "file": "realm_rogue_goal_3.ogg",
+       "text": "Don't clap. Throw coins."
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "realm_rogue_mate_1.ogg",
+       "text": "Smooth. Very smooth."
+      },
+      {
+       "file": "realm_rogue_mate_2.ogg",
+       "text": "I loosened it for you."
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_rogue_conceded_1.ogg",
+       "text": "Robbed! And I'd know."
+      },
+      {
+       "file": "realm_rogue_conceded_2.ogg",
+       "text": "Well, that's embarrassing."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "realm_rogue_oof_1.ogg",
+       "text": "Oof!"
+      },
+      {
+       "file": "realm_rogue_oof_2.ogg",
+       "text": "Not the face!"
+      },
+      {
+       "file": "realm_rogue_oof_3.ogg",
+       "text": "Urk!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "realm_rogue_down_1.ogg",
+       "text": "Whoa! Aaah!"
+      },
+      {
+       "file": "realm_rogue_down_2.ogg",
+       "text": "Tell them I ducked."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "realm_rogue_hit_1.ogg",
+       "text": "Watch your step!"
+      },
+      {
+       "file": "realm_rogue_hit_2.ogg",
+       "text": "That was you? Sorry."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "realm_rogue_steal_1.ogg",
+       "text": "You dropped this."
+      },
+      {
+       "file": "realm_rogue_steal_2.ogg",
+       "text": "Never felt a thing."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "realm_rogue_ability_1.ogg",
+       "text": "Now you see me..."
+      },
+      {
+       "file": "realm_rogue_ability_2.ogg",
+       "text": "Mind the smoke!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "realm_rogue_puck_1.ogg",
+       "text": "Nice and quiet..."
+      },
+      {
+       "file": "realm_rogue_puck_2.ogg",
+       "text": "Look over there!"
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "realm_rogue_block_1.ogg",
+       "text": "Ow! On purpose!"
+      },
+      {
+       "file": "realm_rogue_block_2.ogg",
+       "text": "That'll cost you."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_rogue_win_1.ogg",
+       "text": "Check your pockets, friends!"
+      },
+      {
+       "file": "realm_rogue_win_2.ogg",
+       "text": "The prize, if you please!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_rogue_lose_1.ogg",
+       "text": "I took their purses, anyway."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realm_goalie",
+   "class": "Goalie",
+   "faction": "Realm",
+   "voice": "Dry, aristocratic menace",
+   "lines": [
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "realm_goalie_conceded_1.ogg",
+       "text": "Unacceptable."
+      },
+      {
+       "file": "realm_goalie_conceded_2.ogg",
+       "text": "I was distracted."
+      }
+     ]
+    },
+    {
+     "event": "save",
+     "label": "Makes a save",
+     "takes": [
+      {
+       "file": "realm_goalie_save_1.ogg",
+       "text": "No."
+      },
+      {
+       "file": "realm_goalie_save_2.ogg",
+       "text": "How quaint."
+      },
+      {
+       "file": "realm_goalie_save_3.ogg",
+       "text": "Do try harder."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "realm_goalie_win_1.ogg",
+       "text": "Naturally."
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "realm_goalie_lose_1.ogg",
+       "text": "We shall never speak of this."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_heavy",
+   "class": "Barbarian",
+   "faction": "Greenskins",
+   "voice": "Deep, thundering warlord",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_heavy_goal_1.ogg",
+       "text": "CONQUERED!"
+      },
+      {
+       "file": "greenskins_heavy_goal_2.ogg",
+       "text": "Their gate is broken!"
+      },
+      {
+       "file": "greenskins_heavy_goal_3.ogg",
+       "text": "Kneel, goalie."
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_heavy_mate_1.ogg",
+       "text": "Good! You may eat tonight."
+      },
+      {
+       "file": "greenskins_heavy_mate_2.ogg",
+       "text": "The horde scores!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_heavy_conceded_1.ogg",
+       "text": "WHO was guarding that?"
+      },
+      {
+       "file": "greenskins_heavy_conceded_2.ogg",
+       "text": "I will remember this."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_heavy_oof_1.ogg",
+       "text": "Hrrgh!"
+      },
+      {
+       "file": "greenskins_heavy_oof_2.ogg",
+       "text": "Hmph!"
+      },
+      {
+       "file": "greenskins_heavy_oof_3.ogg",
+       "text": "You dare?"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_heavy_down_1.ogg",
+       "text": "Raaagh! My knees!"
+      },
+      {
+       "file": "greenskins_heavy_down_2.ogg",
+       "text": "Grrraagh!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_heavy_hit_1.ogg",
+       "text": "CRUSHED!"
+      },
+      {
+       "file": "greenskins_heavy_hit_2.ogg",
+       "text": "Pathetic."
+      },
+      {
+       "file": "greenskins_heavy_hit_3.ogg",
+       "text": "Next!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_heavy_steal_1.ogg",
+       "text": "Tribute!"
+      },
+      {
+       "file": "greenskins_heavy_steal_2.ogg",
+       "text": "That belongs to me."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_heavy_ability_1.ogg",
+       "text": "HEADS WILL ROLL!"
+      },
+      {
+       "file": "greenskins_heavy_ability_2.ogg",
+       "text": "Hold still, worm."
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_heavy_puck_1.ogg",
+       "text": "Stand aside. Or do not."
+      },
+      {
+       "file": "greenskins_heavy_puck_2.ogg",
+       "text": "Break them!"
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_heavy_block_1.ogg",
+       "text": "Walls do not move."
+      },
+      {
+       "file": "greenskins_heavy_block_2.ogg",
+       "text": "Weak shot."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_heavy_win_1.ogg",
+       "text": "Victory! Loot everything!"
+      },
+      {
+       "file": "greenskins_heavy_win_2.ogg",
+       "text": "Raise my banner!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_heavy_lose_1.ogg",
+       "text": "Nobody speaks of this."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_paladin",
+   "class": "Paladin",
+   "faction": "Greenskins",
+   "voice": "Harsh, unhinged berserker",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_paladin_goal_1.ogg",
+       "text": "YEEEAAAGH!"
+      },
+      {
+       "file": "greenskins_paladin_goal_2.ogg",
+       "text": "More! MORE!"
+      },
+      {
+       "file": "greenskins_paladin_goal_3.ogg",
+       "text": "The spikes are pleased!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_paladin_mate_1.ogg",
+       "text": "Yes! Hit it again!"
+      },
+      {
+       "file": "greenskins_paladin_mate_2.ogg",
+       "text": "Smash! I mean, score!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_paladin_conceded_1.ogg",
+       "text": "NOOOO!"
+      },
+      {
+       "file": "greenskins_paladin_conceded_2.ogg",
+       "text": "Someone must be smashed."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_paladin_oof_1.ogg",
+       "text": "Grah!"
+      },
+      {
+       "file": "greenskins_paladin_oof_2.ogg",
+       "text": "Harder!"
+      },
+      {
+       "file": "greenskins_paladin_oof_3.ogg",
+       "text": "Hurgh!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_paladin_down_1.ogg",
+       "text": "AAARGH!"
+      },
+      {
+       "file": "greenskins_paladin_down_2.ogg",
+       "text": "Heh... do it again."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_paladin_hit_1.ogg",
+       "text": "SMASH!"
+      },
+      {
+       "file": "greenskins_paladin_hit_2.ogg",
+       "text": "Hugged by spikes!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_paladin_steal_1.ogg",
+       "text": "Give it here!"
+      },
+      {
+       "file": "greenskins_paladin_steal_2.ogg",
+       "text": "Mine! Mine!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_paladin_ability_1.ogg",
+       "text": "Feel the THUNDER!"
+      },
+      {
+       "file": "greenskins_paladin_ability_2.ogg",
+       "text": "Break, ice! BREAK!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_paladin_puck_1.ogg",
+       "text": "I cannot be stopped!"
+      },
+      {
+       "file": "greenskins_paladin_puck_2.ogg",
+       "text": "I feel NOTHING!"
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_paladin_block_1.ogg",
+       "text": "Good! Again!"
+      },
+      {
+       "file": "greenskins_paladin_block_2.ogg",
+       "text": "I eat pucks!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_paladin_win_1.ogg",
+       "text": "WE SMASHED THEM!"
+      },
+      {
+       "file": "greenskins_paladin_win_2.ogg",
+       "text": "I love this game."
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_paladin_lose_1.ogg",
+       "text": "I need to break something."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_monk",
+   "class": "Monk",
+   "faction": "Greenskins",
+   "voice": "Very deep, slow and dry",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_monk_goal_1.ogg",
+       "text": "The mountain has moved."
+      },
+      {
+       "file": "greenskins_monk_goal_2.ogg",
+       "text": "Hmm. Good."
+      },
+      {
+       "file": "greenskins_monk_goal_3.ogg",
+       "text": "The gong sounds!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_monk_mate_1.ogg",
+       "text": "Well aimed, student."
+      },
+      {
+       "file": "greenskins_monk_mate_2.ogg",
+       "text": "I foresaw that."
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_monk_conceded_1.ogg",
+       "text": "Disappointing."
+      },
+      {
+       "file": "greenskins_monk_conceded_2.ogg",
+       "text": "Meditate on that."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_monk_oof_1.ogg",
+       "text": "Hmph."
+      },
+      {
+       "file": "greenskins_monk_oof_2.ogg",
+       "text": "Hrrm!"
+      },
+      {
+       "file": "greenskins_monk_oof_3.ogg",
+       "text": "A fly landed."
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_monk_down_1.ogg",
+       "text": "Even mountains fall."
+      },
+      {
+       "file": "greenskins_monk_down_2.ogg",
+       "text": "Huuugh!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_monk_hit_1.ogg",
+       "text": "Lesson one."
+      },
+      {
+       "file": "greenskins_monk_hit_2.ogg",
+       "text": "HAH!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_monk_steal_1.ogg",
+       "text": "Empty hands, empty mind."
+      },
+      {
+       "file": "greenskins_monk_steal_2.ogg",
+       "text": "You did not need it."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_monk_ability_1.ogg",
+       "text": "Hah! Hah! Hah!"
+      },
+      {
+       "file": "greenskins_monk_ability_2.ogg",
+       "text": "Nine beads, nine blows!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_monk_puck_1.ogg",
+       "text": "The storm walks."
+      },
+      {
+       "file": "greenskins_monk_puck_2.ogg",
+       "text": "Now, I hurry."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_monk_block_1.ogg",
+       "text": "The bamboo bends."
+      },
+      {
+       "file": "greenskins_monk_block_2.ogg",
+       "text": "I was standing here."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_monk_win_1.ogg",
+       "text": "Ring every bell!"
+      },
+      {
+       "file": "greenskins_monk_win_2.ogg",
+       "text": "Balance is restored. We won."
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_monk_lose_1.ogg",
+       "text": "A bitter tea. Drink."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_ranger",
+   "class": "Ranger",
+   "faction": "Greenskins",
+   "voice": "Strong, cold Nordic huntress",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_ranger_goal_1.ogg",
+       "text": "Clean kill!"
+      },
+      {
+       "file": "greenskins_ranger_goal_2.ogg",
+       "text": "It never saw me."
+      },
+      {
+       "file": "greenskins_ranger_goal_3.ogg",
+       "text": "Awooo!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_ranger_mate_1.ogg",
+       "text": "Good hunting!"
+      },
+      {
+       "file": "greenskins_ranger_mate_2.ogg",
+       "text": "The pack eats!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_ranger_conceded_1.ogg",
+       "text": "We were sleeping."
+      },
+      {
+       "file": "greenskins_ranger_conceded_2.ogg",
+       "text": "I have their scent."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_ranger_oof_1.ogg",
+       "text": "Ngh!"
+      },
+      {
+       "file": "greenskins_ranger_oof_2.ogg",
+       "text": "Tss! Ah!"
+      },
+      {
+       "file": "greenskins_ranger_oof_3.ogg",
+       "text": "Careful, prey."
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_ranger_down_1.ogg",
+       "text": "Aagh!"
+      },
+      {
+       "file": "greenskins_ranger_down_2.ogg",
+       "text": "I will hunt you for that."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_ranger_hit_1.ogg",
+       "text": "Down, beast!"
+      },
+      {
+       "file": "greenskins_ranger_hit_2.ogg",
+       "text": "Easy prey."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_ranger_steal_1.ogg",
+       "text": "Snared."
+      },
+      {
+       "file": "greenskins_ranger_steal_2.ogg",
+       "text": "My catch!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_ranger_ability_1.ogg",
+       "text": "Run. It's better."
+      },
+      {
+       "file": "greenskins_ranger_ability_2.ogg",
+       "text": "Fly!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_ranger_puck_1.ogg",
+       "text": "One shot. Enough."
+      },
+      {
+       "file": "greenskins_ranger_puck_2.ogg",
+       "text": "I smell an open net."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_ranger_block_1.ogg",
+       "text": "Hide of iron!"
+      },
+      {
+       "file": "greenskins_ranger_block_2.ogg",
+       "text": "Is that your best?"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_ranger_win_1.ogg",
+       "text": "Tonight, we feast!"
+      },
+      {
+       "file": "greenskins_ranger_win_2.ogg",
+       "text": "Mount it on the wall!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_ranger_lose_1.ogg",
+       "text": "The prey escaped."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_druid",
+   "class": "Druid",
+   "faction": "Greenskins",
+   "voice": "Old, rough and swampy",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_druid_goal_1.ogg",
+       "text": "The bog provides!"
+      },
+      {
+       "file": "greenskins_druid_goal_2.ogg",
+       "text": "Swallowed whole!"
+      },
+      {
+       "file": "greenskins_druid_goal_3.ogg",
+       "text": "Rot and glory!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_druid_mate_1.ogg",
+       "text": "Fine mushroom, that one."
+      },
+      {
+       "file": "greenskins_druid_mate_2.ogg",
+       "text": "The swamp is proud."
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_druid_conceded_1.ogg",
+       "text": "It festers."
+      },
+      {
+       "file": "greenskins_druid_conceded_2.ogg",
+       "text": "The toads warned me."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_druid_oof_1.ogg",
+       "text": "Urgh!"
+      },
+      {
+       "file": "greenskins_druid_oof_2.ogg",
+       "text": "Hrrm!"
+      },
+      {
+       "file": "greenskins_druid_oof_3.ogg",
+       "text": "Mind the moss!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_druid_down_1.ogg",
+       "text": "Down I go..."
+      },
+      {
+       "file": "greenskins_druid_down_2.ogg",
+       "text": "Aargh!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_druid_hit_1.ogg",
+       "text": "Be compost!"
+      },
+      {
+       "file": "greenskins_druid_hit_2.ogg",
+       "text": "Squelch."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_druid_steal_1.ogg",
+       "text": "It sinks to me."
+      },
+      {
+       "file": "greenskins_druid_steal_2.ogg",
+       "text": "The bog takes."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_druid_ability_1.ogg",
+       "text": "Grab them, vines!"
+      },
+      {
+       "file": "greenskins_druid_ability_2.ogg",
+       "text": "The mud is hungry."
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_druid_puck_1.ogg",
+       "text": "Behold! A fat bird!"
+      },
+      {
+       "file": "greenskins_druid_puck_2.ogg",
+       "text": "Do not laugh."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_druid_block_1.ogg",
+       "text": "Stuck in the mud."
+      },
+      {
+       "file": "greenskins_druid_block_2.ogg",
+       "text": "Soaked it up."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_druid_win_1.ogg",
+       "text": "Stew for all!"
+      },
+      {
+       "file": "greenskins_druid_win_2.ogg",
+       "text": "Bless the slime!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_druid_lose_1.ogg",
+       "text": "Everything rots. Especially us."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_sorcerer",
+   "class": "Sorcerer",
+   "faction": "Greenskins",
+   "voice": "Droll, dry and unimpressed",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_goal_1.ogg",
+       "text": "Wow. Look at me."
+      },
+      {
+       "file": "greenskins_sorcerer_goal_2.ogg",
+       "text": "You're welcome."
+      },
+      {
+       "file": "greenskins_sorcerer_goal_3.ogg",
+       "text": "Ha! Too easy."
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_mate_1.ogg",
+       "text": "Fine. That was good."
+      },
+      {
+       "file": "greenskins_sorcerer_mate_2.ogg",
+       "text": "I'm clapping. On the inside."
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_conceded_1.ogg",
+       "text": "Wonderful. Just wonderful."
+      },
+      {
+       "file": "greenskins_sorcerer_conceded_2.ogg",
+       "text": "I work with fools."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_oof_1.ogg",
+       "text": "Ugh!"
+      },
+      {
+       "file": "greenskins_sorcerer_oof_2.ogg",
+       "text": "Ow! Rude!"
+      },
+      {
+       "file": "greenskins_sorcerer_oof_3.ogg",
+       "text": "Really?"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_down_1.ogg",
+       "text": "I live here now."
+      },
+      {
+       "file": "greenskins_sorcerer_down_2.ogg",
+       "text": "Aaah!"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_hit_1.ogg",
+       "text": "Did that hurt? Good."
+      },
+      {
+       "file": "greenskins_sorcerer_hit_2.ogg",
+       "text": "Oops."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_steal_1.ogg",
+       "text": "That's mine. Obviously."
+      },
+      {
+       "file": "greenskins_sorcerer_steal_2.ogg",
+       "text": "Shiny. Mine."
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_ability_1.ogg",
+       "text": "Chill."
+      },
+      {
+       "file": "greenskins_sorcerer_ability_2.ogg",
+       "text": "Nobody touch it!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_puck_1.ogg",
+       "text": "More of me. Lucky you."
+      },
+      {
+       "file": "greenskins_sorcerer_puck_2.ogg",
+       "text": "Guess. Guess wrong."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_block_1.ogg",
+       "text": "I regret that."
+      },
+      {
+       "file": "greenskins_sorcerer_block_2.ogg",
+       "text": "Ow. Noble. Ow."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_win_1.ogg",
+       "text": "We won. Try to cope."
+      },
+      {
+       "file": "greenskins_sorcerer_win_2.ogg",
+       "text": "Ha! Ha ha! Yes!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_sorcerer_lose_1.ogg",
+       "text": "I blame everyone else."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_cleric",
+   "class": "Cleric",
+   "faction": "Greenskins",
+   "voice": "Grumpy, raspy little old man",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_cleric_goal_1.ogg",
+       "text": "The gods owed me one!"
+      },
+      {
+       "file": "greenskins_cleric_goal_2.ogg",
+       "text": "Praise me! Them! Praise them!"
+      },
+      {
+       "file": "greenskins_cleric_goal_3.ogg",
+       "text": "Still got it!"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_cleric_mate_1.ogg",
+       "text": "Took you long enough!"
+      },
+      {
+       "file": "greenskins_cleric_mate_2.ogg",
+       "text": "A miracle! Finally!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_cleric_conceded_1.ogg",
+       "text": "Blasphemy!"
+      },
+      {
+       "file": "greenskins_cleric_conceded_2.ogg",
+       "text": "Ten prayers. Each of you."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_cleric_oof_1.ogg",
+       "text": "Oof!"
+      },
+      {
+       "file": "greenskins_cleric_oof_2.ogg",
+       "text": "Gah!"
+      },
+      {
+       "file": "greenskins_cleric_oof_3.ogg",
+       "text": "I'm clergy!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_cleric_down_1.ogg",
+       "text": "My hip!"
+      },
+      {
+       "file": "greenskins_cleric_down_2.ogg",
+       "text": "Gods... why?"
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_cleric_hit_1.ogg",
+       "text": "Repent!"
+      },
+      {
+       "file": "greenskins_cleric_hit_2.ogg",
+       "text": "You're forgiven. Stay down."
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_cleric_steal_1.ogg",
+       "text": "For the temple!"
+      },
+      {
+       "file": "greenskins_cleric_steal_2.ogg",
+       "text": "Donations, please!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_cleric_ability_1.ogg",
+       "text": "Bless you, fool!"
+      },
+      {
+       "file": "greenskins_cleric_ability_2.ogg",
+       "text": "Don't waste it!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_cleric_puck_1.ogg",
+       "text": "Gods, left a bit."
+      },
+      {
+       "file": "greenskins_cleric_puck_2.ogg",
+       "text": "It knows the way!"
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_cleric_block_1.ogg",
+       "text": "Ow! Sacred shins!"
+      },
+      {
+       "file": "greenskins_cleric_block_2.ogg",
+       "text": "Heresy! Denied!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_cleric_win_1.ogg",
+       "text": "Pass the offering plate!"
+      },
+      {
+       "file": "greenskins_cleric_win_2.ogg",
+       "text": "They listened! They listened!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_cleric_lose_1.ogg",
+       "text": "Wrong gods. Knew it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_rogue",
+   "class": "Rogue",
+   "faction": "Greenskins",
+   "voice": "Giggling, greedy goblin",
+   "lines": [
+    {
+     "event": "goal",
+     "label": "Scores a goal",
+     "takes": [
+      {
+       "file": "greenskins_rogue_goal_1.ogg",
+       "text": "Stole a goal!"
+      },
+      {
+       "file": "greenskins_rogue_goal_2.ogg",
+       "text": "Right in the pocket!"
+      },
+      {
+       "file": "greenskins_rogue_goal_3.ogg",
+       "text": "Is there a prize?"
+      }
+     ]
+    },
+    {
+     "event": "mate",
+     "label": "A teammate scores",
+     "takes": [
+      {
+       "file": "greenskins_rogue_mate_1.ogg",
+       "text": "Half of that's mine!"
+      },
+      {
+       "file": "greenskins_rogue_mate_2.ogg",
+       "text": "Yes, boss! Nice one!"
+      }
+     ]
+    },
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_rogue_conceded_1.ogg",
+       "text": "That's stealing! Only I steal!"
+      },
+      {
+       "file": "greenskins_rogue_conceded_2.ogg",
+       "text": "Wasn't me."
+      }
+     ]
+    },
+    {
+     "event": "oof",
+     "label": "Takes a hit",
+     "takes": [
+      {
+       "file": "greenskins_rogue_oof_1.ogg",
+       "text": "Eek!"
+      },
+      {
+       "file": "greenskins_rogue_oof_2.ogg",
+       "text": "Guh!"
+      },
+      {
+       "file": "greenskins_rogue_oof_3.ogg",
+       "text": "Ow, ow, ow!"
+      }
+     ]
+    },
+    {
+     "event": "down",
+     "label": "Knocked down",
+     "takes": [
+      {
+       "file": "greenskins_rogue_down_1.ogg",
+       "text": "Waaah!"
+      },
+      {
+       "file": "greenskins_rogue_down_2.ogg",
+       "text": "Not the good teeth..."
+      }
+     ]
+    },
+    {
+     "event": "hit",
+     "label": "Lands a big hit",
+     "takes": [
+      {
+       "file": "greenskins_rogue_hit_1.ogg",
+       "text": "I did that? Me?"
+      },
+      {
+       "file": "greenskins_rogue_hit_2.ogg",
+       "text": "Down you go!"
+      }
+     ]
+    },
+    {
+     "event": "steal",
+     "label": "Steals the puck",
+     "takes": [
+      {
+       "file": "greenskins_rogue_steal_1.ogg",
+       "text": "Mine, mine, mine!"
+      },
+      {
+       "file": "greenskins_rogue_steal_2.ogg",
+       "text": "Thank you kindly!"
+      }
+     ]
+    },
+    {
+     "event": "ability",
+     "label": "Uses the ability (Y)",
+     "takes": [
+      {
+       "file": "greenskins_rogue_ability_1.ogg",
+       "text": "Poof!"
+      },
+      {
+       "file": "greenskins_rogue_ability_2.ogg",
+       "text": "Can't see me!"
+      }
+     ]
+    },
+    {
+     "event": "puck",
+     "label": "Uses the ability with the puck (Y)",
+     "takes": [
+      {
+       "file": "greenskins_rogue_puck_1.ogg",
+       "text": "Sneaky, sneaky..."
+      },
+      {
+       "file": "greenskins_rogue_puck_2.ogg",
+       "text": "Shhh. Watch this."
+      }
+     ]
+    },
+    {
+     "event": "block",
+     "label": "Blocks a shot",
+     "takes": [
+      {
+       "file": "greenskins_rogue_block_1.ogg",
+       "text": "Ow! That counts!"
+      },
+      {
+       "file": "greenskins_rogue_block_2.ogg",
+       "text": "Blocked it. With face."
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_rogue_win_1.ogg",
+       "text": "We're rich! Are we rich?"
+      },
+      {
+       "file": "greenskins_rogue_win_2.ogg",
+       "text": "Grab the silver, run!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_rogue_lose_1.ogg",
+       "text": "Nobody check my bag."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "greenskins_goalie",
+   "class": "Goalie",
+   "faction": "Greenskins",
+   "voice": "Enormous growling troll",
+   "lines": [
+    {
+     "event": "conceded",
+     "label": "The other team scores",
+     "takes": [
+      {
+       "file": "greenskins_goalie_conceded_1.ogg",
+       "text": "Ooooh."
+      },
+      {
+       "file": "greenskins_goalie_conceded_2.ogg",
+       "text": "Puck is cheating."
+      }
+     ]
+    },
+    {
+     "event": "save",
+     "label": "Makes a save",
+     "takes": [
+      {
+       "file": "greenskins_goalie_save_1.ogg",
+       "text": "Bridge is closed."
+      },
+      {
+       "file": "greenskins_goalie_save_2.ogg",
+       "text": "Yum."
+      },
+      {
+       "file": "greenskins_goalie_save_3.ogg",
+       "text": "NO!"
+      }
+     ]
+    },
+    {
+     "event": "win",
+     "label": "Wins the match",
+     "takes": [
+      {
+       "file": "greenskins_goalie_win_1.ogg",
+       "text": "Troll wins!"
+      }
+     ]
+    },
+    {
+     "event": "lose",
+     "label": "Loses the match",
+     "takes": [
+      {
+       "file": "greenskins_goalie_lose_1.ogg",
+       "text": "Troll goes home."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

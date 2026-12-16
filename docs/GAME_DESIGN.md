@@ -43,11 +43,12 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 
 ## 2. The teams
 
-**In the game.** Two factions, each with one skater for each of the ten classes and a goalie:
+**In the game.** Two factions, each with one skater for each of the ten classes (two of them, the Sniper and the
+Dangler, hidden since ticket 242: nobody can pick them) and a goalie:
 
 | | The Realm | The Greenskins |
 |---|---|---|
-| Bruiser (heavy) | barbarian | orc warlord |
+| Barbarian (heavy) | barbarian | orc warlord |
 | Sniper (medium) | fighter | orc |
 | Dangler (light) | rogue | goblin |
 | Ranger (medium; ticket 115) | elf ranger | orc huntress (the owner kept her, ticket 122) |
@@ -89,8 +90,13 @@ hockey tournament with the throne as the prize. More in section 12, with the own
 - The Cleric (ticket 175): Meshy characters made for the game (`docs/concept/cleric.jpg`): the Realm's a halfling
   cleric in a blue robe with a holy book, the Greenskins' a goblin temple monk in orange robes. Their Meshy sticks: the
   Realm's white with a censer hanging from it, the Greenskins' wrapped in prayer cloth.
-- Bots play the usual three classes (Bruiser, Sniper, Dangler) unless someone changes a bot's class on the join screen
-  (ticket 200); then they play any of the ten.
+- Bots play the usual three classes (Barbarian, Ranger, Rogue) unless someone changes a bot's class on the join screen
+  (ticket 200); then they play any of the eight anyone can pick.
+- **Gone** from every list of classes (ticket 242, the owner: "hide the old Dangle and Sniper types, and officially
+  rename Bruiser to Barbarian"): the Sniper and the Dangler, the plain medium and light the game started with. Nobody
+  can pick them, and bots don't play them. They are only hidden: their bodies and numbers stay (below), to compare with
+  and in case they come back. The heavy they played beside, the Bruiser, is now called the Barbarian on both sides; the
+  Greenskins' is the orc warlord, with the same moves (ticket 254).
 
 ## 3. The classes
 
@@ -99,19 +105,21 @@ than strength."
 
 **In the game**, apart from what's marked otherwise:
 
-| | Bruiser (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) | Druid (medium, ticket 141) | Rogue (light, ticket 174) | Cleric (light, ticket 175) | Monk (medium, ticket 173) |
+| | Barbarian (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) | Druid (medium, ticket 141) | Rogue (light, ticket 174) | Cleric (light, ticket 175) | Monk (medium, ticket 173) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | freezes the puck on Y; loose pucks slide to her stick | a line of roots on Y holds opponents in place; thorns on whoever stick checks him | a smoke bomb on Y hides the puck; picks a carrier's pocket | a holy shield for a teammate on Y; silences opponents near her | a flurry of jabs on Y; tips teammates' shots |
 | Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s | 10.7 / 13.6 m/s | 10.2 / 12.8 m/s | 10.9 / 13.8 m/s | 10.8 / 13.7 m/s | 10.3 / 12.9 m/s |
-| Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Bruiser | a touch wider than the Dangler | a touch tighter than the Sniper | a hair wider than the Dangler | a hair wider than the Dangler | as the Ranger |
+| Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Barbarian | a touch wider than the Dangler | a touch tighter than the Sniper | a hair wider than the Dangler | a hair wider than the Dangler | as the Ranger |
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s | about 5.3 s | about 4.3 s | about 5.3 s | about 5.3 s | about 4.7 s |
 | Shot speed (a slap leaves 15% faster, ticket 228) | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s | 33 m/s | 31 m/s | 30 m/s | 32 m/s |
-| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Bruiser | a light, as the Dangler | a medium, as the Sniper | a light, as the Dangler | a light, as the Dangler | a medium, a touch lighter than the Sniper |
+| Weight (hitting, staying up) | heaviest | in between | lightest | a medium (size as the Sniper), a little lighter | a heavy, as the Barbarian | a light, as the Dangler | a medium, as the Sniper | a light, as the Dangler | a light, as the Dangler | a medium, a touch lighter than the Sniper |
 | A (all classes, since ticket 86) | pass along the left stick; without the puck, block on one knee (ticket 154) | the same | the same | the same | the same | the same | the same | the same | the same | the same |
-| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot; the orc warlord: none yet | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
+| Class ability (Y) | the barbarian's bat swing, and with the puck his blast shot (both factions) | none yet | none yet | the arrow; with the puck, the rocket (both factions) | the smite; with the puck, the holy light (both factions) | the freeze; with the puck, the mirrors (both factions) | the roots; with the puck, the penguin (both factions) | the smoke bomb; with the puck, the sneak attack (both factions) | the holy shield; with the puck, the guided shot (both factions) | the flurry; with the puck, the burst (both factions) |
 | Shoots from, until the person picks | right | left | right | right | right | right | right | right | right | right |
 
-A medium takes the faceoffs, so the Sniper in the usual line-up (ticket 167: tap X the moment the puck hits the ice). A
+(The Sniper and the Dangler are hidden, ticket 242: their columns are what the others are compared with.)
+
+A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice). A
 body check that knocks the carrier back or harder jars the puck loose. Since the checking tickets (75 and 76) heavier
 players have the edge in every hit and pin lighter ones to the boards longer.
 
@@ -140,15 +148,15 @@ points):
 | LLH v HML | 9-11-0 | 45 | -0.45 | even |
 | LLM v HML | 10-10-0 | 50 | +0.65 | even |
 
-(H heavy / Bruiser, M medium / Sniper, L light / Dangler.)
+(H heavy / Barbarian, M medium / Sniper, L light / Dangler: the line-ups of the time, before ticket 242 hid the last two.)
 
 - **Strength: even.** No match-up is lopsided (a win share sure to be outside 40-60%, or a goal difference sure to be
   over 1 a game); three lean by 1 to 1.6 goals a game. Over all their games the all-Dangler team won 60%, the
-  all-Bruiser team 57%, the all-Sniper team 33%, the weakest.
+  all-Barbarian team 57%, the all-Sniper team 33%, the weakest.
 - **The barbarian's swing:** no edge now (+0 points, give or take 18). Before the poke button it was +27.
 - **Style: the classes play differently**, by 25% or more on 14 of 20 stats. Per skater a game:
 
-| | Bruiser | Sniper | Dangler |
+| | Barbarian | Sniper | Dangler |
 |---|---|---|---|
 | Shots / % scored | 3.0 / 26% | 3.7 / 31% | 5.8 / 24% |
 | Goals | 0.77 | 1.15 | 1.38 |
@@ -163,9 +171,9 @@ points):
 **Leads for later, not acted on** (things that make a class stronger, not only different):
 - Bots never use the Sniper's Dash, and the all-Sniper team is the weakest.
 - The barbarian bot swings at the other centre at a faceoff instead of taking the draw: he wins 6.5% of them.
-- Faceoffs were a race to the dropped puck, so the quickest starter won them (the Dangler 72%, the Bruiser 16%).
+- Faceoffs were a race to the dropped puck, so the quickest starter won them (the Dangler 72%, the Barbarian 16%).
   Since ticket 167 they are a tap of X instead (below), so these numbers are from before it.
-- The Bruiser's hip check (A without the puck) can't miss and floors a lighter skater nearly every time.
+- The Barbarian's hip check (A without the puck) can't miss and floors a lighter skater nearly every time.
 - The Dangler's poke reaches further and comes back sooner than the others'.
 - The Sniper's 38 m/s shot is faster than a goalie can catch high, so it rebounds instead of being frozen.
 
@@ -226,14 +234,18 @@ and X became the stick check, which freed RB.
 ### Menus
 
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
-- **Join screen** (ticket 114, the owner: "Let each player choose the team they're on, then after they hit A they get
-  to go left or right to choose their class, then A to confirm, then scroll to A and hit Start to begin the game."):
-  A / Space joins. Left / right picks your team, A. Left / right picks your class (its name, weight, race and what
-  it's good at on your card), or Goalie after the classes (ticket 103; one a side, else the AI plays it), A. Down to START, A. B goes back a step. Everyone on their own pad at once. A team can
-  hold any mix of classes, two of the same too; bots fill the places left. Each side's faction is a picker (the owner:
+- **Join screen** (ticket 251, the owner: "have them in-game at center ice though and load the actual models. let players
+  enter the game, choose a side, select a spot, then cycle between classes"): both sides' skaters stand at centre ice in
+  the arena picked, facing each other across the red line, a plank at each one's feet with its class and who plays it.
+  A / Space joins. Left / right picks your side, A. Left / right picks your spot: one of the three skaters or the goal
+  behind them (ticket 103), A. Left / right walks the classes, the skater changing in front of you, A. Down to START, A.
+  B goes back a step. Everyone on their own pad at once, up to four people; the mouse works too (click a skater to take
+  its spot). Your spot is your place in the line-up. A spot somebody has can't be taken; a bot's can, and the bot is back
+  when you leave it. A team can hold any mix of classes, two of the same too. Your panel along the bottom shows your
+  class's speed, shot and hit, set against the other classes. Each side's faction is a picker (ticket 114, the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
-  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them, and the SWAP
-  FACTIONS button went. X / H switches your shooting hand at any step. Start / Enter starts at once.
+  to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
+  the top changes the arena round them. X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
   Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle, the tavern or the
@@ -260,7 +272,7 @@ and X became the stick check, which freed RB.
   turn at speed costs speed. Carrying the puck costs a little top speed.
 - **Sprint** (RT / Shift): harder strides that use stamina. Run out and you can't sprint until about a third is back;
   it refills whenever you aren't sprinting.
-- **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Bruiser takes longest.
+- **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Barbarian takes longest.
 - **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater keeps facing the way it faced when the
   button went down, and the left stick moves it any way (back, sideways, forwards) without turning it. Slower: 65% of
   the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
@@ -345,7 +357,7 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
   most knocks it down. The owner: "give advantage to heavier characters, so for example a light can never explode a
   heavy, and a heavy knocks down a light for an average impact."
 - **In the game** (ticket 76): a check into the boards pins the skater (up to 2.5 s) and the puck squirts loose along
-  the boards. A Bruiser pins a Dangler longest. The owner: "body checking someone into the boards ties them up, again
+  the boards. A heavy pins a light longest. The owner: "body checking someone into the boards ties them up, again
   giving advantage to heaver players."
 
 ### Poke checks and the stick check
@@ -355,7 +367,7 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
 - **Was in the game** (PR 61, Sean): every class poked, on RB / right mouse. Replaced by the stick check (ticket 77).
 - **In the game** (ticket 77): the stick check on X / right mouse without the puck, swept the way the right stick
   points (straight ahead when centred; on the keyboard, the way the mouse is flicked). If the blade touches the puck,
-  it pops loose; the checker doesn't win it. The Dangler reaches furthest and waits least. The owner: "when you click x, use RS input to move the
+  it pops loose; the checker doesn't win it. The lights reach furthest and wait least. The owner: "when you click x, use RS input to move the
   stick in that direction. making contact with the puck will knock it loose."
 
 Nobody can stick check a carrier in the middle of a deke.
@@ -365,7 +377,7 @@ Nobody can stick check a carrier in the middle of a deke.
 **In the game.**
 
 - **The deke** (X / right mouse with the puck): a quick jog to the side the left stick points, shoulders square,
-  ending 1.6 to 1.9 m over (the Dangler furthest). The puck goes out wide on the blade. The owner (ticket 42): "Look at
+  ending 1.6 to 1.9 m over (the lights furthest). The puck goes out wide on the blade. The owner (ticket 42): "Look at
   how dekes work in the nhl with respect to angle and distance. Then replicate that in this game."
 - **Gone** with the Dash (ticket 86): **the spin-o-rama** (the Dangler, A with the puck), a quick spin of about 0.4 s,
   steered by the left stick, with the puck kept on the stick (Sean, ticket 4). Press shoot during it and the shot leaves
@@ -456,9 +468,9 @@ Nobody can stick check a carrier in the middle of a deke.
   ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
   included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
-  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like the old wall made small: a
-  clump of jagged ice round the puck (the owner's pick of the wall's look, look 2 of
-  `docs/concept/sorcerer_effects.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
+  freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
+  crystal petals snap shut round the puck, shiver as the thaw nears, then spring open and shatter (ticket 257, the
+  owner's pick, look 2 of `docs/concept/freeze_puck.jpg`). Its passive (ticket 126, the owner: "let's make her have a longer range for
   picking up the puck (with magic attraction)"): a loose puck on the ice within 2.75 m of her blade (everyone else's
   reach is 0.6 m) slides to her stick along a wavy ribbon of pale blue magic with sparkles (the owner's pick, look 2),
   gently, in about half a second; never a puck on a stick, in a goalie's hold or frozen, nor one in a crease, in the air
@@ -487,7 +499,7 @@ Nobody can stick check a carrier in the middle of a deke.
 ### Goalies
 
 **In the game.** The computer plays any goal nobody took. A person can play goalie: the owner (ticket 103): "add a
-goalie mode where the user can play as the goalie". Pick Goalie in the join screen's class step (after the classes),
+goalie mode where the user can play as the goalie". Take the goal on the join screen (each side's fourth spot),
 or practice's Goalie drill. In goal you slide across the crease with the left stick and flick the right stick toward a
 corner for a save: glove, blocker, either pad or the five-hole. Cover a loose puck in reach for a whistle; with the
 puck held, pass it out (A) or clear it high and hard (LT), or freeze it for a faceoff. Hold it past 3 seconds and the
@@ -537,8 +549,8 @@ the goal back. Controls: section 4, "In goal".
   ice wins control"): the moment the dropped puck touches the ice, NOW! flashes and it clacks. The first centre to tap
   X after that wins the puck on their stick. Tapping before it lands is a jump: TOO SOON!, locked out for 0.3 s, and
   every tap meanwhile starts that again, so mashing loses. Nobody taps within a second: the puck lies on the dot and
-  the first stick to it has it (always so in practice). Bots react in 0.20 to 0.35 seconds, a Dangler a touch quicker,
-  a Bruiser a touch slower. The HUD says who won and how quick, and the play log keeps every reaction time. The
+  the first stick to it has it (always so in practice). Bots react in 0.20 to 0.35 seconds, a light a touch quicker,
+  a heavy a touch slower. The HUD says who won and how quick, and the play log keeps every reaction time. The
   numbers and putting the puck on the winner's stick (rather than drawing it back to a winger) are Claude's.
 - 3-minute matches; a tie goes to sudden-death overtime.
 - No penalties. The puck never leaves the rink: netting above the glass keeps it in.
@@ -554,7 +566,7 @@ the goal back. Controls: section 4, "In goal".
 
 ### Match
 
-**In the game.** Everyone at the PC joins on the join screen and picks a team and a class, the screen splits, and bots play the rest. Each
+**In the game.** Everyone at the PC joins on the join screen and picks a side, a spot and a class, the screen splits, and bots play the rest. Each
 person picks the hand they shoot from. The owner (ticket 44): "Let players choose if they want to be left or right
 handed in the pregame screen."
 
@@ -581,7 +593,7 @@ you. Dummies only skate: they never chase, check or take the puck. Hit them with
 anyone else; a body check into the boards pins the boards dummy there; a dummy knocked down, pinned or burst gets
 free and skates back to its place. The HUD says CHECKING.
 
-**Goalie.** You in goal (ticket 103). The other team's Sniper carries the puck to one of ten spots round the zone and
+**Goalie.** You in goal (ticket 103). The other team's Ranger carries the puck to one of ten spots round the zone and
 shoots at a random place in the net at a random power, then the next spot. The HUD counts saves and goals, and a
 word says SAVE, GOAL or WIDE after each shot. Not yet: a shooting drill against a person in the far net.
 
@@ -653,10 +665,20 @@ Not planned yet: more factions, set plays. (Goal replays came with ticket 89, se
 
 ## 9. Sound and music
 
-**In the game.** Four soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
-compare in play: Settings, Music 1-4 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
+**In the game.** The Frostbreak Theme, the owner's own track (ticket 250: "add this as the default option for the game
+music"), four other soundtracks (folk rock, war drums, celtic punk, castle rock) and four takes of every sound, to
+compare in play: Settings, Music 1-5 and Sound set 1-4; [the sound board](sound_board.html) plays them side by side.
+The owner (ticket 247): "put the sounds in there so I can listen to them, choose my favorite, and have that reflected in
+the game". `design.bat` opens the design page with saving on: a favourite picked there for a sound always plays, whatever
+the sound set, and a running game follows within a second. The picks are this PC's own until they are made the default.
 Strides, stops, shots, hits, the horn and a crowd that swells on a goal, quieter the further from your skater. They
 are made with ElevenLabs, a paid service, so new ones need a yes first.
+
+**In the game.** Every class speaks (ticket 246), the owner: "make voices for each class. things like scoring a goal,
+taking a hit, stealing a puck, etc." Sixteen voices, one for each class and side, and one for each goalie: the Realm's
+Barbarian is a booming Norseman, the Greenskins' Sorcerer a goblin who could not be less impressed. A goal always gets a
+shout from the scorer; hits, falls, abilities, steals and saves only now and then, one voice at a time, none in a
+replay. Settings has a Voices volume (0 turns them off).
 
 ## 10. Releases and the updater
 
@@ -696,6 +718,7 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | ticket 185 | Four looks for the ice | in the game |
 | ticket 200 | Join screen: change the bots' classes | in the game |
 | ticket 203 | The elven galleries, a third arena | in the game |
+| ticket 251 | Join screen: the skaters at centre ice; pick a side, a spot, a class | in the game |
 | ticket 209 | Bots keep a point man and a last man back | in the game |
 | tickets 219, 222 | Menus and HUD in oak and ice | in the game |
 | ticket 237 | A Steam Deck build, with UPDATE on the Deck | in the game |
@@ -703,7 +726,8 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | ticket 89 | A goal replay, slow motion near the end | in the game |
 | ticket 115 | The Ranger (medium): bow-stick, ability, passive | in the game |
 | ticket 123 | The Paladin (heavy): stick, ability, passive | in the game |
-| ticket 124 | The Fighter as a class (medium, today's Sniper): replaced by the Shaman; his body stays | gone |
+| ticket 124 | The Fighter as a class (medium, the old Sniper): replaced by the Shaman; his body stays, hidden since ticket 242 | gone |
+| ticket 242 | The Sniper and the Dangler hidden, the Bruiser renamed the Barbarian | in the game |
 | ticket 176 | The Shaman, in the Fighter's place: waiting for the owner's design | planned |
 | ticket 173 | The Monk (medium): stick, abilities, passive (in place of ticket 125) | in the game |
 | ticket 141 | The Druid (medium): stick, ability, passive | in the game |
@@ -714,6 +738,7 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | ticket 174 | The Rogue (light): stick, abilities, passive (in place of ticket 127) | in the game |
 | ticket 175 | The Cleric (light): stick, abilities, passive (in place of ticket 128) | in the game |
 | ticket 31 | Skater animations: the barbarian's hands celebrating, the hunch while gliding | in the game |
+| ticket 245 | Stick-handling: the stick held at the hip, the puck worked side to side; the Realm's Monk first (the plan for the rest: `docs/skaters/animation_plan.md`) | in the game |
 
 ## 12. Bigger ideas for later
 
@@ -738,8 +763,8 @@ are made with ElevenLabs, a paid service, so new ones need a yes first.
 | Weight | Classes, to start | A model in `assets/characters` today |
 |---|---|---|
 | Heavy | barbarian, paladin | the barbarian and the paladin (both in the game; the paladin's Realm knight from Meshy, ticket 123) |
-| Medium | fighter (the Shaman takes his place, ticket 176), monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter (the Realm's Sniper) and the ranger (both in the game, ticket 115); the druid (in the game: the Realm's elf, the Greenskins' orc, ticket 141); the monk (in the game: a human monk and an orc monk from Meshy, ticket 173) |
-| Light | sorcerer, rogue, cleric | the rogue (in the game: the Realm's halfling and the Greenskins' goblin cutpurse from Meshy, ticket 174; the Realm's Dangler stays), the sorcerer (in the game: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric (in the game: a Meshy halfling cleric and goblin temple monk, ticket 175) |
+| Medium | fighter (the Shaman takes his place, ticket 176), monk, ranger; the druid (the owner's ninth class, ticket 141) | the fighter (the Realm's Sniper, hidden since ticket 242) and the ranger (in the game, ticket 115); the druid (in the game: the Realm's elf, the Greenskins' orc, ticket 141); the monk (in the game: a human monk and an orc monk from Meshy, ticket 173) |
+| Light | sorcerer, rogue, cleric | the rogue (in the game: the Realm's halfling and the Greenskins' goblin cutpurse from Meshy, ticket 174; the Realm's Dangler, hidden since ticket 242, keeps the D&D game's), the sorcerer (in the game: the Realm's gnome sorceress from Meshy, the Greenskins' goblin, ticket 126) and the cleric (in the game: a Meshy halfling cleric and goblin temple monk, ticket 175) |
 
 - **The weight is the body:** speed, turning, stamina, how hard a skater hits and how hard it is to knock over. Those
   are today's three classes' numbers (section 3), and the body check (ticket 75) makes size count in every hit.
@@ -798,15 +823,15 @@ clips (the spin, the poke jab) are still in the game.
 | Dangler | poke check (no puck) | a jab 1.9 m out that took the puck off a carrier in front, every 0.9 s |
 | Dangler | spin-o-rama (with the puck) | a 0.4 s full turn round a defender, checks on him halved; shoot pressed mid-spin shot as it ended (ticket 29) |
 
-Claude's thoughts, not decisions: the spin-o-rama fits a Rogue's or Monk's active; the hip check a Bruiser-weight
+Claude's thoughts, not decisions: the spin-o-rama fits a Rogue's or Monk's active; the hip check a heavy
 class's active (Paladin, Fighter); the power stride a passive ("can't be poked while sprinting with the puck").
 
 ### Open questions
 
-- **Names.** Do heavy / medium / light replace Bruiser / Sniper / Dangler, or do those stay as the weights' names?
-- **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today the
-  Greenskins' usual three are an orc warlord, an orc and a goblin: kinds of creature, not classes. The seven newer
-  classes have a body on both sides.
+- **Names.** Answered by ticket 242: the Bruiser is the Barbarian, the Sniper and the Dangler are hidden, and the weights
+  are heavy, medium and light.
+- **Factions and classes.** Does every faction field every class, or does each faction have its own list? Today
+  every class anyone can pick has a body and the same moves on both sides.
 - **Models.** Every class so far has its models (the monk's came with ticket 173). The Shaman (ticket 176) will need
   his.
 - **Bots** know when to use every active so far; the Shaman's will need the same.
@@ -858,10 +883,10 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 **In the game** (ticket 218). The owner: "and this one for when you have the puck. leave RB as the skate backwards
 button otherwise for now". All five are built as in the table below. A **tap** of RB (let go within 0.2 s) dangles by
 the way the left stick points as RB goes down, relative to the skater: back, the toe drag; a side, the puck across to
-that side; ahead, between the legs (the Dangler and the Rogue; for the others ahead or centred is the puck across to the
+that side; ahead, between the legs (the Rogue; for the others ahead or centred is the puck across to the
 other side). **Held** past 0.2 s it is the shield, as long as it's held. The stick check hits the puck where it really
-is, so a check aimed where it was misses. Between the legs is the light classes' (the Dangler and, Claude's reading, the
-Rogue). Numbers and rules: `docs/DESIGN.md`, "Dangles". Bots tap one now and then against a stick check, and heavies
+is, so a check aimed where it was misses. Between the legs was the Dangler's and, Claude's reading, the
+Rogue's; with the Dangler hidden (ticket 242) the Rogue has it alone. Numbers and rules: `docs/DESIGN.md`, "Dangles". Bots tap one now and then against a stick check, and heavies
 shield when pressed.
 
 The stick check (X) now hunts for the puck itself, so where the carrier holds it matters. Dangles move the puck to
@@ -872,12 +897,12 @@ where the checker's stick isn't.
 | **Toe drag** | RB with the left stick pointing back | Pulls the puck back in close: a stick check aimed at where it was misses |
 | **Puck across** | RB with the stick to the side | Moves the puck forehand to backhand (or back) in front of the skates, quicker than a deke but no skating step |
 | **Puck shield** | Hold RB | Carries the puck on the far side of the body: slower, but stick checks from that side can't reach it. Pairs with a heavy class |
-| **Between the legs** | RB with the stick forward (the Dangler only) | Kicks the puck through the skater's legs past a defender's stick; a short loose moment |
+| **Between the legs** | RB with the stick forward (the Rogue only) | Kicks the puck through the skater's legs past a defender's stick; a short loose moment |
 | **Fake shot into a dangle** | The meter's bottom fake, then RB | Today's fake gets a follow-up: the goalie or defender bites, the puck moves |
 
 - **Dekes stay on X** with the puck. A deke moves the whole skater. A dangle moves only the puck, so the two chain:
   deke right, puck across left, shoot.
-- **Reach:** each class's dangles follow its stick, so the Dangler's reach widest. That keeps the classes different
+- **Reach:** each class's dangles follow its stick, so the lights' reach widest. That keeps the classes different
   in style, not strength.
 
 #### Passing skill (A)
@@ -905,8 +930,7 @@ yes or a no: tick what you're happy with and say what to change.
 
 **The game and its rules**
 
-- [ ] The factions: the Realm (barbarian, fighter, rogue; dark knight in goal) against the Greenskins (orc warlord,
-  orc, goblin; troll in goal).
+- [ ] The factions: the Realm (dark knight in goal) against the Greenskins (troll in goal), every class on both.
 - [ ] Team colours are blue and orange.
 - [ ] Icing and offside are off by default (ticket 107); on, they are Claude's simplified rules: no hybrid icing and no
   "could have played it" waiver; any touch (a goalie's too) waves icing off; offside counts both skates over (a
@@ -946,16 +970,16 @@ yes or a no: tick what you're happy with and say what to change.
   puck it keeps, a hard shot bounces back off it; it can't sprint, check or stick-check and turns slowly. Bots kneel in
   a shooter's lane 2.5-7 m from him. The call for a pass it replaced is gone.
 - [ ] Precision aim at 40% speed by default.
-- [ ] The class moves on A are gone (ticket 86): the Sniper's dash, the Bruiser's hip check and power stride, the
+- [ ] The class moves on A are gone (ticket 86): the Sniper's dash, the old Bruiser's hip check and power stride, the
   Dangler's poke and spin-o-rama. Bring any back (section 12)?
-- [ ] Shooting hand: X / H switch it, it's kept per device, and until a person picks, the Bruiser and Dangler shoot
-  right and the Sniper left.
+- [ ] Shooting hand: X / H switch it, it's kept per device, and until a person picks, every class shoots
+  right (a bot in the middle place, the usual line-up's Ranger, left).
 
 **Checks and moves**
 
 - [ ] The deke: a 40-degree cut of about 0.4 s. Nobody publishes measured NHL numbers; these are worked out from rink
   and body sizes and coaching advice.
-- [ ] Sean's poke ([PR 61]), whose reach and wait the stick check (ticket 77) kept: the Dangler 1.9 m reach and 0.9 s
+- [ ] Sean's poke ([PR 61]), whose reach and wait the stick check (ticket 77) kept: a light 1.9 m reach and 0.9 s
   between, the others 1.5 m and 1.3 s.
 - [ ] The body check ([ticket 75]): "an average impact" is the typical landed hit in bot matches; an explosion is a
   cartoon puff with no gore; equal sizes need a big hit to knock down and a huge one to explode; E on the keyboard.

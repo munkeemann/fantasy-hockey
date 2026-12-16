@@ -39,6 +39,12 @@ Each carries the concept's staff-stick (Meshy), fitted by `tools/skaters/prep_mo
 a slant: stood up about 55 degrees, the heel found, the blade bent onto the ice): the Realm's a pale wooden staff
 bound in cloth, the Greenskins' a bamboo staff with a bent bamboo blade.
 
+The Realm's Monk is the first skater with the new stick-handling (ticket 245): the top hand at the end of the stick by
+his hip, over it, the other a third of the way down on the stick's outer side, leaning over it (ticket 263, after the owner's photo), and with the puck he works it side to side in
+his stride, the blade lifting over it. Only how it's drawn: the puck the game plays with is where it always was.
+
+![The grip: the top hand over the stick, the lower one on its outer side](../skaters/monk_grip.jpg)
+
 ## Active (Y, without the puck): Flurry
 
 Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
@@ -87,7 +93,7 @@ kept small (`Match._tips`, `TIP_*`).
 
 ## How bots use it
 
-A Monk bot plays as a Sniper, and:
+A Monk bot plays as any medium, and:
 
 - **flurries** (Y without the puck, ready) when an opponent's puck is within 1.85 m of him and in front (within 75
   degrees of the way he faces), a quarter of the ticks it's there;
@@ -96,12 +102,12 @@ A Monk bot plays as a Sniper, and:
 - **sets up for tips:** when a teammate has the puck or has shot, within 11 m of their net, he aims at the net (the
   shot spot), and his support spot near the net is in front of it, 2.8 m out on the carrier's line.
 
-Bots play the usual three classes; the Monk plays when a person picks it, for themselves or for a bot (the join screen,
+Bots play the usual three classes (the Barbarian, the Ranger, the Rogue); the Monk plays when a person picks it, for themselves or for a bot (the join screen,
 ticket 200), or a tool's line-up asks (selfplay `--lineup=hkl,hkl`: `k` for the Monk).
 
 In bot matches (6 games, seed 3, problems 0): a Monk on each side (HKL v HKL) 16.5 goals a game, save % 46.5, 7.5
 flurries a game (40 of 45 knocked a puck loose), 11.7 bursts a game, 8 tips in all. A Monk on team 0 only (HKL v
-HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three (HML v HML) on the same seed:
+HML): 16.5 goals a game, 59 to 40 for the Monk's side, save % 42.7. The usual three of the time (HML v HML) on the same seed:
 12.0 goals a game, 36 to 36, save % 48.2 (the low save % is the master's, a known issue). The bots' bursts turn
 more rushes into breakaways: with a Monk on each side, 136 breakaway shots against 105.
 
@@ -136,6 +142,9 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 82: the weights and classes.
 - Ticket 125: the class planned (ticket 173 took its place).
 - Ticket 173: the class.
+- Ticket 245: the stick-handling (the Realm's Monk first).
+- Ticket 261: its grip, and the blade clear of the puck as it goes over.
+- Ticket 263: the lower hand and the stance matched to the owner's photo.
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions

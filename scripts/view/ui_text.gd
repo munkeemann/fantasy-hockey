@@ -1,13 +1,13 @@
 class_name UiText
 extends RefCounted
 ## Every word the menus and the HUD show about classes, factions and controls, in one place. The class names come
-## from the sim (Skater.ROLES[role].name: Bruiser, Sniper, Dangler); the lines about them are here.
+## from the sim (Skater.ROLES[role].name: Barbarian, Ranger ...); the lines about them are here.
 
-const ROLE_ORDER := ["heavy", "medium", "light", "ranger", "paladin", "sorcerer", "druid",
+const ROLE_ORDER := ["heavy", "ranger", "paladin", "sorcerer", "druid",
 	"cleric",   # the Cleric (#175)
 	"rogue",    # the Rogue (#174)
 	"monk",     # the Monk (#173)
-]   # practice's class cards (#115, #123, #126, #141)
+]   # practice's class cards (#115, #123, #126, #141); the hidden classes have none (#242)
 
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
@@ -30,13 +30,13 @@ const CLASSES := {
 		"move": "SHIELD"},
 	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots to your crosshair.",
 		"move": "FLURRY"},
-	# #103: the join screen's goalie card (empty: the AI plays it)
+	# #103: the join screen's goal spot (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
 }
 
 const FACTIONS := {
-	"realm": {"name": "REALM", "looks": {"heavy": "Barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
+	"realm": {"name": "REALM", "looks": {"heavy": "Human barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
 		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
@@ -160,15 +160,25 @@ static func control(what: String) -> Array:
 	return []
 
 
-## The class's name on screen: BRUISER, SNIPER, DANGLER (the sim's own names, upper case).
+## The class's name on screen: BARBARIAN, RANGER, ROGUE (the sim's own names, upper case).
 static func class_name_of(role: String) -> String:
 	var r: Dictionary = Skater.ROLES.get(role, Skater.ROLES["medium"])
 	return String(r["name"]).to_upper()
 
 
-## Every class a skater can be, in the sim's own order (Skater.ROLES, the goalie left out): the join screen's class
-## picker (#114) walks this list, so a class added to Skater.ROLES shows up there by itself.
+## Every class a person or a bot can be given, in the sim's own order (Skater.ROLES, the goalie and the hidden classes,
+## #242, left out): the join screen's class step (#114) and its bots (#200) walk this list, so a class added to
+## Skater.ROLES shows up there by itself.
 static func classes() -> Array[String]:
+	var out: Array[String] = []
+	for r in all_classes():
+		if not bool(Skater.ROLES[r].get("hidden", false)):
+			out.append(r)
+	return out
+
+
+## Every class there is, the hidden ones too (#242: the Sniper and the Dangler, which only tools and tests ask for).
+static func all_classes() -> Array[String]:
 	var out: Array[String] = []
 	for r in Skater.ROLES:
 		if String(r) != "goalie":
@@ -176,10 +186,33 @@ static func classes() -> Array[String]:
 	return out
 
 
-## The class step's choices (#103): the classes, then the goalie (a person in goal; nobody picks it: the AI plays it).
+## Everything a person can play (#103): the classes, then the goalie (on the join screen a side's goal spot, #251).
 static func picks() -> Array[String]:
 	var out := classes()
 	out.append("goalie")
+	return out
+
+
+## A class's SPD / SHOT / HIT bars on the join screen (#251), 1..BAR_MAX notches each, from the sim's own numbers
+## (Skater.ROLES: its sprint and shot speeds and its weight, what a check is made of) set between the lowest and the
+## highest of the classes a person can pick. The goalie has none ({}).
+const BAR_MAX := 4
+const BARS := {"spd": "sprint", "shot": "shot", "hit": "weight"}
+
+
+static func bars(role: String) -> Dictionary:
+	var out := {}
+	if role == "goalie" or not Skater.ROLES.has(role):
+		return out
+	for b in BARS:
+		var lo := INF
+		var hi := -INF
+		for r in classes():
+			var v := float(Skater.ROLES[r][BARS[b]])
+			lo = minf(lo, v)
+			hi = maxf(hi, v)
+		var t := clampf(inverse_lerp(lo, hi, float(Skater.ROLES[role][BARS[b]])), 0.0, 1.0) if hi > lo else 1.0
+		out[b] = 1 + roundi(t * (BAR_MAX - 1))
 	return out
 
 

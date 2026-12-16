@@ -130,14 +130,14 @@ it's easy to change or swap.
 
 ## How bots use it
 
-A Druid bot plays as a Sniper and, with the roots ready and no puck, looks down the line toward each opponent 1.5 to
+A Druid bot plays as any medium and, with the roots ready and no puck, looks down the line toward each opponent 1.5 to
 12 m away and casts that way when the line would hold:
 
 - **the puck carrier in his own half** (2% of ticks while it lasts, so within about a second), or
 - **a skater about to take a pass:** a loose, moving puck from its own team whose path passes within 1.2 m of it in
   the next second (8% of ticks).
 
-The thorns need nothing from the bot. Bots play the usual three classes; the Druid plays when a person picks it, for
+The thorns need nothing from the bot. Bots play the usual three classes (the Barbarian, the Ranger, the Rogue); the Druid plays when a person picks it, for
 themselves or for a bot (the join screen, ticket 200), or a tool's line-up asks (selfplay `--lineup=hdl,mdl`).
 
 In bot matches (a Druid on each side, HDL v MDL, 20 games on seeds 100 / 200, problems 0; master's crosshair trip in

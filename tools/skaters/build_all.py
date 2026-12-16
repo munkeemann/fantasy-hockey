@@ -32,7 +32,7 @@ LOOKS = {
     # the Ranger (#115, the owner: "I want the Ranger to be an elf with a cloak"): the D&D game's wood elf ranger, hooded
     # cloak and quiver her own; her green cloak and leathers the Realm's blue
     "realm_ranger": ("hero_ranger", 1.92, False, "green>blue"),
-    # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, mon_orc, nor
+    # its Greenskins counterpart: the lean orc huntress in a leather jerkin (not the bare-chested Sniper, hidden since #242, mon_orc, nor
     # the goblin Dangler), with a hooded cloak and a quiver modelled onto her (CLOAK)
     "greenskins_ranger": ("body_orc_f", 1.95, False, ""),
     # the Sorcerer (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"): both
@@ -137,11 +137,17 @@ UPRIGHT = {
 # "I want them to hold the stick like this")
 CARRY = {
     "realm_heavy": "low",
+    # ticket 245, the trial: "hip", the owner's second photo: the top hand at the butt out beside the hip, the bottom
+    # hand a third of the way down the shaft (skate_poses.carry_body); the view adds the stickhandling (skater_view.gd)
+    "realm_monk": "hip",
 }
 # look -> its arms made longer by this much (#38): the barbarian's arms are a quarter of his height where a person's
 # are a third, too short to hold the stick low with both hands
 ARM_SCALE = {
     "realm_heavy": 1.30,
+    # ticket 245: the Monk's arms are 26% of his height, a person's about 32%: 1.25 gives him a person's arms, which
+    # reach a stick held at the hip with the hands a third of its length apart
+    "realm_monk": 1.25,
 }
 
 

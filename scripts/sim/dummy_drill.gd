@@ -11,16 +11,16 @@ extends RefCounted
 ## they come back on an end-zone dot in their own zone, #131), a check into the boards pins the boards dummy there (#76), and once they are free
 ## they skate back to their place (the lap dummy back onto its line). Where they are, for the person attacking +z (it all
 ## turns round for the other way):
-##   BOARDS  the Sniper, standing with its back against the right-hand side boards (+x) in the zone the person attacks,
+##   BOARDS  the medium (the Ranger), standing with its back against the right-hand side boards (+x) in the zone the person attacks,
 ##           facing centre ice: hit it and it goes into the glass
-##   LAP     the Dangler, flat out (sprinting, never out of breath) along a line down the left half of the rink, end
+##   LAP     the light (the Rogue), flat out (sprinting, never out of breath) along a line down the left half of the rink, end
 ##           zone to end zone, turning round toward the middle at each end
-##   CENTRE  the Bruiser, standing just past centre ice toward the net the person attacks, facing them
+##   CENTRE  the heavy (the Barbarian), standing just past centre ice toward the net the person attacks, facing them
 ## Pure maths on the Match, like ShotDrill: Game calls begin(), then before_step() and after_step() around Match.step().
 
 enum Kind { BOARDS, LAP, CENTRE }
 
-const ROLE_OF := {Kind.BOARDS: "medium", Kind.LAP: "light", Kind.CENTRE: "heavy"}
+const ROLE_OF := {Kind.BOARDS: "medium", Kind.LAP: "light", Kind.CENTRE: "heavy"}   # by weight (Skater.weight_of)
 const NAMES := ["boards", "lap", "centre"]
 const BOARDS_Z := Rink.BLUE_Z + 5.0      # how far up the ice the boards dummy stands (on the straight boards)
 const CENTRE_Z := 3.0                     # the centre dummy: this far past the red line
@@ -61,14 +61,14 @@ static func spot(kind: int, team: int) -> Vector3:
 	return Vector3(0.0, 0.0, CENTRE_Z * s)
 
 
-## The drill begins: the dummies (the other team's skaters, by role) in their places, the person a little behind
+## The drill begins: the dummies (the other team's skaters, by weight) in their places, the person a little behind
 ## centre ice with the puck, facing up the ice, play on (no faceoff).
 func begin(m: Match) -> void:
 	var p := m.skaters[who]
 	sg = Rink.attack_sign(p.team)
 	for o in m.team_skaters(1 - p.team):
 		for k in ROLE_OF:
-			if o.role == ROLE_OF[k] and ids[k] < 0:
+			if Skater.weight_of(o.role) == ROLE_OF[k] and ids[k] < 0:
 				ids[k] = o.id
 	for k in 3:
 		spots[k] = spot(k, p.team)

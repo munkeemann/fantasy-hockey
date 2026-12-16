@@ -9,7 +9,7 @@ extends Node3D
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
 ## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket, blast, guide_t). A Sorcerer's freeze (#159)
-## locks it in ice: a FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160,
+## shuts it in an ice flower (#257): a FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160,
 ## Puck.blast) glows ember-orange. A Cleric's guided shot (#175) leaves a golden trail: a GuidedTrail child
 ## (guided_trail.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
 
@@ -35,6 +35,8 @@ var marker: PuckMarker
 var _frozen: FrozenPuckView     # the Sorcerer's freeze (#159), built the first time the puck is frozen
 static var smoke_hides := false # #174: the puck is in a Rogue's smoke as drawn (RogueFx.covers; Game and the picture
                                 # tools set it before sync): body, shadow, streak and marker hidden
+static var carry_shift := Vector3.ZERO   # ticket 245: the carrier's stickhandling draws the puck this far from the sim's
+                                # (its SkaterView sets it each frame before this syncs; a few cm, a view thing only)
 var _trail: GuidedTrail         # the Cleric's guided shot's golden trail (#175), built the first time one is guided
 var _blast_glow: MeshInstance3D # the barbarian's blast shot (#160): an ember glow round it, built the first time
 
@@ -163,7 +165,7 @@ static func _puck_mesh(r: float, h: float) -> ArrayMesh:
 ## Every rendered frame: put the puck where the sim has it, turn it by its spin, lay its shadow on the ice and stretch
 ## the streak behind it.
 func sync(p: Puck, dt: float) -> void:
-	position = p.pos
+	position = p.pos + (carry_shift if p.holder >= 0 else Vector3.ZERO)
 	var h := Rink.PUCK_H * VIS
 	# The sim's pos is the true puck's centre: raise the bigger one so its bottom is where the true one's is.
 	_body.position = Vector3(0, (h - Rink.PUCK_H) * 0.5, 0)
@@ -172,7 +174,8 @@ func sync(p: Puck, dt: float) -> void:
 		_frozen = FrozenPuckView.new()
 		add_child(_frozen)
 	if _frozen != null:
-		_frozen.place(p.frozen, Vector3(0.0, -p.pos.y, 0.0))
+		_frozen.place(p.frozen, p.pos, dt)
+		_body.position.y += FrozenPuckView.LIFT * _frozen.lift     # up in the ice flower's bud (#257), drawn only
 	if p.guide_t >= 0.0 and _trail == null:
 		_trail = GuidedTrail.new()
 		add_child(_trail)
@@ -197,6 +200,8 @@ func sync(p: Puck, dt: float) -> void:
 		_blast_glow.scale = Vector3.ONE * (1.0 if p.blast >= 0 else 0.001)
 	_angle = fposmod(_angle + p.spin * dt, TAU)
 	_body.rotation = Vector3(0, _angle, 0)
+	if _frozen != null and _frozen.lift > 0.0:
+		_body.basis = Basis(Vector3(1.0, 0.0, 0.5).normalized(), -0.4 * _frozen.lift) * _body.basis   # tipped, so its face shows
 	# Shadow: on the ice (a hair above it), wider and fainter the higher the puck flies.
 	var lift := maxf(0.0, p.pos.y - Rink.PUCK_H * 0.5)
 	_shadow.position = Vector3(0, 0.004 - p.pos.y, 0)

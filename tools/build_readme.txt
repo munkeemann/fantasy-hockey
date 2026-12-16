@@ -25,8 +25,10 @@ PLAYING
     splits); bots fill the rest. On the join screen press Space / A to take a card, Q / E or
     LB / RB to pick a team, W / S or the d-pad to pick a class, Enter / Start to play.
   - PRACTICE: alone on the ice with the puck and both goalies, no clock.
-  - Three classes: the Bruiser (heavy: slow, hits hard, hard to knock down), the Sniper (the
-    hardest shot) and the Dangler (fastest, the longest stick check).
+  - Eight classes, each with its own fantasy move on Y / V: the Barbarian and the Paladin (heavy:
+    slow, hit hard, hard to knock down), the Ranger, the Druid and the Monk (medium), the Rogue,
+    the Sorcerer and the Cleric (light: fast, the longest stick check). Bots play the Barbarian,
+    the Ranger and the Rogue unless you change their cards.
   - F11 or Alt+Enter toggles full screen. Esc / Start pauses.
 
 CONTROLS          Keyboard + mouse          Gamepad

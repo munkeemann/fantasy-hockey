@@ -1,7 +1,10 @@
 """Renders a sheet exported by tools/skaters/scene_shot.gd, in background Blender (no window): one picture per
 skater (the others hidden), from the same direction, pasted into a grid with each cell's label.
 
-blender -b --factory-startup --python tools/skaters/render_shot.py -- <shot.glb> <shot.json> <out.jpg|png>
+blender -b --factory-startup --python tools/skaters/render_shot.py -- <shot.glb> <shot.json> <out.jpg|png> [--frames=<dir>]
+(--frames: also keeps every cell as <dir>/000.png, 001.png ...: the frames of a clip, tools/skaters/carry_strip.gd;
+--frame0=N numbers them from N: a long clip is rendered a dozen frames a run, many skinned characters in one scene
+render slowly)
 
 Ice under everything (a 0.25 m grid on it), a sun and a fill light, an orthographic camera per cell (json: dir from
 the skater toward the camera in Godot axes, h = the height it looks at, ortho = metres across), the label in the
@@ -12,7 +15,9 @@ import numpy as np
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-glb, info_path, out = argv
+FRAMES = next((a.split("=", 1)[1] for a in argv if a.startswith("--frames=")), "")
+FRAME0 = int(next((a.split("=", 1)[1] for a in argv if a.startswith("--frame0=")), "0"))
+glb, info_path, out = [a for a in argv if not a.startswith("--")]
 info = json.load(open(info_path))
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -145,7 +150,11 @@ for i, p in enumerate(paths):
     sheet[rr * ch:(rr + 1) * ch, c * cw:c * cw + 1, :3] = 0.25      # cell borders
     sheet[rr * ch:rr * ch + 1, c * cw:(c + 1) * cw, :3] = 0.25
     bpy.data.images.remove(img)
-    os.remove(p)
+    if FRAMES:
+        os.makedirs(FRAMES, exist_ok=True)
+        os.replace(p, os.path.join(FRAMES, "%03d.png" % (FRAME0 + i)))
+    else:
+        os.remove(p)
 os.rmdir(tmp)
 im = bpy.data.images.new("sheet", cols * cw, rows * ch, alpha=True)
 im.pixels = sheet.ravel()

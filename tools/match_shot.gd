@@ -11,7 +11,7 @@ extends SceneTree
 ## carry: team 0's carrier inside the attacking zone (the player's camera on it, aimed at the far goal).
 ## shot: --after seconds after a team 0 shot leaves the stick (the camera stays on the shooter).
 ## rocket: as shot, for the Ranger's rocket (ticket 162: Y with the puck; the Ranger in team 0's middle place).
-## drill: practice's Shooting drill (#35): team 0's Sniper on the spot between the dots takes three shots (low along
+## drill: practice's Shooting drill (#35): team 0's Ranger on the spot between the dots takes three shots (low along
 ##   the ice, a wrist shot high, one lifted over the bar); the picture is as the third ends, the three arcs drawn
 ##   (scripts/view/shot_arc.gd). Also writes side.json: from the side of the slot, how high each flew.
 ## faceoff: an end-zone line-up after a goalie froze the puck (#28), a second before the drop (the camera on team 0's centre).
@@ -19,25 +19,25 @@ extends SceneTree
 ##   in the air, the body on the ice (the camera behind him, the way he swung; --max 180 by default). Also writes
 ##   swing.json: close, side on to him and the one who lost his head.
 ## burst: --after seconds (0.25 by default) after a body check explodes its target (#75), staged: once the match is in
-##   play past --min (3 s by default), team 0's Bruiser is put 1.6 m from team 1's Dangler at 10 m/s and presses LB (a
+##   play past --min (3 s by default), team 0's Barbarian is put 1.6 m from team 1's Rogue at 10 m/s and presses LB (a
 ##   lunge of 13 m/s, a score of 24: an explode). The camera behind him; burst.json: close, side on to the two.
 ## pin: --after seconds (0.5 by default) after a body check pins its target to the boards (#76), staged as burst but
-##   with team 1's Dangler 1 m off the right-hand boards with the puck, skating along them, and the Bruiser coming from
+##   with team 1's Rogue 1 m off the right-hand boards with the puck, skating along them, and the Barbarian coming from
 ##   the ice side at the median hit. pin.json: close, from the ice, on the two at the boards.
 ## stick: --after seconds (0.1 by default) after a stick check knocks a carrier's puck loose (#77), staged as burst:
-##   team 0's Sniper, gliding, with team 1's Dangler crossing 1.2 m in front of him with the puck; the stick check is
+##   team 0's Ranger, gliding, with team 1's Rogue crossing 1.2 m in front of him with the puck; the stick check is
 ##   aimed at the puck as a person would push the right stick (Bot._rs_at). stick.json: close, side on to the two.
-## cut: a goalie out cutting the angle (#105), staged: once in play past --min (3 s by default), team 0's Sniper with the
+## cut: a goalie out cutting the angle (#105), staged: once in play past --min (3 s by default), team 0's Ranger with the
 ##   puck --carrier m out in front of team 1's net (9 by default, at x 2.5), standing; the rest of both teams far up
 ##   the ice. The picture is 1.2 s later, the goalie stepped out. cut.json: side on to the goalie and its crease;
 ##   cut_top.json: from above the net.
 ## roam: a goalie out of its net for a loose puck (#106), staged: a puck sliding slow into team 1's end (8.5 m/s from
-##   24 m out), nobody near it, team 1's Dangler open on the far wing; the picture is as the goalie gets to the puck
+##   24 m out), nobody near it, team 1's Rogue open on the far wing; the picture is as the goalie gets to the puck
 ##   (--after 0 by default; 0.6 for the pass away). roam.json and roam_top.json as for cut.
 ## replay: a goal's replay (#89; scripts/view/replay.gd): the first goal after --min seconds is recorded as the game
 ##   does, its replay played through the views up to --at seconds of play from the goal (-0.15 by default: slow motion,
 ##   the puck about to go in; -2 for the full-speed part) and replay.json is the replay camera there.
-## flurry (#173): the Monk in team 0's middle place flurries at team 1's Sniper crossing 2 m ahead of him with the
+## flurry (#173): the Monk in team 0's middle place flurries at team 1's Ranger crossing 2 m ahead of him with the
 ##   puck; --after s into the flurry (0.2 by default: the blade mid-jab, its trail across the half circle). The player
 ##   camera behind him; flurry.json from his other side (the carrier's on his stick side), a little in front,
 ##   flurry_top.json from above. --faction=greenskins: the orc monk.
@@ -111,17 +111,17 @@ func _run() -> void:
 	# roots (#141, #156): the Druid in team 0's middle place casts his line of roots straight ahead; team 1's --tier
 	# skater (light, medium, heavy) 9 m out on the line and another 5 m out are held, a third 2.6 m beside the line at
 	# 7 m (on -x, away from the cameras) is not; --after s past the burst (0.35: the line's vines up, the held skaters' feet wrapped). thorns: the Druid
-	# carries the puck and team 1's Bruiser stick checks it loose; --after s past the thorns. The player camera behind
+	# carries the puck and team 1's Barbarian stick checks it loose; --after s past the thorns. The player camera behind
 	# him; roots.json the --tier skater's feet close up, roots_wide.json the whole line from the side, roots_top.json
 	# from above and behind him; thorns.json close up from the side.
 	# guided (#175): the Cleric in team 0's last place, the puck on her stick 11 m out and 3 m to the side of team 1's
 	# net, shoots it guided at the far top corner; --after s past the release (0.3: the trail curving in). The player
 	# camera behind her; guided.json side on from above the slot, guided_net.json behind her at the net. shield: she
-	# shields team 0's Bruiser 6 m ahead of her, a team 1 skater closing on him; --after s past the cast (0.35: the
+	# shields team 0's Barbarian 6 m ahead of her, a team 1 skater closing on him; --after s past the cast (0.35: the
 	# beam fading, the bubble up); shield.json side on.
-	# mirrors (#163): the Sorcerer in team 0's first place carries the puck up the ice at 6 m/s at team 1's Sniper 9 m
+	# mirrors (#163): the Sorcerer in team 0's first place carries the puck up the ice at 6 m/s at team 1's Ranger 9 m
 	# ahead and puts up her mirrors, the stick --spot=left|middle|right (left: she takes the left spot); --after s past
-	# the cast (0.6: the three spread out and skating). --pop: team 1's Sniper body checks the copy on her right (the
+	# the cast (0.6: the three spread out and skating). --pop: team 1's Ranger body checks the copy on her right (the
 	# left one when she took the right) as they reach it; --after s past the pop (0.1: the shimmer). The player camera
 	# behind her; mirrors.json from ahead (the three facing the camera, the net behind it), mirrors_top.json from above
 	# behind, mirrors_pop.json the popped one close up. --faction=greenskins: the goblin.
@@ -131,10 +131,10 @@ func _run() -> void:
 	# skates in after; --after s past the burst (0.7: the cloud full, the puck in it not drawn). The player camera
 	# behind him; smoke.json from the side, the cloud and him in the picture.
 	var mid_role: String = {"arrow": "ranger", "rocket": "ranger", "roots": "druid", "thorns": "druid", "penguin": "druid",
-			"smoke": "rogue", "flurry": "monk", "tips": "monk"}.get(moment, "medium")
-	var last_role := "cleric" if moment in ["guided", "shield"] else "light"
+			"smoke": "rogue", "flurry": "monk", "tips": "monk"}.get(moment, "ranger")
+	var last_role := "cleric" if moment in ["guided", "shield"] else "rogue"
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
-			["heavy", "medium", "light"]],
+			Match.USUAL],
 			[fac0, "greenskins" if fac0 == "realm" else "realm"], {6: 0} if moment == "goalie" else {}, int(_flag("seed", "3")), hands)
 	var world := Node3D.new()
 	world.name = "World"
@@ -399,7 +399,7 @@ func _run() -> void:
 				(intents[sm2.id] as Intent).move = Vector3(0.0, 0.0, 1.0)
 				var tgt := 1 if sm2.mirror_spot != 1 else -1
 				if mir_pop and victim < 0 and sm2.mirror_t >= 0.25 and Mirrors.live(sm2, tgt):
-					# the Sniper comes at the copy from ahead, and checks it as they meet
+					# the Ranger comes at the copy from ahead, and checks it as they meet
 					var at_m := Mirrors.spot_pos(sm2, tgt)
 					if dm2.state != Skater.State.CHECK:
 						dm2.pos = at_m + Vector3(0.0, 0.0, 1.7)
@@ -1111,7 +1111,7 @@ func _run() -> void:
 		var ow := Vector3(0.0, 0.0, -signf(gl.z))
 		cams["guided"] = [gl + ow * 6.0 + Vector3(9.0, 4.5, 0.0), gl + ow * 5.0 + Vector3(0.0, 0.5, 0.0), 55.0]
 		cams["guided_net"] = [s0.pos - (gl - s0.pos).normalized() * 2.5 + Vector3(0.0, 1.8, 0.0), gl + Vector3(0.0, 0.6, 0.0), 45.0]
-	if moment == "shield":                        # #175: side on, the Cleric and the shielded Bruiser
+	if moment == "shield":                        # #175: side on, the Cleric and the shielded Barbarian
 		var bs: Skater = m.skaters[victim] if victim >= 0 else s0
 		var md := (s0.pos + bs.pos) * 0.5
 		cams["shield"] = [md + Vector3(7.0, 2.4, 0.0), md + Vector3(0.0, 0.8, 0.0), 50.0]
