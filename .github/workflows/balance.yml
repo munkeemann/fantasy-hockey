@@ -27,7 +27,7 @@ permissions:
 env:
   GODOT_VERSION: 4.7.1-stable
   GODOT_SHA512: 4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9
-  SIZE: ${{ inputs.size || 'quick' }}
+  SIZE: ${{ inputs.size || 'full' }}
   CLASSES: ${{ inputs.classes }}
   PARTS: ${{ inputs.parts }}
 
