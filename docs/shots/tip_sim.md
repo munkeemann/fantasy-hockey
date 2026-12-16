@@ -28,7 +28,7 @@ Shots meant for him (past his blade), goals:
    shots with nobody there, or past a Ranger who presses nothing, score 0%. Best is the slot, 4.5 m out (54%); 12.5 m
    out is past `Match.TIP_AUTO` and he only tips when aiming. Shots at the net itself: 3% before, 7% now, 2% with nobody.
 2. **Looking at the goalie spoils it.** With the crosshair resting on the middle of the net he scores 4%: that counts as
-   an aim, so the puck goes into the goalie or over the bar through him, instead of to the corner he'd have picked
+   an aim, so the puck goes into the goalie or misses the net, instead of to the corner he'd have picked
    by himself. The old Monk did the same.
 3. **Holding LT, he is worse than anyone else.** LT held is a one-timer: a Ranger scores 51%, the Monk 35%. His passive
    takes the puck first and sends it on at 85% of its speed, at least 18 m/s, in place of a full one-timer. With his
