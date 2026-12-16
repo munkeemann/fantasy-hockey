@@ -15,6 +15,7 @@ extends RefCounted
 ## - loose: the quickest to it on each team chases, the others take shape; a heavy body checks a light racing it
 ##   for the puck (#75).
 ## - a faceoff's draw (#167): a bot centre taps X (check) Match.draw_react s after the puck lands; the rest wait.
+##   Its stick (Intent.move) says where it sends it (#299, draw_way, DRAW_WAYS): mostly back, a wing, forward at times.
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
 ## - icing and offside (#107, when Match has them on): without the puck a bot stays onside: while the puck is outside its
 ##   attacking zone it holds at the blue line, and in a delayed offside it skates back out to tag up and leaves the puck
@@ -78,6 +79,9 @@ const SHOOT_RANGE := 12.5
 # one above. Expert's is 0: the bots of before, untouched (no draw from the match's RNG either). Practice ignores it.
 const AIM_ERROR := [0.0, 0.0083, 0.013, 0.0195]
 const LEVEL_NAMES := ["Expert", "Hard", "Normal", "Easy"]
+# Where bots send a draw they win (#299): the share forward and to the wing who isn't the one back (the rest: back), at a
+# dot on the half they attack, at centre ice and on their own half (draw_way).
+const DRAW_WAYS := {"theirs": [0.2, 0.2], "centre": [0.0, 0.25], "own": [0.0, 0.25]}
 const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
@@ -376,6 +380,8 @@ static func _think(m: Match, i: int) -> Intent:
 		_guided_at(m, s, it)
 		_burst_at(m, s, it)
 		return it
+	if _take_draw(m, s, it):
+		return it
 	if _swing_at(m, s, it):
 		return it
 	if _arrow_at(m, s, it):
@@ -416,6 +422,41 @@ static func _draw_tap(m: Match, s: Skater, it: Intent) -> void:
 		return
 	if m.draw_land_t + Match.DT >= float(m.draw_react[t]) - 0.0001:
 		it.check = true
+		it.move = draw_way(m, s)
+
+
+## A draw won is on its way to this bot (#299, Match.draw_to), till somebody touches it or it has gone by: the defender
+## skates up the line onto it, a winger stands where he lined up (near their net ready to one-time it), the puck coming to his
+## stick. (selfplay, 20 games, at centre ice, his team still has it 3 s later: the defender standing still 60%, skating up
+## 70%; a winger going to meet it 45%, standing 80%.)
+static func _take_draw(m: Match, s: Skater, it: Intent) -> bool:
+	var pk := m.puck
+	if m.draw_to != s.id or pk.holder >= 0 or pk.last_touch != int(m.draw_c[s.team]) or m.phase_t > 1.5:
+		return false
+	var d := s.blade() - pk.pos
+	d.y = 0.0
+	if pk.vel.dot(d) <= 0.0:
+		return false
+	if int(m.draw_aim(m.skaters[pk.last_touch], -m.skaters[pk.last_touch].forward())["to"]) == s.id:
+		var way := Vector3(pk.vel.x, 0.0, pk.vel.z).normalized()
+		it.move = (-way - (d - way * d.dot(way)) * 2.0).limit_length(1.0)   # up the puck's line, his blade kept on it
+		return true
+	_ready_one_timer(m, s, it)
+	return true
+
+
+## Where a bot centre sends a draw it wins (#299), as a push of its stick: by the roll it made as the puck landed and
+## where the faceoff is (DRAW_WAYS): mostly back, sometimes a wing, forward only in the end it attacks.
+static func draw_way(m: Match, s: Skater) -> Vector3:
+	var z := m.faceoff_pos.z * Rink.attack_sign(s.team)
+	var w: Array = DRAW_WAYS["centre" if absf(z) < 1.0 else ("theirs" if z > 0.0 else "own")]
+	var x := float(m.draw_roll[s.team])
+	if x < float(w[0]):
+		return s.forward()
+	if x >= float(w[0]) + float(w[1]):
+		return -s.forward()
+	var deep := int(m.draw_aim(s, -s.forward())["to"])
+	return -s.right() if int(m.draw_aim(s, s.right())["to"]) == deep else s.right()   # the wing who isn't the one back
 
 
 # --- With the puck ---------------------------------------------------------------------------------------------------

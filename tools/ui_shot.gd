@@ -28,7 +28,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
 
@@ -212,6 +212,16 @@ func _shoot(scene: String, size: Vector2i) -> void:
 				game._show_over()
 			elif scene == "hud1" or scene == "hud1_goal":
 				_busy(game, scene == "hud1_goal")
+		"faceoff2", "faceoff4":
+			# #299: a faceoff in split screen, both centres people: each has the prompt in their own picture
+			var fn := int(scene.substr(7))
+			for k in fn:
+				game.joined.append({"device": ["kb1", "pad0", "pad1", "pad2"][k], "team": k % 2,
+						"role": ["ranger", "ranger", "heavy", "rogue"][k], "tag": "P%d" % (k + 1)})
+			game._start_match()
+			_run(game, 0.2)
+			game.m.faceoff_t = 1.6
+			game.step_frame(DT)
 		"hud2", "hud4":
 			var n := int(scene.substr(3))
 			var devs := ["kb1", "pad0", "pad1", "pad2"]

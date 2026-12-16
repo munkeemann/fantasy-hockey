@@ -36,6 +36,9 @@ extends RefCounted
 ## again, so mashing never wins. Both in the same tick: a coin toss (the match's rng). Nobody in DRAW_WAIT s (and always
 ## in practice): the old rule, the puck lies on the dot and the first stick to it has it ("draw" with who -1). Bots tap
 ## BOT_REACT s after the landing (drawn from the rng as it lands; Bot._think). Online the host's sim decides.
+## Aiming it (#299, the owner: "LS is direction and X is still to win"): the winner's left stick at the tap (stick_way,
+## with its grace) sends the puck back to the defender, to the wing on that side, or forward, loose past the other centre
+## (draw_aim); centred it stays on his stick. The "draw" event has `way` and `to`; sent on, a "pass" follows, not "receive".
 ##
 ## Icing and offside (#107, the owner: "add icing and offsides as toggles in developer settings"): off by default (the
 ## arcade game: "No offside, no icing"); Game turns them on from Settings' Developer page (`icing`, `offside`; online
@@ -67,6 +70,12 @@ const DRAW_WAIT := 1.0         # s after the landing with no tap: the old rule (
 const JUMP_LOCK := 0.3         # s a centre who tapped before the landing (or while locked) can't win the draw
 const BOT_REACT := Vector2(0.20, 0.35)   # s: a bot centre taps this long after the landing, evenly spread ...
 const BOT_REACT_CLASS := {"light": -0.02, "heavy": 0.02}   # ... a light skater a touch quicker, a heavy slower
+# Aiming the draw (#299, the owner: "I like faceoff direction a lot! LS is direction and X is still to win."; Claude's numbers)
+const DRAW_AHEAD := 0.7        # the stick within 45 degrees of straight ahead or back (cos); between them: that side's wing
+const DRAW_PASS := 13.0        # m/s along the ice to the teammate's blade (4 to 11 m away: there in 0.25 to 0.8 s)
+const DRAW_PUSH := 5.0         # m/s forward, past the other centre, loose ...
+const DRAW_BEAT := 1.0         # ... who can't take it for this long (beaten: it goes by him and he has to turn); about
+                               # even: bots' winners had it 3 s later 44% of the time (faster, or a shorter wait: 10-20%)
 
 const FILL := 0.75             # the meter: up in FILL s, down in FILL s, then a fake
 const PASS_MIN := 9.0          # m/s along the ice at the meter's bottom and top
@@ -595,6 +604,8 @@ var draw_c := [-1, -1]         # who takes the draw for each team (centre(t) at 
 var draw_lock := [0.0, 0.0]    # s each centre is still locked out for a jump
 var draw_jumps := [0, 0]       # jumps by each centre at this faceoff
 var draw_react := [-1.0, -1.0] # bots: s after the landing each centre taps (drawn as the puck lands)
+var draw_to := -1              # the teammate the draw just won was sent to (#299; -1 none): a bot waits for it (Bot._take_draw)
+var draw_roll := [0.0, 0.0]    # bots: 0..1, where each would send it (#299, Bot.draw_way; drawn with draw_react)
 var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an own goal
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
@@ -4178,7 +4189,10 @@ func _draw(dt: float) -> void:
 	for t in 2:
 		draw_lock[t] = maxf(float(draw_lock[t]) - dt, 0.0)
 		var c := int(draw_c[t])
-		if c < 0 or c >= _its.size() or _its[c] == null or not (_its[c] as Intent).check:
+		if c < 0 or c >= _its.size() or _its[c] == null:
+			continue
+		_draw_stick(skaters[c], _its[c], dt)
+		if not (_its[c] as Intent).check:
 			continue
 		if not landed or float(draw_lock[t]) > 0.0:
 			draw_lock[t] = JUMP_LOCK
@@ -4202,6 +4216,7 @@ func _draw(dt: float) -> void:
 		for t in 2:
 			var c: Skater = skaters[int(draw_c[t])] if int(draw_c[t]) >= 0 else centre(t)
 			draw_react[t] = bot_react(c.role, rng.randf())
+			draw_roll[t] = rng.randf()
 		events.append({"kind": "draw_go", "pos": faceoff_pos, "centres": draw_c.duplicate()})
 
 
@@ -4210,10 +4225,52 @@ static func bot_react(role: String, x: float) -> float:
 	return lerpf(BOT_REACT.x, BOT_REACT.y, clampf(x, 0.0, 1.0)) + float(BOT_REACT_CLASS.get(Skater.weight_of(role), 0.0))
 
 
-## Team t's centre won the draw (#167): the puck on its stick, play on. `tie`: both tapped in the same tick (a coin
-## toss decided it).
+## A centre's left stick during the draw (#299): a firm push is remembered as a pass's is while A is held
+## (_remember_stick), so letting go of the stick and tapping X together still counts as the push (stick_way).
+func _draw_stick(s: Skater, it: Intent, dt: float) -> void:
+	var ls := left_stick(it)
+	if ls.length() >= STICK_FIRM:
+		_firm_ls[s.id] = ls.normalized()
+		_firm_age[s.id] = 0.0
+	elif _firm_age.has(s.id):
+		_firm_age[s.id] += dt
+
+
+## Where the draw goes if centre `s` wins it with the stick pushed `want` on the ice (#299; ZERO: centred): {way, to}.
+## way "keep": on its own stick (centred). "back": to the teammate nearest their own net (the defender). "left" /
+## "right" (`s`'s own): to the teammate on that side. "forward": past the other centre, loose (to -1). Pure.
+func draw_aim(s: Skater, want: Vector3) -> Dictionary:
+	want.y = 0.0
+	if want.length() < 0.001:
+		return {"way": "keep", "to": -1}
+	want = want.normalized()
+	var ahead := want.dot(s.forward())
+	if ahead >= DRAW_AHEAD:
+		return {"way": "forward", "to": -1}
+	var side := signf(want.dot(s.right()))
+	var best: Skater = null
+	var best_v := -INF
+	for o in team_skaters(s.team):
+		if o == s or o.out_of_play():
+			continue
+		var d := o.pos - s.pos
+		var v := -d.dot(s.forward()) if ahead <= -DRAW_AHEAD else d.dot(s.right()) * side
+		if v > best_v:
+			best_v = v
+			best = o
+	if best == null:
+		return {"way": "keep", "to": -1}
+	return {"way": "back" if ahead <= -DRAW_AHEAD else ("right" if side > 0.0 else "left"), "to": best.id}
+
+
+## Team t's centre won the draw (#167), play on: the puck where its left stick points (#299, draw_aim: a person's as a
+## pass reads it, stick_way; a bot's is its move), on its own stick with it centred. `tie`: both tapped in the same tick
+## (a coin toss decided it). A puck sent on is a pass (the "pass" event, `draw` true) to the teammate's blade, and no icing.
 func _draw_won(t: int, tie: bool) -> void:
 	var s := skaters[int(draw_c[t])]
+	var it: Intent = _its[s.id]
+	var want := stick_way(s, it) if it.aim != Vector3.ZERO else Vector3(it.move.x, 0.0, it.move.z)
+	var aim := draw_aim(s, want)
 	var react := draw_land_t
 	_draw_over()
 	puck = Puck.new()
@@ -4221,8 +4278,22 @@ func _draw_won(t: int, tie: bool) -> void:
 	puck.pos = blade_spot(s)
 	stats["draws"][t] += 1
 	events.append({"kind": "draw", "who": s.id, "team": t, "react": react, "how": "tie" if tie else "tap",
-			"lost": int(draw_c[1 - t]), "jumps": draw_jumps.duplicate(), "pos": faceoff_pos})
-	events.append({"kind": "receive", "who": s.id, "draw": true})
+			"lost": int(draw_c[1 - t]), "jumps": draw_jumps.duplicate(), "pos": faceoff_pos,
+			"way": aim["way"], "to": aim["to"]})
+	if aim["way"] == "keep":
+		events.append({"kind": "receive", "who": s.id, "draw": true})
+		return
+	var v := want.normalized() * DRAW_PUSH
+	if int(aim["to"]) >= 0:
+		var at := blade_spot(skaters[int(aim["to"])])
+		v = release_velocity(s, Vector3(at.x, 0.0, at.z), DRAW_PASS)
+	else:
+		var beaten := skaters[int(draw_c[1 - t])]
+		beaten.no_pick = maxf(beaten.no_pick, DRAW_BEAT)
+	_let_go(s, v, false, int(aim["to"]), false, v.length())
+	draw_to = int(aim["to"])
+	events[-1]["draw"] = true
+	_ice = {}
 
 
 ## Nobody tapped in DRAW_WAIT s (or practice, #167): the old rule, the puck loose on the dot, the first stick to it.
@@ -4232,7 +4303,7 @@ func _draw_open() -> void:
 	puck.vel = Vector3.ZERO
 	stats["draws_open"][0] += 1
 	events.append({"kind": "draw", "who": -1, "team": -1, "react": -1.0, "how": "practice" if practice else "none",
-			"lost": -1, "jumps": draw_jumps.duplicate(), "pos": faceoff_pos})
+			"lost": -1, "jumps": draw_jumps.duplicate(), "pos": faceoff_pos, "way": "", "to": -1})
 
 
 ## The draw is decided: play on.
@@ -4240,6 +4311,8 @@ func _draw_over() -> void:
 	phase = Phase.PLAY
 	phase_t = 0.0
 	drop = false
+	for c in draw_c:
+		_firm_age.erase(int(c))    # (#299: the draw's stick never steers a pass after it)
 	_rules_reset()
 
 
@@ -4278,6 +4351,8 @@ func _line_up(spot := Vector3.ZERO) -> void:
 	draw_lock = [0.0, 0.0]
 	draw_jumps = [0, 0]
 	draw_react = [-1.0, -1.0]
+	draw_roll = [0.0, 0.0]
+	draw_to = -1
 	puck = Puck.new()
 	puck.pos = Vector3(spot.x, DROP_H, spot.z)
 	for s in skaters:

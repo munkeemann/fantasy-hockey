@@ -124,7 +124,7 @@ speed. but make it harder for them to change direction. that will be the downsid
 the turning back: "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now." At full speed a quarter turn takes them what it did before they got faster, the longest of all classes, and they
 stop longer than anyone.
 
-A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice). A
+A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice; ticket 299: the left stick says where it goes). A
 body check that knocks the carrier back or harder jars the puck loose. Since the checking tickets (75 and 76) heavier
 players have the edge in every hit and pin lighter ones to the boards longer.
 
@@ -569,7 +569,12 @@ the goal back. Controls: section 4, "In goal".
   every tap meanwhile starts that again, so mashing loses. Nobody taps within a second: the puck lies on the dot and
   the first stick to it has it (always so in practice). Bots react in 0.20 to 0.35 seconds, a light a touch quicker,
   a heavy a touch slower. The HUD says who won and how quick, and the play log keeps every reaction time. The
-  numbers and putting the puck on the winner's stick (rather than drawing it back to a winger) are Claude's.
+  numbers are Claude's.
+- Aiming the draw (ticket 299: "LS is direction and X is still to win"): the winner's left stick at the tap picks where
+  the puck goes. Back: to the defender's stick. Left or right: to the teammate on that side. Forward: loose past the
+  other centre, who can't take it for a second; a gamble, the winner still has it three seconds later a bit less than
+  half the time. Centred: on their own stick, as before. Bots mostly go back, sometimes to a wing, and forward now and
+  then in the end they attack.
 - 3-minute matches; a tie goes to sudden-death overtime.
 - No penalties. The puck never leaves the rink: netting above the glass keeps it in.
 - Icing and offside (ticket 107: "add icing and offsides as toggles in developer settings"): off by default, the
@@ -733,6 +738,7 @@ replay. Settings has a Voices volume (0 turns them off).
 | ticket 157 | A skater taken out comes back after 3 seconds (Sean) | in the game |
 | ticket 165 | Cooldown icons for the class ability and the body check (Sean) | in the game |
 | ticket 167 | The faceoff mini game: tap X once the puck lands | in the game |
+| ticket 299 | Aiming the faceoff with the left stick | in the game |
 | ticket 185 | Four looks for the ice | in the game |
 | ticket 200 | Join screen: change the bots' classes | in the game |
 | ticket 203 | The elven galleries, a third arena | in the game |
@@ -958,7 +964,6 @@ Size is the work: S under an hour, M a few hours, L a day of rounds.
 | **Saucer pass** | Hold A past the meter's top: the pass lifts over sticks and kneeling blockers and lands flat a few metres on | An answer to a stick or a block in the lane | S |
 | **Drop pass** | Tap A with the left stick straight back: the puck stays where it is for the mate behind | Two-man rushes | S |
 | **Stick lift** | X from behind or beside an opponent without the puck lifts their stick for 0.6 s: no pass taken, no one-timer, no tip | Defence away from the puck, and the answer to tips | M |
-| **Winning the draw to someone** | The left stick as X wins the faceoff picks where the puck goes: back, or to a wing | Set plays; today the winner just has it | S |
 | **Pulling the goalie** | Losing in the last 45 s, D-pad down: the goalie skates off and a fourth skater (a bot) comes on, the net empty | The best last minute in sport | M |
 | **Penalty shot** | Flooring a skater from behind who is alone on the goalie: the play stops and they go in alone | Breakaways finish; a first, small rule. A toggle | M |
 | **Shootout** | Overtime still level after 2 minutes: best of three, one at a time, and its own mode on the menu | A quick mode for two people on one couch | M |
@@ -1013,7 +1018,9 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The rink: 67.5 x 29.25 m, 12.5% bigger than the first 60 x 26 m ([PR 59]; you said 10 to 15%), without growing
   the nets, creases or goalies.
 - [ ] Faceoffs (ticket 167): tap X once the puck lands; 0.3 s lockout for a jump; bots 0.20-0.35 s; nobody within
-  1 s, the old race; the winner gets the puck on the stick, not drawn back to a winger.
+  1 s, the old race; the winner gets the puck on the stick with the left stick centred.
+- [ ] Aiming the draw (ticket 299): back and the wings 13 m/s to the teammate's stick; forward 5 m/s past the other
+  centre, who can't take it for 1 s.
 - [ ] At an end-zone faceoff, each team has a winger on the boards side; the defenders' other winger stands in front
   of their net, the attackers' back at the point.
 

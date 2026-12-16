@@ -1988,7 +1988,10 @@ func _on_event(e: Dictionary) -> void:
 		"draw":
 			var dw := int(e.get("who", -1))
 			if dw >= 0:   # #167: who won it and how quick (the old rule, nobody tapped: nothing to say)
-				hud.toast("%s WINS THE DRAW  %.2f s" % [_who(dw).to_upper(), float(e.get("react", 0.0))],
+				# (#299: and where they sent it; "" on their own stick)
+				var sent := String({"back": " BACK", "left": " TO THE WING", "right": " TO THE WING",
+						"forward": " FORWARD"}.get(String(e.get("way", "")), ""))
+				hud.toast("%s WINS THE DRAW%s  %.2f s" % [_who(dw).to_upper(), sent, float(e.get("react", 0.0))],
 						UiTheme.team(m.skaters[dw].team), 1.2)
 		"respawn":
 			# back from a head-off or a burst on an own end-zone dot, facing up the ice (#131): a person's camera goes
@@ -2238,6 +2241,21 @@ func step_frame(dt: float) -> void:
 	split.update(_draw, dt, falling)
 	_dev_frame(dt)
 	hud.update_match(m)
+	hud.draw_prompts(_draw_takers())
+
+
+## Who on this screen takes the faceoff that's on, for the HUD's prompt (#299): [[their picture, a gamepad], ...]. None in
+## practice (no draw there) or once play is on. (Match.centre, not draw_c: a client's mirror has no line-up of its own.)
+func _draw_takers() -> Array:
+	var out: Array = []
+	if practice or m.phase != Match.Phase.FACEOFF or mode != Mode.MATCH:
+		return out
+	var rects := split.cell_rects()
+	for i in players.size():
+		var s: Skater = m.skaters[int(players[i].id)]
+		if not s.is_goalie() and m.centre(s.team) == s and i < rects.size():
+			out.append([rects[i], String(players[i].device).begins_with("pad")])
+	return out
 
 
 ## A frame of a goal's replay (#89): the views posed from the recording, their clips stepped at its speed, its camera.

@@ -21,7 +21,9 @@ What runs (about two minutes; the games run at below-normal priority):
                                                                              plays the match to the end
                                                                              and stays until the host goes
   B  host    --host --start-when=1 --net-test --quit-after=48
-     client  --join=127.0.0.1 --humans=1 --net-test --leave-after=10         leaves 10 s into the match
+     client  --join=127.0.0.1 --humans=1 --net-test --net-draw --leave-after=10   (#299) its stand-in takes team 0's
+                                                                             second spot, the centre, and the draw (the
+                                                                             left stick back, X); leaves 10 s in
      build   --join=127.0.0.1 --net-build=0000000    (after the client)      a game of another build
      proto   --join=127.0.0.1 --net-proto=99         (after that one)        a game of another online version
   C  host    --host --start-when=1 --net-test --quit-after=30
@@ -68,6 +70,8 @@ Checks:
   goalie      (C, #103) the client's person took team 1's goal on the join screen (#251: the spot, as a click there
               does): the host plays that goalie (skater 7) from the client's input (its glove save, sent from the
               client, starts on the host), and when the client leaves the host's AI takes the goalie back
+  draw        (B, #299) the client's centre holds the left stick back through the faceoff: the host reads it as "back",
+              and every draw comes to the client as the host decided it (who won, where it was sent)
   errors      no engine or script errors in any of the games
   bandwidth   what the host sends one client, on average, in kB/s (must stay under 100)
 """
@@ -462,7 +466,7 @@ def main():
     # --- B: leaving mid-match, then other builds ---
     host_b = launch(godot, ["--host", "--start-when=1", "--net-test", "--quit-after=48"] + common, logs["host_b"])
     wait_for(logs["host_b"], "hosting on port", 30)
-    client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--leave-after=10", "--quit-after=60"]
+    client_b = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-draw", "--leave-after=10", "--quit-after=60"]
                       + common, logs["client_b"])
     finish(client_b, 70)
     build = launch(godot, ["--join=127.0.0.1", "--net-build=0000000", "--net-test", "--quit-after=20"] + common,
@@ -499,6 +503,17 @@ def main():
           and back is None,
           "host: the client's skater %s -> bot when it left; afterwards it moved %s over %d host ticks"
           % (botted or bmine, ", ".join("%.1f m" % d for d in moved) or "-", len(after) * 10))
+
+    # draw (#299)
+    dh = [m.group(1) for m in find_all(HB, r"event draw at host tick \d+: (.*)")]
+    dc = [m.group(1) for m in find_all(CB, r"event draw at host tick \d+: (.*)")]
+    sticks = [m.group(1) for m in find_all(HB, r"draw stick of skater \d+: (\w+)")]
+    first = dh[0] if dh else ""
+    mine_won = bool(bmine) and re.search(r'"who": %d,' % bmine[0], first) is not None
+    check("draw", bmine == [1] and len(dc) >= 1 and dh[:len(dc)] == dc and sticks[:1] == ["back"]
+          and (not mine_won or '"way": "back"' in first),
+          "the client's skater %s, its stick %s on the host; %d draws on the client, the same as the host's; the first %s: %s" % (
+              bmine, sticks[:1], len(dc), "won by it" if mine_won else "lost to the bot", first))
 
     # version
     refused = find(BS, r"failed: (Update your game: .*)")

@@ -304,7 +304,26 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   (`BOT_REACT`), a light class 0.02 s quicker and a heavy 0.02 s slower (measured: 0.19-0.35 s, mean 0.27). Online the
   host's sim decides (the taps travel as intents, as every press does). Events `draw_go`, `draw_jump`, `draw` (with
   `react`, the winner's seconds from the landing); the play log has them and marks a person's X as did "draw" /
-  "jump". The puck on the stick (not drawn back to a winger) is Claude's call, as are all the numbers.
+  "jump". The puck on the stick was Claude's call, as are all the numbers.
+- **Aiming the draw (#299)** (the owner: "I like faceoff direction a lot! LS is direction and X is still to win.").
+  Who wins is as above; the winner's left stick at the tap says where the puck goes (`Match.draw_aim`, the numbers and
+  choices Claude's). It is read as a pass's is (`Match.stick_way`): relative to the skater, the camera's turn taken out, and
+  a firm push let go up to 0.2 s before the tap still counts.
+  - Centred: on the winner's own stick, exactly the old result.
+  - Back (within 45 degrees): a 13 m/s pass to the blade of the teammate nearest their own net, the defender. The safe one.
+  - Left or right: the same to the teammate on that side. The line-up has one on each side of every dot, 4 to 11 m away (there in
+    0.25 to 0.8 s); one of the two is also the one back. A bot it's sent to takes it (`Bot._take_draw`):
+    the defender skates up onto it, a winger holds his place; a person's draws to bots, 180 of 180 caught, and still the
+    winners' 3 s later 84% of the time.
+  - Forward (within 45 degrees): the puck goes loose at 5 m/s exactly the way the stick points, past the other centre, who can't take
+    it for 1 s. The risky one: bots' winners got to it first 2 times in 3, and had it 3 s later 44% of the time.
+  It counts as a pass, never as icing. Bots send it back 75% of the time and to the other wing 25%; on the half they
+  attack 60 / 20 and 20 forward (`Bot.DRAW_WAYS`). The HUD prompts each person who takes the draw, high in their own
+  picture, from the line-up to the tap: their stick, AIM THE PUCK, their button, ON NOW!; the line after says WINS THE DRAW
+  BACK / TO THE WING / FORWARD. It doesn't show what the stick says now: in split screen the other centre would
+  see it. The `draw` event has `way` and `to` (the play log and the Developer console say them). Online the stick is
+  in every intent already and the host decides. selfplay's `DRAWS` lines: who has the puck 3 s after a draw won, by the
+  way it went. Pictures: `docs/ui/faceoff_aim_*.png`.
   3 minutes, golden-goal overtime on a tie.
 - **Icing and offside** (#107, the owner: "add icing and offsides as toggles in developer settings"). Two rows on
   Settings' Developer page, Icing and Offside, Off / On, both Off by default (the arcade game). On, they are the real
