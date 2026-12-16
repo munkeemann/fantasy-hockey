@@ -690,6 +690,16 @@ jester's caps and iron helms tumble in over the glass from the stands all round,
 on the screen and a bigger roar. The replay waits for them, then they lie on the ice a moment before the faceoff clears
 them. Anyone can have one, bots and goalies too; own goals don't count, and there are none in practice.
 
+### Tournament
+
+**In the game, barebones** (ticket 306, the owner: "Go ahead and make a barebones version of the tournament"). TOURNAMENT
+on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
+bracket of 32 lords' teams. One loss ends the run; win the final and your lord wears the crown. The bracket shows the next
+rival's classes and its stars, one to five, for strength, skill and teamwork; the other matches are simulated. The run is
+kept between matches, and a match left midway starts over. People on other pads can play the teammates. No gold, upgrades,
+levels or online play yet. The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
+only roughly measured. Details: [DESIGN.md](DESIGN.md), "The tournament (#306)".
+
 ### Practice
 
 **In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink),
@@ -811,12 +821,11 @@ Only what isn't in the game yet. What is in it is in sections 2 to 10.
 
 | | What | Status |
 |---|---|---|
-| ticket 306 | The tournament, barebones: 32 teams, five rounds, one crown (section 12) | in progress |
 | ticket 176 | The Shaman, in the Fighter's place: waiting for the owner's design | planned |
 
 ## 12. Campaign and progression
 
-**Planned.** The owner's idea (16 Dec, ticket 304). Nothing of it is built, and the pictures are mockups. What is the
+**Planned.** The owner's idea (16 Dec, ticket 304). Only the barebones tournament is built (ticket 306, section 6); the pictures are mockups. What is the
 owner's and what is Claude's is marked.
 
 > "The core is a 32-team, 5-round hockey tournament. Each team belongs to a different lord, and the winner becomes king
@@ -946,7 +955,7 @@ Leave to them: a map of stops to pick from, referees to bribe, a roster of odd h
 
 ### What to build first
 
-Claude's order. Each step is playable, and the first shows whether the idea is fun before the rest is paid for. Step 1 is being built (ticket 306). Sizes: S
+Claude's order. Each step is playable, and the first shows whether the idea is fun before the rest is paid for. Step 1 is in the game (ticket 306). Sizes: S
 under an hour, M a few hours, L a day of rounds, XL more.
 
 | Step | What | Size |

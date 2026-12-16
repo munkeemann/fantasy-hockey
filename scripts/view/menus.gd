@@ -26,7 +26,8 @@ extends CanvasLayer
 ##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
+const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice",
+		"tour_home", "tour_start", "tour_bracket", "tour_end"]   # (#306: TournamentView)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
 const LOBBY_BUTTONS := ["lobby_start", "lobby_back"]
@@ -78,6 +79,8 @@ var _type_into: LineEdit       # the box the keypad types into (the last one in 
 var _recent_row: HBoxContainer
 var _join_status: Label
 var _compendium: Compendium
+var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
+var tour_view: TournamentView      # #306: the tournament's screens
 var _notice_title: Label
 var _notice_text: Label
 
@@ -99,6 +102,8 @@ func _ready() -> void:
 	_build_over()
 	_build_join()
 	_build_notice()
+	tour_view = TournamentView.new(self)
+	tour_view.build()
 	for k in _screens:
 		(_screens[k] as Control).visible = false
 
@@ -123,6 +128,8 @@ func show_screen(name: String) -> void:
 		_refresh_join()
 	elif name == "compendium":
 		_first[name] = _compendium.open()
+	elif name.begins_with("tour_"):
+		tour_view.opened(name)
 	var f: Control = _first.get(name)
 	if f != null and f.is_inside_tree():
 		f.grab_focus()
@@ -157,6 +164,9 @@ func back() -> bool:
 		"notice":
 			show_screen("front")
 			return true
+	if screen.begins_with("tour_"):
+		tour_view.back()
+		return true
 	return false
 
 
@@ -164,7 +174,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back", "tour_menu"] else "select")
 	match id:
 		"play":
 			game.enter_lobby()
@@ -181,6 +191,8 @@ func press(id: String) -> void:
 			show_screen("front")
 		"over_teams":
 			game.enter_lobby()
+		"tournament":
+			game.tour_open()
 		"practice":
 			show_screen("practice")
 		"compendium":
@@ -224,6 +236,8 @@ func press(id: String) -> void:
 			elif id.begins_with("faction") and id.length() > 8:
 				# #114: a side's faction picker's arrows, "faction0_prev" ... "faction1_next"
 				game.step_faction(int(id.substr(7, 1)), 1 if id.ends_with("_next") else -1)
+			elif id.begins_with("tour_"):
+				tour_view.press(id)
 			elif id.begins_with("practice_"):
 				game.start_practice(last_dev, id.substr(9))
 			elif id.begins_with("key_"):
@@ -436,14 +450,14 @@ func _build_front() -> void:
 	sp.add_child(sub)
 	v.add_child(sp)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 8
+	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
-	var col := UiTheme.vbox(8)
+	var col := UiTheme.vbox(5)
 	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
 	var upd := UpdateButton.new()
 	upd.button.focus_entered.connect(_front_focus.bind("update"))
 	col.add_child(upd)
-	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["online", ""], ["compendium", "COMPENDIUM"],
+	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["compendium", "COMPENDIUM"],
 			["settings", "SETTINGS"], ["quit", "QUIT"]]:
 		if it[0] == "online":
 			# Online play: Host and Join side by side, together as wide as a button.
@@ -463,7 +477,7 @@ func _build_front() -> void:
 			col.add_child(row)
 			continue
 		var b := _button(it[0], it[1])
-		b.custom_minimum_size.y = FRONT_H   # (60 before the compendium: six rows clear of the prompts)
+		b.custom_minimum_size.y = FRONT_H   # (60 before the compendium)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
@@ -476,6 +490,7 @@ func _build_front() -> void:
 	v.add_child(col)
 	_first["front"] = _buttons["play"]
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
+	(_footers["front"] as Control).anchor_left = strip.anchor_right   # (beside the column: seven rows come down to them, #306)
 
 
 func _front_focus(id: String) -> void:
@@ -1385,6 +1400,21 @@ func show_end(title: String, color: Color, score: String, sub: String) -> void:
 ## The final score's box score (#295): the match's, its MVP marked (BoxScore.mvp).
 func show_box(m: Match, tags: Dictionary, mvp: int) -> void:
 	over_board.show_match(m, tags, mvp)
+
+
+## The final score and the pause menu of a tournament match (#306), after update_online: the one way on is CONTINUE (to the
+## bracket), and leaving says what it costs.
+func tour_labels(on: bool) -> void:
+	var b := _buttons["rematch"] as Button
+	b.text = "CONTINUE" if on else "REMATCH"
+	(_buttons["over_menu"] as Button).visible = not on
+	if on != _tour_on:
+		_tour_on = on
+		_footer("over", [["Continue", "Enter", "A"]] if on else [["Rematch", "Enter", "Start"], ["Select", "Space", "A"], ["Menu", "Esc", "B"]])
+	if not on:
+		return
+	_pause_note.visible = true
+	_pause_note.text = "Tournament: leave, and this match starts over when you come back."
 
 
 # --- online: what only the host decides, joining, notices ---

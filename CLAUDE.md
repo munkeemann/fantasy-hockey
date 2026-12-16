@@ -79,6 +79,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - A person can play goalie (#103, the owner: "add a goalie mode where the user can play as the goalie"): a side's goal
   is its fourth spot on the join screen (#251), practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
   in `docs/DESIGN.md`.
+- The tournament (#306, the owner: "Go ahead and make a barebones version of the tournament"): TOURNAMENT on the front menu,
+  32 lords' teams, five rounds, one loss and out, offline only. `scripts/sim/tournament.gd` (`Tournament`: teams, draw,
+  simulated games, the save), `scripts/view/tournament_view.gd` (screens), `scripts/view/heraldry.gd` (crests, drawn in
+  code), Game's `tour_*` functions. A rival's stars change its skaters' stats (`Skater.form`) and its bots (`Match.wits`);
+  three stars is the plain game to the tick. A new class needs a job in `Tournament.JOBS`. The run is
+  `user://tournament.json`, never touched by runs with user args. `docs/DESIGN.md`, "The tournament (#306)". Pictures:
+  ui_shot's `tour_home`, `tour_start`, `tour_bracket`, `tour_later`, `tour_over`, `tour_out`, `tour_crown`. What the stars
+  are worth: `tools/tournament_sim.gd -- --b=5,5,5 [--a=3,3,3] --games=60`, only when the owner asks for a balance run.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
   Its page (#239, the owner: "an html page that always mirrors the design document, but is organized better for human
   readability and interaction"): `docs/design/index.html`, double-click it. It keeps no copy of the text: it reads the
@@ -403,7 +411,7 @@ picture and the aim ray, so the puck still goes exactly there; flow_check checks
 right for every class shown; bots keep `Match.usual_hand` by place, the middle one left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
-Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /
@@ -453,7 +461,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `940 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `964 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -664,6 +672,8 @@ the carrier's puck and a mate would be first to it, burst down a lane nobody can
 of the net for tips before any heavy (`tip_man`; a heavy beside him takes the point). Line-ups without a Monk play the same
 to the tick. With a Monk a side (`--lineup=hkg,hkg`, 20 games, seed 100; before in brackets): goals a game 8.1 (7.0), save %
 64.8 (70.4), flurries 9.2 a game (4.3), tips 16 in all (1), problems 0.
+Every bot goes round a net in its way, by the shorter side (#309; `Bot._round_net`, run on each bot's move in `Bot.think`):
+pushing into one fell from 1.8-2.0 s a game (all six skaters, 6 games each of three line-ups) to 0.2 s.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
