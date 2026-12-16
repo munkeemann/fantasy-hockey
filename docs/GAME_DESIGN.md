@@ -310,7 +310,7 @@ front fades (ticket 5). The puck is drawn bigger than real, with a marker that m
 **In the game.** The owner's rule from Slampipe: **the puck goes exactly where the crosshair is.** No aim assist, no
 random spread.
 
-- Crosshair on something (the net, a goalie, a teammate, the ice): the puck passes exactly through that point, along
+- Crosshair on something (the net, a teammate, the ice; it looks through goalies to the net behind them, #269): the puck passes exactly through that point, along
   the ice if the point is on the ice, otherwise on an arc.
 - Crosshair on open air: a lifted shot along the crosshair's line at the power you held.
 - Nothing shows where a shot will go before it goes. Bots have no crosshair; they pick a target.

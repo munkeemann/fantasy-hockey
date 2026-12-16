@@ -91,6 +91,8 @@ func _init() -> void:
 	_block()
 	_block_backwards()
 	_difficulty()
+	_low_corners_269()
+	_range_270()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1701,8 +1703,9 @@ func _long_shots() -> void:
 		if _gap_shot(Vector2(0.0, 16.0), _post(0.89) if k % 2 == 0 else -_post(0.89), 0.1, 16.0, 2000 + k) == "goal":
 			soft += 1
 	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
-	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
-			"the late read: never from close in or for a soft shot, often for a hard one from far out")
+	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.05
+			and Goalie.late_read(10.0, 30.0) > 0.15 and Goalie.late_read(24.0, 38.0) == 0.0,
+			"the late read: never from close in, from centre ice or for a soft shot, often for a hard one from the hash marks to the blue line (#270)")
 
 
 ## #130, the owner: "reduce reaction time of goalies slightly ... we want to reward players for putting goalies in a
@@ -8214,3 +8217,116 @@ func _difficulty() -> void:
 	Bot.aim_error(mg, mg.skaters[0], ipass)
 	ok(ip.target == spot and ig.target == spot and ipass.target == spot,
 			"#271: practice, goalies and passes are left alone at Easy")
+## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it
+## seems impossible to score that way." A person in the slot, the camera where PlayerCam puts it (over the stick-side
+## shoulder), the crosshair on a low corner of the net with the AI goalie out in front, cutting the angle: for both ends,
+## both hands and both corners the crosshair is on the net there (not on the goalie: Aim looks through goalies) and the
+## puck crosses the goal line there, low. Before, a right shot's crosshair on the low corner to its left (the goalie's
+## blocker side) met the goalie's 0.7 m cylinder 0.8-0.9 m up and the puck went there, into the goalie (a left shot the
+## same on its right). Then, against the AI goalie sliding across, low shots to the left score about as often as to the right, per hand.
+func _low_corners_269() -> void:
+	var off := 0.0
+	var worst := ""
+	var goals := {}
+	for team in 2:
+		for hand in [1.0, -1.0]:
+			for corner in [1.0, -1.0]:      # +1 the shooter's left, -1 its right
+				for spot in [Vector2(0.0, 7.0), Vector2(1.5, 6.5), Vector2(-1.5, 6.5), Vector2(0.0, 5.5)]:
+					for k in 5:
+						var power := 0.2 + 0.2 * k
+						var r := _corner_shot(team, hand, spot, Vector2(1.2 * corner, 0.12), power, 100 + k)
+						var miss: float = r["off"]
+						if k == 2 and miss > off:
+							off = miss
+							worst = "team %d, %s shot, %s corner, from %s: %s %s" % [team, "right" if hand > 0.0 else "left",
+									"left" if corner > 0.0 else "right", spot, r["kind"], r["cross"]]
+						var key := "%+d%+d" % [int(hand), int(corner)]
+						goals[key] = int(goals.get(key, 0)) + (1 if r["goal"] else 0)
+	ok(off < 0.06, "#269: a crosshair on a low corner from the slot, with the goalie out in front: the puck crosses the goal line there, low, both ends, both hands, both corners (worst off by %.3f m: %s)" % [off, worst])
+	for hand in [1, -1]:
+		var l := int(goals["%+d%+d" % [hand, 1]])
+		var r := int(goals["%+d%+d" % [hand, -1]])
+		ok(l > 0 and r > 0 and absi(l - r) <= maxi(3, int(0.4 * maxi(l, r))),
+				"#269: %s shots low to the left score about as often as low to the right against the AI goalie sliding across (%d and %d of 40)"
+				% ["right" if hand > 0 else "left", l, r])
+
+
+## One #269 shot: skater 1 + 3 * team (shooting `hand`) at `spot` (x metres to its left, y out from the goal line it
+## attacks), the AI goalie settled against it for 1 s, then the crosshair from PlayerCam's place on `at` (on the goal line:
+## x to the shooter's left, y up) and LT held to `power`, the goalie sliding across at MOVING_269 (one way for an even
+## seed, the other for an odd one: a set goalie saves every low corner from here, #270). Returns what the crosshair is on, where the puck as let go would
+## cross the goal line with nobody in the way and how far that is from `at`, and whether it scored.
+const MOVING_269 := 4.0       # m/s: the goalie sliding across its crease as the shot leaves (as tools/shot_sim.gd --moving)
+
+
+func _corner_shot(team: int, hand: float, spot: Vector2, at: Vector2, power: float, seed_value: int) -> Dictionary:
+	var m := _empty_match()
+	m.rng.seed = seed_value
+	var sh := m.skaters[1 + 3 * team]
+	sh.stick_side = hand
+	var goal := Rink.target_goal(team)
+	var fwd := Vector3(0.0, 0.0, Rink.attack_sign(team))
+	var left := Vector3(fwd.z, 0.0, 0.0)   # the shooter's left as it faces the goal (Skater.right() is (-cos, 0, sin))
+	sh.pos = goal - fwd * spot.y + left * spot.x
+	m.give_puck(sh)
+	var g := m.goalie(1 - team)
+	g.pos = goal + fwd * -0.8
+	g.facing = atan2(-fwd.x, -fwd.z)
+	var its := _intents(m)
+	for i in 60:
+		sh.facing = atan2(goal.x - sh.pos.x, goal.z - sh.pos.z)
+		m.step(its)
+	g.vel = g.right() * MOVING_269 * (1.0 if seed_value % 2 == 0 else -1.0)   # sliding across as the shot leaves
+	var target := goal + left * at.x + Vector3(0.0, at.y, 0.0)
+	# The camera as PlayerCam.place puts it for a crosshair on `target`: the orbit point HEAD over the skater, the boom's
+	# anchor SHOULDER to the stick side and RISE up, then DIST back along the view (pitch down: the boom goes up).
+	var from := sh.pos + Vector3(0.0, PlayerCam.HEAD + PlayerCam.RISE, 0.0)
+	var dir := (target - from).normalized()
+	for i in 12:
+		var yaw := atan2(dir.x, dir.z)
+		var pitch := asin(clampf(dir.y, -1.0, 1.0))
+		var bp := pitch if pitch <= PlayerCam.BOOM_UP else PlayerCam.BOOM_UP + (pitch - PlayerCam.BOOM_UP) * PlayerCam.BOOM_FOLLOW
+		var back := Vector3(sin(yaw) * cos(bp), sin(bp), cos(yaw) * cos(bp))
+		from = sh.pos + Vector3(0.0, PlayerCam.HEAD + PlayerCam.RISE, 0.0) + Vector3(-cos(yaw), 0.0, sin(yaw)) * PlayerCam.SHOULDER * hand - back * PlayerCam.DIST
+		dir = (target - from).normalized()
+	var res := Aim.resolve(m, sh, from, dir)
+	# Where it would go with nobody in the way: the velocity the shot leaves with (Match.shot_velocity) flown alone.
+	var ghost := _empty_match()
+	ghost.puck.pos = m.blade_spot(sh)
+	ghost.puck.vel = m.shot_velocity(sh, from, dir, power)
+	var cross := _fly_to_z(ghost, goal.z)
+	var scored := false
+	var hold := int(round(power * Match.FILL * 60.0)) + 1
+	for k in hold + 120:
+		var it := Intent.new()
+		it.aim_from = from
+		it.aim = dir
+		it.shoot = k < hold
+		its[sh.id] = it
+		m.step(its)
+		for e in m.events:
+			scored = scored or e["kind"] == "goal"
+		if scored:
+			break
+	return {"kind": res["kind"], "off": cross.distance_to(target) if cross.x != INF else 99.0, "cross": cross, "goal": scored}
+
+
+## #270, Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near
+## the blue line) seems way too hard without a perfect shot, even when using powers." Good shots, not perfect ones (a
+## wrist shot at 30 m/s, 70% of the way out to a post, low or high) at a set goalie: from the hash
+## marks (10 m) and the blue line (20 m) some go in (before: 2 and 1 of 80); from 5 m the same shots no more
+## than before (the late read never comes that close: Goalie.late_read).
+func _range_270() -> void:
+	var got := {}
+	for dist in [5.0, 10.0, 20.0]:
+		var goals := 0
+		for k in 80:
+			var tx := _post(0.7) if k % 2 == 0 else -_post(0.7)
+			var ty := 0.15 if (k / 2) % 2 == 0 else 1.25
+			if _gap_shot(Vector2(0.0, dist), tx, ty, 30.0, 4000 + k) == "goal":
+				goals += 1
+		got[dist] = goals
+	print("range (#270): good shots at a set goalie from 5 / 10 / 20 m: %d / %d / %d of 80" % [got[5.0], got[10.0], got[20.0]])
+	ok(int(got[10.0]) >= 4 and int(got[10.0]) <= 32 and int(got[20.0]) >= 6 and int(got[20.0]) <= 40,
+			"#270: good shots from the hash marks and the blue line go in sometimes (%d and %d of 80; want 4-32 and 6-40; 2 and 1 before)" % [got[10.0], got[20.0]])
+	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])
