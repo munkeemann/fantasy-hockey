@@ -422,6 +422,50 @@ for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim
 - **More goals**: the usual line-up has a heavy on each side, so its matches open up: seeds 100 / 200, 20 games each,
   goals a game 9.8 / 8.9 (7.5 / 6.9 before), shots 33.0 / 30.9 (28.5 / 26.3), save % 67.3 / 68.7 (71.5 / 72.4).
 
+## Bots: the Monk (#302)
+
+The owner: "work on the monk bot. have him use his Y to dislodge pucks more often, use his "with puck" Y to get
+breakaways, and when his team is in the offensive zone he like to stand in front for tip ins." Only the bots changed, not
+his abilities or their numbers (`scripts/sim/bot.gd`, its last part; the numbers are Claude's):
+
+- **The flurry** (`_flurry_at`): `flurry_meets` runs the sim's own blade path (`Match.flurry_at`) ahead, him and the
+  carrier skating on as they are: would it meet the puck within 0.25 s, and which way would the puck pop? Three times in
+  five a carrier had his own freed puck back half a second later, so `_ours_after` asks who would be first to it. One of
+  ours: he presses at once. One of theirs: only in his own zone, or now and then (1% a tick). Ready, he counts 3 m nearer
+  the carrier when the bots pick who presses him. While he is in the flurry (0.6 s, he can't steer) his mates go for the
+  puck (`_quickest_to_puck` leaves him out).
+- **The burst** (`burst_lane`, `_lane_time`): 12 to 52 m out with the puck he looks, every fourth tick, at the straight
+  way to their net and twelve ways round (4, 8 or 12 m to a side, at a third or half of the way), with the burst's speed
+  and push from the speed he has, against every opponent on his feet, from where he is and how he is moving at 90% of his
+  sprint. A way nobody can reach before him: Y. Then (`_burst_run`) he skates that lane, no pass and no early shot, and
+  from 11 m cuts across the front of the net, away from the side he came in on, and shoots from 4.5 m. A lane that closes:
+  he plays on as any carrier.
+- **In front of their net** (`tip_man`, before any heavy in `front_man`): from 6 m short of the blue line, his team on the
+  puck or it loose, he takes the spot the heavies' bots use (#292: the goalie's line to the puck, outside the crease), LT
+  held, so a pass or a shot that reaches him is a one-timer, and the rest of what passes his blade a tip. A mate's shot on
+  its way: he stays (`_tip_wait`). A mate 7 to 24 m out with a lane to his blade shoots low at it now and then
+  (`_feed_tip`, 6% a tick). Out of there as soon as they have the puck.
+- **The point** still goes to one of his mates, never to him with anyone else off the puck. **With a heavy beside him**
+  the Monk has the net and the heavy the point: tried both ways round it was even for the team (83 matches, +0.3 goals
+  for the Monk in front, +-0.6), and the Monk scored 2.3 a match in front against 1.0.
+- **Tried and left out** (no better, or worse): skating straight at the carrier's puck with the flurry ready instead of
+  pressing as any bot (fewer pucks freed: he gave up his stick check), flurries at loose pucks an opponent was about to
+  take (theirs all the same), shooting from 6 to 13 m in a burst (staged breakaways: 7 to 8% from 8.7 m without the cut;
+  39% with it, 34 to 35% from 1 m nearer or 1.5 m further; the old bots 18%), shooting the moment the goalie left room.
+- Teams without a Monk play exactly as before (six line-ups and seeds, the same to the tick). sim_tests' `_monk_bots`
+  stages it all.
+- **Measured** (16 Dec, bots, 95% intervals), the same line-up on both sides, the new bots against the old ones in one
+  match. One Monk and two of the other classes, 104 matches: +0.35 goals a match (+-0.49), 53% won (+-10): better by the
+  middle figure, not proven. Three Monks, 48 matches: +1.33 (+-0.74), 67% won (+-13). The lone Monk a match, new (old):
+  flurries 4.2 (2.2), carriers' pucks freed 2.2 (1.5; 52% of the presses, 69% before), picked up by his team 1.0 (0.35),
+  their goals within 8 s of one 0.32 (0.12); bursts 1.8 (2.0), breakaways off them (past everyone within 16 m of the net)
+  1.5 (0.9), his team's goals within 5 s of one the same, 0.7 (0.7); in front of the net 3.6 s (0.35), one-timers 2.7
+  (0.04) with 1.1 goals (0.03), tips 0.5 (0.06) with 0.16 goals (0); his goals 2.2 (0.8).
+- A flurry spends the wait he shares with the burst, so more flurries alone didn't win more (every test of them by
+  themselves was level or a little behind); the burst and the net front are what paid (+0.8 and +0.7 goals each, +-0.7, 78 matches).
+- **More goals** with a Monk a side (selfplay `--lineup=hkg,hkg`, 20 games, seed 100): 8.1 a game (7.0 before), save %
+  64.8 (70.4), flurries 9.2 (4.3), tips 16 in all (1), problems 0.
+
 ## Bot difficulty (#271)
 
 Sean: "Another part of the reason why the bots score so much is because their accuracy is too perfect. I would be
@@ -1768,11 +1812,8 @@ net even if he isn't facing the net"): low inside the post the goalie leaves mor
 one-timer (`_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
 drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and
-ring, the tip's flash). Bots (`Bot._flurry_at`, `_burst_at`, `_tip_ready`): flurry a carrier's puck within
-`FLURRY_IN` 90% of his reach and `FLURRY_CONE` in front (`FLURRY_CHANCE` a tick); burst on a breakaway (14-50 m out,
-going at the net at 4 m/s or more, no opponent skater ahead within `BURST_LANE` 5 m of his line, `BURST_CHANCE` a
-tick); within `TIP_READY` 11 m of their net while a teammate has the puck or a teammate's shot flies, aim at the net,
-and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online version 27. The class page:
+ring, the tip's flash). Bots: "Bots: the Monk (#302)"; before it they flurried a carrier's
+puck in reach now and then, burst only with nobody ahead within 5 m, and stood at the point. Online version 27. The class page:
 `docs/classes/monk.md`.
 
 ## Concentration (#301)

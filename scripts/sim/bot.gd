@@ -191,17 +191,30 @@ const GUIDE_CHANCE := 0.03     # a tick, while she carries it in that band in fr
 # then; which spot she takes is a coin of three (the stick left, right or centred).
 const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
 const MIRRORS_CHANCE := 0.06   # a tick, while one is
-# The Monk (#173). Claude's numbers: the flurry when the carrier's puck is well inside its reach in front of him (a
-# person would wait for that too); the burst on a breakaway: nobody of theirs between him and their net, far enough out
-# that 2 s of speed pays.
-const FLURRY_IN := 0.9         # of Match.FLURRY_REACH + FLURRY_R: the puck within this, middle to puck
-const FLURRY_CONE := 1.3       # rad either side of the way he faces (the half circle is 1.57)
-const FLURRY_CHANCE := 0.25    # a tick, while a carrier's puck is there
-const BURST_MIN := 14.0        # m to their goal at least (closer, he's there already)
-const BURST_MAX := 50.0        # ... at most
-const BURST_LANE := 5.0        # m either side of his line to the net: an opponent skater ahead of him in it spoils it
-const BURST_GOING := 4.0       # m/s toward the net at least
-const BURST_CHANCE := 0.1      # a tick, while it's a breakaway
+# The Monk (#173, #302, the owner: "have him use his Y to dislodge pucks more often, use his "with puck" Y to get
+# breakaways, and when his team is in the offensive zone he like to stand in front for tip ins."). Claude's numbers.
+const FLURRY_SURE := 0.9       # of Match.FLURRY_R: the blade must pass the puck this close in the look ahead (flurry_meets) ...
+const FLURRY_SOON := 0.25      # ... within this many seconds of Y (later, the carrier will have turned)
+const FLURRY_LOSE := 0.01      # a tick: pressed anyway when the freed puck would go to one of theirs (in his own zone: always)
+const FLURRY_PRESS := 3.0      # m: ready, he counts this much nearer the carrier when picking who presses
+const BURST_FROM := 12.0       # m out from their goal line at least ...
+const BURST_FAR := 52.0        # ... and at most, to burst
+const BURST_WIDE := [-4.0, 4.0, -8.0, 8.0, -12.0, 12.0]   # m to the side: the ways round a defender he looks at (burst_lane)
+const BURST_END := 9.0         # m out from the goal line: where a lane ends and the cut across the front begins ...
+const BURST_CUT := 11.0        # ... once he is this close to the net
+const BURST_CUT_X := 3.0       # the cut: to this far past the middle on the other side ...
+const BURST_CUT_Z := 4.0       # ... and this far out, ...
+const BURST_SHOT := 4.5        # ... shooting from this close to the net
+const BURST_REACH := 1.7       # m: an opponent who can get this close to him on the way has him
+const BURST_LAG := 0.25        # s before that opponent sets off for the lane ...
+const BURST_FOE := 0.9         # ... at this share of his sprint
+const TIP_EARLY := 6.0         # m before the offensive blue line: the puck (ours or loose) this far up, he goes to their net
+const TIP_POINT := 150.0      # added for him when the point is picked: after everyone, a heavy too
+const TIP_FEED := 0.06         # a tick: a mate with a lane to his blade shoots low at it ...
+const TIP_FEED_MIN := 7.0      # ... from this far from the net at least ...
+const TIP_FEED_FAR := 24.0     # ... and at most ...
+const TIP_FEED_POWER := 0.8
+const TIP_NEAR := 2.0          # ... once he is this near his spot there
 const TIP_READY := 11.0        # m from their goal: closer, he aims his stick at the net for a tip
 const TIP_SPOT := 2.8          # m out from the goal line: his spot in front of the net (the crease is about 1.8 deep)
 # The point man (#209, the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
@@ -490,6 +503,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	if _blast_at(m, s, it, dist, in_front and angle_ok):
 		return
 	if _rocket_at(m, s, it, dist, in_front and angle_ok):
+		return
+	if _burst_run(m, s, it, dist) or _feed_tip(m, s, it, dist):    # #302
 		return
 	if _point_shot(m, s, it, dist, in_front and angle_ok):
 		return
@@ -891,7 +906,7 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 ## out of play for a second (#63, #75).
 static func _press_d(s: Skater, c: Skater) -> float:
 	var d := s.pos.distance_to(c.pos) * (HUNT_PRESS if Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light" else 1.0)
-	return d + (100.0 if s.out_of_play() else 0.0)
+	return d - (FLURRY_PRESS if _is_monk(s) and s.ability_cd <= 0.0 else 0.0) + (100.0 if s.out_of_play() else 0.0)
 
 
 ## A Ranger (#198) carrying the puck further than RANGER_ROOM from `own` (our net), with her rocket ready or armed: a
@@ -1033,6 +1048,8 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 	var keep := pm != null and (Vector2(pk.pos.x - pm.pos.x, pk.pos.z - pm.pos.z).length() < POINT_KEEP
 			or (left != null and left.team == s.team))
 	var fastest := _quickest_to_puck(m, s.team, null if keep else pm)
+	if _tip_wait(m, s, it):
+		return
 	if front_man(m, s.team) == s:
 		_rebound_ready(m, s, it)        # #292
 		if fastest != s:
@@ -1091,7 +1108,7 @@ static func _quickest_to_puck(m: Match, team: int, skip: Skater = null) -> Skate
 	var bt := INF
 	var left := m.dropper()
 	for o in m.team_skaters(team):
-		if o == skip or o == left or o.tied_up() or o.out_of_play():
+		if o == skip or o == left or o.tied_up() or o.out_of_play() or o.state == Skater.State.FLURRY:   # (#302: a Monk mid-flurry can't go)
 			continue
 		var t := _puck_time(m, o)
 		if t < bt:
@@ -1110,7 +1127,7 @@ static func _puck_time(m: Match, o: Skater) -> float:
 ## Team `team`'s point man while it attacks (the puck on one of its skaters' sticks, or loose, POINT_EARLY before the
 ## offensive blue line or further in): of its skaters, not the carrier, not a person's, not out of play, the one
 ## nearest his spot (point_spot), a medium counting POINT_MEDIUM nearer, a heavy only when nobody else can (#292:
-## POINT_HEAVY; three heavies: the nearest). Nearest the spot keeps the
+## POINT_HEAVY; three heavies: the nearest) and a Monk after them (#302: TIP_POINT). Nearest the spot keeps the
 ## one already there as play moves; the others re-pick by themselves. Null when it isn't attacking.
 static func point_man(m: Match, team: int) -> Skater:
 	if m.phase != Match.Phase.PLAY or m.practice:
@@ -1128,7 +1145,7 @@ static func point_man(m: Match, team: int) -> Skater:
 			continue
 		var w := Skater.weight_of(o.role)
 		var d := Vector2(o.pos.x - spot.x, o.pos.z - spot.z).length() \
-				+ (POINT_HEAVY if w == "heavy" else (-POINT_MEDIUM if w == "medium" else 0.0))
+				+ (POINT_HEAVY if w == "heavy" else (TIP_POINT if _is_monk(o) else (-POINT_MEDIUM if w == "medium" else 0.0)))
 		if d < bd:
 			bd = d
 			best = o
@@ -1204,8 +1221,8 @@ static func _open_by(m: Match, s: Skater) -> float:
 # --- The heavies (#292) ----------------------------------------------------------------------------------------------
 
 ## Team `team`'s net-front man while it has the puck or it's loose, from FRONT_EARLY short of centre ice in: of its
-## heavies, not the carrier, the point man, a person's or out of play, the one nearest their net. At most one; null
-## without a heavy (everyone then plays as before).
+## heavies, not the carrier, the point man, a person's or out of play, the one nearest their net. At most one; the
+## Monk before any heavy (#302, tip_man); null without either (everyone then plays as before).
 static func front_man(m: Match, team: int) -> Skater:
 	if m.phase != Match.Phase.PLAY or m.practice:
 		return null
@@ -1217,7 +1234,9 @@ static func front_man(m: Match, team: int) -> Skater:
 	var g := Rink.target_goal(team)
 	var pm: Skater = null
 	var asked := false
-	var best: Skater = null
+	var best: Skater = tip_man(m, team)     # #302: the Monk
+	if best != null:
+		return best
 	var bd := INF
 	for o in m.team_skaters(team):
 		if Skater.weight_of(o.role) != "heavy" or o.id == pk.holder or o.human >= 0 or o.out_of_play():
@@ -1871,52 +1890,6 @@ static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
 	it.move = to / d * clampf(d / 3.0, 0.35, 1.0) * urgency
 
 
-## The Monk's flurry (#173): ready, without the puck, an opponent skater (not a goalie) carrying the puck with it within
-## FLURRY_IN of his reach and within FLURRY_CONE of the way he faces: now and then (FLURRY_CHANCE) he presses Y.
-static func _flurry_at(m: Match, s: Skater, it: Intent) -> bool:
-	if s.ability() != "flurry" or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
-		return false
-	var pk := m.puck
-	if pk.holder < 0 or pk.frozen > 0.0:
-		return false
-	var c := m.skaters[pk.holder]
-	if c.team == s.team or c.is_goalie() or Match.untouchable(c):
-		return false
-	var to := Vector3(c.blade().x - s.pos.x, 0.0, c.blade().z - s.pos.z)   # (his puck: on his blade)
-	if to.length() > (Match.FLURRY_REACH + Match.FLURRY_R) * FLURRY_IN or to.length() < 0.3 \
-			or absf(s.forward().signed_angle_to(to, Vector3.UP)) > FLURRY_CONE:
-		return false
-	if m.rng.randf() >= FLURRY_CHANCE:
-		return false
-	it.ability = true
-	return true
-
-
-## The Monk's burst (#173): carrying the puck, ready, BURST_MIN to BURST_MAX from their goal and skating at it at
-## BURST_GOING or more, with no opponent skater (on its feet) ahead of him within BURST_LANE of his line to the net:
-## a breakaway; now and then (BURST_CHANCE) he presses Y.
-static func _burst_at(m: Match, s: Skater, it: Intent) -> bool:
-	if s.puck_ability() != "burst" or not s.has_puck or s.ability_cd > 0.0 or s.bursting() or not s.can_act() \
-			or m.phase != Match.Phase.PLAY or it.shoot or it.pass_held or it.check:
-		return false
-	var g := Rink.target_goal(s.team)
-	var to := Vector3(g.x - s.pos.x, 0.0, g.z - s.pos.z)
-	var dist := to.length()
-	if dist < BURST_MIN or dist > BURST_MAX or s.vel.dot(to / dist) < BURST_GOING:
-		return false
-	for o in m.team_skaters(1 - s.team):
-		if o.tied_up() or o.out_of_play():
-			continue
-		var rel := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
-		var along := rel.dot(to / dist)
-		if along > -1.0 and along < dist and absf(rel.cross(to / dist).y) < BURST_LANE:
-			return false
-	if m.rng.randf() >= BURST_CHANCE:
-		return false
-	it.ability = true
-	return true
-
-
 ## The Monk's tips (#173): without the puck, within TIP_READY of their goal and in front of it, while a teammate carries
 ## the puck or a teammate's shot is in flight, he aims at the side of the net the goalie leaves open (Intent.target,
 ## Match.tip_aim: a teammate's shot passing his blade is tipped there). Not when the intent already has a target.
@@ -1932,3 +1905,241 @@ static func _tip_ready(m: Match, s: Skater, it: Intent) -> void:
 			or (pk.holder < 0 and pk.shot_by >= 0 and m.skaters[pk.shot_by].team == s.team)
 	if ours:
 		it.target = _shot_spot(m, s)
+
+
+# --- The Monk (#302) -------------------------------------------------------------------------------------------------
+
+static func _is_monk(s: Skater) -> bool:
+	return s.ability() == "flurry"
+
+
+## The flurry (Y without the puck): ready, he presses it the moment its blade would reach an opponent carrier's puck
+## (flurry_meets) and one of ours would then be first to it (_ours_after). One of theirs first: only in his own zone,
+## to break the play up, or now and then (FLURRY_LOSE).
+static func _flurry_at(m: Match, s: Skater, it: Intent) -> bool:
+	if not _is_monk(s) or s.ability_cd > 0.0 or not s.can_act() or s.has_puck or m.phase != Match.Phase.PLAY:
+		return false
+	var pk := m.puck
+	if pk.holder < 0 or pk.frozen > 0.0:
+		return false
+	var c := m.skaters[pk.holder]
+	if c.team == s.team or c.is_goalie() or Match.untouchable(c) or Match.in_legs(c) or Match.shield_blocks(c, s):
+		return false
+	var meets := flurry_meets(m, s)
+	if float(meets[0]) > FLURRY_SOON:
+		return false
+	var home := pk.pos.z * Rink.attack_sign(s.team) < -Rink.BLUE_Z
+	if not _ours_after(m, s, meets[1], meets[2]) and not home and m.rng.randf() >= FLURRY_LOSE:
+		return false
+	it.ability = true
+	return true
+
+
+## Where the puck would be and go if he pressed Y now, both skating on as they are: [seconds until the flurry's blade
+## meets it (INF: it wouldn't), the puck then, its velocity once knocked loose (Match._flurries)].
+static func flurry_meets(m: Match, s: Skater) -> Array:
+	var pk := m.puck
+	var c: Skater = m.skaters[pk.holder] if pk.holder >= 0 else null
+	var at := (m.blade_spot(c) if c != null else pk.pos) - s.pos
+	at.y = 0.0
+	var v := ((c.vel if c != null else pk.vel) - s.vel)
+	v.y = 0.0
+	if at.length() > 6.0:
+		return [INF, Vector3.ZERO, Vector3.ZERO]
+	var was := s.flurry_dir
+	s.flurry_dir = s.forward()
+	var t := Match.FLURRY_FROM
+	var got := INF
+	var hit := Vector3.ZERO
+	var pop := Vector3.ZERO
+	while t < Match.FLURRY_TO:
+		var t2 := t + Match.DT * 0.5
+		var a := Match.flurry_at(s, t)
+		var b := Match.flurry_at(s, t2)
+		var q := at + v * t2
+		var near := Geometry2D.get_closest_point_to_segment(Vector2(q.x, q.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if near.distance_to(Vector2(q.x, q.z)) < Match.FLURRY_R * FLURRY_SURE:
+			got = t2
+			hit = s.pos + s.vel * t2 + q
+			pop = ((b - a).normalized() * 0.6 + q.normalized() * 0.4).normalized() * Match.STICK_POP + (c.vel * 0.3 if c != null else Vector3.ZERO)
+			break
+		t = t2
+	s.flurry_dir = was
+	return [got, hit, pop]
+
+
+## Would one of ours get first to a puck knocked loose at `at` going `v`? (The Monk is busy FLURRY_TIME, the carrier can't
+## take it for half a second.)
+static func _ours_after(m: Match, s: Skater, at: Vector3, v: Vector3) -> bool:
+	var best := [INF, INF]
+	for o in m.skaters:
+		if o.is_goalie() or o.tied_up() or o.out_of_play():
+			continue
+		for k in 9:
+			var t := 0.3 + 0.15 * k
+			var p := at + v * t * 0.85
+			p = Rink.keep_in(p, 0.3)["pos"]
+			var late := 0.25 if o == s else (0.2 if o.id == m.puck.holder else 0.0)
+			var op := o.pos + o.vel * (0.3 + late)
+			var need := 0.3 + late + maxf(Vector2(p.x - op.x, p.z - op.z).length() - 1.0, 0.0) / o.top_speed(false)
+			if need <= t or k == 8:
+				best[o.team] = minf(best[o.team], maxf(need, t))
+				break
+	return best[s.team] < best[1 - s.team] - 0.1
+
+
+## The way to their net he would win in a burst: where to skate now (Vector3.INF: none).
+static func burst_lane(m: Match, s: Skater) -> Vector3:
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var left := (g.z - s.pos.z) * sg
+	var ex := s.pos.x * 0.5
+	var end := Vector3(signf(ex) * clampf(absf(ex), 2.0, 5.0), 0.0, g.z - sg * BURST_END)
+	var best := s.pos.lerp(end, 0.5)        # straight at it
+	var bt := _lane_time(m, s, best, end)
+	if bt == INF:
+		best = Vector3.INF
+	for ahead: float in [0.5, 0.3]:
+		for x: float in BURST_WIDE:
+			var by := Vector3(clampf(s.pos.x * 0.5 + x, -Rink.HALF_W + 2.0, Rink.HALF_W - 2.0), 0.0, s.pos.z + sg * left * ahead)
+			var t := _lane_time(m, s, by, end)
+			if t < bt:
+				bt = t
+				best = by
+	return best
+
+
+## Seconds he needs from here by `by` to `end` in a burst, INF when one of theirs gets to him on the way.
+static func _lane_time(m: Match, s: Skater, by: Vector3, end: Vector3) -> float:
+	var a := Vector3(s.pos.x, 0.0, s.pos.z)
+	var b := Vector3(by.x, 0.0, by.z)
+	var d1 := a.distance_to(b)
+	var d2 := b.distance_to(end)
+	var way := (b - a) / maxf(d1, 0.01)
+	var top := s.top_speed(s.stamina > 0.2) * (1.0 if s.bursting() else Match.MONK_BURST_SPEED)
+	var v0 := maxf(s.vel.dot(way), 0.0)
+	var turn := s.vel.angle_to(way) * 0.2 if s.vel.length() > 2.0 else 0.0
+	var tau := top / (float(s.stats()["push"]) * Match.MONK_BURST_SPEED * 1.25)
+	var foes: Array = []
+	for o in m.team_skaters(1 - s.team):
+		if not o.tied_up() and not o.out_of_play():
+			foes.append(o)
+	var t := 0.1
+	while t < 5.0:
+		var u := maxf(t - turn, 0.0)
+		var d := top * u - (top - v0) * tau * (1.0 - exp(-u / tau))
+		if d >= d1 + d2:
+			return t
+		var p := a.lerp(b, d / maxf(d1, 0.01)) if d < d1 else b.lerp(end, (d - d1) / maxf(d2, 0.01))
+		for o: Skater in foes:
+			var op := o.pos + o.vel * minf(t, BURST_LAG)
+			var run := o.top_speed(true) * BURST_FOE * maxf(t - BURST_LAG, 0.0)
+			if Vector2(p.x - op.x, p.z - op.z).length() < BURST_REACH + run:
+				return INF
+		t += 0.15
+	return INF
+
+
+## The burst (Y with the puck), BURST_FROM to BURST_FAR out: the moment there is a lane to their net he would win with it.
+static func _burst_at(m: Match, s: Skater, it: Intent) -> bool:
+	if s.puck_ability() != "burst" or not s.has_puck or s.ability_cd > 0.0 or s.bursting() or not s.can_act() \
+			or m.phase != Match.Phase.PLAY or it.shoot or it.pass_held or it.check or (int(m.clock * 60.0) + s.id) % 4 != 0:
+		return false            # (he looks every fourth tick: burst_lane is a lot of sums)
+	var left := (Rink.target_goal(s.team).z - s.pos.z) * Rink.attack_sign(s.team)
+	if left < BURST_FROM or left > BURST_FAR:
+		return false
+	var by := burst_lane(m, s)
+	if by == Vector3.INF:
+		return false
+	it.ability = true
+	it.move = Vector3(by.x - s.pos.x, 0.0, by.z - s.pos.z).normalized()
+	it.sprint = true
+	return true
+
+
+## Bursting with the puck: he skates the lane, no pass and no shot on the way, then cuts across the front of the net, away
+## from the side he came in on, and shoots from BURST_SHOT. A lane that closes: he plays on as any carrier.
+static func _burst_run(m: Match, s: Skater, it: Intent, dist: float) -> bool:
+	if not s.bursting():
+		return false
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	if (g.z - s.pos.z) * sg < 2.0:
+		return false
+	if s.burst_t < 0.1 or not s.has_meta("bot_cut"):
+		s.set_meta("bot_cut", 0.0)
+	var to: Vector3
+	if dist < BURST_CUT:
+		if float(s.get_meta("bot_cut")) == 0.0:
+			s.set_meta("bot_cut", -signf(s.pos.x) if absf(s.pos.x) > 0.5 else (-1.0 if s.vel.x >= 0.0 else 1.0))
+		to = Vector3(float(s.get_meta("bot_cut")) * BURST_CUT_X, 0.0, g.z - sg * BURST_CUT_Z)
+		if dist < BURST_SHOT:
+			it.shoot = true
+			it.target = _shot_spot(m, s)
+			it.power = 0.85
+			it.shot_type = shot_type(s, dist, 9.0, false)
+	else:
+		to = burst_lane(m, s)
+		if to == Vector3.INF:
+			return false
+	it.move = Vector3(to.x - s.pos.x, 0.0, to.z - s.pos.z).normalized()
+	it.sprint = s.stamina > 0.05
+	return true
+
+
+## The Monk in front of their net for tips (front_man's answer before any heavy): his team has the puck, or it's loose,
+## from TIP_EARLY short of the offensive blue line in. Never the carrier, the point man, a person's or one out of play; of
+## more than one, the nearest the net. A heavy off the puck beside him takes the point.
+static func tip_man(m: Match, team: int) -> Skater:
+	if m.puck.pos.z * Rink.attack_sign(team) < Rink.BLUE_Z - TIP_EARLY:
+		return null
+	var pm: Skater = null
+	var best: Skater = null
+	var bd := INF
+	for o in m.team_skaters(team):
+		if o.id == m.puck.holder or o.human >= 0 or o.out_of_play():
+			continue
+		if not _is_monk(o):
+			continue
+		if pm == null:
+			pm = point_man(m, team)
+		var d := o.pos.distance_to(Rink.target_goal(team))
+		if o != pm and d < bd:
+			bd = d
+			best = o
+	return best
+
+
+## A mate's shot on its way: he stays where he is, stick ready.
+static func _tip_wait(m: Match, s: Skater, it: Intent) -> bool:
+	if not _is_monk(s) or m.puck.shot_by < 0 or m.puck.shot_by == s.id \
+			or m.skaters[m.puck.shot_by].team != s.team:
+		return false
+	var g := Rink.target_goal(s.team)
+	if s.pos.distance_to(g) > TIP_READY or (g.z - s.pos.z) * Rink.attack_sign(s.team) < 1.0 \
+			or m.puck.vel.dot(s.pos - m.puck.pos) <= 0.0:
+		return false
+	_hold_at(it, s, front_spot(m, s.team))
+	_ready_one_timer(m, s, it)
+	return true
+
+
+## A mate with the puck in the zone and a lane to the Monk's blade in front of the net: now and then (TIP_FEED) a shot low
+## at it, for him to tip or one-time.
+static func _feed_tip(m: Match, s: Skater, it: Intent, dist: float) -> bool:
+	if s.had_t < 0.2 or dist > TIP_FEED_FAR or dist < TIP_FEED_MIN or not m.puck_in_zone(s.team):
+		return false
+	var t := front_man(m, s.team)
+	if t == null or t == s or not _is_monk(t) or not t.can_act() or t.pos.distance_to(front_spot(m, s.team)) > TIP_NEAR:
+		return false
+	var b := t.blade()
+	if m.rng.randf() >= TIP_FEED and s.charge_t < 0.0:
+		return false
+	if not _lane_clear(m, s, s.blade(), b.lerp(s.blade(), 0.1), true):
+		return false
+	it.shoot = true
+	it.target = Vector3(b.x, 0.05, b.z)
+	it.power = TIP_FEED_POWER
+	var near := _nearest_opponent(m, s)
+	it.shot_type = shot_type(s, dist, near.pos.distance_to(s.pos) if near else 99.0, true)
+	return true

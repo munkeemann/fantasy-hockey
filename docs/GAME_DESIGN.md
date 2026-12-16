@@ -584,6 +584,11 @@ where the checker's stick isn't.
   Barbarian. The wait stays spent. A stumble, a bump or a pin doesn't end anything. A ring of magic snaps in two over the
   caster, so everyone sees why. Claude's choices: the Rogue's smoke, the Monk's burst, the Druid's penguin (it already
   ended on a knockdown), the Paladin's holy light and a shot already in the air are left as they were.
+- **In the game** (ticket 302): how a computer Monk plays. The owner: "have him use his Y to dislodge pucks more often, use
+  his "with puck" Y to get breakaways, and when his team is in the offensive zone he like to stand in front for tip ins."
+  He flurries when a teammate would get the freed puck, bursts when nobody can cut him off on the way to the net, and
+  stands in front of the net with LT held while a teammate with a clear lane shoots low at his stick. With a heavy beside
+  him, the heavy takes the point (Claude's choice).
 - **Planned, ticket 176**: the Shaman, in the Fighter's place. Its abilities are waiting for the owner's design.
 
 ### Goalies
