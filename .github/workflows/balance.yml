@@ -1,0 +1,104 @@
+# The balance suite on GitHub's machines, all its pieces at once (#290). Started by hand only:
+#   gh workflow run balance.yml -f size=full        or the repo's Actions page, "Balance suite", "Run workflow"
+# 20 machines (the most a free account gets at once) with 4 processors each play a share; the last job gathers the
+# pieces and prints old against new on the run's page. Nothing is written to the repo. docs/balance/README.md.
+name: Balance suite
+
+on:
+  push:
+    branches: [balance-github]
+  workflow_dispatch:
+    inputs:
+      size:
+        description: How much to play
+        type: choice
+        options: [full, quick]
+        default: full
+      classes:
+        description: "Only these classes (barbarian,paladin); empty: all"
+        default: ""
+      parts:
+        description: "Only these parts (match,duel,tips); empty: all"
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.1-stable
+  GODOT_SHA512: 4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9
+  SIZE: ${{ inputs.size || 'quick' }}
+  CLASSES: ${{ inputs.classes }}
+  PARTS: ${{ inputs.parts }}
+
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the sim needs no pictures, models or sounds
+          sparse-checkout: |
+            scripts
+            tools
+            native
+      - name: Godot
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "$GODOT_SHA512  $RUNNER_TEMP/godot.zip" | sha512sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Godot's class list
+        run: |
+          timeout 300 "$GODOT" --headless --path . --import -- --refresh > "$RUNNER_TEMP/import.txt" 2>&1 || true
+          test -s .godot/global_script_class_cache.cfg || { tail -50 "$RUNNER_TEMP/import.txt"; exit 1; }
+      - name: Play
+        run: |
+          args=(--jobs=4 --share=${{ matrix.share }}/20 --dir=build/balance_suite/run)
+          if [ "$SIZE" = quick ]; then args+=(--quick); fi
+          if [ -n "$CLASSES" ]; then args+=("--classes=$CLASSES"); fi
+          if [ -n "$PARTS" ]; then args+=("--parts=$PARTS"); fi
+          python3 -u tools/balance_suite.py run "${args[@]}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: share-${{ matrix.share }}
+          path: build/balance_suite/run
+          retention-days: 7
+
+  gather:
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools
+            scripts
+            docs/balance
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: share-*
+          path: build/balance_suite/run
+          merge-multiple: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: balance-run
+          path: build/balance_suite/run
+          retention-days: 30
+      - name: Old against new
+        run: |
+          set -o pipefail
+          ls build/balance_suite/run/*.log 2>/dev/null && { echo "some pieces failed: see the list above"; tail -n 20 build/balance_suite/run/*.log; exit 1; }
+          args=(compare build/balance_suite/run "$SIZE")
+          if [ -n "$CLASSES" ]; then args+=("--classes=$CLASSES"); fi
+          { echo '```'; python3 tools/balance_suite.py "${args[@]}"
+            if [ -z "$CLASSES" ] && { [ -z "$PARTS" ] || [[ ",$PARTS," == *,match,* ]]; }; then python3 tools/balance_suite.py fit build/balance_suite/run; fi
+            echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
