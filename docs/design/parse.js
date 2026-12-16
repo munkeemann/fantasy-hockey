@@ -277,7 +277,7 @@ const FACTS = {
   shieldT: ['cleric', 'holy light for ' + N + ' s'], shieldCd: ['cleric', 'Cooldown ' + N + ' s'], silenceR: ['cleric', 'skater within ' + N + ' m of her'],
   smokeFar: ['rogue', 'up to ' + N + ' m from him'], smokeR: ['rogue', 'bursts into smoke ' + N + ' m round'],
   smokeT: ['rogue', 'high, for ' + N + ' s'], smokeCd: ['rogue', 'Cooldown: ' + N + ' s \\(shared'],
-  pickR: ['rogue', 'within ' + N + ' m of him'], pickP: ['rogue', 'has a ' + N + '% a second'], slid: ['rogue', 'within the last ' + N + ' s'],
+  pickR: ['rogue', 'within ' + N + ' m of him'], pickP: ['rogue', 'has a ' + N + '% a second'],
   flurryR: ['monk', 'out to ' + N + ' m everywhere'], flurryT: ['monk', 'The move: ' + N + ' s'], flurryCd: ['monk', 'Cooldown: ' + N + ' s \\('],
   burstT: ['monk', 'For ' + N + ' s his top speeds'], burstX: ['monk', 'push are ' + N + ' times'], tipR: ['monk', 'passing within ' + N + ' m of his blade'],
 };
