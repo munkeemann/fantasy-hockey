@@ -46,6 +46,12 @@ const ARENA_NAMES := ["Castle", "Tavern", "Elven"]
 ## one for a run. A change applies at once, mid-match too (only the ice's material changes; a client keeps the host's).
 const ICE_NAMES := ["Classic", "Polished", "Worn", "Frozen lake"]
 const ICE_KEYS := ["classic", "polished", "worn", "lake"]
+## The bots' level, "difficulty" 1-4 (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is
+## their current accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard,
+## normal, and easy."): Bot.LEVEL_NAMES, 1 Expert (the bots of before, the default) to 4 Easy, each a little less
+## accurate (Bot.AIM_ERROR). The join screen's BOTS plank and this row cycle it; online the host's; practice ignores it;
+## --difficulty=expert|hard|normal|easy picks one for a run.
+const DIFFICULTY_KEYS := ["expert", "hard", "normal", "easy"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
 		"Hold LT and the right stick aims slower, for small adjustments before you let go."]
 ## (Directional passing, "dir_pass", #52, went with #86: passing is A's now, always by the left stick, and LT only
@@ -56,6 +62,7 @@ const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 3},   # ARENA_NAMES: which arena the matches are played in
 	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
+	"difficulty": {"section": "gameplay", "def": 1, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271)
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
@@ -84,7 +91,7 @@ const SPEC := {
 	# adjusting for their trajectory". Off by default; on, this PC's people's passes on A (Match.easy_aim).
 	"easy_pass": {"section": "developer", "def": false},
 }
-const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
+const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
 		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"]]
@@ -271,6 +278,8 @@ static func text_of(key: String) -> String:
 			return ARENA_NAMES[clampi(int(v) - 1, 0, ARENA_NAMES.size() - 1)]
 		"ice":
 			return ICE_NAMES[clampi(int(v) - 1, 0, ICE_NAMES.size() - 1)]
+		"difficulty":
+			return String(Bot.LEVEL_NAMES[clampi(int(v) - 1, 0, Bot.LEVEL_NAMES.size() - 1)])
 		"shot_mode":
 			return SHOT_MODE_NAMES[clampi(int(v) - 1, 0, SHOT_MODE_NAMES.size() - 1)]
 		"drill":

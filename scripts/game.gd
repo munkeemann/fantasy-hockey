@@ -63,6 +63,8 @@ extends Node3D
 ##                                       usual fill; #200, tools/net_check.py)
 ##                           --arena=castle|tavern|elven  this run's arena (Settings "arena", not saved; online the host's
 ##                                       goes to its clients)
+##                           --difficulty=expert|hard|normal|easy  this run's bot level (#271: Settings "difficulty", not
+##                                       saved; online the host's goes to its clients)
 ##                           --net-test, --net-build=X, --net-proto=N, --leave-after=S, --net-goal-at=S, --bind=IP
 ##                                       (tools/net_check.py; see scripts/net/net.gd)
 ## F11 / Alt+Enter: full screen, anywhere.
@@ -87,6 +89,7 @@ var rink_view: Node3D          # the arena standing (build_arena)
 var arena := 0                 # which one it is (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; 0 before the first)
 var host_arena := 1            # a client: the host's arena (its LOBBY and START)
 var host_ice := 1              # a client: the host's ice (#185; Settings "ice", its LOBBY and START)
+var host_difficulty := 1       # a client: the host's bot level (#271; Settings "difficulty", its LOBBY and START)
 var cam: BroadcastCam
 var split: SplitScreen
 var hud: Hud
@@ -104,7 +107,7 @@ var joined: Array = []         # the join screen's people, in joining order: [{d
                                # spot (their place on the side: 0-2 a skater, 3 the goal; #251), picked (the class
                                # they chose, "" none yet: it goes with them to another spot),
                                # step ("side", "spot", "class" or "ready"), btn (their cursor: -1 on their skater, -2 on
-                               # their side's faction, -3 on the arena, else on the button Menus.LOBBY_BUTTONS[btn], or
+                               # their side's faction, -3 on the arena, -4 on the bots' level (#271), else on the button Menus.LOBBY_BUTTONS[btn], or
                                # on a bot: BOT_CURSOR), hand (+1.0 shoots right, -1.0 left, 0.0 not picked: the
                                # class's usual side; #44)}]
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
@@ -182,6 +185,11 @@ func _ready() -> void:
 			if ice < 1:
 				push_warning("--ice: %s, not \"%s\"" % ["|".join(Settings.ICE_KEYS), a.substr(6)])
 			Settings.put("ice", maxi(ice, 1))     # (#185) this run's, as --arena
+		elif a.begins_with("--difficulty="):
+			var lv := Settings.DIFFICULTY_KEYS.find(a.substr(13)) + 1
+			if lv < 1:
+				push_warning("--difficulty: %s, not \"%s\"" % ["|".join(Settings.DIFFICULTY_KEYS), a.substr(13)])
+			Settings.put("difficulty", maxi(lv, 1))   # (#271) this run's, as --arena
 		elif a.begins_with("--bot-classes="):
 			bot_picks = parse_bot_picks(a.substr(14))   # #200: this run's bot picks (tools/net_check.py)
 	build_arena(_arena_wanted())
@@ -310,6 +318,11 @@ func _arena_wanted() -> int:
 	return host_arena if net != null and net.is_client() else int(Settings.val("arena"))
 
 
+## The bots' level that should be played (#271): a client's is the host's, everyone else's the setting (1 Expert ... 4 Easy).
+func difficulty_wanted() -> int:
+	return host_difficulty if net != null and net.is_client() else int(Settings.val("difficulty"))
+
+
 ## The ice that should be down (#185): a client's is the host's, everyone else's the setting (1 Classic ... 4 Frozen lake).
 func _ice_wanted() -> int:
 	return host_ice if net != null and net.is_client() else int(Settings.val("ice"))
@@ -375,6 +388,9 @@ func setting_changed(key: String) -> void:
 		apply_ice(_ice_wanted())   # #185: at once, mid-match too (a client keeps the host's)
 		if mode == Mode.LOBBY:
 			_refresh_lobby()
+	elif key == "difficulty":
+		if mode == Mode.LOBBY:
+			_refresh_lobby()   # (#271: the next match's; a match on keeps the level it started with)
 	elif key == "arena":
 		if m == null:
 			build_arena(_arena_wanted())   # behind the menus now; a match on keeps its arena until the next
@@ -498,6 +514,7 @@ func net_lobby(d: Dictionary) -> void:
 	bot_picks = parse_bot_picks(d.get("bots", []))   # #200: the host's bot picks
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51: the host's arena stands here too
 	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185: and its ice
+	host_difficulty = clampi(int(d.get("difficulty", 1)), 1, Settings.DIFFICULTY_KEYS.size())   # #271: its bots' level
 	if mode != Mode.LOBBY:
 		enter_lobby()
 	else:
@@ -520,11 +537,13 @@ func net_start(d: Dictionary, state: Array) -> void:
 	bot_picks = parse_bot_picks(d.get("bots", []))   # #200 (the line-ups come in "lines": the match is the host's)
 	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # (a host without arenas had the castle)
 	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185
+	host_difficulty = clampi(int(d.get("difficulty", 1)), 1, Settings.DIFFICULTY_KEYS.size())   # #271
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
 	# #107: the host's icing and offside rule the match (a host before them sent none: both off)
-	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {})})
+	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {}),
+			"difficulty": host_difficulty})
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
 	NetSnap.apply(m, state)
 	_mark_prev()
@@ -671,6 +690,15 @@ func step_arena(dir: int = 1) -> void:
 		return
 	if Settings.change("arena", Settings.stepped("arena", dir)):
 		setting_changed("arena")
+
+
+## The join screen's BOTS plank (#271): the next bot level (dir -1: the one before; Expert, Hard, Normal, Easy), saved as
+## the settings screen's change is. A client's does nothing: the host picks, as with the arena.
+func step_difficulty(dir: int = 1) -> void:
+	if net.is_client():
+		return
+	if Settings.change("difficulty", Settings.stepped("difficulty", dir)):
+		setting_changed("difficulty")
 
 
 func _team_count(team: int, skip: Dictionary = {}) -> int:
@@ -1038,17 +1066,21 @@ func _lobby_input(presses: Dictionary) -> void:
 			elif "down" in p or "join" in p or back or "up" in p:
 				me["btn"] = -1
 			continue
-		if btn == -3:
-			# On the arena: left / right (or A) step it; down to the faction, B to the skater. Never another PC's person.
+		if btn == -3 or btn == -4:
+			# On the arena (-3) or the bots' level beside it (-4, #271): left / right (or A) step it; LB / RB (Q / E)
+			# or up go to the other plank; down to the faction, B to the skater. Never another PC's person.
 			if String(dev).begins_with("net"):
 				me["btn"] = -1
 				continue
+			var step_it := step_arena if btn == -3 else step_difficulty
 			if "left" in p:
-				step_arena(-1)
+				step_it.call(-1)
 			elif "right" in p or "join" in p:
-				step_arena(1)
+				step_it.call(1)
 			if "down" in p:
 				me["btn"] = -2
+			elif "up" in p or "team_prev" in p or "team_next" in p:
+				me["btn"] = -7 - btn   # (-3 <-> -4)
 			elif back:
 				me["btn"] = -1
 			continue
@@ -1221,7 +1253,7 @@ func _refresh_lobby() -> void:
 					"step": step_of(j), "btn": int(j.get("btn", -1)), "hand": hand_of(j), "key": _hand_key(j)})
 	mine.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
 	# Cursors off the skaters: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order; on each side's faction; on the arena.
-	var marks := {"faction0": [], "faction1": [], "lobby_arena": []}
+	var marks := {"faction0": [], "faction1": [], "lobby_arena": [], "lobby_bots": []}
 	for id in Menus.LOBBY_BUTTONS:
 		marks[id] = []
 	for j in joined:
@@ -1233,6 +1265,8 @@ func _refresh_lobby() -> void:
 			id = "faction%d" % int(j.team)
 		elif b == -3:
 			id = "lobby_arena"
+		elif b == -4:
+			id = "lobby_bots"   # #271
 		if id != "":
 			marks[id].append({"tag": j.tag, "team": int(j.team)})
 	# Every device plugged in and who has it; people on other PCs (or stand-ins) after them.
@@ -1250,13 +1284,15 @@ func _refresh_lobby() -> void:
 		if not controls.has(net.local_device(String(j.device))):
 			away.append({"tag": j.tag, "team": int(j.team)})
 	net.lobby_changed()
-	var shown := [rows, mine, marks, devs, away, factions.duplicate(), _arena_wanted(), online_info()]
+	var shown := [rows, mine, marks, devs, away, factions.duplicate(), _arena_wanted(), online_info(),
+			difficulty_wanted()]
 	if shown == _lobby_shown:
 		return
 	_lobby_shown = shown
 	menus.update_online(online_info())
 	menus.update_lobby({"rows": rows, "mine": mine, "marks": marks, "devices": devs, "away": away, "factions": factions})
 	menus.update_arena(_arena_wanted(), net.is_client())
+	menus.update_difficulty(difficulty_wanted(), net.is_client())   # #271
 	if stage != null:
 		var on_ice := []
 		for i in rows.size():
@@ -1405,6 +1441,9 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		var rules: Dictionary = setup.get("rules", {}) if setup.has("lines") else rules_wanted()
 		m.icing = bool(rules.get("icing", false))
 		m.offside = bool(rules.get("offside", false))
+		# #271: the bots' level, the setting's (a client: the host's, from START); practice keeps Expert (its dummies and
+		# drills never read it)
+		m.difficulty = int(setup.get("difficulty", 1)) if setup.has("lines") else int(Settings.val("difficulty"))
 	net.before_match()
 	for id in match_people:
 		var e: Dictionary = match_people[id]

@@ -245,11 +245,13 @@ and X became the stick check, which freed RB.
   class's speed, shot and hit, set against the other classes. Each side's faction is a picker (ticket 114, the owner:
   "Realm and Greenskins should be changeable, but for now just leave those two as the only options. later we'll want
   to add more factions"); the two sides can't be the same faction, so with two a pick swaps them. The arena's plank at
-  the top changes the arena round them. X / H switches your shooting hand at any step. Start / Enter starts at once.
+  the top changes the arena round them, and the BOTS plank beside it the bots' level (ticket 271: Expert, Hard, Normal,
+  Easy; up from the faction to the arena, then LB / RB or Q / E across). X / H switches your shooting hand at any step. Start / Enter starts at once.
 - **Settings:** music, sound set, volumes, the online port, Puck cam on L3 (ticket 109: off by default), and a
   Developer page (shooting mode, precision aim speed, icing and offside (ticket 107), Easy passing (ticket 212),
   Developer overlays (ticket 169), directional passing until ticket 86), the Arena: the castle, the tavern or the
-  elven galleries (ticket 203), and the Ice (ticket 185): Classic, Polished, Worn or Frozen lake.
+  elven galleries (ticket 203), the Ice (ticket 185): Classic, Polished, Worn or Frozen lake, and Bot difficulty
+  (ticket 271): Expert (the default), Hard, Normal or Easy.
 - **Developer overlays** (ticket 169, the owner: "make a developer mode toggle that turns on indicators for passing
   direction (an arrow coming from the players skates), a shooting arc, and a small console showing logs relevant to
   the players experience"): off by default. On, each person sees on their own view an arrow on the ice from their
@@ -998,6 +1000,9 @@ yes or a no: tick what you're happy with and say what to change.
 - [ ] The castle stays the default; the arena is chosen in Settings and on the join screen; online, the host's is
   played ([PR 79]).
 - [ ] Classic stays the default ice; the other three looks are Settings' choice; online, the host's (ticket 185).
+- [ ] Bot difficulty (ticket 271): Expert, the bots of before, stays the default; each level below aims about 5 points
+  less often on target (a random aim error on the bots' shots, Claude's tuning); goalies and practice drills unchanged;
+  online, the host's.
 - [ ] The tavern's raw Meshy models (17 MB) are kept in the repo so they can be rebuilt for free ([PR 79]).
 - [ ] The practice columns leave out the shooting hand, which can't change during play ([PR 60]).
 - [ ] Goal replays (ticket 89): 1.2 s of the live goal first; 3 s of play before the goal and 0.4 s after, the last 0.9 s

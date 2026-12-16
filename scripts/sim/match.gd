@@ -593,6 +593,7 @@ var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
 var icing := false             # #107: the icing rule on (Settings' Developer page; online the host's; never practice)
 var offside := false           # #107: the offside rule on (the same)
+var difficulty := 1            # #271: the bots' level, 1 Expert, 2 Hard, 3 Normal, 4 Easy (Bot.AIM_ERROR; online the host's)
 var delayed := [false, false]  # #107: a delayed offside against team t (VIEW: the HUD and bots read it)
 var _ice := {}                 # #107: a release from behind the red line that may ice: {team, who, x}
 var _in_zone := [false, false] # #107: the puck was in team t's attacking zone last tick

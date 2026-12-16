@@ -4,6 +4,8 @@ extends SceneTree
 ## s sorcerer, #126, d druid, #141, c cleric, #175, g rogue, #174, k monk, #173; the hidden classes of #242: m medium, the Sniper, l light, the Dangler, so hml,hml
 ## is the line-up every number before #242 was measured with), --trace (a line a second),
 ## --icing and --offside (#107: the rules on; it prints the calls a game, and the delayed offsides and tag-ups).
+## --difficulty=expert|hard|normal|easy (#271: the bots' level, Match.difficulty; Expert by default): it prints the level and
+## the share of shots on target (the DIFFICULTY line).
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them.
 
 const ShotKinds := preload("res://tools/shot_kinds.gd")
@@ -27,6 +29,12 @@ func _init() -> void:
 			lineup[t] = []
 			for ch in parts[t]:
 				lineup[t].append(codes[ch])
+	var level := 1                 # #271: Match.difficulty, 1 Expert ... 4 Easy
+	if args.has("difficulty"):
+		level = Bot.LEVEL_NAMES.find(str(args["difficulty"]).capitalize()) + 1
+		if level < 1:
+			push_error("--difficulty: expert, hard, normal or easy, not \"%s\"" % args["difficulty"])
+			level = 1
 	var total := {}
 	var t0 := Time.get_ticks_msec()
 	var problems := 0
@@ -92,6 +100,7 @@ func _init() -> void:
 		m.clock = length
 		m.icing = args.has("icing")      # #107
 		m.offside = args.has("offside")
+		m.difficulty = level             # #271
 		var ticks := 0
 		last_head = [-1000, -1000]
 		last_deke.clear()
@@ -336,6 +345,11 @@ func _init() -> void:
 		total["on_target"][0] + total["on_target"][1], shots, sv_all, gl_all, total["ot_blocked"][0] + total["ot_blocked"][1],
 		total["ot_other"][0] + total["ot_other"][1], 100.0 * sv_all / maxf(sv_all + gl_all, 1)])
 	print("goals by their shot: %s" % str(goal_from))
+	# #271: the bots' level and their accuracy (the share of shots on target)
+	print("DIFFICULTY %s (aim spread %.4f rad): on target %d of %d shots, %.1f%%; save %% %.1f; goals %.2f a game" % [
+		Bot.LEVEL_NAMES[level - 1], float(Bot.AIM_ERROR[level - 1]), total["on_target"][0] + total["on_target"][1], shots,
+		100.0 * (total["on_target"][0] + total["on_target"][1]) / maxf(shots, 1), 100.0 * sv_all / maxf(sv_all + gl_all, 1),
+		goals / gm])
 	# #154: the block on one knee (A without the puck): bots kneeling in a shooter's lane, and the shots they stopped so
 	print("BLOCK on one knee (#154): kneels %d (%.1f a game), shots stopped kneeling %d (%.1f a game); on-target shots blocked by skaters %d" % [
 			total["kneels"][0] + total["kneels"][1], (total["kneels"][0] + total["kneels"][1]) / gm,

@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -61,6 +61,17 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   swap: `RinkView.set_ice`); online the host's (LOBBY and START carry "ice", online version 25); `--ice=classic|polished|
   worn|lake` for a run (not saved). `assets/rink/ice.gdshader` + `RinkView.ICE_LOOKS`; pictures bake the shader through
   `tools/rink/ice_bake.py`; `match_shot.gd --ice=` and ui_shot's `settings_ice` (`docs/ui/settings_ice_1280x800.png`). See "Ice looks" in `docs/rink/README.md`.
+- Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
+  accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
+  easy."): Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA cycle Expert (the
+  bots of before, the default: Claude's pick, nothing changes for anyone who ignores it), Hard, Normal, Easy; saved like
+  the arena. Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
+  shot's target is moved off the spot it picked by a random angle seen from the puck (`Bot.AIM_ERROR`, radians,
+  `Bot.aim_error`, through the match's RNG; `Match.difficulty` 1-4), tuned so each level is about 5 points under the
+  one above. Goalies, passes and practice (its drills and dummies) are untouched. Online the host's (LOBBY and START
+  carry "difficulty", online version 43; a client's plank shows it and does nothing, as ARENA). `--difficulty=expert|
+  hard|normal|easy` for a run (the game and selfplay; not saved); selfplay's `DIFFICULTY` line prints the level and the
+  on-target share. Numbers below the bot-match baselines; `docs/DESIGN.md`, "Bot difficulty".
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): factions
   Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
   rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
@@ -175,7 +186,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -340,7 +351,10 @@ up by itself; the hidden ones, #242, don't; the goal has none to pick), A confir
 displaced is back when they go. Up from a skater is its side's faction ("<  REALM  >", the owner: "Realm and Greenskins
 should be changeable, but for now just leave those two as the only options. later we'll want to add more factions";
 `Game.step_faction`: never the same on both sides, so with two a step swaps them; a new faction is a new `UiText.FACTIONS`
-entry plus its looks), up again the ARENA plank (left / right, A; the host's only). Start / Enter starts at once from any
+entry plus its looks), up again the ARENA plank (left / right, A; the host's only), and beside it the BOTS plank (#271:
+the bots' level, Expert, Hard, Normal, Easy; LB / RB or Q / E, or up, go across between the two; left / right, A; the
+host's only; `Game.step_difficulty`, cursor -4; picture `docs/ui/lobby_difficulty_1280x720.png`, ui_shot's
+`lobby_difficulty`). Start / Enter starts at once from any
 step. The mouse plays the keyboard's person: a click on a skater or its plank takes that spot (joining too), < > on a
 plank step the class. On the screen: the devices and who has each (top plank), a tag with the step over each person's
 head, a plank at every skater's feet, and a panel for each person here with their class's SPD / SHOT / HIT bars
@@ -406,7 +420,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `739 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `745 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -418,7 +432,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (22 of 22) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (23 of 23) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
@@ -580,6 +594,14 @@ Dec, 20 games on seed 100, master's own #228 numbers in brackets: goals a game 3
 shots blocked by skaters 7; bots kneel 3.8 times a game and stopped 1 shot kneeling in 20 games: bots shoot only
 through a clear lane, so a kneeler in it mostly keeps the shot from coming (against a person winding up LT it is down
 in time). Problems 0.
+
+Bot difficulty (#271; `Bot.AIM_ERROR` 0 / 0.0083 / 0.013 / 0.0195 rad), 15 Dec, 20 games on seeds 100 / 200 at each
+level (selfplay `--difficulty=`; Expert is the bots of before, the same numbers to the shot): on target Expert 95.1 /
+94.2% (94.6 pooled), Hard 89.9 / 90.1 (90.0), Normal 85.6 / 83.9 (84.7), Easy 78.9 / 80.9 (79.9); goalie save % 71.7 /
+72.3, 71.2 / 76.5, 71.9 / 74.1, 75.5 / 77.0 (pooled 72.0, 73.8, 73.1, 76.2); goals a game 6.8 / 7.4, 7.35 / 5.75, 5.85 /
+5.75, 5.15 / 4.85 (7.1, 6.55, 5.8, 5.0). Goals fall mostly because more shots miss; save % rises only a little
+(Claude's reading: shots aimed at the corners that stay on target drift in toward the goalie as often as not). 20 games is noisy (about 1.5 points either
+way on the on-target share; neighbouring spreads 0.0185 and 0.020 measured 81.4 and 78.1).
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

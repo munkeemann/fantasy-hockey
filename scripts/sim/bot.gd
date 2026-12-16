@@ -63,6 +63,15 @@ extends RefCounted
 ##   hasn't come (_block_at).
 
 const SHOOT_RANGE := 12.5
+# Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
+# accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
+# easy."). Accuracy is the share of the bots' shots on target (Match's on_target: it would go in with the goalie taken
+# away). Below Expert every shot's target is moved off the spot the bot picked by a random angle, as seen from the
+# puck (a normal spread, this many radians, across and up and down; Match.difficulty 1-4, so further out it misses by
+# more). Tuned on selfplay, 20 games on seeds 100 and 200, so each level's on-target share is about 5 points under the
+# one above. Expert's is 0: the bots of before, untouched (no draw from the match's RNG either). Practice ignores it.
+const AIM_ERROR := [0.0, 0.0083, 0.013, 0.0195]
+const LEVEL_NAMES := ["Expert", "Hard", "Normal", "Easy"]
 const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
@@ -244,7 +253,28 @@ static func think(m: Match, i: int) -> Intent:
 		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
 		_onside(m, m.skaters[i], it)
+	aim_error(m, m.skaters[i], it)
 	return it
+
+
+## Bot difficulty (#271): below Expert a shot's target (Intent.target with shoot on) is moved off the spot the bot picked
+## by a random angle as seen from the puck (AIM_ERROR by Match.difficulty), across and up and down, through the
+## match's RNG so a seed plays the same every time. Expert, practice and goalies: nothing (and no draw).
+static func aim_error(m: Match, s: Skater, it: Intent) -> void:
+	var spread := aim_spread(m)
+	if spread <= 0.0 or not it.shoot or it.target == Vector3.ZERO or s.is_goalie():
+		return
+	var from := s.blade()
+	var d := Vector2(it.target.x - from.x, it.target.z - from.z).length()
+	it.target.x += m.rng.randfn(0.0, spread) * d
+	it.target.y = maxf(it.target.y + m.rng.randfn(0.0, spread) * d, 0.02)   # (under the ice: along it)
+
+
+## The spread of a bot's aim, radians (#271): AIM_ERROR by Match.difficulty; none in practice.
+static func aim_spread(m: Match) -> float:
+	if m.practice:
+		return 0.0
+	return float(AIM_ERROR[clampi(m.difficulty, 1, AIM_ERROR.size()) - 1])
 
 
 ## Offside on (#107): a bot without the puck keeps onside. The puck outside its attacking zone: it doesn't cross the
