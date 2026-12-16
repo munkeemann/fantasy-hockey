@@ -34,6 +34,7 @@ enum State {
 	BLOCK,      # down on one knee to block shots (#154: A / Space held without the puck; Match.BLOCK_*): the stick laid across
 	            # the ice in front, a wider, lower body for the puck (Match._kneel_blocks)
 	BLOCK_UP,   # getting up from the block (#154: A let go, or the puck came), Match.BLOCK_RISE s
+	WRAP,       # the Rogue's wrap-around (#283): round the back of the net and the near post by himself (Wraparound)
 }               # (new states go at the end: online snapshots send the number)
 
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
@@ -43,9 +44,13 @@ enum State {
 # picks this class any more: no list people or bots choose from has it (UiText.classes()), and the usual line-up
 # (Match.USUAL) doesn't. Its numbers, models and code stay: take the flag off and it is back. Tools and tests can still
 # ask for it (selfplay --lineup=hml,hml). The heavy is the Barbarian; its key stays "heavy" in code, saves and logs.
+# reverse (1 when it isn't there): how hard it brakes with the stick pulled back against the run, x REVERSE_BRAKE. #285, the
+# owner: "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them to change
+# direction. that will be the downside of their increased weight.": the two heavies' top, sprint up (9 / 11 and 8.8 /
+# 10.8 before), turn (2.2, 2.3), reverse (1) and STOP_DECEL (13) down.
 const ROLES := {
-	"heavy":  {"name": "Barbarian", "top": 9.0, "sprint": 11.0, "push": 9.0, "turn": 2.2, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.0, "size": 2},
+	"heavy":  {"name": "Barbarian", "top": 9.8, "sprint": 12.2, "push": 9.0, "turn": 1.6, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.0, "size": 2, "reverse": 0.7},
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
 		"stamina": 1.2, "size": 1, "hidden": true},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
@@ -57,8 +62,8 @@ const ROLES := {
 		"full_shot": 42.0, "stamina": 1.4, "size": 1},
 	# The Paladin (#123): a heavy (size 2, as the Barbarian), a touch slower than him and steadier (steadfast: its passive,
 	# never pinned to the boards, Match.pins). Claude's numbers.
-	"paladin": {"name": "Paladin", "top": 8.8, "sprint": 10.8, "push": 9.0, "turn": 2.3, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.1, "size": 2, "steadfast": true},
+	"paladin": {"name": "Paladin", "top": 9.6, "sprint": 12.0, "push": 9.0, "turn": 1.7, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.1, "size": 2, "reverse": 0.7, "steadfast": true},
 	# The Sorcerer (#126): a light (size 0, the Dangler's weight), a touch slower and softer-shooting than the Dangler;
 	# attract: her passive's reach, m from the blade (Match._attract: a loose puck that close slides to her stick).
 	# Claude's numbers.
@@ -125,7 +130,7 @@ const PUCK_ABILITIES := {
 	"greenskins_sorcerer": "mirrors",
 	"realm_druid": "penguin",        # the Druid (ticket 164): shape shift into a penguin with better basic stats
 	"greenskins_druid": "penguin",
-	"realm_rogue": "sneak",          # the Rogue (#174): his next shot a sneak attack, late to read for a sliding goalie
+	"realm_rogue": "sneak",          # the Rogue (#174, #283): behind the net, a wrap-around (Wraparound)
 	"greenskins_rogue": "sneak",
 	"realm_cleric": "guided",        # the Cleric (#175, #198): her next shot curves to the corner nearest the crosshair
 	"greenskins_cleric": "guided",
@@ -236,14 +241,14 @@ var thorn_t := -1.0            # VIEW: s since her thorns tangled a stick checke
 var thorn_on := -1             # VIEW: whose stick they tangled
 var thorn_at := Vector3.ZERO   # VIEW: where (the tangled blade, on the ice)
 var tangled := false           # STICK: this stick check has already been tangled by thorns (once a check)
-# The Rogue's smoke bomb, sneak attack and pickpocket (#174; Match._smoke, _sneak, _pickpocket): the bomb and its cloud
+# The Rogue's smoke bomb, wrap-around and pickpocket (#174, #283; Match._smoke, Wraparound, Match._pickpocket): the bomb and its cloud
 # live on him, so they go online and into replays with his other fields (the view: scripts/view/rogue_fx.gd).
 var smoke_at := Vector3.ZERO   # VIEW: THROW: where the bomb will land (on the ice); after, the cloud's middle
 var bomb_t := -1.0             # VIEW: s since the bomb left his hand, -1: none in the air (it lands at Match.bomb_time)
 var bomb_from := Vector3.ZERO  # VIEW: where it left his hand
 var smoke_t := -1.0            # VIEW: s since the cloud burst, -1: none (up to Match.SMOKE_LIFE)
-var sneak := false             # VIEW: his next shot is a sneak attack (Y with the puck; spent by the next shot)
-var slid_ago := 99.0           # goalies: s since it last slid across its crease faster than Match.SNEAK_SLIDE
+var wrap_side := 0.0           # VIEW: WRAP: the post he wraps round, its x's sign (+1 / -1); 0: none
+var wrap_t := -1.0             # VIEW: WRAP: s since the stick started round the post (the shot at Wraparound.REACH_T), -1: not yet
 var pick_from := -1            # the carrier he last picked a puck from ...
 var pick_cd := 0.0             # ... and how long before he can pick that one's pocket again (Match.PICK_AGAIN)
 # The Cleric's holy shield (#175; Match._shield): the shield is the Paladin's holy light on the teammate (holy_t), so the
@@ -309,9 +314,9 @@ const CARVE := 17.0            # m/s/s of sideways pull at most (x turn / 2.8)
 const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
 const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
-const REVERSE_BRAKE := 11.0    # m/s/s
-const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
+const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
+const STOP_DECEL := {"heavy": 11.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
+	"paladin": 11.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
 	"rogue": 19.5, "monk": 18.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
@@ -325,7 +330,7 @@ const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going
 # buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body keeps the facing it has (a shot's or a pass's wind-up still turns it to
 # the aim, as forwards) and the left stick pushes the skater any way, back, sideways or forwards, without turning: no
 # carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
-const BACK_TOP := 0.65         # x the class's top speed: a Barbarian 5.85 m/s, a Sniper 6.5, a Dangler 7.15
+const BACK_TOP := 0.65         # x the class's top speed: a Barbarian 6.4 m/s, a Sniper 6.5, a Dangler 7.15
 const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it falls off toward the top): slower off the mark
 const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
                                # along the stick's way, as forwards over the top; it brakes harder against the stick
@@ -550,6 +555,8 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		if cast_dir != Vector3.ZERO:
 			facing = wrapf(rotate_toward(facing, atan2(cast_dir.x, cast_dir.z), Match.CAST_TURN * dt), -PI, PI)
 		return
+	if state == State.WRAP:
+		return                 # the Rogue's wrap-around (#283): Wraparound.step carries him along its path
 	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK \
 			or state == State.FLURRY:   # (the Monk's flurry, #173: he glides on as in a stick check)
 		# Match set the move's velocity when it began; the ice carries it.
@@ -574,7 +581,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		var ang := heading.signed_angle_to(want, Vector3.UP) if v > 0.5 else 0.0
 		if v > 3.0 and absf(ang) > REVERSE:
 			# Stick pulled back against the run: dig the edges in first.
-			v = maxf(v - REVERSE_BRAKE * slow * dt, 0.0)
+			v = maxf(v - REVERSE_BRAKE * float(st.get("reverse", 1.0)) * slow * dt, 0.0)
 			vel = heading * v
 			lean = move_toward(lean, 0.0, dt * 4.0)
 		else:

@@ -88,6 +88,7 @@ const MIN_POWER := 0.12
 const SNAP := "snap"
 const WRIST := "wrist"
 const SLAP := "slap"
+const WRAP := "wrap"            # the Rogue's wrap-around (#283): a tuck round the post, no wind-up
 const SNAP_T := 0.15           # s: LT let go within this is a snap shot ...
 # #228 (the owner: "snap should be slower than wrist, which is slower than slap ... snap shots are not fast, but they
 # come out quick. wrists are in between. slap shots are telegraphed but very fast"): the snap is the slowest shot, a
@@ -275,10 +276,12 @@ const SWING_WINDUP := 0.45     # s: the wind-up, slow and big so others see it c
 const SWING_HIT := 0.2         # s: the swing itself, the stick sweeping round level at about head height
 const SWING_TIME := 1.0        # s: the whole move (wind-up, swing, 0.35 s follow-through and back to the carry)
 const SWING_ARC := 1.62        # radians (93 degrees) either side of straight ahead (the clip: +93 to -89)
-const SWING_REACH := 1.9       # m, middle to middle: the stick's far end some 1.7 m out, plus the head it meets
+# #282 (the owner: "barbarian swing increase range by 25%, reduce cooldown by 25%"): the reach 1.9 -> 2.375 m, the wait
+# 7 -> 5.25 s; the blast (#160, his Y with the puck) keeps its 7 s (BLAST_COOLDOWN).
+const SWING_REACH := 2.375     # m, middle to middle: the stick's far end some 1.7 m out, plus the body it meets and a little
 const SWING_TURN := 3.0        # rad/s it can still turn toward the stick in the wind-up (then it's committed)
 const SWING_DRAG := 3.0        # m/s/s: it slows through the swing, feet planted
-const SWING_COOLDOWN := 7.0    # s from one swing's start to the next
+const SWING_COOLDOWN := 5.25   # s from a swing's start to his next Y
 const HEAD_TIME := 3.0         # s headless, out of play, before it is back on an own end-zone dot (#131; 3 s since #157, 1 s before)
 const RESPAWN_GAP := 1.3       # m: a respawn this close to another skater goes to the other end-zone dot, or beside one (#131)
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
@@ -295,7 +298,7 @@ const REBUFF_PAIR := 0.6       # s before the same two can rebuff again
 const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light winger bumping his own barbarian)
 # The barbarian's ability with the puck (#160, the owner: "Barbarian - it makes his next shot explode through the first
 # defender it hits (not including the goalie)"): Blast. Y with the puck charges his next shot (Skater.blast: sparks on
-# his blade) and spends the class's cooldown (ability_cd, SWING_COOLDOWN, as the swing). The charged shot carries it
+# his blade) and starts the class's one wait (ability_cd, the swing's too) at BLAST_COOLDOWN. The charged shot carries it
 # (Puck.blast); the first opposing skater that would block it or take it (_pickups) is blasted instead: a light or
 # medium bursts (EXPLODED, as a huge body check), a heavy is floored (Claude's call by size, as the Ranger's arrow
 # goes by size), and the puck carries on at BLAST_KEEP of its speed. Goalies
@@ -304,6 +307,7 @@ const REBUFF_MATES := false    # teammates too (the owner's "any"; off: a light 
 # net past a defender, so the crosshair lands on the defender's body (Aim: an 1.8 m capsule) and the shot flies there
 # in the air, over PICK_HIGH, where no stick or body takes a puck: it went straight through him. A blast shot also
 # meets an opponent's body up to BLAST_HIGH (the crosshair's body height; _blast_high).
+const BLAST_COOLDOWN := 7.0    # s after charging it until his next Y (the swing's before #282)
 const BLAST_HIGH := 1.8        # m: a blast shot this low or lower still hits an opponent's body
 const BLAST_KEEP := 0.8        # of its speed the puck keeps through the defender
 const BLAST_MIN := 8.0         # m/s: a blast shot slowed below this has fizzled (an ordinary loose puck)
@@ -317,7 +321,7 @@ const BLAST_FX := 0.6          # s the blast's fireball shows (Skater.blast_t)
 # drawn (BOW_LOOSE s), the arrow is loosed, then the follow-through back to the carry. Numbers chosen by Claude.
 const BOW_LOOSE := 0.45        # s from Y to the arrow leaving the string (the draw anyone can read)
 const BOW_TIME := 0.75         # s: the whole move
-const BOW_COOLDOWN := 10.0     # s from one arrow to the next (the swing's 7 s, longer: it reaches across the rink)
+const BOW_COOLDOWN := 10.0     # s from one arrow to the next (longer than the swing's: it reaches across the rink)
 const BOW_TURN := 6.0          # rad/s it turns through the draw to face where it aims
 const BOW_DRAG := 2.0          # m/s/s: it slows a little through the draw, gliding on
 const ARROW_SPEED := 45.0      # m/s: across the rink's width in about 0.6 s, faster than any shot
@@ -336,16 +340,20 @@ const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a p
 # you get a body on her at center ice or she'll make you pay"): Y / V WITH the puck (Skater.PUCK_ABILITIES; without it
 # Y is still the arrow) arms her next shot (Skater.rocket_armed, _rocket_arm) and spends the arrow's cooldown then
 # (BOW_COOLDOWN, one bar for both). Her next shot (LT, exactly through the crosshair as always; a bot's at its target)
-# is the rocket (_rocket_shot): it leaves at rocket_speed whatever the meter says, and the puck keeps Puck.ROCKET_DRAG of
+# is the rocket (_rocket_shot): it leaves faster than the same shot would without it (ROCKET_SHARE, #278), and the puck keeps Puck.ROCKET_DRAG of
 # the usual drag till anything touches it or it bounces (Puck.start_rocket). The deadeye (#198): the further out she
 # shoots it, the likelier the goalie reads it late and the more it misreads where it will cross (range_edge: none from
 # RANGE_NEAR in, all of RANGE_CHANCE / RANGE_ERR from RANGE_FAR out; _rocket_shot), so from centre ice it is a real
-# threat (about half score from 25-30 m at a set goalie), and close in it is no more than her full-power shot (rocket_speed: her
-# full_shot at RANGE_NEAR, up to ROCKET_SPEED at RANGE_FAR). The edge is on the puck (read_late, read_err), not the
+# threat. The edge is on the puck (read_late, read_err), not the
 # goalie's numbers, so it holds whatever its reactions are tuned to; tuned in sim_tests (_deadeye) with the goalie's
 # reactions as they are and about 30% quicker. Losing the puck or passing it loses the charge (_blast_upkeep).
 # Claude's numbers.
-const ROCKET_SPEED := 50.0     # m/s off the stick from RANGE_FAR out (54 before #198): her full-power shot 42, the Sniper's 38
+# #278 (the owner: "lower ranger rocket speed bonus on the shot by 75% for snapshot, 50% for wrist, and 25% for slap
+# shot"): the bonus is how much faster the rocket's speed (rocket_speed: her full_shot at RANGE_NEAR, up to ROCKET_SPEED
+# at RANGE_FAR) is than the same shot without it (shot_speed_for), never below 0; the shot leaves at its own speed plus
+# ROCKET_SHARE of that (rocket_shot_speed). Before, every armed shot left at rocket_speed whatever the meter said.
+const ROCKET_SPEED := 50.0     # m/s: what the whole bonus goes up to, from RANGE_FAR out
+const ROCKET_SHARE := {SNAP: 0.25, WRIST: 0.5, SLAP: 0.75}   # of the bonus each shot type gets
 const RANGE_NEAR := 10.0       # m from the goal: closer, no edge (her full-power shot's speed, no late read)
 const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m out, the blue line 20)
 const RANGE_CHANCE := 0.9      # the chance at RANGE_FAR that the goalie reads it late (less closer: #270, by the square
@@ -364,7 +372,7 @@ const CAST_TIME := 0.7         # s: the whole move (the staff strikes the ice ha
 const CAST_COOLDOWN := 10.0    # s from one freeze to the next (as the Ranger's arrow)
 const CAST_TURN := 6.0         # rad/s she turns through the cast to face the puck
 const CAST_DRAG := 2.5         # m/s/s: she slows a little through the cast, gliding on
-const FREEZE_RANGE := 4.0      # m from her middle to the puck's: a short-range move
+const FREEZE_RANGE := 3.0      # m from her middle to the puck's: a short-range move (#279, the owner: "reduce range by 25%"; 4 before)
 const FREEZE_TIME := 1.5       # s it stays frozen
 # The Sorcerer's passive (#126, the owner: "let's make her have a longer range for picking up the puck (with magic
 # attraction)"): a loose puck on the ice within her reach (Skater.ROLES "attract", 2.75 m from her blade; everyone's
@@ -431,7 +439,7 @@ const ROOTS_LEN := 12.0        # m from his middle along the aim (#156: Claude's
 const ROOTS_HALF := 0.75       # m: the vines' band is this far either side of the line; a body (Rink.SKATER_R) touching it is held (#156: Claude's number)
 const ROOTS_HOLD_TIME := [1.5, 1.5, 1.1]   # s held by size class: light, medium, heavy (a heavy tears free sooner; #156: Claude's numbers)
 const ROOTS_STOP := 28.0       # m/s/s: how hard the vines stop a held skater (flat out, 11 m/s, still in 0.4 s)
-const ROOTS_COOLDOWN := 11.0   # s from one cast to the next (a strong ability; the arrow's 10, a little longer)
+const ROOTS_COOLDOWN := 16.5   # s from a cast to his next Y (#281, the owner: "druid roots increase cooldown by 50%"; 11 before)
 const ROOTS_TURN := 10.0       # rad/s he turns to face the way the line goes through the cast
 const ROOTS_DRAG := 3.0        # m/s/s: he slows a little through the cast
 const ROOTS_FX := 1.0          # s the line of vines shows (Skater.roots_t); the vines round each held skater's feet show while it's held (Skater.root_t)
@@ -501,7 +509,7 @@ const TIP_FX := 0.45           # s the tip's flash shows (Skater.tip_t)
 # by Claude.
 const SMOKE_THROW := 0.30      # s from Y to the bomb leaving his hand (the clip's)
 const SMOKE_TIME := 0.6        # s: the whole move
-const SMOKE_COOLDOWN := 10.0   # s from one bomb to the next (as the arrow and the freeze); the sneak attack's too
+const SMOKE_COOLDOWN := 10.0   # s from one bomb to the next (as the arrow and the freeze); the wrap-around's too
 const SMOKE_RANGE := 15.0      # m from his middle at most
 const SMOKE_SPEED := 18.0      # m/s the bomb flies (bomb_time; at least SMOKE_FLY_MIN)
 const SMOKE_FLY_MIN := 0.2     # s
@@ -512,15 +520,9 @@ const SMOKE_LATE := 0.15       # s later the goalie reads a shot through it
 const SMOKE_ERR := 0.15        # m more error in that read
 const SMOKE_TURN := 8.0        # rad/s he turns toward where it lands, until he lets go
 const SMOKE_DRAG := 2.0        # m/s/s: he slows a little through the throw
-# With the puck (#174, the owner: "Next shot is "sneak attack" that is harder to react to, but only if shooting while the
-# goalie is or has recently slid across"): Y arms his next shot (Skater.sneak; the cooldown is spent then). That shot,
-# whenever he takes it, is a sneak attack if the goalie it's on slid across its crease faster than SNEAK_SLIDE within
-# SNEAK_RECENT (sliding now counts): it reads it SNEAK_LATE later with SNEAK_ERR more error. Otherwise it is a
-# normal shot, and the charge is spent either way (a "sneak" event, "hit" true or false). Numbers chosen by Claude.
-const SNEAK_SLIDE := 1.2       # m/s across (x) the goalie's slide counts from (its top is Goalie.SPEED, about 6)
-const SNEAK_RECENT := 0.5      # s since it slid
-const SNEAK_LATE := 0.015      # s later it reads the shot (on top of any late read, #99): small, its read is close
-const SNEAK_ERR := 0.04        # m more error   (tuned in sim_tests: about 60% goals on a sliding goalie, 40% without)
+# With the puck (#174, then #283, the owner: "Change the sneak attack to be sort of an automated wrap-around attempt"):
+# behind the net he attacks and skating across, Y takes him round the near post by itself: scripts/sim/wraparound.gd
+# (Wraparound, its numbers too), on the bomb's cooldown.
 # The Rogue's passive (#174, the owner: "chance to "pickpocket" nearby enemy puck handlers on defense"): an opposing
 # skater (never a goalie) carrying the puck within PICK_NEAR of his middle, with him beside or behind (not in front: the
 # carrier's forward and the way to him at most PICK_FRONT), has PICK_RATE a second of losing it clean to the Rogue's
@@ -538,8 +540,9 @@ const PICK_AGAIN := 3.0        # s before he can pick the same carrier's pocket 
 # It lands at once (a save has to be quick); she turns to the teammate and raises the stick meanwhile (BLESS, the bless
 # clip). Never herself and never a goalie (Claude's choices: the shield is for a teammate, the goalie has its own
 # rules); nobody to shield: no cast and no cooldown ("shield_none": the HUD says so). Numbers chosen by Claude.
-const SHIELD_RANGE := 15.0     # m, her middle to the teammate's, with nobody in the crosshair: the nearest that close
-const SHIELD_RANGE_AIM := 30.0 # m: a teammate in the crosshair this far off still gets it
+# #280 (the owner: "Cleric shield reduce range by 25%"): 15 -> 11.25 m, 30 -> 22.5 m.
+const SHIELD_RANGE := 11.25    # m, her middle to the teammate's, with nobody in the crosshair: the nearest that close
+const SHIELD_RANGE_AIM := 22.5 # m: a teammate in the crosshair this far off still gets it
 const SHIELD_SLACK := 0.5      # m: the crosshair's ray may pass this far outside a body and still pick it
 const SHIELD_COOLDOWN := 10.0  # s from one shield (or guided shot) to the next (the Paladin's holy light's)
 const BLESS_TIME := 0.6        # s: the cast (the bless clip): the stick raised to the teammate and back
@@ -570,12 +573,16 @@ const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much lat
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"): Y
 # with the puck turns him into a penguin for PENGUIN_TIME s, keeping the puck: his basic stats are
 # Skater.PENGUIN_BOOST times better meanwhile (Skater.stats). Knocked down (or out of play) he turns back at once, and at
-# a faceoff. One cooldown with the roots (ROOTS_COOLDOWN, from the shift). Claude's numbers.
+# a faceoff. One wait with the roots, PENGUIN_COOLDOWN from the shift (#281: the roots' went up, the penguin's stayed).
+# Claude's numbers.
 const PENGUIN_TIME := 6.0      # s as the penguin
+const PENGUIN_COOLDOWN := 11.0 # s from the shift until his next Y
 const SHIFT_FX := 0.6          # s the puff of leaves and feathers shows as he shifts either way (Skater.shift_t)
 
 var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's three), then the two goalies (team 0, team 1)
 var puck := Puck.new()
+var wraps := {}                    # the Rogues' wrap-arounds under way (#283): skater id -> Wraparound's working
+var wrap_plans := {}               # bot Rogues: whether this carry goes for one, and on which side (Bot._wrap_at)
 var score := [0, 0]
 var clock := LENGTH            # seconds left; counts down in PLAY only
 var overtime := false          # tied at 0:00: the next goal wins
@@ -687,7 +694,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
-	for k in ["smokes", "smoke_shots", "sneaks", "sneak_hits", "pickpockets"]:   # the Rogue (#174)
+	for k in ["smokes", "smoke_shots", "wraps", "wrap_shots", "wrap_lost", "wrap_none", "pickpockets"]:   # the Rogue (#174)
 		stats[k] = [0, 0]
 	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden"]:   # the three shots (#217)
 		stats[k] = [0, 0]
@@ -743,6 +750,8 @@ func step(intents: Array, dt := DT) -> void:
 			continue
 		_actions(s, it, dt)
 		s.skate(it, dt, events)
+		if s.state == Skater.State.WRAP:
+			Wraparound.step(self, s, dt)
 		_penguin_tick(s, dt)
 		s.had_t = s.had_t + dt if s.has_puck else 0.0
 		_timers(s)
@@ -751,7 +760,6 @@ func step(intents: Array, dt := DT) -> void:
 	for t in 2:
 		var g := goalie(t)
 		Goalie.step(self, g, dt, intents[g.id] if g.id < intents.size() else null)
-	_slides(dt)
 	_move_bodies(dt)
 	_swings(dt)
 	_arrows(dt)
@@ -786,6 +794,7 @@ func step(intents: Array, dt := DT) -> void:
 	_attract(dt)
 	_pickpocket(dt)
 	_puck(dt)
+	Wraparound.upkeep(self)
 	_blast_upkeep(dt)
 	_rules()
 	_see_puck()
@@ -986,7 +995,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 	if y and s.ability_cd <= 0.0 and s.ability() == "roots" and not s.has_puck:
 		_roots(s, it)
 		return
-	# The Rogue's smoke bomb (#174): thrown with the bottom hand, so not with the puck (Y with it is his sneak attack).
+	# The Rogue's smoke bomb (#174): thrown with the bottom hand, so not with the puck (Y with it is his wrap-around).
 	if y and s.ability_cd <= 0.0 and s.ability() == "smoke" and not s.has_puck:
 		_smoke(s, it)
 		return
@@ -1974,7 +1983,7 @@ func _puck_ability(s: Skater, it: Intent) -> bool:
 			return _penguin(s)  # the Druid (ticket 164)
 
 		"sneak":
-			return _sneak(s)    # the Rogue (#174)
+			return Wraparound.start(self, s)   # the Rogue (#283: scripts/sim/wraparound.gd)
 		"guided":
 			return _guide_arm(s)   # the Cleric (#175; #198: arms her next shot)
 		"burst":
@@ -2002,20 +2011,35 @@ static func range_edge(dist: float) -> float:
 	return clampf((dist - RANGE_NEAR) / (RANGE_FAR - RANGE_NEAR), 0.0, 1.0)
 
 
-## The rocket's speed off the stick from `dist` m out (#198): her full-power shot's (`full`) from RANGE_NEAR in, up to
-## ROCKET_SPEED from RANGE_FAR out.
+## The speed the rocket's whole bonus goes up to from `dist` m out (#198, #278): her full-power shot's (`full`) from
+## RANGE_NEAR in, up to ROCKET_SPEED from RANGE_FAR out.
 static func rocket_speed(full: float, dist: float) -> float:
 	return lerpf(full, ROCKET_SPEED, range_edge(dist))
 
 
-## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198) rocket_speed
-## from where the puck is, whatever the meter.
+## The speed an armed shot of `type` (SNAP, WRIST, SLAP) leaves at for the meter's `power` from `dist` m out (#278): what
+## it would leave at without the rocket plus ROCKET_SHARE of the rocket's bonus over that (never less than without it).
+static func rocket_shot_speed(st: Dictionary, type: String, power: float, dist: float) -> float:
+	var plain := shot_speed_for(st, power)
+	var bonus := rocket_speed(float(st.get("full_shot", st["shot"])), dist) - plain
+	return plain + maxf(bonus, 0.0) * float(ROCKET_SHARE.get(type, ROCKET_SHARE[WRIST]))
+
+
+## The speed `s`'s shot leaves at for the meter's `power`: shot_speed_for, or armed with the rocket (#198, #278)
+## rocket_shot_speed from where the puck is.
 func shot_speed_of(s: Skater, power: float) -> float:
-	var st := s.stats()
 	if s.rocket_armed:
-		var full := float(st.get("full_shot", st["shot"]))
-		return rocket_speed(full, _goal_dist(s.team, blade_spot(s)))
-	return shot_speed_for(st, power)
+		return rocket_shot_speed(s.stats(), _type_now(s, power), power, _goal_dist(s.team, blade_spot(s)))
+	return shot_speed_for(s.stats(), power)
+
+
+## The type of the shot `s` is letting go (_shoot_as), or would if it let go now (#278; the Developer overlay's arc).
+func _type_now(s: Skater, power: float) -> String:
+	if _next_type != "":
+		return _next_type
+	if s.slap_t >= 0.0 or power >= FULL_POWER:
+		return SLAP
+	return SNAP if s.charge_t < SNAP_T else WRIST
 
 
 ## How far `at` is from the goal team `team` shoots at, along the ice.
@@ -2424,40 +2448,6 @@ func _smoke_shot(s: Skater, v: Vector3) -> void:
 		return
 
 
-## Y with the puck (#174): his next shot is armed as a sneak attack (Skater.sneak; the dagger glint is the view's).
-## The cooldown is spent now. Already armed: nothing.
-func _sneak(s: Skater) -> bool:
-	if s.sneak:
-		return false
-	s.sneak = true
-	s.ability_cd = SMOKE_COOLDOWN
-	events.append({"kind": "sneak_armed", "who": s.id})
-	return true
-
-
-## His shot is away (#174): an armed sneak attack is spent; if the goalie it's on is sliding across its crease or slid
-## within SNEAK_RECENT, it reads it SNEAK_LATE later with SNEAK_ERR more error. "sneak" event: who, hit, the goalie.
-func _sneak_shot(s: Skater) -> void:
-	if not s.sneak:
-		return
-	s.sneak = false
-	var g := goalie(1 - s.team)
-	var hit := g.slid_ago <= SNEAK_RECENT
-	if hit:
-		puck.read_late += SNEAK_LATE
-		puck.read_err += SNEAK_ERR
-		stats["sneak_hits"][s.team] += 1
-	stats["sneaks"][s.team] += 1
-	events.append({"kind": "sneak", "who": s.id, "hit": hit, "goalie": g.id, "slid_ago": minf(g.slid_ago, 9.0)})
-
-
-## Each tick (#174): how long since each goalie last slid across its crease (|vel.x| over SNEAK_SLIDE).
-func _slides(dt: float) -> void:
-	for t in 2:
-		var g := goalie(t)
-		g.slid_ago = 0.0 if absf(g.vel.x) > SNEAK_SLIDE else minf(g.slid_ago + dt, 99.0)
-
-
 ## Could Rogue `s` pick carrier `c`'s pocket now (#174)? An opponent skater (never a goalie) with the puck, not in holy
 ## light, within PICK_NEAR, s beside or behind him, s on his feet without the puck, not c again too soon.
 func can_pick(s: Skater, c: Skater) -> bool:
@@ -2646,11 +2636,11 @@ func _guide_end() -> void:
 
 
 ## The Druid's penguin (ticket 164): Y with the puck shifts him (PENGUIN_TIME s of better stats, the puck kept; no state
-## change, so he skates on as he was). Uses the roots' cooldown. Always starts (true).
+## change, so he skates on as he was). Then PENGUIN_COOLDOWN on the one wait. Always starts (true).
 func _penguin(s: Skater) -> bool:
 	s.penguin_t = PENGUIN_TIME
 	s.shift_t = 0.0
-	s.ability_cd = ROOTS_COOLDOWN
+	s.ability_cd = PENGUIN_COOLDOWN
 	events.append({"kind": "penguin", "who": s.id})
 	stats["penguins"][s.team] += 1
 	return true
@@ -2669,11 +2659,25 @@ func _penguin_tick(s: Skater, dt: float) -> void:
 			stats["penguin_downs"][s.team] += 1
 
 
-## A class ability's whole cooldown, s (#123; #165: the HUD's ability icon sweeps over it); 0 for none.
+## A class ability's whole cooldown, s (#123; #165: the HUD's ability icon sweeps over it); 0 for none. With-the-puck
+## abilities that wait their own time (#253, #281, #282) are in it too.
 static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
 			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN,
-			"smoke": SMOKE_COOLDOWN, "flurry": FLURRY_COOLDOWN}.get(ability, 0.0))
+			"smoke": SMOKE_COOLDOWN, "flurry": FLURRY_COOLDOWN, "burst": MONK_BURST_COOLDOWN,
+			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN}.get(ability, 0.0))
+
+
+## The whole of the wait `s` has just started, s (#281, #282: a class's two abilities share one wait but not always one
+## length), from the wait first seen, `left` (a frame or a snapshot into it): the shorter of its two abilities'
+## cooldowns that is at least that long; `left` when neither is.
+static func wait_whole(s: Skater, left: float) -> float:
+	var whole := INF
+	for a: String in [s.ability(), s.puck_ability()]:
+		var cd := ability_cooldown(a)
+		if cd >= left - 0.001:
+			whole = minf(whole, cd)
+	return whole if whole < INF else left
 
 
 ## The way the Druid's line of roots goes (#156, Sean: "make it a line ability where he is aiming"), a unit vector on
@@ -3044,13 +3048,13 @@ func _respawn_clear(s: Skater, p: Vector3) -> bool:
 
 # --- The barbarian's blast and rebuff (#160, #168) ------------------------------------------------------------------
 
-## Y with the puck (#160): charges the barbarian's next shot (Skater.blast) and starts the class's cooldown. False when
+## Y with the puck (#160): charges the barbarian's next shot (Skater.blast) and starts the class's wait (BLAST_COOLDOWN). False when
 ## it's charged already (then Y does what it did before).
 func _blast_arm(s: Skater) -> bool:
 	if s.blast:
 		return false
 	s.blast = true
-	s.ability_cd = SWING_COOLDOWN
+	s.ability_cd = BLAST_COOLDOWN
 	stats["blasts"][s.team] += 1
 	events.append({"kind": "blast_arm", "who": s.id})
 	return true
@@ -3352,7 +3356,6 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 				if hidden:
 					stats["slaps_hidden"][s.team] += 1
 		_smoke_shot(s, v)
-		_sneak_shot(s)
 		if s.sold_t >= 0.0:
 			# a fake sold a dangle just before (#218): the goalie bit too
 			puck.read_late += FAKE_LATE

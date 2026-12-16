@@ -27,7 +27,7 @@ var flight_t := 0.0                               # seconds since it was last sh
 var shot_by := -1                                 # who shot it last (-1: not a shot)
 var shot_speed := 0.0
 var read_late := 0.0                               # this shot: s the goalie is late reading it (#99: Goalie.late_read)
-var read_err := 0.0                               # this shot: m more the goalie misreads where it crosses (#174: smoke, sneak)
+var read_err := 0.0                               # this shot: m more the goalie misreads where it crosses (#174: smoke)
 var shot_type := ""                             # VIEW: this shot's type (#217: Match.SNAP / WRIST / SLAP, "one_timer";
                                                   # "" for a tip, a goalie's clear or no shot)
 var warn := 0.0                                   # this shot: s of wind-up the goalie saw before it left (#217; 0

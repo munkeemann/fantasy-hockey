@@ -23,7 +23,7 @@ extends "res://tools/balance/kit.gd"
 ## - speed: m/s off the stick; time: s from a bot's decision to shoot (with the slap's 0.3 s wind-up) until it is saved
 ##   or in. A person first holds LT: up to 0.15 s for a snap, 0.75 s for a slap or a wrist at its top;
 ## - gk_set: the goalie was set as it left (Goalie.SET_TIME: then it reads the shot twice as fast);
-## - armed: Y was really on this shot as it left; opening: a sneak attack that caught the goalie sliding;
+## - armed: Y was really on this shot as it left;
 ## - blocked (through): the defender stopped or took it; foe_out: the blast put him out or down;
 ## - no_shot: a rep that went wrong (none should).
 
@@ -45,12 +45,11 @@ const MOVING_N := 80
 const SLAP_EVERY := 4
 const PERSON_N := 40
 const THROUGH_N := 50
-# RISE: whose Y with the puck changes his own shot: the Ranger's rocket, the Cleric's guided shot, the Rogue's sneak
-# attack, the Druid's penguin (15% on his shot's power too) and the Sorcerer's mirrors (at a set goalie only: they slide
+# RISE: whose Y with the puck changes his own shot: the Ranger's rocket, the Cleric's guided shot, the Druid's penguin (15% on his shot's power too) and the Sorcerer's mirrors (at a set goalie only: they slide
 # her 1.75 m to a side in 0.2 s and she shoots from there, the same spot as her plain shot; the goalie itself never sees
 # a mirror). The Barbarian's blast does nothing without a defender, so it is only in `through`; holy light and the burst
-# don't touch the shot.
-const RISE := ["ranger", "cleric", "rogue", "druid"]
+# don't touch the shot, and the Rogue's wrap-around (#283) is a shot of its own (abilities.gd, "sneak").
+const RISE := ["ranger", "cleric", "druid"]
 const SETTLE := [60, 20]       # ticks against the carrier standing still first: a set goalie's, a moving one's
 
 
@@ -202,9 +201,6 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 					shot = e
 			"rocket", "guided", "smoke_shot":
 				on["armed"] = true
-			"sneak":
-				on["armed"] = true
-				on["opening"] = e["hit"]
 			"blast_hit":
 				on["blast"] = true
 			"block", "receive":
@@ -225,8 +221,6 @@ func _shot_rep(c: String, ty: String, spot: String, k: int, goalie: String, how:
 	add(key, "gk_set", b01(st["set"]))
 	if how != "plain":
 		add(key, "armed", b01(on["armed"] or shot["blast"]))
-	if on.has("opening"):
-		add(key, "opening", b01(on["opening"]))
 
 
 ## `mate` passes it across to `s`'s blade, at a bot's speed; true once he has it.

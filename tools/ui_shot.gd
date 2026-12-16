@@ -27,7 +27,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
+const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck"]
 
@@ -270,7 +270,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 				_waits(game, [[0.05, 0.05]])
 				_run(game, 0.2)   # both run out: the flash is under way
 		"cd_puck":
-			# two people, the Rogue (team 0) carrying the puck: his icon is the sneak attack's dagger; the Monk without
+			# two people, the Rogue (team 0) carrying the puck: his icon is the sneak attack's (the wrap-around's) dagger; the Monk without
 			# it: the flurry's jabs
 			game.factions = ["realm", "greenskins"]
 			game.joined = [{"device": "kb1", "team": 0, "role": "rogue", "tag": "P1"},
@@ -297,7 +297,23 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.m.clock = 61.0
 			_run(game, 0.05)
 			_waits(game, [[8.6, 0.0], [2.4, 0.7], [0.0, 0.3], [0.0, 0.45]])
-	if game.stage != null:
+	if scene.begins_with("compendium"):
+		# "compendium" (the Barbarian), "compendium_<class>", "compendium_<class>_greenskins" (that faction's body) or
+		# "compendium_play_<topic>" (How to play, CompendiumText.TOPICS); "_pad" at the end: a gamepad's buttons.
+		game.stage_now = true
+		var words := scene.trim_prefix("compendium").trim_prefix("_").trim_suffix("_pad").split("_", false)
+		menus.last_dev = "pad0" if scene.ends_with("_pad") else "kb1"
+		menus.press("compendium")
+		var comp: Compendium = menus._compendium
+		if words.size() > 0 and words[0] == "play":
+			menus.compendium_press("team_next")
+			if words.size() > 1:
+				(comp._topics[words[1]] as Button).grab_focus()
+		elif words.size() > 0:
+			(comp._chips[words[0]] as Button).grab_focus()
+			if words.size() > 1:
+				menus.compendium_press("factions")
+	if game.stage != null or game.class_stage != null:
 		await process_frame
 		for k in 30:
 			game.step_frame(1.0 / 30.0)   # (the skaters settle into their stance; the planks go to their feet)
@@ -326,7 +342,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	f.close()
 	print("%s  %s: canvas %dx%d, %d nodes, %d problems" % ["ok  " if found.is_empty() else "LOOK", tag, int(view.x),
 			int(view.y), nodes.size(), found.size()])
-	if stage and game.stage != null:
+	if stage and (game.stage != null or game.class_stage != null):
 		await _export_stage(game, scene, _out.path_join(tag + "_stage"), size)
 	game.queue_free()
 	await process_frame
@@ -358,9 +374,10 @@ func _export_stage(game, scene: String, path: String, size: Vector2i) -> void:
 	var spare := (load("res://assets/skaters/realm_heavy.glb") as PackedScene).instantiate() as Node3D
 	spare.position = Vector3(0.0, -200.0, 0.0)
 	world.add_child(spare)
-	var st: JoinStage = game.stage
+	var st: JoinStage = game.stage if game.stage != null else game.class_stage
 	game.remove_child(st)
 	game.stage = null
+	game.class_stage = null
 	game.rink_view.get_parent().remove_child(game.rink_view)
 	game.rink_view.call("set_wall_fade", false)   # (its shaders, and the crowd's, don't export: the plain materials do)
 	world.add_child(game.rink_view)

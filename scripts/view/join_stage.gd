@@ -19,6 +19,8 @@ extends Node3D
 ## most one model is put together a frame, and one put together once is kept (_kept) for when the class comes round
 ## again. The rest of the classes are read one at a time once the eight on the ice are there. All of it goes with the
 ## stage. Headless tools step with `now` on: everything at once.
+##
+## The compendium's stage (ClassStage, class_stage.gd) is this one with two spots and a camera of its own.
 
 const PLACES := 4
 ## Each place's spot as [metres from the camera along the ice, where across the picture it is: 0 the red line, 1 the
@@ -60,10 +62,16 @@ func _ready() -> void:
 	add_child(cam)
 	_frame(16.0 / 9.0)
 	cam.make_current()
+	_lamp(Vector3(CAM_X + 2.0, 4.2, 0.0))
+	for i in PLACES * 2:
+		_add_spot(i / PLACES, spot_pos(i / PLACES, i % PLACES), _facing(i / PLACES, i % PLACES), i % PLACES == 3)
+
+
+func _lamp(at: Vector3) -> void:
 	# A soft lamp by the camera: the arenas' own light comes from high up and behind, so faces would be dark.
 	var lamp := OmniLight3D.new()
 	lamp.name = "StageLamp"
-	lamp.position = Vector3(CAM_X + 2.0, 4.2, 0.0)
+	lamp.position = at
 	lamp.omni_range = 17.0
 	lamp.omni_attenuation = 0.8
 	lamp.light_color = Color(1.0, 0.95, 0.88)
@@ -71,18 +79,21 @@ func _ready() -> void:
 	lamp.light_specular = 0.2
 	lamp.shadow_enabled = false
 	add_child(lamp)
-	for i in PLACES * 2:
-		var sk := Skater.new()
-		sk.id = i
-		sk.team = i / PLACES
-		sk.pos = spot_pos(i / PLACES, i % PLACES)
-		sk.facing = _facing(i / PLACES, i % PLACES)
-		sk.vel = sk.forward() * IDLE_SPEED
-		var ring := _glow_ring(RinkView.team_color(i / PLACES))
-		ring.position = sk.pos + Vector3(0.0, 0.012, 0.0)
-		add_child(ring)
-		spots.append({"look": "", "hand": 1.0, "light": 0.0, "view": null, "shown": "", "sk": sk, "ring": ring,
-				"top": 0.0})
+
+
+## One more spot to stand a skater on (its ring too): its side, where, which way it faces, in goal or not.
+func _add_spot(team: int, at: Vector3, facing: float, goal: bool = false) -> void:
+	var sk := Skater.new()
+	sk.id = spots.size()
+	sk.team = team
+	sk.pos = at
+	sk.facing = facing
+	sk.vel = sk.forward() * IDLE_SPEED
+	var ring := _glow_ring(RinkView.team_color(team))
+	ring.position = sk.pos + Vector3(0.0, 0.012, 0.0)
+	add_child(ring)
+	spots.append({"look": "", "hand": 1.0, "light": 0.0, "view": null, "shown": "", "sk": sk, "ring": ring,
+			"top": 0.0, "goal": goal})
 
 
 func _exit_tree() -> void:
@@ -160,7 +171,7 @@ func tick(dt: float) -> void:
 		var sk: Skater = s.sk
 		sk.look = v.base_look
 		sk.stick_side = s.hand
-		if i % PLACES == 3:
+		if bool(s.goal):
 			sk.state = Skater.State.GOALIE
 			sk.vel = Vector3.ZERO
 		v.sync(sk, dt)
@@ -188,7 +199,7 @@ func _load() -> void:
 		if s.look == "" or s.shown == s.look:
 			continue
 		waiting = true
-		if not built and _ready_to_show(String(s.look), i / PLACES):
+		if not built and _ready_to_show(String(s.look), _team(i)):
 			_show(i)
 			built = true   # one a frame
 	for path in _reading.keys():
@@ -202,13 +213,19 @@ func _load() -> void:
 	if waiting or not _reading.is_empty() or not _painting.is_empty() or now:
 		return
 	# Everyone is on the ice: read the classes nobody stands as yet, one at a time, so cycling finds them ready.
+	var seen: Array[String] = []
 	for i in spots.size():
 		var f := String(spots[i].look).get_slice("_", 0)
-		if i % PLACES != 0 or f == "":
+		if f == "" or f in seen:
 			continue
+		seen.append(f)
 		for role in UiText.classes():
-			if not _ready_to_show("%s_%s" % [f, role], i / PLACES):
+			if not _ready_to_show("%s_%s" % [f, role], _team(i)):
 				return
+
+
+func _team(i: int) -> int:
+	return (spots[i].sk as Skater).team
 
 
 ## Asks for a look's model and its uniform in this side's colour; true once both are there.
@@ -228,6 +245,8 @@ func _ready_to_show(look: String, team: int) -> bool:
 			_pictures.erase(key)
 		elif _files.get(path) is Texture2D:
 			var img: Image = (_files[path] as Texture2D).get_image()
+			if img == null:
+				return false   # (read, but the renderer hasn't got it yet, seen headless: the next frame)
 			_pictures[key] = img
 			_painting[key] = WorkerThreadPool.add_task(func() -> void: SkaterView.mipmapped(img))
 			_files.erase(path)
@@ -258,7 +277,7 @@ func _show(i: int) -> void:
 	var s: Dictionary = spots[i]
 	if s.shown == s.look or s.look == "":
 		return
-	var team := i / PLACES
+	var team := _team(i)
 	if s.view != null:
 		var old: SkaterView = s.view
 		remove_child(old)

@@ -12,9 +12,9 @@ extends SceneTree
 ##   --spots=all | a list of spot names (straight-5, glove45-8, blocker-sharp-12, ...; --list prints them)
 ##   --holes=all | five,glove_high,glove_low,blocker_high,blocker_low,pad_l,pad_r,short,long
 ##   --trials=N (8)   --set (default) | --moving | --both   --class=medium (the shooter's class)   --seed=S (1)
-##   --dists=8,12,18 (metres out; the default 5,8,12,18)   --ability=rocket|guided|blast|sneak (#270: the with-the-puck
+##   --dists=8,12,18 (metres out; the default 5,8,12,18)   --ability=rocket|guided|blast (#270: the with-the-puck
 ##   abilities, armed before every shot by its class: the Ranger's rocket, the Cleric's guided shot, the Barbarian's
-##   blast through a defender standing in the lane, the Rogue's sneak attack; --class is set for it)
+##   blast through a defender standing in the lane; --class is set for it)
 ##   --csv=PATH (one row per type x spot x hole x mode; keep it out of the imported folders: docs/shots has a .gdignore,
 ##   elsewhere Godot imports a .csv as translations)
 ##     --long (print every row too)   --list
@@ -61,7 +61,7 @@ const ANGLES := {"straight": 0.0, "glove45": 45.0, "blocker45": -45.0, "glove-sh
 const DISTS := [5.0, 8.0, 12.0, 18.0]
 
 # #270: the with-the-puck abilities (--ability): the class that has it, the Skater flag that arms it.
-const ABILITIES := {"rocket": "ranger", "guided": "cleric", "blast": "heavy", "sneak": "rogue"}
+const ABILITIES := {"rocket": "ranger", "guided": "cleric", "blast": "heavy"}
 const BLAST_GAP := 3.0         # m: the defender the blast goes through stands this far out along the shot's line
 
 var rows := {}                 # "type|spot|hole|mode" -> {n, goals, saves, misses, t}
@@ -274,8 +274,6 @@ func _arm(m: Match, sh: Skater, aim: Vector3) -> void:
 			d.pos = from + way * BLAST_GAP
 			d.vel = Vector3.ZERO
 			d.facing = atan2(-way.x, -way.z)
-		"sneak":
-			sh.sneak = true
 
 
 ## Where the hole `hole` is, in the world: a point in the goalie's own plane (x to its right, y up) past its parts as it

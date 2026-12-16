@@ -54,19 +54,33 @@ Numbers from `scripts/sim/match.gd` (`SMOKE_*`).
   later by the goalie, with 0.15 m more error in its read.
 - **Cooldown:** 10 s (shared with the sneak attack).
 
-## With the puck (Y): Sneak attack
+## With the puck (Y): Sneak attack, a wrap-around
 
-- Y with the puck arms his next shot (no cooldown spent if one is already armed). A white-gold glint flashes on his
-  blade while it is armed; the HUD says SNEAK ATTACK READY.
-- **The shot:** if the goalie he shoots at is sliding across (1.2 m/s or more sideways) or slid within the last
-  0.5 s, it is a sneak attack: the goalie reads it 0.015 s later (a frame), with 0.04 m more error: a little, but against a
-  goalie already moving the wrong way it is enough. If not, it's a normal shot
-  and the charge is spent. The HUD says SNEAK ATTACK! or NO OPENING.
-- Cooldown: 10 s from arming.
+Ticket 283, the owner: "Change the sneak attack to be sort of an automated wrap-around attempt. look this up. as long as
+he's behind the opposing net and moving laterally, pressing y will cause him to wrap around the goal and try to sneak it
+into the close corner. ignore crosshair aim for this one. and try to animate it too." It took the place of ticket 174's
+sneak attack (a shot the goalie read late if it had just slid).
 
-Measured in the sim tests: 40 shots on a sliding goalie, 24 goals (60%) as sneak attacks against 16 (40%) without
-(tuned to land in 55-65%; the first numbers, 0.2 s and 0.12 m, scored 40 of 40); shot 0.35 s
-after the slide stopped still counts, 0.80 s after doesn't.
+- **When:** with the puck, behind the goal line he attacks, skating across at 1.5 m/s or more, not yet past the post he
+  is heading for. He can start up to 4.5 m outside the other post. Anywhere else nothing happens and no cooldown is
+  spent; the HUD says GET BEHIND THE NET or SKATE ACROSS BEHIND THE NET.
+- **What happens:** it runs by itself. He skates along the back of the net and round the post he was heading for, lets go
+  with his bottom hand, reaches the stick round the post and tucks the puck in low, just inside that post. About half a
+  second to a second from Y to the shot. Where the crosshair or the left stick points has no say.
+- **The goalie** slides to that post too, but through its own net it follows the puck 0.16-0.56 s late. So the further he
+  comes from, and the faster, the better it works.
+- **What stops it:** a body check, a stick check, roots, a freeze: anything that takes his puck or his feet.
+- Cooldown: 10 s from Y, shared with the smoke bomb.
+
+Measured against the AI goalie with nobody defending, 160 tries each, started at 4 and at 9 m/s:
+
+| Started | Goals |
+|---|---|
+| 4.5 m to the far side of the middle | 58% / 60% |
+| 2.5 m to the far side | 49% / 58% |
+| 1 m to the far side | 34% / 48% |
+| 0.3 m to the far side | 18% / 36% |
+| already on the near half | hardly ever: the goalie is on that post |
 
 ## Dangles (ticket 218)
 
@@ -94,28 +108,32 @@ changes.
 
 - **Smoke:** a teammate carrying the puck in the zone they attack, 4.5-16 m from the net: 3% a tick, a bomb 3.5 m out
   from the goal line toward the carrier, so the goalie loses sight of the shot.
-- **Sneak attack:** carrying the puck within 15 m of the net and the goalie sliding: arm it; armed and the goalie
-  sliding (or just slid) with a lane: shoot.
+- **Sneak attack:** near the net with the puck and Y ready, on 40% of his carries he takes it in behind the net and wraps
+  it round.
 - **Pickpocket** is passive: a bot gets it by playing defence near the carrier.
 
-In selfplay (`--lineup=hgl,hml`, 6 games, seed 3): 3.3 bombs a game, 6 shots through smoke (2 goals), 7 sneak attacks
-all on a sliding goalie (3 goals), 2 pickpockets.
+In selfplay (`--lineup=hgl,hml`, 6 games, seed 3): 3.3 bombs a game, 6 shots through smoke (2 goals), 2 pickpockets
+(the sneak attack of then is gone).
 
 ## Effect and sound
 
 - `scripts/view/rogue_fx.gd` (`RogueFx`): the bomb, a black iron ball with a burning fuse, on its lob; the burst's
   flash and a soot ring on the ice; then 44 grey-violet puffs filling the cloud, swelling and drifting, thinning out
-  over the last 0.45 s. The dagger glint on his blade while the sneak attack is armed.
+  over the last 0.45 s. The dagger glint on his blade on the way round the net.
+- The wrap-around's clips, `wrap` (the net on his stick side) and `wrap_b` (across his body, the backhand), 0.62 s: low
+  beside the post, the far leg driving out, the stick at full reach round the post in one hand, the other arm out for
+  balance, from photographs of wrap-around goals. The shot leaves 0.22 s in.
 - `PuckView.smoke_hides` (set by the game from `RogueFx.covers`) hides the puck and its marker in a cloud.
 - Sounds, from the game's own: the bomb leaves his hand with the pass's flick (high, quiet); it bursts with the ice
-  shatter's pop (low) and the hockey stop's spray slowed into a hiss; arming the sneak attack rings the post's clang,
+  shatter's pop (low) and the hockey stop's spray slowed into a hiss; starting a wrap-around rings the post's clang,
   quiet and high; a pickpocket is a steal.
 
 ## Counters: what beats it
 
 - The smoke only hides: skate round the cloud, or shoot from outside it. The goalie isn't fooled by shots that don't
   cross it.
-- The sneak attack needs the goalie to slide: a goalie that stays square makes it a normal shot.
+- The wrap-around is a set path: meet him at the post with a check or a stick, or keep him from getting behind the net. A
+  goalie already on that post saves it.
 - Pickpocket needs him beside or behind you: face him, or pass before he closes in.
 - He is a light: a heavy floors him with an average check, and a Ranger's arrow bursts him.
 
@@ -124,3 +142,4 @@ all on a sliding goalie (3 goals), 2 pickpockets.
 - Ticket 82: the weights and classes.
 - Ticket 127: the class planned (ticket 174 took its place).
 - Ticket 174: the class built.
+- Ticket 283: the sneak attack became a wrap-around.

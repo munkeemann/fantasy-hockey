@@ -96,6 +96,7 @@ var hud: Hud
 var menus: Menus
 var audio: Audio               # the music, the crowd and the sound effects (scripts/audio.gd)
 var stage: JoinStage           # the join screen's skaters at centre ice (#251), while it's up
+var class_stage: ClassStage     # the compendium's skater at centre ice, while it's open
 var stage_now := false          # tools: the stage loads its models at once instead of in the background
 var _lobby_shown: Array = []   # what the join screen was last drawn from (_refresh_lobby runs every tick)
 var replay: Replay             # the goal replay (#89): the recording and its camera
@@ -645,6 +646,21 @@ func _close_stage() -> void:
 	stage.queue_free()   # (at the end of the frame: a match built meanwhile finds its models still loaded)
 	stage = null
 	cam.make_current()
+
+
+## The compendium's 3D skater (Menus.show_screen): up while that screen is, gone with its models when it isn't.
+func show_class_stage(up: bool) -> void:
+	if up and class_stage == null:
+		class_stage = ClassStage.new()
+		class_stage.now = stage_now
+		add_child(class_stage)
+	elif not up and class_stage != null:
+		var had_view := class_stage.cam.current
+		remove_child(class_stage)
+		class_stage.queue_free()
+		class_stage = null
+		if had_view:
+			cam.make_current()
 
 
 ## The join screen's Start: whoever pressed it joins first if nobody has. Online, only the host starts.
@@ -1613,6 +1629,10 @@ func step_tick(dt: float) -> void:
 					return
 				if "hand" in presses[dev] and menus.screen == "practice":
 					menus.switch_practice_hand(dev)   # X / H: the side this person shoots from (#44)
+				if menus.screen == "compendium":
+					for what in ["team_prev", "team_next", "factions"]:
+						if what in presses[dev]:
+							menus.compendium_press(what)
 		Mode.LOBBY:
 			if net.is_client():
 				_client_lobby_input(presses)
@@ -2060,14 +2080,14 @@ func _on_event(e: Dictionary) -> void:
 			# the Rogue's smoke bomb bursts (#174): the cloud is the view's; a word for the one who threw it
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("SMOKE!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.6)
-		"sneak_armed":
-			# his next shot armed (#174): the glint on the blade is the view's; the word for the one who pressed
+		"wrap":
+			# his sneak attack, the wrap-around (#283), is under way: the word for the one who pressed
 			if tags.has(int(e.get("who", -1))):
-				hud.toast("SNEAK ATTACK READY", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
-		"sneak":
-			# the shot: a sneak attack on a sliding goalie, or a normal one (the charge spent either way)
+				hud.toast("SNEAK ATTACK!", UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"wrap_none":
+			# Y with the puck where he can't wrap it round: nothing spent; say why to the one who pressed
 			if tags.has(int(e.get("who", -1))):
-				hud.toast("SNEAK ATTACK!" if bool(e.get("hit", false)) else "NO OPENING",
+				hud.toast("SKATE ACROSS BEHIND THE NET" if String(e.get("why", "")) == "moving" else "GET BEHIND THE NET",
 						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
 		"pickpocket":
 			# the Rogue's passive (#174): he lifts a carrier's puck; a word for him and for the one robbed
@@ -2183,6 +2203,9 @@ func step_frame(dt: float) -> void:
 		if stage != null:
 			stage.tick(dt)
 			menus.lay_stage(stage)   # the planks at the skaters' feet
+		elif class_stage != null:
+			menus.compendium_frame(dt)
+			class_stage.tick(dt)
 		else:
 			cam.drift(_t)
 		return
