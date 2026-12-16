@@ -1630,7 +1630,9 @@ within `tip_reach` (`TIP_R` 0.6 x 1.5 = 0.9 m) of his blade, or of his body + 0.
 the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; within `TIP_NET` 3 m of their goal), else, whichever way he faces, `tip_auto` (#253, the owner: "automatically redirects on
 net even if he isn't facing the net"): low inside the post the goalie leaves more open, within `TIP_AUTO` 11 m:
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
-`TIP_SLOW` 18 m/s); it's his shot. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
+`TIP_SLOW` 18 m/s); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
+(`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). With LT held (`one_timer`) he leaves the puck to the
+one-timer (`_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
 drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and
 ring, the tip's flash). Bots (`Bot._flurry_at`, `_burst_at`, `_tip_ready`): flurry a carrier's puck within

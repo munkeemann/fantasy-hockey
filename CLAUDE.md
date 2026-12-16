@@ -284,7 +284,7 @@ read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if
 0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
 knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 7.5 s apart, #173, #253 (with the puck Y is his burst
 instead: 1.4 times his speed for 3 s; his passive, tips: a teammate's low shot passing within 0.9 m
-of his blade goes exactly to his crosshair on the net, or with none on it to the open side by itself, #253); beside the crosshair each person's view has the icon of what
+of his blade goes exactly to his crosshair on the net, or with none on it, or with it on the goalie (#276), to the open side by itself, #253; LT held he one-times it like anyone, #276); beside the crosshair each person's view has the icon of what
 Y would do now (the ability, or with the puck the with-the-puck one) and the body check's (#165, Sean: "a small icon
 for using a power with a more visible cooldown timer. I also want a cooldown timer for hitting.": `CooldownIcons`,
 gold symbols on dark plates that dim under a clockwise sweep with the seconds left while recharging and flash when
@@ -422,7 +422,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `757 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `761 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

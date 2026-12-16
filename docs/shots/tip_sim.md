@@ -12,6 +12,26 @@ $GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=bl
 **What it leaves out:** the tipper stands still, nobody defends him, and his crosshair is a stand-in for a person's
 (straight ahead, or on the open corner). It compares tippers; it doesn't say how often a match gives the chance.
 
+## After ticket 276, 16 Dec 2026 (seed 1, 2592 shots a tipper in each half)
+
+Both weak spots below (2 and 3) are fixed. The same shots on master just before and after (master's goalie and crosshair
+had changed since the 15 Dec tables, tickets 269 to 274, so the "before" here differs from them). Shots meant for him:
+
+| goals | before | after | Ranger, LT held |
+|---|---|---|---|
+| Monk, nothing pressed: everything | 32% | 37% | |
+| crosshair on the middle of the net | 10% | 30% | |
+| crosshair on the open corner | 39% | 40% | |
+| side on / his back to the net | 42% / 36% | 42% / 36% | |
+| Monk, LT held: everything | 39% | 54% | 53% |
+| ... slot 4.5 m | 68% | 76% | 65% |
+| ... high slot 8 m | 36% | 74% | 69% |
+| ... far 12.5 m | 15% | 24% | 45% |
+
+Shots at the net itself: 12% to 13%, LT held 14% to 16% (the Ranger 16%, nobody 8%). At 12.5 m he is still well behind
+the Ranger with LT held: not looked into. Bot matches with a Monk a side (`--lineup=hkg,hkg`, 20 games, seed 100) didn't
+move: 6.0 to 6.1 goals a game, save % 72.8 both, 3 and 2 tips in all.
+
 ## The reading, 15 Dec 2026 (seed 1, 2592 shots a tipper in each half)
 
 Shots meant for him (past his blade), goals:
@@ -34,7 +54,7 @@ Shots meant for him (past his blade), goals:
    takes the puck first and sends it on at 85% of its speed, at least 18 m/s, in place of a full one-timer. With his
    passive switched off in the code (a try, not kept) the same Monk scores 46%; from 8 m out 65% against 27%.
 
-## The tables: shots meant for him (past his blade)
+## The tables, 15 Dec (before ticket 276): shots meant for him (past his blade)
 
 | Everything | shots | Monk: goal | Monk, LT held: goal | Ranger: goal | Ranger, LT held: goal | nobody: goal | Monk: tipped (on net), taken | Monk, LT held: tipped (on net), taken | Ranger: tipped (on net), taken | Ranger, LT held: tipped (on net), taken |
 |---|---|---|---|---|---|---|---|---|---|---|

@@ -87,8 +87,12 @@ kept small (`Match._tips`, `TIP_*`).
   "don't let this little dude in front of the net" class").
 - With no aim at the net it goes low inside the post the goalie leaves more open, if he is within 11 m of that goal
   and the puck is in front of it (`Match.tip_auto`, `TIP_AUTO`; Claude's numbers).
-- With his crosshair on the net or the goalie (a bot: its target there) it leaves his blade **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
+- With his crosshair **on the goalie** the same: that is no aim (ticket 276, the owner: "Yes let's do that"; the goalie's parts
+  within 0.1 m of the line from the puck to the spot, `TIP_OFF`). Further than 11 m out his aim is used as it is.
+- With his crosshair on the net past the goalie (a bot: its target there) it leaves his blade **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
   of its speed (18 m/s at least). It becomes his shot.
+- **Holding LT** he takes the shot as a full one-timer, like anyone (ticket 276); he still tips one that goes by just
+  outside a blade's reach, or one too hot to take (32 m/s).
 - Otherwise (too far from the net with no aim on it, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
 - "Better range": 0.9 m is 1.5 times the 0.6 m at which any skater takes a loose puck on the blade. "Better accuracy":
   the tip goes exactly where he aims.
@@ -149,6 +153,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 245: the stick-handling (the Realm's Monk first).
 - Ticket 261: its grip, and the blade clear of the puck as it goes over.
 - Ticket 263: the lower hand and the stance matched to the owner's photo.
+- Ticket 276: a crosshair on the goalie picks the corner; LT gives a real one-timer (`docs/shots/tip_sim.md`).
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions
