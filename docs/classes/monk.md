@@ -58,7 +58,7 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
   goalie's), pops loose as the stick check's does (ticket 77: away from him, and he can't take it himself for a
   moment). Once a flurry. Bodies: nothing.
 - **"Higher chance of dislodging the puck":** a stick check's touch always knocks a puck loose; what can miss is the
-  touch. The plain stick check is one straight push 1.5 m out with a 0.3 m blade, aimed by the right stick. The
+  touch. The plain stick check is one push 1.6 m out with a 0.3 m blade, aimed by the left stick. The
   flurry covers the whole half circle in front of him, out to 1.8 m everywhere (2 m at a jab's end) with a 0.4 m
   blade, several times over, without aiming. Measured: a carrier's puck anywhere on that half circle, 0.9 to 1.8 m
   out, 28 of 28 knocked loose; a stick check straight ahead from the same spot gets 2 of them.

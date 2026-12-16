@@ -141,7 +141,9 @@ extends Node
 ## 44: the Rogue's wrap-around (#283): Skater.State.WRAP, the skater fields wrap_side and wrap_t (sneak and slid_ago went);
 ## "wrap", "wrap_shot", "wrap_lost", "wrap_none" events (no "sneak_armed", "sneak"). And #278-#282, #285: the rocket's
 ## speed, the freeze's and shield's range, the roots' and swing's waits and the heavies' skating, which both PCs count.
-const PROTO := 44
+## 45: the stick check goes where the left stick points (#294): INTENT loses the right stick (PERSON_BYTES 33), and the
+## skater field stick_wait is gone.
+const PROTO := 45
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -162,8 +164,8 @@ const BYE_GAP := 100             # ms between a goodbye leaving and the connecti
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
 const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
                                  # save move (#103)
-const PERSON_BYTES := 35         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
-                                 # aim, 7-byte aim_from, 7-byte target, u8 power, s8 x2 right stick, u8 the last save
+const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
+                                 # aim, 7-byte aim_from, 7-byte target, u8 power, u8 the last save
                                  # move: Goalie.Move, #103). flags: 1 sprint,
                                  # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86), 32 easy passing (#212),
                                  # 64 backwards (RB / Z held, #216)
@@ -809,7 +811,7 @@ func remote_player(id: int, dev: String) -> void:
 	_remote[id] = {"peer": peer, "dev": dev, "got": Time.get_ticks_msec(), "has": false, "seq": -1,
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
-			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "rs": Vector2.ZERO, "botted": false, "gone": not _peers.has(peer),
+			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "botted": false, "gone": not _peers.has(peer),
 			"pass": false, "easy": false, "backward": false, "save": 0}
 
 
@@ -934,7 +936,6 @@ func host_intent(id: int) -> Intent:
 	it.body = pend[2] > 0
 	it.cover = pend[3] > 0            # a goalie's (#103)
 	it.save = int(r.save) if pend[4] > 0 else 0
-	it.rs = r.rs
 	for k in PRESSES:
 		pend[k] = maxi(pend[k] - 1, 0)
 	r.pend = pend
@@ -1018,7 +1019,6 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		var from_v := NetSnap.get_v3(b)
 		var target := NetSnap.get_v3(b)
 		var power := b.get_u8() / 255.0
-		var rs := Vector2(b.get_8() / 127.0, b.get_8() / 127.0)
 		var save_mv := clampi(b.get_u8(), 0, Goalie.Move.FIVE)
 		var r: Dictionary = _remote.get(id, {})
 		if r.is_empty() or r.peer != from or r.gone or seq <= int(r.seq):
@@ -1031,7 +1031,6 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.from = from_v
 		r.target = target
 		r.power = power
-		r.rs = rs.limit_length(1.0)
 		if save_mv > 0:
 			r.save = save_mv
 		r.sprint = flags & 1 != 0
@@ -1265,8 +1264,6 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 		NetSnap.put_v3(b, it.aim_from)
 		NetSnap.put_v3(b, it.target)
 		b.put_u8(clampi(roundi(it.power * 255.0), 0, 255))
-		b.put_8(clampi(roundi(it.rs.x * 127.0), -127, 127))
-		b.put_8(clampi(roundi(it.rs.y * 127.0), -127, 127))
 		b.put_u8(int(_save_mv.get(id, 0)))   # the last save move (#103; its counter says when a new one came)
 	_send_raw(1, b.data_array, false)
 

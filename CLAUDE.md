@@ -13,14 +13,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, elf ranger, halfling rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc huntress, goblin cutpurse; troll in goal). Classes of three weights, as in Slampipe:
-  heavy (nearly a medium's speed since #285 but slow to turn, stop and reverse, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
+  heavy (nearly a medium's speed since #285 but the slowest to turn and stop, #291, hits hard, hard to knock down), medium, light (fastest, best stamina, quickest stick check). The heavy the
   game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, with the same
   moves since #254, the owner: "orc warlord should jsut be barbarian on greenskin team lol"); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
   officially rename Bruiser to Barbarian": the Sniper (`medium`) and the Dangler (`light`) are hidden, `"hidden": true`
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -193,7 +193,7 @@ test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 For tools and checks use the console build of Godot 4.7.1. Below, `$GODOT` stands for it (set the `GODOT` environment
 variable to its path) and `$BLENDER` for Blender 5.2's `blender.exe`.
 
-Controls (pad / keyboard): left stick or WASD skate (body checks and passes go where it points, straight
+Controls (pad / keyboard): left stick or WASD skate (body checks, stick checks and passes go where it points, straight
 ahead when it's centred; #12, #86); right stick or mouse aim (shots); LT or left mouse / Q shoot (only: exactly at
 the crosshair, the left stick has no say, #86); RT or Shift
 sprint; LB or E body check (#75, the owner: "change LB to body check": by size and force it bounces off, stumbles,
@@ -203,9 +203,10 @@ and "Pinned to the boards"); X or right mouse deke with the puck, the stick chec
 after the dropped puck hits the ice (NOW! on the HUD) wins the puck, a tap before that locks them out 0.3 s, nobody in
 1 s and it's the old race to the puck (#167, the owner: "make a mini game for the faceoffs. whichever center taps X
 soonest after the puck hits the ice wins control"; `Match._draw`, see `docs/DESIGN.md`, "The draw") (#77, the owner: "X
-becomes stick check. when you click x, use RS input to move the stick in that direction. making contact with the
-puck will knock it loose.": the right stick, or a flick of the mouse, aims the blade relative to the skater, up
-straight ahead; touching the puck pops it loose, the checker doesn't win it; the camera holds still meanwhile; see
+becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
+like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
+(`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
+(`Match.puck_way`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body keeps the facing it had, the left stick moves it back, sideways or forwards without turning it, at 65% of the
@@ -435,7 +436,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `776 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `788 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -637,6 +638,10 @@ rockets scored 21% / 26% (36% / 41%), problems 0. `docs/DESIGN.md`, "Long shots 
 The 16 Dec balance round (#278-#282, the heavies' speed #285, the Rogue's wrap-around #283), 20 games on seeds 100 / 200,
 #274's in brackets: save % 72.5 / 70.7 (76.7 / 72.9), goals a game 7.1 / 7.5 (5.9 / 7.0), rockets scored 22% / 25% (21% /
 26%), heads off by the bat swing 3.3 / 3.4 a game, wrap-arounds 12 / 16 in all (4 / 8 of them goals), problems 0.
+The heavies' turning back (#291), the stick check on the left stick (#294) and the heavies' bots in front of the net (#292),
+together, 20 games on seeds 100 / 200, with only the turning in brackets: goals a game 6.8 / 7.6 (7.5 / 6.9), save % 71.0 /
+67.8 (71.5 / 72.4), stick checks 390 / 365 (420 / 455) that knocked a carrier's puck loose 232 / 236 times (184 / 192),
+steals 300 / 289 (240 / 235), bodies burst 2.5 / 2.5 a game, problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

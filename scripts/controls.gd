@@ -12,7 +12,7 @@ extends RefCounted
 ##   sprint    Shift                   RT
 ##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
 ##   stick     right mouse             X                   with the puck a deke; without it the stick check (#77),
-##                                                         aimed by the right stick / a flick of the mouse
+##                                                         where the left stick points (#294)
 ##   backwards Z or mouse back button RB             held, without the puck: skate backwards (#216): the body keeps its facing, the
 ##                                                         left stick moves it any way without turning; slower, no
 ##                                                         sprint. With the puck the dangles (#218, Match._dangle_input):
@@ -61,9 +61,6 @@ extends RefCounted
 ## goes along the crosshair (Game puts the camera's ray in Intent.aim / aim_from). No aim help of any kind.
 ## Shooting mode Precision (Settings "shot_mode" 2, #33): while LT is held the right stick turns the camera at
 ## `precise` of its speed, eased in and out over PRECISE_EASE, for small adjustments while the meter fills.
-## The stick check (#77): the right stick also aims it (Intent.rs, every tick); the keyboard's is a flick of the mouse
-## (FLICK_*). While it waits for that aim or sweeps (aim_hold, Game sets it from the skater), the right stick and the
-## mouse don't turn the camera.
 
 const DEADZONE := 0.2          # left stick, radial; rescaled so just past it is a slow glide
 const AIM_DEADZONE := 0.15     # right stick, radial
@@ -74,9 +71,6 @@ const AIM_PITCH_RATE := 1.8
 const MOUSE_SENS := 0.0025     # radians per pixel
 const TRIGGER_ON := 0.35
 const PRECISE_EASE := 0.08     # seconds for the right stick to slow down (LT pressed) or speed back up (let go)
-const FLICK_MIN := 4.0         # px of mouse motion in a tick (decaying, FLICK_KEEP) before it aims a stick check (#77)
-const FLICK_FULL := 16.0       # px: a flick this big is the stick pushed all the way
-const FLICK_KEEP := 0.5        # of the flick kept to the next tick (a flick spreads over a few ticks)
 const SAVE_FIRE := 0.6         # #103, in goal: the right stick pushed this far is a save move's flick ...
 const SAVE_REARM := 0.3        # ... and it must come back inside this before the next one fires
 
@@ -92,9 +86,6 @@ var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
 var back_pauses := true        # the pad's Back pauses as Start does; not in practice, where Back is the puck (#85; Game)
 var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
-var aim_hold := false          # the stick check is waiting for its aim or sweeping (#77): the camera holds still
-var since_check := 9.0         # s since X / right mouse went down (#77: Game holds the camera from the press, even online)
-var _flick := Vector2.ZERO     # recent mouse motion, decaying: the keyboard's right stick for the stick check (#77)
 var goalie := false            # #103: this device's person plays a goalie (Game sets it): fill() reads the goalie's controls
 var _save_armed := true        # #103: the right stick is back near the middle, so the next flick fires a save move
 
@@ -244,28 +235,19 @@ func stick() -> Vector2:
 ## Mouse motion (screen pixels) while the mouse is captured; Game forwards it from _input.
 func add_mouse(rel: Vector2) -> void:
 	_mouse += rel
-	_flick += rel
 
 
-## The right stick as the stick check reads it (#77): x right, y down, 0..1 past its deadzone; the keyboard's is the
-## mouse's recent flick (FLICK_*), straight up the screen being up the stick.
+## A pad's right stick: x right, y down, 0..1 past its deadzone (the compendium turns its model with it).
 func right_stick() -> Vector2:
-	if pad >= 0:
-		return shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
-				AIM_DEADZONE)
-	var f := _flick
-	_flick *= FLICK_KEEP
-	if f.length() < FLICK_MIN:
+	if pad < 0:
 		return Vector2.ZERO
-	return f / f.length() * clampf(f.length() / FLICK_FULL, 0.0, 1.0)
+	return shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
+			AIM_DEADZONE)
 
 
 ## How far to turn the camera this frame, in radians: x = yaw to the right, y = pitch up.
 func look(dt: float) -> Vector2:
 	var d := Vector2.ZERO
-	if aim_hold:
-		_mouse = Vector2.ZERO      # (the mouse's motion aims the stick check instead: _flick)
-		return d
 	if pad >= 0:
 		var v := shape(Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)),
 				AIM_DEADZONE, AIM_OUTER)
@@ -286,7 +268,6 @@ func look(dt: float) -> Vector2:
 ## Drop mouse motion gathered while nobody was looking (pause, menus).
 func reset_look() -> void:
 	_mouse = Vector2.ZERO
-	_flick = Vector2.ZERO
 
 
 ## Names of the controls pressed this tick (held now, not held last tick).
@@ -323,8 +304,6 @@ func fill(it: Intent, pressed: Array[String], right: Vector3, forward: Vector3) 
 	it.backward = h.backward
 	it.body = "body" in pressed
 	it.check = "check" in pressed
-	it.rs = right_stick()
-	since_check = 0.0 if it.check else since_check + Match.DT
 	it.pass_held = h.pass_btn
 	it.ability = "ability" in pressed
 	it.fetch = "fetch" in pressed
@@ -348,7 +327,6 @@ func _fill_goalie(it: Intent, h: Dictionary, pressed: Array[String]) -> void:
 		if f != Goalie.Move.NONE:
 			mv = f
 	it.save = mv
-	since_check += Match.DT
 
 
 ## The right stick's save move (#103): fires once when pushed past SAVE_FIRE (flick_move), again only after it came

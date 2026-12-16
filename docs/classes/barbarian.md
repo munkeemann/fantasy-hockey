@@ -21,19 +21,21 @@ the orc warlord, are the same class with the same moves (ticket 254). [All class
 > "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them to change
 > direction. that will be the downside of their increased weight." (ticket 285)
 
+> "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now."
+> (ticket 291)
+
 ## Weight
 
 Heavy: the heaviest body (`Skater.ROLES["heavy"]`). Slow to start, hard to stop and to turn, hits hardest. Since ticket 285
-he is nearly as fast as a medium in a straight line and pays for it in every change of direction.
+he is nearly as fast as a medium in a straight line; since ticket 291 he turns as quickly as before that, still the slowest.
 
 | Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
 |---|---|---|---|---|---|---|
-| 9.8 / 12.2 m/s (9.0 / 11.0 before ticket 285) | 9.0 m/s/s | 1.6 (the widest; 2.2 before) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
+| 9.8 / 12.2 m/s (9.0 / 11.0 before ticket 285) | 9.0 m/s/s | 2.5 (the lowest; 2.2 before ticket 285, 1.6 with it) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
 
-His hockey stop brakes at 11 m/s/s (13 before), and pulling the stick back against his run brakes at 70% of everyone
-else's rate (`"reverse": 0.7`, times `Skater.REVERSE_BRAKE` 11 m/s/s). Measured sprinting, alone (before, then the
-Sniper): 30 m from rest 3.5 s (3.8; 3.3), a 90 degree turn 1.7 s and 12.7 m wide (1.1 s, 7.5 m; 1.0 s, 7.9 m), turning
-right round 2.8 s (1.7; 1.7), a stop from 10 m/s 4.5 m (3.8; 2.9).
+His hockey stop brakes at 13 m/s/s, the longest stop with the Paladin's. Measured sprinting, alone (before ticket 285,
+then the Sniper): 30 m from rest 3.6 s (3.8; 3.3), a 90 degree turn 1.10 s and 8.1 m wide (1.12 s, 7.4 m; 1.02 s, 7.7 m),
+turning right round 1.7 s (1.7; 1.7), a stop from 10 m/s 3.8 m (3.8; 2.9).
 
 He carries the stick low (ticket 38, from the owner's photo) and stands a little taller than the D&D model (ticket 31).
 
@@ -137,7 +139,12 @@ the match stays hockey".
 - A target: an opponent who has the puck, or is within 3 m of a loose puck (or of a teammate's).
 - He looks 0.55 s ahead (the wind-up and half the swing), both skating on: if the target will be within the 2.375 m reach
   in front of him (and is within 3.9 m now), he swings at it a quarter of the ticks it stays lined up.
-- Otherwise he plays as any heavy.
+- Otherwise he plays as a heavy (ticket 292), the orc warlord too. The owner: "they probably do best near the net;
+  obstructing goalie vision and shooting rebounds on offense, clearing bodies and pucks from the net of defense. slamming
+  people into the boards, etc." So while his team attacks he stands in front of the net, outside the crease, on the
+  goalie's line to the puck, one-times what comes to him and shoots rebounds as he takes them; a lighter mate has the
+  point. He body checks anyone in reach when it frees the puck, pins him or (near the puck or a net) floors him. Numbers
+  and what was tried: [the design document](../DESIGN.md), "Bots: the heavies".
 - In bot matches (13 Dec): about 2.7 to 3.2 swings and 1.3 to 1.7 heads off a game. In `tools/balance_check.gd` the
   swing gives the Realm no edge (+0 points, give or take 18; it was +27 before the stick check).
 - A known quirk (ticket 90's leads): at a faceoff he swings at the other centre instead of taking the draw, and wins
@@ -160,8 +167,8 @@ the match stays hockey".
 - **The cooldown.** A miss costs him 5.25 s, and he's slowed and planted through the whole second.
 - **Being down.** A skater already on the ice is passed over.
 - **The goalie** is never hit.
-- **Turning.** He turns the widest, stops the longest and starts the slowest: cut back across him, and he needs nearly
-  twice as long to come round (ticket 285). In a straight line he is no longer easy to outrun.
+- **Turning.** He turns the widest, stops the longest and starts the slowest: cut back across him, and he
+  comes round a little later than anyone else. In a straight line he is no longer easy to outrun.
 
 ## Tickets
 
@@ -173,6 +180,7 @@ the match stays hockey".
 - Tickets 78 and 90: the balance check and the numbers.
 - Ticket 282: the swing reaches 25% further and is ready 25% sooner; the blast keeps its 7 s.
 - Ticket 285: nearly a medium's speed, harder to turn, reverse and stop.
+- Ticket 291: he turns, reverses and stops as before ticket 285 again, at the new speed.
 - Ticket 131: the respawn on the own end-zone dots.
 - Ticket 160: Blast, his ability with the puck.
 - Ticket 168: the passive, Rebuff.

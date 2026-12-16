@@ -21,7 +21,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   light fast + fragile, medium between with the best shot):
   - **heavy** (the Barbarian, called the Bruiser until #242; the Paladin): slow to get going, heavy momentum, hardest checks, hard to knock down.
   - **medium** (the Ranger, the Druid, the Monk): in between, with the better shots.
-  - **light** (the Rogue, the Sorcerer, the Cleric): fastest, most stamina, the longest stick check. (The light's
+  - **light** (the Rogue, the Sorcerer, the Cleric): fastest, most stamina, the stick check that is ready again soonest. (The light's
     spin-o-rama, with a shot out of it, #29, and its poke on A went with the Dash, #86.)
   - **Hidden** (#242, the owner: "hide the old Dangle and Sniper types, and officially rename Bruiser to Barbarian"):
     the plain medium and light the game started with, the **Sniper** (`medium`) and the **Dangler** (`light`). They
@@ -34,8 +34,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     Online version 39.
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
-  Body checks go where the left stick (WASD) points, straight ahead with the stick centred (the stick
-  check, #77, where the right stick points); the crosshair
+  Body checks and (since #294) stick checks go where the left stick (WASD) points, straight ahead with the stick
+  centred; the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
   crosshairs"). (The heavy's hip check on A, which hit everyone close round it, went with the Dash, #86.)
 - Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
@@ -112,22 +112,28 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - Picture: `tools/match_shot.gd -- <out> --moment=pin` (`docs/match/pin_close.jpg`).
 - **The stick check** (#77, the owner: "X becomes stick check. when you click x, use RS input to move the stick in that
   direction. making contact with the puck will knock it loose."). X / right mouse without the puck (with it, the deke
-  as before); RB is free (Sean's poke check, #54, gave way to it; the Dangler's A poke went with the Dash, #86).
-  - The aim: the right stick, relative to the skater, as the left stick aims passes (#70, #86): up is the way
-    it faces, right its right, down behind it; centred, straight ahead (`Match.stick_aim`). Pushed half way or more
-    as X goes down (`RS_FIRM`), it goes at once; else it waits up to 0.12 s (`STICK_WINDOW`) for a flick of the
-    stick and goes the moment it comes, or straight ahead (the stick's way, if pushed a little) when the window is up.
-    The keyboard's right stick is a flick of the mouse (`Controls.right_stick`: 4 px a tick wakes it, 16 px is all the
-    way, half of it kept to the next tick). From the press to the end of the move the right stick and the mouse don't
-    turn the camera (`Controls.aim_hold`, set by Game from the skater, and from the press for an online client).
+  as before). **#294**, the owner: "the direction of stick check, similar to body check, should be determined by LS instead
+  of RS. Light skaters should have less reach than heavies, but quicker recharge time. and skaters in the middle of a deke
+  should be especially susceptible to stick checks, unless the puck is away from the stick check itself. but like if i try
+  to dangle to the left past a defender on my left and he pokes me, that makes sense because i'm leaving the puck
+  unprotected in front of him". RB is free (Sean's poke check, #54, gave way to it; the Dangler's A poke went with the Dash, #86).
+  - The aim: the left stick (WASD), exactly as the body check's (`Match._move_dir`): where it points on the ice, straight
+    ahead with it centred. It goes as X goes down (until #294 the right stick aimed it, with a short wait for a flick);
+    the right stick and the mouse keep turning the camera.
+  - In the middle of a deke, or while a puck across is on its way (0.15 s), toward the checker's side (`Match.puck_way`),
+    the puck is hit by a blade passing within 0.55 m (`DEKE_R`), not 0.3 m, if it is nearer the checker than its
+    carrier's body is (`Match.stick_r`). So a deke or a puck across into a checker's side gives him the puck, and one away
+    from him keeps it as safe as before. The toe drag (it pulls the puck in, away from sticks) is as before, and between
+    the legs no stick reaches it.
   - The move (`Skater.State.STICK`, 0.32 s, `STICK_TIME`): the blade goes from where it is, straight the stick's way,
-    until it is the poke's reach from the skater's middle (a light 1.9 m, a medium or a heavy 1.5 m;
-    `Match.sweep_at`), fast then slowing, over 0.2 s (`STICK_SWEEP`). Each tick its path that tick is checked against
+    until it is its reach from the skater's middle (a light 1.4 m, a medium 1.6 m, a heavy 1.9 m: `POKE_REACH`; until
+    #294 a light 1.9 m, the others 1.5 m), coming over to that line as it goes, so a puck the stick is pointed at is hit
+    (`Match.sweep_at`), fast then slowing, over 0.2 s (`STICK_SWEEP`). Each tick its path that tick is checked against
     the puck (`Match._sticks`): within 0.3 m of it (`STICK_R`), on the ice (not lifted past the stick), loose or on an
     opponent's stick (not a goalie's), the puck pops away along the push at 7 m/s (`STICK_POP`). The checker can't take
     it for 0.4 s (`STICK_NO_PICK`): it knocks the puck loose, it doesn't win it; the carrier loses it as to a hit
-    (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after the poke's wait (a light 0.9 s, the others
-    1.3 s); a miss stumbles 0.35 s, like a missed check. Claude's numbers.
+    (`_knock_loose`). Bodies: nothing (no hit, no slowing). Again after a light's 0.8 s, a medium's 1.2 s,
+    a heavy's 1.6 s (`POKE_COOLDOWN`; 0.9 s and 1.3 s before #294); a miss stumbles 0.35 s, like a missed check. Claude's numbers.
   - The view plays the poke's jab, the body turned part way (60%, at most 75 degrees) toward the stick's way; the
     sound is the jab's whoosh, and the steal's clack (lighter) when it knocks a loose puck on. The HUD says KNOCKED
     LOOSE! for a carrier's puck.
@@ -136,9 +142,9 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     a puck lost). Stats: `sticks` (stick checks), `stick_loose` (a carrier's puck knocked loose; counted in `steals`
     too), `stick_touch` (a loose puck knocked on).
   - Bots stick check a carrier whose puck will be in reach a tenth of a second from now (`Bot._stick_reaches`), aimed
-    at it as a person would push the stick (`Bot._rs_at`), where they used to poke.
-  - Online: the right stick rides in INTENT every tick (two signed bytes, x and y); the poke's press counter is gone
-    (check, dash, ability, body; online version 7).
+    at it as a person would push the left stick (`Bot._stick_at`), and one caught in a deke toward them from a little further.
+  - Online: nothing of its own (the left stick and X's press counter ride in INTENT); version 45 took out the right stick's
+    two bytes (they came with version 7).
   - Picture: `tools/match_shot.gd -- <out> --moment=stick` (`docs/match/stick_close.jpg`: the Sniper's blade out at
     the goblin's puck, the puck popping away).
 - Pure GDScript sim (no physics engine): deterministic, runs headless, bots play full matches in tests.
@@ -149,21 +155,24 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   follow the same phase), gliding keeps speed with little friction, turns carve (the faster you go, the wider the
   turn; a tight turn at speed costs speed and does crossovers), and B / Ctrl is a **hockey stop** (spray of snow,
   stops in about 0.6 s; a heavy takes longer). RT / Shift is a sprint (harder strides, uses stamina).
-- **Heavies: fast, but hard to turn** (#285, the owner: "let's bump the paladin and barbarian speed up to near
+- **Heavies: fast, the slowest to turn** (#285, the owner: "let's bump the paladin and barbarian speed up to near
   medium-weight speed. but make it harder for them to change direction. that will be the downside of their increased
-  weight."). `Skater.ROLES`: the Barbarian's top / sprint 9.0 / 11.0 -> 9.8 / 12.2 m/s and turn 2.2 -> 1.6, the
-  Paladin's 8.8 / 10.8 -> 9.6 / 12.0 and 2.3 -> 1.7; `"reverse"` 0.7 (new: times `REVERSE_BRAKE`, the braking with the
-  stick pulled back against the run; 1 for everyone else); `STOP_DECEL` 13 -> 11. Their push is as it was. Alone,
-  sprinting, from near top speed (sim test `_heavy_turns`):
+  weight."). `Skater.ROLES`: the Barbarian's top / sprint 9.0 / 11.0 -> 9.8 / 12.2 m/s, the
+  Paladin's 8.8 / 10.8 -> 9.6 / 12.0. Their push is as it was. #285 also cut their turning, reversing and stopping by
+  about a quarter, and the balance suite showed that cost them most of their one-on-one goals. #291, the owner: "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now."
+  So reversing and stopping are what they were before #285, and turn is 2.5 / 2.6 (2.2 / 2.3 before, 1.6 / 1.7 with
+  #285): a faster skater turns wider, so that gives at the new speed the quarter turn they had at the old one, still the
+  longest on the ice. `"reverse"` in a class (times `REVERSE_BRAKE`, 1 when absent) stays in the code; nobody uses it.
+  Alone, sprinting, from near top speed (sim test `_heavy_turns`):
 
   | | 30 m from rest | 90 degrees (radius) | 180 degrees | stop from 10 m/s |
   |---|---|---|---|---|
-  | Barbarian | 3.53 s (3.75) | 1.70 s, 12.7 m (1.12 s, 7.5 m) | 2.82 s (1.73) | 4.5 m (3.8) |
-  | Paladin | 3.57 s (3.75) | 1.57 s, 11.5 m (1.05 s, 7.0 m) | 2.65 s (1.65) | 4.5 m (3.8) |
+  | Barbarian | 3.55 s (3.77) | 1.10 s, 8.1 m (1.12 s, 7.4 m) | 1.70 s (1.73) | 3.8 m (3.8) |
+  | Paladin | 3.58 s (3.77) | 1.03 s, 7.5 m (1.05 s, 6.9 m) | 1.65 s (1.65) | 3.8 m (3.8) |
   | Sniper | 3.27 s | 1.02 s, 7.9 m | 1.73 s | 2.9 m |
   | Ranger | 3.13 s | 0.95 s, 7.7 m | 1.70 s | 2.7 m |
 
-  (Before in brackets.)
+  (Before #285 in brackets.)
 - **The deke** (X / E with the puck; #42, the owner: "Look at how dekes work in the nhl with respect to angle and
   distance. Then replicate that in this game. It feels like the angle and distance are too low"). An NHL deke is a
   jog to the side with the shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up
@@ -329,7 +338,8 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
 
 - **Who plays the point** (`Bot.point_man`): while a team attacks (the puck on one of its skaters' sticks, or loose,
   from `POINT_EARLY` 3 m before the offensive blue line in), one of its bot skaters, never the carrier or a person's: the
-  one nearest the point, a heavy counting 3 m nearer (`POINT_HEAVY`) and a medium 1.5. Nearest the spot keeps the one
+  one nearest the point, a medium counting 1.5 m nearer (`POINT_MEDIUM`) and a heavy only when nobody else can (since
+  #292; he was the first choice before, 3 m nearer, which kept him away from the net). Nearest the spot keeps the one
   already there as play moves, so nothing flips back and forth; when he takes the puck in, whoever is now nearest takes
   the point. Without a point man in the play (the puck in the neutral zone or behind) the bots play as before.
 - **Where** (`Bot.point_spot`): `POINT_IN` 1.5 m inside the blue line, across the ice at a third of the puck's x (at most
@@ -358,6 +368,40 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   37% (62%). Light against heavy (`--lineup=lll,hhh`), seeds 100 / 200: goals 7.1 / 5.8 (6.8 / 7.3), breakaway share 53%
   / 53% (51% / 48%) scoring 35% / 35% (44% / 45%); the light team still wins 19 and 16 of 20. Passes went up by about
   half (927 / 953 from 578 / 624), steals down by a third. sim_tests' `_point_man` stages it.
+
+## Bots: the heavies (#292)
+
+The owner, on the Barbarian and the Paladin: "Also think about bot strategy for them. I have a feeling they are not
+taking advantage of their bonuses. they probably do best near the net; obstructing goalie vision and shooting rebounds on
+offense, clearing bodies and pucks from the net of defense. slamming people into the boards, etc. i'm guessing they try
+to play like everyone else and it puts them at a disadvantage". They did worse than that: a heavy was the first choice
+for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim/bot.gd`; the numbers are Claude's):
+
+- **In front of the net** (`front_man`, `front_spot`): from 4 m before centre ice on (`FRONT_EARLY`; he is slow to
+  start), one heavy, never the carrier or the point man, goes to the goalie's line to the puck, 1.35 m in front of the
+  goalie and at least 3 m out, outside the crease (2.35 m). There he hides the puck (the goalie's screen, #196) and
+  one-times what reaches him. With the puck low or behind the net he waits in the middle. Two or three heavies: one at
+  the net, the others as any bot.
+- **Rebounds** (`_rebound_ready`): a loose puck within 7 m of him there goes back at the net the moment he takes it.
+- **The point** goes to a lighter skater (above).
+- **Slams** (`_slam`): an opponent within 2.4 m in front of him gets the body check, not the poke, when it would knock
+  the puck loose or pin him for 0.8 s; no run-up asked for, his weight does it. One without the puck gets it too, within
+  6 m of the puck or 9 m of a net, if it would floor, burst or pin him: that clears the front of his own net. A loose
+  puck he is nearer to comes first, and at a run he doesn't stop for a mere knockdown.
+- **Behind their net with the puck** (`_from_behind`): he passes out front or skates out round the post (bots aim for the
+  slot straight through the net; he stood there pushing at it).
+- **Tried and left out** (they measured no better, or worse): passing early to a faster mate on the way up, charging the
+  carrier at full speed, running at opponents away from the puck, leaving loose pucks to the mates, mates shooting
+  sooner with him in front, keeping to the slot while a lighter mate presses, and throwing the puck out of the zone
+  when pressed.
+- Teams without a heavy play exactly as before. sim_tests' `_heavy_bots` stages it.
+- **Measured** (16 Dec, bots, 95% intervals): the same line-up on both sides (one heavy, two others), the new bots
+  against the old ones in one match, 96 matches: 69% won (+-9), 1.2 goals a match better (+-0.5), about the same for
+  both. The heavy a match, new (old): in front of the net 4.7 s (0.9), shots 5.3 (2.8), goals 1.6 (0.6), of them off
+  rebounds 0.7 (0.2), body checks 7.2 (2.6), knockdowns 3.1 (0.9), bursts 1.0 (0.2), pins 0.4 (0.1), pucks freed
+  2.2 (0.9). Screened shots stay rare (0.3 a match): bots seldom shoot from range.
+- **More goals**: the usual line-up has a heavy on each side, so its matches open up: seeds 100 / 200, 20 games each,
+  goals a game 9.8 / 8.9 (7.5 / 6.9 before), shots 33.0 / 30.9 (28.5 / 26.3), save % 67.3 / 68.7 (71.5 / 72.4).
 
 ## Bot difficulty (#271)
 
@@ -694,7 +738,7 @@ problems 0. The plain shots' range table from 12 m out against a moving goalie i
 | Pass (hold for power; the left stick's way, relative to the skater; #86) / without the puck, held: block on one knee (#154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck; where the left stick points; #75) | LB | E |
-| Stick check (no puck; where the right stick points; #77) / deke (with the puck) | X (+ right stick) | Right mouse (+ a flick of the mouse) |
+| Stick check (no puck; where the left stick points; #77, #294) / deke (with the puck) | X (+ left stick) | Right mouse (+ WASD) |
 | Hockey stop | B | Ctrl or C |
 | Skate backwards (held, without the puck; #216) | RB | Z or the mouse's back side button |
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
@@ -1041,7 +1085,8 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   `fake_bite`, `sold_shot`.
 - **The stick check finds the real puck.** `Match._sticks` (and the Monk's flurry) test the blade's path against the
   puck where its carrier's blade holds it this tick (`blade_spot`), not last tick's `puck.pos`: after a toe drag or a
-  puck across, a check aimed where the puck was misses (a `dodge` event, `dangle_dodges` stat); a check from the side
+  puck across, a check aimed where the puck was misses. But a puck on its way across toward the checker
+  is easier to hit (#294, "The stick check" above) (a `dodge` event, `dangle_dodges` stat); a check from the side
   away from a shielded puck (the checker more than 0.2 m over on the other side of the body, the puck at least 0.45 m
   out on its side) meets the body (`shield_block`, nothing happens; `Match.shield_blocks`); from the puck's side it
   takes it as before. A check along the line of a toe drag from straight in front of the old spot still misses (the
@@ -1322,7 +1367,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
-weight 1.6, as the Barbarian), a touch slower (top 9.6 / sprint 12 m/s, push 9, turn 1.7 since #285, stamina 1.1, shot 30 m/s),
+weight 1.6, as the Barbarian), a touch slower (top 9.6 / sprint 12 m/s, push 9, turn 2.6 since #291, stamina 1.1, shot 30 m/s),
 `"steadfast": true`. Both factions' Paladins (`realm_paladin`, the Meshy knight; `greenskins_paladin`, the orc
 berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' habits with a heavy)
 go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_*`):

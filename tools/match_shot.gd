@@ -26,7 +26,7 @@ extends SceneTree
 ##   the ice side at the median hit. pin.json: close, from the ice, on the two at the boards.
 ## stick: --after seconds (0.1 by default) after a stick check knocks a carrier's puck loose (#77), staged as burst:
 ##   team 0's Ranger, gliding, with team 1's Rogue crossing 1.2 m in front of him with the puck; the stick check is
-##   aimed at the puck as a person would push the right stick (Bot._rs_at). stick.json: close, side on to the two.
+##   aimed at the puck as a person would push the left stick (Bot._stick_at). stick.json: close, side on to the two.
 ## cut: a goalie out cutting the angle (#105), staged: once in play past --min (3 s by default), team 0's Ranger with the
 ##   puck --carrier m out in front of team 1's net (9 by default, at x 2.5), standing; the rest of both teams far up
 ##   the ice. The picture is 1.2 s later, the goalie stepped out. cut.json: side on to the goalie and its crease;
@@ -576,7 +576,7 @@ func _run() -> void:
 					tg2.poke_cd = 0.0
 					var ic: Intent = intents[tg2.id]
 					ic.check = true
-					ic.rs = Bot._rs_at(tg2, pk)
+					ic.move = Bot._stick_at(tg2, pk)
 				cam.reset_behind(dr)
 			elif staged:
 				var dr2: Skater = m.skaters[who]
@@ -803,7 +803,7 @@ func _run() -> void:
 			ih.move = way
 			if moment == "stick":
 				ih.check = true
-				ih.rs = Bot._rs_at(h, m.puck.pos + (l.vel - h.vel) * Bot.STICK_LEAD)
+				ih.move = Bot._stick_at(h, m.puck.pos + (l.vel - h.vel) * Bot.STICK_LEAD)
 			else:
 				ih.body = true
 		if moment == "goalie":

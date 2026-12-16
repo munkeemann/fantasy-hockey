@@ -29,6 +29,7 @@ func _init() -> void:
 	_checks_follow_stick()
 	_stick_button()
 	_stick_aim()
+	_stick_deke()
 	_stick_contact()
 	_bot_sticks()
 	_hit_button()
@@ -85,6 +86,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_point_man()
+	_heavy_bots()
 	_skill_drills()
 	_easy_pass()
 	_shot_types()
@@ -346,16 +348,23 @@ func _meter_speeds() -> void:
 
 ## #285, the owner: "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them
 ## to change direction. that will be the downside of their increased weight." 30 m from rest the heavies are close behind a
-## medium; a quarter and a half turn at full speed take them clearly longer and wider, but not twice as long and more.
+## medium. #291, the owner: "i want them to be slower to turn relative to the field, but not slower than they were before":
+## a quarter turn at full speed takes them longer than any class anybody can pick, but no longer than before #285 (1.12 and
+## 1.05 s, measured then), nor does turning right round (1.73 and 1.65 s).
 func _heavy_turns() -> void:
 	var med := _turn_times("medium")
+	var field := 0.0
+	for r: String in Skater.ROLES:
+		if int(Skater.ROLES[r].get("size", 2)) < 2:
+			field = maxf(field, _turn_times(r).t90)
+	var was := {"heavy": [1.12, 1.74], "paladin": [1.06, 1.67]}
 	for role in ["heavy", "paladin"]:
 		var h := _turn_times(role)
 		ok(float(Skater.ROLES[role]["sprint"]) < float(Skater.ROLES["medium"]["sprint"]) and h.line < med.line + 0.4 and h.line > med.line,
 				"#285 %s: near a medium in a straight line: 30 m from rest in %.2f s (the Sniper %.2f)" % [role, h.line, med.line])
-		ok(h.t90 > med.t90 * 1.3 and h.t180 > med.t180 * 1.3 and h.t90 < med.t90 * 2.0 and h.t180 < med.t180 * 2.0 and h.wide > med.wide * 1.3,
-				"#285 %s: worse at changing direction: 90 degrees %.2f s (%.2f), 180 degrees %.2f s (%.2f), %.1f m on before it's round (%.1f)"
-				% [role, h.t90, med.t90, h.t180, med.t180, h.wide, med.wide])
+		ok(h.t90 > field and h.t90 <= float(was[role][0]) and h.t180 <= float(was[role][1]),
+				"#291 %s: 90 degrees in %.2f s, slower than everyone lighter (%.2f at most), no slower than before its speed went up (%.2f); 180 degrees %.2f s (%.2f)"
+				% [role, h.t90, field, was[role][0], h.t180, was[role][1]])
 
 
 ## A skater alone, sprinting: {line: s for 30 m from rest; t90, t180: s from near its top speed till it goes the way the
@@ -1088,12 +1097,12 @@ func _poke_setup(role: String, puck_at: float) -> Match:
 	return m
 
 
-## #77 (Sean's poke check on RB, #54, gave way to it): X without the puck, the right stick aimed at the carrier's puck
-## (as a person would push it), knocks it loose when it's in the stick's reach (the Dangler's 1.9 m, the others 1.5 m,
-## plus the blade's STICK_R) without hitting him (no check event, he stays up); the checker doesn't get the puck.
+## #77 (Sean's poke check on RB, #54, gave way to it): X without the puck, the left stick (#294) aimed at the carrier's puck
+## (as a person would push it), knocks it loose when it's in the stick's reach (a light's 1.4 m, a medium's 1.6, a heavy's
+## 1.9, plus the blade's STICK_R) without hitting him (no check event, he stays up); the checker doesn't get the puck.
 func _stick_button() -> void:
-	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 2.0, false],
-			["light", 2.0, true], ["heavy", 2.6, false], ["light", 2.6, false]]:
+	for case in [["heavy", 1.2, true], ["medium", 1.2, true], ["light", 1.2, true], ["medium", 2.05, false],
+			["light", 1.6, true], ["light", 1.85, false], ["medium", 1.8, true], ["heavy", 2.05, true], ["heavy", 2.4, false]]:
 		var m := _poke_setup(case[0], case[1])
 		var s := m.skaters[0]
 		var c := m.skaters[3]
@@ -1101,7 +1110,7 @@ func _stick_button() -> void:
 		var its := _intents(m)
 		var it: Intent = its[0]
 		it.check = true
-		it.rs = Bot._rs_at(s, m.puck.pos)
+		it.move = Bot._stick_at(s, m.puck.pos)
 		var by := ""
 		var hit := false
 		var had := false
@@ -1119,86 +1128,134 @@ func _stick_button() -> void:
 				and m.stats["stick_loose"][0] == (1 if case[2] else 0) and m.stats["sticks"][0] == 1,
 				"%s stick checks a carrier's puck %.2f m in front: knocks it loose %s, never has it (took %s, hit %s, had %s)"
 				% [case[0], along, str(case[2]), str(took), str(hit), str(had)])
-	# The stick check waits the poke's cooldown (the Dangler's shorter).
-	var m := _poke_setup("medium", 1.2)
-	var s := m.skaters[0]
-	var its := _intents(m)
-	(its[0] as Intent).check = true
-	(its[0] as Intent).rs = Vector2(0, -1)
-	m.step(its)
-	ok(s.state == Skater.State.STICK and absf(s.poke_cd - Match.POKE_COOLDOWN_OTHER) < 0.05
-			and Match.poke_cooldown(m.skaters[2]) < s.poke_cd and Match.poke_reach(m.skaters[2]) > Match.poke_reach(s),
-			"a Sniper's stick check waits %.1f s, the Dangler's %.1f s and reaches %.1f m (the Sniper's %.1f m)" % [s.poke_cd,
-			Match.poke_cooldown(m.skaters[2]), Match.poke_reach(m.skaters[2]), Match.poke_reach(s)])
+	# #294, the owner: "Light skaters should have less reach than heavies, but quicker recharge time."
+	var reach := []
+	var wait := []
+	for role in ["rogue", "ranger", "paladin"]:
+		var m := _poke_setup(role, 1.2)
+		var s := m.skaters[0]
+		var its := _intents(m)
+		(its[0] as Intent).check = true
+		m.step(its)
+		ok(s.state == Skater.State.STICK and absf(s.poke_cd - Match.poke_cooldown(s)) < 0.05, "%s: X, the stick check, %.1f s to the next" % [role, s.poke_cd])
+		reach.append(Match.poke_reach(s))
+		wait.append(Match.poke_cooldown(s))
+	ok(reach[0] < reach[1] and reach[1] < reach[2] and wait[0] < wait[1] and wait[1] < wait[2],
+			"#294: light, medium, heavy: reach %s m, recharge %s s" % [str(reach), str(wait)])
 
 
-## #77: the right stick aims the stick check relative to the skater (the owner's rule for the left stick, #70): up
-## straight ahead, right its right, down behind, in between in between, whichever way it faces; centred straight ahead.
-## Pushed firmly as X goes down it goes at once; else it waits STICK_WINDOW for a flick (taken the tick it comes), then
-## goes the way the stick points.
+## #294, the owner: "the direction of stick check, similar to body check, should be determined by LS instead of RS": it
+## goes the way the left stick points on the ice, whichever way the skater faces, on the tick X goes down; straight ahead
+## with the stick centred. Its blade ends poke_reach from the body that way.
 func _stick_aim() -> void:
 	var bad := []
-	for facing in [0.0, PI * 0.5, -2.0]:
-		for rs in [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(-0.7, -0.7)]:
-			var m := _empty_match()
-			var s := m.skaters[1]
-			s.pos = Vector3.ZERO
-			s.facing = facing
-			m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)   # (well away)
-			var want: Vector3 = (s.right() * rs.x + s.forward() * -rs.y).normalized()
-			var its := _intents(m)
-			(its[1] as Intent).check = true
-			(its[1] as Intent).rs = rs
+	for role in ["light", "medium", "heavy"]:
+		for facing in [0.0, PI * 0.5, -2.0]:
+			for way in [0.0, PI * 0.5, PI, -PI * 0.5, -0.8, INF]:
+				var m := _empty_match()
+				var s := m.skaters[1]
+				s.role = role
+				s.pos = Vector3.ZERO
+				s.facing = facing
+				m.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)   # (well away)
+				var want := s.forward() if way == INF else Vector3(sin(way), 0.0, cos(way))
+				var its := _intents(m)
+				(its[1] as Intent).check = true
+				(its[1] as Intent).move = Vector3.ZERO if way == INF else want
+				m.step(its)
+				var end := Match.sweep_at(s, 1.0)
+				if s.state != Skater.State.STICK or s.stick_dir.dot(want) < 0.999 \
+						or end.distance_to(want * Match.poke_reach(s)) > 0.01:
+					bad.append("%s facing %.1f way %.1f: %s %s, ends %s" % [role, facing, way,
+							Skater.State.keys()[s.state], str(s.stick_dir), str(end)])
+	ok(bad.is_empty(), "#294: the left stick aims the stick check, at once, straight ahead when centred (%s)" % str(bad))
+
+
+## #294, the owner: "skaters in the middle of a deke should be especially susceptible to stick checks, unless the puck is
+## away from the stick check itself ... if i try to dangle to the left past a defender on my left and he pokes me, that
+## makes sense". The puck is hit from further off in the middle of a deke, if it's nearer the checker than its carrier is:
+## in a deke or a puck across toward him, not in one away from him, nor in a toe drag.
+func _stick_deke() -> void:
+	var got := {}
+	for what in ["still", "toward", "away", "across away", "across toward", "toe"]:
+		var m := _empty_match()
+		var s := m.skaters[0]
+		var c := m.skaters[4]
+		s.role = "medium"
+		c.role = "medium"
+		c.pos = Vector3.ZERO
+		c.facing = 0.0
+		m.give_puck(c)
+		m.step(_intents(m))
+		c.pos = Vector3.ZERO
+		c.vel = Vector3.ZERO
+		var side := c.stick_side
+		if what == "toe":
+			c.dangle = Skater.DANGLE_TOE
+			c.dangle_t = 0.05
+		elif what.begins_with("across"):
+			c.dangle = Skater.DANGLE_ACROSS
+			c.dangle_t = 0.05
+			c.dangle_f0 = -0.4 if what == "across toward" else 0.4
+			c.dangle_f1 = -c.dangle_f0
+		elif what != "still":
+			Match.start_deke(c, side if what == "toward" else -side)
+			c.vel = Vector3.ZERO
+			c.state_t = Match.DEKE_TIME * 0.3
+		# the checker out on the carrier's stick side, his blade passing 0.45 m past where the puck is
+		s.pos = c.pos + c.right() * side * 2.2 + c.forward() * 0.85
+		s.vel = Vector3.ZERO
+		s.facing = atan2(-c.right().x * side, -c.right().z * side)
+		var at := m.blade_spot(c)
+		var near := Match.stick_r(s, c, at)
+		got[what] = [near, (at - c.pos).dot(c.right()) * side]
+	ok(is_equal_approx(got.still[0], Match.STICK_R) and is_equal_approx(got.toward[0], Match.DEKE_R)
+			and is_equal_approx(got["across toward"][0], Match.DEKE_R) and is_equal_approx(got.away[0], Match.STICK_R)
+			and is_equal_approx(got["across away"][0], Match.STICK_R) and is_equal_approx(got.toe[0], Match.STICK_R),
+			"#294: a deke or a puck across toward the checker opens the puck up, one away or a toe drag doesn't (%s)" % str(got))
+	# played out: a checker in front on one side, the carrier dekes to either side of him
+	var lost := {}
+	for toward in [true, false]:
+		var m := _empty_match()
+		var s := m.skaters[0]
+		var c := m.skaters[4]
+		s.role = "medium"
+		c.role = "medium"
+		c.pos = Vector3.ZERO
+		c.facing = 0.0
+		m.give_puck(c)
+		m.step(_intents(m))
+		c.pos = Vector3.ZERO
+		c.vel = c.forward() * 3.0
+		s.pos = c.forward() * 1.6 + c.right() * 1.5
+		s.vel = Vector3.ZERO
+		s.facing = PI
+		var its := _intents(m)
+		(its[4] as Intent).check = true
+		(its[4] as Intent).move = c.right() * (1.0 if toward else -1.0)
+		m.step(its)
+		(its[4] as Intent).check = false
+		for k in 4:
 			m.step(its)
-			if s.state != Skater.State.STICK or s.stick_dir.dot(want) < 0.999:
-				bad.append("facing %.1f rs %s: %s %s" % [facing, str(rs), Skater.State.keys()[s.state], str(s.stick_dir)])
-	ok(bad.is_empty(), "the right stick aims it relative to the skater, at once when pushed (%s)" % str(bad))
-	# Centred as X goes down, a flick 3 ticks later: it waits, then goes the flick's way that tick.
-	var m2 := _empty_match()
-	var s2 := m2.skaters[1]
-	s2.pos = Vector3.ZERO
-	m2.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)
-	var left := -s2.right()
-	var its2 := _intents(m2)
-	var it2: Intent = its2[1]
-	it2.check = true
-	var waited := 0
-	for k in 3:
-		m2.step(its2)
-		it2.check = false
-		waited += 1 if s2.state == Skater.State.SKATE and s2.stick_wait >= 0.0 else 0
-	it2.rs = Vector2(-1, 0)
-	m2.step(its2)
-	ok(waited == 3 and s2.state == Skater.State.STICK and s2.stick_dir.dot(left) > 0.999,
-			"centred, then flicked left 3 ticks later: waited %d ticks, then went left (%s)" % [waited, str(s2.stick_dir)])
-	# Centred all along: it goes straight ahead once the window is up.
-	var m3 := _empty_match()
-	var s3 := m3.skaters[1]
-	s3.pos = Vector3.ZERO
-	s3.facing = 1.0
-	var ahead := s3.forward()
-	m3.puck.pos = Vector3(8.0, Rink.PUCK_H * 0.5, 15.0)
-	var its3 := _intents(m3)
-	(its3[1] as Intent).check = true
-	var at := -1
-	for k in 20:
-		m3.step(its3)
-		(its3[1] as Intent).check = false
-		if at < 0 and s3.state == Skater.State.STICK:
-			at = k
-	ok(at >= 0 and absf(at / 60.0 - Match.STICK_WINDOW) <= 1.5 / 60.0 and s3.stick_dir.dot(ahead) > 0.999,
-			"centred all along: straight ahead after the window (%.3f s)" % (at / 60.0))
+		var i2 := _intents(m)
+		(i2[0] as Intent).check = true
+		(i2[0] as Intent).move = Bot._stick_at(s, m.blade_spot(c))
+		m.step(i2)
+		for k in 15:
+			m.step(_intents(m))
+		lost[toward] = not c.has_puck
+	ok(lost[true] and not lost[false], "#294: deke at a checker and his stick takes the puck, away from him it doesn't (%s)" % str(lost))
 
 
-## #77: a bot pressing a carrier whose puck is in its stick's reach stick checks it, the right stick aimed at the puck
+## #77: a bot pressing a carrier whose puck is in its stick's reach stick checks it, the left stick aimed at the puck
 ## (as a person would push it), and knocks it loose.
 func _bot_sticks() -> void:
 	var m := _poke_setup("medium", 1.2)
 	var s := m.skaters[0]
 	var first: Intent = Bot.think(m, 0)
-	var to := m.puck.pos - s.blade()
+	var to := m.puck.pos - s.pos
 	to.y = 0.0
-	var aimed := Match.stick_aim(s, first.rs).dot(to.normalized())
+	var aimed := first.move.dot(to.normalized())
 	var loose := false
 	var its := _intents(m)
 	its[0] = first
@@ -1211,7 +1268,7 @@ func _bot_sticks() -> void:
 			break
 		its = _intents(m)
 		its[0] = Bot.think(m, 0)
-	ok(first.check and first.rs.length() > 0.9 and aimed > 0.95 and loose and not s.has_puck,
+	ok(first.check and aimed > 0.95 and loose and not s.has_puck,
 			"a bot stick checks a carrier's puck in reach: X %s, aimed %.2f at the puck, knocked loose %s" % [
 			str(first.check), aimed, str(loose)])
 
@@ -1225,13 +1282,14 @@ func _stick_contact() -> void:
 	var s := m.skaters[1]
 	var c := m.skaters[4]
 	s.pos = Vector3.ZERO
-	c.pos = s.right() * 1.9
+	var rt := s.right()                              # (he skates on that way afterwards, and turns)
+	c.pos = rt * 1.9
 	c.facing = atan2(-s.right().x, -s.right().z)    # facing the checker: his puck about 1 m to its right
 	m.give_puck(c)
 	m.step(_intents(m))
 	var its := _intents(m)
 	(its[1] as Intent).check = true
-	(its[1] as Intent).rs = Bot._rs_at(s, m.puck.pos)
+	(its[1] as Intent).move = Bot._stick_at(s, m.puck.pos)
 	var pv := Vector3.ZERO
 	var had := false
 	var hit_at := -1
@@ -1243,20 +1301,20 @@ func _stick_contact() -> void:
 				pv = e.vel
 				hit_at = k
 		had = had or s.has_puck
-	ok(hit_at >= 0 and pv.dot(s.right()) > 3.0 and not had and m.stats["stick_loose"][0] == 1,
-			"a carrier on the right, the stick pushed right: the puck pops loose to the right (v %s) and the checker never has it"
-			% str(pv))
+	ok(hit_at >= 0 and pv.dot(rt) > 5.0 and not had and m.stats["stick_loose"][0] == 1,
+			"a carrier on the right, the stick pushed right: the puck pops loose to the right (v %s) and the checker never has it (hit %d, had %s, loose %d)"
+			% [str(pv), hit_at, had, m.stats["stick_loose"][0]])
 	var m2 := _empty_match()
 	var s2 := m2.skaters[1]
 	s2.pos = Vector3.ZERO
 	var lt := -s2.right()
-	m2.puck.pos = s2.blade() + lt * 0.6
+	m2.puck.pos = lt * 1.1
 	m2.puck.pos.y = Rink.PUCK_H * 0.5
 	m2.puck.vel = Vector3.ZERO
 	m2.puck.holder = -1
 	var its2 := _intents(m2)
 	(its2[1] as Intent).check = true
-	(its2[1] as Intent).rs = Vector2(-1, 0)
+	(its2[1] as Intent).move = lt
 	var touched := false
 	for k in 20:
 		m2.step(its2)
@@ -1272,7 +1330,7 @@ func _stick_contact() -> void:
 	o.pos = s3.right() * 1.1
 	var its3 := _intents(m3)
 	(its3[1] as Intent).check = true
-	(its3[1] as Intent).rs = Vector2(1, 0)
+	(its3[1] as Intent).move = s3.right()
 	var any := false
 	for k in 25:
 		m3.step(its3)
@@ -3099,7 +3157,6 @@ func _dummies() -> void:
 	var pk := Intent.new()
 	pk.move = Vector3(0.0, 0.0, d.sg)
 	pk.check = true
-	pk.rs = Vector2(0.0, -1.0)
 	var poked := false
 	for k in 20:
 		var its := _intents(m)
@@ -4049,7 +4106,7 @@ func _mirrors() -> void:
 		if k == 16:
 			var fk := m2.puck.pos + Mirrors.offset(m2.skaters[0], -1)
 			(its[5] as Intent).check = true
-			(its[5] as Intent).rs = Bot._rs_at(ks, fk))
+			(its[5] as Intent).move = Bot._stick_at(ks, fk))
 	var sp: Array = sst.get("mirror_pop", [])
 	ok(sp.size() == 1 and int(sp[0].spot) == -1 and String(sp[0].how) == "stick" and ps.has_puck and ms.puck.holder == 0
 			and not sst.has("steal") and Mirrors.live(ps, 1),
@@ -4585,7 +4642,7 @@ func _holy_light() -> void:
 		var its := _intents(mp)
 		var it: Intent = its[0]
 		it.check = true
-		it.rs = Bot._rs_at(sc, mp.puck.pos)
+		it.move = Bot._stick_at(sc, mp.puck.pos)
 		var stole := false
 		var blocked := false
 		for k in 20:
@@ -5717,7 +5774,7 @@ func _druid() -> void:
 		m.step(_intents(m))
 		var its := _intents(m)
 		(its[4] as Intent).check = true
-		(its[4] as Intent).rs = Bot._rs_at(c, m.puck.pos)
+		(its[4] as Intent).move = Bot._stick_at(c, m.puck.pos)
 		var th := []
 		var loose := false
 		var stun := 0.0
@@ -5752,7 +5809,6 @@ func _druid() -> void:
 	cn.facing = PI
 	var itn := _intents(mn)
 	(itn[4] as Intent).check = true
-	(itn[4] as Intent).rs = Vector2(0, -1)
 	var tn := 0
 	for k in 30:
 		mn.step(itn)
@@ -7041,7 +7097,7 @@ func _monk_poke(m: Match, by: int, ticks: int, stick := false) -> bool:
 		if k == 0:
 			if stick:
 				(its[by] as Intent).check = true
-				(its[by] as Intent).rs = Vector2(0.0, -1.0)
+				(its[by] as Intent).move = m.skaters[by].forward()
 			else:
 				(its[by] as Intent).ability = true
 		m.step(its)
@@ -7410,18 +7466,18 @@ func _point_stage(lineup: Array, ticks: int) -> Match:
 
 
 ## #209, the owner: "normally, a skater stays near the offensive blueline to drop back and defend if necessary. and you
-## can still shoot from there." In a staged offensive-zone possession one bot (the heavy: the furthest back, the
-## heaviest) skates out to the point and stays within a few metres of the blue line; the other stays in the zone. Against
+## can still shoot from there." In a staged offensive-zone possession one bot (the furthest back; not a heavy since #292,
+## so these line-ups have none) skates out to the point and stays within a few metres of the blue line; the other stays in the zone. Against
 ## a much faster team it sits further out. After a turnover he is first back: the last man, goal side of the carrier.
 func _point_man() -> void:
 	var sg := Rink.attack_sign(0)
 	var line := Rink.BLUE_Z + Match.BLUE_HALF
-	var m := _point_stage([["heavy", "medium", "light"], ["heavy", "medium", "light"]], 240)
+	var m := _point_stage([["medium", "medium", "light"], ["medium", "medium", "light"]], 240)
 	var pm := Bot.point_man(m, 0)
 	var hz := m.skaters[0].pos.z * sg
 	var mz := m.skaters[1].pos.z * sg
 	ok(pm == m.skaters[0] and absf(hz - line) < 3.0 and mz > line + 6.0,
-			"#209: in a staged zone possession the heavy plays the point, %.1f m from the blue line (the medium %.1f m in)" % [hz - line, mz - line])
+			"#209: in a staged zone possession the one furthest back plays the point, %.1f m from the blue line (the other %.1f m in)" % [hz - line, mz - line])
 	var held := true
 	for k in 120:
 		var its := _intents(m)
@@ -7432,7 +7488,7 @@ func _point_man() -> void:
 			m.give_puck(m.skaters[2])
 		held = held and absf(m.skaters[0].pos.z * sg - line) < 3.0
 	ok(held, "#209: he stays within 3 m of the line for 2 s more")
-	var fm := _point_stage([["heavy", "medium", "light"], ["light", "light", "light"]], 240)
+	var fm := _point_stage([["medium", "medium", "light"], ["light", "light", "light"]], 240)
 	var fz := fm.skaters[0].pos.z * sg
 	ok(Bot._fast(fm, 0) > 0.3 and Bot._fast(m, 0) == 0.0 and fz < hz - 1.0 and absf(fz - line) < 3.0,
 			"#209: against a faster team he sits further out (%.1f m from the line, %.1f against an even team; fast %.2f)" % [fz - line, hz - line, Bot._fast(fm, 0)])
@@ -7459,6 +7515,78 @@ func _point_man() -> void:
 	ok(first and goal_side and Bot.safety_man(m, 0, c) == m.skaters[0],
 			"#209: after a turnover the point man is first back: the last man, goal side of the carrier (him %.1f, carrier %.1f)" % [m.skaters[0].pos.z * sg, c.pos.z * sg])
 	ok(none_now, "#209: the side without the puck has no point man")
+
+
+## #292, the owner on the heavies' bots: "they probably do best near the net; obstructing goalie vision and shooting
+## rebounds on offense, clearing bodies and pucks from the net of defense. slamming people into the boards, etc."
+func _heavy_bots() -> void:
+	var sg := Rink.attack_sign(0)
+	var g := Rink.target_goal(0)
+	# The net-front man: his line-up mate, though he stood further from it, takes the point.
+	var m := _point_stage([["heavy", "medium", "light"], ["medium", "medium", "light"]], 240)
+	var h := m.skaters[0]
+	var gk := m.goalie(1)
+	var out := Vector2(h.pos.x - g.x, h.pos.z - g.z).length()
+	var off := Bot._seg_dist(h.pos, m.puck.pos, gk.pos)
+	ok(Bot.point_man(m, 0) == m.skaters[1] and Bot.front_man(m, 0) == h,
+			"#292: the medium takes the point though the heavy stood nearer it, the heavy the front of the net")
+	ok(out > Rink.CREASE_R + 0.1 and out < 4.5 and off < 0.8 and (g.z - h.pos.z) * sg > 0.5,
+			"#292: the heavy stands in front of the net outside the crease (%.1f m out), %.2f m off the goalie's line to the puck" % [out, off])
+	# A rebound loose by him: he shoots it the moment he has it.
+	m.puck.holder = -1
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.pos = Vector3(h.pos.x + 1.2, m.puck.rest_y(), h.pos.z - sg * 0.8)
+	m.puck.vel = Vector3.ZERO
+	m.puck.last_team = 1
+	m.puck.last_touch = gk.id
+	m.puck.shot_by = -1
+	var shot := -1
+	var had := -1
+	for k in 120:
+		var its := _intents(m)
+		its[0] = Bot.think(m, 0)
+		m.step(its)
+		for e in m.events:
+			if int(e.get("who", -1)) == 0 and e["kind"] == "receive" and had < 0:
+				had = k
+			if int(e.get("who", -1)) == 0 and e["kind"] == "shot" and shot < 0:
+				shot = k
+		if shot >= 0:
+			break
+	ok(shot >= 0 and had >= 0 and shot - had <= 2, "#292: a rebound by him goes back at the net at once (on it at tick %d, shot at %d)" % [had, shot])
+	# Only heavies: one of them has the point all the same, and one the front of the net.
+	var hm := _point_stage([["heavy", "heavy", "heavy"], ["medium", "medium", "light"]], 60)
+	var hp := Bot.point_man(hm, 0)
+	var hf := Bot.front_man(hm, 0)
+	ok(hp != null and hf != null and hp != hf, "#292: three heavies: one at the point, one in front of the net")
+	var lm := _point_stage([["medium", "medium", "light"], ["heavy", "medium", "light"]], 30)
+	ok(Bot.front_man(lm, 0) == null, "#292: no heavy, no net-front man")
+	# Clearing bodies: a light parked in front of the heavy's net gets the body check; not when the puck is loose nearer
+	# the heavy (the puck first), and a medium in his place leaves him be.
+	var downed := {}
+	for case in ["heavy", "paladin", "medium", "puck"]:
+		var role := "heavy" if case == "puck" else String(case)
+		var dm := _point_stage([[role, "medium", "light"], ["light", "medium", "light"]], 0)
+		var own := Rink.own_goal(0)
+		var s := dm.skaters[0]
+		var o := dm.skaters[3]
+		s.pos = own + Vector3(0.0, 0.0, sg * 3.0)
+		s.facing = 0.0 if sg > 0.0 else PI
+		o.pos = own + Vector3(0.3, 0.0, sg * 4.8)
+		dm.skaters[4].pos = own + Vector3(9.0, 0.0, sg * 9.0)
+		dm.skaters[5].pos = own + Vector3(-9.0, 0.0, sg * 12.0)
+		dm.give_puck(dm.skaters[4])
+		if case == "puck":
+			dm.puck.holder = -1
+			dm.skaters[4].has_puck = false
+			dm.puck.pos = Vector3(s.pos.x - 1.4, dm.puck.rest_y(), s.pos.z)
+			dm.puck.vel = Vector3.ZERO
+		var it := Bot.think(dm, 0)
+		downed[case] = it.body
+	ok(downed["heavy"] and downed["paladin"] and not downed["medium"],
+			"#292: a Barbarian and a Paladin body check a light parked in front of their net, a medium doesn't")
+	ok(not downed["puck"], "#292: ... but a loose puck nearer him comes first")
 
 
 # --- Practice's skill drills (#199) ------------------------------------------------------------------------------------
@@ -8131,7 +8259,7 @@ func _dg_rb(m: Match, c: Skater, mv: Vector2, hold := 1) -> void:
 func _dg_check(m: Match, d: Skater, c: Skater, at: Vector3) -> bool:
 	var its := _intents(m)
 	(its[d.id] as Intent).check = true
-	(its[d.id] as Intent).rs = Bot._rs_at(d, at)
+	(its[d.id] as Intent).move = Bot._stick_at(d, at)
 	m.step(its)
 	for k in 30:
 		m.step(_intents(m))
@@ -8359,7 +8487,7 @@ func _dg_shield(other: bool) -> Array:
 	var its := _intents(m)
 	(its[c.id] as Intent).backward = true
 	(its[d.id] as Intent).check = true
-	(its[d.id] as Intent).rs = Bot._rs_at(d, m.blade_spot(c))
+	(its[d.id] as Intent).move = Bot._stick_at(d, m.blade_spot(c))
 	m.step(its)
 	for k in 30:
 		its = _intents(m)

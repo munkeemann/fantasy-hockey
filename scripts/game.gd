@@ -2232,10 +2232,6 @@ func step_frame(dt: float) -> void:
 			if pc != null and controls.has(p.device):
 				var ctl: Controls = controls[p.device]
 				var sk: Skater = m.skaters[p.id]
-				# the stick check's aim and sweep (#77): the right stick aims it, so it holds the camera; from the press
-				# (online the host's skater hears of it a little later)
-				ctl.aim_hold = sk.stick_wait >= 0.0 or sk.state == Skater.State.STICK or (not sk.has_puck
-						and sk.poke_cd <= 0.0 and ctl.since_check < Match.STICK_WINDOW + Match.STICK_SWEEP)
 				pc.steer(ctl.look(dt), dt, cam_target(p.id))
 	else:
 		(controls["kb1"] as Controls).reset_look()
