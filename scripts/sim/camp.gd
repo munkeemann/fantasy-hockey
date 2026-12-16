@@ -31,33 +31,33 @@ const WORTH := [0.07, 0.12, 0.17]
 const NIGHT := 0.11
 const NIGHT_FORM := 0.012
 
-## id: {rank, name, line, and what it does: "x" (the class's stats times this), "get" (stats it hasn't got: another class's
+## id: {brief (on the card), rank, name, line (what it does, in full), and what it does: "x" (the class's stats times this), "get" (stats it hasn't got: another class's
 ## passive; never offered to a class that has it), "boon" (Skater.boon: wait, hands, breath)}.
 const CARDS := {
-	"whetstone": {"rank": COMMON, "name": "Whetstone", "line": "Skates 4% faster.", "x": {"top": 1.04, "sprint": 1.04}},
-	"hide": {"rank": COMMON, "name": "Ox-hide Guard", "line": "15% heavier: harder hits, harder to knock down.", "x": {"weight": 1.15}},
-	"waterskin": {"rank": COMMON, "name": "Full Waterskin", "line": "Sprints 30% longer.", "x": {"stamina": 1.3}},
-	"hare": {"rank": COMMON, "name": "Hare's Foot", "line": "Gets up to speed 15% quicker.", "x": {"push": 1.15}},
-	"edges": {"rank": COMMON, "name": "Keen Edges", "line": "Turns 15% tighter.", "x": {"turn": 1.15}},
-	"shaft": {"rank": COMMON, "name": "Oaken Shaft", "line": "Shoots 8% harder.", "x": {"shot": 1.08, "full_shot": 1.08}},
-	"hourglass": {"rank": FINE, "name": "Sands of Haste", "line": "The Y ability is ready 25% sooner.", "boon": {"wait": 0.75}},
-	"gauntlets": {"rank": FINE, "name": "Quicksilver Grips", "line": "Stick and body checks are ready 35% sooner.",
+	"whetstone": {"brief": "4% faster", "rank": COMMON, "name": "Whetstone", "line": "Skates 4% faster.", "x": {"top": 1.04, "sprint": 1.04}},
+	"hide": {"brief": "15% heavier", "rank": COMMON, "name": "Ox-hide Guard", "line": "15% heavier: harder hits, harder to knock down.", "x": {"weight": 1.15}},
+	"waterskin": {"brief": "sprints 30% longer", "rank": COMMON, "name": "Full Waterskin", "line": "Sprints 30% longer.", "x": {"stamina": 1.3}},
+	"hare": {"brief": "quicker start", "rank": COMMON, "name": "Hare's Foot", "line": "Gets up to speed 15% quicker.", "x": {"push": 1.15}},
+	"edges": {"brief": "tighter turns", "rank": COMMON, "name": "Keen Edges", "line": "Turns 15% tighter.", "x": {"turn": 1.15}},
+	"shaft": {"brief": "8% harder shots", "rank": COMMON, "name": "Oaken Shaft", "line": "Shoots 8% harder.", "x": {"shot": 1.08, "full_shot": 1.08}},
+	"hourglass": {"brief": "Y ready 25% sooner", "rank": FINE, "name": "Sands of Haste", "line": "The Y ability is ready 25% sooner.", "boon": {"wait": 0.75}},
+	"gauntlets": {"brief": "checks 35% sooner", "rank": FINE, "name": "Quicksilver Grips", "line": "Stick and body checks are ready 35% sooner.",
 		"boon": {"hands": 0.65}},
-	"boots": {"rank": FINE, "name": "Winged Skates", "line": "Sprints 9% faster.", "x": {"sprint": 1.09}},
-	"tankard": {"rank": FINE, "name": "Giant's Draught", "line": "30% heavier, and shoots 5% harder.",
+	"boots": {"brief": "sprints 9% faster", "rank": FINE, "name": "Winged Skates", "line": "Sprints 9% faster.", "x": {"sprint": 1.09}},
+	"tankard": {"brief": "heavier, harder shots", "rank": FINE, "name": "Giant's Draught", "line": "30% heavier, and shoots 5% harder.",
 		"x": {"weight": 1.3, "shot": 1.05, "full_shot": 1.05}},
-	"dragonstick": {"rank": FINE, "name": "Dragon's Breath", "line": "Full-power shots fly 15% harder.", "x": {"full_shot": 1.15}},
-	"lungs": {"rank": FINE, "name": "Smith's Bellows", "line": "Gets its breath back 70% quicker.", "boon": {"breath": 1.7}},
-	"magnet": {"rank": ROYAL, "name": "Calling Gauntlet", "line": "Loose pucks nearby slide to the stick.",
+	"dragonstick": {"brief": "15% harder full shots", "rank": FINE, "name": "Dragon's Breath", "line": "Full-power shots fly 15% harder.", "x": {"full_shot": 1.15}},
+	"lungs": {"brief": "breath back quicker", "rank": FINE, "name": "Smith's Bellows", "line": "Gets its breath back 70% quicker.", "boon": {"breath": 1.7}},
+	"magnet": {"brief": "draws loose pucks", "rank": ROYAL, "name": "Calling Gauntlet", "line": "Loose pucks nearby slide to the stick.",
 		"get": {"attract": 2.2}},
-	"thorns": {"rank": ROYAL, "name": "Bramble Shield", "line": "Stick checks on the carrier tangle the checker's stick.",
+	"thorns": {"brief": "tangles stick checks", "rank": ROYAL, "name": "Bramble Shield", "line": "Stick checks on the carrier tangle the checker's stick.",
 		"get": {"thorns": true}},
-	"ring": {"rank": ROYAL, "name": "Thief's Ring", "line": "Can pickpocket a carrier from beside or behind.",
+	"ring": {"brief": "picks pockets", "rank": ROYAL, "name": "Thief's Ring", "line": "Can pickpocket a carrier from beside or behind.",
 		"get": {"pickpocket": true}},
-	"beads": {"rank": ROYAL, "name": "Prayer Beads", "line": "Tips teammates' shots in front of the net.", "get": {"tip": 1.3}},
-	"oath": {"rank": ROYAL, "name": "Oath of the Wall", "line": "Can't be pinned to the boards, and 10% heavier.",
+	"beads": {"brief": "tips in shots", "rank": ROYAL, "name": "Prayer Beads", "line": "Tips teammates' shots in front of the net.", "get": {"tip": 1.3}},
+	"oath": {"brief": "can't be pinned", "rank": ROYAL, "name": "Oath of the Wall", "line": "Can't be pinned to the boards, and 10% heavier.",
 		"get": {"steadfast": true}, "x": {"weight": 1.1}},
-	"veil": {"rank": ROYAL, "name": "Veil of Silence", "line": "Opponents within 3 m can't use their Y ability.", "get": {"silence": 3.0}},
+	"veil": {"brief": "silences Y nearby", "rank": ROYAL, "name": "Veil of Silence", "line": "Opponents within 3 m can't use their Y ability.", "get": {"silence": 3.0}},
 }
 
 

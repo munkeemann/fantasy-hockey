@@ -701,7 +701,11 @@ online play yet. The names, crests, teamwork rule and star strengths are Claude'
 only roughly measured. Details: [DESIGN.md](DESIGN.md), "The tournament (#306)".
 
 **The camp** (ticket 312, the owner: "make it like everyone else is betting on games and we make more for winning as the
-underdog"). After every win but the last you camp for the night:
+underdog"). After every win but the last you camp for the night: three skaters around a fire, sticks in the snow, and a
+travelling goblin with his wares on a cart (ticket 313):
+
+![The camp](ui/tournament_camp_1920x1080.jpg)
+
 
 - **The crowd bets on every match.** The bracket shows its odds. A win pays at those odds: about 60 gold when you were the
   clear favourite, 100 at even money, 200 at 3 to 1 against you, 300 at 5 to 1.
