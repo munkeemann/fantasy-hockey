@@ -250,8 +250,7 @@ def render(path):
             r = n["rect"]
             bar = {"fill": n["bar"]["fill"], "border": [0, 0, 0, 0], "width": 0, "radius": 2}
             img = draw_box(img, [r[0], r[1], r[2] * n["bar"]["value"], r[3]], bar, k, alpha)
-        painted_focus = n.get("focus", {}).get("tex")   # Godot draws a button's focus box under its words
-        if painted_focus:
+        if n.get("focus"):   # (Godot draws a button's focus box under its words)
             img = draw_box(img, n["rect"], n["focus"], k, alpha)
         if n.get("icon") and n.get("text"):
             ic = Image.open(res(n["icon"])).convert("RGBA")
@@ -266,8 +265,6 @@ def render(path):
             n = dict(n, rect=[r[0] + (ic.width / k + 4) / 2, r[1], r[2], r[3]])
         if n.get("text"):
             img = draw_text(img, n, k, alpha)
-        if n.get("focus") and not painted_focus:
-            img = draw_box(img, n["rect"], n["focus"], k, alpha)
     out = os.path.splitext(path)[0] + ".png"
     img.convert("RGB").save(out)
     return out, data.get("problems", [])

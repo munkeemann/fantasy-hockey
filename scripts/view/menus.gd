@@ -22,9 +22,11 @@ extends CanvasLayer
 ## under the Drill row (X / H switch it too, from anywhere on the screen). Until a person picks, they shoot their
 ## card's usual side (Match.class_hand).
 ##
+## The compendium (scripts/view/compendium.gd): the classes and how to play, over Game's ClassStage.
+##
 ## For tools: show_screen(name), press(id), state().
 
-const SCREENS := ["front", "practice", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
+const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice"]
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
 const LOBBY_BUTTONS := ["lobby_start", "lobby_back"]
@@ -73,6 +75,7 @@ var _port: LineEdit
 var _type_into: LineEdit       # the box the keypad types into (the last one in focus)
 var _recent_row: HBoxContainer
 var _join_status: Label
+var _compendium: Compendium
 var _notice_title: Label
 var _notice_text: Label
 
@@ -86,6 +89,7 @@ func _ready() -> void:
 	add_child(_root)
 	_build_front()
 	_build_practice()
+	_build_compendium()
 	_build_lobby()
 	_build_settings()
 	_build_developer()
@@ -103,6 +107,8 @@ func show_screen(name: String) -> void:
 	if name == "settings" and not screen in ["settings", "developer"]:
 		_from = screen if screen != "" else "pause"
 	screen = name
+	if game != null:
+		game.show_class_stage(name == "compendium")
 	for k in _screens:
 		(_screens[k] as Control).visible = k == name
 	if name in ["settings", "developer"]:
@@ -113,6 +119,8 @@ func show_screen(name: String) -> void:
 		_show_practice_hand()
 	elif name == "join":
 		_refresh_join()
+	elif name == "compendium":
+		_first[name] = _compendium.open()
 	var f: Control = _first.get(name)
 	if f != null and f.is_inside_tree():
 		f.grab_focus()
@@ -136,6 +144,10 @@ func back() -> bool:
 		"practice":
 			show_screen("front")
 			return true
+		"compendium":
+			show_screen("front")
+			(_buttons["compendium"] as Button).grab_focus()
+			return true
 		"join":
 			game.net.stop()   # stop trying to connect
 			show_screen("front")
@@ -150,7 +162,7 @@ func back() -> bool:
 func press(id: String) -> void:
 	if game != null:
 		game.swallow()
-	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back"] else "select")
+	Audio.ui("back" if id in ["back", "settings_back", "dev_back", "leave", "over_menu", "lobby_back", "join_back", "comp_back"] else "select")
 	match id:
 		"play":
 			game.enter_lobby()
@@ -169,11 +181,13 @@ func press(id: String) -> void:
 			game.enter_lobby()
 		"practice":
 			show_screen("practice")
+		"compendium":
+			show_screen("compendium")
 		"settings", "settings_p":
 			show_screen("settings")
 		"quit":
 			game.quit_game()
-		"back", "settings_back", "dev_back":
+		"back", "settings_back", "dev_back", "comp_back":
 			back()
 		"settings_dev":
 			show_screen("developer")
@@ -246,7 +260,7 @@ func state() -> Dictionary:
 	var devices := []
 	for d in (_lobby_devices.get_children() if _lobby_devices != null else []):
 		devices.append(" ".join(PackedStringArray(_texts(d))))
-	return {"screen": screen, "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
+	return {"screen": screen, "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
 			"practice_hand": _hand_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
@@ -282,6 +296,8 @@ func _input(e: InputEvent) -> void:
 		last_dev = dev
 		_practice_dev.text = _dev_line()
 		_show_practice_hand()   # this person's side
+		if screen == "compendium":
+			_compendium.set_device(dev)
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
 	var first: Control = _first.get(screen)
 	if first != null and get_viewport().gui_get_focus_owner() == null:
@@ -377,6 +393,9 @@ func _panel(inner: Control) -> PanelContainer:
 
 # --- front menu ---
 
+const FRONT_H := 54            # a plank of the front menu
+
+
 func _build_front() -> void:
 	# #219 (the owner's pick of the mock-ups, docs/ui/concepts/front_oak.jpg): a dark column down the left with the
 	# title on an icy beam and the menu's planks, the arena left in view on the right.
@@ -417,18 +436,20 @@ func _build_front() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 8
 	v.add_child(gap)
-	var col := UiTheme.vbox(12)
+	var col := UiTheme.vbox(8)
 	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
 	var upd := UpdateButton.new()
 	upd.button.focus_entered.connect(_front_focus.bind("update"))
 	col.add_child(upd)
-	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["online", ""], ["settings", "SETTINGS"], ["quit", "QUIT"]]:
+	for it in [["play", "PLAY"], ["practice", "PRACTICE"], ["online", ""], ["compendium", "COMPENDIUM"],
+			["settings", "SETTINGS"], ["quit", "QUIT"]]:
 		if it[0] == "online":
 			# Online play: Host and Join side by side, together as wide as a button.
 			var row := UiTheme.hbox(10)
 			row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			for o in [["host", "HOST"], ["join", "JOIN"]]:
 				var ob := _button(o[0], o[1], 185)
+				ob.custom_minimum_size.y = FRONT_H
 				ob.focus_entered.connect(_front_focus.bind(o[0]))
 				row.add_child(ob)
 			var lb: Button = _buttons["host"]
@@ -440,6 +461,7 @@ func _build_front() -> void:
 			col.add_child(row)
 			continue
 		var b := _button(it[0], it[1])
+		b.custom_minimum_size.y = FRONT_H   # (60 before the compendium: six rows clear of the prompts)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.focus_entered.connect(_front_focus.bind(it[0]))
 		col.add_child(b)
@@ -456,6 +478,36 @@ func _build_front() -> void:
 
 func _front_focus(id: String) -> void:
 	_front_text.text = UiText.MENU_TEXT.get(id, "")
+
+
+# --- the compendium ---
+
+func _build_compendium() -> void:
+	_compendium = Compendium.new()
+	_compendium.game = game
+	_compendium.menus = self
+	_root.add_child(_compendium)
+	_screens["compendium"] = _compendium
+
+
+## The compendium's prompts, for the section that is open.
+func compendium_footer(section: String) -> void:
+	if section == "classes":
+		_footer("compendium", [["Class", "A D", "D-pad"], ["How to play", "E", "RB"], ["Faction", "F", "Y"],
+				["Turn", "Drag", "R stick"], ["Back", "Esc", "B"]])
+	else:
+		_footer("compendium", [["Topic", "W S", "D-pad"], ["Classes", "Q", "LB"], ["Back", "Esc", "B"]])
+
+
+## Every drawn frame while it is open (Game).
+func compendium_frame(dt: float) -> void:
+	if screen == "compendium":
+		_compendium.tick(dt)
+
+
+## Presses the focus has no part in (Game): the other section, the other faction.
+func compendium_press(what: String) -> void:
+	_compendium.device_press(what)
 
 
 # --- practice: pick a class ---

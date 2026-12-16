@@ -237,7 +237,11 @@ and X became the stick check, which freed RB.
 
 ### Menus
 
-- **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, SETTINGS.
+- **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+- **Compendium** (ticket 284): Classes shows each class in 3D (either faction's body, turned with the right stick or a
+  drag), a spider chart against the average class, its two abilities and its passive with their numbers, what it is good
+  against and what to watch out for. How to play explains the game in 13 short topics with the buttons of the device in
+  use. LB / RB or Q / E switch between the two, Y / F the faction, B / Esc goes back.
 - **Join screen** (ticket 251, the owner: "have them in-game at center ice though and load the actual models. let players
   enter the game, choose a side, select a spot, then cycle between classes"): both sides' skaters stand at centre ice in
   the arena picked, facing each other across the red line, a plank at each one's feet with its class and who plays it.

@@ -1864,6 +1864,58 @@ pick is `docs/ui/concepts/front_oak.jpg` (Gemini, about $0.20 for the three).
   oak and iron; the join screen's button under a cursor the lit plank in the team's colour; the address field oak.
 - Not done: a sound on each move and buttons that slide in (the next ideas from the same question).
 
+## The compendium (#284)
+
+The owner: "let's also make a compendium on the main menu. make it similar to the html page created yesterday in terms of
+content, but only focus on in-game mechanics and classes descriptions. give me 3d models, a spider chart of strengths and
+weaknesses, ability names and descriptions, etc."
+
+![The compendium: a class](ui/compendium_paladin_1280x800.jpg)
+![The compendium: how to play](ui/compendium_play_shooting_1280x800.jpg)
+
+COMPENDIUM on the front menu, between HOST / JOIN and SETTINGS (its planks are 54 high instead of 60, so six rows clear
+the prompts). Two sections, `Compendium` (`scripts/view/compendium.gd`):
+
+- **Classes.** A row of the classes a person can pick (`UiText.classes()`; hidden ones stay hidden). On the left the class
+  stands at centre ice in its team's colour, the Realm's body in blue or the Greenskins' in orange, turning slowly; the
+  right stick or a drag of the mouse turns it by hand, and 2.5 s later it goes on by itself. Beside it: weight, what it's
+  for, the spider chart, its ability without the puck, the one with it and its passive, good against / watch out for.
+- **How to play.** Thirteen topics, each a few short lines with the buttons of the device in use (the gamepad's or the
+  keyboard's: it changes as soon as the other one is touched), three with a drawing (the meter, the net, the rink).
+
+**The words** are all in `CompendiumText` (`scripts/view/compendium_text.gd`), one place to change when the game does. The
+numbers in them are not typed there: they are read from `Match` and `Skater.ROLES` when the page is built. Cooldowns come
+from `Match.ability_cooldown`, and for the with-the-puck abilities, which it doesn't know, from `PUCK_COOLDOWNS`; a
+flow_check step uses each in a match and compares. The Rogue's sneak attack has no numbers on its page.
+
+**The chart** (`CompendiumText.AXES`, `axis_value`, `chart`) has seven axes, each a real number of the game:
+
+| Axis | What it is |
+|---|---|
+| Speed | `ROLES.sprint`, flat out, m/s |
+| Quickness | `ROLES.push`, how hard it pushes off, m/s² |
+| Turning | `ROLES.turn` |
+| Stamina | `ROLES.stamina` / `Skater.SPRINT_DRAIN`: seconds of sprint from full |
+| Toughness | `ROLES.weight` |
+| Shielding | `Match.shield_slow`: the share of its speed kept while shielding the puck |
+| Shot | `Match.shot_speed_for` at full power: its slap shot, m/s |
+
+Each runs from the lowest of the playable classes (0) to the highest (1), so the shape says how a class compares, and the
+real number stands under the axis's name. A 0 is drawn a little out from the middle (`CompendiumArt.FLOOR`), so the weakest
+is still a shape. The dashed line is the average of all of them.
+
+**The model** is the join screen's stage (`JoinStage`) with one place and a camera of its own: `ClassStage`. The page is
+there at once and the model follows, read on a thread; both factions' bodies of the class are kept ready, so switching is
+instant, and the other classes are read while the person looks. Game makes it when the screen opens and frees it, models
+and all, when it closes (`show_class_stage`).
+
+**Getting round it** (`Compendium._neighbours`): whatever has the focus is shown at once. Left / right the classes (the ends
+join up), down to the faction, up to the two sections and BACK; up / down the topics. LB / RB or Q / E switch the section,
+Y / F the faction, B / Esc goes back to the front menu. The page is laid out on 1600 x 900 in the middle of the canvas, so it
+is the same on every screen; `Compendium.overflow` names a board whose words no longer fit, which flow_check asks of every
+page. Pictures: ui_shot's `compendium`, `compendium_<class>[_greenskins]`, `compendium_play_<topic>`, each with `_pad`
+at the end for a gamepad's buttons, and `--stage` for the model.
+
 ## What the skaters say (#246)
 
 The owner: "in the background, spin up some 11labs tasks to make voices for each class. things like scoring a goal,
