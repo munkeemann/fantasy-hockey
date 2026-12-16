@@ -34,7 +34,8 @@ const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
 const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
-		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4"]   # (#295)
+		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
+		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown"]   # (#306)
 
 var _out := ""
 var _problems := 0
@@ -127,6 +128,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.step_frame(DT)
 		"practice":
 			menus.press("practice")
+		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown":
+			_tour(game, scene)
 		"lobby":
 			# #251 mid-flow, four people each on their own step: P1 picking a class, P2 a spot, P3 ready with their cursor on
 			# START, P4 still picking a side.
@@ -391,6 +394,29 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+
+
+## The tournament's screens (#306): tour_bracket before the first match (a second gamepad plugged in), tour_later three
+## rounds on, tour_over a match's final score, tour_out knocked out, tour_crown the crown.
+func _tour(game, scene: String) -> void:
+	if scene == "tour_start":
+		game.menus.press("tournament")
+		return
+	if scene == "tour_bracket":
+		game.controls["pad0"] = Controls.new("pad0")
+	game.tour = Tournament.begin(9, ["ranger", "heavy", "rogue"], 0)
+	var t: Tournament = game.tour
+	for r in {"tour_home": 2, "tour_later": 3, "tour_out": 2, "tour_crown": 5}.get(scene, 0):
+		t.settle(4 + r % 2, 1 + r % 3, false)
+	if scene == "tour_out":
+		t.settle(2, 3, true)
+	if scene == "tour_over":
+		game.tour_play("kb1")
+		_fill_box(game.m)
+		game.m.score = [4, 2]
+		game._show_over()
+		return
+	game.menus.show_screen({"tour_home": "tour_home", "tour_out": "tour_end", "tour_crown": "tour_end"}.get(scene, "tour_bracket"))
 
 
 ## The join screen with keyboard + mouse and this many gamepads plugged in, its models loaded at once.

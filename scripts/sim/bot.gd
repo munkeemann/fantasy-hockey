@@ -276,6 +276,8 @@ static func think(m: Match, i: int) -> Intent:
 		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
 		_onside(m, m.skaters[i], it)
+	if not (m.wits[m.skaters[i].team] as Dictionary).is_empty():
+		Tournament.dull(m, m.skaters[i], it)   # #306: a tournament team's skill
 	aim_error(m, m.skaters[i], it)
 	return it
 
@@ -284,7 +286,7 @@ static func think(m: Match, i: int) -> Intent:
 ## by a random angle as seen from the puck (AIM_ERROR by Match.difficulty), across and up and down, through the
 ## match's RNG so a seed plays the same every time. Expert, practice and goalies: nothing (and no draw).
 static func aim_error(m: Match, s: Skater, it: Intent) -> void:
-	var spread := aim_spread(m)
+	var spread := float(m.wits[s.team].get("aim", aim_spread(m)))   # (#306: a tournament team's own)
 	if spread <= 0.0 or not it.shoot or it.target == Vector3.ZERO or s.is_goalie():
 		return
 	var from := s.blade()
@@ -570,7 +572,7 @@ static func _shot_spot(m: Match, s: Skater) -> Vector3:
 	var high: bool = (s.id + int(m.score[0]) + int(m.score[1]) + int(m.clock)) % 3 == 0 or gk.state == Skater.State.BUTTERFLY
 	best.y = Rink.NET_H - 0.35 if high else 0.18          # high: as far under the bar as ever (over a butterfly)
 	# Bots aren't perfect: a little off the spot they picked (more from further out).
-	var miss := 0.04 + 0.011 * s.pos.distance_to(g)
+	var miss := (0.04 + 0.011 * s.pos.distance_to(g)) * float(m.wits[s.team].get("miss", 1.0))   # (#306: a tournament team's)
 	best.x += m.rng.randf_range(-miss, miss)
 	best.y = clampf(best.y + m.rng.randf_range(-miss, miss) * 0.6, 0.05, Rink.NET_H - 0.05)
 	return best
@@ -643,7 +645,7 @@ static func _dangle_at(m: Match, s: Skater, it: Intent) -> bool:
 			continue
 		if Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() > Match.poke_reach(o) + DANGLE_LOOK:
 			continue
-		if m.rng.randf() >= DANGLE_CHANCE:
+		if m.rng.randf() >= float(m.wits[s.team].get("dangle", DANGLE_CHANCE)):   # (#306)
 			return false
 		var over := (o.pos - s.pos).dot(s.right()) * s.stick_side    # the checker's side, forehand +
 		var ahead := (o.pos - s.pos).dot(s.forward())

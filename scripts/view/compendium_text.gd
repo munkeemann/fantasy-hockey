@@ -258,6 +258,8 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "A tie goes to overtime, and the next goal wins it."],
 				["", "There are no penalties, and the puck never leaves the rink."],
 				["", "A skater who bursts or loses its head is back after %s, on a faceoff dot in its own end." % secs(Match.BURST_TIME)],
+				["", "The tournament: %d teams, %d rounds. Lose once and you are out. Win them all and your lord takes the crown."
+					% [Tournament.TEAMS, Tournament.ROUNDS.size()]],
 				["Pause", "Pause the match. The list of every button is there too."]]
 		"skating":
 			return [["Skate", "Push the way you want to go. Speed builds stride by stride, and the faster you go, the wider you turn."],

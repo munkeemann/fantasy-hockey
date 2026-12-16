@@ -23,7 +23,8 @@ extends SceneTree
 ## the end, the score and clock stand still, the faceoff follows; a second goal's is skipped with a key. The Developer
 ## overlays (#169): Off none; On the pass arrow, the shot's arc and the console in practice, each cell its own in split
 ## screen, gone when turned Off from the pause menu. The compendium (#284): opened, every class in both bodies, its
-## chart and words, the D-pad's way round it, every How to play topic, and out again. Prints one line a step and
+## chart and words, the D-pad's way round it, every How to play topic, and out again. The
+## tournament (#306): a run from the menu through a win, a loss and, in a new one, the crown. Prints one line a step and
 ## "flow_check: N steps, M failed"; exits 1 on any failure.
 ##
 ##   Godot_console.exe --headless --path . --script res://tools/flow_check.gd -- --check
@@ -2788,6 +2789,138 @@ func _camera_checks(m: Match) -> void:
 	_ok("boards and glass fade in front of a camera outside", faded == 4, "%d of 4" % faded)
 
 
+## The tournament (#306), from the front menu on a real gamepad: the start screen's rows, a lord, BEGIN, the bracket, a
+## first match won, the second with a teammate for the keyboard, left midway and played again, a loss that ends it, a new
+## run won to the crown. Nothing is written (a run with user args).
+func _tournament_checks(menus: Menus) -> void:
+	game.enter_menu()
+	game.controls["pad0"] = Controls.new("pad0")
+	menus.last_dev = "pad0"
+	var saves_was := Settings.saves
+	var file_was := FileAccess.get_modified_time(Tournament.PATH) if FileAccess.file_exists(Tournament.PATH) else 0
+	var factions_was: Array = game.factions.duplicate()
+	var arena_was := _arena_kind()
+	(menus._buttons["play"] as Button).grab_focus()
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	var under := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_A)
+	_ok("tournament: under PLAY on the front menu; with no run on, it opens the start screen", under == "tournament"
+			and menus.screen == "tour_start" and str(menus.state().focus) == "tour_row0", "%s, %s" % [under, menus.state().focus])
+	# The rows with left / right, down to the lords (the crest the cursor is on is picked), BEGIN.
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	for k in 4:
+		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	var view: TournamentView = menus.tour_view
+	var st := view.state()
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	var on_begin := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_DPAD_UP)
+	var back_up := view.lord
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	_ok("tournament: the D-pad changes your class, picks the third lord and comes to BEGIN; up again keeps the lord",
+			st.rows == ["Paladin", "Barbarian", "Rogue", "Realm"] and st.lord == 2 and on_begin == "tour_begin" and back_up == 2,
+			"%s, lord %d, then %d, %s" % [str(st.rows), st.lord, back_up, on_begin])
+	await _tap_ui(JOY_BUTTON_A)
+	var t: Tournament = game.tour
+	_ok("tournament: BEGIN draws the bracket: 32 teams, yours with your lord, PLAY in focus", t != null and menus.screen == "tour_bracket"
+			and t.lord_of(0) == 2 and t.my_roles == ["paladin", "heavy", "rogue"] and str(menus.state().focus) == "tour_play"
+			and "ROUND OF 32" in view.state().texts, str(menus.state().focus))
+	# The first match: you, two bots, the rival's three in the other faction; the round's arena; the rival's stars.
+	var foe: Dictionary = t.teams[t.rival()]
+	await _tap_ui(JOY_BUTTON_A)
+	var m: Match = game.m
+	_ok("tournament: PLAY starts the match: your three against theirs, the gamepad on your skater, the round's arena",
+			game.mode == game.Mode.MATCH and range(3).all(func(i): return m.skaters[i].role == t.my_roles[i] and m.skaters[3 + i].role == foe.roles[i])
+			and game.humans.keys() == [0] and game.factions == ["realm", "greenskins"] and m.skaters[0].form.is_empty()
+			and (foe.strength == 3) == m.skaters[3].form.is_empty() and _arena_kind() == ["castle", "tavern", "elven"][Tournament.ARENAS[0] - 1]
+			and is_equal_approx(m.clock, Match.LENGTH), "%s, humans %s, arena %s" % [str(m.skaters.map(func(s): return s.role)), str(game.humans.keys()), _arena_kind()])
+	_tour_end_match([3, 1])
+	_ok("tournament: won: the final score with CONTINUE, no rematch, and the round is settled already", game.mode == game.Mode.OVER
+			and menus.screen == "over" and (menus._buttons["rematch"] as Button).text == "CONTINUE"
+			and not (menus._buttons["over_menu"] as Button).visible and t.round_now() == 1 and int(t.my_game(0).w) == 0,
+			"%s, %s" % [menus.screen, (menus._buttons["rematch"] as Button).text])
+	await _tap_ui(JOY_BUTTON_A)
+	_ok("tournament: CONTINUE: the bracket with the round's 16 results, the next opponent", menus.screen == "tour_bracket"
+			and (t.results[0] as Array).size() == 16 and "ROUND OF 16" in view.state().texts and game.m == null and not game.tour_on,
+			menus.screen)
+	# The keyboard takes the second teammate; the match left midway is there to play again.
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	var mates: Array = view.state().mates
+	game.tour_play("pad0")
+	m = game.m
+	var two: bool = game.humans.size() == 2 and game.humans.has(0) and game.humans.has(2)
+	_run(3.0)
+	game.pause()
+	var note := menus._pause_note.text
+	game.enter_menu()
+	_ok("tournament: a teammate can be another person's; leaving a match says it starts over, and the run waits", mates == ["Bot", "Keyboard + mouse"]
+			and two and "starts over" in note and t.round_now() == 1 and menus.screen == "front" and game.joined.is_empty()
+			and game.factions == factions_was, "%s, humans two: %s, round %d" % [str(mates), two, t.round_now()])
+	menus.press("tournament")
+	var home := menus.screen
+	menus.press("tour_continue")
+	_ok("tournament: TOURNAMENT with a run on offers CONTINUE or NEW", home == "tour_home" and menus.screen == "tour_bracket", home)
+	game.tour_play("pad0")
+	var by := t.rival()
+	_tour_end_match([1, 2])
+	var said := (menus._buttons["rematch"] as Button).text
+	game.rematch()
+	_ok("tournament: lost: out, by whom, and who took the crown", said == "CONTINUE" and menus.screen == "tour_end" and t.over() and not t.won()
+			and t.out_by == by and "KNOCKED OUT" in view.state().texts and t.champion() > 0, str(view.state().texts))
+	menus.press("tour_see")
+	var seen := menus.screen
+	menus.back()
+	_ok("tournament: SEE THE BRACKET and back", seen == "tour_bracket" and menus.screen == "tour_end", seen)
+	# A new run, as the Greenskins, all the way.
+	menus.press("tour_new")
+	view.roles = ["monk", "cleric", "druid"]
+	view.faction = "greenskins"
+	menus.press("tour_begin")
+	t = game.tour
+	var kinds := []
+	for r in 5:
+		game.tour_play("pad0")
+		kinds.append(_arena_kind())
+		_tour_end_match([2, 0])
+		game.rematch()
+	_ok("tournament: five wins: the crown, the final in the castle", t.won() and menus.screen == "tour_end" and "THE CROWN IS YOURS" in view.state().texts
+			and kinds[4] == "castle" and kinds[0] != "castle", "%s %s" % [str(kinds), str(view.state().texts).left(160)])
+	menus.back()
+	menus.press("tournament")
+	_ok("tournament: a finished run is over: TOURNAMENT starts a new one", menus.screen == "tour_start", menus.screen)
+	menus.back()
+	menus.press("play")
+	menus.press("lobby_back") if menus._buttons.has("lobby_back") else game.enter_menu()
+	var file_now := FileAccess.get_modified_time(Tournament.PATH) if FileAccess.file_exists(Tournament.PATH) else 0
+	_ok("tournament: left as it was found: the factions, the arena, nothing written", game.factions == factions_was and _arena_kind() == arena_was
+			and Settings.saves == saves_was and file_now == file_was, "%s, %s" % [str(game.factions), _arena_kind()])
+	# A match outside it is none of its business.
+	game.enter_menu()
+	game._start_match(true, {"lines": [["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]]})
+	_ok("tournament: another match has nothing of it", game.tour_log == {} and range(8).all(func(i): return game.m.skaters[i].form.is_empty())
+			and (game.m.wits[1] as Dictionary).is_empty())
+	game.enter_menu()
+
+
+## The match on goes to its end with this score.
+func _tour_end_match(score: Array) -> void:
+	for k in 60 * 8:
+		if game.m.phase == Match.Phase.PLAY:
+			break
+		game.step_tick(DT)
+	game.m.score.assign(score)
+	game.m.clock = 0.01
+	for k in 60 * 10:
+		if game.mode == game.Mode.OVER:
+			break
+		game.step_tick(DT)
+	game.step_frame(DT)
+
+
 func _main() -> void:
 	game = GAME.new()
 	root.add_child(game)
@@ -3298,6 +3431,7 @@ func _main() -> void:
 		_run(0.5)
 		_camera_side_checks("practice, the same person shooting right")
 		_hand_aim_check(m.skaters[me], game.split.cams[me])
+	await _tournament_checks(menus)
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame

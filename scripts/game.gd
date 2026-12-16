@@ -157,6 +157,11 @@ var _paused_note := -99.0      # a client: when it last said the host paused
 var _goals_seen := 0           # the score's total at the last tick (a goal: it went up; #89)
 var dev := {}                  # #169, Settings' Developer overlays on: skater id -> {overlay (DevOverlay; null in
                                # goal), console (DevConsole)} for each person on this PC (dev_build)
+var tour: Tournament = null     # #306: the tournament being played, or the last one this session ("the tournament" below)
+var tour_on := false           # the match on (or its final score) is one of it
+var tour_mates := ["", ""]     # the devices playing the two teammates ("": a bot)
+var tour_log := {}             # the match's line in the play log: {round, rival, strength, skill, teamwork}
+var _tour_was: Array = []      # the join screen's factions, put back when the tournament is left
 var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
 var _board_devs := {}          # #295: the devices holding the scoreboard up (Back / Tab, pressed in this match)
 var _box_was := {}             # #295: skater id -> a person's line of the box score last tick (their pop-up points)
@@ -318,6 +323,8 @@ func _make_view(path: String, fallback) -> Node3D:
 
 ## The arena that should stand: a client's is the host's, everyone else's the setting.
 func _arena_wanted() -> int:
+	if tour_on:
+		return Tournament.ARENAS[mini(tour.round_now(), Tournament.ARENAS.size() - 1)]   # #306: the round's
 	return host_arena if net != null and net.is_client() else int(Settings.val("arena"))
 
 
@@ -430,6 +437,8 @@ func _on_joy(device: int, connected: bool) -> void:
 
 ## The front menu (or another of its screens). Ends online play (hosting or joined).
 func enter_menu(screen: String = "front") -> void:
+	if _tour_leave(screen):
+		return
 	if net.online():
 		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
 	if net.is_client():
@@ -437,7 +446,8 @@ func enter_menu(screen: String = "front") -> void:
 	net.stop()
 	_close_stage()
 	_leave_match()
-	build_arena(_arena_wanted())   # (back from a client's: this PC's own again)
+	if not screen.begins_with("tour_"):   # (#306: between two rounds the last arena stays up, the next match builds its own)
+		build_arena(_arena_wanted())   # (back from a client's: this PC's own again)
 	mode = Mode.MENU
 	hud.show_mode("menu")
 	menus.show_screen(screen)
@@ -595,6 +605,7 @@ func pause() -> void:
 	show_board(false)
 	hud.show_mode("pause")
 	menus.update_online(online_info())
+	menus.tour_labels(tour_on)
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -610,7 +621,128 @@ func resume() -> void:
 
 
 func rematch() -> void:
+	if tour_on:
+		tour_next()
+		return
 	_start_match(practice)
+
+
+# --- the tournament (#306; the data is Tournament, the screens TournamentView) ---
+
+## The front menu's TOURNAMENT: the run kept from last time if there is one, else a new one. Kept in user:// between matches,
+## for a plain launch only (Settings.keeps_file: runs with user args never read or write it).
+func tour_open() -> void:
+	if tour == null and Settings.keeps_file():
+		tour = Tournament.read()
+	menus.show_screen("tour_home" if tour_going() else "tour_start")
+
+
+func tour_going() -> bool:
+	return tour != null and not tour.over()
+
+
+## The start screen's BEGIN: a new run in place of any other.
+func tour_begin(p_roles: Array, lord: int, faction: String, dev: String) -> void:
+	tour = Tournament.begin(randi() & 0x7fffffff, p_roles, lord, faction)
+	tour_mates = ["", ""]
+	_tour_keep()
+	menus.last_dev = dev
+	menus.show_screen("tour_bracket")
+
+
+func _tour_keep() -> void:
+	if not Settings.keeps_file():
+		return
+	if tour_going():
+		tour.write()
+	else:
+		Tournament.forget()
+
+
+## The devices that could take a teammate: every one plugged in but the one in use.
+func tour_devices() -> Array:
+	var out := controls.keys()
+	out.erase(menus.last_dev if not menus.last_dev in tour_mates else "")
+	return out
+
+
+## The bracket screen: who plays teammate `k` steps through a bot and the devices the other teammate hasn't got.
+func tour_step_mate(k: int, dir: int) -> void:
+	var list := [""] + tour_devices()
+	if tour_mates[1 - k] != "":
+		list.erase(tour_mates[1 - k])
+	tour_mates[k] = list[wrapi(list.find(tour_mates[k]) + dir, 0, list.size())]
+
+
+## PLAY: the next match. Whoever pressed it is P1 (a teammate's device only if it is the only one left).
+func tour_play(dev: String) -> void:
+	if tour == null or tour.rival() < 0:
+		return
+	if dev in tour_mates or not controls.has(dev):
+		var free := controls.keys().filter(func(d): return not d in tour_mates)
+		dev = free[0] if not free.is_empty() else dev
+	joined.clear()
+	var devs: Array = [dev] + tour_mates
+	for k in 3:
+		if devs[k] != "" and controls.has(devs[k]) and not (k > 0 and devs[k] == dev):
+			joined.append({"device": devs[k], "team": 0, "spot": k, "role": tour.my_roles[k], "picked": tour.my_roles[k],
+					"tag": "P%d" % (joined.size() + 1), "hand": Settings.hand(devs[k])})
+	var people := {}
+	for i in joined.size():
+		var j: Dictionary = joined[i]
+		people[int(j.spot)] = {"device": j.device, "tag": j.tag, "index": i, "hand": hand_of(j)}
+	if not tour_on:
+		_tour_was = factions.duplicate()
+	tour_on = true
+	var others := UiText.faction_ids()
+	others.erase(tour.faction)
+	factions = [tour.faction, others[0]]
+	_start_match(false, {"lines": [tour.my_roles.duplicate(), (tour.teams[tour.rival()].roles as Array).duplicate()],
+			"people": people, "rules": rules_wanted(), "difficulty": 1})
+
+
+## _start_match, as the match is made: the rival's strength and skill, and a puck of its own for each round. (The Bot
+## difficulty setting has no say: the stars say how good a team is.)
+func _tour_prepare() -> void:
+	var foe: Dictionary = tour.teams[tour.rival()]
+	tour_log = {"round": tour.round_now() + 1, "rival": Tournament.team_name(int(foe.lord)), "strength": foe.strength,
+			"skill": foe.skill, "teamwork": foe.teamwork}
+	m.rng.seed = hash("match %d %d" % [tour.seed_, tour.round_now()])
+	Tournament.prepare(m, 1, foe)
+
+
+## The final score of a tournament match: the round is settled and kept at once, so closing the game here loses nothing.
+func _tour_over() -> void:
+	if not tour_on:
+		return
+	var foe := tour.lord_of(tour.rival())
+	var round_ := String(Tournament.ROUNDS[tour.round_now()])
+	if not tour.settle(m.score[0], m.score[1], m.overtime):
+		return   # (a draw: there are none, sudden death; it would be played again)
+	_tour_keep()
+	var mine: bool = m.score[0] > m.score[1]
+	menus.show_end("%s WIN" % Tournament.team_name(tour.my_lord if mine else foe).to_upper(), UiTheme.team(0 if mine else 1),
+			"%d  -  %d" % [m.score[0], m.score[1]], "%s%s" % [round_, ", after overtime" if m.overtime else ""])
+
+
+## CONTINUE on the final score: the bracket with the round's results, or how it ended.
+func tour_next() -> void:
+	enter_menu("tour_end" if tour.over() else "tour_bracket")
+
+
+## enter_menu: out of a tournament match. True when the final score is being left for the front menu: the bracket first.
+func _tour_leave(screen: String) -> bool:
+	if not tour_on:
+		return false
+	if mode == Mode.OVER and screen == "front":
+		tour_next()
+		return true
+	tour_on = false
+	tour_log = {}
+	factions = _tour_was.duplicate()
+	joined.clear()
+	menus.tour_labels(false)
+	return false
 
 
 # --- join screen ---
@@ -1466,6 +1598,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		# #271: the bots' level, the setting's (a client: the host's, from START); practice keeps Expert (its dummies and
 		# drills never read it)
 		m.difficulty = int(setup.get("difficulty", 1)) if setup.has("lines") else int(Settings.val("difficulty"))
+	if tour_on:
+		_tour_prepare()   # #306
 	net.before_match()
 	for id in match_people:
 		var e: Dictionary = match_people[id]
@@ -1574,6 +1708,9 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		else:
 			hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
 					if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
+	if tour_on:
+		hud.banner(String(Tournament.ROUNDS[tour.round_now()]).to_upper(), UiTheme.GOLD, "%s  v  %s" % [Tournament.team_name(tour.my_lord),
+				Tournament.team_name(tour.lord_of(tour.rival()))], UiTheme.TEXT, 3.0)   # #306
 	_update_mouse()
 	step_frame(0.0)
 	net.match_started()
@@ -2229,6 +2366,8 @@ func _show_over() -> void:
 	menus.show_end(title, UiTheme.TEXT if w < 0 else UiTheme.team(w), "%d  -  %d" % [m.score[0], m.score[1]], sub)
 	_over_box()
 	menus.update_online(online_info())
+	menus.tour_labels(tour_on)
+	_tour_over()
 	menus.show_screen("over")
 	if net.test:
 		net.say("test: final box score %s" % str(m.box.pack()).replace(" ", ""))
