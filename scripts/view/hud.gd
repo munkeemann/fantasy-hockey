@@ -13,6 +13,7 @@ const BANNER_H := 96.0
 const SUB_H := 40.0
 const TOAST_DY := -92.0
 const TOAST_H := 48.0
+const DRAW_DY := 98.0          # #299: the faceoff's prompt, from the top of its person's picture: under the score panel
 
 var _root: Control
 var _match_ui: Control
@@ -44,6 +45,8 @@ var drill_text := ""           # practice's Shooting drill: the count of shots, 
 var _replay: Label             # the goal replay's mark (#89) ...
 var _replay_hint: Label        # ... and what skips it
 var _replay_t := 0.0           # (the mark's red dot blinks)
+var _draws: Array[HBoxContainer] = []   # #299: the faceoff's prompt, one over each person taking the draw
+var _draws_for: Array = []     # ... who they're for now, [[their picture (a Rect2), a gamepad], ...] (draw_prompts)
 
 
 func _ready() -> void:
@@ -171,6 +174,33 @@ func show_replay(on: bool) -> void:
 		_trick = []
 		_banner_t = minf(_banner_t, 0.3)
 		_count.visible = false
+
+
+## The faceoff's prompt (#299, the owner: "LS is direction and X is still to win"), high in the picture of each person who
+## takes the draw, from the line-up to the tap: their stick, AIM THE PUCK, their button, ON NOW! (gold, as NOW! is).
+## who: [[the person's picture on screen (canvas units), a gamepad], ...]; [] takes them away.
+func draw_prompts(who: Array) -> void:
+	if who == _draws_for:
+		return
+	_draws_for = who.duplicate(true)
+	for h in _draws:
+		h.queue_free()
+	_draws.clear()
+	for w in who:
+		var h := UiTheme.hbox(10)
+		for part in [["Skate", "AIM THE PUCK", UiTheme.TEXT], ["Stick check / deke", "ON NOW!", UiTheme.GOLD]]:
+			var row := UiText.control(part[0])
+			var keys := String(row[2 if w[1] else 1])
+			h.add_child(UiTheme.keycaps(keys, w[1]))
+			var l := UiTheme.over(part[1], UiTheme.F_BODY, part[2], true)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(l)
+		_match_ui.add_child(h)
+		var sz := h.get_combined_minimum_size()
+		var r: Rect2 = w[0]
+		h.position = Vector2(r.get_center().x - sz.x * 0.5, r.position.y + DRAW_DY).round()
+		h.size = sz
+		_draws.append(h)
 
 
 ## An outlined line of text across the middle of the screen, `dy` from the centre.
@@ -384,7 +414,22 @@ func match_state() -> Dictionary:
 			"sub": _banner_sub.text if _banner_sub.visible else "", "count": _count.text if _count.visible else "",
 			"toast": _toast.text if _toast.visible else "", "strip": _sides[0].visible and _sides[1].visible,
 			"strip_words": _strip_words.duplicate(), "sides": side_rects(), "side_lines": side_lines(), "pad": _strip_pad,
-			"replay": _replay.visible, "replay_hint": _replay_hint.text if _replay_hint.visible else ""}
+			"draws": draw_lines(), "replay": _replay.visible, "replay_hint": _replay_hint.text if _replay_hint.visible else ""}
+
+
+## For tools: the faceoff prompts up now (#299), each as [its words, its rectangle].
+func draw_lines() -> Array:
+	var out := []
+	for h in _draws:
+		var bits := []
+		for c in h.get_children():
+			if c is Label:
+				bits.append(c.text)
+			else:
+				for cap in c.get_children():
+					bits.append("(%s)" % (cap.get_child(0) as Label).text)
+		out.append([" ".join(PackedStringArray(bits)), h.get_global_rect()])
+	return out
 
 
 ## For tools: practice's two control columns, left then right, in canvas units.

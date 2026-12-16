@@ -17,6 +17,7 @@ m.skaters: Array[Skater]                         # 0-2 team 0, 3-5 team 1, 6 tea
 m.puck: Puck
 m.score: [int, int]; m.clock: float (seconds left); m.overtime: bool
 m.phase: Match.Phase FACEOFF | PLAY | GOAL | OVER | WHISTLE; m.phase_t; m.faceoff_t (seconds to the drop)
+m.draw_aim(s, want) -> {way, to}                # #299: where centre s's draw goes with the stick pushed `want`
 m.drop, m.draw_land_t, m.draw_c, m.draw_react   # #167: the draw (the puck let go; s since it landed, -1 before; the
                                                  # centres taking it; bots' tap times after the landing)
 m.faceoff_pos: Vector3                           # the next (or this) faceoff's spot: centre ice, an end-zone dot (#28) or a
@@ -45,7 +46,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `faceoff` | `pos` (centre ice or an end-zone dot), `centres` ([team 0's, team 1's] taking the draw) | the countdown ends and the puck is let go over the dot (#167: the phase stays FACEOFF for the draw) |
 | `draw_go` | `pos`, `centres` | #167: the dropped puck touched the ice: the signal to tap X (the HUD's NOW!, the faceoff clack) |
 | `draw_jump` | `who` (a centre), `team`, `early` (before the landing; false: still locked out), `lock` (s) | #167: a tap too soon: locked out `lock` s, each tap meanwhile starts it again |
-| `draw` | `who` (the winner; -1 nobody tapped), `team`, `react` (s from the landing to its tap; -1), `how` ("tap", "tie": both in one tick, a coin toss; "none": nobody tapped in DRAW_WAIT s, "practice": the old rule, the puck loose on the dot), `lost` (the other centre), `jumps` ([team 0's, team 1's]), `pos` | #167: the draw is decided, play on (PLAY); a winner has the puck on its stick (a `receive` with `draw` true follows) |
+| `draw` | `who` (the winner; -1 nobody tapped), `team`, `react` (s from the landing to its tap; -1), `how` ("tap", "tie": both in one tick, a coin toss; "none": nobody tapped in DRAW_WAIT s, "practice": the old rule, the puck loose on the dot), `lost` (the other centre), `jumps` ([team 0's, team 1's]), `pos`, `way` (#299, where the winner's stick sent it: "keep", "back", "left", "right", "forward"; "" nobody won), `to` (the teammate it goes to; -1) | #167: the draw is decided, play on (PLAY); "keep": a winner has the puck on its stick (a `receive` with `draw` true follows); sent on, a `pass` with `draw` true follows |
 | `whistle` | `who` (goalie; -1 for a rule's call), `why` ("catch" / "cover"; #107: "icing" / "offside", with `team`, the offending team), `pos` (the puck), `dot` (the faceoff's spot) | a goalie froze the puck, or (#107) icing or offside was called: play stops (WHISTLE), then the line-up at `dot` (#28) |
 | `offside_delayed` | `team` (the attackers), `pos` | #107: the puck went into `team`'s attacking zone, passed or shot in, with one of them over the line: the whistle comes if one of them touches it in the zone |
 | `onside` | `team` | #107: every attacker tagged up (back to the blue line): the delayed offside is waved off |

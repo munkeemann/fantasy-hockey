@@ -96,6 +96,8 @@ func _init() -> void:
 	var last_release := ""         # #107: the last pass or shot ("pass"/"shot" and from where), for what iced
 	var iced_by := {}              # #107: icings by what iced it ("pass", "shot")
 	var kinds = ShotKinds.new()    # #130: what made each shot and goal
+	var draws := {}                # #299: by the way a won draw went: [won, kept 3 s later, the other team's, stopped, first touch theirs]
+	var draw_pend: Array = []      # ... the ones not 3 s old: [tick, team, key, first touch seen]
 	var back_ticks := 0            # #216: skater ticks spent skating backwards (bots' gap control) ...
 	var back_spells := 0           # ... and how many times one started
 	for gi in games:
@@ -109,6 +111,7 @@ func _init() -> void:
 		last_deke.clear()
 		last_dangle.clear()
 		pend.clear()
+		draw_pend.clear()
 		var still := 0.0
 		var zone := [0.0, 0.0, 0.0]
 		var held := [0.0, 0.0]
@@ -159,6 +162,24 @@ func _init() -> void:
 					beat[3] += 1
 				else:
 					beat[4] += 1
+			# #299: who has the puck 3 s after a draw won (or had it last, when it's loose), by the way it was sent
+			for e in m.events:
+				if e["kind"] == "draw" and int(e["who"]) >= 0:
+					var zone_w := signf((e["pos"] as Vector3).z) * Rink.attack_sign(int(e["team"]))
+					var dk := "%s, %s" % [str(e.get("way", "keep")), "centre ice" if zone_w == 0.0 else ("their end" if zone_w > 0.0 else "own end")]
+					if not draws.has(dk):
+						draws[dk] = [0, 0, 0, 0, 0]
+					draws[dk][0] += 1
+					draw_pend.append([ticks + 180, int(e["team"]), dk, false])
+			for dp in draw_pend:
+				if not dp[3] and m.puck.holder >= 0 and not (m.puck.holder == m.draw_c[dp[1]] and m.phase != Match.Phase.PLAY):
+					dp[3] = true
+					if m.skaters[m.puck.holder].team != int(dp[1]):
+						draws[dp[2]][4] += 1
+			while not draw_pend.is_empty() and (int(draw_pend[0][0]) <= ticks or m.phase != Match.Phase.PLAY):
+				var dq: Array = draw_pend.pop_front()
+				var has := m.skaters[m.puck.holder].team if m.puck.holder >= 0 else m.puck.last_team
+				draws[dq[2]][3 if m.phase != Match.Phase.PLAY else (1 if has == int(dq[1]) else 2)] += 1
 			var ended := ""
 			if m.phase == Match.Phase.PLAY:
 				play_t += Match.DT
@@ -501,6 +522,18 @@ func _init() -> void:
 	pkeys.sort()
 	for pp in pkeys:
 		print("  %s: %d, seconds %s" % [pp, (pins[pp] as Array).size(), _spread(pins[pp])])
+	# #299: the draws won, by the way the winner sent the puck (keep: on his own stick) and where the faceoff was
+	var dkeys := draws.keys()
+	dkeys.sort()
+	var dsum := [0, 0, 0, 0, 0]
+	for dk in dkeys:
+		for k in 5:
+			dsum[k] += int(draws[dk][k])
+	for dk in ["all"] + dkeys:
+		var dr: Array = dsum if dk == "all" else draws[dk]
+		print("DRAWS won, %s: %d; 3 s later the winners have it %.0f%%, the others %.0f%%, play stopped %.0f%%; first on a stick of the others %.0f%%" % [
+				dk, dr[0], 100.0 * dr[1] / maxf(dr[0], 1.0), 100.0 * dr[2] / maxf(dr[0], 1.0),
+				100.0 * dr[3] / maxf(dr[0], 1.0), 100.0 * dr[4] / maxf(dr[0], 1.0)])
 	print(kinds.report(games))
 	_box_report(box, mvps)
 	quit(0)

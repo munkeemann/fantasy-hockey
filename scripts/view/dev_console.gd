@@ -137,8 +137,19 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				bits.append("lifted")
 			bits.append("on target" if bool(e.get("on_target", false)) else "off target")
 			return _join(bits)
+		"draw":
+			# #299: a faceoff won: where it was sent
+			var sent := String(e.get("way", ""))
+			var where := String({"keep": "kept it", "forward": "forward, past them"}.get(sent,
+					"%s to %s" % [sent, _name(names, m, int(e.get("to", -1)))]))
+			if mine:
+				return "Won the draw %.2f s: %s" % [float(e.get("react", 0.0)), where]
+			if int(e.get("to", -1)) == me:
+				return "%s won the draw to you" % _name(names, m, who)
+			if int(e.get("lost", -1)) == me:
+				return "Lost the draw to %s" % _name(names, m, who)
 		"pass":
-			if not mine:
+			if not mine or bool(e.get("draw", false)):   # (a draw's is said above, #299)
 				return ""
 			var bits2 := []
 			var pm := float(ctx.get("pass_meter", -1.0))

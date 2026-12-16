@@ -334,6 +334,7 @@ static func topic(id: String, pad: bool) -> Array:
 		"faceoffs":
 			return [["", "After a goal the puck drops at centre ice. When a goalie freezes the puck, it drops on a dot in that end."],
 				["Stick check / deke", "The centres tap it just after the puck hits the ice. The first one wins the puck."],
+				["Skate", "As you tap, aim the puck: back to your defender, to the wing on either side, or straight ahead, loose past the other centre. No aim and you keep it."],
 				["", "Wait for NOW! on the screen. Tap too soon and you are locked out for %s." % secs(Match.JUMP_LOCK)],
 				["", "If nobody taps within %s, the puck is loose: skate for it." % secs(Match.DRAW_WAIT)]]
 		"box":

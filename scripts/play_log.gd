@@ -25,8 +25,9 @@ extends RefCounted
 ##            ({device: side}), pads [{dev, name}], rules ({icing, offside}: what the match plays by, #107; online the
 ##            host's); and as in version 1 shot_mode, precise_aim (version 2 also dir_pass)
 ##   <event>  a sim event (docs/CONTRACTS.md: faceoff, shot, pass, receive, check, steal, save, goal ...; not stride;
-##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won and its
-##            react, the seconds from the landing to the winning tap;
+##            #167's faceoff draw: draw_go as the puck lands, draw_jump for a tap too soon, draw with who won, its
+##            react, the seconds from the landing to the winning tap, and where it was sent (#299): way (keep / back /
+##            left / right / forward) and to (the teammate, -1); its pass line carries draw true and has no release line;
 ##            #107's calls are whistle lines with why "icing" / "offside" and the offending team, and offside_delayed /
 ##            onside lines; #218's dangles: dangle (who, dangle: toe_drag / across / shield / legs, sold: a fake sold
 ##            it, from / to: the puck's spot on the blade [across, ahead] in m), dodge (a stick check aimed where a
@@ -194,7 +195,7 @@ func tick(m: Match, intents: Array) -> void:
 		row["@k"] = m.puck.pos
 		_write(row)
 	for e in m.events:
-		if (e["kind"] == "shot" or e["kind"] == "pass") and _people.has(int(e["who"])):
+		if (e["kind"] == "shot" or (e["kind"] == "pass" and not e.get("draw", false))) and _people.has(int(e["who"])):
 			_release(e, intents, t)
 	for id in _people:
 		var s := m.skaters[int(id)]

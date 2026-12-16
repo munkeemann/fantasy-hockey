@@ -1638,8 +1638,37 @@ func _faceoff_checks(menus: Menus, hud: Hud) -> void:
 		game.step_tick(DT)
 		k += 1
 	_ok("faceoff: X before the landing says TOO SOON!, X just after it is still locked out, the bot centre wins it",
-			early == "TOO SOON!" and locked and m.puck.holder == m.centre(1).id, "toast '%s', locked %s, holder %d" % [early,
-			locked, m.puck.holder])
+			early == "TOO SOON!" and locked and int(m.stats["draws"][1]) == 1 and hud.match_state().toast.contains("WINS THE DRAW"),
+			"toast '%s', locked %s, draws %s, then '%s'" % [early, locked, str(m.stats["draws"]), hud.match_state().toast])
+	# #299: the next one with the real left stick pulled back: the puck goes to the defender, and the HUD and the prompt say so.
+	m._line_up(Vector3.ZERO)
+	game.step_tick(DT)
+	game.step_frame(DT)
+	var lines: Array = hud.match_state().draws
+	_pad_axis(JOY_AXIS_LEFT_Y, 1.0)
+	k = 0
+	while m.draw_land_t < 0.0 and k < 400:
+		game.step_tick(DT)
+		k += 1
+	_pad_btn(JOY_BUTTON_X, true)
+	game.step_tick(DT)
+	_pad_btn(JOY_BUTTON_X, false)
+	_pad_axis(JOY_AXIS_LEFT_Y, 0.0)
+	var sent: String = hud.match_state().toast
+	var won := {}
+	for e in m.events:
+		if e["kind"] == "draw":
+			won = e
+	k = 0
+	while m.puck.holder < 0 and k < 90:
+		game.step_tick(DT)
+		k += 1
+	game.step_frame(DT)
+	_ok("faceoff: the prompt (the stick aims, X on NOW!) is up till the draw's won; the real left stick pulled back with X "
+			+ "sends the puck to the defender (#299)", lines.size() == 1 and String(lines[0][0]).contains("AIM THE PUCK")
+			and (hud.match_state().draws as Array).is_empty() and won.get("way", "") == "back" and sent.contains("DRAW BACK")
+			and m.puck.holder == int(won.get("to", -1)), "prompt %s, '%s', sent %s to %s, holder %d" % [str(lines), sent,
+			won.get("way", ""), won.get("to", ""), m.puck.holder])
 	game.pause()
 	menus.press("leave")
 
@@ -2687,7 +2716,9 @@ func _camera_checks(m: Match) -> void:
 	_ok("puck cam on", pc.puck_cam and game.hud.match_state().toast.contains("PUCK CAM"), game.hud.match_state().toast)
 	var off: Array[float] = []
 	var tick := 0
-	while tick < 60 * 8 or (off.size() < 120 and tick < 60 * 20):    # 8 s of play, longer if a goal cut it short
+	# 8 s of play, longer if a goal cut it short; at least 400 frames with the puck away from the skater (#299: with 120, 4 s
+	# of it, one fast rush across the picture decided the median: the camera glides after the puck, about 5 degrees behind)
+	while tick < 60 * 8 or (off.size() < 400 and tick < 60 * 60):
 		game.step_tick(DT)
 		if tick % 2 == 0:
 			game.step_frame(DT * 2.0)

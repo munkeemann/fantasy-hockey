@@ -83,6 +83,7 @@ func _init() -> void:
 	_cleric()
 	_cleric_shrugs()
 	_draw()
+	_draw_way()
 	_dev_overlays()
 	_skate_tracks()
 	_hat_tricks()
@@ -6491,6 +6492,151 @@ func _draw() -> void:
 	ok(quick, "draw: the quicker bot always wins, at its own time (to the tick)")
 	ok(same, "draw: bots' draws are the same every time with the same seed (the host's sim decides online)")
 	ok(not lights.is_empty() and lsum / lights.size() < 0.29, "draw: light centres' winning taps average %.3f s" % (lsum / maxf(lights.size(), 1.0)))
+
+
+## A match lined up at `spot`, its puck just landed, and then team `t`'s centre (a person, the camera `yaw` round from the
+## way the skater faces) wins it with the left stick `ls` (x right, y down) let go `ago` ticks before the tap (-1: still
+## pushed). Returns [the match, the winning tick's events].
+func _draw_sent(t: int, spot: Vector3, ls: Vector2, yaw := 0.0, ago := -1) -> Array:
+	var m := Match.new(OLD_LINES)
+	m._line_up(spot)
+	_draw_run(m, _landed, 400)
+	var c := m.centre(t)
+	var evs: Array = []
+	for k in 16:
+		var its := _intents(m)
+		var it: Intent = its[c.id]
+		var cam := c.forward().rotated(Vector3.UP, yaw)
+		it.aim = (cam + Vector3(0.0, -0.1, 0.0)).normalized()
+		it.aim_from = c.pos - cam * 4.0 + Vector3(0.0, 2.0, 0.0)
+		if ago < 0 or k < 15 - ago:
+			it.move = cam.cross(Vector3.UP) * ls.x - cam * ls.y
+		it.check = k == 15
+		m.step(its)
+		evs = m.events.duplicate(true)
+	return [m, evs]
+
+
+## Issue #299, the owner: "LS is direction and X is still to win": the winner's left stick sends the puck back to the
+## defender, to the wing on either side, or forward past the other centre; centred it's on his own stick, as before.
+func _draw_way() -> void:
+	var spots := [Vector3.ZERO, Match.end_dot(0, 3.0), Match.end_dot(0, -3.0), Match.end_dot(1, 3.0), Match.end_dot(1, -3.0)]
+	var sticks := {"back": Vector2(0.0, 1.0), "left": Vector2(-1.0, 0.0), "right": Vector2(1.0, 0.0)}
+	for way in sticks:
+		var good := true
+		var slowest := 0.0
+		var bad := ""
+		for spot in spots:
+			for t in 2:
+				for yaw in [0.0, 0.5]:    # the camera turned: the stick is still the skater's own
+					var r := _draw_sent(t, spot, sticks[way], yaw)
+					var m: Match = r[0]
+					var s := m.centre(t)
+					var dr := _find(r[1], "draw")
+					var ps := _find(r[1], "pass")
+					var to := int(dr.get("to", -1))
+					var want := -1                        # the mate it should go to: the deepest, or the one on that side
+					var best := -INF
+					for o in m.team_skaters(t):
+						var d: Vector3 = m.faceoff_spots(t, spot)[0]
+						d = o.pos - d
+						var v: float = -d.dot(s.forward()) if way == "back" else d.dot(s.right()) * (1.0 if way == "right" else -1.0)
+						if o != s and v > best:
+							best = v
+							want = o.id
+					var got := -1
+					for k in 90:                          # everyone stands still: it comes to that stick by itself
+						m.step(_intents(m))
+						var rc := _find(m.events, "receive")
+						if not rc.is_empty():
+							got = int(rc["who"])
+							slowest = maxf(slowest, (k + 1) / 60.0)
+							break
+					if dr.get("way", "") != way or to != want or got != to or int(ps.get("to", -1)) != to or not bool(ps.get("draw", false)):
+						good = false
+						bad = "team %d, %s, camera %.1f: %s to %d, wanted %d, got by %d" % [t, spot, yaw, dr.get("way", ""), to, want, got]
+		ok(good, "#299: a draw won with the stick %s comes to that teammate's stick from every dot, both teams, the camera turned or not (the slowest in %.2f s)%s" % [
+				way, slowest, "" if good else ": " + bad])
+	# With bots for teammates and opponents too: the bot it's sent to waits for it (it skated off up the ice before).
+	var bots_got := 0
+	for way in sticks:
+		for spot in spots:
+			var r := _draw_sent(0, spot, sticks[way])
+			var m: Match = r[0]
+			for k in 90:
+				var its: Array = []
+				for i in m.skaters.size():
+					its.append(Bot.think(m, i) if i != m.centre(0).id else Intent.new())
+				m.step(its)
+				if m.puck.holder >= 0:
+					break
+			var rc := _find(m.events, "receive")
+			bots_got += 1 if int(rc.get("who", -1)) == int(_find(r[1], "draw")["to"]) else 0
+	ok(bots_got == 15, "#299: a bot waits for the draw a person sends it (%d of 15 taken)" % bots_got)
+	# Forward: loose, past the other centre, who can't take it as it goes by; the winner skates on to it.
+	var past := true
+	var told := ""
+	for spot in spots:
+		for t in 2:
+			var r := _draw_sent(t, spot, Vector2(0.0, -1.0))
+			var m: Match = r[0]
+			var s := m.centre(t)
+			var foe := m.centre(1 - t)
+			var dr := _find(r[1], "draw")
+			var by_him := false
+			var got := -1
+			for k in 180:
+				var its := _intents(m)
+				var to_puck := m.puck.pos - s.pos
+				to_puck.y = 0.0
+				(its[s.id] as Intent).move = to_puck.normalized()
+				m.step(its)
+				if m.puck.holder >= 0:
+					got = m.puck.holder
+					break
+				by_him = by_him or (m.puck.pos - foe.pos).dot(s.forward()) > 1.0
+			if dr.get("way", "") != "forward" or int(dr.get("to", 0)) != -1 or not by_him or got == foe.id:
+				past = false
+				told = "team %d, %s: %s, past him %s, got by %d" % [t, spot, dr.get("way", ""), by_him, got]
+	ok(past, "#299: forward, the puck goes loose past the other centre%s" % ["" if past else ": " + told])
+	# Centred: exactly the old result, the puck on the winner's own stick.
+	var r0 := _draw_sent(0, Vector3.ZERO, Vector2.ZERO)
+	var m0: Match = r0[0]
+	var d0 := _find(r0[1], "draw")
+	ok(d0.get("way", "") == "keep" and int(d0.get("to", 0)) == -1 and m0.centre(0).has_puck and _find(r0[1], "pass").is_empty()
+			and bool(_find(r0[1], "receive").get("draw", false)) and m0.puck.pos.distance_to(m0.blade_spot(m0.centre(0))) < 0.01,
+			"#299: the stick centred, the puck is on the winner's own stick as before (%s)" % str(d0))
+	# The pass's grace: let go of the stick just before the tap and it still counts; well before, it doesn't.
+	var near: Dictionary = _find(_draw_sent(0, Vector3.ZERO, Vector2(0.0, 1.0), 0.0, 8)[1], "draw")
+	var long: Dictionary = _find(_draw_sent(0, Vector3.ZERO, Vector2(0.0, 1.0), 0.0, 14)[1], "draw")
+	ok(near.get("way", "") == "back" and long.get("way", "") == "keep",
+			"#299: the stick let go 0.13 s before the tap still aims it, 0.23 s before doesn't (%s, %s)" % [near.get("way", ""), long.get("way", "")])
+	# No icing off a draw, and the console says where it went.
+	var mi := Match.new(OLD_LINES)
+	mi.icing = true
+	mi._line_up(Match.end_dot(0, 3.0))
+	mi.draw_c = [mi.centre(0).id, mi.centre(1).id]
+	_draw_run(mi, _landed, 400)
+	var ii := _intents(mi)
+	(ii[mi.centre(0).id] as Intent).check = true
+	(ii[mi.centre(0).id] as Intent).move = mi.centre(0).forward()
+	mi.step(ii)
+	ok(_find(mi.events, "draw").get("way", "") == "forward" and mi._ice.is_empty(), "#299: a draw sent up the ice is no icing")
+	var dl := {"kind": "draw", "who": 1, "team": 0, "react": 0.24, "way": "back", "to": 2, "lost": 4}
+	var l1 := DevConsole.line_for(dl, mi, 1, {2: "ROGUE"})
+	var l2 := DevConsole.line_for(dl, mi, 2, {1: "P1"})
+	ok(l1 == "Won the draw 0.24 s: back to ROGUE" and l2 == "P1 won the draw to you", "#299: the console's words (\"%s\", \"%s\")" % [l1, l2])
+	# Bots: mostly back, a wing at times, forward only in the end they attack.
+	var mb := Match.new(OLD_LINES)
+	for where in [["their end", Match.end_dot(1, 3.0)], ["centre ice", Vector3.ZERO], ["their own end", Match.end_dot(0, 3.0)]]:
+		mb._line_up(where[1])
+		var n := {"back": 0, "left": 0, "right": 0, "forward": 0, "keep": 0}
+		for k in 100:
+			mb.draw_roll[0] = (k + 0.5) / 100.0
+			n[mb.draw_aim(mb.centre(0), Bot.draw_way(mb, mb.centre(0)))["way"]] += 1
+		var wing: int = n["left"] + n["right"]
+		ok(n["back"] > 50 and wing > 0 and n["back"] > wing and n["keep"] == 0 and (n["forward"] > 0) == (where[0] == "their end"),
+				"#299: bots' draws in %s: %d%% back, %d%% to the wing, %d%% forward" % [where[0], n["back"], wing, n["forward"]])
 
 
 ## A bot match's first draw with these line-ups and seed: its draw event ({} if none), with "planned": both centres'
