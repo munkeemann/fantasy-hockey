@@ -132,7 +132,9 @@ extends Node
 ## 41 (#251): the join screen's spots: a person's "spot" (their place in the line-up) and "picked" class and the steps
 ## "side", "spot", "class", "ready" in LOBBY's people; presses "spot<team><place>" (a click on a spot), "class_prev",
 ## "class_next" (the arrows on one's own plank). START's line-ups go by spot, not by class order.
-const PROTO := 41
+## 42 (#253): the Monk's burst is 3 s, his flurry's wait 7.5 s (10 after a burst), and his tips go on net whichever way
+## he faces: a client's HUD counts the waits, so both PCs need the same numbers.
+const PROTO := 42
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

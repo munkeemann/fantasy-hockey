@@ -6745,7 +6745,7 @@ func _monk_aim(m: Match, it: Intent, at: Vector3) -> void:
 ## #173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc in front of him that have a higher chance
 ## of dislodging the puck. With puck - Significant speed boost for 2 seconds. Passive - better range and accuracy when
 ## trying to tip a shot-pass on the net." The class; the flurry (the half circle, more pucks than a stick check, not
-## behind him, a loose puck, the cooldown, holy light); the burst (faster, 2 s, the shared cooldown); tips (to the
+## behind him, a loose puck, the cooldown, holy light); the burst (faster, 3 s, the shared cooldown); tips (to the
 ## crosshair, only aimed at the net, only his reach, only shots); bots; the fields through a snapshot.
 func _monk() -> void:
 	var ks: Dictionary = Skater.ROLES["monk"]
@@ -6869,7 +6869,7 @@ func _monk() -> void:
 		mv.give_puck(kv)
 		var at15 := 0.0
 		var end_at := -1
-		for k in 170:
+		for k in 60 + int(Match.MONK_BURST_TIME * 60.0):
 			var its := _intents(mv)
 			(its[1] as Intent).move = Vector3(0, 0, 1)
 			(its[1] as Intent).ability = on and k == 30
@@ -6887,7 +6887,7 @@ func _monk() -> void:
 	(its0[1] as Intent).ability = true
 	mt.step(its0)
 	var kt := mt.skaters[1]
-	ok(kt.bursting() and kt.has_puck and kt.state == Skater.State.SKATE and kt.ability_cd > Match.FLURRY_COOLDOWN - 0.1
+	ok(kt.bursting() and kt.has_puck and kt.state == Skater.State.SKATE and kt.ability_cd > Match.MONK_BURST_COOLDOWN - 0.1
 			and mt.stats["bursts"][0] == 1 and mt.stats["flurries"][0] == 0
 			and absf(kt.top_speed(false) - float(Skater.ROLES["monk"]["top"]) * Skater.PUCK_SLOW * Match.MONK_BURST_SPEED) < 0.01,
 			"#173: Y with the puck is the burst, not the flurry (he keeps the puck; top %.1f m/s, x %.1f)" % [kt.top_speed(false), Match.MONK_BURST_SPEED])
@@ -6899,7 +6899,7 @@ func _monk() -> void:
 	var out := Vector3(0.0, 0.0, -signf(goal.z))
 	var corner := goal + Vector3(1.2, 0.3, 0.0)
 	var cases := {"tip": [0.5, "monk", true, 0.0], "far": [1.15, "monk", true, 0.0], "sniper": [0.5, "medium", true, 0.0],
-			"no aim": [0.5, "monk", false, 0.0], "high": [0.5, "monk", true, 1.4], "pass": [0.5, "monk", true, -1.0]}
+			"no aim": [0.5, "monk", false, 0.0], "back turned": [0.5, "monk", false, 0.0], "high": [0.5, "monk", true, 1.4], "pass": [0.5, "monk", true, -1.0]}
 	var res := {}
 	for key in cases:
 		var cs: Array = cases[key]
@@ -6908,6 +6908,8 @@ func _monk() -> void:
 		kp.role = String(cs[1])
 		kp.pos = goal + out * 4.0
 		kp.facing = atan2(-out.x, -out.z)   # facing the net: his camera behind him, the crosshair on it
+		if key == "back turned":
+			kp.facing = atan2(out.x, out.z)
 		var sh := mp.skaters[0]
 		sh.pos = goal + out * 14.0 + Vector3(-1.0, 0.0, 0.0)
 		mp.give_puck(sh)
@@ -6940,10 +6942,15 @@ func _monk() -> void:
 			and (tp[2] as Match).stats["tips"][0] == 1,
 			"#173: a teammate's shot 0.5 m past the Monk's blade is tipped exactly to his crosshair (crosses %.2f, %.2f; aimed %.2f, %.2f)"
 			% [cr.x, cr.y, corner.x, corner.y])
-	ok(not bool(res["far"][0]) and not bool(res["sniper"][0]) and not bool(res["no aim"][0]) and not bool(res["high"][0])
+	for key in ["no aim", "back turned"]:
+		var ca: Vector3 = res[key][1]
+		ok(bool(res[key][0]) and ca != Vector3.INF and absf(absf(ca.x - goal.x) - (Rink.NET_W * 0.5 - Match.TIP_IN)) < 0.15
+				and ca.y < Rink.NET_H, "#253: with no aim at the net (%s) he still tips it inside a post (crosses %.2f, %.2f)"
+				% [key, ca.x, ca.y])
+	ok(not bool(res["far"][0]) and not bool(res["sniper"][0]) and not bool(res["high"][0])
 			and not bool(res["pass"][0]),
-			"#173: no tip 1.15 m off his blade (%s), by a Sniper (%s), with his crosshair off the net (%s), over his stick (%s), or on a pass (%s)"
-			% [res["far"][0], res["sniper"][0], res["no aim"][0], res["high"][0], res["pass"][0]])
+			"#173: no tip 1.15 m off his blade (%s), by a Sniper (%s), over his stick (%s), or on a pass (%s)"
+			% [res["far"][0], res["sniper"][0], res["high"][0], res["pass"][0]])
 	ok(Match.tip_reach(_monk_match().skaters[1]) > Match.PICK_BLADE + 0.2 and Match.tip_reach(_monk_match().skaters[0]) == 0.0,
 			"#173: his tip reaches %.2f m from the blade (a blade takes a puck at %.2f); others don't tip"
 			% [Match.tip_reach(_monk_match().skaters[1]), Match.PICK_BLADE])

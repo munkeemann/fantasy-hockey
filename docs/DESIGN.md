@@ -1501,13 +1501,14 @@ size 1, weight 0.95), a human monk and an orc monk. Y (V) without the puck: `Mat
 it's knocked loose as the stick check's (`_knock_loose`, `STICK_NO_PICK` for him), once a flurry; holy light turns it
 away (`holy_block` how "flurry"); a carrier's puck is a `steal` by "flurry". "Higher chance" is coverage: a touch
 always knocks loose. Holy light (`Match.untouchable`: a Paladin's, a Cleric's shield) turns it away; within a
-Cleric's silence his Y (the flurry and the burst) does nothing, as anyone's. Cooldown `FLURRY_COOLDOWN` 10 s. Y with the puck: `_puck_ability` "burst", `_monk_burst`:
-`burst_t` runs `MONK_BURST_TIME` 2 s, `Skater.top_speed` and the stride's push times `MONK_BURST_SPEED` 1.4; the same
-cooldown. Events `flurry` (who, pos, dir), `flurry_hit` (who, from, pos, loose), `monk_burst`, `monk_burst_end`. His
+Cleric's silence his Y (the flurry and the burst) does nothing, as anyone's. Cooldown `FLURRY_COOLDOWN` 7.5 s (#253; 10 before). Y with the puck: `_puck_ability` "burst", `_monk_burst`:
+`burst_t` runs `MONK_BURST_TIME` 3 s (#253; 2 before), `Skater.top_speed` and the stride's push times `MONK_BURST_SPEED` 1.4; then
+`MONK_BURST_COOLDOWN` 10 s (one wait for both). Events `flurry` (who, pos, dir), `flurry_hit` (who, from, pos, loose), `monk_burst`, `monk_burst_end`. His
 passive, tips (`ROLES`' `"tip": 1.5`; the game had none): in `_puck`'s sub-steps before the pickups, `_tips` takes a
 teammate's shot (`puck.shot_by`, not a pass) at `TIP_MIN` 12 m/s or more and at most `TIP_HIGH` 1 m up that comes
-within `tip_reach` (`TIP_R` 0.6 x 1.5 = 0.9 m) of his blade, or of his body + 0.1 m, while `tip_aim` finds his aim on
-the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; within `TIP_NET` 3 m of their goal):
+within `tip_reach` (`TIP_R` 0.6 x 1.5 = 0.9 m) of his blade, or of his body + 0.1 m; `tip_aim` is his aim on
+the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; within `TIP_NET` 3 m of their goal), else, whichever way he faces, `tip_auto` (#253, the owner: "automatically redirects on
+net even if he isn't facing the net"): low inside the post the goalie leaves more open, within `TIP_AUTO` 11 m:
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
 `TIP_SLOW` 18 m/s); it's his shot. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the

@@ -129,7 +129,7 @@ const PUCK_ABILITIES := {
 	"greenskins_rogue": "sneak",
 	"realm_cleric": "guided",        # the Cleric (#175, #198): her next shot curves to the corner nearest the crosshair
 	"greenskins_cleric": "guided",
-	"realm_monk": "burst",           # the Monk (#173): 2 s of a much faster stride
+	"realm_monk": "burst",           # the Monk (#173, #253): 3 s of a much faster stride
 	"greenskins_monk": "burst",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
