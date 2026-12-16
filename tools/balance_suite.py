@@ -13,6 +13,9 @@
     python tools/balance_suite.py fit <dir>                    the class strengths, and what Y is worth in whole matches
     python tools/balance_suite.py fitcheck [dir]               the fit tried on made-up results with known strengths (3 min)
 
+All pieces at once on GitHub's machines instead of this PC (#290): .github/workflows/balance.yml; docs/balance/README.md.
+Each machine plays `run --share=3/20`: the third of twenty shares.
+
 `run` and `check` take --jobs=4 --seed=1 --scale=X --dir=PATH --classes=a,b --parts=a,b too. They cut every part of
 tools/balance_suite.gd into chunks and run --jobs of them at once at below-normal priority. Each chunk writes its own JSON
 when it's done, so a stopped run goes on where it was (the same command again), unless the game's or the suite's code has
@@ -43,6 +46,9 @@ EIGHT = ["barbarian", "paladin", "monk", "ranger", "druid", "sorcerer", "cleric"
 # part -> chunks in the full run (about 3 to 5 minutes each), the long ones first
 CHUNKS = {"match": 48, "uses": 10, "shoot": 10, "tips": 8, "pass": 6, "duel": 4, "check": 4, "stick": 2, "block": 2,
           "loose": 2, "factions": 1, "skate": 1}
+# about how long a chunk of each takes, s: what --share deals the chunks out by
+SECS = {"match": 345, "uses": 377, "shoot": 215, "tips": 218, "pass": 237, "duel": 264, "check": 205, "stick": 213,
+        "block": 254, "loose": 170, "factions": 148, "skate": 1}
 QUICK = 0.12
 DRILLS = [p for p in CHUNKS if p not in ("match", "factions")]
 FREE_Y_PARTS = "uses,duel,loose"               # what measures a Y without the puck, and one with it
@@ -71,9 +77,10 @@ def run(opts):
     for p in parts:
         n = max(1, round(CHUNKS[p] * min(scale * 1.4 * (0.4 if "classes" in opts else 1.0), 1.0)))
         for i in range(n):
-            path = os.path.join(out, "%s_%d.json" % (p, i))
-            if not os.path.exists(path):
-                todo.append((p, i, n, path))
+            todo.append((p, i, n, os.path.join(out, "%s_%d.json" % (p, i))))
+    if "share" in opts:
+        todo = deal(todo, *map(int, opts["share"].split("/")))
+    todo = [t for t in todo if not os.path.exists(t[3])]
     jobs = int(opts.get("jobs", "4"))
     t0 = time.time()
     print("%d chunks to run, %d at once, into %s" % (len(todo), jobs, os.path.relpath(out, ROOT)), flush=True)
@@ -111,6 +118,16 @@ def run(opts):
             r[0].kill()
     print("ran %d chunks in %.1f min%s" % (done, (time.time() - t0) / 60, "; FAILED " + ", ".join(failed) if failed else ""))
     return 1 if failed else 0
+
+
+def deal(todo, k, of):
+    """Machine k's chunks (1 to `of`): the longest dealt first, each to the machine with the least to do so far."""
+    hands = [[0, i, []] for i in range(of)]
+    for t in sorted(todo, key=lambda t: (-SECS[t[0]], t[0], t[1])):
+        h = min(hands)
+        h[0] += SECS[t[0]]
+        h[2].append(t)
+    return hands[k - 1][2]
 
 
 def fresh(out, opts, scale):
