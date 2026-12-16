@@ -11,7 +11,7 @@ aimed at different "holes" on the goalie. I have some ideas about weak spots tha
 `tools/shot_sim.gd` puts one shooter alone against the goalie, whose AI plays as it does in matches. The goalie settles
 against the carrier for 1.5 s, cutting the angle as usual, then reads the shot. The shooter fires from 18 spots at 9
 holes round the goalie, a few times each with a little jitter. The run below used the master of 14 Dec (after the
-class-ability puck hook, ticket 160), a Sniper shooting (top speed 38 m/s), 6 trials per cell, the goalie set and then
+class-ability puck hook, ticket 160), the Sniper shooting (top speed 38 m/s), 6 trials per cell, the goalie set and then
 moving: 11,664 shots in about 10 minutes. It wrote `docs/shots/shot_sim.csv`, one row per type x spot x hole x goalie.
 
 ```

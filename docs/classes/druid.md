@@ -1,6 +1,6 @@
 # The Druid (medium)
 
-**In review** (tickets 141, 156): built on its own branch, waiting for the owner's review. A person picks it on the join
+**In the game** (tickets 141, 156, 164). A person picks it on the join
 screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
@@ -93,7 +93,7 @@ open ice casts every 11.0 s.
 
 ## With the puck (Y): the penguin
 
-Ticket 164 (in review), the owner: "Druid - shape shift into a penguin that has increased basic stats". Numbers are
+Ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats". Numbers are
 Claude's (`Match.PENGUIN_TIME`, `Skater.PENGUIN_BOOST`).
 
 ![The penguin: the owner's pick, look 2](../concept/druid_penguin.jpg)
@@ -130,15 +130,15 @@ it's easy to change or swap.
 
 ## How bots use it
 
-A Druid bot plays as a Sniper and, with the roots ready and no puck, looks down the line toward each opponent 1.5 to
+A Druid bot plays as any medium and, with the roots ready and no puck, looks down the line toward each opponent 1.5 to
 12 m away and casts that way when the line would hold:
 
 - **the puck carrier in his own half** (2% of ticks while it lasts, so within about a second), or
 - **a skater about to take a pass:** a loose, moving puck from its own team whose path passes within 1.2 m of it in
   the next second (8% of ticks).
 
-The thorns need nothing from the bot. Bots play the usual three classes; the Druid plays when a person picks it, or a
-tool's line-up asks (selfplay `--lineup=hdl,mdl`).
+The thorns need nothing from the bot. Bots play the usual three classes (the Barbarian, the Ranger, the Rogue); the Druid plays when a person picks it, for
+themselves or for a bot (the join screen, ticket 200), or a tool's line-up asks (selfplay `--lineup=hdl,mdl`).
 
 In bot matches (a Druid on each side, HDL v MDL, 20 games on seeds 100 / 200, problems 0; master's crosshair trip in
 brackets): 8.2 / 7.8 goals a game (8.1 / 8.7), save % 49.1 / 51.8 (50.3 / 45.6), 20.1 / 21.3 casts a game (18.4 /
@@ -182,9 +182,9 @@ The owner's pick, look 2:
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 141: the class (in review).
-- Ticket 156: the roots hold a line of skaters in place instead of tripping the one in the crosshair (in review).
-- Ticket 164: the penguin, his Y with the puck (in review).
+- Ticket 141: the class.
+- Ticket 156: the roots hold a line of skaters in place instead of tripping the one in the crosshair.
+- Ticket 164: the penguin, his Y with the puck.
 - Ticket 115: the Ranger, whose crosshair aiming and build-made cloak he shares.
 - Ticket 123: the Paladin, whose ability bar he shares.
 

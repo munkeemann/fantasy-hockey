@@ -92,7 +92,7 @@ const SNAP_T := 0.15           # s: LT let go within this is a snap shot ...
 # #228 (the owner: "snap should be slower than wrist, which is slower than slap ... snap shots are not fast, but they
 # come out quick. wrists are in between. slap shots are telegraphed but very fast"): the snap is the slowest shot, a
 # wrist shot runs from the snap's speed up the meter to WRIST_TOP, the slap is the class's shot times SLAP_BOOST.
-# The Sniper: snap 27, wrist 27-35, slap 44 m/s; the Dangler and the Rogue: 25, 25-29, 36.
+# The Sniper (hidden, #242): snap 27, wrist 27-35, slap 44 m/s; the Dangler and the Rogue: 25, 25-29, 36.
 const SNAP_POWER := 0.3        # ... at this much of the meter, no warning
 const WRIST_LOW := 0.3         # a wrist shot's power at the meter's bottom (the snap's) ...
 const WRIST_TOP := 0.8         # ... and at its top (35 m/s for the Sniper)
@@ -263,7 +263,7 @@ const FAKE_ERR := 0.1          # ... with this much more error (as the Rogue's s
 const POKE_TIME := 0.25        # (the POKE state's length: not entered since #86)
 const POKE_REACH := 1.9        # m in front: the Dangler's
 const POKE_COOLDOWN := 0.9
-const POKE_REACH_OTHER := 1.5  # the Sniper's and the Bruiser's
+const POKE_REACH_OTHER := 1.5  # the mediums' and the heavies'
 const POKE_COOLDOWN_OTHER := 1.3
 # The barbarian's class ability (#63, the owner: "I want it's Y to take a slow, hard swing with it's stick like a
 # baseball bat. if it makes contact with an opponent, it removes their head and they respawn at center ice after one
@@ -460,19 +460,22 @@ const FLURRY_R := 0.4          # m: a puck this close to the blade's path is hit
 const FLURRY_SPLIT := 8        # pieces the blade's path is checked in each tick (it moves fast)
 const FLURRY_JABS := 9         # jabs out and back over the whole flurry (not a whole number a sweep: each sweep's jabs
                                # fall at other angles, so together they cover the half circle from 0.5 to 2 m)
-const FLURRY_COOLDOWN := 10.0  # s from one flurry (or burst) to the next (the Paladin's, the Sorcerer's: 10)
+const FLURRY_COOLDOWN := 7.5   # s after a flurry until his next Y (#253, the owner: "reduce his cooldown without the puck by 25%"; 10 before)
 # The Monk's Y WITH the puck (#173, the owner: "With puck - Significant speed boost for 2 seconds"): the burst. For
 # MONK_BURST_TIME his top speeds (skating and sprinting) and his stride's push are MONK_BURST_SPEED times his own; the
-# flurry's cooldown. It lasts the whole MONK_BURST_TIME with or without the puck after. Claude's numbers.
-const MONK_BURST_TIME := 2.0   # s: the owner's "2 seconds"
+# same wait is shared with the flurry. It lasts the whole MONK_BURST_TIME with or without the puck after.
+const MONK_BURST_TIME := 3.0   # s (#253, the owner: "increase his active with puck to 3s"; 2 before)
+const MONK_BURST_COOLDOWN := 10.0   # s after a burst until his next Y
 const MONK_BURST_SPEED := 1.4  # x top speed and acceleration
 # The Monk's passive (#173, the owner: "better range and accuracy when trying to tip a shot-pass on the net"): tips. The
 # game had no tips (docs/GAME_DESIGN.md section 12 plans them for everyone: "a skater in front with the stick on the
 # ice redirects a shot that passes close to the blade ... The new direction follows the tipper's crosshair"); this is
 # the Monk's, built first. A teammate's shot (LT, not an A pass) passing within his reach of his blade, or of his body
 # (a shot from behind him; TIP_R x his class's "tip", 1.5: 0.9 m, where any skater takes a loose puck at PICK_BLADE
-# 0.6), at most TIP_HIGH up and at TIP_MIN or faster, while he is free and aiming at the net (a person: the crosshair
-# on the other team's net or goalie; a bot: Intent.target there), is redirected: it leaves his blade where it met it, exactly toward his crosshair (the
+# 0.6), at most TIP_HIGH up and at TIP_MIN or faster, while he is free, is redirected at the net whichever way he faces
+# (#253, the owner: "automatically redirects on net even if he isn't facing the net"): with his aim on the other team's
+# net or goalie (a person: the crosshair; a bot: Intent.target there) exactly there, else, in front of that net and
+# within TIP_AUTO of it, at the corner its goalie leaves more open (tip_auto): it leaves his blade where it met it, exactly toward his crosshair (the
 # owner's crosshair rule: no spread), at TIP_KEEP of its speed (at least TIP_SLOW). It becomes his shot. Others take
 # the puck (or it bounces off them) as before. Claude's numbers.
 const TIP_R := 0.6             # m: a plain tip's reach (the blade's PICK_BLADE); a class's "tip" multiplies it
@@ -481,6 +484,9 @@ const TIP_MIN := 12.0          # m/s: a slower puck is taken, not tipped
 const TIP_KEEP := 0.85         # of its speed the tipped puck keeps
 const TIP_SLOW := 18.0         # m/s at least
 const TIP_NET := 3.0           # m: the aim must be this close to the other team's goal (the net, its goalie)
+const TIP_AUTO := 11.0         # m from the other team's goal: closer, he needs no aim (#253; about the faceoff dots and in)
+const TIP_IN := 0.3            # m inside the post ...
+const TIP_LOW := 0.2           # ... and off the ice: where a tip with no aim goes (tip_auto)
 const TIP_FX := 0.45           # s the tip's flash shows (Skater.tip_t)
 # The Rogue's class ability (#174, the owner: "Throw a smoke bomb that obscures vision for 2 seconds (hides puck and makes
 # it harder for goalie to react if puck is shot through cloud)"): Y / V without the puck. Timed on its clip
@@ -614,23 +620,28 @@ var _rebuff_at := {}           # #168: a pair's key (rebuff_key) -> _time from w
 var _shrugs := {}              # #177: "who:by:how" -> phase_t of its last "holy_block" event (one event a hit, _shrug)
 
 
+## The usual line-up (#242): what bots play when nobody picked their class, and selfplay's: the Barbarian, the Ranger and
+## the Rogue. Until #242 it was heavy, medium, light (the Bruiser, the Sniper and the Dangler; the last two are hidden).
+const USUAL := ["heavy", "ranger", "rogue"]
+
+
 ## The side the skater in line slot `slot` (0-2) shoots from unless its person chose (#44): +1 right (the first and
-## the third: Bruiser, Dangler), -1 left (the second: Sniper).
+## the third: Barbarian, Rogue), -1 left (the second: the Ranger).
 static func usual_hand(slot: int) -> float:
 	return 1.0 if slot % 2 == 0 else -1.0
 
 
 ## The side a person on class `role` shoots from until they choose (#44, #114: the join screen lets a team hold any
-## mix of classes, so a person's usual side goes by their class, not their place in the line): the Sniper left, every
-## other class right. Bots keep usual_hand by place (the same sides in the usual line-up).
+## mix of classes, so a person's usual side goes by their class, not their place in the line): every class right (the
+## Sniper, hidden since #242, left). Bots keep usual_hand by place.
 static func class_hand(role: String) -> float:
 	return -1.0 if role == "medium" else 1.0
 
 
-## lineup: for each team an Array of 3 role names ("heavy", "medium", "light"); humans: {skater index: person index}
+## lineup: for each team an Array of 3 role names (Skater.ROLES; the usual line-up if left out); humans: {skater index: person index}
 ## (6 and 7: the goalies, #103);
 ## hands: {skater index: +1.0 shoots right / -1.0 left}, the people's own choice (#44); the rest shoot usual_hand.
-func _init(lineup := [["heavy", "medium", "light"], ["heavy", "medium", "light"]], team_factions := ["realm", "greenskins"],
+func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		humans := {}, seed_value := 1, hands := {}) -> void:
 	factions = team_factions
 	rng.seed = seed_value
@@ -2063,11 +2074,11 @@ func _holy_check(h: Skater, t: Skater, n: Vector3, score: float, closing: float)
 
 
 ## The Monk's burst (#173): Y with the puck. For MONK_BURST_TIME his top speeds and stride are MONK_BURST_SPEED times
-## his own (Skater.burst_t: top_speed, skate). The flurry's cooldown. A "monk_burst" event ("monk_burst_end" when
+## his own (Skater.burst_t: top_speed, skate). Then MONK_BURST_COOLDOWN. A "monk_burst" event ("monk_burst_end" when
 ## it's over).
 func _monk_burst(s: Skater) -> bool:
 	s.burst_t = 0.0
-	s.ability_cd = FLURRY_COOLDOWN
+	s.ability_cd = MONK_BURST_COOLDOWN
 	events.append({"kind": "monk_burst", "who": s.id, "pos": s.pos})
 	stats["bursts"][s.team] += 1
 	return true
@@ -2160,11 +2171,11 @@ static func tip_reach(s: Skater) -> float:
 	return float(s.stats().get("tip", 0.0)) * TIP_R
 
 
-## Where the Monk would tip a teammate's shot to (#173), or Vector3.INF when he isn't aiming at the net: a person's
-## crosshair on the other team's net or goalie (Aim.resolve's point), a bot's Intent.target near that goal.
+## Where the Monk would tip a teammate's shot to (#173): a person's crosshair on the other team's net or goalie
+## (Aim.resolve's point), a bot's Intent.target near that goal, else the net by itself (tip_auto, #253).
 func tip_aim(s: Skater, it: Intent) -> Vector3:
 	if it == null:
-		return Vector3.INF
+		return tip_auto(s)
 	var goal := Rink.own_goal(1 - s.team)
 	var at := Vector3.INF
 	if it.aim != Vector3.ZERO:
@@ -2174,8 +2185,27 @@ func tip_aim(s: Skater, it: Intent) -> Vector3:
 	elif it.target != Vector3.ZERO:
 		at = it.target
 	if at == Vector3.INF or Vector2(at.x - goal.x, at.z - goal.z).length() > TIP_NET:
-		return Vector3.INF
+		return tip_auto(s)
 	return at
+
+
+## The Monk's tip without an aim (#253): low inside the post of the other team's net that its goalie leaves more open,
+## seen from the puck. Vector3.INF further than TIP_AUTO from that goal, or with the puck beside or behind it.
+func tip_auto(s: Skater) -> Vector3:
+	var goal := Rink.own_goal(1 - s.team)
+	var sg := Rink.attack_sign(s.team)
+	if Vector2(s.pos.x - goal.x, s.pos.z - goal.z).length() > TIP_AUTO or (goal.z - puck.pos.z) * sg < 0.5:
+		return Vector3.INF
+	var to_k := Vector3(goalie(1 - s.team).pos.x - puck.pos.x, 0.0, goalie(1 - s.team).pos.z - puck.pos.z)
+	var best := Vector3.INF
+	var gap := -INF
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(goal.x + side * (Rink.NET_W * 0.5 - TIP_IN), TIP_LOW, goal.z)
+		var a := absf(Vector3(at.x - puck.pos.x, 0.0, at.z - puck.pos.z).signed_angle_to(to_k, Vector3.UP))
+		if a > gap:
+			gap = a
+			best = at
+	return best
 
 
 ## A teammate's shot in flight passes the Monk's blade (#173, his passive; see TIP_R): he tips it toward his aim. Called
@@ -3544,7 +3574,7 @@ static func hit_tier(h: Skater, t: Skater, score: float) -> int:
 ## A check lands (#75): `h` hits `t` along `n` (from h to t), closing at `closing` m/s (hit_closing). By hit_tier: it
 ## bounces off; the target stumbles (slowed, a wobble, keeps the puck); is knocked back (pushed away, the puck jarred
 ## loose); is knocked down (the puck jarred loose); or explodes (_explode). Into the boards a stumble, knock-back or
-## knockdown pins instead (#76, _pin). (The Bruiser's hip check, "by": "hip", went with the Dash, #86.)
+## knockdown pins instead (#76, _pin). (The Barbarian's hip check, "by": "hip", went with the Dash, #86.)
 func _hit(h: Skater, t: Skater, n: Vector3, closing: float) -> void:
 	h.hit_any = true
 	if t.state == Skater.State.DOWN or t.state == Skater.State.PINNED or t.out_of_play():

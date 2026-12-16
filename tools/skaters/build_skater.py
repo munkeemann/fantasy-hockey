@@ -230,6 +230,8 @@ P.top_y = 0.30 * S
 P.carry = CARRY
 if CARRY == "low":         # the top hand out at the side of the hip, a little ahead of it, at the belt (#38)
     P.top_x, P.top_y, P.low_z = -0.20 * S, 0.08 * S, 0.10 * S
+if CARRY == "hip":         # the top hand out beside the hip, daylight between the arm and the body (ticket 245)
+    P.top_x, P.top_y, P.low_z = -0.28 * S, 0.21 * S, 0.04 * S
 print("BODY height %.2f k %.4f L %.3f W %.3f hip %.3f ankle %.3f shoulder %.3f arm %.3f" % (HEIGHT, k, P.L, P.W, P.hip_z,
                                                                                          P.ank_z, P.sh_z, P.arm))
 
@@ -479,10 +481,12 @@ def solve(pose):
         f = out_dir - d * out_dir.dot(d)
         f = f.normalized() if f.length > 1e-4 else d.orthogonal().normalized()
         p = (d.cross(f) if s == "l" else f.cross(d)).normalized()
+        if CARRY == "hip":
+            p = -p          # both thumbs toward the blade: the top hand over the stick, the bottom one under it
         return {"W": at - f * HAND_OFF, "f": f, "p": p, "on_stick": True}
 
-    hands["r"] = grip_hand(T + d * slide, qs @ c2b((-0.35, 0.6, -0.6)), "r")
-    both_hand = grip_hand(T + d * gap, qs @ c2b((0.3, 0.7, -0.6)), "l")
+    hands["r"] = grip_hand(T + d * slide, qs @ c2b(SP.HIP_OUT_TOP if CARRY == "hip" else (-0.35, 0.6, -0.6)), "r")
+    both_hand = grip_hand(T + d * gap, qs @ c2b(SP.HIP_OUT_BOTTOM if CARRY == "hip" else (0.3, 0.7, -0.6)), "l")
     free = None
     if "hand_l" in pose:
         h = pose["hand_l"]
@@ -549,6 +553,10 @@ def solve(pose):
                 pole = h.get("pole")
                 if pole is None:
                     pole = qs @ c2b((0.6 if s == "l" else -0.6, -0.3, -0.7))
+                    if CARRY == "hip" and s == "r":
+                        # the hip carry's top arm (ticket 245): the elbow back behind the hip, not winged out to the side
+                        cw = pose.get("carry_w", SP.carry_weight(pose.get("stick", {})))
+                        pole = pole.lerp(qs @ c2b(SP.HIP_ELBOW), max(0.0, min(1.0, cw)))
                 pole = pole.normalized()
                 Rend = frame_map(c["d0f"], c["palm0"], h["f"], h["p"])
             if ch.startswith("arm"):
@@ -600,12 +608,16 @@ if not GOALIE:
     for i in range(36):
         if CARRY == "low":       # the low carry rises from the belt only as far as the hands need (#38)
             P.low_z = 0.10 * S + i * 0.02 * S
+        elif CARRY == "hip":     # the hip carry from the hip joints' height, at most to the belt (ticket 245)
+            P.low_z = 0.04 * S + min(i, 4) * 0.02 * S
         else:
             P.lift = i * 0.02 * S
         T_ref, B_ref = stick_ref()
         STICK_LEN = (T_ref - B_ref).length
         probe = dict(SP.glide(0, P))
         probe["grip_gap"] = 0.22 * S / STICK_LEN       # two fists apart (a person holds it wider; these arms are short)
+        if CARRY == "hip":
+            probe["grip_gap"] = SP.HIP_GAP             # a third of the way down the shaft, as a person holds it
         solve(probe)
         if all(r[0] <= 0.0 for r in REACH.values() if r[3]):
             break
@@ -613,8 +625,8 @@ if not GOALIE:
     STICK_LEN = (T_ref - B_ref).length
     LIE = math.asin((T_ref.z - B_ref.z) / STICK_LEN)
     P.stick_len = STICK_LEN
-    if CARRY == "low":
-        print("CARRY low: the top hand %.2f m above the hips, %.2f m to the side; reach %s" % (
+    if CARRY in SP.LOW_CARRIES:
+        print("CARRY %s:" % CARRY + " the top hand %.2f m above the hips, %.2f m to the side; reach %s" % (
             P.low_z, -P.top_x, {k: round(v[0], 3) for k, v in REACH.items()}))
     print("CARRY the stick's top lifted %.2f m for these arms: stick length %.3f lie %.1f deg" % (P.lift, STICK_LEN,
                                                                                                 math.degrees(LIE)))
@@ -1552,6 +1564,8 @@ bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format="GLB", ex
                           export_image_format="JPEG", export_jpeg_quality=86)
 info = {"height": HEIGHT, "stick_len": STICK_LEN, "lie_deg": math.degrees(LIE), "L": P.L, "W": P.W, "hip_z": P.hip_z,
         "clips": made}
+if CARRY:
+    info["carry"] = CARRY       # skater_view.gd: a look with the hip carry gets the stickhandling layer (ticket 245)
 with open(os.path.splitext(os.path.abspath(OUT))[0] + ".json", "w") as fh:
     json.dump(info, fh, indent=1)
 print("SKATER saved", OUT, "clips", len(made))

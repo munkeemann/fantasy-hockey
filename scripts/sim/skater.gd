@@ -39,19 +39,23 @@ enum State {
 # Classes. Speeds in m/s, accelerations in m/s/s. weight: how hard it is to knock over (and how hard it hits). size:
 # the body check's size classes (#75: heavy 2 > medium 1 > light 0); a checker smaller than its target can never
 # explode it (Match.hit_tier).
+# hidden (#242, the owner: "hide the old Dangle and Sniper types, and officially rename Bruiser to Barbarian"): nobody
+# picks this class any more: no list people or bots choose from has it (UiText.classes()), and the usual line-up
+# (Match.USUAL) doesn't. Its numbers, models and code stay: take the flag off and it is back. Tools and tests can still
+# ask for it (selfplay --lineup=hml,hml). The heavy is the Barbarian; its key stays "heavy" in code, saves and logs.
 const ROLES := {
-	"heavy":  {"name": "Bruiser", "top": 9.0, "sprint": 11.0, "push": 9.0, "turn": 2.2, "weight": 1.6, "shot": 30.0,
+	"heavy":  {"name": "Barbarian", "top": 9.0, "sprint": 11.0, "push": 9.0, "turn": 2.2, "weight": 1.6, "shot": 30.0,
 		"stamina": 1.0, "size": 2},
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
-		"stamina": 1.2, "size": 1},
+		"stamina": 1.2, "size": 1, "hidden": true},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
-		"stamina": 1.7, "size": 0},
+		"stamina": 1.7, "size": 0, "hidden": true},
 	# The Ranger (#115): a medium-weight class (size 1, as the Sniper), its numbers between the Sniper's and the
 	# Dangler's; a softer shot than the Sniper's, except at the top of the meter (full_shot, Match.full_power: its
 	# passive, faster than anyone's full-power shot). Claude's numbers.
 	"ranger": {"name": "Ranger", "top": 10.4, "sprint": 13.0, "push": 12.5, "turn": 3.1, "weight": 0.9, "shot": 34.0,
 		"full_shot": 42.0, "stamina": 1.4, "size": 1},
-	# The Paladin (#123): a heavy (size 2, as the Bruiser), a touch slower than him and steadier (steadfast: its passive,
+	# The Paladin (#123): a heavy (size 2, as the Barbarian), a touch slower than him and steadier (steadfast: its passive,
 	# never pinned to the boards, Match.pins). Claude's numbers.
 	"paladin": {"name": "Paladin", "top": 8.8, "sprint": 10.8, "push": 9.0, "turn": 2.3, "weight": 1.6, "shot": 30.0,
 		"stamina": 1.1, "size": 2, "steadfast": true},
@@ -83,9 +87,10 @@ const ROLES := {
 }
 
 # Class abilities (#62, Y / V; the owner: ""Class ability" will go to Y and be more like a fantasy ability"): look ->
-# its ability. An ability belongs to the character, not the class (the orc warlord gets his own, not the barbarian's).
+# its ability. Both factions' skaters of a class have the same one.
 const ABILITIES := {
-	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off
+	"realm_heavy": "swing",   # the barbarian (#63): a baseball-bat swing that takes an opponent's head off (both factions', #254)
+	"greenskins_heavy": "swing",
 	"realm_ranger": "arrow",  # the Ranger (#115): an arrow off the bow-stick (both factions' Rangers: it's the class's)
 	"greenskins_ranger": "arrow",
 	"realm_paladin": "smite",   # the Paladin (#123): the stick slammed on the ice, a ring of holy light (both factions')
@@ -102,15 +107,16 @@ const ABILITIES := {
 	"greenskins_monk": "flurry",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
-# character that contacts him"): the looks that rebuff (Match.rebuffs). The character's, as the abilities: the orc
-# warlord, the Greenskins' heavy, hasn't it.
-const REBUFF_LOOKS := ["realm_heavy"]
+# character that contacts him"): the looks that rebuff (Match.rebuffs), both factions' Barbarians (#254,
+# the owner: "orc warlord should jsut be barbarian on greenskin team lol").
+const REBUFF_LOOKS := ["realm_heavy", "greenskins_heavy"]
 # The class abilities WITH the puck (tickets 160-164, the owner: "we're adding a "with the puck" ability on Y, in
 # addition to those that exist today without the puck."): Y with the puck does this one (Match._puck_ability), Y
 # without it the ABILITIES one; one cooldown (ability_cd) for both. Each is built in its own ticket: until then its
 # Match._puck_ability case returns false and Y with the puck does what it did before.
 const PUCK_ABILITIES := {
 	"realm_heavy": "blast",          # the barbarian (ticket 160): his next shot explodes through the first defender
+	"greenskins_heavy": "blast",
 	"realm_paladin": "holy_light",   # the Paladin (ticket 161): 2 s that nothing knocks him down, about or off the puck
 	"greenskins_paladin": "holy_light",
 	"realm_ranger": "rocket",        # the Ranger (ticket 162, #198): her next shot extremely fast, deadly from range
@@ -123,7 +129,7 @@ const PUCK_ABILITIES := {
 	"greenskins_rogue": "sneak",
 	"realm_cleric": "guided",        # the Cleric (#175, #198): her next shot curves to the corner nearest the crosshair
 	"greenskins_cleric": "guided",
-	"realm_monk": "burst",           # the Monk (#173): 2 s of a much faster stride
+	"realm_monk": "burst",           # the Monk (#173, #253): 3 s of a much faster stride
 	"greenskins_monk": "burst",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
@@ -319,7 +325,7 @@ const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going
 # buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body keeps the facing it has (a shot's or a pass's wind-up still turns it to
 # the aim, as forwards) and the left stick pushes the skater any way, back, sideways or forwards, without turning: no
 # carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
-const BACK_TOP := 0.65         # x the class's top speed: a Bruiser 5.85 m/s, a Sniper 6.5, a Dangler 7.15
+const BACK_TOP := 0.65         # x the class's top speed: a Barbarian 5.85 m/s, a Sniper 6.5, a Dangler 7.15
 const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it falls off toward the top): slower off the mark
 const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
                                # along the stick's way, as forwards over the top; it brakes harder against the stick

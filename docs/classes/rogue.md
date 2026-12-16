@@ -1,7 +1,7 @@
 # The Rogue (light)
 
-**In review** (ticket 174): built on its own branch, waiting for the owner's review. A person picks it on the join
-screen or in practice. All numbers are Claude's. [All classes](README.md)
+**In the game** (ticket 174). A person picks it on the join screen or in practice. All numbers are Claude's.
+[All classes](README.md)
 
 ## The owner's words
 
@@ -31,7 +31,7 @@ His hockey stop brakes at 19.5 m/s/s.
 
 The concept, look 2: ![The Rogues](../concept/rogue.jpg)
 
-The Realm's Dangler (`realm_light`, the hero rogue) stays as it is: the Rogue is a class of its own.
+The Realm's Dangler (`realm_light`, the hero rogue) is a body of its own, hidden since ticket 242: the Rogue is the light the bots play.
 
 ## The stick
 
@@ -72,7 +72,8 @@ after the slide stopped still counts, 0.80 s after doesn't.
 
 Like the Dangler, the Rogue can put the puck **between the legs** (RB tapped with the left stick ahead): the owner's
 table gave it to "the Dangler only", and the helper's brief read the Rogue as today's Dangler, so both light puck
-handlers have it (Claude's reading: `Match.LEGS_ROLES`; the owner can trim it). His other dangles reach as far as any
+handlers have it (Claude's reading: `Match.LEGS_ROLES`; the Dangler is hidden since ticket 242, so today only he has
+it). His other dangles reach as far as any
 light class's. `docs/DESIGN.md`, "Dangles".
 
 ## Passive: Pickpocket
@@ -87,6 +88,9 @@ light class's. `docs/DESIGN.md`, "Dangles".
 Measured: beside a carrier for a second, 43 of 200 times (22%).
 
 ## How bots use it
+
+He is the light of the bots' usual line-up since ticket 242 (it was the Dangler), so there is one on every side nobody
+changes.
 
 - **Smoke:** a teammate carrying the puck in the zone they attack, 4.5-16 m from the net: 3% a tick, a bomb 3.5 m out
   from the goal line toward the carrier, so the goalie loses sight of the shot.
@@ -118,5 +122,5 @@ all on a sliding goalie (3 goals), 2 pickpockets.
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 127: the class planned.
+- Ticket 127: the class planned (ticket 174 took its place).
 - Ticket 174: the class built.

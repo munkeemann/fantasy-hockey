@@ -4,9 +4,12 @@ extends Node
 ## when out of date with github"), ported from Slampipe's. In a release build it asks GitHub once, 2 s after the start,
 ## which release is the newest: on a thread (or Windows' curl.exe, a separate program), with a timeout, so the menus and
 ## matches never wait, and a failure says nothing. When the release has a higher build number than this build, the
-## front menu offers UPDATE (scripts/view/update_button.gd); a press downloads the release's Windows zip, checks its
-## size and SHA-256, puts its files in place of this build's (scripts/update_install.gd) and restarts into the new
-## build (once the front menu shows: a match is never cut short).
+## front menu offers UPDATE (scripts/view/update_button.gd); a press downloads the release's archive for this system
+## (the Windows zip, or on the Steam Deck the Linux .tar.gz, #237), checks its size and SHA-256, puts its files in place
+## of this build's (scripts/update_install.gd) and on Windows restarts into the new build (once the front menu shows: a
+## match is never cut short). On the Deck it doesn't restart itself: started from inside the game the new build would
+## run outside Steam's view of it (and could lose the Deck's controller layout), so the front menu says to quit and
+## start Frostbreak again from Steam (as Slampipe does).
 ##
 ## Which build is which: an exported build carries res://build_stamp.txt, "<build number> <commit>[+changes]
 ## <YYYY-MM-DD>" (tools/build_win.py writes it for the export; the build number is the commit count of what was built,
@@ -34,6 +37,8 @@ extends Node
 ##                          presses UPDATE as a person would: download, install, restart into the new build
 ##   --update-patience=S    seconds a silent server gets (the check's answer, a stalled download): tests of slow servers
 ##   --update-curl          fetch with Windows' curl.exe from the start (as after a failed secure connection)
+##   --update-platform=windows|linux, --update-target=PATH   install as on that system onto that file (testing the
+##                          Steam Deck's install on Windows, in a fake folder)
 ##   --updated              this start follows an update. (A windowed restart says so with --frostbreak-updated before
 ##                          the --: with no user args the game still reads and saves the player's settings.)
 
@@ -44,7 +49,8 @@ const RELEASES := "https://github.com/munkeemann/fantasy-hockey/releases"
 const AGENT := "Frostbreak-updater"
 const STAMP := "res://build_stamp.txt"
 const INFO_NAME := "frostbreak-build.json"
-const ASSET := ["Frostbreak-windows-", ".zip"]   # the release's Windows zip: Frostbreak-windows-build-<N>.zip
+## Each system's download in a release: Frostbreak-windows-build-<N>.zip, Frostbreak-steamdeck-build-<N>.tar.gz.
+const ASSETS := {"windows": ["Frostbreak-windows-", ".zip"], "linux": ["Frostbreak-steamdeck-", ".tar.gz"]}
 const UPDATED_FLAG := "--frostbreak-updated"
 const START_DELAY := 2.0       # s after the start before the check
 const API_TIMEOUT := 15.0      # s for GitHub's answer
@@ -57,6 +63,7 @@ var release := {}              # parse_release(), with frostbreak-build.json's b
 var message := ""              # plain words: why it failed, or what happens now
 var api_url := API_URL
 var target := ""               # the file the new build goes onto: this build's own program
+var platform := ""             # "windows" / "linux" (the Steam Deck); "": can't update here
 var downloaded := 0            # bytes so far
 var total := 0                 # bytes in all
 var updated := false           # this start follows an update
@@ -112,11 +119,16 @@ func _ready() -> void:
 ## At the start: this build, the command line's overrides, and what's left from an update. A dev run stays "off".
 func begin(args: PackedStringArray) -> void:
 	mine = this_build()
+	platform = system_name()
 	target = OS.get_executable_path()
 	updated = UPDATED_FLAG in OS.get_cmdline_args()
 	for a in args:
 		if a.begins_with("--update-url="):
 			api_url = a.substr(13)
+		elif a.begins_with("--update-platform="):
+			platform = a.substr(18)
+		elif a.begins_with("--update-target="):
+			target = a.substr(16).replace("\\", "/")
 		elif a == "--updated":
 			updated = true
 		elif a == "--update-check":
@@ -139,16 +151,33 @@ func begin(args: PackedStringArray) -> void:
 
 
 ## Tools and tests: act as a build with this stamp, installing onto `onto` (never this program).
-func setup(stamp: Dictionary, onto: String) -> void:
+func setup(stamp: Dictionary, onto: String, system: String = "windows") -> void:
 	mine = stamp.duplicate()
 	target = onto
+	platform = system
 	release = {}
 	message = ""
 	_set_state("idle" if enabled() else "off")
 
 
 func enabled() -> bool:
-	return int(mine.get("build", 0)) > 0 and OS.get_name() == "Windows" and target != ""
+	return int(mine.get("build", 0)) > 0 and platform in ASSETS and target != ""
+
+
+## "windows", "linux" (the Steam Deck: Godot's Linux build) or "" for this computer.
+static func system_name() -> String:
+	return {"Windows": "windows", "Linux": "linux"}.get(OS.get_name(), "")
+
+
+## After an update the game starts the new build itself only on Windows; on the Deck the person quits and starts it
+## from Steam.
+func restarts_itself() -> bool:
+	return platform == "windows"
+
+
+## The person's words for this system's download.
+func system_words() -> String:
+	return "Steam Deck" if platform == "linux" else "Windows"
 
 
 func busy() -> bool:
@@ -171,7 +200,7 @@ func check() -> void:
 	_fetch(api_url, "api")
 
 
-## The release's Windows zip ({} if it has none).
+## The release's download for this system ({} if it has none).
 func asset() -> Dictionary:
 	return release.get("asset", {})
 
@@ -198,7 +227,7 @@ func install() -> void:
 ## After an update: start the new build and quit (the front menu's UpdateButton calls this once the front menu shows).
 func restart() -> void:
 	restarts += 1
-	if dry_run:
+	if dry_run or not restarts_itself():
 		return
 	var args := [UPDATED_FLAG]
 	if DisplayServer.get_name() == "headless":
@@ -320,7 +349,7 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 			elif code != 200:
 				_check_failed("GitHub answered with an error (%d). Try again later." % code)
 			else:
-				var rel := parse_release(body.get_string_from_utf8())
+				var rel := parse_release(body.get_string_from_utf8(), platform)
 				if not rel.ok:
 					_check_failed(String(rel.why))
 					return
@@ -349,7 +378,7 @@ func _judge() -> void:
 	if v == "dev":
 		_set_state("off")
 	elif v == "newer" and asset().is_empty():
-		message = "The newest release (build %d) has no Windows download." % int(release.build)
+		message = "The newest release (build %d) has no %s download." % [int(release.build), system_words()]
 		_set_state("error")
 	else:
 		_set_state({"same": "none", "newer": "available", "older": "older", "unknown": "unknown"}[v])
@@ -376,25 +405,27 @@ func _downloaded(result: int, code: int) -> void:
 		return
 	_set_state("installing")
 	_thread = Thread.new()
-	_thread.start(_install_job.bind(part, String(asset().get("sha256", "")), target))
+	_thread.start(_install_job.bind(part, String(asset().get("sha256", "")), String(asset().get("name", "")), platform,
+			target))
 
 
 ## On a thread: check the download, unpack it, put it in place. Returns {ok, why}.
-static func _install_job(part: String, sha: String, onto: String) -> Dictionary:
+static func _install_job(part: String, sha: String, name: String, system: String, onto: String) -> Dictionary:
 	var stage := UpdateInstall.stage_dir(onto)
 	if sha != "" and UpdateInstall.sha256_file(part) != sha.to_lower():
 		return {"ok": false, "why": "The download is damaged (its checksum doesn't match). Try again."}
 	var unpacked := stage.path_join(UpdateInstall.NEW)
 	UpdateInstall.remove_tree(unpacked)
 	DirAccess.make_dir_recursive_absolute(unpacked)
-	var u := UpdateInstall.unpack_zip(part, unpacked)
+	var u := UpdateInstall.unpack_zip(part, unpacked) if name.ends_with(".zip") \
+			else UpdateInstall.unpack_tar_gz(part, unpacked)
 	if not u.ok:
 		return u
 	DirAccess.remove_absolute(part)   # (room on the disk)
-	var p := UpdateInstall.plan(unpacked, onto)
+	var p := UpdateInstall.plan(system, unpacked, onto)
 	if not p.ok:
 		return p
-	return UpdateInstall.swap(p.moves, stage)
+	return UpdateInstall.swap(p.moves, system == "windows", stage)
 
 
 func _installed(res: Dictionary) -> void:
@@ -402,7 +433,11 @@ func _installed(res: Dictionary) -> void:
 	if not res.ok:
 		_failed(String(res.why))
 		return
-	message = "Updated to build %d. Restarting ..." % int(release.get("build", 0))
+	if restarts_itself():
+		message = "Updated to build %d. Restarting ..." % int(release.get("build", 0))
+	else:
+		message = "Build %d is in place. Quit, then start Frostbreak again from Steam to play it." \
+				% int(release.get("build", 0))
 	_set_state("done")
 
 
@@ -461,7 +496,7 @@ func _exit_tree() -> void:
 
 ## --update-check / --update-now: runs it, prints what happens, quits.
 func run_headless() -> void:
-	print("update: this build %s" % stamp_text(mine))
+	print("update: this build %s (%s)" % [stamp_text(mine), platform if platform != "" else "no install here"])
 	if enabled() and headless_mode == "check":
 		var waited := 0.0
 		while not _cleaned and waited < 20.0:   # the old game may still be closing
@@ -486,7 +521,10 @@ func run_headless() -> void:
 	if state != "done":
 		get_tree().quit(1)
 		return
-	restart()   # (quits)
+	if restarts_itself() and target == OS.get_executable_path():
+		restart()   # (quits)
+		return
+	get_tree().quit(0)
 
 
 func _print_release() -> void:
@@ -494,7 +532,7 @@ func _print_release() -> void:
 		var a := asset()
 		print("update: release %s build %s commit %s date %s, %s %s" % [release.tag,
 				str(release.build) if int(release.build) > 0 else "?", release.commit if release.commit != "" else "?",
-				release.date if release.date != "" else "?", a.get("name", "no Windows zip"),
+				release.date if release.date != "" else "?", a.get("name", "no %s download" % system_words()),
 				size_text(int(a.get("size", 0))) if not a.is_empty() else ""])
 	var v := verdict(mine, release) if not release.is_empty() else "-"
 	print("update: verdict %s, state %s%s" % [v, state, (": " + message) if message != "" else ""])
@@ -571,15 +609,15 @@ static func tag_build(tag: String) -> int:
 	return _n(t.substr(6)) if t.begins_with("build-") else 0
 
 
-## GitHub's "latest release" JSON -> {ok, tag, title, page, published, asset: {name, size, url, sha256} or {},
-## info_url, build, commit, date}; build is the tag's number for now (frostbreak-build.json's replaces it: apply_info).
-## {ok: false, why} when it isn't a release.
-static func parse_release(text: String) -> Dictionary:
+## GitHub's "latest release" JSON -> {ok, tag, title, page, published, assets: {windows, linux}, asset (the one for
+## `system`: {name, size, url, sha256} or {}), info_url, build, commit, date}; build is the tag's number for now
+## (frostbreak-build.json's replaces it: apply_info). {ok: false, why} when it isn't a release.
+static func parse_release(text: String, system: String = "windows") -> Dictionary:
 	var d = _json(text)
 	if not (d is Dictionary) or not d.has("tag_name") or not (d.get("assets") is Array):
 		return {"ok": false, "why": "GitHub's answer wasn't a release Frostbreak understands."}
 	var rel := {"ok": true, "tag": _s(d, "tag_name"), "title": _s(d, "name"), "page": _s(d, "html_url"),
-			"published": _s(d, "published_at"), "asset": {}, "info_url": "", "build": tag_build(_s(d, "tag_name")),
+			"published": _s(d, "published_at"), "assets": {}, "asset": {}, "info_url": "", "build": tag_build(_s(d, "tag_name")),
 			"commit": "", "date": _s(d, "published_at").left(10)}
 	if String(rel.title).strip_edges() == "":
 		rel.title = rel.tag
@@ -592,12 +630,15 @@ static func parse_release(text: String) -> Dictionary:
 				"sha256": digest.substr(7).to_lower() if digest.begins_with("sha256:") else ""}
 		if name == INFO_NAME:
 			rel.info_url = item.url
-		elif name.begins_with(ASSET[0]) and name.ends_with(ASSET[1]) and (rel.asset as Dictionary).is_empty():
-			rel.asset = item
+			continue
+		for sys in ASSETS:
+			if name.begins_with(ASSETS[sys][0]) and name.ends_with(ASSETS[sys][1]) and not rel.assets.has(sys):
+				rel.assets[sys] = item
+	rel.asset = rel.assets.get(system, {})
 	return rel
 
 
-## frostbreak-build.json -> {ok, build, commit, date, files: {windows: {name, size, sha256}}}.
+## frostbreak-build.json -> {ok, build, commit, date, files: {windows: {name, size, sha256}, linux: ...}}.
 static func parse_info(text: String) -> Dictionary:
 	var d = _json(text)
 	if not (d is Dictionary) or _n(d.get("build")) <= 0 or _s(d, "commit") == "":
@@ -606,17 +647,21 @@ static func parse_info(text: String) -> Dictionary:
 			"files": d.get("files") if d.get("files") is Dictionary else {}}
 
 
-## The build file's number, commit and day go on the release; its checksum fills in where GitHub gave none.
+## The build file's number, commit and day go on the release; its checksums fill in where GitHub gave none.
 static func apply_info(rel: Dictionary, info: Dictionary) -> void:
 	if not info.get("ok", false):
 		return
 	rel.build = info.build
 	rel.commit = info.commit
 	rel.date = info.date
-	var f = (info.files as Dictionary).get("windows")
-	var a: Dictionary = rel.get("asset", {})
-	if f is Dictionary and not a.is_empty() and String(a.sha256) == "" and _s(f, "sha256") != "":
-		a.sha256 = _s(f, "sha256").to_lower()
+	var all: Dictionary = rel.get("assets", {})
+	if all.is_empty() and not (rel.get("asset", {}) as Dictionary).is_empty():
+		all = {"windows": rel.asset}   # (a release read before the Deck's build: its one asset is the Windows zip)
+	for sys in all:
+		var f = (info.files as Dictionary).get(sys)
+		var a: Dictionary = all[sys]
+		if f is Dictionary and String(a.sha256) == "" and _s(f, "sha256") != "":
+			a.sha256 = _s(f, "sha256").to_lower()
 
 
 ## This build against a release, by build number: "dev" (no stamp: never updates), "unknown" (the release doesn't say

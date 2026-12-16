@@ -1,7 +1,7 @@
 # The Sorcerer (light)
 
-**Built** (ticket 126); her active changed from an ice wall to a puck freeze in ticket 159; her active with the puck,
-the mirrors, came in ticket 163. A person picks it on the join screen or in practice. All numbers are Claude's.
+**In the game** (ticket 126); her active changed from an ice wall to a puck freeze in ticket 159; her active with the
+puck, the mirrors, came in ticket 163. A person picks it on the join screen or in practice. All numbers are Claude's.
 [All classes](README.md)
 
 ## The owner's words
@@ -117,7 +117,7 @@ It all runs in the sim, so it is the same on every screen online, in bot matches
 
 ## How bots use it
 
-A Sorcerer bot plays as a Dangler and, with the freeze ready and the puck in her range:
+A Sorcerer bot plays as any light and, with the freeze ready and the puck in her range:
 
 - **an opponent skater carrying it:** she freezes it now and then (8% of ticks);
 - **a loose puck an opponent will reach first** (one within 2 m of it, nearer than she and her teammates): 5% of ticks.
@@ -127,20 +127,24 @@ Never her own team's puck. The pull needs nothing from the bot: it's how she pic
 With the puck, carrying into a defender ahead within 5 m, she puts up her mirrors now and then (6% of ticks; the stick
 left, right or centred at random). Defending against a Sorcerer with mirrors up, the bot that presses her goes for the
 one it guessed: the real one 40% of the time, each mirror 30% (a popped one drops out of the guess), and checks it. Bots play the usual three
-classes; the Sorcerer plays when a person picks it, or a tool's line-up asks (selfplay `--lineup=sml,hsl`).
-
-BOTSTATS
+classes (the Barbarian, the Ranger, the Rogue); the Sorcerer plays when a person picks it, for themselves or for a bot (the join screen, ticket 200), or a
+tool's line-up asks (selfplay `--lineup=sml,hsl`).
 
 ## Effect and sound
 
-The owner's picks, look 2 of both concepts:
+The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 2) for the pull:
+
+![The frozen puck: the concepts](../concept/freeze_puck.jpg)
+
+![The freeze in the game, moment by moment](../match/freeze_flower.jpg)
 
 ![Ice wall and magic attraction: the concepts](../concept/sorcerer_effects.jpg)
 
-- **The freeze** (`scripts/view/frozen_puck_view.gd`, its own piece, drawn by the puck's view): the wall's look made
-  small. A clump of jagged ice spikes bursts up round the puck in 0.12 s, leaning outward, with a glassy dome over the
-  puck, a frosty patch and cracks on the ice. Over the last 0.3 s the spikes sink and tip outward as they melt and the
-  frost fades. The HUD says FROZEN! to her and to the carrier it came off, with a small camera kick.
+- **The freeze** (`scripts/view/frozen_puck_view.gd`, its own piece, drawn by the puck's view; ticket 257):
+  an ice flower. Seven crystal petals burst open out of the ice round the puck, snow and frost flying out, and a
+  quarter of a second after she casts they have snapped shut over it. The puck hangs inside the clear bud for everyone
+  to see. Just before it thaws the bud shivers and glows, so you can time your stick; then the petals spring open and
+  break into shards, and the puck is loose. The HUD says FROZEN! to her and to the carrier it came off, with a small camera kick.
 - **The pull** (`scripts/view/attract_ribbon_view.gd`, its own piece): a swirling, wavy ribbon of pale blue magic with
   sparkles, curving from the puck to her blade, two strands twisting round each other, the waves travelling toward
   her. It is drawn over the ice, not added to it (an added glow hardly shows on white ice).
@@ -171,6 +175,7 @@ The owner's picks, look 2 of both concepts:
 - Ticket 126: the class, with the ice wall as her active.
 - Ticket 159: the freeze in place of the ice wall.
 - Ticket 163: the mirrors, Y with the puck.
+- Ticket 257: the frozen puck's ice flower.
 - Ticket 123: the Paladin, whose ability bar and Meshy body path she shares.
 
 ## Open questions

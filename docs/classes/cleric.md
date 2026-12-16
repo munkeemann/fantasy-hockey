@@ -1,6 +1,6 @@
 # The Cleric (light)
 
-**In review** (ticket 175): built on its own branch, waiting for the owner's review. A person picks it on the join
+**In the game** (tickets 175, 198). A person picks it on the join
 screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
@@ -80,7 +80,7 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
   test), now and then (12% a tick).
 - The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
   she arms it, and armed there she shoots it (75% of the meter, 28 m/s) at the corner its usual shot would pick.
-- Otherwise she plays as a Dangler. A bot near an opponent Cleric doesn't press Y at all. Selfplay's `c`:
+- Otherwise she plays as any light. A bot near an opponent Cleric doesn't press Y at all. Selfplay's `c`:
   `--lineup=hmc,hml`.
 
 ## Effect and sound

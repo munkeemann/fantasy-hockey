@@ -12,6 +12,7 @@ in <out> (default: build/ in the repo, which git ignores):
     frostbreak/                          the unzipped game (Frostbreak.exe, steady_locale.dll, README.txt)
     Frostbreak-windows-build-<N>.zip     the release download
     frostbreak-build.json                {build, commit, date, files: {windows: {name, size, sha256}}}
+                                         (tools/build_deck.py adds the Steam Deck's archive, files.linux)
 
 The version: every build carries res://build_stamp.txt, "<N> <commit>[+changes] <YYYY-MM-DD>", N being the build number
 (the commit count of what's built: `git rev-list --count HEAD`), so a build of a later master always has a higher one.
@@ -83,8 +84,8 @@ def run_low(cmd, timeout, **kw):
     return subprocess.run(cmd, timeout=timeout, creationflags=LOW, **kw)
 
 
-def export(godot, target, stamp):
-    """Imports, then exports the Windows preset to `target` with `stamp` packed in as res://build_stamp.txt. Stops the
+def export(godot, target, stamp, preset=PRESET):
+    """Imports, then exports the Windows preset (or `preset`: build_deck.py's Linux one) to `target` with `stamp` packed in as res://build_stamp.txt. Stops the
     build when the export fails; returns the error lines Godot printed otherwise. (tools/update_check.py uses it too.)"""
     run_low([godot, "--headless", "--path", ROOT, "--import", "--", "--build"], 1800, check=True,
             capture_output=True)
@@ -92,7 +93,7 @@ def export(godot, target, stamp):
     with open(path, "w", newline="\n") as f:
         f.write(stamp + "\n")
     try:
-        r = run_low([godot, "--headless", "--path", ROOT, "--export-release", PRESET, target, "--", "--build"], 1800,
+        r = run_low([godot, "--headless", "--path", ROOT, "--export-release", preset, target, "--", "--build"], 1800,
                     capture_output=True, text=True, encoding="utf-8", errors="replace")
     finally:
         os.remove(path)
@@ -137,14 +138,24 @@ def sha256(path):
     return h.hexdigest()
 
 
-def write_info(out, stamp, archive):
-    """<out>/frostbreak-build.json: which build the release's zip is, {build, commit, date, files: {windows: {name,
-    size, sha256}}}."""
+def write_info(out, stamp, archive, system="windows"):
+    """Adds `archive` (system "windows", or "linux": the Steam Deck's, tools/build_deck.py) to
+    <out>/frostbreak-build.json, which says which build the release's archives are: {build, commit, date, files:
+    {system: {name, size, sha256}}}. A file from another commit starts over."""
     build, commit, date = stamp.split(" ")
-    info = {"build": int(build), "commit": commit, "date": date,
-            "files": {"windows": {"name": os.path.basename(archive), "size": os.path.getsize(archive),
-                                  "sha256": sha256(archive)}}}
     path = os.path.join(out, INFO)
+    info = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            try:
+                info = json.load(f)
+            except ValueError:
+                info = {}
+        if info.get("commit") != commit:
+            info = {}
+    info.update({"build": int(build), "commit": commit, "date": date})
+    info.setdefault("files", {})[system] = {"name": os.path.basename(archive), "size": os.path.getsize(archive),
+                                           "sha256": sha256(archive)}
     with open(path, "w", newline="\n") as f:
         json.dump(info, f, indent=2, sort_keys=True)
         f.write("\n")

@@ -1,6 +1,6 @@
 # The Paladin (heavy)
 
-**In review** (ticket 123): built on its own branch, waiting for the owner's review. A person picks it on the join
+**In the game** (tickets 123, 155, 161, 177). A person picks it on the join
 screen or in practice. All numbers are Claude's. [All classes](README.md)
 
 ## The owner's words
@@ -21,14 +21,14 @@ where the marks are on the ground) they are knocked away and lose the puck."
 
 ## Weight
 
-Heavy: its own entry, `Skater.ROLES["paladin"]`, size 2 and weight 1.6 (as the Bruiser), a touch slower and
-steadier than the Bruiser.
+Heavy: its own entry, `Skater.ROLES["paladin"]`, size 2 and weight 1.6 (as the Barbarian), a touch slower and
+steadier than the Barbarian.
 
 | Top / sprint | Push | Turn | Weight | Shot | Stamina | Size |
 |---|---|---|---|---|---|---|
 | 8.8 / 10.8 m/s | 9.0 m/s/s | 2.3 | 1.6 | 30 m/s | 1.1 (about 3.7 s of sprint) | 2 |
 
-Its hockey stop brakes at 13 m/s/s. Heavy-only rules (the heavy check's reach, the bots' Bruiser habits) go by
+Its hockey stop brakes at 13 m/s/s. Heavy-only rules (the heavy check's reach, the bots' habits with a heavy) go by
 `Skater.weight_of`, so they hold for him too.
 
 ## Bodies per faction
@@ -93,7 +93,7 @@ did, and a heavy at the edge was only nudged at 2.5 m/s.
 
 ## Active (Y with the puck): Holy light
 
-In review (ticket 161). Numbers from `scripts/sim/match.gd` (`HOLY_*`), Claude's but the owner's 2 s.
+**In the game** (ticket 161). Numbers from `scripts/sim/match.gd` (`HOLY_*`), Claude's but the owner's 2 s.
 
 - **Y** (V) with the puck: he is filled with holy light for **2 s** (`Match._holy_light`, `Skater.holy_t`). No
   wind-up: he keeps skating, steering and carrying the puck as usual, and can pass or shoot meanwhile; the light lasts
@@ -116,7 +116,7 @@ In review (ticket 161). Numbers from `scripts/sim/match.gd` (`HOLY_*`), Claude's
   - One check does all of this, `Match.untouchable`: every hit path asks it, and a new ability's will too.
 - **Cooldown:** the smite's 10 s (one cooldown for both of his Y moves).
 
-Measured in the sim tests: a Bruiser's 13 m/s check floors a Paladin and takes the puck; in holy light it bounces off,
+Measured in the sim tests: a Barbarian's 13 m/s check floors a Paladin and takes the puck; in holy light it bounces off,
 he keeps the puck and doesn't move; the check that explodes a Dangler can't; a hard check into the boards doesn't pin
 him; 0.01 s after the 2 s it lands again. A stick check that knocks his puck loose without the light leaves it on his
 stick with it. A Dangler at 7 m/s moves him 0.84 m without the light, not at all with it.
@@ -127,11 +127,11 @@ Can't be pinned on the boards (Claude's suggestion in GAME_DESIGN section 12, ke
 (ticket 76), the only thing in the game that holds a skater on the boards. A check that would pin him is shrugged
 off instead: he braces, wobbles, keeps the puck and his speed (less any push into the boards), and the checker
 bounces off. The play log's check line says `brace`. In open ice he takes checks as any heavy does. In the sim tests
-a Bruiser in the same spot is held 1.48 s; the Paladin isn't held at all.
+a Barbarian in the same spot is held 1.48 s; the Paladin isn't held at all.
 
 ## How bots use it
 
-A Paladin bot plays as a Bruiser and, with the smite ready, looks at where everyone will be at the strike and where
+A Paladin bot plays as any heavy and, with the smite ready, looks at where everyone will be at the strike and where
 the stick will land (it turns toward the way it smites), and smites when:
 
 - an opponent it can face will be well inside the kill ring (80% of it; 6% of ticks), facing that one, or
@@ -145,11 +145,11 @@ is within 3.5 m coming at him at 1 m/s or more, or within 1.8 m (15% of ticks: a
 `Bot._holy_at`).
 
 Ticket 161, 6 games, seed 3, PML v PML: 5.2 holy lights a game, 18 checks and stick checks turned away in all, 10.2
-smites a game, problems 0 (before ticket 155's ranges). Bots play the usual three classes; the Paladin plays when a person picks
-it, or a tool's line-up asks (selfplay `--lineup=pml,pml`).
+smites a game, problems 0 (before ticket 155's ranges). Bots play the usual three classes (the Barbarian, the Ranger, the Rogue); the Paladin plays when a person picks
+it, for themselves or for a bot (the join screen, ticket 200), or a tool's line-up asks (selfplay `--lineup=pml,pml`).
 
 In bot matches (6 games, seed 3, problems 0): a Paladin on each side (PML v PML) 4.3 goals a game, save % 77.1,
-9 smites a game, half of them reaching two or more; PRL v PHL 6.2 goals, save % 72.7, 13.7 smites. The usual three
+9 smites a game, half of them reaching two or more; PRL v PHL 6.2 goals, save % 72.7, 13.7 smites. The usual three of the time
 (HML v HML) on the same seed: 5.2 goals, save % 76.3.
 
 After ticket 155 (PML v PML, 20 games, seeds 100 / 200, before in brackets): 30.1 / 29.6 smites a game (9.2 / 10.1),
@@ -196,9 +196,9 @@ end on a thin rim crack at exactly 4 m from the strike point, and a faint gold r
 ## Tickets
 
 - Ticket 82: the weights and classes.
-- Ticket 123: the class (in review).
+- Ticket 123: the class.
 - Ticket 161: the holy light, Y with the puck.
-- Ticket 177: the holy light shrugs off the class abilities too (in review).
+- Ticket 177: the holy light shrugs off the class abilities too.
 - Ticket 155: the kill ring and the knock-away with the puck lost out to the marks; the reach measured from the
   strike point and the crack's rim drawn exactly on it.
 - Ticket 76: the pin he can't be held by.

@@ -70,7 +70,7 @@ def carry(P, hz, dx=0.0, dy=0.0, dz=0.0, at=None):
     """The stick carried with its blade on the ice at the puck: the top hand in front of the belly or, for a body
     built with a low carry (P.carry "low", #38), down at the side of the hip. The stick is marked as carried, so
     carry_body() can set the body for it."""
-    rise = P.low_z if getattr(P, "carry", "") == "low" else 0.06 * P.s + getattr(P, "lift", 0.0)
+    rise = P.low_z if getattr(P, "carry", "") in LOW_CARRIES else 0.06 * P.s + getattr(P, "lift", 0.0)
     T = (P.top_x + dx * P.s, P.top_y + dy * P.s, P.hip_z + hz + rise + dz * P.s)
     return {"stick": {"T": T, "B": heel(P, at), "anchor": "blade", "carry": 1.0}, "grip": "both"}
 
@@ -92,17 +92,50 @@ LOW_ROLL = 8         # and tips that shoulder down
 LOW_CROUCH = 0.10    # deeper knees, of the leg's length
 
 
+# The hip carry (ticket 245). The owner, with a photo of a skater carrying the puck: "have the dominant hand about 1/3 of
+# the way down the shaft and the other hand near the top. today they hold the stick near the top with both hands around
+# their sternum". The top hand at the stick's butt, out beside the hip with daylight between the arm and the body; the
+# bottom hand a third of the way down, in front of the thigh, its arm nearly straight; the stick slanting across the
+# body; knees bent, the chest open. It is the low carry with the top hand further out and the hands further apart.
+HIP_YAW = -16        # the chest turns less than the low carry's: open, toward the play
+HIP_ROLL = 8
+HIP_CROUCH = 0.12
+HIP_LEAN = 12        # degrees the body tips over the stick from the hips, and the chest again (ticket 263: the photo)
+HIP_LOOK = 0.6       # of that lean the head takes back: the eyes a little down, toward the puck
+HIP_GAP = 0.33       # the bottom hand this share of the stick's length below the top one (a third of the way down)
+# The hip carry's grip (tickets 261 and 263, the owner, with a photo of a skater carrying the puck: "the bottom hand is too
+# far under. Use this as your gold standard"): both thumbs toward the blade, the top hand over the stick, the bottom one on
+# its outer side with the back of the hand outside; which way each hand's fingers point off the shaft (x its left, ahead,
+# up). StickHands has the same (OUT_TOP, OUT_BOTTOM).
+HIP_OUT_TOP = (-0.87, 0.38, -0.31)
+HIP_OUT_BOTTOM = (0.0, -0.78, -0.62)
+HIP_ELBOW = (-0.9, -0.7, 0.1)   # where the top arm's elbow points: back past the hip, a little out (build_skater.solve)
+LOW_CARRIES = ("low", "hip")
+
+
 def carry_body(pose, P, w):
-    """A body with the low carry sets its chest and knees for the stick while it carries it (w: carry_weight)."""
-    if w <= 0.0 or getattr(P, "carry", "") != "low":
+    """A body with the low or the hip carry sets its chest and knees for the stick while it carries it (w:
+    carry_weight)."""
+    kind = getattr(P, "carry", "")
+    if w <= 0.0 or kind not in LOW_CARRIES:
         return pose
+    yaw, roll, crouch = (HIP_YAW, HIP_ROLL, HIP_CROUCH) if kind == "hip" else (LOW_YAW, LOW_ROLL, LOW_CROUCH)
     out = dict(pose)
     p, r, y = out.get("chest", (0, 0, 0))
-    out["chest"] = (p, r + LOW_ROLL * w, y + LOW_YAW * w)
+    out["chest"] = (p, r + roll * w, y + yaw * w)
     hp, hr, hy = out.get("head", (0, 0, 0))
-    out["head"] = (hp, hr - LOW_ROLL * w, hy - LOW_YAW * w)        # the eyes stay on the play
+    out["head"] = (hp, hr - roll * w, hy - yaw * w)        # the eyes stay on the play
     x, yy, z = out.get("hips", (0, 0, 0))
-    out["hips"] = (x, yy, z - LOW_CROUCH * P.L * w)
+    out["hips"] = (x, yy, z - crouch * P.L * w)
+    if kind == "hip":
+        p, r, y = out["chest"]
+        out["chest"] = (p + HIP_LEAN * w, r, y)
+        p, r, y = out.get("hips_rot", (0, 0, 0))
+        out["hips_rot"] = (p + HIP_LEAN * w, r, y)
+        p, r, y = out["head"]
+        out["head"] = (p - 2 * HIP_LEAN * HIP_LOOK * w, r, y)
+    if kind == "hip" and "grip_gap" not in out and w > 0.5:
+        out["grip_gap"] = HIP_GAP
     return out
 
 
@@ -155,6 +188,15 @@ def skate_base(P, crouch=0.2):
 def idle(t, P):
     hz = -0.07 * P.L
     br = math.sin(t / 2.0 * 2 * math.pi)
+    if getattr(P, "carry", "") == "hip":
+        # standing with the stick at the hip (ticket 245, the owner's photo): a ready stance, not a soldier's: the skates
+        # wide and a little split, the knees bent, the weight forward over them, breathing
+        hz = -0.19 * P.L
+        return merge({"hips": (0.01 * P.L, -0.02 * P.L, hz + 0.005 * P.L * br), "hips_rot": (20, 0, 0),
+                      "spine": (13 + br, 0, 0), "chest": (10 + br, 5, -6), "head": (-30, -5, 6)},
+                     feet(P, P.W + 0.15 * P.L, -P.W - 0.15 * P.L, yl=0.09 * P.L, yr=-0.07 * P.L, rl=(0, 0, 10),
+                          rr=(0, 0, -12)),
+                     carry(P, hz, dz=0.012 * br))
     return merge({"hips": (0, -0.02 * P.L, hz + 0.004 * P.L * br), "hips_rot": (8, 0, 0), "spine": (5 + br, 0, 0),
                   "chest": (3 + br, 0, 0), "head": (-10, 0, 0)},
                  feet(P, P.W + 0.06 * P.L, -P.W - 0.06 * P.L, rl=(0, 0, 8), rr=(0, 0, -8)),

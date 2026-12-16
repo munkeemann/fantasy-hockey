@@ -8,11 +8,11 @@ extends RefCounted
 ##   one-timed.
 ## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
 ##   on LB when coming at him fast and it would knock the puck loose; #54, #75), the next stands in his shooting lane
-##   (#209), the last marks the most dangerous opponent. Body checks go by the odds (#75, Match.hit_tier): a Bruiser
-##   hunts Danglers (it presses a Dangler carrier first and hits him from less speed), a Dangler never hits a bigger skater coming at it head-on.
-##   A carrier along the boards: a Bruiser comes at him from the ice side, and any bot checks him when it would pin him
+##   (#209), the last marks the most dangerous opponent. Body checks go by the odds (#75, Match.hit_tier): a heavy
+##   hunts lights (it presses a light carrier first and hits him from less speed), a light never hits a bigger skater coming at it head-on.
+##   A carrier along the boards: a heavy comes at him from the ice side, and any bot checks him when it would pin him
 ##   there long enough (#76, PIN_WANT).
-## - loose: the quickest to it on each team chases, the others take shape; a Bruiser body checks a Dangler racing it
+## - loose: the quickest to it on each team chases, the others take shape; a heavy body checks a light racing it
 ##   for the puck (#75).
 ## - a faceoff's draw (#167): a bot centre taps X (check) Match.draw_react s after the puck lands; the rest wait.
 ## - the whistle (a goalie froze the puck): ease toward the faceoff dot; the line-up puts everyone in place.
@@ -23,22 +23,22 @@ extends RefCounted
 ##   reach in front of him as the stick comes round (_swing_at).
 ## - the Paladin's smite (#123, #155): when an opponent will be close enough to lose its head, or it will reach two or
 ##   more, or free a puck (an opponent in reach has it, or is nearest a loose one by him) (_smite_at), without the puck
-##   (#161). With it, his holy light when an opponent closes in on him (_holy_at). A Paladin plays as a Bruiser otherwise
+##   (#161). With it, his holy light when an opponent closes in on him (_holy_at). A Paladin plays as any heavy otherwise
 ##   (Skater.weight_of).
 ## - the Druid's roots (#141, #156: a line the way it aims, without the puck): along a line that holds the puck carrier
-##   in its own half, or an opponent a loose pass is about to reach (_roots_at). A Druid plays as a Sniper otherwise.
+##   in its own half, or an opponent a loose pass is about to reach (_roots_at). A Druid plays as any medium otherwise.
 ## - the Rogue (#174): a smoke bomb in front of the opposing net while a teammate carries the puck in the zone toward it
 ##   (_smoke_at); with the puck in the zone, Y arms the sneak attack when the goalie slides, and an armed one shoots
-##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as a Dangler otherwise.
+##   while the goalie is sliding (_sneak_at). His pickpocket is the sim's. A Rogue plays as any light otherwise.
 ## - a puck in a Rogue's smoke (#174) is hidden: bots see it where it was last seen (Match.seen_pos), unless it's on
 ##   their own stick (think).
 ## - the Cleric's shield (#175): on a teammate carrying the puck with an opponent closing in on him (_shield_at); with
 ##   the puck, now and then she arms her guided shot from range in front of the net and shoots it (_guided_at, #198). A Cleric
-##   plays as a Dangler otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
+##   plays as any light otherwise. Near an opponent Cleric (her silence) a bot doesn't press Y at all.
 ## - the Monk (#173): the flurry on an opponent carrier whose puck is in the half circle in front of him (_flurry_at);
 ##   with the puck, the burst on a breakaway (_burst_at); his tips: with a teammate carrying the puck deep in the zone
 ##   he takes the spot in front of the net on the carrier's line, and while a teammate has the puck or shoots, near the
-##   net, he aims (Intent.target) at the side the goalie leaves open (_tip_ready). A Monk plays as a Sniper otherwise.
+##   net, he aims (Intent.target) at the side the goalie leaves open (_tip_ready). A Monk plays as any medium otherwise.
 ## - the Sorcerer's mirrors (#163): carrying into a defender close ahead, now and then, the stick to a side at random
 ##   (_mirrors_at). Defending against a carrier with mirrors up, the presser chases the copy it guessed (_press_mirror).
 ## - the barbarian's blast (#160): with the puck in range and a defender in his lane, now and then he charges his shot
@@ -55,7 +55,7 @@ extends RefCounted
 ## - backwards skating (#216): the presser or the last man back, goal side in his own half of a carrier skating at him
 ##   no faster than he can skate backwards, backs off holding RB (Intent.backward), still facing him (_gap_back).
 ## - dangles (#218), modestly: a carrier with an opponent's stick check coming at his puck now and then taps RB (one
-##   tick): the toe drag or the puck across away from the checker, between the legs for a Dangler or Rogue against a
+##   tick): the toe drag or the puck across away from the checker, between the legs for a Rogue against a
 ##   check from ahead (_dangle_at); a heavy carrier with an opponent close holds RB for the shield while he stays close
 ##   (_shield_hold). A presser doesn't stick check a shielded puck from the blocked side (Match.shield_blocks).
 ## - the block (#154: A without the puck): a defender standing in the lane from an opponent carrier set to shoot to its
@@ -67,18 +67,18 @@ const PASS_POWER := 0.6        # about 18 m/s
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
 # The body check by the odds (#75; Claude's numbers): a hit only when it would knock the puck loose (HIT_WANT), a
-# Bruiser hunts Danglers, a Dangler keeps off a bigger skater coming at it head-on.
+# heavy hunts lights, a light keeps off a bigger skater coming at it head-on.
 const HIT_WANT := Match.Hit.BACK   # a bot body checks a carrier only if it expects at least this (else it pokes)
-const HUNT_PRESS := 0.6        # a Bruiser's distance to a Dangler carrier counts this much when picking who presses
-const HUNT_CLOSING := 1.5      # m/s: a Bruiser hits a Dangler coming in this fast (others HIT_CLOSING)
+const HUNT_PRESS := 0.6        # a heavy's distance to a light carrier counts this much when picking who presses
+const HUNT_CLOSING := 1.5      # m/s: a heavy hits a light coming in this fast (others HIT_CLOSING)
 const HUNT_REACH := 3.0        # m: and from this far (others 2.6)
-const HEAD_ON := 1.0           # m/s: a bigger skater coming at a Dangler this fast is head-on: it doesn't hit him
+const HEAD_ON := 1.0           # m/s: a bigger skater coming at a light this fast is head-on: it doesn't hit him
 const PIN_WANT := 0.8          # s (#76): a bot body checks a carrier into the boards if it would pin him this long
 const STICK_LEAD := 0.1        # s (#77): a bot stick checks where the carrier's puck will be this long from now
-const PIN_LOOK := 1.0          # m: a Bruiser pressing a carrier this much further from the boards than Match.PIN_NEAR ...
+const PIN_LOOK := 1.0          # m: a heavy pressing a carrier this much further from the boards than Match.PIN_NEAR ...
 const PIN_SIDE := 1.2          # ... comes at him from the ice side, this far off him (and so drives him into them)
 # The barbarian's swing (#63). Claude's numbers: often enough to be seen a few times a match, rarely enough that the
-# match stays hockey (he mostly checks and skates like any Bruiser).
+# match stays hockey (he mostly checks and skates like any heavy).
 const SWING_CHANCE := 0.25     # a tick, while a target is lined up
 const SWING_LEAD := 0.55       # s ahead it looks: the wind-up and half the swing (Match.SWING_WINDUP + SWING_HIT / 2)
 const ONSIDE_GAP := 0.5        # m (#107): with offside on, a bot holds its middle this far short of the zone's edge ...
@@ -207,7 +207,7 @@ const GAP_FAR := 10.0
 # Dangles (#218). Claude's numbers, modest: a reaction to a stick check, not a habit.
 const DANGLE_CHANCE := 0.15    # a tick while an opponent's stick check is sweeping at the puck (the first 60% of it)
 const DANGLE_LOOK := 1.0       # m past the checker's poke_reach that counts as "at the puck"
-const LEGS_SHARE := 0.5        # of a Dangler's / Rogue's taps against a check from ahead: between the legs
+const LEGS_SHARE := 0.5        # of a Rogue's taps against a check from ahead: between the legs
 const TOE_SHARE := 0.5         # of the rest against a check from ahead: the toe drag (else the puck across)
 const PUCK_SHIELD_NEAR := 2.2      # m: a heavy carrier with an opponent this close ...
 const PUCK_SHIELD_CHANCE := 0.04   # ... starts the shield this often a tick, and holds it while one stays that close
@@ -572,7 +572,7 @@ static func _spot_value(m: Match, s: Skater) -> float:
 
 ## Dangles (#218): `s` carries the puck and an opponent's stick check is sweeping at it (STICK, in its first 60%, from
 ## within its reach + DANGLE_LOOK): now and then (DANGLE_CHANCE a tick) RB is tapped, one tick (the next tick's intent
-## lets it go), the stick saying which: against a check from ahead, between the legs (a Dangler or Rogue, LEGS_SHARE)
+## lets it go), the stick saying which: against a check from ahead, between the legs (a Rogue, LEGS_SHARE)
 ## or the toe drag (TOE_SHARE), else the puck across to the side away from the checker (or back, if it's there).
 static func _dangle_at(m: Match, s: Skater, it: Intent) -> bool:
 	if s.rb_t >= 0.0 or not s.can_act() or m.phase != Match.Phase.PLAY or not m._dangle_ready(s) \
@@ -731,7 +731,7 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		_arrive(it, s, own + Vector3(0.0, 0.0, sg * 8.0 * Rink.SCALE), 1.0)
 
 
-## How far `s` is from pressing `c`: the distance (a Bruiser's to a Dangler shorter: it hunts them, #75), or far for one
+## How far `s` is from pressing `c`: the distance (a heavy's to a light shorter: it hunts them, #75), or far for one
 ## out of play for a second (#63, #75).
 static func _press_d(s: Skater, c: Skater) -> float:
 	var d := s.pos.distance_to(c.pos) * (HUNT_PRESS if Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light" else 1.0)
@@ -753,7 +753,7 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var own := Rink.own_goal(s.team)
 	var goal_side := c.pos + (own - c.pos).normalized() * 0.8 + c.vel * 0.25
 	if Skater.weight_of(s.role) == "heavy" and Rink.board_sd(c.pos) > -(Match.PIN_NEAR + PIN_LOOK):
-		# A Bruiser drives a carrier along the boards into them (#76): it comes at him from the ice side.
+		# A heavy drives a carrier along the boards into them (#76): it comes at him from the ice side.
 		goal_side = c.pos + Rink.board_normal(c.pos) * PIN_SIDE + c.vel * 0.25
 	var d := c.pos - s.pos
 	d.y = 0.0
@@ -833,7 +833,7 @@ static func _rs_at(s: Skater, p: Vector3) -> Vector2:
 
 
 ## Whether a body check on `c` (at `dist` along `dir`, closing at `closing`) is worth it (#75): in reach and coming in
-## fast (a Bruiser on a Dangler: closer in, slower), not a Dangler into a bigger skater coming at it head-on, and the
+## fast (a heavy on a light: closer in, slower), not a light into a bigger skater coming at it head-on, and the
 ## tier Match.hit_tier would give at the expected contact (the lunge on top of its run) knocks the puck loose.
 static func _hit_worth(s: Skater, c: Skater, dir: Vector3, dist: float, closing: float) -> bool:
 	var hunt := Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light"
@@ -898,13 +898,13 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 		_arrive(it, s, spot.lerp(pk.pos, 0.25), 1.0)
 
 
-## A Bruiser racing for a loose puck body checks a Dangler racing it there (#75: "a heavy knocks down a light for an
-## average impact"): the Dangler in reach in front of it, near the puck, and the hit expected to knock it down.
+## A heavy racing for a loose puck body checks a light racing it there (#75: "a heavy knocks down a light for an
+## average impact"): the light skater in reach in front of it, near the puck, and the hit expected to knock it down.
 static func _hunt_loose(m: Match, s: Skater, it: Intent) -> bool:
 	if Skater.weight_of(s.role) != "heavy" or s.cooldown > 0.0:
 		return false
 	for o in m.team_skaters(1 - s.team):
-		if o.role != "light" or not o.can_act() or o.pos.distance_to(m.puck.pos) > 3.0:
+		if Skater.weight_of(o.role) != "light" or not o.can_act() or o.pos.distance_to(m.puck.pos) > 3.0:
 			continue
 		var d := o.pos - s.pos
 		d.y = 0.0
