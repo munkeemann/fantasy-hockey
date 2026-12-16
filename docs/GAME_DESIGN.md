@@ -383,8 +383,7 @@ A Developer setting, off by default, until ticket 86 made every pass go the left
   loose", and (ticket 294) "similar to body check, should be determined by LS instead of RS. Light skaters should have less
   reach than heavies, but quicker recharge time."
 
-A carrier in the middle of a deke or a dangle is easier to stick check, as long as the puck is on the checker's side of
-them: deke away from a stick, not into it. The owner (ticket 294): "if i try to dangle to the left past a defender on my
+A carrier in the middle of a deke or a puck across is easier to stick check if it goes toward the checker: deke away from a stick, not into it. The owner (ticket 294): "if i try to dangle to the left past a defender on my
 left and he pokes me, that makes sense because i'm leaving the puck unprotected in front of him".
 
 ### Dekes and the spin-o-rama

@@ -205,8 +205,8 @@ after the dropped puck hits the ice (NOW! on the HUD) wins the puck, a tap befor
 soonest after the puck hits the ice wins control"; `Match._draw`, see `docs/DESIGN.md`, "The draw") (#77, the owner: "X
 becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
 like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
-(`Match.POKE_REACH`, `POKE_COOLDOWN`); a puck on the move in a deke or a dangle is easier to hit from its own side
-(`Match.exposed`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
+(`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
+(`Match.puck_way`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body keeps the facing it had, the left stick moves it back, sideways or forwards without turning it, at 65% of the
@@ -436,7 +436,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `776 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `781 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

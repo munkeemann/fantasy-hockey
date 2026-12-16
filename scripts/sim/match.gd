@@ -189,12 +189,12 @@ const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
 # for STICK_NO_PICK: it knocks the puck loose, it doesn't win it. Bodies it touches: nothing. Again after poke_cooldown; a
 # miss stumbles. "Light skaters should have less reach than heavies, but quicker recharge time" (#294): POKE_REACH and
 # POKE_COOLDOWN below. And "skaters in the middle of a deke should be especially susceptible to stick checks, unless the
-# puck is away from the stick check itself": a puck on the move in a deke or a dangle (exposed) is hit within DEKE_R, not
-# STICK_R, by a checker on the puck's side of its carrier. Claude's numbers.
+# puck is away from the stick check itself": a puck taken toward the checker in a deke or a puck across (stick_r) is hit within DEKE_R, not
+# STICK_R; one taken away from him isn't. Claude's numbers.
 const STICK_SWEEP := 0.2       # s for the blade to reach the end of its push
 const STICK_TIME := 0.32       # s the move lasts (the push, then back)
 const STICK_R := 0.3           # m: a puck this close to the blade's path is hit
-const DEKE_R := 0.55          # m: ... and this close in the middle of a deke or a dangle, from the puck's side (#294)
+const DEKE_R := 0.55          # m: ... and this close in the middle of a deke or a puck across toward the checker (#294)
 const STICK_POP := 7.0         # m/s the puck pops away
 const STICK_NO_PICK := 0.4     # s the checker can't pick it up
 # The deke (#42, the owner: "It feels like the angle and distance are too low"): an NHL deke is a jog to the side, the
@@ -1260,28 +1260,28 @@ static func sweep_at(s: Skater, f: float) -> Vector3:
 	return s.stick_dir * lerpf(along, maxf(poke_reach(s), along), e) + off * (1.0 - e) * (1.0 - e)
 
 
-## Whether carrier `c`'s puck is on the move across in a deke or a dangle (#294): easier for a stick check to hit. Not the
-## shield, nor a dangle that's done (the puck sits still on the backhand).
-static func exposed(c: Skater) -> bool:
+## Which side of carrier `c` its puck is being taken to right now (#294): 1 its right, -1 its left, in the middle of a deke
+## or a puck across; 0 else. Not the toe drag (it pulls the puck in, away from sticks), between the legs (in_legs) or the
+## shield, nor a dangle that's done.
+static func puck_way(c: Skater) -> float:
 	if c.state == Skater.State.DEKE:
-		return true
-	match c.dangle:
-		Skater.DANGLE_TOE:
-			return c.dangle_t < TOE_TIME
-		Skater.DANGLE_ACROSS:
-			return c.dangle_t < ACROSS_TIME
-		Skater.DANGLE_LEGS:
-			return c.dangle_t < LEGS_TIME
-	return false
+		return signf(c.deke_dir)
+	if c.dangle == Skater.DANGLE_ACROSS and c.dangle_t >= 0.0 and c.dangle_t < ACROSS_TIME:
+		return signf(c.dangle_f1 - c.dangle_f0) * c.stick_side
+	return 0.0
 
 
-## How near the puck (at `at`, on `c`'s stick) the blade of a stick check by `by` must pass to hit it (#294): DEKE_R when
-## it's exposed and nearer the checker than its carrier's body is, else STICK_R. A deke away from the checker keeps it safe.
+## How near the puck (at `at`, on `c`'s stick) the blade of a stick check by `by` must pass to hit it (#294): DEKE_R in the
+## middle of a deke or a puck across toward the checker's side, with the puck nearer him than its carrier's body is; else
+## STICK_R, so one away from him keeps the puck as safe as ever.
 static func stick_r(by: Skater, c: Skater, at: Vector3) -> float:
-	if c == null or not exposed(c):
+	if c == null:
 		return STICK_R
-	var puck_d := Vector2(at.x - by.pos.x, at.z - by.pos.z).length()
-	return DEKE_R if puck_d < Vector2(c.pos.x - by.pos.x, c.pos.z - by.pos.z).length() else STICK_R
+	var to := by.pos - c.pos
+	to.y = 0.0
+	if puck_way(c) * to.dot(c.right()) <= 0.0:
+		return STICK_R
+	return DEKE_R if Vector2(at.x - by.pos.x, at.z - by.pos.z).length() < to.length() else STICK_R
 
 
 # --- Dangles (#218) --------------------------------------------------------------------------------------------------

@@ -1173,11 +1173,10 @@ func _stick_aim() -> void:
 ## #294, the owner: "skaters in the middle of a deke should be especially susceptible to stick checks, unless the puck is
 ## away from the stick check itself ... if i try to dangle to the left past a defender on my left and he pokes me, that
 ## makes sense". The puck is hit from further off in the middle of a deke, if it's nearer the checker than its carrier is:
-## a deke at him and
-## it's knocked loose; in one away from him it isn't.
+## in a deke or a puck across toward him, not in one away from him, nor in a toe drag.
 func _stick_deke() -> void:
 	var got := {}
-	for what in ["still", "toward", "away"]:
+	for what in ["still", "toward", "away", "across away", "across toward", "toe"]:
 		var m := _empty_match()
 		var s := m.skaters[0]
 		var c := m.skaters[4]
@@ -1190,7 +1189,15 @@ func _stick_deke() -> void:
 		c.pos = Vector3.ZERO
 		c.vel = Vector3.ZERO
 		var side := c.stick_side
-		if what != "still":
+		if what == "toe":
+			c.dangle = Skater.DANGLE_TOE
+			c.dangle_t = 0.05
+		elif what.begins_with("across"):
+			c.dangle = Skater.DANGLE_ACROSS
+			c.dangle_t = 0.05
+			c.dangle_f0 = -0.4 if what == "across toward" else 0.4
+			c.dangle_f1 = -c.dangle_f0
+		elif what != "still":
 			Match.start_deke(c, side if what == "toward" else -side)
 			c.vel = Vector3.ZERO
 			c.state_t = Match.DEKE_TIME * 0.3
@@ -1202,8 +1209,9 @@ func _stick_deke() -> void:
 		var near := Match.stick_r(s, c, at)
 		got[what] = [near, (at - c.pos).dot(c.right()) * side]
 	ok(is_equal_approx(got.still[0], Match.STICK_R) and is_equal_approx(got.toward[0], Match.DEKE_R)
-			and got.toward[1] > got.still[1] + 0.2 and is_equal_approx(got.away[0], Match.DEKE_R if got.away[1] > 0.6 else got.away[0]),
-			"#294: a deke toward the checker opens the puck up (%s)" % str(got))
+			and is_equal_approx(got["across toward"][0], Match.DEKE_R) and is_equal_approx(got.away[0], Match.STICK_R)
+			and is_equal_approx(got["across away"][0], Match.STICK_R) and is_equal_approx(got.toe[0], Match.STICK_R),
+			"#294: a deke or a puck across toward the checker opens the puck up, one away or a toe drag doesn't (%s)" % str(got))
 	# played out: a checker in front on one side, the carrier dekes to either side of him
 	var lost := {}
 	for toward in [true, false]:

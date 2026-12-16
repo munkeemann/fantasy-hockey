@@ -295,7 +295,7 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "Heavy skaters reach %s, medium %s, light %s. Light ones can try again in %s, medium in %s, heavy in %s." % [
 						metres(Match.POKE_REACH["heavy"]), metres(Match.POKE_REACH["medium"]), metres(Match.POKE_REACH["light"]),
 						secs(Match.POKE_COOLDOWN["light"]), secs(Match.POKE_COOLDOWN["medium"]), secs(Match.POKE_COOLDOWN["heavy"])]],
-				["", "Catch a carrier in the middle of a deke or a dangle: the puck is easier to hit, as long as it is on your side of them."]]
+				["", "Catch a carrier who dekes or pulls the puck across toward you: it is easier to hit. Away from you, it is safe."]]
 		"blocking":
 			return [["Pass (hold) / Block", "Hold it without the puck to drop to one knee, your stick across the ice. Let go to get up."],
 				["", "Down there you cover %s across, and shots up to chest height." % metres(Match.BLOCK_HALF * 2.0)],
@@ -307,7 +307,7 @@ static func topic(id: String, pad: bool) -> Array:
 				if r in Match.LEGS_ROLES:
 					legs.append("the " + String(Skater.ROLES[r]["name"]))
 			var out := [["Stick check / deke", "With the puck, a deke: a quick sidestep the way %s." % points],
-				["", "Deke away from a stick, never into it: while the puck is moving it is easier to knock loose."],
+				["", "Deke away from a stick, never into it: on its way toward one, the puck is easier to knock loose."],
 				["Dangle (with puck)", "Tap it while you hold a side to pull the puck across your body."],
 				["Dangle (with puck)", "Tap it while you hold back for the toe drag: the puck comes in close, away from sticks."],
 				["Dangle (with puck)", "Hold it to shield the puck with your body. You skate a little slower."]]

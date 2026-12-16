@@ -120,10 +120,11 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   - The aim: the left stick (WASD), exactly as the body check's (`Match._move_dir`): where it points on the ice, straight
     ahead with it centred. It goes as X goes down (until #294 the right stick aimed it, with a short wait for a flick);
     the right stick and the mouse keep turning the camera.
-  - In the middle of a deke or a dangle (`Match.exposed`: the whole deke, a dangle until the puck has got where it's going;
-    not the shield) the puck is hit by a blade passing within 0.55 m (`DEKE_R`), not 0.3 m, if it is nearer the checker
-    than its carrier's body is (`Match.stick_r`). So a deke or a dangle into a checker's side gives him the puck, and one
-    away from him keeps it as safe as before. Between the legs no stick reaches it, as before.
+  - In the middle of a deke, or while a puck across is on its way (0.15 s), toward the checker's side (`Match.puck_way`),
+    the puck is hit by a blade passing within 0.55 m (`DEKE_R`), not 0.3 m, if it is nearer the checker than its
+    carrier's body is (`Match.stick_r`). So a deke or a puck across into a checker's side gives him the puck, and one away
+    from him keeps it as safe as before. The toe drag (it pulls the puck in, away from sticks) is as before, and between
+    the legs no stick reaches it.
   - The move (`Skater.State.STICK`, 0.32 s, `STICK_TIME`): the blade goes from where it is, straight the stick's way,
     until it is its reach from the skater's middle (a light 1.4 m, a medium 1.6 m, a heavy 1.9 m: `POKE_REACH`; until
     #294 a light 1.9 m, the others 1.5 m), coming over to that line as it goes, so a puck the stick is pointed at is hit
@@ -1049,8 +1050,8 @@ skater), so the two chain: deke right, puck across left, shoot. Every number is 
   `fake_bite`, `sold_shot`.
 - **The stick check finds the real puck.** `Match._sticks` (and the Monk's flurry) test the blade's path against the
   puck where its carrier's blade holds it this tick (`blade_spot`), not last tick's `puck.pos`: after a toe drag or a
-  puck across, a check aimed where the puck was misses. But while the puck is on its way (the first 0.12 s of a toe drag,
-  0.15 s of a puck across, a deke) it is easier to hit, from its own side (#294, "The stick check" above) (a `dodge` event, `dangle_dodges` stat); a check from the side
+  puck across, a check aimed where the puck was misses. But a puck on its way across toward the checker
+  is easier to hit (#294, "The stick check" above) (a `dodge` event, `dangle_dodges` stat); a check from the side
   away from a shielded puck (the checker more than 0.2 m over on the other side of the body, the puck at least 0.45 m
   out on its side) meets the body (`shield_block`, nothing happens; `Match.shield_blocks`); from the puck's side it
   takes it as before. A check along the line of a toe drag from straight in front of the old spot still misses (the
