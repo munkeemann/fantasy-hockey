@@ -70,8 +70,9 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
 
 ## With the puck (Y): Burst
 
-- For 3 s (ticket 253, the owner: "increase his active with puck to 3s"; 2 s before) his top speeds (skating and sprinting) and his stride's push are 1.4 times his own: with the puck 13.4 m/s
-  skating and 16.8 m/s on a sprint (the Dangler's sprint is 14 without it). It lasts the whole 3 s, puck or not.
+- For 3 s his top speeds (skating and sprinting) and his stride's push are 1.4 times his own: with the puck 13.4 m/s
+  skating and 16.8 m/s on a sprint (the Dangler's sprint is 14 without it). It lasts the whole 3 s, puck or not
+  (ticket 253, the owner: "increase his active with puck to 3s"; 2 s before).
 - Measured: 1.5 s after Y he's skating at more than 1.25 times the speed of a Monk who didn't press it.
 - **Cooldown:** 10 s, the flurry waiting too.
 
