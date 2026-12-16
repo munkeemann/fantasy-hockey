@@ -2008,9 +2008,9 @@ match, a rematch too, starts a new one; overtime counts; practice keeps none.
 
 `BoxScore.POINTS` is the one place the worths live (the compendium's page reads it). They were set on bot matches
 (`selfplay`, whose report ends with the box score a match by class and where a skater's points come from). Six games of
-the usual line-up (seed 3): a skater makes about 290 a match, 32% of it goals, 15% assists, 14% shots, 13% on goal, 12%
-kills, 15% steals, 1% blocks (bots hardly block; a person does); the Barbarian 220, the Ranger 340, the Rogue 301, a
-goalie 206. Kills and blocks began at 25.
+the usual line-up (seed 3): a skater makes about 310 a match, 34% of it goals, 19% assists, 13% shots, 11% on goal, 11%
+kills, 11% steals, 1% blocks (bots hardly block); the Barbarian 343, the Ranger 320, the Rogue 261, a goalie 179.
+Kills and blocks began at 25.
 
 - **The scoreboard** (`ScoreBoard`, in `Hud`): up while Back (Select) or Tab is held in a match, play going on under
   it, also over a goal's replay (it doesn't skip it). One board over the whole screen in split screen too: a quarter of
