@@ -85,6 +85,11 @@ const CONTROLS := [
 	["Puck cam", "F", "L3"],
 	["Pause", "Esc", "Start"],
 ]
+## A match's own controls (#295): on the pause card of a match under CONTROLS or GOALIE_CONTROLS, never in practice (its
+## Back is the puck back).
+const MATCH_CONTROLS := [
+	["Scoreboard (hold)", "Tab", "Back"],
+]
 ## A person in goal (#103, the owner: "add a goalie mode where the user can play as the goalie"): shown instead of
 ## CONTROLS in practice's columns and on the pause card while they play a goalie (Controls' header lists them too).
 const GOALIE_CONTROLS := [
@@ -155,7 +160,7 @@ const PAD_OFF := "L3 off"   # #109: in place of the puck cam's L3 while Settings
 
 ## The CONTROLS row called `what` ([] when there's none).
 static func control(what: String) -> Array:
-	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS + DRILL_CONTROLS:
+	for row in CONTROLS + PRACTICE_CONTROLS + GOALIE_CONTROLS + DRILL_CONTROLS + MATCH_CONTROLS:
 		if row[0] == what:
 			return row
 	return []

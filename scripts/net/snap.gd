@@ -3,7 +3,7 @@ extends RefCounted
 ## The match as bytes, for online play (scripts/net/net.gd): what the host sends its clients after every tick, and how
 ## a client writes it back into its mirror Match. Ported from Slampipe's.
 ##
-## A snapshot holds 10 objects in this order: the match (score, clock, phase ...), the puck and the eight skaters (six
+## A snapshot holds 10 objects in this order: the match (score, clock, phase ..., the box score's counts, #295), the puck and the eight skaters (six
 ## skaters, then the two goalies, as in Match.skaters). A skater or the puck is every plain script variable it has,
 ## read by name, so a variable added to skater.gd later is sent by itself. Both ends run the same build (Net checks),
 ## so both have the same lists in the same order.
@@ -17,7 +17,7 @@ extends RefCounted
 const ROT := 30
 const REPEAT := 3
 const MATCH_FIELDS := ["score0", "score1", "clock", "overtime", "phase", "phase_t", "faceoff_t", "last_scorer",
-		"faceoff_pos"]
+		"faceoff_pos"]   # ... then BoxScore.pack's ints (#295): the same repeats and keyframes carry them
 const MATCH_TYPES := [TYPE_INT, TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT, TYPE_VECTOR3]
 const COPY_TYPES := [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3, TYPE_STRING, TYPE_STRING_NAME]
 const SKATERS := 8
@@ -38,7 +38,10 @@ static func _setup() -> void:
 	if not _names.is_empty():
 		return
 	_names[Kind.MATCH] = []
-	_types[Kind.MATCH] = PackedInt32Array(MATCH_TYPES)
+	var match_types := PackedInt32Array(MATCH_TYPES)
+	for i in BoxScore.PACKED:
+		match_types.append(TYPE_INT)
+	_types[Kind.MATCH] = match_types
 	for pair in [[Kind.PUCK, Puck.new()], [Kind.SKATER, Skater.new()]]:
 		var names: Array[StringName] = []
 		var types := PackedInt32Array()
@@ -59,7 +62,7 @@ static func kind_of(oi: int) -> int:
 ## The names sent for each kind of object (tools).
 static func fields() -> Dictionary:
 	_setup()
-	return {"match": MATCH_FIELDS.duplicate(), "puck": (_names[Kind.PUCK] as Array).duplicate(),
+	return {"match": MATCH_FIELDS + ["box"], "puck": (_names[Kind.PUCK] as Array).duplicate(),
 			"skater": (_names[Kind.SKATER] as Array).duplicate()}
 
 
@@ -70,7 +73,7 @@ static func grab(m: Match) -> Array:
 	_setup()
 	var out := []
 	out.append([m.score[0], m.score[1], m.clock, m.overtime, int(m.phase), m.phase_t, m.faceoff_t, m.last_scorer,
-			m.faceoff_pos])
+			m.faceoff_pos] + m.box.pack())
 	out.append(_read(m.puck, _names[Kind.PUCK]))
 	for i in SKATERS:
 		out.append(_read(m.skaters[i], _names[Kind.SKATER]))
@@ -103,6 +106,7 @@ static func apply(m: Match, st: Array) -> void:
 	m.faceoff_t = float(mv[6])
 	m.last_scorer = int(mv[7])
 	m.faceoff_pos = mv[8]
+	m.box.unpack(mv.slice(MATCH_FIELDS.size()))
 	_write(m.puck, _names[Kind.PUCK], st[1])
 	for i in mini(SKATERS, m.skaters.size()):
 		_write(m.skaters[i], _names[Kind.SKATER], st[2 + i])

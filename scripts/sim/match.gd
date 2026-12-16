@@ -614,6 +614,7 @@ var _delay_touch := [-1, -1]   # #107: puck.last_touch when team t's delayed off
 var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: Game's goal replay; 0 in tools, less
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
+var box := BoxScore.new()      # #295: everyone's box score (goals, assists, shots ... and the total), fed by step's events
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
 var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
@@ -797,6 +798,8 @@ func step(intents: Array, dt := DT) -> void:
 	_blast_upkeep(dt)
 	_rules()
 	_see_puck()
+	if not practice:
+		box.step(self)   # #295 (it only reads this tick's events)
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------

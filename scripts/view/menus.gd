@@ -48,6 +48,7 @@ var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shoot
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
+var _controls_practice := false
 var _practice_role := "ranger"  # the practice class card last in focus (its usual side shows until the person picks)
 const CARD_COLS := 4               # practice's class cards per row (#151: four of 290 px fit the 1600 px canvas)
 var _setting_rows := {}        # key -> UiOption (the settings screen's and the Developer page's)
@@ -63,6 +64,7 @@ var _cells: Array[Dictionary] = []  # what those panels say (state())
 var _lobby_net: PanelContainer
 var _over_title: Label
 var _over_score: Label
+var over_board: ScoreBoard         # #295: the box score
 var _over_sub: Label
 var _over_note: Label
 var _pause_note: Label
@@ -1294,18 +1296,20 @@ func _controls_card() -> Control:
 	g.add_theme_constant_override("v_separation", 8)
 	p.add_child(g)
 	_controls_grid = g
-	_fill_controls(false)
+	_fill_controls(false, false)
 	return p
 
 
 ## The pause card's controls: a skater's, or a goalie's for a person in goal (#103; Game calls it as a match starts).
-func set_goalie_controls(goalie: bool) -> void:
-	if _controls_grid != null and goalie != _controls_goalie:
-		_fill_controls(goalie)
+## practice: without a match's own rows (#295: the scoreboard).
+func set_goalie_controls(goalie: bool, practice: bool = false) -> void:
+	if _controls_grid != null and (goalie != _controls_goalie or practice != _controls_practice):
+		_fill_controls(goalie, practice)
 
 
-func _fill_controls(goalie: bool) -> void:
+func _fill_controls(goalie: bool, practice: bool) -> void:
 	_controls_goalie = goalie
+	_controls_practice = practice
 	var g := _controls_grid
 	_cam_pad_cell = null   # (#109's row; a goalie's card has none)
 	for c in g.get_children():
@@ -1313,7 +1317,7 @@ func _fill_controls(goalie: bool) -> void:
 		c.queue_free()
 	for head in ["GOALIE CONTROLS" if goalie else "CONTROLS", "KEYBOARD + MOUSE", "GAMEPAD"]:
 		g.add_child(UiTheme.label(head, "Head"))
-	for row in (UiText.GOALIE_CONTROLS if goalie else UiText.CONTROLS):
+	for row in (UiText.GOALIE_CONTROLS if goalie else UiText.CONTROLS) + ([] if practice else UiText.MATCH_CONTROLS):
 		var what := UiTheme.label(row[0], "", UiTheme.TEXT)
 		what.add_theme_font_size_override("font_size", UiTheme.F_SMALL + 1)
 		g.add_child(what)
@@ -1342,24 +1346,31 @@ func _refresh_cam_pad() -> void:
 
 func _build_over() -> void:
 	var v := _screen("over", 0.55)
-	var inner := UiTheme.vbox(10)
-	inner.custom_minimum_size.x = 560
+	var inner := UiTheme.vbox(8)
+	# #295: who won and the score on one line, so the box score has the room; the buttons in a row under it
+	var top := UiTheme.hbox(44)
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	_over_title = _title("", "H1")
-	_over_title.add_theme_font_size_override("font_size", 64)
-	inner.add_child(_over_title)
-	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 360))
+	_over_title.add_theme_font_size_override("font_size", 56)
+	top.add_child(_over_title)
 	_over_score = _title("", "Title")
-	_over_score.add_theme_font_size_override("font_size", 92)
-	inner.add_child(_over_score)
+	_over_score.add_theme_font_size_override("font_size", 64)
+	top.add_child(_over_score)
+	inner.add_child(top)
 	_over_sub = _title("", "Dim")
 	inner.add_child(_over_sub)
+	over_board = ScoreBoard.new()
+	inner.add_child(_centered(over_board))
+	var row := UiTheme.hbox(20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for it in [["rematch", "REMATCH"], ["over_teams", "CHANGE TEAMS"], ["over_menu", "MENU"]]:
-		inner.add_child(_centered(_button(it[0], it[1], 360)))
+		row.add_child(_button(it[0], it[1], 320))
+	inner.add_child(row)
 	(_buttons["over_teams"] as Button).visible = false   # hosting only (update_online)
 	_over_note = _title("", "Small")
 	_over_note.visible = false
 	inner.add_child(_over_note)
-	v.add_child(_panel(inner))
+	v.add_child(_panel(ScoreBoard.framed(inner)))
 	_first["over"] = _buttons["rematch"]
 	_footer("over", [["Rematch", "Enter", "Start"], ["Select", "Space", "A"], ["Menu", "Esc", "B"]])
 
@@ -1369,6 +1380,11 @@ func show_end(title: String, color: Color, score: String, sub: String) -> void:
 	_over_title.add_theme_color_override("font_color", color)
 	_over_score.text = score
 	_over_sub.text = sub
+
+
+## The final score's box score (#295): the match's, its MVP marked (BoxScore.mvp).
+func show_box(m: Match, tags: Dictionary, mvp: int) -> void:
+	over_board.show_match(m, tags, mvp)
 
 
 # --- online: what only the host decides, joining, notices ---

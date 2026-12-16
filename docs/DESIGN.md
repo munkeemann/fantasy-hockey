@@ -709,7 +709,8 @@ problems 0. The plain shots' range table from 12 m out against a moving goalie i
 | Class ability (the character's own fantasy move; see "Class abilities") | Y | V |
 | Quick turn (camera swings round 180 degrees) | R3 (right stick click) | R or middle mouse |
 | Puck cam on / off (the camera follows the puck) | L3 (left stick click), only with Settings' "Puck cam on L3" on (#109; off by default) | F (always) |
-| Pause | Start (or Back, except in practice) | Esc |
+| Pause | Start | Esc |
+| Scoreboard, in a match (#295): up while held | Back (Select) | Tab |
 | Puck back, practice only (#85): the puck onto your stick wherever you are | Back (Select) | G |
 
 **Dash, class ability, puck cam** (#62, the owner: "next up i want to remove focus on puck from Y, keep it on L3. and
@@ -1761,7 +1762,7 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
   Back on the gamepad (Select) or G on the keyboard puts the puck on the person's stick where they stand
   (`Intent.fetch`, `Match.fetch_puck`, the `fetch` event): out of a goalie's glove (the whistle is off), the net (the
   goal's pause is cut short), another stick or loose anywhere; play goes on at once. Back no longer pauses in practice
-  (`Controls.back_pauses`, set by Game); Start and Esc do. In a match the sim ignores the press and Back pauses as before.
+  (`Controls.back_pauses`, set by Game); Start and Esc do. In a match the sim ignores the press and Back holds the scoreboard up (#295).
 - **The arc**: in both drills each shot's path is drawn once the puck has flown: a thin gold tube from the blade to
   where the shot ended, with its shadow on the ice, so how high it flew reads from any camera. The newest arc is
   bright and the two before it fade. Arcs are only drawn after the shot, never as a preview while aiming: the game
@@ -1948,6 +1949,50 @@ Y / F the faction, B / Esc goes back to the front menu. The page is laid out on 
 is the same on every screen; `Compendium.overflow` names a piece whose words no longer fit, which flow_check asks of every
 page. Pictures: ui_shot's `compendium`, `compendium_<class>[_greenskins]` (`_faction`: the focus on the faction), `compendium_play_<topic>`, each with `_pad`
 at the end for a gamepad's buttons, and `--stage` for the model.
+
+## Box score (#295)
+
+The owner: "Let's add some rocket league style scoreboard and box score to the game. track things like shots, shots on
+goal, goals, assists, kills, blocks, and steals. All of these contribute to a total score (not the game score) to show
+your impact on the game."
+
+`scripts/sim/box_score.gd` (`BoxScore`, `Match.box`) keeps a line for each of the eight, bots and goalies too. It reads
+each tick's events after the tick has been played: it never changes the play, the random numbers or an event. A new
+match, a rematch too, starts a new one; overtime counts; practice keeps none.
+
+| count | worth | what it takes |
+|---|---|---|
+| goal | 100 | the scorer the game names; an own goal is nobody's |
+| assist | 50 | up to two teammates, the last to have had the puck before the scorer, with no opponent having had it since. A puck knocked loose, blocked or off the goalie hasn't been had by the one who touched it. The goalie can earn one |
+| shot | 10 | every shot off the stick, a tip too |
+| on goal | 10 more | the shot was going in (#55) and reached the goalie, or went in. A goal off a pass or a knocked puck is a shot and a shot on goal too, so a team's shots on goal are always the other goalie's saves plus its own goals |
+| kill | 30 | an opponent's head off (the bat, the smite) or burst (a check, the blast shot, an arrow); a knockdown isn't |
+| block | 30 | an opponent's shot stopped by a skater on its way: off the body, down on a knee, knocked away with the stick, frozen, or taken on the blade while it was going in. Not one back off the boards or a post |
+| steal | 15 | the puck taken or knocked off a carrier by the stick, the body or the Rogue's fingers |
+| save | 25 | the goalie's, of a shot on goal; taken back if that shot then trickles in |
+
+`BoxScore.POINTS` is the one place the worths live (the compendium's page reads it). They were set on bot matches
+(`selfplay`, whose report ends with the box score a match by class and where a skater's points come from). Six games of
+the usual line-up (seed 3): a skater makes about 290 a match, 32% of it goals, 15% assists, 14% shots, 13% on goal, 12%
+kills, 15% steals, 1% blocks (bots hardly block; a person does); the Barbarian 220, the Ranger 340, the Rogue 301, a
+goalie 206. Kills and blocks began at 25.
+
+- **The scoreboard** (`ScoreBoard`, in `Hud`): up while Back (Select) or Tab is held in a match, play going on under
+  it, also over a goal's replay (it doesn't skip it). One board over the whole screen in split screen too: a quarter of
+  a Steam Deck's screen is too small for the table. The game's score and clock stay above it; the views' crosshairs, icons
+  and name tags step aside. Each team under its faction's name and colour, the most points first, people's lines in
+  amber. Two people can hold it; it goes with the last. Only people in the match hold it up (with only bots, any device).
+  **Back no longer pauses a match**: Start and Esc do. On the pause menu Back still resumes.
+- **The final score** has the same table, and the MVP: the most points on the side that won (a tie: more goals, then
+  more assists, then the line-up's order). A goalie can be it.
+- **The points as you earn them** (`PointPops`, in each `CrossHair`): "+100 GOAL" over the cooldown icons, on their side
+  of the crosshair, in that person's view only, gone in 2.2 s; the newest lowest, four at most. People only.
+- **Online** (version 46) the host counts. The counts are part of the snapshot's match object, so a client has them with
+  every change and in every keyframe, however late it joins or whatever was lost; its board, points and final score are
+  the host's numbers.
+- **The play log**'s `end` line has the box score (`box`, `mvp`).
+- **Pictures**: `ui_shot.gd --only=board1,board2,board4,over,over2,over_host,pops1,pops1_left,pops2,pops4`;
+  `docs/ui/scoreboard_1280x800.jpg`, `box_score_1280x800.jpg`, `points_1280x800.jpg` and more.
 
 ## What the skaters say (#246)
 

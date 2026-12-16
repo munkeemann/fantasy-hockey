@@ -207,6 +207,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Quick turn (camera 180 degrees) | R3 | R or middle mouse |
 | Puck cam on / off | L3 (only with Settings' "Puck cam on L3" on; off by default, ticket 109) | F |
 | Pause | Start | Esc |
+| Scoreboard (hold, in a match; ticket 295) | Back (Select) | Tab |
 | Puck back (practice only) | Back (Select) | G |
 
 Body checks, stick checks, passes and dekes go where the left stick points (straight ahead when it's centred); the right stick
@@ -226,6 +227,7 @@ crosshairs."
 | Play a slow loose puck; pass (hold for power; the left stick's way) | A | Space |
 | Clear the held puck (lifted, hard) | LT | Left mouse or R |
 | Pause | Start | Esc |
+| Scoreboard (hold) | Back (Select) | Tab |
 
 A flick of the right stick past halfway starts a save; let it come back to the middle before the next. The keyboard's
 saves are Claude's pick: Q E Z C sit round the WASD hand like the net's four corners, X in the middle.
@@ -241,7 +243,7 @@ and X became the stick check, which freed RB.
 - **Front menu:** UPDATE (only when a newer build is out), PLAY, PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
 - **Compendium** (ticket 284; since ticket 286 the open pages of an ancient tome): Classes shows each class in 3D (either faction's body, turned with the right stick or a
   drag), a spider chart against the average class, its two abilities and its passive with their numbers, what it is good
-  against and what to watch out for. How to play explains the game in 13 short topics with the buttons of the device in
+  against and what to watch out for. How to play explains the game in 14 short topics with the buttons of the device in
   use. LB / RB or Q / E switch between the two, Y / F the faction, B / Esc goes back.
 - **Join screen** (ticket 251, the owner: "have them in-game at center ice though and load the actual models. let players
   enter the game, choose a side, select a spot, then cycle between classes"): both sides' skaters stand at centre ice in
@@ -594,6 +596,14 @@ on the side of the ice, following the puck; it slows to a third of the speed for
 "REPLAY" shows in the corner, and any button skips it. The score and clock stand still; the faceoff follows. In split
 screen everyone watches the one replay; online each PC shows its own. Not in practice.
 
+**The box score.** The owner (ticket 295): "Let's add some rocket league style scoreboard and box score to the game.
+track things like shots, shots on goal, goals, assists, kills, blocks, and steals. All of these contribute to a total
+score (not the game score) to show your impact on the game." Hold Back (Select) or Tab in a match for the scoreboard:
+both teams, everyone's counts and score, the best first, people's lines lit. The final score shows the same table with
+the MVP marked, the best of the winners. "+100 GOAL" pops up beside your own crosshair as you earn it. A goal is worth
+100, an assist 50, a kill 30, a block 30, a save 25, a steal 15, a shot 10 and 10 more on goal. Not in practice. What
+counts as what: [DESIGN.md](DESIGN.md), "Box score".
+
 ### Practice
 
 **In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink),
@@ -626,8 +636,8 @@ LT as it comes to one-time it. Goals, saves, wide and fumbles are counted.
 
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,
-pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. Matches are
-unchanged (Back still pauses there).
+pressing select brings the puck back to you". In practice Back no longer pauses; Start and Esc do. In a match Back
+is the scoreboard (ticket 295).
 
 - **In the game** (PR 60, Sean): the controls list moved from the bottom to two columns down the sides. The owner
   (ticket 57): "That space is currently over flowing and hard to read."
@@ -736,6 +746,7 @@ replay. Settings has a Voices volume (0 turns them off).
 | ticket 185 | Four looks for the ice | in the game |
 | ticket 200 | Join screen: change the bots' classes | in the game |
 | ticket 203 | The elven galleries, a third arena | in the game |
+| ticket 295 | A scoreboard to hold up (Back / Tab), a box score with an MVP, points as you earn them | in the game |
 | ticket 251 | Join screen: the skaters at centre ice; pick a side, a spot, a class | in the game |
 | ticket 209 | Bots keep a point man and a last man back | in the game |
 | tickets 219, 222 | Menus and HUD in oak and ice | in the game |
@@ -957,6 +968,9 @@ yes or a no: tick what you're happy with and say what to change.
   came from, and the neutral-zone dot on the puck's side.
 - [ ] The referee's whistle (ticket 107) is a synthesised pea whistle (free), and it now blows for a goalie freezing
   the puck too.
+- [ ] The box score (ticket 295): what each count is worth (above, "Match"), saves counted for goalies, up to two
+  assists a goal as in hockey, a goalie can be the MVP, and an MVP tie goes to more goals, then more assists. Back
+  no longer pauses a match (Start and Esc do).
 - [ ] Easy passing (ticket 212): a 60 degree cone round the stick's way, led by the teammate's velocity now (no
   guess at turns), up to 3 s of puck travel; each player's own setting, not the host's.
 - [ ] No penalties: nothing is a foul, not even taking a head off or (ticket 75) exploding someone.

@@ -158,6 +158,8 @@ var _goals_seen := 0           # the score's total at the last tick (a goal: it 
 var dev := {}                  # #169, Settings' Developer overlays on: skater id -> {overlay (DevOverlay; null in
                                # goal), console (DevConsole)} for each person on this PC (dev_build)
 var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
+var _board_devs := {}          # #295: the devices holding the scoreboard up (Back / Tab, pressed in this match)
+var _box_was := {}             # #295: skater id -> a person's line of the box score last tick (their pop-up points)
 var _pass_was := {}            # skater id -> its pass meter last tick (the console's pass line)
 
 
@@ -589,6 +591,8 @@ func pause() -> void:
 	if mode != Mode.MATCH:
 		return
 	mode = Mode.PAUSE
+	_board_devs.clear()
+	show_board(false)
 	hud.show_mode("pause")
 	menus.update_online(online_info())
 	menus.show_screen("pause")
@@ -1390,6 +1394,8 @@ func _leave_match() -> void:
 	puck_view.visible = false
 	dev_clear()
 	_intents.clear()
+	_board_devs.clear()
+	_box_was.clear()
 	_pass_was.clear()
 	split.clear()
 	players.clear()
@@ -1551,7 +1557,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			m.skaters[int(players[0].id)].ability() if not players.is_empty() else "",
 			not players.is_empty() and m.skaters[int(players[0].id)].is_goalie(),
 			["One-timer (hold, no puck)"] if sdrill != null and sdrill.mode != SkillDrill.Mode.PASSING else [])
-	menus.set_goalie_controls(not players.is_empty() and m.skaters[int(players[0].id)].is_goalie())
+	menus.set_goalie_controls(not players.is_empty() and m.skaters[int(players[0].id)].is_goalie(), practice)
 	menus.show_screen("")
 	if practice:
 		var shooting := drill != null and drill.resets
@@ -1608,8 +1614,9 @@ func step_tick(dt: float) -> void:
 		get_tree().quit()
 		return
 	net.begin_tick(dt)
-	# #85: in practice the pad's Back (Select) is the puck back, not pause (Start and Esc still pause); elsewhere both.
-	var back_pauses := not (practice and m != null and (mode == Mode.MATCH or mode == Mode.PAUSE))
+	# #85: in practice the pad's Back (Select) is the puck back, in a match the scoreboard (#295), not pause (Start and Esc
+	# pause); elsewhere both.
+	var back_pauses := not (m != null and (mode == Mode.MATCH or mode == Mode.PAUSE))
 	var presses := {}
 	for dev in controls:
 		(controls[dev] as Controls).back_pauses = back_pauses
@@ -1644,6 +1651,7 @@ func step_tick(dt: float) -> void:
 				if "pause" in presses[dev] and (dev == "kb1" or humans.values().has(dev) or humans.is_empty()):
 					pause()
 					return
+			_board_tick(presses)
 			if replay.active and _skip_pressed(presses):
 				_end_replay(true)
 			_play_tick(dt, presses)
@@ -1659,7 +1667,7 @@ func step_tick(dt: float) -> void:
 					if "back" in p or "cancel" in p:
 						menus.back()
 						return
-				elif "pause" in p or "cancel" in p:
+				elif "pause" in p or "cancel" in p or ("back" in p and not practice):
 					resume()
 					return
 		Mode.OVER:
@@ -1680,6 +1688,37 @@ func step_tick(dt: float) -> void:
 					else:
 						enter_menu()
 					return
+
+
+## The scoreboard (#295): up while a person holds Back / Tab in a match (with only bots, any device), play going on
+## under it; a press from before this match or its pause menu doesn't count. Not in practice.
+func _board_tick(presses: Dictionary) -> void:
+	for dev in _board_devs.keys():
+		if not controls.has(dev) or not (controls[dev] as Controls).holding("scores"):
+			_board_devs.erase(dev)
+	for dev in presses:
+		if not practice and "scores" in presses[dev] and (dev == "kb1" or humans.values().has(dev) or humans.is_empty()):
+			_board_devs[dev] = true
+	show_board(not _board_devs.is_empty())
+
+
+func show_board(on: bool) -> void:
+	hud.show_board(on, m, tags)
+	split.cover(hud.board_up())
+
+
+## The points this PC's people earned this tick (#295), a note on each one's own view, from what their line of the box
+## score gained (a client's: the host's counts).
+func _points_tick() -> void:
+	if practice:
+		return
+	for p in players:
+		var id := int(p.id)
+		var now: PackedInt32Array = m.box.rows[id].duplicate()
+		var hair: CrossHair = split.hairs.get(id)
+		if hair != null and _box_was.has(id) and not replay.active:
+			hair.pops.gained(_box_was[id], now)
+		_box_was[id] = now
 
 
 func _play_tick(dt: float, presses: Dictionary) -> void:
@@ -1826,6 +1865,7 @@ func _after_tick(dt: float, evs: Array) -> void:
 	for e in evs:
 		_on_event(e)
 		audio.event(e)
+	_points_tick()
 	_dev_events(evs)   # #169 (before _track_charge: the meters as they were let go)
 	audio.tick(dt)
 	_track_charge()
@@ -1894,6 +1934,8 @@ func _end_replay(skipped: bool = false) -> void:
 ## Any button skips a replay (not pause, and not a stick or WASD nudge: those are moves, not presses).
 static func _skip_pressed(presses: Dictionary) -> bool:
 	for dev in presses:
+		if "scores" in presses[dev]:
+			continue   # (the scoreboard goes up over the replay, #295; the pad's Back is also back and fetch)
 		for p in presses[dev]:
 			if not String(p) in ["pause", "left", "right", "up", "down"]:
 				return true
@@ -2174,6 +2216,8 @@ func _on_event(e: Dictionary) -> void:
 ## The final score.
 func _show_over() -> void:
 	mode = Mode.OVER
+	_board_devs.clear()
+	show_board(false)
 	_close_log()
 	hud.show_mode("over")
 	var w := -1
@@ -2183,11 +2227,22 @@ func _show_over() -> void:
 	var title := "DRAW" if w < 0 else ("%s WIN" if String(names[w]).ends_with("S") else "%s WINS") % names[w]
 	var sub := "Final score, after overtime" if m.overtime else "Final score"
 	menus.show_end(title, UiTheme.TEXT if w < 0 else UiTheme.team(w), "%d  -  %d" % [m.score[0], m.score[1]], sub)
+	_over_box()
 	menus.update_online(online_info())
 	menus.show_screen("over")
 	if net.test:
+		net.say("test: final box score %s" % str(m.box.pack()).replace(" ", ""))
 		net.say("test: final score shown: %d-%d; hands %s" % [m.score[0], m.score[1], Net.hands_text(m)])
 	_update_mouse()
+
+
+## The final score's box score (#295), its MVP the most points on the side that won. Every frame the screen is up: a
+## client's last counts can come a moment after the whistle.
+func _over_box() -> void:
+	var w := -1
+	if m.score[0] != m.score[1]:
+		w = 0 if m.score[0] > m.score[1] else 1
+	menus.show_box(m, tags, m.box.mvp(w))
 
 
 func _process(dt: float) -> void:
@@ -2238,6 +2293,8 @@ func step_frame(dt: float) -> void:
 	split.update(_draw, dt, falling)
 	_dev_frame(dt)
 	hud.update_match(m)
+	if mode == Mode.OVER:
+		_over_box()
 
 
 ## A frame of a goal's replay (#89): the views posed from the recording, their clips stepped at its speed, its camera.

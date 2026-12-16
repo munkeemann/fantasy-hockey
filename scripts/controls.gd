@@ -31,7 +31,8 @@ extends RefCounted
 ##   puck cam  F                       L3 (left stick in)  toggle: the camera follows the puck (#62: no longer Y). L3
 ##                                                         only with Settings' "Puck cam on L3" on (#109, off by
 ##                                                         default: l3_cam); F works either way
-##   pause     Esc                     Start (or Back; in practice Start only)
+##   pause     Esc                     Start
+##   scores    Tab                     Back (Select)       held, in a match: the scoreboard (#295; Back paused until then)
 ##   puck      G                       Back (Select)       practice only (#85): the puck onto your stick wherever you are
 ## In goal (#103, the owner: "add a goalie mode where the user can play as the goalie"; `goalie`, set by Game for a
 ## person playing a goalie; Goalie.person_step does what they mean):
@@ -45,7 +46,7 @@ extends RefCounted
 ##   pass      Space                   A                   with the puck: hold and let go, the left stick's way (up-ice
 ##                                                         when centred); a slow loose puck in reach: onto your stick
 ##   clear     left mouse or R         LT                  with the puck: a hard lifted clear the left stick's way
-##   pause     Esc                     Start
+##   pause     Esc                     Start               (scores: Tab / Back, as a skater)
 ##   A flick fires once, past FLICK_FIRE; the stick must come back inside FLICK_REARM before the next. The goalie's left
 ##   is the screen's left (the camera is behind it). The camera doesn't turn: no aim, no crosshair, no quick turn.
 ## Join screen:
@@ -84,7 +85,7 @@ var _slow := 1.0               # the right stick's speed now (eases toward `prec
 var _was := {}                 # control name -> held last tick, for presses
 var _mouse := Vector2.ZERO     # mouse motion since the last look()
 var _hold_off := {}            # controls held when a menu button was used: ignored until let go (swallow)
-var back_pauses := true        # the pad's Back pauses as Start does; not in practice, where Back is the puck (#85; Game)
+var back_pauses := true        # the pad's Back pauses as Start does; not in a match (the scoreboard, #295) or practice (the puck, #85; Game)
 var captured_for_tests := false   # tools/flow_check.gd: headless Godot can't capture the mouse; read its buttons anyway
 var goalie := false            # #103: this device's person plays a goalie (Game sets it): fill() reads the goalie's controls
 var _save_armed := true        # #103: the right stick is back near the middle, so the next flick fires a save move
@@ -136,6 +137,7 @@ func held() -> Dictionary:
 		h.ability = _key(KEY_V)    # #62: free, between C (stop) and Space; V is melee in many games
 		h.pause = _key(KEY_ESCAPE)
 		h.fetch = _key(KEY_G)   # #85: practice's puck back. G: free, by F (puck cam) and R (turn); "get the puck"
+		h.scores = _key(KEY_TAB) and not _key(KEY_ALT)   # #295, held: the scoreboard (Alt+Tab leaves the window)
 		h.back = _key(KEY_ESCAPE)
 		h.start = _key(KEY_ENTER) or _key(KEY_KP_ENTER)
 		h.join = _key(KEY_SPACE)
@@ -170,6 +172,7 @@ func held() -> Dictionary:
 		h.pause = _btn(JOY_BUTTON_START) or (back_pauses and _btn(JOY_BUTTON_BACK))
 		# #85, the owner: "in practice tool, pressing select brings the puck back to you" (Select is Back).
 		h.fetch = _btn(JOY_BUTTON_BACK)
+		h.scores = _btn(JOY_BUTTON_BACK)   # #295: in a match, held: the scoreboard
 		h.start = _btn(JOY_BUTTON_START)
 		h.back = _btn(JOY_BUTTON_BACK)
 		h.cancel = _btn(JOY_BUTTON_B)
@@ -271,6 +274,11 @@ func reset_look() -> void:
 
 
 ## Names of the controls pressed this tick (held now, not held last tick).
+## Whether control `what` was held at the last presses() (#295: the scoreboard is up while `scores` is).
+func holding(what: String) -> bool:
+	return bool(_was.get(what, false))
+
+
 func presses() -> Array[String]:
 	var h := held()
 	var out: Array[String] = []
