@@ -142,6 +142,9 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				return ""
 			var bits2 := []
 			var pm := float(ctx.get("pass_meter", -1.0))
+			if bool(e.get("drop", false)):   # #298
+				var mate := int(e.get("to", -1))
+				return _join(["Drop pass", ("for " + _name(names, m, mate)) if mate >= 0 else "nobody behind"])
 			if pm >= 0.0:
 				bits2.append("Pass %d m/s" % roundi(lerpf(Match.PASS_MIN, Match.PASS_MAX, clampf(pm, Match.MIN_POWER, 1.0))))
 				bits2.append("meter %d%%" % roundi(pm * 100.0))

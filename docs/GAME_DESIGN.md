@@ -203,7 +203,7 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Skate | Left stick | WASD |
 | Aim (turns the camera) | Right stick | Mouse |
 | Shoot (hold for power; exactly at the crosshair) | LT | Left mouse or Q |
-| Pass (hold for power; the left stick's way) / block on one knee (hold; no puck, ticket 154) | A | Space |
+| Pass (hold for power; the left stick's way; a tap with it straight back is a drop pass, ticket 298) / block on one knee (hold; no puck, ticket 154) | A | Space |
 | Sprint | RT | Shift |
 | Body check (no puck) | LB | E |
 | Stick check (no puck; the left stick aims it) / deke (with the puck) | X | Right mouse (WASD aims it) |
@@ -367,6 +367,10 @@ random spread.
   stick points from your skater (up is straight ahead, right its right), straight ahead with the stick centred. A tap
   is a soft pass (15 m/s); held 0.75 s it's a hard one (24 m/s). The owner: "get rid of the dash and switch it with
   pass. pass is based on LS input. LT is now only to shoot and takes no input from LS."
+- **Drop pass** (ticket 298, the owner: "let's add drop pass though"): tap A with the left stick pulled straight back
+  and the puck stays where it is for a teammate coming behind, while you skate on. Hold A and it's the pass back as
+  before. Anyone can take the puck, opponents too; you can't have it back for a second unless someone else touches it.
+  Bots drop it now and then when someone closes in from the front and a teammate is right behind.
 - Hold A without the puck to block (ticket 154, Sean: "Implement a blocking action that crouches your character down
   to one knee in order to block shots easier."): your skater drops to one knee with the stick laid across the ice in
   front and stays down while you hold it; let go and it gets up. Down there it slows to a stop and turns slowly, but a

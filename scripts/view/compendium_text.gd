@@ -270,6 +270,7 @@ static func topic(id: String, pad: bool) -> Array:
 		"passing":
 			return [["Pass (hold) / Block", "Hold with the puck, then let go. The puck slides along the ice the way %s, or straight ahead." % points],
 				["", "A tap is a soft pass. Hold it for %s for the hardest, %s." % [secs(Match.FILL), speed(Match.PASS_MAX)]],
+				["", "DROP PASS: tap it with %s and the puck stays there for a teammate behind you." % ("the left stick pulled straight back" if pad else "S held")],
 				["", "Passes follow %s, never the crosshair, so you can look one way and pass the other." % ls],
 				["", "The puck is quicker than any skater. Pass around a defender instead of skating through one."]]
 		"shooting":

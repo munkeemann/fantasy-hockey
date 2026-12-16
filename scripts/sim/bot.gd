@@ -79,6 +79,15 @@ const SHOOT_RANGE := 12.5
 const AIM_ERROR := [0.0, 0.0083, 0.013, 0.0195]
 const LEVEL_NAMES := ["Expert", "Hard", "Normal", "Easy"]
 const PASS_POWER := 0.6        # about 18 m/s
+# The drop pass (#298). Claude's numbers, kept rare: a carrier skating up the ice (at DROP_RUN or more, not in his own
+# end) with an opponent in front of him within DROP_PRESSED leaves the puck for a teammate DROP_GAP to Match.DROP_NEAR behind it,
+# who would have it within DROP_SOON s and DROP_AHEAD s before any opponent (_reach_time), DROP_CHANCE a tick.
+const DROP_PRESSED := 4.5      # m
+const DROP_RUN := 3.0          # m/s
+const DROP_GAP := 1.0          # m behind the puck, along the carrier's way
+const DROP_SOON := 0.9         # s
+const DROP_AHEAD := 0.2        # s
+const DROP_CHANCE := 0.25
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
 # The body check by the odds (#75; Claude's numbers): a hit only when it would knock the puck loose (HIT_WANT), a
@@ -459,6 +468,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	# A defender close ahead: the Sorcerer's mirrors (#163), now and then.
 	if near and ahead and near_d < MIRRORS_NEAR and _mirrors_at(m, s, it, to_g):
 		return
+	if near and ahead and near_d < DROP_PRESSED and _drop_at(m, s, near, it):
+		return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -551,6 +562,50 @@ static func _pass_to(s: Skater, mate: Skater, it: Intent) -> void:
 	it.pass_held = true
 	it.target = Vector3(mate.blade().x + lead.x, 0.0, mate.blade().z + lead.z)
 	it.power = PASS_POWER
+
+
+## The drop pass (#298): pressed by `near` from the front, a teammate coming up close behind who'd be first to the puck: now
+## and then he leaves it for him and skates on (Match.drop_puck). Whoever of them is a person counts the same.
+static func _drop_at(m: Match, s: Skater, near: Skater, it: Intent) -> bool:
+	var sg := Rink.attack_sign(s.team)
+	var f := s.forward()
+	var at := s.blade()
+	var z := at.z * sg
+	if m.practice or s.had_t <= 0.4 or s.vel.dot(f) < DROP_RUN or z < -Rink.BLUE_Z:
+		return false
+	if (near.pos - s.pos).normalized().dot(f) < 0.5:
+		return false
+	if m.offside and not m.puck_in_zone(s.team) and z > Rink.BLUE_Z - 8.0:
+		return false                       # #107: he'd be over the line before the puck
+	var first := INF
+	for o in m.team_skaters(s.team):
+		var d := Vector3(o.pos.x - at.x, 0.0, o.pos.z - at.z)
+		if o == s or not o.can_act() or o.tied_up() or d.dot(f) > -DROP_GAP \
+				or d.length() > Match.DROP_NEAR or o.vel.dot(d) >= 0.0:
+			continue
+		first = minf(first, _reach_time(o, at))
+	if first > DROP_SOON:
+		return false
+	for o in m.team_skaters(1 - s.team):
+		if o.can_act() and _reach_time(o, at) < first + DROP_AHEAD:
+			return false
+	if m.rng.randf() >= DROP_CHANCE:
+		return false
+	it.pass_held = true
+	it.target = at
+	it.power = Match.DROP_POWER
+	it.move = f
+	return true
+
+
+## About how long `o` needs to a puck lying at `at`, s: the distance but his reach, from his speed toward it now, pushing
+## off at his class's push (a skater going away from it has to stop first).
+static func _reach_time(o: Skater, at: Vector3) -> float:
+	var d := Vector3(at.x - o.pos.x, 0.0, at.z - o.pos.z)
+	var gap := maxf(d.length() - Match.PICK_BODY, 0.0)
+	var v := o.vel.dot(d.normalized())
+	var a := float(o.stats()["push"])
+	return (-v + sqrt(v * v + 2.0 * a * gap)) / a
 
 
 ## The spot in the net to shoot at: the side the goalie leaves more of, low or high.
@@ -933,7 +988,9 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 	var pk := m.puck
 	# #209: the point man chases only a loose puck near him (keeping it in at the line); further, he holds the point
 	var pm := point_man(m, s.team)
-	var keep := pm != null and Vector2(pk.pos.x - pm.pos.x, pk.pos.z - pm.pos.z).length() < POINT_KEEP
+	var left := m.dropper()             # #298: left there with a drop pass, for anyone but him, the point man too
+	var keep := pm != null and (Vector2(pk.pos.x - pm.pos.x, pk.pos.z - pm.pos.z).length() < POINT_KEEP
+			or (left != null and left.team == s.team))
 	var fastest := _quickest_to_puck(m, s.team, null if keep else pm)
 	if front_man(m, s.team) == s:
 		_rebound_ready(m, s, it)        # #292
@@ -986,12 +1043,14 @@ static func _hunt_loose(m: Match, s: Skater, it: Intent) -> bool:
 	return false
 
 
-## The team's skater who would get to the puck first (_puck_time), `skip` left out (#209: the point man).
+## The team's skater who would get to the puck first (_puck_time), `skip` left out (#209: the point man),
+## and whoever just dropped it there (#298: he can't take it, Match.dropper).
 static func _quickest_to_puck(m: Match, team: int, skip: Skater = null) -> Skater:
 	var best: Skater = null
 	var bt := INF
+	var left := m.dropper()
 	for o in m.team_skaters(team):
-		if o == skip or o.tied_up() or o.out_of_play():
+		if o == skip or o == left or o.tied_up() or o.out_of_play():
 			continue
 		var t := _puck_time(m, o)
 		if t < bt:
