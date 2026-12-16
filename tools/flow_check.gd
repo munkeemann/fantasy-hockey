@@ -1069,6 +1069,10 @@ func _compendium_checks(menus: Menus) -> void:
 		var its: Array = []
 		for i in m.skaters.size():
 			its.append(Intent.new())
+		if s.puck_ability() == "sneak":   # (the wrap-around, #283: only behind their net, skating across)
+			s.pos = Rink.target_goal(0) + Vector3(-2.5, 0.0, 2.2 * Rink.attack_sign(0))
+			s.vel = Vector3(7.0, 0.0, 0.0)
+			m.give_puck(s)
 		its[0].ability = true
 		m.step(its, DT)
 		var says := CompendiumText.cooldown(s.puck_ability())

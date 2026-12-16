@@ -631,6 +631,9 @@ problems 0. Shot simulator by distance (5 / 8 / 12 / 18 / 20 m): set 3.8 / 2.0 /
 Long shots read in time (#274: `Goalie.late_cap`, an unread shot's goalie plants, the deadeye misreads 0.55 m), 16 Dec,
 20 games on seeds 100 / 200, #270's in brackets: save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3),
 rockets scored 21% / 26% (36% / 41%), problems 0. `docs/DESIGN.md`, "Long shots are always read in time (#274)".
+The 16 Dec balance round (#278-#282, the heavies' speed #285, the Rogue's wrap-around #283), 20 games on seeds 100 / 200,
+#274's in brackets: save % 72.5 / 70.7 (76.7 / 72.9), goals a game 7.1 / 7.5 (5.9 / 7.0), rockets scored 22% / 25% (21% /
+26%), heads off by the bat swing 3.3 / 3.4 a game, wrap-arounds 12 / 16 in all (4 / 8 of them goals), problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
