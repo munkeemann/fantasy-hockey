@@ -33,14 +33,14 @@ confirm with the owner), then a Meshy model.
 
 ## Active (Y)
 
-Nothing on Y today. **Suggestion, not decided** (Claude's, section 12 and ticket 124): second wind, his stamina
+Nothing on Y today. **Suggestion, not decided** (Claude's, ticket 124): second wind, his stamina
 refilled at once.
 
 ## Passive
 
 **Suggestion, not decided** (Claude's): shield arm, a hit from the same weight or lighter only makes him stumble.
 
-Also from section 12 ("The moves the Dash took", Claude's thoughts): the old hip check could suit a heavier class's
+Also Claude's thought, when the Dash went (ticket 86): the old hip check could suit a heavier class's
 active; the old Sniper dash (a quarter-second burst to 1.25 times top speed) could come back as a medium's move.
 
 ## How bots use it

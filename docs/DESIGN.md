@@ -396,7 +396,7 @@ for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim
   when pressed.
 - Teams without a heavy play exactly as before. sim_tests' `_heavy_bots` stages it.
 - **Measured** (16 Dec, bots, 95% intervals): the same line-up on both sides (one heavy, two others), the new bots
-  against the old ones in one match, 96 matches: 69% won (+-9), 1.2 goals a match better (+-0.5), about the same for
+  against the old ones in one match, 136 matches: 65% won (+-8), 0.9 goals a match better (+-0.45), about the same for
   both. The heavy a match, new (old): in front of the net 4.7 s (0.9), shots 5.3 (2.8), goals 1.6 (0.6), of them off
   rebounds 0.7 (0.2), body checks 7.2 (2.6), knockdowns 3.1 (0.9), bursts 1.0 (0.2), pins 0.4 (0.1), pucks freed
   2.2 (0.9). Screened shots stay rare (0.3 a match): bots seldom shoot from range.
@@ -907,7 +907,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
 
 **The Dash is gone** (#86). These class moves on A vanished with it, for the owner to decide whether any comes back as
-a Y ability or a passive (see `docs/GAME_DESIGN.md`, section 12):
+a Y ability or a passive:
 - the Sniper's **dash** (a 0.25 s burst at 1.25 x top speed, every 1.5 s);
 - the heavy's (then the Bruiser) **hip check** (without the puck: everyone within 2.4 m checked, at most a knockdown, every 2 s) and
   **power stride** (with it: a 0.6 s burst that couldn't be poked, and checks on him counted 0.4);

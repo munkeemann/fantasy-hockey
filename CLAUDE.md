@@ -230,7 +230,7 @@ pass. pass is based on LS input. LT is now only to shoot and takes no input from
 along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
 rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake;
 `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
-passing setting are gone, listed in `docs/GAME_DESIGN.md` section 12; see `docs/DESIGN.md`, "Pass on A"); without the puck, A held is the block (#154, Sean: "Currently pressing
+passing setting are gone, see `docs/DESIGN.md`, "Pass on A"); without the puck, A held is the block (#154, Sean: "Currently pressing
 the pass button when you don't have the puck doesn't do anything. Implement a blocking action that crouches your
 character down to one knee in order to block shots easier."): down on one knee while it's held (`Skater.State.BLOCK`,
 0.15 s to get down), up when it's let go or the puck comes (`BLOCK_UP`, 0.25 s); kneeling it glides to a stop fast,

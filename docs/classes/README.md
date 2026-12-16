@@ -1,7 +1,7 @@
 # The classes
 
 One page per class (ticket 138, the owner: "add pages to the design document for each class"). The plan behind them
-is in `docs/GAME_DESIGN.md` section 12, "Three weights, and classes within them". When a class changes, its page
+is in `docs/GAME_DESIGN.md` section 3, "Weight and class". When a class changes, its page
 changes in the same commit.
 
 > "I want 3 weights (heavy, medium, light) and within differnet classes. Heavy will be barbarian and paladin to start.
