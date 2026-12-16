@@ -191,6 +191,7 @@ const VIEWS = [
   { id: 'modes', name: 'Modes', claims: /modes/i },
   { id: 'arenas', name: 'Arenas', claims: /arenas/i },
   { id: 'look', name: 'Look and sound', claims: /art direction|sound and music|releases/i },
+  { id: 'campaign', name: 'Campaign', claims: /campaign/i },
   { id: 'next', name: "What's next", claims: /coming|ideas/i },
   { id: 'decide', name: 'Decisions', claims: /not yet confirmed/i },
 ];

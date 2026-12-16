@@ -11,7 +11,7 @@ the orc warlord, are the same class with the same moves (ticket 254). [All class
 > (ticket 63)
 
 > "for example barbarian's active is beheading with his sword-stick, and his passive is he can't be exploded."
-> (ticket 82, section 12 of the design document)
+> (ticket 82)
 
 > "orc warlord should jsut be barbarian on greenskin team lol"
 > (ticket 254)

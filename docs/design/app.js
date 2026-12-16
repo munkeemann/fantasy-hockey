@@ -80,7 +80,7 @@ const PARTS = {
     const s = S.by.home[0], q = s.body.find(b => b.t === 'quote'), rest = s.body.filter(b => b !== q), first = rest.find(b => b.t === 'list');
     const news = statusTable(), n = k => news.filter(r => r.k === k).length, play = S.classes.filter(c => !c.hidden);
     return { html: `<section class="hero" style="background-image:url(${ROOT}docs/rink/tavern_match_broadcast.png)"><div><h1>Frostbreak</h1><p>${first ? FB.plain(first.items[0].kids[0].text).split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.') : ''}</p></div></section>
-<ul class="facts"><li><a href="#/classes"><b>${play.length}</b>classes to play</a></li><li><a href="#/arenas"><b>${arenaItems().filter(a => /^The (?!rink|ice)/i.test(a.name)).length}</b>arenas</a></li><li><a href="#/next"><b>${n('now')}</b>listed features in the game</a></li><li><a href="#/next"><b>${n('plan') + n('review')}</b>still to come</a></li><li><a href="#/decide"><b>${questions().length}</b>waiting for your yes or no</a></li></ul>
+<ul class="facts"><li><a href="#/classes"><b>${play.length}</b>classes to play</a></li><li><a href="#/arenas"><b>${arenaItems().filter(a => /^The (?!rink|ice)/i.test(a.name)).length}</b>arenas</a></li><li><a href="#/next"><b>${n('review')}</b>being built now</a></li><li><a href="#/campaign"><b>32</b>teams after the crown, the next big plan</a></li><li><a href="#/decide"><b>${questions().length}</b>waiting for your yes or no</a></li></ul>
 <h2>Pick a skater</h2><div class="line">${play.map(c => `<a href="#/classes/${c.id}"><img src="${portrait(c.looks.realm[0])}" alt="">${esc(c.name)}</a>`).join('')}</div>
 <div class="two"><div class="prose">${first ? `<h2>The idea</h2>` + H([{ ...first, items: first.items.slice(1) }]) : ''}<h2>About the document</h2>${H(S.game.intro)}</div><div class="prose"><h2>Where it came from</h2>${q ? H([q]) : ''}${H(rest.filter(b => b !== first))}</div></div>` };
   },
@@ -106,13 +106,13 @@ const PARTS = {
     } };
   },
   play() {
-    const s = S.by.play[0], shots = FB.allTables(S.game).find(t => /^Shot$/.test(t.head[0])), dang = FB.allTables(S.game).find(t => /^Dangle$/.test(t.head[0]));
+    const s = S.by.play[0], dang = FB.allTables(S.game).find(t => /^Dangle$/.test(t.head[0]));
     const X = [
-      [/shooting/i, () => ({ before: D.meter() + (shots ? H([shots]) : ''), after: pics([['docs/match/shot_player.jpg', 'A shot, from behind the shooter'], ['docs/skaters/shot_windups.jpg', 'The three wind-ups']]) })],
+      [/shooting/i, () => ({ before: D.meter(), after: pics([['docs/match/shot_player.jpg', 'A shot, from behind the shooter'], ['docs/skaters/shot_windups.jpg', 'The three wind-ups']]) })],
       [/crosshair/i, () => ({ after: pics([['docs/match/drill_arcs_side.jpg', 'Shots drawn from the side'], ['docs/match/dev_overlays_player.jpg', 'The shot’s path, with the developer overlays on']]) })],
       [/body check/i, () => ({ before: D.checks(), after: pics([['docs/match/burst_close.jpg', 'A check that explodes its target'], ['docs/match/pin_close.jpg', 'Pinned to the boards']]) })],
       [/stick check/i, () => ({ after: pics([['docs/match/stick_close.jpg', 'A stick check knocks the puck loose'], ['docs/skaters/block.jpg', 'Down on one knee to block']]) })],
-      [/deke/i, () => ({ before: dang ? `<div class="dgs wide">${dang.rows.map(r => `<div>${D.dangle(r[0])}<h4>${T(r[0].replace(/\*\*/g, ''))}</h4><p>${T(r[1])}</p><p>${T(r[2])}</p></div>`).join('')}</div>` : '' })],
+      [/deke/i, () => ({ before: dang ? `<div class="dgs wide">${dang.rows.map(r => `<div>${D.dangle(r[0])}<h4>${T(r[0].replace(/\*\*/g, ''))}</h4></div>`).join('')}</div>` : '' })],
       [/goalie/i, () => ({ before: D.saves(S.R), after: pics([['docs/skaters/goalies.jpg', 'Both goalies and their five saves'], ['docs/match/shot_net.jpg', 'What the shooter sees']]) })],
       [/faceoff/i, () => ({ before: D.rink(S.R, S.F), after: pics([['docs/match/faceoff_end_player.jpg', 'An end-zone faceoff'], ['docs/match/faceoff_end_broadcast.jpg', 'The same faceoff from the stands']]) })],
       [/skating/i, () => ({ after: pics([['docs/match/carry_player.jpg', 'Carrying the puck up the ice'], ['docs/match/tracks_tavern.jpg', 'Skates leave tracks in the ice']]) })],
@@ -145,9 +145,10 @@ const PARTS = {
   look() {
     return { html: '<h1>Look and sound</h1>' + sections(S.by.look, s => ({ after: /art/i.test(s.text) ? pics([['docs/skaters/team_colours.jpg', 'Every body in both team colours'], ['docs/ui/oak_front_1280x800.png', 'The menus: oak and ice'], ['docs/ui/cooldown_icons.png', 'The ability symbols'], ['docs/concept/paladin_smite.jpg', 'Concept: the Paladin’s smite'], ['docs/concept/druid_roots.jpg', 'Concept: the Druid’s roots'], ['docs/concept/rogue.jpg', 'Concept: the Rogue']]) : /sound/i.test(s.text) ? `<p><a href="#/sounds">Hear every sound and pick your favourites</a></p>` : '' })) };
   },
+  campaign() { const s = S.by.campaign[0]; return { html: `<h1>${T(head(s.text))}</h1><div class="prose">${H(s.body)}</div>` + sections(s.subs) }; },
   next() {
-    const rows = statusTable(), K = [['', 'Everything'], ['plan', 'Planned'], ['review', 'In review'], ['now', 'In the game'], ['gone', 'Gone']].filter(k => !k[0] || rows.some(r => r.k === k[0]));
-    const big = S.by.next.filter(s => !FB.tableWith(s.body, /Status/)), first = S.by.next.find(s => FB.tableWith(s.body, /Status/)), start = rows.some(r => r.k === 'plan') ? 'plan' : '';
+    const rows = statusTable(), K = [['', 'Everything'], ['plan', 'Planned'], ['review', 'In progress'], ['now', 'In the game'], ['gone', 'Gone']].filter(k => !k[0] || rows.some(r => r.k === k[0]));
+    const big = S.by.next.filter(s => !FB.tableWith(s.body, /Status/)), first = S.by.next.find(s => FB.tableWith(s.body, /Status/)), start = '';
     return { html: `<h1>What’s next</h1><div class="seg filter">${K.map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === start}">${n} ${k ? rows.filter(r => r.k === k).length : rows.length}</button>`).join('')}</div>
 <ul class="news">${rows.map(r => `<li data-s="${r.k}"><b class="st ${r.k}">${esc(r.s)}</b><span>${T(r.what)} <small>${T(r.id)}</small></span></li>`).join('')}</ul>
 ${first ? `<div class="prose">${H(first.body.filter(b => !(b.t === 'table' && /Status/.test(b.head.join()))))}</div>` : ''}` + big.map(s => `<h1 style="margin-top:1.2em">${T(head(s.text))}</h1><div class="prose">${H(s.body)}</div>` + sections(s.subs)).join(''), wire() {
@@ -205,7 +206,7 @@ function questions() {
   const Q = [], add = (group, i, d) => { const text = i.kids[0] ? i.kids[0].text : ''; let h = 0; for (const c of FB.plain(text)) h = (h * 31 + c.charCodeAt(0)) | 0; Q.push({ group, kids: i.kids, text, d, key: 'q' + (h >>> 0).toString(36) }); };
   const s = S.by.decide[0]; let g = 'The game';
   for (const b of s.body) { if (b.t === 'p') g = b.text.replace(/\*\*/g, '').replace(/[.:]$/, ''); else if (b.t === 'list') b.items.filter(i => !i.check).forEach(i => add(g, i, S.game)); }
-  FB.walk(S.by.next, x => { if (/open questions/i.test(x.text)) x.body.filter(b => b.t === 'list').forEach(b => b.items.forEach(i => add('Bigger ideas', i, S.game))); });
+  for (const [v, name] of [['campaign', 'The campaign'], ['next', 'Bigger ideas']]) FB.walk(S.by[v], x => { if (/open questions/i.test(x.text)) x.body.filter(b => b.t === 'list').forEach(b => b.items.forEach(i => add(name, i, S.game))); });
   for (const c of S.classes) { const o = FB.find(S.docs[c.id], /open questions/i); if (o) o.body.filter(b => b.t === 'list').forEach(b => b.items.forEach(i => add(c.name, i, S.docs[c.id]))); }
   return Q;
 }

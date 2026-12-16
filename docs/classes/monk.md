@@ -78,7 +78,7 @@ Numbers from `scripts/sim/match.gd` (`FLURRY_*`).
 
 ## Passive: Tips
 
-The game had no tips (docs/GAME_DESIGN.md section 12 plans them for everyone); this is the Monk's, built first and
+The game had no tips (docs/GAME_DESIGN.md section 13 has them for everyone as an idea); this is the Monk's, built first and
 kept small (`Match._tips`, `TIP_*`).
 
 - A teammate's **shot** (LT, not an A pass), at 12 m/s or more and no higher than 1 m, passing within **0.9 m** of
@@ -160,5 +160,5 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 
 - All numbers above, once the owner has played it: the flurry's reach (1.65 m) and blade (0.4 m), the burst (1.4
   times, 3 s), the 7.5 s and 10 s cooldowns, the tip's reach (0.9 m) and the 85% it keeps.
-- Tips are the Monk's only: section 12 plans weaker tips for everyone. Build those too?
+- Tips are the Monk's only: section 13 has weaker tips for everyone as an idea. Build those too?
 - A tip only on a shot, not a pass ("shot-pass"): should a hard pass across the slot tip as well?

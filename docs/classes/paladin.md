@@ -131,7 +131,7 @@ stick with it. A Dangler at 7 m/s moves him 0.84 m without the light, not at all
 
 ## Passive: steadfast
 
-Can't be pinned on the boards (Claude's suggestion in GAME_DESIGN section 12, kept). "Pinned" is the body check's pin
+Can't be pinned on the boards (Claude's suggestion, kept). "Pinned" is the body check's pin
 (ticket 76), the only thing in the game that holds a skater on the boards. A check that would pin him is shrugged
 off instead: he braces, wobbles, keeps the puck and his speed (less any push into the boards), and the checker
 bounces off. The play log's check line says `brace`. In open ice he takes checks as any heavy does. In the sim tests
