@@ -1502,3 +1502,87 @@ Likely exploits: a type, spot and hole that scores 90% or more (at least 4 on ta
   none
 wrote docs/shots/shot_sim.csv (1296 rows)
 ```
+
+
+## After #270 (good shots from range go in sometimes)
+
+Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near the
+blue line) seems way too hard without a perfect shot, even when using powers." The goalie no longer tracks a shot it
+hasn't read (`Goalie.unread`), and reads a hard shot late more often from 6-24 m (`late_read`, `late_by`); see
+`docs/DESIGN.md`, "Good shots from range go in sometimes (#270)". The tool has two new flags for it: `--dists=` (the
+spots' distances, 5,8,12,18 by default) and `--ability=rocket|guided|blast|sneak` (the shooter is that class, its
+with-the-puck ability armed; the blast puts a defender 3 m out in the shot's path); and a "By distance" table.
+
+The usual run (`--trials=6 --both`), before (the branch's base) and after, goal % of on-target shots by distance, all
+angles and holes, and with `--dists=20` for the blue line:
+
+```
+               5 m     8 m    12 m    18 m    20 m
+set, before    3.8%    0.8%    2.5%    0.6%    1.9%
+set, after     3.8%    2.0%    6.5%    5.7%    5.1%
+moving, before 18.5%  16.5%    4.1%    3.1%    6.5%
+moving, after  18.5%  17.6%   10.9%   12.7%   14.4%
+```
+
+No likely exploits before or after. The new run by type (set, then moving):
+
+```
+By distance (all angles and holes): goal % of on-target shots
+type          5 m      8 m     12 m     18 m
+snap         7.4%     1.5%     6.1%    11.1%
+wrist50      1.1%     1.9%     8.8%     3.7%
+wrist100     3.8%     3.4%     9.0%     6.2%
+slap         3.0%     1.1%     1.9%     1.9%
+ALL          3.8%     2.0%     6.5%     5.7%
+
+By distance (all angles and holes): goal % of on-target shots
+type          5 m      8 m     12 m     18 m
+snap        22.3%    23.8%    13.3%    13.6%
+wrist50     24.5%    19.4%    16.5%    17.9%
+wrist100    23.2%    25.8%    13.0%    17.9%
+slap         4.2%     2.2%     0.8%     1.2%
+ALL         18.5%    17.6%    10.9%    12.7%
+```
+
+```
+Weakest holes (all types and spots): goal % of on-target shots
+  glove_low       7.2%  (30 of 416, time 0.32 s)
+  pad_r           7.1%  (30 of 424, time 0.32 s)
+  pad_l           6.3%  (27 of 432, time 0.32 s)
+  blocker_high    5.5%  (23 of 415, time 0.33 s)
+  blocker_low     5.5%  (23 of 416, time 0.32 s)
+  glove_high      3.5%  (15 of 427, time 0.32 s)
+  short           2.1%  (9 of 431, time 0.32 s)
+  long            2.1%  (9 of 431, time 0.32 s)
+  five            0.0%  (0 of 432, time 0.32 s)
+
+Weakest holes (all types and spots): goal % of on-target shots
+  blocker_low    18.9%  (76 of 402, time 0.33 s)
+  glove_low      18.2%  (75 of 413, time 0.33 s)
+  pad_r          17.7%  (73 of 413, time 0.33 s)
+  pad_l          16.7%  (71 of 425, time 0.33 s)
+  long           14.7%  (63 of 430, time 0.33 s)
+  glove_high     13.9%  (59 of 423, time 0.33 s)
+  short          13.9%  (60 of 432, time 0.33 s)
+  blocker_high   13.8%  (57 of 414, time 0.34 s)
+  five            9.0%  (39 of 432, time 0.32 s)
+
+```
+
+With the abilities (`--trials=4 --both --dists=8,12,18,20 --types=wrist100 --ability=...`), goal % at 8 / 12 / 18 /
+20 m, before -> after:
+
+```
+          set goalie                                   moving goalie
+rocket    2.2 / 8.6 / 1.9 / 0.0  -> 3.4 / 10.5 / 24.1 / 25.0    29.3 / 11.4 / 16.7 / 16.7 -> 29.9 / 15.4 / 36.1 / 33.3
+guided    0.0 / 3.9 / 2.8 / 2.8  -> 0.0 /  6.1 / 15.7 /  8.3    23.3 /  3.9 /  7.4 /  2.8 -> 43.9 / 40.6 / 24.1 / 16.7
+blast    10.6 / 0.0 / 0.9 / 2.8  -> 11.7 / 7.2 /  0.9 /  0.0    22.8 /  1.1 /  2.8 /  0.0 -> 24.0 / 13.7 / 22.2 / 13.9
+sneak     1.1 / 0.0 / 1.9 / 0.0  -> 2.2 /  5.8 /  6.5 /  0.0    14.7 /  6.1 /  0.9 /  0.0 -> 16.4 / 15.5 / 22.2 / 13.9
+```
+
+Their "likely exploits" at 4 trials are single cells of 4 of 4: before, the blast at straight-8 blocker_low; after, the
+rocket at glove45-18 long (set) and straight-20 five-hole (moving). Four shots is too few to call either an exploit.
+
+Reading (Claude's): from 5 m nothing changed; from the hash marks and the blue line a good shot now goes in about one
+time in sixteen against a set goalie and one in eight against a moving one, and the abilities help most from
+there. The slap is still read off its wind-up (never late) and scores no more than before.

@@ -238,9 +238,10 @@ crosshair that bursts a light skater, floors a medium and staggers a heavy, #115
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
 her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
 (her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
-deadeye: from 10 m out the goalie reads it later (up to 75% of the time 0.25 s late, from 26 m) and misreads it more
-(up to 0.15 m), so from 25-30 m about half score at a set goalie, against none of her full-power shots, and close in
-no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a smite, the stick slammed
+deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m, only 0.12 s before it gets there:
+#270) and misreads it more (up to 0.15 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
+full-power shots, and close in no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a
+smite, the stick slammed
 on the ice after a 0.4 s wind-up, 10 s apart, without the puck, #123; measured from where the stick hits (#155, Sean:
 "when you use it very close they are killed (similar to how the barbarian works), but if they are further away (within
 the boundary of where the marks are on the ground) they are knocked away and lose the puck"): within 1.5 m an
@@ -406,7 +407,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `742 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `744 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -580,6 +581,17 @@ Dec, 20 games on seed 100, master's own #228 numbers in brackets: goals a game 3
 shots blocked by skaters 7; bots kneel 3.8 times a game and stopped 1 shot kneeling in 20 games: bots shoot only
 through a clear lane, so a kneeler in it mostly keeps the shot from coming (against a person winding up LT it is down
 in time). Problems 0.
+
+Low shots to the shooter's left and goals from range (#269, #270; Sean: "it is impossible to shoot low" to the left;
+scoring from the hash marks or the blue line "seems way too hard without a perfect shot, even when using powers"), 15
+Dec. #269: the crosshair looks through goalies (`Aim.resolve`), so a low shot goes where aimed; seed 3, 6 games: save %
+76.6, problems 0. #270: a goalie doesn't track a shot it hasn't read (`Goalie.unread`) and reads hard shots from 6-24 m
+late more often (`late_read`, `late_by`). 20 games on seeds 100 / 200, before in brackets: save % 70.4 / 68.9 (71.7 /
+72.3), goals a game 7.7 / 8.3 (6.8 / 7.4), goals from 8-24 m 46 / 45 (26 / 27), from inside 8 m 63 / 65 (63 / 80),
+breakaways scored 24% / 24% (18% / 17%), rockets scored 36% / 41% (42% / 36%). Seed 3, 6 games: save % 71.3, 7.5 goals,
+problems 0. Shot simulator by distance (5 / 8 / 12 / 18 / 20 m): set 3.8 / 2.0 / 6.5 / 5.7 / 5.1% (3.8 / 0.8 / 2.5 /
+0.6 / 1.9), moving 18.5 / 17.6 / 10.9 / 12.7 / 14.4% (18.5 / 16.5 / 4.1 / 3.1 / 6.5); no exploits.
+`LATE_MAX` is the knob: 0 gave 74.6 / 71.1, 0.3-0.4 about 66.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

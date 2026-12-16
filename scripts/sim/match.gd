@@ -348,7 +348,8 @@ const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a p
 const ROCKET_SPEED := 50.0     # m/s off the stick from RANGE_FAR out (54 before #198): her full-power shot 42, the Sniper's 38
 const RANGE_NEAR := 10.0       # m from the goal: closer, no edge (her full-power shot's speed, no late read)
 const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m out, the blue line 20)
-const RANGE_CHANCE := 0.75     # the chance at RANGE_FAR that the goalie reads it RANGE_LATE late (in proportion closer)
+const RANGE_CHANCE := 0.9      # the chance at RANGE_FAR that the goalie reads it late (less closer: #270, by the square
+                               # of range_edge; 0.75 in proportion before)
 const RANGE_LATE := 0.25       # s later it reads it when it does (on top of any late read, #99)
 const RANGE_ERR := 0.15        # m more error in where it reads it crossing, at RANGE_FAR
 # The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
@@ -2021,9 +2022,13 @@ func _rocket_shot(s: Skater) -> void:
 	s.rocket_armed = false
 	var dist := _goal_dist(s.team, puck.pos)
 	var edge := range_edge(dist)
-	var late := edge > 0.0 and rng.randf() < RANGE_CHANCE * edge
+	var late := edge > 0.0 and rng.randf() < RANGE_CHANCE * edge * edge   # (#270: edge squared: the blue line less)
 	if late:
-		puck.read_late += RANGE_LATE
+		# #270: as late as a late read from range (Goalie.late_by: it sees it only Goalie.LATE_LEFT before it gets
+		# there), at least RANGE_LATE on top of the shot's own. A shot it hasn't read it no longer tracks
+		# (Goalie.unread), so with RANGE_LATE alone (and a goalie's own late read faded out past the blue line,
+		# Goalie.LATE_FADE) the deadeye from 25-30 m fell to 8% at 0.36 s; at 0.45 s the bots' rockets scored 54%
+		puck.read_late = maxf(puck.read_late + RANGE_LATE, Goalie.late_by(dist, puck.vel.length()))
 	puck.read_err += RANGE_ERR * edge
 	events.append({"kind": "rocket", "who": s.id, "pos": puck.pos, "vel": puck.vel, "dist": dist, "edge": edge,
 			"late": late})
@@ -3275,7 +3280,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
-		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
+		puck.read_late = Goalie.late_by(dist, puck.shot_speed) if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		puck.read_err = 0.0
 		# #217: the shot's type and the wind-up the goalie saw. A skater screening it hides the wind-up (no warning,
 		# the late read as any shot's); a slap seen coming is never read late.

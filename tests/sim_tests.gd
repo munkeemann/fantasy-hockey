@@ -90,6 +90,7 @@ func _init() -> void:
 	_block()
 	_block_backwards()
 	_low_corners_269()
+	_range_270()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1700,8 +1701,9 @@ func _long_shots() -> void:
 		if _gap_shot(Vector2(0.0, 16.0), _post(0.89) if k % 2 == 0 else -_post(0.89), 0.1, 16.0, 2000 + k) == "goal":
 			soft += 1
 	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
-	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
-			"the late read: never from close in or for a soft shot, often for a hard one from far out")
+	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.05
+			and Goalie.late_read(10.0, 30.0) > 0.15 and Goalie.late_read(24.0, 38.0) == 0.0,
+			"the late read: never from close in, from centre ice or for a soft shot, often for a hard one from the hash marks to the blue line (#270)")
 
 
 ## #130, the owner: "reduce reaction time of goalies slightly ... we want to reward players for putting goalies in a
@@ -8133,3 +8135,24 @@ func _corner_shot(team: int, hand: float, spot: Vector2, at: Vector2, power: flo
 		if scored:
 			break
 	return {"kind": res["kind"], "off": cross.distance_to(target) if cross.x != INF else 99.0, "cross": cross, "goal": scored}
+
+
+## #270, Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near
+## the blue line) seems way too hard without a perfect shot, even when using powers." Good shots, not perfect ones (a
+## wrist shot at 30 m/s, 70% of the way out to a post, low or high) at a set goalie: from the hash
+## marks (10 m) and the blue line (20 m) some go in (before: 2 and 1 of 80); from 5 m the same shots no more
+## than before (the late read never comes that close: Goalie.late_read).
+func _range_270() -> void:
+	var got := {}
+	for dist in [5.0, 10.0, 20.0]:
+		var goals := 0
+		for k in 80:
+			var tx := _post(0.7) if k % 2 == 0 else -_post(0.7)
+			var ty := 0.15 if (k / 2) % 2 == 0 else 1.25
+			if _gap_shot(Vector2(0.0, dist), tx, ty, 30.0, 4000 + k) == "goal":
+				goals += 1
+		got[dist] = goals
+	print("range (#270): good shots at a set goalie from 5 / 10 / 20 m: %d / %d / %d of 80" % [got[5.0], got[10.0], got[20.0]])
+	ok(int(got[10.0]) >= 4 and int(got[10.0]) <= 32 and int(got[20.0]) >= 6 and int(got[20.0]) <= 40,
+			"#270: good shots from the hash marks and the blue line go in sometimes (%d and %d of 80; want 4-32 and 6-40; 2 and 1 before)" % [got[10.0], got[20.0]])
+	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])

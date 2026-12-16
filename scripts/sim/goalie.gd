@@ -138,11 +138,18 @@ const COVER_ZONE := 3.0        # ... no further than this from the middle of the
 const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net
 const POST_IN := 0.3           # m: hugging a post, its middle is this far inside the post
 const POST_OUT := 0.35         # m: and this far out in front of the goal line
-const LATE_MAX := 0.6          # #99: the most likely it is to read a shot late (a hard one from far out) ...
-const LATE_FAR := Vector2(8.0, 20.0)    # ... m from the net: never late from closer than the first, most from the second
-const LATE_HARD := Vector2(18.0, 34.0)  # ... m/s: never late below the first, most from the second
+const LATE_MAX := 0.2          # #99: the most likely it is to read a shot late (a hard one from far out; #270: 0.6
+                               # before, when a late read seldom scored; 0.3-0.4 with `unread` took bot save % to 66) ...
+const LATE_FAR := Vector2(6.0, 10.0)    # ... m from the net: never late from closer than the first, most from the second
+                                        # (#270: 8-20 before: the hash marks hardly ever) ...
+const LATE_FADE := Vector2(16.0, 24.0)  # ... #270: less again past the blue line, none from centre ice (the Ranger's rocket
+                                        # is the shot from out there, #198) ...
+const LATE_HARD := Vector2(16.0, 30.0)  # ... m/s: never late below the first, most from the second (#270: 18-34: a wrist
+                                        # shot counts nearly in full)
 const LATE_T := 0.36           # ... and how late, s on top of REACT before it slides to the shot (#196: 0.3 before
-                               # its quicker reactions, which made a late read too short to matter)
+                               # its quicker reactions, which made a late read too short to matter) ...
+const LATE_LEFT := 0.12        # ... #270: or later, so that it reads it no sooner than this before the puck gets there
+                               # (from the blue line LATE_T alone left it time to slide across and save)
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 # Cutting the angle (#105; Claude's numbers, see docs/DESIGN.md "Goalies"):
 const CUT_MAX := 2.4           # m out from the middle of the goal line at most: to the crease's edge (2.35); 2.8 or
@@ -236,13 +243,18 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	var top := SPEED * (float(MOVE_SLIDE[g.save_move]) if g.move_t >= 0.0 else 1.0)
 	if want.length() > top:
 		want = want.normalized() * top
+	var blind := not go and not behind and unread(m, g)
+	if blind:
+		want = g.vel           # #270: a shot it hasn't read yet: it carries on as it was, no tracking the puck in flight
 	g.vel = g.vel.move_toward(want, ACCEL * dt)
 	g.pos += g.vel * dt
 	g.pos.y = 0.0
 	var look := Vector3(p.x - goal.x, 0.0, p.z - goal.z)   # out from the net's middle toward the puck (#99)
 	if not line.is_empty():
 		look = line["face"]
-	if behind:
+	if blind:
+		pass                   # (#270: and keeps its facing till it reads the shot)
+	elif behind:
 		var up_ice := atan2(0.0, out)
 		var side := clampf((p.x - g.pos.x) / 1.5, -1.0, 1.0)
 		g.facing = wrapf(rotate_toward(g.facing, up_ice + side * out * POST_TURN, 10.0 * dt), -PI, PI)
@@ -505,6 +517,29 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 	return {"at": at, "face": -v}
 
 
+## A shot on its way to the goalie's net that it hasn't read yet (#270, Sean: "Generally scoring from medium distance
+## (near the hash marks in front of the net) or from long range (near the blue line) seems way too hard without a perfect
+## shot, even when using powers."): before, its positioning went on following the puck in flight (out from the middle of
+## its net toward the puck) from the moment it left, read or not, so it slid with every shot for free and the reaction
+## time, the late read and the abilities' late reads only delayed the save move. Now a shot it reads late (the shot's
+## read_late: `late_read` from range, the Ranger's deadeye, smoke, the sneak attack, a guided shot, a sold fake) it
+## doesn't see till REACT (REACT_SET when set) plus that: it carries on as it was meanwhile. A shot read on time it
+## follows as before.
+static func unread(m: Match, g: Skater) -> bool:
+	var pk := m.puck
+	if m.phase != Match.Phase.PLAY or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
+		return false
+	if pk.read_late <= 0.0 or pk.flight_t >= (g.react_at if g.react_at >= 0.0 else REACT) + pk.read_late:
+		return false
+	return arrive_in(g, pk) < INF
+
+
+## How late a late read is for a shot from `dist` m at `speed` (#270): LATE_T, or more for a long shot, so it reads it
+## only LATE_LEFT before the puck reaches it (the Ranger's deadeye too, Match._rocket_shot).
+static func late_by(dist: float, speed: float) -> float:
+	return maxf(LATE_T, dist / maxf(speed, 1.0) - LATE_LEFT)
+
+
 ## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.
 static func home_depth(dist: float) -> float:
 	return clampf(0.45 + 0.05 * dist, 0.5, 1.3) * OUT_MORE   # #102: further out in front of the wider net
@@ -607,9 +642,10 @@ static func is_set(g: Skater, to_p: Vector3) -> bool:
 
 
 ## The chance the goalie reads a shot from `dist` m out at `speed` m/s late (#99): none from close in or for a soft
-## shot, up to LATE_MAX for a hard one from far out.
+## shot, up to LATE_MAX for a hard one from the hash marks to the blue line, less again beyond it (#270).
 static func late_read(dist: float, speed: float) -> float:
 	var far := clampf((dist - LATE_FAR.x) / (LATE_FAR.y - LATE_FAR.x), 0.0, 1.0)
+	far *= 1.0 - clampf((dist - LATE_FADE.x) / (LATE_FADE.y - LATE_FADE.x), 0.0, 1.0)
 	var hard := clampf((speed - LATE_HARD.x) / (LATE_HARD.y - LATE_HARD.x), 0.0, 1.0)
 	return LATE_MAX * far * hard
 

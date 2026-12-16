@@ -580,6 +580,42 @@ goal line within 3 mm of the crosshair. A set goalie still saves the low corners
 question, scoring from range). Skaters still stop the crosshair (a pass to the blade); goalies no longer do, so a
 crosshair on a goalie with nothing behind it goes on to the ice, the boards or the air behind it.
 
+### Good shots from range go in sometimes (#270)
+
+Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near the
+blue line) seems way too hard without a perfect shot, even when using powers."
+
+The cause: a late read hardly mattered. A goalie's positioning followed the puck in flight from the moment it left
+(out from the middle of its net toward the puck), read or not, so it slid with every shot for free; the reaction time,
+the late read (#99) and the abilities' late reads only delayed its save move. From the hash marks it had cut the angle
+and the read came on time; from the blue line a late read of 0.36 s still left it time to slide across and save.
+Measured before (shot simulator, 6 trials, goal % of on-target shots at 8 / 12 / 18 / 20 m): a set goalie 0.8 / 2.5 /
+0.6 / 1.9%, a moving one 16.5 / 4.1 / 3.1 / 6.5%; sim test `_range_270` (good wrist shots, 30 m/s, 70% of the way to a
+post, at a set goalie): 2 of 80 from 10 m, 1 of 80 from 20 m.
+
+What changed (Claude's numbers):
+- **A shot it hasn't read, it doesn't see** (`Goalie.unread`): until REACT (REACT_SET when set) plus the shot's
+  `read_late`, the goalie carries on as it was, no tracking, its facing kept. A shot read on time it follows as before.
+  This one rule covers every late read: from range, the Ranger's deadeye, smoke, the sneak attack, a guided shot, a
+  sold fake.
+- **The late read from the hash marks to the blue line** (`Goalie.late_read`): none inside `LATE_FAR.x` 6 m, all of it
+  from 10 m (8-20 m before), fading out again from `LATE_FADE` 16 m to none from 24 m (centre ice is the Ranger's
+  rocket's range); hard from `LATE_HARD` 16-30 m/s (18-34: a wrist shot now counts nearly in full); at most `LATE_MAX`
+  0.2 (0.6). 0.3-0.4 with the new rule took bot save % to about 66.
+- **How late** (`Goalie.late_by`): `LATE_T` 0.36 s, or later for a long shot, so it reads it only `LATE_LEFT` 0.12 s
+  before the puck gets there.
+- **The deadeye** (`Match._rocket_shot`): `RANGE_CHANCE` 0.9 times the edge squared (0.75 times the edge), at least
+  `late_by` late. With only `RANGE_LATE` on top it fell to 8% from 25-30 m (the goalie's own late read, which used to
+  come on top of it 60% of the time, is gone out there); with 0.45 s the bots' rockets scored 54%.
+
+After (same measurements): set 2.0 / 6.5 / 5.7 / 5.1%, moving 17.6 / 10.9 / 12.7 / 14.4%; from 5 m unchanged (3.8% set,
+18.5% moving); no likely exploits. `_range_270`: 5 and 11 of 80 (22 of 80 from 5 m, as before). Bots (20 games, seeds
+100 / 200): save % 70.4 / 68.9 (71.7 / 72.3 before), goals a game 7.7 / 8.3 (6.8 / 7.4); goals from 8-24 m 46 / 45
+(26 / 27), from inside 8 m no more (63 / 65 against 63 / 80); breakaways scored 24% / 24% (18% / 17%: a breakaway is any unpressed shot, and
+most of the new ones are from range); rockets scored 36% / 41% (42% / 36%). The deadeye test (`_deadeye`, a set
+goalie, 25-30 m) 32% of armed rockets (47%). The with-the-puck abilities' wrist shots from 18-20 m: the rocket at a
+set goalie 24-25% (0-2%), the guided shot 8-16% (3%), and against a moving goalie every ability 14-36% (0-17%).
+
 ## Controls (first build)
 
 | | Gamepad | Keyboard + mouse |
@@ -1190,6 +1226,11 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   (`MOVE_REACT_SET` 0.09, `MOVE_OUT` 0.07: 40%, 42%, 41%), where her full-power shot scores none from any of them.
   Sim test `_deadeye` (48 shots at the four corners from three angles at a set goalie): from 25-30 m 49% of the armed
   shots score, 0% of her full-power shots; from 8 m the same (31 and 31 of 48).
+  Since #270 (a goalie no longer tracks a shot it hasn't read, `Goalie.unread`): `RANGE_CHANCE` 0.9 times the edge
+  squared, and when it comes the goalie reads it at least `Goalie.late_by` late (only `LATE_LEFT` 0.12 s before the
+  puck gets there). `_deadeye`: 32% of armed rockets from 25-30 m, 10% of her full-power shots; bots' rockets in matches
+  score as before (36-41%); from 18-20 m a set goalie lets in about a quarter (none before). See "Good shots from range
+  go in sometimes (#270)".
 - Goalies: the goal grid at 50 m/s (sim test, close in) has 38 of 75 score, as the grid's 38 m/s column (36 of 75).
 - What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
   bright fletching green while `Puck.rocket` is set; arming: the bowstring, soft and high; the shot's crack plus the
