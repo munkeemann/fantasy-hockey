@@ -806,12 +806,6 @@ Only what isn't in the game yet. What is in it is in sections 2 to 10.
 
 | | What | Status |
 |---|---|---|
-| ticket 298 | The drop pass: tap A with the left stick straight back and the puck stays for the teammate behind | in progress |
-| ticket 299 | Aimed faceoffs: X still wins the draw, the left stick picks where the puck goes | in progress |
-| ticket 300 | Hats on the ice for a hat trick | in progress |
-| ticket 301 | Concentration: knock a caster down, or blow it up, and the spell it is holding ends | in progress |
-| ticket 302 | The Monk's bot: Y for loose pucks, the burst for breakaways, in front of the net for tips | in progress |
-| ticket 303 | The Sorcerer: her freeze waits half as long again, her mirrors stand twice as far apart | in progress |
 | ticket 306 | The tournament, barebones: 32 teams, five rounds, one crown (section 12) | in progress |
 | ticket 176 | The Shaman, in the Fighter's place: waiting for the owner's design | planned |
 

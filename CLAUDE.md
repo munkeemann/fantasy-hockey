@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -202,7 +202,11 @@ into the boards it pins its target there, longer the bigger the checker, #76; se
 and "Pinned to the boards"); X or right mouse deke with the puck, the stick check without it, and at a faceoff the draw: the first centre to tap it
 after the dropped puck hits the ice (NOW! on the HUD) wins the puck, a tap before that locks them out 0.3 s, nobody in
 1 s and it's the old race to the puck (#167, the owner: "make a mini game for the faceoffs. whichever center taps X
-soonest after the puck hits the ice wins control"; `Match._draw`, see `docs/DESIGN.md`, "The draw") (#77, the owner: "X
+soonest after the puck hits the ice wins control"; `Match._draw`, see `docs/DESIGN.md`, "The draw").
+The winner's left stick at the tap aims the draw (#299, the owner: "LS is direction and X is still to win"): back to the
+defender, left / right to that side's teammate, forward loose past the other centre, centred on his own stick
+(`Match.draw_aim`, `Bot.DRAW_WAYS`; `docs/DESIGN.md`, "Aiming the draw"); selfplay's `DRAWS` lines say who has the puck
+3 s later, ui_shot's `faceoff`, `faceoff2`, `faceoff4` show the prompt. X without the puck in play: the stick check (#77, the owner: "X
 becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
 like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
 (`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
@@ -230,7 +234,11 @@ pass. pass is based on LS input. LT is now only to shoot and takes no input from
 along the ice exactly the way the left stick points relative to the skater, up straight ahead, right its right, #70's
 rule; straight ahead with the stick centred; a tap 15 m/s, filled over 0.75 s to 24 m/s, no fake;
 `Match.pass_way`, `pass_puck`; the Dash, its class moves and the Directional
-passing setting are gone, see `docs/DESIGN.md`, "Pass on A"); without the puck, A held is the block (#154, Sean: "Currently pressing
+passing setting are gone, see `docs/DESIGN.md`, "Pass on A"). Drop pass (#298, the owner: "let's add drop pass though"): A
+tapped (let go within 0.2 s) with the left stick within 35 degrees of straight back leaves the puck where it is (1 m/s)
+for a teammate behind, the dropper barred from it for 1 s unless someone else touches it; held, it's the pass back
+(`Match.is_drop`, `drop_puck`, `dropper`; the pass event's `drop`; bots `Bot._drop_at`; `docs/DESIGN.md`, "The drop
+pass"). Without the puck, A held is the block (#154, Sean: "Currently pressing
 the pass button when you don't have the puck doesn't do anything. Implement a blocking action that crouches your
 character down to one knee in order to block shots easier."): down on one knee while it's held (`Skater.State.BLOCK`,
 0.15 s to get down), up when it's let go or the puck comes (`BLOCK_UP`, 0.25 s); kneeling it glides to a stop fast,
@@ -293,7 +301,12 @@ gold symbols on dark plates that dim under a clockwise sweep with the seconds le
 ready, Y / V and LB / E under them; they replaced the gold bar; see `docs/DESIGN.md`, "The cooldown icons"); a skater beheaded or burst comes back three
 seconds later (#157, Sean: "When a player is killed, make a 3 second respawn time.") on the end-zone faceoff dot of its own zone on the side where it fell, the other dot if that one is taken, #131,
 the owner: "exploded/decapitated players now respawn on their defensive dots rather than center ice"; `Match.respawn_spot`;
-see `docs/DESIGN.md`, "Class abilities" and its "Where they come back");
+see `docs/DESIGN.md`, "Class abilities" and its "Where they come back").
+Concentration (#301): what a skater holds up after casting (`Match.concentration`: freeze, mirrors, roots, shield, an
+armed shot) ends when it is floored or killed (`Match._conc_broken`, a `conc_end` event each). Any new way to put a
+skater DOWN must call `_conc_broken` (`_take_out` does it for kills), and a new lasting ability adds itself to both. Not
+concentration: smoke, burst, penguin, holy light, a shot in flight. `docs/DESIGN.md`, "Concentration (#301)". selfplay
+prints how many spells were broken, by kind (the default line-up casts none of them: use `--lineup=prd,src`).
 R3 or R / middle mouse quick turn (camera 180 degrees, toward the camera's shoulder); L3 or F puck cam on / off (#15; Y no longer, #62; L3 only with Settings' "Puck cam on L3" on, off by default, #109, the owner: "I keep hitting it by accident"; F always); Start or
 Esc pause. Back (the pad's Select) or Tab held in a match is the scoreboard (#295, the owner: "Let's add some rocket league
 style scoreboard and box score to the game"; Back no longer pauses a match): `BoxScore` (`scripts/sim/box_score.gd`,
@@ -440,7 +453,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `814 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `932 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -453,7 +466,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (24 of 24) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (25 of 25) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
@@ -688,6 +701,12 @@ Godot gotchas that cost time here:
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+- Hats for a hat trick (#300): `scripts/view/hat_shower.gd` (`HatShower`), a view only: a skater's third goal (and every
+  third after; the sim counts in `Match.goals_by`, the goal event's `n`) and the crowd throws 120 hats on the ice, HAT
+  TRICK! on the HUD (`Hud.hat_trick`); that goal's replay starts at `HatShower.LEAD` (3 s) and its pause is 2.5 s longer
+  (`HatShower.hold`, which Game puts in `goal_hold` for every goal). Their paint is `python tools/make_hats.py`, then
+  `--import`; pictures `match_shot.gd --moment=hattrick [--after=1.9|3.0] [--kinds]`; `docs/DESIGN.md`, "Hats for a hat
+  trick".
 - Skate tracks (#184): `scripts/view/skate_tracks.gd` (`SkateTracks`), thin marks the skates leave on the ice, wider
   in hard turns and hockey stops, fading over 25 s, at most 4096 (one MultiMesh ring); a view only, made by Game per
   match and fed the drawn skaters each frame (a replay lays none). `docs/DESIGN.md`, "Skate tracks".

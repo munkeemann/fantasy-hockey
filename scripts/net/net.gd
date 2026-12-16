@@ -147,7 +147,10 @@ extends Node
 ## 46: the box score (#295): the snapshots' match object ends with everyone's counts (BoxScore.pack: goals, assists,
 ## shots, on goal, kills, blocks, steals, saves; 16 ints, sent as they change and in every keyframe), which the host counts
 ## and a client's scoreboard, pop-up points and final score show. A host of 45 would send a shorter match.
-const PROTO := 46
+## 47: the round of #298-#303: concentration (Skater.root_by and conc_t, Puck.frozen_by, "conc_end" events), the aimed
+## draw (the "draw" event's way and to, its pass's draw), the drop pass (the pass event's drop), the hats (the goal event's
+## n, a longer goal pause) and the Sorcerer's waits and mirrors, which both PCs count. A host of 46 would send less.
+const PROTO := 47
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
