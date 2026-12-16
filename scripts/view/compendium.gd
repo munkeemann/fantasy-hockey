@@ -1,26 +1,35 @@
 class_name Compendium
 extends Control
-## The compendium (the front menu's COMPENDIUM): what every class does and how the game is played.
-##   Classes: a row of the classes a person can pick (UiText.classes()); the one picked stands on the left in 3D, turning
-##     (ClassStage, which Game owns while this is open), in either faction's body; beside it what it's for, a spider
-##     chart against the average class, its two abilities and its passive, what it's good against and what beats it.
+## The compendium (the front menu's COMPENDIUM): what every class does and how the game is played, an old book lying open
+## on a candlelit table (#286).
+##   Classes: a row of the classes a person can pick (UiText.classes()); the one picked stands in the gilded arch on the
+##     left in 3D, turning (ClassStage, which Game owns while this is open), in either faction's body; beside it what it's
+##     for, a spider chart against the average class, and on the right page its two abilities and its passive; below, what
+##     it's good against and what beats it.
 ##   How to play: a list of topics, each a few short lines with the buttons of the device in use.
-## The words and numbers are CompendiumText's, the drawings CompendiumArt's. Menus makes one (screen "compendium").
+## The words and numbers are CompendiumText's; the inks, fonts and drawings CompendiumArt's; the book itself is painted
+## (assets/ui/tome, tools/make_tome.py). Menus makes one (screen "compendium").
 ##
 ## Focus walks all of it: the top row (the two sections, BACK), then the classes (left / right; down: the faction row) or
-## the topics (up / down). Whatever has focus is shown at once. From anywhere: Q / E or LB / RB change the section, F or
-## Y the faction (Game hands those over: device_press), the right stick or a drag on the skater turn it, Esc / B go back.
-## It is laid out on a 1600 x 900 page in the middle of the canvas, whatever the window's shape.
+## the topics (up / down). Whatever has focus is shown at once, on gold leaf; what is open stays red. From anywhere: Q / E
+## or LB / RB change the section, F or Y the faction (Game hands those over: device_press), the right stick or a drag on
+## the skater turn it, Esc / B go back. It is laid out on a 1600 x 900 sheet in the middle of the canvas, whatever the
+## window's shape: the book is its top 836, the prompts lie on the table under it.
 
 const PAGE := Vector2(1600, 900)
-const MODEL := Rect2(24, 130, 400, 600)      # where the skater stands (ClassStage.EYE is set for it)
-const LEFT := Rect2(440, 130, 400, 552)
-const RIGHT := Rect2(852, 130, 718, 552)
-const BOTTOM := Rect2(440, 692, 1130, 142)
-const TOPIC := Rect2(388, 78, 1182, 756)
-const TEXT_SIZE := 21
+const BOOK := Rect2(0, 0, 1600, 836)
+const ARCH := Rect2(36, 118, 360, 602)       # the picture frame on the page
+const MODEL := Rect2(0, 100, 432, 620)        # the skater's picture over it (ClassStage.VIEW)
+const LEFT := Rect2(408, 122, 360, 500)
+const GOOD := Rect2(408, 630, 360, 184)
+const RIGHT := Rect2(830, 122, 730, 530)
+const WATCH := Rect2(830, 680, 730, 122)
+const TOPIC := Rect2(830, 72, 730, 742)
+const FIGURE := Rect2(404, 150, 362, 420)
+const TEXT_SIZE := 23
 const STICK_TURN := 2.6        # rad/s at full tilt
 const DRAG_TURN := 0.011       # rad a pixel
+const TURN_T := 0.2            # s a page's writing takes to come up after another class or topic is picked
 
 var game: Node                 # scripts/game.gd
 var menus: Menus
@@ -36,9 +45,12 @@ var _chips := {}               # class -> Button
 var _topics := {}              # topic -> Button
 var _faction: UiOption
 var _look: Label
-var _boxes: Array[Control] = []   # the panels with words in them, for overflow()
+var _boxes: Array[Control] = []   # what is on the page now (those with words have a "room": overflow())
 var _pad := false
 var _drag := false
+var _leaf: Control             # what is written on the page open now
+var _picture: TextureRect      # the skater
+var _turning := 0.0            # s left of the page turning
 
 
 func _init() -> void:
@@ -58,17 +70,7 @@ func open() -> Control:
 
 
 func _build() -> void:
-	var shade := ColorRect.new()   # (a little dusk behind the top row, the arena's lights are bright)
-	shade.color = Color(UiTheme.SHADE, 0.12)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-	var foot := ColorRect.new()    # (the prompts along the bottom would be pale on pale ice)
-	foot.color = Color(UiTheme.SHADE, 0.75)
-	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	foot.offset_top = -62.0
-	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(foot)
+	_painted(self, "desk.jpg", Rect2()).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_page = Control.new()
 	_page.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_page.offset_left = -PAGE.x * 0.5
@@ -77,46 +79,66 @@ func _build() -> void:
 	_page.offset_bottom = PAGE.y * 0.5
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page)
-	var title := UiTheme.over("COMPENDIUM", 42, UiTheme.WOOD_TEXT, true)
-	title.position = Vector2(32, 8)
+	_painted(_page, "tome.webp", BOOK)
+	var title := CompendiumArt.written("COMPENDIUM", 35, CompendiumArt.RUBRIC, true)
+	title.position = Vector2(50, 27)
 	_page.add_child(title)
-	_tabs["classes"] = _chip(_page, "comp_classes", "CLASSES", Rect2(560, 14, 232, 50), _show_section.bind("classes"))
-	_tabs["play"] = _chip(_page, "comp_play", "HOW TO PLAY", Rect2(804, 14, 232, 50), _show_section.bind("play"))
-	var back := _chip(_page, "comp_back", "BACK", Rect2(1420, 14, 150, 50), Callable())
+	_tabs["classes"] = _chip(_page, "comp_classes", "CLASSES", Rect2(560, 0, 176, 62), _show_section.bind("classes"))
+	_tabs["play"] = _chip(_page, "comp_play", "HOW TO PLAY", Rect2(846, 0, 210, 62), _show_section.bind("play"))
+	var back := _chip(_page, "comp_back", "BACK", Rect2(1416, 0, 124, 62), Callable())
+	for b in [_tabs["classes"], _tabs["play"], back]:
+		_silk(b, false)
 	back.pressed.connect(menus.press.bind("comp_back"))
 	back.mouse_entered.connect(back.grab_focus)
 	_classes = _section()
 	_play = _section()
-	# The classes: the row of them, and the faction under the skater.
+	_leaf = _section()
+	# The classes: the row of them over both pages, and the faction under the skater.
 	var all := UiText.classes()
-	var w := (1546.0 + 8.0) / all.size() - 8.0
+	var half := ceili(all.size() * 0.5)
 	for i in all.size():
-		_chips[all[i]] = _chip(_classes, "comp_" + all[i], UiText.class_name_of(all[i]), Rect2(24 + (w + 8.0) * i, 76, w, 44),
+		var x0 := 36.0 if i < half else RIGHT.position.x
+		var room := 732.0 if i < half else RIGHT.size.x
+		var w := (room + 6.0) / half - 6.0
+		_chips[all[i]] = _chip(_classes, "comp_" + all[i], UiText.class_name_of(all[i]), Rect2(x0 + (w + 6.0) * (i % half), 71, w, 42),
 				_show_class.bind(all[i]))
 	role = all[0]
-	var turn := Control.new()
-	turn.name = "Turn"
-	turn.position = MODEL.position
-	turn.size = MODEL.size
-	turn.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	turn.gui_input.connect(_turn_input)
-	_classes.add_child(turn)
-	_look = UiTheme.over("", 24, UiTheme.WOOD_TEXT)
+	_painted(_classes, "arch.webp", ARCH)
+	_picture = TextureRect.new()
+	_picture.position = MODEL.position
+	_picture.size = MODEL.size
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.mouse_filter = Control.MOUSE_FILTER_STOP
+	_picture.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	_picture.set_meta("figure", true)   # (tools/ui_shot.gd: the skater's picture goes here)
+	_picture.gui_input.connect(_turn_input)
+	var pen := ShaderMaterial.new()
+	pen.shader = load(CompendiumArt.TOME + "engraving.gdshader") as Shader
+	_picture.material = pen
+	_classes.add_child(_picture)
+	_look = CompendiumArt.written("", 25, CompendiumArt.AZURE, true)
 	_look.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_look.position = Vector2(MODEL.position.x, 742)
-	_look.size = Vector2(MODEL.size.x, 36)
+	_look.position = Vector2(ARCH.position.x, 721)
+	_look.size = Vector2(ARCH.size.x, 36)
 	_classes.add_child(_look)
-	_faction = UiOption.new("Faction", "", int(MODEL.size.x))
-	_faction.position = Vector2(MODEL.position.x, 784)
-	_faction.size = Vector2(MODEL.size.x, 54)
+	_faction = UiOption.new("Faction", "", int(ARCH.size.x))
+	_faction.custom_minimum_size.y = 46
+	_faction.position = Vector2(ARCH.position.x, 757)
+	_faction.size = Vector2(ARCH.size.x, 46)
 	_faction.set_meta("id", "comp_faction")
 	_faction.stepped.connect(func(_dir: int) -> void: step_faction())
 	_classes.add_child(_faction)
+	_entry(_faction)
+	for l: Label in _faction.find_children("*", "Label", true, false):
+		l.add_theme_color_override("font_color", CompendiumArt.RUBRIC if l.text in ["<", ">"] else CompendiumArt.SEPIA)
+		CompendiumArt.inked(l, 25, false)
 	# The topics.
 	var list := CompendiumText.TOPICS
 	for i in list.size():
-		var b := _chip(_play, "comp_topic_" + String(list[i][0]), String(list[i][1]), Rect2(24, 78 + i * 58.5, 350, 52),
+		var b := _chip(_play, "comp_topic_" + String(list[i][0]), String(list[i][1]), Rect2(44, 76 + i * 55.6, 340, 50),
 				_show_topic.bind(String(list[i][0])))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		CompendiumArt.inked(b, 28, true)
 		_topics[String(list[i][0])] = b
 	_neighbours()
 
@@ -129,14 +151,79 @@ func _section() -> Control:
 	return c
 
 
-## A small plank of the rows: shown (on_focus) as soon as it has the focus; a click gives it the focus.
+## A painted piece of the book (assets/ui/tome), stretched over r.
+func _painted(parent: Control, file: String, r: Rect2) -> TextureRect:
+	var t := TextureRect.new()
+	var path := CompendiumArt.TOME + file
+	if ResourceLoader.exists(path):   # (not yet, for a tool run before the import)
+		t.texture = load(path)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.position = r.position
+	t.size = r.size
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	return t
+
+
+static func _slice(file: String, margins: Array, content: Array) -> StyleBox:
+	var path := CompendiumArt.TOME + file
+	if not ResourceLoader.exists(path):
+		return StyleBoxEmpty.new()
+	var s := StyleBoxTexture.new()
+	s.texture = load(path)
+	for i in 4:
+		s.set_texture_margin(i, margins[i])
+		s.set_content_margin(i, content[i])
+	return s
+
+
+## An entry written on the page: ink; the one open now (on) red with a pen stroke under it; the focus on gold leaf.
+static func _entry(b: Button, on: bool = false) -> void:
+	var plain := StyleBoxEmpty.new()
+	plain.set_content_margin_all(6)
+	plain.content_margin_left = 14
+	plain.content_margin_right = 14
+	var under := UiTheme.box(Color(CompendiumArt.RUBRIC, 0.1), CompendiumArt.RUBRIC, 0, 0, 6)
+	under.border_width_bottom = 3
+	var hover := UiTheme.box(Color(CompendiumArt.OCHRE, 0.16), CompendiumArt.SEPIA, 0, 3, 6)
+	for s in [under, hover]:
+		s.content_margin_left = 14
+		s.content_margin_right = 14
+	b.add_theme_stylebox_override("normal", under if on else plain)
+	b.add_theme_stylebox_override("hover", under if on else hover)
+	b.add_theme_stylebox_override("pressed", under if on else hover)
+	b.add_theme_stylebox_override("focus", _slice("leaf.png", [14, 14, 14, 14], [14, 6, 14, 6]))
+	_ink_button(b, CompendiumArt.RUBRIC if on else CompendiumArt.SEPIA, CompendiumArt.SEPIA)
+
+
+## A silk bookmark hanging over the top of the page: blue, red for the section open now, gold for the focus.
+static func _silk(b: Button, on: bool) -> void:
+	var m := [14, 4, 14, 20]
+	var c := [14, 2, 14, 14]
+	var silk := _slice("ribbon_red.png" if on else "ribbon_blue.png", m, c)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, silk)
+	b.add_theme_stylebox_override("focus", _slice("ribbon_gold.png", m, c))
+	_ink_button(b, CompendiumArt.VELLUM, CompendiumArt.SEPIA)
+
+
+static func _ink_button(b: Button, ink: Color, lit: Color) -> void:
+	b.add_theme_constant_override("outline_size", 0)
+	b.add_theme_color_override("font_color", ink)
+	b.add_theme_color_override("font_hover_color", ink)
+	for st in ["font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(st, lit)
+
+
+## An entry of the rows: shown (on_focus) as soon as it has the focus; a click gives it the focus.
 func _chip(parent: Control, id: String, text: String, r: Rect2, on_focus: Callable) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "Chip"
 	b.text = text
 	b.position = r.position
 	b.size = r.size
-	b.add_theme_font_size_override("font_size", 23)
+	CompendiumArt.inked(b, 24, true)
+	_entry(b)
 	b.set_meta("id", id)
 	if on_focus.is_valid():
 		b.focus_entered.connect(on_focus)
@@ -149,7 +236,7 @@ func _chip(parent: Control, id: String, text: String, r: Rect2, on_focus: Callab
 
 ## Who is next to whom: no way leads nowhere, and up always comes to the tab of the section that is open.
 func _neighbours() -> void:
-	var tabs := [_tabs["classes"], _tabs["play"], _find("comp_back")]
+	var tabs: Array[Control] = [_tabs["classes"], _tabs["play"], _find("comp_back")]
 	for i in 3:
 		_join(tabs[i], "left", tabs[maxi(i - 1, 0)])
 		_join(tabs[i], "right", tabs[mini(i + 1, 2)])
@@ -239,10 +326,14 @@ func _turn_input(e: InputEvent) -> void:
 		_stage().turn_by((e as InputEventMouseMotion).relative.x * DRAG_TURN)
 
 
-## Every drawn frame while it's open (Game): any gamepad's right stick turns the skater.
+## Every drawn frame while it's open (Game): the page's writing comes up, any gamepad's right stick turns the skater.
 func tick(dt: float) -> void:
+	if _turning > 0.0:
+		_turning = maxf(_turning - dt, 0.0)
+		_leaf.modulate.a = 1.0 - _turning / TURN_T
 	if _stage() == null or section != "classes":
 		return
+	_stage().sharpen(get_window().size.x / maxf(get_viewport().get_visible_rect().size.x, 1.0))
 	for dev in game.controls:
 		var c: Controls = game.controls[dev]
 		if c.pad >= 0:
@@ -253,8 +344,9 @@ func _stage_shows() -> void:
 	var f: String = UiText.faction_ids()[side]
 	_faction.show_value(UiText.faction_name(f))
 	_look.text = UiText.look_name(f, role)
-	_look.add_theme_color_override("font_color", UiTheme.team(side).lightened(0.35))
+	_look.add_theme_color_override("font_color", CompendiumArt.TEAMS[side])
 	if _stage() != null:
+		_picture.texture = _stage().get_viewport().get_texture()
 		_stage().shown = section == "classes"
 		_stage().side = side
 		_stage().show_class(role)
@@ -266,13 +358,13 @@ func _refresh() -> void:
 	_classes.visible = section == "classes"
 	_play.visible = section == "play"
 	for s in _tabs:
-		_mark(_tabs[s], s == section)
+		_silk(_tabs[s], s == section)
 		_join(_tabs[s], "bottom", _chips[role] if section == "classes" else _topics[topic])
 	_join(_find("comp_back"), "bottom", _chips[role] if section == "classes" else _topics[topic])
 	for r in _chips:
-		_mark(_chips[r], r == role)
+		_entry(_chips[r], r == role)
 	for t in _topics:
-		_mark(_topics[t], t == topic)
+		_entry(_topics[t], t == topic)
 	_join(_faction, "top", _chips[role])
 	_join(_faction, "left", _faction)
 	_join(_faction, "right", _faction)
@@ -286,193 +378,229 @@ func _refresh() -> void:
 	else:
 		_topic_page()
 	menus.compendium_footer(section)
+	_turning = TURN_T   # (only what is written there fades in: the rows, the focus and the skater are there at once)
+	_leaf.modulate.a = 0.0
 
 
-## The one shown now stays lit while the focus is elsewhere.
-func _mark(b: Button, on: bool) -> void:
-	for st in ["normal", "hover"]:
-		if on:
-			var lit := UiTheme.box(Color(0.42, 0.25, 0.09, 0.97), UiTheme.AMBER, 2, 5, 6)
-			lit.content_margin_left = 14
-			lit.content_margin_right = 14
-			b.add_theme_stylebox_override(st, lit)
-		else:
-			b.remove_theme_stylebox_override(st)
-
-
-## A dark oak board at r with a column in it.
-func _board(parent: Control, r: Rect2, sep: int = 6, margin: float = 12.0) -> VBoxContainer:
+## A part of the page at r, with a column in it.
+func _board(r: Rect2, sep: int = 6) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := UiTheme.box(Color(0.1, 0.065, 0.04, 0.93), Color(UiTheme.IRON, 0.75), 2, 6, 12)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = margin
-	sb.content_margin_bottom = margin
-	p.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	p.position = r.position
 	p.size = r.size
 	p.set_meta("room", r.size)
 	var v := UiTheme.vbox(sep)
 	p.add_child(v)
-	parent.add_child(p)
+	_leaf.add_child(p)
 	_boxes.append(p)
 	return v
 
 
-static func _words(text: String, size_: int = TEXT_SIZE, color: Color = UiTheme.TEXT) -> Label:
-	var l := UiTheme.label(text, "", color)
-	l.add_theme_font_size_override("font_size", size_)
-	l.add_theme_constant_override("line_spacing", 0)
+static func _words(text: String, size_: int = TEXT_SIZE, ink: Color = CompendiumArt.SEPIA) -> Label:
+	var l := CompendiumArt.written(text, size_, ink)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
 
-static func _head(text: String, size_: int, color: Color = UiTheme.GOLD) -> Label:
-	var l := UiTheme.label(text, "Head", color)
-	l.add_theme_font_size_override("font_size", size_)
-	return l
+static func _head(text: String, size_: int, ink: Color = CompendiumArt.RUBRIC) -> Label:
+	return CompendiumArt.written(text, size_, ink, true)
+
+
+## A page's title, its first letter on gold leaf.
+func _title(text: String, size_: int) -> HBoxContainer:
+	var h := UiTheme.hbox(4)
+	var gilt := PanelContainer.new()
+	gilt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gilt.add_theme_stylebox_override("panel", _slice("leaf.png", [14, 14, 14, 14], [13, 2, 13, 2]))
+	var first := _head(text.left(1), size_, CompendiumArt.SEPIA)
+	first.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gilt.add_child(first)
+	h.add_child(gilt)
+	h.add_child(_head(text.substr(1), size_))
+	return h
+
+
+## A pen flourish between two parts of the page.
+func _flourish(parent: Control, at: Vector2) -> void:
+	var t := _painted(parent, "flourish.png", Rect2(at - Vector2(180, 14), Vector2(360, 28)))
+	_boxes.append(t)
+
+
+## Key or button caps drawn in ink.
+static func _caps(keys: String, pad: bool) -> HBoxContainer:
+	var h := UiTheme.keycaps(keys, pad)
+	for c: PanelContainer in h.get_children():
+		var b := UiTheme.box(Color(CompendiumArt.VELLUM, 0.75), CompendiumArt.SEPIA, 2, 14 if pad else 4, 2)
+		b.content_margin_left = 10 if pad else 9
+		b.content_margin_right = b.content_margin_left
+		if not pad:
+			b.border_width_bottom = 4
+		c.add_theme_stylebox_override("panel", b)
+		var l := c.get_child(0) as Label
+		l.add_theme_color_override("font_color", CompendiumArt.SEPIA)
+		CompendiumArt.inked(l, 20, false)
+	return h
+
+
+static func _gap() -> Control:
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return fill
 
 
 func _class_page() -> void:
 	var d := CompendiumText.page(role, _pad)
-	var v := _board(_classes, LEFT, 2)
-	var top := UiTheme.hbox(12)
-	top.add_child(_head(UiText.class_name_of(role), 34, UiTheme.WOOD_TEXT))
-	var weight := _head(String(UiText.class_info(role).weight).to_upper(), 20)
+	var v := _board(LEFT, 0)
+	var top := UiTheme.hbox(10)
+	top.add_child(_title(UiText.class_name_of(role), 34))
+	var weight := _head(String(UiText.class_info(role).weight).to_upper(), 20, CompendiumArt.AZURE)
 	weight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	weight.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(weight)
 	v.add_child(top)
 	v.add_child(_words(String(d.get("line", ""))))
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(fill)
+	v.add_child(_gap())
 	v.add_child(_chart())
-	var key := UiTheme.label("Dashed: the average class", "Small", UiTheme.STEEL)
+	var key := CompendiumArt.written("Dashed: the average class", 20, CompendiumArt.AZURE)
 	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(key)
+	# The right page: the three moves, a pen stroke between them.
 	var moves: Array = d.get("moves", [])
-	var h := (RIGHT.size.y - 20.0) / 3.0
+	var cards := _board(RIGHT, 0)
 	for i in moves.size():
-		_move_card(Rect2(RIGHT.position + Vector2(0, (h + 10.0) * i), Vector2(RIGHT.size.x, h)), moves[i], i)
-	var half := (BOTTOM.size.x - 12.0) * 0.5
+		if i > 0:
+			cards.add_child(_gap())
+			cards.add_child(CompendiumArt.art("rule", Vector2(RIGHT.size.x, 6), CompendiumArt.RUBRIC))
+			cards.add_child(_gap())
+		cards.add_child(_move(moves[i], i))
+	_flourish(_leaf, Vector2(WATCH.get_center().x, WATCH.position.y - 14.0))
 	for i in 2:
-		var b := _board(_classes, Rect2(BOTTOM.position + Vector2((half + 12.0) * i, 0), Vector2(half, BOTTOM.size.y)), 1)
-		b.add_child(_head(["GOOD AGAINST", "WATCH OUT FOR"][i], 20))
+		var b := _board([GOOD, WATCH][i], 0)
+		b.add_child(_head(["GOOD AGAINST", "WATCH OUT FOR"][i], 22, CompendiumArt.AZURE if i == 0 else CompendiumArt.RUBRIC))
 		for t in d.get(["good", "watch"][i], []):
 			var row := UiTheme.hbox(10)
-			row.add_child(_head("+" if i == 0 else "!", TEXT_SIZE, UiTheme.FROST if i == 0 else UiTheme.EMBER))
-			row.add_child(_words(String(t)))
+			var sign_ := _head("+" if i == 0 else "!", TEXT_SIZE, CompendiumArt.AZURE if i == 0 else CompendiumArt.RUBRIC)
+			sign_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			sign_.custom_minimum_size.x = 12
+			row.add_child(sign_)
+			row.add_child(_words(String(t), 22))
 			b.add_child(row)
 
 
 ## The spider chart, each corner's name and real number round it.
 func _chart() -> CompendiumArt:
-	var a := CompendiumArt.art("radar", Vector2(LEFT.size.x - 32.0, 338), UiTheme.AMBER)
-	a.radius = 103.0
+	var a := CompendiumArt.art("radar", Vector2(LEFT.size.x, 300), CompendiumArt.RUBRIC)
+	a.radius = 90.0
 	a.values = CompendiumText.chart(role)
 	a.other = CompendiumText.average()
 	var n := CompendiumText.AXES.size()
 	for i in n:
 		var way := Vector2.from_angle(TAU * i / n - PI * 0.5)
-		var at := a.size * 0.5 + way * a.radius + Vector2(way.x * 45.0, way.y * 30.0 - (8.0 if way.y < -0.3 else 0.0))
-		a.label_at(String(CompendiumText.AXES[i][0]), at - Vector2(0, 13), 110, 19, UiTheme.WOOD_TEXT)
-		a.label_at(CompendiumText.axis_text(i, role), at + Vector2(0, 13), 120, 18, UiTheme.GOLD)
+		var at := a.size * 0.5 + way * a.radius + Vector2(way.x * 50.0, way.y * 30.0 - (8.0 if way.y < -0.3 else 0.0))
+		a.label_at(String(CompendiumText.AXES[i][0]), at - Vector2(0, 15), 110, 21, CompendiumArt.SEPIA)
+		a.label_at(CompendiumText.axis_text(i, role), at + Vector2(0, 14), 120, 20, CompendiumArt.RUBRIC)
 	return a
 
 
-func _move_card(r: Rect2, m: Dictionary, i: int) -> void:
-	var v := _board(_classes, r, 0, 6.0)
+func _move(m: Dictionary, i: int) -> Control:
 	var h := UiTheme.hbox(14)
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(h)
-	var icon := CompendiumArt.art("icon", Vector2(64, 64))
+	var icon := CompendiumArt.art("icon", Vector2(72, 72))
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.what = String(m.ability)
 	h.add_child(icon)
-	var col := UiTheme.vbox(3)
+	var col := UiTheme.vbox(2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(col)
 	var top := UiTheme.hbox(10)
-	top.add_child(_head(String(m.name), 25))
-	var when := UiTheme.label(["without the puck", "with the puck", "passive, always on"][i], "Small", UiTheme.STEEL)
+	top.add_child(_head(String(m.name), 27))
+	var when := CompendiumArt.written(["without the puck", "with the puck", "passive, always on"][i], 21, CompendiumArt.FAINT)
 	if i < 2:
 		var row := UiText.control(UiText.ABILITY_ROW)
-		top.add_child(UiTheme.keycaps(String(row[2] if _pad else row[1]), _pad))
+		top.add_child(_caps(String(row[2] if _pad else row[1]), _pad))
 	when.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	when.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(when)
 	if float(m.wait) > 0.0:
-		var wait := UiTheme.label("Cooldown " + CompendiumText.secs(m.wait), "Small", UiTheme.FROST)
+		var wait := CompendiumArt.written("Cooldown " + CompendiumText.secs(m.wait), 22, CompendiumArt.AZURE)
 		wait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(wait)
 	col.add_child(top)
 	col.add_child(_words(String(m.text)))
 	if not (m.facts as Array).is_empty():
-		var facts := UiTheme.label("   |   ".join(PackedStringArray(m.facts)), "", UiTheme.GOLD)
-		facts.add_theme_font_size_override("font_size", 20)
-		col.add_child(facts)
+		col.add_child(CompendiumArt.written("   |   ".join(PackedStringArray(m.facts)), 22, CompendiumArt.RUBRIC))
+	return h
 
 
 func _topic_page() -> void:
 	var t: Array = CompendiumText.TOPICS.filter(func(x: Array) -> bool: return x[0] == topic)[0]
-	var v := _board(_play, TOPIC, 14)
-	v.add_child(_head(String(t[2]), 36, UiTheme.WOOD_TEXT))
-	v.add_child(UiTheme.rule())
-	var h := UiTheme.hbox(28)
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(h)
-	var rows := UiTheme.vbox(22)
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(rows)
+	var v := _board(TOPIC, 0)
+	v.add_child(_title(String(t[2]), 36))
+	_flourish(_leaf, Vector2(TOPIC.get_center().x, TOPIC.position.y + 74))
+	var space := Control.new()
+	space.custom_minimum_size.y = 38
+	v.add_child(space)
+	var rows := UiTheme.vbox(14)
+	rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(rows)
 	for line in CompendiumText.topic(topic, _pad):
-		var row := UiTheme.hbox(18)
+		var row := UiTheme.hbox(16)
 		var keys := UiTheme.hbox(0)
-		keys.custom_minimum_size.x = 138
+		keys.custom_minimum_size.x = 104
 		keys.alignment = BoxContainer.ALIGNMENT_END
+		keys.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside the first line)
 		var c := UiText.control(String(line[0])) if String(line[0]) != "" else []
 		if not c.is_empty():
 			var caps := UiText.pad_keys(c) if _pad else String(c[1])
-			keys.add_child(UiTheme.keycaps(caps, _pad) if caps != "" else UiTheme.label(UiText.PAD_OFF, "Dim"))
+			keys.add_child(_caps(caps, _pad) if caps != "" else CompendiumArt.written(UiText.PAD_OFF, 21, CompendiumArt.FAINT))
 		else:
 			keys.add_child(_head("-", 24))
-		keys.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside the first line)
 		row.add_child(keys)
-		row.add_child(_words(String(line[1]).replace("W A S D", "W\u00a0A\u00a0S\u00a0D"), 25))
+		row.add_child(_words(String(line[1]).replace("W A S D", "W\u00a0A\u00a0S\u00a0D"), 27))
 		rows.add_child(row)
-	if String(t[3]) != "":
-		h.add_child(_figure(String(t[3])))
+	# The left page's picture.
+	var fig := _figure(String(t[3])) if String(t[3]) != "" else _emblem()
+	fig.position = FIGURE.position + Vector2((FIGURE.size.x - fig.size.x) * 0.5, (FIGURE.size.y - fig.size.y) * 0.5)
+	_leaf.add_child(fig)
+	_boxes.append(fig)
+	for y: float in [FIGURE.position.y - 30.0, FIGURE.end.y + 30.0]:
+		_flourish(_leaf, Vector2(FIGURE.get_center().x, y))
+
+
+func _emblem() -> CompendiumArt:
+	var a := CompendiumArt.art("emblem", Vector2(330, 330))
+	a.what = {"skating": "skate", "passing": "pass", "onetimers": "pass", "checks": "check", "blocking": "shield",
+			"dangles": "weave", "ability": "burst"}.get(topic, "sticks")
+	return a
 
 
 func _figure(kind: String) -> CompendiumArt:
-	var a := CompendiumArt.art(kind, Vector2(430, {"meter": 330, "net": 400, "rink": 290}[kind]))
-	a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var a := CompendiumArt.art(kind, Vector2(FIGURE.size.x, {"meter": 330, "net": 410, "rink": 280}[kind]))
+	var mid := a.size.x * 0.5
 	match kind:
 		"meter":
-			a.label_at("THE METER", Vector2(a.size.x * 0.5, 24), 400, 20, UiTheme.WOOD_TEXT)
-			var base := a.size.y - 60.0
-			a.label_at("SNAP", Vector2(a.meter_at(Match.SNAP_T * 0.5, 0).x + 10, base), 90, 19, CompendiumArt.SNAP_COL)
-			a.label_at("WRIST", Vector2(a.meter_at((Match.SNAP_T + Match.FILL) * 0.5, 0).x + 8, base), 100, 19, CompendiumArt.WRIST_COL)
-			a.label_at("SLAP", Vector2(a.meter_at(Match.FILL * 1.4, 0).x, base), 100, 19, CompendiumArt.SLAP_COL)
-			a.label_at("FAKE", Vector2(a.meter_at(Match.FILL * 2.0, 0).x - 18, base), 80, 19, UiTheme.STEEL)
-			a.label_at("time you hold the button", Vector2(a.size.x * 0.5, a.size.y - 26), 400, 19, UiTheme.STEEL)
+			a.label_at("THE METER", Vector2(mid, 32), 300, 23, CompendiumArt.SEPIA)
+			var base := a.size.y - 64.0
+			a.label_at("SNAP", Vector2(a.meter_at(Match.SNAP_T * 0.5, 0).x + 14, base), 70, 21, CompendiumArt.SNAP_COL)
+			a.label_at("WRIST", Vector2(a.meter_at((Match.SNAP_T + Match.FILL) * 0.5, 0).x + 14, base), 80, 21, CompendiumArt.WRIST_COL)
+			a.label_at("SLAP", Vector2(a.meter_at(Match.FILL * 1.4, 0).x, base), 80, 21, CompendiumArt.SLAP_COL)
+			a.label_at("FAKE", Vector2(a.meter_at(Match.FILL * 2.0, 0).x - 16, base), 70, 21, CompendiumArt.FAINT)
+			a.label_at("time you hold the button", Vector2(mid, a.size.y - 30), 330, 21, CompendiumArt.FAINT)
 		"net":
-			a.label_at("YOUR NET, FROM BEHIND", Vector2(a.size.x * 0.5, 24), 400, 20, UiTheme.WOOD_TEXT)
+			a.label_at("YOUR NET, FROM BEHIND", Vector2(mid, 30), 340, 22, CompendiumArt.SEPIA)
 			if _pad:
-				a.label_at("Push the right stick", Vector2(a.size.x * 0.5, a.size.y - 20), 400, 19, UiTheme.STEEL)
+				a.label_at("Push the right stick", Vector2(mid, a.size.y - 25), 340, 21, CompendiumArt.FAINT)
 			for i in 5:
 				var c := UiText.control(["Glove (top left)", "Blocker (top right)", "Left pad (low left)", "Right pad (low right)", "Five-hole"][i])
 				var at := a.net_spot(i)
-				a.label_at(["Glove", "Blocker", "Left pad", "Right pad", "Five-hole"][i], at + Vector2(0, 25), 130, 20, UiTheme.WOOD_TEXT)
-				a.label_at(String(c[2] if _pad else c[1]).replace("|", " or ").replace("RS ", ""), at + Vector2(0, 52), 190, 18, UiTheme.GOLD)
+				a.label_at(["Glove", "Blocker", "Left pad", "Right pad", "Five-hole"][i], at + Vector2(0, 27), 130, 22, CompendiumArt.SEPIA)
+				a.label_at(String(c[2] if _pad else c[1]).replace("|", " or ").replace("RS ", ""), at + Vector2(0, 54), 190, 20, CompendiumArt.RUBRIC)
 		"rink":
-			var y := a.size.y - 50.0
-			a.label_at("Blue, red, blue: the lines", Vector2(a.size.x * 0.5, y), 400, 19, UiTheme.STEEL)
-			a.label_at("Dashed: an icing", Vector2(a.size.x * 0.5, y + 26), 400, 19, UiTheme.STEEL)
+			a.label_at("Blue, red, blue: the lines", Vector2(mid, a.size.y - 57), 330, 21, CompendiumArt.FAINT)
+			a.label_at("Dashed: an icing", Vector2(mid, a.size.y - 28), 330, 21, CompendiumArt.FAINT)
 	return a
 
 
@@ -482,6 +610,8 @@ func _figure(kind: String) -> CompendiumArt:
 func overflow() -> Array[String]:
 	var out: Array[String] = []
 	for b in _boxes:
+		if not b.has_meta("room"):
+			continue
 		var room: Vector2 = b.get_meta("room")
 		var need := b.get_combined_minimum_size()
 		if need.x > room.x + 0.5 or need.y > room.y + 0.5:

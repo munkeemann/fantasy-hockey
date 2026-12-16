@@ -942,6 +942,31 @@ func _tap_ui(b: JoyButton) -> void:
 		await process_frame
 
 
+## The compendium's words (#286) that are less than 4.5 : 1 against the darkest spot of the book's page under them (page:
+## the painted book, a quarter of its size on the screen's 1600 x 900 sheet).
+func _faint(comp: Compendium, page: Image) -> Array[String]:
+	var out: Array[String] = []
+	for l: Label in comp._page.find_children("*", "Label", true, false):
+		if not l.is_visible_in_tree() or l.text == "" or l.get_parent() is PanelContainer:   # (caps and gilt letters have their own ground)
+			continue
+		var r := Rect2(l.global_position - comp._page.global_position, l.size)
+		if l.autowrap_mode == TextServer.AUTOWRAP_OFF:   # (the words themselves, not all of their box)
+			var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			r.position.x += (r.size.x - w) * [0.0, 0.5, 1.0, 0.0][l.horizontal_alignment]
+			r.size.x = w
+		r = r.grow_individual(0.0, -r.size.y * 0.12, 0.0, -r.size.y * 0.12) if l.get_line_count() == 1 else r
+		var dark := 1.0
+		for y in range(int(r.position.y / 4.0), int(r.end.y / 4.0) + 1):
+			for x in range(int(r.position.x / 4.0), int(r.end.x / 4.0) + 1):
+				var c := page.get_pixel(clampi(x, 0, page.get_width() - 1), clampi(y, 0, page.get_height() - 1)).srgb_to_linear()
+				dark = minf(dark, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)
+		var i := l.get_theme_color("font_color").srgb_to_linear()
+		var ratio := (dark + 0.05) / (0.2126 * i.r + 0.7152 * i.g + 0.0722 * i.b + 0.05)
+		if ratio < 4.5:
+			out.append("%s: '%s' %.1f" % [comp.role if comp.section == "classes" else comp.topic, l.text.left(30), ratio])
+	return out
+
+
 ## #284, the owner: "let's also make a compendium on the main menu." Opened from the front menu with a gamepad, every
 ## class and both its bodies, its chart, its words (all there, all fitting), the way round it with the D-pad and the
 ## shortcuts, every How to play topic for both devices, and out again with the models let go. Then each class's
@@ -956,12 +981,18 @@ func _compendium_checks(menus: Menus) -> void:
 	await _tap_ui(JOY_BUTTON_A)
 	var comp: Compendium = menus._compendium
 	var st: ClassStage = game.class_stage
-	_ok("compendium: A on the front menu's COMPENDIUM opens it on the first class, its 3D stage up (#284)",
-			menus.screen == "compendium" and st != null and st.cam.current and comp.role == classes[0]
+	_ok("compendium: A on the front menu's COMPENDIUM opens it on the first class, its figure in a world of its own, the arena not drawn under it (#284, #286)",
+			menus.screen == "compendium" and st != null and st.cam.current and st.get_viewport() != root and (st.get_viewport() as SubViewport).own_world_3d
+			and root.disable_3d and comp._picture.texture == st.get_viewport().get_texture() and comp.role == classes[0]
 			and str(menus.state().focus) == "comp_" + classes[0], "%s, focus %s" % [menus.screen, menus.state().focus])
 	if st == null:
 		return
 	var bad: Array[String] = []
+	var faint: Array[String] = []   # words too pale for the parchment under them
+	var page := (load(CompendiumArt.TOME + "tome.webp") as Texture2D).get_image()
+	if page.is_compressed():
+		page.decompress()
+	page.resize(int(Compendium.BOOK.size.x / 4.0), int(Compendium.BOOK.size.y / 4.0), Image.INTERPOLATE_TRILINEAR)
 	var seen: Array[String] = []
 	for r in classes:
 		for side in 2:
@@ -975,6 +1006,7 @@ func _compendium_checks(menus: Menus) -> void:
 			else:
 				seen.append(look)
 			bad.append_array(comp.overflow())
+			faint.append_array(_faint(comp, page))
 			await _tap_ui(JOY_BUTTON_Y)   # the other faction's body (and back to the Realm's after the second)
 		await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
 	_ok("compendium: D-pad right through all %d classes, Y the other faction's body: the right one model each time, the words fit"
@@ -1027,19 +1059,29 @@ func _compendium_checks(menus: Menus) -> void:
 			(comp._topics[t[0]] as Button).grab_focus()
 			await process_frame
 			bad.append_array(comp.overflow())
+			faint.append_array(_faint(comp, page))
 			var rows := CompendiumText.topic(t[0], pad)
 			if comp.topic != t[0] or rows.size() < 3 or rows.any(func(r: Array) -> bool: return String(r[1]) == "") \
 					or rows.any(func(r: Array) -> bool: return r[0] != "" and UiText.control(String(r[0])).is_empty()):
 				bad.append(String(t[0]))
 	_ok("compendium: all %d How to play topics, for a gamepad and for the keyboard, fit their board" % CompendiumText.TOPICS.size(),
 			bad.is_empty() and not st.shown, str(bad))
+	_ok("compendium: every word on the pages is at least 4.5 : 1 against the darkest parchment behind it (#286)", faint.is_empty(),
+			str(faint))
+	comp._show_topic("match")
+	game.step_tick(DT)
+	var blank: float = comp._leaf.modulate.a
+	for i in int(Compendium.TURN_T * 60.0) + 2:
+		game.step_frame(DT)
+	_ok("compendium: the page turns: the writing is fully there %.2f s after a topic is picked" % Compendium.TURN_T,
+			blank < 0.1 and comp.topic == "match" and comp._leaf.modulate.a == 1.0, "%.2f, then %.2f" % [blank, comp._leaf.modulate.a])
 	var ref: WeakRef = weakref(st)
 	st = null
 	await _tap_ui(JOY_BUTTON_B)
 	await process_frame
 	_ok("compendium: B goes back to the front menu, on COMPENDIUM, and the stage and its models are gone", menus.screen == "front"
 			and str(menus.state().focus) == "compendium" and game.class_stage == null and ref.get_ref() == null
-			and game.cam.current, "%s, focus %s" % [menus.screen, menus.state().focus])
+			and game.cam.current and not root.disable_3d, "%s, focus %s" % [menus.screen, menus.state().focus])
 	# As a player gets it, the models read in the background: usable at once, left while they are loading.
 	game.stage_now = false
 	menus.press("compendium")

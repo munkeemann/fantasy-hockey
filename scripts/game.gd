@@ -96,7 +96,7 @@ var hud: Hud
 var menus: Menus
 var audio: Audio               # the music, the crowd and the sound effects (scripts/audio.gd)
 var stage: JoinStage           # the join screen's skaters at centre ice (#251), while it's up
-var class_stage: ClassStage     # the compendium's skater at centre ice, while it's open
+var class_stage: ClassStage     # the compendium's turning skater, while it's open
 var stage_now := false          # tools: the stage loads its models at once instead of in the background
 var _lobby_shown: Array = []   # what the join screen was last drawn from (_refresh_lobby runs every tick)
 var replay: Replay             # the goal replay (#89): the recording and its camera
@@ -653,14 +653,14 @@ func show_class_stage(up: bool) -> void:
 	if up and class_stage == null:
 		class_stage = ClassStage.new()
 		class_stage.now = stage_now
-		add_child(class_stage)
+		add_child(class_stage.easel())   # (a world of its own, #286)
+		get_viewport().disable_3d = true   # (the book covers the arena: don't draw it underneath)
 	elif not up and class_stage != null:
-		var had_view := class_stage.cam.current
-		remove_child(class_stage)
-		class_stage.queue_free()
+		var easel := class_stage.get_viewport()
+		remove_child(easel)
+		easel.queue_free()
 		class_stage = null
-		if had_view:
-			cam.make_current()
+		get_viewport().disable_3d = false
 
 
 ## The join screen's Start: whoever pressed it joins first if nobody has. Online, only the host starts.
