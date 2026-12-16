@@ -16,13 +16,24 @@ the orc warlord, are the same class with the same moves (ticket 254). [All class
 > "orc warlord should jsut be barbarian on greenskin team lol"
 > (ticket 254)
 
+> "barbarian swing increase range by 25%, reduce cooldown by 25%" (ticket 282)
+
+> "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them to change
+> direction. that will be the downside of their increased weight." (ticket 285)
+
 ## Weight
 
-Heavy: the heaviest body (`Skater.ROLES["heavy"]`). Slow to start, hard to stop, hits hardest.
+Heavy: the heaviest body (`Skater.ROLES["heavy"]`). Slow to start, hard to stop and to turn, hits hardest. Since ticket 285
+he is nearly as fast as a medium in a straight line and pays for it in every change of direction.
 
 | Top / sprint | Push | Turn | Weight | Hardest shot | Stamina | Size |
 |---|---|---|---|---|---|---|
-| 9.0 / 11.0 m/s | 9.0 m/s/s | 2.2 (the widest) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
+| 9.8 / 12.2 m/s (9.0 / 11.0 before ticket 285) | 9.0 m/s/s | 1.6 (the widest; 2.2 before) | 1.6 (the heaviest skater) | 30 m/s | 1.0 (about 3 s of sprint) | 2 |
+
+His hockey stop brakes at 11 m/s/s (13 before), and pulling the stick back against his run brakes at 70% of everyone
+else's rate (`"reverse": 0.7`, times `Skater.REVERSE_BRAKE` 11 m/s/s). Measured sprinting, alone (before, then the
+Sniper): 30 m from rest 3.5 s (3.8; 3.3), a 90 degree turn 1.7 s and 12.7 m wide (1.1 s, 7.5 m; 1.0 s, 7.9 m), turning
+right round 2.8 s (1.7; 1.7), a stop from 10 m/s 4.5 m (3.8; 2.9).
 
 He carries the stick low (ticket 38, from the owner's photo) and stands a little taller than the D&D model (ticket 31).
 
@@ -54,12 +65,13 @@ Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.
   wind-up (3 rad/s), then he's committed. He slows through the swing (3 m/s/s), feet planted.
 - **Timing:** a 0.45 s wind-up anyone can read; the swing itself 0.2 s, the stick sweeping level at head height from
   93 degrees to his stick side to 93 degrees to the other; a follow-through; 1.0 s for the whole move.
-- **Reach:** 1.9 m, his middle to theirs (the stick's end is about 1.7 m out, plus the head it meets).
+- **Reach:** 2.375 m, his middle to theirs (ticket 282; 1.9 m before). The stick's end is about 1.7 m out and the other
+  body 0.45 m deep, so at the very end of it the stick passes about 0.2 m short of the body it beheads.
 - **A hit:** any opponent skater the stick sweeps past within reach loses its head. It drops the puck where it is
   (loose, still), is knocked along the swing, lies headless out of play for 3.0 s (#157; 1.0 s before), then is back whole on one of its own
   end-zone dots (ticket 131; before, centre ice).
 - **Never** a teammate, a goalie, or a skater already down or out of play.
-- **Cooldown:** 7 s from one swing's start to the next, hit or miss.
+- **Cooldown:** 5.25 s from one swing's start to his next Y, hit or miss (ticket 282; 7 s before).
 
 ## Active with the puck (Y): Blast (ticket 160)
 
@@ -68,7 +80,7 @@ Numbers from `scripts/sim/match.gd` (`SWING_*`), all Claude's.
 Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
 
 - **Y with the puck** charges his next shot: an ember glow and sparks on his blade, "SHOT CHARGED!" on his screen.
-  It spends the same 7 s cooldown as the swing (one cooldown for both).
+  His next Y is 7 s later (`BLAST_COOLDOWN`; one wait for both, shorter after a swing, 5.25 s).
 - The charged shot glows in flight. The **first opposing skater** it reaches, one that would block it or catch it, or
   whose body it meets in the air (up to 1.8 m, ticket 201), is blasted: a **light or medium bursts** (as a huge body
   check; back on an own end-zone dot 3 s later, ticket 157), a
@@ -113,8 +125,8 @@ safe from bursting anyway, because he is a heavy:
 - a Ranger's arrow only stumbles a heavy.
 
 The one gap is another heavy: two skaters of the same size can explode each other on a big enough check (a score of
-20; between heavies that needs a closing speed of about 20 m/s, more than two sprinting Barbarians reach, so it
-practically never happens). The same protection covers the orc warlord and the Paladin. See open questions.
+20; between heavies that needs a closing speed of about 20 m/s, about two Barbarians sprinting flat out at each
+other since ticket 285, so it stays very rare). The same protection covers the orc warlord and the Paladin. See open questions.
 
 ## How bots use it
 
@@ -123,8 +135,8 @@ the match stays hockey".
 
 - Only when the swing is ready, he can act, and play is on.
 - A target: an opponent who has the puck, or is within 3 m of a loose puck (or of a teammate's).
-- He looks 0.55 s ahead (the wind-up and half the swing), both skating on: if the target will be within the 1.9 m reach
-  in front of him (and is within 3.4 m now), he swings at it a quarter of the ticks it stays lined up.
+- He looks 0.55 s ahead (the wind-up and half the swing), both skating on: if the target will be within the 2.375 m reach
+  in front of him (and is within 3.9 m now), he swings at it a quarter of the ticks it stays lined up.
 - Otherwise he plays as any heavy.
 - In bot matches (13 Dec): about 2.7 to 3.2 swings and 1.3 to 1.7 heads off a game. In `tools/balance_check.gd` the
   swing gives the Realm no edge (+0 points, give or take 18; it was +27 before the stick check).
@@ -142,13 +154,14 @@ the match stays hockey".
 
 ## Counters: what beats it
 
-- **The wind-up.** 0.45 s of a big, slow wind-up: skate out of the 1.9 m reach, or past him, and he's committed.
+- **The wind-up.** 0.45 s of a big, slow wind-up: skate out of the 2.4 m reach, or past him, and he's committed.
 - **The puck.** He can't swing while he carries it: make him carry it. And a pass away from a carrier he's lining up
   leaves him nothing to swing at.
-- **The cooldown.** A miss costs him 7 s, and he's slowed and planted through the whole second.
+- **The cooldown.** A miss costs him 5.25 s, and he's slowed and planted through the whole second.
 - **Being down.** A skater already on the ice is passed over.
 - **The goalie** is never hit.
-- **Speed.** He turns the widest and starts the slowest; a light skater can stay out of reach.
+- **Turning.** He turns the widest, stops the longest and starts the slowest: cut back across him, and he needs nearly
+  twice as long to come round (ticket 285). In a straight line he is no longer easy to outrun.
 
 ## Tickets
 
@@ -158,6 +171,8 @@ the match stays hockey".
 - Ticket 63: the bat swing (PR 73).
 - Ticket 75: the body check and bursting (where "can't be exploded" comes from).
 - Tickets 78 and 90: the balance check and the numbers.
+- Ticket 282: the swing reaches 25% further and is ready 25% sooner; the blast keeps its 7 s.
+- Ticket 285: nearly a medium's speed, harder to turn, reverse and stop.
 - Ticket 131: the respawn on the own end-zone dots.
 - Ticket 160: Blast, his ability with the puck.
 - Ticket 168: the passive, Rebuff.

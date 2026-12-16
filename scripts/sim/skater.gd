@@ -44,9 +44,13 @@ enum State {
 # picks this class any more: no list people or bots choose from has it (UiText.classes()), and the usual line-up
 # (Match.USUAL) doesn't. Its numbers, models and code stay: take the flag off and it is back. Tools and tests can still
 # ask for it (selfplay --lineup=hml,hml). The heavy is the Barbarian; its key stays "heavy" in code, saves and logs.
+# reverse (1 when it isn't there): how hard it brakes with the stick pulled back against the run, x REVERSE_BRAKE. #285, the
+# owner: "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them to change
+# direction. that will be the downside of their increased weight.": the two heavies' top, sprint up (9 / 11 and 8.8 /
+# 10.8 before), turn (2.2, 2.3), reverse (1) and STOP_DECEL (13) down.
 const ROLES := {
-	"heavy":  {"name": "Barbarian", "top": 9.0, "sprint": 11.0, "push": 9.0, "turn": 2.2, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.0, "size": 2},
+	"heavy":  {"name": "Barbarian", "top": 9.8, "sprint": 12.2, "push": 9.0, "turn": 1.6, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.0, "size": 2, "reverse": 0.7},
 	"medium": {"name": "Sniper", "top": 10.0, "sprint": 12.5, "push": 11.5, "turn": 2.8, "weight": 1.0, "shot": 38.0,
 		"stamina": 1.2, "size": 1, "hidden": true},
 	"light":  {"name": "Dangler", "top": 11.0, "sprint": 14.0, "push": 14.0, "turn": 3.6, "weight": 0.7, "shot": 31.0,
@@ -58,8 +62,8 @@ const ROLES := {
 		"full_shot": 42.0, "stamina": 1.4, "size": 1},
 	# The Paladin (#123): a heavy (size 2, as the Barbarian), a touch slower than him and steadier (steadfast: its passive,
 	# never pinned to the boards, Match.pins). Claude's numbers.
-	"paladin": {"name": "Paladin", "top": 8.8, "sprint": 10.8, "push": 9.0, "turn": 2.3, "weight": 1.6, "shot": 30.0,
-		"stamina": 1.1, "size": 2, "steadfast": true},
+	"paladin": {"name": "Paladin", "top": 9.6, "sprint": 12.0, "push": 9.0, "turn": 1.7, "weight": 1.6, "shot": 30.0,
+		"stamina": 1.1, "size": 2, "reverse": 0.7, "steadfast": true},
 	# The Sorcerer (#126): a light (size 0, the Dangler's weight), a touch slower and softer-shooting than the Dangler;
 	# attract: her passive's reach, m from the blade (Match._attract: a loose puck that close slides to her stick).
 	# Claude's numbers.
@@ -310,9 +314,9 @@ const CARVE := 17.0            # m/s/s of sideways pull at most (x turn / 2.8)
 const CARVE_COST := 0.9        # m/s/s of speed lost carving at full pull
 const PIVOT := 9.0             # rad/s the body turns at a standstill
 const REVERSE := 2.0           # rad (115 degrees): a stick this far from the motion brakes first
-const REVERSE_BRAKE := 11.0    # m/s/s
-const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
-	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
+const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
+const STOP_DECEL := {"heavy": 11.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
+	"paladin": 11.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
 	"rogue": 19.5, "monk": 18.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
@@ -326,7 +330,7 @@ const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going
 # buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body keeps the facing it has (a shot's or a pass's wind-up still turns it to
 # the aim, as forwards) and the left stick pushes the skater any way, back, sideways or forwards, without turning: no
 # carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
-const BACK_TOP := 0.65         # x the class's top speed: a Barbarian 5.85 m/s, a Sniper 6.5, a Dangler 7.15
+const BACK_TOP := 0.65         # x the class's top speed: a Barbarian 6.4 m/s, a Sniper 6.5, a Dangler 7.15
 const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it falls off toward the top): slower off the mark
 const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
                                # along the stick's way, as forwards over the top; it brakes harder against the stick
@@ -577,7 +581,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		var ang := heading.signed_angle_to(want, Vector3.UP) if v > 0.5 else 0.0
 		if v > 3.0 and absf(ang) > REVERSE:
 			# Stick pulled back against the run: dig the edges in first.
-			v = maxf(v - REVERSE_BRAKE * slow * dt, 0.0)
+			v = maxf(v - REVERSE_BRAKE * float(st.get("reverse", 1.0)) * slow * dt, 0.0)
 			vel = heading * v
 			lean = move_toward(lean, 0.0, dt * 4.0)
 		else:

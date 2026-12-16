@@ -149,6 +149,21 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   follow the same phase), gliding keeps speed with little friction, turns carve (the faster you go, the wider the
   turn; a tight turn at speed costs speed and does crossovers), and B / Ctrl is a **hockey stop** (spray of snow,
   stops in about 0.6 s; a heavy takes longer). RT / Shift is a sprint (harder strides, uses stamina).
+- **Heavies: fast, but hard to turn** (#285, the owner: "let's bump the paladin and barbarian speed up to near
+  medium-weight speed. but make it harder for them to change direction. that will be the downside of their increased
+  weight."). `Skater.ROLES`: the Barbarian's top / sprint 9.0 / 11.0 -> 9.8 / 12.2 m/s and turn 2.2 -> 1.6, the
+  Paladin's 8.8 / 10.8 -> 9.6 / 12.0 and 2.3 -> 1.7; `"reverse"` 0.7 (new: times `REVERSE_BRAKE`, the braking with the
+  stick pulled back against the run; 1 for everyone else); `STOP_DECEL` 13 -> 11. Their push is as it was. Alone,
+  sprinting, from near top speed (sim test `_heavy_turns`):
+
+  | | 30 m from rest | 90 degrees (radius) | 180 degrees | stop from 10 m/s |
+  |---|---|---|---|---|
+  | Barbarian | 3.53 s (3.75) | 1.70 s, 12.7 m (1.12 s, 7.5 m) | 2.82 s (1.73) | 4.5 m (3.8) |
+  | Paladin | 3.57 s (3.75) | 1.57 s, 11.5 m (1.05 s, 7.0 m) | 2.65 s (1.65) | 4.5 m (3.8) |
+  | Sniper | 3.27 s | 1.02 s, 7.9 m | 1.73 s | 2.9 m |
+  | Ranger | 3.13 s | 0.95 s, 7.7 m | 1.70 s | 2.7 m |
+
+  (Before in brackets.)
 - **The deke** (X / E with the puck; #42, the owner: "Look at how dekes work in the nhl with respect to angle and
   distance. Then replicate that in this game. It feels like the angle and distance are too low"). An NHL deke is a
   jog to the side with the shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up
@@ -951,7 +966,7 @@ otherwise for now".
   to backwards.
 - **While held** (`Skater.skate`, `_skate_back`): the body keeps the facing it had when the button went down; the left
   stick pushes the skater any way, back, sideways or forwards, with no carving and no turning. The velocity is eased
-  toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (the Barbarian 5.85 m/s, the Ranger 6.76, the Rogue
+  toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (the Barbarian 6.4 m/s, the Ranger 6.76, the Rogue
   7.09; the Monk's burst counts) by `BACK_PUSH` (0.45) of its push a second (the Sniper, hidden since, 5.2 m/s/s, steady: 2.6 m/s after
   0.5 s against 4.1 forwards). Pressed in a forward rush it eases down along the stick's way at `BACK_OVER` (3 m/s/s,
   as over the top forwards) and brakes harder if the stick points elsewhere. Off the stick it glides. **No sprint**:
@@ -1117,10 +1132,11 @@ second."). All numbers are Claude's (`Match.SWING_*`, `HEAD_TIME`, `RESPAWN_GAP`
   to his stick side to 93 degrees to the other side (`SWING_ARC` 1.62 rad; the clip measures +93 to -89), straight
   ahead at 0.55 s, its far end about 1.7 m out.
 - 0.65 to 1.0 s, the follow-through, the stick wrapping over the other shoulder, and back to skating (`SWING_TIME` 1.0).
-- 7 s from one swing's start to the next (`SWING_COOLDOWN`): rare enough to be an event, often enough to matter in a
+- 5.25 s from one swing's start to the next (`SWING_COOLDOWN`; 7 before #282, the owner: "barbarian swing increase range
+  by 25%, reduce cooldown by 25%"): rare enough to be an event, often enough to matter in a
   3-minute match.
 - Contact: each tick of the swing, the part of the arc the stick went through that tick; an opponent skater whose
-  middle it passed within 1.9 m (`SWING_REACH`, middle to middle: the stick's 1.7 m plus a head; the arc widened by
+  middle it passed within 2.375 m (`SWING_REACH`, 1.9 before #282, middle to middle: the stick's 1.7 m, the body it meets and a little more; the arc widened by
   his body's width) loses his head. Never a teammate, never a goalie (Claude's choice: a headless goalie would hand
   over a goal), never one already down or headless; only in play.
 - The puck: he can't swing while he has it (the swing needs the stick free; Y with the puck does nothing) and can't
@@ -1175,8 +1191,8 @@ light thud, the body check's crack low and soft (`audio.gd`); no HUD word (it ha
 **The barbarian's blast** (#160, the owner: "Barbarian - it makes his next shot explode through the first defender it
 hits (not including the goalie)"). His ability with the puck (`Skater.PUCK_ABILITIES` "blast", `Match._puck_ability`):
 Y with the puck charges his next shot (`Match._blast_arm`, `Skater.blast`; an ember glow and sparks on his blade,
-`scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one cooldown
-(`ability_cd`, the swing's 7 s). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
+`scripts/view/blast_fx.gd`; the HUD says SHOT CHARGED! to him; a low magic hum) and starts the class's one wait
+(`ability_cd`) at `BLAST_COOLDOWN` 7 s (the swing's is 5.25 since #282). The charged shot carries it (`Puck.blast`, the shooter's id; the shot event's
 `blast`; the puck glows ember-orange in flight, `PuckView`). The first opposing skater that would block it or take it
 (`_pickups`: the nearest one it reaches, whether it would bounce off or be caught; #201: also one whose body it
 reaches in the air, up to 1.8 m, `BLAST_HIGH`, `_blast_high`, over the 0.55 m a stick takes a puck at) is blasted instead
@@ -1263,11 +1279,18 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   still the arrow. Losing the puck or passing it loses the charge (`_blast_upkeep`, as the barbarian's: a
   `charge_lost` event, CHARGE LOST).
 - Her next shot carries it (`_release_intent` -> `_rocket_shot`): LT exactly through the crosshair as always (a bot's
-  at its target), at `Match.rocket_speed` whatever the meter: her full-power shot's 42 m/s from `RANGE_NEAR` 10 m
-  in, up to **50 m/s** (`ROCKET_SPEED`, 54 before #198) from `RANGE_FAR` 26 m out, straight between. A `rocket`
-  event (dist, edge, late); DEADEYE! on her HUD from half the edge up.
+  at its target), at `Match.rocket_shot_speed` (#278, the owner: "lower ranger rocket speed bonus on the shot by 75% for
+  snapshot, 50% for wrist, and 25% for slap shot"): the speed the same shot leaves at without the rocket
+  (`shot_speed_for`) plus `ROCKET_SHARE` (snap 0.25, wrist 0.5, slap 0.75) of the rocket's bonus over it, never less than
+  0. The whole bonus goes up to `Match.rocket_speed`: her full-power 42 m/s from `RANGE_NEAR` 10 m in, up to 50 m/s
+  (`ROCKET_SPEED`) from `RANGE_FAR` 26 m out, straight between; until #278 every armed shot left at that. From 10 / 26 m:
+  a snap 29.7 / 31.7 m/s (25.6 without), a wrist shot at the meter's top 36.8 / 40.8 (31.6), a slap 48.3 / 49.6 (48.3).
+  The deadeye is as it was, and from range it is what scores: at a set goalie a bot's armed wrist shot at the corners scores
+  32% from 25 m and 29% from 30 m, though it leaves 10 m/s slower than before (16% and 28% then), a snap 31% and 30%, a
+  slap 11% and 13% (the goalie sees its wind-up); from 8 m none of them more than 1%.
+  A `rocket` event (dist, edge, late); DEADEYE! on her HUD from half the edge up.
 - Drag: while it flies the puck has `Puck.ROCKET_DRAG` (0.2) of its usual ice and air drag (`Puck.drag`,
-  `start_rocket`), so after 20 m it still goes about 49 m/s where a 42 m/s shot is down to about 40. A touch (a save, a
+  `start_rocket`), so it loses about 1 m/s in 20 m. A touch (a save, a
   block, a stick: anything that resets `flight_t`, `Puck.fly`), a bounce off the boards, a post or a net, a new
   release or a freeze ends it (`end_rocket`).
 - **The deadeye** (#198): the edge grows with the distance from the goal as it leaves (`Match.range_edge`: 0 from
@@ -1299,7 +1322,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
-weight 1.6, as the Barbarian), a touch slower (top 8.8 / sprint 10.8 m/s, push 9, turn 2.3, stamina 1.1, shot 30 m/s),
+weight 1.6, as the Barbarian), a touch slower (top 9.6 / sprint 12 m/s, push 9, turn 1.7 since #285, stamina 1.1, shot 30 m/s),
 `"steadfast": true`. Both factions' Paladins (`realm_paladin`, the Meshy knight; `greenskins_paladin`, the orc
 berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' habits with a heavy)
 go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_*`):
@@ -1400,7 +1423,7 @@ have the freeze (`Skater.ABILITIES` `"freeze"`). Light-only rules (the light's p
 light dodging head-on) go by `Skater.weight_of`. All numbers are Claude's (`Match.CAST_*`, `FREEZE_*`, `ATTRACT_*`,
 `Bot.FREEZE_*`):
 - The freeze (`Match._freeze`): Y / V, only without the puck (the stick is the staff), when `Match.freeze_why` says ""
-  : in play, the puck not in a goalie's hold or a net, not frozen already, its middle within `FREEZE_RANGE` 4 m of hers
+  : in play, the puck not in a goalie's hold or a net, not frozen already, its middle within `FREEZE_RANGE` 3 m of hers (#279; 4 before)
   on the ice. Otherwise no cast and no cooldown, a `freeze_none` event with `why` (`far`, `held`, `frozen`, `play`);
   the HUD says TOO FAR / NOT NOW / ALREADY FROZEN. At once: a carrier loses it where it is (`_knock_loose` with no
   speed; his wound-up shot or pass is dropped), a shot in flight ends (`_end_shot`), it stops dead on the ice (a lifted
@@ -1505,7 +1528,8 @@ moves the puck on its blade, so the toe drag, across, between the legs and the s
 A knockdown, a pin or going out of play frees it, and so does a faceoff. Not with the puck (Claude's, #141: the stick
 stamps the ice): Y with the puck is his penguin (ticket 164, below), which shares the cooldown, so the roots are never
 ready while he is a penguin; the old `roots_none` event and NOT WITH THE PUCK are gone. A Cleric's silence (#175)
-stops his Y near her as anyone's. Cooldown `ROOTS_COOLDOWN` 11 s. Events `roots_cast` (who, way) and `roots` (who, pos
+stops his Y near her as anyone's. Cooldown `ROOTS_COOLDOWN` 16.5 s (#281, the owner: "druid roots increase cooldown by
+50%"; 11 before). Events `roots_cast` (who, way) and `roots` (who, pos
 the line's start, end, held: the ids); stats `roots`, `roots_held`. The view:
 the Druid's `roots_from`, `roots_at`, `roots_t` (`ROOTS_FX` 1.0 s) drive `scripts/view/roots_line_fx.gd` (a wave of
 vines running out along the line in 0.16 s across its whole width, a glowing band on the ice the width of the reach
@@ -1528,8 +1552,9 @@ game, save % 77.4, 17.7 casts and 6.5 penguin shifts a game, 1.08 held a cast, p
 his Y with the puck (`Skater.PUCK_ABILITIES`, `Match._puck_ability` -> `_penguin`). Numbers Claude's (`Match.PENGUIN_TIME`,
 `SHIFT_FX`, `Skater.PENGUIN_*`, `Bot.PENGUIN_FROM`):
 - Y / V with the puck and the ability ready: `Skater.penguin_t` = `PENGUIN_TIME` 6 s, counting down (`_penguin_tick`);
-  a `penguin` event; stats `penguins`. No state change: he skates on with the puck. Cooldown: the roots' 11 s
-  (`ability_cd`, from the shift). Without the puck Y is the roots as before.
+  a `penguin` event; stats `penguins`. No state change: he skates on with the puck. Cooldown:
+  `PENGUIN_COOLDOWN` 11 s from the shift (the one `ability_cd`; the HUD's dial runs over the wait that was started,
+  `Match.wait_whole`). Without the puck Y is the roots as before.
 - While `penguin_t > 0`, `Skater.stats()` returns the class's numbers with `PENGUIN_STATS` (top, sprint, push, turn,
   shot, stamina, weight) times `PENGUIN_BOOST` 1.15 (`Skater.penguin_stats`), and `weight()` follows: a Druid with the
   puck tops out at 10.9 m/s (9.5 himself), a full shot 37.9 m/s (33), weight 1.15. His size class stays 1 (a medium:
@@ -1593,8 +1618,8 @@ ally, protecting them for 2s similar to the Paladins active. With puck - Holy ma
 the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive - Silence: prevents nearby
 opponents from using active abilities"): a light (`Skater.ROLES["cleric"]`), the Realm's Meshy halfling cleric and the
 Greenskins' Meshy goblin temple monk. Y (V) without the puck: `Match.shield_target` picks the teammate whose body the
-crosshair's ray passes within `SHIELD_SLACK` 0.5 m of, up to `SHIELD_RANGE_AIM` 30 m (a bot's: the teammate nearest
-its `Intent.target`), else the nearest teammate within `SHIELD_RANGE` 15 m; never herself, never a goalie. Nobody:
+crosshair's ray passes within `SHIELD_SLACK` 0.5 m of, up to `SHIELD_RANGE_AIM` 22.5 m (a bot's: the teammate nearest
+its `Intent.target`), else the nearest teammate within `SHIELD_RANGE` 11.25 m (#280: 25% less than before); never herself, never a goalie. Nobody:
 no cast, no cooldown, a `shield_none` event (NO TEAMMATE). Someone: `_shield` gives him the Paladin's holy light at
 once (`holy_t` from 0 for `HOLY_TIME` 2 s, `shield_by` her id: everything holy light keeps off, the shield keeps off,
 #161's `_holy_check`, `holy_block`, the bump wall, and #177's `Match.untouchable`: arrows, roots, swings,
@@ -1617,7 +1642,7 @@ passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` befo
 on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that
 person's HUD). Views: `scripts/view/shield_fx.gd` (the bubble, from `Skater.shielded()`), `cleric_fx.gd` (her silence
 ring and the blessing's beam to `bless_at`), `guided_trail.gd` (a PuckView child: the golden ribbon while `guide_t`
-runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 15 m with an
+runs, fading after). Bots (`Bot._shield_at`, `_guided_at`): the shield on a teammate carrier within 11.25 m with an
 opponent closing on him (`SHIELD_CHANCE` 12% a tick); the guided shot from `GUIDE_MIN` 7 to `GUIDE_FAR` 20 m in front
 of the net (`GUIDE_CHANCE` 3% a tick she arms it; armed there, she shoots it at once); a bot within an opponent Cleric's silence doesn't press Y. Online version 24
 (the new fields go out in the snapshots by themselves). Stats `shields`, `shield_none`, `guided`, `silenced`; selfplay
