@@ -1895,6 +1895,41 @@ func _replay_checks() -> void:
 	_ok("replay: a button (Q) skips it, and the faceoff comes %.2f s later" % after, skipped and m.phase
 			== Match.Phase.FACEOFF and after <= Replay.TAIL + 0.1 and m.score == [2, 0], "started %s, skipped %s, score %s"
 			% [started, skipped, str(m.score)])
+	# #300: the same skater's third goal: the hats, HAT TRICK!, a later replay without hats, hats again, then none.
+	var hats: HatShower = game.hats
+	var none_yet := hats != null and not hats.visible and hats.on_ice() == 0
+	_run(3.5)
+	_slide_in(m)
+	var banners := []
+	var air := 0
+	waited = 0
+	while not rp.active and waited < 400:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		game.hud.tick(DT)
+		air = maxi(air, hats.flying())
+		var bn := String(game.hud.match_state().banner)
+		if bn != "" and not bn in banners:
+			banners.append(bn)
+		waited += 1
+	_ok("hat trick: none for the first two goals, hats in the air for the third, GOAL! then HAT TRICK!", none_yet
+			and m.goals_by == {0: 3} and air >= 40 and banners.has("HAT TRICK!") and banners.find("GOAL!") >= 0
+			and banners.find("GOAL!") < banners.find("HAT TRICK!"), "%d in the air at once, banners %s" % [air, banners])
+	_ok("hat trick: its replay waits for the hats, and shows none", rp.active and absf(m.phase_t - HatShower.LEAD) < 0.05
+			and rp.u <= -Replay.BEFORE + 0.05 and not hats.visible and is_equal_approx(m.goal_hold, HatShower.hold(3)),
+			"after %.2f s from %.2f s, hold %.2f" % [m.phase_t, rp.u, m.goal_hold])
+	_run(0.5)
+	_tap_key(KEY_Q)
+	game.step_frame(DT)
+	var lie := hats.on_ice() if hats.visible else 0
+	after = 0.0
+	while m.phase == Match.Phase.GOAL and after < 10.0:
+		game.step_tick(DT)
+		game.step_frame(DT)
+		after += DT
+	_ok("hat trick: a skipped replay leaves a moment of the hats on the ice, none at the faceoff", lie > 60
+			and m.phase == Match.Phase.FACEOFF and absf(after - HatShower.TAIL) < 0.1 and not hats.visible and hats.on_ice() == 0,
+			"%d lying for %.2f s" % [lie, after])
 	# Practice (#85, #87): a goal there, and G putting the puck back on the stick after it, start no replay.
 	game.enter_menu()
 	game.start_practice("kb1", "ranger")
@@ -1913,6 +1948,7 @@ func _replay_checks() -> void:
 		game.step_tick(DT)
 		game.step_frame(DT)
 		any_replay = any_replay or rp.active or rp.pending
+	_ok("hat trick: no hats in practice", game.hats == null)
 	_ok("replay: none in practice, after a goal or G (puck back)", scored and not any_replay and m.goal_hold == 0.0
 			and not game.split.replaying, "scored %s, a replay %s, hold %.2f" % [scored, any_replay, m.goal_hold])
 	game.enter_menu()

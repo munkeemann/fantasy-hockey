@@ -25,6 +25,7 @@ var _clock: Label
 var _banner: Label
 var _banner_sub: Label
 var _banner_t := 0.0
+var _trick: Array = []         # #300: the HAT TRICK! banner waiting behind GOAL!: [s left, colour, who, goals]
 var _count: Label
 var _toast: Label
 var _toast_t := 0.0
@@ -167,6 +168,7 @@ func show_replay(on: bool) -> void:
 	_replay_t = 0.0
 	_replay.modulate.a = 1.0
 	if on:
+		_trick = []
 		_banner_t = minf(_banner_t, 0.3)
 		_count.visible = false
 
@@ -286,6 +288,7 @@ func begin(factions: Array, p_practice: bool, device: String = "kb1", ability: S
 	for t in 2:
 		_names[t].text = UiText.faction_name(String(factions[t]))
 	_banner_t = 0.0
+	_trick = []
 	_toast_t = 0.0
 	show_replay(false)
 	_banner.visible = false
@@ -332,6 +335,12 @@ func banner(text: String, color: Color, sub: String = "", sub_color: Color = UiT
 	_banner_sub.visible = sub != ""
 
 
+## A hat trick (#300): GOAL! as ever, then HAT TRICK! in gold as the hats come down, its scorer and their goals under it.
+func hat_trick(color: Color, who: String, goals: int) -> void:
+	banner("GOAL!", color, who, color, 1.2)
+	_trick = [0.9, color, who, goals]
+
+
 func toast(text: String, color: Color = Color.WHITE, secs: float = 0.9) -> void:
 	_toast.text = text
 	_toast.add_theme_color_override("font_color", color)
@@ -348,6 +357,11 @@ func tick(dt: float) -> void:
 	if _replay.visible:
 		_replay_t += dt
 		_replay.modulate.a = 1.0 if fmod(_replay_t, 1.2) < 0.85 else 0.45   # a slow blink, like a broadcast's
+	if not _trick.is_empty():
+		_trick[0] -= dt
+		if _trick[0] <= 0.0:
+			banner("HAT TRICK!", UiTheme.GOLD, "%s   %d GOALS" % [_trick[2], _trick[3]], _trick[1], 2.4)
+			_trick = []
 	if _banner_t > 0.0:
 		_banner_t -= dt
 		var a := clampf(_banner_t * 2.0, 0.0, 1.0)

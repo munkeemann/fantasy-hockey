@@ -615,6 +615,7 @@ var draw_lock := [0.0, 0.0]    # s each centre is still locked out for a jump
 var draw_jumps := [0, 0]       # jumps by each centre at this faceoff
 var draw_react := [-1.0, -1.0] # bots: s after the landing each centre taps (drawn as the puck lands)
 var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an own goal
+var goals_by := {}             # #300: skater id -> goals this match (own goals and practice count for nobody)
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
@@ -4170,7 +4171,9 @@ func _goal(team_net: int) -> void:
 		last_scorer = -1
 	phase = Phase.GOAL
 	phase_t = 0.0
-	events.append({"kind": "goal", "team": scoring, "who": last_scorer})
+	if last_scorer >= 0 and not practice:
+		goals_by[last_scorer] = int(goals_by.get(last_scorer, 0)) + 1
+	events.append({"kind": "goal", "team": scoring, "who": last_scorer, "n": int(goals_by.get(last_scorer, 0))})
 	for s in skaters:
 		if s.team == scoring and not s.is_goalie() and not s.out_of_play():
 			s.set_state(Skater.State.CELEBRATE)

@@ -674,6 +674,12 @@ the MVP marked, the best of the winners. "+100 GOAL" pops up beside your own cro
 100, an assist 50, a kill 30, a block 30, a save 25, a steal 15, a shot 10 and 10 more on goal. Not in practice. What
 counts as what: [DESIGN.md](DESIGN.md), "Box score".
 
+**Hats for a hat trick.** The owner (ticket 300): "Let's also add hats for a hat trick." A skater's third goal of the
+match (and the sixth, the ninth) and the crowd throws its hats on the ice: wizard's hats, feathered caps, straw hats,
+jester's caps and iron helms tumble in over the glass from the stands all round, with HAT TRICK! and the scorer's name
+on the screen and a bigger roar. The replay waits for them, then they lie on the ice a moment before the faceoff clears
+them. Anyone can have one, bots and goalies too; own goals don't count, and there are none in practice.
+
 ### Practice
 
 **In the game.** Alone on the ice with the puck and both goalies. A Drill row picks **Free skate** (the whole rink),
@@ -1090,6 +1096,9 @@ yes or a no: tick what you're happy with and say what to change.
   at 0.3 speed (about 5.8 s on screen; the goal's pause is 7.3 s instead of 3.5); a side camera inside the boards;
   every goal, the overtime winner too; any button but pause skips it (offline straight to the faceoff, online only
   your own screen's replay); the sound effects stay quiet during it (no replayed sounds; the crowd and music go on).
+- [ ] Hats for a hat trick (ticket 300): every third goal by one skater, not only the first three; 120 hats of five kinds;
+  the hats fall first and the replay comes after them, so a hat trick's pause is 2.5 s longer than another goal's, online
+  too.
 
 **Open questions the tickets leave unanswered**
 

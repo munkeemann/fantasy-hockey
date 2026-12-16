@@ -1949,6 +1949,42 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
   none while down, the fade, the cap, and no skater field touched.
 
+## Hats for a hat trick (#300)
+
+The owner: "Let's also add hats for a hat trick." A skater's third goal of the match, and the sixth, the ninth ...: the
+crowd throws its hats on the ice. The rest is Claude's: `scripts/view/hat_shower.gd` (`HatShower`), constants at its top.
+
+- **Who gets one.** The sim counts (`Match.goals_by`, skater id -> goals) and the `goal` event carries the scorer's goal
+  number, `n`. An own goal counts for nobody, practice never counts, a goalie's goal counts like anyone's, a bot's hat
+  trick like a person's. Online the event goes to every client as it is, so everyone's hats fall for the same goal (and
+  the same hats: the seed is the scorer and `n`).
+- **When** (seconds of the goal's pause). 0: GOAL!, the horn and cheer, the first hats leave the stands at 0.1, a gasp.
+  0.8: a second, louder cheer. 0.9: HAT TRICK! in gold, the scorer and their goals under it (`Hud.hat_trick`). 1.3 to 3:
+  the hats come down. 3.0: the goal replay, 1.8 s later than another goal's (`HatShower.LEAD`), without the hats (they
+  weren't there yet). After it, or after a skip, 1.0 s of live ice with the hats lying on it (`TAIL`, 0.3 for another
+  goal); over the last 0.35 s they shrink away, so they are gone when the skaters line up. The whole pause is 2.5 s longer
+  than another goal's, only for a hat trick (`HatShower.hold`, into `Match.goal_hold`). Online that is the host's
+  pause for everyone; a client that skips its replay sees the hats lie there until the host's pause ends, and a skip
+  never holds anyone up. The replay's ring stops recording once it has the goal, so the late start still shows all 3 s.
+- **How they fly.** 120 hats, each thrown from where that arena's crowd is (the castle's stands, the tavern's floor and
+  gallery rail, the elven terraces and upper galleries, not the avenue of trees), high enough to come over the glass,
+  most toward the goal's end and round the goal, some all round the rink. They tumble, land the way they will lie (on the
+  brim, upside down or on their side), hop once, slide a little and lie there, never on the boards or in a net. They
+  touch nothing: a view only. One flying close past a camera fades out (inside 2.2 m), so it never covers the picture.
+- **The hats.** Five, built in code (`HatShower._build`) and painted by `tools/make_hats.py` (Pillow, free, one sheet,
+  `assets/fx/hats.png`): a plum wizard's hat with gold stars, a russet felt cap with a feather, a straw hat with a wine
+  ribbon, a jester's cap with bells, an iron kettle helm. Neither team's colour, no green (the Greenskins'). One and a
+  half times life size so they read from the player's camera.
+- **Cost.** Six draw calls (a MultiMesh a kind, one for the soft shadows; no shadow maps), made as the match starts, so
+  nothing is loaded at the goal; hidden otherwise. 320 to 660 triangles a hat. Placing all 120 takes about 1 ms a
+  frame for the 3 s they move (measured headless on a busy PC; their flights are worked out a few a frame), nothing once they lie still. The first match of a run
+  builds the five shapes and loads their paint (0.2 s).
+- **Pictures.** `match_shot.gd -- <out> --moment=hattrick [--after=1.9|3.6] [--arena=...]` (the player camera behind the
+  scorer, `hats.json` from behind the net, `hats_top.json`, `hats_low.json` along the ice; `--kinds` a row of every hat,
+  `kinds.json`): `docs/match/hats_air.jpg`, `docs/match/hats_kinds.jpg`.
+- **Checks.** sim_tests' `_hat_tricks` (the count) and `_hat_shower` (over the glass, off the boards and nets, down in
+  time, gone after, in every arena); flow_check's `hat trick:` steps (three goals in split screen).
+
 ## The menus' look: oak and ice (#219)
 
 The owner: "how is the UI made? is it images or something? I want to make it look better but don't know where to
