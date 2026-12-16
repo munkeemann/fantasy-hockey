@@ -344,6 +344,38 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   / 53% (51% / 48%) scoring 35% / 35% (44% / 45%); the light team still wins 19 and 16 of 20. Passes went up by about
   half (927 / 953 from 578 / 624), steals down by a third. sim_tests' `_point_man` stages it.
 
+## Bot difficulty (#271)
+
+Sean: "Another part of the reason why the bots score so much is because their accuracy is too perfect. I would be
+interested to see what the goalie's save percentage is like when the bots lose accuracy. Add a button to select bot
+difficulty where the hardest difficulty is their current accuracy and lower the accuracy of each difficulty by 5%. Make
+steps expert (current accuracy), hard, normal, and easy."
+
+- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the bots of before,
+  unchanged to the shot (no draw from the match's RNG either), and the default (Claude's pick: nothing changes for anyone
+  who ignores it).
+- Accuracy is the share of the bots' shots on target, the same measure as the goalie's save % (#55: the shot would
+  cross the goal line between the posts and under the bar with everyone taken away). Below Expert, `Bot.aim_error`
+  moves every shot's target (any shot a bot asks for: the plain shot, the point shot, one-timers, the armed abilities'
+  shots) off the spot the bot picked by a random angle seen from the puck, a normal spread of `Bot.AIM_ERROR` radians
+  across and up and down (a target under the ice stays on it). So it misses by more from further out, as a person
+  would. It runs at the end of `Bot.think` through the match's RNG, so a seed plays the same every time and online the
+  host's sim decides.
+- "5% a step" is read as 5 points of on-target share a level (Claude's reading). The spreads, 0.0083, 0.013 and 0.0195
+  rad, were tuned on selfplay, 20 games on seeds 100 and 200 a level: on target 94.6% (Expert), 90.0 (Hard), 84.7
+  (Normal), 79.9 (Easy); goalie save % 72.0, 73.8, 73.1, 76.2; goals a game 7.1, 6.55, 5.8, 5.0. Goals fall mostly
+  because more shots miss; save % rises a little. 20 games is noisy (about 1.5 points either way).
+- Untouched: goalies, the bots' skating, passing and checking, people's shots (exactly at the crosshair, always),
+  practice (its drills and dummies play as before whatever the setting: `Match.difficulty` stays 1 there).
+- Where: Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA (up from a skater to the
+  faction, up to the arena, then LB / RB, Q / E or up across to it; left / right or A step it; a click steps it).
+  Saved like the arena; `--difficulty=expert|hard|normal|easy` for a run (the game and selfplay), not saved. Online the
+  host's: LOBBY and START carry "difficulty" (online version 43); a client's plank shows the host's and does nothing,
+  as its ARENA. selfplay prints a `DIFFICULTY` line (level, spread, on-target share, save %, goals a game).
+- Checks: sim_tests' `_difficulty` (the setting, Expert untouched and drawing nothing, each level missing more from 14 m,
+  the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
+  steps, net_check's `difficulty`.
+
 ## The net (issue #11)
 
 The owner: "make the goal larger. look to typical dimensions of NHL nets and goalies with pads relative to the
@@ -555,6 +587,66 @@ Seed 3, 6 games: 4.8 goals a game, save % 70.7, problems 0. Snaps make about 80%
 and every shot taken within 0.6 s of getting the puck, as the design says the snap is for. A wrist shot is read
 0.05 s sooner and leaves a little softer, so it scores less. Bots hardly ever slap now (the point shot with a
 teammate in front); before the master merge, slapping from 10 m with nobody in front gave 1 goal in 57.
+
+### The crosshair looks through the goalie (#269)
+
+Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it seems
+impossible to score that way." "Left" was the shooter's left looking at the net, which is the goalie's right, its
+blocker side (the other reading, the goalie's left, is the glove side, where low shots went in as aimed).
+
+The cause was the aim, not the goalie. `Aim.resolve` stopped the crosshair's ray on a goalie, modelled as an upright
+cylinder 0.7 m round and 1.7 m tall, and the shot went exactly there. The camera sits 2-3 m up over the stick-side
+shoulder and 5.4 m back, so from the slot the ray to a low corner passes the goalie's plane 0.6-0.7 m up. On the
+glove side that is under the glove (0.70 m up); on the blocker side it is in the blocker (from 0.55 m) and inside the
+cylinder. A right shot's crosshair on the low left corner met the goalie 0.8-0.9 m up and the puck flew there, chest
+high, into the goalie; the low right went in low. A left shot had the same on its right. Measured with the goalie
+sliding across (sim_tests' new `_low_corners_269`, 40 shots a corner a hand): right shots low left 2 goals, low right
+17; left shots 17 and 5. The puck itself was never stopped by anything invisible: with no goalie it crossed the goal
+line exactly at the crosshair from every spot, both hands, both ends.
+
+Now the crosshair looks through the goalies (as a charged barbarian's looks through skaters, #208): the shot goes
+exactly to the spot on the net the crosshair covers, and the goalie stops it only if its parts (`Goalie.parts`) are in
+the puck's real path, which starts low on the blade, not at the camera. What the goalie hides from the camera is not
+what it hides from the puck. After: right shots 12 and 17, left shots 17 and 17 of 40; every low corner crosses the
+goal line within 3 mm of the crosshair. A set goalie still saves the low corners from 5.5-7 m (that is #270's
+question, scoring from range). Skaters still stop the crosshair (a pass to the blade); goalies no longer do, so a
+crosshair on a goalie with nothing behind it goes on to the ice, the boards or the air behind it.
+
+### Good shots from range go in sometimes (#270)
+
+Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near the
+blue line) seems way too hard without a perfect shot, even when using powers."
+
+The cause: a late read hardly mattered. A goalie's positioning followed the puck in flight from the moment it left
+(out from the middle of its net toward the puck), read or not, so it slid with every shot for free; the reaction time,
+the late read (#99) and the abilities' late reads only delayed its save move. From the hash marks it had cut the angle
+and the read came on time; from the blue line a late read of 0.36 s still left it time to slide across and save.
+Measured before (shot simulator, 6 trials, goal % of on-target shots at 8 / 12 / 18 / 20 m): a set goalie 0.8 / 2.5 /
+0.6 / 1.9%, a moving one 16.5 / 4.1 / 3.1 / 6.5%; sim test `_range_270` (good wrist shots, 30 m/s, 70% of the way to a
+post, at a set goalie): 2 of 80 from 10 m, 1 of 80 from 20 m.
+
+What changed (Claude's numbers):
+- **A shot it hasn't read, it doesn't see** (`Goalie.unread`): until REACT (REACT_SET when set) plus the shot's
+  `read_late`, the goalie carries on as it was, no tracking, its facing kept. A shot read on time it follows as before.
+  This one rule covers every late read: from range, the Ranger's deadeye, smoke, the sneak attack, a guided shot, a
+  sold fake.
+- **The late read from the hash marks to the blue line** (`Goalie.late_read`): none inside `LATE_FAR.x` 6 m, all of it
+  from 10 m (8-20 m before), fading out again from `LATE_FADE` 16 m to none from 24 m (centre ice is the Ranger's
+  rocket's range); hard from `LATE_HARD` 16-30 m/s (18-34: a wrist shot now counts nearly in full); at most `LATE_MAX`
+  0.2 (0.6). 0.3-0.4 with the new rule took bot save % to about 66.
+- **How late** (`Goalie.late_by`): `LATE_T` 0.36 s, or later for a long shot, so it reads it only `LATE_LEFT` 0.12 s
+  before the puck gets there.
+- **The deadeye** (`Match._rocket_shot`): `RANGE_CHANCE` 0.9 times the edge squared (0.75 times the edge), at least
+  `late_by` late. With only `RANGE_LATE` on top it fell to 8% from 25-30 m (the goalie's own late read, which used to
+  come on top of it 60% of the time, is gone out there); with 0.45 s the bots' rockets scored 54%.
+
+After (same measurements): set 2.0 / 6.5 / 5.7 / 5.1%, moving 17.6 / 10.9 / 12.7 / 14.4%; from 5 m unchanged (3.8% set,
+18.5% moving); no likely exploits. `_range_270`: 5 and 11 of 80 (22 of 80 from 5 m, as before). Bots (20 games, seeds
+100 / 200): save % 70.4 / 68.9 (71.7 / 72.3 before), goals a game 7.7 / 8.3 (6.8 / 7.4); goals from 8-24 m 46 / 45
+(26 / 27), from inside 8 m no more (63 / 65 against 63 / 80); breakaways scored 24% / 24% (18% / 17%: a breakaway is any unpressed shot, and
+most of the new ones are from range); rockets scored 36% / 41% (42% / 36%). The deadeye test (`_deadeye`, a set
+goalie, 25-30 m) 32% of armed rockets (47%). The with-the-puck abilities' wrist shots from 18-20 m: the rocket at a
+set goalie 24-25% (0-2%), the guided shot 8-16% (3%), and against a moving goalie every ability 14-36% (0-17%).
 
 ## Controls (first build)
 
@@ -1166,6 +1258,11 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   (`MOVE_REACT_SET` 0.09, `MOVE_OUT` 0.07: 40%, 42%, 41%), where her full-power shot scores none from any of them.
   Sim test `_deadeye` (48 shots at the four corners from three angles at a set goalie): from 25-30 m 49% of the armed
   shots score, 0% of her full-power shots; from 8 m the same (31 and 31 of 48).
+  Since #270 (a goalie no longer tracks a shot it hasn't read, `Goalie.unread`): `RANGE_CHANCE` 0.9 times the edge
+  squared, and when it comes the goalie reads it at least `Goalie.late_by` late (only `LATE_LEFT` 0.12 s before the
+  puck gets there). `_deadeye`: 32% of armed rockets from 25-30 m, 10% of her full-power shots; bots' rockets in matches
+  score as before (36-41%); from 18-20 m a set goalie lets in about a quarter (none before). See "Good shots from range
+  go in sometimes (#270)".
 - Goalies: the goal grid at 50 m/s (sim test, close in) has 38 of 75 score, as the grid's 38 m/s column (36 of 75).
 - What you see and hear: the puck's streak (`PuckView`) longer (0.1 s of flight, up to 5 m), 2.2 times as thick and
   bright fletching green while `Puck.rocket` is set; arming: the bowstring, soft and high; the shot's crack plus the
@@ -1524,14 +1621,19 @@ and his deep support spot is in front of it (`TIP_SPOT` 2.8 m out). Online versi
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each
 shot. In the practice mode also show the arc of the shot". The practice screen has a Drill row above the class cards.
-The choice is saved:
+The choice is saved. The skaters a drill doesn't use are on the bench (#268, Sean: "In practice mode it seems like
+there is some kind of invisible wall near the boards to the goalie's right side. This is true for both sides of the ice."):
+they used to wait hidden in the corners behind the nets, about 1.5 m off the curved boards, and the sim still treated them
+as bodies, so a person skating the corner ran into an invisible skater. Now Game marks them `Match.benched` and puts them
+off the ice behind the end boards (`Match.bench_spot`): the sim neither moves them nor lets anyone touch them, and the
+crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at both ends.
 - **Free skate**: alone on the whole rink with the puck and both goalies, as before.
 - **Shooting**: the skater stands with the puck on the spot between the two end-zone faceoff dots of the end it
   attacks (6 m out from the goal line), facing the net, with the goalie in it. Aiming and shooting work as usual;
   skating, sprint, checks, dekes and class abilities are off; the pass on A works (#86). A shot ends when it goes in, is saved, hits the boards, is
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
-  the goals, and a shot wide of the net says WIDE. The other skaters wait out of sight at the far end.
+  the goals, and a shot wide of the net says WIDE. The other skaters wait on the bench behind the far end.
 - **Checking** (#87, the owner: "make a practice scenario for testing. Put one enemy dummy against the boards so I can
   practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
   have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies

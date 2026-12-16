@@ -73,6 +73,7 @@ func _init() -> void:
 	_on_target()
 	_fetch()
 	_dummies()
+	_bench_no_wall()
 	_person_goalie()
 	_icing()
 	_offside()
@@ -89,6 +90,9 @@ func _init() -> void:
 	_dangles()
 	_block()
 	_block_backwards()
+	_difficulty()
+	_low_corners_269()
+	_range_270()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1699,8 +1703,9 @@ func _long_shots() -> void:
 		if _gap_shot(Vector2(0.0, 16.0), _post(0.89) if k % 2 == 0 else -_post(0.89), 0.1, 16.0, 2000 + k) == "goal":
 			soft += 1
 	ok(soft == 0, "a soft corner shot from the point never goes in (%d of 20)" % soft)
-	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.5,
-			"the late read: never from close in or for a soft shot, often for a hard one from far out")
+	ok(Goalie.late_read(6.0, 38.0) == 0.0 and Goalie.late_read(20.0, 14.0) == 0.0 and Goalie.late_read(20.0, 38.0) > 0.05
+			and Goalie.late_read(10.0, 30.0) > 0.15 and Goalie.late_read(24.0, 38.0) == 0.0,
+			"the late read: never from close in, from centre ice or for a soft shot, often for a hard one from the hash marks to the blue line (#270)")
 
 
 ## #130, the owner: "reduce reaction time of goalies slightly ... we want to reward players for putting goalies in a
@@ -2876,6 +2881,93 @@ func _dummy_run(m: Match, d: DummyDrill, ticks: int, pit: Intent = null) -> Dict
 	return {"top": top, "off_line": off_line, "took": took}
 
 
+
+## #268, Sean: "In practice mode it seems like there is some kind of invisible wall near the boards to the goalie's right
+## side. This is true for both sides of the ice." The skaters Game holds out of a drill stood hidden in the corners behind
+## the nets (Game._hold_practice) and were still solid. Now they are benched (Match.benched, Match.bench_spot): off the
+## ice, touching nobody. A person skating along the boards round every corner, at both ends and at three distances from
+## the boards, is never slowed; a benched skater standing where they used to stand is no body either; and the crosshair
+## looks through one.
+func _bench_no_wall() -> void:
+	var worst := INF
+	var where := ""
+	for gap in [0.6, 1.2, 2.0]:
+		for sz in [1.0, -1.0]:
+			for sx in [1.0, -1.0]:
+				var m := Match.new()
+				m.practice = true
+				m.phase = Match.Phase.PLAY
+				var held := []
+				for s in m.skaters:
+					if not s.is_goalie() and s.id != 1:
+						held.append(s.id)
+				for k in held.size():   # as Game._hold_practice benches them (five: every end and side)
+					m.benched[int(held[k])] = true
+				var p := m.skaters[1]
+				p.pos = Vector3(sx * (Rink.HALF_W - gap), 0.0, sz * 12.0)
+				p.facing = 0.0 if sz > 0.0 else PI
+				var its := _intents(m)
+				var got := false
+				var low := INF
+				for t in 60 * 20:
+					for k in held.size():
+						var b := m.skaters[int(held[k])]
+						b.pos = Match.bench_spot(k, 1.0 if (k / 2) % 2 == 0 else -1.0)
+						b.vel = Vector3.ZERO
+						b.no_pick = 1.0
+					var it := Intent.new()
+					var n := Rink.board_normal(p.pos)
+					var tan := Vector3(-n.z, 0.0, n.x)
+					var want := Vector3(0, 0, sz) if absf(p.pos.z) < Rink.HALF_L - Rink.CORNER_R else Vector3(-sx, 0, 0)
+					if tan.dot(want) < 0.0:
+						tan = -tan
+					it.move = (tan + n * clampf((Rink.board_sd(p.pos) + gap) * 2.0, -0.6, 0.6)).normalized()
+					its[1] = it
+					m.step(its)
+					var sp := p.vel.length()
+					got = got or sp > 8.0
+					if got:
+						low = minf(low, sp)
+					if absf(p.pos.x) < 2.0:
+						break
+				if low < worst:
+					worst = low
+					where = "x %+d z %+d, %.1f m off the boards" % [int(sx), int(sz), gap]
+				if gap == 0.6 and sx > 0.0 and sz > 0.0:
+					var off := INF
+					for k in held.size():
+						off = minf(off, Rink.board_sd(m.skaters[int(held[k])].pos))
+					ok(off > 3.0, "#268: the benched skaters stand off the ice (the nearest %.1f m past the boards)" % off)
+	print("#268: round every corner along the boards, the slowest after getting going %.2f m/s (%s)" % [worst, where])
+	ok(worst > 7.0, "#268: no invisible wall: skating round every corner along the boards at full speed, never slowed below 7 m/s (%.2f, %s)"
+			% [worst, where])
+	# One benched where the old corner spot was: the person skates straight through it; the crosshair looks through it.
+	var m2 := Match.new()
+	m2.practice = true
+	m2.phase = Match.Phase.PLAY
+	var b2 := m2.skaters[0]
+	var p2 := m2.skaters[1]
+	for s in m2.skaters:
+		if not s.is_goalie() and s.id != 1:
+			m2.benched[s.id] = true
+			s.pos = Match.bench_spot(s.id, -1.0)
+	b2.pos = Vector3(9.0, 0.0, 27.0) * Rink.SCALE
+	p2.pos = b2.pos + Vector3(-3.0, 0.0, 0.0)
+	p2.vel = Vector3(9.0, 0.0, 0.0)
+	p2.facing = PI * 0.5
+	var its2 := _intents(m2)
+	var it2 := Intent.new()
+	it2.move = Vector3(1.0, 0.0, 0.0)
+	its2[1] = it2
+	var crossed := false
+	for t in 40:
+		m2.step(its2)
+		crossed = crossed or p2.pos.x > b2.pos.x + 1.0
+	ok(crossed and b2.pos.distance_to(Vector3(9.0, 0.0, 27.0) * Rink.SCALE) < 0.01,
+			"#268: a benched skater is no body: the person skates through where it stands, and it isn't moved (%.2f m past)" % (p2.pos.x - b2.pos.x))
+	var aim := Aim.resolve(m2, p2, b2.pos + Vector3(-4.0, 1.0, 0.0), Vector3(1.0, 0.0, 0.0))
+	ok(String(aim["kind"]) != "skater", "#268: the crosshair looks through a benched skater (%s)" % str(aim["kind"]))
+
 ## Practice's Checking drill (#87, the owner: "Put one enemy dummy against the boards so I can practice checking against
 ## the boards. have one skating top speed back and forth, up and down the rink in a line. have one dummy stationary
 ## near center ice."): three of the other team's skaters in their places, the person with the puck; the lap dummy flat
@@ -2888,9 +2980,10 @@ func _dummies() -> void:
 	var d := DummyDrill.new(1)
 	d.begin(m)
 	var p := m.skaters[1]
-	for k in [0, 2]:   # the person's teammates parked in the corners, as Game._hold_practice does (#168: the
-		m.skaters[k].pos = Vector3(9.0 if k == 0 else -9.0, 0.0, 27.0) * Rink.SCALE   # barbarian rebuffs a lap dummy
-		m.skaters[k].no_pick = 99.0                                                    # that runs into him)
+	for k in [0, 2]:   # the person's teammates on practice's bench, off the ice, as Game._hold_practice does (#268)
+		m.benched[k] = true
+		m.skaters[k].pos = Match.bench_spot(k, 1.0)
+		m.skaters[k].no_pick = 99.0
 	var bo := d.dummy(m, DummyDrill.Kind.BOARDS)
 	var lap := d.dummy(m, DummyDrill.Kind.LAP)
 	var ce := d.dummy(m, DummyDrill.Kind.CENTRE)
@@ -8038,3 +8131,202 @@ func _dg_fake() -> void:
 	_dg_rb(mb, cb, Vector2.ZERO)
 	ok(_dangle_events(mb).size() == 1 and not _dangle_events(mb)[0].sold and cb.sold_t < 0.0,
 			"dangles: without the fake a dangle sells nothing")
+
+
+## Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
+## accuracy and lower the accuracy of each difficulty by 5%"): the setting (Expert by default, four levels, a Settings
+## row), and Bot.aim_error: Expert leaves a bot's shot where it aimed and draws nothing from the RNG; each level below
+## misses the net more often than the one above, the same for a seed; practice and goalies are left alone.
+func _difficulty() -> void:
+	var sp: Dictionary = Settings.SPEC["difficulty"]
+	ok(int(sp["def"]) == 1 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
+			and Bot.LEVEL_NAMES == ["Expert", "Hard", "Normal", "Easy"] and Settings.DIFFICULTY_KEYS.size() == 4,
+			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Expert by default")
+	Settings.begin()
+	var names := []
+	for k in 4:
+		Settings.put("difficulty", k + 1)
+		names.append(Settings.text_of("difficulty"))
+	Settings.put("difficulty", 4)
+	var wraps: int = Settings.stepped("difficulty", 1)
+	Settings.begin()
+	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 1,
+			"#271: the row shows %s and steps round from Easy to Expert (%d)" % [str(names), wraps])
+	ok(float(Bot.AIM_ERROR[0]) == 0.0 and float(Bot.AIM_ERROR[1]) > 0.0 and float(Bot.AIM_ERROR[1]) < float(Bot.AIM_ERROR[2])
+			and float(Bot.AIM_ERROR[2]) < float(Bot.AIM_ERROR[3]) and Match.new(OLD_LINES).difficulty == 1,
+			"#271: Expert's spread is none, each level's wider (%s); a new match is Expert" % str(Bot.AIM_ERROR))
+	# A bot 14 m out in front of the net, 2 m off the middle, shooting at the low far corner, 600 times a level.
+	var spot := Vector3(-(Rink.NET_W * 0.5 - 0.15), 0.18, Rink.target_goal(0).z)
+	var inside := []
+	var same := true
+	for lv in [1, 2, 3, 4]:
+		var m := _empty_match()
+		m.difficulty = lv
+		m.rng.seed = 271
+		var s := m.skaters[0]
+		s.pos = Vector3(2.0, 0.0, spot.z + 14.0 * -Rink.attack_sign(0))
+		var before := m.rng.state
+		var n_in := 0
+		var moved := 0
+		for k in 600:
+			var it := Intent.new()
+			it.shoot = true
+			it.target = spot
+			Bot.aim_error(m, s, it)
+			if it.target != spot:
+				moved += 1
+			if absf(it.target.x) < Rink.NET_W * 0.5 - 0.04 and it.target.y < Rink.NET_H - 0.04:
+				n_in += 1
+		inside.append(n_in)
+		if lv == 1:
+			ok(moved == 0 and m.rng.state == before, "#271: Expert: every shot where the bot aimed, nothing drawn from the RNG")
+		# The same seed, the same misses.
+		var m2 := _empty_match()
+		m2.difficulty = lv
+		m2.rng.seed = 271
+		m2.skaters[0].pos = s.pos
+		var a := Intent.new()
+		a.shoot = true
+		a.target = spot
+		var b := Intent.new()
+		b.shoot = true
+		b.target = spot
+		m.rng.seed = 271
+		Bot.aim_error(m, s, a)
+		Bot.aim_error(m2, m2.skaters[0], b)
+		same = same and a.target == b.target
+	ok(inside[0] == 600 and inside[0] > inside[1] and inside[1] > inside[2] and inside[2] > inside[3] and same,
+			"#271: in the net from 14 m, of 600 a level: %s (each level fewer); the same seed misses the same" % str(inside))
+	# Practice, a goalie and an intent with no shot: untouched.
+	var mp := _empty_match()
+	mp.difficulty = 4
+	mp.practice = true
+	var ip := Intent.new()
+	ip.shoot = true
+	ip.target = spot
+	Bot.aim_error(mp, mp.skaters[0], ip)
+	var mg := _empty_match()
+	mg.difficulty = 4
+	var ig := Intent.new()
+	ig.shoot = true
+	ig.target = spot
+	Bot.aim_error(mg, mg.goalie(0), ig)
+	var ipass := Intent.new()
+	ipass.pass_held = true
+	ipass.target = spot
+	Bot.aim_error(mg, mg.skaters[0], ipass)
+	ok(ip.target == spot and ig.target == spot and ipass.target == spot,
+			"#271: practice, goalies and passes are left alone at Easy")
+## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it
+## seems impossible to score that way." A person in the slot, the camera where PlayerCam puts it (over the stick-side
+## shoulder), the crosshair on a low corner of the net with the AI goalie out in front, cutting the angle: for both ends,
+## both hands and both corners the crosshair is on the net there (not on the goalie: Aim looks through goalies) and the
+## puck crosses the goal line there, low. Before, a right shot's crosshair on the low corner to its left (the goalie's
+## blocker side) met the goalie's 0.7 m cylinder 0.8-0.9 m up and the puck went there, into the goalie (a left shot the
+## same on its right). Then, against the AI goalie sliding across, low shots to the left score about as often as to the right, per hand.
+func _low_corners_269() -> void:
+	var off := 0.0
+	var worst := ""
+	var goals := {}
+	for team in 2:
+		for hand in [1.0, -1.0]:
+			for corner in [1.0, -1.0]:      # +1 the shooter's left, -1 its right
+				for spot in [Vector2(0.0, 7.0), Vector2(1.5, 6.5), Vector2(-1.5, 6.5), Vector2(0.0, 5.5)]:
+					for k in 5:
+						var power := 0.2 + 0.2 * k
+						var r := _corner_shot(team, hand, spot, Vector2(1.2 * corner, 0.12), power, 100 + k)
+						var miss: float = r["off"]
+						if k == 2 and miss > off:
+							off = miss
+							worst = "team %d, %s shot, %s corner, from %s: %s %s" % [team, "right" if hand > 0.0 else "left",
+									"left" if corner > 0.0 else "right", spot, r["kind"], r["cross"]]
+						var key := "%+d%+d" % [int(hand), int(corner)]
+						goals[key] = int(goals.get(key, 0)) + (1 if r["goal"] else 0)
+	ok(off < 0.06, "#269: a crosshair on a low corner from the slot, with the goalie out in front: the puck crosses the goal line there, low, both ends, both hands, both corners (worst off by %.3f m: %s)" % [off, worst])
+	for hand in [1, -1]:
+		var l := int(goals["%+d%+d" % [hand, 1]])
+		var r := int(goals["%+d%+d" % [hand, -1]])
+		ok(l > 0 and r > 0 and absi(l - r) <= maxi(3, int(0.4 * maxi(l, r))),
+				"#269: %s shots low to the left score about as often as low to the right against the AI goalie sliding across (%d and %d of 40)"
+				% ["right" if hand > 0 else "left", l, r])
+
+
+## One #269 shot: skater 1 + 3 * team (shooting `hand`) at `spot` (x metres to its left, y out from the goal line it
+## attacks), the AI goalie settled against it for 1 s, then the crosshair from PlayerCam's place on `at` (on the goal line:
+## x to the shooter's left, y up) and LT held to `power`, the goalie sliding across at MOVING_269 (one way for an even
+## seed, the other for an odd one: a set goalie saves every low corner from here, #270). Returns what the crosshair is on, where the puck as let go would
+## cross the goal line with nobody in the way and how far that is from `at`, and whether it scored.
+const MOVING_269 := 4.0       # m/s: the goalie sliding across its crease as the shot leaves (as tools/shot_sim.gd --moving)
+
+
+func _corner_shot(team: int, hand: float, spot: Vector2, at: Vector2, power: float, seed_value: int) -> Dictionary:
+	var m := _empty_match()
+	m.rng.seed = seed_value
+	var sh := m.skaters[1 + 3 * team]
+	sh.stick_side = hand
+	var goal := Rink.target_goal(team)
+	var fwd := Vector3(0.0, 0.0, Rink.attack_sign(team))
+	var left := Vector3(fwd.z, 0.0, 0.0)   # the shooter's left as it faces the goal (Skater.right() is (-cos, 0, sin))
+	sh.pos = goal - fwd * spot.y + left * spot.x
+	m.give_puck(sh)
+	var g := m.goalie(1 - team)
+	g.pos = goal + fwd * -0.8
+	g.facing = atan2(-fwd.x, -fwd.z)
+	var its := _intents(m)
+	for i in 60:
+		sh.facing = atan2(goal.x - sh.pos.x, goal.z - sh.pos.z)
+		m.step(its)
+	g.vel = g.right() * MOVING_269 * (1.0 if seed_value % 2 == 0 else -1.0)   # sliding across as the shot leaves
+	var target := goal + left * at.x + Vector3(0.0, at.y, 0.0)
+	# The camera as PlayerCam.place puts it for a crosshair on `target`: the orbit point HEAD over the skater, the boom's
+	# anchor SHOULDER to the stick side and RISE up, then DIST back along the view (pitch down: the boom goes up).
+	var from := sh.pos + Vector3(0.0, PlayerCam.HEAD + PlayerCam.RISE, 0.0)
+	var dir := (target - from).normalized()
+	for i in 12:
+		var yaw := atan2(dir.x, dir.z)
+		var pitch := asin(clampf(dir.y, -1.0, 1.0))
+		var bp := pitch if pitch <= PlayerCam.BOOM_UP else PlayerCam.BOOM_UP + (pitch - PlayerCam.BOOM_UP) * PlayerCam.BOOM_FOLLOW
+		var back := Vector3(sin(yaw) * cos(bp), sin(bp), cos(yaw) * cos(bp))
+		from = sh.pos + Vector3(0.0, PlayerCam.HEAD + PlayerCam.RISE, 0.0) + Vector3(-cos(yaw), 0.0, sin(yaw)) * PlayerCam.SHOULDER * hand - back * PlayerCam.DIST
+		dir = (target - from).normalized()
+	var res := Aim.resolve(m, sh, from, dir)
+	# Where it would go with nobody in the way: the velocity the shot leaves with (Match.shot_velocity) flown alone.
+	var ghost := _empty_match()
+	ghost.puck.pos = m.blade_spot(sh)
+	ghost.puck.vel = m.shot_velocity(sh, from, dir, power)
+	var cross := _fly_to_z(ghost, goal.z)
+	var scored := false
+	var hold := int(round(power * Match.FILL * 60.0)) + 1
+	for k in hold + 120:
+		var it := Intent.new()
+		it.aim_from = from
+		it.aim = dir
+		it.shoot = k < hold
+		its[sh.id] = it
+		m.step(its)
+		for e in m.events:
+			scored = scored or e["kind"] == "goal"
+		if scored:
+			break
+	return {"kind": res["kind"], "off": cross.distance_to(target) if cross.x != INF else 99.0, "cross": cross, "goal": scored}
+
+
+## #270, Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near
+## the blue line) seems way too hard without a perfect shot, even when using powers." Good shots, not perfect ones (a
+## wrist shot at 30 m/s, 70% of the way out to a post, low or high) at a set goalie: from the hash
+## marks (10 m) and the blue line (20 m) some go in (before: 2 and 1 of 80); from 5 m the same shots no more
+## than before (the late read never comes that close: Goalie.late_read).
+func _range_270() -> void:
+	var got := {}
+	for dist in [5.0, 10.0, 20.0]:
+		var goals := 0
+		for k in 80:
+			var tx := _post(0.7) if k % 2 == 0 else -_post(0.7)
+			var ty := 0.15 if (k / 2) % 2 == 0 else 1.25
+			if _gap_shot(Vector2(0.0, dist), tx, ty, 30.0, 4000 + k) == "goal":
+				goals += 1
+		got[dist] = goals
+	print("range (#270): good shots at a set goalie from 5 / 10 / 20 m: %d / %d / %d of 80" % [got[5.0], got[10.0], got[20.0]])
+	ok(int(got[10.0]) >= 4 and int(got[10.0]) <= 32 and int(got[20.0]) >= 6 and int(got[20.0]) <= 40,
+			"#270: good shots from the hash marks and the blue line go in sometimes (%d and %d of 80; want 4-32 and 6-40; 2 and 1 before)" % [got[10.0], got[20.0]])
+	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])

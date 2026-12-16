@@ -348,7 +348,8 @@ const FULL_POWER := 0.95       # the meter's top 5%: 75 ms round the top for a p
 const ROCKET_SPEED := 50.0     # m/s off the stick from RANGE_FAR out (54 before #198): her full-power shot 42, the Sniper's 38
 const RANGE_NEAR := 10.0       # m from the goal: closer, no edge (her full-power shot's speed, no late read)
 const RANGE_FAR := 26.0        # m: from here out, all of it (centre ice is 29 m out, the blue line 20)
-const RANGE_CHANCE := 0.75     # the chance at RANGE_FAR that the goalie reads it RANGE_LATE late (in proportion closer)
+const RANGE_CHANCE := 0.9      # the chance at RANGE_FAR that the goalie reads it late (less closer: #270, by the square
+                               # of range_edge; 0.75 in proportion before)
 const RANGE_LATE := 0.25       # s later it reads it when it does (on top of any late read, #99)
 const RANGE_ERR := 0.15        # m more error in where it reads it crossing, at RANGE_FAR
 # The Sorcerer's class ability (#159, the owner: "let's have her freeze the puck for a moment if she's within a short
@@ -591,8 +592,14 @@ var last_scorer := -1          # GOAL: who scored (index in skaters), -1 for an 
 var events: Array[Dictionary] = []   # this tick's events (cleared at the start of every step), see docs/CONTRACTS.md
 var factions := ["realm", "greenskins"]   # team 0's, team 1's
 var practice := false          # no clock, no score limit (Practice)
+## Practice's bench (#268, Sean: "some kind of invisible wall near the boards to the goalie's right side"): skater id ->
+## true for the skaters Game keeps out of a drill (Game._hold_practice). They stand off the ice behind an end's glass
+## (bench_spot), aren't moved or kept in by the boards, touch nobody (_contacts) and are nothing to the crosshair (Aim).
+## Before, they stood hidden in the corners and were still solid: the invisible wall. Never online (not a MATCH_FIELD).
+var benched := {}
 var icing := false             # #107: the icing rule on (Settings' Developer page; online the host's; never practice)
 var offside := false           # #107: the offside rule on (the same)
+var difficulty := 1            # #271: the bots' level, 1 Expert, 2 Hard, 3 Normal, 4 Easy (Bot.AIM_ERROR; online the host's)
 var delayed := [false, false]  # #107: a delayed offside against team t (VIEW: the HUD and bots read it)
 var _ice := {}                 # #107: a release from behind the red line that may ice: {team, who, x}
 var _in_zone := [false, false] # #107: the puck was in team t's attacking zone last tick
@@ -2021,9 +2028,13 @@ func _rocket_shot(s: Skater) -> void:
 	s.rocket_armed = false
 	var dist := _goal_dist(s.team, puck.pos)
 	var edge := range_edge(dist)
-	var late := edge > 0.0 and rng.randf() < RANGE_CHANCE * edge
+	var late := edge > 0.0 and rng.randf() < RANGE_CHANCE * edge * edge   # (#270: edge squared: the blue line less)
 	if late:
-		puck.read_late += RANGE_LATE
+		# #270: as late as a late read from range (Goalie.late_by: it sees it only Goalie.LATE_LEFT before it gets
+		# there), at least RANGE_LATE on top of the shot's own. A shot it hasn't read it no longer tracks
+		# (Goalie.unread), so with RANGE_LATE alone (and a goalie's own late read faded out past the blue line,
+		# Goalie.LATE_FADE) the deadeye from 25-30 m fell to 8% at 0.36 s; at 0.45 s the bots' rockets scored 54%
+		puck.read_late = maxf(puck.read_late + RANGE_LATE, Goalie.late_by(dist, puck.vel.length()))
 	puck.read_err += RANGE_ERR * edge
 	events.append({"kind": "rocket", "who": s.id, "pos": puck.pos, "vel": puck.vel, "dist": dist, "edge": edge,
 			"late": late})
@@ -3275,7 +3286,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		puck.shot_by = s.id
 		puck.shot_speed = v.length()
 		var dist := Vector3(puck.pos.x, 0.0, puck.pos.z).distance_to(Rink.own_goal(1 - s.team))
-		puck.read_late = Goalie.LATE_T if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
+		puck.read_late = Goalie.late_by(dist, puck.shot_speed) if rng.randf() < Goalie.late_read(dist, puck.shot_speed) else 0.0
 		puck.read_err = 0.0
 		# #217: the shot's type and the wind-up the goalie saw. A skater screening it hides the wind-up (no warning,
 		# the late read as any shot's); a slap seen coming is never read late.
@@ -3439,8 +3450,17 @@ func _timers(s: Skater) -> void:
 
 # --- Bodies --------------------------------------------------------------------------------------------------------
 
+## Practice's bench (#268): where Game keeps the `k`th skater it holds out of a drill, off the ice behind the end
+## boards at z sign `sz` (+-1), x apart so none stand on another: out of reach of every body, stick, arrow and crosshair.
+static func bench_spot(k: int, sz: float) -> Vector3:
+	return Vector3((float(k % 4) - 1.5) * 3.0, 0.0, signf(sz) * (Rink.HALF_L + 4.0 + float(k / 4) * 2.0))
+
+
 func _move_bodies(dt: float) -> void:
 	for s in skaters:
+		if benched.has(s.id):
+			s.vel = Vector3.ZERO
+			continue      # practice's bench (#268): off the ice, where Game put it
 		if not s.is_goalie():
 			s.pos += s.vel * dt
 		s.pos.y = 0.0
@@ -3482,11 +3502,11 @@ func _contacts() -> void:
 	var n_all := skaters.size()
 	for i in n_all:
 		var a := skaters[i]
-		if a.out_of_play():
-			continue      # out of play (#63, #75): nothing bumps it
+		if a.out_of_play() or benched.has(a.id):
+			continue      # out of play (#63, #75), or on practice's bench (#268): nothing bumps it
 		for j in range(i + 1, n_all):
 			var b := skaters[j]
-			if b.out_of_play():
+			if b.out_of_play() or benched.has(b.id):
 				continue
 			var ra := Rink.GOALIE_R if a.is_goalie() else Rink.SKATER_R
 			var rb := Rink.GOALIE_R if b.is_goalie() else Rink.SKATER_R

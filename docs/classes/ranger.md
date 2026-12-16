@@ -84,9 +84,11 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
   between in a straight line. The puck keeps **0.2** of its usual drag till anything touches it or it bounces: after
   20 m about 49 m/s, where a 42 m/s shot is down to about 40.
 - **The deadeye:** the further out she shoots it, the harder it is to read. From 10 m out it grows to all of it at
-  26 m: there the goalie reads it a quarter second late three times in four, and misreads where it crosses by 0.15 m
-  more. From 25-30 m at a goalie set in its net, about half her rockets score (the sim test: 49% of 144 corner shots;
-  her full-power shot from there: none). Close in (8 m) no edge: the same as her full-power shot (31 and 31 of 48).
+  26 m: there the goalie reads it late nine times in ten (#270: only 0.12 s before it gets there, and until then it
+  doesn't move for it), and misreads where it crosses by 0.15 m more. From 25-30 m at a goalie set in its net, about a
+  third of her rockets score (the sim test: 32% of 144 corner shots; her full-power shot from there: 10%); from 18-20 m
+  about a quarter. In bot matches her rockets score as before #270 (36-41%). Close in (8 m) no edge: the same as her
+  full-power shot.
   The edge is in the puck, not the goalie's numbers, so it holds if the goalie's reactions are retuned (with them 30%
   quicker it was still about 4 in 10).
 - **Cooldown:** the arrow's 10 s, one cooldown for both (with the puck the ability icon beside the crosshair shows the rocket, ticket 165).

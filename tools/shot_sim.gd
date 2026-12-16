@@ -12,6 +12,9 @@ extends SceneTree
 ##   --spots=all | a list of spot names (straight-5, glove45-8, blocker-sharp-12, ...; --list prints them)
 ##   --holes=all | five,glove_high,glove_low,blocker_high,blocker_low,pad_l,pad_r,short,long
 ##   --trials=N (8)   --set (default) | --moving | --both   --class=medium (the shooter's class)   --seed=S (1)
+##   --dists=8,12,18 (metres out; the default 5,8,12,18)   --ability=rocket|guided|blast|sneak (#270: the with-the-puck
+##   abilities, armed before every shot by its class: the Ranger's rocket, the Cleric's guided shot, the Barbarian's
+##   blast through a defender standing in the lane, the Rogue's sneak attack; --class is set for it)
 ##   --csv=PATH (one row per type x spot x hole x mode; keep it out of the imported folders: docs/shots has a .gdignore,
 ##   elsewhere Godot imports a .csv as translations)
 ##     --long (print every row too)   --list
@@ -57,7 +60,13 @@ const HOLE_SHORT := {"five": "5H", "glove_high": "GH", "glove_low": "GL", "block
 const ANGLES := {"straight": 0.0, "glove45": 45.0, "blocker45": -45.0, "glove-sharp": 68.0, "blocker-sharp": -68.0}
 const DISTS := [5.0, 8.0, 12.0, 18.0]
 
+# #270: the with-the-puck abilities (--ability): the class that has it, the Skater flag that arms it.
+const ABILITIES := {"rocket": "ranger", "guided": "cleric", "blast": "heavy", "sneak": "rogue"}
+const BLAST_GAP := 3.0         # m: the defender the blast goes through stands this far out along the shot's line
+
 var rows := {}                 # "type|spot|hole|mode" -> {n, goals, saves, misses, t}
+var dists: Array = DISTS.duplicate()
+var ability := ""
 
 
 func _init() -> void:
@@ -65,6 +74,15 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("dists"):
+		dists = []
+		for d in str(args["dists"]).split(","):
+			dists.append(float(d))
+	ability = str(args.get("ability", ""))
+	if ability != "" and not ABILITIES.has(ability):
+		print("unknown ability %s (%s)" % [ability, ", ".join(ABILITIES.keys())])
+		quit(1)
+		return
 	var spots := _spots()
 	if args.has("list"):
 		print("spots: " + ", ".join(spots.keys()))
@@ -91,7 +109,7 @@ func _init() -> void:
 			quit(1)
 			return
 	var trials := int(args.get("trials", "8"))
-	var cls := str(args.get("class", "medium"))
+	var cls := str(args.get("class", "medium")) if ability == "" else String(ABILITIES[ability])
 	var seed0 := int(args.get("seed", "1"))
 	var modes: Array = ["set"]
 	if args.has("moving"):
@@ -99,8 +117,9 @@ func _init() -> void:
 	if args.has("both"):
 		modes = ["set", "moving"]
 	var st: Dictionary = Skater.ROLES[cls]
-	print("shot_sim (#170): %s shooting (top %.0f m/s), %d spots x %d holes x %d types x %d trials, goalie %s" % [
-			st["name"], Match.shot_speed_for(st, 1.0), spot_names.size(), holes.size(), types.size(), trials, "/".join(modes)])
+	print("shot_sim (#170): %s shooting (top %.0f m/s)%s, %d spots x %d holes x %d types x %d trials, goalie %s" % [
+			st["name"], Match.shot_speed_for(st, 1.0), "" if ability == "" else ", every shot armed: " + ability,
+			spot_names.size(), holes.size(), types.size(), trials, "/".join(modes)])
 	print("THE GAME'S THREE SHOTS (#217; see the header of tools/shot_sim.gd):")
 	for t in types:
 		var ty: Dictionary = TYPES[t]
@@ -135,7 +154,7 @@ func _init() -> void:
 ## the world: team 1's goalie (facing -z) has its right (the blocker) on +x, its glove on -x.
 func _spots() -> Dictionary:
 	var out := {}
-	for d: float in DISTS:
+	for d: float in dists:
 		for a in ANGLES:
 			var ang := deg_to_rad(float(ANGLES[a]))
 			var p := Vector2(-sin(ang) * d, cos(ang) * d)
@@ -169,7 +188,8 @@ static func _warn(ty: Dictionary) -> float:
 ## -1 when it never got there}.
 func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bool, seed_value: int, k: int) -> Dictionary:
 	var ty: Dictionary = TYPES[type]
-	var m := Match.new([["heavy", cls, "light"], ["heavy", "medium", "light"]])   # (only the shooter and the goalie play)
+	var m := Match.new([["heavy", cls, "light"], ["heavy", "medium", "light"]])   # (only the shooter and the goalie play,
+	# and with --ability=blast the defender in the lane)
 	m.phase = Match.Phase.PLAY
 	m.puck = Puck.new()
 	m.rng.seed = seed_value
@@ -197,6 +217,7 @@ func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bo
 	var aim := _on_goal(m.blade_spot(sh), hp, LIFT)
 	if moving:
 		g.vel = g.right() * MOVING_SPEED * (1.0 if k % 2 == 0 else -1.0)
+	_arm(m, sh, aim)
 	# The shot as the game takes it (#217): a bot's shoot with its type; a slap winds up first (the goalie sees that).
 	var its := _intents(m)
 	var it: Intent = its[sh.id]
@@ -235,6 +256,26 @@ func _shot(cls: String, type: String, spot: Dictionary, hole: String, moving: bo
 	if res == "":
 		res = "save" if saved_at >= 0 else "miss"
 	return {"res": res, "t": t_had}
+
+
+## #270: arms the shooter's with-the-puck ability (--ability) for the shot at `aim`, as Y with the puck does. The blast
+## also gets the light defender it goes through, standing BLAST_GAP out on the shot's line facing the shooter.
+func _arm(m: Match, sh: Skater, aim: Vector3) -> void:
+	match ability:
+		"rocket":
+			sh.rocket_armed = true
+		"guided":
+			sh.guide_armed = true
+		"blast":
+			sh.blast = true
+			var d := m.skaters[5]          # team 1's light skater
+			var from := m.blade_spot(sh)
+			var way := Vector3(aim.x - from.x, 0.0, aim.z - from.z).normalized()
+			d.pos = from + way * BLAST_GAP
+			d.vel = Vector3.ZERO
+			d.facing = atan2(-way.x, -way.z)
+		"sneak":
+			sh.sneak = true
 
 
 ## Where the hole `hole` is, in the world: a point in the goalie's own plane (x to its right, y up) past its parts as it
@@ -371,6 +412,25 @@ func _report(types: Array, spot_names: Array, holes: Array, mode: String, long: 
 				all.append("%s|%s|%s|%s" % [t, sp, h, mode])
 		var s2 := _sum(all)
 		print("%-8s %-13s %6s %5d/%-5d %6d %6s" % [t, "ALL", _save_pct(s2), s2["goals"], int(s2["goals"]) + int(s2["saves"]), s2["misses"], _avg_t(s2)])
+	# #270: by distance (all angles and holes), per type and all types together.
+	print("\nBy distance (all angles and holes): goal % of on-target shots")
+	var dhead := "%-8s" % "type"
+	for d in dists:
+		dhead += " %8s" % ("%d m" % int(d))
+	print(dhead)
+	for t in types + ["ALL"]:
+		var line := "%-8s" % t
+		for d in dists:
+			var keys: Array = []
+			for t2 in (types if t == "ALL" else [t]):
+				for sp in spot_names:
+					if absf(float(_spots()[sp]["dist"]) - float(d)) > 0.01:
+						continue
+					for h in holes:
+						keys.append("%s|%s|%s|%s" % [t2, sp, h, mode])
+			var gp := _goal_pct(_sum(keys))
+			line += "        -" if gp < 0.0 else " %7.1f%%" % gp
+		print(line)
 	if long:
 		print("\nEvery row: type spot hole  n goals saves misses save% time")
 		for t in types:

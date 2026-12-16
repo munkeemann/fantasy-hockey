@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -61,6 +61,17 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   swap: `RinkView.set_ice`); online the host's (LOBBY and START carry "ice", online version 25); `--ice=classic|polished|
   worn|lake` for a run (not saved). `assets/rink/ice.gdshader` + `RinkView.ICE_LOOKS`; pictures bake the shader through
   `tools/rink/ice_bake.py`; `match_shot.gd --ice=` and ui_shot's `settings_ice` (`docs/ui/settings_ice_1280x800.png`). See "Ice looks" in `docs/rink/README.md`.
+- Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
+  accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
+  easy."): Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA cycle Expert (the
+  bots of before, the default: Claude's pick, nothing changes for anyone who ignores it), Hard, Normal, Easy; saved like
+  the arena. Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
+  shot's target is moved off the spot it picked by a random angle seen from the puck (`Bot.AIM_ERROR`, radians,
+  `Bot.aim_error`, through the match's RNG; `Match.difficulty` 1-4), tuned so each level is about 5 points under the
+  one above. Goalies, passes and practice (its drills and dummies) are untouched. Online the host's (LOBBY and START
+  carry "difficulty", online version 43; a client's plank shows it and does nothing, as ARENA). `--difficulty=expert|
+  hard|normal|easy` for a run (the game and selfplay; not saved); selfplay's `DIFFICULTY` line prints the level and the
+  on-target share. Numbers below the bot-match baselines; `docs/DESIGN.md`, "Bot difficulty".
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): factions
   Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
   rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
@@ -96,8 +107,14 @@ a platformer). Follow it here unless the person you are working with says otherw
 - Mechanics before polish: the goal is a game that is fun to play; feel comes first, then art and menus.
 - Every request becomes a ticket (the owner: "whenever i ask you to do something on here, create a ticket for it on
   github"): before starting anything the person asks for in this repo, even a small fix, file a GitHub issue that
-  quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it, name the ticket in
-  every commit, and open one pull request per ticket. Independent tickets go to parallel helpers.
+  quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it and name the ticket
+  in every commit. Independent tickets go to parallel helpers.
+- One pull request per round, not per ticket (#236, Sean: "stop making a PR for each ticket, it is creating wasteful
+  work where each pull makes conflicts for the next and they have to be resolved one at a time for changes that I
+  already made"): the round's ticket branches are merged together on one branch (the one tested in the playtest
+  folder), and that branch goes up as a single pull request whose description closes every ticket in it (`Closes #N`
+  per ticket). Five tickets of one round that each touched the test count, the stats list and the online version had
+  conflicted one after another as five pull requests.
 - Playtest loop: the person plays, says how it felt ("too much X", "the heavy should be slow"), and Claude turns that
   into numbers, using the play log of that session (below) as evidence. Bots then play hundreds of matches to check
   the change didn't break the balance.
@@ -169,7 +186,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
 `--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
-(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--host` /
+(practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
 
@@ -232,9 +249,10 @@ crosshair that bursts a light skater, floors a medium and staggers a heavy, #115
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
 her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
 (her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
-deadeye: from 10 m out the goalie reads it later (up to 75% of the time 0.25 s late, from 26 m) and misreads it more
-(up to 0.15 m), so from 25-30 m about half score at a set goalie, against none of her full-power shots, and close in
-no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a smite, the stick slammed
+deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m, only 0.12 s before it gets there:
+#270) and misreads it more (up to 0.15 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
+full-power shots, and close in no more than her full-power shot (`Match.RANGE_*`, `_rocket_shot`); the Paladin's a
+smite, the stick slammed
 on the ice after a 0.4 s wind-up, 10 s apart, without the puck, #123; measured from where the stick hits (#155, Sean:
 "when you use it very close they are killed (similar to how the barbarian works), but if they are further away (within
 the boundary of where the marks are on the ground) they are knocked away and lose the puck"): within 1.5 m an
@@ -334,7 +352,10 @@ up by itself; the hidden ones, #242, don't; the goal has none to pick), A confir
 displaced is back when they go. Up from a skater is its side's faction ("<  REALM  >", the owner: "Realm and Greenskins
 should be changeable, but for now just leave those two as the only options. later we'll want to add more factions";
 `Game.step_faction`: never the same on both sides, so with two a step swaps them; a new faction is a new `UiText.FACTIONS`
-entry plus its looks), up again the ARENA plank (left / right, A; the host's only). Start / Enter starts at once from any
+entry plus its looks), up again the ARENA plank (left / right, A; the host's only), and beside it the BOTS plank (#271:
+the bots' level, Expert, Hard, Normal, Easy; LB / RB or Q / E, or up, go across between the two; left / right, A; the
+host's only; `Game.step_difficulty`, cursor -4; picture `docs/ui/lobby_difficulty_1280x720.png`, ui_shot's
+`lobby_difficulty`). Start / Enter starts at once from any
 step. The mouse plays the keyboard's person: a click on a skater or its plank takes that spot (joining too), < > on a
 plank step the class. On the screen: the devices and who has each (top plank), a tag with the step over each person's
 head, a plank at every skater's feet, and a panel for each person here with their class's SPD / SHOT / HIT bars
@@ -376,7 +397,7 @@ right mouse; a body check into the boards pins the boards dummy there, #76), and
 place. The person starts behind centre ice with the puck; the HUD says CHECKING; the
 places are Claude's pick (constants at the top of `dummy_drill.gd`). Under it a Shoots
 row (#44): Right or Left for whoever plays practice, the same pick as on the join screen (X / H switch it too); until
-they pick it shows the usual side of the class card in focus. Back / G brings the puck back in every drill
+they pick it shows the usual side of the class card in focus. The skaters a drill doesn't use wait on the bench, off the ice behind an end (#268: hidden in the corners they had been an invisible wall; `Match.benched`, `bench_spot`). Back / G brings the puck back in every drill
 (#85; the practice columns list it). Both drills draw each
 shot's arc, the last three, after the puck has flown (`scripts/sim/shot_drill.gd`, `scripts/view/shot_arc.gd`).
 Pictures of the arcs: `tools/match_shot.gd -- <out> --moment=drill`, then render `player.json` and `side.json`.
@@ -400,7 +421,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `739 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `754 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -413,7 +434,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (22 of 22) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min) | `ALL PASS` (23 of 23) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
@@ -575,6 +596,27 @@ Dec, 20 games on seed 100, master's own #228 numbers in brackets: goals a game 3
 shots blocked by skaters 7; bots kneel 3.8 times a game and stopped 1 shot kneeling in 20 games: bots shoot only
 through a clear lane, so a kneeler in it mostly keeps the shot from coming (against a person winding up LT it is down
 in time). Problems 0.
+
+Bot difficulty (#271; `Bot.AIM_ERROR` 0 / 0.0083 / 0.013 / 0.0195 rad), 15 Dec, 20 games on seeds 100 / 200 at each
+level (selfplay `--difficulty=`; Expert is the bots of before, the same numbers to the shot): on target Expert 95.1 /
+94.2% (94.6 pooled), Hard 89.9 / 90.1 (90.0), Normal 85.6 / 83.9 (84.7), Easy 78.9 / 80.9 (79.9); goalie save % 71.7 /
+72.3, 71.2 / 76.5, 71.9 / 74.1, 75.5 / 77.0 (pooled 72.0, 73.8, 73.1, 76.2); goals a game 6.8 / 7.4, 7.35 / 5.75, 5.85 /
+5.75, 5.15 / 4.85 (7.1, 6.55, 5.8, 5.0). Goals fall mostly because more shots miss; save % rises only a little
+(Claude's reading: shots aimed at the corners that stay on target drift in toward the goalie as often as not). 20 games is noisy (about 1.5 points either
+way on the on-target share; neighbouring spreads 0.0185 and 0.020 measured 81.4 and 78.1).
+With the range-shot goalie (#270) merged, the same runs: on target 94.7 / 89.4 / 84.7 / 80.3%, save % 69.7 / 70.9 / 73.7
+/ 73.1, goals a game 8.0 / 7.05 / 6.1 / 5.8 (Expert / Hard / Normal / Easy, seeds 100 and 200 averaged); problems 0.
+
+Low shots to the shooter's left and goals from range (#269, #270; Sean: "it is impossible to shoot low" to the left;
+scoring from the hash marks or the blue line "seems way too hard without a perfect shot, even when using powers"), 15
+Dec. #269: the crosshair looks through goalies (`Aim.resolve`), so a low shot goes where aimed; seed 3, 6 games: save %
+76.6, problems 0. #270: a goalie doesn't track a shot it hasn't read (`Goalie.unread`) and reads hard shots from 6-24 m
+late more often (`late_read`, `late_by`). 20 games on seeds 100 / 200, before in brackets: save % 70.4 / 68.9 (71.7 /
+72.3), goals a game 7.7 / 8.3 (6.8 / 7.4), goals from 8-24 m 46 / 45 (26 / 27), from inside 8 m 63 / 65 (63 / 80),
+breakaways scored 24% / 24% (18% / 17%), rockets scored 36% / 41% (42% / 36%). Seed 3, 6 games: save % 71.3, 7.5 goals,
+problems 0. Shot simulator by distance (5 / 8 / 12 / 18 / 20 m): set 3.8 / 2.0 / 6.5 / 5.7 / 5.1% (3.8 / 0.8 / 2.5 /
+0.6 / 1.9), moving 18.5 / 17.6 / 10.9 / 12.7 / 14.4% (18.5 / 16.5 / 4.1 / 3.1 / 6.5); no exploits.
+`LATE_MAX` is the knob: 0 gave 74.6 / 71.1, 0.3-0.4 about 66.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -1025,16 +1067,16 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   cached re-reads of the conversation are left out, and there are no dollar figures (we track usage, not money).
   `--assume 7=S,8=M` shows a what-if without writing anything.
 - Checking out: one person works a ticket at a time. Before starting one, `python tools/tickets.py take <n>` (it
-  refuses while someone else has it); when its pull request is merged, or the work is dropped,
+  refuses while someone else has it); when the round's pull request is merged, or the work is dropped,
   `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them.
 - Sizing: when a ticket is filed or picked up, Claude reads it, sizes it on the table at the top of
   `tools/tickets.py` (XS a tweak ... XL a pipeline; the size is the number of Claude calls the work usually takes,
   calibrated on this project's own work) and runs `python tools/tickets.py size <n> <size> "why"`. That adds a
   `size:` label and an estimate comment to the issue (`--dry` shows the comment first). Sizing is part of filing a
   ticket; other comments on someone else's ticket are seen by everyone on the repo, so write those when asked.
-- Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`). When the ticket's work
-  is merged, each person who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on
-  the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
+- Measuring: name the ticket in every commit message for it (`Goalie covers a slow puck (#7)`), on its own ticket
+  branch (merged into the round's branch, so `used` still finds it). When the ticket's work is merged, each person
+  who worked on it runs `python tools/tickets.py used <n>` (and `--post` to put the numbers on the issue). Work counts toward the next commit made on its own branch (not commits that came in from other
   branches, and not merge commits: work that only led to a merge, such as reviewing, merging and resolving conflicts,
   is shown as shared work and counted toward no ticket; #25). Start Claude in the repo folder or the worktree it works
   in, and keep the local branch until it's measured (its GitHub copy goes with the merge, #132). Any `#N` (or "issue N") in a commit message counts as naming that

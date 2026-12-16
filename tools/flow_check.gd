@@ -173,6 +173,16 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: an Ice row, Classic by default; it steps Polished, Worn, Frozen lake, each laid on the ice at once (#185)",
 			first == "Classic/classic" and seen == ["Polished/polished", "Worn/worn", "Frozen lake/lake"]
 			and game.rink_view == tav and Settings.saves == 0, "%s, then %s" % [first, str(seen)])
+	# The Bot difficulty row (#271, Sean: "Add a button to select bot difficulty ... Make steps expert (current accuracy),
+	# hard, normal, and easy"): Expert by default, it steps Hard, Normal, Easy and round to Expert.
+	var dif: UiOption = menus._setting_rows["difficulty"]
+	var dif_seen := [dif.value_text()]
+	for i in 4:
+		dif.stepped.emit(1)
+		dif_seen.append(dif.value_text())
+	_ok("settings: a Bot difficulty row, Expert by default; it steps Hard, Normal, Easy and round to Expert (#271)",
+			dif_seen == ["Expert", "Hard", "Normal", "Easy", "Expert"] and int(Settings.val("difficulty")) == 1
+			and Settings.saves == 0, str(dif_seen))
 	menus.back()
 
 
@@ -233,16 +243,20 @@ func _rules_checks(menus: Menus, hud: Hud) -> void:
 			and Settings.val("offside") == true)
 	menus.back()
 	menus.back()
+	Settings.put("difficulty", 2)   # #271: the bots on Hard (practice keeps Expert, the match below plays at Hard)
 	game.start_practice("kb1", "ranger")
 	_run(0.5)
-	_ok("practice ignores icing and offside", game.practice and not game.m.icing and not game.m.offside)
+	_ok("practice ignores icing and offside, and the bots' level (#271: Expert, the setting Hard)", game.practice
+			and not game.m.icing and not game.m.offside and game.m.difficulty == 1 and int(Settings.val("difficulty")) == 2)
 	game.pause()
 	menus.press("leave")
 	game.joined.clear()
 	game._start_match()   # (bots only)
 	_run(0.5)
 	var m: Match = game.m
-	_ok("a match plays by them (both On)", not game.practice and m.icing and m.offside)
+	_ok("a match plays by them (both On), and at the bots' level set (#271: Hard)", not game.practice and m.icing
+			and m.offside and m.difficulty == 2, "difficulty %d" % m.difficulty)
+	Settings.put("difficulty", 1)
 	# A call, as the sim makes it (Match._call), through Game's events: the banner and the whistle.
 	_run(2.5)   # (the puck drops)
 	var whistles := int(game.audio.plays.get("whistle", 0))
@@ -2858,6 +2872,38 @@ func _main() -> void:
 			and game.mode == game.Mode.LOBBY and Settings.saves == 0,
 			"was %s; on it %s; A: %s; click: %s, %s; online press ignored %s" % [was_arena, on_arena, by_a, by_click, round_to,
 			ignored])
+	# #271: the BOTS plank beside the arena's. From the arena, E (RB) goes onto it; A steps the bots' level (saved as
+	# the settings screen's change is), a click steps it on, left steps back; Q (LB) back to the arena, up again to the
+	# bots; an online person's press does nothing; down to the faction, down to the skater, down to START.
+	var was_bots: String = menus.state().buttons.lobby_bots
+	for d in ["cancel", "up", "up"]:
+		_press("kb1", [d])
+	_press("kb1", ["team_next"])
+	var on_bots: bool = q1.btn == -4 and menus.state().marks.lobby_bots == ["P1"] and menus.state().marks.lobby_arena == []
+	_press("kb1", ["join"])
+	var bots_a: String = menus.state().buttons.lobby_bots
+	menus.press("lobby_bots")
+	var bots_click: String = "%s, %s" % [menus.state().buttons.lobby_bots, Settings.text_of("difficulty")]
+	_press("kb1", ["left"])
+	var bots_left: String = menus.state().buttons.lobby_bots
+	_press("kb1", ["team_prev"])
+	var back_arena: bool = q1.btn == -3 and menus.state().marks.lobby_arena == ["P1"]
+	_press("kb1", ["up"])
+	var up_bots: bool = q1.btn == -4
+	game.join("net9:kb1")
+	var online_b: Dictionary = game.joined[-1]
+	online_b["btn"] = -4
+	_press("net9:kb1", ["join"])
+	var b_ignored: bool = Settings.text_of("difficulty") == "Hard" and online_b["btn"] == -1
+	game.joined.erase(online_b)
+	for d in ["left", "down", "down", "down"]:
+		_press("kb1", [d])
+	_ok("join screen: BOTS beside ARENA steps the bots' level (E onto it, A, a click, left; Q back, up again); an online person's press does nothing",
+			was_bots == "BOTS: EXPERT" and on_bots and bots_a == "BOTS: HARD" and bots_click == "BOTS: NORMAL, Normal"
+			and bots_left == "BOTS: HARD" and back_arena and up_bots and b_ignored and menus.state().buttons.lobby_bots == "BOTS: EXPERT"
+			and game.difficulty_wanted() == 1 and q1.btn == 0 and game.joined.size() == 2 and Settings.saves == 0,
+			"was %s; on it %s; A: %s; click: %s; left: %s; Q to arena %s, up %s; online ignored %s; now %s" % [was_bots,
+			on_bots, bots_a, bots_click, bots_left, back_arena, up_bots, b_ignored, menus.state().buttons.lobby_bots])
 	# Online (#114): a person on another PC walks the same steps through the host (Net sends their presses, the host's
 	# _lobby_input does them): A joins, A on the side, A on the spot, right to the next class, A, down to the row; their A on START does
 	# nothing (the host starts); a click on a faction arrow comes as a press and steps it.

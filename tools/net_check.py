@@ -7,7 +7,7 @@ failed. Adapted from Slampipe's tools/net_check.py.
 
 What runs (about two minutes; the games run at below-normal priority):
   A  host    --host --start-when=1 --length=30 --net-test --net-goal-at=8     bots on every card but one; 8 s into the
-             --arena=elven --icing --offside                                 match the puck is put into a net (so the
+             --arena=elven --icing --offside --difficulty=easy                match the puck is put into a net (so the
              --bot-classes=auto,ranger,ranger/ranger,rogue,light             (#200: the bots' classes picked; #242: the last one hidden)
                                                                              match has a goal); 30 s matches; it quits
                                                                              3 s after the final score; the elven
@@ -43,6 +43,8 @@ Checks:
               client was left on the castle: the client's join screen and its match stand in the host's arena
   ice         (#185) the host plays on the frozen lake (--ice=lake), the client was left on Classic: the client's
               join screen and its match lay down the host's ice
+  difficulty  (#271) the host's bots play on Easy (--difficulty=easy), the client was left on Expert: the client's
+              join screen and its match have the host's level
   bots        (#200) the host picked its bots' classes (--bot-classes): the client's join screen gets the picks with
               LOBBY, and both PCs' matches have them (the client's person takes team 0's first spot, an "auto" one)
   rules       (#107) the host plays with icing and offside on, the client has both off: the client's match plays by the
@@ -252,7 +254,7 @@ def main():
         print("%s  %-10s %s" % ("PASS" if ok else "FAIL", name, detail))
 
     # --- A: a whole match ---
-    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=elven", "--ice=lake",
+    host = launch(godot, ["--host", "--start-when=1", "--length=30", "--net-test", "--net-goal-at=8", "--arena=elven", "--ice=lake", "--difficulty=easy",
                           "--icing", "--offside", "--bot-classes=" + BOT_ASK, "--quit-after=%d" % (LIMIT - 20)] + common, logs["host"])
     wait_for(logs["host"], "hosting on port", 30)
     client = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--net-hand=left",
@@ -327,10 +329,19 @@ def main():
           and len(ls_ice) > 0 and ls_ice[-1] == "lake",
           "host's match on %s; client's join screen (%d updates) %s, its match on %s"
           % (hi.group(1) if hi else "-", len(ls_ice), "/".join(sorted(set(ls_ice))) or "-", ci.group(1) if ci else "-"))
+    # difficulty (#271): the host plays its bots on Easy (--difficulty=easy), the client was left on Expert: LOBBY and
+    # START carry the host's, and the client's join screen and match have it
+    hd = find(H, r"match 1 start, .*, difficulty (\w+),")
+    cd = find(C, r"match 1 start at tick .*, difficulty (\w+),")
+    ls_dif = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, .*, difficulty (\w+),")]
+    check("difficulty", hd is not None and cd is not None and hd.group(1) == "easy" and cd.group(1) == "easy"
+          and len(ls_dif) > 0 and set(ls_dif) == {"easy"},
+          "host's match with %s bots; client's join screen (%d updates) %s, its match built with %s"
+          % (hd.group(1) if hd else "-", len(ls_dif), "/".join(sorted(set(ls_dif))) or "-", cd.group(1) if cd else "-"))
     # bots (#200): the host's bot picks reach the client's join screen (LOBBY), and the match (START) has them, spot by
     # spot (#251): team 0 the client's person as the Barbarian (the first spot, "auto") and two Rangers, team 1 a Ranger,
     # a Rogue and, for the hidden Dangler asked for (#242), the usual line-up's class for that spot, a Rogue
-    ls_bots = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena \w+, ice \w+, bots (\S+)")]
+    ls_bots = [m.group(1) for m in find_all(C, r"lobby: \d+ joined, arena \w+, ice \w+, difficulty \w+, bots (\S+)")]
     want = [["heavy", "ranger", "ranger"], ["ranger", "rogue", "rogue"]]
     got_h = [x.split(",") for x in hl.group(1).split(" v ")] if hl else []
     got_c = [x.split(",") for x in cl2.group(1).split(" v ")] if cl2 else []
