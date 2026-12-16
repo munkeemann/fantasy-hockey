@@ -87,7 +87,9 @@ extends RefCounted
 ##   focus    the window lost or got back focus: in, wall.   pad   a gamepad came or went: dev, on, name, wall
 ##   end      a match ended: n, how (over / left: to the menu or a rematch / quit: the game closed), score, winner (-1
 ##            a draw), dur (s of match), clock, overtime, real (s it took, pauses in), wall, possession [team 0's s,
-##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; practice: drill {shots, goals,
+##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; a match: box (#295: one {id, goals,
+##            assists, shots, on_goal, kills, blocks, steals, saves, points} per skater and goalie; BoxScore.lines), mvp
+##            (its id, -1 none); practice: drill {shots, goals,
 ##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
 ##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}; the
 ##            Tip-ins, Passing and One-timers drills (#199): skill_drill {mode, reps, good, saved, wide, missed}
@@ -243,6 +245,9 @@ func close(m: Match) -> void:
 	var d := {"kind": "end", "t": _t(), "n": n, "how": how, "score": m.score, "winner": w, "dur": _t(), "clock": m.clock,
 			"overtime": m.overtime, "real": (Time.get_ticks_msec() - _ms_start) / 1000.0, "wall": _wall(),
 			"possession": _poss, "held": held, "stats": m.stats, "phase": _pname(m.phase)}
+	if not bool(m.practice):
+		d["box"] = m.box.lines()   # #295: everyone's box score by skater id, with the points and the match's MVP
+		d["mvp"] = m.box.mvp(w)
 	if not _drill.is_empty():
 		d["drill"] = {"shots": _drill.get("shots", 0), "goals": _drill.get("goals", 0), "results": _results}
 	var dm: Variant = _prop(_game_node(), "dummies", null)

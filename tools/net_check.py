@@ -60,6 +60,7 @@ Checks:
   events      every event of the host's match reached the client, once (the same counts by kind)
   final       the match ran to its end on both: the same final tick, score and picture, and the client shows the final
               score
+  box         (#295) the box score on the client's final score is the host's, count for count, and somebody has points
   host quit   the host closing its game sends the client back to its menu, told "The host closed the game."
   leave       (B) the client leaving mid-match hands its skater to a bot on the host for good, and it plays on (moves)
   version     (B) the other build is turned away with "Update your game: the host has X, you have 0000000", and never
@@ -190,18 +191,18 @@ def lines(path, tag):
         return [l.rstrip("\n") for l in f if l.startswith("net: %s " % tag) or l.startswith("smoke:")]
 
 
-POS = re.compile(r"net: [HC] pos t=(\d+) ph=(\d+) s=(\d+)-(\d+) c=([\d.]+) a=(\S+) b=(\S+)")
+POS = re.compile(r"net: [HC] pos t=(\d+) ph=(\d+) s=(\d+)-(\d+) c=([\d.]+) a=(\S+) b=(\S+)(?: x=(\S+))?")
 
 
 def positions(ls):
-    """host tick -> (phase, [skater positions], puck position, score, clock)."""
+    """host tick -> (phase, [skater positions], puck position, score, clock, the box score's ints as text)."""
     out = {}
     for l in ls:
         m = POS.match(l)
         if m:
             sk = [tuple(map(float, x.split(","))) for x in m.group(6).split(";")]
             out[int(m.group(1))] = (int(m.group(2)), sk, tuple(map(float, m.group(7).split(","))),
-                                   (int(m.group(3)), int(m.group(4))), float(m.group(5)))
+                                   (int(m.group(3)), int(m.group(4))), float(m.group(5)), m.group(8))
     return out
 
 
@@ -452,6 +453,17 @@ def main():
           % (hover.group(1) if hover else "-", cover.group(1) if cover else "-", fin_h[3] if fin_h else "-",
              fin_c[3] if fin_c else "-", "-".join(shown.groups()) if shown else "never shown"))
 
+    # the box score (#295)
+    bx = r"test: final box score \[([-\d,]+)\]"
+    bh, bc = find(H, bx), find(C, bx)
+    mid = [(hp[k][5], cp[k][5]) for k in hp if k in cp]
+    off = sum(1 for a, b in mid if a != b)
+    check("box", bh is not None and bc is not None and bh.group(1) == bc.group(1)
+          and any(int(v) for v in bh.group(1).split(",")) and mid and off == 0,
+          "final box score host %s, client %s; %d of %d host ticks on the way differ"
+          % (bh.group(1) if bh else "never shown", "the same" if bh and bc and bh.group(1) == bc.group(1) else
+             bc.group(1) if bc else "never shown", off, len(mid)))
+
     # host quit
     told = find(C, r"lost: (.*)")
     menu = find(C, r"smoke: mode MENU")
@@ -494,7 +506,7 @@ def main():
     for sid in botted:
         path = [after[k][1][sid] for k in sorted(after)]
         moved.append(sum(far(p, q) for p, q in zip(path, path[1:])))
-    back = find(HB, r"skater \d+ back to its player")
+    back = find(since(HB, "peer %s left" % bid), r"skater \d+ back to its player")   # (before it left: a stall it came back from)
     check("leave", gone is not None and bmine and sorted(botted) == sorted(bmine) and moved and min(moved) > 1.0
           and back is None,
           "host: the client's skater %s -> bot when it left; afterwards it moved %s over %d host ticks"

@@ -39,6 +39,7 @@ const TOPICS := [
 	["ability", "Class abilities", "CLASS ABILITIES", ""],
 	["goalie", "The goalie", "THE GOALIE", "net"],
 	["faceoffs", "Faceoffs", "FACEOFFS", ""],
+	["box", "Box score", "THE BOX SCORE", ""],
 	["offside", "Offside and icing", "OFFSIDE AND ICING", "rink"],
 ]
 
@@ -332,6 +333,15 @@ static func topic(id: String, pad: bool) -> Array:
 				["Stick check / deke", "The centres tap it just after the puck hits the ice. The first one wins the puck."],
 				["", "Wait for NOW! on the screen. Tap too soon and you are locked out for %s." % secs(Match.JUMP_LOCK)],
 				["", "If nobody taps within %s, the puck is loose: skate for it." % secs(Match.DRAW_WAIT)]]
+		"box":
+			var p := BoxScore.POINTS
+			return [["Scoreboard (hold)", "Hold it in a match to see what everyone has done. Play goes on behind it."],
+				["", "Your SCORE is your part in the match, not the goals on the clock. A goal is worth %d, an assist %d." % [p.goals, p.assists]],
+				["", "A shot is worth %d, and %d more if it is on goal: saved, or in." % [p.shots, p.on_goal]],
+				["", "A kill is worth %d: an opponent burst, or its head off. A blocked shot %d, a steal %d, a goalie's save %d." % [
+						p.kills, p.blocks, p.steals, p.saves]],
+				["", "Up to %d teammates get an assist: the last to have had the puck before the scorer." % BoxScore.MAX_ASSISTS],
+				["", "The most points on the winning side is the MVP."]]
 		"offside":
 			return [["", "Both rules are off unless you turn them on: Settings, then Developer."],
 				["", "OFFSIDE: the puck has to cross the blue line into the attacking end before your skaters do. The faceoff comes back outside the line."],

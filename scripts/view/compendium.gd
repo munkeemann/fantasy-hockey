@@ -134,8 +134,9 @@ func _build() -> void:
 		CompendiumArt.inked(l, 25, false)
 	# The topics.
 	var list := CompendiumText.TOPICS
+	var pitch := minf(55.6, 667.0 / (list.size() - 1))   # (the last one clear of the page's foot, however many)
 	for i in list.size():
-		var b := _chip(_play, "comp_topic_" + String(list[i][0]), String(list[i][1]), Rect2(44, 76 + i * 55.6, 340, 50),
+		var b := _chip(_play, "comp_topic_" + String(list[i][0]), String(list[i][1]), Rect2(44, 76 + i * pitch, 340, minf(50.0, pitch - 1.0)),
 				_show_topic.bind(String(list[i][0])))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		CompendiumArt.inked(b, 28, true)

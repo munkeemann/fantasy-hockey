@@ -623,6 +623,12 @@ func _main() -> void:
 			and ends.size() == 10 and starts.map(func(d): return int(d.n)) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 			and ends.map(func(d): return d.how) == ["left", "left", "over", "left", "left", "left", "left", "left", "left", "left"],
 			"starts %s, ends %s" % [starts.map(func(d): return d.n), ends.map(func(d): return d.how)])
+	var boxes := ends.filter(func(d): return d.has("box"))
+	var real_n := starts.filter(func(d): return d.practice == false).map(func(d): return int(d.n))
+	_ok("every real match's end line has its box score (#295): eight lines, their points, the MVP; practice's has none",
+			real_n.size() >= 1 and boxes.map(func(d): return int(d.n)) == real_n
+			and boxes[0].box.size() == 8 and boxes[0].has("mvp")
+			and boxes[0].box.all(func(b): return b.has("on_goal") and b.has("points")), "real matches %s, with one %s" % [real_n, boxes.map(func(d): return int(d.n))])
 	var st1: Dictionary = starts[0] if starts.size() > 0 else {}
 	var lu: Array = st1.get("lineup", [])
 	var p1: Dictionary = lu[me] if lu.size() > me else {}

@@ -45,6 +45,7 @@ CONTROLS          Keyboard + mouse          Gamepad
   class ability   V                         Y
   puck cam        F                         L3 (turn on "Puck cam on L3" in Settings)
   pause           Esc                       Start
+  scoreboard      Tab (hold)                Back (hold; in a match)
   puck back       G                         Back (practice only)
 
   Shots go exactly where the crosshair is. Hold to fill the power meter and let go; the

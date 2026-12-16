@@ -143,7 +143,10 @@ extends Node
 ## speed, the freeze's and shield's range, the roots' and swing's waits and the heavies' skating, which both PCs count.
 ## 45: the stick check goes where the left stick points (#294): INTENT loses the right stick (PERSON_BYTES 33), and the
 ## skater field stick_wait is gone.
-const PROTO := 45
+## 46: the box score (#295): the snapshots' match object ends with everyone's counts (BoxScore.pack: goals, assists,
+## shots, on goal, kills, blocks, steals, saves; 16 ints, sent as they change and in every keyframe), which the host counts
+## and a client's scoreboard, pop-up points and final score show. A host of 45 would send a shorter match.
+const PROTO := 46
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -1301,8 +1304,8 @@ func _log_pos(m: Match, k: int) -> void:
 	var parts := []
 	for s in m.skaters:
 		parts.append("%.3f,%.3f,%.3f" % [s.pos.x, s.pos.y, s.pos.z])
-	_log("pos t=%d ph=%d s=%d-%d c=%.2f a=%s b=%.3f,%.3f,%.3f" % [k, int(m.phase), m.score[0], m.score[1], m.clock,
-			";".join(parts), m.puck.pos.x, m.puck.pos.y, m.puck.pos.z])
+	_log("pos t=%d ph=%d s=%d-%d c=%.2f a=%s b=%.3f,%.3f,%.3f x=%s" % [k, int(m.phase), m.score[0], m.score[1], m.clock,
+			";".join(parts), m.puck.pos.x, m.puck.pos.y, m.puck.pos.z, str(m.box.pack()).replace(" ", "")])   # (x: the box score, #295)
 
 
 ## For the smoke line: what online play is doing ("" when off).
