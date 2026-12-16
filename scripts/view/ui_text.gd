@@ -24,7 +24,7 @@ const CLASSES := {
 		"move": "SMITE"},
 	"druid": {"weight": "Medium", "line": "Y: a line of roots where you aim holds opponents in place. Stick checks on you tangle.",
 		"move": "ROOTS"},
-	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck: a sneak attack on a sliding goalie. Picks pockets.",
+	"rogue": {"weight": "Light", "line": "Y: a smoke bomb at your crosshair hides the puck. With the puck, behind their net: a wrap-around. Picks pockets.",
 		"move": "SMOKE"},
 	"cleric": {"weight": "Light", "line": "Y: a holy shield on a teammate. With the puck: her next shot curves to the corner. Silences Y near her.",
 		"move": "SHIELD"},

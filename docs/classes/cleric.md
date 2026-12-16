@@ -14,6 +14,8 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "For "with puck" actives that power up the shot, make it power up the next shot rather than actually shooting."
 > (ticket 198)
 
+> "Cleric shield reduce range by 25%" (ticket 280)
+
 ## Weight
 
 Light: its own entry, `Skater.ROLES["cleric"]`, size 0 and weight 0.7 (as the Dangler and the Sorcerer), a shade
@@ -43,8 +45,8 @@ stands each on its blade into `assets/sticks/realm_cleric_stick.glb` / `greenski
 
 ## Active (Y), without the puck: holy shield
 
-The teammate in her crosshair (a person's: the camera's ray, up to 30 m, passing within 0.5 m of the body), or with
-nobody there the nearest teammate within 15 m, gets the Paladin's holy light for 2 s (`Skater.holy_t`, with
+The teammate in her crosshair (a person's: the camera's ray, up to 22.5 m, passing within 0.5 m of the body), or with
+nobody there the nearest teammate within 11.25 m (30 and 15 m before ticket 280), gets the Paladin's holy light for 2 s (`Skater.holy_t`, with
 `shield_by` naming her): no body check knocks him down, back, over or into the boards, no stick check takes his puck and
 no bump moves him, and (ticket 177's `Match.untouchable`) arrows, roots, swings, smites and
 blasts shrug off him too. It lands at once; she turns to him and raises the stick meanwhile (the `bless` clip, 0.6 s, slowing
@@ -76,7 +78,7 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 
 ## How bots use it
 
-- The shield: a teammate carrying the puck within 15 m with an opponent closing in on him (the Paladin's holy-light
+- The shield: a teammate carrying the puck within 11.25 m with an opponent closing in on him (the Paladin's holy-light
   test), now and then (12% a tick).
 - The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
   she arms it, and armed there she shoots it (75% of the meter, 28 m/s) at the corner its usual shot would pick.
@@ -116,9 +118,10 @@ behind her) or `--moment=shield` (`shield.json`).
 - Ticket 128: the class plan.
 - Ticket 175: the Cleric.
 - Ticket 198: Y with the puck arms the next shot instead of shooting.
+- Ticket 280: the shield reaches 25% less far.
 
 ## Open questions
 
 - Whether the guided shot should have a cooldown of its own (today it shares the shield's).
-- Whether the shield should reach further than 15 m with nobody in the crosshair.
+- Whether the shield should reach further than 11.25 m with nobody in the crosshair.
 - The numbers: shield and guided shot cooldown 10 s, silence 4 m, a bot's guided shot 75% power.

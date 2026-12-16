@@ -163,8 +163,7 @@ func _part_match(sets: PackedStringArray) -> void:
 
 ## One whole bot match. Per skater and match it counts what its class did (key "play|set|class|mode"):
 ## uses, puck_uses: Y spent in all, and with the puck (a press for nothing, silenced say, isn't one);
-## armed_shots, armed_goals: shots its ability was on (the blast, the rocket, the guided shot, a sneak attack on a goalie
-## who had just slid, any shot read late through its smoke) and those that went in as that shot;
+## armed_shots, armed_goals: shots its ability was on (the blast, the rocket, the guided shot, a wrap-around, any shot read late through its smoke) and those that went in as that shot;
 ## hits, loose: opponents its Y struck or held (the freeze and the flurry: pucks; the blast's defenders too), and how often that
 ## took the puck off a carrier; out_s: s of play those opponents were then down, getting up, pinned, rooted or out;
 ## shrugs: hits its holy light (the Paladin's own, the Cleric's shield) turned away;
@@ -190,7 +189,7 @@ func _game(a: Array, b: Array, ma: Array, mb: Array, seed_value: int, set_name: 
 			"goals": 0, "shots": 0, "on": 0, "steals": 0, "stolen": 0, "downs": 0, "downed": 0, "checks": 0, "blocks": 0,
 			"tips": 0, "pick": 0, "thorns": 0, "silenced": 0, "attracts": 0, "shrugs": 0, "puck_s": 0.0, "dist": 0.0, "play_s": 0.0})
 	var armed: Array = []           # whose abilities are on the shot in flight
-	var pend: Array = []            # ... on the one about to be ("smoke_shot" and "sneak" come just before their "shot")
+	var pend: Array = []            # ... on the one about to be ("smoke_shot" comes just before its "shot")
 	var open: Array = []            # Ys spent in the last AFTER s: [key, team, s since, asked whose puck]
 	var vict := {}                  # skater put out of the play by an ability -> whose
 	var ot_t := 0.0
@@ -243,12 +242,9 @@ func _game(a: Array, b: Array, ma: Array, mb: Array, seed_value: int, set_name: 
 						armed.append(w)
 					for x in armed:
 						per[x]["armed_shots"] += 1
-				"rocket", "guided":          # (these come after their "shot")
+				"rocket", "guided", "wrap_shot":          # (these come after their "shot")
 					armed.append(w)
 					per[w]["armed_shots"] += 1
-				"sneak":
-					if e["hit"]:
-						pend.append(w)
 				"smoke_shot":
 					pend.append(int(e["by"]))
 				"shot_end":

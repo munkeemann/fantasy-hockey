@@ -14,16 +14,15 @@ const AXES := [["Speed", "m/s"], ["Quickness", "m/s²"], ["Turning", ""], ["Stam
 		["Shielding", "%"], ["Shot", "m/s"]]
 
 ## The waits after the with-the-puck abilities (Match.ability_cooldown has the ones without it), s; -1: not shown.
-## (The Rogue's is left out until his wrap-around's numbers are settled.)
 const PUCK_COOLDOWNS := {
-	"blast": Match.SWING_COOLDOWN,
+	"blast": Match.BLAST_COOLDOWN,
 	"holy_light": Match.SMITE_COOLDOWN,
 	"rocket": Match.BOW_COOLDOWN,
 	"mirrors": Match.CAST_COOLDOWN,
-	"penguin": Match.ROOTS_COOLDOWN,
+	"penguin": Match.PENGUIN_COOLDOWN,
 	"guided": Match.SHIELD_COOLDOWN,
 	"burst": Match.MONK_BURST_COOLDOWN,
-	"sneak": -1.0,
+	"sneak": Match.SMOKE_COOLDOWN,
 }
 
 ## The How to play topics in order: [id, name on the list, title, figure beside it ("": none, CompendiumArt's kinds)].
@@ -142,7 +141,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 	var lt := button(UiText.SHOOT_ROW, pad)
 	match role:
 		"heavy":
-			return {"line": "Slow to start and hard to stop. He clears the ice with the biggest hits in the game.",
+			return {"line": "Hard to stop, and hard to turn. He clears the ice with the biggest hits in the game.",
 				"moves": [
 					move("BAT SWING", "swing", "A slow, hard swing of his war-cleaver. Any opposing skater it catches loses its head and sits out for %s." % secs(Match.HEAD_TIME),
 						["Reach " + metres(Match.SWING_REACH), "Wind-up " + secs(Match.SWING_WINDUP)]),
@@ -150,7 +149,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["The shot keeps %s of its speed" % pct(Match.BLAST_KEEP)]),
 					move("REBUFF", "", "Light and medium opponents who bump into him are knocked back. They stay on their feet and keep the puck.", [])],
 				"good": ["Carriers who skate right at him", "Shots through a crowd: Blast clears the lane", "Fights along the boards"],
-				"watch": ["The slow wind-up: opponents can skate clear", "A missed swing, which leaves him planted", "Wide turns and a slow start"]}
+				"watch": ["The slow wind-up: opponents can skate clear", "A missed swing, which leaves him planted", "Wide turns: he is slow to change direction"]}
 		"paladin":
 			return {"line": "A walking wall. He smashes the ice around him and can't be moved off the puck.",
 				"moves": [
@@ -160,7 +159,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Lasts " + secs(Match.HOLY_TIME)]),
 					move("STEADFAST", "", "He can't be pinned to the boards. He braces, keeps skating and keeps the puck.", [])],
 				"good": ["A crowd around a loose puck", "Carrying the puck through checks", "Fights along the boards"],
-				"watch": ["Opponents who back out of the circle in time", "Holy light running out: it is short", "Light skaters, who leave him behind"]}
+				"watch": ["Opponents who back out of the circle in time", "Holy light running out: it is short", "Quick turns, which he can't follow"]}
 		"ranger":
 			return {"line": "A sharpshooter. Give her room anywhere past the blue line and she makes you pay.",
 				"moves": [
@@ -199,7 +198,8 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("SMOKE BOMB", "smoke", "A cloud of smoke at your crosshair hides the puck. The goalie is slow to read a shot through it.",
 						["Throw up to " + metres(Match.SMOKE_RANGE), "%s wide" % metres(Match.SMOKE_R * 2.0), "Lasts " + secs(Match.SMOKE_LIFE)]),
-					move("SNEAK ATTACK", "sneak", "A wrap-around. Behind the opposing net and skating sideways, he whips round the near post by himself and tucks the puck into the close corner.", []),
+					move("SNEAK ATTACK", "sneak", "A wrap-around. Behind the opposing net and skating sideways, he whips round the post by himself and tucks the puck into the close corner, wherever you aim.",
+						["Best from the far side", "Costs nothing elsewhere"]),
 					move("PICKPOCKET", "", "Beside or behind a puck carrier, he may lift the puck onto his own stick.",
 						["Within " + metres(Match.PICK_NEAR), "%s chance a second" % pct(Match.PICK_RATE)])],
 				"good": ["Carriers who don't look back", "The ice behind the opposing net", "Screening the goalie with smoke"],

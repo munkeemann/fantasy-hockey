@@ -13,14 +13,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, elf ranger, halfling rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc huntress, goblin cutpurse; troll in goal). Classes of three weights, as in Slampipe:
-  heavy (slow, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
+  heavy (nearly a medium's speed since #285 but slow to turn, stop and reverse, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
   game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, with the same
   moves since #254, the owner: "orc warlord should jsut be barbarian on greenskin team lol"); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
   officially rename Bruiser to Barbarian": the Sniper (`medium`) and the Dangler (`light`) are hidden, `"hidden": true`
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -243,12 +243,13 @@ and body's reach under 0.55 m); a slow puck it takes, a hard one bounces back of
 the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
-80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
+80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); his next Y 7 s later, 5.25 s after a swing, which reaches 2.375 m, #282; lost with the puck); Y with the puck is each class's with-the-puck ability
 where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y arms the
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
-her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
-(her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
+her next shot (LT exactly through the crosshair as always) is the rocket: its own speed plus a share of the bonus, which
+goes up to 50 m/s from 26 m out (her 42 m/s full-power shot from 10 m in): a quarter for a snap, half for a wrist shot,
+three quarters for a slap (#278, `ROCKET_SHARE`: 32, 41 and 50 m/s from 26 m), a fifth of the usual drag till touched, a long green streak, and the
 deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m; #270, but always in time to move for
 it, #274, Sean: "the goalie is not reacting at all when the shot comes from too far away") and misreads it more (up to
 0.55 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
@@ -263,7 +264,7 @@ left alone (with the puck, #161, Y is his holy light instead: for 2 s, glowing g
 knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
 ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze still takes his puck), while he skates
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
-Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
+Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 3 m of her (#279) freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
 cooldown; 10 s apart, not with the puck, #126; with the puck her mirrors, #163: two copies of her either side, all
 facing the net, the left stick picking her spot, a check popping a copy, 4 s, the same cooldown (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
@@ -272,16 +273,16 @@ boards at most) and 1.5 m wide, holding every opponent skater on it in place (it
 or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a
 goalie, a teammate or one in holy light, #177), #156 (Sean: "Make roots hold nearby characters in place for a short
 time", "make it a line ability where he is aiming"; #141's crosshair trip did nothing unless the crosshair was on
-someone; online version 38): Y without the puck always casts, 11 s apart, #141 (with the puck Y is his penguin, ticket 164; his passive,
+someone; online version 38): Y without the puck always casts, 16.5 s apart, #141, #281 (with the puck Y is his penguin, ticket 164, his next Y 11 s later; his passive,
 thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
-crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
+crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
 meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
 apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
-goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack: Y arms the next shot,
-read a little later (0.015 s, 0.04 m more error; about 60% goals against 40%) if the goalie is sliding or slid within
-0.5 s; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
+goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack, since #283 an automatic
+wrap-around: behind their net and skating across, Y takes him round the post he is heading for and tucks it in the near
+corner, wherever he aims, the goalie following late through its own net; `Wraparound`; elsewhere nothing, no cooldown; his passive, pickpocket: beside or behind an opponent carrier within 1.8 m, 25% a second to lift its puck); the Monk's a flurry, nine quick jabs of the stick swept across the half circle in front of him in 0.6 s,
 knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end), 7.5 s apart, #173, #253 (with the puck Y is his burst
 instead: 1.4 times his speed for 3 s; his passive, tips: a teammate's low shot passing within 0.9 m
 of his blade goes exactly to his crosshair on the net, or with none on it, or with it on the goalie (#276), to the open side by itself, #253; LT held he one-times it like anyone, #276); beside the crosshair each person's view has the icon of what
@@ -431,7 +432,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `761 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `776 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -630,6 +631,9 @@ problems 0. Shot simulator by distance (5 / 8 / 12 / 18 / 20 m): set 3.8 / 2.0 /
 Long shots read in time (#274: `Goalie.late_cap`, an unread shot's goalie plants, the deadeye misreads 0.55 m), 16 Dec,
 20 games on seeds 100 / 200, #270's in brackets: save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3),
 rockets scored 21% / 26% (36% / 41%), problems 0. `docs/DESIGN.md`, "Long shots are always read in time (#274)".
+The 16 Dec balance round (#278-#282, the heavies' speed #285, the Rogue's wrap-around #283), 20 games on seeds 100 / 200,
+#274's in brackets: save % 72.5 / 70.7 (76.7 / 72.9), goals a game 7.1 / 7.5 (5.9 / 7.0), rockets scored 22% / 25% (21% /
+26%), heads off by the bat swing 3.3 / 3.4 a game, wrap-arounds 12 / 16 in all (4 / 8 of them goals), problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -925,13 +929,14 @@ Godot gotchas that cost time here:
   `tools/skaters/prep_rogue_stick.py` (background Blender; `--preview` renders it) into the files `STICK_MODELS`
   names. The `throw` clip (`skate_poses`, 0.6 s: the bottom hand to the pouch, wound back over the shoulder, let go
   at 0.30 s in front, back to the shaft) goes with `Match.SMOKE_THROW` / `SMOKE_TIME`. The effects are a view piece,
-  `scripts/view/rogue_fx.gd` (the bomb's lob, the cloud, the dagger glint while the sneak attack is armed); the puck
+  `scripts/view/rogue_fx.gd` (the bomb's lob, the cloud, the dagger glint on his way round the net); the puck
   in a cloud isn't drawn (`PuckView.smoke_hides`, from `RogueFx.covers`). Sounds are the game's own (the pass, the ice
   shatter, the stop's spray, the post), no new files. Pictures: `scene_shot.gd -- <out> --look=realm_rogue
-  --cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak --cols=5 --view=side`, and in a match
+  --cells=throw_pouch,throw_back,throw_let_go,throw_follow,wrap@0.22,wrapb@0.22 --cols=6 --view=three`, and in a match
   `match_shot.gd -- <out> --moment=smoke [--after=0.7]` (the player camera behind him; `smoke.json` side on, him and
   the cloud; `smoke_close.json` the cloud, the carrier in it hidden). Rules, numbers and bots: `docs/DESIGN.md`, "The
-  Rogue's smoke bomb, sneak attack and pickpocket", and `docs/classes/rogue.md`.
+  Rogue's smoke bomb, sneak attack and pickpocket" and "The Rogue's wrap-around" (#283: its clips `wrap` / `wrap_b`,
+  timed on `Wraparound.REACH_T` / `TIME`; `match_shot.gd --moment=wrap`), and `docs/classes/rogue.md`.
 - **The Cleric** (#175, the owner: "Cleric: Active - place holy shield around ally ... With puck - Holy magic guides the
   shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive -
   Silence"): both bodies are Meshy characters made for the game and paid for with the ticket (`docs/concept/cleric.jpg`;

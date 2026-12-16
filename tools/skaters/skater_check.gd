@@ -348,6 +348,7 @@ func _check_look(root: Node3D, look: String) -> void:
 	if ability == "roots":
 		want.append("roots")   # the Druid's point and stamp (#141)
 	if ability == "smoke":
+		want += ["wrap", "wrap_b"]   # the Rogue's wrap-around (#283), forehand and backhand
 		want.append("throw")   # the Rogue's smoke bomb thrown overhand (#174)
 	if ability == "shield":
 		want.append("bless")   # the Cleric's stick raised to a teammate (#175)
@@ -411,6 +412,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			runs.insert(runs.size() - 2, ["roots", Skater.State.ROOTS, {}])
 		if ability == "smoke":
 			runs.insert(runs.size() - 2, ["throw", Skater.State.THROW, {}])
+			runs.insert(runs.size() - 2, ["wrap+", Skater.State.WRAP, {"wrap_side": 1.0, "wrap_t": 0.0, "has_puck": true}])
+			runs.insert(runs.size() - 2, ["wrap-", Skater.State.WRAP, {"wrap_side": -1.0, "wrap_t": 0.0, "has_puck": true}])
 		if ability == "shield":
 			runs.insert(runs.size() - 2, ["bless", Skater.State.BLESS, {}])
 		if ability == "flurry":
@@ -442,6 +445,8 @@ func _check_look(root: Node3D, look: String) -> void:
 			s.has_puck = false
 			s.hand_f = Skater.HAND_F
 			s.hand_z = Skater.HAND_Z
+			s.wrap_side = 0.0
+			s.wrap_t = -1.0
 			for k in run[2]:
 				s.set(k, run[2][k])
 			for i in 50:
@@ -449,7 +454,22 @@ func _check_look(root: Node3D, look: String) -> void:
 				s.stride = fmod(i * DT * 1.3, 1.0)
 				if run[0] == "windup":
 					s.charge = minf(1.0, i * DT * 1.5)
+				var wrapping: bool = run[0] in ["wrap+", "wrap-"]
+				if wrapping:
+					# #283: the puck's way round the post, as Wraparound.step moves it
+					s.wrap_t = minf(s.state_t, Wraparound.TIME - 0.001)
+					var wk := clampf(s.wrap_t / Wraparound.REACH_T, 0.0, 1.0)
+					s.hand_f = lerpf(Skater.HAND_F, 0.78 if Wraparound.forehand(s) else -0.78, wk * wk)
+					s.hand_z = lerpf(Skater.HAND_Z, 1.07, wk)
 				v.sync(s, DT)
+				if wrapping and s.state_t <= Wraparound.REACH_T + 0.001:
+					var bpw := skel.get_bone_global_pose(stick)
+					var gtw := skel.global_transform
+					var heel_w := gtw * (bpw * Vector3(0.0, stick_len / gtw.basis.y.length(), 0.0))
+					var dw := Vector2(heel_w.x - s.blade().x, heel_w.z - s.blade().z).length()
+					var wn := "wrap %s" % ("forehand" if Wraparound.forehand(s) else "backhand")
+					if dw > float(deke_worst.get(wn, [0.0])[0]):
+						deke_worst[wn] = [snappedf(dw, 0.01), i]
 				if run[0] in ["deke+", "deke-"] and not goalie and s.state_t < Match.DEKE_TIME:
 					# the drawn blade follows the puck across and back (#44: the hand stays, the puck moves)
 					var bpd := skel.get_bone_global_pose(stick)

@@ -9,7 +9,7 @@ extends SceneTree
 ##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
 ##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
-##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,sneak]   (the Rogue's smoke bomb and sneak attack, #174)
+##       [--cells=throw_pouch,throw_back,throw_let_go,throw_follow,wrap@0.10,wrap@0.22,wrapb@0.22]   (the Rogue's smoke bomb, #174, and wrap-around, #283)
 ##       [--cells=bless_raise,bless_up,bless_back,shielded]   (the Cleric's blessing and shield, #175)
 ##       [--cells=wrist_top,slap_start,slap]   (the wrist shot's draw and the slap's wind-up, #217)
 ##       [--swap=1]   (each faction in the other side's colour: the Realm orange, the Greenskins blue)
@@ -110,13 +110,12 @@ func _cell(what: String) -> Array:
 		"roots_stamp": return ["roots: stamp 0.12 s", Skater.State.ROOTS, {"state_t": 0.12}]
 		"roots_hold": return ["roots: held down 0.24 s", Skater.State.ROOTS, {"state_t": 0.24}]
 		"roots_back": return ["roots: back up 0.38 s", Skater.State.ROOTS, {"state_t": 0.38}]
-		# the Rogue's smoke bomb (#174): skate_poses.throw, let go at Match.SMOKE_THROW 0.3 s, SMOKE_TIME 0.6 s; the
-		# dagger glint on the blade while the sneak attack is armed
+		# the Rogue's smoke bomb (#174): skate_poses.throw, let go at Match.SMOKE_THROW 0.3 s, SMOKE_TIME 0.6 s; his
+		# wrap-around (#283): wrap@0.10 (forehand), wrapb@0.22 (backhand), s since the stick started round the post
 		"throw_pouch": return ["throw: to the pouch 0.10 s", Skater.State.THROW, {"state_t": 0.10}]
 		"throw_back": return ["throw: wound back 0.22 s", Skater.State.THROW, {"state_t": 0.22}]
 		"throw_let_go": return ["throw: let go 0.30 s", Skater.State.THROW, {"state_t": 0.30}]
 		"throw_follow": return ["throw: follow-through 0.42 s", Skater.State.THROW, {"state_t": 0.42}]
-		"sneak": return ["sneak attack armed", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "has_puck": true, "sneak": true}]
 		# the Cleric (#175): skate_poses.bless, Match.BLESS_TIME 0.6 s; her shield on a skater (holy_t, shield_by)
 		"bless_raise": return ["bless: raising 0.08 s", Skater.State.BLESS, {"state_t": 0.08}]
 		"bless_up": return ["bless: stick up 0.25 s", Skater.State.BLESS, {"state_t": 0.25}]
@@ -140,6 +139,14 @@ func _cell(what: String) -> Array:
 	if what.begins_with("flurry@"):
 		var ft := float(what.get_slice("@", 1))
 		return ["flurry %.2f s" % ft, Skater.State.FLURRY, {"state_t": ft}]
+	# any moment of the Rogue's reach round the post (#283): wrap@0.22 on the forehand, wrapb@0.22 on the backhand
+	if what.begins_with("wrap"):
+		var wt := float(what.get_slice("@", 1))
+		var fore := what.begins_with("wrap@")
+		var wk := clampf(wt / Wraparound.REACH_T, 0.0, 1.0)
+		return ["%s %.2f s" % ["wrap" if fore else "wrap, backhand", wt], Skater.State.WRAP, {"state_t": wt, "wrap_fore": fore,
+				"has_puck": wt <= Wraparound.REACH_T, "hand_f": lerpf(Skater.HAND_F, 0.78 if fore else -0.78, wk * wk),
+				"hand_z": lerpf(Skater.HAND_Z, 1.07, wk)}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))
@@ -152,13 +159,17 @@ func _pose(v: SkaterView, s: Skater, state: int, fields: Dictionary) -> void:
 	s.set_state(state)
 	var end_t: float = fields.get("state_t", 1.0)
 	for k in fields:
-		if k != "state_t":
+		if k == "wrap_fore":
+			s.wrap_side = -Rink.attack_sign(s.team) * s.stick_side * (1.0 if fields[k] else -1.0)
+		elif k != "state_t":
 			s.set(k, fields[k])
 	var stride_at: float = fields.get("stride", 0.0)
 	var n := 60
 	for i in n + 1:
 		var back := (n - i) * DT
 		s.state_t = maxf(0.0, end_t - back)
+		if state == Skater.State.WRAP:
+			s.wrap_t = end_t - back if end_t - back >= 0.0 else -1.0
 		if fields.has("stride"):
 			s.stride = fposmod(stride_at - back * 1.4, 1.0)
 		v.sync(s, DT)
@@ -250,7 +261,7 @@ func _run() -> void:
 			label = cl[0]
 			_pose(v, s, cl[1], cl[2])
 		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN,
-				Skater.State.FLURRY]:
+				Skater.State.FLURRY] or (s.state == Skater.State.WRAP and s.has_puck):
 			var pk := MeshInstance3D.new()
 			pk.mesh = puck_mesh
 			pk.material_override = puck_mat

@@ -14,7 +14,7 @@ D.abilities = F => ({
     active: { time: [F.swingWind, 0, F.swingCd], up: 3.4, down: 2.4, who: 'Opponent', at: [0.8, 1.2],
       shapes: [{ sector: F.swingR, deg: F.swingDeg, tag: F.swingR + ' m' }],
       hit: (x, y) => len(x, y) <= F.swingR && deg(x, y) <= F.swingDeg ? ['Head off', 'Any size. The puck drops where it is.'] : ['Missed', 'Out of the swing’s reach.'] },
-    puck: { time: [0, 0, F.swingCd], up: 13, down: 1.5, who: 'Defender', at: [0.1, 6], net: 12, shapes: [{ band: 1, l: 12, tag: 'the shot' }],
+    puck: { time: [0, 0, F.blastCd], up: 13, down: 1.5, who: 'Defender', at: [0.1, 6], net: 12, shapes: [{ band: 1, l: 12, tag: 'the shot' }],
       hit: (x, y, w) => Math.abs(x) < 0.95 && y > 0.5 ? [w === 2 ? 'Knocked down' : 'Bursts', `The puck flies on at ${F.blastKeep}% of its speed.`] : ['Untouched', 'Not in the shot’s way.'] },
     passive: { up: 2.4, down: 1.8, who: 'Opponent', at: [0.65, 0.4], shapes: [{ ring: 0.95, tag: 'contact' }],
       hit: (x, y, w) => len(x, y) > 0.95 ? ['Nothing', 'No contact.'] : w === 2 ? ['Nothing', 'A heavy stands his ground.'] : ['Nudged back', `At ${F.rebuff} m/s, on their feet, puck kept.`] },
@@ -42,7 +42,7 @@ D.abilities = F => ({
   druid: {
     active: { time: [0.13, F.rootsT, F.rootsCd], up: 13.4, down: 1.6, who: 'Opponent', at: [0.3, 7], shapes: [{ band: F.rootsW, l: F.rootsL, tag: F.rootsL + ' m' }],
       hit: (x, y, w) => Math.abs(x) <= F.rootsW / 2 + 0.45 && y > 0 && y <= F.rootsL + 0.45 ? [`Held ${w === 2 ? F.rootsTH : F.rootsT} s`, 'Can’t skate, but can still turn, pass and shoot.'] : ['Free', 'Not on the line.'] },
-    puck: { time: [0, F.penguinT, F.rootsCd] },
+    puck: { time: [0, F.penguinT, F.penguinCd] },
   },
   cleric: {
     active: { time: [0, F.shieldT, F.shieldCd], up: 33, down: 16, who: 'Teammate', noWeight: 1, mate: 1, at: [5, 9], shapes: [{ ring: F.shieldAim, tag: F.shieldAim + ' m, aimed' }, { ring: F.shieldR, hot: 1, tag: F.shieldR + ' m' }],

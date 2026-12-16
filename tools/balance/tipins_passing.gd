@@ -37,7 +37,7 @@ const PASSES := {"standing": 200, "moving": 500, "pressed": 600, "pressed_y": 60
 const PASS_ERR := {"standing": 8.0, "moving": 15.0, "pressed": 8.0, "pressed_y": 8.0}
 const REACT := 0.25            # s before the receiver goes for a pass
 # Y under pressure: the passer's own with-the-puck Y, or ("mate") the receiver's on the passer. The others' Y with the puck
-# (blast, rocket, sneak, guided) only arms a shot.
+# (blast, rocket, guided) only arms a shot, or needs the net (the wrap-around).
 const PRESS_Y := {"paladin": "own", "monk": "own", "druid": "own", "sorcerer": "own", "cleric": "mate"}
 
 

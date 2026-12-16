@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool (headless, no window): plays a bot match until a moment worth seeing, with the game's own views following
 ## it (rink, every skater, the puck, the player's camera on one skater), then exports the scene as one GLB plus camera
 ## JSONs in tools/rink/rink_shot.gd's format, for tools/rink/render_shot.py to render in background Blender.
-##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry]
+##   Godot_console --headless --path . --script res://tools/match_shot.gd -- <out_dir> [--seed=3] [--moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|arrow|rocket|smite|freeze|attract|roots|thorns|mirrors|penguin|tracks|guided|shield|smoke|flurry|wrap]
 ##       [--min=6] [--max=90] [--after=0.12] [--arena=castle|tavern|elven] [--hand=left|right] [--at=-0.15]
 ## --hand (#88): every team 0 skater shoots that side, so the player's camera is over that shoulder (default: each
 ##   class's usual hand).
@@ -41,6 +41,10 @@ extends SceneTree
 ##   puck; --after s into the flurry (0.2 by default: the blade mid-jab, its trail across the half circle). The player
 ##   camera behind him; flurry.json from his other side (the carrier's on his stick side), a little in front,
 ##   flurry_top.json from above. --faction=greenskins: the orc monk.
+## wrap (#283): the Rogue in team 0's middle place skates across behind team 1's net (--from=-2.5 m toward the post) and
+##   presses Y; --after s from the reach round the post starting (0.2 by default; negative: on the way round). The player
+##   camera behind him; wrap.json from in front of the net on his side, wrap_top.json from above. --faction=greenskins:
+##   the goblin. --way=-1: round the other post.
 ## goalie (#103): a person in team 0's goal (sliding with the puck side to side), the player's camera the goalie camera
 ##   behind and over its net; --after seconds (0.2 by default) after a team 1 shot leaves the stick, past --min.
 ## penguin (ticket 164): the Druid in team 0's middle place, carrying the puck up the ice, shifts into his penguin on Y;
@@ -83,7 +87,7 @@ func _run() -> void:
 	var max_t := float(_flag("max", "180" if moment == "swing" else "90"))
 	var after := float(_flag("after", {"swing": "0.3", "burst": "0.25", "pin": "0.5", "stick": "0.1", "cut": "1.2",
 			"roam": "0.0", "goalie": "0.2", "freeze": "0.5", "attract": "0.15", "roots": "0.35",
-			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2"}.get(moment, "0.12")))
+			"thorns": "0.1", "tracks": "0.3", "penguin": "0.15", "guided": "0.3", "shield": "0.35", "mirrors": "0.1" if "--pop" in OS.get_cmdline_user_args() else "0.6", "smoke": "0.7", "flurry": "0.2", "wrap": "0.2"}.get(moment, "0.12")))
 	var hands := {}
 	var hand := _flag("hand", "")
 	if hand != "":
@@ -127,11 +131,13 @@ func _run() -> void:
 	# behind, mirrors_pop.json the popped one close up. --faction=greenskins: the goblin.
 	var mir_spot: int = {"left": -1, "middle": 0, "right": 1}.get(_flag("spot", "left"), -1)
 	var mir_pop := "--pop" in args
+	var wrap_at := 0.0     # wrap (#283): s since his reach round the post started, and since Y
+	var wrap_go := 0.0
 	# smoke (#174): the Rogue in team 0's middle place throws a smoke bomb 9 m ahead, onto a loose puck team 1's medium
 	# skates in after; --after s past the burst (0.7: the cloud full, the puck in it not drawn). The player camera
 	# behind him; smoke.json from the side, the cloud and him in the picture.
 	var mid_role: String = {"arrow": "ranger", "rocket": "ranger", "roots": "druid", "thorns": "druid", "penguin": "druid",
-			"smoke": "rogue", "flurry": "monk", "tips": "monk"}.get(moment, "ranger")
+			"smoke": "rogue", "flurry": "monk", "wrap": "rogue", "tips": "monk"}.get(moment, "ranger")
 	var last_role := "cleric" if moment in ["guided", "shield"] else "rogue"
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
 			Match.USUAL],
@@ -722,6 +728,41 @@ func _run() -> void:
 					break
 				cam.set_look(mk2.facing, PlayerCam.PITCH_START)
 				cam.follow(mk2.pos, Vector3.ZERO, DT)
+		if moment == "wrap":
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				var wr: Skater = m.team_skaters(0)[1]
+				var way_x := float(_flag("way", "1"))
+				for o in m.skaters:
+					o.has_puck = false
+					if not o.is_goalie():
+						o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, 2.0 - 2.0 * (o.id / 3))
+						o.vel = Vector3.ZERO
+						o.state = Skater.State.SKATE
+				wr.pos = Rink.target_goal(0) + Vector3(float(_flag("from", "-2.5")) * way_x, 0.0, 2.2 * Rink.attack_sign(0))
+				wr.facing = atan2(way_x, 0.0)
+				wr.vel = Vector3(7.0 * way_x, 0.0, 0.0)
+				wr.ability_cd = 0.0
+				m.give_puck(wr)
+				m.puck.pos = m.blade_spot(wr)
+				who = wr.id
+				for o3 in m.skaters:
+					if not o3.is_goalie():
+						(intents[o3.id] as Intent).clear()
+				(intents[wr.id] as Intent).ability = true
+				cam.reset_behind(wr)
+			elif staged:
+				var wr2: Skater = m.skaters[who]
+				for o4 in m.skaters:
+					if not o4.is_goalie():
+						(intents[o4.id] as Intent).clear()
+				wrap_at += DT if wr2.state == Skater.State.WRAP and wr2.wrap_t >= 0.0 else 0.0
+				wrap_go += DT
+				if (after >= 0.0 and wrap_at >= after) or (after < 0.0 and wrap_go >= -after) or wrap_go > 3.0:
+					found = true
+					break
+				cam.set_look(wr2.facing, PlayerCam.PITCH_START)
+				cam.follow(wr2.pos, Vector3.ZERO, DT)
 		if moment in ["burst", "pin", "stick"] and not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 			staged = true
 			var h: Skater = m.team_skaters(0)[1 if moment == "stick" else 0]
@@ -828,7 +869,7 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry"]:
+		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry", "wrap"]:
 			continue     # (#126, #141, #175, #174, #173: staged above; the camera stays behind the Sorcerer / the Druid / the Cleric / the Rogue / the Monk)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
@@ -1039,6 +1080,12 @@ func _run() -> void:
 		"own_net": [Rink.own_goal(0) + Vector3(1.6, 1.5, Rink.attack_sign(0) * 7.0),
 				Rink.own_goal(0) + Vector3(0.0, 0.9, -Rink.attack_sign(0) * 0.2), 45.0],
 	}
+	if moment == "wrap":   # #283: from in front of the net on his side, and from above
+		var gw := Rink.target_goal(0)
+		var wx := float(_flag("way", "1"))
+		var up := Rink.attack_sign(0)
+		cams["wrap"] = [gw + Vector3(3.6 * wx, 2.0, -4.2 * up), gw + Vector3(0.9 * wx, 0.6, 0.3 * up), 45.0]
+		cams["wrap_top"] = [gw + Vector3(0.0, 8.5, -1.5 * up), gw + Vector3(0.0, 0.0, 0.4 * up), 45.0]
 	if moment in ["cut", "roam"]:
 		var gk := m.goalie(1)
 		var goal := Rink.own_goal(1)

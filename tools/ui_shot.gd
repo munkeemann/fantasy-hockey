@@ -271,7 +271,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 				_waits(game, [[0.05, 0.05]])
 				_run(game, 0.2)   # both run out: the flash is under way
 		"cd_puck":
-			# two people, the Rogue (team 0) carrying the puck: his icon is the sneak attack's dagger; the Monk without
+			# two people, the Rogue (team 0) carrying the puck: his icon is the sneak attack's (the wrap-around's) dagger; the Monk without
 			# it: the flurry's jabs
 			game.factions = ["realm", "greenskins"]
 			game.joined = [{"device": "kb1", "team": 0, "role": "rogue", "tag": "P1"},

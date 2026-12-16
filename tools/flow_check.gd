@@ -520,7 +520,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		menus.press("leave")
 	Settings.put("drill", 1)
 	# The Sorcerer (#126, #159): picked in practice (Free skate and the Checking drill, its dummies sent down the ice), a
-	# loose puck 3.5 m behind her (in her freeze range, out of her pull's): V raises the staff (CAST) and the puck
+	# loose puck 2.7 m behind her (in her freeze range, out of her pull's): V raises the staff (CAST) and the puck
 	# freezes, "Freeze" on the strip, the ability bar showing; it stays put till it thaws; then a loose puck set inside
 	# her reach slides to her stick (her magic attraction) and she has it.
 	for drill in [1, 3]:
@@ -537,7 +537,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 			me.has_puck = false
 			game.m.puck.holder = -1
 		me.vel = Vector3.ZERO
-		game.m.puck.pos = me.pos - me.forward() * 3.5
+		game.m.puck.pos = me.pos - me.forward() * 2.7
 		game.m.puck.pos.y = Rink.PUCK_H * 0.5
 		game.m.puck.vel = Vector3.ZERO
 		var put: Vector3 = game.m.puck.pos
@@ -563,7 +563,7 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var na2 := int(game.event_counts.get("attract", 0))
 		_run(1.0)
 		var drawn := int(game.event_counts.get("attract", 0)) == na2 + 1 and me.has_puck
-		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), the puck 3.5 m off freezes and thaws, \"Freeze\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
+		_ok("practice (%s) as the Sorcerer (%s): V casts (CAST), the puck 2.7 m off freezes and thaws, \"Freeze\" on the strip, the bar shows; a loose puck 2.2 m off slides to her stick"
 				% [Settings.text_of("drill"), me.look], me.role == "sorcerer" and cast and walled and "Freeze" in words
 				and bar2 and drawn, "cast %s, freeze %s, bar %s, drawn %s, %s" % [cast, walled, bar2, drawn, ", ".join(words)])
 		game.pause()
@@ -585,6 +585,8 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var nn := int(game.event_counts.get("penguin", 0))
 		_tap_key(KEY_V)
 		var puck_no := me.state != Skater.State.ROOTS and me.penguin_t > 0.0 and int(game.event_counts.get("penguin", 0)) == nn + 1
+		_run(0.1)
+		var dial := [game.split.hairs[me.id].icons.ab_whole]   # #281: the dial runs over the wait of the one used
 		me.ability_cd = 0.0      # (the penguin spent the shared cooldown: ready again for the roots)
 		me.penguin_t = 0.0
 		_ability_ready(me)
@@ -616,11 +618,14 @@ func _ability_checks(menus: Menus, hud: Hud) -> void:
 		var bar2 := hair2 != null and float(hair2.debug_state().get("ability", -1.0)) >= 0.0
 		words = hud.match_state().strip_words
 		var burst := int(game.event_counts.get("roots", 0)) == nr + 1 and me.roots_t >= 0.0
+		dial.append(game.split.hairs[me.id].icons.ab_whole)
 		var held := target == null or (target.rooted > 0.0 and target.state == Skater.State.SKATE and target.vel.length() < 1.0)
 		_ok("practice (%s) as the Druid (%s): V with the puck: the penguin, no roots; V without it: ROOTS, the line bursts, the bar shows%s; \"Roots\" on the strip"
 				% [Settings.text_of("drill"), me.look, "; the centre dummy on the line is held on its feet" if target != null else ""],
 				me.role == "druid" and puck_no and cast and burst and bar2 and held and "Roots" in words,
 				"penguin %s, cast %s, burst %s, bar %s, held %s, %s" % [puck_no, cast, burst, bar2, held, ", ".join(words)])
+		_ok("#281: the cooldown icon runs over the penguin's %.0f s, then the roots' %.1f s" % [Match.PENGUIN_COOLDOWN, Match.ROOTS_COOLDOWN],
+				dial == [Match.PENGUIN_COOLDOWN, Match.ROOTS_COOLDOWN], str(dial))
 		game.pause()
 		menus.press("leave")
 	Settings.put("drill", 1)
@@ -1106,6 +1111,10 @@ func _compendium_checks(menus: Menus) -> void:
 		var its: Array = []
 		for i in m.skaters.size():
 			its.append(Intent.new())
+		if s.puck_ability() == "sneak":   # (the wrap-around, #283: only behind their net, skating across)
+			s.pos = Rink.target_goal(0) + Vector3(-2.5, 0.0, 2.2 * Rink.attack_sign(0))
+			s.vel = Vector3(7.0, 0.0, 0.0)
+			m.give_puck(s)
 		its[0].ability = true
 		m.step(its, DT)
 		var says := CompendiumText.cooldown(s.puck_ability())

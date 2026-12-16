@@ -16,6 +16,8 @@ puck, the mirrors, came in ticket 163. A person picks it on the join screen or i
 
 > "let's update mage so her active is different. let's have her freeze the puck for a moment if she's within a short range. handlers lose control and it can't be picked up until it's unfrozen." (ticket 159)
 
+> "sorcerer freeze reduce range by 25%" (ticket 279)
+
 > "Sorceress - make two mirror copies of the sorceress near her on either side, all facing the opposing net. moving LS left or right will switch her to that side, while moving it forward or neutral will have her remain. the mirrors copy her moves exactly, but only the true one has the puck." (ticket 163)
 
 ## Weight
@@ -54,7 +56,7 @@ Numbers from `scripts/sim/match.gd` (`CAST_*`, `FREEZE_*`). It took the place of
 ticket 159.
 
 - **Y** (V), only without the puck (the stick is the staff).
-- **Range:** the puck's middle within 4 m of hers, on the ice. Short range: about two skater lengths.
+- **Range:** the puck's middle within 3 m of hers, on the ice (ticket 279; 4 m before).
 - **What happens, at once:** the puck freezes where it is.
   - Whoever had it loses it, right where it was on his blade. A shot or pass he was winding up goes nowhere.
   - A puck sliding or flying stops dead; a lifted one drops to the ice. A shot in flight ends there.
@@ -160,7 +162,7 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 
 ## Counters: what beats it
 
-- **Keep away from her:** the freeze reaches 4 m. Carry wide of her, or pass before you get close.
+- **Keep away from her:** the freeze reaches 3 m. Carry wide of her, or pass before you get close.
 - **Wait by it:** it thaws in 1.5 s, loose and still. Be the one standing on it.
 - **Pass hard:** a puck over 9 m/s goes past her pull (though she can still freeze it in range).
 - **She can't freeze while she has the puck,** and the pull never takes a carried puck.
@@ -180,7 +182,7 @@ The owner's picks: the ice flower (look 2) for the freeze, and the ribbon (look 
 
 ## Open questions
 
-- All numbers above (4 m, 1.5 s, 10 s), once the owner has played it.
+- All numbers above (3 m, 1.5 s, 10 s), once the owner has played it.
 - Should she be able to freeze a puck her own teammate is carrying? Today a person can (bots never do).
 - The mirrors (Claude's choices): 1.75 m apart, 4 s, her speed turned at the net as they go up, only checks pop them
   (skating through one doesn't), her name tag and the puck marker hidden meanwhile, bots guessing the real one 40%.

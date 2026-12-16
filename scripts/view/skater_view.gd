@@ -354,6 +354,11 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.THROW:
 			action = "throw"   # the Rogue's smoke bomb (#174): from the belt, overhand, let go at Match.SMOKE_THROW
 			at = _fit(action, s.state_t, Match.SMOKE_TIME)
+		Skater.State.WRAP:
+			# the Rogue's wrap-around (#283): skating round the net, then the reach round the post, Wraparound's timing
+			if s.wrap_t >= 0.0:
+				action = "wrap" if Wraparound.forehand(s) else "wrap_b"
+				at = _fit(action, s.wrap_t, Wraparound.TIME)
 		Skater.State.BLESS:
 			action = "bless"   # the Cleric's shield (#175): the stick raised to the teammate and back
 			at = _fit(action, s.state_t, Match.BLESS_TIME)
@@ -928,7 +933,7 @@ func _druid_fx(s: Skater) -> void:
 
 
 # ---------------------------------------------------------------- the Rogue's smoke and sneak attack (#174)
-## Each frame: while the Rogue has a bomb in the air, a cloud standing or a sneak attack armed (RogueFx.showing) a RogueFx
+## Each frame: while the Rogue has a bomb in the air, a cloud standing or a wrap-around under way (RogueFx.showing) a RogueFx
 ## child draws it (a separate piece so its look can be swapped), placed in this view's frame; dropped when it's done.
 func _rogue(s: Skater) -> void:
 	var on := RogueFx.showing(s)
