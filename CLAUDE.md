@@ -13,7 +13,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, elf ranger, halfling rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc huntress, goblin cutpurse; troll in goal). Classes of three weights, as in Slampipe:
-  heavy (slow, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
+  heavy (nearly a medium's speed since #285 but slow to turn, stop and reverse, hits hard, hard to knock down), medium, light (fastest, best stamina, longest stick check). The heavy the
   game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, with the same
   moves since #254, the owner: "orc warlord should jsut be barbarian on greenskin team lol"); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
   officially rename Bruiser to Barbarian": the Sniper (`medium`) and the Dangler (`light`) are hidden, `"hidden": true`
@@ -243,12 +243,13 @@ and body's reach under 0.55 m); a slow puck it takes, a hard one bounces back of
 the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
-80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); the swing's cooldown; lost with the puck); Y with the puck is each class's with-the-puck ability
+80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); his next Y 7 s later, 5.25 s after a swing, which reaches 2.375 m, #282; lost with the puck); Y with the puck is each class's with-the-puck ability
 where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y arms the
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
-her next shot (LT exactly through the crosshair as always, whatever the meter) is the rocket: 50 m/s from 26 m out
-(her 42 m/s full-power shot from 10 m in), a fifth of the usual drag till touched, a long green streak, and the
+her next shot (LT exactly through the crosshair as always) is the rocket: its own speed plus a share of the bonus, which
+goes up to 50 m/s from 26 m out (her 42 m/s full-power shot from 10 m in): a quarter for a snap, half for a wrist shot,
+three quarters for a slap (#278, `ROCKET_SHARE`: 32, 41 and 50 m/s from 26 m), a fifth of the usual drag till touched, a long green streak, and the
 deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m; #270, but always in time to move for
 it, #274, Sean: "the goalie is not reacting at all when the shot comes from too far away") and misreads it more (up to
 0.55 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
@@ -263,7 +264,7 @@ left alone (with the puck, #161, Y is his holy light instead: for 2 s, glowing g
 knocks him down, back, over or into the boards, no stick check takes his puck and no bump moves him, and no class
 ability gets at him either, #177 (`Match.untouchable`; the Sorcerer's freeze still takes his puck), while he skates
 on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the boards, #76's pin); the
-Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 4 m of her freezes where it is for 1.5 s, its
+Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 3 m of her (#279) freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
 cooldown; 10 s apart, not with the puck, #126; with the puck her mirrors, #163: two copies of her either side, all
 facing the net, the left stick picking her spot, a check popping a copy, 4 s, the same cooldown (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
@@ -272,9 +273,9 @@ boards at most) and 1.5 m wide, holding every opponent skater on it in place (it
 or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a
 goalie, a teammate or one in holy light, #177), #156 (Sean: "Make roots hold nearby characters in place for a short
 time", "make it a line ability where he is aiming"; #141's crosshair trip did nothing unless the crosshair was on
-someone; online version 38): Y without the puck always casts, 11 s apart, #141 (with the puck Y is his penguin, ticket 164; his passive,
+someone; online version 38): Y without the puck always casts, 16.5 s apart, #141, #281 (with the puck Y is his penguin, ticket 164, his next Y 11 s later; his passive,
 thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
-crosshair (up to 30 m), else the nearest within 15 m, never herself or a goalie, nobody there nothing and no cooldown;
+crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
 meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
 apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
@@ -422,7 +423,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `761 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `776 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

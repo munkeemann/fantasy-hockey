@@ -18,7 +18,7 @@ changes in the same commit.
 | [Monk](monk.md) | medium | in the game (ticket 173) | Flurry: nine quick jabs of the stick swept across the half circle in front, knocking loose any puck they touch; with the puck a 3 s burst of speed (1.4 x); tips a teammate's shot on net from 0.9 m, to his crosshair or, facing anywhere, to the open side (ticket 253) |
 | [Ranger](ranger.md) | medium | in the game (tickets 115, 122, 162, 198) | an arrow off the bow-stick that bursts a light, floors a medium, stumbles a heavy; 42 m/s at the meter's top |
 | [Druid](druid.md) | medium | in the game (tickets 141, 156, 164) | Entangling Roots: a line of glowing vines bursts through the ice the way he aims (12 m) and holds every opponent on it in place, on its feet, 1.5 s (ticket 156); with the puck, the penguin: 6 s shape-shifted with 15% better basic stats (ticket 164); thorns: a stick check on him tangles the checker |
-| [Sorcerer](sorcerer.md) | light | in the game (ticket 126; freeze, ticket 159; mirrors, ticket 163) | Freeze: the puck within 4 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
+| [Sorcerer](sorcerer.md) | light | in the game (ticket 126; freeze, ticket 159; mirrors, ticket 163) | Freeze: the puck within 3 m of her freezes for 1.5 s, the carrier loses it and nobody can take it till it thaws; magic attraction: a loose puck within 2.75 m of her blade slides to her stick |
 | [Cleric](cleric.md) | light | in the game (tickets 175, 198) | Holy shield: the Paladin's holy light on a teammate for 2 s; with the puck a guided shot that curves to the net's corner nearest the crosshair, a golden trail behind it; silence: opponents within 4 m can't use Y |
 | [Rogue](rogue.md) | light | in the game (ticket 174) | Smoke bomb: a 4 m cloud for 2 s at the crosshair (15 m) hides the puck and slows the goalie's read of a shot through it; with the puck, a sneak attack the goalie reads late if it slid; pickpocket: beside or behind a carrier, 25% a second to lift its puck |
 
@@ -42,11 +42,11 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 
 | `ROLES` | Top / sprint (m/s) | Push | Turn | Weight | Shot (m/s) | Stamina | Size |
 |---|---|---|---|---|---|---|---|
-| `heavy` (Barbarian) | 9.0 / 11.0 | 9.0 | 2.2 | 1.6 | 30 | 1.0 | 2 |
+| `heavy` (Barbarian) | 9.8 / 12.2 | 9.0 | 1.6 | 1.6 | 30 | 1.0 | 2 |
 | `medium` (Sniper) | 10.0 / 12.5 | 11.5 | 2.8 | 1.0 | 38 | 1.2 | 1 |
 | `light` (Dangler) | 11.0 / 14.0 | 14.0 | 3.6 | 0.7 | 31 | 1.7 | 0 |
 | `ranger` | 10.4 / 13.0 | 12.5 | 3.1 | 0.9 | 34 (42 at the meter's top) | 1.4 | 1 |
-| `paladin` (ticket 123) | 8.8 / 10.8 | 9.0 | 2.3 | 1.6 | 30 | 1.1 | 2 |
+| `paladin` (ticket 123) | 9.6 / 12.0 | 9.0 | 1.7 | 1.6 | 30 | 1.1 | 2 |
 | `sorcerer` (ticket 126) | 10.7 / 13.6 | 13.5 | 3.4 | 0.7 | 30 | 1.6 | 0 |
 | `druid` (ticket 141) | 10.2 / 12.8 | 12.0 | 3.0 | 1.0 | 33 | 1.3 | 1 |
 | `rogue` (ticket 174) | 10.9 / 13.8 | 13.8 | 3.5 | 0.7 | 31 | 1.6 | 0 |
@@ -54,7 +54,8 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 | `monk` (ticket 173) | 10.3 / 12.9 | 12.5 | 3.1 | 0.95 | 32 | 1.4 | 1 |
 
 (Push: the stride's mean thrust, m/s/s. Stamina: the tank; a sprint drains 0.3 a second divided by it, so a Barbarian
-sprints about 3 s from full, a Rogue about 5.3. The Sniper and the Dangler are hidden, ticket 242.)
+sprints about 3 s from full, a Rogue about 5.3. The two heavies also
+brake at 70% against a reversed stick and stop longer, ticket 285. The Sniper and the Dangler are hidden, ticket 242.)
 
 ## Rules every class keeps
 

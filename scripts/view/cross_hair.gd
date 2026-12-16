@@ -36,7 +36,8 @@ var shot_word := ""            # #217: "SNAP", "WRIST" or "SLAP" beside the bar 
 var stamina := 1.0
 var tank := 1.0
 var ability := -1.0            # #123: 0..1 the class ability recharging, -1 ready (or none)
-var _wait_from := 0.0            # s: the wait the ability's dial started from (#253)
+var _wait_whole := 0.0           # s: the whole of the ability's wait now (#253, #281)
+var _wait_was := 0.0             # s: what was left of it last frame
 var tags: NameTags
 var icons: CooldownIcons       # #165: the ability's and the body check's cooldowns
 var marks := true              # the crosshair's marks; none for a person in goal (#103: nothing to aim)
@@ -155,9 +156,12 @@ func set_stamina(p_stamina: float, p_tank: float) -> void:
 ## Every rendered frame: the skater's waits for the icons (#165): its class ability's and its body check's, and its
 ## stick side (the icons go on the side away from the skater).
 func set_cooldowns(s: Skater, dt: float) -> void:
-	# the Monk waits longer after his burst than after his flurry (#253): the dial runs over the wait it started from
-	_wait_from = maxf(_wait_from, s.ability_cd) if s.ability_cd > 0.0 else 0.0
-	var cd := maxf(Match.ability_cooldown(s.ability()), _wait_from)
+	# A class's two abilities can wait different times (the Monk's, #253; the Druid's, #281; the Barbarian's, #282): the
+	# dial runs over the one that started this wait, picked as it starts (or jumps up).
+	if s.ability_cd > _wait_was + 0.5 or _wait_was <= 0.0:
+		_wait_whole = Match.wait_whole(s, s.ability_cd)
+	_wait_was = s.ability_cd
+	var cd := _wait_whole
 	ability = 1.0 - s.ability_cd / cd if cd > 0.0 and s.ability_cd > 0.0 else -1.0   # #123's fraction, for tools
 	icons.update_waits(s.ability_cd, cd, s.cooldown, 1.0 if s.stick_side >= 0.0 else -1.0, dt, s.has_puck)
 

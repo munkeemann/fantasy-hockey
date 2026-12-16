@@ -479,7 +479,7 @@ func _main() -> void:
 	await process_frame
 	Settings.put("drill", 1)
 	# Match 8 (#126, #159): practice's Checking drill as the Sorcerer (the dummies sent off down the ice): a loose puck
-	# 3.5 m behind her, V: the freeze (the cast, the puck frozen, then thawed), then a loose puck set inside her reach:
+	# 2.7 m behind her, V: the freeze (the cast, the puck frozen, then thawed), then a loose puck set inside her reach:
 	# her magic draws it to her stick.
 	Settings.put("drill", 3)
 	await process_frame
@@ -493,7 +493,7 @@ func _main() -> void:
 	m8.puck.holder = -1
 	s8.pos = Vector3(0.0, 0.0, 0.0)
 	s8.vel = Vector3.ZERO
-	m8.puck.pos = s8.pos - s8.forward() * 3.5 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+	m8.puck.pos = s8.pos - s8.forward() * 2.7 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
 	m8.puck.vel = Vector3.ZERO
 	s8.state = Skater.State.SKATE
 	s8.ability_cd = 0.0

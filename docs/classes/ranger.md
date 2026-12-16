@@ -17,6 +17,8 @@
 > ranger specifically it feels weak, like a regular shot. I want ranger to be the steph curry of this game; you get a
 > body on her at center ice or she'll make you pay" (ticket 198)
 
+> "lower ranger rocket speed bonus on the shot by 75% for snapshot, 50% for wrist, and 25% for slap shot" (ticket 278)
+
 ## Weight
 
 Medium: its own entry, `Skater.ROLES["ranger"]`, size 1 (as the Sniper), its numbers between the Sniper's and the
@@ -68,7 +70,7 @@ Numbers from `scripts/sim/match.gd` (`BOW_*`, `ARROW_*`), all Claude's.
 
 - It passes teammates and anyone down or out of play. A goalie's pads stop it dead, no harm done. A miss sticks in the
   boards or the ice for 1 s (in a skater it stumbled or floored, until it gets up); over the glass it's gone.
-- **Cooldown:** 10 s from one arrow to the next (longer than the swing's 7: it reaches across the rink).
+- **Cooldown:** 10 s from one arrow to the next (longer than the swing's 5.25: it reaches across the rink).
 
 ## With the puck (Y): the rocket, the deadeye
 
@@ -79,17 +81,29 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
 - **Y** (V) **with the puck** arms her next shot: no shot, a green glow on her blade, ROCKET READY on her HUD. The
   cooldown is spent as she arms it. Losing the puck or passing it loses the charge (CHARGE LOST), as the barbarian's
   blast.
-- **Her next shot** (LT, held and let go, exactly through the crosshair as always) is the rocket, whatever the meter
-  says: **50 m/s** from 26 m out (her full-power shot 42, the Sniper's 38), her full-power 42 m/s from 10 m in, in
-  between in a straight line. The puck keeps **0.2** of its usual drag till anything touches it or it bounces: after
-  20 m about 49 m/s, where a 42 m/s shot is down to about 40.
+- **Her next shot** (LT, held and let go, exactly through the crosshair as always) is the rocket. How much
+  faster it leaves than the same shot without it depends on the shot (ticket 278, `ROCKET_SHARE`): a snap gets a quarter
+  of the bonus, a wrist shot half, a slap three quarters. The whole bonus is up to 50 m/s from 26 m out and up to her
+  full-power 42 from 10 m in, in between in a straight line; a shot already faster than that gets none, never less than
+  its own speed. (Before, every armed shot left at that speed.)
+
+  | Leaves at (m/s) | Without the rocket | Armed, 10 m out | Armed, 26 m out | Before ticket 278, 10 / 26 m |
+  |---|---|---|---|---|
+  | Snap | 25.6 | 29.7 | 31.7 | 42 / 50 |
+  | Wrist shot, the meter half way | 28.6 | 35.3 | 39.3 | 42 / 50 |
+  | Wrist shot, the meter's top | 31.6 | 36.8 | 40.8 | 42 / 50 |
+  | Slap | 48.3 | 48.3 | 49.6 | 42 / 50 |
+
+  The puck keeps **0.2** of its usual drag till anything touches it or it bounces.
 - **The deadeye:** the further out she shoots it, the harder it is to read. From 10 m out it grows to all of it at
   26 m: there the goalie reads it late nine times in ten (#270: until then it doesn't move for it; #274: always in time
   to move, a reaction plus 0.08 s before it gets there), and misreads where it crosses by 0.55 m more (#274; 0.15
   before). From 25-30 m at a goalie set in its net, about a
   third of her rockets score (the sim test: 32% of 144 corner shots; her full-power shot from there: 10%); from 18-20 m
-  about a quarter. In bot matches her rockets score as before #270 (36-41%). Close in (8 m) no edge: the same as her
-  full-power shot.
+  about a quarter. In bot matches her rockets score as before #270 (36-41%). Close in (8 m) no edge: about as any shot of hers.
+  Since ticket 278 the deadeye matters more than the speed from range: at a set goalie a bot's armed wrist shot at the corners scores
+  32% from 25 m and 29% from 30 m, though it leaves 10 m/s slower than before (16% and 28% then), a snap 31% and 30%, a
+  slap 11% and 13% (the goalie sees its wind-up); from 8 m none of them more than 1%.
   The edge is in the puck, not the goalie's numbers, so it holds if the goalie's reactions are retuned (with them 30%
   quicker it was still about 4 in 10).
 - **Cooldown:** the arrow's 10 s, one cooldown for both (with the puck the ability icon beside the crosshair shows the rocket, ticket 165).
@@ -116,7 +130,7 @@ ticket 200), and tools by `r` (selfplay `--lineup=hrg,hrg`, `balance_check`'s R)
   1.2 m of the line. It leads the target by the draw and the flight and aims at 55% of its height. Even lined up it
   shoots on only 0.8% of the ticks: a few arrows a match, not one every cooldown.
 - **The rocket** (`_rocket_at`): with the cooldown ready, 18 to 32 m out (about the blue line to beyond centre ice) in
-  front of the net with an angle and a lane, she arms it on 5% of the ticks while lined up; armed, she shoots it at the
+  front of the net with an angle and a lane, she arms it on 5% of the ticks while lined up; armed, she shoots it (a hard wrist shot) at the
   open side of the net from the first spot within 32 m with an angle and a lane.
 - **Defending her** (`_ranger_threat`): a Ranger carrying the puck more than 14 m from their net with the rocket ready
   or armed gets no room: the nearest defender skates straight at her, sprinting.
@@ -142,7 +156,7 @@ ticket 200), and tools by `r` (selfplay `--lineup=hrg,hrg`, `balance_check`'s R)
   which spends the same cooldown).
 - **The rocket** needs room: get a body on her at centre ice and she has to pass (losing the charge) or shoot it
   through you. It is a shot: a body in the lane blocks it, the goalie still saves about half from range, and close in
-  it is only her full-power shot. A rocket armed leaves no arrow for 10 s.
+  it is little more than the same shot without it. A rocket armed leaves no arrow for 10 s.
 - **The goalie** blocks it with no harm.
 - **The passive** needs the slap (ticket 217): its wind-up slows her and the goalie sees it coming; any other shot is a
   soft 30 m/s or less.
@@ -157,6 +171,7 @@ ticket 200), and tools by `r` (selfplay `--lineup=hrg,hrg`, `balance_check`'s R)
 - Ticket 198: the rocket arms the next shot; the deadeye from range; bots arm it far out and press her there.
 - Ticket 217: the three shots from LT; her full-power shot is the slap.
 - Ticket 242: the Sniper hidden; she is the bots' usual medium.
+- Ticket 278: the rocket's speed bonus by shot type: a quarter for a snap, half for a wrist shot, three quarters for a slap.
 
 ## Open questions
 

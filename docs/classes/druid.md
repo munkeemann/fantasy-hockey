@@ -18,6 +18,8 @@ screen or in practice. All numbers are Claude's. [All classes](README.md)
 > "Instead of the druid ability just being in an area around him, make it a line ability where he is aiming" (Sean,
 > ticket 156)
 
+> "druid roots increase cooldown by 50%" (ticket 281)
+
 ## Weight
 
 Medium: its own entry, `Skater.ROLES["druid"]`, size 1 and weight 1.0 (as the Sniper), a touch quicker than the
@@ -57,7 +59,7 @@ opponent's body. Played without aiming at someone, that was so only about 7% of 
 match); a miss gave a half-second NO TARGET and nothing else. With the puck, which is how practice starts, Y did
 nothing at all, not even a word. In Free skate there is nobody to root anyway.
 
-- **Always casts:** Y (V) without the puck always casts and always starts the 11 s cooldown, even if nobody is held.
+- **Always casts:** Y (V) without the puck always casts and always starts the 16.5 s cooldown, even if nobody is held.
 - **Aim:** where he is aiming. A person's line goes from him toward the spot where the crosshair meets the ice (aiming
   above the horizon: the crosshair's direction laid on the ice). A bot's toward the opponent it picked.
 - **The line:** at the stamp, 0.13 s after Y (8 frames), vines burst up along a straight line on the ice from where he
@@ -77,19 +79,20 @@ nothing at all, not even a word. In Free skate there is nobody to root anyway.
 
   A knockdown, a pin or a faceoff frees it early.
 - **Only without the puck** (both hands on the staff to stamp it). With the puck Y is his penguin (below, ticket 164);
-  the two share the 11 s cooldown, so the roots are never ready while he is a penguin.
+  the two share one wait, 16.5 s after the roots and 11 s after the penguin, so the roots are never ready while he is a
+  penguin.
 - **Silence:** within 4 m of an opponent Cleric Y does nothing (SILENCED, no cooldown; ticket 175), the roots and the
   penguin alike.
 - **The move:** he points the stick the way he aims and stamps the blade down (the `roots` clip: pointed by 0.07 s,
   stamped at 0.10 s, held, back by 0.5 s). He turns that way as he does and glides on, slowing.
-- **Cooldown:** 11 s. The ability icon beside the crosshair (vines) counts it down (ticket 165).
+- **Cooldown:** 16.5 s. The ability icon beside the crosshair (vines) counts it down (ticket 165). 11 s before ticket 281.
 
 Measured in the sim tests: the line bursts 8 ticks after Y, 12 m long; a light, a medium and a heavy on it are held
 1.5 / 1.5 / 1.1 s, stop and stay put while their sticks push and sprint is held, turn to their sticks, stay on their
 feet, can't body check, and skate off once freed; a held carrier keeps the puck and shoots; nobody 1.4 m beside the
 line, 0.9 m past its end or behind him is held, and the cooldown still runs; aimed off to the side the line goes that
 way; a goalie and a teammate on the line are never held; aimed at the boards 5 m off the line stops at 4.5 m; Y held on
-open ice casts every 11.0 s.
+open ice casts every 16.5 s.
 
 ## With the puck (Y): the penguin
 
@@ -112,7 +115,7 @@ Claude's (`Match.PENGUIN_TIME`, `Skater.PENGUIN_BOOST`).
   (With the puck everyone skates at 93% of top speed: 10.9 m/s as the penguin.) The extra weight makes him harder to
   knock down or check off the puck. He stays a medium.
 - **Ends early:** knocked down (or burst, or beheaded) he turns back at once, with a puff; a faceoff turns him back too.
-- **Cooldown:** the roots' 11 s, from the shift. Without the puck Y is still the roots.
+- **Cooldown:** 11 s from the shift to his next Y (`PENGUIN_COOLDOWN`; the roots' is longer since ticket 281). Without the puck Y is still the roots.
 - **Bots** shift as they carry the puck into the offensive zone (from 2 m before the blue line).
 
 Measured in the sim tests: from a standstill with the puck, 9.8 m/s after 2 s as the penguin (8.6 himself); a full
@@ -174,7 +177,7 @@ The owner's pick, look 2:
 - **Keep the puck moving:** a held carrier keeps the puck and can still pass and shoot.
 - **Hit him first:** he's a medium; a body check doesn't get tangled (only a stick check does).
 - **Use a body check, not a stick check,** to take his puck.
-- **The cooldown** (11 s, shared with the penguin), and he can't cast with the puck.
+- **The cooldown** (16.5 s after the roots, 11 s after the penguin), and he can't cast with the puck.
 - **Holy light** (the Paladin's Y with the puck, a Cleric's shield): the vines can't hold him.
 - **A Cleric near him** (4 m): her silence stops his Y.
 - **Goalies** never are held.
@@ -185,13 +188,14 @@ The owner's pick, look 2:
 - Ticket 141: the class.
 - Ticket 156: the roots hold a line of skaters in place instead of tripping the one in the crosshair.
 - Ticket 164: the penguin, his Y with the puck.
+- Ticket 281: the roots' cooldown half as long again; the penguin keeps its 11 s.
 - Ticket 115: the Ranger, whose crosshair aiming and build-made cloak he shares.
 - Ticket 123: the Paladin, whose ability bar he shares.
 
 ## Open questions
 
 - All numbers above, once the owner has played it: the line (12 m long, 1.5 m wide), the hold (1.5 s, a heavy 1.1 s),
-  the 11 s cooldown.
+  the cooldowns.
 - Thorns is Claude's: keep it, or another passive?
 - The penguin's 6 s, 15% and ending when knocked down are Claude's.
 - The orc body for the Greenskins is Claude's pick.

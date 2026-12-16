@@ -107,8 +107,8 @@ than strength."
 
 | | Barbarian (heavy) | Sniper (medium) | Dangler (light) | Ranger (medium, ticket 115) | Paladin (heavy, ticket 123) | Sorcerer (light, ticket 126) | Druid (medium, ticket 141) | Rogue (light, ticket 174) | Cleric (light, ticket 175) | Monk (medium, ticket 173) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| In a line | slow to start, hard to stop, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | freezes the puck on Y; loose pucks slide to her stick | a line of roots on Y holds opponents in place; thorns on whoever stick checks him | a smoke bomb on Y hides the puck; picks a carrier's pocket | a holy shield for a teammate on Y; silences opponents near her | a flurry of jabs on Y; tips teammates' shots |
-| Top speed / sprinting | 9 / 11 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 8.8 / 10.8 m/s | 10.7 / 13.6 m/s | 10.2 / 12.8 m/s | 10.9 / 13.8 m/s | 10.8 / 13.7 m/s | 10.3 / 12.9 m/s |
+| In a line | slow to start, fast once going, hard to stop and turn, hits hardest | the hardest shot | fastest, trickiest, fragile | an arrow on Y; the fastest full-power shot | smite on Y; can't be pinned to the boards | freezes the puck on Y; loose pucks slide to her stick | a line of roots on Y holds opponents in place; thorns on whoever stick checks him | a smoke bomb on Y hides the puck; picks a carrier's pocket | a holy shield for a teammate on Y; silences opponents near her | a flurry of jabs on Y; tips teammates' shots |
+| Top speed / sprinting | 9.8 / 12.2 m/s | 10 / 12.5 m/s | 11 / 14 m/s | 10.4 / 13 m/s | 9.6 / 12 m/s | 10.7 / 13.6 m/s | 10.2 / 12.8 m/s | 10.9 / 13.8 m/s | 10.8 / 13.7 m/s | 10.3 / 12.9 m/s |
 | Turns | widest | in between | tightest | between the Sniper and the Dangler | a touch tighter than the Barbarian | a touch wider than the Dangler | a touch tighter than the Sniper | a hair wider than the Dangler | a hair wider than the Dangler | as the Ranger |
 | Sprint from full stamina | about 3 s | about 4 s | about 6 s | about 4.7 s | about 3.7 s | about 5.3 s | about 4.3 s | about 5.3 s | about 5.3 s | about 4.7 s |
 | Shot speed (a slap leaves 15% faster, ticket 228) | 30 m/s | 38 m/s | 31 m/s | 34 m/s; 42 m/s with the meter at its top (its passive) | 30 m/s | 30 m/s | 33 m/s | 31 m/s | 30 m/s | 32 m/s |
@@ -118,6 +118,10 @@ than strength."
 | Shoots from, until the person picks | right | left | right | right | right | right | right | right | right | right |
 
 (The Sniper and the Dangler are hidden, ticket 242: their columns are what the others are compared with.)
+
+The two heavies' speed is ticket 285, the owner: "let's bump the paladin and barbarian speed up to near medium-weight
+speed. but make it harder for them to change direction. that will be the downside of their increased weight." At full
+speed a 90 or a 180 degree turn takes them about 1.6 times a medium's time, and they brake and stop longer.
 
 A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice). A
 body check that knocks the carrier back or harder jars the puck loose. Since the checking tickets (75 and 76) heavier
@@ -409,7 +413,8 @@ Nobody can stick check a carrier in the middle of a deke.
 - **In the game** (PR 73): the first ability, the barbarian's bat swing. The owner (ticket 63): "take a slow, hard swing
   with it's stick like a baseball bat. if it makes contact with an opponent, it removes their head and they respawn at
   center ice after one second." (Now 3 s, ticket 157, on its own end-zone dot, ticket 131.) A wind-up everyone can see,
-  about a second in all, 7 s between swings. Never teammates or goalies, and not while carrying the puck.
+  about a second in all, 5.25 s between swings and 2.375 m of reach (ticket 282, the owner: "barbarian swing increase range
+  by 25%, reduce cooldown by 25%"; 7 s and 1.9 m before). Never teammates or goalies, and not while carrying the puck.
 - **In the game** (ticket 115): the Ranger's arrow. The owner: "Their active is drawing an arrow from their quiver and
   shooting an enemy with their hockey stick, which is also a bow (sort of like the barbarian's sword stick). The arrow
   travels fast, and if it hits it blows up small enemies, knocks down mediums, and stumbles heavies." Y draws an arrow
@@ -423,10 +428,12 @@ Nobody can stick check a carrier in the middle of a deke.
 - **In the game** (tickets 162, 198): the Ranger's rocket, Y with the puck. The owner: "Ranger - Extremely fast shot
   that loses less speed over time", then (#198) "make it power up the next shot rather than actually shooting ... I want
   ranger to be the steph curry of this game; you get a body on her at center ice or she'll make you pay". Y arms her
-  next shot (a green glow on the blade; lost with the puck or a pass); that shot goes through the crosshair at up to 50
-  m/s, keeps a fifth of its usual drag till it is touched or bounces, and the further out she shoots it the likelier the
-  goalie reads it late: from 25-30 m about half score at a set goalie (a normal shot none), close in no more than her
-  full-power shot. It spends the arrow's 10 s cooldown (Claude's numbers).
+  next shot (a green glow on the blade; lost with the puck or a pass); that shot goes through the crosshair faster
+  than it would without the rocket (ticket 278, the owner: "lower ranger rocket speed bonus on the shot by 75% for
+  snapshot, 50% for wrist, and 25% for slap shot": from 26 m a snap leaves at 32 m/s, a wrist shot at 38 to 41, a slap at
+  50; 50 for all of them before), keeps a fifth of its usual drag till it is touched or bounces, and the further out she
+  shoots it the likelier the goalie reads it late: from 25-30 m about a third score at a set goalie, close in hardly more
+  than the same shot without it. It spends the arrow's 10 s cooldown (Claude's numbers).
 - **In the game** (tickets 123, 155): the Paladin's smite. The owner: "For his ability lets make him smite the area
   around him, knocking people back and knocking light players down." Y raises the stick overhead in both hands (0.4 s, a
   wind-up anyone can read; he can still turn toward the left stick in it) and slams it blade-first on the ice: a pillar
@@ -453,8 +460,8 @@ Nobody can stick check a carrier in the middle of a deke.
   feather crest and an antler-and-leaf crown (the owner's pick, look 2: `docs/concept/druid_penguin.jpg`; the Realm's
   navy with a blue scarf, the Greenskins' grey with an orange tabard), keeping the puck and his staff-stick. For 6 s
   his top and sprint speed, acceleration, turning, shot power, stamina and weight are 15% better (harder to knock down
-  or off the puck); he stays a medium. Knocked down he turns back at once, and at a faceoff. It shares the roots' 11 s
-  cooldown; without the puck Y is still the roots. Bots shift as they carry the puck into the offensive zone. All
+  or off the puck); he stays a medium. Knocked down he turns back at once, and at a faceoff. His next Y is 11 s
+  after the shift (16.5 s after the roots: ticket 281, the owner: "druid roots increase cooldown by 50%"); without the puck Y is still the roots. Bots shift as they carry the puck into the offensive zone. All
   numbers are Claude's.
 - **In the game** (tickets 161, 177): the Paladin's holy light, his Y with the puck. The owner: "Paladin - cannot be
   knocked down, exploded, poke checked, or bumped for 2 seconds as he's filled with holy light". For 2 s he glows gold
@@ -467,7 +474,8 @@ Nobody can stick check a carrier in the middle of a deke.
 - **In the game** (ticket 126, the active changed in ticket 159): the Sorcerer's freeze and magic attraction. The owner,
   in ticket 159: "let's update mage so her active is different. let's have her freeze the puck for a moment if she's
   within a short range. handlers lose control and it can't be picked up until it's unfrozen." (Her first active, in
-  ticket 126, was an ice wall.) Y (only without the puck), with the puck within 4 m of her: it freezes where it is at
+  ticket 126, was an ice wall.) Y (only without the puck), with the puck within 3 m of her (ticket 279, the owner: "sorcerer freeze reduce range by
+  25%"; 4 m before): it freezes where it is at
   once. Whoever had it loses it; it stops dead on the ice; for 1.5 s nothing moves it and nobody takes it, the goalie
   included; then it thaws, loose and still. Out of range, nothing happens and no cooldown is spent. 10 s between
   freezes. Bots freeze an opponent's puck in reach, never their own team's. It looks like an ice flower:
@@ -787,11 +795,11 @@ replay. Settings has a Voices volume (0 turns them off).
 | [Paladin](classes/paladin.md) | smite: the stick slammed on the ice beheads an opponent within 1.5 m of the strike, throws back every other within 4 m (the crack's rim) and knocks the puck off them, floors a light (in the game, tickets 123, 155); with the puck, holy light: 2 s that checks, stick checks and bumps can't move him or take his puck (in the game, tickets 161, 177) | steadfast: can't be pinned against the boards (in the game, ticket 123) |
 | [Fighter](classes/fighter.md) (dropped as a class: the Shaman takes his place, planned, ticket 176) | waiting for the owner's design | waiting for the owner's design |
 | [Monk](classes/monk.md) | flurry: nine quick jabs of the stick swept across the half circle in front of him, knocking loose any puck they touch (out to 1.8 m, 2 m at a jab's end); with the puck, a burst: 1.4 times his speed for 3 s (in the game, tickets 173, 253) | tips: a teammate's low shot passing within 0.9 m of his blade goes exactly to his crosshair on the net, or, in front of the net with no aim on it, to the side the goalie leaves open, whichever way he faces (in the game, tickets 173, 253) |
-| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y arms the rocket for her next shot: up to 50 m/s, a fifth of the drag, deadly from centre ice (in the game, tickets 162, 198) |
-| [Sorcerer](classes/sorcerer.md) | freeze: the puck within 4 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (in the game, ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in the game, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in the game, ticket 126) |
-| [Druid](classes/druid.md) | Entangling Roots: a line of glowing vines bursts through the ice from him the way he aims (12 m, 1.5 m wide) and holds every opponent skater on it in place, on its feet, 1.5 s (a heavy 1.1 s; never one in holy light); always casts without the puck, 11 s apart (in the game, tickets 141, 156); with the puck, the penguin: 6 s as a penguin with 15% better speed, acceleration, turning, shot, stamina and weight (in the game, ticket 164) | thorns: a stick check on him tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in the game, ticket 141) |
+| [Ranger](classes/ranger.md) | an arrow off the bow-stick: bursts a light, floors a medium, staggers a heavy (in the game, ticket 115) | faster full-power shots: 42 m/s at the meter's top (in the game, ticket 115); with the puck, Y arms the rocket for her next shot: up to 50 m/s by the shot's type, a fifth of the drag, deadly from centre ice (in the game, tickets 162, 198, 278) |
+| [Sorcerer](classes/sorcerer.md) | freeze: the puck within 3 m of her freezes for 1.5 s; whoever had it loses it, and nobody can take it till it thaws (in the game, ticket 159, in place of ticket 126's ice wall); with the puck, mirrors: two copies of her either side, the left stick picks which spot is real, a check pops a copy (in the game, ticket 163) | magic attraction: a loose puck within 2.75 m of her blade slides to her stick (in the game, ticket 126) |
+| [Druid](classes/druid.md) | Entangling Roots: a line of glowing vines bursts through the ice from him the way he aims (12 m, 1.5 m wide) and holds every opponent skater on it in place, on its feet, 1.5 s (a heavy 1.1 s; never one in holy light); always casts without the puck, 16.5 s apart (in the game, tickets 141, 156); with the puck, the penguin: 6 s as a penguin with 15% better speed, acceleration, turning, shot, stamina and weight (in the game, ticket 164) | thorns: a stick check on him tangles the checker's stick, a 0.5 s stumble (Claude's suggestion, in the game, ticket 141) |
 | [Rogue](classes/rogue.md) | smoke bomb: a cloud 4 m across for 2 s where the crosshair is (up to 15 m) hides the puck, and a shot through it is read later by the goalie; with the puck, sneak attack: the next shot is read a little later (about 60% goals on a sliding goalie, against 40%) if the goalie is sliding or just slid (in the game, ticket 174) | pickpocket: beside or behind an opponent carrier, a 25% a second chance to lift its puck (in the game, ticket 174) |
-| [Cleric](classes/cleric.md) | holy shield: the Paladin's holy light on a teammate (the one in her crosshair, else the nearest within 15 m) for 2 s; with the puck, Y arms her next shot to curve to the opponents' net's corner nearest the crosshair, a golden trail behind it (in the game, tickets 175, 198) | silence: opponents within 4 m of her can't use Y (in the game, ticket 175) |
+| [Cleric](classes/cleric.md) | holy shield: the Paladin's holy light on a teammate (the one in her crosshair, else the nearest within 11.25 m) for 2 s; with the puck, Y arms her next shot to curve to the opponents' net's corner nearest the crosshair, a golden trail behind it (in the game, tickets 175, 198) | silence: opponents within 4 m of her can't use Y (in the game, ticket 175) |
 
 **Claude's suggestions to pick from (not decisions).** Each keeps the owner's rules: the puck goes exactly where the
 crosshair is, and what an action does must be visible.
@@ -990,7 +998,7 @@ yes or a no: tick what you're happy with and say what to change.
   stick moves the stick, not the camera; a touched puck pops loose but doesn't go to the checker; RB is left free.
 - [ ] V is the keyboard's class ability key ([PR 72]).
 - [ ] Puck cam on L3 (ticket 109) is off by default, since you hit it by accident; F always works.
-- [ ] The bat swing ([PR 73]): its timings, 7 s between swings, 1.9 m reach; it never hits teammates or goalies; no
+- [ ] The bat swing ([PR 73]): its timings, 5.25 s between swings, 2.375 m reach (ticket 282); it never hits teammates or goalies; no
   swing while carrying the puck; the victim comes back on an end-zone dot in his own zone (ticket 131).
 - [ ] Respawns (ticket 131): on the own end-zone dot on the side of the ice where the skater fell (not the one away from
   the puck); the other dot if someone is on it; the camera turns to face up the ice at once.
