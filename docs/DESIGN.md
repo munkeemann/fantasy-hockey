@@ -2408,5 +2408,7 @@ he picked "B, from behind". The rules, prices and gold are #312's.
   paint the cart wide enough for six cards from words, so it got a stretched sketch of its own concept to redraw "from
   scratch as a crisp finished painting with the same composition and proportions"; the skaters and the stones apart, on
   magenta, the flames on black. `tools/make_camp.py` cuts them out.
+- The goblin came out of the stretched sketch too tall ("why the goblin so tall", #316): repainted short, on a crate, with
+  the Rogue's portrait as a second `--ref` and the rest of the picture kept.
 
 `docs/ui/tournament_camp_*.jpg` (drawn by ui_shot: no fire light, snow or sparks in them).
