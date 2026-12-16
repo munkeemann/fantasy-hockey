@@ -54,8 +54,7 @@ The class data is `Skater.ROLES` in `scripts/sim/skater.gd`; the abilities are `
 | `monk` (ticket 173) | 10.3 / 12.9 | 12.5 | 3.1 | 0.95 | 32 | 1.4 | 1 |
 
 (Push: the stride's mean thrust, m/s/s. Stamina: the tank; a sprint drains 0.3 a second divided by it, so a Barbarian
-sprints about 3 s from full, a Rogue about 5.3. The two heavies also
-brake at 70% against a reversed stick and stop longer, ticket 285. The Sniper and the Dangler are hidden, ticket 242.)
+sprints about 3 s from full, a Rogue about 5.3. The two heavies also stop longer. The Sniper and the Dangler are hidden, ticket 242.)
 
 ## Rules every class keeps
 

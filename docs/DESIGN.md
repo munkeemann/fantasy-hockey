@@ -154,21 +154,24 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   follow the same phase), gliding keeps speed with little friction, turns carve (the faster you go, the wider the
   turn; a tight turn at speed costs speed and does crossovers), and B / Ctrl is a **hockey stop** (spray of snow,
   stops in about 0.6 s; a heavy takes longer). RT / Shift is a sprint (harder strides, uses stamina).
-- **Heavies: fast, but hard to turn** (#285, the owner: "let's bump the paladin and barbarian speed up to near
+- **Heavies: fast, the slowest to turn** (#285, the owner: "let's bump the paladin and barbarian speed up to near
   medium-weight speed. but make it harder for them to change direction. that will be the downside of their increased
-  weight."). `Skater.ROLES`: the Barbarian's top / sprint 9.0 / 11.0 -> 9.8 / 12.2 m/s and turn 2.2 -> 1.6, the
-  Paladin's 8.8 / 10.8 -> 9.6 / 12.0 and 2.3 -> 1.7; `"reverse"` 0.7 (new: times `REVERSE_BRAKE`, the braking with the
-  stick pulled back against the run; 1 for everyone else); `STOP_DECEL` 13 -> 11. Their push is as it was. Alone,
-  sprinting, from near top speed (sim test `_heavy_turns`):
+  weight."). `Skater.ROLES`: the Barbarian's top / sprint 9.0 / 11.0 -> 9.8 / 12.2 m/s, the
+  Paladin's 8.8 / 10.8 -> 9.6 / 12.0. Their push is as it was. #285 also cut their turning, reversing and stopping by
+  about a quarter, and the balance suite showed that cost them most of their one-on-one goals. #291, the owner: "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now."
+  So reversing and stopping are what they were before #285, and turn is 2.5 / 2.6 (2.2 / 2.3 before, 1.6 / 1.7 with
+  #285): a faster skater turns wider, so that gives at the new speed the quarter turn they had at the old one, still the
+  longest on the ice. `"reverse"` in a class (times `REVERSE_BRAKE`, 1 when absent) stays in the code; nobody uses it.
+  Alone, sprinting, from near top speed (sim test `_heavy_turns`):
 
   | | 30 m from rest | 90 degrees (radius) | 180 degrees | stop from 10 m/s |
   |---|---|---|---|---|
-  | Barbarian | 3.53 s (3.75) | 1.70 s, 12.7 m (1.12 s, 7.5 m) | 2.82 s (1.73) | 4.5 m (3.8) |
-  | Paladin | 3.57 s (3.75) | 1.57 s, 11.5 m (1.05 s, 7.0 m) | 2.65 s (1.65) | 4.5 m (3.8) |
+  | Barbarian | 3.55 s (3.77) | 1.10 s, 8.1 m (1.12 s, 7.4 m) | 1.70 s (1.73) | 3.8 m (3.8) |
+  | Paladin | 3.58 s (3.77) | 1.03 s, 7.5 m (1.05 s, 6.9 m) | 1.65 s (1.65) | 3.8 m (3.8) |
   | Sniper | 3.27 s | 1.02 s, 7.9 m | 1.73 s | 2.9 m |
   | Ranger | 3.13 s | 0.95 s, 7.7 m | 1.70 s | 2.7 m |
 
-  (Before in brackets.)
+  (Before #285 in brackets.)
 - **The deke** (X / E with the puck; #42, the owner: "Look at how dekes work in the nhl with respect to angle and
   distance. Then replicate that in this game. It feels like the angle and distance are too low"). An NHL deke is a
   jog to the side with the shoulders square up the ice: the path cuts out at about 35-45 degrees, the skater ends up
@@ -1328,7 +1331,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
 
 **The Paladin's smite** (#123, the owner: "For his ability lets make him smite the area around him, knocking people
 back and knocking light players down."). The Paladin is a fifth class, `Skater.ROLES["paladin"]`: a heavy (size 2,
-weight 1.6, as the Barbarian), a touch slower (top 9.6 / sprint 12 m/s, push 9, turn 1.7 since #285, stamina 1.1, shot 30 m/s),
+weight 1.6, as the Barbarian), a touch slower (top 9.6 / sprint 12 m/s, push 9, turn 2.6 since #291, stamina 1.1, shot 30 m/s),
 `"steadfast": true`. Both factions' Paladins (`realm_paladin`, the Meshy knight; `greenskins_paladin`, the orc
 berserker) have the smite (`Skater.ABILITIES`). Heavy-only rules (the heavy check's reach, the bots' habits with a heavy)
 go by `Skater.weight_of`. All numbers are Claude's (`Match.SMITE_*`, `Bot.SMITE_*`):

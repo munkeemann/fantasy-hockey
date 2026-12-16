@@ -13,7 +13,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 
 - "Frostbreak" is a working title. Two teams: the Realm (barbarian, elf ranger, halfling rogue; dark knight in goal) and the
   Greenskins (orc warlord, orc huntress, goblin cutpurse; troll in goal). Classes of three weights, as in Slampipe:
-  heavy (nearly a medium's speed since #285 but slow to turn, stop and reverse, hits hard, hard to knock down), medium, light (fastest, best stamina, quickest stick check). The heavy the
+  heavy (nearly a medium's speed since #285 but the slowest to turn and stop, #291, hits hard, hard to knock down), medium, light (fastest, best stamina, quickest stick check). The heavy the
   game started with is the Barbarian (the Realm's a human, the Greenskins' the orc warlord, with the same
   moves since #254, the owner: "orc warlord should jsut be barbarian on greenskin team lol"); his key in code, saves and logs is `heavy`. #242, the owner: "hide the old Dangle and Sniper types, and
   officially rename Bruiser to Barbarian": the Sniper (`medium`) and the Dangler (`light`) are hidden, `"hidden": true`

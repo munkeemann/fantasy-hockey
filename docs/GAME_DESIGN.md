@@ -120,8 +120,9 @@ than strength."
 (The Sniper and the Dangler are hidden, ticket 242: their columns are what the others are compared with.)
 
 The two heavies' speed is ticket 285, the owner: "let's bump the paladin and barbarian speed up to near medium-weight
-speed. but make it harder for them to change direction. that will be the downside of their increased weight." At full
-speed a 90 or a 180 degree turn takes them about 1.6 times a medium's time, and they brake and stop longer.
+speed. but make it harder for them to change direction. that will be the downside of their increased weight." That turned out too hard on them, and ticket 291 gave
+the turning back: "i want them to be slower to turn relative to the field, but not slower than they were before. I think their lack of mobility is a huge factor in their win rate right now." At full speed a quarter turn takes them what it did before they got faster, the longest of all classes, and they
+stop longer than anyone.
 
 A medium takes the faceoffs, so the Ranger in the usual line-up (ticket 167: tap X the moment the puck hits the ice). A
 body check that knocks the carrier back or harder jars the puck loose. Since the checking tickets (75 and 76) heavier

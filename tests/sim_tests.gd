@@ -347,16 +347,23 @@ func _meter_speeds() -> void:
 
 ## #285, the owner: "let's bump the paladin and barbarian speed up to near medium-weight speed. but make it harder for them
 ## to change direction. that will be the downside of their increased weight." 30 m from rest the heavies are close behind a
-## medium; a quarter and a half turn at full speed take them clearly longer and wider, but not twice as long and more.
+## medium. #291, the owner: "i want them to be slower to turn relative to the field, but not slower than they were before":
+## a quarter turn at full speed takes them longer than any class anybody can pick, but no longer than before #285 (1.12 and
+## 1.05 s, measured then), nor does turning right round (1.73 and 1.65 s).
 func _heavy_turns() -> void:
 	var med := _turn_times("medium")
+	var field := 0.0
+	for r: String in Skater.ROLES:
+		if int(Skater.ROLES[r].get("size", 2)) < 2:
+			field = maxf(field, _turn_times(r).t90)
+	var was := {"heavy": [1.12, 1.74], "paladin": [1.06, 1.67]}
 	for role in ["heavy", "paladin"]:
 		var h := _turn_times(role)
 		ok(float(Skater.ROLES[role]["sprint"]) < float(Skater.ROLES["medium"]["sprint"]) and h.line < med.line + 0.4 and h.line > med.line,
 				"#285 %s: near a medium in a straight line: 30 m from rest in %.2f s (the Sniper %.2f)" % [role, h.line, med.line])
-		ok(h.t90 > med.t90 * 1.3 and h.t180 > med.t180 * 1.3 and h.t90 < med.t90 * 2.0 and h.t180 < med.t180 * 2.0 and h.wide > med.wide * 1.3,
-				"#285 %s: worse at changing direction: 90 degrees %.2f s (%.2f), 180 degrees %.2f s (%.2f), %.1f m on before it's round (%.1f)"
-				% [role, h.t90, med.t90, h.t180, med.t180, h.wide, med.wide])
+		ok(h.t90 > field and h.t90 <= float(was[role][0]) and h.t180 <= float(was[role][1]),
+				"#291 %s: 90 degrees in %.2f s, slower than everyone lighter (%.2f at most), no slower than before its speed went up (%.2f); 180 degrees %.2f s (%.2f)"
+				% [role, h.t90, field, was[role][0], h.t180, was[role][1]])
 
 
 ## A skater alone, sprinting: {line: s for 30 m from rest; t90, t180: s from near its top speed till it goes the way the
