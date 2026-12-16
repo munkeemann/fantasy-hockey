@@ -1,5 +1,76 @@
 # How balanced are the classes?
 
+Measured twice: 15 December 2026 (ticket 243, before any tuning) and 16 December (ticket 288, after the round below).
+
+## 16 December: where the balance round brought them
+
+The owner: "can you run the balance suite again and show me where these changes brought classes compared to last time?"
+The full suite again, the same moments and the same 948 matches, 49.8 minutes with 10 Godots at once.
+
+![Every class, 15 December against 16 December](shift_1216.png)
+
+Between the two runs: the round of 16 December (the Ranger's rocket by shot type, the Sorcerer's freeze 3 m, the Cleric's
+shield by itself only within 11.25 m, the Druid's waits 10% longer, the Barbarian's swing 25% longer and sooner after it,
+the heavies' speed, the Rogue's wrap-around), and also the Monk's new burst, flurry and tips, the orc warlord's abilities and
+the goalies' work on long shots. So not every shift below is the round's.
+
+| | Class | 15 Dec | 16 Dec | Goals a match, 15 Dec | 16 Dec | His own matches against last time |
+|---|---|---|---|---|---|---|
+| 1 | Sorcerer | 67% | 63% [60, 66] | +0.66 | +0.66 | no change that luck can't explain |
+| 2 | Druid | 56% | 57% [53, 61] | +0.33 | +0.29 | no change |
+| 3 | Rogue | 54% | 57% [54, 60] | +0.12 | +0.29 | **better**, +0.35 goals [+0.09, +0.60] |
+| 4 | Ranger | 52% | 55% [52, 58] | +0.21 | +0.14 | can't tell: -0.27 [-0.55, +0.01] |
+| 5 | Cleric | 52% | 55% [51, 58] | +0.06 | +0.24 | can't tell: +0.27 [-0.01, +0.55] |
+| 6 | Monk | 48% | 50% [47, 53] | -0.19 | +0.03 | can't tell: +0.23 [-0.04, +0.50] |
+| 7 | Paladin | 39% | 38% [34, 42] | -0.43 | -0.59 | **worse**, -0.30 goals [-0.58, -0.02] |
+| 8 | Barbarian | 33% | 28% [24, 32] | -0.75 | -1.06 | **worse**, -0.33 goals [-0.60, -0.05] |
+| | Orc warlord | 31% | 27% [22, 32] | -0.85 | -1.11 | 48 matches: loosely measured |
+
+The win shares are against the average of all eight, so when one class falls the others rise a little without having changed.
+The last column is the surer test: his own matches, the very same ones, then and now.
+
+- **The middle closed up.** Six classes lie between 50% and 63%.
+- **The Sorcerer is still first, by less.** Three of her won 80% of their matches against the other classes' teams (91%).
+- **The heavies are further behind.** See "The heavies' speed" below.
+- **The Rogue's wrap-around works:** it does its job 67% of the time (the sneak attack before it 44%) and is worth +0.20 goals
+  a press (-0.04); his one-on-one rushes score 24% (15%).
+- **The Barbarian's swing** went from -0.06 to +0.04 goals a press [change +0.01, +0.19].
+- **The Ranger's rocket from close in** scores 51% (64%), at a set goalie 18% (30%).
+- More goals in all: 5.5 a match (4.6), save % 74.6 (77.9).
+
+Three of one class against three of another, 10 matches a pair (wins of the row's team; a draw is half):
+
+| | Bar | Pal | Mon | Ran | Dru | Sor | Cle | Rog | All | 15 Dec |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Barbarian | - | 5 | 0 | 0 | 1 | 0 | 0 | 0 | 9% | 12% |
+| Paladin | 5 | - | 3 | 0 | 4 | 0 | 0 | 2 | 20% | 21% |
+| Monk | 10 | 7 | - | 3 | 3 | 2 | 6 | 1 | 46% | 43% |
+| Ranger | 10 | 10 | 7 | - | 2 | 2 | 9 | 3 | 61% | 53% |
+| Druid | 9 | 6 | 7 | 8 | - | 5 | 3 | 8 | 66% | 64% |
+| Sorcerer | 10 | 10 | 8 | 8 | 5 | - | 8 | 7 | 80% | 91% |
+| Cleric | 10 | 10 | 4 | 1 | 7 | 2 | - | 7 | 59% | 59% |
+| Rogue | 10 | 8 | 9 | 7 | 2 | 3 | 3 | - | 60% | 58% |
+
+### The heavies' speed
+
+The round made the two heavies nearly as fast as a medium and, as their downside, slower to turn, reverse and stop (ticket
+285). Which of the two hurt? Their one-on-one rushes again, with one half taken back at a time (nobody using Y, rushes
+scored):
+
+| | Before: old speed, old turning | New speed, old turning | 16 Dec: new speed, slow turning |
+|---|---|---|---|
+| Barbarian | 26% | 23% | **9%** |
+| Paladin | 22% | 19% | **9%** |
+
+The turning, nearly all of it. The speed by itself gained nothing there, and no more loose pucks either (about 20% and 30%
+won in all three): those races are short, and the push off the line is as it was. So the owner gave the turning back (ticket
+291), and their bots are to play to their strengths (ticket 292).
+
+[tables.md](tables.md), the CSVs, `abilities.png` and `ranking.png` are the 16 December run. **Everything from here down is the
+15 December report**, kept for its reading of the parts; where a number differs, tables.md is the newer one.
+
+# The 15 December report
+
 Ticket 243, measured 15 December 2026. The owner: "let's create and run a balance suite that compares all classes,
 including their abilities. this includes shooting from multiple spots, tip ins, blocking shots, passing, checking, and
 finally 3v3 matches between many different combinations of classes."
@@ -27,8 +98,6 @@ Barbarian's own two abilities showed no gain in goals in any test.
 **How sure.** The order top to bottom is solid for bots. One-class teams and mixed teams, two separate sets of matches,
 gave nearly the same order. It is not proof for people: a person aims better, times Y better and passes differently. See
 "What isn't reliable".
-
-![Win share by class](ranking.png)
 
 ## The ranking
 
@@ -246,7 +315,7 @@ and what moved is marked CHANGED (more than luck explains) or "inside the noise"
 | ... and how it does in 3v3 | `check --class=monk --matches` | 17 min (6 for the drills, 11 for his 258 matches) |
 | One part of the game (tips, passing, checks, blocks, shots) | `check --part=tips` | 5 min (tips; by their size 1 to 14 for the others) |
 | The goalie, the bots, the puck: anything everyone feels | `check --quick` | 12 to 13 min |
-| A new class, several classes at once, or before a release | `run`, then `save <dir> full` and `report` | 75 min |
+| A new class, several classes at once, or before a release | `run`, then `save <dir> full` and `report` | 50 min with `--jobs=10` (75 with 4) |
 
 Times are wall-clock on the owner's PC with 4 Godots at once (`--jobs=4`) while other work was running. The full run had a fifth for its first 41 minutes.
 
