@@ -71,17 +71,17 @@ const JOB_WORDS := {"front": "someone in front of the net", "range": "a shooter 
 
 # --- in the match ---
 const STATS := ["top", "sprint", "push", "turn", "shot", "full_shot", "stamina", "weight"]
-const FORM := [0.95, 0.975, 1.0, 1.025, 1.05]      # strength's 1-5 stars: the basic stats times this
+const FORM := [0.95, 0.975, 1.0, 1.045, 1.09]    # strength's 1-5 stars: the basic stats times this
 ## skill's 1-5 stars. aim: a shot's stray (radians, as Bot.AIM_ERROR); keen: the chance a tick that a check or Y it wants is
 ## pressed; late: s it goes on skating as it was after the puck changes hands. miss: how far off the spot it picks in the net it shoots, times
 ## a bot's usual; dangle: the chance a tick that a carrier pulls the puck from a stick check (Bot.DANGLE_CHANCE 0.15).
 ## {}: plays as Expert bots do.
-const WITS := [{"aim": 0.0165, "keen": 0.25, "late": 0.12}, {"aim": 0.0083, "keen": 0.5, "late": 0.06}, {},
+const WITS := [{"aim": 0.013, "keen": 0.3, "late": 0.1}, {"aim": 0.007, "keen": 0.55, "late": 0.05}, {},
 		{"miss": 0.6, "dangle": 0.3}, {"miss": 0.25, "dangle": 0.6}]
 
 # --- the games nobody plays ---
 ## What a star over another team's is worth, as the log of the odds (1 / (1 + e^-x) the chance to win).
-const WORTH := {"strength": 0.25, "skill": 0.25, "teamwork": 0.1}
+const WORTH := {"strength": 0.4, "skill": 0.22, "teamwork": 0.05}
 
 var seed_ := 1
 var my_lord := 0
@@ -306,15 +306,15 @@ static func chance(a: Dictionary, b: Dictionary) -> float:
 
 
 ## A game drawn from the two teams' stars: who wins by chance(), then a score to go with it: the loser's goals as in a
-## 3-minute match, the winner's lead wider the surer the win was; one game in eight goes to sudden death.
+## 3-minute match, the winner's lead wider the surer the win was; one game in six goes to sudden death.
 func simulate(a: int, b: int, r: RandomNumberGenerator) -> Dictionary:
 	var pa := chance(teams[a], teams[b])
 	var a_won := r.randf() < pa
 	var sure := pa if a_won else 1.0 - pa
 	var low := 0
 	for k in 6:
-		low += 1 if r.randf() < lerpf(0.55, 0.3, sure) else 0
-	var ot := r.randf() < 0.125
+		low += 1 if r.randf() < lerpf(0.5, 0.25, sure) else 0
+	var ot := r.randf() < 0.16
 	var lead := 1
 	while not ot and lead < 6 and r.randf() < lerpf(0.3, 0.72, sure):
 		lead += 1
