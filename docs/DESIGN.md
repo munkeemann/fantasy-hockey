@@ -2231,6 +2231,75 @@ taking a hit, stealing a puck, etc."
   the arena's small reverb, quieter with distance but less than a skate is, since a shout carries. Each line is cut
   (at most 3.2 s, gaps shortened) and levelled to -17 dBFS.
 
+## The tournament (#306)
+
+The owner: "Go ahead and make a barebones version of the tournament." The idea it starts from: "The core is a 32-team,
+5-round hockey tournament. Each team belongs to a different lord, and the winner becomes king of the realm. You start a
+campaign by picking your character, your two teammates, and a lord. Rival teams are randomized in terms of strength and
+composition. One opponent may be a bunch of weaklings with low stats and no synergy, another may be elite players who
+complement each other well. Games between NPCs are simulated quickly. We expect earlier rounds to have weaker opponents,
+but sometimes the first game may be against the hardest team." It is there to find out whether playing through the bracket
+is fun. Not in it: gold, cards, levels, gear, lords' gifts or portraits, online (`docs/GAME_DESIGN.md`, section 12).
+
+**A run.** TOURNAMENT, under PLAY on the front menu. The start screen: your class, two teammates, your faction, one of eight
+lords by crest. The bracket: 32 crests, everyone's scores so far, your path in gold, the next opponent's three classes and
+stars, PLAY. The match is the normal one (3 minutes, sudden death, the box score after it) with CONTINUE in REMATCH's place.
+Then the bracket again, with the round's other results. One loss ends the run: who beat you, in which round, and who took
+the crown. Five wins and your lord is king or queen of the realm.
+
+- **The parts.** `scripts/sim/tournament.gd` (`Tournament`): the teams, the draw, the games nobody plays, the save; plain
+  data, the same every time from its seed. `scripts/view/tournament_view.gd` (`TournamentView`): the screens, among the
+  menus' own. `scripts/view/heraldry.gd` (`Heraldry`): crests, stars, crown and bracket lines, drawn in code. Game's `tour_*`
+  functions run it.
+- **The draw** is shuffled and never arranged. Early rounds are easier on their own, since strong teams knock out
+  the weak ones: over 300 draws a rival's worth rises every round, and the best team of all came first 16 times.
+- **The stars** (1-5 each; 3 is the plain game, tick for tick). You and your teammates always play at plain numbers.
+  - *Strength*: the three skaters' top speed, sprint, push, turning, shot, stamina and weight times 0.95, 0.975, 1, 1.045 and 1.09
+    (`Tournament.FORM`). The size class stays the class's own, so who can burst whom doesn't change.
+  - *Skill*: how well the bots play (`WITS`). One and two stars: shots stray (as the Bot difficulty's), checks and
+    abilities come a moment late, and for a tenth of a second or less they skate on as they were when the puck changes hands. Four
+    and five: they hit the spot they pick in the net better than Expert bots do, and pull the puck from a stick check
+    more often. A bot's aim alone couldn't do it: Expert is already nearly always on target.
+  - *Teamwork*: from the three classes only. A team wants someone in front of the net (Barbarian, Paladin, Monk), a
+    shooter from range (Ranger, Cleric) and someone who wins pucks (Rogue, Sorcerer, Druid). All three 5; a front man
+    and a shooter 4; any other two 3; one 2; the same class twice, one less. It changes no numbers in a match: what it is
+    worth there is what the classes do together. The start screen shows your own team's.
+  - The goalies are the same for everyone, and the Bot difficulty setting has no say here: the stars do that job.
+- **Games nobody plays** are drawn from the stars: the odds of a win are 1 / (1 + e^-d), d the difference of the two teams'
+  stars times `WORTH`, set by hand between the matches below (it calls a 1-star team's chance against an average one 21%, the
+  matches say 18%; a 5-star team's 79%, the matches say 78%). The score goes with it: wider
+  the surer the win was, one game in six to sudden death, never a tie.
+- **The arenas** change by round: tavern, elven galleries, tavern, elven galleries, and the final in the castle. The rivals
+  always wear the other faction's bodies.
+- **People on the couch** can take the teammates: with another device plugged in, the bracket has a row for each (Bot, or
+  the device). They are asked again after a restart.
+- **The save** is `user://tournament.json`, written when a run begins and after every match (as the final score comes up), removed
+  when the run ends. Runs with user arguments never read or write it (`Settings.keeps_file`). Leaving a match midway keeps
+  the run, and that match starts over.
+- **The play log**'s start line has `tournament`: the round, the rival and its stars ({} in any other match).
+
+Measured 16 Dec with `tools/tournament_sim.gd`: an average team (3, 3, 3) against these, bots on both sides, classes drawn at
+random. The aim was about 80-85%, 50% and 20-25%.
+
+| rival | average team won | goals | matches |
+|---|---|---|---|
+| 1, 1, 1 | 82% | 3.9 - 1.8 | 60 |
+| 3, 3, 3 | 42% (the same numbers on both sides: the gap from 50% is chance) | 3.0 - 3.4 | 60 |
+| 5, 5, 5 | 22.5% (35% and 10% on two seeds) | 2.2 - 4.0 | 120 |
+
+Sixty matches are noisy (about 6 points either way, and twice that happens). Measuring stopped there (the owner: balance
+runs only when asked for). If the best teams feel too easy or too hard, `Tournament.FORM`'s last number is the knob. Teamwork 1 against 5, all else even: 45% - 55% in 40
+matches, so little or nothing. 80 pairs of teams as the tournament draws
+them, with a slightly weaker 5 (1.07), came out about as foreseen. Not measured: 2 and 4 stars, skill 4 and 5 alone, strength and skill alone at today's
+numbers, and a person against any of them.
+
+Picked by Claude, not yet confirmed by the owner: the names and crests, the teamwork rule, which eight lords can be picked,
+the order of the arenas, that the person's team is worth three stars, no say for the Bot difficulty setting, and that a
+teammate's place can be taken between rounds.
+
+Pictures: ui_shot's `tour_home`, `tour_start`, `tour_bracket`, `tour_later`, `tour_over`, `tour_out`, `tour_crown`;
+`docs/ui/tournament_*.jpg`.
+
 ## Not in the first build
 
 Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack
