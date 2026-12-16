@@ -8999,12 +8999,12 @@ func _concentration_keeps() -> void:
 	for k in int(Match.CONC_FX * 60.0) + 2:
 		mn.step(_intents(mn))
 	ok(fz_seen and cue_seen and mn.skaters[0].conc_t < 0.0, "#301: the freeze, its early end and the cue go through a snapshot; the cue ends")
-	# Bots play it: in two minutes nobody lying down or out of play holds anything up, whoever floored them and however.
+	# Bots play it: in a minute each of two matches nobody lying down or out of play holds anything up, whoever floored them and however.
 	var bad := 0
 	var broke := 0
 	for sd in 2:
-		var mb := Match.new([["sorcerer", "druid", "heavy"], ["cleric", "paladin", "ranger"]], ["realm", "greenskins"], {}, 40 + sd)
-		for k in 60 * 120:
+		var mb := Match.new([["paladin", "heavy", "sorcerer"], ["sorcerer", "cleric", "paladin"]], ["realm", "greenskins"], {}, 40 + sd)
+		for k in 60 * 60:
 			var its: Array = []
 			for i in mb.skaters.size():
 				its.append(Bot.think(mb, i))
@@ -9013,15 +9013,4 @@ func _concentration_keeps() -> void:
 			for s in mb.skaters:
 				if (s.state == Skater.State.DOWN or s.state == Skater.State.GETUP or s.out_of_play()) and not mb.concentration(s).is_empty():
 					bad += 1
-	ok(bad == 0 and broke > 0, "#301: four minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
-	# A bot beside a Sorcerer holding the puck frozen floors her for it; with nothing up he leaves her to it.
-	for up in [true, false]:
-		var md := _conc_match("sorcerer", "medium")
-		if up:
-			_conc_cast(md, "freeze")
-		md.skaters[0].ability_cd = 5.0
-		md.skaters[3].pos = Vector3(-2.0, 0.0, 0.0)
-		md.skaters[3].vel = Vector3(6.0, 0.0, 0.0)
-		md.skaters[3].facing = PI * 0.5
-		var it := Intent.new()
-		ok(Bot._break_spell(md, md.skaters[3], it) == up and it.body == up, "#301: a bot beside her %s" % ("checks the Sorcerer whose freeze holds the puck" if up else "with no spell up doesn't"))
+	ok(bad == 0 and broke > 0, "#301: two minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])

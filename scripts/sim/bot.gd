@@ -225,7 +225,6 @@ const SLAM_PUCK := 6.0         # m: without the puck, only one this near it ...
 const SLAM_NET := 9.0          # ... or this near either net
 const SLAM_RUN := 5.0          # m/s: skating faster than this he leaves his run only to burst or pin someone, not to floor him ...
 const SLAM_AT_PUCK := 2.5      # ... unless that one is this near a loose puck
-const SPELL_REACH := 2.4       # m (#301): one holding up a spell against his side is checked from this close, when it would floor her
 const SAFETY_GAP := 5.0        # m (#209): the last man back keeps this far goal side of a carrier outside our zone, ...
 const SAFETY_FAST := 3.0       # ... this much more against a much faster team
 const LANE_SHARE := 0.45       # the second defender (#209): in the carrier's lane, this share of the way out to him ...
@@ -390,8 +389,6 @@ static func _think(m: Match, i: int) -> Intent:
 	if _smoke_at(m, s, it):
 		return it
 	if _flurry_at(m, s, it):
-		return it
-	if _break_spell(m, s, it):
 		return it
 	if _slam(m, s, it):
 		return it
@@ -1163,27 +1160,6 @@ static func _rebound_ready(m: Match, s: Skater, it: Intent) -> void:
 		it.shoot = true
 		it.target = _shot_spot(m, s)
 		it.power = 1.0
-
-
-## #301 (concentration): an opponent in reach in front of him who holds up a spell against his side (the puck she froze,
-## roots on a teammate, her shield on one of hers: Match.concentration) is body checked when the check would floor or
-## burst her, which ends it. The armed shots and the mirrors are on the carrier: _press checks her anyway.
-static func _break_spell(m: Match, s: Skater, it: Intent) -> bool:
-	if s.cooldown > 0.0 or not s.can_act() or s.rooted > 0.0 or m.practice:
-		return false
-	for o in m.team_skaters(1 - s.team):
-		var d := o.pos - s.pos
-		d.y = 0.0
-		var dist := d.length()
-		if dist >= SPELL_REACH or dist < 0.3 or o.ability_cd <= 0.0 or o.has_puck or o.tied_up() or o.out_of_play() \
-				or Match.untouchable(o) or d.dot(s.forward()) < 0.0:
-			continue
-		if expected_tier(s, o, d / dist) < Match.Hit.DOWN or Match.pins(o, d / dist) or m.concentration(o).is_empty():
-			continue
-		it.move = d / dist
-		it.body = true
-		return true
-	return false
 
 
 ## A heavy without the puck body checks an opponent skater in front of him who will be in reach (SLAM_REACH): the carrier

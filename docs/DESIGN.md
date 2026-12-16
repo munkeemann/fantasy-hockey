@@ -1760,8 +1760,12 @@ prints them. The cue: `Skater.conc_t` (`CONC_FX` 1 s) and `scripts/view/conc_fx.
 caster that flashes and snaps in two; SPELL BROKEN! (CHARGE BROKEN! for an armed shot) for the two people in it; the
 magic pull's shimmer slowed down, and a glassy pop for the bubble (`ShieldFx.pop`). The ice flower breaks where it stands
 however early it thaws (`FrozenPuckView.place`). All of it is fields and events a snapshot and a replay already carry.
-Bots (`Bot._break_spell`): one within `SPELL_REACH` 2.4 m of an opponent holding something up, with her in front of him
-and a check that would floor her, takes it.
+A bot rule was tried and left out: a skater within
+2.4 m of a caster holding a spell up, with a check that would floor her, took it. It broke more spells (53
+freezes against 34, 23 shields against 7, in 40 games of Paladin, Ranger, Druid against Sorcerer, Ranger, Cleric), but the side using it most
+did worse: 113-143 on goals with it, 120-128 without, and outshot by more on both seeds (100, 200). So bots break a
+spell only when they were hitting her anyway: in those 40 games 34 of 194 freezes, 9 of 120 mirrors, 7 of 288 shields, none of
+204 roots (he casts from afar) and no armed shot (one tends to be fired, or the puck stolen, first).
 
 ## Practice drills
 
