@@ -214,7 +214,8 @@ const PIN_SQUIRT := 6.0        # m/s the puck squirts along the boards
 # The stick check (#77, the owner: "X becomes stick check ... making contact with the puck will knock it loose."): X /
 # right mouse without the puck (with it, the deke). Since #294 the left stick aims it, the owner: "the direction of stick
 # check, similar to body check, should be determined by LS instead of RS": the way it points on the ice, straight ahead
-# with it centred (_move_dir, as the body check's), at once as X goes down; the right stick keeps the camera.
+# with it centred (_move_dir, as the body check's), at once as X goes down; the right stick keeps the camera. Skating
+# backwards (RB held) with the stick behind him: straight ahead too (#344).
 # The blade is pushed from where it is to poke_reach from the body that way, over STICK_SWEEP (sweep_at); a puck it passes
 # within STICK_R of, loose or on an opponent's stick, pops loose along the push at STICK_POP, and the checker can't take it
 # for STICK_NO_PICK: it knocks the puck loose, it doesn't win it. Bodies it touches: nothing. Again after poke_cooldown; a
@@ -793,7 +794,7 @@ func step(intents: Array, dt := DT) -> void:
 			s.one_timer = false
 			continue
 		_actions(s, it, dt)
-		s.skate(it, dt, events)
+		s.skate(it, dt, events, puck_shown())
 		if s.state == Skater.State.WRAP:
 			Wraparound.step(self, s, dt)
 		_penguin_tick(s, dt)
@@ -1051,7 +1052,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		stats["shield_none"][s.team] += 1
 	# The Monk's flurry (#173): the stick is busy jabbing, so not with the puck (Y with it is his burst).
 	if y and s.ability_cd <= 0.0 and s.ability() == "flurry" and not s.has_puck:
-		_flurry(s)
+		_flurry(s, it)
 		return
 	# The body check (#75: LB / E; Sean's hit, moved from X): a lunge where the left stick points, the outcome by size
 	# and force when it lands (_hit). Not with the puck: the stick is busy with it (Claude's choice).
@@ -1320,12 +1321,9 @@ func _bot_pass(s: Skater, target: Vector3, power: float) -> void:
 
 ## Where a move goes (checks, swings): the stick, or the way the skater faces when the stick is centred. People and
 ## bots alike; a person's crosshair only aims shots (the owner, #12: "change the check and hit to be relative to the LS
-## input, not the crosshairs").
+## input, not the crosshairs"). Skating backwards (RB held, #344) a stick behind him goes ahead too: Skater.move_way.
 func _move_dir(s: Skater, it: Intent) -> Vector3:
-	var mv := Vector3(it.move.x, 0.0, it.move.z)
-	if mv.length() > 0.2:
-		return mv.normalized()
-	return s.forward()
+	return s.move_way(it, puck_shown())
 
 
 ## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
@@ -2232,8 +2230,8 @@ func _monk_burst(s: Skater) -> bool:
 
 
 ## The Monk's flurry starts (#173): Y without the puck. _flurries moves the blade each tick (flurry_at).
-func _flurry(s: Skater) -> void:
-	s.flurry_dir = s.forward()
+func _flurry(s: Skater, it: Intent) -> void:
+	s.flurry_dir = s.back_way(puck_shown()) if s.rb_backward(it) else s.forward()   # (#344: RB held, up-ice even mid-pivot)
 	s.sweep_f = 0.0               # (in FLURRY: the state_t the blade was last checked at)
 	s.hit_any = false
 	s.tangled = false
@@ -2524,6 +2522,15 @@ func in_smoke(p: Vector3) -> bool:
 ## Hidden from sight (#174): the puck in a cloud. Bots (puck_seen) and the view (PuckView) go by this.
 func puck_hidden() -> bool:
 	return phase == Phase.PLAY and in_smoke(puck.pos)
+
+
+## Where the puck looks to be (#344), which is all RB held turns a skater toward (Skater.back_way): in a smoke cloud where it
+## was last seen (#174), on a Sorcerer with mirrors up the middle of her row (#163), so holding RB finds neither out.
+func puck_shown() -> Vector3:
+	if puck.holder >= 0 and Mirrors.up(skaters[puck.holder]):
+		var c := skaters[puck.holder]
+		return Mirrors.spot_pos(c, 0) + (puck.pos - c.pos)
+	return seen_pos if puck_hidden() else puck.pos
 
 
 ## Once a tick (#174): what the bots see of the puck.

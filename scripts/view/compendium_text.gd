@@ -266,7 +266,7 @@ static func topic(id: String, pad: bool) -> Array:
 			return [["Skate", "Push the way you want to go. Speed builds stride by stride, and the faster you go, the wider you turn."],
 				["Sprint", "Skate flat out. It burns stamina. Run dry and you can't sprint again until %s of it is back." % pct(Skater.SPRINT_BACK)],
 				["Hockey stop", "Dig in and stop hard."],
-				["Backwards (no puck)", "Hold it without the puck to skate backwards. You keep facing the play, at %s of your speed." % pct(Skater.BACK_TOP)],
+				["Backwards (no puck)", "Hold it without the puck to back off facing the other team's end, at %s of your speed. Checks still go out in front of you." % pct(Skater.BACK_TOP)],
 				["Quick turn", "Swing the camera round behind you."],
 				["Puck cam", "Keep the camera on the puck. Press again to let go." if UiText.pad_keys(UiText.control("Puck cam")) != "" or not pad
 					else "Keeps the camera on the puck. The button is off: turn it on in Settings."]]

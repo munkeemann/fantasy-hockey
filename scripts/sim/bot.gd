@@ -270,7 +270,9 @@ const LANE_MAX := 7.0          # ... at most this far
 # Gap control (#216, backwards skating). Claude's numbers: a defender goal side of a carrier coming at him in his own
 # half backs off skating backwards (facing him) while the carrier is GAP_NEAR..GAP_FAR away, coming at our net at
 # GAP_COMING m/s or more but no faster than the defender's backwards top speed + GAP_SLACK, and the defender faces him
-# within GAP_FACE. Faster than that, he turns and skates forwards as before.
+# within GAP_FACE. Faster than that, he turns and skates forwards as before. Since #344 RB turns him up-ice, at most
+# Skater.BACK_LEAN toward the puck, so only where that faces him to the carrier within GAP_SQUARE: one coming past wide
+# of him he meets skating forwards.
 const GAP_NEAR := 2.5
 const GAP_FAR := 10.0
 # Dangles (#218). Claude's numbers, modest: a reaction to a stick check, not a habit.
@@ -283,6 +285,7 @@ const PUCK_SHIELD_CHANCE := 0.04   # ... starts the shield this often a tick, an
 const GAP_COMING := 1.5
 const GAP_SLACK := 1.0
 const GAP_FACE := 1.2          # rad (about 70 degrees)
+const GAP_SQUARE := 0.2        # rad (about 11 degrees)
 # The block (#154): Claude's numbers, kept modest (selfplay's kneels and kneel_blocks lines).
 const BLOCK_SHOOTER := 12.0    # m: a carrier this close to the net (in front of it, facing it) is set to shoot
 const BLOCK_FACING := 0.5      # ... facing within 60 degrees of the net's middle
@@ -1536,8 +1539,8 @@ static func _safety(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 
 ## Gap control (#216): `s`, defending against carrier `c`, skates backwards (Intent.backward, no sprint, no stop)
 ## while he's goal side of c in his own half, c is GAP_NEAR..GAP_FAR away coming at our net (GAP_COMING or more, no
-## faster than s's backwards top speed + GAP_SLACK), s faces him within GAP_FACE and his skating takes him back toward
-## our net. Facing him, he keeps his stick and body square to the carrier as he backs off.
+## faster than s's backwards top speed + GAP_SLACK), s faces him within GAP_FACE, RB would keep him facing him (#344:
+## GAP_SQUARE) and his skating takes him back toward our net. Facing him, he keeps his stick and body square to the carrier as he backs off.
 static func is_gapping(s: Skater, c: Skater) -> bool:
 	var own := Rink.own_goal(s.team)
 	if s.pos.z * Rink.attack_sign(s.team) > 0.0 or s.human >= 0 or not c.has_puck:
@@ -1550,7 +1553,8 @@ static func is_gapping(s: Skater, c: Skater) -> bool:
 	var coming := Vector3(c.vel.x, 0.0, c.vel.z).dot(to_net.normalized())
 	if coming < GAP_COMING or coming > s.back_top() + GAP_SLACK:
 		return false
-	return absf(s.forward().signed_angle_to(-to_s, Vector3.UP)) <= GAP_FACE
+	return absf(s.forward().signed_angle_to(-to_s, Vector3.UP)) <= GAP_FACE \
+			and absf(s.back_way(Mirrors.spot_pos(c, 0) if Mirrors.up(c) else c.pos).signed_angle_to(-to_s, Vector3.UP)) <= GAP_SQUARE
 
 
 static func _gap_back(s: Skater, c: Skater, it: Intent) -> void:

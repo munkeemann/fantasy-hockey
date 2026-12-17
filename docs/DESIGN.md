@@ -35,7 +35,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
 - Contact is a skill: a check's force = the hitter's speed along the line into the target (plus a lunge) less the
   target's speed away. Big hits send a skater sprawling and sliding across the ice; light ones bump.
   Body checks and (since #294) stick checks go where the left stick (WASD) points, straight ahead with the stick
-  centred; the crosshair
+  centred (and, backing off on RB, with it pulled back: "Skating backwards"); the crosshair
   aims only shots and passes (the owner, #12: "change the check and hit to be relative to the LS input, not the
   crosshairs"). (The heavy's hip check on A, which hit everyone close round it, went with the Dash, #86.)
 - Hit and poke check are two buttons (the owner, #54: "Make hitting a separate button from a poke check (I think it's
@@ -916,8 +916,8 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   stick check, shoot or use its class ability, and turns slowly (`BLOCK_TURN` 2.5 rad/s, standing 7) toward the left
   stick: a person turns to face the shooter, a bot points it at him.
 - **With RB held** (#216, skating backwards without the puck; Claude's pick): the kneel wins. Down, it isn't skating
-  backwards (no reversed stride; it glides to a stop the way it was going) and it keeps the facing it has instead of
-  turning toward the stick, so a defender backing off a carrier with the stick pulled back kneels still facing him, not
+  backwards (no reversed stride; it glides to a stop the way it was going) and it turns, at `BLOCK_TURN`, to where RB
+  faces it (up-ice, `Skater.back_way`, #344; until then it kept the facing it had) instead of toward the stick, so a defender backing off a carrier with the stick pulled back kneels still facing him, not
   turning its back. Up again with RB still held, it skates backwards once more (sim test `_block_backwards`).
 - **In practice's skill drills** (#199): A without the puck is the block there too, and none of them asks for it: the
   One-timers and Tip-ins drills want LT held without the puck ("One-timer (hold, no puck)"), the Passing drill A with
@@ -1171,28 +1171,51 @@ otherwise for now".
   the puck RB does nothing yet: the skater skates and turns as usual. Picking the puck up with RB held goes back to
   normal skating at once (Claude's pick: no surprise while carrying it); losing the puck with RB still held goes back
   to backwards.
-- **While held** (`Skater.skate`, `_skate_back`): the body keeps the facing it had when the button went down; the left
+- **It faces up-ice** (#344, the owner: "Skate backwards should have the player face the opponents side of the ice. Right
+  now it's more like skate backwards facing whichever direction and we only really want it for getting back on defense,
+  staying between the puck and the goal so you can still check and poke"; until then the body kept the facing it had).
+  `Skater.back_way`: straight at the end his team attacks, turned toward a puck up-ice of him, at most `BACK_LEAN` (50
+  degrees), so he squares up to who brings it. Once it's past him he turns back to straight up-ice, all the way by
+  `BACK_LEAN_FADE` (1.5 m) past, so he doesn't flip as it goes by (it was 1.5 m to 0 before him, which turned his stick
+  off a puck in reach at his shoulder); one at his feet is taken as `BACK_LEAN_NEAR` (0.6 m) up-ice; never his
+  own end. He pivots at `BACK_TURN` (9 rad/s, standing 7): half a turn in 0.35 s, with the way he slides and his speed kept. The numbers are Claude's.
+  He turns to where the puck *looks* to be (`Match.puck_shown`): in a smoke cloud where it was last seen, on a Sorcerer
+  with mirrors up the middle of her row, so holding RB gives neither away.
+- **Checks from it go ahead** (#344, `Skater.move_way`): backing off, the stick points at his own net, where the body
+  check and the stick check would go. With RB held a stick pointing at his own end (more than about 93 degrees off straight
+  up-ice, `back_front`, however he leans to the puck) counts as centred: a body check, a
+  stick check, the Barbarian's swing and the Paladin's smite go where he faces (`back_way`, even if he is still turning to
+  it). A stick pointing up-ice or to a side aims them as ever. He faces up-ice through the stick check and after either.
+  The Monk's flurry starts that way too. It is the same rule for people and bots, and no aim help beyond the facing. A
+  body check costs the gap: it stops the slide back and lunges at `CHECK_MIN` (6 m/s) or more up-ice, as any check
+  against the run does, so a miss leaves him behind the play.
+- **While held** (`Skater.skate`, `_skate_back`): the left
   stick pushes the skater any way, back, sideways or forwards, with no carving and no turning. The velocity is eased
   toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (the Barbarian 6.4 m/s, the Ranger 6.76, the Rogue
   7.09; the Monk's burst counts) by `BACK_PUSH` (0.45) of its push a second (the Sniper, hidden since, 5.2 m/s/s, steady: 2.6 m/s after
   0.5 s against 4.1 forwards). Pressed in a forward rush it eases down along the stick's way at `BACK_OVER` (3 m/s/s,
-  as over the top forwards) and brakes harder if the stick points elsewhere. Off the stick it glides. **No sprint**:
+  as over the top forwards); with the stick pulled against the run it brakes as hard as forwards (`REVERSE_BRAKE`, #344: it had
+  slid on up-ice for almost 2 s), then backs off. Off the stick it glides. **No sprint**:
   RT / Shift does nothing and costs no stamina meanwhile (Claude's pick: backwards is for holding a gap, not chasing).
   Let go and it skates as before, turning toward the stick.
 - **The rest.** A shot's or a pass's wind-up (LT, A, a one-timer held) still turns the body to the crosshair, as
-  forwards, so aiming works as before; after the release the held facing is the new one. A hockey stop going
-  backwards keeps the facing. Body checks, stick checks, dekes and class abilities run their own states as before
-  (a check lunges where the left stick points and faces that way); RB held when they end, the skater skates backwards
-  with the facing they left. The quick turn only turns the camera. Goalies never skate this way (`Goalie.step`; the
+  forwards, so aiming works as before; after the release he turns up-ice again. A hockey stop going
+  backwards faces up-ice too. Dekes and class abilities run their own states as before; RB held when they end, the skater
+  turns up-ice and skates backwards. Held by roots (#156) he can't skate, but RB turns him up-ice on the spot. The quick turn only turns the camera. Goalies never skate this way (`Goalie.step`; the
   skater field stays false).
-- **The look** (`skater_view.gd`): the skating stride clip runs in reverse while `Skater.backward` is set, no
-  crossovers or carve lean. Not looked at in a moving picture yet: the owner should judge it in play.
+- **The look** (`skater_view.gd`): the skating stride clip runs in reverse while `Skater.backward` is set and he really moves
+  backwards (#344: 0.3 m/s or more against his facing; up-ice on RB it runs forwards, straight sideways it stays as it
+  was), no crossovers or carve lean. Not looked at in a moving picture yet: the owner should judge it in play.
 - **Bots: gap control** (`Bot.is_gapping`, `_gap_back`; Claude's numbers `GAP_*`): the presser, or the last man back,
   goal side in his own half of a carrier 2.5-10 m away who is coming at our net at 1.5 m/s or more but no faster than
   the bot's backwards top speed + 1 m/s, and facing him within 70 degrees, backs off holding RB while his spot is
-  toward our net: he keeps his stick and body square to the carrier. A faster carrier, or a bot with its back to him,
-  skates forwards as before. About 25 spells and 6.5 s a game.
-- **Online**: INTENT's flags carry it (64), the snapshots the `backward` field (online version 32). The play log
+  toward our net, if RB would face him to the carrier (within `GAP_SQUARE`, 11 degrees, #344; one coming past wide of him
+  he meets skating forwards): he keeps his stick and body square to the carrier. A faster carrier, or a bot with its back to him,
+  skates forwards as before. About 25 spells and 6.5 s a game then;
+  before #344 15 and 2.4 s, since 7 and 1.1 s (40 games on seeds 100 / 200: goals 4.8 -> 5.6 a game, save % 73 -> 70;
+  within the noise of two such runs, but worth watching).
+- **Online**: INTENT's flags carry it (64), the snapshots the `backward` field (online version 32; 50 since #344: the
+  host turns him and aims his checks, the snapshots already carry both). The play log
   records it like sprint and stop: `in` edges `k: "backward"` and `W` in the `p` lines' buttons; session_report counts
   the seconds held.
 

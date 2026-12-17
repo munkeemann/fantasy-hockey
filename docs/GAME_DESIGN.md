@@ -217,8 +217,8 @@ Rerun `$GODOT --headless --path . --script res://tools/balance_check.gd -- --qui
 | Scoreboard (hold, in a match; ticket 295) | Back (Select) | Tab |
 | Puck back (practice only) | Back (Select) | G |
 
-Body checks, stick checks, passes and dekes go where the left stick points (straight ahead when it's centred); the right stick
-aims shots. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
+Body checks, stick checks, passes and dekes go where the left stick points (straight ahead when it's centred, or when it's
+pulled back while skating backwards, ticket 344); the right stick aims shots. The owner (ticket 12): "change the check and hit to be relative to the LS input, not the
 crosshairs."
 
 ### In goal (ticket 103)
@@ -293,9 +293,11 @@ and X became the stick check, which freed RB.
 - **Sprint** (RT / Shift): harder strides that use stamina. Run out and you can't sprint until about a third is back;
   it refills whenever you aren't sprinting.
 - **Hockey stop** (B / Ctrl): skates across, a spray of snow, stopped in about 0.6 s. The Barbarian takes longest.
-- **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater keeps facing the way it faced when the
-  button went down, and the left stick moves it any way (back, sideways, forwards) without turning it. Slower: 65% of
-  the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
+- **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater turns to face the other team's end, a little
+  toward the puck when it's up-ice (ticket 344, the owner: "we only really want it for getting back on defense, staying
+  between the puck and the goal so you can still check and poke"), and the left stick moves it any way (back, sideways,
+  forwards) without turning it. Pulled back, straight or at an angle, the stick doesn't send checks at your own net: they go out in front. Slower:
+  65% of the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
   Bots use it to back off a carrier skating at them in their own half (gap control), facing him. The owner: "is there
   a way we could add backwards skating next? do we have any free buttons?", then on RB: "sure"; and "leave RB as the
   skate backwards button otherwise for now" (with the puck RB is the dangles, ticket 218, below).
