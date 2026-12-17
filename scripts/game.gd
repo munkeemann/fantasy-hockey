@@ -1753,7 +1753,7 @@ func _kb_playing() -> bool:
 func _update_mouse() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var want := mode == Mode.MATCH and _kb_playing() and not _mouse_hold
+	var want := mode == Mode.MATCH and _kb_playing() and not _mouse_hold and not Controls.muted
 	var mm := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mm:
 		Input.mouse_mode = mm

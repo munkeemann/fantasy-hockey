@@ -10,6 +10,7 @@ extends Node
 
 const GAME := "res://scripts/game.gd"
 const UPDATER := "res://scripts/updater.gd"
+const DEV_CHAT := "res://scripts/dev/dev_chat.gd"   # F1's note to Claude (#337): not in the builds
 const NIGHT := Color(0.04, 0.07, 0.12)
 const RETRIED := "--frostbreak-refreshed"   # on the restarted game's command line: refresh at most once
 
@@ -66,6 +67,11 @@ func _start(script: Script) -> void:
 	game.name = "Game"
 	var tree := get_tree()
 	tree.root.add_child.call_deferred(game)
+	if OS.has_feature("editor") and ResourceLoader.exists(DEV_CHAT):
+		var chat: Node = (load(DEV_CHAT) as Script).new()
+		chat.name = "DevChat"
+		chat.set("game", game)
+		tree.root.add_child.call_deferred(chat)   # after the game: it sees every key first
 	_take_over.call_deferred(game)
 
 
