@@ -70,6 +70,13 @@ extends RefCounted
 ##   hasn't come (_block_at).
 ## - playing like people (#333): the wind-up, hands that miss, passes looked at, a moment before he takes in a puck changing
 ##   hands, falling for dekes, the levels and the class habits are BotMind's (bot_mind.gd); docs/BOTS.md says why.
+## - zone play (#360): the mate a pass is for skates onto its line (_meet_pass); mates near their net wait turned to it,
+##   holding the stick back only once a pass comes; inward feeds are priced by how far round they turn the goalie (_feed).
+
+# Zone play (#360, builder A: offence). Claude's numbers, set on tools/zone_play.py (Expert v Hard) and selfplay.
+const MEET_GAP := 4.0          # m: a moving pass of ours whose line passes his blade this close is his to meet ...
+const MEET_SPEED := 4.0        # ... going at least this fast (m/s) ...
+const MEET_LOOK := 0.4         # ... and he skates for where it will be this many seconds on at most (no stop, no sprint)
 
 const SHOOT_RANGE := 12.5
 # Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
@@ -1160,6 +1167,8 @@ static func _expected_score(s: Skater, c: Skater, dir: Vector3) -> float:
 
 static func _loose(m: Match, s: Skater, it: Intent) -> void:
 	var pk := m.puck
+	if _meet_pass(m, s, it):
+		return
 	# #209: the point man chases only a loose puck near him (keeping it in at the line); further, he holds the point
 	var pm := point_man(m, s.team)
 	var left := m.dropper()             # #298: left there with a drop pass, for anyone but him, the point man too
@@ -1201,6 +1210,50 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 		var sg := Rink.attack_sign(s.team)
 		var spot := own + Vector3((-3.0 if s.id % 2 == 0 else 3.0), 0.0, sg * 7.0) * Rink.SCALE
 		_arrive(it, s, spot.lerp(pk.pos, 0.25), 1.0)
+
+
+## #360: a pass of ours on its way, meant for `s` (the pass's `to`, else the mate whose blade its line passes nearest): he
+## skates the shortest way to put his blade on its line ahead of it (what gliding wouldn't make up), no stop, no sprint.
+## His reaction to the puck leaving is BotMind.notice's, as for any puck changing hands.
+static func _meet_pass(m: Match, s: Skater, it: Intent) -> bool:
+	var pk := m.puck
+	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	if m.practice or not pk.loose() or pk.last_team != s.team or pk.last_touch == s.id or pk.shot_by >= 0 \
+			or v.length() < MEET_SPEED or s.human >= 0:
+		return false
+	var mine := _off_pass(pk, v, s)
+	if mine > MEET_GAP:
+		return false
+	var meant := int(BotMind.mind(m, s).get("pass_to", -1))
+	if meant >= 0 and meant != pk.last_touch:
+		if meant != s.id:
+			return false
+	else:
+		for o in m.team_skaters(s.team):
+			if o != s and o.id != pk.last_touch and _off_pass(pk, v, o) < mine:
+				return false
+	var w := v.normalized()
+	var b := s.blade()
+	var along := maxf((b - pk.pos).dot(w), 0.0)
+	var at := pk.pos + w * along
+	var gap := Vector3(at.x - b.x, 0.0, at.z - b.z)
+	var eta := along / maxf(v.length(), 1.0)
+	var run := gap - Vector3(s.vel.x, 0.0, s.vel.z) * minf(eta, MEET_LOOK)     # what is still missing if he only glides
+	it.move = run.normalized() if run.length() > 0.2 else Vector3.ZERO
+	it.stop = false
+	it.sprint = false
+	it.check = false
+	it.body = false
+	it.backward = false
+	return true
+
+
+## How far the moving puck's line passes from `o`'s blade, m (99 when it is going away from him).
+static func _off_pass(pk: Puck, v: Vector3, o: Skater) -> float:
+	var d := Vector3(o.blade().x - pk.pos.x, 0.0, o.blade().z - pk.pos.z)
+	if d.dot(v) < 0.0:
+		return 99.0
+	return d.cross(v.normalized()).length()
 
 
 ## A heavy racing for a loose puck body checks a light racing it there (#75: "a heavy knocks down a light for an

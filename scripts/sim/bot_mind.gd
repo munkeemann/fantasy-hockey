@@ -44,6 +44,7 @@ const PASS_SPARE := 0.12       # s to spare a pass nobody forces needs ...
 const PASS_FAR := 0.012        # ... and this much more for every metre beyond PASS_FAR_FROM
 const PASS_FAR_FROM := 12.0
 const PASS_PERSON := 0.35      # added to a person's spot value: a bot looks for them first
+const LEAD_RUN := 2.5          # m/s (#360): a mate skating slower than this gets the pass on his stick, not led
 # Deciding
 const LEFT_T := 0.35           # s a person may leave a puck (or its carrier) that is theirs to go to before a bot goes
 const KEEP_CHASE := 0.18       # s: the one already going for a loose puck counts as this much sooner
@@ -175,15 +176,19 @@ static func perfect(m: Match, s: Skater, it: Intent) -> bool:
 
 # --- Passes ----------------------------------------------------------------------------------------------------------
 
-## Where a pass from `s` to `mate` goes (his stick, led by where he will be) and the seconds it takes: [point, s].
+## Where a pass from `s` to `mate` goes (his stick, led by where he will be) and the seconds it takes: [point, s]. #360: led
+## only when he is skating (LEAD_RUN m/s or more); a mate easing onto a spot gets it on his stick, not past it.
 static func pass_point(s: Skater, mate: Skater) -> Array:
 	var from := s.blade()
 	var v0 := lerpf(Match.PASS_MIN, Match.PASS_MAX, Bot.PASS_POWER)
 	var at := Vector3(mate.blade().x, 0.0, mate.blade().z)
+	var run := Vector3(mate.vel.x, 0.0, mate.vel.z)
+	if run.length() < LEAD_RUN:
+		run = Vector3.ZERO
 	var t := 0.0
 	for k in 3:
 		t = run_time(v0, Vector2(at.x - from.x, at.z - from.z).length())
-		at = Vector3(mate.blade().x, 0.0, mate.blade().z) + Vector3(mate.vel.x, 0.0, mate.vel.z) * minf(t, 0.9)
+		at = Vector3(mate.blade().x, 0.0, mate.blade().z) + run * minf(t, 0.9)
 		at = Rink.keep_in(at, 0.5)["pos"]
 	return [at, t]
 
@@ -240,12 +245,14 @@ static func look(m: Match, s: Skater) -> void:
 		match String(e["kind"]):
 			"shot":
 				w["seen"] = 0.0
+				w["pass_to"] = -1
 				w.erase("late")            # (#348: a new way, timed anew)
 				if int(e["who"]) == s.id:
 					w["shot_t"] = 0.0
 			"pass", "tip", "stick_hit":
 				w["seen"] = 0.0
 				w.erase("late")
+				w["pass_to"] = int(e.get("to", -1)) if String(e["kind"]) == "pass" else -1    # #360: whose pass it is
 			"save", "post", "block":
 				w["seen"] = 0.0
 				w.erase("late")
