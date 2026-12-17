@@ -49,6 +49,7 @@ func _init() -> void:
 	_goalie_set()
 	_cut_angle()
 	_roam()
+	_roam_home()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -3670,6 +3671,44 @@ func _roam() -> void:
 	var plan := Goalie.roam_plan(m3, g3)
 	ok(not plan.is_empty() and g3.pos == before and m3.goalie_roam[1] == 0 and float(plan["rival"]) > float(plan["t"]),
 			"#106: Goalie.roam_plan answers without moving the goalie (%s)" % str(plan.get("t", "-")))
+
+
+## #328 (Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a trip to a dead puck at or behind its goal
+## line it comes home, round the post; the puck it left for a teammate it leaves once; and no skate back lasts for good.
+func _roam_home() -> void:
+	var stuck := []
+	var went := 0
+	for x in [-8.0, -5.5, -3.5, 3.5, 5.5, 8.0]:
+		for ahead in [-1.0, -0.2, 0.1]:
+			var r := _roam_run(Vector2(x, ahead), Vector3.ZERO, {4: Vector2(-8.0, 22.0), 5: Vector2(8.0, 22.0)}, 480)
+			var m: Match = r["m"]
+			var g := m.goalie(1)
+			went += int(not r["plays"].is_empty())
+			if m.goalie_roam[1] != 0 or g.pos.distance_to(Rink.own_goal(1)) > Goalie.CUT_MAX or absf(g.pos.x) > 1.5 or g.state == Skater.State.SKATE:
+				stuck.append([x, ahead])
+	ok(went >= 15 and stuck.is_empty(), "#328: out to a puck at or behind the goal line and passed it (%d of 18), it is home again 8 s on (not from %s)" % [went, str(stuck)])
+	var still := func(mm: Match, _k: int) -> void:
+		mm.skaters[3].no_pick = 1.0      # he doesn't come for it
+	# (each spot: the puck, and a teammate 5.5 m up the ice from it)
+	var most := 0
+	var left := 0
+	for x in [-2.3, 2.3]:
+		for ahead in [2.0]:
+			var at := Vector3(x, 0.0, Rink.GOAL_Z - ahead)
+			var by := at + (Vector3.ZERO - at).normalized() * 5.5
+			var r2 := _roam_run(Vector2(x, ahead), Vector3.ZERO, {3: Vector2(by.x, Rink.GOAL_Z - by.z)}, 480, still)
+			most = maxi(most, r2["plays"].size())
+			left += int(not r2["plays"].is_empty() and r2["plays"][0]["how"] == "leave")
+	ok(left == 2 and most == 1, "#328: a puck it left for a teammate who doesn't come it leaves once, not every tick (%d left, at most %d times)" % [left, most])
+	var held := _empty_match()
+	held.goalie_roam[1] = 2
+	held.give_puck(held.skaters[0])
+	var ticks := 0
+	while held.goalie_roam[1] == 2 and ticks < 900:
+		held.goalie(1).pos = Vector3(2.5, 0.0, Rink.GOAL_Z + 0.1)      # whatever holds it there
+		held.step(_intents(held))
+		ticks += 1
+	ok(ticks <= roundi(Goalie.ROAM_BACK_MAX * 60.0) + 2, "#328: no skate back lasts longer than ROAM_BACK_MAX (%.1f s)" % (ticks / 60.0))
 
 
 # --- Icing and offside (#107) ---------------------------------------------------------------------------------------

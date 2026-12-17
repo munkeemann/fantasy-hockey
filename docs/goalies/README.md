@@ -8,7 +8,12 @@ shot search (commit cd115fa, 17 Dec, before the round of #342 / #343), unless a 
 6d76723, the round that made read saves' rebounds wider, has the goalie hold a shot it read and met with its body
 (`SMOTHER`) and has bots one-time less. The numbers come from `tools/goalie_probe.gd` (new: it stages the
 situations bot matches hardly ever produce), from 20-game bot runs, and from the owner's own play logs of 15 and 16 Dec
-(44 minutes of match play, 272 shots on target). Tables are in `docs/goalies/data/`, the four prototypes in
+(44 minutes of match play, 272 shots on target).
+
+**Since then** (17 Dec): change 1 is in the game (#328: `--part=stuck` never home 0 and stood over it 0 in all three
+cases, 36 and 2 before).
+
+Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
 
 ## The one-page version

@@ -183,6 +183,10 @@ const ROAM_PRESS := 0.9        # s: an opponent this close to the puck (time to 
 const ROAM_LEAVE := 6.0        # m: a teammate this close who gets there before any opponent: the puck is left for him
 const ROAM_PASS := Vector2(5.0, 28.0)   # m: a teammate this far away with a clear lane gets a pass
 const ROAM_HOME := 1.6         # m: skating back, it is home this close to its spot in the crease (or within CUT_MAX)
+const ROAM_BACK_MAX := 6.0     # s: #328, skating back for longer than this it just takes up its stance (a belt: the longest
+                               # way home, round a post, is about 3 s)
+const LEFT_R := 0.5            # m: #328, the puck it left for a teammate is that one till it has moved this far ...
+const LEFT_RIVAL := 1.5        # s: ... and it doesn't go out for it again unless an opponent could be there this soon
 const SKATER_START := 0.25     # s: a skater's turn and push before it skates to the puck at its sprint speed
 # A person in goal (#103, the owner: "add a goalie mode where the user can play as the goalie"; person_step).
 const HOLD_MAX := 3.0          # s a person's goalie may hold a caught puck before the whistle goes by itself
@@ -292,15 +296,23 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 ## Out for a loose puck and back (#106). Returns true when it moved the goalie this tick (else step() goes on as usual).
 static func _roam(m: Match, g: Skater, dt: float) -> bool:
 	var mode: int = m.goalie_roam[g.team]
+	var left: Vector3 = m.goalie_left[g.team]
+	if left != Vector3.INF and m.puck.pos.distance_to(left) > LEFT_R:
+		m.goalie_left[g.team] = Vector3.INF      # #328: somebody has had it
 	if not shot_line(m, g).is_empty():
 		m.goalie_roam[g.team] = 0                # a shot on its way: square up to it from wherever it is
 		return false
 	var plan := roam_plan(m, g)
 	if mode == 1 and (plan.is_empty() or float(plan["rival"]) - float(plan["t"]) < ROAM_KEEP):
 		mode = 2                                 # an opponent closing in, or the puck gone: back to the net
-	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE:
+	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE \
+			and (m.goalie_left[g.team] == Vector3.INF or float(plan["rival"]) < LEFT_RIVAL):   # #328: not the one it left
 		mode = 1
 		m.events.append({"kind": "goalie_out", "who": g.id, "pos": plan["at"]})
+	m.goalie_back_t[g.team] = float(m.goalie_back_t[g.team]) + dt if mode == 2 else 0.0
+	if float(m.goalie_back_t[g.team]) > ROAM_BACK_MAX:
+		mode = 0                                 # #328: never out there for good, whatever held it up
+		m.goalie_back_t[g.team] = 0.0
 	m.goalie_roam[g.team] = mode
 	if mode == 0:
 		return false
@@ -417,7 +429,9 @@ static func _by_cage(p: Vector3, goal: Vector3) -> bool:
 
 
 ## Where to skate next from `a` toward `b` without going through the net: round the post on a's side when the straight
-## line would cross the cage (one end behind the goal line, the other in front, both near the middle).
+## line would cross the cage (one end behind the goal line, the other in front, both near the middle). #328 (Sean: "Goalie
+## sometimes gets stuck beside the net when leaving"): outside the post, or at the corner on its own side of the line, it
+## goes for the corner on the other side and is never sent back to the first (it used to be, 0.4 m on, for good).
 static func _waypoint(a: Vector3, b: Vector3, goal: Vector3) -> Vector3:
 	var out := -signf(goal.z)
 	var aa := (a.z - goal.z) * out
@@ -430,10 +444,10 @@ static func _waypoint(a: Vector3, b: Vector3, goal: Vector3) -> Vector3:
 	if absf(cross_x - goal.x) > wide:
 		return b
 	var side := signf(a.x - goal.x) if absf(a.x - goal.x) > 0.2 else (signf(b.x - goal.x) if absf(b.x - goal.x) > 0.2 else 1.0)
-	var w := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))
-	if a.distance_to(w) < 0.4:
+	var near := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))
+	if absf(a.x - goal.x) >= wide - 0.1 or a.distance_to(near) < 0.4:
 		return Vector3(goal.x + side * wide, 0.0, goal.z + out * (-0.5 if aa > 0.3 else 0.5))
-	return w
+	return near
 
 
 ## How far it skates from `a` to `b`, round the net when it has to.
@@ -492,6 +506,7 @@ static func _roam_play(m: Match, g: Skater) -> void:
 			pk.shot_by = -1
 			pk.last_touch = g.id
 			pk.last_team = g.team
+			m.goalie_left[g.team] = pk.pos
 		"pass":
 			var mate := m.skaters[to]
 			var lead := mate.vel * clampf(mate.pos.distance_to(at) / 18.0, 0.1, 0.6)

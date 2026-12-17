@@ -277,6 +277,12 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
   push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
   "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
+  Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
+  goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
+  post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck
+  it left for a teammate (`Match.goalie_left`) it leaves once, not 60 times a second, until somebody has moved it half a
+  metre or an opponent is within `LEFT_RIVAL` 1.5 s of it. `goalie_probe.gd -- --part=stuck`: never home 36 of 83 trips
+  before, 0 now; stood over it 2 before, 0 now.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.
