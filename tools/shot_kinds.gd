@@ -378,7 +378,7 @@ func rush_report(games: int) -> String:
 	for sh in shots:
 		goals += 1 if sh["goal"] else 0
 	var out := PackedStringArray()
-	out.append("RUSH OR ZONE (#346; %d goals, %d of them with no shot credited; rush under %.0f s after the blue line): play | goals (a game, share) | shots (a game, scored) | second chances, goals / shots | passes before it, mean, goals / shots (in that end) | none at all, shots | nobody in the way, goals / shots (scored) | no defender nearer the net than him, goals / shots | puck in that end %.0f s already, shots" % [
+	out.append("RUSH OR ZONE (#346; %d goals, %d of them with no shot credited; rush under %.0f s after the blue line): play | goals (a game, share) | shots (a game, scored) | second chances, goals / shots | passes before it, mean, goals / shots (in that end) | none at all, shots | nobody in the way, goals / shots (scored) | no defender nearer the net than him, goals / shots | puck in that end %.0f s already, whoever had it (so not pressure), shots" % [
 		goals, bare_goals.size(), RUSH_T, RUSH_T])
 	for p in PLAYS:
 		var n := {"g": 0, "s": 0, "g2": 0, "s2": 0, "pg": 0, "ps": 0, "zg": 0, "zs": 0, "p0": 0, "og": 0, "os": 0, "cg": 0, "cs": 0, "long": 0}
@@ -439,6 +439,20 @@ func rush_report(games: int) -> String:
 		out.append(_stay_line("... from a " + how, stays.filter(func(st: Dictionary) -> bool: return st["how"] == how), gm))
 	var long := stays.filter(func(st: Dictionary) -> bool: return float(st["secs"]) >= RUSH_T)
 	out.append(_stay_line("SETTLED (%.0f s or more)" % RUSH_T, long, gm))
+	# Is it the time there, or what they do with it: goals and shots for each minute with the puck in there, before and after RUSH_T
+	var had := [0.0, 0.0]
+	for st in stays:
+		had[0] += minf(float(st["secs"]), RUSH_T) / 60.0
+		had[1] += maxf(float(st["secs"]) - RUSH_T, 0.0) / 60.0
+	var did := [[0, 0], [0, 0]]
+	for sh in shots:
+		if sh["play"] in ["rush", "forecheck", "faceoff", "zone"]:
+			var x: Array = did[int(sh["play"] == "zone")]
+			x[0] += 1 if sh["goal"] else 0
+			x[1] += 1
+	for k in 2:
+		out.append("  %s %.0f s in there: %.1f min with the puck (%.0f%%), %.1f goals and %.1f shots a minute" % [["under", "after"][k], RUSH_T, had[k],
+				100.0 * had[k] / maxf(had[0] + had[1], 0.01), did[k][0] / maxf(had[k], 0.01), did[k][1] / maxf(had[k], 0.01)])
 	var late := 0
 	for sh in shots:
 		late += 1 if sh["play"] == "zone" and not sh["second"] else 0
