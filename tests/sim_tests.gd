@@ -101,6 +101,8 @@ func _init() -> void:
 	_block()
 	_block_backwards()
 	_bodies()
+	_bots_one_time()
+	_own_rebound()
 	_difficulty()
 	_bot_mind()
 	_low_corners_269()
@@ -124,6 +126,65 @@ func _init() -> void:
 ## down (it glides to a stop the way it was going, still facing ahead), and up again with RB still held it skates
 ## backwards once more.
 ## The puck and bodies (#338, the owner: "make it so the puck hitting a skaters hitbox deflects off of them").
+## Bots' one-timers (#343): only a puck he has watched come, and faced to the net; the Monk needs less; a person's is as it was.
+func _bots_one_time() -> void:
+	# [what, class, s its way has been in his view, s he has faced the net, degrees he's turned off it, does he one-time it]
+	for c in [["seen and set", "heavy", 0.4, 0.3, 0.0, true], ["only just seen", "heavy", 0.1, 0.3, 0.0, false],
+			["only just turned to the net", "heavy", 0.4, 0.05, 0.0, false], ["his back to the net", "heavy", 0.4, 0.3, 170.0, false],
+			["only just seen, the Monk", "monk", 0.13, 0.3, 0.0, true], ["side on, the Monk", "monk", 0.4, 0.3, 80.0, true],
+			["side on", "heavy", 0.4, 0.3, 80.0, false]]:
+		var m := Match.new([[c[1], "ranger", "rogue"], Match.USUAL], ["realm", "greenskins"], {}, 5)
+		var s := m.skaters[0]
+		var it := Intent.new()
+		it.target = Rink.target_goal(0)
+		s.pos = it.target - Vector3(0.0, 0.0, Rink.attack_sign(0) * 5.0)
+		s.facing = atan2(0.0, Rink.attack_sign(0)) + deg_to_rad(float(c[4]))
+		var w := BotMind.mind(m, s)
+		w["seen"] = float(c[2])
+		w["faced"] = float(c[3])
+		ok(BotMind.can_one_time(m, s, it) == bool(c[5]), "#343: %s: %s" % [c[0], "one-timed" if c[5] else "he only takes it"])
+	# what he sees: the puck in front of him counts up, behind his back it doesn't, and a bounce starts it again
+	var v := _empty_match()
+	var b := v.skaters[0]
+	b.pos = Vector3.ZERO
+	b.facing = 0.0
+	v.puck.pos = Vector3(0.0, 0.0, 6.0)
+	for k in 20:
+		BotMind.look(v, b)
+	var ahead := float(BotMind.mind(v, b)["seen"])
+	v.events = [{"kind": "save", "who": 7}]
+	BotMind.look(v, b)
+	var bounced := float(BotMind.mind(v, b)["seen"])
+	v.events = []
+	v.puck.pos = Vector3(0.0, 0.0, -6.0)
+	for k in 20:
+		BotMind.look(v, b)
+	ok(ahead > 0.3 and bounced < 0.05 and float(BotMind.mind(v, b)["seen"]) == 0.0,
+			"#343: he sees a puck ahead (%.2f s), starts again as it bounces (%.2f), not one behind him (%.2f)" % [ahead, bounced, float(BotMind.mind(v, b)["seen"])])
+
+
+## The shooter's own rebound (#342): a bot needs a moment to find it; a shot the goalie read and met with its body it holds.
+func _own_rebound() -> void:
+	var m := _empty_match()
+	var sh := m.skaters[0]
+	var mate := m.skaters[1]
+	m.events = [{"kind": "shot", "who": sh.id}]
+	BotMind.look(m, sh)
+	BotMind.look(m, mate)
+	m.events = [{"kind": "save", "who": m.goalie(1).id}]
+	BotMind.look(m, sh)
+	BotMind.look(m, mate)
+	ok(sh.no_pick > 0.3 and sh.no_pick < 0.8 and mate.no_pick <= 0.0, "#342: the shooter has to find his own rebound first (%.2f s; a mate %.2f)" % [sh.no_pick, mate.no_pick])
+	for c in [["read", true], ["a reflex", false]]:
+		var q := _empty_match()
+		var g := q.goalie(1)
+		q.puck.vel = Vector3(0.0, 0.0, 28.0 * Rink.attack_sign(0))
+		q.puck.pos = g.pos + g.forward() * 0.4 + Vector3(0.0, 0.3, 0.0)
+		g.move_t = 0.1 if c[1] else -1.0
+		Goalie.save(q, g, {"x": 0.0, "y": 0.3, "part": "torso"})
+		ok((q.puck.holder == g.id) == bool(c[1]), "#342: a low shot into its body, %s: %s" % [c[0], "held" if c[1] else "it drops in front"])
+
+
 func _bodies() -> void:
 	# [what, whose skater, its state, how high the puck goes by, how fast, m off its middle, does it deflect]
 	for c in [["an opponent's chest", 0, Skater.State.SKATE, 1.3, 30.0, 0.0, true],
@@ -7886,29 +7947,35 @@ func _heavy_bots() -> void:
 			"#292: the medium takes the point though the heavy stood nearer it, the heavy the front of the net")
 	ok(out > Rink.CREASE_R + 0.1 and out < 4.5 and off < 0.8 and (g.z - h.pos.z) * sg > 0.5,
 			"#292: the heavy stands in front of the net outside the crease (%.1f m out), %.2f m off the goalie's line to the puck" % [out, off])
-	# A rebound loose by him: he shoots it the moment he has it.
-	m.puck.holder = -1
-	for s in m.skaters:
-		s.has_puck = false
-	m.puck.pos = Vector3(h.pos.x + 1.2, m.puck.rest_y(), h.pos.z - sg * 0.8)
-	m.puck.vel = Vector3.ZERO
-	m.puck.last_team = 1
-	m.puck.last_touch = gk.id
-	m.puck.shot_by = -1
-	var shot := -1
-	var had := -1
-	for k in 120:
-		var its := _intents(m)
-		its[0] = Bot.think(m, 0)
-		m.step(its)
-		for e in m.events:
-			if int(e.get("who", -1)) == 0 and e["kind"] == "receive" and had < 0:
-				had = k
-			if int(e.get("who", -1)) == 0 and e["kind"] == "shot" and shot < 0:
-				shot = k
-		if shot >= 0:
-			break
-	ok(shot >= 0 and had >= 0 and shot - had <= 2, "#292: a rebound by him goes back at the net at once (on it at tick %d, shot at %d)" % [had, shot])
+	# A rebound loose by him: beside him, he sees it and is turned to the net: he shoots it the moment he has it. Behind him
+	# (#343) he has to turn back to the net first.
+	for c in [["at his side", -0.1, true], ["behind him", -0.8, false]]:
+		m = _point_stage([["heavy", "medium", "light"], ["medium", "medium", "light"]], 240)
+		h = m.skaters[0]
+		m.puck.holder = -1
+		for s in m.skaters:
+			s.has_puck = false
+		m.puck.pos = Vector3(h.pos.x + (0.7 if c[2] else 1.2), m.puck.rest_y(), h.pos.z + sg * float(c[1]))
+		m.puck.vel = Vector3.ZERO
+		m.puck.last_team = 1
+		m.puck.last_touch = m.goalie(1).id
+		m.puck.shot_by = -1
+		h.no_pick = 0.3
+		var shot := -1
+		var had := -1
+		for k in 120:
+			var its := _intents(m)
+			its[0] = Bot.think(m, 0)
+			m.step(its)
+			for e in m.events:
+				if int(e.get("who", -1)) == 0 and e["kind"] == "receive" and had < 0:
+					had = k
+				if int(e.get("who", -1)) == 0 and e["kind"] == "shot" and shot < 0:
+					shot = k
+			if shot >= 0:
+				break
+		ok(shot >= 0 and had >= 0 and (shot - had <= 2) == bool(c[2]),
+				"#292: a rebound %s goes back at the net %s (on it at tick %d, shot at %d)" % [c[0], "at once" if c[2] else "once he has turned", had, shot])
 	# Only heavies: one of them has the point all the same, and one the front of the net.
 	var hm := _point_stage([["heavy", "heavy", "heavy"], ["medium", "medium", "light"]], 60)
 	var hp := Bot.point_man(hm, 0)

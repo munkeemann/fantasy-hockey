@@ -41,6 +41,9 @@ Pressed shots and one-timers are 31-76 a level, so those rows jump about. Goals 
 they were, so the goalies are unchanged. One level against another (`--versus=`, 24 games each, seed 500): Expert beat Hard 16-8, Hard
 beat Normal 17-6, Expert beat Easy 15-8 by 1.5 goals a game; Normal and Easy came out level (12-11).
 
+Since then (#342, #343, 17 Dec) they also have to see a puck and turn to the net to one-time it, and need a moment to find their own rebound:
+`docs/DESIGN.md`, "Rebounds and one-timers". The one-timers row above is from before that.
+
 Not done: bots still start too many hockey stops standing in front of the net (about 160 a minute of that job) and near the blue
 line (Sean's ticket 324). Whether it is more fun only people playing can say.
 

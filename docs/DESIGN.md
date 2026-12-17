@@ -401,7 +401,8 @@ for the point, at the blue line. By weight, so the orc warlord too (`scripts/sim
   goalie and at least 3 m out, outside the crease (2.35 m). There he hides the puck (the goalie's screen, #196) and
   one-times what reaches him. With the puck low or behind the net he waits in the middle. Two or three heavies: one at
   the net, the others as any bot.
-- **Rebounds** (`_rebound_ready`): a loose puck within 7 m of him there goes back at the net the moment he takes it.
+- **Rebounds** (`_rebound_ready`): a loose puck within 7 m of him there goes back at the net the moment he takes it, if he saw
+  it come and is turned to the net (#343, below), and as little more than a snap (`BotMind.PUT_BACK`).
 - **The point** goes to a lighter skater (above).
 - **Slams** (`_slam`): an opponent within 2.4 m in front of him gets the body check, not the poke, when it would knock
   the puck loose or pin him for 0.8 s; no run-up asked for, his weight does it. One without the puck gets it too, within
@@ -635,8 +636,8 @@ much higher percentage of shot volume in this game", so breakaway volume is the 
   further than `SCREEN_NEAR` 6 m out from it (`Goalie.screen`), makes the goalie read the shot as if moving, plus
   `SCREEN_LATE` 0.05 s.
 - **Rebounds that follow the read.** A save the goalie read (its move under way, not a reflex) sends the rebound
-  `READ_SIDE` 1.6 times wider and keeps `READ_KEEP` 0.22 of its speed; a shot off the torso or the stick's paddle drops
-  dead in front (`DEAD_KEEP` 0.08).
+  `READ_SIDE` 2.4 times wider (1.6 before #342) and keeps `READ_KEEP` 0.27 (0.22) of its speed, to the corner; one it met with
+  its body it holds (`SMOTHER`, #342). A reflex save off the torso or the stick's paddle drops dead in front (`DEAD_KEEP` 0.08).
 
 20 games on seeds 100 / 200 (master in brackets, the smaller pads): save % 69.3 / 68.7 (about 44-51), goals 7.9 / 8.0
 a game (11.6 / 13.8), breakaways scored 25% / 27% (51% / 60%). The goals left: breakaways 45-50% of them (as a share of
@@ -981,6 +982,39 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   nobody in the cone, Off unchanged, `puck_run` against the sim.
 - In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a pass
   (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
+
+## Rebounds and one-timers (#342, #343)
+
+The owner (17 Dec): "enemy bots score a large percentage of their goals off of rebounds on fast breaks ... it feels bad to see
+your goalie make a save only for the shooter to perfectly track the puck and shoot again"; "bots need to view the puck as its
+shot to do this, and they need to turn to face the net and aim"; "Monk is supposed to be elite in this role".
+
+**The NHL**, counted from the league's play-by-play of 325 games of 2025-26 (1,853 goals with a goalie in net; api-web.nhle.com,
+times to the second): goals within 2 s of a save by the same team's earlier shot 6.9% of all (within 3 s 10.5%), the shooter's own
+2.3% (3.2%); a shot within 3 s of a save scores 16.5%. **Ours before** (28 bot games, within 2 s): 34% of goals, the shooter's own 24%.
+
+- **His own rebound** (`BotMind.look`): a bot reads a puck off a goalie, a post or a body only after 1.4 times his level's
+  reaction (`BOUNCE`), going on as he was till then; the one who shot it 0.22 s later still (`SHOOTER`), and it can't land on
+  his stick before. People are untouched by this.
+- **The goalie** (AI or a person's): a shot it read goes further to the corner, and one it read and met with its body, at any
+  height, it holds for the whistle (`Goalie.SMOTHER`). Both teams', so a person's own rebounds get rarer too. A reflex save
+  still leaves one in front.
+- **One-timers** (`BotMind.can_one_time`, asked by `Match._pickups` as the puck gets there): a bot must have had the puck's way,
+  since it was last shot, passed or bounced, in view (100 degrees either side, `SEES`) for his reaction plus 0.08 s, and
+  his body within 60 degrees of the shot (`FACE_NET`) for 0.15 s. Else he only takes it, and shoots with his usual wind-up. While he
+  waits he stands open, between the puck and the net (`open_up`, `Intent.face`). With under 0.32 s to see it, a snap; a rebound
+  half power at most (`PUT_BACK`). Practice and people: as before (a person has to turn the camera to the net anyway).
+- **The Monk** (`HABITS["monk"]`): reads it in 0.4 of the time, sees nearly all round, shoots from further side on, at full
+  power, with under half the stray; and a Monk bot always tips a mate's shot instead of one-timing it.
+
+Staged (`tools/one_timer_sim.gd`, only the goalie there), one-timers in, before in brackets: a pass across the slot Barbarian
+79% (91), Monk 100% (90); from the corner 65% (89), 87% (85); from the point the Barbarian has to take it first (84), Monk 60% (86). A
+shot from the point with the Monk in front: 68 goals of 150 (47).
+
+Matches, 20 bot games on seed 100 (14 before, in brackets): rebounds 3% of goals (40), the shooter's own 1% (30), one-timers 8% (31);
+with two more sets of 14 on the way to these numbers rebounds were about 5%. Goals a game 4.8 (6.9), save % 72.8 (70.5); breakaways are
+now 69% of the goals (30). With a Monk for the Ranger a side: 6.4 goals a game, the Monk 1.33 each, the Barbarian 0.45. `PUT-BACKS`
+in selfplay counts all this.
 
 ## Pucks and bodies (#338)
 

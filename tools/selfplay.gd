@@ -538,6 +538,7 @@ func _init() -> void:
 				dk, dr[0], 100.0 * dr[1] / maxf(dr[0], 1.0), 100.0 * dr[2] / maxf(dr[0], 1.0),
 				100.0 * dr[3] / maxf(dr[0], 1.0), 100.0 * dr[4] / maxf(dr[0], 1.0)])
 	print(kinds.report(games))
+	print(kinds.put_backs())
 	_box_report(box, mvps)
 	quit(0)
 

@@ -38,6 +38,11 @@ var _got := {}                 # skater id -> [t, from a teammate's pass]
 var _deke := {}                # skater id -> t its deke started
 var shots: Array = []          # {"kind", "react", "set", "speed", "dist", "open", "goal", "one_timer"}
 var no_shot_goals := 0
+var _shot_t := {}              # skater id -> when he last shot (#342: his own rebound)
+var _saved := -1               # whose shot the last save stopped
+var _saved_kind := ""          # ... and what kind of shot that was
+var _was := Vector3.ZERO       # the puck's velocity a tick ago, and each skater's facing: what a one-timer met (#343)
+var _faced := {}
 
 
 ## Call once per tick after Match.step (its events are this tick's).
@@ -55,6 +60,10 @@ func tick(m: Match) -> void:
 			"save":
 				_rebound_t = t
 				_rebound_net = m.skaters[int(e["who"])].team
+				_saved = -1
+				if not shots.is_empty() and m.skaters[int(shots[-1]["who"])].team != _rebound_net:
+					_saved = int(shots[-1]["who"])
+					_saved_kind = String(shots[-1]["kind"])
 			"post":
 				_rebound_t = t
 				_rebound_net = -1
@@ -74,6 +83,9 @@ func tick(m: Match) -> void:
 			"goal":
 				if not last_goal_shot:
 					no_shot_goals += 1
+	_was = m.puck.vel
+	for s in m.skaters:
+		_faced[s.id] = s.forward()
 	# The puck's owner or its heading changed: the goalie has something new to read.
 	var pk := m.puck
 	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
@@ -128,7 +140,65 @@ func _shot(m: Match, e: Dictionary) -> void:
 	var own := float(g.get("set_t")) >= OWN_SET if g.get("set_t") != null else false   # the goalie's own quick read (#130)
 	shots.append({"kind": kind, "react": t - change_t, "set": gset, "own": own, "speed": m.puck.shot_speed, "dist": dist,
 		"open": open, "goal": false, "one_timer": e.get("one_timer", false), "type": String(e.get("type", "")),
-		"warn": float(e.get("warn", 0.0)), "hidden": bool(e.get("hidden", false))})
+		"warn": float(e.get("warn", 0.0)), "hidden": bool(e.get("hidden", false)),
+		"who": s.id, "role": s.role, "since": t - _rebound_t, "own_reb": kind == "rebound" and _saved == s.id,
+		"first": _saved_kind, "turn": _turn_to(s, goal - s.pos), "puck_turn": _turn_to(s, -_was)})
+
+
+## Degrees between the way `s` faced the tick before and `way`.
+func _turn_to(s: Skater, way: Vector3) -> float:
+	var f: Vector3 = _faced.get(s.id, s.forward())
+	var d := Vector3(way.x, 0.0, way.z)
+	return rad_to_deg(f.angle_to(d.normalized())) if d.length() > 0.1 else 0.0
+
+
+## #342, #343: how many goals are rebounds, the shooter's own apart, how soon after the save; and one-timers: how far the
+## shooter had to turn from where he faced to the net, and to where the puck came from.
+func put_backs() -> String:
+	var goals := 0
+	var n := {}
+	var reb_t: Array = []
+	var own_t: Array = []
+	var turn: Array = []
+	var pturn: Array = []
+	var roles := {}
+	for sh in shots:
+		var g := 1 if sh["goal"] else 0
+		goals += g
+		var ks := []
+		if sh["kind"] == "rebound":
+			ks.append("rebound")
+			reb_t.append(sh["since"])
+			if sh["own_reb"]:
+				ks.append("own")
+				own_t.append(sh["since"])
+				if sh["first"] == "breakaway":
+					ks.append("own_rush")
+		if sh["one_timer"]:
+			ks.append("ot_reb" if sh["kind"] == "rebound" else "ot_pass")
+			turn.append(sh["turn"])
+			pturn.append(sh["puck_turn"])
+			var ro: Array = roles.get_or_add(sh["role"], [0, 0])
+			ro[0] += 1
+			ro[1] += g
+			if sh["turn"] > 80.0:
+				ks.append("ot_back")
+			if sh["puck_turn"] > 100.0:
+				ks.append("ot_blind")
+		for k in ks:
+			var a: Array = n.get_or_add(k, [0, 0])
+			a[0] += 1
+			a[1] += g
+	var out := PackedStringArray()
+	for k in [["rebound", "rebounds"], ["own", "... the shooter's own"], ["own_rush", "... of those off his breakaway"], ["ot_reb", "one-timed rebounds"],
+			["ot_pass", "one-timed passes"], ["ot_back", "one-timers facing over 80 degrees off the net"], ["ot_blind", "one-timers on a puck he wasn't looking at"]]:
+		var a: Array = n.get(k[0], [0, 0])
+		out.append("%s %d of goals %.1f%% (%d shots, %.0f%% in)" % [k[1], a[1], 100.0 * a[1] / maxf(goals, 1), a[0], 100.0 * a[1] / maxf(a[0], 1)])
+	var by := PackedStringArray()
+	for ro in roles:
+		by.append("%s %d/%d" % [ro, roles[ro][1], roles[ro][0]])
+	return "PUT-BACKS (#342, #343): " + "; ".join(out) + "\n  after the save, median s: rebounds %.2f, his own %.2f; a one-timer's turn to the net median %.0f deg, to the puck %.0f deg; one-timers in / shot by class: %s" % [
+		_median(reb_t), _median(own_t), _median(turn), _median(pturn), ", ".join(by)]
 
 
 ## The GOAL KINDS table: per kind, goals and their share, shots and the share scored, the goalie's time (median, on
