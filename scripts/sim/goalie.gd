@@ -115,6 +115,22 @@ const SCREEN_LATE := 0.05      # ... and the goalie, reading it as if moving, is
 const READ_JITTER := 0.04      # ... give or take this, a fresh roll each shot
 const READ_ERR := 0.12         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll) ...
 const READ_ERR_MOVING := 0.2   # ... when it wasn't set as the shot left (#130: still sliding or turning, it misreads more)
+# A puck it can see coming that isn't a shot straight at it (#347, the owner: "A real nhl goalie would stop a shot on a 3
+# second fixed path about 100% of the time"): the Cleric's guided shot read on its real way (`guided_path`), and any
+# other loose puck on its way into the net (`going_in`: a pass at a corner, a puck off a body or the boards).
+const PATH_STAND := 0.5        # m: it stands in a guided puck's way this far short of where it crosses the goal line ...
+const PATH_TOP := 1.4          # ... or less, for one dropping in from above: where it has come down to this, in reach of his hands
+# ... but misjudges where a puck that is still bending will cross (the owner: "have the goalie track curving shots but less
+# accurately ... a very curvy shot close to the net to be hard to stop. But a shot from the opposite goal should be
+# stoppable"): `curve_off`, metres across and up, re-read every tick, so his guess closes in on the puck as it comes.
+const CURVE_MISS := 8.0        # m at most for each radian its way still has to turn to its corner, the way it turns ...
+const CURVE_WATCH := 0.8       # ... 1/e of it left after he has watched it this long (s) ... (times this shot's share,
+                               # Puck.curve_miss, drawn as it leaves)
+const IN_SPEED := 6.0          # m/s toward its goal line: a loose puck going in at this or more it reads like a shot ...
+const IN_LATE := 0.05          # ... this much later (s): there was no shot to see leave
+const IN_WIDE := 0.1           # m: past the post or over the bar by more than this, a puck isn't going in
+const IN_TAKE := 1.0           # m: a skater this close to where the puck will pass him takes it first (a pass to a man
+                               # in front of the net, not at it): the goalie plays him, not the pass
 const HIGH_Y := 0.55           # m: the AI goes with a hand for a shot crossing it higher than this ...
 const MIDDLE_X := 0.4          # ... unless it's this close to its middle (the chest takes it) ...
 const FIVE_X := 0.23           # ... and with the pads closed for a low one this close to its middle
@@ -227,6 +243,8 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		g.hold_t += dt
 		g.vel = Vector3.ZERO
 		return
+	if m.phase == Match.Phase.PLAY:
+		_spot(m, g)
 	if m.phase != Match.Phase.PLAY:
 		m.goalie_roam[g.team] = 0
 	elif _roam(m, g, dt):
@@ -529,14 +547,17 @@ static func _roam_play(m: Match, g: Skater) -> void:
 
 ## A shot on its way to the goalie's net, once it has had REACT (REACT_SET when it was set, #130) to read it: {"at": where on the shot's path to stand
 ## (as far out as it would stand for a puck there, at least SQUARE_MIN), "face": back along the path}; {} otherwise.
+## The same for a loose puck going in that isn't a shot (#347: `_spot`), and a guided one by its real way (`_path_line`).
 static func shot_line(m: Match, g: Skater) -> Dictionary:
 	var pk := m.puck
-	if not pk.loose() or pk.in_goal >= 0 or pk.shot_by < 0 or pk.flight_t < (g.react_at if g.react_at >= 0.0 else REACT) + pk.read_late:
+	if not pk.loose() or pk.in_goal >= 0 or not read(g, pk):
 		return {}
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)
-	var gv := read_vel(pk)
-	var v := Vector3(gv.x, 0.0, gv.z)
+	var fl := guided_path(pk)
+	if not fl.is_empty():
+		return _path_line(g, fl, curve_off(pk))
+	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
 	var come := -v.z * out                  # m/s toward the goal line
 	if come < 2.0:
 		return {}
@@ -556,6 +577,151 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
 	return {"at": at, "face": -v}
 
 
+## Has the goalie had the time to read the loose puck `pk` (REACT, REACT_SET when set, plus what is late about a shot; for
+## one that isn't a shot the moment `_spot` gave it)?
+static func read(g: Skater, pk: Puck) -> bool:
+	if pk.shot_by < 0:
+		return g.react_at >= 0.0 and pk.flight_t >= g.react_at
+	return pk.flight_t >= (g.react_at if g.react_at >= 0.0 else REACT) + pk.read_late
+
+
+## How far off the goalie judges where a guided puck will cross him (#347): m along the goal line (world x) and up. He
+## takes it to have come round further than it has: too far the way it turns. The more its way still has to turn and the less
+## he has watched it, the more; nothing for one flying straight.
+static func curve_off(pk: Puck) -> Vector2:
+	if pk.guide_t < 0.0:
+		return Vector2.ZERO
+	var turn := (pk.guide_at - pk.pos).normalized() - pk.vel.normalized()
+	return pk.curve_miss * Vector2(turn.x, turn.y) * CURVE_MISS * exp(-pk.flight_t / CURVE_WATCH)
+
+
+## The way a Cleric's guided shot will go (#347), flown ahead once (Puck.fly_ahead) and kept on the puck (Puck.flown):
+## good as long as the puck is where it says, so a touch, a freeze or anything else that moved it off has it flown again
+## if it is still guided, and dropped if not ({}: an ordinary puck). It stays good when the magic gives out in flight:
+## the copy saw that coming.
+static func guided_path(pk: Puck) -> Dictionary:
+	if pk.flown.is_empty() and pk.guide_t < 0.0:
+		return {}
+	var shot := pk.shot_by >= 0 and pk.loose() and pk.in_goal < 0
+	if shot and path_i(pk) >= 0:
+		return pk.flown
+	if not shot or pk.guide_t < 0.0 or absf(pk.flight_t - pk.guide_t) > 0.0001:
+		pk.flown = {}
+		return {}
+	var fl := pk.fly_ahead()
+	fl["t"] = pk.flight_t
+	pk.flown = fl
+	return fl
+
+
+## Where on its way flown ahead the puck is now, -1 when it isn't on it.
+static func path_i(pk: Puck) -> int:
+	if pk.flown.is_empty():
+		return -1
+	var at: PackedVector3Array = pk.flown["pos"]
+	var i := roundi((pk.flight_t - float(pk.flown["t"])) / Match.DT)
+	return i if i >= 0 and i < at.size() and at[i].distance_squared_to(pk.pos) < 0.0001 else -1
+
+
+## shot_line for a guided puck (#347): in its way PATH_STAND before it crosses the goal line (PATH_TOP), facing back along it there
+## (up the ice for one dropping in from above), `off` m across and up from it, as he misjudges it; {} when it isn't coming in.
+static func _path_line(g: Skater, fl: Dictionary, off: Vector2) -> Dictionary:
+	var at: PackedVector3Array = fl["pos"]
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var end := at.size() - 1
+	while end > 0 and (at[end].z - goal.z) * out < 0.0:
+		end -= 1
+	if absf(at[end].x - goal.x) > Rink.NET_W * 0.5 + 0.6 or (at[end].z - goal.z) * out > 1.0:
+		return {}
+	var k := end
+	while k > 0 and at[k].distance_to(at[end]) < PATH_STAND and at[k - 1].y + off.y < PATH_TOP:
+		k -= 1
+	var v: Vector3 = (fl["vel"] as PackedVector3Array)[k]
+	var face := -Vector3(v.x, 0.0, v.z)
+	if face.length() < 0.35 * v.length():
+		face = Vector3(0.0, 0.0, out)
+	return {"at": Vector3(at[k].x + off.x, 0.0, goal.z + out * maxf((at[k].z - goal.z) * out, POST_OUT)), "face": face}
+
+
+## Where and when a guided puck's way meets the goalie's front (#347), where by his judgment (`curve_off`): [x to its right,
+## y, s from now]; [] when it doesn't.
+static func _path_cross(g: Skater, pk: Puck) -> Array:
+	var at: PackedVector3Array = pk.flown["pos"]
+	var fw := g.forward()
+	var i := path_i(pk)
+	for k in range(i, at.size()):
+		if (at[k] - g.pos).dot(fw) <= 0.1:
+			var off := curve_off(pk)
+			return [(at[k] - g.pos).dot(g.right()) + off.x * g.right().x, maxf(at[k].y + off.y, pk.rest_y()), (k - i) * Match.DT]
+	return []
+
+
+## Is a loose puck on its way into the goalie's net (#347), at IN_SPEED or more and not past a post or over the bar by
+## IN_WIDE (straight on, no drag; its height by gravity)?
+static func going_in(g: Skater, pk: Puck) -> bool:
+	if not pk.loose() or pk.in_goal >= 0 or pk.frozen > 0.0:
+		return false
+	var goal := Rink.own_goal(g.team)
+	var out := Rink.attack_sign(g.team)
+	var come := -pk.vel.z * out
+	var ahead := (pk.pos.z - goal.z) * out
+	if come < IN_SPEED or ahead <= BEHIND:
+		return false
+	var t := ahead / come
+	if absf(pk.pos.x + pk.vel.x * t - goal.x) > Rink.NET_W * 0.5 + IN_WIDE:
+		return false
+	return not pk.airborne() or pk.pos.y + pk.vel.y * t - 0.5 * Puck.GRAVITY * t * t < Rink.NET_H + IN_WIDE
+
+
+## Will a skater take this puck before it gets to the net (#347): one whose body is within IN_TAKE of it as it goes by?
+static func _taken_first(m: Match, g: Skater, pk: Puck) -> bool:
+	var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+	var sp := v.length()
+	var u := v / sp
+	var p := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	var end := absf(pk.pos.z - Rink.own_goal(g.team).z) / maxf(absf(u.z), 0.01)
+	for o in m.skaters:
+		if o.is_goalie() or not o.can_act() or o.no_pick > 0.0:
+			continue
+		var t := clampf((o.pos - p).dot(u), 0.0, end) / sp
+		var at := o.pos + o.vel * t
+		var along := (at - p).dot(u)           # (again from where he'll be by then)
+		if along > 0.5 and along < end and (at - p - u * along).length() < IN_TAKE:
+			return true
+	return false
+
+
+## A loose puck that isn't a shot (#347): the goalie sees it is going in and starts to read it, IN_LATE later than a
+## shot (from when it left, or from when its way turned in: off the boards, past the man it was meant for). One that
+## isn't going in, or that somebody will take first, it doesn't read; once it reads one it stays with it.
+static func _spot(m: Match, g: Skater) -> void:
+	var pk := m.puck
+	if pk.shot_by >= 0 and pk.loose():
+		return                     # a shot: ai_move reads it
+	if not going_in(g, pk):
+		g.read_at = -1.0
+		g.react_at = -1.0
+		return
+	if g.react_at >= 0.0 and pk.flight_t > 0.0:
+		return
+	g.read_at = -1.0
+	g.react_at = -1.0
+	if _taken_first(m, g, pk):
+		return
+	_start_read(m, g, pk, IN_LATE)
+
+
+## The goalie starts to read a puck on its way now: when it slides to it (react_at) and when it may start its save move
+## (read_at), in the puck's flight_t, `by` s later than a shot it saw leave.
+static func _start_read(m: Match, g: Skater, pk: Puck, by: float) -> void:
+	var screened := screen(m, g, pk)
+	var was_set := g.set_t >= SET_TIME and not screened   # #130: set as it left, it reads the shot quicker; #196: not through a screen
+	by += pk.flight_t + (SCREEN_LATE if screened else 0.0)
+	g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + by + m.rng.randf_range(-READ_JITTER, READ_JITTER)
+	g.react_at = (REACT_SET if was_set else REACT) + by
+
+
 ## A shot on its way to the goalie's net that it hasn't read yet (#270, Sean: "Generally scoring from medium distance
 ## (near the hash marks in front of the net) or from long range (near the blue line) seems way too hard without a perfect
 ## shot, even when using powers."): before, its positioning went on following the puck in flight (out from the middle of
@@ -568,7 +734,7 @@ static func unread(m: Match, g: Skater) -> bool:
 	var pk := m.puck
 	if m.phase != Match.Phase.PLAY or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
 		return false
-	if pk.read_late <= 0.0 or pk.flight_t >= (g.react_at if g.react_at >= 0.0 else REACT) + pk.read_late:
+	if pk.read_late <= 0.0 or read(g, pk):
 		return false
 	return arrive_in(g, pk) < INF
 
@@ -605,6 +771,8 @@ static func cut_angle(m: Match, g: Skater) -> Dictionary:
 	var c := m.skaters[pk.holder]
 	if c.team == g.team or c.is_goalie():
 		return {}
+	if c.guide_armed:
+		return {}                               # #347: the gold glow on her blade: a shot that bends round it has no angle to cut
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)
 	var at_c := Vector3(pk.pos.x, 0.0, pk.pos.z)
@@ -728,21 +896,18 @@ static func _cover(m: Match, g: Skater) -> void:
 ## The AI's save move (#104): MOVE_REACT (give or take READ_JITTER; MOVE_REACT_SET when it was set as the shot left, #130)
 ## after a shot it reads where the puck will cross it, off by READ_ERR (READ_ERR_MOVING when it wasn't set), and starts the move toward there (`move_for`),
 ## once a shot; still in a move from a save, it can start the new one once RECOVER into it (#130: a rebound). A shot it
-## reads late (#99) it moves for late.
+## reads late (#99) it moves for late. A loose puck going in that isn't a shot (#347) it moves for the same way, once
+## `_spot` has it reading it.
 static func ai_move(m: Match, g: Skater) -> void:
 	var pk := m.puck
-	if g.played or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
+	var shot := pk.shot_by >= 0
+	if g.played or not pk.loose() or pk.in_goal >= 0:
 		g.read_at = -1.0
 		g.react_at = -1.0
 		return
-	if pk.flight_t <= 0.0:
-		var screened := screen(m, g, pk)
-		var was_set := g.set_t >= SET_TIME and not screened   # #130: set as it left, it reads the shot quicker; #196: not through a screen
-		g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)
-		g.react_at = REACT_SET if was_set else REACT
-		if screened:
-			g.read_at += SCREEN_LATE
-			g.react_at += SCREEN_LATE
+	if shot and pk.flight_t <= 0.0:
+		_start_read(m, g, pk, 0.0)
+		g.read_at += pk.read_late
 		# #217: the read counts from the start of the wind-up it saw (Puck.warn: a slap's, a wrist shot's draw; none for
 		# a snap or a one-timer, nor through a screen, which Match._let_go already took off)
 		if pk.warn > 0.0:
@@ -760,7 +925,8 @@ static func ai_move(m: Match, g: Skater) -> void:
 	if at.x == INF:
 		return
 	var err := READ_ERR if g.react_at >= 0.0 and g.react_at < REACT else READ_ERR_MOVING   # (#130: react_at says it was set)
-	err += pk.read_err     # #174: a shot through a Rogue's smoke is misread more
+	if shot:
+		err += pk.read_err     # #174: a shot through a Rogue's smoke is misread more
 	at += Vector2(m.rng.randfn(0.0, err), m.rng.randfn(0.0, err))
 	if pk.flight_t < pk.fool_t:
 		at.x += Vector3(pk.fool, 0.0, 0.0).dot(g.right())      # #329
@@ -815,33 +981,30 @@ static func screen(m: Match, g: Skater, pk: Puck) -> bool:
 ## Vector2(INF, INF) when it isn't coming at it.
 static func cross(g: Skater, pk: Puck) -> Vector2:
 	var fw := g.forward()
+	if not guided_path(pk).is_empty():     # #347: by its real way
+		var pc := _path_cross(g, pk)
+		return Vector2(INF, INF) if pc.is_empty() else Vector2(float(pc[0]), float(pc[1]))
 	var ahead := (pk.pos - g.pos).dot(fw)
-	var pv := read_vel(pk)
-	var come := -pv.dot(fw)
+	var come := -pk.vel.dot(fw)
 	if come < 2.0 or ahead < -0.2:
 		return Vector2(INF, INF)
 	var t := maxf(ahead, 0.0) / come
-	var at := pk.pos + pv * t
-	if pk.guide_t < 0.0 and (pk.airborne() or pk.vel.y > 0.5):
+	var at := pk.pos + pk.vel * t
+	if pk.airborne() or pk.vel.y > 0.5:
 		at.y = maxf(pk.pos.y + pk.vel.y * t - 0.5 * Puck.GRAVITY * t * t, pk.rest_y())
 	return Vector2((at - g.pos).dot(g.right()), at.y)
 
 
 ## How long until the puck reaches the goalie's front (s), INF when it isn't coming at it.
 static func arrive_in(g: Skater, pk: Puck) -> float:
+	if not guided_path(pk).is_empty():     # #347
+		var pc := _path_cross(g, pk)
+		return INF if pc.is_empty() else float(pc[2])
 	var fw := g.forward()
-	var come := -read_vel(pk).dot(fw)
+	var come := -pk.vel.dot(fw)
 	if come < 2.0:
 		return INF
 	return maxf((pk.pos - g.pos).dot(fw), 0.0) / come
-
-
-## The way a goalie reads the puck as going (#175): its velocity, except a Cleric's guided shot, read by the corner it
-## is bound for (straight at it at its speed; Match.GUIDE_LATE later than a straight shot, through read_late).
-static func read_vel(pk: Puck) -> Vector3:
-	if pk.guide_t >= 0.0:
-		return (pk.guide_at - pk.pos).normalized() * pk.vel.length()
-	return pk.vel
 
 
 ## The move for a puck crossing at (x, y): a hand high, a pad low, the five-hole low in the middle; none for one at the

@@ -18,6 +18,11 @@ freezing it. The tables after it: `docs/DESIGN.md`, "Perfect shots (#329)". The 
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
 
+**Since then:** changes 3 and 3b below are built (ticket 347, 17 Dec): the goalie follows the Cleric's guided shot on its real path,
+misjudging it while it bends hard (the owner: "a very curvy shot close to the net to be hard to stop"), and reads any loose
+puck going in. Numbers: `docs/DESIGN.md`, "The goalie reads the puck's real way (#347)"; `--part=curve` of the probe is its
+table. The text below is the goalie before it.
+
 ## The one-page version
 
 **1. "They don't react to long shots." True, and it is on purpose: it is a dice roll.**

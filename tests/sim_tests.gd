@@ -48,6 +48,7 @@ func _init() -> void:
 	_goal_grid()
 	_long_shots()
 	_goalie_set()
+	_goalie_347()
 	_cut_angle()
 	_roam()
 	_roam_home()
@@ -2270,6 +2271,173 @@ func _goalie_set() -> void:
 	g2.move_t = Goalie.RECOVER + 0.01
 	ok(not early and Goalie.start_move(g2, Goalie.Move.GLOVE) and g2.save_move == Goalie.Move.GLOVE and g2.move_t == 0.0,
 			"#130: a save move can give way to a new one %.2f s into it (a rebound), not before" % Goalie.RECOVER)
+
+
+## #347: the Cleric `dist` m straight out, her shot armed `lead` ticks before she winds up, LT held `hold` ticks (6 a snap,
+## 40 a wrist shot) as a person shoots, the crosshair `yaw` degrees round from the net and `up` radians up. Steps till the
+## puck has left; returns the match.
+func _guided_away(dist: float, yaw: float, up: float, hold: int, lead: int, seed_value: int) -> Match:
+	var m := Match.new([["heavy", "cleric", "rogue"], OLD_LINES[1]], ["realm", "greenskins"], {}, seed_value)
+	m.phase = Match.Phase.PLAY
+	m.puck = Puck.new()
+	for s in m.skaters:
+		if not s.is_goalie():
+			s.pos = Vector3(-10.0 + s.id * 2.5, 0.0, -20.0)
+			s.state = Skater.State.SKATE
+	m.goalie(1).pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	m.goalie(1).facing = PI
+	var c := m.skaters[1]
+	var side := -1.0 if seed_value % 2 == 0 else 1.0
+	c.pos = Vector3(side * 0.5, 0.0, Rink.GOAL_Z - dist)
+	m.give_puck(c)
+	for k in 90:
+		c.guide_armed = k >= 90 - lead
+		c.facing = 0.0
+		m.step(_intents(m))
+	c.guide_armed = true
+	var it := Intent.new()
+	it.aim_from = c.pos + Vector3(0.0, 2.4, 0.0)
+	var way := Vector3(-c.pos.x, 0.0, Rink.GOAL_Z - c.pos.z).normalized().rotated(Vector3.UP, deg_to_rad(yaw) * side)
+	it.aim = (way + Vector3(0.0, tan(up), 0.0)).normalized()
+	var its := _intents(m)
+	its[1] = it
+	for k in hold + 8:
+		it.shoot = k < hold
+		m.step(its)
+		if m.puck.loose():
+			break
+	return m
+
+
+## Steps till the goalie (team 1's) stops the puck or it's in, at most `ticks`: "goal", "save" or "none". "read": did it
+## start to read a puck or a save move meanwhile?
+func _goalie_end(m: Match, ticks := 240) -> Dictionary:
+	var g := m.goalie(1)
+	var r := {"res": "none", "read": false}
+	for k in ticks:
+		for e in m.events:
+			if e["kind"] in ["goal", "save", "cover"]:
+				r["res"] = e["kind"]
+				return r
+		m.step(_intents(m))
+		r["read"] = r["read"] or g.react_at >= 0.0 or g.move_t >= 0.0
+	return r
+
+
+## #347 (the owner, about the Cleric's guided shot aimed away from the net: "I'd rather improve the goalie so it can stop
+## this. A real nhl goalie would stop a shot on a 3 second fixed path about 100% of the time"): the goalie reads a guided
+## puck on the way it will really go, flown ahead once, misjudging it while it still bends, and a loose puck going into its net that isn't a shot as if it
+## were one; not a pass that isn't going in, nor one to a man in front.
+func _goalie_347() -> void:
+	# the owner's two ends: "a shot from the opposite goal should be stoppable", however it is aimed ...
+	var far := 0
+	for k in 16:
+		if _goalie_end(_guided_away([54.0, 30.0][k % 2], [0.0, 45.0, 90.0, 175.0][k / 2 % 4], 0.2, 6 if k < 8 else 40, 0, 4000 + k), 360)["res"] == "goal":
+			far += 1
+	ok(far <= 1, "#347: the guided shot from the far goal and the red line is stopped, however it's aimed (%d of 16 went in)" % far)
+	# ... "a very curvy shot close to the net to be hard to stop"; the more it curves the harder
+	var near := [0, 0, 0]
+	for a in 3:
+		for k in 32:
+			if _goalie_end(_guided_away([6.0, 7.0][k / 2 % 2], [0.0, 25.0, 90.0][a], [-0.15, 0.0, 0.2][a], 6 if k < 16 else 40, 0 if k % 8 < 4 else 45, 4100 + k))["res"] == "goal":
+				near[a] += 1
+	ok(near[2] >= 14 and near[2] <= 29, "#347: from 6-7 m, curving hard, it mostly beats a set goalie, not always (%d of 32)" % near[2])
+	ok(near[0] < near[1] and near[1] < near[2], "#347: the more it curves from there the harder it is to stop (0, 25 and 90 degrees off: %d, %d, %d of 32)" % near)
+	# and from 18 m aimed behind her, all in before, mostly stopped
+	var mid := 0
+	for k in 16:
+		if _goalie_end(_guided_away(18.0, 160.0, 0.35, 6 if k % 4 < 2 else 40, 0, 4200 + k))["res"] == "goal":
+			mid += 1
+	ok(mid <= 5, "#347: the guided shot from 18 m aimed behind her is mostly stopped (%d of 16 went in)" % mid)
+	# the way flown ahead: once a flight, and the one the puck takes to the goal line
+	var m := _guided_away(18.0, 160.0, 0.35, 40, 0, 4001)
+	m.goalie(1).pos.x = 8.0                                          # (out of the way)
+	m.step(_intents(m))
+	var first := m.puck.flown
+	var off := 0.0
+	var same := true
+	var n := 0
+	while m.puck.in_goal < 0 and n < 120:
+		same = same and is_same(m.puck.flown, first)
+		off = maxf(off, 0.0 if Goalie.path_i(m.puck) >= 0 else INF)
+		m.goalie(1).pos.x = 8.0
+		m.step(_intents(m))
+		n += 1
+	var at: PackedVector3Array = first.get("pos", PackedVector3Array([Vector3.ZERO]))
+	ok(same and off == 0.0 and n > 20 and absf(at[-1].z - m.puck.pos.z) < 0.3,
+			"#347: a guided puck's way is worked out once and the puck takes it into the net (%d ticks, same %s)" % [n, same])
+	ok(not (NetSnap.fields()["puck"] as Array).has(&"flown"), "#347: it isn't sent online")
+	# touched, or frozen: no longer on it
+	m = _guided_away(18.0, 160.0, 0.35, 40, 0, 4001)
+	m.step(_intents(m))
+	var had := not Goalie.guided_path(m.puck).is_empty()
+	m.puck.vel = Vector3(3.0, 0.0, 0.0)
+	m.puck.flight_t = 0.0
+	m.puck.shot_by = -1
+	var gone := Goalie.guided_path(m.puck).is_empty()
+	m = _guided_away(18.0, 160.0, 0.35, 40, 0, 4001)
+	m.step(_intents(m))
+	m._freeze(m.skaters[3])
+	m.step(_intents(m))
+	ok(had and gone and Goalie.guided_path(m.puck).is_empty() and not _goalie_end(m, 60)["read"],
+			"#347: touched or frozen, the goalie drops it (%s, %s)" % [had, gone])
+	# a pass along the ice at a corner, at a set goalie: all but a few went in before
+	var tried := 0
+	var let_in := 0
+	for dist in [8.0, 12.0, 20.0]:
+		for speed in [15.0, 24.0]:
+			for side in [-1.0, 1.0]:
+				tried += 1
+				if _goalie_end(_pass_at(Vector2(-2.0 * side, dist), Vector2(1.3 * side, 0.0), speed))["res"] == "goal":
+					let_in += 1
+	ok(let_in == 0, "#347: A's pass at a corner is stopped by a set goalie (%d of %d went in)" % [let_in, tried])
+	# passes that aren't going in: wide of the net, across the slot, too slow: it doesn't read them
+	var odd := 0
+	for p: Array in [[Vector2(-2.0, 12.0), Vector2(2.2, 0.0), 20.0], [Vector2(6.0, 12.0), Vector2(-3.0, 0.0), 24.0],
+			[Vector2(-6.0, 5.0), Vector2(6.0, 4.0), 24.0], [Vector2(0.0, 12.0), Vector2(0.0, 0.0), 5.0]]:
+		if _goalie_end(_pass_at(p[0], p[1], p[2]), 45)["read"]:
+			odd += 1
+	ok(odd == 0, "#347: a pass that isn't going in, or too slow to, the goalie doesn't go for (%d of 4)" % odd)
+	# a pass to a man in front, the net behind him: it plays him, not the pass
+	m = _pass_at(Vector2(-2.0, 14.0), Vector2(1.0, 0.0), 18.0, Vector2(0.1, 5.0))
+	var read := false
+	var got := false
+	for k in 60:
+		read = read or m.goalie(1).react_at >= 0.0
+		got = got or m.skaters[2].has_puck
+		if got:
+			break
+		m.step(_intents(m))
+	ok(got and not read, "#347: nor for a pass to a man in front of the net (he got it %s, it read it %s)" % [got, read])
+	# its own side's pass back at the net: stopped like any other
+	m = _pass_at(Vector2(-2.0, 12.0), Vector2(1.3, 0.0), 20.0, Vector2.INF, 3)
+	ok(_goalie_end(m)["res"] != "goal", "#347: a teammate's pass at its own net doesn't go in")
+	# a pass carries nothing over from the last shot
+	m = _empty_match()
+	m.puck.read_late = 0.5
+	m.puck.read_err = 0.5
+	m.give_puck(m.skaters[1])
+	m.release(m.skaters[1], Vector3(1.0, 0.0, Rink.GOAL_Z), 20.0, false)
+	ok(m.puck.read_late == 0.0 and m.puck.read_err == 0.0, "#347: a pass isn't read late for the shot before it")
+
+
+## A pass from skater `who` at `from` (x across, m out from team 1's goal line) toward `to` at `speed`, team 1's goalie
+## settled; a teammate of his stands at `man`.
+func _pass_at(from: Vector2, to: Vector2, speed: float, man := Vector2.INF, who := 1) -> Match:
+	var m := _empty_match()
+	var s := m.skaters[who]
+	s.pos = Vector3(from.x, 0.0, Rink.GOAL_Z - from.y)
+	m.give_puck(s)
+	m.goalie(1).pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	m.goalie(1).facing = PI
+	if man != Vector2.INF:
+		m.skaters[2].pos = Vector3(man.x, 0.0, Rink.GOAL_Z - man.y)
+		m.skaters[2].facing = PI
+	for k in 90:
+		s.facing = 0.0
+		m.step(_intents(m))
+	m.release(s, Vector3(to.x, 0.0, Rink.GOAL_Z - to.y), speed, false)
+	return m
 
 
 ## Ticket 99, Sean: "shoot the puck at different areas of the goal at different speeds so we can catch other 100% scoring

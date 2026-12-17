@@ -824,7 +824,7 @@ post, at a set goalie): 2 of 80 from 10 m, 1 of 80 from 20 m.
 What changed (Claude's numbers):
 - **A shot it hasn't read, it doesn't see** (`Goalie.unread`): until REACT (REACT_SET when set) plus the shot's
   `read_late`, the goalie carries on as it was, no tracking, its facing kept. A shot read on time it follows as before.
-  This one rule covers every late read: from range, the Ranger's deadeye, smoke, a guided shot, a
+  This one rule covers every late read: from range, the Ranger's deadeye, smoke, a
   sold fake.
 - **The late read from the hash marks to the blue line** (`Goalie.late_read`): none inside `LATE_FAR.x` 6 m, all of it
   from 10 m (8-20 m before), fading out again from `LATE_FADE` 16 m to none from 24 m (centre ice is the Ranger's
@@ -865,6 +865,57 @@ score. `_deadeye` (a set goalie, 25-30 m) 32% of armed rockets (32%). Shot simul
 6.9 / 18.1% (25.0 / 94.4%), 26 m 2.8 / 16.7% (41.7 / 72.2%), 20 m 38.9 / 25.0% (27.8 / 38.9%). Bots (20 games, seeds
 100 / 200): save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3), rockets scored 21% / 26% (36% / 41%);
 problems 0. The plain shots' range table from 12 m out against a moving goalie is a few points under #270's (the plant).
+
+### The goalie reads the puck's real way (#347)
+
+The owner, about the Cleric's guided shot aimed away from the net: "I'd rather improve the goalie so it can stop this. A real
+nhl goalie would stop a shot on a 3 second fixed path about 100% of the time". Then: "have the goalie track curving shots but less accurately ... I want a very curvy shot close to the net to be hard to stop.
+But a shot from the opposite goal should be stoppable".
+
+Before, the goalie read a guided puck as flying straight at its corner and stood on that line; the puck came in round it and
+scored 24 of 24 from any distance when aimed behind her. It had the time (0.5-1.7 s) and spent it in the wrong place. The shot
+is as it was; only the AI goalie changed (Claude's numbers):
+- **He knows the way it will go** (`Goalie.guided_path`): as it leaves, a copy is flown on once with the puck's own steering
+  and physics (`Puck.fly_ahead`, what `would_score` costs) and kept on the puck (`Puck.flown`). He stands in that way
+  `PATH_STAND` 0.5 m short of where it crosses the goal line (nearer for one dropping in from above: where it has come down
+  to `PATH_TOP` 1.4 m, in reach of his hands; by the height he judges, so close in he is out too far), faces back along it (up the ice for one dropping in from above)
+  and times and picks his save move from where it meets his front (`_path_cross`). It is good while the puck is where it
+  says, tick by tick, so a touch or a freeze drops it by itself; a copied match flies the same one; online only the host's
+  goalies use it, and it isn't sent.
+- **But misjudges the bend** (`Goalie.curve_off`): he takes the puck to have come round further than it has. The error is a
+  share (one across, one up, 0 to 1, drawn once as it leaves: `Puck.curve_miss`) of `CURVE_MISS` 8 m for each radian its way
+  still has to turn to its corner, times e^(-t / `CURVE_WATCH` 0.8 s) for the t he has watched it. Asked again every tick, so
+  his guess closes in on the puck smoothly. From close in he has to commit while it still bends hard; from far out the
+  little bend that is left and the long look make it next to nothing. One flying straight he reads as any shot. (Its read
+  used to come 0.04 s late for the curve, `GUIDE_LATE`: gone, this is instead of it.)
+- **No step out against an armed Cleric** (`cut_angle`): the gold glow is on her blade, and there is no angle to cut on a
+  puck that bends round.
+- **Any loose puck going in is read like a shot** (`_spot`, `going_in`): at `IN_SPEED` 6 m/s or more toward the goal line,
+  bound between the posts and under the bar (give or take `IN_WIDE` 0.1 m), `IN_LATE` 0.05 s later than a shot, from when it
+  left or from when its way turned in (a bounce, past the man it was for). A pass at a corner was never read before. Not a
+  pass going anywhere else, nor one a skater will take first (`_taken_first`: within `IN_TAKE` 1 m of him as it goes by), nor
+  a frozen puck. A teammate's pass at its own net he stops too. A pass starts with no late read or misread left from the
+  last shot.
+
+`tools/goalie_probe.gd -- --part=curve --n=12`: goals of the shots that went in or were stopped (from in front up to 2.5 m to
+the side, half snaps, half wrist shots, half armed 0.75 s before), by how far off the net the crosshair was:
+
+| from | set: 0 deg | 45 | 90 | 180 | sliding: 0 deg | 45 | 90 | 180 |
+|---|---|---|---|---|---|---|---|---|
+| 4 m | 0 of 48 | 33 of 48 (69%) | 33 of 48 (69%) | 37 of 48 (77%) | 24 of 48 (50%) | 29 of 48 (60%) | 29 of 48 (60%) | 31 of 48 (65%) |
+| 6 m | 0 of 48 | 36 of 48 (75%) | 35 of 48 (73%) | 36 of 48 (75%) | 24 of 48 (50%) | 38 of 48 (79%) | 43 of 48 (90%) | 39 of 48 (81%) |
+| 8 m | 2 of 48 (4%) | 21 of 48 (44%) | 20 of 48 (42%) | 19 of 48 (40%) | 19 of 48 (40%) | 36 of 48 (75%) | 39 of 48 (81%) | 32 of 48 (67%) |
+| 12 m | 6 of 48 (12%) | 20 of 48 (42%) | 21 of 48 (44%) | 8 of 48 (17%) | 1 of 48 (2%) | 15 of 48 (31%) | 14 of 48 (29%) | 9 of 48 (19%) |
+| 18 m | 1 of 48 (2%) | 3 of 48 (6%) | 4 of 48 (8%) | 1 of 48 (2%) | 2 of 48 (4%) | 3 of 48 (6%) | 2 of 48 (4%) | 1 of 48 (2%) |
+| 25 m | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| 40 m | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| 55 m | 0 of 43 | 0 of 38 | 0 of 25 | 0 of 25 | 0 of 43 | 0 of 38 | 0 of 25 | 0 of 25 |
+
+A's pass at the far corner, 8 to 29 m (`--part=net`): 0 of 384 (336 of 384 before); the same puck as a shot 7 of 384 (as
+before).
+
+Bots aim the guided shot at the net and don't pass at corners, so matches don't move: 20 games on seed 100, 4.8 goals a game (4.8),
+save % 73.5 (72.8), problems 0. Tests: `_goalie_347` in sim_tests.
 
 ## Controls (first build)
 
@@ -1982,8 +2033,8 @@ bot's target), `GUIDE_IN` 0.32 m inside the post and the bar, `GUIDE_LOW` 0.2 m 
 `guide_at`, `guide_t`, `guide_by`; each tick before its substeps `_puck` calls `Puck.steer`: the velocity turns toward
 the corner at `2 v sin(a) / d` (a circle's arc from the way it left to the corner), gravity cancelled, so it arrives.
 As it leaves it is never more than `GUIDE_OFF` 0.9 rad off the line to the corner. A holder, the boards, a post, the
-goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck by
-its corner (`Goalie.read_vel`, used by `shot_line` and `cross`), `GUIDE_LATE` 0.04 s late (`read_late`). The shot's
+goal line, another shot or `GUIDE_MAX` 2 s ends it (`_guide_end`, a `guide_end` event). Goalies read a guided puck on
+its real way, misjudging it while it bends (#347, "The goalie reads the puck's real way"). The shot's
 on-target test is done again with the curve (`Puck.would_score`'s `guide`). A `guided` event (who, corner, pos). Her
 passive, silence (`ROLES`' `"silence": 4.0`): `_actions` asks `silencer(s)` before any Y; an opponent Cleric in play and
 on her feet within 4 m makes the press nothing (no cooldown, a `silenced` event with who and by; SILENCED on that

@@ -68,11 +68,22 @@ speed, exactly at the crosshair as any shot) is guided. In flight the puck curve
 the corner of the opponents' net nearest where the crosshair points (0.32 m inside the post and the bar; a low corner
 0.2 m off the ice), on a circle's arc from the way it left, held up against gravity so it arrives. A crosshair more than
 52 degrees off the corner's way is brought in to that. Any touch (a save, a block, a stick, the boards, a post), the
-goal line or 2 s ends the magic, and the puck flies on as any puck. Goalies read it by the corner it's bound for, 0.04 s
-later than a straight shot: it is saveable. The same cooldown as the shield (one cooldown for both).
+goal line or 2 s ends the magic, and the puck flies on as any puck. The same cooldown as the shield (one cooldown for both).
 
-Constants: `Match.GUIDE_POWER` (a bot's shot), `GUIDE_IN`, `GUIDE_LOW`, `GUIDE_OFF`, `GUIDE_MAX`, `GUIDE_LATE`;
-`Match.guide_corner`, `_guide_arm`, `_guided_shot`; `Puck.steer`, `Puck.guide_at`; `Goalie.read_vel`.
+The goalie (ticket 347) follows the curve, but misjudges it. The owner: "have the goalie track curving shots but less accurately ... I want a very curvy shot close to the net to be hard to stop.
+But a shot from the opposite goal should be stoppable". He takes the puck to have come round further than it
+has, by more the harder it is still bending and the less he has watched it, and his guess closes in as it comes. So the
+curve is worth it close in:
+
+- From 4-6 m, the crosshair 45 degrees or more off the net, it beats a set goalie about three times in four.
+- From 8 m about four times in ten, from 12 m the same or less; from 18 m about one in ten (at most one in six).
+- From 25 m and further, up to the far goal, he stops nearly every one, however it is aimed.
+- Aimed at the net it hardly bends, and is stopped like any shot of hers.
+- Seeing the gold glow he stays back in his net instead of stepping out: there is no angle to cut.
+
+Constants: `Match.GUIDE_POWER` (a bot's shot), `GUIDE_IN`, `GUIDE_LOW`, `GUIDE_OFF`, `GUIDE_MAX`;
+`Match.guide_corner`, `_guide_arm`, `_guided_shot`; `Puck.steer`, `Puck.guide_at`, `Puck.fly_ahead`;
+`Goalie.guided_path`, `curve_off`, `CURVE_MISS`, `CURVE_WATCH`.
 
 ## Passive: silence
 
@@ -112,8 +123,8 @@ behind her) or `--moment=shield` (`shield.json`).
 - Knock HER down: the shield on her teammate pops (ticket 301).
 - The shield only helps the one teammate for 2 s, and a carrier can still lose the puck to a goalie, a pass picked off
   or a shot blocked.
-- The guided shot is only her own soft shot (up to 30 m/s) and the goalie still reads where it is going; a skater in the
-  way ends the magic; armed, a check that takes her puck (or her pass) loses the charge.
+- The guided shot is only her own soft shot (up to 30 m/s) and from further out the goalie reads the curve in
+  time: get her away from the net; a skater in the way ends the magic; armed, a check that takes her puck (or her pass) loses the charge.
 - The silence needs her within 4 m: a skater stays away from her before using Y, or knocks her down (then she
   silences nobody).
 
@@ -125,6 +136,7 @@ behind her) or `--moment=shield` (`shield.json`).
 - Ticket 198: Y with the puck arms the next shot instead of shooting.
 - Ticket 280: the shield reaches 25% less far.
 - Ticket 301: concentration: floored or killed, her shield and her armed shot end.
+- Ticket 347: the goalie follows the guided shot's curve, less surely the harder it bends.
 
 ## Open questions
 
