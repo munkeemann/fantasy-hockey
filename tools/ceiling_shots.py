@@ -5,7 +5,7 @@
     python tools/ceiling_shots.py sky    --dir=build/ceiling --n=10    ... the crosshair swung all the way round
     python tools/ceiling_shots.py retest --dir=build/ceiling --n=60              every cell found, on fresh seeds
     python tools/ceiling_shots.py final  --dir=build/ceiling --n=200 [--per=3]   the best few a class, on fresh seeds again
-    python tools/ceiling_shots.py hard   --dir=build/ceiling --n=40              the same, with a person's misses
+    python tools/ceiling_shots.py hard   --dir=build/ceiling --n=40 [--in=x.jsonl] the same, with a person's misses
     python tools/ceiling_shots.py trio   --dir=build/ceiling --n=60              the same, against six bots
     python tools/ceiling_shots.py table  --dir=build/ceiling [--csv=docs/ceiling/shots.csv]
 
@@ -100,7 +100,7 @@ def main():
         save("top.jsonl", best(int(A.get("per", "3"))) + load("extra.jsonl"))      # (extra: shots set by hand)
         test("top.jsonl", "f", "plain", A.get("n", "200"), 9000)
     elif cmd == "hard":
-        test("top.jsonl", "h", "aim,time,pos", A.get("n", "40"), 8000)
+        test(A.get("in", "top.jsonl"), "h", "aim,time,pos", A.get("n", "40"), 8000)
     elif cmd == "trio":
         test("top.jsonl", "t", "trio", A.get("n", "60"), 7000)
     elif cmd == "table":
