@@ -1194,7 +1194,8 @@ otherwise for now".
   toward the stick's way at `BACK_TOP` (0.65) of the class's top speed (the Barbarian 6.4 m/s, the Ranger 6.76, the Rogue
   7.09; the Monk's burst counts) by `BACK_PUSH` (0.45) of its push a second (the Sniper, hidden since, 5.2 m/s/s, steady: 2.6 m/s after
   0.5 s against 4.1 forwards). Pressed in a forward rush it eases down along the stick's way at `BACK_OVER` (3 m/s/s,
-  as over the top forwards) and brakes harder if the stick points elsewhere. Off the stick it glides. **No sprint**:
+  as over the top forwards); with the stick pulled against the run it brakes as hard as forwards (`REVERSE_BRAKE`, #344: it had
+  slid on up-ice for almost 2 s), then backs off. Off the stick it glides. **No sprint**:
   RT / Shift does nothing and costs no stamina meanwhile (Claude's pick: backwards is for holding a gap, not chasing).
   Let go and it skates as before, turning toward the stick.
 - **The rest.** A shot's or a pass's wind-up (LT, A, a one-timer held) still turns the body to the crosshair, as

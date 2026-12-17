@@ -8884,6 +8884,22 @@ func _back_face() -> void:
 			if took < 0.0 or took > 0.4 or (absf(off) > 3.0 and took < 0.3) or absf(_bf_off(s)) > 0.01 or s.vel.distance_to(v) > 0.3:
 				bad.append("id %d off %.2f: %.2f s, ends %.2f, vel %s" % [id, off, took, _bf_off(s), s.vel])
 	ok(bad.is_empty(), "#344: RB held, it turns to face the other team's end from any facing, both teams, half a turn in %.2f s, its speed kept %s" % [slowest, str(bad)])
+	# RB in an up-ice rush, the stick pulled home: it brakes as hard as without RB, and is going home within 1.5 s, every weight.
+	bad = []
+	for role in ["heavy", "ranger", "rogue"]:
+		var a := _bf_match(1, 0.0, Vector2(0.0, 20.0), role)
+		var m: Match = a[0]
+		var s: Skater = a[1]
+		var sg: float = a[2]
+		var fast := s.top_speed(false)
+		s.vel = Vector3(0.0, 0.0, fast * sg)
+		_back_run(m, s, Vector3(0.0, 0.0, -sg), true, 30)
+		var half := s.vel.z * sg
+		var want := fast - Skater.REVERSE_BRAKE * float(s.stats().get("reverse", 1.0)) * 0.5
+		_back_run(m, s, Vector3(0.0, 0.0, -sg), true, 60)
+		if half > want + 0.3 or s.vel.z * sg > -0.5:
+			bad.append("%s: %.1f m/s up-ice after 0.5 s (%.1f wanted), %.1f after 1.5 s" % [role, half, want, s.vel.z * sg])
+	ok(bad.is_empty(), "#344: RB and the stick home in an up-ice rush, it brakes hard and gets going home %s" % str(bad))
 	# It leans toward a puck up-ice, BACK_LEAN at most; not toward one level with it or behind.
 	bad = []
 	for id in [1, 4]:

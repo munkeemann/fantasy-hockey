@@ -711,7 +711,10 @@ func _skate_back(want: Vector3, amount: float, slow: float, dt: float, events: A
 		vel = vel.normalized() * v if v > 0.0 else Vector3.ZERO
 		return
 	var goal := want * amount * btop
-	var nv := vel.move_toward(goal, float(stats()["push"]) * BACK_PUSH * slow * dt)
+	var rate := float(stats()["push"]) * BACK_PUSH
+	if vel.dot(want) < 0.0:      # (#344) RB in an up-ice rush, the stick back: it brakes as hard as it does forwards, then backs off
+		rate = maxf(rate, REVERSE_BRAKE * float(stats().get("reverse", 1.0)) * amount)
+	var nv := vel.move_toward(goal, rate * slow * dt)
 	if v > btop and vel.dot(want) > 0.0 and nv.length() < v - BACK_OVER * dt:
 		nv = nv.normalized() * (v - BACK_OVER * dt)   # too fast to push on: it eases down, as over the top forwards
 	vel = nv
