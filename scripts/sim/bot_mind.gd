@@ -10,12 +10,13 @@ extends RefCounted
 ## (#271, Bot.AIM_ERROR). react: s before a puck changing hands is noticed. risk: s by which a pass may be too late and still be tried.
 ## bite: the chance a defender goes for a deke. keen: the chance a tick a check or Y it wants is pressed.
 ## perfect: the chance a wrist shot or slap from PERFECT_FROM m or more is a perfect one (#329). hands: the miss times this. dangle: the chance a tick a carrier pulls the puck from a stick check.
+## timing (#348): s his let-go of a one-timer is off the puck's arrival (a normal spread; early he whiffs, late he just takes it).
 ## A tournament team's stars (Tournament.WITS) say their own, key by key.
 const LEVELS := [
-	{"react": 0.18, "risk": 0.0, "bite": 0.3, "keen": 1.0, "hands": 1.0, "dangle": 0.15, "perfect": 0.3},
-	{"react": 0.24, "risk": 0.08, "bite": 0.42, "keen": 0.7, "hands": 1.0, "dangle": 0.12, "perfect": 0.18},
-	{"react": 0.31, "risk": 0.16, "bite": 0.55, "keen": 0.45, "hands": 1.0, "dangle": 0.08, "perfect": 0.09},
-	{"react": 0.4, "risk": 0.26, "bite": 0.7, "keen": 0.25, "hands": 1.0, "dangle": 0.04, "perfect": 0.02},
+	{"react": 0.18, "risk": 0.0, "bite": 0.3, "keen": 1.0, "hands": 1.0, "dangle": 0.15, "perfect": 0.3, "timing": 0.075},
+	{"react": 0.24, "risk": 0.08, "bite": 0.42, "keen": 0.7, "hands": 1.0, "dangle": 0.12, "perfect": 0.18, "timing": 0.092},
+	{"react": 0.31, "risk": 0.16, "bite": 0.55, "keen": 0.45, "hands": 1.0, "dangle": 0.08, "perfect": 0.09, "timing": 0.12},
+	{"react": 0.4, "risk": 0.26, "bite": 0.7, "keen": 0.25, "hands": 1.0, "dangle": 0.04, "perfect": 0.02, "timing": 0.157},
 ]
 # Hands: a shot's stray, radians as seen from the puck (a normal spread across and up and down; the parts add up).
 const HAND := 0.0145           # set, nobody near, facing it
@@ -66,7 +67,7 @@ const SHOOTER_T := 1.5         # ... this long after the shot at most
 ## a loose puck), home (m nearer his own end he counts when the last man back is picked), eyes (how long he needs to see and
 ## read a puck, times the usual), wide (rad more
 ## he sees either side), open (rad more he may be turned off the net to one-time it), quick (a one-timer's miss, times the usual),
-## calm (all of a one-timer's stray, times the usual), put_back (a one-timed rebound's power).
+## calm (all of a one-timer's stray, times the usual), time (the one-timer's timing error, times the usual), put_back (a one-timed rebound's power).
 const HABITS := {
 	"heavy": {"hit": 1.4},
 	"paladin": {"home": 4.0},
@@ -75,7 +76,7 @@ const HABITS := {
 	"sorcerer": {"hold": 0.75},
 	"cleric": {"hold": 0.7},
 	"druid": {"chase": 0.15},
-	"monk": {"eyes": 0.4, "wide": 1.1, "open": 0.4, "quick": 0.0, "calm": 0.45, "put_back": 0.8},     # #343: the best there is in front of the net
+	"monk": {"eyes": 0.4, "wide": 1.1, "open": 0.4, "quick": 0.0, "calm": 0.45, "time": 0.7, "put_back": 0.8},     # #343: the best there is in front of the net
 }
 
 
@@ -239,12 +240,15 @@ static func look(m: Match, s: Skater) -> void:
 		match String(e["kind"]):
 			"shot":
 				w["seen"] = 0.0
+				w.erase("late")            # (#348: a new way, timed anew)
 				if int(e["who"]) == s.id:
 					w["shot_t"] = 0.0
 			"pass", "tip", "stick_hit":
 				w["seen"] = 0.0
+				w.erase("late")
 			"save", "post", "block":
 				w["seen"] = 0.0
+				w.erase("late")
 				var late := level(m, s, "react") * BOUNCE * habit(s, "eyes", 1.0)
 				if float(w["shot_t"]) < SHOOTER_T:
 					late += SHOOTER
@@ -260,6 +264,54 @@ static func look(m: Match, s: Skater) -> void:
 		w["faced"] = float(w.get("faced", 0.0)) + Match.DT
 	else:
 		w["faced"] = 0.0
+
+
+## A bot's one-timer, timed as a person's is (#348): he holds the stick back while he wants it (it.shoot, Bot._ready_one_timer)
+## and lets go as the puck gets to him, give or take his level's "timing", drawn once a puck's way. Early, the swing may meet
+## nothing (Match._whiff); late, he has taken it first and still gets it away, or is too late and just has it. Only a puck he can
+## one-time (can_one_time); a Monk leaves a mate's shot to his tip. True: the one-timer has this tick, nothing else does.
+static func swing(m: Match, s: Skater, it: Intent) -> bool:
+	if s.is_goalie() or m.phase != Match.Phase.PLAY:
+		return false
+	if s.swing_t < 0.0 and s.catch_t < 0.0 and (not it.shoot or s.has_puck):
+		return false
+	var w := mind(m, s)
+	if s.has_puck:
+		if not bool(w.get("can", false)):
+			return false                   # (he never had the one-timer: he has the puck, and looks again)
+		_swing_now(m, s, it, w, s.catch_t + Match.DT * 1.5 > float(w.get("late", INF)))   # (past the window: held too long)
+		return true
+	if s.swing_t >= 0.0:
+		_swing_now(m, s, it, w, true)
+		return true
+	w["pw"] = it.power
+	if not w.has("late"):
+		w["late"] = 0.0 if m.practice else m.rng.randfn(0.0, level(m, s, "timing") * habit(s, "time", 1.0))
+	var pk := m.puck
+	if pk.holder >= 0 or (Match.tip_reach(s) > 0.0 and pk.shot_by >= 0 and m.skaters[pk.shot_by].team == s.team \
+			and Vector2(pk.vel.x, pk.vel.z).length() >= Match.TIP_MIN):
+		w["can"] = false
+		return false
+	w["can"] = can_one_time(m, s, it)
+	if bool(w["can"]) and s.wind_t >= Match.SWING_HOLD - 0.0001 and float(Match.puck_comes(s, pk)[0]) - Match.DT <= -float(w["late"]):
+		_swing_now(m, s, it, w, true)
+		return true
+	return false
+
+
+## Nothing but the one-timer this tick: the shot he wants, and the button let go or still held.
+static func _swing_now(m: Match, s: Skater, it: Intent, w: Dictionary, go: bool) -> void:
+	it.shoot = not go
+	it.swing = go
+	it.target = Bot._shot_spot(m, s)
+	it.power = float(w.get("pw", 1.0))
+	it.face = open_up(m, s) if not s.has_puck else Vector3.ZERO
+	it.pass_held = false
+	it.ability = false
+	it.check = false
+	it.body = false
+	it.stop = false
+	it.backward = false
 
 
 ## Whether a bot waiting with the stick up can one-time the puck as it gets there (#343, the owner: "bots need to view the puck as

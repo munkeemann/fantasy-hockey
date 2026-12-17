@@ -8,7 +8,8 @@ extends RefCounted
 ##   skate     W A S D                 left stick          (camera-relative)
 ##   aim       mouse                   right stick
 ##   shoot     left mouse or Q         LT                  held: the power meter; let go to shoot exactly at the
-##                                                         crosshair (#86: only shoots; the left stick has no say)
+##                                                         crosshair (#86: only shoots; the left stick has no say).
+##                                                         Without the puck: let go as it gets to you, a one-timer (#348)
 ##   sprint    Shift                   RT
 ##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
 ##   stick     right mouse             X                   with the puck a deke; without it the stick check (#77),

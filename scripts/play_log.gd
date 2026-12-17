@@ -32,6 +32,9 @@ extends RefCounted
 ##            onside lines; #218's dangles: dangle (who, dangle: toe_drag / across / shield / legs, sold: a fake sold
 ##            it, from / to: the puck's spot on the blade [across, ahead] in m), dodge (a stick check aimed where a
 ##            dangled puck was missed it), shield_block, fake_bite (who bit), sold_shot, a steal by "legs"):
+##            #348's one-timers: every swing is either a shot line with one_timer true (timing: s off perfect, early below
+##            0; window: s either side; timed: the power that gave; d: m the puck was from the blade as LT was let go)
+##            or a whiff line (why: early / late / far, t: s off perfect, d); swing_held: LT held past the window, he just took the puck;
 ##            its fields as the sim wrote them, plus "@p" (every skater's [x, z], by id) and "@k" (the puck)
 ##   in       a person's input edge, at the tick it acts in. k: shoot (down: true pressed / false let go), sprint,
 ##            stop and backward (RB / Z: skating backwards without the puck, #216; with it the dangles, #218) (on), pass (A / Space, #86: down true pressed / false let go), check, ability (Y: the class ability,
@@ -423,9 +426,10 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 	# The power, as Match worked it out: the meter on the tick before (let go; A's for a pass), or a one-timer's catch.
 	var meter := float(w.pass_charge) if is_pass else float(w.charge)
 	var power := maxf(meter, Match.MIN_POWER)
+	var caught := via == "one_timer" and float(e.get("timing", 0.0)) <= 0.0   # (a late one, #348, leaves as any let-go does)
 	if via == "one_timer":
-		meter = s.charge
-		power = s.charge if s.charge > 0.0 else 0.75
+		power = float(e.get("timed", 0.75))     # #348: the timing's
+		meter = power
 	# #217: which of the three shots it was (the shot event's type) and the power that type left with
 	var shot_type := String(e.get("type", ""))
 	if not is_pass and via == "press":
@@ -434,7 +438,7 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		elif float(w.charge_t) >= 0.0:
 			power = float(Match.held_shot(float(w.charge_t))[1])
 	power = clampf(power, Match.MIN_POWER, 1.0)
-	var on := _aim(s, it, via != "one_timer")
+	var on := _aim(s, it, not caught)
 	var kind := String(on.kind)
 	# The pass's way as Match took it (#70, #86: in the skater's own frame, with the grace after letting go). Match turns
 	# it by the skater's facing now; a pass on letting go was made with the facing the tick began with, before the body
@@ -459,7 +463,7 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 	var v := _m.puck.vel
 	var flat := Vector2(v.x, v.z)
 	var taken := _m.puck.holder >= 0
-	var from := _m.puck.pos if via == "one_timer" else _m.puck.pos - v * Match.DT
+	var from := _m.puck.pos if caught else _m.puck.pos - v * Match.DT
 	var hd: Variant = _hd(flat) if flat.length() > 0.3 and not taken else null
 	var stick_hd: Variant = _hd(Vector2(way.x, way.z)) if Vector2(way.x, way.z).length() > 0.001 else null
 	var aim_hd: Variant = null
@@ -494,7 +498,7 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		d["istick"] = [ist.x, ist.z]
 	# The left stick against the skater (#70: up is where it faces, right its right): pushed this way, went that way.
 	# Facing as it let go: a release on letting go happens before the tick turns the body; a one-timer's after.
-	var facing := float(w.facing) if via != "one_timer" else s.facing
+	var facing := float(w.facing) if not caught else s.facing
 	var ls: Variant = left_stick(it)
 	d["ls"] = ls
 	d["facing"] = rad_to_deg(facing)

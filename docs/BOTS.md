@@ -42,7 +42,8 @@ they were, so the goalies are unchanged. One level against another (`--versus=`,
 beat Normal 17-6, Expert beat Easy 15-8 by 1.5 goals a game; Normal and Easy came out level (12-11).
 
 Since then (#342, #343, 17 Dec) they also have to see a puck and turn to the net to one-time it, and need a moment to find their own rebound:
-`docs/DESIGN.md`, "Rebounds and one-timers". The one-timers row above is from before that.
+`docs/DESIGN.md`, "Rebounds and one-timers". The one-timers row above is from before that. Since #348 they time
+them as well (`BotMind.LEVELS` "timing") and whiff some: "The one-timer's timing" there.
 
 Not done: bots still start too many hockey stops standing in front of the net (about 160 a minute of that job) and near the blue
 line (Sean's ticket 324). Whether it is more fun only people playing can say.

@@ -1447,8 +1447,8 @@ func _tag_on_view(me: int, id: int) -> Array:
 ## tune those parts of the game." From the practice screen, as a person: the Drill row steps on to each; Tip-ins (the
 ## Monk in the slot, the crosshair on the net: the point shots get tipped, the HUD counts, a toast a rep, SHOT COMING
 ## before each), Passing (Space / A with the skater turned to the dummy marked TARGET in gold: caught, the pass's speed,
-## the puck back each time; then one at the other dummy, missed), One-timers (Q / LT held: the feeds one-timed, a
-## toast a rep; let go: a fumble); Back / G still brings the puck back.
+## the puck back each time; then one at the other dummy, missed), One-timers (Q / LT let go as they come, #348: the feeds
+## one-timed, a toast a rep; never held: a fumble); Back / G still brings the puck back.
 func _skill_checks(menus: Menus, hud: Hud) -> void:
 	menus.press("practice")
 	while Settings.text_of("drill") != "Tip-ins":
@@ -1469,7 +1469,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 			sd != null and sd.mode == SkillDrill.Mode.TIPS and s.role == "monk" and s.pos.distance_to(sd.start_spot()) < 0.5
 			and game.skater_views[shooter].visible and m.skaters[shooter].team == s.team
 			and _tag_on_view(me, shooter)[0] == "Shooter" and hud.match_state().clock.begins_with("IN 0")
-			and "One-timer (hold, no puck)" in hud.match_state().strip_words,
+			and "One-timer (hold, time it)" in hud.match_state().strip_words,
 			"HUD %s, tag %s" % [hud.match_state().clock, str(_tag_on_view(me, shooter)[0])])
 	var aimed := _aim_at_net(m, s, pc, -1.0)
 	var toasts := _run_toasts(12.0, hud)
@@ -1495,7 +1495,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	var tag: Array = _tag_on_view(me, tgt)
 	_ok("passing: two teammates on their spots, the target's tag says TARGET in gold, the other Dummy; the puck on the stick",
 			sd.ids.size() == 2 and tgt >= 0 and tag[0] == "TARGET" and tag[1] == UiTheme.GOLD
-			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, no puck)" in
+			and _tag_on_view(me, other)[0] == "Dummy" and s.has_puck and not "One-timer (hold, time it)" in
 			hud.match_state().strip_words, "tags %s / %s, puck %s" % [str(tag), _tag_on_view(me, other)[0], s.has_puck])
 	var spots_seen := {}
 	toasts = []
@@ -1545,15 +1545,23 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 	pc = game.split.cams[me]
 	_run(0.2)
 	aimed = _aim_at_net(m, s, pc, 0.9)
-	_key(KEY_Q, true)
-	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
-	toasts = _run_toasts(14.0, hud)
+	toasts = []
+	var held := false
+	for k in int(14.0 / DT):            # #348: Q / LT held, let go in the tick the feed gets to them
+		var want := not Match.let_go_now(s, m.puck) and s.swing_t < 0.0 and not s.has_puck
+		if want != held:
+			held = want
+			_key(KEY_Q, held)
+			_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0 if held else 0.0)
+		for x: String in _run_toasts(DT * 1.1, hud):
+			if toasts.is_empty() or toasts[-1] != x:
+				toasts.append(x)
 	_key(KEY_Q, false)
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	var shots := sd.good + sd.saved + sd.wide
-	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT held one-times them, a toast a rep",
+	_ok("one-timers: the feeds come across from different spots (PASS COMING), Q / LT let go in time one-times them, a toast a rep",
 			aimed and shots >= 2 and "PASS COMING" in toasts and hud.match_state().clock.begins_with("GOALS")
-			and toasts.any(func(x: String) -> bool: return x in ["GOAL!", "SAVE", "WIDE", "WHISTLE"]),   # (WHISTLE: he caught it)
+			and toasts.any(func(x: String) -> bool: return x.get_slice("  ", 0) in ["GOAL!", "SAVE", "WIDE", "WHISTLE"]),   # (WHISTLE: he caught it)
 			"%s; toasts %s" % [sd.text(), str(toasts)])
 	var fum := sd.missed
 	toasts = _run_toasts(6.0, hud)

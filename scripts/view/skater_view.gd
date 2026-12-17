@@ -250,7 +250,7 @@ func sync(s: Skater, dt: float) -> void:
 	var lean_to := lean_x if s.state == Skater.State.SKATE else 0.0
 	_lean = move_toward(_lean, lean_to, dt * 4.0)
 	_lean_node.rotation = Vector3(0.0, 0.0, -_lean * LEAN_MAX)
-	if s.wobble > 0.0 and s.state == Skater.State.SKATE:
+	if s.wobble > 0.0 and (s.state == Skater.State.SKATE or s.whiff > 0.0):
 		# rocked by a body check (#75): a quick wobble, back and forth and side to side, dying away
 		var w := s.wobble_amp * minf(s.wobble / 0.35, 1.0) * sin(s.wobble * WOBBLE_HZ)
 		_lean_node.rotation.x += w * 0.7
@@ -320,6 +320,10 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.SHOOT:
 			action = "shoot_release"
 			at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / Match.SHOOT_TIME
+			if s.swing_t >= 0.0:     # #348: a one-timer's swing comes down to the ice as its window runs out ...
+				at = RELEASE_HIT * clampf(s.swing_t / maxf(s.swing_w, 0.01), 0.0, 1.0)
+			elif s.whiff > 0.0:      # ... and, meeting nothing, goes on round slowly while he gets over it
+				at = RELEASE_HIT + s.state_t * (_clip_len(action) - RELEASE_HIT) / maxf(s.state_t + s.whiff, 0.05)
 		Skater.State.CHECK:
 			action = "check"
 			at = _fit(action, s.state_t, Match.CHECK_TIME)

@@ -88,7 +88,7 @@ const ROLES := {
 	# shot; tip: its passive, how far from his blade a teammate's shot is tipped (Match._tips; 1.5 x Match.TIP_R).
 	# Claude's numbers.
 	"monk": {"name": "Monk", "top": 10.3, "sprint": 12.9, "push": 12.5, "turn": 3.1, "weight": 0.95, "shot": 32.0,
-		"stamina": 1.4, "size": 1, "tip": 1.5},
+		"stamina": 1.4, "size": 1, "tip": 1.5, "swing": 1.5, "whiff": 0.6},   # (#348: his one-timer's window and a whiff's recovery, times the usual)
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -181,6 +181,15 @@ var slap_go := false           # the slap is let go: it leaves once slap_t reach
 var slap_perfect := false      # #329: ... and as a perfect slap (let go in the gold band; a bot's when it asks)
 var slap_target := Vector3.ZERO   # a bot's slap: where it goes (a person's goes at the crosshair as it leaves)
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
+# The one-timer's timing (#348; Match._swing_tick, the numbers there):
+var wind_t := -1.0             # s shoot has been held without the puck, the stick back; -1: not
+var wind_off := false          # this hold of shoot began with the puck (or took it): no swing till it's let go
+var swing_t := -1.0            # VIEW: s since shoot was let go and he swings at the puck, -1: not
+var swing_w := 0.0             # ... how long this swing can meet it
+var swing_d := 0.0             # ... and how far the puck was from his blade as he let go, m
+var whiff := 0.0               # VIEW: s left of getting over a swing that met nothing
+var catch_t := -1.0            # s since he took the puck with the stick back (letting go now is a late one-timer), -1: not
+var catch_v := 0.0             # ... and how fast it came, m/s
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
 var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
@@ -669,7 +678,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		v = maxf(v - drag * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 3.0)
-	if held and (turn_to != Vector3.ZERO or back != Vector3.ZERO) and charge < 0.0 and not one_timer and pass_charge < 0.0:
+	if held and (turn_to != Vector3.ZERO or back != Vector3.ZERO) and charge < 0.0 and not one_timer and swing_t < 0.0 and pass_charge < 0.0:
 		# held by roots (#156): the feet stay, the body turns the way the stick points (RB held, #344: to back_way)
 		_turn_face(turn_to if back == Vector3.ZERO else back, back, dt)
 		return
@@ -680,13 +689,14 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 ## skater's, doesn't swing round after the left stick as it charges) or waiting for a one-timer, else the way it's
 ## going (the stick's way when nearly still). Skating backwards (#216, #344): `back`, its back_way.
 func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float, back: Vector3) -> Vector3:
-	if (charge >= 0.0 or one_timer or pass_charge >= 0.0) and it.aim != Vector3.ZERO:
+	var up := one_timer or swing_t >= 0.0     # #348: the stick back, or coming through
+	if (charge >= 0.0 or up or pass_charge >= 0.0) and it.aim != Vector3.ZERO:
 		var a := Vector3(it.aim.x, 0.0, it.aim.z)
 		if a.length() > 0.1:
 			return a.normalized()
-	if one_timer and it.face != Vector3.ZERO:
+	if up and it.face != Vector3.ZERO:
 		return it.face.normalized()       # #343: a bot waiting for it, open to the puck and the net
-	if (charge >= 0.0 or one_timer) and it.target != Vector3.ZERO:
+	if (charge >= 0.0 or up) and it.target != Vector3.ZERO:
 		var b := it.target - pos
 		b.y = 0.0
 		if b.length() > 0.1:

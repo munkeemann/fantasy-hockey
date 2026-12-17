@@ -277,6 +277,8 @@ func _drop_charges() -> void:
 			s.charge_t = -1.0
 			s.slap_t = -1.0
 			s.charge = -1.0
+		s.wind_t = -1.0          # (#348: nor a one-timer's swing)
+		s.wind_off = true
 		s.pass_t = -1.0
 
 

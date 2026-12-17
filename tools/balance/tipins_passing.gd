@@ -121,7 +121,8 @@ func _tip_rep(c: String, how: String) -> void:
 	var off := rr.randf_range(-1.2, 1.2)
 	var up := rr.randf_range(0.6, 0.95)
 	var ready := func(its: Array) -> void:     # LT held, or only the aim on the net
-		its[0].shoot = how != "aim"
+		its[0].swing = how != "aim" and Match.let_go_now(s, m.puck)   # (#348: let go in time)
+		its[0].shoot = how != "aim" and not its[0].swing
 		its[0].target = Bot._shot_spot(m, s)
 		its[0].power = 1.0
 	for i in 40:
@@ -185,7 +186,8 @@ func _one_timer_rep(c: String, how: String) -> void:
 				its[0].target = Bot._shot_spot(m, s)
 				its[0].shot_type = Match.SNAP
 		elif not s.has_puck:
-			its[0].shoot = true
+			its[0].swing = Match.let_go_now(s, m.puck)   # (#348: let go in time)
+			its[0].shoot = not its[0].swing
 			its[0].target = Bot._shot_spot(m, s)
 			its[0].power = 1.0 if how == "top" else 0.7)
 	var key := "onetimer|%s|%s" % [c, how]
