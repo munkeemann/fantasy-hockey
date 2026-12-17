@@ -347,6 +347,8 @@ func attempt(n: int, arm: String) -> Dictionary:
 	if crew:
 		r["picks"] = crew.picks()
 		r["sims"] = crew.sims()
+		for h: Head in crew.heads:
+			h.crew = null              # (they hold each other: let go)
 	return r
 
 
