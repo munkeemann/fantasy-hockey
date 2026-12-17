@@ -52,9 +52,22 @@ const MENU_TEXT := {
 	"host": "Play online: friends join this PC over the internet or the home network. Bots fill the rest.",
 	"join": "Play online: join a friend who picked Host. Type the address their join screen shows.",
 	"compendium": "Every class up close, what it does and what beats it, and how the game is played.",
+	"watch": "Perfect team v perfect team: six skaters who look ahead before every move.",
 	"settings": "Display, camera sensitivity, invert Y, puck cam on L3, volume, the online port. Developer: the shooting mode.",
 	"quit": "Close the game.",
 }
+
+## A recorded match's buttons (#349, WatchBar): what Game does, the words, the keys, the pad. (Left / right, A / D and the d-pad jump too;
+## up / down change the speed.)
+const WATCH_CONTROLS := [
+	["pause", "Pause", "Space", "A"],
+	["back", "Back 10 s", "Left", "LB"],
+	["on", "On 10 s", "Right", "RB"],
+	["speed", "Normal speed", "Up|Down", "Y"],
+	["leave", "Leave", "Esc", "B"],
+]
+const WATCH_PLAY := "Play"
+const WATCH_OVER := [["Watch again", "Enter", "Start"], ["Select", "Space", "A"], ["Menu", "Esc", "B"]]
 
 ## LT's row (#217, the three shots: Match.held_shot): a tap is a snap, held part way a wrist shot, to the top a slap.
 const SHOOT_ROW := "Shoot (tap snap, hold wrist, full slap)"

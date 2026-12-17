@@ -127,7 +127,30 @@ None has been tried in `bot.gd`. In the order I would try them:
 - It looks 1.4 s ahead, so it can't find slow plans, and without the puck it plays as the bot does. The real ceiling is higher.
 - The human player's first 4 matches were lost badly (-5.0) and are left out: it aimed so close to the posts that a degree of wobble missed.
   It then aimed further in. Halfway through (after 18 of the 33) it also learned to plan from where things will be 0.25 s on; no clear change.
-- Not tried: the other five classes, three such players together, checks and abilities without the puck.
+- Not tried here: the other five classes, three such players together (one match of it: below), checks and abilities without the puck.
+
+## Two perfect teams (#349)
+
+Both sides three such players sharing their plans (`tools/zone_play.gd`'s crew), perfect eyes and hands, the game's own goalies. They
+judge by goals for and against over the whole rink. One match, to watch in the game (WATCH A MATCH), so a taste, not a measurement:
+
+| each side, in 3 minutes | two perfect teams (1 match, 10-4) | two Expert teams (12 matches) |
+|---|---|---|
+| goals | 7.0 | 2.4 |
+| shots | 19.5 | 12.4 |
+| one-timers (goals from them) | 4.5 (4.5) | 0.8 (0.3) |
+| passes (that got there) | 27.5 (17.5) | 12.3 (8.5) |
+| body checks | 27.0 | 10.0 |
+| dangles | 12.0 | 2.4 |
+| steals | 8.0 | 4.7 |
+| saves | 7.5 | 8.7 |
+
+- They forecheck, fall back and clear like a team: without the puck mostly "chase it", "goal side of him", "back to our net" and
+  a body check. The longest anybody held the puck was 4.1 s.
+- **Each side expects bots.** In its head the other three play on as Expert bots, so it doesn't foresee what the other crew
+  does. That is probably part of why goals come so easily (not tested); sides that could read each other might defend better.
+
+`tools/perfect_match.gd` (its header has the switches); four processes share the work and the match comes out the same as with one.
 
 ## Do it again
 

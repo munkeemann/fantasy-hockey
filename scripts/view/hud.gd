@@ -165,9 +165,9 @@ func _build_replay() -> void:
 
 
 ## The goal replay is on or off (#89): its mark and hint; the GOAL banner fades out quickly as it starts.
-func show_replay(on: bool) -> void:
+func show_replay(on: bool, skips: bool = true) -> void:
 	_replay.visible = on
-	_replay_hint.visible = on
+	_replay_hint.visible = on and skips   # (#349: a recorded match has its own buttons there)
 	_replay_t = 0.0
 	_replay.modulate.a = 1.0
 	if on:
