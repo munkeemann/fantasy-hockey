@@ -28,6 +28,13 @@ fetch() {  # <file>: in $dir and checked, or the script stops
   checked "$1"
 }
 
+unpack() {  # <zip> <folder> [names...]: all of it, or only those. With Python: GitHub's Windows has no unzip
+  local py=python3 zip=$1 out=$2
+  if command -v cygpath > /dev/null; then py=python; zip=$(cygpath -m "$zip"); out=$(cygpath -m "$out"); fi
+  "$py" -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2], sys.argv[3:] or None)' "$zip" "$out" "${@:3}"
+  if [ "$(uname -s)" = Linux ]; then chmod -R u+x "$out"; fi      # (Python leaves the run bit out)
+}
+
 to="$dir-unpacked"
 mkdir -p "$to"
 case "$(uname -s)" in
@@ -37,7 +44,7 @@ case "$(uname -s)" in
          templates="$(cygpath -u "$APPDATA")/Godot/export_templates" ;;
 esac
 fetch "$zip"
-unzip -qo "$dir/$zip" -d "$to"
+unpack "$dir/$zip" "$to"
 godot="$to/$exe"
 if command -v cygpath > /dev/null; then godot=$(cygpath -m "$godot"); fi
 echo "GODOT=$godot" >> "${GITHUB_ENV:-/dev/null}"
@@ -46,7 +53,7 @@ if [ "${2:-}" = templates ]; then
   tpz="Godot_v${VERSION}_export_templates.tpz"
   fetch "$tpz"
   # only the two the game is built with
-  unzip -qo "$dir/$tpz" templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64 -d "$to"
+  unpack "$dir/$tpz" "$to" templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64
   mkdir -p "$templates/${VERSION/-/.}"
   cp -f "$to"/templates/* "$templates/${VERSION/-/.}/"
   ls -l "$templates/${VERSION/-/.}"
