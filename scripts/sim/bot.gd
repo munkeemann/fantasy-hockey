@@ -77,6 +77,7 @@ extends RefCounted
 const MEET_GAP := 4.0          # m: a moving pass of ours whose line passes his blade this close is his to meet ...
 const MEET_SPEED := 4.0        # ... going at least this fast (m/s) ...
 const MEET_LOOK := 0.4         # ... and he skates for where it will be this many seconds on at most (no stop, no sprint)
+const PASS_NEAR := 3.0         # m: a mate nearer than this is no pass (was 4: the man in front was never fed)
 
 const SHOOT_RANGE := 12.5
 # Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
@@ -247,8 +248,7 @@ const POINT_SHOT_CHANCE := 0.10    # a tick: with the puck at the point, a lane 
 const POINT_SHOT_ALONE := 0.04    # a tick, with nobody in front of the net
 const POINT_SHOT_NET := 5.0    # m: that teammate this close to the net (a screen, a rebound)
 const POINT_SHOT_FAR := 25.0   # m from the goal at most
-const POINT_PASS := 0.6        # added to the point man's spot value when a pressed carrier deep in the zone looks for a pass
-const POINT_OPEN := 4.0        # m: ... and nobody of theirs this close to him
+const POINT_OPEN := 4.0        # m: a pressed carrier deep in the zone passes back to the point man with nobody of theirs this close to him
 # The heavies (#292, the owner: "they probably do best near the net; obstructing goalie vision and shooting rebounds on
 # offense, clearing bodies and pucks from the net of defense. slamming people into the boards, etc."). Claude's numbers.
 const FRONT_EARLY := 4.0       # m: the puck (ours or loose) this far short of centre ice, he heads for the front of their net
@@ -798,18 +798,21 @@ static func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
 	return (ap - ab * t).length()
 
 
-## The teammate it would pass to (open, a clear lane, not behind it in its own end), or null.
+## The teammate it would pass to (open, a clear lane, not behind it in its own end), or null. #360: the point man is a
+## safety, not a target: a pressed carrier deep in the zone passes back to him when no other pass is on (or he is
+## better placed anyway).
 static func _best_pass(m: Match, s: Skater) -> Skater:
 	var best: Skater = null
 	var best_v := -INF
 	var pm := point_man(m, s.team)    # #209: back to the point, from deep in the zone
-	var deep_in := s.pos.z * Rink.attack_sign(s.team) > Rink.BLUE_Z + 8.0 and _open_by(m, s) < 3.2   # and pressed
 	var forced := _open_by(m, s) < PASS_PRESSED
+	var deep_in := s.pos.z * Rink.attack_sign(s.team) > Rink.BLUE_Z + 8.0 and forced   # and pressed
+	var to_pm := false                # the point man open for the pressed carrier's pass back
 	for o in m.team_skaters(s.team):
 		if o == s or o.tied_up() or o.out_of_play():
 			continue
 		var d := o.pos.distance_to(s.pos)
-		if d < 4.0 or d > 28.0 * Rink.SCALE:
+		if d < PASS_NEAR or d > 28.0 * Rink.SCALE:
 			continue
 		# #107: icing on, from its own half: not to a teammate over the red line (missed, it ices)
 		var sg := Rink.attack_sign(s.team)
@@ -819,10 +822,12 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 			continue
 		var v := _spot_value(m, o) + _to_person(m, o)
 		if o == pm and deep_in and _open_by(m, o) > POINT_OPEN:
-			v += POINT_PASS
-		if v > best_v:
+			to_pm = true                   # (the point's bonus waits: only when no other pass is on)
+		elif v > best_v:
 			best_v = v
 			best = o
+	if to_pm and (best == null or _spot_value(m, pm) + _to_person(m, pm) > best_v):
+		return pm                      # (no other pass on, or he is better placed anyway)
 	return best
 
 

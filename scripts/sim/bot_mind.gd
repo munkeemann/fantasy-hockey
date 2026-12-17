@@ -44,6 +44,7 @@ const PASS_SPARE := 0.12       # s to spare a pass nobody forces needs ...
 const PASS_FAR := 0.012        # ... and this much more for every metre beyond PASS_FAR_FROM
 const PASS_FAR_FROM := 12.0
 const PASS_PERSON := 0.35      # added to a person's spot value: a bot looks for them first
+const PASS_END := 1.4          # m (#360): the end of a pass's way where only the receiver's own marker is: not counted (nor the goalie)
 const LEAD_RUN := 2.5          # m/s (#360): a mate skating slower than this gets the pass on his stick, not led
 # Deciding
 const LEFT_T := 0.35           # s a person may leave a puck (or its carrier) that is theirs to go to before a bot goes
@@ -190,6 +191,10 @@ static func pass_point(s: Skater, mate: Skater) -> Array:
 		t = run_time(v0, Vector2(at.x - from.x, at.z - from.z).length())
 		at = Vector3(mate.blade().x, 0.0, mate.blade().z) + run * minf(t, 0.9)
 		at = Rink.keep_in(at, 0.5)["pos"]
+		var sg := Rink.attack_sign(s.team)
+		var line := Rink.BLUE_Z + Match.BLUE_HALF + Bot.POINT_IN - 0.5
+		if mate.blade().z * sg > line and at.z * sg < line:
+			at.z = line * sg               # #360: a mate inside their zone gets it inside, not led out over the line
 	return [at, t]
 
 
@@ -201,7 +206,8 @@ static func run_time(v0: float, d: float) -> float:
 	return maxf(t, 0.0)
 
 
-## By how many seconds the pass beats the quickest of them to every spot on its way (below 0: one of them gets there first).
+## By how many seconds the pass beats the quickest of them to every spot on its way (below 0: one of them gets there first);
+## #360: skaters only, and not the last PASS_END of it.
 static func pass_spare(m: Match, s: Skater, mate: Skater) -> float:
 	var pp := pass_point(s, mate)
 	var to: Vector3 = pp[0]
@@ -214,14 +220,16 @@ static func pass_spare(m: Match, s: Skater, mate: Skater) -> float:
 	var n := maxi(int(ceilf(d.length() / 1.2)), 1)
 	for k in n + 1:
 		var t := whole * k / n
-		var p := from + way * minf(Match.puck_run(v0, t), d.length())
+		var run := minf(Match.puck_run(v0, t), d.length())
+		if run > d.length() - PASS_END:
+			break                          # #360: the last of it is his and his marker's: what the catch is for
+		var p := from + way * run
 		for o in m.skaters:
-			if o.team == s.team or o.out_of_play() or o.state == Skater.State.DOWN:
+			if o.team == s.team or o.out_of_play() or o.state == Skater.State.DOWN or o.is_goalie():
 				continue
 			var at := o.pos + o.vel * minf(t, PASS_REACT)
 			var gap := maxf(Vector2(p.x - at.x, p.z - at.z).length() - PASS_REACH, 0.0)
-			var run := 4.0 if o.is_goalie() else maxf(o.top_speed(false) * 0.8, 4.0)
-			var need := gap / run + (PASS_REACT if gap > 0.0 else 0.0)
+			var need := gap / maxf(o.top_speed(false) * 0.8, 4.0) + (PASS_REACT if gap > 0.0 else 0.0)
 			spare = minf(spare, need - t)
 	return spare
 
