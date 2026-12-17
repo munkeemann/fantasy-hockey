@@ -108,6 +108,7 @@ func _init() -> void:
 	_concentration()
 	_tournament()
 	_camp()
+	_bots_324()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -7714,7 +7715,8 @@ func _point_man() -> void:
 	ok(held, "#209: he stays within 3 m of the line for 2 s more")
 	var fm := _point_stage([["medium", "medium", "light"], ["light", "light", "light"]], 240)
 	var fz := fm.skaters[0].pos.z * sg
-	ok(Bot._fast(fm, 0) > 0.3 and Bot._fast(m, 0) == 0.0 and fz < hz - 1.0 and absf(fz - line) < 3.0,
+	# (#324: his spot is POINT_DEEP x fast, 0.95 m, further out; 0.7 m of it seen, as he no longer stops short of a spot)
+	ok(Bot._fast(fm, 0) > 0.3 and Bot._fast(m, 0) == 0.0 and fz < hz - 0.7 and absf(fz - line) < 3.0,
 			"#209: against a faster team he sits further out (%.1f m from the line, %.1f against an even team; fast %.2f)" % [fz - line, hz - line, Bot._fast(fm, 0)])
 	# The turnover: their light takes the puck at the top of the circles; everyone plays on as bots.
 	var c := m.skaters[5]
@@ -9972,3 +9974,75 @@ func _camp() -> void:
 		for x in b.skaters:
 			sane = sane and x.pos.is_finite() and x.vel.length() < 40.0
 	ok(sane and b.stats.shots[0] + b.stats.shots[1] > 0, "#312: a minute of bots carrying every card plays on (%s shots)" % str(b.stats.shots))
+
+
+## #324 (Sean: "Fix bots spamming hockey stop near the line"): a bot coming at the blue line fast with offside on makes one
+## hockey stop and stays onside; a bot skating to his spot (the point man's _hold_at) stops at most once and settles; a
+## minute of bots with offside on makes few stops near the blue lines (before the fix about 1.5 a skater-second there).
+func _bots_324() -> void:
+	for t in 2:
+		var sg := Rink.attack_sign(t)
+		var m := _rules_match(false, true)
+		var s: Skater = m.team_skaters(t)[1]
+		s.pos = Vector3(7.0, 0.0, sg * (Rink.BLUE_Z - 14.0))   # (in the lane clear of the others on the red line)
+		s.facing = 0.0 if sg > 0.0 else PI
+		s.vel = Vector3(0.0, 0.0, sg * 7.0)
+		var stops := 0
+		var deepest := -INF
+		for k in 240:
+			var it := Intent.new()
+			it.move = Vector3(0.0, 0.0, sg)
+			it.sprint = true
+			Bot._onside(m, s, it)
+			var evs := _run_rules(m, 1, s.id, it, false)
+			for e in evs:
+				if e["kind"] == "stop" and int(e["who"]) == s.id:
+					stops += 1
+			deepest = maxf(deepest, s.pos.z * sg)
+		var edge := Rink.BLUE_Z + Match.BLUE_HALF
+		ok(stops == 1 and deepest < edge and s.pos.z * sg > edge - 4.0 and m.offside_skaters(t).is_empty(),
+				"#324: team %d at the blue line fast, offside on: one hockey stop, onside, waiting near it (%d stops, deepest %.2f of %.2f, ends %.2f)"
+				% [t, stops, deepest, edge, s.pos.z * sg])
+	# To a spot (_hold_at), coming in fast, then the spot drifting along the line as the point man's does.
+	var m2 := _empty_match()
+	var h: Skater = m2.skaters[0]
+	h.pos = Vector3(0.0, 0.0, -10.0)
+	h.facing = 0.0
+	h.vel = Vector3(0.0, 0.0, 6.0)
+	var spot := Vector3(0.0, 0.0, 2.0)
+	var stops2 := 0
+	for k in 360:
+		if k > 180:
+			spot.x = 3.0 * sin(float(k - 180) / 60.0)
+		var it2 := Intent.new()
+		Bot._hold_at(it2, h, spot)
+		var its := _intents(m2)
+		its[0] = it2
+		m2.step(its)
+		for e in m2.events:
+			if e["kind"] == "stop" and int(e["who"]) == 0:
+				stops2 += 1
+	ok(stops2 <= 1 and h.pos.distance_to(spot) < 2.5, "#324: to his spot fast, then it drifts: at most one stop, and he keeps with it (%d stops, %.1f m off)"
+			% [stops2, h.pos.distance_to(spot)])
+	# A minute of bots, offside on.
+	var b := Match.new([Match.USUAL.duplicate(), Match.USUAL.duplicate()], ["realm", "greenskins"], {}, 324)
+	b.offside = true
+	var near_t := 0.0
+	var near_stops := 0
+	for k in 60 * 60:
+		var its := []
+		for i in b.skaters.size():
+			its.append(Bot.think(b, i))
+		b.step(its)
+		if b.phase != Match.Phase.PLAY:
+			continue
+		var near := {}
+		for x in b.skaters:
+			if not x.is_goalie() and absf(absf(x.pos.z) - Rink.BLUE_Z) < 4.0:
+				near[x.id] = true
+				near_t += Match.DT
+		for e in b.events:
+			if e["kind"] == "stop" and near.has(int(e["who"])):
+				near_stops += 1
+	ok(near_t > 20.0 and near_stops / near_t < 0.5, "#324: a minute of bots, offside on: %.2f hockey stops a skater-second near the blue lines (%d in %.0f s)"
+			% [near_stops / maxf(near_t, 0.01), near_stops, near_t])

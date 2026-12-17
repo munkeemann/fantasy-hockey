@@ -347,6 +347,11 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
     the zone, a carrier waits outside while a teammate is still over, and in a delayed offside everyone over skates
     back out to tag up and leaves the puck. With icing on, a bot in its own half doesn't pass to a teammate over the
     red line (missed, that pass ices); the icings left are missed short passes.
+  - No stutter at the line (#324, Sean: "Fix bots spamming hockey stop near the line"): a hockey stop a bot starts
+    runs to the end (`Bot._stopping`; before, it let go a tick later and stopped again, over and over), and near the
+    line it carries only the speed it can glide off before its hold (`ONSIDE_EASE`, a stop only when `ONSIDE_HOT`
+    faster). The same for the point man's spot (`_hold_at`): one stop timed to end on the spot, and close in he pushes
+    only as fast as he can glide in. Hockey stops near the blue lines (within 4 m) went from 1.2 a skater-second (1.6 with offside on) to 0.2.
 
 ## Bots: the point man and the last man back (#209)
 
@@ -362,7 +367,8 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   already there as play moves, so nothing flips back and forth; when he takes the puck in, whoever is now nearest takes
   the point. Without a point man in the play (the puck in the neutral zone or behind) the bots play as before.
 - **Where** (`Bot.point_spot`): `POINT_IN` 1.5 m inside the blue line, across the ice at a third of the puck's x (at most
-  5 m from the middle); he skates there and holds it with a hockey stop rather than circling (`_hold_at`).
+  5 m from the middle); he skates there and holds it with a hockey stop rather than circling (`_hold_at`; one stop,
+  not a stutter of them, since #324).
 - **Against faster teams** (`Bot._fast`: the opponents' average sprint against ours, 0 when even, 1 at 20% faster;
   the usual line-ups 0, HML against LLL 0.6, HHH against LLL 1): up to `POINT_DEEP` 2.5 m further out (on the line's
   near side), and up to `POINT_PRESSED` 3 m more while our carrier is pressed or they will reach a loose puck first: he
