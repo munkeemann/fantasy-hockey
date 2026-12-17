@@ -110,6 +110,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   documents, never the page. `parse.js` reads them, `diagrams.js` draws, `viewer.js` shows the models in 3D, `app.js`
   lays it out. After changing the documents' headings or tables run its check (below); after a new or rebuilt skater
   `python tools/design_portraits.py <look>`.
+  To send it to people (#320): `python tools/design_one_file.py` (numpy, Pillow) packs it into `build/frostbreak_design.html`,
+  a copy as of that day (7 MB; `--offline` has the 3D models inside too, 27 MB), without the Decisions and the sound picks.
   Saving (#247, the owner: "listen to them, choose my favorite, and have that reflected in the game"): `design.bat` opens
   the page through `tools/design_server.py` (this PC only, 127.0.0.1:8532), which saves the Sounds part's favourites to
   `sound_picks.json` and the Decisions answers to `design_answers.json` (read it when the owner says they answered), both

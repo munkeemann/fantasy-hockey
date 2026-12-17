@@ -11,6 +11,8 @@ const NAMES = { idle: 'Standing', skate_stride: 'Skate', skate_glide: 'Glide', c
   celebrate: 'Celebrate', fall: 'Fall', getup: 'Get up', swing: 'Bat swing', smite: 'Smite', bow: 'Bow', cast: 'Cast', roots: 'Roots', throw: 'Throw', bless: 'Bless', flurry: 'Flurry', spin: 'Spin', one_timer_ready: 'One-timer',
   goalie_stance: 'Stance', goalie_glove: 'Glove', goalie_blocker: 'Blocker', goalie_pad_l: 'Left pad', goalie_pad_r: 'Right pad', goalie_five: 'Five-hole', goalie_butterfly: 'Butterfly', goalie_save: 'Save' };
 const ABILITY = { heavy: ['swing'], paladin: ['smite'], ranger: ['bow'], sorcerer: ['cast'], druid: ['roots'], cleric: ['bless'], rogue: ['throw'], monk: ['flurry'] };
+// A model in the page's one-file copy is gzipped.
+const unpack = async at => new Response((await (await fetch(at)).blob()).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const live = new Set();
 
 // box: the .view element. opt: { look | model, team, height, onClips(names), asset(path) }
@@ -43,7 +45,8 @@ async function open(box, opt) {
   self.show = async o => {
     Object.assign(opt, o); const n = ++busy, path = opt.model || `assets/skaters/${opt.look}.glb`;
     box.classList.add('loading');
-    const g = await new GLTFLoader().loadAsync(opt.asset(path, true));
+    const at = opt.asset(path, true);
+    const g = window.FBPACK && at.startsWith('blob:') ? await new GLTFLoader().parseAsync(await unpack(at), '') : await new GLTFLoader().loadAsync(at);
     if (n !== busy || dead) return;
     if (root) scene.remove(root);
     root = g.scene; scene.add(root); clips = g.animations; mixer = new T.AnimationMixer(root); base = null;
