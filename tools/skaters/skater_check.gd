@@ -18,6 +18,7 @@ const LOOKS := ["realm_heavy", "realm_medium", "realm_light", "realm_goalie",
 		"realm_penguin", "greenskins_penguin",   # the Druid's penguin (ticket 164)
 		"realm_cleric", "greenskins_cleric",   # the Cleric (#175)
 		"realm_rogue", "greenskins_rogue",   # the Rogue (#174)
+		"greenskins_rogue_lass",   # the Greenskins Rogue's second look, the goblin lass (#361)
 		"realm_monk", "greenskins_monk"]   # the Monk (#173)
 const ROLE_OF := {"penguin": "druid"}    # a look's class when its name doesn't say it (ticket 164: the Druid's penguin)
 const SKATER_CLIPS := ["idle", "skate_stride", "skate_glide", "crossover", "crossover_r", "hockey_stop", "shoot_windup",
