@@ -1,6 +1,8 @@
 """Runs tools/ceiling_shots.gd (the search for the best shots, ticket 334) in pieces, picks and prints what it found.
 
-    python tools/ceiling_shots.py search --dir=build/ceiling --minutes=15 [--modes=carry|ot|tip] [--tag=a]
+    python tools/ceiling_shots.py search --dir=build/ceiling --minutes=15 [--modes=carry|ot|tip] [--routes=boards,own_net,net] [--tag=a]
+    python tools/ceiling_shots.py guided --dir=build/ceiling --n=12    the Cleric's armed shot from all over the rink
+    python tools/ceiling_shots.py sky    --dir=build/ceiling --n=10    ... the crosshair swung all the way round
     python tools/ceiling_shots.py retest --dir=build/ceiling --n=60              every cell found, on fresh seeds
     python tools/ceiling_shots.py hard   --dir=build/ceiling --n=100 [--per=6]   the best few a class: a person's misses
     python tools/ceiling_shots.py trio   --dir=build/ceiling --n=60              the same, against six bots
@@ -79,7 +81,13 @@ def main():
     if cmd == "search":
         ps = [godot(["--job=search", f"--minutes={A.get('minutes', '15')}", f"--seed={int(A.get('seed', '11')) + i}",
                      "--classes=" + ",".join(c), "--modes=" + A.get("modes", "carry"),
+                     *(["--routes=" + A["routes"]] if "routes" in A else []),
                      f"--out={D}/s_{A.get('tag', 'a')}{i}.jsonl"], 7200) for i, c in enumerate(CLASSES)]
+        for p in ps:
+            p.wait()
+    elif cmd in ("guided", "sky"):
+        ps = [godot(["--job=" + cmd, f"--out={D}/{cmd}_{i}.jsonl", f"--n={A.get('n', '12')}", f"--part={i}/{JOBS}"], 3600)
+              for i in range(JOBS)]
         for p in ps:
             p.wait()
     elif cmd == "retest":

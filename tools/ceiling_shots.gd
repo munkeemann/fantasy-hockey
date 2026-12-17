@@ -38,6 +38,17 @@ func _initialize() -> void:
 			_test()
 		"guided":
 			_guided()
+		"sky":
+			_sky()
+		"trace":
+			var fi := FileAccess.open(str(args["in"]), FileAccess.READ)
+			while not fi.eof_reached():
+				var t := fi.get_line()
+				if t != "":
+					var g: Dictionary = JSON.parse_string(t)
+					g = g.get("g", g)
+					print(JSON.stringify(g))
+					print(play(g, int(args.get("seed", "1")), {"trace": true}))
 	quit()
 
 
@@ -166,7 +177,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 	var jit_way := r2.randf() * TAU
 	var mv := Vector3(sin(float(g["mh"])), 0.0, cos(float(g["mh"])))
 	var res := {"goal": false, "gone": -1, "saved": false, "route": "direct", "at": Vector3.ZERO, "speed": 0.0, "set": false,
-			"t": 0, "lost": false, "touch": false, "armed": false}
+			"t": 0, "lost": false, "touch": false, "armed": false, "high": 0.0}
 	var seen := {}
 	var saved_i := -1
 	var was := Vector3.ZERO
@@ -228,6 +239,12 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 		var before := m.puck.pos
 		m.step(its)
 		ticks += 1
+		if int(res["gone"]) >= 0:
+			res["high"] = maxf(res["high"], m.puck.pos.y)
+			if opt.has("trace") and i % 6 == 0:
+				print("  %5.2f s  puck (%6.2f, %5.2f, %6.2f)  v (%5.1f, %5.1f, %5.1f)  %s" % [(i - int(res["gone"])) / 60.0,
+						m.puck.pos.x, m.puck.pos.y, m.puck.pos.z, m.puck.vel.x, m.puck.vel.y, m.puck.vel.z,
+						"guided" if m.puck.guide_t >= 0.0 else ""])
 		for e in m.events:
 			match str(e["kind"]):
 				"shot":
@@ -327,8 +344,8 @@ var _gm: Match = null          # a match to ask the game's own shot_velocity wit
 
 
 ## Would carry shot `g` go in with nobody on the ice, about? The puck flown in big steps from about where it would leave
-## the stick: the search doesn't play what can't score. (What it plays, Match.step decides.)
-func guess(g: Dictionary) -> bool:
+## the stick: the search doesn't play what can't score. (What it plays, Match.step decides.) "": no, else the route.
+func guess(g: Dictionary) -> String:
 	if _gm == null:
 		_gm = Match.new()
 		_gm.phase = Match.Phase.PLAY
@@ -362,6 +379,7 @@ func guess(g: Dictionary) -> bool:
 		p.guide_at = corner
 		p.guide_t = 0.0
 	var ev: Array = []
+	var route := "direct"
 	for i in 200:
 		if p.guide_t >= 0.0:
 			p.guide_t = p.guide_t + Match.DT if p.guide_t < Match.GUIDE_MAX else -1.0
@@ -369,15 +387,29 @@ func guess(g: Dictionary) -> bool:
 				p.steer(Match.DT)
 		ev.clear()
 		var n := maxi(1, ceili(p.vel.length() * Match.DT / 0.25))
+		var was := p.vel
+		var before := p.pos
 		for k in n:
 			p.sub_step(Match.DT / n, ev)
 		for e in ev:
 			p.guide_t = -1.0
+			route = str(e["kind"]) if route in ["direct", "post"] and e["kind"] != "goal_line" else route
 		if p.in_goal >= 0:
-			return p.in_goal == 1
+			return route if p.in_goal == 1 else ""
+		if ev.is_empty() and (p.vel - was).length() > 2.5:
+			if _near_cage(before, Rink.own_goal(0)):
+				route = "own_net"
+			elif _near_cage(before, Rink.target_goal(0)):
+				route = "net"
 		if p.vel.length() < 5.0:
-			return false
-	return false
+			return ""
+	return ""
+
+
+## Is this shot worth playing: would it go in, by a route the run asked for (--routes=boards,own_net,net; any without)?
+func _worth(g: Dictionary) -> bool:
+	var route := guess(g)
+	return route != "" and (not args.has("routes") or route in str(args["routes"]).split(","))
 
 
 # --- The search ------------------------------------------------------------------------------------------------------
@@ -534,13 +566,13 @@ func _search() -> void:
 				g["y"] = true
 				g["pre"] = "none"
 				md = "wrap"
-			while md == "carry" and not guess(g):
+			while md == "carry" and not _worth(g):
 				g = _fresh(c, md)
 		else:
 			var from: Dictionary = arch[_pick(keys)]["g"]
 			g = _mutate(from)
 			for k in 12:
-				if g["mode"] != "carry" or guess(g):
+				if g["mode"] != "carry" or _worth(g):
 					break
 				g = _mutate(from)
 		# two goes; more as long as it scores
@@ -625,6 +657,36 @@ func _guided() -> void:
 	f.close()
 
 
+## The same from a few spots with the crosshair swung all the way round and up and down: how wide the window is.
+func _sky() -> void:
+	var n := int(args.get("n", "10"))
+	var part := str(args.get("part", "0/1")).split("/")
+	var f := FileAccess.open(str(args["out"]), FileAccess.WRITE)
+	var line := -1
+	for z: float in [-24.0, -10.0, 5.0, 15.0, 22.0]:
+		for x: float in [0.5, 8.0]:
+			for yaw: float in [0.0, 20.0, -20.0, 45.0, -45.0, 70.0, -70.0, 100.0, -100.0, 130.0, -130.0, 160.0, -160.0, 175.0]:
+				for pitch: float in [-0.3, -0.1, 0.05, 0.2, 0.35, 0.55]:
+					for kind: int in [0, 2]:
+						line += 1
+						if line % int(part[1]) != int(part[0]):
+							continue
+						var to := Vector3(-x, 0.0, Rink.GOAL_Z - z).normalized().rotated(Vector3.UP, deg_to_rad(yaw))
+						var a := Vector3(x, 2.4, z) + to * 45.0 + Vector3(0.0, 45.0 * tan(pitch), 0.0)
+						var g := {"c": "cleric", "mode": "carry", "p": [x, 0.0, z], "vh": 0.0, "vv": 0.0, "mh": 0.0, "mm": 0.0,
+							"sprint": false, "a": [a.x, a.y, a.z], "kind": kind, "hold": [6, 40, 50][kind], "pre": "none", "y": true, "yt": 2}
+						var goals := 0
+						var high := 0.0
+						for k in n:
+							var r := play(g, hash([line, k, 78]), {"stop": 3.0})
+							goals += int(r["goal"])
+							high += float(r["high"]) / n
+						f.store_line(JSON.stringify({"x": x, "z": z, "yaw": yaw, "pitch": pitch, "kind": KINDS[kind], "n": n,
+								"goals": goals, "high": snappedf(high, 0.1)}))
+						f.flush()
+	f.close()
+
+
 # --- The re-test -----------------------------------------------------------------------------------------------------
 
 func _test() -> void:
@@ -648,7 +710,8 @@ func _test() -> void:
 		var out := {"key": d["key"], "g": d["g"], "r": {}}
 		for w in what:
 			for opt: Dictionary in sets[w]:
-				var a := {"n": 0, "goal": 0, "gone": 0, "set": 0, "armed": 0, "saved": 0, "touch": 0, "speed": 0.0, "t": 0.0, "routes": {}}
+				var a := {"n": 0, "goal": 0, "gone": 0, "set": 0, "armed": 0, "saved": 0, "touch": 0, "speed": 0.0, "t": 0.0, "high": 0.0,
+						"routes": {}}
 				var x := 0.0
 				var z := 0.0
 				for k in n:
@@ -662,12 +725,14 @@ func _test() -> void:
 						a["gone"] += 1
 						a["set"] += int(r["set"])
 						a["speed"] += float(r["speed"])
+						a["high"] += float(r["high"])
 						x += (r["at"] as Vector3).x
 						z += (r["at"] as Vector3).z
 					if r["goal"]:
 						a["t"] += float(r["t"]) / 60.0
 						a["routes"][r["route"]] = int(a["routes"].get(r["route"], 0)) + 1
 				a["speed"] = snappedf(a["speed"] / maxf(a["gone"], 1.0), 0.1)
+				a["high"] = snappedf(a["high"] / maxf(a["gone"], 1.0), 0.1)
 				a["t"] = snappedf(a["t"] / maxf(a["goal"], 1.0), 0.01)
 				a["x"] = snappedf(x / maxf(a["gone"], 1.0), 0.1)
 				a["z"] = snappedf(z / maxf(a["gone"], 1.0), 0.1)
