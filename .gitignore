@@ -1,6 +1,8 @@
 .godot/
 *.import
-.claude/
+.claude/*
+!.claude/commands/
+/.devnotes/
 build_stamp.txt
 /build/
 sound_picks.json

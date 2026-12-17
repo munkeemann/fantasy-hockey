@@ -101,7 +101,20 @@ def export(godot, target, stamp, preset=PRESET):
     if r.returncode != 0 or not os.path.exists(target):
         print("\n".join(errors) or r.stdout[-2000:] + r.stderr[-2000:])
         sys.exit("export failed")
+    dev_stop(os.path.dirname(target))
     return errors
+
+
+def dev_stop(game_dir):
+    """Stops the build if anything from scripts/dev/ (development only: the F1 developer chat, #337) got into it: the
+    pack's list of files is plain text. The exported game is deleted."""
+    for name in os.listdir(game_dir):
+        path = os.path.join(game_dir, name)
+        if os.path.isfile(path) and any(s in open(path, "rb").read() for s in (b"scripts/dev/", b".devnotes/")):
+            os.remove(path)
+            sys.exit("build stopped: %s holds development-only files (scripts/dev/ or .devnotes/). Check exclude_filter in "
+                     "export_presets.cfg." % name)
+    print("development-only files: none in the build")
 
 
 def privacy_stop(paths, what, remove=()):

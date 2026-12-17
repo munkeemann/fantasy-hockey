@@ -75,6 +75,7 @@ const PRECISE_EASE := 0.08     # seconds for the right stick to slow down (LT pr
 const SAVE_FIRE := 0.6         # #103, in goal: the right stick pushed this far is a save move's flick ...
 const SAVE_REARM := 0.3        # ... and it must come back inside this before the next one fires
 
+static var muted := false       # the developer chat is open (#337, scripts/dev/dev_chat.gd): every control reads as let go
 var device := "kb1"
 var pad := -1
 var invert_y := false
@@ -106,19 +107,19 @@ static func label_for(dev: String) -> String:
 
 
 func _key(k: Key) -> bool:
-	return Input.is_physical_key_pressed(k)
+	return not muted and Input.is_physical_key_pressed(k)
 
 
 func _btn(b: JoyButton) -> bool:
-	return Input.is_joy_button_pressed(pad, b)
+	return not muted and Input.is_joy_button_pressed(pad, b)
 
 
 func _trigger(axis: JoyAxis) -> bool:
-	return Input.get_joy_axis(pad, axis) > TRIGGER_ON
+	return not muted and Input.get_joy_axis(pad, axis) > TRIGGER_ON
 
 
 func _mouse_btn(b: MouseButton) -> bool:
-	return (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or captured_for_tests) and Input.is_mouse_button_pressed(b)
+	return not muted and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or captured_for_tests) and Input.is_mouse_button_pressed(b)
 
 
 ## Raw held state of each named control.
@@ -217,7 +218,7 @@ func hold_off() -> void:
 ## Radial deadzone, rescaled so the stick's range past `inner` maps onto 0..1.
 static func shape(v: Vector2, inner: float, outer: float = 1.0) -> Vector2:
 	var l := v.length()
-	if l <= inner:
+	if l <= inner or muted:
 		return Vector2.ZERO
 	return v / l * clampf((l - inner) / (outer - inner), 0.0, 1.0)
 
@@ -237,7 +238,8 @@ func stick() -> Vector2:
 
 ## Mouse motion (screen pixels) while the mouse is captured; Game forwards it from _input.
 func add_mouse(rel: Vector2) -> void:
-	_mouse += rel
+	if not muted:
+		_mouse += rel
 
 
 ## A pad's right stick: x right, y down, 0..1 past its deadzone (the compendium turns its model with it).
