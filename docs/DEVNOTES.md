@@ -12,6 +12,9 @@ pass that was charging is let go). The notes are in `.devnotes/` of the checkout
 errors, the name of the play log of that match). Only when the game runs from the project (`play.bat`): the code is
 `scripts/dev/`, which the exports leave out, and a build that has any of it stops (`build_win.dev_stop`).
 
+The command `/process-notes` is in this repo (`.claude/commands/`), so it is there when Claude Code is started in it; started
+elsewhere, the words "process new notes" do the same.
+
 ## Processing them (Claude; `/process-notes` or "process new notes")
 
 Why a command and not a script that watches the folder: a watcher would edit and commit with nobody to ask when a note can
@@ -27,11 +30,12 @@ mean two things, start cold on each note, and use the PC and tokens while the pe
 5. Run the checks that cover what changed (`CLAUDE.md`, "Checks"). Failing: not committed.
 6. `git add` the fix, then `python tools/devnotes.py commit ID "what changed and why"`: one commit a note, its words in the message, and
    the note marked processed with the summary and the commit. Nothing to change: `devnotes.py skip ID "why"`.
-7. Back to 2. After the last: the sim tests and flow_check once on the lot, `git fetch`, rebase on `origin/master` if it
-   moved (then run them again), push the commits to `master` as they are (the owner's yes of 17 Dec for these fixes: a
-   squashed pull request would make one commit of them). Never force. A note needs no GitHub ticket: it is the ticket. A
-   rebase gives a commit a new number; `git log --grep="Dev-Note: ID"` finds it.
+7. Back to 2. After the last: the sim tests and flow_check once on the lot, then the way Sean set it for the repo: the whole
+   batch is one branch (`notes-<month><day>`) and one pull request, its description a line a note (what it was, what changed),
+   squash-merged, and its branch on GitHub deleted with it. Never a branch or a pull request per note, never straight to
+   `master`. A note needs no GitHub ticket: it is the ticket. The commits a note stay readable in the pull request.
 8. Update the folder the person plays from (`git pull --ff-only`, `--import`) unless the game is running there.
 9. Tell the person, a line a note: what it was, what changed, what wasn't checked. They restart the game to get it.
 
-Undo one: `git revert <commit>`, and push.
+Undo a batch: `git revert` its commit on `master`. Undo one note of it: the pull request still has that note's own commit
+(`git fetch origin pull/<n>/head`, then `git revert <fix_commit>`). Either goes up as a pull request too.

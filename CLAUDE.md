@@ -196,6 +196,8 @@ a platformer). Follow it here unless the person you are working with says otherw
   with a `Co-Authored-By:` line for Claude.
 - The owner pushes `master` after each round. With more than one person on the repo: pull before starting, work on a
   branch, open a pull request, never force-push `master`.
+- How the code, branches and pull requests are handled is Sean's call (the owner, 17 Dec: "i'm deferring all major
+  code/branching decisions to him"): ask him before changing any of it, and keep branches on GitHub few.
 - Pull requests are squash-merged and their branch on GitHub is deleted with the merge (#132, Sean: "branches are
   squashed and deleted after a merge into master"; the repo's settings: squash merging only, the commit titled with
   the pull request's title, "Automatically delete head branches"). master gets one commit per pull request; the
@@ -488,7 +490,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `984 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
-| rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
+| rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | bots' mistakes (#331; after changes to `bot.gd`) | `$GODOT --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=40 [--lineup=pks,dcg] [--difficulty=1..4]` (about 2 min); `--versus=1,4` plays one level against another, `--versus=*5,*1` a tournament's stars (24 games, about 9 min) | a report, no pass mark: compare with the table in `docs/BOTS.md` |
@@ -503,6 +505,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
+| developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
 
 Bot-match baseline (12 Dec, evening: after #1-#5 and the bigger net, #11; seeds 3 / 4 / 5): about 5 goals a match
@@ -762,6 +765,10 @@ Godot gotchas that cost time here:
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
   and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
+- `scripts/dev/`: development only, left out of the builds (`export_presets.cfg`; `build_win.dev_stop` stops a build that has
+  any): the developer chat (#337), F1 in the game. The owner's notes land in `.devnotes/` of the main checkout;
+  `/process-notes` (or "process new notes") handles them as `docs/DEVNOTES.md` says: `tools/devnotes.py`, a commit a
+  note on one branch, one squashed pull request for the batch (Sean's rule, below), no GitHub ticket. `Controls.muted` is on while its window is open: read a device only through `Controls`.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
   quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".

@@ -75,6 +75,8 @@ def show(path, d):
 
 
 def main():
+    if [a for a in sys.argv[1:] if a.startswith("--") and a != "--all" and not a.startswith("--dir=")]:
+        sys.exit(__doc__)                             # a mistyped option must not claim a real note
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     where = folder(sys.argv[1:])
     what = args[0] if args else "list"
@@ -109,11 +111,11 @@ def main():
         finish(path, d, "new")
         return
     if d["status"] == "processed":
-        sys.exit("%s is processed already (%s)" % (d["id"], d.get("commit") or d.get("summary")))
+        sys.exit("%s is processed already (%s)" % (d["id"], d.get("fix_commit") or d.get("summary")))
     if what == "ask":
         finish(path, d, "question", question=args[2])
     elif what == "skip":
-        finish(path, d, "processed", summary=args[2], commit="")
+        finish(path, d, "processed", summary=args[2], fix_commit="")
     else:
         if git("diff", "--cached", "--quiet").returncode == 0:
             sys.exit("nothing staged: git add the fix first")
@@ -128,7 +130,7 @@ def main():
         if r.returncode != 0:
             sys.exit("git commit failed:\n" + r.stdout + r.stderr)
         sha = git("rev-parse", "HEAD").stdout.strip()
-        finish(path, d, "processed", summary=args[2], commit=sha)
+        finish(path, d, "processed", summary=args[2], fix_commit=sha)
         print("commit %s; to undo it: git revert %s" % (sha[:9], sha[:9]))
 
 
