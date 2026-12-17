@@ -292,6 +292,19 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   (45) and 50 (32): pressed, it holds more; in bot matches they don't rise (20 games, seed 100: 4.5 a game, 4.4).
   Not in: going behind its net to stop a puck rimmed round the boards. Built and measured: with attackers chasing it went out
   43 times in 48, the puck still got round untouched in 45, and 11 goals came of it against 5 staying home.
+  On the post (#352, the owner: "do the dump-in and post fixes too"; `Goalie.low_spot`). With the puck low (under
+  `POST_LOW` 0.4 rad, 23 degrees, off the goal line seen from the net's middle, and wider than the post) it stands on that
+  post: its middle 0.3 m inside it and 0.35 m or a little more out, on its feet, facing the puck. Higher up it is drawn in
+  along its line to the puck so that it is never outside the post there, up to 0.3 m outside from 46 degrees; before, the
+  step out to cut the angle (#105) took it 0.3 to 0.8 m outside the post. It drops to the butterfly only when the puck is
+  past the goal line, no longer when it is 0.2 m in front of it out wide. A shot on its way it squares up to as before. The
+  puck gone to the slot, it is off the post within 0.45 s. `goalie_probe.gd -- --part=post` (17 Dec, before in brackets):
+  jams at the near post from 0.15 / 0.4 / 0.8 m in front of the line 2 / 1 / 7 goals of 48 (5 / 5 / 9); passes from the
+  corner to the slot shot at once 205 of 280 (212 of 285); the Rogue's wrap-around 79 / 52 / 0 of 120 from its three starts (79 / 53 /
+  0); walking out to the front and shooting as before (94 of 192 both). Both halves of #352 in bot matches, 20 games each on
+  seeds 100 / 200: goals a game 3.5 / 5.5 (4.7 / 4.8), save % 80.1 / 72.7 (72.7 / 73.7), goalies' whistles 5.4 / 5.4 a
+  game (4.4 / 5.5), covers among them 4 / 6 in all (9 / 11), problems 0. The dump-ins with the post in too: goals 20
+  with the attackers first in, 6 in a race.
   Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
   goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
   post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck

@@ -140,6 +140,14 @@ const COVER_ZONE := 3.0        # ... no further than this from the middle of the
 const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net
 const POST_IN := 0.3           # m: hugging a post, its middle is this far inside the post
 const POST_OUT := 0.35         # m: and this far out in front of the goal line
+# The post (#352, the owner: "they get stuck in the corner", "do the dump-in and post fixes too"; Claude's numbers): with the
+# puck in front of the goal line but low, it stands on the post on its side (POST_IN, POST_OUT), on its feet and facing
+# the puck, never outside it (`low_spot`); higher up it comes off the post again, out on its line as before.
+const POST_LOW := 0.4          # rad the puck is off the goal line (23 degrees): on the post up to here ...
+const POST_HIGH := 0.8         # ... and from here (46 degrees) as far across as POST_WIDE allows, as before ...
+const POST_WIDE := 0.3         # ... m outside the post
+const POST_DEEP := 0.8         # of the way out its line to the puck would have it there: a little deeper, its inside leg
+                               # against the post
 const LATE_MAX := 0.2          # #99: the most likely it is to read a shot late (a hard one from far out; #270: 0.6
                                # before, when a late read seldom scored; 0.3-0.4 with `unread` took bot save % to 66) ...
 const LATE_FAR := Vector2(6.0, 10.0)    # ... m from the net: never late from closer than the first, most from the second
@@ -243,7 +251,8 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	var lost := Wraparound.seen_x(m, g.team)
 	if lost != INF:
 		p = Vector3(lost, p.y, goal.z - out * 0.5)
-	var behind := (p.z - goal.z) * out <= BEHIND
+	# (#352: wide of the net, only when it is really past the line: a hair in front, it stays on its feet on the post)
+	var behind := (p.z - goal.z) * out <= (BEHIND if absf(p.x - goal.x) < Rink.NET_W * 0.5 else 0.0)
 	var go := m.phase == Match.Phase.PLAY and coverable(m, g, COVER_GO)
 	if go and m.goalie_left[g.team] != Vector3.INF:
 		go = rival_in(m, g) < FREEZE_T                # #352: left for a teammate, unless an opponent comes for it
@@ -268,8 +277,10 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	else:
 		var post_x := Rink.NET_W * 0.5 - POST_IN
 		tgt = goal + Vector3(clampf(p.x, -post_x, post_x), 0.0, out * POST_OUT)
-	if not go and cut.is_empty():
+	if not line.is_empty():
 		tgt.x = clampf(tgt.x, -Rink.NET_W * 0.5 - 0.3, Rink.NET_W * 0.5 + 0.3)
+	elif not go and not behind:
+		tgt = low_spot(p, tgt, goal, out)
 	var want := (tgt - g.pos) * 8.0
 	want.y = 0.0
 	var top := SPEED * (float(MOVE_SLIDE[g.save_move]) if g.move_t >= 0.0 else 1.0)
@@ -697,6 +708,24 @@ static func late_cap(dist: float, speed: float) -> float:
 	if dist <= LATE_CAP.x:
 		return INF
 	return maxf(0.0, dist / maxf(speed, 1.0) - LATE_CAP.y - REACT)
+
+
+## Where it stands instead of `tgt` with the puck at `p` in front of the goal line (#352): with the puck low, on the post on
+## that side; else `tgt`, drawn in so that it is no further across than between the post and POST_WIDE outside it, the higher up the puck the more.
+static func low_spot(p: Vector3, tgt: Vector3, goal: Vector3, out: float) -> Vector3:
+	var post := Rink.NET_W * 0.5 - POST_IN
+	var wide := absf(p.x - goal.x)
+	var ahead := maxf((p.z - goal.z) * out, 0.0)
+	var a := atan2(ahead, wide)                       # how far off the goal line the puck is, seen from the net's middle
+	if a < POST_LOW and wide > Rink.NET_W * 0.5:
+		return goal + Vector3(signf(p.x - goal.x) * post, 0.0, out * maxf(post * tan(a) * POST_DEEP, POST_OUT))
+	var up := smoothstep(POST_LOW, POST_HIGH, a)
+	var most := lerpf(post, Rink.NET_W * 0.5 + POST_WIDE, up)
+	var x := tgt.x - goal.x
+	if absf(x) > most:
+		tgt = goal + (tgt - goal) * most / absf(x)    # back along its line to the puck, so that post stays shut
+		tgt.z = goal.z + out * maxf((tgt.z - goal.z) * out * lerpf(POST_DEEP, 1.0, up), POST_OUT)
+	return tgt
 
 
 ## How far out from the middle of its goal line a goalie stands for a puck `dist` m away, in its crease.

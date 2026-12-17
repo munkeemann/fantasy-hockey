@@ -14,7 +14,8 @@ situations bot matches hardly ever produce), from 20-game bot runs, and from the
 cases, 36 and 2 before). Change 4, steps (a) and (b), is in too (#352): an easy dump stops dead, it freezes only with an
 opponent within 1 s, passes only where nobody can step in front, else clears. `--part=dump --n=24`, goals of 216 dumps
 with the attackers first in 21 (34 before), in a race 7 (9). Step (c), stopping rims behind the net, was built and left
-out: 11 goals in 48 rims with attackers chasing against 5 staying home.
+out: 11 goals in 48 rims with attackers chasing against 5 staying home. Change 5, the post, is in (#352): with the puck in
+the corner or by the goal line it stands on its post, never outside it (`--part=post`).
 
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
@@ -462,7 +463,7 @@ from). 2 with Sean, since 329 is his.
 
 ## The probe
 
-`tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | stuck | dump | games | all`, `--n=`,
+`tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | stuck | dump | post | games | all`, `--n=`,
 `--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 15 min
 for everything.
 

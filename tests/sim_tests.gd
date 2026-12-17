@@ -51,6 +51,7 @@ func _init() -> void:
 	_roam()
 	_roam_home()
 	_dump_ins()
+	_post_hug()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -3737,6 +3738,19 @@ func _dump_ins() -> void:
 	ok(free and not cage and not Goalie.safe_lane(q, gq, from, wing, 18.0) and not Goalie._lane_blocked(q, 0, from, wing),
 			"#352: it passes where no opponent can step in front (free %s, through its own net %s, one 3 m off the line %s)" % [
 			free, cage, Goalie.safe_lane(q, gq, from, wing, 18.0)])
+	# ... and that is the rule it plays by: the puck at its feet, its teammate on that wing, with and without him there
+	var did: Array = []
+	for there in [true, false]:
+		var w := _empty_match()
+		w.goalie(1).pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+		w.skaters[4].pos = wing
+		if there:
+			w.skaters[0].pos = Vector3(-4.0, 0.0, Rink.GOAL_Z - 14.0)
+		w.puck.pos = Vector3(from.x, Rink.PUCK_H * 0.5, from.z)
+		w.puck.vel = Vector3.ZERO
+		Goalie._play(w, w.goalie(1), Goalie.rival_in(w, w.goalie(1)))
+		did.append(_find(w.events, "goalie_play").get("how", ""))
+	ok(did[0] in ["clear", "cover"] and did[1] == "pass", "#352: ... it plays by that: no pass with him there, a pass without (%s)" % [did])
 	# the clear: out of the zone, up the side the opponents aren't, never into the other net
 	for side in [-1.0, 1.0]:
 		var z := _empty_match()
@@ -3755,6 +3769,50 @@ func _dump_ins() -> void:
 				ok(str(e.get("how", "")) == "clear" and z.puck.pos.x * side < -0.5,
 						"#352: pressed out there it clears it, away from him (%s, %.1f)" % [e.get("how", ""), z.puck.pos.x * side])
 		ok(far < Rink.BLUE_Z and z.score == [0, 0] and z.stats["covers"][1] == 0, "#352: ... out of the zone (to z %.1f; the blue line %.1f), no goal, no cover" % [far, Rink.BLUE_Z])
+
+
+## #352 (the owner: "do the dump-in and post fixes too"): the puck low in front of the goal line, the goalie stands on that
+## post, on its feet, never outside it, no gap between them; the puck gone to the slot, it comes off it at once.
+func _post_hug() -> void:
+	var wide := -INF
+	var gaps := 0
+	var down := 0
+	var slow := 0.0
+	for side in [-1.0, 1.0]:
+		for at in [Vector2(3.0, 0.5), Vector2(6.0, 0.6), Vector2(6.0, 2.0), Vector2(9.0, 1.2), Vector2(10.0, 4.0)]:
+			var m := _empty_match()
+			var g := m.goalie(1)
+			g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+			g.facing = PI
+			var s := m.skaters[1]
+			m.give_puck(s)
+			for k in 90:
+				s.pos = Vector3(side * at.x, 0.0, Rink.GOAL_Z - at.y)
+				s.vel = Vector3.ZERO
+				s.facing = atan2(-side * at.x, at.y)
+				m.step(_intents(m))
+			wide = maxf(wide, absf(g.pos.x) - Rink.NET_W * 0.5)
+			down += int(g.state != Skater.State.GOALIE)
+			# straight lines from the puck to the 0.3 m inside that post (the nearest a puck's width off it), from the ice to 1.2 m up
+			var pk := Puck.new()
+			pk.shot_by = 1
+			for dx in [0.1, 0.2, 0.3]:
+				for y in [0.03, 0.4, 0.8, 1.2]:
+					var to := Vector3(side * (Rink.NET_W * 0.5 - dx), y, Rink.GOAL_Z)
+					var hit := false
+					for k in 400:
+						pk.pos = m.puck.pos.lerp(to, k / 399.0)
+						hit = hit or not Goalie.covers(g, pk).is_empty()
+					gaps += int(not hit)
+			s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 8.0)
+			var t := 0.0
+			while absf(g.pos.x) > 0.3 and t < 2.0:
+				m.step(_intents(m))
+				t += Match.DT
+			slow = maxf(slow, t)
+	ok(wide <= -0.2 and down == 0, "#352: the puck in the corner or by the goal line, the goalie is on its post, on its feet (its middle at most %.2f m outside it, down %d of 10)" % [wide, down])
+	ok(gaps == 0, "#352: ... no gap a puck fits through between it and that post from there (%d of 120 lines)" % gaps)
+	ok(slow < 0.45, "#352: the puck in the slot, it is off the post in %.2f s" % slow)
 
 
 ## #328 (Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a trip to a dead puck at or behind its goal

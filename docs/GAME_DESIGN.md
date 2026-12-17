@@ -613,7 +613,8 @@ the goal back. Controls: section 4, "In goal".
   goalie starts its move a moment after the shot (about 0.18 s) toward where it reads the puck is going, and sometimes
   misreads it, so a quick shot from close in, or one to the corner it guessed wrong, goes in. Only the glove catches
   (and a high shot into its chest); the blocker turns a puck away to the corner. Bots' shots: about 75% saved.
-- With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
+- With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1). With the
+  puck in the corner or near the goal line it stands on that post, on its feet, never outside it (ticket 352).
 - **In the game** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
   towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m
   out, it comes out along the line from the puck to the middle of its net, up to the crease's edge (2.4 m out), most
