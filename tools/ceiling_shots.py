@@ -4,7 +4,8 @@
     python tools/ceiling_shots.py guided --dir=build/ceiling --n=12    the Cleric's armed shot from all over the rink
     python tools/ceiling_shots.py sky    --dir=build/ceiling --n=10    ... the crosshair swung all the way round
     python tools/ceiling_shots.py retest --dir=build/ceiling --n=60              every cell found, on fresh seeds
-    python tools/ceiling_shots.py hard   --dir=build/ceiling --n=100 [--per=6]   the best few a class: a person's misses
+    python tools/ceiling_shots.py final  --dir=build/ceiling --n=200 [--per=3]   the best few a class, on fresh seeds again
+    python tools/ceiling_shots.py hard   --dir=build/ceiling --n=40              the same, with a person's misses
     python tools/ceiling_shots.py trio   --dir=build/ceiling --n=60              the same, against six bots
     python tools/ceiling_shots.py table  --dir=build/ceiling [--csv=docs/ceiling/shots.csv]
 
@@ -95,9 +96,11 @@ def main():
         save("cells.jsonl", rows)
         print(len(rows), "cells")
         test("cells.jsonl", "a", "plain", A.get("n", "60"), 5000)
+    elif cmd == "final":
+        save("top.jsonl", best(int(A.get("per", "3"))) + load("extra.jsonl"))      # (extra: shots set by hand)
+        test("top.jsonl", "f", "plain", A.get("n", "200"), 9000)
     elif cmd == "hard":
-        save("top.jsonl", best(int(A.get("per", "6"))))
-        test("top.jsonl", "h", "plain,aim,time,pos", A.get("n", "100"), 9000)
+        test("top.jsonl", "h", "aim,time,pos", A.get("n", "40"), 8000)
     elif cmd == "trio":
         test("top.jsonl", "t", "trio", A.get("n", "60"), 7000)
     elif cmd == "table":
@@ -105,17 +108,20 @@ def main():
 
 
 def table():
-    trio = {json.dumps(d["g"], sort_keys=True): d["r"]["trio"] for d in load("t_*.jsonl")}
+    def by(pat):
+        return {json.dumps(d["g"], sort_keys=True): d["r"] for d in load(pat)}
+    trio, hard = by("t_*.jsonl"), by("h_*.jsonl")
     cols = ["plain", "aim0.5", "aim1", "aim2", "aim4", "time3", "time6", "time9", "time-3", "time-6", "time-9", "pos0.3", "pos1"]
     rows = []
-    for d in load("h_*.jsonl"):
-        r = {k.replace(".0", ""): v for k, v in d["r"].items()}
-        t = trio.get(json.dumps(d["g"], sort_keys=True))
+    for d in load("f_*.jsonl"):
+        me = json.dumps(d["g"], sort_keys=True)
+        r = {k.replace(".0", ""): v for k, v in (d["r"] | hard.get(me, {})).items()}
+        t = trio.get(me, {}).get("trio")
         p = r["plain"]
         g = d["g"]
         rows.append([d["key"], g["mode"], p["x"], p["z"], g["p"][0], g["p"][2], g["vv"], round(math.degrees(g["vh"])), g["a"], g["hold"],
                      g["pre"], p["speed"], round(p["set"] / max(p["gone"], 1), 2), p["n"]]
-                    + [round(r[c]["goal"] / r[c]["n"], 2) for c in cols]
+                    + [round(r[c]["goal"] / r[c]["n"], 2) if c in r else "" for c in cols]
                     + ([round(t["goal"] / t["n"], 2), round(t["gone"] / t["n"], 2)] if t else ["", ""]))
     rows.sort(key=lambda r: (r[0].split("|")[0], -r[14]))
     head = ["cell", "mode", "shot_x", "shot_z", "start_x", "start_z", "speed_in", "heading", "crosshair", "hold_ticks", "move",

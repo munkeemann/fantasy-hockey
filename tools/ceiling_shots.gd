@@ -143,7 +143,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 	var at := _world(g, "a")
 	var stop := float(opt.get("stop", 1.0))
 	var parked := [] if trio else [2, 3, 4, 5]
-	if mode == "carry":
+	if mode in ["carry", "pass"]:
 		if not trio:
 			parked.append(1)
 		m.give_puck(s)
@@ -161,7 +161,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 		gk.pos = goal + pk0.normalized() * Goalie.home_depth(pk0.length())
 		gk.facing = atan2(pk0.x, pk0.z)
 	if trio:
-		_defend(m, s, mate, goal, r2, mode == "carry")
+		_defend(m, s, mate, goal, r2, mode in ["carry", "pass"])
 	var pivot := Vector3(s.pos.x, PlayerCam.HEAD, s.pos.z)
 	var lead := (vel * PlayerCam.LEAD).limit_length(PlayerCam.LEAD_MAX)
 	# the presses, by tick
@@ -185,7 +185,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 	for i in 420:
 		var its: Array = []
 		for k in m.skaters.size():
-			its.append(Bot.think(m, k) if trio and k != 0 and k < 6 and not (mode != "carry" and k == 1) else Intent.new())
+			its.append(Bot.think(m, k) if trio and k != 0 and k < 6 and not (mode in ["ot", "tip"] and k == 1) else Intent.new())
 		var it: Intent = its[0]
 		# the camera
 		var want_lead := (Vector3(s.vel.x, 0.0, s.vel.z) * PlayerCam.LEAD).limit_length(PlayerCam.LEAD_MAX)
@@ -212,7 +212,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 				it.move = s.right() * (-1.0 if pre == "deke_l" else 1.0)
 			elif pre in ["across", "toe"] and i >= LEAD and i < LEAD + 3:
 				it.backward = true
-				it.stick = _stick(s, 0.0 if pre == "across" else -1.0)
+				it.stick = _stick(s, it, -s.forward()) if pre == "toe" else Vector3.ZERO
 			elif pre == "fake":
 				if i >= LEAD and i < LEAD + 93:
 					it.shoot = true
@@ -220,6 +220,12 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 					it.backward = true
 			if i >= lt and i < go:
 				it.shoot = true
+		elif mode == "pass":      # A, the stick pushed at the spot on the goal line
+			if i >= lt and i < go:
+				it.pass_held = true
+			if i >= lt and int(res["gone"]) < 0:
+				var w := Vector3(at.x - m.puck.pos.x, 0.0, at.z - m.puck.pos.z).normalized()
+				it.stick = _stick(s, it, w.rotated(Vector3.UP, deg_to_rad(aim_deg * signf(cos(aim_way)) + jit * 2.0 * signf(cos(jit_way)))))
 		elif mode == "ot":
 			if i >= LEAD - hold and int(res["gone"]) < 0:
 				it.shoot = true
@@ -256,6 +262,13 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 							res["speed"] = m.puck.shot_speed
 							res["set"] = gk.set_t >= Goalie.SET_TIME
 							res["type"] = e["type"]
+				"pass":
+					if int(e["who"]) == 0 and mode == "pass" and int(res["gone"]) < 0:
+						res["gone"] = i
+						res["at"] = m.puck.pos
+						res["speed"] = m.puck.vel.length()
+						res["set"] = gk.set_t >= Goalie.SET_TIME
+						res["type"] = "pass"
 				"rocket", "guided":
 					res["armed"] = true
 				"wrap_shot":
@@ -277,7 +290,7 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 					if int(res["gone"]) >= 0 and int(e["who"]) != 0:
 						res["touch"] = true
 				"goal":
-					if int(e["team"]) == 0:
+					if int(e["team"]) == 0 and int(res["gone"]) >= 0:
 						res["goal"] = true
 						res["t"] = i - int(res["gone"])
 		if m.phase != Match.Phase.PLAY:
@@ -294,13 +307,13 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 		if int(res["gone"]) >= 0:
 			if i - int(res["gone"]) > FLIGHT or (i - int(res["gone"]) > 20 and (m.puck.vel.length() < stop or m.puck.holder >= 0)):
 				break
-		elif i > go + 45 and mode == "carry" and s.state != Skater.State.WRAP:
+		elif i > go + 45 and mode in ["carry", "pass"] and s.state != Skater.State.WRAP:
 			res["lost"] = true
 			break
-		elif mode == "carry" and not s.has_puck:
+		elif mode in ["carry", "pass"] and not s.has_puck:
 			res["lost"] = true
 			break
-		elif mode != "carry" and i > 190:
+		elif i > 190:
 			res["lost"] = true
 			break
 	for k: String in ["rebound", "own_net", "net", "boards", "post"]:
@@ -310,11 +323,11 @@ func play(g: Dictionary, sd: int, opt := {}) -> Dictionary:
 	return res
 
 
-## The left stick (dx across, ahead) relative to the skater as the camera would carry it (Match.left_stick undoes it).
-func _stick(s: Skater, ahead: float) -> Vector3:
-	if ahead == 0.0:
-		return Vector3.ZERO
-	return s.forward() * ahead
+## The left stick for `way` on the ice, as the sim reads it: relative to the skater, carried in the intent turned by the
+## camera (Match.left_stick undoes that).
+func _stick(s: Skater, it: Intent, way: Vector3) -> Vector3:
+	var f := Vector3(it.aim.x, 0.0, it.aim.z).normalized()
+	return f.cross(Vector3.UP) * way.dot(s.right()) + f * way.dot(s.forward())
 
 
 ## Six bots' places as he sets up for it: one opponent on him, one in the lane, one wide; his own two spread out.
@@ -462,8 +475,20 @@ func _fresh(c: String, mode: String) -> Dictionary:
 		"vv": snappedf(rr.randf_range(2.0, top), 0.1) if moving else 0.0, "mh": snappedf(h, 0.01), "mm": 1.0 if moving else 0.0,
 		"sprint": false, "a": _aim_spot(), "kind": k, "hold": _hold(k), "pre": _pick(PRES) if rr.randf() < 0.4 else "none",
 		"y": rr.randf() < 0.5, "yt": 2, "q": _spot(c), "mk": rr.randi() % 3}
-	if mode != "carry":
+	if args.has("ownnet"):      # round their own net, the crosshair on its outside, the ability armed
+		var w := rr.randf() * TAU
+		var d := rr.randf_range(1.5, 6.0)
+		g["p"] = _v3(sin(w) * d, 0.0, clampf(-Rink.GOAL_Z - 0.6 + cos(w) * d, -32.9, -22.0))
+		g["a"] = _v3(rr.randf_range(-1.6, 1.6), rr.randf_range(0.0, 1.7), -Rink.GOAL_Z - rr.randf_range(0.0, 1.5))
+		g["y"] = true
+	if mode == "pass":
 		g["y"] = false
+		g["pre"] = "none"
+		g["a"] = _v3(rr.randf_range(-1.5, 1.5), 0.0, Rink.GOAL_Z)
+		g["hold"] = rr.randi_range(4, 60)
+	elif mode != "carry":
+		g["y"] = false
+		g["pre"] = "none"
 		g["p"] = _v3(rr.randf_range(-9.0, 9.0), 0.0, rr.randf_range(16.0, 32.0))
 		g["q"] = _v3(rr.randf_range(-13.0, 13.0), 0.0, rr.randf_range(8.0, 32.0))
 		g["a"] = _v3(rr.randf_range(-1.6, 1.6), rr.randf_range(0.0, 1.6), Rink.GOAL_Z)
@@ -503,12 +528,15 @@ func _mutate(g0: Dictionary) -> Dictionary:
 					g["hold"] = int(g["hold"]) + roundi(rr.randfn(0.0, 5.0))
 					g["mk"] = rr.randi() % 3 if rr.randf() < 0.3 else int(g["mk"])
 			6:
-				g["pre"] = _pick(PRES)
+				if g["mode"] == "carry":
+					g["pre"] = _pick(PRES)
 			7:
-				if g["mode"] != "carry":
+				if g["mode"] in ["ot", "tip"]:
 					var q := Vector3(float(g["q"][0]) + rr.randfn(0.0, 1.2) * big, 0.0, float(g["q"][2]) + rr.randfn(0.0, 1.2) * big)
 					q = Rink.keep_in(q, 0.6)["pos"]
 					g["q"] = _v3(q.x, 0.0, q.z)
+				elif g["mode"] == "pass":
+					pass
 				elif rr.randf() < 0.4:
 					g["y"] = not bool(g["y"])
 				elif rr.randf() < 0.5:
