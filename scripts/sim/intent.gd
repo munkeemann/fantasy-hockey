@@ -43,6 +43,7 @@ var stick := Vector3.ZERO      # the left stick, for the pass's way, where `move
 var target := Vector3.ZERO     # a point to put the puck through (a teammate's stick, a spot in the net)
 var power := 0.0               # 0..1: the shot's power at release (bots don't hold the button for a meter)
 var lift := 0.0                # bots: radians above flat for the release (0 = along the ice)
+var windup := 0.0              # bots (#333): above 0, winding up a shot, this far (the view's stick, the body turned to `target`)
 var shot_type := ""            # bots (#217): Match.SNAP, WRIST or SLAP ("" a wrist shot); a person's is how long LT
                                # was held (Match.held_shot)
 
@@ -68,3 +69,4 @@ func clear() -> void:
 	power = 0.0
 	lift = 0.0
 	shot_type = ""
+	windup = 0.0

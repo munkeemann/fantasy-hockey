@@ -72,12 +72,12 @@ const JOB_WORDS := {"front": "someone in front of the net", "range": "a shooter 
 # --- in the match ---
 const STATS := ["top", "sprint", "push", "turn", "shot", "full_shot", "stamina", "weight"]
 const FORM := [0.95, 0.975, 1.0, 1.045, 1.09]    # strength's 1-5 stars: the basic stats times this
-## skill's 1-5 stars. aim: a shot's stray (radians, as Bot.AIM_ERROR); keen: the chance a tick that a check or Y it wants is
-## pressed; late: s it goes on skating as it was after the puck changes hands. miss: how far off the spot it picks in the net it shoots, times
-## a bot's usual; dangle: the chance a tick that a carrier pulls the puck from a stick check (Bot.DANGLE_CHANCE 0.15).
-## {}: plays as Expert bots do.
-const WITS := [{"aim": 0.013, "keen": 0.3, "late": 0.1}, {"aim": 0.007, "keen": 0.55, "late": 0.05}, {},
-		{"miss": 0.6, "dangle": 0.3}, {"miss": 0.25, "dangle": 0.6}]
+## skill's 1-5 stars (#306, #333: the head more than the hand): BotMind.LEVELS' keys (react, risk, bite, keen, hands, dangle)
+## and aim, a shot's stray on top (radians, as Bot.AIM_ERROR). {}: plays as Expert bots do.
+const WITS := [{"aim": 0.02, "keen": 0.3, "react": 0.36, "risk": 0.2, "bite": 0.65, "dangle": 0.05},
+		{"aim": 0.011, "keen": 0.55, "react": 0.27, "risk": 0.1, "bite": 0.5, "dangle": 0.1}, {},
+		{"hands": 0.92, "react": 0.14, "risk": -0.04, "bite": 0.2, "dangle": 0.25},
+		{"hands": 0.84, "react": 0.1, "risk": -0.08, "bite": 0.1, "dangle": 0.4}]
 
 # --- the games nobody plays ---
 ## What a star over another team's is worth, as the log of the odds (1 / (1 + e^-x) the chance to win).
@@ -420,35 +420,6 @@ static func scaled(stats: Dictionary, f: float) -> Dictionary:
 		if out.has(k):
 			out[k] = float(out[k]) * f
 	return out
-
-
-## Bot.think's last word for a team with wits of its own: `it` as a slower head would have it. What the bot keeps in
-## mind sits in the match (m.wits), so two matches never mix.
-static func dull(m: Match, s: Skater, it: Intent) -> void:
-	var w: Dictionary = m.wits[s.team]
-	var keen := float(w.get("keen", 1.0))
-	if keen < 1.0:
-		if it.check and m.rng.randf() >= keen:
-			it.check = false
-		if it.body and m.rng.randf() >= keen:
-			it.body = false
-		if it.ability and m.rng.randf() >= keen:
-			it.ability = false
-	var late := float(w.get("late", 0.0))
-	if late <= 0.0 or m.phase != Match.Phase.PLAY:
-		return
-	var mind: Dictionary = w.get_or_add(s.id, {"has": -2, "t": 0.0, "move": Vector3.ZERO, "sprint": false})
-	var has := -1 if m.puck.holder < 0 else m.skaters[m.puck.holder].team
-	if has != int(mind.has):
-		mind.has = has
-		mind.t = late
-	if float(mind.t) > 0.0 and not s.has_puck:
-		mind.t = float(mind.t) - Match.DT
-		it.move = mind.move
-		it.sprint = mind.sprint
-	else:
-		mind.move = it.move
-		mind.sprint = it.sprint
 
 
 # --- keeping it ---

@@ -4,7 +4,47 @@ The owner, 16 Dec: "if you were a game designer creating a solo game, how would 
 fun? sometimes it feels like they make boneheaded decisions or get stuck. sometimes they hit a crazy shot with perfect
 accuracy."
 
-Nothing here has changed the bots yet. This is the diagnosis, the plan and the numbers to aim for.
+All six steps of the plan are in (#333, 17 Dec; the owner: "actually do all of those"). What changed and what it did to the
+numbers comes first; the diagnosis and the plan it came from are below. The code is `scripts/sim/bot_mind.gd` (`BotMind`),
+its numbers at the top.
+
+## What changed (17 Dec)
+
+- **Hands**: a bot's shot strays, more when pressed, across the body, off a pass, at speed or with the puck just received.
+- **A wind-up**: the stick goes back and the body turns to the net 0.14-0.22 s before a snap, 0.3-0.38 s before a wrist
+  shot. You can read it, block it, hit him.
+- **Passes** are checked against every opponent's way to the puck's path for as long as it slides, and led by its real travel time.
+  A carrier nobody forces keeps the puck, looks for 0.7 s, then gives it to a clearly better placed mate.
+- **Nobody waits for you**: a puck or a carrier you leave alone for 0.35 s is the next bot's.
+- **Eyes**: a puck changing hands is noticed after 0.18 s (Expert) to 0.4 s (Easy); until then he goes on as he was.
+- **A mind made up**: whoever is going for a loose puck or on the carrier keeps the job unless a mate is clearly nearer.
+- **Dekes work**: an opponent in front of you goes the wrong way for 0.38 s, 30% of the time (Expert) to 70% (Easy).
+- **Teammates look for you first** when they pass.
+- **Levels and stars** are reaction, risky passes, falling for dekes, and how often a check or Y comes; the aim's old 5-point
+  steps stay on top. Nothing looks at the score to help or hold back anyone.
+- **Habits**: the Barbarian goes for hits others wouldn't, the Ranger shoots from up to 18 m, the Rogue hangs on to the
+  puck, the Sorcerer and the Cleric give it up early, the Paladin stays home, the Druid is first to a loose puck.
+
+The usual line-up, 10 games on seed 100 a level (about 300 shots each):
+
+| | before (Expert) | Expert | Hard | Normal | Easy | aim (Expert) |
+|---|---|---|---|---|---|---|
+| on target | 98% | 85% | 84% | 77% | 78% | about 85% |
+| ... pressed / free | 97 / 98% | 81 / 86% | 84 / 85% | 84 / 78% | 71 / 83% | 72 / 90% |
+| one-timers scored | 50% | 33% | 37% | 21% | 39% | 25-30% |
+| over 60 degrees across the body | 22% | 8% | 6% | 6% | 8% | under 5% |
+| puck kept, median | 0.65 s | 1.2 s | 1.1 s | 1.0 s | 1.0 s | 1.2-1.5 s |
+| passes given away | 21% | 12% | 18% | 24% | 27% | 10-12% |
+| ... over 15 m | 37% | 16% | 24% | 43% | 43% | 20% |
+
+Pressed shots and one-timers are 31-76 a level, so those rows jump about. Goals 6.8 a game and save % 70.5 (seed 3, 6 games) are where
+they were, so the goalies are unchanged. One level against another (`--versus=`, 24 games each, seed 500): Expert beat Hard 16-8, Hard
+beat Normal 17-6, Expert beat Easy 15-8 by 1.5 goals a game; Normal and Easy came out level (12-11).
+
+Not done: bots still start too many hockey stops standing in front of the net (about 160 a minute of that job) and near the blue
+line (Sean's ticket 324). Whether it is more fun only people playing can say.
+
+# The diagnosis and the plan (16 Dec)
 
 ## What was measured (16 Dec)
 

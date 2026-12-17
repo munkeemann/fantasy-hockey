@@ -1,6 +1,6 @@
 extends SceneTree
 ## What the bots do wrong, counted (#331): bots play whole matches and this looks at every bot every tick.
-## godot --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=1 [--lineup=hrg,hrg] [--difficulty=1..4] [--say]
+## godot --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=1 [--lineup=hrg,hrg] [--difficulty=1..4] [--versus=1,4] [--say]
 ## STUCK: it pushes its stick and hardly moves. DITHER: its stick swings more than 100 degrees one way and back within
 ## 0.5 s. STOPS: hockey stops. JOBS: the jobs the team hands out (press, chase, point, front) going A > B > A in 1 s.
 ## CARRIES: how each possession ended. SHOTS: how they were taken. REACT: from the puck changing hands to the others' sticks changing.
@@ -27,6 +27,10 @@ func _init() -> void:
 	var line_stops := 0
 	var swaps := {}
 	var ends := {}
+	if args.has("versus"):
+		_versus(lineup, games, int(args.get("seed", "1")), str(args["versus"]))
+		quit()
+		return
 	var lost_where := {}
 	var carry_t: Array = []
 	var pass_res := {}
@@ -207,6 +211,36 @@ func _init() -> void:
 	_shots("facing over 90 deg away", shots.filter(func(x): return x.off > 90.0))
 	_shots("from 10 m and more", shots.filter(func(x): return x.dist >= 10.0))
 	quit()
+
+## --versus=1,4 (#333): the first level's bots against the second's, changing ends and sides every game; --versus=*5,*1 a
+## tournament's five-star team against a one-star one (the bots' part of the stars only: the skaters' stats are the same).
+func _versus(lineup: Array, games: int, seed0: int, what: String) -> void:
+	var who := what.split(",")
+	var won := [0, 0, 0]
+	var goals := [0, 0]
+	for gi in games:
+		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
+		for k in 2:
+			var n := int(who[k].trim_prefix("*"))
+			var w: Dictionary = Tournament.WITS[n - 1].duplicate() if who[k].begins_with("*") else BotMind.LEVELS[n - 1].duplicate()
+			if not who[k].begins_with("*"):
+				w["aim"] = Bot.AIM_ERROR[n - 1]
+			m.wits[(k + gi) % 2] = w
+		var ticks := 0
+		while m.phase != Match.Phase.OVER and ticks < int((Match.LENGTH + 120.0) * 60.0):
+			var its: Array = []
+			for i in m.skaters.size():
+				its.append(Bot.think(m, i))
+			m.step(its)
+			ticks += 1
+		var a: int = m.score[gi % 2]
+		var b: int = m.score[(gi + 1) % 2]
+		goals[0] += a
+		goals[1] += b
+		won[0 if a > b else 1 if b > a else 2] += 1
+	print("VERSUS %s: %d games, won %d, lost %d, level %d; goals %d to %d (%+.2f a game)" % [what, games, won[0], won[1], won[2],
+			goals[0], goals[1], float(int(goals[0]) - int(goals[1])) / games])
+
 
 func _per(d: Dictionary, sm: float) -> String:
 	var out := ""

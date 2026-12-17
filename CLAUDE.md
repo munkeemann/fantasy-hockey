@@ -72,6 +72,10 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   carry "difficulty", online version 43; a client's plank shows it and does nothing, as ARENA). `--difficulty=expert|
   hard|normal|easy` for a run (the game and selfplay; not saved); selfplay's `DIFFICULTY` line prints the level and the
   on-target share. Numbers below the bot-match baselines; `docs/DESIGN.md`, "Bot difficulty".
+  Since #333 the bots play like people (the owner: "sometimes they hit a crazy shot with perfect accuracy", "boneheaded
+  decisions"): `scripts/sim/bot_mind.gd` (`BotMind`) holds their hands (misses that grow with pressure), wind-up, pass
+  judging, reaction time, falling for dekes, `LEVELS` (a level is mostly the head now) and `HABITS` (one a class: a new
+  class needs an entry). Bot decides what it wants, BotMind how well and how soon. `docs/BOTS.md`.
 - Picked by Claude, not yet confirmed by the owner (ask before building on them): factions
   Realm v Greenskins; no offside or icing by default (#107 made both Developer toggles, off; on, Claude's simplified
   rules); 3-minute matches with sudden-death overtime; the rink is 67.5 x 29.25 m (#56: one
@@ -481,13 +485,13 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `978 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `984 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
 | sound | `$GODOT --headless --path . --script res://tools/sound_check.gd -- --check` | `ALL PASS` |
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
-| bots' mistakes (#331; after changes to `bot.gd`) | `$GODOT --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=40 [--lineup=pks,dcg] [--difficulty=1..4]` (about 2 min) | a report, no pass mark: compare with `docs/BOTS.md`, the diagnosis and the plan for the bots |
+| bots' mistakes (#331; after changes to `bot.gd`) | `$GODOT --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=40 [--lineup=pks,dcg] [--difficulty=1..4]` (about 2 min); `--versus=1,4` plays one level against another, `--versus=*5,*1` a tournament's stars (24 games, about 9 min) | a report, no pass mark: compare with the table in `docs/BOTS.md` |
 | class balance (#78; only when the owner asks) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | balance suite (#243) | only when the owner asks (16 Dec: "Could we switch to doing balance runs only when requested?"), never a step before shipping. One class or ability: `python tools/balance_suite.py check --ability=burst` (3 min), `check --class=monk` (6 min), with `--matches` for its 3v3s (17 min), `check --part=tips` (5 min), `check --quick` for what everyone feels (13 min); the full suite (7 min on GitHub's machines: push, then `gh workflow run balance.yml --ref <branch> -f size=full`, #290; 50 min here: `run --jobs=10`) | no pass mark: it prints old against new and says CHANGED or inside the noise; `docs/balance/README.md` |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
@@ -717,7 +721,7 @@ Godot gotchas that cost time here:
 
 - `scripts/sim/`: the game itself, pure GDScript, no physics engine, fixed 60 Hz steps, deterministic for a seed:
   `rink.gd` (geometry), `skater.gd` (skating, classes, states), `puck.gd`, `goalie.gd`, `aim.gd` (what the crosshair
-  is on), `match.gd` (rules, contacts, events), `bot.gd`, practice's drills `shot_drill.gd`, `dummy_drill.gd` (#87),
+  is on), `match.gd` (rules, contacts, events), `bot.gd` and `bot_mind.gd` (#333), practice's drills `shot_drill.gd`, `dummy_drill.gd` (#87),
   `goalie_drill.gd` (#103) and `skill_drill.gd` (#199).
   Views never change the sim; they read it.
 - `scripts/view/`: rink, skaters, puck, cameras, crosshair, HUD, menus, split screen. The menus' look (#219, oak and ice: the owner's

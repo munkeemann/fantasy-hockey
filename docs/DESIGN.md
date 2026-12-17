@@ -481,8 +481,8 @@ interested to see what the goalie's save percentage is like when the bots lose a
 difficulty where the hardest difficulty is their current accuracy and lower the accuracy of each difficulty by 5%. Make
 steps expert (current accuracy), hard, normal, and easy."
 
-- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the bots of before,
-  unchanged to the shot (no draw from the match's RNG either), and the default (Claude's pick: nothing changes for anyone
+- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the best of them
+  and the default (Claude's pick: nothing changes for anyone
   who ignores it).
 - Accuracy is the share of the bots' shots on target, the same measure as the goalie's save % (#55: the shot would
   cross the goal line between the posts and under the bar with everyone taken away). Below Expert, `Bot.aim_error`
@@ -495,14 +495,17 @@ steps expert (current accuracy), hard, normal, and easy."
   rad, were tuned on selfplay, 20 games on seeds 100 and 200 a level: on target 94.6% (Expert), 90.0 (Hard), 84.7
   (Normal), 79.9 (Easy); goalie save % 72.0, 73.8, 73.1, 76.2; goals a game 7.1, 6.55, 5.8, 5.0. Goals fall mostly
   because more shots miss; save % rises a little. 20 games is noisy (about 1.5 points either way).
-- Untouched: goalies, the bots' skating, passing and checking, people's shots (exactly at the crosshair, always),
+- Since #333 (the bots made to play like people, `docs/BOTS.md`) every level also misses as a person does, and a level is mostly
+  the head: how soon a puck changing hands is noticed, how risky a pass is tried, how often he falls for a deke, how often a
+  check or Y comes (`BotMind.LEVELS`). On target now 85 / 84 / 77 / 78%, passes given away 12 / 18 / 24 / 27%.
+- Untouched: goalies, people's shots (exactly at the crosshair, always),
   practice (its drills and dummies play as before whatever the setting: `Match.difficulty` stays 1 there).
 - Where: Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA (up from a skater to the
   faction, up to the arena, then LB / RB, Q / E or up across to it; left / right or A step it; a click steps it).
   Saved like the arena; `--difficulty=expert|hard|normal|easy` for a run (the game and selfplay), not saved. Online the
   host's: LOBBY and START carry "difficulty" (online version 43); a client's plank shows the host's and does nothing,
   as its ARENA. selfplay prints a `DIFFICULTY` line (level, spread, on-target share, save %, goals a game).
-- Checks: sim_tests' `_difficulty` (the setting, Expert untouched and drawing nothing, each level missing more from 14 m,
+- Checks: sim_tests' `_difficulty` (the setting, each level missing more from 14 m,
   the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
   steps, net_check's `difficulty`.
 
@@ -2256,10 +2259,10 @@ the crown. Five wins and your lord is king or queen of the realm.
 - **The stars** (1-5 each; 3 is the plain game, tick for tick). You and your teammates always play at plain numbers.
   - *Strength*: the three skaters' top speed, sprint, push, turning, shot, stamina and weight times 0.95, 0.975, 1, 1.045 and 1.09
     (`Tournament.FORM`). The size class stays the class's own, so who can burst whom doesn't change.
-  - *Skill*: how well the bots play (`WITS`). One and two stars: shots stray (as the Bot difficulty's), checks and
-    abilities come a moment late, and for a tenth of a second or less they skate on as they were when the puck changes hands. Four
-    and five: they hit the spot they pick in the net better than Expert bots do, and pull the puck from a stick check
-    more often. A bot's aim alone couldn't do it: Expert is already nearly always on target.
+  - *Skill*: how well the bots play (`WITS`). One and two stars: shots stray more, checks and
+    abilities come a moment late, a puck changing hands is noticed late, passes are risky and they fall for dekes. Four and
+    five are quick to see it, careful with the puck, hard to deke and pull it from a stick check more often; their hands are
+    only a little better than an Expert bot's (#333: the head, not laser hands).
   - *Teamwork*: from the three classes only. A team wants someone in front of the net (Barbarian, Paladin, Monk), a
     shooter from range (Ranger, Cleric) and someone who wins pucks (Rogue, Sorcerer, Druid). All three 5; a front man
     and a shooter 4; any other two 3; one 2; the same class twice, one less. It changes no numbers in a match: what it is

@@ -68,6 +68,8 @@ extends RefCounted
 ## - the block (#154: A without the puck): a defender standing in the lane from an opponent carrier set to shoot to its
 ##   own net, not too close to him and not too far, drops to one knee facing him, and gets up once the shot is gone or
 ##   hasn't come (_block_at).
+## - playing like people (#333): the wind-up, hands that miss, passes looked at, a moment before he takes in a puck changing
+##   hands, falling for dekes, the levels and the class habits are BotMind's (bot_mind.gd); docs/BOTS.md says why.
 
 const SHOOT_RANGE := 12.5
 # Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
@@ -76,7 +78,8 @@ const SHOOT_RANGE := 12.5
 # away). Below Expert every shot's target is moved off the spot the bot picked by a random angle, as seen from the
 # puck (a normal spread, this many radians, across and up and down; Match.difficulty 1-4, so further out it misses by
 # more). Tuned on selfplay, 20 games on seeds 100 and 200, so each level's on-target share is about 5 points under the
-# one above. Expert's is 0: the bots of before, untouched (no draw from the match's RNG either). Practice ignores it.
+# one above. On top of a person's hands since #333 (BotMind.hands), which Expert has too; the rest of a level is the head
+# (BotMind.LEVELS). Practice ignores both.
 const AIM_ERROR := [0.0, 0.0083, 0.013, 0.0195]
 const LEVEL_NAMES := ["Expert", "Hard", "Normal", "Easy"]
 # Where bots send a draw they win (#299): the share forward and to the wing who isn't the one back (the rest: back), at a
@@ -92,6 +95,10 @@ const DROP_GAP := 1.0          # m behind the puck, along the carrier's way
 const DROP_SOON := 0.9         # s
 const DROP_AHEAD := 0.2        # s
 const DROP_CHANCE := 0.25
+const PASS_PRESSED := 2.7      # m (#333): an opponent ahead this close makes a carrier look for a pass now ...
+const PASS_LOOK := 0.7         # ... else he has had it this long ...
+const PASS_BETTER := 0.08      # ... and gives it to a better placed mate this often a tick
+const CARRY_EASE := 0.35       # #333: how much of the way to where he wants to go a carrier's stick comes round a tick
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
 # The body check by the odds (#75; Claude's numbers): a hit only when it would knock the puck loose (HIT_WANT), a
@@ -301,14 +308,15 @@ static func think(m: Match, i: int) -> Intent:
 		pk.pos = real[0]
 		pk.vel = real[1]
 		pk.holder = real[2]
+	BotMind.wind(m, m.skaters[i], it)      # #333: the wind-up before a shot
 	_tip_ready(m, m.skaters[i], it)
+	BotMind.notice(m, m.skaters[i], it)    # #333: what he has taken in by now
 	_round_net(m.skaters[i], it)
 	if it.ability and m.silencer(m.skaters[i]) != null:
 		it.ability = false     # silenced by an opponent Cleric near it (#175): Y would do nothing
 	if m.offside and not m.practice and m.phase == Match.Phase.PLAY:
 		_onside(m, m.skaters[i], it)
-	if not (m.wits[m.skaters[i].team] as Dictionary).is_empty():
-		Tournament.dull(m, m.skaters[i], it)   # #306: a tournament team's skill
+	_keen(m, m.skaters[i], it)
 	aim_error(m, m.skaters[i], it)
 	return it
 
@@ -317,13 +325,28 @@ static func think(m: Match, i: int) -> Intent:
 ## by a random angle as seen from the puck (AIM_ERROR by Match.difficulty), across and up and down, through the
 ## match's RNG so a seed plays the same every time. Expert, practice and goalies: nothing (and no draw).
 static func aim_error(m: Match, s: Skater, it: Intent) -> void:
-	var spread := float(m.wits[s.team].get("aim", aim_spread(m)))   # (#306: a tournament team's own)
-	if spread <= 0.0 or not it.shoot or it.target == Vector3.ZERO or s.is_goalie():
+	if not it.shoot or it.target == Vector3.ZERO or s.is_goalie():
+		return
+	var spread := Vector2(float(m.wits[s.team].get("aim", aim_spread(m))), BotMind.hands(m, s, it.target)).length()   # (#306: a tournament team's own)
+	if spread <= 0.0:
 		return
 	var from := s.blade()
 	var d := Vector2(it.target.x - from.x, it.target.z - from.z).length()
 	it.target.x += m.rng.randfn(0.0, spread) * d
 	it.target.y = maxf(it.target.y + m.rng.randfn(0.0, spread) * d, 0.02)   # (under the ice: along it)
+
+
+## A check or Y he wants is pressed only so often a tick (#333: the level's keen; #306: a tournament team's).
+static func _keen(m: Match, s: Skater, it: Intent) -> void:
+	var keen := 1.0 if m.practice or s.is_goalie() or m.phase != Match.Phase.PLAY else BotMind.level(m, s, "keen")
+	if keen >= 1.0:
+		return
+	if it.check and m.rng.randf() >= keen:
+		it.check = false
+	if it.body and m.rng.randf() >= keen:
+		it.body = false
+	if it.ability and m.rng.randf() >= keen:
+		it.ability = false
 
 
 ## The spread of a bot's aim, radians (#271): AIM_ERROR by Match.difficulty; none in practice.
@@ -560,6 +583,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		return
 	if _point_shot(m, s, it, dist, in_front and angle_ok):
 		return
+	if _long_shot(m, s, it, dist, in_front and angle_ok):
+		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
@@ -581,8 +606,12 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
-		var pressed := near_d < 3.2 and ahead
-		var better := _spot_value(m, mate) > _spot_value(m, s) + 0.35
+		# #333: forced when one is right on him or coming at him; otherwise he carries it, and gives it up for a
+		# clearly better placed mate after a look (the Rogue hangs on to it longer, the Cleric gives it sooner).
+		var hold := 1.0 if m.practice else BotMind.habit(s, "hold", 1.0)
+		var pressed := ahead and near_d < PASS_PRESSED / hold
+		var better := s.had_t > PASS_LOOK * hold and m.rng.randf() < PASS_BETTER / hold \
+				and _spot_value(m, mate) + _to_person(m, mate) > _spot_value(m, s) + 0.35
 		if pressed or better:
 			_pass_to(s, mate, it)
 			return
@@ -605,7 +634,10 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		var dl := d.length()
 		if dl < 6.0 and d.dot(want) > 0.0:
 			want -= (d / dl) * (6.0 - dl) / 6.0 * 1.3
-	it.move = want.normalized()
+	want = want.normalized()
+	if not m.practice and s.forward().dot(want) > -0.5:
+		want = s.forward().slerp(want, CARRY_EASE).normalized()   # #333: round a defender in one line, not left, right, left
+	it.move = want
 	it.sprint = s.stamina > 0.45 and dist > 14.0
 
 
@@ -666,9 +698,8 @@ static func _blast_target(m: Match, s: Skater, a: Vector3, b: Vector3) -> bool:
 
 ## A pass to `mate` (#86: A, along the ice the way the bot chose): through his stick, led by where he's going.
 static func _pass_to(s: Skater, mate: Skater, it: Intent) -> void:
-	var lead := mate.vel * clampf(mate.pos.distance_to(s.pos) / 18.0, 0.1, 0.8)
 	it.pass_held = true
-	it.target = Vector3(mate.blade().x + lead.x, 0.0, mate.blade().z + lead.z)
+	it.target = BotMind.pass_point(s, mate)[0]
 	it.power = PASS_POWER
 
 
@@ -761,6 +792,7 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 	var best_v := -INF
 	var pm := point_man(m, s.team)    # #209: back to the point, from deep in the zone
 	var deep_in := s.pos.z * Rink.attack_sign(s.team) > Rink.BLUE_Z + 8.0 and _open_by(m, s) < 3.2   # and pressed
+	var forced := _open_by(m, s) < PASS_PRESSED
 	for o in m.team_skaters(s.team):
 		if o == s or o.tied_up() or o.out_of_play():
 			continue
@@ -771,15 +803,37 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 		var sg := Rink.attack_sign(s.team)
 		if m.icing and not m.practice and s.pos.z * sg < 0.0 and o.pos.z * sg > 0.0:
 			continue
-		if not _lane_clear(m, s, s.blade(), o.blade(), false):
+		if not (_lane_clear(m, s, s.blade(), o.blade(), false) if m.practice else BotMind.pass_ok(m, s, o, forced)):
 			continue
-		var v := _spot_value(m, o)
+		var v := _spot_value(m, o) + _to_person(m, o)
 		if o == pm and deep_in and _open_by(m, o) > POINT_OPEN:
 			v += POINT_PASS
 		if v > best_v:
 			best_v = v
 			best = o
 	return best
+
+
+## A bot looks for a person first (#333): so much on top of his place's worth.
+static func _to_person(m: Match, o: Skater) -> float:
+	return BotMind.PASS_PERSON if o.human >= 0 and not m.practice else 0.0
+
+
+## The Ranger's habit (#333): a shot from further out than anyone, `range` m beyond SHOOT_RANGE, now and then with a lane.
+static func _long_shot(m: Match, s: Skater, it: Intent, dist: float, placed: bool) -> bool:
+	var more := BotMind.habit(s, "range", 0.0)
+	if more <= 0.0 or m.practice or not placed or s.had_t < 0.3 or dist < SHOOT_RANGE or dist > SHOOT_RANGE + more:
+		return false
+	if m.rng.randf() >= BotMind.habit(s, "long", 0.0):
+		return false
+	var spot := _shot_spot(m, s)
+	if not _lane_clear(m, s, s.blade(), spot, true):
+		return false
+	it.shoot = true
+	it.target = spot
+	it.power = 1.0
+	it.shot_type = Match.WRIST
+	return true
 
 
 ## How good a place this skater is in to score from: near the net, in front of it, and open.
@@ -806,7 +860,7 @@ static func _dangle_at(m: Match, s: Skater, it: Intent) -> bool:
 			continue
 		if Vector2(o.pos.x - s.pos.x, o.pos.z - s.pos.z).length() > Match.poke_reach(o) + DANGLE_LOOK:
 			continue
-		if m.rng.randf() >= float(m.wits[s.team].get("dangle", DANGLE_CHANCE)):   # (#306)
+		if m.rng.randf() >= (DANGLE_CHANCE if m.practice else BotMind.level(m, s, "dangle")):   # (#306, #333)
 			return false
 		var over := (o.pos - s.pos).dot(s.right()) * s.stick_side    # the checker's side, forehand +
 		var ahead := (o.pos - s.pos).dot(s.forward())
@@ -925,7 +979,13 @@ static func _defend(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var order := team.duplicate()
 	if safe != null:
 		order.erase(safe)
-	order.sort_custom(func(a: Skater, b: Skater) -> bool: return _press_d(a, c) < _press_d(b, c))
+	var was := int(m.bot_minds.get("press%d" % s.team, -1))     # #333: the one on him stays on him
+	order.sort_custom(func(a: Skater, b: Skater) -> bool: return _press_d(a, c) - (BotMind.KEEP_PRESS if a.id == was else 0.0) \
+			< _press_d(b, c) - (BotMind.KEEP_PRESS if b.id == was else 0.0))
+	if order.size() > 1 and BotMind.left_it(m, order[0], c.pos, "leftman"):
+		order.append(order.pop_front())                # #333: a person who isn't going: the next one presses
+	if not m.practice and order.size() > 0:
+		m.bot_minds["press%d" % s.team] = order[0].id
 	var rank := order.find(s)
 	if rank == 0:
 		_press(m, s, c, it)
@@ -1061,11 +1121,11 @@ static func _stick_at(s: Skater, p: Vector3) -> Vector3:
 ## tier Match.hit_tier would give at the expected contact (the lunge on top of its run) knocks the puck loose.
 static func _hit_worth(s: Skater, c: Skater, dir: Vector3, dist: float, closing: float) -> bool:
 	var hunt := Skater.weight_of(s.role) == "heavy" and Skater.weight_of(c.role) == "light"
-	if dist >= (HUNT_REACH if hunt else 2.6) or closing <= (HUNT_CLOSING if hunt else HIT_CLOSING):
+	if dist >= (HUNT_REACH if hunt else 2.6) or closing <= (HUNT_CLOSING if hunt else HIT_CLOSING) - BotMind.habit(s, "hit", 0.0):
 		return false
 	if s.size() < c.size() and Skater.weight_of(s.role) == "light" and -c.vel.dot(dir) > HEAD_ON:
 		return false
-	return expected_tier(s, c, dir) >= HIT_WANT or expected_pin(s, c, dir) >= PIN_WANT
+	return expected_tier(s, c, dir) >= (Match.Hit.STUMBLE if BotMind.habit(s, "hit", 0.0) > 0.0 else HIT_WANT) or expected_pin(s, c, dir) >= PIN_WANT
 
 
 ## The body check's tier (Match.Hit) `s` would expect lunging at `c` along `dir` now: its run plus the lunge (as
@@ -1100,6 +1160,12 @@ static func _loose(m: Match, s: Skater, it: Intent) -> void:
 	var keep := pm != null and (Vector2(pk.pos.x - pm.pos.x, pk.pos.z - pm.pos.z).length() < POINT_KEEP
 			or (left != null and left.team == s.team))
 	var fastest := _quickest_to_puck(m, s.team, null if keep else pm)
+	if fastest != null and BotMind.left_it(m, fastest, pk.pos, "leftpuck"):
+		fastest = _quickest_to_puck(m, s.team, null if keep else pm, fastest)   # #333: a person who isn't going: a bot goes
+		if fastest == null:
+			fastest = s
+	if fastest != null and not m.practice:
+		m.bot_minds["chase%d" % s.team] = fastest.id
 	if _tip_wait(m, s, it):
 		return
 	if front_man(m, s.team) == s:
@@ -1155,14 +1221,16 @@ static func _hunt_loose(m: Match, s: Skater, it: Intent) -> bool:
 
 ## The team's skater who would get to the puck first (_puck_time), `skip` left out (#209: the point man),
 ## and whoever just dropped it there (#298: he can't take it, Match.dropper).
-static func _quickest_to_puck(m: Match, team: int, skip: Skater = null) -> Skater:
+static func _quickest_to_puck(m: Match, team: int, skip: Skater = null, left_by: Skater = null) -> Skater:
 	var best: Skater = null
 	var bt := INF
 	var left := m.dropper()
 	for o in m.team_skaters(team):
-		if o == skip or o == left or o.tied_up() or o.out_of_play() or o.state == Skater.State.FLURRY:   # (#302: a Monk mid-flurry can't go)
+		if o == skip or o == left or o == left_by or o.tied_up() or o.out_of_play() or o.state == Skater.State.FLURRY:   # (#302: a Monk mid-flurry can't go)
 			continue
 		var t := _puck_time(m, o)
+		if not m.practice and o.human < 0:     # #333: the one going keeps going; the Druid's nose for a loose puck
+			t -= BotMind.habit(o, "chase", 0.0) + (BotMind.KEEP_CHASE if int(m.bot_minds.get("chase%d" % team, -1)) == o.id else 0.0)
 		if t < bt:
 			bt = t
 			best = o
@@ -1442,7 +1510,8 @@ static func safety_man(m: Match, team: int, c: Skater) -> Skater:
 	for o in m.team_skaters(team):
 		if o.human >= 0 or o.out_of_play():
 			continue
-		if best == null or o.pos.z * sg < best.pos.z * sg:
+		# (#333: the Paladin likes to stay home)
+		if best == null or o.pos.z * sg - BotMind.habit(o, "home", 0.0) < best.pos.z * sg - BotMind.habit(best, "home", 0.0):
 			best = o
 	return best
 
