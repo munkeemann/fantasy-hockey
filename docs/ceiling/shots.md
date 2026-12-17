@@ -4,6 +4,10 @@
 a held trigger, with a steady hand's 0.4 degrees of wobble). It kept the best shot of each different kind for all eight
 classes, then tried each again on new random numbers. Every row and number is in `shots.csv`.
 
+**Measured before pucks bounced off bodies (#338, the same day).** The rates alone against the goalie still hold; the ones
+against six bots are probably a little lower now. Checked again with bodies in the way, 40 tries each against the goalie: the
+Cleric's shot aimed behind her 40 of 40 from 33, 14 and 10 m, aimed at the corner 0, 2 and 0.
+
 How to read the rates:
 
 - **Alone** is the shooter against the computer goalie only, 200 tries unless it says otherwise.
