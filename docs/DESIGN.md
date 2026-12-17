@@ -925,7 +925,8 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
 - **What it stops** (`Match._kneel_blocks`): once down, its body and the stick laid flat across the ice stop a loose puck
   that comes within `BLOCK_HALF` 0.9 m either side of its middle, from `BLOCK_FRONT` 0.8 m in front to `BLOCK_BACK`
   0.3 m behind, up to `BLOCK_HIGH` 0.95 m (about the chest); a higher puck goes over. Standing, a skater only stops a
-  puck its blade (0.6 m round it) or body (0.7 m) reaches, under 0.55 m. A puck slower than `BLOCK_KEEP` 12 m/s it takes
+  puck its blade (0.6 m round it) or body (0.7 m) reaches, under 0.55 m; above that the puck meets its body and glances
+  off (#338, "Pucks and bodies", below). A puck slower than `BLOCK_KEEP` 12 m/s it takes
   (and gets up with it); a harder one bounces back off it the way it came with `BLOCK_DEAD` a quarter of its speed, and
   the blocker can't take the rebound for `BLOCK_NO_PICK` 0.35 s. A shot of the other team stopped so counts as blocked
   (the shot's end `block`, stats `blocks` and `kneel_blocks`).
@@ -980,6 +981,29 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   nobody in the cone, Off unchanged, `puck_run` against the sim.
 - In practice's Shooting drill the stick doesn't skate the shooter off the spot but still steers a pass
   (`Intent.stick`), and the drill follows a pass like a shot (its arc, then everyone back) without counting it as one.
+
+## Pucks and bodies (#338)
+
+The owner asked "do pucks go through players?" and, told that anything above knee height did, "make it so the puck hitting a
+skaters hitbox deflects off of them". Before, `PICK_HIGH` (0.55 m) was the top of what a skater could touch: a lifted shot
+went straight through the waist, chest and head, and any puck through someone down, stumbling or pinned.
+
+- **The body** is the cylinder bumps and the Ranger's arrow already use: `Rink.SKATER_R` 0.45 m round, as tall as the
+  weight stands (`Match.body_h`: 1.4 / 1.95 / 2.15 m), 1 m getting up, 0.45 m lying on the ice. Both teams, skaters only: the
+  goalie has its own parts. Down on one knee it is still the block's (up to 0.95 m, over that it goes over). Nothing where an
+  exploded or beheaded skater was, nor off a Sorcerer's mirror copies.
+- **The deflection** (`Match._body_hits`, after the saves, blocks, tips and pickups): 35% of the speed into the body comes back
+  (`BODY_BOUNCE`), 70% of the speed along it is kept (`BODY_SLIDE`), so square on it drops dead in front and off the side it
+  glances on. It is anyone's loose puck. Claude's numbers.
+- **Low pucks** are as before: taken, or bounced off over 32 m/s. Someone who can't play it (down, stumbling, pinned, barred)
+  is now in the way of one faster than 8 m/s; slower it slides by his skates, so nobody kicks along a puck he just lost or
+  dropped. A puck doesn't meet the body it just left for 0.25 s.
+- **What counts**: an opponent's shot off a body is a blocked shot (a `block` event with `body`); in the net off a defender it
+  is still the shooter's goal. It ends a rocket, a guided shot and the Barbarian's blast, but the blast has burst or
+  floored the first opponent in its way before this is asked.
+- **Measured** (20 bot games, seed 100, before in brackets): goals a game 7.0 (7.2), save % 69.1 (69.1), 6.4 pucks a game off
+  a body, most of them rebounds and pucks knocked loose into legs. Bots hardly ever shoot into a body (1 shot in 20 games);
+  a person will more often.
 
 ### The drop pass (#298)
 

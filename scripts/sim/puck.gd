@@ -42,6 +42,8 @@ var drag := 1.0                                   # its drag factor (ICE_DRAG, A
 var drag_t := 0.0                                 # flight_t as this puck last saw it (a touch resets flight_t)
 var blast := -1                                   # VIEW: a barbarian's charged shot (#160: Match._blast_through): its
                                                   # shooter; -1: an ordinary puck
+var through := -1                                 # the skater a blast shot just burst or floored: it's past his body
+                                                  # (#338: Match._body_hits), till a stick has it again
 
 
 func loose() -> bool:

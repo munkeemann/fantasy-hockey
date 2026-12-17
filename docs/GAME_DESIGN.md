@@ -376,6 +376,9 @@ random spread.
   front and stays down while you hold it; let go and it gets up. Down there it slows to a stop and turns slowly, but a
   shot along the ice or up to about chest height across a wider span than standing hits it (a high one goes over).
   Bots do it too when they stand in a shooter's lane. (Before, A without the puck called for a pass.)
+- The puck bounces off bodies (ticket 338, the owner: "make it so the puck hitting a skaters hitbox deflects off of them"):
+  a lifted shot off a chest or a head glances away, either team's, so shoot round people or over the small ones. Off an
+  opponent it is a blocked shot for them. The Barbarian's charged shot still blasts the first opponent in its way.
 - Hold LT without the puck and a pass reaching you goes at once, where the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
 
 ### Directional passing (gone)

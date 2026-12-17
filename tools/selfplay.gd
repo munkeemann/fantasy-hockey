@@ -402,6 +402,9 @@ func _init() -> void:
 			total["kneels"][0] + total["kneels"][1], (total["kneels"][0] + total["kneels"][1]) / gm,
 			total["kneel_blocks"][0] + total["kneel_blocks"][1], (total["kneel_blocks"][0] + total["kneel_blocks"][1]) / gm,
 			total["ot_blocked"][0] + total["ot_blocked"][1]])
+	print("BODIES (#338): pucks off a body %d (%.1f a game), other team's shots among them %d (%.1f a game)" % [
+			total["body_hits"][0] + total["body_hits"][1], (total["body_hits"][0] + total["body_hits"][1]) / gm,
+			total["body_blocks"][0] + total["body_blocks"][1], (total["body_blocks"][0] + total["body_blocks"][1]) / gm])
 	print("goalies out (more than %.1f m in front of the goal line, #105): %d times (%.1f a game), %.1f%% of play time, deepest %s, goals against while out %d" % [
 			OUT_AT, outings.size(), outings.size() / float(maxi(games, 1)), 100.0 * out_t / maxf(play_t * 2.0, 1.0),
 			_spread(outings), out_goals])

@@ -153,7 +153,8 @@ extends Node
 ## 48: the tournament online (#318): TOUR (the host's run, who plays the teammates, the screen to go to) and TOUR_ASK (a
 ## guest takes or gives up a teammate, or buys a card for it); START carries the run of a tournament match ("tour"), so every
 ## PC makes the same rival and wears the same cards.
-const PROTO := 48
+## 49: pucks glance off bodies (#338), which both PCs count. A host of 48 would let them through.
+const PROTO := 49
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long

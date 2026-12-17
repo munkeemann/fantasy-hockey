@@ -58,7 +58,7 @@ Events (`kind` plus fields), for views, sounds and the HUD:
 | `pass` | `who`, `to` (-1 if not at anyone; a person's pass on A: the teammate nearest along its line, a hint), `way` and `stick` (a person's pass on A, #86: the way it was sent on the ice, unit; `stick` true when the left stick steered it, false straight ahead) | a pass leaves the stick |
 | `kneel` | `who` | A held without the puck: down on one knee to block shots (#154; `Skater.State.BLOCK`). The call for a pass (#86's `call` event and `Skater.call_t`) went with it |
 | `kneel_up` | `who` | it gets up from the block (#154; `Skater.State.BLOCK_UP`): A let go, the puck came or play stopped |
-| `block` | `who`, `pos`, `kneel` (#154: true when it was down on one knee) | a skater stopped a puck coming too hard to take: it bounces off them |
+| `block` | `who`, `pos`, `kneel` (#154: true when it was down on one knee), `body` (#338: true off its body) | a skater stopped a puck coming too hard to take, or one its stick can't reach met its body: it bounces off them |
 | `receive` | `who` | someone takes the puck on their stick |
 | `fetch` | `who` | practice only: Back / G put the puck on `who`'s stick wherever it was (#85, `Match.fetch_puck`) |
 | `boards` | `pos`, `speed` | the puck hits the boards or glass |

@@ -150,7 +150,17 @@ const BLOCK_NO_PICK := 0.35    # ... where the blocker can't take it for this lo
 const RECEIVE_MAX := 32.0      # m/s: a puck coming at a skater faster than this (relative) bounces off them
 const PICK_BLADE := 0.6        # m from the blade a loose puck is taken ...
 const PICK_BODY := 0.7         # ... or from the body
-const PICK_HIGH := 0.55        # not above this (a lifted puck flies over)
+const PICK_HIGH := 0.55        # not above this (a lifted puck meets the body: _body_hits, #338)
+# A puck no stick or skate can play meets the body itself and glances off it (#338, the owner: "make it so the puck hitting
+# a skaters hitbox deflects off of them"): the same upright cylinder as bumps and arrows, Rink.SKATER_R wide, body_h tall.
+# Numbers chosen by Claude (not yet played).
+const BODY_BOUNCE := 0.35      # of the speed into the body that comes back ...
+const BODY_SLIDE := 0.7        # ... and of the speed past it that is kept
+const BODY_DOWN_H := 0.45      # m: how high a skater lying on the ice is ...
+const BODY_GETUP_H := 1.0      # ... and one getting up
+const BODY_LOW := 8.0          # m/s: a puck low enough for the skates meets a body that can't play it only faster than this
+                               # (slower it slides by the skates as ever, so nobody kicks a puck he just lost or left)
+const BODY_OWN := 0.25         # s a puck doesn't meet the body of the one it just left
 
 const SHOOT_TIME := 0.3        # the follow-through
 const CHECK_TIME := 0.3
@@ -724,7 +734,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
-			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "drops", "conc_ends"]:
+			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "body_hits", "body_blocks", "drops", "conc_ends"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -3267,6 +3277,7 @@ func _blast_through(o: Skater) -> void:
 		o.wobble = 0.0
 		_conc_broken(o, sh.id)
 	puck.vel *= BLAST_KEEP
+	puck.through = o.id
 	stats["blast_hits"][sh.team] += 1
 	events.append({"kind": "blast_hit", "who": sh.id, "target": o.id, "pos": puck.pos, "dir": n, "tier": tier})
 
@@ -3986,6 +3997,7 @@ func give_puck(s: Skater) -> void:
 	puck.holder = s.id
 	puck.vel = Vector3.ZERO
 	puck.shot_by = -1
+	puck.through = -1
 	puck.last_touch = s.id
 	puck.last_team = s.team
 	s.has_puck = true
@@ -4036,7 +4048,7 @@ func _puck(dt: float) -> void:
 				stats["posts"][maxi(puck.last_team, 0)] += 1
 		if puck.in_goal >= 0 or phase != Phase.PLAY:
 			continue
-		if _saves() or _kneel_blocks() or _tips() or _pickups():
+		if _saves() or _kneel_blocks() or _tips() or _pickups() or _body_hits():
 			return
 
 
@@ -4169,6 +4181,54 @@ func _pickups() -> bool:
 		_release_intent(best, it, power, true)
 		best.charge_t = -1.0
 	return true
+
+
+## How tall skater `s` stands in the puck's way now (#338): 0 down on a knee, _kneel_blocks has it, or out of play.
+static func puck_body_h(s: Skater) -> float:
+	if s.is_goalie() or s.out_of_play() or (s.state == Skater.State.BLOCK and s.state_t >= BLOCK_DOWN - 0.0001):
+		return 0.0
+	if s.state == Skater.State.DOWN:
+		return BODY_DOWN_H
+	if s.state == Skater.State.GETUP:
+		return BODY_GETUP_H
+	return body_h(s)
+
+
+## A loose puck meets the body of a skater who can't take it (#338): one over PICK_HIGH (below it, on their feet, _pickups
+## has it), or a fast low one at a skater down, stumbling, pinned or barred from it. It glances off, either team's: BODY_BOUNCE
+## of the speed into the body back, BODY_SLIDE of the rest. Anyone's loose puck then; whoever shot it still gets a goal
+## off a body. A blast shot (#160) has burst or floored the first opponent before this (_blast_high). Never ends the tick.
+func _body_hits() -> bool:
+	if puck.holder >= 0 or puck.in_goal >= 0:
+		return false
+	for s in skaters:
+		var h := puck_body_h(s)
+		if puck.pos.y > h or (puck.last_touch == s.id and puck.flight_t < BODY_OWN):
+			continue
+		var n := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
+		if n.length() > Rink.SKATER_R + Rink.PUCK_R or n.length() < 1e-4:
+			continue
+		n = n.normalized()
+		var rel := Vector3(puck.vel.x - s.vel.x, 0.0, puck.vel.z - s.vel.z)
+		var into := rel.dot(n)
+		if into >= 0.0 or (puck.pos.y <= PICK_HIGH and rel.length() < BODY_LOW):
+			continue
+		if puck.through == s.id:
+			continue                              # (a blast shot's: just burst or floored by it)
+		var was_shot := puck.shot_by >= 0 and puck.last_team != s.team
+		var out := s.vel + (rel - n * into) * BODY_SLIDE - n * into * BODY_BOUNCE
+		puck.vel = Vector3(out.x, puck.vel.y * BODY_SLIDE, out.z)
+		puck.flight_t = 0.0
+		puck.blast = -1
+		if was_shot:
+			stats["blocks"][s.team] += 1
+			stats["body_blocks"][s.team] += 1
+		stats["body_hits"][s.team] += 1
+		_shot_touch(s, false)
+		puck.shot_by = -1
+		events.append({"kind": "block", "who": s.id, "pos": puck.pos, "body": true})
+		return false
+	return false
 
 
 # --- Phases ----------------------------------------------------------------------------------------------------------
