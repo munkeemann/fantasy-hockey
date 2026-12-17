@@ -2366,6 +2366,9 @@ func _tip_into_goalie(s: Skater, at: Vector3) -> bool:
 func _leaves_to_one_timer(s: Skater) -> bool:
 	if not s.one_timer or (puck.vel - s.vel).length() > RECEIVE_MAX:
 		return false
+	var it: Intent = _its[s.id] if s.id < _its.size() and _its[s.id] != null else null
+	if it != null and it.aim == Vector3.ZERO and s.human < 0 and bot_minds.has(s.id):
+		return false               # #343: a bot tips a mate's shot, always: that is what he is best at
 	var b := s.blade()
 	var to_blade := Vector2(b.x - puck.pos.x, b.z - puck.pos.z)
 	var to_body := Vector2(s.pos.x - puck.pos.x, s.pos.z - puck.pos.z)
@@ -4174,7 +4177,7 @@ func _pickups() -> bool:
 	events.append({"kind": "receive", "who": best.id})
 	if was_pass:
 		stats["received"][best.team] += 1
-	if best.one_timer and it != null and phase == Phase.PLAY:
+	if best.one_timer and it != null and phase == Phase.PLAY and (it.aim != Vector3.ZERO or BotMind.can_one_time(self, best, it)):
 		var power := meter(best.charge_t) if best.charge_t >= 0.0 and it.aim != Vector3.ZERO else it.power
 		if power <= 0.0:
 			power = 0.75

@@ -303,6 +303,7 @@ static func think(m: Match, i: int) -> Intent:
 		pk.pos = m.seen_pos
 		pk.vel = Vector3.ZERO
 		pk.holder = m.seen_holder if m.seen_holder != i else -1
+	BotMind.look(m, m.skaters[i])          # #343: what he sees (the puck in smoke he doesn't)
 	var it := _think(m, i)
 	if hide:
 		pk.pos = real[0]
@@ -961,7 +962,8 @@ static func _ready_one_timer(m: Match, s: Skater, it: Intent) -> void:
 				and (m.skaters[pk.holder].charge_t >= 0.0 or m.skaters[pk.holder].pass_t >= 0.0)):
 			it.shoot = true
 			it.target = _shot_spot(m, s)
-			it.power = 1.0
+			it.power = BotMind.one_timer_power(m, s)
+			it.face = BotMind.open_up(m, s)
 
 
 # --- They have it ----------------------------------------------------------------------------------------------------
@@ -1402,7 +1404,8 @@ static func _rebound_ready(m: Match, s: Skater, it: Intent) -> void:
 			and m.puck.pos.distance_to(s.pos) < FRONT_REBOUND:
 		it.shoot = true
 		it.target = _shot_spot(m, s)
-		it.power = 1.0
+		it.power = minf(BotMind.one_timer_power(m, s), 1.0 if m.practice else BotMind.habit(s, "put_back", BotMind.PUT_BACK))     # #343: a put-back is hardly more than a snap
+		it.face = BotMind.open_up(m, s)
 
 
 ## A heavy without the puck body checks an opponent skater in front of him who will be in reach (SLAM_REACH): the carrier

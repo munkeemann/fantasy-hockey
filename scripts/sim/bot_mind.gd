@@ -25,7 +25,7 @@ const PRESS_OUT := 3.2
 const HAND_ACROSS := 0.03      # more for a shot straight across the body (90 degrees off the way he faces; half at 45)
 const HAND_FRESH := 0.012      # more with the puck had no longer than HAD_FRESH
 const HAD_FRESH := 0.45
-const HAND_ONE_TIMER := 0.030  # more for a one-timer
+const HAND_ONE_TIMER := 0.018  # more for a one-timer
 const HAND_RUN := 0.005        # more at RUN m/s or faster
 const RUN := 10.0
 # The wind-up (s): he turns to the net with the stick drawn back, then shoots. A slap has its own (Match.SLAP_WINDUP).
@@ -48,10 +48,24 @@ const KEEP_CHASE := 0.18       # s: the one already going for a loose puck count
 const KEEP_PRESS := 1.2        # m: ... and the one already on the carrier as this much nearer
 const BITE_NEAR := 3.5         # m from a deke to fall for it
 const BITE_T := 0.38           # s he goes the wrong way
+# Eyes (#342, #343): what he needs before he can one-time a puck, and how long a bounce takes him to read
+const SEES := 1.75             # rad either side of the way he faces: his head turns, not all the way round
+const SEEN_MORE := 0.08        # s on top of the level's react: the puck's way (since it was last shot, passed or bounced) in his view ...
+const SEEN_FULL := 0.32        # ... and this long for a full one-timer; sooner a snap (Match.SNAP_POWER)
+const PUT_BACK := 0.5          # the power of a one-timed rebound at most (a snap is Match.SNAP_POWER, 0.3)
+const FACE_NET := 1.05         # rad: the body no further than this off the shot ...
+const FACED := 0.15            # ... for this long (s): turned to it and aimed
+const OPEN_UP := 0.6           # rad off the net at most he stands while he waits, opened up to the puck
+const BOUNCE := 1.4            # times the level's react before a puck off a goalie, a post or a body is followed ...
+const SHOOTER := 0.22           # ... and this much more (s) for the one who shot it: his follow-through ...
+const SHOOTER_T := 1.5         # ... this long after the shot at most
 
 ## The habits to learn (step 6): hold (how long he hangs on to the puck, times the usual), range (m further out he shoots
 ## from), long (the chance a tick from out there), hit (m/s less of a run-up a body check needs), chase (s sooner he counts for
-## a loose puck), home (m nearer his own end he counts when the last man back is picked).
+## a loose puck), home (m nearer his own end he counts when the last man back is picked), eyes (how long he needs to see and
+## read a puck, times the usual), wide (rad more
+## he sees either side), open (rad more he may be turned off the net to one-time it), quick (a one-timer's miss, times the usual),
+## calm (all of a one-timer's stray, times the usual), put_back (a one-timed rebound's power).
 const HABITS := {
 	"heavy": {"hit": 1.4},
 	"paladin": {"home": 4.0},
@@ -60,7 +74,7 @@ const HABITS := {
 	"sorcerer": {"hold": 0.75},
 	"cleric": {"hold": 0.7},
 	"druid": {"chase": 0.15},
-	"monk": {},
+	"monk": {"eyes": 0.4, "wide": 1.1, "open": 0.4, "quick": 0.0, "calm": 0.45, "put_back": 0.8},     # #343: the best there is in front of the net
 }
 
 
@@ -89,10 +103,12 @@ static func hands(m: Match, s: Skater, target: Vector3) -> float:
 		out += HAND_PRESSED * clampf(inverse_lerp(PRESS_OUT, PRESS_IN, near.pos.distance_to(s.pos)), 0.0, 1.0)
 	out += HAND_ACROSS * clampf(across(s, target) / (PI * 0.5), 0.0, 1.4)
 	if not s.has_puck:
-		out += HAND_ONE_TIMER
+		out += HAND_ONE_TIMER * habit(s, "quick", 1.0)
 	elif s.had_t < HAD_FRESH:
 		out += HAND_FRESH
 	out += HAND_RUN * clampf(s.vel.length() / RUN, 0.0, 1.0)
+	if not s.has_puck:
+		out *= habit(s, "calm", 1.0)
 	return out * level(m, s, "hands")
 
 
@@ -201,6 +217,68 @@ static func pass_ok(m: Match, s: Skater, mate: Skater, forced: bool) -> bool:
 
 # --- Eyes, and a mind made up ----------------------------------------------------------------------------------------
 
+## Each tick before he decides: how long he has had the puck's way in view (a pass, a shot, a bounce starts it again), how long he has
+## faced their net, and whose shot a goalie, a post or a body just turned away.
+static func look(m: Match, s: Skater) -> void:
+	if m.practice or s.is_goalie() or m.phase != Match.Phase.PLAY:
+		return
+	var w := mind(m, s)
+	w["shot_t"] = float(w.get("shot_t", INF)) + Match.DT
+	for e in m.events:
+		match String(e["kind"]):
+			"shot":
+				w["seen"] = 0.0
+				if int(e["who"]) == s.id:
+					w["shot_t"] = 0.0
+			"pass", "tip", "stick_hit":
+				w["seen"] = 0.0
+			"save", "post", "block":
+				w["seen"] = 0.0
+				var late := level(m, s, "react") * BOUNCE * habit(s, "eyes", 1.0)
+				if float(w["shot_t"]) < SHOOTER_T:
+					late += SHOOTER
+				w["bounce"] = late
+				if float(w["shot_t"]) < SHOOTER_T and not s.has_puck:
+					s.no_pick = maxf(s.no_pick, late)      # #342: his own rebound isn't on his stick before he has found it
+	var d := Vector3(m.puck.pos.x - s.pos.x, 0.0, m.puck.pos.z - s.pos.z)
+	if d.length() > 0.3 and absf(s.forward().signed_angle_to(d, Vector3.UP)) > SEES + habit(s, "wide", 0.0):
+		w["seen"] = 0.0
+	else:
+		w["seen"] = float(w.get("seen", 0.0)) + Match.DT
+	if across(s, Rink.target_goal(s.team)) < FACE_NET + habit(s, "open", 0.0):
+		w["faced"] = float(w.get("faced", 0.0)) + Match.DT
+	else:
+		w["faced"] = 0.0
+
+
+## Whether a bot waiting with the stick up can one-time the puck as it gets there (#343, the owner: "bots need to view the puck as
+## its shot to do this, and they need to turn to face the net and aim"); else he only takes it.
+static func can_one_time(m: Match, s: Skater, it: Intent) -> bool:
+	if m.practice or not m.bot_minds.has(s.id) or not (m.bot_minds[s.id] as Dictionary).has("seen"):
+		return true
+	var w := mind(m, s)
+	return float(w["seen"]) >= (level(m, s, "react") + SEEN_MORE) * habit(s, "eyes", 1.0) and float(w["faced"]) >= FACED \
+			and across(s, it.target) < FACE_NET + habit(s, "open", 0.0)
+
+
+## How hard he can one-time it: a full one with time to draw the stick back, else a snap.
+static func one_timer_power(m: Match, s: Skater) -> float:
+	if m.practice or habit(s, "quick", 1.0) < 1.0:
+		return 1.0                         # (the Monk's hands: no need to draw it back)
+	return 1.0 if float(mind(m, s).get("seen", 0.0)) >= SEEN_FULL else Match.SNAP_POWER
+
+
+## How he stands as he waits for it: to the net, opened up to the puck by OPEN_UP at most, so he has both in view.
+static func open_up(m: Match, s: Skater) -> Vector3:
+	var net := Rink.target_goal(s.team) - s.pos
+	var pk := Vector3(m.puck.pos.x - s.pos.x, 0.0, m.puck.pos.z - s.pos.z)
+	net.y = 0.0
+	if net.length() < 0.1 or pk.length() < 0.1:
+		return net
+	var a := net.signed_angle_to(pk, Vector3.UP)
+	return net.normalized().rotated(Vector3.UP, clampf(a * 0.5, -OPEN_UP, OPEN_UP))
+
+
 ## The last word on a bot's intent: the puck changed hands and he hasn't taken it in yet (he goes on as he was, half as long
 ## when his own side did it: he saw it coming); or a deke took him the wrong way.
 static func notice(m: Match, s: Skater, it: Intent) -> void:
@@ -217,6 +295,9 @@ static func notice(m: Match, s: Skater, it: Intent) -> void:
 			w.t = level(m, s, "react") * (0.5 if ours else 1.0)
 		w.has = has
 	_bite(m, s, w)
+	if float(w.get("bounce", 0.0)) > 0.0:
+		w.t = maxf(float(w.t), float(w["bounce"]))     # #342: a puck off the goalie: he has to find it first
+		w["bounce"] = 0.0
 	if s.has_puck or m.draw_to == s.id:
 		w.t = 0.0
 		w.bite = 0.0

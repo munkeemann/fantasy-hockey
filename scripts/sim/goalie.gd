@@ -127,9 +127,11 @@ const CHEST_Y := 0.85
 const REBOUND_SIDE := 1.2
 const REBOUND_BLOCKER := 1.8
 const REBOUND_KEEP := 0.32
-const READ_SIDE := 1.6         # #196: a save it read (its move under way as the puck reached it, not a reflex) turns the
-const READ_KEEP := 0.22        # ... rebound this much wider and keeps less speed: reacting in time controls the rebound
+const READ_SIDE := 2.4         # #196: a save it read (its move under way as the puck reached it, not a reflex) turns the
+const READ_KEEP := 0.27        # ... rebound this much wider and keeps less speed: reacting in time controls the rebound
 const DEAD_KEEP := 0.08        # #196: a shot off the body or the stick's paddle keeps this share: it drops dead in front
+const SMOTHER := 33.0          # m/s: #342, a shot slower than this it read and met with its body, at any height, it holds (the whistle):
+                               # a low one dropped dead in front, right at the shooter coming in
 const LOOSE_GROW := 0.15       # m: a puck that isn't a shot (a rebound, a pass) is stopped this much wider of its parts
 const COVER_SPEED := 2.5       # m/s: a loose puck on the ice slower than this can be covered (#7) ...
 const COVER_REACH := 1.1       # ... when it is this close to the goalie's middle (its body and a pad or glove) ...
@@ -880,7 +882,8 @@ static func save(m: Match, g: Skater, hit: Dictionary) -> void:
 	g.set_state(Skater.State.SAVE)
 	m.events.append({"kind": "save", "who": g.id, "pos": pk.pos, "speed": sp, "part": part,
 			"move": MOVE_NAMES[g.save_move], "reflex": reflex})
-	if sp < 7.0 or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX):
+	if sp < 7.0 or (part == "glove" and sp < CATCH_MAX) or (part == "torso" and pk.pos.y > CHEST_Y and sp < CHEST_MAX) \
+			or (part == "torso" and not reflex and sp < SMOTHER):
 		m.give_puck(g)
 		g.hold_t = 0.0
 		if g.played:

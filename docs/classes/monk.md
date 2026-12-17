@@ -91,6 +91,8 @@ kept small (`Match._tips`, `TIP_*`).
   within 0.1 m of the line from the puck to the spot, `TIP_OFF`). Further than 11 m out his aim is used as it is.
 - With his crosshair on the net past the goalie (a bot: its target there) it leaves his blade **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
   of its speed (18 m/s at least). It becomes his shot.
+- **A bot's Monk** (#343) reads a pass or a rebound in under half the time other bots need, sees nearly all round, and always tips a
+  mate's shot (`docs/DESIGN.md`, "Rebounds and one-timers").
 - **Holding LT** he takes the shot as a full one-timer, like anyone (ticket 276); he still tips one that goes by just
   outside a blade's reach, or one too hot to take (32 m/s).
 - Otherwise (too far from the net with no aim on it, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
