@@ -171,8 +171,8 @@ var push := 0.0                # VIEW: 0..1, how hard it's striding now (0 = gli
 var lean := 0.0                # VIEW: -1..1, leaning into a carve (+ = turning to its right)
 var crossover := false         # VIEW: carving hard enough to step over (crossover strides)
 var backward := false          # VIEW: skating backwards (#216: Intent.backward held without the puck, skating, stopping or shooting): the
-                               # body keeps its facing, the stick moves it any way (BACK_*); the view runs the stride
-                               # clip in reverse
+                               # body turns to face the other team's end (#344, back_way), the stick moves it any way
+                               # (BACK_*); the view runs the stride clip in reverse while it really goes backwards
 var has_puck := false          # VIEW
 var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the meter), -1 when not
 var slap_t := -1.0             # VIEW: s since the slap shot's wind-up began (#217: the meter's top, or a bot's slap), the
@@ -335,13 +335,21 @@ const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much 
 const SPIN_EASE := 0.1         # the spin-o-rama's turn: 1 - this x the mean rate at its start and end, 1 + at its middle
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
 # Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
-# buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body keeps the facing it has (a shot's or a pass's wind-up still turns it to
-# the aim, as forwards) and the left stick pushes the skater any way, back, sideways or forwards, without turning: no
-# carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
+# buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body turns to face the other team's end, whichever way
+# it faced (#344, the owner: "Skate backwards should have the player face the opponents side of the ice ... staying
+# between the puck and the goal so you can still check and poke": back_way; a shot's or a pass's wind-up still turns it
+# to the aim, as forwards), and the left stick pushes the skater any way, back, sideways or forwards, without turning it:
+# no carving, the velocity eased toward the stick's way at BACK_TOP of the class's top speed. Claude's numbers:
 const BACK_TOP := 0.65         # x the class's top speed: a Barbarian 6.4 m/s, a Sniper 6.5, a Dangler 7.15
 const BACK_PUSH := 0.45        # x the class's push, m/s/s, steady (forwards it falls off toward the top): slower off the mark
 const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a forward rush) it eases down this fast
                                # along the stick's way, as forwards over the top; it brakes harder against the stick
+const BACK_TURN := 9.0         # rad/s the body turns to back_way (#344; BODY_TURN else): half a turn in 0.35 s, speed kept
+const BACK_LEAN := 0.87        # rad (50 degrees): the most it turns off straight up-ice toward a puck up-ice of it
+const BACK_LEAN_FADE := 1.5    # m: a puck less than this far up-ice of it is turned to less, one level with it or behind it
+                               # not at all, so the body doesn't flip as the puck goes by
+const BACK_FRONT := -0.05      # cos of the widest angle off back_way that counts as in front (straight sideways does):
+                               # a check or stick check aimed further round goes ahead instead (move_way)
 # No sprint going backwards: RT / Shift does nothing and costs no stamina while it's held (Claude's pick).
 # Where the puck rides on the blade when no dangle has moved it (#218: blade(); the numbers blade() always had).
 const HAND_F := 0.35           # m across toward the stick side (the forehand)
@@ -415,8 +423,9 @@ func top_speed(sprinting: bool) -> float:
 
 
 ## Moves the skater one tick from its intent: strides, carves, glides, stops; stamina. Match handles the states it
-## starts (checks, dekes ...) and contact; this is the legs. `events` gets "stride" and "stop".
-func skate(it: Intent, dt: float, events: Array) -> void:
+## starts (checks, dekes ...) and contact; this is the legs. `events` gets "stride" and "stop". `puck`: where the puck is
+## (skating backwards turns toward it, back_way); left out, straight up-ice.
+func skate(it: Intent, dt: float, events: Array, puck := Vector3.INF) -> void:
 	state_t += dt
 	cooldown = maxf(cooldown - dt, 0.0)
 	ability_cd = maxf(ability_cd - dt, 0.0)
@@ -431,12 +440,12 @@ func skate(it: Intent, dt: float, events: Array) -> void:
 		rooted = 0.0
 	var held := rooted > 0.0
 	rooted = maxf(rooted - dt, 0.0)
-	_skate(it, dt, events, held)
+	_skate(it, dt, events, held, puck)
 	if held:
 		vel = vel.move_toward(Vector3.ZERO, Match.ROOTS_STOP * dt)
 
 
-func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
+func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> void:
 	var st := stats()
 	var v := vel.length()
 	var heading := vel / v if v > 0.05 else forward()
@@ -456,6 +465,11 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 	# one held by roots (#156: its skates can't move, so it can't skate backwards either; it just turns).
 	backward = rb_backward(it) and not is_goalie() and not held \
 			and (state == State.SKATE or state == State.STOP or state == State.SHOOT)
+	# Where RB turns the body (#344): also through the moves made with it held (a stick check, a kneel), and held by roots.
+	var back := back_way(puck) if rb_backward(it) and not is_goalie() else Vector3.ZERO
+	var aimed := want     # where a swing's or a smite's wind-up turns: the stick's way, or ahead with it behind him (move_way)
+	if back != Vector3.ZERO and want.dot(back) <= BACK_FRONT:
+		aimed = back
 	# Sprinting and stamina (no sprint backwards, #216).
 	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE and not backward
 	if sprinting:
@@ -485,7 +499,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		vel = heading * v
 		if v < 0.6 or not it.stop:
 			set_state(State.SKATE)
-		_turn_body(_face_target(it, heading, want, amount), dt)
+		_turn_face(_face_target(it, heading, want, amount, back), back, dt)
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		return
 	if state == State.DOWN or out_of_play():
@@ -499,12 +513,15 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 	if state == State.BLOCK or state == State.BLOCK_UP:
 		# The block (#154): down on one knee it glides to a stop fast and only turns slowly, toward the stick (a person
 		# turns to face the shooter; a bot points it at him). Getting up: the drag, no turning. RB held (#216: skating
-		# backwards, facing the play) keeps the facing it has: kneeling out of a backwards skate it doesn't turn its back
-		# to the shooter as the stick still points back (Claude's pick); up again, RB still held skates backwards.
+		# backwards, facing the play) turns it, as slowly, to back_way instead (#344): kneeling out of a backwards skate it
+		# doesn't turn its back to the shooter as the stick still points back (Claude's pick); up again, RB still held
+		# skates backwards.
 		v = maxf(v - Match.BLOCK_DRAG * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 4.0)
-		if state == State.BLOCK and amount > 0.0 and not rb_backward(it):
+		if state == State.BLOCK and back != Vector3.ZERO:
+			_turn_body(back, dt, Match.BLOCK_TURN)
+		elif state == State.BLOCK and amount > 0.0:
 			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.BLOCK_TURN * dt), -PI, PI)
 		return
 	if state == State.PINNED:
@@ -520,7 +537,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SWING_WINDUP and amount > 0.0:
-			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SWING_TURN * dt), -PI, PI)
+			facing = wrapf(rotate_toward(facing, atan2(aimed.x, aimed.z), Match.SWING_TURN * dt), -PI, PI)
 		return
 	if state == State.SMITE:
 		# The Paladin's smite (#123): feet planted for the slam, the ice carries him on, slowing; in the wind-up he can
@@ -529,7 +546,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 4.0)
 		if state_t < Match.SMITE_WINDUP and amount > 0.0:
-			facing = wrapf(rotate_toward(facing, atan2(want.x, want.z), Match.SMITE_TURN * dt), -PI, PI)
+			facing = wrapf(rotate_toward(facing, atan2(aimed.x, aimed.z), Match.SMITE_TURN * dt), -PI, PI)
 		return
 	if state == State.ROOTS:
 		# The Druid's roots (#141, #156): he glides on, slowing a little, and turns to face the way he points (roots_at).
@@ -589,12 +606,19 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		push = 0.6 if state == State.CHECK else 0.3
 		# the deke keeps the shoulders square up the ice; the flurry keeps them on flurry_dir (#173)
 		if state != State.SPIN and state != State.DEKE and state != State.FLURRY:
-			_turn_body(heading, dt)
+			# RB held (#344): he faces up-ice through it, sliding back as he pokes; a check lunging ahead or to a side faces
+			# its lunge, but one thrown back off its target doesn't turn him round
+			if back != Vector3.ZERO and not (state == State.CHECK and heading.dot(back) > BACK_FRONT):
+				_turn_body(back, dt, BACK_TURN)
+			else:
+				_turn_body(heading, dt)
+		elif state == State.FLURRY and back != Vector3.ZERO:
+			_turn_body(flurry_dir, dt, BACK_TURN)   # (RB and Y at once: he jabs up-ice, so the shoulders come round to it)
 		return
 	var slow := 0.55 if stun > 0.0 else 1.0
 	if backward:
 		_skate_back(want, amount, slow, dt, events)
-		_turn_body(_face_target(it, heading, want, amount), dt)
+		_turn_face(_face_target(it, heading, want, amount, back), back, dt)
 		return
 	var drag := GLIDE_DRAG + AIR_DRAG * v * v
 	if amount > 0.0 and (state == State.SKATE or state == State.SHOOT):
@@ -642,16 +666,17 @@ func _skate(it: Intent, dt: float, events: Array, held: bool) -> void:
 		v = maxf(v - drag * dt, 0.0)
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		lean = move_toward(lean, 0.0, dt * 3.0)
-	if held and turn_to != Vector3.ZERO and charge < 0.0 and not one_timer and pass_charge < 0.0:
-		_turn_body(turn_to, dt)    # held by roots (#156): the feet stay, the body turns the way the stick points
+	if held and (turn_to != Vector3.ZERO or back != Vector3.ZERO) and charge < 0.0 and not one_timer and pass_charge < 0.0:
+		# held by roots (#156): the feet stay, the body turns the way the stick points (RB held, #344: to back_way)
+		_turn_face(turn_to if back == Vector3.ZERO else back, back, dt)
 		return
-	_turn_body(_face_target(it, heading, want, amount), dt)
+	_turn_body(_face_target(it, heading, want, amount, back), dt)
 
 
 ## Which way the body should face: the aim while winding up (a shot or, #86, a pass on A: so the pass's frame, the
 ## skater's, doesn't swing round after the left stick as it charges) or waiting for a one-timer, else the way it's
-## going (the stick's way when nearly still).
-func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float) -> Vector3:
+## going (the stick's way when nearly still). Skating backwards (#216, #344): `back`, its back_way.
+func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float, back: Vector3) -> Vector3:
 	if (charge >= 0.0 or one_timer or pass_charge >= 0.0) and it.aim != Vector3.ZERO:
 		var a := Vector3(it.aim.x, 0.0, it.aim.z)
 		if a.length() > 0.1:
@@ -664,7 +689,7 @@ func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float) ->
 		if b.length() > 0.1:
 			return b.normalized()
 	if backward:
-		return forward()      # #216: backwards, the body keeps its facing
+		return back
 	if vel.length() > 1.0:
 		return heading
 	if amount > 0.0:
@@ -709,18 +734,50 @@ func rb_backward(it: Intent) -> bool:
 	return true
 
 
+## Which way a skater with RB held faces (#344, the owner: "Skate backwards should have the player face the opponents
+## side of the ice"): straight at the end his team attacks, turned up to BACK_LEAN toward the puck (at `puck`;
+## Vector3.INF: none known) when it's up-ice of him, so he squares up to who brings it; never his own end. A puck level
+## with him or behind him doesn't turn him (BACK_LEAN_FADE). One rule for people and bots.
+func back_way(puck: Vector3) -> Vector3:
+	var sg := Rink.attack_sign(team)
+	var off := 0.0
+	if puck.is_finite():
+		var ahead := (puck.z - pos.z) * sg
+		if ahead > 0.0:
+			off = clampf(atan2(puck.x - pos.x, ahead), -BACK_LEAN, BACK_LEAN) * smoothstep(0.0, BACK_LEAN_FADE, ahead)
+	return Vector3(sin(off), 0.0, cos(off) * sg)
+
+
+## Where a move goes (a body check, a stick check, a swing, a smite): the left stick, or the way he faces with it centred.
+## RB held without the puck (#344): the stick usually points at his own net then, so one behind him (BACK_FRONT) counts as
+## centred, and centred is back_way, where he is turning to face even if he isn't there yet. A stick in front of him or to
+## a side aims the move as ever.
+func move_way(it: Intent, puck: Vector3) -> Vector3:
+	var mv := Vector3(it.move.x, 0.0, it.move.z)
+	var way := mv.normalized() if mv.length() > 0.2 else Vector3.ZERO
+	if rb_backward(it) and not is_goalie():
+		var back := back_way(puck)
+		return way if way != Vector3.ZERO and way.dot(back) > BACK_FRONT else back
+	return way if way != Vector3.ZERO else forward()
+
+
 ## The top speed going backwards (#216): BACK_TOP of the forward one without the sprint (the Monk's burst counts as
 ## forwards).
 func back_top() -> float:
 	return top_speed(false) * BACK_TOP
 
 
-func _turn_body(to: Vector3, dt: float) -> void:
+func _turn_body(to: Vector3, dt: float, rate := BODY_TURN) -> void:
 	if to.length_squared() < 0.01:
 		return
 	var want := atan2(to.x, to.z)
-	facing = rotate_toward(facing, want, BODY_TURN * dt)
+	facing = rotate_toward(facing, want, rate * dt)
 	facing = wrapf(facing, -PI, PI)
+
+
+## Turn toward `to`, at the backwards pivot's rate if that is `back` (#344), else (an aim's wind-up) as ever.
+func _turn_face(to: Vector3, back: Vector3, dt: float) -> void:
+	_turn_body(to, dt, BACK_TURN if back != Vector3.ZERO and to == back else BODY_TURN)
 
 
 func forward() -> Vector3:

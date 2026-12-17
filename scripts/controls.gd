@@ -13,8 +13,9 @@ extends RefCounted
 ##   body      E                       LB                  the body check (#75; Sean's hit, moved from X), no puck
 ##   stick     right mouse             X                   with the puck a deke; without it the stick check (#77),
 ##                                                         where the left stick points (#294)
-##   backwards Z or mouse back button RB             held, without the puck: skate backwards (#216): the body keeps its facing, the
-##                                                         left stick moves it any way without turning; slower, no
+##   backwards Z or mouse back button RB             held, without the puck: skate backwards (#216): the body faces the other
+##                                                         team's end (#344), the left stick moves it any way without
+##                                                         turning it; a check aimed behind it goes ahead; slower, no
 ##                                                         sprint. With the puck the dangles (#218, Match._dangle_input):
 ##                                                         a tap by the left stick (back: toe drag; a side: the puck
 ##                                                         across; ahead: between the legs, light classes), held: the

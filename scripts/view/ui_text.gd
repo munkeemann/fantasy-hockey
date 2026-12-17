@@ -66,7 +66,7 @@ const ABILITY_ROW := "Class ability"   # the pause card's row; practice's column
 ## check": X / right mouse is the stick check without the puck (the left stick aims it, #294) and
 ## the deke with it; RB is free. #86, the owner: "get rid of the dash and switch it with pass. pass is based on LS
 ## input. LT is now only to shoot": LT is Shoot, A / Space is Pass. #216: RB (Z or the mouse's back button) held skates
-## backwards, without the puck only. #218, the owner: "and this one for when you have the puck": RB with the puck
+## backwards, without the puck only (#344: facing the other team's end). #218, the owner: "and this one for when you have the puck": RB with the puck
 ## dangles (a tap by the left stick: the toe drag, the puck across, between the legs; held, the shield).
 ## #154, Sean: "Implement a blocking action that crouches your character down to one knee": A / Space held without
 ## the puck is the Block, on the Pass row (a row of its own made practice's left column too tall for a split-screen cell).
