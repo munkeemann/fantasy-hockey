@@ -101,6 +101,7 @@ func _init() -> void:
 	_block()
 	_block_backwards()
 	_difficulty()
+	_bot_mind()
 	_low_corners_269()
 	_range_270()
 	_centre_ice_274()
@@ -2582,7 +2583,7 @@ func _blast() -> void:
 			armed = true
 			break
 	b5.blast = true
-	var it5 := Bot.think(m5, 0)
+	var it5 := _bot_shoots(m5, 0)
 	ok(armed and it5.shoot and it5.target != Vector3.ZERO, "#160: a barbarian bot charges the shot with a defender in his lane, then shoots")
 	# #192: the defender in his lane in holy light: the bot never charges it at him.
 	var m6 := _empty_match()
@@ -5142,7 +5143,7 @@ func _rocket() -> void:
 			break
 	rb.rocket_armed = true
 	rb.ability_cd = Match.BOW_COOLDOWN
-	var tb := Bot.think(mbot, 1)
+	var tb := _bot_shoots(mbot, 1)
 	var shoots: bool = tb.shoot and not tb.ability and tb.target.z > Rink.GOAL_Z - 0.1
 	rb.rocket_armed = false
 	rb.ability_cd = 0.0
@@ -6271,7 +6272,7 @@ func _cleric() -> void:
 			break
 	cgb.guide_armed = true
 	cgb.ability_cd = Match.SHIELD_COOLDOWN
-	var tg := Bot.think(mgb, 2)
+	var tg := _bot_shoots(mgb, 2)
 	var its_g := _intents(mgb)
 	its_g[2] = tg
 	mgb.step(its_g)
@@ -9126,7 +9127,9 @@ func _difficulty() -> void:
 		m.rng.seed = 271
 		var s := m.skaters[0]
 		s.pos = Vector3(2.0, 0.0, spot.z + 14.0 * -Rink.attack_sign(0))
-		var before := m.rng.state
+		s.facing = 0.0
+		m.give_puck(s)
+		s.had_t = 1.0
 		var n_in := 0
 		var moved := 0
 		for k in 600:
@@ -9140,12 +9143,15 @@ func _difficulty() -> void:
 				n_in += 1
 		inside.append(n_in)
 		if lv == 1:
-			ok(moved == 0 and m.rng.state == before, "#271: Expert: every shot where the bot aimed, nothing drawn from the RNG")
+			ok(moved == 600, "#271, #333: Expert has a person's hands too: every shot strays a little")
 		# The same seed, the same misses.
 		var m2 := _empty_match()
 		m2.difficulty = lv
 		m2.rng.seed = 271
 		m2.skaters[0].pos = s.pos
+		m2.skaters[0].facing = 0.0
+		m2.give_puck(m2.skaters[0])
+		m2.skaters[0].had_t = 1.0
 		var a := Intent.new()
 		a.shoot = true
 		a.target = spot
@@ -9156,7 +9162,7 @@ func _difficulty() -> void:
 		Bot.aim_error(m, s, a)
 		Bot.aim_error(m2, m2.skaters[0], b)
 		same = same and a.target == b.target
-	ok(inside[0] == 600 and inside[0] > inside[1] and inside[1] > inside[2] and inside[2] > inside[3] and same,
+	ok(inside[0] > 300 and inside[0] > inside[1] and inside[1] > inside[2] and inside[2] > inside[3] and same,
 			"#271: in the net from 14 m, of 600 a level: %s (each level fewer); the same seed misses the same" % str(inside))
 	# Practice, a goalie and an intent with no shot: untouched.
 	var mp := _empty_match()
@@ -9178,6 +9184,121 @@ func _difficulty() -> void:
 	Bot.aim_error(mg, mg.skaters[0], ipass)
 	ok(ip.target == spot and ig.target == spot and ipass.target == spot,
 			"#271: practice, goalies and passes are left alone at Easy")
+
+
+## What bot `i` asks for once it has wound up (#333): thinks until it lets a shot go, a second at most.
+func _bot_shoots(m: Match, i: int) -> Intent:
+	var it := Bot.think(m, i)
+	for k in 60:
+		if it.shoot:
+			break
+		it = Bot.think(m, i)
+	return it
+
+
+## Bots that play like people (#333, scripts/sim/bot_mind.gd): the wind-up, the hands, the passes looked at, the eyes, a puck
+## a person leaves, and a person looked for first.
+func _bot_mind() -> void:
+	var gz := Rink.target_goal(0).z
+	# The wind-up: in the slot he draws the stick back and turns to the net before it goes.
+	var m := _empty_match()
+	var s := m.skaters[0]
+	s.pos = Vector3(1.0, 0.0, gz - 6.5)
+	s.facing = 0.6
+	m.give_puck(s)
+	s.had_t = 1.0
+	var drawn := 0
+	var shot_at := -1
+	for k in 90:
+		var its := _intents(m)
+		its[0] = Bot.think(m, 0)
+		m.step(its)
+		if s.charge > 0.0 and s.has_puck:
+			drawn += 1
+		if _count(m.events, "shot") > 0:
+			shot_at = k
+			break
+	ok(drawn >= 7 and shot_at >= 8 and shot_at < 60, "#333: a bot winds up before it shoots (drawn back %d ticks, gone at tick %d)" % [drawn, shot_at])
+	# The hands: pressed, across the body and off a pass he misses by more; a better team's a little less; none in practice.
+	var h := _empty_match()
+	var a := h.skaters[0]
+	var at := Vector3(0.0, 0.5, gz)
+	a.pos = Vector3(0.0, 0.0, gz - 9.0)
+	a.facing = 0.0
+	h.give_puck(a)
+	a.had_t = 1.0
+	var free := BotMind.hands(h, a, at)
+	a.facing = PI * 0.5
+	var across := BotMind.hands(h, a, at)
+	a.facing = 0.0
+	var foe := h.skaters[4]
+	var was := foe.pos
+	foe.pos = a.pos + Vector3(1.2, 0.0, 0.0)
+	var pressed := BotMind.hands(h, a, at)
+	foe.pos = was
+	h.wits[0] = Tournament.WITS[4]
+	var star := BotMind.hands(h, a, at)
+	h.wits[0] = {}
+	h.practice = true
+	ok(free > 0.005 and across > free * 1.5 and pressed > free * 1.5 and star < free and BotMind.hands(h, a, at) == 0.0,
+			"#333: a shot strays %.3f rad set, %.3f across the body, %.3f pressed, %.3f a five-star team's, 0 in practice" % [free, across, pressed, star])
+	# The passes: a clear one yes, one with an opponent beside its way no, and the same opponent is no matter to a short one.
+	var p := _empty_match()
+	var c := p.skaters[0]
+	var mate := p.skaters[1]
+	for o in p.skaters:
+		if o.team == 1:
+			o.pos = Vector3(10.0, 0.0, 25.0)
+	c.pos = Vector3(0.0, 0.0, -10.0)
+	c.facing = 0.0
+	mate.pos = Vector3(0.0, 0.0, 10.0)
+	p.give_puck(c)
+	var clear := BotMind.pass_ok(p, c, mate, false)
+	p.skaters[4].pos = Vector3(4.5, 0.0, 5.0)
+	var cut := BotMind.pass_ok(p, c, mate, false)
+	mate.pos = Vector3(0.0, 0.0, -4.0)
+	var short := BotMind.pass_ok(p, c, mate, false)
+	ok(clear and not cut and short, "#333: a bot passes 20 m up a clear lane, not past an opponent 4.5 m beside its end, and 6 m anyway")
+	# A person looked for first.
+	mate.human = -1
+	var bare := Bot._to_person(p, mate)
+	mate.human = 0
+	ok(bare == 0.0 and Bot._to_person(p, mate) > 0.2, "#333: a bot looks for a person first")
+	# The eyes: the puck changes hands and the others go on as they were a moment, longer at Easy.
+	var took := []
+	for lv in [1, 4]:
+		var e := _empty_match()
+		e.difficulty = lv
+		e.give_puck(e.skaters[0])
+		e.skaters[0].pos = Vector3(0.0, 0.0, 0.0)
+		e.skaters[3].pos = Vector3(6.0, 0.0, 8.0)
+		Bot.think(e, 3)
+		e.give_puck(e.skaters[4])
+		var held := Bot.think(e, 3).move
+		var n := 1
+		while n < 60 and Bot.think(e, 3).move.is_equal_approx(held):
+			n += 1
+		took.append(n)
+	ok(int(took[0]) >= 5 and int(took[0]) <= 20 and int(took[1]) > int(took[0]), "#333: bots take in a puck changing hands after %s ticks (Expert, Easy)" % str(took))
+	# A loose puck a person is nearest to and leaves: the next bot goes for it after a moment, not at once.
+	var l := _empty_match()
+	for o in l.skaters:
+		o.pos = Vector3(12.0, 0.0, -20.0 + o.id * 2.0)
+	l.skaters[0].human = 0
+	l.skaters[0].pos = Vector3(0.0, 0.0, 5.0)
+	l.skaters[1].pos = Vector3(0.0, 0.0, -8.0)
+	l.puck.holder = -1
+	l.puck.pos = Vector3(0.0, 0.02, 0.0)
+	l.puck.vel = Vector3.ZERO
+	var first := Bot._quickest_to_puck(l, 0).id
+	BotMind.left_it(l, l.skaters[0], l.puck.pos, "leftpuck")
+	var soon := BotMind.left_it(l, l.skaters[0], l.puck.pos, "leftpuck")
+	l.phase_t += BotMind.LEFT_T + 0.01
+	var later := BotMind.left_it(l, l.skaters[0], l.puck.pos, "leftpuck")
+	ok(first == 0 and not soon and later and Bot._quickest_to_puck(l, 0, null, l.skaters[0]).id == 1,
+			"#333: a puck a person leaves for %.2f s is the next bot's" % BotMind.LEFT_T)
+
+
 ## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it
 ## seems impossible to score that way." A person in the slot, the camera where PlayerCam puts it (over the stick-side
 ## shoulder), the crosshair on a low corner of the net with the AI goalie out in front, cutting the angle: for both ends,
