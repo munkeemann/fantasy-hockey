@@ -610,6 +610,7 @@ var skaters: Array[Skater] = []   # skaters first (team 0's three, team 1's thre
 var puck := Puck.new()
 var wraps := {}                    # the Rogues' wrap-arounds under way (#283): skater id -> Wraparound's working
 var wrap_plans := {}               # bot Rogues: whether this carry goes for one, and on which side (Bot._wrap_at)
+var bot_minds := {}                # what each bot keeps in mind (#333, BotMind): skater id -> Dictionary
 var score := [0, 0]
 var clock := LENGTH            # seconds left; counts down in PLAY only
 var overtime := false          # tied at 0:00: the next goal wins
@@ -978,6 +979,8 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		s.charge_t = -1.0              # a bot winding up holds no meter
 	s.one_timer = it.shoot and not s.has_puck and free
 	s.charge = meter(s.charge_t) if s.charge_t >= 0.0 and person else -1.0
+	if not person and it.windup > 0.0 and s.has_puck and free:
+		s.charge = it.windup           # #333: a bot winding up: the stick drawn back, the body turned to the shot
 	_a_button(s, it, person, free, dt)
 	_dangle_input(s, it, free, dt)
 	if not free or phase != Phase.PLAY:
