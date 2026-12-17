@@ -1,7 +1,10 @@
 # Frostbreak (working title)
 
+**Just want to play? Everything you need is on one page: https://munkeemann.github.io/fantasy-hockey/play/**
+
 3v3 arcade fantasy hockey: skaters from the Spoken Realms models (orcs, goblins, barbarians, rogues ...), a hockey
-rink, bot goalies, Slampipe's shooting (LT power, right stick aim). Godot 4.7.1. Double-click `play.bat`.
+rink, AI goalies (or you in goal), Slampipe's shooting (LT power, right stick aim). Godot 4.7.1. From a copy of this repo:
+double-click `play.bat`.
 
 - New here? Read `CLAUDE.md` first: how this game is made with Claude, how to run and check it, where things are.
 - How the game plays, with pictures, diagrams and the skaters in 3D: https://munkeemann.github.io/fantasy-hockey/, or double-click `docs/design/index.html` (it reads
@@ -26,7 +29,8 @@ One PC hosts and runs the match; the others join it. Every PC can still have sev
   gold. The host starts the matches and keeps the run; a bot plays for a friend who leaves.
 - **Over the internet:** both install Tailscale (free) and use the host's 100.x.x.x address. Without Tailscale the
   host forwards UDP port 7777 on their router. At home, use the home-network address (192.168.x.x).
-- Both PCs need the same build; a different one is turned away with a message saying which each has.
+- Everyone needs the same version. A game with other rules is turned away with a message saying whose is older: press UPDATE
+  on that one's front menu (from a copy of this repo: pull, then start it again), and join again.
 - If your PC goes quiet or leaves, a bot plays your skater. If the host leaves, everyone goes back to the menu.
   Settings, Online port changes the port (the same on both PCs).
 - The first time you host, Windows may ask whether the game may use the network: allow private networks.

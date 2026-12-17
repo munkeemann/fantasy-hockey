@@ -1,0 +1,159 @@
+# The game for friends (#350): every merge to master that changes the game becomes a release by itself, with the Windows
+# installer people are sent to (https://munkeemann.github.io/fantasy-hockey/play/) and what the in-game updater downloads.
+# Nothing is published unless the installer was really installed, the installed game really run and removed again.
+# By hand (an installer fix alone, say):  gh workflow run release.yml      from another branch it only builds and tries.
+# To try a failed one again start a new run that way, which builds the newest master; "Re-run" on an old run builds the old
+# commit again and can push a newer waiting run out of the queue.
+# On a pull request that changes how this works it builds and tries everything and publishes nothing.
+# docs/DESIGN.md, "Releases and updates"; the parts: tools/build_win.py, tools/build_deck.py, tools/installer/.
+name: Release
+
+on:
+  push:
+    branches: [master]
+    # What is in the game. Documents, tools and tests alone publish nothing.
+    paths:
+      - "assets/**"
+      - "scenes/**"
+      - "scripts/**"
+      - "native/**"
+      - "project.godot"
+      - "default_bus_layout.tres"
+      - "export_presets.cfg"
+      - "!scripts/dev/**"
+      - "!**/*.md"
+      - "!**/*.py"
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "tools/installer/**"
+      - "tools/build_*"
+      - "tools/rules_print.py"
+      - "tools/privacy_check.py"
+      - "export_presets.cfg"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time on master: a run that has started finishes, and of those waiting only the newest stays.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # (Git Bash on Windows would turn arguments like res://tests/... into paths)
+  MSYS_NO_PATHCONV: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The sim's and the updater's checks, on Windows like the PCs the numbers were measured on.
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Line ends as in the repo
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/godot-dl
+          key: godot-4.7.1-stable-windows
+      - name: Godot
+        run: bash tools/installer/get_godot.sh "$RUNNER_TEMP/godot-dl"
+      - name: Import
+        run: timeout 2400 "$GODOT" --headless --path . --import -- --refresh > "$RUNNER_TEMP/import.txt" 2>&1 || { tail -60 "$RUNNER_TEMP/import.txt"; exit 1; }
+      - name: Sim tests
+        run: timeout 1500 "$GODOT" --headless --path . --script res://tests/sim_tests.gd -- --check
+      - name: Update tests
+        run: timeout 600 "$GODOT" --headless --path . --script res://tests/update_tests.gd -- --check
+
+  build:
+    runs-on: windows-2025   # (Inno Setup 6.7 is on this image)
+    timeout-minutes: 90
+    steps:
+      - name: Line ends as in the repo
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0       # the build number is the number of commits
+          filter: blob:none    # (without every old version of every file)
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/godot-dl
+          key: godot-4.7.1-stable-windows-templates
+      - name: Godot and its export templates
+        run: bash tools/installer/get_godot.sh "$RUNNER_TEMP/godot-dl" templates
+      - name: The Windows game
+        run: python -u tools/build_win.py "--out=$RUNNER_TEMP/out"
+      - name: The Steam Deck's
+        run: python -u tools/build_deck.py "--out=$RUNNER_TEMP/out"
+      - name: The installer
+        run: python -u tools/installer/build_installer.py "--out=$RUNNER_TEMP/out"
+      - name: Only the files people download
+        run: |
+          mkdir release
+          cp "$RUNNER_TEMP"/out/Frostbreak-Setup.exe "$RUNNER_TEMP"/out/Frostbreak-windows-build-*.zip \
+            "$RUNNER_TEMP"/out/Frostbreak-steamdeck-build-*.tar.gz "$RUNNER_TEMP"/out/frostbreak-build.json release/
+          python tools/installer/release.py check --dir=release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          compression-level: 0   # (they are packed already)
+          retention-days: 7
+
+  # On a machine that has never seen the game: the installer, the installed game, over other versions, and away again.
+  try-windows:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/installer
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - run: python -u tools/installer/try_build.py setup --dir=release
+
+  try-deck:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/installer
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - run: python3 -u tools/installer/try_build.py deck --dir=release
+
+  publish:
+    needs: [tests, build, try-windows, try-deck]
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write   # the release; only this job has it
+      actions: write    # to start a fresh run when a workflow changed on master meanwhile (release.py, started_again)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: tools/installer
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - run: python3 -u tools/installer/release.py publish --dir=release
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -445,7 +445,7 @@ picture and the aim ray, so the puck still goes exactly there; flow_check checks
 right for every class shown; bots keep `Match.usual_hand` by place, the middle one left), so nothing changes for anyone who ignores it. The pick is kept per device in the settings file's
 `[hands]` section (`Settings.hand` / `set_hand`; runs with user args never write it); online, a client's pick goes to
 the host with its join and START carries everyone's (`scripts/net/net.gd`, online version 2).
-Start / Enter starts. Front menu: UPDATE (only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
+Start / Enter starts. Front menu: UPDATE (on a board at the right, only when a newer release exists), PLAY, TOURNAMENT (#306), PRACTICE, HOST / JOIN, COMPENDIUM, SETTINGS.
 The compendium (#284, the owner: "let's also make a compendium on the main menu ... give me 3d models, a spider chart of
 strengths and weaknesses, ability names and descriptions, etc."): `scripts/view/compendium.gd` (`Compendium`, Menus screen
 "compendium"), two sections: Classes (`UiText.classes()`: the model in both factions' bodies, chart, abilities, good against /
@@ -514,9 +514,9 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 15 min; one part: `--part=long|speed|net|guided|stuck|dump|games`, 1-3 min each; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (27 of 27) |
-| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
-| updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (31 of 31); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
+| updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
 | privacy (before any release) | `python tools/privacy_check.py` | `clean` |
@@ -795,9 +795,13 @@ Godot gotchas that cost time here:
   note on one branch, one squashed pull request for the batch (Sean's rule, below), no GitHub ticket. `Controls.muted` is on while its window is open: read a device only through `Controls`.
 - `scripts/net/`: online play (#17, ported from Slampipe). `net.gd`: host and join, HELLO with the build and online
   version, intents up, snapshots and events down, the client's mirror match and jitter buffer, bots taking over a
-  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online".
+  quiet or departed PC. `snap.gd`: the snapshots (only what changed, with keyframes). README: "Playing online". Two
+  games play together when `Net.PROTO` and the rules' fingerprint match (#350: `Net.RULES`, the files both ends must have
+  the same; `tools/rules_print.py` writes the word into a build). A new file the two ends must agree on goes into `RULES`;
+  what's sent changing still needs a new PROTO, so that older games can be told apart. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater (#9, from Slampipe's): a
-  release build asks GitHub for the latest release, and UPDATE on the front menu downloads, checks and swaps in the
+  release build asks GitHub for the latest release (at the start, every 20 min on the front menu, and when a join is
+  turned away for its version), and UPDATE on the front menu downloads, checks and swaps in the
   new build (Windows' zip, or the Steam Deck's `.tar.gz`, #237). Off in the editor and `play.bat`. Design: `docs/DESIGN.md`, "Releases and updates".
 - `assets/skaters/`: the 8 built skaters the game uses. `assets/characters/`: the whole cast of the D&D game (61
   animated characters plus the KayKit rig), kept here for future skaters; Godot ignores that folder. See its README.
@@ -1119,14 +1123,21 @@ Godot gotchas that cost time here:
   (render them with `tools/rink/render_shot.py` to `<scene>_<size>_stage.png` and the next step puts the planks over it, #251);
   `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
   `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
-- **Windows build and a release**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
+- **The game for friends** (#350): the link to share is https://munkeemann.github.io/fantasy-hockey/play/ . A merge to
+  master that changes the game becomes a release by itself (`.github/workflows/release.yml`: tests, builds, tries the
+  installer, publishes `build-<N>`), and everybody's game then offers UPDATE. So master is what friends play: merge only
+  what's checked. Nothing to upload by hand. An installer fix alone publishes nothing: `gh workflow run release.yml`, which is
+  also how to try a failed one again. **When a change is something players notice, put a line `For players: <what's new, in
+  their words>` in its commit message** (one line a thing; what the screen shows, no ticket talk): only those lines become
+  "What's new" on the release and the page. What friends read (the page, the installer, the game's update words) never
+  says GitHub, zip or build where it can be helped, and never claims more than is so: the installer isn't signed and
+  Windows says so.
+- **A Windows build here**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
-  as `build_stamp.txt`; privacy checks run on every build. Publishing is the owner's call: a release tagged
-  `build-<N>` with both files (steps in `docs/DESIGN.md`, "Releases and updates"). Test exported builds headless
-  with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`.
+  with the rules' fingerprint as `build_stamp.txt`; privacy checks run on every build. Test exported builds headless
+  with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`. `docs/DESIGN.md`, "Releases and updates".
 - **Steam Deck build** (#237, as Slampipe's): `python tools/build_deck.py` writes `build/frostbreak-deck/` and
-  `Frostbreak-steamdeck-build-<N>.tar.gz`, and adds it to `frostbreak-build.json`; a release from the same commit
-  carries the zip, the `.tar.gz` and the one JSON. Installing on the Deck: its README (`tools/build_readme_deck.txt`).
+  `Frostbreak-steamdeck-build-<N>.tar.gz`, and adds it to `frostbreak-build.json`; the release workflow builds it too. Installing on the Deck: its README (`tools/build_readme_deck.txt`).
   On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
   Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
   updates".

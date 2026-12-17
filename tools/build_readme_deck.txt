@@ -31,12 +31,12 @@ SETTING UP THE CONTROLS (once)
   Also leave Properties > Compatibility switched off: it's a Linux game and must not run in Proton.
 
 UPDATING
-  When a newer build is out, the front menu shows UPDATE TO BUILD <number> above PLAY: from PLAY
-  press d-pad up, then A. The game downloads the new build and puts it in place (you can keep
-  playing meanwhile). When the button says QUIT TO FINISH, press A, then press Play in Steam
-  again: the new build starts. It replaces Frostbreak.x86_64 where it is, under the same name, so
+  When a newer version is out, a board at the top right of the front menu says so: from PLAY press
+  d-pad right or up to its UPDATE button, then A. The game downloads the new version and puts it in
+  place (you can keep playing meanwhile). When the button says QUIT TO FINISH, press A, then press
+  Play in Steam again: the new version starts. It replaces Frostbreak.x86_64 where it is, under the same name, so
   Steam's entry and your controller layout stay as they are, and so do your settings and match logs.
-  - When it starts, the game asks GitHub which build is the newest. It sends nothing about you,
+  - To look, the game asks the website it is kept on (GitHub) which version is the newest. It sends nothing about you,
     and without internet it says nothing and you play as usual.
   - If anything goes wrong, the game stays exactly as it was and says why. You can always do it
     by hand: steps 2 and 3 above, then move the new Frostbreak.x86_64 and README.txt into your
@@ -47,8 +47,9 @@ PLAYING
   the d-pad or left stick moves, A picks, B goes back.
   Always start it from Steam (Gaming Mode is best). Double-clicked in Desktop Mode, the Deck's
   buttons act as a mouse and keyboard instead of a controller.
-  - PLAY: on the join screen press A to take a card, left / right to pick a team, A, then left /
-    right to pick a class, A. The Menu button starts. Bots fill the places nobody took.
+  - PLAY: on the join screen A joins. Then left / right picks and A goes on: your side, your spot,
+    your class. The Menu button starts. Bots fill the places nobody took. One of the spots is the
+    goal, which has buttons of its own: pause to see them.
   - PRACTICE: alone on the ice with the puck and both goalies, no clock, with drills.
   - More people: pair more controllers (Bluetooth, or USB through a dock). Each one that presses A
     on the join screen gets a skater and the screen splits. Or play online: HOST / JOIN on the
@@ -64,7 +65,7 @@ CONTROLS ON THE DECK
   body check        L1
   skate backwards   R1 (hold, without the puck)
   dangle            R1 with the puck (tap with the stick back / to a side / ahead; hold to shield)
-  stick check       X + right stick (with the puck: deke)
+  stick check       X (goes where you skate; with the puck: deke)
   hockey stop       B
   class ability     Y
   block             A (hold, without the puck: down on one knee)
@@ -76,8 +77,8 @@ CONTROLS ON THE DECK
   The game's own help shows Xbox names: LT / RT / LB / RB are L2 / R2 / L1 / R1 on the Deck,
   Start is the Menu button and Back is the View button.
 
-  Shots go exactly where the crosshair is. Hold to fill the power meter and let go; the meter
-  fills then falls, and the bottom is a fake.
+  Shots go exactly where the crosshair is. Hold to fill the power meter and let go. Hold too long
+  and the meter runs out: that's a fake, and the puck stays with you.
 
   If the game runs unevenly, press the ... button > Performance and set the frame rate limit to 30.
 

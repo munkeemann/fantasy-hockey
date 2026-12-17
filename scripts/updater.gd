@@ -1,10 +1,12 @@
 class_name Updater
 extends Node
 ## The in-game updater (#9, the owner: "create a simple update function so that the game downloads the latest version
-## when out of date with github"), ported from Slampipe's. In a release build it asks GitHub once, 2 s after the start,
+## when out of date with github"), ported from Slampipe's. In a release build it asks GitHub 2 s after the start
 ## which release is the newest: on a thread (or Windows' curl.exe, a separate program), with a timeout, so the menus and
-## matches never wait, and a failure says nothing. When the release has a higher build number than this build, the
-## front menu offers UPDATE (scripts/view/update_button.gd); a press downloads the release's archive for this system
+## matches never wait, and a failure says nothing. It asks again now and then while the front menu is up (RECHECK) and
+## when an online join fails because the two games are different versions (Net, ASK_GAP; #350), but never while a match is
+## on: such a question waits for the menus (ASK_ON). When the release has a higher build number than this build, the front
+## menu offers UPDATE (scripts/view/update_button.gd); a press downloads the release's archive for this system
 ## (the Windows zip, or on the Steam Deck the Linux .tar.gz, #237), checks its size and SHA-256, puts its files in place
 ## of this build's (scripts/update_install.gd) and on Windows restarts into the new build (once the front menu shows: a
 ## match is never cut short). On the Deck it doesn't restart itself: started from inside the game the new build would
@@ -12,9 +14,11 @@ extends Node
 ## start Frostbreak again from Steam (as Slampipe does).
 ##
 ## Which build is which: an exported build carries res://build_stamp.txt, "<build number> <commit>[+changes]
-## <YYYY-MM-DD>" (tools/build_win.py writes it for the export; the build number is the commit count of what was built,
-## so every later master build has a higher one), and every release carries frostbreak-build.json (written beside the
-## zip by the same tool) with the same three. Without that file, the number in the release's tag (build-<N>).
+## <YYYY-MM-DD> [<the rules' fingerprint>]" (tools/build_win.py writes it for the export; the build number is the commit
+## count of what was built, so every later master build has a higher one; the fingerprint is online play's: Net), and
+## every release carries frostbreak-build.json (written beside the zip by the same tool) with the same. Without that file, the number in the release's tag (build-<N>). Only the newest
+## release counts: whether this build's own release is still there makes no difference. The installer in a release
+## (Frostbreak-Setup.exe) is for people who don't have the game: the updater never takes it.
 ## A run from the editor or play.bat (not an exported build: no stamp) is "off": it never asks and never touches a file.
 ##
 ## Sends nothing about the player: one GET to the GitHub API with the User-Agent "Frostbreak-updater", then the
@@ -45,7 +49,7 @@ extends Node
 signal changed
 
 const API_URL := "https://api.github.com/repos/munkeemann/fantasy-hockey/releases/latest"
-const RELEASES := "https://github.com/munkeemann/fantasy-hockey/releases"
+const PLAY_PAGE := "https://munkeemann.github.io/fantasy-hockey/play/"   # the page friends get (docs/play/)
 const AGENT := "Frostbreak-updater"
 const STAMP := "res://build_stamp.txt"
 const INFO_NAME := "frostbreak-build.json"
@@ -55,6 +59,12 @@ const UPDATED_FLAG := "--frostbreak-updated"
 const START_DELAY := 2.0       # s after the start before the check
 const API_TIMEOUT := 15.0      # s for GitHub's answer
 const STALL := 30.0            # s without a byte: the download has stalled
+## GitHub answers 60 questions an hour from one address (a home's PCs share one), and each check is one.
+const RECHECK := 1200.0        # s since the last check before the front menu asks again
+const ASK_GAP := 120.0         # s between checks at least when a join was turned away
+const FRESH := 300.0           # s: an answer older than this is asked again as UPDATE is pressed (its files may be gone
+							   # since: a newer release out, the old one deleted)
+const ASK_ON := ["front", "join", "lobby", "notice"]   # the menu screens a put-off check may be asked on
 const CLEANUP_AT := [1.0, 3.0, 6.0, 12.0, 20.0]   # s: tries again while the old game is still closing
 
 var state := "off"
@@ -72,6 +82,8 @@ var menu_test := ""            # --update-menu: "look" / "press", else ""
 var api_timeout := API_TIMEOUT
 var stall_limit := STALL
 var longest_frame := 0.0       # s: the longest frame while a check or download was under way (tests)
+var asks := false              # it checks by itself (not headless, unless a test wants it)
+var wanted := false            # UPDATE was pressed and the newest release is being looked up first
 var dry_run := false           # tests: restart() only counts
 var restarts := 0
 ## Fetch with Windows' own curl.exe instead of Godot's HTTPRequest: after Godot's secure connection fails on Windows
@@ -91,6 +103,8 @@ var _thread: Thread
 var _stall_t := 0.0
 var _last_bytes := 0
 var _t := 0.0
+var _checked_at := 0.0         # _now() at the last check (at first: at the start)
+var _ask_at := -1.0            # a check put off till then (look_again); -1: none
 var _cleaned := true
 var _cleanup_i := 0
 var _said := -1                # headless: the last progress quarter printed
@@ -144,6 +158,8 @@ func begin(args: PackedStringArray) -> void:
 			stall_limit = api_timeout
 		elif a == "--update-curl":
 			use_curl = curl_path() != ""
+	asks = headless_mode == "" and (DisplayServer.get_name() != "headless" or menu_test != "")
+	_checked_at = _now()
 	_set_state("idle" if enabled() else "off")
 	if enabled():
 		_cleaned = UpdateInstall.cleanup(OS.get_executable_path())
@@ -157,7 +173,18 @@ func setup(stamp: Dictionary, onto: String, system: String = "windows") -> void:
 	platform = system
 	release = {}
 	message = ""
+	wanted = false
+	_checked_at = _now()
 	_set_state("idle" if enabled() else "off")
+
+
+## Seconds since the game started, by the clock (also while nothing is drawn).
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func since_check() -> float:
+	return _now() - _checked_at
 
 
 func enabled() -> bool:
@@ -186,8 +213,25 @@ func busy() -> bool:
 
 ## The start's check: a moment later, quietly. Never headless (tools and checks), unless a test asks (--update-menu).
 func check_soon() -> void:
-	if enabled() and (DisplayServer.get_name() != "headless" or menu_test != ""):
+	if enabled() and asks:
 		get_tree().create_timer(START_DELAY).timeout.connect(check)
+
+
+## Asks again unless the last check was under `gap` s ago or a match is on: then, when `later`, as soon as it's that long
+## ago and the menus are back. Nothing to ask while an update is offered, on its way or in, and never in a dev run.
+func look_again(gap: float, later: bool = true) -> void:
+	if not asks or not enabled() or not state in ["idle", "none", "older", "unknown", "error"]:
+		return
+	if since_check() >= gap and _between_games():
+		check()
+	elif later:
+		_ask_at = maxf(_checked_at + gap, 0.0)
+
+
+## No match is on (starting curl.exe, _curl_fetch, can hold up a frame). Without the menus (tools): yes.
+func _between_games() -> bool:
+	var menus := get_tree().get_first_node_in_group("menus")
+	return menus == null or String(menus.get("screen")) in ASK_ON
 
 
 ## Asks GitHub for the newest release.
@@ -196,6 +240,8 @@ func check() -> void:
 		return
 	message = ""
 	longest_frame = 0.0
+	_checked_at = _now()
+	_ask_at = -1.0
 	_set_state("checking")
 	_fetch(api_url, "api")
 
@@ -205,11 +251,23 @@ func asset() -> Dictionary:
 	return release.get("asset", {})
 
 
-## Download and install the release (the front menu's UPDATE).
+## Download and install the newest release (the front menu's UPDATE). An answer that's no longer fresh, or a failed try,
+## is looked up again first: releases come often and the old ones are deleted, and a download that's gone would fail
+## every time. When that look-up fails (GitHub answers 60 an hour to one address), the release it knew is tried anyway.
 func install() -> void:
-	if not (state in ["available", "failed"]) or asset().is_empty() or not enabled():
+	if not (state in ["available", "failed"]) or not enabled():
 		return
+	if state == "failed" or since_check() > FRESH:
+		wanted = true
+		check()
+		return
+	_download()
+
+
+func _download() -> void:
 	var a := asset()
+	if a.is_empty():
+		return
 	var why := UpdateInstall.prepare(target, int(a.size))
 	if why != "":
 		_failed(why)
@@ -234,7 +292,7 @@ func restart() -> void:
 		args = ["--headless", "--", "--update-check", "--updated", "--update-url=" + api_url]
 	var pid := OS.create_process(target, args)
 	if pid <= 0:
-		message = "Updated. Start Frostbreak again to play the new build."
+		message = "The new version is in. Close the game and start Frostbreak again to play it."
 		changed.emit()
 		return
 	get_tree().quit()
@@ -343,11 +401,11 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 			if result != HTTPRequest.RESULT_SUCCESS:
 				_check_failed(net_words(result))
 			elif code == 404:
-				_check_failed("There's no release on GitHub yet.")
+				_check_failed("There's no version to download yet.")
 			elif code == 403 or code == 429:
-				_check_failed("GitHub says too many checks came from this network. Try again in an hour.")
+				_check_failed("The download site is busy: too many questions came from this network. Try again in an hour.")
 			elif code != 200:
-				_check_failed("GitHub answered with an error (%d). Try again later." % code)
+				_check_failed("The download site answered with an error (%d). Try again later." % code)
 			else:
 				var rel := parse_release(body.get_string_from_utf8(), platform)
 				if not rel.ok:
@@ -368,6 +426,13 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 
 func _check_failed(why: String) -> void:
 	message = why
+	if wanted:
+		wanted = false
+		if verdict(mine, release) == "newer" and not asset().is_empty():
+			_download()   # (if it's really gone, the download says so)
+		else:
+			_set_state("failed")
+		return
 	_set_state("error")
 	_after_check()
 
@@ -378,10 +443,15 @@ func _judge() -> void:
 	if v == "dev":
 		_set_state("off")
 	elif v == "newer" and asset().is_empty():
-		message = "The newest release (build %d) has no %s download." % [int(release.build), system_words()]
-		_set_state("error")
+		message = "The newest version (build %d) has no %s download." % [int(release.build), system_words()]
+		_set_state("failed" if wanted else "error")
 	else:
 		_set_state({"same": "none", "newer": "available", "older": "older", "unknown": "unknown"}[v])
+	if wanted:
+		wanted = false
+		if state == "available":
+			install()
+		return
 	_after_check()
 
 
@@ -413,7 +483,7 @@ func _downloaded(result: int, code: int) -> void:
 static func _install_job(part: String, sha: String, name: String, system: String, onto: String) -> Dictionary:
 	var stage := UpdateInstall.stage_dir(onto)
 	if sha != "" and UpdateInstall.sha256_file(part) != sha.to_lower():
-		return {"ok": false, "why": "The download is damaged (its checksum doesn't match). Try again."}
+		return {"ok": false, "why": "The download is damaged. Try again."}
 	var unpacked := stage.path_join(UpdateInstall.NEW)
 	UpdateInstall.remove_tree(unpacked)
 	DirAccess.make_dir_recursive_absolute(unpacked)
@@ -434,9 +504,9 @@ func _installed(res: Dictionary) -> void:
 		_failed(String(res.why))
 		return
 	if restarts_itself():
-		message = "Updated to build %d. Restarting ..." % int(release.get("build", 0))
+		message = "The new version is in (build %d). It starts now." % int(release.get("build", 0))
 	else:
-		message = "Build %d is in place. Quit, then start Frostbreak again from Steam to play it." \
+		message = "The new version is in (build %d). Quit, then start Frostbreak again from Steam to play it." \
 				% int(release.get("build", 0))
 	_set_state("done")
 
@@ -449,6 +519,9 @@ func _failed(why: String) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _ask_at >= 0.0 and _now() >= _ask_at and _between_games():
+		_ask_at = -1.0
+		look_again(0.0)
 	if busy():
 		longest_frame = maxf(longest_frame, dt)
 	if not _cleaned and _cleanup_i < CLEANUP_AT.size() and _t >= CLEANUP_AT[_cleanup_i]:
@@ -497,6 +570,7 @@ func _exit_tree() -> void:
 ## --update-check / --update-now: runs it, prints what happens, quits.
 func run_headless() -> void:
 	print("update: this build %s (%s)" % [stamp_text(mine), platform if platform != "" else "no install here"])
+	print("update: online: %s, online version %d" % [Net.build_text(Net.build_id()), Net.PROTO])
 	if enabled() and headless_mode == "check":
 		var waited := 0.0
 		while not _cleaned and waited < 20.0:   # the old game may still be closing
@@ -558,7 +632,7 @@ func _menu_report() -> void:
 		get_tree().quit(0 if menu_test == "look" else 2)
 		return
 	btn.call("press")
-	while state in ["downloading", "installing"]:
+	while state in ["checking", "downloading", "installing"]:
 		await changed
 	print("update: %s%s" % ["installed" if state == "done" else "failed", (": " + message) if message != "" else ""])
 	if state != "done":
@@ -575,12 +649,16 @@ static func this_build() -> Dictionary:
 	return parse_stamp(FileAccess.get_file_as_string(STAMP))
 
 
-## "<build> <commit>[+changes] <YYYY-MM-DD>" -> {build, commit, date}; {} when it isn't one.
+## "<build> <commit>[+changes] <YYYY-MM-DD> [<fingerprint>]" -> {build, commit, date} and, when it's there, rules (the
+## fingerprint: Net.rules_print); {} when it isn't one.
 static func parse_stamp(text: String) -> Dictionary:
 	var p := text.strip_edges().split(" ", false)
 	if p.size() < 2 or not p[0].is_valid_int() or int(p[0]) <= 0:
 		return {}
-	return {"build": int(p[0]), "commit": p[1], "date": p[2] if p.size() > 2 else ""}
+	var st := {"build": int(p[0]), "commit": p[1], "date": p[2] if p.size() > 2 else ""}
+	if p.size() > 3:
+		st["rules"] = p[3]
+	return st
 
 
 ## JSON text -> its value, or null (quietly: a web page instead of JSON is an answer, not an engine error).
@@ -615,7 +693,7 @@ static func tag_build(tag: String) -> int:
 static func parse_release(text: String, system: String = "windows") -> Dictionary:
 	var d = _json(text)
 	if not (d is Dictionary) or not d.has("tag_name") or not (d.get("assets") is Array):
-		return {"ok": false, "why": "GitHub's answer wasn't a release Frostbreak understands."}
+		return {"ok": false, "why": "The download site's answer made no sense. Try again later."}
 	var rel := {"ok": true, "tag": _s(d, "tag_name"), "title": _s(d, "name"), "page": _s(d, "html_url"),
 			"published": _s(d, "published_at"), "assets": {}, "asset": {}, "info_url": "", "build": tag_build(_s(d, "tag_name")),
 			"commit": "", "date": _s(d, "published_at").left(10)}
@@ -694,23 +772,23 @@ static func size_text(bytes: int) -> String:
 	return ("%.1f MB" % mb) if mb < 9.95 else ("%d MB" % roundi(mb))
 
 
-## Plain words for an HTTPRequest result.
+## Plain words for an HTTPRequest result ("the download site" is GitHub: the friends who read this don't know it, #350).
 static func net_words(result: int) -> String:
 	match result:
 		HTTPRequest.RESULT_CANT_RESOLVE:
-			return "No internet connection: couldn't find GitHub."
+			return "Couldn't find the download site. Is the internet connected?"
 		HTTPRequest.RESULT_CANT_CONNECT:
-			return "Couldn't connect to GitHub. Is the internet connected?"
+			return "Couldn't connect to the download site. Is the internet connected?"
 		HTTPRequest.RESULT_CONNECTION_ERROR, HTTPRequest.RESULT_NO_RESPONSE:
 			return "The connection dropped. Try again."
 		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
-			return "Couldn't make a secure connection to GitHub (an antivirus or network filter may be in the way)."
+			return "Couldn't make a secure connection to the download site. An antivirus or the network may be in the way."
 		HTTPRequest.RESULT_TIMEOUT:
-			return "GitHub didn't answer in time. Try again."
+			return "The download site didn't answer in time. Try again."
 		HTTPRequest.RESULT_CHUNKED_BODY_SIZE_MISMATCH, HTTPRequest.RESULT_BODY_DECOMPRESS_FAILED:
 			return "The download was cut short. Try again."
 		HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED:
-			return "GitHub sent far more than expected."
+			return "The download site sent something unexpected. Try again later."
 		HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN, HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR:
 			return "Couldn't save the download: is the disk full?"
 		HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED:

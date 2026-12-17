@@ -1,5 +1,6 @@
 # The design page online (#322): https://munkeemann.github.io/fantasy-hockey/, put up again after each merge that changes
 # it. Only what the page shows goes there: the documents and their pictures, the models, the sounds.
+# Beside it the page friends get to download the game (#350, docs/play): https://munkeemann.github.io/fantasy-hockey/play/
 name: Design page
 
 on:
@@ -32,6 +33,9 @@ jobs:
           cp -r docs site/
           cp -r assets/skaters assets/rink assets/audio site/assets/
           cp scripts/sim/rink.gd site/scripts/sim/
+          # The players' page has one address, /play/ (it has its own pictures and needs nothing else from here).
+          mv site/docs/play site/play
+          rm -f site/play/.gdignore
           # The short address: the preview card for chats, then on to the page.
           { echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Frostbreak: the design</title>'
             grep -E '<meta (property="og:|name="(twitter|viewport))' docs/design/index.html
