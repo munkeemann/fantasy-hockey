@@ -7,8 +7,13 @@ Windows / Linux user name), and the git author email. The repo is public and the
 Nothing personal is written in here: the strings are worked out on the machine that runs it. Prints where each one
 was found (with the string itself masked) and exits 1 if anything was; the build scripts call check_files() on what
 they export (tools/build_win.py; tools/update_check.py on its test builds). Ported from Slampipe's.
+
+On GitHub's machines (#350) the home folder and user name are the machine's ("runner", a word the repo uses), not a
+person's, so instead of those it looks for anybody's: a Windows or Mac home folder path (C:, Users, a name) or a Linux
+one that isn't a machine's, and every commit author's email.
 """
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -17,9 +22,22 @@ import zipfile
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 
+# Somebody's home folder: C:\Users\<name> (either slash, also doubled as in JSON), /Users/<name>/ or /home/<name>/.
+HOME_PATH = re.compile(rb"(?:[a-z]:(?:\\{1,2}|/)users(?:\\{1,2}|/)|(?<![\w.])/(?:home|users)/)([a-z0-9][\w.-]{0,40})(?=[\\/])", re.I)
+NOBODY = {b"public", b"default", b"runner", b"runneradmin", b"deck", b"you", b"name", b"user", b"username", b"..."}
+
+
+def on_github() -> bool:
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
 def personal_strings() -> list:
     """This machine's home folder (both slash styles) and its name if it's long enough not to turn up by chance, and
     the git emails (and their names) except GitHub no-reply ones. Lower-cased; matching ignores case."""
+    if on_github():
+        r = subprocess.run(["git", "-C", ROOT, "log", "--format=%ae%n%ce"], capture_output=True, text=True)
+        return sorted({e.lower() for e in r.stdout.split() if "@" in e and not e.endswith("@github.com")
+                       and not e.endswith("users.noreply.github.com")}, key=len, reverse=True)
     home = os.path.expanduser("~")
     out = {home, home.replace("\\", "/")}
     name = os.path.basename(home.rstrip("\\/"))
@@ -48,6 +66,11 @@ def _hits(data: bytes, strings: list) -> list:
             if enc in low:
                 found.append(_mask(s))
                 break
+    if on_github():
+        names = set()
+        for text in (data, data.replace(b"\0", b"")):   # (the second: UTF-16 text)
+            names |= {m.group(1).lower() for m in HOME_PATH.finditer(text)}
+        found += ["a home folder (%s)" % _mask(n.decode("utf-8", "replace").ljust(5)) for n in sorted(names - NOBODY)]
     return found
 
 

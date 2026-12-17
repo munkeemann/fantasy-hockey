@@ -9,15 +9,21 @@ Documents\\Godot (or OneDrive\\Documents\\Godot) in the home folder. It needs Go
 
 Uses export_presets.cfg's "Windows" preset (tools, tests, docs, the raw sound takes and the D&D cast stay out). Writes,
 in <out> (default: build/ in the repo, which git ignores):
-    frostbreak/                          the unzipped game (Frostbreak.exe, steady_locale.dll, README.txt)
+    frostbreak/                          the unzipped game (Frostbreak.exe, steady_locale.dll, README.txt, and build.txt:
+                                         the build number, which the installer reads so it never puts an older build
+                                         over a newer one)
     Frostbreak-windows-build-<N>.zip     the release download
     frostbreak-build.json                {build, commit, date, files: {windows: {name, size, sha256}}}
-                                         (tools/build_deck.py adds the Steam Deck's archive, files.linux)
+                                         (tools/build_deck.py adds the Steam Deck's archive, files.linux, and
+                                         tools/installer/build_installer.py the installer, files.installer)
 
-The version: every build carries res://build_stamp.txt, "<N> <commit>[+changes] <YYYY-MM-DD>", N being the build number
-(the commit count of what's built: `git rev-list --count HEAD`), so a build of a later master always has a higher one.
-The in-game updater (scripts/updater.gd) compares its own N with the newest release's frostbreak-build.json. Upload
-the zip and that file to a GitHub release tagged build-<N> (docs/DESIGN.md, "Releases and updates").
+The version: every build carries res://build_stamp.txt, "<N> <commit>[+changes] <YYYY-MM-DD> [<rules>]", N being the
+build number (the commit count of what's built: `git rev-list --count HEAD`), so a build of a later master always has a
+higher one, and <rules> the fingerprint of the game's rules (tools/rules_print.py; frostbreak-build.json's "rules").
+The in-game updater (scripts/updater.gd) compares its own N with the newest release's frostbreak-build.json.
+
+Releases are built and published by GitHub (.github/workflows/release.yml runs this, build_deck.py and the installer on
+every push to master that changes the game, #350); a build made here is for trying things out.
 
 The repo is public and the builds go out on GitHub Releases, so tools/privacy_check.py looks for the builder's own
 details (their home folder, its name, the git email) in the tracked files before exporting, then in the exported
@@ -28,6 +34,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,11 +79,27 @@ def git(*args):
     return subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True).stdout.strip()
 
 
+def rules_print():
+    """The fingerprint of the game's rules, one hex word (tools/rules_print.py), or "" in a checkout without that tool.
+    The build stops when the tool is there and fails: a build without it would be taken for one with other rules."""
+    tool = os.path.join(ROOT, "tools", "rules_print.py")
+    if not os.path.exists(tool):
+        return ""
+    r = subprocess.run([sys.executable, tool], capture_output=True, text=True, cwd=ROOT)
+    word = r.stdout.strip()
+    if r.returncode != 0 or not re.fullmatch(r"[0-9a-fA-F]{4,64}", word):
+        sys.exit("build stopped: tools/rules_print.py didn't print one hex word (exit %d):\n%s"
+                 % (r.returncode, (r.stdout + r.stderr)[-800:]))
+    return word
+
+
 def make_stamp():
-    """"<N> <commit>[+changes] <YYYY-MM-DD>": what res://build_stamp.txt says in a build of the checkout as it is."""
+    """"<N> <commit>[+changes] <YYYY-MM-DD> [<rules>]": what res://build_stamp.txt says in a build of the checkout as
+    it is."""
     dirty = git("status", "--porcelain", "--untracked-files=no")
-    return "%s %s%s %s" % (git("rev-list", "--count", "HEAD") or "0", git("rev-parse", "HEAD") or "unknown",
-                           "+changes" if dirty else "", datetime.date.today().isoformat())
+    stamp = "%s %s%s %s" % (git("rev-list", "--count", "HEAD") or "0", git("rev-parse", "HEAD") or "unknown",
+                            "+changes" if dirty else "", datetime.date.today().isoformat())
+    return (stamp + " " + rules_print()).strip()
 
 
 def run_low(cmd, timeout, **kw):
@@ -84,11 +107,38 @@ def run_low(cmd, timeout, **kw):
     return subprocess.run(cmd, timeout=timeout, creationflags=LOW, **kw)
 
 
+class kept:
+    """`with kept(path):` puts the file back as it was afterwards. Godot's import writes default_bus_layout.tres anew, and
+    a changed tracked file would make the next build of the same commit say "+changes"."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __enter__(self):
+        with open(self.path, "rb") as f:
+            self.was = f.read()
+
+    def __exit__(self, *_why):
+        with open(self.path, "rb") as f:
+            same = f.read() == self.was
+        if not same:
+            with open(self.path, "wb") as f:
+                f.write(self.was)
+
+
 def export(godot, target, stamp, preset=PRESET):
     """Imports, then exports the Windows preset (or `preset`: build_deck.py's Linux one) to `target` with `stamp` packed in as res://build_stamp.txt. Stops the
     build when the export fails; returns the error lines Godot printed otherwise. (tools/update_check.py uses it too.)"""
-    run_low([godot, "--headless", "--path", ROOT, "--import", "--", "--build"], 1800, check=True,
-            capture_output=True)
+    with kept(os.path.join(ROOT, "default_bus_layout.tres")):
+        return _export(godot, target, stamp, preset)
+
+
+def _export(godot, target, stamp, preset):
+    r = run_low([godot, "--headless", "--path", ROOT, "--import", "--", "--build"], 2700,
+                capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        print(r.stdout[-3000:] + r.stderr[-3000:])
+        sys.exit("import failed (exit %d)" % r.returncode)
     path = os.path.join(ROOT, "build_stamp.txt")   # (git ignores it: only builds carry one)
     with open(path, "w", newline="\n") as f:
         f.write(stamp + "\n")
@@ -153,9 +203,9 @@ def sha256(path):
 
 def write_info(out, stamp, archive, system="windows"):
     """Adds `archive` (system "windows", or "linux": the Steam Deck's, tools/build_deck.py) to
-    <out>/frostbreak-build.json, which says which build the release's archives are: {build, commit, date, files:
+    <out>/frostbreak-build.json, which says which build the release's archives are: {build, commit, date, rules, files:
     {system: {name, size, sha256}}}. A file from another commit starts over."""
-    build, commit, date = stamp.split(" ")
+    build, commit, date, rules = (stamp.split(" ") + [""])[:4]
     path = os.path.join(out, INFO)
     info = {}
     if os.path.exists(path):
@@ -167,6 +217,8 @@ def write_info(out, stamp, archive, system="windows"):
         if info.get("commit") != commit:
             info = {}
     info.update({"build": int(build), "commit": commit, "date": date})
+    if rules:
+        info["rules"] = rules
     info.setdefault("files", {})[system] = {"name": os.path.basename(archive), "size": os.path.getsize(archive),
                                            "sha256": sha256(archive)}
     with open(path, "w", newline="\n") as f:
@@ -175,12 +227,28 @@ def write_info(out, stamp, archive, system="windows"):
     return path
 
 
-def game_files(game_dir, readme_extra=b""):
-    """README.txt beside the exported game (tools/build_readme.txt, Windows line ends)."""
+def game_files(game_dir, readme_extra=b"", build=""):
+    """README.txt beside the exported game (tools/build_readme.txt, Windows line ends) and, given the build number,
+    build.txt with it. The in-game updater swaps in every file of the zip, so build.txt always tells the truth about the
+    Frostbreak.exe beside it (tools/installer/frostbreak.iss reads it)."""
     with open(os.path.join(ROOT, "tools", "build_readme.txt"), "rb") as f:
         note = f.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     with open(os.path.join(game_dir, "README.txt"), "wb") as f:
         f.write(note + readme_extra)
+    if build:
+        with open(os.path.join(game_dir, "build.txt"), "wb") as f:
+            f.write(build.encode() + b"\r\n")
+
+
+def release_words(commit):
+    """What a build of this checkout is good for (printed last)."""
+    if privacy_check.on_github():
+        return "built on GitHub from %s" % commit
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    if commit.endswith("+changes") or branch != "master" or git("rev-list", "--count", "origin/master..HEAD") != "0":
+        return "for trying out only: releases are built by GitHub from master (this is %s%s)" % (
+            branch, ", with uncommitted changes" if commit.endswith("+changes") else "")
+    return "the same as GitHub builds from this commit (.github/workflows/release.yml publishes; nothing to upload)"
 
 
 def main():
@@ -194,11 +262,11 @@ def main():
     os.makedirs(game_dir)
     exe = os.path.join(game_dir, EXE)
     stamp = make_stamp()
-    build, commit, _day = stamp.split(" ")
+    build, commit = stamp.split(" ")[:2]
     privacy_stop(privacy_check.tracked_files(), "the repo's tracked files")
     errors = export(godot, exe, stamp)
     privacy_stop([exe], "the exported " + EXE)
-    game_files(game_dir)
+    game_files(game_dir, build=build)
     for old in os.listdir(out):
         if old.startswith("Frostbreak-windows-") and old.endswith(".zip"):
             os.remove(os.path.join(out, old))
@@ -210,19 +278,10 @@ def main():
         print("  %-28s %6.1f MB" % (name, os.path.getsize(os.path.join(game_dir, name)) / 1e6))
     print("build %s (%s): %s (%.1f MB)%s" % (build, commit[:7], zpath, os.path.getsize(zpath) / 1e6,
                                             ("; %d export errors" % len(errors)) if errors else ""))
-    print("       %s (upload it with the zip: the in-game updater reads it)" % info)
+    print("       %s (the in-game updater reads it)" % info)
     for l in errors[:10]:
         print("   ", l)
-    branch = git("rev-parse", "--abbrev-ref", "HEAD")
-    behind = git("rev-list", "--count", "HEAD..origin/master") if branch == "master" else ""
-    if commit.endswith("+changes") or branch != "master" or git("rev-list", "--count", "origin/master..HEAD") != "0":
-        print("NOT FOR RELEASE: build releases from master as pushed, with nothing uncommitted (this is %s%s)."
-              % (branch, ", with uncommitted changes" if commit.endswith("+changes") else ""))
-    elif behind not in ("", "0"):
-        print("NOT FOR RELEASE: master is %s commits behind origin/master: pull first." % behind)
-    else:
-        print("release: tag build-%s on commit %s, title \"Frostbreak build %s\", files %s and %s"
-              % (build, commit[:7], build, os.path.basename(zpath), INFO))
+    print(release_words(commit))
 
 
 if __name__ == "__main__":

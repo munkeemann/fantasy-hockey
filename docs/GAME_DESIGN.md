@@ -774,7 +774,7 @@ is the scoreboard (ticket 295).
 ### Online
 
 **In the game.** The owner (ticket 17): "add simple multiplayer like we did with slampipe". One PC hosts; others join
-by address, each keeping its couch and split screen. Both need the same build. A PC that goes quiet is replaced by
+by address, each keeping its couch and split screen. Everyone needs the same version (ticket 350). A PC that goes quiet is replaced by
 bots. Setup: the README, "Playing online".
 
 ### Play logs and testing
@@ -842,9 +842,12 @@ replay. Settings has a Voices volume (0 turns them off).
 **In the game.** The first release, build 380, came out on 14 Dec 2026 for Windows and the Steam Deck. The owner (ticket
 9): "create a simple update function so that the game downloads the latest version when out of date with github".
 
-- A Windows build checks GitHub quietly at start. When a newer build is out, the front menu offers UPDATE TO BUILD N:
-  it downloads, checks, swaps in and restarts, never mid-match. If anything fails, the game stays as it was.
-- Publishing a release is the owner's call (steps: [DESIGN.md](DESIGN.md), "Releases and updates").
+- For friends (ticket 350): one page to share, https://munkeemann.github.io/fantasy-hockey/play/ , with an installer. Every
+  merge to master that changes the game is tested, built and published by itself ([DESIGN.md](DESIGN.md), "Releases and
+  updates"). The owner: "I want this to be as friendly as possible to non-technical people."
+- The game looks for a newer version quietly, at the start and now and then on the front menu. When there is one, a board
+  there says so, with UPDATE on it: it downloads, checks, swaps in and restarts, never mid-match. If anything fails, the
+  game stays as it was.
 - The Steam Deck build (ticket 237) has UPDATE too: it swaps the new build in, then the button says QUIT TO FINISH, and
   you press Play in Steam again.
 

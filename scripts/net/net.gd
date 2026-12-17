@@ -23,9 +23,11 @@ extends Node
 ##     few ticks behind the newest (the jitter buffer: DELAY_START ticks, more after a stall), and hands Game that
 ##     tick's events, so the skater views, cameras, HUD and sounds work as on the host;
 ##   - reads its own devices and cameras into its skaters' intents (aim included) and sends them every tick.
-## Both ends must run the same build: HELLO carries PROTO and the build (res://build_stamp.txt in an exported game, else
-## the git commit), and the host refuses a mismatch with a message saying which each has. If the host leaves, clients
-## go back to the menu and say so.
+## Both ends must play by the same rules (#350): HELLO carries PROTO and the build (build_id(): an exported game's stamp,
+## or what the project's folder says), and the host turns a game away when the online version or the rules' fingerprint
+## (RULES) differs. Two builds with the same fingerprint play together whatever their commits. Both people are told in
+## plain words whose game is older and what to do (turned_away, away_words; the join screen adds the UPDATE button),
+## and each game looks for an update. If the host leaves, clients go back to the menu and say so.
 ## Not here: prediction, lag compensation, NAT punch-through, relays (see README, Playing online).
 ##
 ## Each person's hand (#44): a client's device joins with the side its person picked last time (PRESS "hand",
@@ -33,8 +35,10 @@ extends Node
 ## shows it to every PC (a client keeps its own people's for next time, Game.net_lobby). START's people carry it, so
 ## every PC builds the same Match (Match's hands); the snapshots carry Skater.stick_side from then on.
 ##
-## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X and --net-proto=N (pose
-## as another build), --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
+## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X (pose as a build of commit X
+## from before the fingerprint), --net-stamp="N commit day word" (pose as an exported game with that build_stamp.txt;
+## the word "same" is this checkout's own), --net-proto=N (pose as another online version),
+## --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
 ## --net-hand=left|right (a client's --humans stand-ins join having picked that side, as if saved),
 ## --net-goalie (#103: a client's stand-in takes team 1's goal (#251: spot13), plays it as a person standing still and starts
@@ -159,7 +163,15 @@ extends Node
 ## 51 (#329): the perfect shots: the puck's perfect, fool and fool_t and the skater's slap_perfect in the snapshots, and
 ## INTENT's power byte, for a person with an aim, says how long LT was held by the meter on their own screen as they let go
 ## (Intent.held). A host of 49 or 50 would count its own, later one: the gold band missed by the lag, every time.
+## (#350, the fingerprint and whose game is older, didn't bump it: new keys in HELLO's and REFUSE's dictionaries, which an
+## older game reads past.)
 const PROTO := 51
+## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
+## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
+## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
+## the join screen go by. A folder ends in "/": every .gd straight in it. rules_print() and tools/rules_print.py (which
+## reads this list: keep it JSON) make the fingerprint of them.
+const RULES := ["scripts/sim/", "scripts/net/", "scripts/game.gd", "scripts/settings.gd", "scripts/view/ui_text.gd"]
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -205,9 +217,12 @@ var address := ""                # client: who it joined
 var status := ""                 # the join screen's status line
 var status_bad := false
 var my_id := 0
-var build := {}                  # this build: build_id() (or --net-build= for tests)
+var build := {}                  # this build: build_id() (or --net-build= / --net-stamp= for tests)
 var proto := PROTO               # (--net-proto= for tests)
 var host_build := {}             # client: the host's
+## The last join that failed because the two games are different versions (#350): {side: older()'s answer seen from this
+## PC, mine, theirs: the two builds}; {} when there's none. A client's is its own join, a host's somebody else's.
+var turned_away := {}
 var verbose := false             # print what happens (command-line host / join, tools)
 var test := false                # --net-test
 
@@ -274,6 +289,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--net-build="):
 			build = {"commit": a.substr(12), "build": ""}
+		elif a.begins_with("--net-stamp="):
+			build = stamp_build(a.substr(12).replace(" same", " " + rules_print()))
 		elif a.begins_with("--net-proto="):
 			proto = int(a.substr(12))
 		elif a == "--net-test":
@@ -336,6 +353,8 @@ func host(p: int) -> String:
 	role = Role.HOST
 	port = p
 	my_id = 1
+	turned_away = {}
+	_number_build()
 	_peers.clear()
 	_presses.clear()
 	_hands.clear()
@@ -371,6 +390,8 @@ func join(addr: String, p: int) -> String:
 	if err != OK:
 		return "Couldn't find %s (%s). Check the address." % [a, error_string(err)]
 	_peer = peer
+	turned_away = {}
+	_number_build()
 	peer.peer_disconnected.connect(_stash)
 	role = Role.CLIENT
 	address = a
@@ -467,8 +488,8 @@ func begin_tick(dt: float) -> void:
 				_send(1, Msg.HELLO, {"proto": proto, "build": build})
 				_log("connected, hello sent")
 			elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _connecting > CONNECT_SECS:
-				_fail("No answer from %s, port %d. Check the address, that the host picked Host and is on the join " \
-						% [address, port] + "screen, and Tailscale or the port forwarding (see the README).")
+				_fail("No answer from %s, port %d. Check the address, that the host pressed HOST and is on the join " \
+						% [address, port] + "screen, and that Tailscale is on at both ends if you play over the internet.")
 				return
 			else:
 				_connecting += dt
@@ -598,12 +619,12 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 		match type:
 			Msg.WELCOME:
 				my_id = int(d.get("id", _peer.get_unique_id()))
-				host_build = d.get("build", {})
+				host_build = read_build(d.get("build"))
 				_set_status("Connected. Waiting for the host's join screen ...", false)
 				remember(address, port)
 				_log("welcome, id %d" % my_id)
 			Msg.REFUSE:
-				_fail(String(d.get("why", "The host refused.")))
+				_on_refused(d)
 			Msg.LOBBY:
 				game.net_lobby(d)
 				_log("lobby: %d joined, arena %s, ice %s, difficulty %s, bots %s" % [(d.get("joined", []) as Array).size(),
@@ -663,21 +684,23 @@ func _on_connected(id: int) -> void:
 func _on_hello(from: int, d: Dictionary) -> void:
 	if not _peers.has(from):
 		return
-	var theirs: Dictionary = d.get("build", {})
-	var their_proto := int(d.get("proto", -1))
-	var why := ""
-	if their_proto != proto:
-		why = "Update your game: the host's Frostbreak speaks online version %d, yours %d. Both need the same release." \
-				% [proto, their_proto]
-	elif String(theirs.get("commit", "")) != "" and String(build.get("commit", "")) != "" \
-			and String(theirs.commit) != String(build.commit):
-		why = "Update your game: the host has %s, you have %s. Both need the same release." % [build_text(build),
-				build_text(theirs)]
-	if why != "":
-		_send(from, Msg.REFUSE, {"why": why})
+	var theirs := read_build(d.get("build"))
+	var their_proto := _proto_of(d)
+	if their_proto != proto or not same_rules(build, theirs):
+		# The words for a game from before #350, which shows them as they are; a newer one makes its own from the rest.
+		var why := away_words(older(theirs, their_proto, build, proto), false, theirs, build)
+		_send(from, Msg.REFUSE, {"why": why, "version": true, "proto": proto, "build": build})
 		_peers[from].kick = Time.get_ticks_msec() + 1500
 		_log("refused peer %d: %s" % [from, why])
+		turned_away = {"side": older(build, proto, theirs, their_proto), "mine": build, "theirs": theirs}
+		_log("turned away: here %s, online version %d; there %s, online version %d. %s" % [build_text(build), proto,
+				build_text(theirs), their_proto, away_words(turned_away.side, true, build, theirs)])
+		_look_for_update()
+		_say_turned_away()
 		return
+	if not turned_away.is_empty():
+		turned_away = {}
+		_say_turned_away()
 	_peers[from].ok = true
 	_peers[from].build = theirs
 	_send(from, Msg.WELCOME, {"id": from, "build": build})
@@ -691,6 +714,43 @@ func _on_hello(from: int, d: Dictionary) -> void:
 		_send(from, Msg.START, _start_msg())
 	elif game.tour_shared():
 		_send(from, Msg.TOUR, game.tour_message(game.menus.screen if game.menus.screen in ["tour_camp", "tour_end"] else "tour_bracket"))
+
+
+## Client: the host won't have this game. For its version (#350): whose is older, in words made here (the updater may
+## know more: Menus.join_words), and a look whether there's an update. Anything else: the host's own words.
+func _on_refused(d: Dictionary) -> void:
+	var why := str(d.get("why", "The host refused.")).left(300)
+	if d.get("version") is bool or why.begins_with("Update your game"):   # (the second: a host from before #350)
+		host_build = read_build(d.get("build"))
+		var theirs := _proto_of(d)
+		turned_away = {"side": older(build, proto, host_build, theirs), "mine": build, "theirs": host_build}
+		why = away_words(turned_away.side, false, build, host_build)
+		_log("turned away: here %s, online version %d; there %s, online version %d" % [build_text(build), proto,
+				build_text(host_build), theirs])
+		_look_for_update()
+	_fail(why)
+
+
+static func _proto_of(d: Dictionary) -> int:
+	var v: Variant = d.get("proto")
+	return v if v is int else -1
+
+
+func _look_for_update() -> void:
+	var u := get_node_or_null("/root/Updater") as Updater
+	if u != null:
+		u.look_again(Updater.ASK_GAP)
+
+
+## Host: the join screen's line under the address says it (Menus.update_online), and a match a short toast.
+func _say_turned_away() -> void:
+	if game == null or game.menus == null:
+		return
+	if game.in_lobby():
+		game.menus.update_online(game.online_info())
+	elif game.m != null and not turned_away.is_empty():
+		game.hud.toast("SOMEBODY COULDN'T JOIN  -  " + {-1: "YOUR GAME IS OLDER", 1: "THEIR GAME IS OLDER",
+				0: "DIFFERENT VERSIONS"}[int(turned_away.side)], UiTheme.GOLD, 2.0)
 
 
 func _on_disconnected(id: int) -> void:
@@ -1401,12 +1461,136 @@ func summary() -> String:
 
 # --- the build ---
 
-## This build: {commit, build}. An exported game's res://build_stamp.txt ("<commit> <build>"), else the git checkout's
-## HEAD (a worktree's too), else {} (then only the online version is checked).
+## This build, as HELLO carries it: {commit, build (its number as text, "" unknown), rules (the fingerprint, "" unknown),
+## dev (true: it runs from the project's folder)}. An exported game's is its stamp (stamp_build); the project's folder's
+## is the commit HEAD is on and the fingerprint of the files as they are, so changes not committed yet count. (A stamp
+## lying in the folder is a build being made there: not this game's.) Without either only the online version is checked.
 static func build_id() -> Dictionary:
-	if FileAccess.file_exists("res://build_stamp.txt"):
-		var st := FileAccess.get_file_as_string("res://build_stamp.txt").strip_edges().split(" ")
-		return {"commit": st[0], "build": st[1] if st.size() > 1 else ""}
+	if not OS.has_feature("editor"):
+		return stamp_build(FileAccess.get_file_as_string(Updater.STAMP)) if FileAccess.file_exists(Updater.STAMP) else {}
+	var b := _checkout()
+	b["rules"] = rules_print()
+	b["dev"] = true
+	return b
+
+
+## build_stamp.txt's "<N> <commit>[+changes] <YYYY-MM-DD> [<fingerprint>]" (Updater.parse_stamp) as build_id() has it.
+static func stamp_build(text: String) -> Dictionary:
+	var st := Updater.parse_stamp(text)
+	if st.is_empty():
+		return {}
+	return {"commit": String(st.commit), "build": str(st.build), "rules": String(st.get("rules", "")), "dev": false}
+
+
+## The fingerprint of the rules (RULES) in the project's files: the word tools/rules_print.py gives a build's stamp (how
+## it's made is told there). "" in an exported game, whose scripts are compiled.
+static func rules_print(root: String = "res://") -> String:
+	var files: Array[String] = []
+	for item: String in RULES:
+		if item.ends_with("/"):
+			if not DirAccess.dir_exists_absolute(root.path_join(item)):
+				return ""
+			for f in DirAccess.get_files_at(root.path_join(item)):
+				if f.ends_with(".gd"):
+					files.append(item + f)
+		else:
+			files.append(item)
+	files.sort()
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	for rel in files:
+		if not FileAccess.file_exists(root.path_join(rel)):
+			return ""
+		var text := FileAccess.get_file_as_bytes(root.path_join(rel)).get_string_from_utf8().replace("\r\n", "\n")
+		h.update((rel + "\n" + text).to_utf8_buffer())
+		h.update(PackedByteArray([0]))
+	return h.finish().hex_encode().left(12)
+
+
+## Another PC's build out of its message, whatever is in there: build_id()'s shape, words cut short. An exported game
+## from before #350 sent its build number as the commit and the commit as the build: put right.
+static func read_build(v: Variant) -> Dictionary:
+	if not v is Dictionary:
+		return {}
+	var out := {}
+	for k in ["commit", "build", "rules"]:
+		var w: Variant = v.get(k)
+		out[k] = (w as String).strip_edges().left(64) if w is String else ""
+	out["dev"] = v.get("dev") is bool and bool(v.get("dev"))
+	var n := String(out.commit)
+	if n.is_valid_int() and n.length() < 8 and String(out.build).length() >= 7:
+		out.commit = out.build
+		out.build = n
+	return out
+
+
+## Whether two builds can play together, the online version apart: the same fingerprint. Where one has none (a build or a
+## game from before #350): the same commit; where even that isn't known, yes.
+static func same_rules(a: Dictionary, b: Dictionary) -> bool:
+	for k in ["rules", "commit"]:
+		var x := String(a.get(k, ""))
+		var y := String(b.get(k, ""))
+		if x != "" and y != "":
+			return x == y
+	return true
+
+
+## Whose game is older: -1 mine, 1 theirs, 0 can't tell. By the online version, then the build number (the commit count).
+static func older(mine: Dictionary, my_proto: int, theirs: Dictionary, their_proto: int) -> int:
+	if my_proto >= 0 and their_proto >= 0 and my_proto != their_proto:
+		return -1 if my_proto < their_proto else 1
+	var a := String(mine.get("build", "")).to_int()
+	var b := String(theirs.get("build", "")).to_int()
+	if a > 0 and b > 0 and a != b:
+		return -1 if a < b else 1
+	return 0
+
+
+## What a person is told when a join fails for the version. side: older(), seen from their PC; hosting: they're the host,
+## and it was somebody else who couldn't join; the two builds say who has an UPDATE button (dev: the project's folder
+## has none).
+static func away_words(side: int, hosting: bool, mine: Dictionary, theirs: Dictionary) -> String:
+	var fix_me := "get the newest version of the project and start it again" if mine.get("dev", false) \
+			else "go back to the front menu and press UPDATE"
+	var fix_them := "get the newest version of the project and start it again" if theirs.get("dev", false) \
+			else "go back to the front menu and press UPDATE"
+	if hosting:
+		if side < 0:
+			return "Somebody couldn't join: your game is older than theirs. %s, then host again." % _cap(fix_me)
+		if side > 0:
+			return "Somebody couldn't join: their game is older than yours. Ask them to %s.%s" % [fix_them,
+					" (No UPDATE there? Then your version isn't out yet.)" if mine.get("dev", false)
+					and not theirs.get("dev", false) else ""]
+		return "Somebody couldn't join: your game and theirs are different versions. Both of you need the newest one."
+	if side < 0:
+		return "Your game is older than the host's. %s." % _cap(fix_me)
+	if side > 0:
+		return "The host's game is older than yours. Ask the host to %s, then join again.%s" % [fix_them,
+				" (No UPDATE there? Then your version isn't out yet: join with the installed game instead.)"
+				if mine.get("dev", false) and not theirs.get("dev", false) else ""]
+	return "Your game and the host's are different versions. Both of you need the newest one: %s." % fix_me
+
+
+static func _cap(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
+## A game from the project's folder finds out its build number (the commit count, as tools/build_win.py numbers a build) when
+## it goes online: only to say whose game is older, so without git, or in a copy without its whole history, it stays "".
+func _number_build() -> void:
+	if not build.get("dev", false) or String(build.get("build", "")) != "":
+		return
+	var out := []
+	var code := OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-list", "--count", "HEAD"], out)
+	var n := String(out[0]).strip_edges() if code == 0 and not out.is_empty() else ""
+	var shallow := []
+	if n.is_valid_int() and OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse",
+			"--is-shallow-repository"], shallow) == 0 and String(shallow[0]).strip_edges() == "false":
+		build["build"] = n
+
+
+## The git checkout's HEAD (a worktree's too), read straight from .git: {commit, build: ""}, or {}.
+static func _checkout() -> Dictionary:
 	var root := ProjectSettings.globalize_path("res://")
 	if root == "":
 		return {}
@@ -1441,13 +1625,18 @@ static func build_id() -> Dictionary:
 	return {}
 
 
+## "0e2e0e2 (build 428, rules 3f2a9c01b7de)", for the log.
 static func build_text(b: Dictionary) -> String:
 	var c := String(b.get("commit", ""))
 	if c == "":
 		return "an unknown version"
-	var s := c.substr(0, 7)
-	var d := String(b.get("build", ""))
-	return s + (" (%s)" % d if d != "" else "")
+	var more := []
+	if String(b.get("build", "")) != "":
+		more.append("build " + String(b.build))
+	if String(b.get("rules", "")) != "":
+		more.append("rules " + String(b.rules))
+	return c.left(7) + ("+changes" if c.ends_with("+changes") else "") \
+			+ (" (%s)" % ", ".join(PackedStringArray(more)) if not more.is_empty() else "")
 
 
 # --- addresses ---

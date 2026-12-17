@@ -2478,43 +2478,105 @@ options and four takes of every sound, picked in Settings; see `docs/sound_board
 
 The owner (ticket #9): "create a simple update function so that the game downloads the latest version when out of date
 with github". Ported from Slampipe's updater; the Steam Deck since #237 (the owner: "make a steam deck build
-similar to how we've done it in the past. include a simple way to update it on the deck").
+similar to how we've done it in the past. include a simple way to update it on the deck"). For friends since #350 (the
+owner: "Let's make a windows executable in GitHub too so that friends can playtest. Make it so it checks for updates
+automatically when we make changes in GitHub. I want a shareable url I can drop in discord and I want this to be as
+friendly as possible to non-technical people.").
 
+- **The link to share:** https://munkeemann.github.io/fantasy-hockey/play/ (`docs/play/index.html`). Its button gets
+  `Frostbreak-Setup.exe` out of the newest release, always at
+  https://github.com/munkeemann/fantasy-hockey/releases/latest/download/Frostbreak-Setup.exe . The installer
+  (`tools/installer/`) puts the game in the person's own programs folder (`%LOCALAPPDATA%\Programs\Frostbreak`), no
+  administrator asked, where the game can replace its own files. It isn't signed, so Windows warns about it.
 - **What the player sees.** A Windows build asks GitHub, 2 s after it starts, which release is the newest. It never
   holds anything up (the request runs on a thread, or through Windows' curl.exe when an antivirus blocks Godot's secure
-  connection, and gives up after 15 s), and if it fails or the build is up to date, nothing shows. When a newer build
-  is out, the front menu shows **UPDATE TO BUILD N** above PLAY (d-pad up from PLAY). A press downloads the release's
-  zip (the progress shows on the button; menus and matches carry on meanwhile), checks its size and SHA-256, puts its
-  files in place of the running ones and restarts into the new build once the front menu shows (a match is never cut
-  short). After the restart the front menu says "Updated to build N". If anything fails, the game is exactly as it was
-  and the button says why and offers to try again. Settings and play logs are untouched.
+  connection, and gives up after 15 s), and if it fails or the build is up to date, nothing shows. When a newer one
+  is out, a gold-framed board on the front menu's open side says **A NEW VERSION IS OUT**, with **UPDATE** on it (up or
+  right from PLAY; it never takes the focus by itself, and it is nowhere but on the front menu). A press downloads the
+  release's zip (a bar and "81 MB of 203 MB"; menus and matches carry on meanwhile), checks its size and SHA-256, puts its
+  files in place of the running ones and starts the new build once the front menu shows (a match is never cut
+  short), where it says "You're on the new version now (build N)". If anything fails, the game is exactly as it was
+  and the board says why, with TRY AGAIN. Settings and play logs are untouched. It stays one press and not silent: it's
+  about 200 MB.
+- **When it looks.** At the start; again when the front menu is up and the last look is 20 minutes old
+  (`Updater.RECHECK`); and when an online join fails because the two games are different versions, on both PCs (at most
+  once in 2 minutes, `ASK_GAP`; sooner than that it waits). Never during a match: a host who is playing asks once the
+  menus are back (`ASK_ON`). GitHub answers 60 questions an hour from one address. UPDATE pressed on an answer older than 5
+  minutes (`FRESH`), and TRY AGAIN, look up the newest release first: releases come often and the old ones are deleted, so
+  the one it knew may be gone. If that look-up fails, it downloads the one it knew anyway. Whether the game's own release
+  still exists makes no difference.
+- **Its words** never say GitHub ("the download site"), zip or checksum: friends read them.
 - **Never from the editor.** A run from the editor or `play.bat` is not an exported build and has no build stamp: the
   updater is off there, asks nothing and touches no file.
-- **Version.** Every exported build carries `build_stamp.txt`: `<N> <commit>[+changes] <YYYY-MM-DD>`, where N, the
-  build number, is the commit count of what was built (`git rev-list --count HEAD`), so every later master build has a
-  higher one. The window title says "Frostbreak (build N)". A release is newer when its N is higher; the same or a
+- **Version.** Every exported build carries `build_stamp.txt`: `<N> <commit>[+changes] <YYYY-MM-DD> <rules>`, where N,
+  the build number, is the commit count of what was built (`git rev-list --count HEAD`), so every later master build has a
+  higher one, and `<rules>` the fingerprint online play compares (below). The window title says "Frostbreak (build N)". A release is newer when its N is higher; the same or a
   lower N is never offered.
 - **Release layout** (what the game reads from `https://api.github.com/repos/munkeemann/fantasy-hockey/releases/latest`,
-  no token: the repo is public): a release tagged `build-<N>`, titled "Frostbreak build N", with two files:
-  `Frostbreak-windows-build-<N>.zip` (a `Frostbreak/` folder with `Frostbreak.exe`, `steady_locale.dll` and
-  `README.txt`) and `frostbreak-build.json` (`{build, commit, date, files: {windows: {name, size, sha256}}}`). Without
-  the JSON the game falls back to the number in the tag. Drafts and pre-releases are never "latest", so a release can
-  be prepared as a draft first.
-- **Building.** `python tools/build_win.py` exports the "Windows" preset (`export_presets.cfg`) into `build/` (ignored
-  by git) and writes the zip and the JSON. It stops if the builder's home folder, user name or git email is in the
-  tracked files, the exe, the zip or the JSON (`tools/privacy_check.py`), and says NOT FOR RELEASE unless it built
-  master as pushed with nothing uncommitted.
+  no token: the repo is public): a release tagged `build-<N>` with four files: `Frostbreak-Setup.exe` (the installer,
+  for people who don't have the game: the updater never takes it), `Frostbreak-windows-build-<N>.zip` (a `Frostbreak/`
+  folder with `Frostbreak.exe`, `steady_locale.dll`, `README.txt` and `build.txt`), `Frostbreak-steamdeck-build-<N>.tar.gz`
+  and `frostbreak-build.json` (`{build, commit, date, rules, files: {windows: {name, size, sha256}, ...}}`). Without
+  the JSON the game falls back to the number in the tag. Drafts and pre-releases are never "latest".
+- **Building and publishing.** GitHub does both: every push to master that changes the game (`paths` in
+  `.github/workflows/release.yml`) runs sim_tests and update_tests, builds both games and the installer, really installs,
+  runs, reinstalls and removes it (`tools/installer/try_build.py`), runs the Deck's game on Linux, and only then publishes
+  (`tools/installer/release.py`): a draft, checked against what was sent, then made public and "latest" in one step.
+  Documents, tools and tests alone make no release; nor does an installer fix: start that one with `gh workflow run
+  release.yml`. That is also how to try again after a failure (not "Re-run", which builds the old commit). On a pull request
+  that changes the workflow, the installer or the build tools the same runs, without publishing. It deletes its own older
+  releases but the newest 5, none younger than a day; a release made by hand stays. GitHub refuses a release from a commit
+  whose workflows aren't master's any more; release.py then starts a fresh run on master by itself.
+- **What's new,** on the release and on the players' page, is what commit messages say in lines starting `For players:`
+  ("For players: The Monk's burst is shorter."). A squashed pull request keeps its commits' messages, so the line can be in
+  any of them. Pull requests' titles are for developers and never shown. No such line since the last release: no such
+  section.
+- **A build here.** To try one: `python tools/build_win.py` exports the "Windows" preset (`export_presets.cfg`) into `build/` (ignored by git) and
+  writes the zip and the JSON. It stops if the builder's home folder, user name or git email is in the tracked files, the
+  exe, the zip or the JSON (`tools/privacy_check.py`).
 - **How it's checked.** `tests/update_tests.gd` (the version compare, GitHub's JSON, unpacking and swapping files in a
-  fake folder, the front menu's button) and `python tools/update_check.py` (two real exported builds against a fake
-  GitHub on 127.0.0.1: the older one finds the newer, downloads it, replaces itself and restarts into it, from the
-  front menu and headless; a silent GitHub doesn't hold up the menu; cut, stalled, damaged and missing downloads and a
-  folder it can't write in all leave the game as it was).
+  fake folder, when it looks, the front menu's board) and `python tools/update_check.py` (two real exported builds against
+  a fake GitHub on 127.0.0.1, installed where the installer puts them: the older one finds the newer, downloads it,
+  replaces itself and restarts into it, from the front menu and headless; a silent GitHub doesn't hold up the menu; cut,
+  stalled, damaged and missing downloads and a folder it can't write in all leave the game as it was; then the exported
+  game and the checkout join each other online).
+
+### Who can play with whom (#350)
+
+Until #350 both PCs needed the same commit. A commit that only changed documents then kept two equal games apart, and an
+exported game could never join one run from the checkout at all: online play read the stamp's build number as the commit.
+
+- **What must match:** the online version (`Net.PROTO`) and the rules' **fingerprint**, one word of 12 hex digits over
+  the sources both ends must agree on (`Net.RULES`): all of `scripts/sim/` and `scripts/net/`; `scripts/game.gd`, which
+  fills and reads the messages and sets the match up from them; `scripts/settings.gd`, whose lists the arena, ice and
+  difficulty numbers point into; `scripts/view/ui_text.gd`, whose classes and factions the tournament and the join screen
+  go by. (Of the last 117 commits that changed the game, the three single files changed in only a few that left sim and net
+  alone.) Looks, sounds, the other screens and the documents can differ. The word can't tell a comment from a rule: a
+  comment changed in those files counts.
+- **Two ways to the same word.** `tools/rules_print.py` (line ends made one, sorted by path, SHA-256) writes it into a
+  build's stamp, because an exported game's scripts are compiled; a game run from the checkout works it out from its files
+  at the start (`Net.rules_print`), so changes nobody committed count by themselves. update_tests compares the two.
+- **Without the word** on either side (a build or a game from before #350) the commits decide, as before. PROTO wasn't bumped for it:
+  HELLO's `build` gained `rules` and `dev`, REFUSE gained `version`, `proto` and `build`, which older games read past.
+- **Turned away, in plain words.** Whose game is older comes from the online version, then the build number (a checkout
+  asks git for its commit count when it goes online). The friend's join screen says "Your game is older than the host's",
+  looks for the update, and has UPDATE beside CONNECT, in focus, once there is one; if theirs is the newest one out, it
+  says the host's isn't out yet. If the host's is the older one it says so, and to ask the host to press UPDATE. The host's
+  join screen says under the address that somebody couldn't join and why, and what to do as the updater knows it (a host with
+  the newest version out, whose friend runs one that isn't out yet, isn't sent to an UPDATE that isn't there); in a match
+  it's a short toast. On the
+  tournament's bracket (INVITE ONLINE) the host isn't told, only the friend.
+- **Checked** by update_tests (the stamp, the fingerprint, the words, the join screen) and net_check (`export in`, `export
+  host`, `older`, `newer`, `version`, `protocol`).
+
+### The Steam Deck, and what is still missing
+
 - **The Steam Deck** (#237, as Slampipe's). `python tools/build_deck.py` exports the "Linux (Steam Deck)" preset (the
   Windows-only `native/` helper left out) into `build/frostbreak-deck/` and packs `Frostbreak-steamdeck-build-<N>.tar.gz`
   (a `Frostbreak/` folder with `Frostbreak.x86_64`, marked runnable, and `README.txt` from
   `tools/build_readme_deck.txt`: installing it in Desktop Mode, adding it to Steam as a non-Steam game, the Gamepad
   controller template, the Deck's button names). It adds `files.linux` to the same `frostbreak-build.json`
-  (`build_win.write_info` keeps the other system's entry for the same commit), so a release carries three files. On the
+  (`build_win.write_info` keeps the other system's entry for the same commit). On the
   Deck the updater picks the `.tar.gz` (`Updater.ASSETS`, `platform`), unpacks it itself (`UpdateInstall.unpack_tar_gz`)
   and renames each new file over the old one (Linux allows that even for the running program: no `.old` files). It
   doesn't restart itself: started from inside the game the new build would run outside Steam's view of it and could

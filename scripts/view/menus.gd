@@ -79,6 +79,9 @@ var _port: LineEdit
 var _type_into: LineEdit       # the box the keypad types into (the last one in focus)
 var _recent_row: HBoxContainer
 var _join_status: Label
+var _join_update: Button       # #350: UPDATE beside CONNECT, when a join failed for the version and there's an update
+var _join_tried := ""          # (the address as the failed join left it: the button takes the focus only if nobody typed)
+var _update: UpdateButton      # the front menu's
 var _compendium: Compendium
 var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
 var _watched := false            # #349: the final score's words are a recorded match's (watch_labels)
@@ -88,6 +91,7 @@ var _notice_text: Label
 
 
 func _ready() -> void:
+	add_to_group("menus")   # (Updater._between_games)
 	layer = 2
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -196,6 +200,9 @@ func press(id: String) -> void:
 			_refresh_join()
 		"join_back":
 			back()
+		"join_update":
+			show_screen("front")   # (the progress shows there, and the new version starts from there)
+			_update.press()
 		"notice_ok":
 			show_screen("front")
 		"over_teams":
@@ -464,10 +471,6 @@ func _build_front() -> void:
 	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
 	var col := UiTheme.vbox(5)
-	# The in-game updater's UPDATE (scripts/view/update_button.gd): shows only in a release build with news.
-	var upd := UpdateButton.new()
-	upd.button.focus_entered.connect(_front_focus.bind("update"))
-	col.add_child(upd)
 	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["watch", "WATCH A MATCH"],
 			["compendium", "COMPENDIUM"], ["settings", ""]]:
 		if it[1] == "":
@@ -502,8 +505,33 @@ func _build_front() -> void:
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(col)
 	_first["front"] = _buttons["play"]
+	# The in-game updater's word about a new version (scripts/view/update_button.gd): shows only in a release build with
+	# news, big, at the top of the open right side (#350; the column has no room for it). Up or right from PLAY goes to it.
+	_update = UpdateButton.new()
+	_update.button.focus_entered.connect(_front_focus.bind("update"))
+	_update.anchor_left = 0.69
+	_update.anchor_right = 0.69
+	_update.anchor_top = 0.06
+	_update.anchor_bottom = 0.06
+	_update.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	(_screens["front"] as Control).add_child(_update)
 	_footer("front", [["Move", "W S", "D-pad"], ["Select", "Enter", "A"], ["Full screen", "F11", ""]])
 	(_footers["front"] as Control).anchor_left = strip.anchor_right   # (beside the column: seven rows come down to them, #306)
+
+
+## The way between PLAY and the front menu's UPDATE, for the keys and a gamepad: only while it has a button (a neighbour
+## that's hidden would swallow the press).
+func _link_update() -> void:
+	var play := _buttons["play"] as Button
+	var on := _update.visible and _update.button.visible
+	if on == (play.focus_neighbor_top != NodePath()):
+		return
+	play.focus_neighbor_top = play.get_path_to(_update.button) if on else NodePath()
+	play.focus_neighbor_right = play.focus_neighbor_top
+	for side in [SIDE_LEFT, SIDE_BOTTOM]:
+		_update.button.set_focus_neighbor(side, _update.button.get_path_to(play))
+	for side in [SIDE_RIGHT, SIDE_TOP]:
+		_update.button.set_focus_neighbor(side, NodePath("."))
 
 
 func _front_focus(id: String) -> void:
@@ -1460,6 +1488,12 @@ func update_online(info: Dictionary) -> void:
 	_lobby_net.visible = on
 	_lobby_online.text = String(info.get("line", ""))
 	_lobby_online_sub.text = String(info.get("sub", ""))
+	var away: Dictionary = game.net.turned_away if role == "host" and game != null else {}
+	if not away.is_empty():   # #350: somebody's game is another version: whose is older, and what to do
+		_lobby_online_sub.text = host_words(away, _update.updater())
+	_lobby_online_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if not away.is_empty() else TextServer.AUTOWRAP_OFF
+	_lobby_online_sub.custom_minimum_size.x = 560 if not away.is_empty() else 0
+	_lobby_online_sub.add_theme_color_override("font_color", UiTheme.GOLD if not away.is_empty() else UiTheme.TEXT)
 	var start := _buttons["lobby_start"] as Button
 	start.disabled = client
 	start.text = "HOST STARTS" if client else "START"
@@ -1527,6 +1561,10 @@ func _build_join() -> void:
 	inner.add_child(_centered(_join_status))
 	var btns := UiTheme.hbox(18)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	_join_update = _button("join_update", "UPDATE", 300)
+	_join_update.add_theme_color_override("font_color", UiTheme.GOLD)
+	_join_update.visible = false
+	btns.add_child(_join_update)
 	btns.add_child(_button("join_connect", "CONNECT", 300))
 	btns.add_child(_button("join_back", "BACK", 220))
 	inner.add_child(btns)
@@ -1578,11 +1616,74 @@ func _show_join_status() -> void:
 	var net: Net = game.net if game != null else null
 	var s := "" if net == null else net.status
 	var bad := net != null and net.status_bad
+	if bad and not net.turned_away.is_empty():
+		s = join_words(net.turned_away, _update.updater())
 	if s == "":
-		s = "Over the internet both of you need Tailscale (free), or the host forwards UDP port %d: see the README." \
-				% int(Settings.val("net_port"))
+		s = ("Over the internet both of you need Tailscale (a free program that links your PCs), or the host forwards UDP "
+				+ "port %d. First time? Ask the person who sent you the game.") % int(Settings.val("net_port"))
 	_join_status.text = s
 	_join_status.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if bad else UiTheme.DIM)
+
+
+## #350: why a join failed when the two games are different versions, and what to do about it as things stand: away is
+## Net.turned_away, u the updater (off in a copy run from the project's folder, which has no UPDATE: Net's own words).
+static func join_words(away: Dictionary, u: Updater) -> String:
+	var side := int(away.side)
+	if side > 0 or u == null or not u.enabled():
+		return Net.away_words(side, false, away.mine, away.theirs)
+	var first := "Your game is older than the host's. " if side < 0 else "Your game and the host's are different versions. "
+	match u.state:
+		"idle", "checking":
+			return first + "Looking for the update ..."
+		"available":
+			return first + "Press UPDATE: the game gets the new version and starts again. Then join again."
+		"downloading", "installing", "done":
+			return first + "The new version is on its way: go back to the front menu, where the game starts again with it. " \
+					+ "Then join again."
+		"failed":
+			return first + "The update didn't work. Press UPDATE to try again."
+		"none", "older", "unknown":   # (this is the newest release: the host is ahead of it, or behind)
+			return first + ("But yours is the newest one out: the host's isn't out yet. Try again when the front menu says "
+					+ "there's a new version." if side < 0 else "Yours is the newest one out, so ask the host to update theirs.")
+		"error":
+			return first + "Couldn't look for the update. The newest game is at %s" % Updater.PLAY_PAGE
+	return Net.away_words(side, false, away.mine, away.theirs)
+
+
+## The same for the host, when somebody else's join failed: what to do goes by what the updater knows (there may be no
+## newer version to get: somebody playing one that isn't out yet).
+static func host_words(away: Dictionary, u: Updater) -> String:
+	var words := Net.away_words(int(away.side), true, away.mine, away.theirs)
+	if int(away.side) >= 0 or u == null or not u.enabled():
+		return words
+	var first := "Somebody couldn't join: your game is older than theirs. "
+	match u.state:
+		"idle", "checking":
+			return first + "Looking for the update ..."
+		"downloading", "installing", "done":
+			return first + "The new version is on its way: go back to the front menu, where the game starts again with it. " \
+					+ "Then host again."
+		"none", "older", "unknown":
+			return first + "But yours is the newest one out: theirs isn't out yet. They can join with the version everybody can download."
+		"error":
+			return first + "Couldn't look for the update. The newest game is at %s" % Updater.PLAY_PAGE
+	return words
+
+
+## The join screen's UPDATE, each frame: there when the last join failed for the version and an update is out, and in
+## focus as it comes (one press away) unless the person has gone on to type another address.
+func _offer_update() -> void:
+	var net: Net = game.net if game != null else null
+	var u := _update.updater()
+	var old := net != null and net.status_bad and not net.turned_away.is_empty()
+	var offer := old and u != null and u.state in ["available", "failed"] and int(net.turned_away.side) <= 0
+	if offer != _join_update.visible:
+		_join_update.visible = offer
+		var at := get_viewport().gui_get_focus_owner()
+		if offer and (at == null or (at == _addr and _addr.text == _join_tried)):
+			_join_update.grab_focus()
+	if not old:
+		_join_tried = _addr.text
 
 
 ## A keypad key: a digit or a dot into the box last in focus, or DEL.
@@ -1600,6 +1701,11 @@ func _keypad(k: String) -> void:
 func _process(_dt: float) -> void:
 	if screen == "join" and _join_status != null:
 		_show_join_status()
+		_offer_update()
+	elif screen == "front":
+		_link_update()
+	elif screen == "lobby" and game != null and game.net != null and game.net.is_host() and not game.net.turned_away.is_empty():
+		_lobby_online_sub.text = host_words(game.net.turned_away, _update.updater())   # (as the look for an update goes on)
 
 
 func _build_notice() -> void:

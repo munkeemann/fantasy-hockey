@@ -67,7 +67,8 @@ static func prepare(target: String, download_size: int) -> String:
 ## What to say when the game's folder can't be written in (Program Files, or a folder of someone else's).
 static func no_write_words(dir: String) -> String:
 	var where := dir.replace("/", "\\") if OS.get_name() == "Windows" else dir
-	var hint := "Move the Frostbreak folder somewhere of yours (like Documents or the Desktop) and update from there."
+	var hint := "Get the game again from %s: it goes into a folder of yours, where it can update itself." % Updater.PLAY_PAGE \
+			if OS.get_name() == "Windows" else "Move the Frostbreak folder somewhere of yours and update from there."
 	return ("Frostbreak can't change its own files in Program Files (%s). %s" if "program files" in dir.to_lower()
 			else "Frostbreak isn't allowed to write in its folder (%s). %s") % [where, hint]
 

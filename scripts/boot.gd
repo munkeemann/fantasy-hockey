@@ -11,6 +11,7 @@ extends Node
 const GAME := "res://scripts/game.gd"
 const UPDATER := "res://scripts/updater.gd"
 const DEV_CHAT := "res://scripts/dev/dev_chat.gd"   # F1's note to Claude (#337): not in the builds
+const PLAY_PAGE := "https://munkeemann.github.io/fantasy-hockey/play/"   # (Updater's, by value: no class names here)
 const NIGHT := Color(0.04, 0.07, 0.12)
 const RETRIED := "--frostbreak-refreshed"   # on the restarted game's command line: refresh at most once
 
@@ -30,7 +31,8 @@ func _ready() -> void:
 		return
 	print("boot: the class list is out of date (%s)" % ", ".join(stale.slice(0, 4)))
 	if RETRIED in OS.get_cmdline_args() or not OS.has_feature("editor"):
-		_say("Frostbreak couldn't load its scripts.\nClose it and start it again with play.bat.")
+		_say("Frostbreak couldn't load its scripts.\nClose it and start it again with play.bat." if OS.has_feature("editor")
+				else "Frostbreak couldn't start: some of its files are damaged.\nGet it again from\n%s" % PLAY_PAGE)
 		push_error("boot: scripts still don't load after a refresh: %s" % ", ".join(stale))
 		return
 	_say("Updating Frostbreak after an update...")
