@@ -50,6 +50,7 @@ func _init() -> void:
 	_goalie_set()
 	_cut_angle()
 	_roam()
+	_roam_home()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -97,6 +98,7 @@ func _init() -> void:
 	_easy_pass()
 	_drop_pass()
 	_shot_types()
+	_perfect_shots_329()
 	_backwards()
 	_back_face()
 	_dangles()
@@ -1962,9 +1964,9 @@ func _goalie_gap() -> void:
 	ok(_gap_shot(Vector2(0.0, 6.0), _post(0.94), 0.1, 30.0) == "goal", "a hard low shot from the slot just inside the post still beats him")
 
 
-## Ticket 99: the goalie sometimes reads a hard shot from far out late (Goalie.late_read; Sean agreed long shots should
-## sometimes go in). 40 hard shots (32 m/s) from the point to each top and bottom corner: some go in, most don't. A soft
-## one from there (16 m/s) never does, and the chance is none from close in.
+## #329 (Sean: "Instead of slowing down the goalies reaction time when shooting from distance, make a small zone on the
+## shooting bar"): a plain shot from far out is read in time, always (ticket 99's late read by a roll is the Ranger's
+## rocket's alone), so a set goalie saves nearly all of them: 40 hard shots (32 m/s) from the point to the corners, 20 soft.
 func _long_shots() -> void:
 	var goals := 0
 	var n := 0
@@ -1976,7 +1978,7 @@ func _long_shots() -> void:
 			goals += 1
 	var share := float(goals) / float(n)
 	print("long shots: %d of %d hard corner shots from the point went in (%.0f%%)" % [goals, n, share * 100.0])
-	ok(share > 0.05 and share < 0.6, "a hard corner shot from the point goes in sometimes, not always (%d of %d)" % [goals, n])
+	ok(share <= 0.05, "#329: a plain hard corner shot from the point is saved by a set goalie (%d of %d go in)" % [goals, n])
 	var soft := 0
 	for k in 20:
 		if _gap_shot(Vector2(0.0, 16.0), _post(0.89) if k % 2 == 0 else -_post(0.89), 0.1, 16.0, 2000 + k) == "goal":
@@ -3686,6 +3688,44 @@ func _roam() -> void:
 	var plan := Goalie.roam_plan(m3, g3)
 	ok(not plan.is_empty() and g3.pos == before and m3.goalie_roam[1] == 0 and float(plan["rival"]) > float(plan["t"]),
 			"#106: Goalie.roam_plan answers without moving the goalie (%s)" % str(plan.get("t", "-")))
+
+
+## #328 (Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a trip to a dead puck at or behind its goal
+## line it comes home, round the post; the puck it left for a teammate it leaves once; and no skate back lasts for good.
+func _roam_home() -> void:
+	var stuck := []
+	var went := 0
+	for x in [-8.0, -5.5, -3.5, 3.5, 5.5, 8.0]:
+		for ahead in [-1.0, -0.2, 0.1]:
+			var r := _roam_run(Vector2(x, ahead), Vector3.ZERO, {4: Vector2(-8.0, 22.0), 5: Vector2(8.0, 22.0)}, 480)
+			var m: Match = r["m"]
+			var g := m.goalie(1)
+			went += int(not r["plays"].is_empty())
+			if m.goalie_roam[1] != 0 or g.pos.distance_to(Rink.own_goal(1)) > Goalie.CUT_MAX or absf(g.pos.x) > 1.5 or g.state == Skater.State.SKATE:
+				stuck.append([x, ahead])
+	ok(went >= 15 and stuck.is_empty(), "#328: out to a puck at or behind the goal line and passed it (%d of 18), it is home again 8 s on (not from %s)" % [went, str(stuck)])
+	var still := func(mm: Match, _k: int) -> void:
+		mm.skaters[3].no_pick = 1.0      # he doesn't come for it
+	# (each spot: the puck, and a teammate 5.5 m up the ice from it)
+	var most := 0
+	var left := 0
+	for x in [-2.3, 2.3]:
+		for ahead in [2.0]:
+			var at := Vector3(x, 0.0, Rink.GOAL_Z - ahead)
+			var by := at + (Vector3.ZERO - at).normalized() * 5.5
+			var r2 := _roam_run(Vector2(x, ahead), Vector3.ZERO, {3: Vector2(by.x, Rink.GOAL_Z - by.z)}, 480, still)
+			most = maxi(most, r2["plays"].size())
+			left += int(not r2["plays"].is_empty() and r2["plays"][0]["how"] == "leave")
+	ok(left == 2 and most == 1, "#328: a puck it left for a teammate who doesn't come it leaves once, not every tick (%d left, at most %d times)" % [left, most])
+	var held := _empty_match()
+	held.goalie_roam[1] = 2
+	held.give_puck(held.skaters[0])
+	var ticks := 0
+	while held.goalie_roam[1] == 2 and ticks < 900:
+		held.goalie(1).pos = Vector3(2.5, 0.0, Rink.GOAL_Z + 0.1)      # whatever holds it there
+		held.step(_intents(held))
+		ticks += 1
+	ok(ticks <= roundi(Goalie.ROAM_BACK_MAX * 60.0) + 2, "#328: no skate back lasts longer than ROAM_BACK_MAX (%.1f s)" % (ticks / 60.0))
 
 
 # --- Icing and offside (#107) ---------------------------------------------------------------------------------------
@@ -8653,6 +8693,145 @@ func _typed_shot(hold: int, from := Vector3(0.0, 0.0, Rink.GOAL_Z - 10.0), at :=
 	return out
 
 
+## A shot let go after `hold` ticks of LT from `dist` m straight out, `x` m across and `y` up the net (_typed_shot), flown to
+## its end: {goal, slid (how far the goalie's body got, m), limb (a save move started), perfect, speed, fool}.
+func _flown_329(hold: int, dist: float, x: float, y: float, seed_value: int, cls := "ranger") -> Dictionary:
+	var r := _typed_shot(hold, Vector3(0.0, 0.0, Rink.GOAL_Z - dist), Vector3(x, y, Rink.GOAL_Z), false, seed_value, cls)
+	var m: Match = r["m"]
+	var g := m.goalie(1)
+	var out := {"goal": false, "slid": 0.0, "limb": false, "perfect": m.puck.perfect, "speed": float(r["speed"]), "fool": m.puck.fool}
+	var x0 := g.pos.x
+	var its := _intents(m)
+	for k in 90:
+		out["slid"] = maxf(float(out["slid"]), absf(g.pos.x - x0))
+		out["limb"] = bool(out["limb"]) or g.move_t >= 0.0
+		m.step(its)
+		if _count(m.events, "goal") > 0:
+			out["goal"] = true
+		if bool(out["goal"]) or not m.puck.loose() or _count(m.events, "save") > 0 or m.puck.pos.z > Rink.GOAL_Z + 0.5:
+			break
+	return out
+
+
+## #329: the perfect shots, the wrist's and the slap's gold bands on the meter.
+func _perfect_shots_329() -> void:
+	# The bands: along the whole meter, a tick at a time, exactly the wrist's 4 ticks on the way up, then the slap's 5 on
+	# the way down, with plain shots before, between and after; never within a tap, nor near the top where the two meet
+	var runs := []
+	for k in int(Match.FILL * 2.0 / Match.DT):
+		var p := Match.held_perfect(k * Match.DT)
+		if runs.is_empty() or runs[-1][0] != p:
+			runs.append([p, k, 0])
+		runs[-1][2] += 1
+	ok(runs.size() == 5 and runs[1] == [Match.WRIST, 30, 4] and runs[3] == [Match.SLAP, 66, 5] and runs[0][0] == "" and runs[2][0] == ""
+			and 66 * Match.DT - Match.FILL >= Match.SLAP_WINDUP and 33 * Match.DT < Match.FILL - 0.15,
+			"#329: the meter has two gold bands, the wrist shot's on the way up and the slap's on the way down, past its wind-up ([band, first tick, ticks]: %s)" % [runs])
+	var sn: Dictionary = Skater.ROLES["medium"]
+	var slap := Match.shot_speed_for(sn, 1.0)
+	var seen := []
+	var good := true
+	for c in [[30, Match.WRIST, false], [31, Match.WRIST, true], [34, Match.WRIST, true], [35, Match.WRIST, false], [60, Match.SLAP, false],
+			[66, Match.SLAP, false], [67, Match.SLAP, true], [71, Match.SLAP, true], [72, Match.SLAP, false]]:
+		var r := _typed_shot(int(c[0]))
+		var ev: Dictionary = r["ev"]
+		var perfect: bool = ev.get("perfect", false)
+		var v := float(r["speed"])
+		var want := slap
+		if bool(c[2]):
+			want = Match.perfect_speed(sn, String(c[1]))
+		elif c[1] == Match.WRIST:
+			want = Match.shot_speed_for(sn, Match.wrist_power(Match.meter((int(c[0]) - 1) * Match.DT)))
+		var pt: Vector3 = r["point"]
+		var off := _fly_to_z(r["m"], pt.z).distance_to(pt)
+		good = good and perfect == bool(c[2]) and ev.get("type", "") == c[1] and absf(v - want) < want * 0.01 and off < 0.06 \
+				and (int(r["after"]) == 0 or int(c[0]) < 66)
+		seen.append("%.2f s %s%s %.1f" % [(int(c[0]) - 1) * Match.DT, "PERFECT " if perfect else "", ev.get("type", "?"), v])
+	ok(good, "#329: LT let go in a band leaves at once, perfect, exactly at the crosshair; a tick either side it is today's plain shot (m/s: %s)" % ", ".join(seen))
+	var order := true
+	for r in Skater.ROLES:
+		var st: Dictionary = Skater.ROLES[r]
+		if st.has("shot") and r != "goalie":
+			order = order and Match.perfect_speed(st, Match.WRIST) >= Match.shot_speed_for(st, 1.0) \
+					and Match.perfect_speed(st, Match.SLAP) >= Match.shot_speed_for(st, 1.0) * 1.2
+	ok(order, "#329: every class's perfect wrist shot is as fast as its slap or faster, its perfect slap a fifth faster still")
+	# LT mashed: no perfect shot
+	var m := _empty_match()
+	var s := m.skaters[1]
+	s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 15.0)
+	var its := _intents(m)
+	var it: Intent = its[1]
+	var mashed := 0
+	for k in 180:
+		if not s.has_puck and k % 12 == 0:
+			m.give_puck(s)
+		_person_aim(it, s, s.forward())
+		it.shoot = k % 12 < 6
+		m.step(its)
+	mashed = m.stats["perfect_wrists"][0] + m.stats["perfect_slaps"][0]
+	ok(mashed == 0 and m.stats["snaps"][0] > 5, "#329: mashing LT never hits a band (%d perfect of %d snaps)" % [mashed, m.stats["snaps"][0]])
+	# Online: the meter a client lets go by is drawn late, so its own count decides, when it is believable
+	s.charge_t = 0.65
+	it.held = 0.52
+	var client := m.perfect_of(s, it)
+	s.charge_t = 1.2
+	it.held = 1.12
+	var client2 := m.perfect_of(s, it)
+	s.charge_t = 0.3
+	var liar := m.perfect_of(s, it)
+	s.charge_t = 0.52
+	it.held = -1.0
+	var host := m.perfect_of(s, it)
+	it.held = 0.6
+	var client3 := ""
+	s.charge_t = 0.56
+	client3 = m.perfect_of(s, it)
+	ok(client == Match.WRIST and client2 == Match.SLAP and liar == "" and host == Match.WRIST and client3 == "",
+			"#329: online the player's own count of the hold decides (%s, %s, %s), not one the host's count can't be behind (%s); without one the host's (%s)" % [
+			client, client2, client3, liar, host])
+	var worst := 0.0
+	for k in 90:
+		worst = maxf(worst, absf(Net.unpack_held(roundf(Net.pack_held(k * Match.DT) * 255.0) / 255.0) - k * Match.DT))
+	ok(worst < 0.004 and Net.unpack_held(Net.pack_held(-1.0)) < 0.0, "#329: the hold survives the trip in INTENT's power byte (off by %.4f s at the worst)" % worst)
+	# The bots: by level, from far out only, never a snap
+	var rate := {}
+	var near := 0
+	s.charge_t = -1.0
+	it.shot_type = Match.WRIST
+	for lv in [1, 4]:
+		m.difficulty = lv
+		rate[lv] = 0
+		for k in 600:
+			s.pos = Rink.target_goal(0) - Vector3(0.0, 0.0, 14.0)
+			rate[lv] += int(BotMind.perfect(m, s, it))
+			s.pos = Rink.target_goal(0) - Vector3(0.0, 0.0, 8.0)
+			near += int(BotMind.perfect(m, s, it))
+	ok(near == 0 and rate[1] > 5 * maxi(rate[4], 1) and rate[1] < 300, "#329: bots hit the band now and then from far out, Expert most (Easy %d of 600, Expert %d), never from close (%d)" % [
+			rate[4], rate[1], near])
+	# A set goalie: it always moves, at once; one at a corner from far out beats it often, a plain shot hardly ever
+	var still := 0
+	var fooled := {}
+	var goals := {}
+	for hold in [32, 69, 44, 52]:
+		goals[hold] = 0
+		fooled[hold] = 0
+		for k in 48:
+			var dist: float = [14.0, 17.0, 20.0][k % 3]
+			var r := _flown_329(hold, dist, 0.8 if k % 2 == 0 else -0.8, 0.25 if (k / 2) % 2 == 0 else 1.0, 300 + k)
+			goals[hold] += int(r["goal"])
+			fooled[hold] += int(absf(float(r["fool"])) > 0.0)
+			if float(r["slid"]) < 0.15 and not r["limb"]:
+				still += 1
+	ok(still == 0, "#329: the goalie moves for every one of 192 shots from 14-20 m (%d it stood still for)" % still)
+	ok(goals[32] >= 8 and goals[32] <= 26 and goals[69] >= 12 and goals[69] <= 31 and fooled[32] > 0 and fooled[69] > 0,
+			"#329: perfect shots at the corners from 14-20 m beat a set goalie now and then: wrist %d of 48, slap %d (fooled %d, %d times)" % [
+			goals[32], goals[69], fooled[32], fooled[69]])
+	ok(goals[44] + goals[52] <= 5 and fooled[44] + fooled[52] == 0, "#329: plain ones hardly ever: wrist %d of 48, slap %d" % [goals[44], goals[52]])
+	var body := 0
+	for k in 24:
+		body += int(_flown_329([32, 69][k % 2], 16.0, 0.0, 0.7, 500 + k)["goal"])
+	ok(body == 0, "#329: a perfect shot at the goalie's body is saved (%d of 24 in)" % body)
+
+
 func _shot_types() -> void:
 	var sn: Dictionary = Skater.ROLES["medium"]
 	var at := Vector3(0.9, 0.3, Rink.GOAL_Z)
@@ -8734,15 +8913,15 @@ func _shot_types() -> void:
 			and float(sc["read"]) >= Goalie.MOVE_REACT + Goalie.SCREEN_LATE - Goalie.READ_JITTER - 0.001,
 			"#217: a screen hides the slap's wind-up: no warning, the goalie reads it at %.3f s and slides at %.3f (unscreened %.3f / %.3f)"
 			% [float(sc["read"]), float(sc["react"]), float(sl["read"]), float(sl["react"])])
-	# From the point (20 m) a hard wrist shot is read late now and then (Goalie.late_read); a slap seen coming never.
+	# From the point (20 m) neither a hard wrist shot nor a slap is ever read late by a roll (#329).
 	var late := [0, 0]
 	for k in 10:
 		var far := Vector3(0.0, 0.0, Rink.GOAL_Z - 20.0)
 		var top := Vector3(-1.2, 1.4, Rink.GOAL_Z)
 		late[0] += 1 if float(_typed_shot(44, far, top, false, 50 + k)["late"]) > 0.0 else 0
 		late[1] += 1 if float(_typed_shot(50, far, top, false, 50 + k)["late"]) > 0.0 else 0
-	ok(late[0] > 0 and late[1] == 0,
-			"#217: from 20 m, of 10 hard wrist shots the goalie reads %d late, of 10 slaps %d (it sees the wind-up)" % [late[0], late[1]])
+	ok(late[0] == 0 and late[1] == 0,
+			"#329: from 20 m the goalie reads no plain shot late by a roll (%d of 10 hard wrist shots, %d of 10 slaps)" % [late[0], late[1]])
 	# The wind-up's slowdown: skating at full speed, a wrist shot charging keeps the speed; the slap's wind-up slows the
 	# skater to SLAP_SLOW of its top speed.
 	var m := _empty_match()
@@ -10012,9 +10191,9 @@ func _corner_shot(team: int, hand: float, spot: Vector2, at: Vector2, power: flo
 
 ## #270, Sean: "Generally scoring from medium distance (near the hash marks in front of the net) or from long range (near
 ## the blue line) seems way too hard without a perfect shot, even when using powers." Good shots, not perfect ones (a
-## wrist shot at 30 m/s, 70% of the way out to a post, low or high) at a set goalie: from the hash
-## marks (10 m) and the blue line (20 m) some go in (before: 2 and 1 of 80); from 5 m the same shots no more
-## than before (the late read never comes that close: Goalie.late_read).
+## wrist shot at 30 m/s, 70% of the way out to a post, low or high) at a set goalie went in by a roll (the late read). Since
+## #329 (Sean: "Instead of slowing down the goalies reaction time when shooting from distance") they are saved from the hash
+## marks (10 m) and the blue line (20 m), and the perfect shots score from there (_perfect_shots_329); from 5 m no change.
 func _range_270() -> void:
 	var got := {}
 	for dist in [5.0, 10.0, 20.0]:
@@ -10026,8 +10205,8 @@ func _range_270() -> void:
 				goals += 1
 		got[dist] = goals
 	print("range (#270): good shots at a set goalie from 5 / 10 / 20 m: %d / %d / %d of 80" % [got[5.0], got[10.0], got[20.0]])
-	ok(int(got[10.0]) >= 4 and int(got[10.0]) <= 32 and int(got[20.0]) >= 6 and int(got[20.0]) <= 40,
-			"#270: good shots from the hash marks and the blue line go in sometimes (%d and %d of 80; want 4-32 and 6-40; 2 and 1 before)" % [got[10.0], got[20.0]])
+	ok(int(got[10.0]) <= 4 and int(got[20.0]) <= 4,
+			"#329: plain shots from the hash marks and the blue line are saved by a set goalie, no roll (%d and %d of 80 go in)" % [got[10.0], got[20.0]])
 	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])
 
 

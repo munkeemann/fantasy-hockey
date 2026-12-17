@@ -178,7 +178,7 @@ func _shot(m: Match, e: Dictionary) -> void:
 	var own := float(g.get("set_t")) >= OWN_SET if g.get("set_t") != null else false   # the goalie's own quick read (#130)
 	var rush := _play_of(m, s, kind == "rebound")
 	shots.append({"kind": kind, "react": t - change_t, "set": gset, "own": own, "speed": m.puck.shot_speed, "dist": dist,
-		"open": open, "goal": false, "one_timer": e.get("one_timer", false), "type": String(e.get("type", "")),
+		"open": open, "goal": false, "one_timer": e.get("one_timer", false), "type": ("perfect_" if e.get("perfect", false) else "") + String(e.get("type", "")),
 		"warn": float(e.get("warn", 0.0)), "hidden": bool(e.get("hidden", false)),
 		"who": s.id, "role": s.role, "since": t - _rebound_t, "own_reb": kind == "rebound" and _saved == s.id,
 		"first": _saved_kind, "turn": _turn_to(s, goal - s.pos), "puck_turn": _turn_to(s, -_was)})
@@ -512,7 +512,7 @@ func report(games: int) -> String:
 		100.0 * quick / maxf(goals, 1), open_g, _median(g_all), _median(s_all)])
 	# #217: the three shots (Match.SNAP / WRIST / SLAP; one_timer; "" a tip or anything else)
 	out.append("SHOT TYPES (#217): type | goals (share) | shots (scored) | the goalie's warning mean s | screened | shot m/s | of them by kind")
-	for ty in ["snap", "wrist", "slap", "wrap", "one_timer", ""]:
+	for ty in ["snap", "wrist", "slap", "perfect_wrist", "perfect_slap", "wrap", "one_timer", ""]:
 		var g_n := 0
 		var s_n := 0
 		var warn := 0.0

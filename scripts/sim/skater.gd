@@ -178,6 +178,7 @@ var charge := -1.0             # VIEW: 0..1 while the shoot button is held (the 
 var slap_t := -1.0             # VIEW: s since the slap shot's wind-up began (#217: the meter's top, or a bot's slap), the
                                # stick drawn back and the skater slowing (Match.SLAP_SLOW); -1: no slap wound up
 var slap_go := false           # the slap is let go: it leaves once slap_t reaches Match.SLAP_WINDUP
+var slap_perfect := false      # #329: ... and as a perfect slap (let go in the gold band; a bot's when it asks)
 var slap_target := Vector3.ZERO   # a bot's slap: where it goes (a person's goes at the crosshair as it leaves)
 var one_timer := false         # VIEW: holding shoot without the puck: stick raised, ready for a one-timer
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)

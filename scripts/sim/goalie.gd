@@ -24,9 +24,9 @@ extends RefCounted
 ## cross its crease (`shot_line`) and squares up to it, facing back along the puck's path, instead of following the
 ## puck and turning to keep facing it (which turned its side to a puck sliding past its pad). Otherwise it faces out
 ## from the middle of its net toward the puck, so it never spins round as a puck goes by close. Its slide speed is the
-## limit: a slow or far shot gives it time to get across, a hard one from close in beats it. A hard shot from far out
-## it sometimes reads late (`late_read`, rolled once per shot in Match._let_go: Sean agreed long shots should sometimes go
-## in), sliding and reaching LATE_T later, so a hard one to a corner from the point can still beat it.
+## limit: a slow or far shot gives it time to get across, a hard one from close in beats it. From far out it reads every
+## plain shot in time (#329; only the rocket and the guided shot still by a roll, `late_read`); a perfect one (Match.PERFECT) may send
+## it the wrong way first (`fool_by`), so a long goal is earned on the meter, not rolled.
 ## Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the angle
 ## where beneficial"): with an opponent carrying the puck in shooting range, it steps out along the line from the puck to
 ## the middle of its net (`cut_angle`), up to CUT_MAX, further the more that line is the threat: no further than it
@@ -156,6 +156,15 @@ const LATE_CAP := Vector2(22.0, 0.08)   # #274 (Sean: "the goalie is not reactin
                                # far away"): from the first distance (m) out, a late read comes no later than its
                                # reaction (REACT) plus the second (s) before the puck gets there: late_cap. Before, a
                                # rocket from centre ice was read 0.1 s before it arrived, too late to move at all
+# The perfect shots (#329; Match.PERFECT): from range the goalie may go the wrong way for one (`fool_by`). It moves at once,
+# as for any shot, but to the far side of itself from where the puck is going, its limb too, till it sees it: the further out
+# the sooner (s before the puck gets there), so from the blue line it often has time to come back. Never fooled by one at
+# its body. Claude's numbers, set on tools/goalie_probe.gd --part=long --types=pwrist,pslap.
+const FOOL := {Match.WRIST: 0.3, Match.SLAP: 0.44}   # the chance, at most ...
+const FOOL_FROM := Vector2(9.0, 12.0)   # ... none from closer than the first (m from the net), all of it from the second
+const FOOL_BODY := 0.45        # m: a shot crossing it closer than this to its middle fools nobody
+const FOOL_WAY := Vector2(0.6, 1.0)     # how far over it goes the wrong way, of the way it should have gone
+const FOOL_SEES := [Vector2(18.0, 0.1), Vector2(30.0, 0.8)]   # it sees it at most this long (y) before it arrives, by distance (x)
 const POST_TURN := 0.5         # rad (about 29 degrees): the most it turns from up-ice toward the puck behind the net
 # Cutting the angle (#105; Claude's numbers, see docs/DESIGN.md "Goalies"):
 const CUT_MAX := 2.4           # m out from the middle of the goal line at most: to the crease's edge (2.35); 2.8 or
@@ -183,6 +192,10 @@ const ROAM_PRESS := 0.9        # s: an opponent this close to the puck (time to 
 const ROAM_LEAVE := 6.0        # m: a teammate this close who gets there before any opponent: the puck is left for him
 const ROAM_PASS := Vector2(5.0, 28.0)   # m: a teammate this far away with a clear lane gets a pass
 const ROAM_HOME := 1.6         # m: skating back, it is home this close to its spot in the crease (or within CUT_MAX)
+const ROAM_BACK_MAX := 6.0     # s: #328, skating back for longer than this it just takes up its stance (a belt: the longest
+                               # way home, round a post, is about 3 s)
+const LEFT_R := 0.5            # m: #328, the puck it left for a teammate is that one till it has moved this far ...
+const LEFT_RIVAL := 1.5        # s: ... and it doesn't go out for it again unless an opponent could be there this soon
 const SKATER_START := 0.25     # s: a skater's turn and push before it skates to the puck at its sprint speed
 # A person in goal (#103, the owner: "add a goalie mode where the user can play as the goalie"; person_step).
 const HOLD_MAX := 3.0          # s a person's goalie may hold a caught puck before the whistle goes by itself
@@ -236,6 +249,8 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		tgt = Vector3(p.x, 0.0, p.z) - (Vector3(p.x, 0.0, p.z) - goal).normalized() * 0.4   # its body over the puck
 	elif not line.is_empty():
 		tgt = line["at"]
+		if m.puck.flight_t < m.puck.fool_t:
+			tgt.x += m.puck.fool       # #329: where it thinks a perfect shot is going
 	elif not cut.is_empty():
 		tgt = cut["at"]
 	elif not behind:
@@ -292,15 +307,23 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 ## Out for a loose puck and back (#106). Returns true when it moved the goalie this tick (else step() goes on as usual).
 static func _roam(m: Match, g: Skater, dt: float) -> bool:
 	var mode: int = m.goalie_roam[g.team]
+	var left: Vector3 = m.goalie_left[g.team]
+	if left != Vector3.INF and m.puck.pos.distance_to(left) > LEFT_R:
+		m.goalie_left[g.team] = Vector3.INF      # #328: somebody has had it
 	if not shot_line(m, g).is_empty():
 		m.goalie_roam[g.team] = 0                # a shot on its way: square up to it from wherever it is
 		return false
 	var plan := roam_plan(m, g)
 	if mode == 1 and (plan.is_empty() or float(plan["rival"]) - float(plan["t"]) < ROAM_KEEP):
 		mode = 2                                 # an opponent closing in, or the puck gone: back to the net
-	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE:
+	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE \
+			and (m.goalie_left[g.team] == Vector3.INF or float(plan["rival"]) < LEFT_RIVAL):   # #328: not the one it left
 		mode = 1
 		m.events.append({"kind": "goalie_out", "who": g.id, "pos": plan["at"]})
+	m.goalie_back_t[g.team] = float(m.goalie_back_t[g.team]) + dt if mode == 2 else 0.0
+	if float(m.goalie_back_t[g.team]) > ROAM_BACK_MAX:
+		mode = 0                                 # #328: never out there for good, whatever held it up
+		m.goalie_back_t[g.team] = 0.0
 	m.goalie_roam[g.team] = mode
 	if mode == 0:
 		return false
@@ -417,7 +440,9 @@ static func _by_cage(p: Vector3, goal: Vector3) -> bool:
 
 
 ## Where to skate next from `a` toward `b` without going through the net: round the post on a's side when the straight
-## line would cross the cage (one end behind the goal line, the other in front, both near the middle).
+## line would cross the cage (one end behind the goal line, the other in front, both near the middle). #328 (Sean: "Goalie
+## sometimes gets stuck beside the net when leaving"): outside the post, or at the corner on its own side of the line, it
+## goes for the corner on the other side and is never sent back to the first (it used to be, 0.4 m on, for good).
 static func _waypoint(a: Vector3, b: Vector3, goal: Vector3) -> Vector3:
 	var out := -signf(goal.z)
 	var aa := (a.z - goal.z) * out
@@ -430,10 +455,10 @@ static func _waypoint(a: Vector3, b: Vector3, goal: Vector3) -> Vector3:
 	if absf(cross_x - goal.x) > wide:
 		return b
 	var side := signf(a.x - goal.x) if absf(a.x - goal.x) > 0.2 else (signf(b.x - goal.x) if absf(b.x - goal.x) > 0.2 else 1.0)
-	var w := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))
-	if a.distance_to(w) < 0.4:
+	var near := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))
+	if absf(a.x - goal.x) >= wide - 0.1 or a.distance_to(near) < 0.4:
 		return Vector3(goal.x + side * wide, 0.0, goal.z + out * (-0.5 if aa > 0.3 else 0.5))
-	return w
+	return near
 
 
 ## How far it skates from `a` to `b`, round the net when it has to.
@@ -492,6 +517,7 @@ static func _roam_play(m: Match, g: Skater) -> void:
 			pk.shot_by = -1
 			pk.last_touch = g.id
 			pk.last_team = g.team
+			m.goalie_left[g.team] = pk.pos
 		"pass":
 			var mate := m.skaters[to]
 			var lead := mate.vel * clampf(mate.pos.distance_to(at) / 18.0, 0.1, 0.6)
@@ -663,7 +689,7 @@ static func is_set(g: Skater, to_p: Vector3) -> bool:
 	return absf(angle_difference(g.facing, atan2(d.x, d.z))) < SET_FACE
 
 
-## The chance the goalie reads a shot from `dist` m out at `speed` m/s late (#99): none from close in or for a soft
+## (Since #329 only for the Ranger's rocket and the Cleric's guided shot.) The chance the goalie reads a shot from `dist` m out at `speed` m/s late (#99): none from close in or for a soft
 ## shot, up to LATE_MAX for a hard one from the hash marks to the blue line, less again beyond it (#270).
 static func late_read(dist: float, speed: float) -> float:
 	var far := clampf((dist - LATE_FAR.x) / (LATE_FAR.y - LATE_FAR.x), 0.0, 1.0)
@@ -722,6 +748,8 @@ static func ai_move(m: Match, g: Skater) -> void:
 		if pk.warn > 0.0:
 			g.read_at = maxf(g.read_at - pk.warn, 0.001)
 			g.react_at = maxf(g.react_at - pk.warn, 0.0)
+		if pk.perfect:
+			fool_by(m, g, pk)
 		return
 	if g.read_at < 0.0 or pk.flight_t < g.read_at or (g.move_t >= 0.0 and g.move_t < RECOVER):
 		return
@@ -734,9 +762,31 @@ static func ai_move(m: Match, g: Skater) -> void:
 	var err := READ_ERR if g.react_at >= 0.0 and g.react_at < REACT else READ_ERR_MOVING   # (#130: react_at says it was set)
 	err += pk.read_err     # #174: a shot through a Rogue's smoke is misread more
 	at += Vector2(m.rng.randfn(0.0, err), m.rng.randfn(0.0, err))
+	if pk.flight_t < pk.fool_t:
+		at.x += Vector3(pk.fool, 0.0, 0.0).dot(g.right())      # #329
 	var mv := move_for(at.x, at.y)
 	if mv != Move.NONE:
 		start_move(g, mv)
+
+
+## A perfect shot leaves (#329): does it fool the goalie, how far (Puck.fool, m across) and how long (fool_t)? Rolled once,
+## from the match's RNG.
+static func fool_by(m: Match, g: Skater, pk: Puck) -> void:
+	pk.fool = 0.0
+	pk.fool_t = 0.0
+	var v := pk.vel
+	var ahead := (g.pos.z - pk.pos.z) / v.z if absf(v.z) > 0.1 else -1.0        # s till it crosses in front of the goalie
+	if ahead <= 0.0 or pk.guide_t >= 0.0:
+		return
+	var dist := Vector3(pk.pos.x, 0.0, pk.pos.z).distance_to(Rink.own_goal(g.team))
+	var off := pk.pos.x + v.x * ahead - g.pos.x
+	var chance: float = float(FOOL.get(pk.shot_type, 0.0)) * clampf(inverse_lerp(FOOL_FROM.x, FOOL_FROM.y, dist), 0.0, 1.0)
+	if m.rng.randf() >= chance or absf(off) < FOOL_BODY:
+		return
+	pk.fool = -off * (1.0 + m.rng.randf_range(FOOL_WAY.x, FOOL_WAY.y))
+	var a: Vector2 = FOOL_SEES[0]
+	var b: Vector2 = FOOL_SEES[1]
+	pk.fool_t = ahead - m.rng.randf() * lerpf(a.y, b.y, clampf(inverse_lerp(a.x, b.x, dist), 0.0, 1.0))
 
 
 ## Is the shot screened (#196, the owner: "positioning, screens, redirects, etc. give an advantage"): a skater other

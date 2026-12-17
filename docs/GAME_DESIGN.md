@@ -341,6 +341,11 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 | **Wrist shot** | Hold LT and let go part way up the meter, as today | The meter's power; the skater keeps skating at full speed while it charges | Shoot in stride, keep the play moving |
 | **Slap shot** | Hold LT to the top of the meter while gliding or standing | A visible wind-up, the hardest puck (the class's top speed), the skater slows | Power from the point; the goalie sees it coming, so it needs a screen or a tip |
 
+- **Perfect shots** (in the game, ticket 329; Sean: "make a small zone on the shooting bar where if you get it in the
+  'perfect' zone it will do a significantly faster shot"; the owner: "add one for wrist shots in addition to slap shots"):
+  two small gold bands on the meter. The wrist shot's is on the way up: quick, no wind-up, as fast as a slap. The slap's
+  is on the way down: the fastest shot in the game. From far out either can send the goalie the wrong way; aimed at its
+  body it is saved. A plain shot from far out is never read late by luck any more. `docs/DESIGN.md`, "Perfect shots (#329)".
 - **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
   it almost none, a slap shot the most. This is what makes the three different.
 - **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes
@@ -627,7 +632,8 @@ the goal back. Controls: section 4, "In goal".
   puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
   any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
   dead for a teammate close by, passes it to an open one, or covers it if an opponent is close or nobody is there to
-  take it. Then it skates straight back. If an opponent closes in on the way out, it turns back. In bot matches it
+  take it. Then it skates straight back (it used to get stuck beside its post after a puck behind the goal line: Sean's
+  ticket 328, fixed). If an opponent closes in on the way out, it turns back. In bot matches it
   happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
 - It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.

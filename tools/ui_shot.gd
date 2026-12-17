@@ -16,6 +16,8 @@ extends SceneTree
 ## The box score (#295): board1 / board2 / board4 (the scoreboard held by one, two and four people), over / over2 / over_host
 ## (the final score, one person, two, and hosting online), pops1 / pops1_left / pops2 / pops4 (the pop-up points, with a
 ## goal's banner, a toast and the icons up; _left: a left-handed shooter).
+## perfect_wrist / perfect_slap (#329): LT held, the meter coming up to its gold band on the way up / on the way down;
+## perfect_hit: just let go in it, in the Shooting drill.
 ## --icons also writes icons.json: every ability's symbol on its plate (CooldownIcons.symbol), ready, then two waiting;
 ## ui_shot.py draws it as icons.png (docs/ui/cooldown_icons.png).
 ## --stage (#251): the join screen's scenes also write what stands behind their planks, the arena with the skaters at
@@ -35,6 +37,7 @@ const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
+		"perfect_wrist", "perfect_slap", "perfect_hit",   # (#329)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
 		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
@@ -332,6 +335,25 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			_run(game, 0.3)
 			hud.tick(5.0)
 			_waits(game, [[4.3, 0.6]])
+		"perfect_wrist", "perfect_slap", "perfect_hit":
+			Settings.put("drill", 2 if scene == "perfect_hit" else 1)
+			game.start_practice("kb1", "ranger")
+			_run(game, 0.3)
+			hud.tick(5.0)
+			var me: Skater = game.m.skaters[game.players[0].id]
+			if scene != "perfect_hit" and not me.has_puck:
+				game.m.give_puck(me)
+			var ph: CrossHair = game.split.hairs[me.id]
+			if scene == "perfect_hit":
+				game.drill.shots = 12
+				game.drill.perfects = 3
+				game.step_tick(DT)
+				game._on_event({"kind": "shot", "who": me.id, "perfect": true, "type": "wrist", "power": 1.0})
+				game.step_frame(DT)
+				ph._tick_hit(0.1)
+			else:
+				ph.set_power(Match.meter(0.42 if scene == "perfect_wrist" else 0.95), scene == "perfect_slap", "WRIST" if scene == "perfect_wrist" else "SLAP")
+			Settings.put("drill", 1)
 		"cd1", "cd1_ready":
 			game.factions = ["realm", "greenskins"]
 			game.joined = [{"device": "kb1", "team": 0, "role": "heavy", "tag": "P1"}]

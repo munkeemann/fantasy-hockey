@@ -1,0 +1,57 @@
+diff --git a/scripts/sim/goalie.gd b/scripts/sim/goalie.gd
+index 4640059..924e3dc 100644
+--- a/scripts/sim/goalie.gd
++++ b/scripts/sim/goalie.gd
+@@ -138,7 +138,8 @@ const COVER_ZONE := 3.0        # ... no further than this from the middle of the
+ const BEHIND := 0.2            # m: a puck less than this far out in front of the goal line counts as behind the net
+ const POST_IN := 0.3           # m: hugging a post, its middle is this far inside the post
+ const POST_OUT := 0.35         # m: and this far out in front of the goal line
+-const LATE_MAX := 0.2          # #99: the most likely it is to read a shot late (a hard one from far out; #270: 0.6
++const LATE_MAX := 0.0          # PROTOTYPE (#340): no dice: a long shot is never read late by a roll. Was 0.2:
++const LATE_MAX_WAS := 0.2          # #99: the most likely it is to read a shot late (a hard one from far out; #270: 0.6
+                                # before, when a late read seldom scored; 0.3-0.4 with `unread` took bot save % to 66) ...
+ const LATE_FAR := Vector2(6.0, 10.0)    # ... m from the net: never late from closer than the first, most from the second
+                                         # (#270: 8-20 before: the hash marks hardly ever) ...
+@@ -713,8 +714,11 @@ static func ai_move(m: Match, g: Skater) -> void:
+ 		g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)
+ 		g.react_at = REACT_SET if was_set else REACT
+ 		if screened:
+-			g.read_at += SCREEN_LATE
+-			g.react_at += SCREEN_LATE
++			# PROTOTYPE (#340): a screened shot isn't seen till it is SCREEN_SEE of the way to the skater in the way
++			# (before, a flat SCREEN_LATE 0.05 s wherever he stood)
++			var hid := maxf(SCREEN_LATE, SCREEN_SEE * screen_dist(m, g, pk) / maxf(pk.vel.length(), 1.0))
++			g.read_at += hid
++			g.react_at += hid
+ 		# #217: the read counts from the start of the wind-up it saw (Puck.warn: a slap's, a wrist shot's draw; none for
+ 		# a snap or a one-timer, nor through a screen, which Match._let_go already took off)
+ 		if pk.warn > 0.0:
+@@ -759,6 +763,28 @@ static func screen(m: Match, g: Skater, pk: Puck) -> bool:
+ 	return false
+ 
+ 
++const SCREEN_SEE := 0.8
++## PROTOTYPE (#340): how far from the puck the nearest screening skater stands (as `screen`), 0 with none.
++static func screen_dist(m: Match, g: Skater, pk: Puck) -> float:
++	var a := Vector3(pk.pos.x, 0.0, pk.pos.z)
++	var b := Vector3(g.pos.x, 0.0, g.pos.z)
++	var ab := b - a
++	var len2 := ab.length_squared()
++	var best := 0.0
++	if len2 < 1.0:
++		return 0.0
++	for o in m.skaters:
++		if o.is_goalie() or o.id == pk.shot_by or o.out_of_play():
++			continue
++		var op := Vector3(o.pos.x, 0.0, o.pos.z)
++		var t := clampf((op - a).dot(ab) / len2, 0.0, 1.0)
++		if t <= 0.0 or t >= 1.0 or op.distance_to(b) > SCREEN_NEAR or op.distance_to(b) < 0.6:
++			continue
++		if (op - (a + ab * t)).length() < SCREEN_W:
++			best = maxf(best, op.distance_to(a))
++	return best
++
++
+ ## Where a puck flying on (gravity, no drag) crosses the goalie's front, in its own terms (x to its right, y up), or
+ ## Vector2(INF, INF) when it isn't coming at it.
+ static func cross(g: Skater, pk: Puck) -> Vector2:

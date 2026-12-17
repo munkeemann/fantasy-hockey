@@ -45,6 +45,11 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
+  Two gold bands on the meter make a perfect shot (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one
+  for wrist shots in addition to slap shots"): LT let go 0.50-0.55 s in (a wrist shot as fast as a slap) or 1.10-1.17 s in
+  (a slap 25% faster still), which from 10 m out may send the goalie the wrong way (`Match.PERFECT`, `Goalie.fool_by`). No
+  plain shot is read late by a roll any more, only the Ranger's rocket and the Cleric's guided shot. `docs/DESIGN.md`, "Perfect shots (#329)". Online
+  version 51.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT without the puck readies a
   one-timer; A held without it drops the skater to one knee to block shots (#154, below).
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
@@ -490,7 +495,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1055 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1069 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -506,6 +511,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | the best shots a person could make (#334; after changes to shots, the Cleric's guided shot or the goalie) | `GODOT=... python tools/ceiling_shots.py search --minutes=15`, then `retest`, `final`, `trio`, `hard`, `table` (about 60 min in all; `sky --n=6` alone, the Cleric's shot all the way round, about 4 min) | a report, no pass mark: compare with `docs/ceiling/shots.md` |
 | who is best at one-timers (#343; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 1 min) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
+| goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 15 min; one part: `--part=long|speed|net|guided|stuck|dump|games`, 1-3 min each; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (27 of 27) |
@@ -559,7 +565,7 @@ in 100% of the time"): after its reaction time it slides to where the shot will 
 the puck's path (`Goalie.shot_line`). 13 Dec, 20 games on seeds 100 / 200, master in brackets: save % 75.0 / 78.8
 (66.1 / 66.6), goals a game 6.3 / 5.1 (7.5 / 7.2), no goals from beyond 8 m (9 / 3). sim_tests' goal grid
 (`_goal_grid`: five shooting spots, 15 spots on the goal, 8-38 m/s; `--say` prints the map) fails on any spot that
-scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all. A hard shot from far out it sometimes reads late (Sean agreed long shots should sometimes go in: `Goalie.late_read`, up to 60% for 34 m/s from 20 m, none from inside 8 m or under 18 m/s; it then slides and reaches 0.3 s later): `_long_shots` wants some, not all, of 40 hard corner shots from the point in (12 today). With it: save % 74.2 / 79.9, goals 6.0 / 5.2 a game.
+scores at every speed, any 8 m/s goal, or no hard shot from close in scoring at all. A hard shot from far out it sometimes reads late (Sean agreed long shots should sometimes go in: `Goalie.late_read`, up to 60% for 34 m/s from 20 m, none from inside 8 m or under 18 m/s; it then slides and reaches 0.3 s later): `_long_shots` wanted some, not all, of 40 hard corner shots from the point in (12 then; since #329 that roll is gone, they are saved, and long goals come from perfect shots). With it: save % 74.2 / 79.9, goals 6.0 / 5.2 a game.
 A wider net and goalies that fill it (#102, Sean: "the size of the goal and the size of the goalie are not right ...
 the greenskin team goalie is significantly larger than the realm goalie. The net should extend to about 6 inches from
 the edge of the goal crease"): the net is 3.0 m wide (2.35), the crease the NHL's shape, 15 cm outside each post

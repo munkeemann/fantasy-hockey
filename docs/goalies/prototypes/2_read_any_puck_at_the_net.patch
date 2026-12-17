@@ -1,0 +1,58 @@
+diff --git a/scripts/sim/goalie.gd b/scripts/sim/goalie.gd
+index 4640059..fb20dfd 100644
+--- a/scripts/sim/goalie.gd
++++ b/scripts/sim/goalie.gd
+@@ -503,7 +503,7 @@ static func _roam_play(m: Match, g: Skater) -> void:
+ ## (as far out as it would stand for a puck there, at least SQUARE_MIN), "face": back along the path}; {} otherwise.
+ static func shot_line(m: Match, g: Skater) -> Dictionary:
+ 	var pk := m.puck
+-	if not pk.loose() or pk.in_goal >= 0 or pk.shot_by < 0 or pk.flight_t < (g.react_at if g.react_at >= 0.0 else REACT) + pk.read_late:
++	if not pk.loose() or pk.in_goal >= 0 or not threat(g, pk) or pk.flight_t < (g.react_at if g.react_at >= 0.0 else REACT) + late_of(pk):
+ 		return {}
+ 	var goal := Rink.own_goal(g.team)
+ 	var out := Rink.attack_sign(g.team)
+@@ -697,20 +697,42 @@ static func _cover(m: Match, g: Skater) -> void:
+ 	m.whistle(g, "cover")
+ 
+ 
++## PROTOTYPE (#340): a puck the goalie reads as a shot: a shot, or any loose puck sliding or flying at its net fast enough
++## to matter (a pass at the net, a puck off a body or a stick), by where it will cross the goal line.
++const THREAT_SPEED := 6.0      # m/s toward the goal line
++const THREAT_LATE := 0.05      # s: it reads one that isn't a shot this much later (no shooting motion to see)
++static func threat(g: Skater, pk: Puck) -> bool:
++	if pk.shot_by >= 0:
++		return true
++	if pk.last_team == g.team and pk.last_touch == g.id:
++		return false               # its own rebound
++	var goal := Rink.own_goal(g.team)
++	var out := Rink.attack_sign(g.team)
++	var come := -pk.vel.z * out
++	var ahead := (pk.pos.z - goal.z) * out
++	if come < THREAT_SPEED or ahead <= BEHIND:
++		return false
++	return absf(pk.pos.x + pk.vel.x * ahead / come - goal.x) < Rink.NET_W * 0.5 + 0.3
++
++
++static func late_of(pk: Puck) -> float:
++	return pk.read_late if pk.shot_by >= 0 else THREAT_LATE
++
++
+ ## The AI's save move (#104): MOVE_REACT (give or take READ_JITTER; MOVE_REACT_SET when it was set as the shot left, #130)
+ ## after a shot it reads where the puck will cross it, off by READ_ERR (READ_ERR_MOVING when it wasn't set), and starts the move toward there (`move_for`),
+ ## once a shot; still in a move from a save, it can start the new one once RECOVER into it (#130: a rebound). A shot it
+ ## reads late (#99) it moves for late.
+ static func ai_move(m: Match, g: Skater) -> void:
+ 	var pk := m.puck
+-	if g.played or not pk.loose() or pk.shot_by < 0 or pk.in_goal >= 0:
++	if g.played or not pk.loose() or not threat(g, pk) or pk.in_goal >= 0:
+ 		g.read_at = -1.0
+ 		g.react_at = -1.0
+ 		return
+ 	if pk.flight_t <= 0.0:
+ 		var screened := screen(m, g, pk)
+ 		var was_set := g.set_t >= SET_TIME and not screened   # #130: set as it left, it reads the shot quicker; #196: not through a screen
+-		g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + pk.read_late + m.rng.randf_range(-READ_JITTER, READ_JITTER)
++		g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + late_of(pk) + m.rng.randf_range(-READ_JITTER, READ_JITTER)
+ 		g.react_at = REACT_SET if was_set else REACT
+ 		if screened:
+ 			g.read_at += SCREEN_LATE

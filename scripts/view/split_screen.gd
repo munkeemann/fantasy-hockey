@@ -233,6 +233,7 @@ func update(skaters: Array, dt: float, falling: Dictionary = {}) -> void:
 				var hair := cell.hair as CrossHair
 				# The shot's meter (LT), or the pass's (A, #86: it fills and stays full, never falling).
 				var p := s.charge if s.charge >= 0.0 else (s.pass_charge if s.pass_charge >= 0.0 else -1.0)
+				hair.bands = not s.guide_armed   # #329
 				hair.set_power(p, s.charge >= 0.0 and bool(falling.get(s.id, false)), _shot_word(s))
 				hair.set_stamina(s.stamina, float(s.stats().get("stamina", 1.0)))
 				hair.set_cooldowns(s, dt)   # #165: the ability's and the body check's icons

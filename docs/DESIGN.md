@@ -277,6 +277,12 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
   push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
   "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
+  Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
+  goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
+  post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck
+  it left for a teammate (`Match.goalie_left`) it leaves once, not 60 times a second, until somebody has moved it half a
+  metre or an opponent is within `LEFT_RIVAL` 1.5 s of it. `goalie_probe.gd -- --part=stuck`: never home 36 of 83 trips
+  before, 0 now; stood over it 2 before, 0 now.
 - **Fantasy teams.** Two factions, each with a look per class and a goalie (Spoken Realms' Meshy models):
   - Realm: heavy barbarian, medium fighter, light rogue, goalie armoured guard.
   - Greenskins: heavy orc warlord, medium orc, light goblin, goalie troll.
@@ -683,8 +689,8 @@ a person's puck goes exactly where the crosshair is, whatever the type. All numb
   than `SLAP_WINDUP` 0.3 s into the wind-up. A pass can't start meanwhile; losing the puck or the footing loses it.
 - **The goalie's read** (`Puck.warn`, set in `Match._let_go`; `Goalie.ai_move`): its read and slide times start the
   warning earlier: the wind-up so far, at most `SLAP_WARN_MAX` 0.5 s, so a set goalie reads a slap at once. A slap seen
-  coming is never read late (`late_read`). **A screen hides the wind-up** (`Goalie.screen` as the puck leaves): no
-  warning at all, the late read rolled as for any shot, plus the screen's own `SCREEN_LATE` (#196's tuning is
+  coming is never read late (`late_read`; since #329 no plain shot is). **A screen hides the wind-up** (`Goalie.screen` as the puck leaves): no
+  warning at all, plus the screen's own `SCREEN_LATE` (#196's tuning is
   untouched). One-timers and the Monk's tips have no wind-up (`type` "one_timer" / ""), as before.
 - **On screen:** the HUD's word beside the bar (`CrossHair.shot_word`: SNAP, WRIST, SLAP); the skater draws the stick
   back only to `SkaterView.WRIST_DRAW` 0.4 of the wind-up clip for a wrist shot, and the whole clip for a slap
@@ -720,6 +726,63 @@ Seed 3, 6 games: 4.8 goals a game, save % 70.7, problems 0. Snaps make about 80%
 and every shot taken within 0.6 s of getting the puck, as the design says the snap is for. A wrist shot is read
 0.05 s sooner and leaves a little softer, so it scores less. Bots hardly ever slap now (the point shot with a
 teammate in front); before the master merge, slapping from 10 m with nobody in front gave 1 goal in 57.
+
+### Perfect shots (#329)
+
+Sean: "Instead of slowing down the goalies reaction time when shooting from distance, make a small zone on the shooting
+bar where if you get it in the 'perfect' zone it will do a significantly faster shot." The owner: "And for perfect zones,
+add one for wrist shots in addition to slap shots." So long goals no longer come from a roll nobody sees: they are earned
+on the meter. All numbers are Claude's (`Match.PERFECT*`, `Goalie.FOOL*`, `BotMind.PERFECT_FROM`).
+
+- **No dice.** `Match._let_go` no longer rolls a late read for a plain shot (`Goalie.late_read`, `late_by`: only the
+  armed shots still do, as before: the Ranger's rocket, and the Cleric's guided shot, which without it beat a set goalie 0
+  times in 32). Screens, smoke, sold fakes and the deadeye are untouched.
+- **Two gold bands on the meter** (`Match.PERFECT`, `held_perfect`), each crossed once a hold. The wrist shot's on the way
+  up: LT held 0.50-0.55 s (4 ticks, the bar two thirds to three quarters full, 0.2 s short of the top). The slap's on the
+  way down: 1.10-1.17 s (5 ticks, the bar half empty), just past the least wind-up (`SLAP_WINDUP` ends at 1.05 s), so it
+  leaves the moment LT is let go. Between and round them the shots are the plain ones. In the owner's play logs 4% of 439
+  let-goes fell in the first and under 1% in the second, so neither comes by accident or by mashing. No band with a guided
+  shot armed (the magic steers that one), nor for a one-timer.
+- **Speeds** (`PERFECT_BOOST`, times the class's slap): the perfect wrist 1.05 (the Ranger 51 m/s, the Rogue 37), the
+  perfect slap 1.25 (60 / 45), the fastest shot in the game. Both go exactly where the crosshair is.
+- **The goalie is fooled, never frozen** (`Goalie.fool_by`, rolled once from the match's RNG as the shot leaves). Speed
+  alone can't beat a set goalie from 16 m. So from range it may go the wrong way: it moves at once, body and limb, to the
+  far side of itself from where the puck is going, till it sees it. The chance is none inside `FOOL_FROM` 9 m, all of it
+  from 12 m: `FOOL` 0.30 for a wrist, 0.44 for a slap. From further out it sees it sooner (`FOOL_SEES`: up to 0.8 s before
+  the puck gets there at 30 m), so it often comes back in time. A shot within `FOOL_BODY` 0.45 m of its middle fools nobody.
+- **Close in** a perfect wrist shot is drawn back for longer (`PERFECT_CLOSE` 0.12 s inside 8 m, the usual 0.05 from 12 m):
+  at 51 m/s it would otherwise be a sure thing from the slot.
+- **On screen:** each band is drawn where it really is, the slap's only once the bar has turned (`CrossHair.band_now`);
+  the band lights up while the bar's end is in it. Hit: a gold burst off the bar and PERFECT! under the crosshair
+  (`perfect_hit`), a gold streak behind the puck (`PuckView.PERFECT_COLOR`) and the shot's own sound deeper and louder with
+  the ice's ring on top (`Audio`). Practice's Shooting drill counts them ("12 SHOTS, 3 PERFECT").
+- **Bots** hit it now and then, a wrist shot or a slap from 10 m or more: Easy 2%, Normal 9%, Hard 18%, Expert 30%
+  (`LEVELS`' `perfect`).
+- **Online** (version 51): the meter a friend sees is drawn a few ticks and the lag behind the host's, so on the host's count
+  they would always miss the band. Their PC sends the hold their own meter showed as they let go (INTENT's power byte, said
+  again every tick, so a lost packet loses nothing; `Intent.held`), and the host uses it for the bands alone, when it is
+  at most `HELD_LAG` 0.5 s behind its own count. A perfect wrist let go after the host's meter has turned is still that.
+- **The play log** has `perfect` on every shot release, the match's stats `perfect_wrists` and `perfect_slaps`, and
+  selfplay's SHOT TYPES table a row for each. Tests: sim_tests' `_perfect_shots_329`.
+
+A set goalie, the Ranger's shots at the four corners, goals % by distance (`goalie_probe.gd --part=long`; before: 60 shots a
+cell, a fifth of them beside the body; after: 96, `--corners`):
+
+| shot | m/s | 8 m | 12 m | 16 m | 20 m | 25 m | 30 m | 36 m |
+|---|---|---|---|---|---|---|---|---|
+| snap, before / after | 26 | 2 / 0 | 10 / 0 | 15 / 2 | 17 / 1 | 2 / 2 | 0 / 4 | 0 / 0 |
+| wrist | 32 | 3 / 0 | 12 / 0 | 10 / 0 | 12 / 6 | 0 / 4 | 2 / 1 | 0 / 0 |
+| slap | 48 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| rocket (untouched) | 37-41 | 8 / 3 | 18 / 21 | 23 / 29 | 23 / 20 | 22 / 26 | 18 / 21 | 25 / 30 |
+| **perfect wrist** | 51 | 0 | 22 | 35 | 35 | 15 | 7 | 14 |
+| **perfect slap** | 60 | 0 | 35 | 42 | 52 | 24 | 22 | 11 |
+
+The goalie moved before the puck came for every plain and perfect shot from 12 m out but 1 in 100 of the perfect slaps from
+12 m (before, up to 18% of snaps and wrists from 12-16 m met a goalie standing still). The Rogue's (37 and 45 m/s) score the
+same within a few points: what beats the goalie is the wrong way, not the speed.
+
+Bots, 20 games on seed 100, master in brackets: 4.5 goals a game (4.8), save % 75.3 (72.8), problems 0. They hit 45 perfect
+shots (2 a game, 44 of them wrist shots) and 4 went in; 7 of the 90 goals came from 12 m or more, of 168 shots from there.
 
 ### The crosshair looks through the goalie (#269)
 

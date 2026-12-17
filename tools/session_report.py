@@ -1008,6 +1008,9 @@ class Match:
                 "directional passing on for %d of %d; " % (len(dp), len(rs)) if self.v < 3 else "", avg(meters, 2),
                 sum(1 for d in rs if d.get("falling")), avg(pmeters, 2),
                 avg([d["power"] for d in rs if d.get("power") is not None], 2)))
+            gold = [d.get("shot") for d in rs if d.get("perfect")]
+            if gold:    # #329: let go in the meter's gold bands
+                print("      perfect shots: wrist %d, slap %d" % (gold.count("wrist"), gold.count("slap")))
             # (#86: LT only shoots, so the stick pushed on a shot is no surprise; older logs' directional passing only)
             pushed = [d for d in cross if self.pushed(d) and self.v < 3]
             if pushed:

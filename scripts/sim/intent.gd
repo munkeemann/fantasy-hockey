@@ -47,6 +47,9 @@ var face := Vector3.ZERO       # bots (#343): waiting to one-time a pass, the wa
 var windup := 0.0              # bots (#333): above 0, winding up a shot, this far (the view's stick, the body turned to `target`)
 var shot_type := ""            # bots (#217): Match.SNAP, WRIST or SLAP ("" a wrist shot); a person's is how long LT
                                # was held (Match.held_shot)
+var perfect := false           # bots (#329): the wrist shot or slap asked for is a perfect one (BotMind.perfect)
+var held := -1.0               # online, a person on another PC: how long LT was held by the meter on their screen when they
+                               # let go (Match.perfect_of); -1: not said (the host's own count)
 
 
 func clear() -> void:
@@ -70,5 +73,7 @@ func clear() -> void:
 	power = 0.0
 	lift = 0.0
 	shot_type = ""
+	perfect = false
+	held = -1.0
 	windup = 0.0
 	face = Vector3.ZERO

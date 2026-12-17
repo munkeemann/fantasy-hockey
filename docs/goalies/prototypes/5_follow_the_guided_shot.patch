@@ -1,0 +1,94 @@
+diff --git a/scripts/sim/goalie.gd b/scripts/sim/goalie.gd
+index 4640059..c1bad8c 100644
+--- a/scripts/sim/goalie.gd
++++ b/scripts/sim/goalie.gd
+@@ -507,6 +507,25 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
+ 		return {}
+ 	var goal := Rink.own_goal(g.team)
+ 	var out := Rink.attack_sign(g.team)
++	if pk.guide_t >= 0.0:
++		# PROTOTYPE (#340): a guided puck is on a path it can see: it stands in that path just in front of where it
++		# will cross the goal line, facing back along it (before, on the straight line from the puck to the corner)
++		var path := seen_path(pk)
++		var end := path.size() - 1
++		while end > 0 and ((path[end][0] as Vector3).z - goal.z) * out < 0.0:
++			end -= 1
++		var last: Vector3 = path[end][0]
++		if absf(last.x - goal.x) > Rink.NET_W * 0.5 + 0.6 or (last.z - goal.z) * out > 1.0:
++			return {}                           # not coming in
++		var k := end
++		while k > 0 and (path[k][0] as Vector3).distance_to(last) < PATH_STAND:
++			k -= 1
++		var p: Vector3 = path[k][0]
++		var pv: Vector3 = path[k][1]
++		var face := -Vector3(pv.x, 0.0, pv.z)
++		if face.length() < 0.35 * pv.length():
++			face = Vector3(0.0, 0.0, out)       # dropping in from above: it faces up the ice under it
++		return {"at": Vector3(p.x, 0.0, goal.z + out * maxf((p.z - goal.z) * out, POST_OUT)), "face": face}
+ 	var gv := read_vel(pk)
+ 	var v := Vector3(gv.x, 0.0, gv.z)
+ 	var come := -v.z * out                  # m/s toward the goal line
+@@ -528,6 +547,43 @@ static func shot_line(m: Match, g: Skater) -> Dictionary:
+ 	return {"at": at, "face": -v}
+ 
+ 
++const PATH_STAND := 0.5        # PROTOTYPE (#340): m short of the goal line along a seen path where it stands
++## PROTOTYPE (#340): the way a guided puck will really go, a copy flown on with the puck's own physics and steering (as
++## Puck.would_score flies it): [[pos, vel, s from now], ...] a tick apart, to the goal line, a bounce or 3 s.
++static func seen_path(pk: Puck) -> Array:
++	var p := Puck.new()
++	p.pos = pk.pos
++	p.vel = pk.vel
++	p.guide_at = pk.guide_at
++	p.guide_t = pk.guide_t
++	var ev: Array = []
++	var out: Array = [[p.pos, p.vel, 0.0]]
++	var t := 0.0
++	while t < 3.0:
++		ev.clear()
++		if p.guide_t >= 0.0:
++			p.guide_t = p.guide_t + 1.0 / 60.0 if p.guide_t < Match.GUIDE_MAX else -1.0
++			if p.guide_t >= 0.0:
++				p.steer(1.0 / 60.0)
++		p.advance(1.0 / 60.0, ev)
++		t += 1.0 / 60.0
++		out.append([p.pos, p.vel, t])
++		if p.in_goal >= 0 or not ev.is_empty():
++			break
++	return out
++
++
++## Where and when a guided puck's real path meets the goalie's front: [x to its right, y, s from now], or [] when it
++## doesn't.
++static func path_cross(g: Skater, pk: Puck) -> Array:
++	var fw := g.forward()
++	for pt in seen_path(pk):
++		var pos: Vector3 = pt[0]
++		if (pos - g.pos).dot(fw) <= 0.1:
++			return [(pos - g.pos).dot(g.right()), pos.y, float(pt[2])]
++	return []
++
++
+ ## A shot on its way to the goalie's net that it hasn't read yet (#270, Sean: "Generally scoring from medium distance
+ ## (near the hash marks in front of the net) or from long range (near the blue line) seems way too hard without a perfect
+ ## shot, even when using powers."): before, its positioning went on following the puck in flight (out from the middle of
+@@ -762,6 +818,9 @@ static func screen(m: Match, g: Skater, pk: Puck) -> bool:
+ ## Where a puck flying on (gravity, no drag) crosses the goalie's front, in its own terms (x to its right, y up), or
+ ## Vector2(INF, INF) when it isn't coming at it.
+ static func cross(g: Skater, pk: Puck) -> Vector2:
++	if pk.guide_t >= 0.0:                  # PROTOTYPE (#340): by its real path
++		var pc := path_cross(g, pk)
++		return Vector2(INF, INF) if pc.is_empty() else Vector2(float(pc[0]), float(pc[1]))
+ 	var fw := g.forward()
+ 	var ahead := (pk.pos - g.pos).dot(fw)
+ 	var pv := read_vel(pk)
+@@ -777,6 +836,9 @@ static func cross(g: Skater, pk: Puck) -> Vector2:
+ 
+ ## How long until the puck reaches the goalie's front (s), INF when it isn't coming at it.
+ static func arrive_in(g: Skater, pk: Puck) -> float:
++	if pk.guide_t >= 0.0:                  # PROTOTYPE (#340): by its real path
++		var pc := path_cross(g, pk)
++		return INF if pc.is_empty() else float(pc[2])
+ 	var fw := g.forward()
+ 	var come := -read_vel(pk).dot(fw)
+ 	if come < 2.0:

@@ -9,13 +9,13 @@ extends RefCounted
 ## The four levels (Match.difficulty 1-4), the head first (the owner: "do all of those"), the aim's 5-point steps as before
 ## (#271, Bot.AIM_ERROR). react: s before a puck changing hands is noticed. risk: s by which a pass may be too late and still be tried.
 ## bite: the chance a defender goes for a deke. keen: the chance a tick a check or Y it wants is pressed.
-## hands: the miss times this. dangle: the chance a tick a carrier pulls the puck from a stick check.
+## perfect: the chance a wrist shot or slap from PERFECT_FROM m or more is a perfect one (#329). hands: the miss times this. dangle: the chance a tick a carrier pulls the puck from a stick check.
 ## A tournament team's stars (Tournament.WITS) say their own, key by key.
 const LEVELS := [
-	{"react": 0.18, "risk": 0.0, "bite": 0.3, "keen": 1.0, "hands": 1.0, "dangle": 0.15},
-	{"react": 0.24, "risk": 0.08, "bite": 0.42, "keen": 0.7, "hands": 1.0, "dangle": 0.12},
-	{"react": 0.31, "risk": 0.16, "bite": 0.55, "keen": 0.45, "hands": 1.0, "dangle": 0.08},
-	{"react": 0.4, "risk": 0.26, "bite": 0.7, "keen": 0.25, "hands": 1.0, "dangle": 0.04},
+	{"react": 0.18, "risk": 0.0, "bite": 0.3, "keen": 1.0, "hands": 1.0, "dangle": 0.15, "perfect": 0.3},
+	{"react": 0.24, "risk": 0.08, "bite": 0.42, "keen": 0.7, "hands": 1.0, "dangle": 0.12, "perfect": 0.18},
+	{"react": 0.31, "risk": 0.16, "bite": 0.55, "keen": 0.45, "hands": 1.0, "dangle": 0.08, "perfect": 0.09},
+	{"react": 0.4, "risk": 0.26, "bite": 0.7, "keen": 0.25, "hands": 1.0, "dangle": 0.04, "perfect": 0.02},
 ]
 # Hands: a shot's stray, radians as seen from the puck (a normal spread across and up and down; the parts add up).
 const HAND := 0.0145           # set, nobody near, facing it
@@ -35,6 +35,7 @@ const WIND_MORE := 0.08        # up to this much more, at random
 const WIND_FACE := 0.8         # rad: not before the body faces within this of the shot ...
 const WIND_TURN := 0.35        # ... or this long past the wind-up's end (it goes across the body then)
 const WIND_WRIST_POWER := 0.85 # the meter a wrist shot of that length is worth at most
+const PERFECT_FROM := 10.0     # m: #329, closer in a perfect shot is no better than a plain one
 # Passes: how long an opponent has (s) to get to the puck's path before it does
 const PASS_REACT := 0.2        # s before he sets off
 const PASS_REACH := 1.2        # m: his stick and body
@@ -128,10 +129,13 @@ static func wind(m: Match, s: Skater, it: Intent) -> void:
 		w.erase("wind")
 		return
 	if not w.has("wind"):
-		if not it.shoot or it.target == Vector3.ZERO or it.shot_type == Match.SLAP:
+		if not it.shoot or it.target == Vector3.ZERO:
+			return
+		it.perfect = perfect(m, s, it)
+		if it.shot_type == Match.SLAP:
 			return
 		var need := (WIND_SNAP if it.shot_type == Match.SNAP else WIND_WRIST) + m.rng.randf() * WIND_MORE
-		w["wind"] = {"t": 0.0, "need": need, "target": it.target, "power": minf(it.power, WIND_WRIST_POWER), "type": it.shot_type}
+		w["wind"] = {"t": 0.0, "need": need, "target": it.target, "power": minf(it.power, WIND_WRIST_POWER), "type": it.shot_type, "perfect": it.perfect}
 	var k: Dictionary = w["wind"]
 	k.t = float(k.t) + Match.DT
 	if it.shoot:
@@ -153,12 +157,19 @@ static func wind(m: Match, s: Skater, it: Intent) -> void:
 		it.shoot = true
 		it.power = float(k.power)
 		it.shot_type = String(k.type)
+		it.perfect = bool(k.perfect)
 		w.erase("wind")
 		return
 	it.shoot = false
 	it.sprint = false
 	it.windup = clampf(float(k.t) / float(k.need), 0.05, 1.0)
 	it.move = to.normalized() * (1.0 if to.length() > 7.0 else 0.5)
+
+
+## Does he hit the meter's gold band with the shot `it` asks for (#329): by his level, from PERFECT_FROM out, never a snap.
+static func perfect(m: Match, s: Skater, it: Intent) -> bool:
+	return it.shot_type != Match.SNAP and not s.guide_armed and s.pos.distance_to(Rink.target_goal(s.team)) >= PERFECT_FROM \
+			and m.rng.randf() < level(m, s, "perfect")
 
 
 # --- Passes ----------------------------------------------------------------------------------------------------------

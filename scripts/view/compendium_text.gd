@@ -282,6 +282,7 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "SNAP: a quick tap. The slowest shot, but the goalie gets no warning."],
 				["", "WRIST: let go while the meter fills. The fuller it is, the harder the shot."],
 				["", "SLAP: fill the meter to the top. The hardest shot, but it slows you and the goalie sees it coming."],
+				["", "PERFECT: let go in a gold band. Much faster, and from far out it can fool the goalie."],
 				["", "FAKE: keep holding until the meter runs out. Nothing leaves your stick."]]
 		"onetimers":
 			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. A pass that reaches you is shot at once, at your crosshair."],

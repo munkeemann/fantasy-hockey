@@ -1194,6 +1194,8 @@ class Search:
 			if v is Array or v is Dictionary:
 				v = v.duplicate(true)
 			b.set(n, v)
+		for k in a.get_meta_list():      # (the bots' own notes on a skater: Bot's bot_cut, bot_shield)
+			b.set_meta(k, a.get_meta(k))
 
 	static func clone(a: Match, seed_v: int) -> Match:
 		var l := [[], []]

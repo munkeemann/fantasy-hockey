@@ -8,7 +8,7 @@ extends Node3D
 ## centre ice (the owner, issue #2: "Be larger (even though it might be a bit unrealistic, it makes it easier for
 ## players to see)"); its bottom stays on the ice (the sim's pos is the puck's centre: the drawn puck is raised to
 ## match). A PuckMarker child (puck_marker.gd) marks the loose puck, or its carrier when it is on a stick.
-## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket, blast, guide_t). A Sorcerer's freeze (#159)
+## Reads only Puck's VIEW fields (pos, vel, spin, holder, frozen, rocket, perfect, blast, guide_t). A Sorcerer's freeze (#159)
 ## shuts it in an ice flower (#257): a FrozenPuckView child (frozen_puck_view.gd). The barbarian's charged shot in flight (#160,
 ## Puck.blast) glows ember-orange. A Cleric's guided shot (#175) leaves a golden trail: a GuidedTrail child
 ## (guided_trail.gd). In a Rogue's smoke (#174, smoke_hides) it isn't drawn at all.
@@ -23,6 +23,10 @@ const ROCKET_COLOR := Color(0.55, 1.0, 0.35)
 const ROCKET_SECONDS := 0.1
 const ROCKET_MAX := 5.0
 const ROCKET_THICK := 2.2
+# A perfect shot (#329: Puck.perfect): the same streak in gold, between the two.
+const PERFECT_COLOR := Color(1.0, 0.78, 0.3)
+const PERFECT_SECONDS := 0.08
+const PERFECT_THICK := 1.9
 const TEX := "res://assets/rink/"
 
 var _body: MeshInstance3D
@@ -228,6 +232,9 @@ func sync(p: Puck, dt: float) -> void:
 		if p.rocket:
 			_streak.scale = Vector3(minf(speed * ROCKET_SECONDS, ROCKET_MAX), ROCKET_THICK, ROCKET_THICK)
 			_streak_mat.albedo_color = Color(ROCKET_COLOR, 0.9 * k)
+		elif p.perfect:
+			_streak.scale = Vector3(minf(speed * PERFECT_SECONDS, ROCKET_MAX), PERFECT_THICK, PERFECT_THICK)
+			_streak_mat.albedo_color = Color(PERFECT_COLOR, 0.9 * k)
 		else:
 			_streak.scale = Vector3(minf(speed * STREAK_SECONDS, STREAK_MAX), 1, 1)
 			_streak_mat.albedo_color = Color(0.12, 0.13, 0.16, 0.5 * k)
