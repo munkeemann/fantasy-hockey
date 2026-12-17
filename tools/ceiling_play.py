@@ -8,7 +8,7 @@ GODOT: how to start Godot (a command that takes "--script ..."; default: the GOD
 CEILING_RUN="bash path/to/wrapper.sh 900" replaces it. Every match's seed comes from its number: training uses seeds under
 1,000,000, scoring 2,000,000 and up, so nothing is scored on a match it was trained on. Four processes at most.
 """
-import json, os, shlex, shutil, subprocess, sys, time
+import glob, json, os, shlex, shutil, subprocess, sys, time
 import numpy as np
 
 F, H1, H2, M, B = 112, 96, 64, 15, 15
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def godot(args):
     run = os.environ.get("CEILING_RUN")
     cmd = shlex.split(run) if run else [os.environ.get("GODOT", "godot"), "--headless", "--path", "."]
-    return subprocess.Popen(cmd + ["--script", "res://tools/ceiling_play.gd", "--"] + args, cwd=HERE,
+    return subprocess.Popen(cmd + ["--script", os.environ.get("CEILING_GD", "res://tools/ceiling_play.gd"), "--"] + args, cwd=HERE,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 
 
@@ -134,108 +134,124 @@ def bits(v, n):
     return (v.astype(np.int64)[:, None] >> np.arange(n)) & 1 == 1
 
 
+def prior(mask, n):
+    """Log-probabilities of the starting habits: as the bot nearly always, and everything else now and then."""
+    z = np.zeros(n, np.float32)
+    z[0] = 5.0
+    if n == B and mask.shape[1] == B:
+        z[3:8] = -0.8
+    z = np.where(mask, z, -1e9)
+    z = z - z.max(1, keepdims=True)
+    p = np.exp(z)
+    return np.log(np.maximum(p / p.sum(1, keepdims=True), 1e-12))
+
+
 def train(o):
+    """Each round: matches with the player as it is (mostly the bot's choices, some of its own), then the networks learn from the
+    last `pool` rounds: how much better or worse each choice came out than the value network expected, held close to the bot's
+    habits by a price (beta) on leaving them, so luck alone doesn't carry it off."""
     d = o["dir"]
     os.makedirs(d, exist_ok=True)
     rng = np.random.default_rng(int(o.get("seed", 1)))
     human = "human" in o
-    hours = float(o.get("hours", 1))
-    solo = float(o.get("solo", 0.5))
+    hours, per = float(o.get("hours", 1)), int(o.get("matches", 12))
+    solo, beta = float(o.get("solo", 0.25)), float(o.get("beta", 0.15))
     lines = o.get("lineups", "hrg").split(",")
-    per = int(o.get("matches", 16))
-    lr0 = float(o.get("lr", 6e-4))
     path = os.path.join(d, "net.bin")
-    val = init(F, [128, 64, 1], rng, 0.1)
     if "from" in o:
         pol, mean, inv = load_net(o["from"])
-        vf = o["from"].replace(".bin", "_val.npz")
-        if os.path.exists(vf):
-            z = np.load(vf)
-            val = [[z[f"a{i}"], z[f"b{i}"]] for i in range(3)]
+        z = np.load(o["from"].replace(".bin", "_val.npz"))
+        val = [[z[f"a{i}"], z[f"b{i}"]] for i in range(3)]
     else:
         pol = init(F, [H1, H2, M + B], rng)
-        pol[2][1][0] = 3.4                       # starts as the bot about 70% of the time ...
-        pol[2][1][M] = 4.0                       # ... and tries everything else now and then
+        pol[2][1][0] = pol[2][1][M] = 5.0
         pol[2][1][M + 3:M + 8] = -0.8
-        pol[2][1][M + 8:M + 10] = -0.3
+        val = init(F, [128, 64, 1], rng, 0.1)
         mean = inv = None
-        save_net(path, pol, np.zeros(F), np.ones(F))
-    if mean is not None:
-        save_net(path, pol, mean, inv)
+    save_net(path, pol, np.zeros(F) if mean is None else mean, np.ones(F) if mean is None else inv)
     ao, av = Adam(pol), Adam(val)
     t0, it, seed = time.time(), 0, int(o.get("seed0", 1000))
     log = open(os.path.join(d, "log.txt"), "a")
+    pool = [np.load(f) for p in o["pooled"].split(",") for f in sorted(glob.glob(os.path.join(p, "round_*.npy")))] if "pooled" in o else []
     while time.time() - t0 < hours * 3600:
         t1 = time.time()
         jobs = []
         for k in range(per):
-            line = lines[k % len(lines)]
+            line = lines[(it + k) % len(lines)]
             alone = (k + 0.5) / per < solo
-            jobs.append(dict(seed=seed, team=seed % 2, slots=[(it + k) % 3] if alone else [0, 1, 2], mine=line, theirs=line,
-                             kind="net", net=path, human=human, tag="solo" if alone else "trio"))
+            j = dict(seed=seed, team=seed % 2, slots=[(it + k) % 3] if alone else [0, 1, 2], mine=line, theirs=line, lazy=3,
+                     kind="net", net=path, human=human, tag="solo" if alone else "trio")
+            if not alone:
+                j["as_bot"] = 1
+            jobs.append(j)
             seed += 1
-        rng.shuffle(jobs)
+        jobs.sort(key=lambda j: -len(j["slots"]))
         res, rolls = play(jobs, d, "roll", True)
-        data = np.concatenate(rolls)
-        x0, mm, bm = data[:, :F], bits(data[:, F], M), bits(data[:, F + 1], B)
+        np.save(os.path.join(d, f"round_{it:03d}.npy"), np.concatenate(rolls))
+        pool = (pool + [np.concatenate(rolls)])[-int(o.get("pool", 30)):]
+        data = np.concatenate(pool)
+        if mean is None:
+            mean, sd = data[:, :F].mean(0), data[:, :F].std(0)
+            inv = np.where(sd > 1e-3, 1 / np.maximum(sd, 0.1), 0.0).astype(np.float32)
+        x = np.clip((data[:, :F] - mean) * inv, -5, 5).astype(np.float32)
+        mm, bm = bits(data[:, F], M), bits(data[:, F + 1], B)
         am, ab = data[:, F + 2].astype(int), data[:, F + 3].astype(int)
         lpm, lpb, rew, done = data[:, F + 4], data[:, F + 5], data[:, F + 6], data[:, F + 7]
-        if mean is None:
-            mean, sd = x0.mean(0), x0.std(0)
-            inv = np.where(sd > 1e-3, 1 / np.maximum(sd, 0.1), 0.0).astype(np.float32)
-        x = np.clip((x0 - mean) * inv, -5, 5).astype(np.float32)
-        v = forward(val, x)[-1][:, 0]
-        adv = np.zeros(len(x), np.float32)
-        last = 0.0
-        for i in range(len(x) - 1, -1, -1):
-            nv = 0.0 if done[i] or i == len(x) - 1 else v[i + 1]
-            last = rew[i] + GAMMA * nv - v[i] + (0.0 if done[i] else GAMMA * LAM * last)
-            adv[i] = last
-        ret = adv + v
-        ev = 1 - np.var(ret - v) / (np.var(ret) + 1e-9)
-        a = (adv - adv.mean()) / (adv.std() + 1e-6)
-        lr = lr0 * (1 - 0.7 * (time.time() - t0) / (hours * 3600))
-        kls, ents = [], []
-        warm = it < 2 and "from" not in o         # the first rounds teach only the value network
-        for ep in range(8 if warm else 4):
-            for ix in np.array_split(rng.permutation(len(x)), max(len(x) // 4096, 1)):
-                xb = x[ix]
-                n = len(ix)
-                acts = forward(val, xb)
-                backg = backward(val, acts, ((acts[-1][:, 0] - ret[ix]) / n)[:, None])
-                av.step(val, backg, 1e-3, 1.0)
-                if warm:
-                    continue
+        ev = 0
+        for ep in range(2 if it else 6):           # the value network first: what usually comes of where things stand
+            v = forward(val, x)[-1][:, 0]
+            adv, last = np.zeros(len(x), np.float32), 0.0
+            lam = float(o.get("lam", LAM))
+            for i in range(len(x) - 1, -1, -1):
+                nv = 0.0 if done[i] or i == len(x) - 1 else v[i + 1]
+                last = rew[i] + GAMMA * nv - v[i] + (0.0 if done[i] else GAMMA * lam * last)
+                adv[i] = last
+            ret = adv + v
+            new = len(pool[-1])
+            ev = 1 - np.var((ret - v)[-new:]) / (np.var(ret[-new:]) + 1e-9)
+            for ix in np.array_split(rng.permutation(len(x)), max(len(x) // 2048, 1)):
+                acts = forward(val, x[ix])
+                av.step(val, backward(val, acts, ((acts[-1][:, 0] - ret[ix]) / len(ix))[:, None]), 1e-3, 1.0)
+        a = adv / (adv.std() + 1e-6)
+        qm, qb = prior(mm, M), prior(bm, B)
+        gone, gain = [], {}
+        held = (np.arange(len(x)) // 3000 + 1) % 7 == 0    # kept out of the learning, to see whether what's learned holds
+        learn = np.flatnonzero(~held)
+        for ep in range(int(o.get("epochs", 1)) if it > 1 or pool[1:] else 0):
+            for ix in np.array_split(rng.permutation(learn), max(len(learn) // 4096, 1)):
+                xb, n, ad = x[ix], len(ix), a[ix]
                 acts = forward(pol, xb)
-                z = acts[-1]
-                g = np.zeros_like(z)
-                for lo, hi, mask, act, lp0 in ((0, M, mm, am, lpm), (M, M + B, bm, ab, lpb)):
-                    ac = act[ix]
-                    use = (ac >= 0) & (mask[ix].sum(1) > 1)
-                    lp, ent, p, lq = head(z[:, lo:hi], mask[ix], ac)
+                z, g = acts[-1], np.zeros_like(acts[-1])
+                for lo, hi, mask, act, lp0, q in ((0, M, mm, am, lpm, qm), (M, M + B, bm, ab, lpb, qb)):
+                    ac, mk = act[ix], mask[ix]
+                    use = (ac >= 0) & (mk.sum(1) > 1)
+                    lp, _, p, lq = head(z[:, lo:hi], mk, ac)
                     ratio = np.exp(np.clip(lp - lp0[ix], -5, 5))
-                    ad = a[ix]
-                    on = np.where(ad > 0, ratio < 1.2, ratio > 0.8) & use
+                    w = np.minimum(ratio, 4.0) * use
                     one = np.zeros_like(p)
                     one[np.arange(n), np.maximum(ac, 0)] = 1
-                    g[:, lo:hi] -= ((on * ratio * ad)[:, None] * (one - p)) / n
-                    # more entropy: d(-sum p log p)/dz = -p (log p + H)
-                    g[:, lo:hi] -= float(o.get("ent", 0.004)) * use[:, None] * (-p * (np.where(mask[ix], lq, 0) + ent[:, None])) / n
-                    kls.append(float(((lp0[ix] - lp) * use).sum() / max(use.sum(), 1)))
-                    ents.append(float((ent * use).sum() / max(use.sum(), 1)))
-                ao.step(pol, backward(pol, acts, g), lr)
-            if kls and np.mean(kls[-8:]) > 0.03:
-                break
+                    g[:, lo:hi] -= (w * ad)[:, None] * (one - p) / n
+                    rel = np.where(mk, lq - q[ix], 0)
+                    kl = (p * rel).sum(1)
+                    g[:, lo:hi] += beta * use[:, None] * p * (rel - kl[:, None]) / n
+                    gone.append(float((kl * use).sum() / max(use.sum(), 1)))
+                ao.step(pol, backward(pol, acts, g), float(o.get("lr", 5e-4)))
+        z = forward(pol, x)[-1]
+        for nm, lo, hi, mask, act, lp0 in (("m", 0, M, mm, am, lpm), ("b", M, M + B, bm, ab, lpb)):
+            lp = head(z[:, lo:hi], mask, act)[0]
+            g = (np.minimum(np.exp(np.clip(lp - lp0, -5, 5)), 4) - 1) * a
+            use = (act >= 0) & (mask.sum(1) > 1)
+            gain[nm] = (g[use & ~held].mean(), g[use & held].mean(), g[use & held].std() / max((use & held).sum(), 1) ** 0.5)
         save_net(path, pol, mean, inv)
         np.savez(path.replace(".bin", "_val.npz"), **{f"{n}{i}": val[i][j] for i in range(3) for j, n in enumerate("ab")})
         if it % 10 == 0:
             shutil.copy(path, os.path.join(d, f"net_{it:03d}.bin"))
         gd = {t: [r["gf"] - r["ga"] for r in res if r["tag"] == t] for t in ("solo", "trio")}
-        bot_m = np.mean([r["hist_m"][0] / max(sum(r["hist_m"]), 1) for r in res])
-        bot_b = np.mean([r["hist_b"][0] / max(sum(r["hist_b"]), 1) for r in res])
+        hm, hb = np.sum([r["hist_m"] for r in res], 0), np.sum([r["hist_b"] for r in res], 0)
         line = (f"{it:3d} {time.strftime('%H:%M')} {time.time() - t1:4.0f}s n={len(x)} solo {np.mean(gd['solo'] or [0]):+.2f} trio "
-                f"{np.mean(gd['trio'] or [0]):+.2f} gf {np.mean([r['gf'] for r in res]):.1f} ev {ev:.2f} kl {np.mean(kls or [0]):.3f} "
-                f"ent {np.mean(ents[::2] or [0]):.2f}/{np.mean(ents[1::2] or [0]):.2f} as the bot {bot_m:.2f}/{bot_b:.2f}")
+                f"{np.mean(gd['trio'] or [0]):+.2f} gf {np.mean([r['gf'] for r in res]):.1f} ev {ev:.2f} from the bot "
+                f"{np.mean(gone[::2] or [0]):.3f}/{np.mean(gone[1::2] or [0]):.3f} as the bot {hm[0] / hm.sum():.2f}/{hb[0] / hb.sum():.2f} gain "
+                + " ".join(f"{k} {v[0]:+.4f} held {v[1]:+.4f}+-{v[2]:.4f}" for k, v in gain.items()))
         print(line, flush=True)
         print(line, file=log, flush=True)
         it += 1
@@ -256,6 +272,10 @@ def wins(rs):
 
 def report(rs):
     """One block a tag: win share, goal difference, and what the player did a match."""
+    flat = []
+    for r in rs:                           # the plain bots: six skaters a match, by class
+        flat += [dict(r, **q, tag=f"{r['tag'].split(' slot')[0]}: {q['role']}") for q in r["all"]] if "all" in r else [r]
+    rs = flat
     tags = list(dict.fromkeys(r["tag"] for r in rs))
     for t in tags:
         q = [r for r in rs if r["tag"] == t]
@@ -291,7 +311,7 @@ def evaluate(o):
     mine, theirs = o.get("mine", "hrg"), o.get("theirs", o.get("mine", "hrg"))
     net = os.path.abspath(o["net"]) if "net" in o else ""
     arms = {"perfect": dict(kind="net"), "human": dict(kind="net", human=True), "hands": dict(kind="hands"),
-            "hands_human": dict(kind="hands", human=True), "bot": dict(kind="bot")}
+            "hands_human": dict(kind="hands", human=True), "bot": dict(kind="bot", all=1)}
     if "armfile" in o:                     # more arms: {"name": {job fields}}
         arms.update(json.load(open(o["armfile"])))
     jobs = []

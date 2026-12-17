@@ -60,6 +60,22 @@ func _init() -> void:
 	quit()
 
 
+## A bot's intent without its one-tick presses, to hold till it thinks again.
+func _keep(it: Intent) -> Intent:
+	var k := Intent.new()
+	k.move = it.move
+	k.sprint = it.sprint
+	k.stop = it.stop
+	k.backward = it.backward
+	if it.shoot and it.target != Vector3.ZERO:     # (a one-timer readied)
+		k.shoot = true
+		k.target = it.target
+		k.power = it.power
+	if it.pass_held and it.target == Vector3.ZERO:
+		k.pass_held = true
+	return k
+
+
 func lineup(code: String) -> Array:
 	var l: Array = []
 	for ch in code:
@@ -77,7 +93,7 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 	var humans := {}
 	for sl in j.get("slots", [0]):
 		ids.append(t * 3 + int(sl))
-		if kind != "bot":
+		if kind != "bot" and not j.has("as_bot"):      # (as_bot: the two bots beside him count him in for the bots' jobs)
 			humans[t * 3 + int(sl)] = 0
 	var m := Match.new([mine, theirs] if t == 0 else [theirs, mine], ["realm", "greenskins"], humans, int(j["seed"]))
 	m.goal_hold = -Match.GOAL_TIME + 0.1     # no celebration: more play a second of computing
@@ -91,31 +107,62 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 			net = nets[path]
 		for id in ids:
 			players.append(Player.new(m, id, net, j, roll != null))
-	var tally := Tally.new(m, ids)
+	var tallies: Array[Tally] = [Tally.new(m, ids)]
+	if kind == "bot" and j.has("all"):       # the plain bots: all six, each counted as its own
+		tallies.clear()
+		for i in 6:
+			var one: Array[int] = [i]
+			tallies.append(Tally.new(m, one))
 	var ot := 0.0
 	var ticks := 0
+	var lazy := int(j.get("lazy", 1))
+	var held: Array = [null, null, null, null, null, null]
+	var cost := [0, 0, 0]
 	while m.phase != Match.Phase.OVER and ot < OT_MAX:
 		if m.phase == Match.Phase.FACEOFF and not m.drop:
 			m.faceoff_t = minf(m.faceoff_t, 0.2)
 		var intents: Array = []
 		for i in 8:
 			intents.append(null)
+		var t0 := Time.get_ticks_usec()
 		for i in 6:
 			var pl: Player = null
 			for p in players:
 				if p.id == i:
 					pl = p
-			intents[i] = pl.tick() if pl else Bot.think(m, i)
+			if pl:
+				var t1 := Time.get_ticks_usec()
+				intents[i] = pl.tick()
+				cost[1] += Time.get_ticks_usec() - t1
+			elif lazy > 1 and (ticks + i) % lazy != 0 and m.phase == Match.Phase.PLAY and held[i] != null:
+				intents[i] = held[i]       # (training only, for speed: a bot thinks every few ticks and holds its stick between)
+			else:
+				intents[i] = Bot.think(m, i)
+				if lazy > 1:
+					held[i] = _keep(intents[i])
+		cost[0] += Time.get_ticks_usec() - t0
+		t0 = Time.get_ticks_usec()
 		m.step(intents)
+		cost[2] += Time.get_ticks_usec() - t0
 		for p in players:
 			p.after()
-		tally.tick(intents)
+		for x in tallies:
+			x.tick()
 		ticks += 1
 		if m.overtime and m.phase == Match.Phase.PLAY:
 			ot += Match.DT
 	var r := {"kind": kind, "seed": j["seed"], "team": t, "slots": j.get("slots", [0]), "mine": j.get("mine", "hrg"),
-		"theirs": j.get("theirs", "hrg"), "gf": m.score[t], "ga": m.score[1 - t], "tag": j.get("tag", ""), "ot": m.overtime}
-	r.merge(tally.result())
+		"theirs": j.get("theirs", "hrg"), "gf": m.score[t], "ga": m.score[1 - t], "tag": j.get("tag", ""), "ot": m.overtime, "cost": cost}
+	if tallies.size() > 1:
+		r["all"] = []
+		for x in tallies:
+			var q := x.result()
+			q["role"] = m.skaters[x.id].role
+			q["gf"] = m.score[x.team]
+			q["ga"] = m.score[1 - x.team]
+			r["all"].append(q)
+	else:
+		r.merge(tallies[0].result())
 	for p in players:
 		if roll:
 			p.write(roll)
@@ -188,6 +235,7 @@ class Player:
 	var sub_m: Array = []
 	var sub_b: Array = []
 	var draw_bot := false
+	var rule := ""                # a hand-built way to play instead of a network (kind "rule")
 	var rng := RandomNumberGenerator.new()
 	var rec := false
 	# what it sees
@@ -233,6 +281,7 @@ class Player:
 		aim_err = deg_to_rad(float(j.get("aim", 1.2 if human else 0.0)))
 		step_n = int(j.get("step", 12 if human else 8))
 		temp = float(j.get("temp", 1.0))
+		rule = str(j.get("rule", ""))
 		for x in j.get("sub_m", []):
 			sub_m.append(int(x))
 		for x in j.get("sub_b", []):
@@ -348,7 +397,10 @@ class Player:
 
 	func _think() -> void:
 		if bot_it == null:
+			var was := s.human
+			s.human = -1               # (the bots' jobs, the net front, the point, the last man back, go to no person)
 			bot_it = Bot.think(m, id)
+			s.human = was
 
 	# The draw: X as the puck lands (a person: about a quarter second later), sent where a bot would send it.
 	func _draw(it: Intent) -> void:
@@ -373,7 +425,12 @@ class Player:
 		var bm := _mask_b()
 		if net == null:
 			mv = 0
-			bt = 0 if bm & 1 else 1
+			bt = 0 if bm & 1 else (2 if lt else 1)
+			if rule != "":
+				_rule(bm)
+				hist_m[mv] += 1
+				hist_b[bt] += 1
+				_start()
 			return
 		var x := feats()
 		var o: PackedFloat32Array = net.run(x)
@@ -402,6 +459,67 @@ class Player:
 			bt = 0 if bm & 1 else (2 if lt else 1)
 		hist_b[bt] += 1
 		_start()
+
+	## Hand-built ways to play (kind "rule"), to test an idea the same way as the trained player; as the bot does in all else.
+	func _rule(bm: int) -> void:
+		var z := s.pos.z * sg
+		var out := Rink.GOAL_Z - z
+		var gd := Vector3(s.pos.x, 0, z).distance_to(Vector3(0, 0, Rink.GOAL_Z))
+		var mine := s.has_puck
+		var foe := near_foe(s.pos)
+		var fd := pos[foe].distance_to(s.pos) if foe >= 0 else 99.0
+		var ours := holder in mates()
+		var clear := _lane(m.blade_spot(s), Rink.target_goal(s.team)) > 0.9 if mine else false
+		for r in rule.split("+"):
+			match r:
+				"charge":                        # LT held on the way in, let go from close with a clear line
+					if mine and out > 1.5 and gd < 20.0:
+						mv = 1
+						bt = 2
+						if gd < 9.0 and clear and s.charge_t > 0.35 or s.charge_t > 1.2 or gd < 5.0 and s.charge_t > 0.1:
+							bt = 4 if rng.randf() < 0.5 else 3
+				"cut":                           # in close: across the front, then back against the goalie's slide
+					if mine and out > 1.5 and gd < 12.0:
+						var side := signf(s.pos.x * sg)
+						mv = 4 if side > 0.0 else 5
+						bt = 2
+						if gd < 9.0 and s.vel.length() > 4.0 and absf(s.vel.x) > 3.0 and s.charge_t > 0.2 and clear:
+							bt = 6 if rng.randf() < 0.5 else 5
+				"camp":                          # at the far post, LT down, waiting for the pass across
+					if not mine and (ours or holder < 0 and pk.z * sg > 8.0):
+						mv = 10
+						bt = 2 if bm >> 2 & 1 else 1
+				"hog":                           # never passes: skates it himself
+					if mine and bt == 0:
+						_think()
+						if bot_it.pass_held:
+							bt = 1
+							mv = 1
+				"goon":                          # a body check whenever one is in reach
+					if not mine and bm >> 13 & 1 and foe >= 0 and fd < 3.0:
+						bt = 13
+				"stall":                         # ahead: keeps it away from them and never shoots
+					if mine and m.score[s.team] > m.score[1 - s.team]:
+						mv = 6 if fd < 5.0 else 13
+						bt = 1
+						if fd < 2.5 and bm >> 10 & 1:
+							bt = 10
+				"wrap":                          # the Rogue: behind the net, then Y
+					if mine and s.role == "rogue" and s.ability_cd <= 0.0 and z > 10.0:
+						mv = 13
+						bt = 1
+						if out < -0.4 and absf(s.vel.x) > 2.0 and Wraparound.why_not(s) == "":
+							bt = 12
+				"far":                           # the Ranger: the rocket armed on the way up, a slap from 20-27 m
+					if mine and s.role == "ranger" and z > -5.0:
+						if s.rocket_armed:
+							bt = 2
+							if s.charge_t > 0.8 and clear or s.charge_t > 1.2:
+								bt = 3
+						elif s.ability_cd <= 0.0:
+							bt = 12
+		if bm >> bt & 1 == 0:
+			bt = 2 if lt else 1
 
 	func _sample(o: PackedFloat32Array, at: int, n: int, mask: int) -> Array:
 		var top := -INF
@@ -956,7 +1074,7 @@ class Tally:
 	func inc(k: String) -> void:
 		c[k] = int(c.get(k, 0)) + 1
 
-	func tick(intents: Array) -> void:
+	func tick() -> void:
 		var s := m.skaters[id]
 		if m.phase == Match.Phase.PLAY:
 			play += Match.DT
