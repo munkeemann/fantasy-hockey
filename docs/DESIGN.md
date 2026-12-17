@@ -259,6 +259,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   stands (`shot_line` keeps a depth past 1.4 m). Why 2.4 m: the save % with the step out at 1.6 / 2.0 / 2.4 / 2.8 / 3.2 m
   (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
   net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
+  Since #356 the line it steps out along is the one to where the carrier's skating will have the puck ("The goalie reads
+  the skater", below).
   Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
   ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
   `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
@@ -865,6 +867,44 @@ score. `_deadeye` (a set goalie, 25-30 m) 32% of armed rockets (32%). Shot simul
 6.9 / 18.1% (25.0 / 94.4%), 26 m 2.8 / 16.7% (41.7 / 72.2%), 20 m 38.9 / 25.0% (27.8 / 38.9%). Bots (20 games, seeds
 100 / 200): save % 76.7 / 72.9 (70.4 / 68.9), goals a game 5.9 / 7.0 (7.7 / 8.3), rockets scored 21% / 26% (36% / 41%);
 problems 0. The plain shots' range table from 12 m out against a moving goalie is a few points under #270's (the plant).
+
+### The goalie reads the skater (#356)
+
+The owner: "I'd prefer if the goalie tried to match or predict the skater like a human. Then the shooter can maybe play a
+mind game, slow down, and shoot the other direction." Before, the goalie followed the puck's position each tick, so it
+trailed a puck carried across by 0.1-0.2 m, and whether he braked or not made no difference: from 5 m a skating carrier
+scored at either low corner 8 or 9 times in 10, from 8 m next to never. The numbers are Claude's (`Goalie.READ_*`).
+- **It goes where he is going** (`read_carrier`, `read_lead`): it sees his skating as it was 0.2 s ago (the mean over 0.07 s),
+  thinks he has kept it up since, and plays the puck's line from 0.1 s ahead of that. Against steady skating it arrives
+  with him. Going across with him (over 1 m/s, within 0.3 m of his line) it also reads his shot sooner than a
+  goalie caught sliding: 0.035 s from 5.5 m in, none from 8 m out (`READ_CLOSE`: with it there too, shots on the move from
+  8 m scored 6 / 17%).
+- **Brake or cut back and it goes too far** (`bitten`): for that 0.2 s it slides on to where he would have been, 0.15-0.3 m past
+  the puck's line, then pushes back. Having bitten it isn't set, and it reads a shot back to the side it left about 0.045 s
+  later. A shot to the side it is sliding to gains nothing. Both reads vary by up to 0.1 s either way, a fresh roll a shot.
+- **His skating, not his hands.** A dangle moves the puck and not him; a deke (X) is read as the way he was going before it.
+  The goalie follows the puck through both, as it did.
+- **It bites once.** Made to go too far twice within 1.5 s, it stops guessing and follows the puck as before until that has
+  passed, so wiggling the stick doesn't send it from post to post.
+- **Only where it matters:** all of it up to 9 m from the net, fading to none at 15 m, and none within 1.5 m of the goal
+  line. It is never led further across than 1 m from the middle of its net (unless the puck's own line takes it there).
+  Passes across, one-timers, shots in flight and a person in goal are as they were.
+- The read lives in `Match.goalie_read`, on the PC that runs the match: nothing new goes over the network.
+
+Wrist shots at the low corners, the puck 5 / 8 m out, skating across at 6 m/s (goals %, before in brackets; both hands and
+both ways together, 192 shots each):
+
+| he | at the corner he is going to | back at the side he left |
+|---|---|---|
+| stands still | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) |
+| shoots on the move | 56 / 17 (94 / 1) | 53 / 33 (82 / 0) |
+| brakes 0.25 s first | 34 / 6 (86 / 0) | 94 / 52 (83 / 0) |
+| brakes 0.35 s first | 48 / 12 (88 / 1) | 96 / 56 (84 / 0) |
+| cuts back 0.25 s first | 46 / 9 (91 / 0) | 92 / 50 (90 / 1) |
+| cuts back 0.35 s first | 48 / 8 (88 / 2) | 85 / 50 (82 / 0) |
+
+The whole table, high corners and 12 m too: `docs/goalies/README.md`, "Skating across". Bots: 20 games on seed 100, master in brackets: save % 71.1 (72.6), goals a game 5.2 (5.1), problems 0.
+sim_tests: `_goalie_reads`.
 
 ## Controls (first build)
 

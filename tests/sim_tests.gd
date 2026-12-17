@@ -48,6 +48,7 @@ func _init() -> void:
 	_goal_grid()
 	_long_shots()
 	_goalie_set()
+	_goalie_reads()
 	_cut_angle()
 	_roam()
 	_roam_home()
@@ -2041,6 +2042,162 @@ func _goalie_set() -> void:
 	g2.move_t = Goalie.RECOVER + 0.01
 	ok(not early and Goalie.start_move(g2, Goalie.Move.GLOVE) and g2.save_move == Goalie.Move.GLOVE and g2.move_t == 0.0,
 			"#130: a save move can give way to a new one %.2f s into it (a rebound), not before" % Goalie.RECOVER)
+
+
+## #356, the owner: "I'd prefer if the goalie tried to match or predict the skater like a human. Then the shooter can maybe
+## play a mind game, slow down, and shoot the other direction." Team 0's Sniper skates across `out` m in front of the goal
+## line (the puck), `way` +1 / -1 along x, at about `speed`, with real intents for `ticks`
+## (`aim`: turning to shoot at x `aim` for the last 0.3 s); then for `last` s he brakes
+## (`then` "brake"), cuts back ("cut") or turns every 0.25 s ("wiggle"). Returns {"m", "past": m the goalie stands past the
+## puck's line, his way, "most": the most it was in `last`, "wide": the furthest it got from the middle, "lead": read_lead}.
+func _read_run(way: float, then := "", last := 0.0, out := 5.0, speed := 6.0, ticks := 75, x0 := INF, aim := 0.0) -> Dictionary:
+	var m := _empty_match()
+	var c := m.skaters[1]
+	c.stick_side = way                 # (mirrored with the way he goes)
+	c.pos = Vector3(-way * 5.5 if x0 == INF else x0, 0.0, Rink.GOAL_Z - out)
+	c.facing = way * PI * 0.5
+	m.give_puck(c)
+	var g := m.goalie(1)
+	g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	g.facing = PI
+	var its := _intents(m)
+	var it: Intent = its[1]
+	var n := roundi(last * 60.0)
+	var r := {"m": m, "past": 0.0, "most": -INF, "wide": 0.0, "lead": Vector3.ZERO}
+	for k in ticks + n:
+		it.stop = k >= ticks and then == "brake"
+		it.move = Vector3(way, 0.0, 0.0) if c.vel.length() < speed else Vector3.ZERO
+		if k >= ticks:
+			it.move = Vector3.ZERO
+			if then == "cut":
+				it.move = Vector3(-way, 0.0, 0.0)
+			elif then == "wiggle":
+				it.move = Vector3(-way if ((k - ticks) / 15) % 2 == 0 else way, 0.0, 0.0)
+		if aim != 0.0 and k >= ticks + n - 18:
+			it.windup = 0.5
+			it.target = Vector3(aim, 0.03, Rink.GOAL_Z)
+		m.step(its)
+		r["past"] = _read_past(m, g) * way
+		if k >= ticks:
+			r["most"] = maxf(r["most"], r["past"])
+		r["wide"] = maxf(r["wide"], absf(g.pos.x))
+	r["lead"] = Goalie.read_lead(m, g)
+	return r
+
+
+func _read_past(m: Match, g: Skater) -> float:
+	var goal := Rink.own_goal(g.team)
+	return g.pos.x - m.puck.pos.x * absf(g.pos.z - goal.z) / maxf(absf(m.puck.pos.z - goal.z), 0.1)
+
+
+## The same run, then a wrist shot, low, at the corner `side` of his way (+1 where he was going): how many of 24 go in.
+func _read_shots(then: String, last: float, side: float, out := 5.85) -> int:
+	var goals := 0
+	for k in 24:
+		var way := 1.0 if k % 2 == 0 else -1.0
+		var r := _read_run(way, then, last, out, 6.0, 55 + k / 2, INF, way * side * 1.25)
+		var m: Match = r["m"]
+		m.rng.seed = 9000 + k
+		var its := _intents(m)
+		var it: Intent = its[1]
+		it.shoot = true
+		it.shot_type = Match.WRIST
+		it.power = 0.8
+		it.target = Vector3(way * side * 1.25, 0.03, Rink.GOAL_Z)
+		m.step(its)
+		for t in 40:
+			m.step(_intents(m))
+			if m.phase == Match.Phase.GOAL:
+				goals += 1
+				break
+	return goals
+
+
+func _goalie_reads() -> void:
+	# steady skating: it arrives with him, both ways the same; it trailed him by 0.22 m before
+	var a := _read_run(1.0)
+	var b := _read_run(-1.0)
+	ok(absf(a["past"]) < 0.09, "#356: a carrier skating steadily across: the goalie keeps up with the puck's line (%.2f m off it)" % a["past"])
+	# he brakes: it slides on past him, then pushes back
+	var br := _read_run(1.0, "brake", 0.35)
+	var bl := _read_run(-1.0, "brake", 0.35)
+	ok(br["past"] > 0.15, "#356: he brakes: the goalie slides on past him, %.2f m" % br["past"])
+	var later := _read_run(1.0, "brake", 1.0)
+	ok(later["most"] > 0.15 and absf(later["past"]) < 0.05, "#356: ... and pushes back (%.2f m at most, %.2f a second on)" % [later["most"], later["past"]])
+	var cut := _read_run(1.0, "cut", 0.35)
+	ok(cut["past"] > 0.08, "#356: he cuts back: it slides on too, %.2f m" % cut["past"])
+	ok(absf(a["past"] - b["past"]) < 0.01 and absf(br["past"] - bl["past"]) < 0.01, "#356: left and right mirror each other (%.2f / %.2f, braking %.2f / %.2f)" % [
+			a["past"], b["past"], br["past"], bl["past"]])
+	var gb := (br["m"] as Match).goalie(1)
+	ok(gb.set_t == 0.0 and Goalie.bitten(br["m"], gb) > 0.0
+			and absf(Goalie.bitten(br["m"], gb) - Goalie.bitten(bl["m"], (bl["m"] as Match).goalie(1))) < 0.05, "#356: having gone too far it isn't set, either way")
+	# ... so the side it left is open
+	var open := _read_shots("brake", 0.3, -1.0)
+	var lean := _read_shots("brake", 0.3, 1.0)
+	var run_back := _read_shots("", 0.0, -1.0)
+	var run_on := _read_shots("", 0.0, 1.0)
+	print("goalie reads (#356), goals of 24: braked, at the side it left %d, the side it leans to %d; on the move, back %d, ahead %d" % [open, lean, run_back, run_on])
+	ok(open >= 18 and open >= lean + 5 and open >= run_back + 5 and open >= run_on + 5,
+			"#356: the mind game pays: %d of 24 go in at the side it left (the other side %d; on the move %d and %d)" % [open, lean, run_back, run_on])
+	# further out a shot on the move scores now and then, at either corner, and the side it left is still the best
+	var far_open := _read_shots("brake", 0.3, -1.0, 8.85)
+	var far_run := [_read_shots("", 0.0, -1.0, 8.85), _read_shots("", 0.0, 1.0, 8.85)]
+	print("goalie reads (#356), from 8 m: braked, at the side it left %d of 24; on the move, back %d, ahead %d" % [far_open, far_run[0], far_run[1]])
+	ok(far_run[0] + far_run[1] >= 9 and far_run[1] <= 12 and far_open > far_run[0] and far_open >= 10,
+			"#356: from 8 m: on the move %d and %d of 24, braking first %d" % [far_run[0], far_run[1], far_open])
+	# standing still, or only the puck moving: nothing to read, it plays as ever
+	var still := _read_run(1.0, "", 0.0, 5.0, 0.0, 60, 1.0)
+	var gs := (still["m"] as Match).goalie(1)
+	ok(still["lead"] == Vector3.ZERO and absf(still["past"]) < 0.02 and gs.set_t >= Goalie.SET_TIME, "#356: a carrier standing still: as before, on the line and set")
+	var md: Match = still["m"]
+	var most := 0.0
+	var dits := _intents(md)
+	Match.start_deke(md.skaters[1], 1.0)
+	for k in 20:
+		md.step(dits)
+		most = maxf(most, Goalie.bitten(md, gs))
+	ok(most == 0.0, "#356: a deke isn't skating: it doesn't go too far for one")
+	# wiggling the stick: one turn is the mind game, more and it waits near the middle
+	var wig := _read_run(1.0, "wiggle", 1.6)
+	var mw: Match = wig["m"]
+	ok(float(mw.goalie_read[1]["doubt"]) == 1.0 and wig["lead"] == Vector3.ZERO, "#356: several quick turns: it stops guessing (doubt %.1f)" % mw.goalie_read[1]["doubt"])
+	var swing := 0.0
+	var lo := INF
+	var hi := -INF
+	var gw := mw.goalie(1)
+	var wi := _intents(mw)
+	for k in 60:
+		(wi[1] as Intent).move = Vector3(-1.0 if (k / 15) % 2 == 0 else 1.0, 0.0, 0.0)
+		mw.step(wi)
+		lo = minf(lo, gw.pos.x)
+		hi = maxf(hi, gw.pos.x)
+	swing = hi - lo
+	ok(swing < 0.5, "#356: ... and doesn't swing from post to post (%.2f m)" % swing)
+	# never led past its post; nothing by the goal line or from far out
+	var edge := _read_run(1.0)
+	var ge := (edge["m"] as Match).goalie(1)
+	var goal := Rink.own_goal(1)
+	var widest := 0.0
+	var over := -INF
+	var deep := 2.2
+	ge.pos = goal - Vector3(0.0, 0.0, deep)     # stepped out to cut the angle
+	for x in [0.5, 1.5, 2.5, 3.5, 4.5]:
+		var me: Match = edge["m"]
+		var c := me.skaters[1]
+		me.give_puck(c)
+		me.goalie_read[1]["who"] = c.id
+		c.pos = Vector3(x, 0.0, Rink.GOAL_Z - 7.0)
+		me.puck.pos = Vector3(x, 0.0, Rink.GOAL_Z - 7.0)
+		for i in (me.goalie_read[1]["v"] as Array).size():
+			me.goalie_read[1]["v"][i] = Vector3(11.0 if i < 5 else 0.0, 0.0, 0.0)
+		me.goalie_read[1]["doubt"] = 0.0
+		var spot := me.puck.pos + Goalie.read_lead(me, ge) - goal
+		widest = maxf(widest, absf(spot.x) / spot.length() * deep)
+		over = maxf(over, absf(spot.x) / spot.length() * deep - maxf(Goalie.READ_POST, x / Vector2(x, 7.0).length() * deep))
+	ok(over < 0.01 and widest > 0.9, "#356: never led out past its post (%.2f m over, %.2f m at most)" % [over, widest])
+	var far := _read_run(1.0, "", 0.0, 15.5)
+	var low := _read_run(1.0, "", 0.0, 1.2, 6.0, 40)
+	ok(far["lead"] == Vector3.ZERO and low["lead"] == Vector3.ZERO, "#356: nothing from far out or down by the goal line")
 
 
 ## Ticket 99, Sean: "shoot the puck at different areas of the goal at different speeds so we can catch other 100% scoring

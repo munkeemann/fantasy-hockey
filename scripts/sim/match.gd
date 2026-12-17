@@ -675,6 +675,7 @@ var drop_by := -1              # who left the puck lying with a drop pass (#298)
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
 var goalie_roam := [0, 0]      # #106, per goalie (by team): 0 at home, 1 out for a loose puck, 2 skating back (Goalie)
 var goalie_back_t := [0.0, 0.0]   # #328: s it has been skating back (Goalie.ROAM_BACK_MAX)
+var goalie_read := [{}, {}]     # #356, per goalie: what it has seen of the carrier's skating (Goalie.read_carrier)
 var goalie_left := [Vector3.INF, Vector3.INF]   # #328: where it left a dead puck for a teammate (INF: nowhere)
 var _shot := {}                # the shot in flight (#55): who, team, on_target, saved; _end_shot closes it
 var _next_type := ""           # #217: the next shot's type and the goalie's warning (_shoot_as; _let_go spends them)

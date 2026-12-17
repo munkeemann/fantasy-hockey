@@ -627,6 +627,12 @@ the goal back. Controls: section 4, "In goal".
   from 7 to 12 m. It comes out less when a pass across to an open shooter would beat it back, when the carrier is
   skating across too fast to follow, and never within 2.2 m of him; it shuffles back in as he closes, skates by or
   passes. Save % stays near the target (further out, 2.8 m, it covers nearly every shot and saves 83%).
+- **In the game** (ticket 356): it reads the skater. The owner: "I'd prefer if the goalie tried to match or predict the
+  skater like a human. Then the shooter can maybe play a mind game, slow down, and shoot the other direction." It goes
+  across with a carrier, where his skating was taking him a moment ago (0.2 s). Keep going and it is there with him.
+  Brake or cut back and it slides on past him, then pushes back; meanwhile the side it left is open, from close in
+  nearly every time and from 8 m about half the time. It falls for that once: do it again within 1.5 s and it waits.
+  Moving only the puck (a dangle, a deke) doesn't send it.
 - **In the game** (ticket 106): it leaves its net for a loose puck. The owner: "goalies can exit the paint briefly to
   collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
   puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before

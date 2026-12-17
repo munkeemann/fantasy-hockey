@@ -287,6 +287,7 @@ static func topic(id: String, pad: bool) -> Array:
 		"onetimers":
 			return [[UiText.SHOOT_ROW, "Hold it without the puck to raise your stick. A pass that reaches you is shot at once, at your crosshair."],
 				["", "Goalies need time to slide across. A pass from side to side and a one-timer beats them to it."],
+				["", "Carry the puck across and the goalie slides with you. Brake or cut back, then shoot at the side it left."],
 				["", "TIPS: the Monk turns a teammate's low shot into the net when it passes near his blade."]]
 		"checks":
 			return [["Body check", "Lunge the way %s. Only without the puck." % points],

@@ -495,7 +495,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1069 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1083 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -511,7 +511,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | the best shots a person could make (#334; after changes to shots, the Cleric's guided shot or the goalie) | `GODOT=... python tools/ceiling_shots.py search --minutes=15`, then `retest`, `final`, `trio`, `hard`, `table` (about 60 min in all; `sky --n=6` alone, the Cleric's shot all the way round, about 4 min) | a report, no pass mark: compare with `docs/ceiling/shots.md` |
 | who is best at one-timers (#343; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 1 min) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
-| goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 15 min; one part: `--part=long|speed|net|guided|stuck|dump|games`, 1-3 min each; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
+| goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 30 min; one part: `--part=long|speed|net|guided|stuck|dump|games|across`, 1-3 min each, `across` about 16; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (27 of 27) |
@@ -721,6 +721,13 @@ all: bots shoot only through a clear lane. Problems 0.
 Rebounds and one-timers (#342, #343), 17 Dec, 20 games on seed 100, 14 before in brackets: rebounds 3% of goals (40; the NHL 7%), the
 shooter's own 1% (30), one-timers 8% (31), goals a game 4.8 (6.9), save % 72.8 (70.5), problems 0. `docs/DESIGN.md`, "Rebounds and
 one-timers"; selfplay's `PUT-BACKS` line.
+The goalie reads the skater (#356, the owner: "match or predict the skater like a human. Then the shooter can maybe play a
+mind game, slow down, and shoot the other direction"): it plays where the carrier's skating, as it saw it 0.2 s ago, will
+have the puck (`Goalie.read_carrier`, `read_lead`), so it keeps up with steady skating and slides on past one who brakes or
+cuts back, open at the side it left (`bitten`, `read_release`; state in `Match.goalie_read`, the host's alone, nothing
+sent). 17 Dec, 20 games on seed 100, before in brackets: save % 71.1 (72.6), goals a game 5.2 (5.1), problems 0. What each
+move scores: `goalie_probe --part=across`, `docs/DESIGN.md`, "The goalie reads the skater (#356)". `READ_WITH` /
+`READ_CLOSE` are the knobs for shots on the move, `READ_BITE` for the mind game.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

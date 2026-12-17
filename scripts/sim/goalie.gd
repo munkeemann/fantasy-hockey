@@ -33,6 +33,10 @@ extends RefCounted
 ## could get back from to face a pass across to an open shooter (the pass, his catch and shot against its slide), nor
 ## than it could track a carrier skating across, nor within CUT_GAP of him. So it shuffles back in as the carrier
 ## closes, skates by or passes (the puck no longer on his stick, it goes back to its usual depth).
+## Reading the carrier (#356, the owner: "I'd prefer if the goalie tried to match or predict the skater like a human. Then the
+## shooter can maybe play a mind game, slow down, and shoot the other direction"): it plays where the carrier's skating, as it
+## saw it READ_SEE ago, will have the puck (`read_lead`), so it keeps up with steady skating; when he brakes or cuts back it
+## slides on past him (`bitten`), not set and later on a shot to the side it left (`read_release`), then pushes back.
 ## Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
 ## ice. they choose to do this when no other players are near."): a loose puck sliding slow into its end that it would
 ## reach before any skater, an opponent with ROAM_SAFE to spare (`roam_plan`, times to reach along the puck's path), it
@@ -178,6 +182,23 @@ const CUT_SHOT := 0.15         # ... s on top: the receiver's catch and shot (a 
 const CUT_OPEN := 14.0         # m: an opponent this close to its net, in front of it, is a shooter a pass could reach
 const CUT_LANE := 1.4          # m: a teammate this close to the pass's line blocks it (Bot.LANE_CLEAR)
 const CUT_TRACK := 0.8         # of SPEED: it may need at most this to follow a carrier skating across
+# Reading the carrier (#356; Claude's numbers, see docs/DESIGN.md "Goalies"): it plays where it thinks his skating will have
+# the puck (`read_lead`), from how he skated a moment ago, so it keeps up with steady skating and slides on past him when he
+# brakes or cuts back.
+const READ_SEE := 0.2          # s: it sees his skating this long after it happens ...
+const READ_OVER := 0.07        # ... as the mean over this long
+const READ_LAG := 0.1          # s: and looks this far ahead of him: about what its own slide trails a moving spot by (step()'s x 8)
+const READ_FAR := Vector2(9.0, 15.0)    # m from the net: all of it up to the first, none from the second
+const READ_LOW := Vector2(1.5, 3.0)     # m out from the goal line: none nearer it than the first (round the net), all from the second
+const READ_POST := 1.0         # m from the middle of the net: it is never led further across than this (the post is at 1.5)
+const READ_AGAIN := 1.5        # s: it bites once; a second time this soon is a wiggle: it stops guessing and waits ...
+const READ_DOUBT := 5.0        # ... this fast (a second), and starts again as fast
+const READ_BIT := Vector2(0.08, 0.32)    # m he is short of where it thought: past the first it has bitten (not set), all of it at the second
+const READ_WITH := 0.035       # s: going across with him it reads his shot this much sooner than one caught sliding ...
+const READ_CLOSE := Vector2(5.5, 8.0)   # ... (m from the net: all of that up to the first, none from the second) ...
+const READ_BITE := 0.045       # ... and having bitten, this much later ...
+const READ_NEAR := Vector2(1.0, 0.3)    # with him: he goes across faster than the first (m/s), it is within the second of his line (m)
+const READ_ROLL := 0.1         # ... both give or take this, on top of READ_JITTER
 # Out for a loose puck (#106; Claude's numbers, see docs/DESIGN.md "Goalies"):
 const ROAM_SPEED := 6.5        # m/s skating out and back (skaters: 9-11, 11-14 sprinting)
 const ROAM_ACCEL := 14.0
@@ -223,6 +244,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)        # +z for team 0: out from its net toward centre ice
 	var p := m.puck.pos
+	read_carrier(m, g, dt)
 	if g.has_puck:
 		g.hold_t += dt
 		g.vel = Vector3.ZERO
@@ -254,7 +276,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 	elif not cut.is_empty():
 		tgt = cut["at"]
 	elif not behind:
-		var dir := Vector3(p.x, 0.0, p.z) - goal
+		var dir := Vector3(p.x, 0.0, p.z) + read_lead(m, g) - goal
 		var dist := dir.length()
 		dir /= maxf(dist, 0.01)
 		tgt = goal + dir * home_depth(dist)
@@ -290,7 +312,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		g.facing = rotate_toward(g.facing, atan2(look.x, look.z), 10.0 * dt)
 	g.stride = fmod(g.stride + dt * 1.6 * g.vel.length() / SPEED, 1.0)
 	var to_p := Vector3(p.x - goal.x, 0.0, p.z - goal.z)
-	g.set_t = g.set_t + dt if not behind and is_set(g, to_p) else 0.0
+	g.set_t = g.set_t + dt if not behind and is_set(g, to_p) and bitten(m, g) <= 0.0 else 0.0
 	g.tight = g.set_t >= SET_TIME and to_p.length() < TIGHT_DIST
 	if m.phase == Match.Phase.PLAY:
 		ai_move(m, g)
@@ -610,7 +632,7 @@ static func cut_angle(m: Match, g: Skater) -> Dictionary:
 	var at_c := Vector3(pk.pos.x, 0.0, pk.pos.z)
 	if (at_c.z - goal.z) * out < 1.5:
 		return {}                               # at the goal line or behind it: the post (step())
-	var dir := at_c - goal
+	var dir := at_c + read_lead(m, g) - goal    # (#356: where it thinks he'll have it)
 	var dist := dir.length()
 	dir /= dist
 	if dist < CUT_NEAR or dist > CUT_FAR:
@@ -640,6 +662,145 @@ static func cut_angle(m: Match, g: Skater) -> Dictionary:
 	if d <= home + 0.05:
 		return {}
 	return {"at": goal + dir * d, "depth": d, "home": home, "limit": limit}
+
+
+## Watching the carrier (#356), every tick: how he skates (m/s, the last READ_SEE + READ_OVER), and how often he
+## has made it go too far. His skating only: a dangle moves the puck, not him, and a deke is read as the way he was going before it.
+## Kept on the Match (goalie_read), so the host's alone online.
+static func read_carrier(m: Match, g: Skater, dt: float) -> void:
+	var r: Dictionary = m.goalie_read[g.team]
+	var pk := m.puck
+	var c: Skater = m.skaters[pk.holder] if pk.holder >= 0 else null
+	if pk.holder < 0 and pk.shot_by >= 0 and pk.shot_by == int(r.get("who", -1)) and pk.flight_t <= 0.0:
+		return                                 # he shoots: read_release wants what it saw of him
+	if m.phase != Match.Phase.PLAY or c == null or c.team == g.team or c.is_goalie():
+		r.clear()
+		return
+	if r.get("who", -1) != c.id:
+		r.clear()
+		r.merge({"who": c.id, "v": [], "bites": [], "biting": false, "doubt": 0.0})
+	var v: Array = r["v"]
+	v.append(c.deke_head * c.vel.length() if c.state == Skater.State.DEKE else Vector3(c.vel.x, 0.0, c.vel.z))
+	if v.size() > roundi((READ_SEE + READ_OVER) / dt):
+		v.pop_front()
+	var bites: Array = r["bites"]
+	for i in bites.size():
+		bites[i] += dt
+	if not bites.is_empty() and float(bites[0]) > READ_AGAIN:
+		bites.pop_front()
+	var by := absf(_short(m, g))
+	if by > (READ_BIT.x + READ_BIT.y) * 0.5 and not r["biting"]:
+		bites.append(0.0)
+		r["biting"] = true
+	elif by < READ_BIT.x:
+		r["biting"] = false
+	r["doubt"] = move_toward(float(r["doubt"]), 1.0 if bites.size() >= 2 else 0.0, READ_DOUBT * dt)
+
+
+## How far from the puck (m, on the ice) the goalie thinks it will be in a moment (#356): the carrier's way across as it saw
+## it READ_SEE ago, kept up till now and READ_LAG on, less what he has really skated since. Steady, that is just READ_LAG of
+## his skating, so it doesn't trail him; when he brakes or cuts back it is where he would have been. ZERO with nobody on the
+## puck, one it has only just seen get it, one far out or down by the goal line, and while it waits out a wiggle.
+static func read_lead(m: Match, g: Skater) -> Vector3:
+	if m.puck.holder < 0 or int(m.goalie_read[g.team].get("who", -1)) != m.puck.holder:
+		return Vector3.ZERO
+	var off := _misread(m, g, READ_LAG)
+	if off == Vector3.ZERO:
+		return off
+	var goal := Rink.own_goal(g.team)
+	var at := Vector3(m.puck.pos.x - goal.x, 0.0, m.puck.pos.z - goal.z)
+	var dist := at.length()
+	off *= _read_k(m, g, at)
+	if off.length() < 0.001:
+		return Vector3.ZERO
+	var dir := at / dist
+	off -= dir * off.dot(dir)                  # only across his line
+	# never led out past its post: the spot on the way to at + off stays within READ_POST, or where the puck itself takes it
+	var deep := maxf(home_depth(dist), (g.pos.z - goal.z) * Rink.attack_sign(g.team))
+	var to := at + off
+	var most := maxf(READ_POST, absf(dir.x) * deep) / deep
+	if absf(to.x) > most * to.length():
+		var k := most / sqrt(maxf(1.0 - most * most, 0.01))       # the steepest line it plays: x a metre out
+		to.x = signf(to.x) * minf(absf(to.x), k * absf(to.z))
+		off = to - at
+	return off
+
+
+## Where the goalie's read of the carrier's skating has him `on` s from now, less where he is (m). ZERO without a read.
+static func _misread(m: Match, g: Skater, on: float) -> Vector3:
+	var v: Array = m.goalie_read[g.team].get("v", [])
+	if v.size() < roundi((READ_SEE + READ_OVER) / Match.DT):
+		return Vector3.ZERO
+	var since := Vector3.ZERO
+	for i in range(v.size() - roundi(READ_SEE / Match.DT), v.size()):
+		since += v[i]
+	return _seen(m, g) * (READ_SEE + on) - since * Match.DT
+
+
+## The carrier's skating as it sees it now (m/s): READ_SEE ago, the mean over READ_OVER. ZERO till it has watched him that long.
+static func _seen(m: Match, g: Skater) -> Vector3:
+	var v: Array = m.goalie_read[g.team].get("v", [])
+	var k := v.size() - roundi(READ_SEE / Match.DT)
+	if v.size() < roundi((READ_SEE + READ_OVER) / Match.DT):
+		return Vector3.ZERO
+	var sum := Vector3.ZERO
+	for i in k:
+		sum += v[i]
+	return sum / k
+
+
+## How much it trusts its read of the carrier, the puck `at` from the middle of its goal line: 0 far out, by the goal line or
+## waiting out a wiggle, 1 in the slot.
+static func _read_k(m: Match, g: Skater, at: Vector3) -> float:
+	return clampf(inverse_lerp(READ_FAR.y, READ_FAR.x, at.length()), 0.0, 1.0) \
+			* clampf(inverse_lerp(READ_LOW.x, READ_LOW.y, at.z * Rink.attack_sign(g.team)), 0.0, 1.0) \
+			* (1.0 - float(m.goalie_read[g.team].get("doubt", 1.0)))
+
+
+## How far across (m, its sign the way he was going along x) the carrier is short of where it thought he would be by now.
+## 0 when he is further than that: he has sped up.
+static func _short(m: Match, g: Skater) -> float:
+	var off := _misread(m, g, 0.0)
+	if off == Vector3.ZERO:
+		return 0.0
+	var goal := Rink.own_goal(g.team)
+	var side := Vector3(m.puck.pos.z - goal.z, 0.0, goal.x - m.puck.pos.x).normalized() * signf(m.puck.pos.z - goal.z)
+	var went := _seen(m, g).dot(side)
+	var by := off.dot(side)
+	return by if by * went > 0.0 else 0.0
+
+
+## Has the carrier made it go too far (#356): 0 no .. 1 all the way, by how far short he is of where it thought he would be.
+static func bitten(m: Match, g: Skater) -> float:
+	var goal := Rink.own_goal(g.team)
+	var at := Vector3(m.puck.pos.x - goal.x, 0.0, m.puck.pos.z - goal.z)
+	return clampf(inverse_lerp(READ_BIT.x, READ_BIT.y, absf(_short(m, g))), 0.0, 1.0) * _read_k(m, g, at)
+
+
+## The carrier shoots (#356; ai_move, the tick it leaves): a goalie going across with him (READ_NEAR) has been reading him all
+## the way and reads the shot READ_WITH sooner than one caught sliding (no sooner past READ_CLOSE); one that has bitten,
+## READ_BITE later when it goes back past it, to the side it left. Set, or with nobody skating across, it's as ever.
+static func read_release(m: Match, g: Skater, was_set: bool) -> void:
+	var pk := m.puck
+	var seen := _seen(m, g)
+	if was_set or seen == Vector3.ZERO or int(m.goalie_read[g.team].get("who", -1)) != pk.shot_by:
+		return
+	var goal := Rink.own_goal(g.team)
+	var at := Vector3(pk.pos.x - goal.x, 0.0, pk.pos.z - goal.z)
+	var side := at.normalized().cross(Vector3.UP)
+	var t := (g.pos.z - pk.pos.z) / pk.vel.z if absf(pk.vel.z) > 1.0 else 0.0
+	var back := (pk.pos.x + pk.vel.x * t - g.pos.x) * seen.x < 0.0      # at the side it is sliding away from
+	var bit := bitten(m, g)
+	var early := READ_WITH * clampf(inverse_lerp(READ_CLOSE.y, READ_CLOSE.x, at.length()), 0.0, 1.0)
+	var by := lerpf(-early, READ_BITE, bit) if back else -READ_WITH
+	if bit <= 0.0 or not back:
+		if absf(seen.dot(side)) < READ_NEAR.x or (bit <= 0.0 and absf((g.pos - goal).dot(side)) > READ_NEAR.y):
+			return
+	if bit <= 0.0:
+		by = -early
+	by = (by + m.rng.randf_range(-READ_ROLL, READ_ROLL)) * _read_k(m, g, at)
+	g.read_at = maxf(g.read_at + by, 0.001)
+	g.react_at = maxf(g.react_at + by, 0.0)
 
 
 ## From `depth` out on the carrier's line, can the goalie get to its spot for each open opponent a pass could reach before
@@ -748,6 +909,7 @@ static func ai_move(m: Match, g: Skater) -> void:
 		if pk.warn > 0.0:
 			g.read_at = maxf(g.read_at - pk.warn, 0.001)
 			g.react_at = maxf(g.react_at - pk.warn, 0.0)
+		read_release(m, g, was_set)
 		if pk.perfect:
 			fool_by(m, g, pk)
 		return
