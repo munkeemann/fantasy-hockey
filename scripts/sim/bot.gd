@@ -1554,7 +1554,7 @@ static func is_gapping(s: Skater, c: Skater) -> bool:
 	if coming < GAP_COMING or coming > s.back_top() + GAP_SLACK:
 		return false
 	return absf(s.forward().signed_angle_to(-to_s, Vector3.UP)) <= GAP_FACE \
-			and absf(s.back_way(c.pos).signed_angle_to(-to_s, Vector3.UP)) <= GAP_SQUARE
+			and absf(s.back_way(Mirrors.spot_pos(c, 0) if Mirrors.up(c) else c.pos).signed_angle_to(-to_s, Vector3.UP)) <= GAP_SQUARE
 
 
 static func _gap_back(s: Skater, c: Skater, it: Intent) -> void:

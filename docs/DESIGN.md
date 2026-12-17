@@ -1175,13 +1175,17 @@ otherwise for now".
   now it's more like skate backwards facing whichever direction and we only really want it for getting back on defense,
   staying between the puck and the goal so you can still check and poke"; until then the body kept the facing it had).
   `Skater.back_way`: straight at the end his team attacks, turned toward a puck up-ice of him, at most `BACK_LEAN` (50
-  degrees), so he squares up to who brings it. A puck less than `BACK_LEAN_FADE` (1.5 m) up-ice of him turns him less, one
-  level with him or behind him not at all, so he doesn't flip as it goes by; never his own end. He pivots at `BACK_TURN`
-  (9 rad/s, standing 7): half a turn in 0.35 s, with the way he slides and his speed kept. The numbers are Claude's.
+  degrees), so he squares up to who brings it. Once it's past him he turns back to straight up-ice, all the way by
+  `BACK_LEAN_FADE` (1.5 m) past, so he doesn't flip as it goes by (it was 1.5 m to 0 before him, which turned his stick
+  off a puck in reach at his shoulder); one at his feet is taken as `BACK_LEAN_NEAR` (0.6 m) up-ice; never his
+  own end. He pivots at `BACK_TURN` (9 rad/s, standing 7): half a turn in 0.35 s, with the way he slides and his speed kept. The numbers are Claude's.
+  He turns to where the puck *looks* to be (`Match.puck_shown`): in a smoke cloud where it was last seen, on a Sorcerer
+  with mirrors up the middle of her row, so holding RB gives neither away.
 - **Checks from it go ahead** (#344, `Skater.move_way`): backing off, the stick points at his own net, where the body
-  check and the stick check would go. With RB held a stick pointing behind the body counts as centred: a body check, a
+  check and the stick check would go. With RB held a stick pointing at his own end (more than about 93 degrees off straight
+  up-ice, `back_front`, however he leans to the puck) counts as centred: a body check, a
   stick check, the Barbarian's swing and the Paladin's smite go where he faces (`back_way`, even if he is still turning to
-  it). A stick pointing in front or to a side aims them as ever. He faces up-ice through the stick check and after either.
+  it). A stick pointing up-ice or to a side aims them as ever. He faces up-ice through the stick check and after either.
   The Monk's flurry starts that way too. It is the same rule for people and bots, and no aim help beyond the facing. A
   body check costs the gap: it stops the slide back and lunges at `CHECK_MIN` (6 m/s) or more up-ice, as any check
   against the run does, so a miss leaves him behind the play.

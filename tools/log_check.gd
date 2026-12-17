@@ -205,7 +205,7 @@ func _main() -> void:
 	_key(KEY_W, false)
 	_ticks(10)
 	# Backwards (#216): Z held without the puck, the stick back (S): the skater backs off facing the other team's end
-	# (#344; the puck beside him turns him toward it a little at most, Skater.BACK_LEAN).
+	# (#344; the puck beside him turns him toward it, Skater.BACK_LEAN at most).
 	s.has_puck = false
 	s.no_pick = 3.0
 	m.puck.holder = -1

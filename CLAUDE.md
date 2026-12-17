@@ -248,7 +248,7 @@ like the body check, straight ahead when centred, at once; heavies reach furthes
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body faces the other team's end (#344, the owner: "Skate backwards should have the player face the opponents side of the
-ice"; up to 50 degrees toward a puck up-ice, `Skater.back_way`), a check or stick check with the stick behind it goes
+ice"; up to 50 degrees toward a puck up-ice, `Skater.back_way`), a check or stick check with the stick at its own end goes
 ahead (`move_way`), the left stick moves it back, sideways or forwards without turning it, at 65% of the
 class's top speed and 45% of its push (`Skater.BACK_*`, `_skate_back`, `rb_backward`), no sprint; with the puck RB
 dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise for
@@ -490,7 +490,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1029 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1041 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

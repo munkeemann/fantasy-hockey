@@ -154,7 +154,8 @@ extends Node
 ## guest takes or gives up a teammate, or buys a card for it); START carries the run of a tournament match ("tour"), so every
 ## PC makes the same rival and wears the same cards.
 ## 49: pucks glance off bodies (#338), which both PCs count. A host of 48 would let them through.
-## 50: skating backwards turns the skater up-ice, and checks made from it go ahead (#344), which both PCs count.
+## 50: skating backwards turns the skater up-ice, and checks made from it go ahead (#344). The host counts it and the snapshots carry
+## it, with no new fields: the number keeps a host of 49, who'd play the old rule, from a client told the new one.
 const PROTO := 50
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5

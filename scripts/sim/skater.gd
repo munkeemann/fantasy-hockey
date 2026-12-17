@@ -346,10 +346,12 @@ const BACK_OVER := 3.0         # m/s/s: going faster than BACK_TOP (say, from a 
                                # along the stick's way, as forwards over the top; it brakes harder against the stick
 const BACK_TURN := 9.0         # rad/s the body turns to back_way (#344; BODY_TURN else): half a turn in 0.35 s, speed kept
 const BACK_LEAN := 0.87        # rad (50 degrees): the most it turns off straight up-ice toward a puck up-ice of it
-const BACK_LEAN_FADE := 1.5    # m: a puck less than this far up-ice of it is turned to less, one level with it or behind it
-                               # not at all, so the body doesn't flip as the puck goes by
-const BACK_FRONT := -0.05      # cos of the widest angle off back_way that counts as in front (straight sideways does):
-                               # a check or stick check aimed further round goes ahead instead (move_way)
+const BACK_LEAN_FADE := 1.5    # m: a puck gone by it is turned to less and less, this far past it not at all, so the body
+                               # doesn't flip as the puck crosses level with it, and still faces one in reach beside it
+const BACK_LEAN_NEAR := 0.6    # m up-ice: a puck nearer (or past it) is turned to as if this far up: one at its feet doesn't swing it
+const BACK_FRONT := -0.05      # cos of the widest angle off straight up-ice (not off the lean) that counts as in front
+                               # (straight sideways does): a check or stick check aimed further round, at its own end, goes
+                               # ahead instead (back_front, move_way)
 # No sprint going backwards: RT / Shift does nothing and costs no stamina while it's held (Claude's pick).
 # Where the puck rides on the blade when no dangle has moved it (#218: blade(); the numbers blade() always had).
 const HAND_F := 0.35           # m across toward the stick side (the forehand)
@@ -468,7 +470,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 	# Where RB turns the body (#344): also through the moves made with it held (a stick check, a kneel), and held by roots.
 	var back := back_way(puck) if rb_backward(it) and not is_goalie() else Vector3.ZERO
 	var aimed := want     # where a swing's or a smite's wind-up turns: the stick's way, or ahead with it behind him (move_way)
-	if back != Vector3.ZERO and want.dot(back) <= BACK_FRONT:
+	if back != Vector3.ZERO and not back_front(want):
 		aimed = back
 	# Sprinting and stamina (no sprint backwards, #216).
 	var sprinting := it.sprint and amount > 0.0 and not sprint_lock and state == State.SKATE and not backward
@@ -608,7 +610,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		if state != State.SPIN and state != State.DEKE and state != State.FLURRY:
 			# RB held (#344): he faces up-ice through it, sliding back as he pokes; a check lunging ahead or to a side faces
 			# its lunge, but one thrown back off its target doesn't turn him round
-			if back != Vector3.ZERO and not (state == State.CHECK and heading.dot(back) > BACK_FRONT):
+			if back != Vector3.ZERO and not (state == State.CHECK and back_front(heading)):
 				_turn_body(back, dt, BACK_TURN)
 			else:
 				_turn_body(heading, dt)
@@ -736,28 +738,33 @@ func rb_backward(it: Intent) -> bool:
 
 ## Which way a skater with RB held faces (#344, the owner: "Skate backwards should have the player face the opponents
 ## side of the ice"): straight at the end his team attacks, turned up to BACK_LEAN toward the puck (at `puck`;
-## Vector3.INF: none known) when it's up-ice of him, so he squares up to who brings it; never his own end. A puck level
-## with him or behind him doesn't turn him (BACK_LEAN_FADE). One rule for people and bots.
+## Vector3.INF: none known) when it's up-ice of him, so he squares up to who brings it; never his own end. Once it's past
+## him he turns back to straight up-ice over BACK_LEAN_FADE. One rule for people and bots.
 func back_way(puck: Vector3) -> Vector3:
 	var sg := Rink.attack_sign(team)
 	var off := 0.0
 	if puck.is_finite():
 		var ahead := (puck.z - pos.z) * sg
-		if ahead > 0.0:
-			off = clampf(atan2(puck.x - pos.x, ahead), -BACK_LEAN, BACK_LEAN) * smoothstep(0.0, BACK_LEAN_FADE, ahead)
+		off = clampf(atan2(puck.x - pos.x, maxf(ahead, BACK_LEAN_NEAR)), -BACK_LEAN, BACK_LEAN) * smoothstep(-BACK_LEAN_FADE, 0.0, ahead)
 	return Vector3(sin(off), 0.0, cos(off) * sg)
 
 
+## Does `way` (flat, unit length) point up-ice or sideways (true), or back at his own end: BACK_FRONT, off straight up-ice
+## whichever way he leans, so no check made with RB held goes at his own net, and none up-ice is turned away (#344).
+func back_front(way: Vector3) -> bool:
+	return way.z * Rink.attack_sign(team) > BACK_FRONT
+
+
 ## Where a move goes (a body check, a stick check, a swing, a smite): the left stick, or the way he faces with it centred.
-## RB held without the puck (#344): the stick usually points at his own net then, so one behind him (BACK_FRONT) counts as
-## centred, and centred is back_way, where he is turning to face even if he isn't there yet. A stick in front of him or to
-## a side aims the move as ever.
+## RB held without the puck (#344): the stick usually points at his own net then, so one pointing at his own end
+## (back_front) counts as centred, and centred is back_way, where he is turning to face even if he isn't there yet. A stick
+## pointing up-ice or to a side aims the move as ever.
 func move_way(it: Intent, puck: Vector3) -> Vector3:
 	var mv := Vector3(it.move.x, 0.0, it.move.z)
 	var way := mv.normalized() if mv.length() > 0.2 else Vector3.ZERO
 	if rb_backward(it) and not is_goalie():
 		var back := back_way(puck)
-		return way if way != Vector3.ZERO and way.dot(back) > BACK_FRONT else back
+		return way if way != Vector3.ZERO and back_front(way) else back
 	return way if way != Vector3.ZERO else forward()
 
 

@@ -794,7 +794,7 @@ func step(intents: Array, dt := DT) -> void:
 			s.one_timer = false
 			continue
 		_actions(s, it, dt)
-		s.skate(it, dt, events, puck.pos)
+		s.skate(it, dt, events, puck_shown())
 		if s.state == Skater.State.WRAP:
 			Wraparound.step(self, s, dt)
 		_penguin_tick(s, dt)
@@ -1323,7 +1323,7 @@ func _bot_pass(s: Skater, target: Vector3, power: float) -> void:
 ## bots alike; a person's crosshair only aims shots (the owner, #12: "change the check and hit to be relative to the LS
 ## input, not the crosshairs"). Skating backwards (RB held, #344) a stick behind him goes ahead too: Skater.move_way.
 func _move_dir(s: Skater, it: Intent) -> Vector3:
-	return s.move_way(it, puck.pos)
+	return s.move_way(it, puck_shown())
 
 
 ## How far in front a skater's poke reaches, and how long it waits between pokes from the poke button (#54).
@@ -2231,7 +2231,7 @@ func _monk_burst(s: Skater) -> bool:
 
 ## The Monk's flurry starts (#173): Y without the puck. _flurries moves the blade each tick (flurry_at).
 func _flurry(s: Skater, it: Intent) -> void:
-	s.flurry_dir = s.back_way(puck.pos) if s.rb_backward(it) else s.forward()   # (#344: RB held, up-ice even mid-pivot)
+	s.flurry_dir = s.back_way(puck_shown()) if s.rb_backward(it) else s.forward()   # (#344: RB held, up-ice even mid-pivot)
 	s.sweep_f = 0.0               # (in FLURRY: the state_t the blade was last checked at)
 	s.hit_any = false
 	s.tangled = false
@@ -2522,6 +2522,15 @@ func in_smoke(p: Vector3) -> bool:
 ## Hidden from sight (#174): the puck in a cloud. Bots (puck_seen) and the view (PuckView) go by this.
 func puck_hidden() -> bool:
 	return phase == Phase.PLAY and in_smoke(puck.pos)
+
+
+## Where the puck looks to be (#344), which is all RB held turns a skater toward (Skater.back_way): in a smoke cloud where it
+## was last seen (#174), on a Sorcerer with mirrors up the middle of her row (#163), so holding RB finds neither out.
+func puck_shown() -> Vector3:
+	if puck.holder >= 0 and Mirrors.up(skaters[puck.holder]):
+		var c := skaters[puck.holder]
+		return Mirrors.spot_pos(c, 0) + (puck.pos - c.pos)
+	return seen_pos if puck_hidden() else puck.pos
 
 
 ## Once a tick (#174): what the bots see of the puck.

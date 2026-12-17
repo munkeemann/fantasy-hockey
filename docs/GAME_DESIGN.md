@@ -296,7 +296,7 @@ and X became the stick check, which freed RB.
 - **Skating backwards** (ticket 216; RB / Z held, without the puck): the skater turns to face the other team's end, a little
   toward the puck when it's up-ice (ticket 344, the owner: "we only really want it for getting back on defense, staying
   between the puck and the goal so you can still check and poke"), and the left stick moves it any way (back, sideways,
-  forwards) without turning it. Pulled back, the stick doesn't send checks at your own net: they go out in front. Slower:
+  forwards) without turning it. Pulled back, straight or at an angle, the stick doesn't send checks at your own net: they go out in front. Slower:
   65% of the class's top speed and less than half its push off the mark; no sprint. Let go and it skates and turns as usual.
   Bots use it to back off a carrier skating at them in their own half (gap control), facing him. The owner: "is there
   a way we could add backwards skating next? do we have any free buttons?", then on RB: "sure"; and "leave RB as the
