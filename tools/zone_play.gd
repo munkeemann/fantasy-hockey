@@ -19,12 +19,18 @@ extends SceneTree
 ## For the last two: --horizon=1.4 (s each copy is played on), --judge=zone|net (below, Head._judge), --joint=0 (no set
 ## one-timers), --every=0.25 and --off=0.5 (s between looks, with and without the puck), --delay, --aim.
 ## --lineup=hrg --theirs=hrg --level=2 (the defenders') --tag=NAME (the arm's name in the results) --trace (positions ten
-## times a second in the results: [t, puck, who has it, each of the eight], [x, m out from the goal line], as if attacking +z).
+## times a second in the results: [t, puck, who has it, each of the eight], [x, m out from the goal line], as if attacking +z;
+## and every event that matters, "said").
+## --may=shoot,pass,onetimer,carry,off: those three may only choose among these kinds of plan, and do what the Expert bot would
+## for the rest (GROUPS, below; --may=none is the bot through the same hands, what to hold the others against). --ban=onetimer
+## is the other way round: everything but.
 ##
 ## The starts (place, start): ten set-ups by number, each played twice in a row, the second time mirrored left for right; who
 ## has the puck goes round the three classes, the side of the rink changes every ten set-ups. Attempt n is the same to the tick for
 ## every arm: 1.5 s of skating with no button pressed (Expert attackers, Hard defenders, the one on the carrier keeping his
 ## distance) comes before the clock, so everyone is where his job puts him and has seen the puck. Sixty attempts are one whole round.
+## A set-up's name says where it was drawn: in that second and a half the carrier glides 2-4 m, so about half the attempts begin 12 m
+## or more from the net. Where each one really began is its "start" in the results.
 ##
 ##   ... -- --matches=12 [--mine=1] [--out=real.jsonl]    a check on the drawn starts: whole matches of Expert (--mine, a level)
 ## against Hard, both ways round; an attempt begins whenever the first side has had the puck in the zone for 1.5 s together with
@@ -40,7 +46,7 @@ const HAD := 0.35              # s the carrier counts as having had it as the cl
 const QUICK := 1.5             # s from taking a pass to the shot that still makes it the pass's shot
 const CROSS := 3.0             # m across, from one side of the middle to the other: a pass that crossed the middle
 const BEHIND := -0.3           # m out from the goal line: a pass from lower than this is a feed from behind the net
-const KINDS := ["one-timer", "cross-slot pass, shot", "other pass, shot", "behind-net feed", "carry and shoot", "point shot", "rebound", "tip", "class ability"]
+const KINDS := ["one-timer", "off a mate's shot", "cross-slot pass, shot", "other pass, shot", "behind-net feed", "carry and shoot", "point shot", "rebound", "tip", "class ability"]
 
 # The set-ups as if they attack +z, the puck on the +x side: [x, metres out from the goal line], the carrier first.
 # "front": which of the other two stands in front of the net, the Barbarian's place if he hasn't the puck (0: either).
@@ -56,6 +62,11 @@ const SETUPS := [
 	{"nm": "circle", "at": [[7.5, 8.0], [-6.0, 5.0], [0.0, 16.0]], "front": 0},
 	{"nm": "high slot side", "at": [[4.0, 11.0], [-0.5, 3.0], [-9.0, 7.0]], "front": 1},
 ]
+
+# What each of the look-ahead players' plans is (tools/ceiling_play.gd, Search._cand; Head._cand), for --may and --ban
+const GROUPS := {"shoot now": "shoot", "hold LT on": "shoot", "wind up, then shoot": "shoot", "slap": "shoot", "pass": "pass",
+	"carry, then pass": "pass", "pass + one-timer": "onetimer", "one-timer": "onetimer", "carry": "carry", "deke": "carry",
+	"dangle": "carry", "go": "off", "body check": "off", "stick check": "off", "kneel": "off", "Y": "Y"}
 
 var args := {}
 var brain: Ceil.Brain = null
@@ -328,6 +339,11 @@ func attempt(n: int, arm: String) -> Dictionary:
 	var m: Match = a["m"]
 	var t: int = a["team"]
 	var t0 := Time.get_ticks_usec()
+	var c0 := m.skaters[int(a["carrier"])]
+	var near := 99.0
+	for o in m.team_skaters(1 - t):
+		near = minf(near, o.pos.distance_to(c0.pos))
+	var first := {"d": snappedf(c0.pos.distance_to(Rink.target_goal(t)), 0.1), "near": snappedf(near, 0.1), "set": m.goalie(1 - t).set_t >= Kinds.OWN_SET}
 	var crew: Crew = null
 	var drive := func() -> Array:
 		var its: Array = []
@@ -343,10 +359,12 @@ func attempt(n: int, arm: String) -> Dictionary:
 		drive = crew.intents
 	var r := run(a, drive)
 	r["arm"] = str(args.get("tag", arm))
+	r["start"] = first
 	r["cpu"] = snappedf((Time.get_ticks_usec() - t0) / 1e6, 0.01)
 	if crew:
 		r["picks"] = crew.picks()
 		r["sims"] = crew.sims()
+		r["plans"] = crew.plans
 		for h: Head in crew.heads:
 			h.crew = null              # (they hold each other: let go)
 	return r
@@ -410,6 +428,8 @@ class Crew:
 	var heads: Array = []
 	var human := false
 	var ids: Array[int] = []
+	var t := 0
+	var plans: Array = []          # each plan begun: [s, who, what, with the puck, what its copies were worth]
 
 	func _init(mm: Match, team: int, value: Ceil.Brain, limits: bool, n: int, o: Dictionary) -> void:
 		m = mm
@@ -424,17 +444,21 @@ class Crew:
 			ids.append(p.id)
 			hands.append(p)
 		for p: Hand in hands:
-			var h := Head.new(m, p, value, {"seed": n, "off_puck": true})
+			var h := Head.new(m, p, value, {"seed": n + 100000 * (int(o.get("seed", "1")) - 1), "off_puck": true})
 			h.crew = self
 			h.ahead = roundi(float(o.get("horizon", "1.4")) * 60.0)
 			h.judge = str(o.get("judge", "zone"))
 			h.joint = str(o.get("joint", "1")) != "0"
+			for key in ["may", "ban"]:
+				if o.has(key):
+					h.set("may" if key == "may" else "never", Array(str(o[key]).split(",")))
 			h.every_on = roundi(float(o.get("every", "0.25")) * 60.0)
 			h.every_off = roundi(float(o.get("off", "0.5")) * 60.0)
 			h.next_at = p.id % 3 * 5
 			heads.append(h)
 
 	func intents() -> Array:
+		t += 1
 		var order := heads.duplicate()
 		for h: Head in heads:
 			if h.p.s.has_puck:
@@ -476,9 +500,22 @@ class Head extends Ceil.Search:
 	var crew: Crew
 	var judge := "zone"
 	var joint := true
+	var may: Array = []           # the only kinds of plan he may choose (none here: any)
+	var never: Array = []
 
 	func _cand() -> Array:
-		var out: Array = super()
+		var all := _cands()
+		if may.is_empty() and never.is_empty():
+			return all
+		if p.lt and p.s.has_puck and not allowed("shoot"):
+			p.lt = false              # (LT still down from waiting for a one-timer: he may not go on with the shot)
+		return all.filter(func(c: Dictionary) -> bool: return c["nm"] == "bot" or allowed(GROUPS[str(c["nm"]).split(":")[0]]))
+
+	func allowed(g: String) -> bool:
+		return (may.is_empty() or g in may) and not g in never
+
+	func _cands() -> Array:
+		var out: Array = super._cand()
 		var s := p.s
 		if not s.has_puck or p.lt:
 			return out
@@ -566,6 +603,8 @@ class Head extends Ceil.Search:
 
 	func _do(c: Dictionary) -> void:
 		super(c)
+		crew.plans.append([snappedf(crew.t / 60.0, 0.01), p.s.role, c["nm"] + (": " + MOVES[int(c["mv"])] if c["nm"] in ["pass + one-timer", "carry, then pass"] else ""),
+				int(p.s.has_puck), snappedf(_mean(c["r"]), 0.01)])
 		p.plan.erase("with")
 		if not c.has("with"):
 			return
@@ -589,8 +628,9 @@ class Watch:
 	var passes: Array = []
 	var shots: Array = []
 	var sent := -1                 # who has a pass on its way
-	var got := {}                  # who -> the pass he took last, {t, cross, behind}
-	var chain := 0                 # passes completed since the attackers last won the puck (or the start)
+	var got := {}                  # who -> the feed he took last, {t, cross, behind, shot: it was a mate's shot}
+	var chain := 0                 # feeds completed since the attackers last won the puck (or the start): passes, and shots a mate took
+	var said: Array = []
 	var reb_t := -INF              # the last save, block or post
 	var ours := true               # the attackers had it last
 	var had := -1                  # who had it last tick
@@ -612,22 +652,30 @@ class Watch:
 	func spot(p: Vector3) -> Array:         # [x, m out from the goal line], as if they attacked +z
 		return [snappedf(p.x * sg, 0.1), snappedf(Rink.GOAL_Z - p.z * sg, 0.1)]
 
+	func crosses(a: Array, b: Array) -> bool:
+		return float(a[0]) * float(b[0]) < 0.0 and absf(float(a[0]) - float(b[0])) >= CROSS
+
 	## Skater `i` has the puck now.
 	func took(i: int) -> void:
+		# A shot nobody has stopped that a mate takes is a feed too: fired at the net for the stick in front of it
+		if sent < 0 and mine(i) and why == "shot" and not shots.is_empty() and shots[-1]["how"] == "" and not shots[-1].has("post") \
+				and int(shots[-1]["id"]) != i:
+			shots[-1]["how"] = "mate"
+			got[i] = {"t": t, "cross": crosses(shots[-1]["at"], spot(m.skaters[i].blade())), "behind": false, "shot": true}
+			chain += 1
 		if sent >= 0:
 			var ps: Dictionary = passes[-1]
 			if i == sent:
 				ps["ok"] = "own"
 			elif mine(i):
 				var at := spot(m.skaters[i].blade())
-				var fx := float(ps["from"][0])
-				var cross := fx * float(at[0]) < 0.0 and absf(fx - float(at[0])) >= CROSS
+				var cross := crosses(ps["from"], at)
 				ps["ok"] = "yes"
 				ps["to"] = at
 				ps["by"] = m.skaters[i].role
 				ps["cross"] = cross
 				ps["got"] = snappedf(t, 0.01)
-				got[i] = {"t": t, "cross": cross, "behind": float(ps["from"][1]) < BEHIND}
+				got[i] = {"t": t, "cross": cross, "behind": float(ps["from"][1]) < BEHIND, "shot": false}
 				chain += 1
 			else:
 				ps["ok"] = "lost"
@@ -642,14 +690,22 @@ class Watch:
 	func tick() -> void:
 		t += Match.DT
 		var now := m.puck.holder
+		if sent >= 0:                  # how near the pass comes to a mate's blade, and where he is then
+			for s in m.team_skaters(team):
+				var d := s.blade().distance_to(Vector3(m.puck.pos.x, 0.0, m.puck.pos.z))
+				if s.id != sent and d < float(passes[-1]["miss"]):
+					passes[-1]["miss"] = snappedf(d, 0.1)
+					passes[-1]["mate"] = spot(s.pos)
 		for e in m.events:
 			var who := int(e.get("who", -1))
+			if trace and String(e["kind"]) in ["pass", "receive", "shot", "save", "post", "block", "tip", "steal", "stick_hit", "check", "deke", "dangle", "body_puck", "down", "goal"]:
+				said.append([snappedf(t, 0.02), e["kind"], ("" if who < 0 else ("" if m.skaters[who].team == team else "their ") + m.skaters[who].role), spot(m.puck.pos)])
 			match String(e["kind"]):
 				"pass":
 					sent = -1
 					if mine(who):
 						sent = who
-						passes.append({"t": snappedf(t, 0.01), "who": m.skaters[who].role, "from": spot(m.puck.pos), "ok": "no"})
+						passes.append({"t": snappedf(t, 0.01), "who": m.skaters[who].role, "from": spot(m.puck.pos), "ok": "no", "miss": 99.0})
 						why = "pass"
 				"receive":
 					took(who)
@@ -704,8 +760,10 @@ class Watch:
 			frames.append(f)
 
 	## Its kind is the first that fits: a class ability (the blast, the rocket, the wrap-around), a rebound (within 2 s of a
-	## save, block or post, with no pass taken since), a feed from behind the net, a one-timer, a shot off a pass across the middle,
-	## a point shot (12 m or more), a shot off another pass (those three within QUICK of taking it), else carried and shot.
+	## save, block or post, with no feed taken since), a shot off a team-mate's shot he took at the net, a feed from behind the net,
+	## a one-timer, a shot off a pass across the middle, a point shot (12 m or more), a shot off another pass (all but the point
+	## shot within QUICK of taking it), else carried and shot.
+	## Its "how": goal, saved, blocked, mate (a team-mate took it: a feed, not a miss), "" wide or still going.
 	func _shot(e: Dictionary) -> void:
 		var id := int(e["who"])
 		var s := m.skaters[id]
@@ -724,13 +782,15 @@ class Watch:
 		for x in m.events:
 			if String(x["kind"]) in ["rocket", "guided", "wrap_shot"] and int(x["who"]) == id:
 				arm = true
-		var p: Dictionary = got.get(id, {"t": -INF, "cross": false, "behind": false})
+		var p: Dictionary = got.get(id, {"t": -INF, "cross": false, "behind": false, "shot": false})
 		var quick := t - float(p["t"]) <= QUICK
 		var kind := "carry and shoot"
 		if arm:
 			kind = "class ability"
 		elif t - reb_t <= Kinds.REBOUND_T and float(p["t"]) < reb_t:
 			kind = "rebound"
+		elif quick and bool(p["shot"]):
+			kind = "off a mate's shot"
 		elif quick and bool(p["behind"]):
 			kind = "behind-net feed"
 		elif bool(e.get("one_timer", false)) and quick:
@@ -742,7 +802,7 @@ class Watch:
 		elif quick:
 			kind = "other pass, shot"
 		tip = false
-		shots.append({"t": snappedf(t, 0.01), "who": s.role, "kind": kind, "type": e.get("type", ""), "at": spot(s.pos), "d": snappedf(d, 0.1),
+		shots.append({"t": snappedf(t, 0.01), "id": id, "who": s.role, "kind": kind, "type": e.get("type", ""), "at": spot(s.pos), "d": snappedf(d, 0.1),
 			"on": e["on_target"], "one_timer": e.get("one_timer", false), "cross": quick and bool(p["cross"]), "passed": quick,
 			"set": g.set_t >= Kinds.OWN_SET, "slide": snappedf(absf(g.vel.x), 0.1), "near": snappedf(near, 0.1), "open": open, "chain": chain,
 			"v": snappedf(m.puck.vel.length(), 0.1), "how": ""})
@@ -756,7 +816,7 @@ class Watch:
 			if fresh:
 				kind = "tip" if tip else str(shots[-1]["kind"])
 				shots[-1]["how"] = "goal"
-			r["goal"] = {"kind": kind, "passes": int(shots[-1]["chain"]) if fresh else chain,
+			r["goal"] = {"kind": kind, "passes": int(shots[-1]["chain"]) if fresh else chain, "first_time": fresh and bool(shots[-1]["one_timer"]),
 				"by": m.skaters[m.last_scorer].role if m.last_scorer >= 0 else "own goal"}
 		elif end == "held":
 			r["how"] = "shot, whistle" if ours and why == "shot" or not ours and str(lost[-1][1]) == "shot" else "loose puck, whistle"
@@ -771,6 +831,7 @@ class Watch:
 			r["how"] = "time"
 		if trace:
 			r["trace"] = frames
+			r["said"] = said
 		return r
 
 
@@ -842,8 +903,15 @@ static func _report(arm: String, rs: Array) -> void:
 	var ps: Array = []
 	var lost: Array = []
 	var goals: Array = []
+	var late := [0, 0, 0, 0]       # shots from 12 m or more; in, to a mate's stick, a goal within 2 s
 	for r in rs:
 		sh.append_array(r["shots"])
+		for s in r["shots"]:
+			if float(s["d"]) >= Kinds.POINT_D:
+				late[0] += 1
+				late[1] += int(s["how"] == "goal")
+				late[2] += int(s["how"] == "mate")
+				late[3] += int(s["how"] != "goal" and r["end"] == "goal" and float(r["t"]) - float(s["t"]) <= 2.0)
 		ps.append_array(r["passes"])
 		if r.has("how"):
 			lost.append(r["how"])
@@ -860,7 +928,10 @@ static func _report(arm: String, rs: Array) -> void:
 			share(count(sh, func(s: Dictionary) -> bool: return s["how"] == "goal"), sh.size()), share(count(sh, func(s: Dictionary) -> bool: return s["on"]), sh.size())])
 	print("  passes each %s, completed %s, to the others %s" % [mean(rs.map(func(r: Dictionary) -> int: return r["passes"].size())),
 			share(count(ps, func(p: Dictionary) -> bool: return p["ok"] == "yes"), ps.size()), share(count(ps, func(p: Dictionary) -> bool: return p["ok"] == "lost"), ps.size())])
-	print("  passes in the move before a goal: %s" % mean(goals.map(func(g: Dictionary) -> int: return g["passes"])))
+	print("  %d of the shots were taken by a mate in front (feeds); passes and such feeds in the move before a goal: %s; hit first time %s" % [
+			count(sh, func(s: Dictionary) -> bool: return s["how"] == "mate"), mean(goals.map(func(g: Dictionary) -> int: return g["passes"])),
+			share(count(goals, func(g: Dictionary) -> bool: return g.get("first_time", false)), goals.size())])
+	print("  from 12 m or more: %d shots, %d in, %d to a mate's stick, %d more followed by a goal within 2 s (some of those the mates')" % late)
 	print("  goals by: %s" % tally(goals.map(func(g: Dictionary) -> String: return g["kind"])))
 	print("  shots by kind:")
 	for k in KINDS:
@@ -868,7 +939,8 @@ static func _report(arm: String, rs: Array) -> void:
 		if b != "0":
 			print("    %-22s %s" % [k, b])
 	print("  within 1.5 s of a pass across the middle: %s; of any pass: %s" % [part(sh, func(s: Dictionary) -> bool: return s["cross"]), part(sh, func(s: Dictionary) -> bool: return s["passed"])])
-	print("  goalie set: %s; not set: %s" % [part(sh, func(s: Dictionary) -> bool: return s["set"]), part(sh, func(s: Dictionary) -> bool: return not s["set"])])
+	sh = sh.filter(func(s: Dictionary) -> bool: return s["how"] != "mate")
+	print("  without the feeds: goalie set: %s; not set: %s" % [part(sh, func(s: Dictionary) -> bool: return s["set"]), part(sh, func(s: Dictionary) -> bool: return not s["set"])])
 	var spots: Array = []
 	for b: Array in [["under 5 m", 0.0, 5.0], ["5-9 m", 5.0, 9.0], ["9-14 m", 9.0, 14.0], ["further", 14.0, 99.0]]:
 		spots.append("%s: %s" % [b[0], part(sh, func(s: Dictionary) -> bool: return float(s["d"]) >= b[1] and float(s["d"]) < b[2])])
@@ -879,7 +951,7 @@ static func _report(arm: String, rs: Array) -> void:
 		var b := rs.filter(func(r: Dictionary) -> bool: return r["setup"] == u["nm"])
 		if not b.is_empty():
 			by.append("%s %d/%d" % [u["nm"], count(b, func(r: Dictionary) -> bool: return r["end"] == "goal"), b.size()])
-	print("  goals by start: %s" % ", ".join(by))
+	print("  goals by set-up (where it was drawn): %s" % ", ".join(by))
 	var pk := {}
 	for r in rs:
 		for k in r.get("picks", {}):
@@ -986,4 +1058,19 @@ func _selftest() -> void:
 	var b0: Match = place(0)["m"]
 	_ok("only the defenders are Hard", (b0.wits[0] as Dictionary).is_empty() and BotMind.level(b0, b0.skaters[0], "react") == BotMind.LEVELS[0]["react"]
 			and BotMind.level(b0, b0.skaters[3], "react") == BotMind.LEVELS[1]["react"] and float(b0.wits[1]["aim"]) == float(Bot.AIM_ERROR[1]))
+	# A mate who takes a shot at the net and scores: a feed, whoever scores off his own pick-up isn't one
+	for k in 2:
+		var m: Match = place(0)["m"]
+		var w := Watch.new(m, 0, false)
+		var shot := {"kind": "shot", "who": 0, "on_target": true, "type": "wrist", "one_timer": false}
+		m.puck.holder = -1
+		m.events.assign([shot])
+		w.tick()
+		m.events.assign([{"kind": "save", "who": m.goalie(1).id}] if k == 1 else [])
+		w.tick()
+		m.events.assign([{"kind": "shot_end", "who": 0, "result": "other"}, {"kind": "receive", "who": 1}, {"kind": "shot", "who": 1, "on_target": true, "type": "one_timer", "one_timer": true}])
+		w.tick()
+		m.last_scorer = 1
+		var g: Dictionary = w.result("goal")["goal"]
+		_ok("a goal off %s" % ["a mate's shot is a feed", "a save is a rebound"][k], g["kind"] == ["off a mate's shot", "rebound"][k] and g["passes"] == 1 - k and g["first_time"], str(g))
 	print("SELFTEST %s" % ("all good" if _bad == 0 else "%d FAILED" % _bad))
