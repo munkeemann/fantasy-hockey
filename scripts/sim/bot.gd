@@ -68,6 +68,8 @@ extends RefCounted
 ## - the block (#154: A without the puck): a defender standing in the lane from an opponent carrier set to shoot to its
 ##   own net, not too close to him and not too far, drops to one knee facing him, and gets up once the shot is gone or
 ##   hasn't come (_block_at).
+## - playing like people (#333): the wind-up, hands that miss, passes looked at, a moment before he takes in a puck changing
+##   hands, falling for dekes, the levels and the class habits are BotMind's (bot_mind.gd); docs/BOTS.md says why.
 
 const SHOOT_RANGE := 12.5
 # Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
@@ -76,7 +78,8 @@ const SHOOT_RANGE := 12.5
 # away). Below Expert every shot's target is moved off the spot the bot picked by a random angle, as seen from the
 # puck (a normal spread, this many radians, across and up and down; Match.difficulty 1-4, so further out it misses by
 # more). Tuned on selfplay, 20 games on seeds 100 and 200, so each level's on-target share is about 5 points under the
-# one above. Expert's is 0: the bots of before, untouched (no draw from the match's RNG either). Practice ignores it.
+# one above. On top of a person's hands since #333 (BotMind.hands), which Expert has too; the rest of a level is the head
+# (BotMind.LEVELS). Practice ignores both.
 const AIM_ERROR := [0.0, 0.0083, 0.013, 0.0195]
 const LEVEL_NAMES := ["Expert", "Hard", "Normal", "Easy"]
 # Where bots send a draw they win (#299): the share forward and to the wing who isn't the one back (the rest: back), at a
