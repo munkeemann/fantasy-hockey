@@ -74,6 +74,9 @@ const WOOD := Color(0.55, 0.36, 0.18)
 const LEATHER := Color(0.25, 0.16, 0.1)
 const STEEL := Color(0.72, 0.74, 0.78)
 const SNOW := Color(0.94, 0.97, 1.0)
+## #327 (Sean: "The lighting on all the characters is very desaturated"): every mesh of a skater is also on this render
+## layer (20), the only thing the arenas' skater fill lights (RinkView.skater_fill) reach. Clear of DevOverlay's 11-18.
+const LIGHT_LAYER := 1 << 19
 const ARROW_LEN := 0.95                # m, tip to nock: a long arrow, so it reads at a distance (#115)
 const ARROW_R := 0.016                 # m: the shaft, thicker than a real one for the same reason
 const STREAK_LEN := 4.0                # m of faint streak behind it in flight (about a tick and a half at 45 m/s x 3)
@@ -223,6 +226,13 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_build_tree()
 	_build_head()
 	_hands = StickHands.make(look, _model)
+	lit_by_fill(self)
+
+
+## Puts every mesh under root on LIGHT_LAYER as well (#327): the arenas' skater fill lights it, nothing else.
+static func lit_by_fill(root: Node) -> void:
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).layers |= LIGHT_LAYER
 
 
 ## Every rendered frame: where it is and what it is doing, from the sim's VIEW fields.
@@ -565,6 +575,7 @@ func _build_head() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Head"
 	mi.mesh = h.mesh
+	mi.layers |= LIGHT_LAYER
 	mi.position = -(h.centre as Vector3)
 	var src: Array = h.src
 	for i in src.size():

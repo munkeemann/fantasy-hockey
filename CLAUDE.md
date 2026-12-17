@@ -736,6 +736,10 @@ Godot gotchas that cost time here:
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+- The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): two directional lights from
+  the rink's ends light only render layer 20 (`SkaterView.LIGHT_LAYER`, every skater mesh is on it), so the high key
+  light and the coloured ambient no longer grey the characters out. `RinkView.skater_fill`, `FILL_*`; every arena calls
+  it in its own colour. `docs/DESIGN.md`, "The skater fill".
 - Hats for a hat trick (#300): `scripts/view/hat_shower.gd` (`HatShower`), a view only: a skater's third goal (and every
   third after; the sim counts in `Match.goals_by`, the goal event's `n`) and the crowd throws 120 hats on the ice, HAT
   TRICK! on the HUD (`Hud.hat_trick`); that goal's replay starts at `HatShower.LEAD` (3 s) and its pause is 2.5 s longer

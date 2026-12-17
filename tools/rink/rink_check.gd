@@ -319,7 +319,7 @@ func _tavern(tav: TavernView) -> void:
 			"tavern aisle: nothing within %.1f m of the boards below %.1f m (closest %.2f m: %s; patrons %.2f m)" % [
 			RinkView.WALK, cam_top, worst, worst_at, too_close])
 	var bc := Vector3(BroadcastCam.BACK, BroadcastCam.HEIGHT, 0.0)
-	var lights := tav.find_children("*", "Light3D", true, false).size()
+	var lights := tav.find_children("*", "Light3D", true, false).filter(func(l): return (l as Light3D).light_cull_mask != SkaterView.LIGHT_LAYER).size()   # (#327: the skater fill lights only the skaters)
 	var crowd := tav.get_node_or_null("Crowd") as MeshInstance3D
 	var sprites := 0
 	if crowd != null:
@@ -381,7 +381,7 @@ func _elven(elv: ElvenView) -> void:
 			"elven aisle: nothing within %.1f m of the boards from the ice to %.1f m (closest %.2f m: %s; elves %.2f m)" % [
 			RinkView.WALK, cam_top, worst, worst_at, too_close])
 	_check(cam_room > 8.0, "elven broadcast camera: nothing within 8 m of its path (closest %.1f m: %s)" % [cam_room, cam_at])
-	var lights := elv.find_children("*", "Light3D", true, false).size()
+	var lights := elv.find_children("*", "Light3D", true, false).filter(func(l): return (l as Light3D).light_cull_mask != SkaterView.LIGHT_LAYER).size()   # (#327: the skater fill lights only the skaters)
 	var crowd := elv.get_node_or_null("Crowd") as MeshInstance3D
 	var sprites := 0
 	if crowd != null:

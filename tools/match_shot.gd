@@ -1123,6 +1123,8 @@ func _run() -> void:
 			var f := -l.global_basis.z
 			d["type"] = "sun"
 			d["dir"] = [f.x, f.y, f.z]
+			if l.light_cull_mask == SkaterView.LIGHT_LAYER:
+				d["skaters"] = true     # #327: the skater fill, lights only the skaters
 		elif l is SpotLight3D:
 			var f := -l.global_basis.z
 			d["type"] = "spot"

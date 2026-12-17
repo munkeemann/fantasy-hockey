@@ -45,6 +45,13 @@ const WALL_H := 11.0
 const MERLON := 1.1            # merlons this wide and tall, one every 2.2 m
 const BRAZIER_STEP := 14.0
 const SUN_ENERGY := 1.25
+# The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): the sun is high, so a standing
+# skater's sides got half the light the ice does and the night's lilac ambient made up much of the rest, greying their
+# own colours. Two soft lights, one from each end, light only the skaters (SkaterView.LIGHT_LAYER): no shadows, little
+# shine, the ice and the arena untouched.
+const FILL_ENERGY := 1.0       # each of the two (0.55 hardly showed; 1.2 began to flatten the painted shading)
+const FILL_UP := 35.0          # degrees above the ice they come from
+const FILL_SPECULAR := 0.2
 
 const FADE_KEEP := 0.3         # how much of the wall stays in front of a camera outside the rink
 const FADE_R := 7.5            # m (on the ice plane) round that camera: full fade inside FADE_R * 0.55, none past FADE_R
@@ -581,6 +588,7 @@ func _environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 70.0 * Rink.SCALE
 	add_child(sun)
+	skater_fill(self, Color(1.0, 0.95, 0.88))
 	# Warm pools of light by the corner braziers (no shadows): they tint the boards and the near ice at the corners.
 	var hx := Rink.HALF_W - Rink.CORNER_R
 	var hz := Rink.HALF_L - Rink.CORNER_R
@@ -1096,6 +1104,22 @@ static func shot_info(world: Node) -> Dictionary:
 		"far": 500.0, "no_shadow": no_shadow,
 		"fog": {"color": [c.r, c.g, c.b], "density": density, "height": -1000.0, "height_density": 0.0},
 		"ice": _ice_info()}
+
+
+## The skater fill (#327; FILL_*): two directional lights, from either end of the rink, that only light what is on
+## SkaterView.LIGHT_LAYER. Every arena adds them under its own sun, each in its own colour.
+static func skater_fill(parent: Node, col: Color, energy: float = FILL_ENERGY) -> void:
+	for sz: float in [-1.0, 1.0]:
+		var l := DirectionalLight3D.new()
+		l.name = "SkaterFill"
+		var toward := Vector3(0.0, sin(deg_to_rad(FILL_UP)), sz * cos(deg_to_rad(FILL_UP)))   # from the skater toward the light
+		l.basis = Basis.looking_at(-toward, Vector3.UP)
+		l.light_color = col
+		l.light_energy = energy
+		l.light_specular = FILL_SPECULAR
+		l.light_cull_mask = SkaterView.LIGHT_LAYER
+		l.shadow_enabled = false
+		parent.add_child(l)
 
 
 ## For render_shot.py (#185): the ice look and its parameters (colours as linear [r, g, b], as the shader sees them),

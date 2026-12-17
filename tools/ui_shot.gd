@@ -514,6 +514,8 @@ func _export_stage(game, scene: String, path: String, size: Vector2i) -> void:
 			var f := -l.global_basis.z
 			d["type"] = "sun"
 			d["dir"] = [f.x, f.y, f.z]
+			if l.light_cull_mask == SkaterView.LIGHT_LAYER:
+				d["skaters"] = true     # #327: the skater fill, lights only the skaters
 		else:
 			d["type"] = "omni"
 			d["range"] = (l as OmniLight3D).omni_range if l is OmniLight3D else 12.0

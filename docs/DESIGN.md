@@ -2017,6 +2017,26 @@ know nothing of it. Numbers are Claude's (constants at the top of the file):
 - **Checks.** sim_tests' `_skate_tracks`: marks while striding, wider carves and puffs in a turn, wide scrapes in a stop,
   none while down, the fade, the cap, and no skater field touched.
 
+## The skater fill (#327)
+
+Sean: "The lighting on all the characters is very desaturated". Why: every arena's key light is high (the castle's sun
+62 degrees up), so a standing skater's sides got about half the light the ice gets, and much of the rest was the night's
+coloured ambient (the castle's lilac, the elves' blue): the painted colours came out dim and tinted grey-purple. The
+materials were plain (no metal, full roughness, nothing tinting them in `skater_view.gd`), and the tone mapping (filmic,
+white 6) hardly changes saturation at these levels, so neither was the cause.
+
+The fix (Claude's choice): two directional lights, from either end of the rink 35 degrees up, no shadows, a fifth of the
+usual shine, that light only what is on render layer 20 (`SkaterView.LIGHT_LAYER`; every mesh of a SkaterView is put on
+it, `SkaterView.lit_by_fill`). `RinkView.skater_fill(parent, colour)`, `FILL_ENERGY` 1.0 each (0.55 hardly showed, 1.2
+began to flatten the painted shading), `FILL_UP`, `FILL_SPECULAR`; the castle's warm white, the tavern's warmer, the
+elves' pale moonlight. The ice, boards, crowd and sky are untouched, so nothing is blown out. A player's camera sees
+the backs lit by the end behind them, the broadcast camera the sides. The join screen keeps its lamp as well; the
+compendium has its own candlelit world and no fill.
+
+Pictures: `render_shot.py` links lights marked `"skaters"` (the exporters mark them by their cull mask) to the meshes
+under a node named `Skater...` (Blender's light linking). Blender's view transform is not Godot's filmic and glow isn't
+drawn, so how rich it really reads needs a look in the game. rink_check's light budgets don't count the fill.
+
 ## Hats for a hat trick (#300)
 
 The owner: "Let's also add hats for a hat trick." A skater's third goal of the match, and the sixth, the ninth ...: the
