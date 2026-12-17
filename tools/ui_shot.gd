@@ -36,7 +36,8 @@ const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
-		"tour_camp", "tour_camp_bought"]   # (#312)
+		"tour_camp", "tour_camp_bought",   # (#312)
+		"tour_host", "tour_guest", "tour_guest_camp"]   # (#318)
 
 var _out := ""
 var _problems := 0
@@ -129,7 +130,7 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			game.step_frame(DT)
 		"practice":
 			menus.press("practice")
-		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought":
+		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought", "tour_host", "tour_guest", "tour_guest_camp":
 			_tour(game, scene)
 		"lobby":
 			# #251 mid-flow, four people each on their own step: P1 picking a class, P2 a spot, P3 ready with their cursor on
@@ -417,13 +418,24 @@ func _tour(game, scene: String) -> void:
 		game.controls["pad0"] = Controls.new("pad0")
 	game.tour = Tournament.begin(9, ["ranger", "heavy", "rogue"], 0)
 	var t: Tournament = game.tour
-	for r in {"tour_home": 2, "tour_later": 3, "tour_out": 2, "tour_crown": 5, "tour_camp": 1, "tour_camp_bought": 3}.get(scene, 0):
+	for r in {"tour_home": 2, "tour_later": 3, "tour_out": 2, "tour_crown": 5, "tour_host": 1, "tour_guest": 1, "tour_guest_camp": 1, "tour_camp": 1, "tour_camp_bought": 3}.get(scene, 0):
 		t.settle(4 + r % 2, 1 + r % 3, false, 285 + 30 * r, r % 2 == 0)
 		if scene == "tour_camp_bought":
 			for p in 2:
 				for i in [2, 1, 0]:
 					if t.buy(p, i):
 						break
+	# #318: the run open to friends, one of them in; and what that friend sees.
+	if scene == "tour_host":
+		Net.fake_ips = [{"ip": "100.101.102.103", "kind": "tailscale"}, {"ip": "192.168.1.20", "kind": "home"}]
+		game.net.role = Net.Role.HOST
+		game.net.port = 7777
+		game.tour_mates = ["net5:pad0", ""]
+	elif scene in ["tour_guest", "tour_guest_camp"]:
+		game.net.role = Net.Role.CLIENT
+		game.net.my_id = 5
+		game.net_tour({"run": t.to_dict(), "mates": ["net5:pad0", ""], "go": "tour_camp" if scene == "tour_guest_camp" else "tour_bracket"})
+		return
 	if scene == "tour_out":
 		t.settle(2, 3, true)
 	if scene == "tour_over":

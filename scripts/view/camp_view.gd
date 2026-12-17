@@ -65,10 +65,22 @@ func open() -> Control:
 	return _best()
 
 
+## Drawn again with the focus where it was (a friend bought a card, #318).
+func refresh() -> void:
+	if _page == null or (game.tour as Tournament).night.is_empty():
+		return
+	var at := -1
+	var all := _cards + _foot
+	for i in all.size():
+		if all[i].has_focus():
+			at = i
+	_write()
+	(_cards + _foot)[at if at >= 0 else _cards.size() + 1].grab_focus()
+
+
 func _best() -> Control:
-	var t: Tournament = game.tour
 	for i in _cards.size():
-		if t.cannot_buy(i / 3, i % 3) == "":
+		if game.tour_cannot_buy(i / 3, i % 3) == "":
 			return _cards[i]
 	return _foot[1]
 
@@ -267,7 +279,7 @@ func _write() -> void:
 	var n: Dictionary = t.night
 	var edge := _edge()
 	# What the crowd paid.
-	var rows := [["The win, %s" % Camp.odds_text(n.odds), int(n.pay)], ["Your %d points" % int(n.points), int(n.tips)]]
+	var rows := [["The win, %s" % Camp.odds_text(n.odds), int(n.pay)], [("Your %d points" if not game.net.online() else "Top scorer, %d points") % int(n.points), int(n.tips)]]
 	if int(n.best) > 0:
 		rows.append(["Best on the ice", int(n.best)])
 	var purse := _sheet(_leaf, Rect2(edge + 18.0, 18, 322, 128 + 30 * rows.size()))
@@ -287,10 +299,11 @@ func _write() -> void:
 	_does = _put(strip, "", Rect2(12, 34, 826, 32), 24, CompendiumArt.SEPIA)
 	_has = _put(strip, "", Rect2(12, 67, 826, 25), 19, CompendiumArt.FAINT)
 	var x := 1600.0 - edge - 18.0 - 226.0
-	_foot.append(_tag("camp_redeal", "New cards, %d gold" % Camp.DRAW, Rect2(x, 628, 226, 48), _redeal, "The goblin packs these away and hangs up others."))
+	_foot.append(_tag("camp_redeal", "New cards, %d gold" % Camp.DRAW, Rect2(x, 628, 226, 48), _redeal, "The goblin packs these away and hangs up others."
+			if not game.tour_guest else "Only the host can ask for new cards."))
 	_foot.append(_tag("camp_on", "On to the bracket", Rect2(x, 686, 226, 48), func() -> void: menus.show_screen("tour_bracket"),
 			"The round's results and your next opponent. You can come back."))
-	if not t.can_redeal():
+	if not t.can_redeal() or game.tour_guest:
 		_foot[0].modulate = Color(0.6, 0.57, 0.55)
 	for i in _cards.size():
 		Compendium._join(_cards[i], "left", _cards[maxi(i - 1, 0)])
@@ -359,7 +372,7 @@ func _card(p: int, i: int) -> Button:
 	all.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(all)
 	_painted(all, CARDS + "scroll.webp", Rect2(Vector2.ZERO, CARD))
-	_put(all, "For you" if p == 0 else _class(int(c[0])), Rect2(16, 27, 128, 26), 20, CompendiumArt.AZURE, true)
+	_put(all, "For you" if game.tour_is_mine(int(c[0])) else _class(int(c[0])), Rect2(16, 27, 128, 26), 20, CompendiumArt.AZURE, true)
 	_painted(all, CARDS + id + ".webp", Rect2(30, 51, 100, 100))
 	var called := _put(all, String(info.name), Rect2(18, 149, 124, 57), 21, CompendiumArt.RUBRIC, true, HORIZONTAL_ALIGNMENT_CENTER, true)
 	called.add_theme_constant_override("line_spacing", -5)
@@ -377,7 +390,7 @@ func _card(p: int, i: int) -> Button:
 	silk.add_child(price)
 	if int(t.night.bought[p]) >= 0 and not taken:
 		all.modulate = Color(0.38, 0.36, 0.38)   # (in the cart's shade: faded, the wood would show through)
-	elif not taken and Camp.price(id) > t.gold:
+	elif not taken and (Camp.price(id) > t.gold or game.tour_guest and not game.tour_is_mine(int(c[0]))):
 		all.modulate = Color(0.68, 0.64, 0.62)
 	return b
 
@@ -386,9 +399,9 @@ func _look_at(p: int, i: int) -> void:
 	var t: Tournament = game.tour
 	var c: Array = t.page(p)[i]
 	var info: Dictionary = Camp.CARDS[String(c[1])]
-	var whose := "you, the %s" % _class(0) if p == 0 else "your %s" % _class(int(c[0]))
+	var whose := "you, the %s" % _class(int(c[0])) if game.tour_is_mine(int(c[0])) else "your %s" % _class(int(c[0]))
 	var has := PackedStringArray((t.cards[int(c[0])] as Array).map(func(id): return String(Camp.CARDS[id].name)))
-	var why := t.cannot_buy(p, i)
+	var why: String = game.tour_cannot_buy(p, i)
 	if int(t.night.bought[p]) == i:
 		why = "Bought. It lasts until the tournament ends."
 	_say("%s, for %s" % [info.name, whose], String(info.line), why if why != "" else "Carries now: " + (", ".join(has) if not has.is_empty() else "nothing yet"))
@@ -412,6 +425,8 @@ func _buy(p: int, i: int) -> void:
 		Audio.ui("back")
 		return
 	Audio.ui("select")
+	if game.tour_guest:
+		return   # (the host's answer draws it)
 	_write()
 	_cards[p * 3 + i].grab_focus()
 
@@ -419,7 +434,7 @@ func _buy(p: int, i: int) -> void:
 func _redeal() -> void:
 	if not game.tour_redeal():
 		Audio.ui("back")
-		_has.text = "New cards cost %d gold." % Camp.DRAW if (game.tour as Tournament).gold < Camp.DRAW else "He has nothing more to show you tonight."
+		_has.text = "Only the host can ask for new cards." if game.tour_guest else "New cards cost %d gold." % Camp.DRAW if (game.tour as Tournament).gold < Camp.DRAW else "He has nothing more to show you tonight."
 		return
 	Audio.ui("select")
 	_write()

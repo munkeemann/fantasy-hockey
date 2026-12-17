@@ -1405,7 +1405,13 @@ func show_box(m: Match, tags: Dictionary, mvp: int) -> void:
 
 ## The final score and the pause menu of a tournament match (#306), after update_online: the one way on is CONTINUE (to the
 ## bracket), and leaving says what it costs.
-func tour_labels(on: bool) -> void:
+func tour_labels(on: bool, guest: bool = false) -> void:
+	if on and guest:   # #318: a friend in the host's run: update_online's words for a client, but for what comes next
+		_over_note.text = "Waiting for the host to go on."
+		return
+	if on and String(_online.get("role", "")) == "host":
+		(_buttons["over_teams"] as Button).visible = false
+		_over_note.text = "Online: your friends come along."
 	var b := _buttons["rematch"] as Button
 	b.text = "CONTINUE" if on else "REMATCH"
 	(_buttons["over_menu"] as Button).visible = not on

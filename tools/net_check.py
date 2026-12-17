@@ -1,6 +1,6 @@
 """Online play, end to end on this PC: a host and a client, two headless games talking over 127.0.0.1 (both bound to it,
 so no firewall question comes up), then games of another build and another online version that must be turned away.
-Never more than two games at once. Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
+Never more than two games at once (three in D). Prints PASS or FAIL for each thing online play has to do and exits 1 when anything
 failed. Adapted from Slampipe's tools/net_check.py.
 
     python tools/net_check.py [--godot=PATH] [--port=N] [--keep=DIR]     (or set GODOT to the Godot console exe)
@@ -30,6 +30,13 @@ What runs (about two minutes; the games run at below-normal priority):
      client  --join=127.0.0.1 --humans=1 --net-test --net-goalie --leave-after=8   (#103) its stand-in takes the
                                                                              goal's spot, plays it as a person and
                                                                              starts the glove save; leaves 8 s in
+  D  host    --host --tour --start-when=1 --length=14 --net-test --quit-after=110   (#318) a tournament open to
+                                                                             friends: plays, wins, camps until a guest
+                                                                             has bought a card, plays the next match
+     client  --join=127.0.0.1 --humans=1 --net-test (twice)                  two friends: the first takes a teammate,
+                                                                             plays and buys; the second comes in the
+                                                                             middle of the first match and takes the
+                                                                             other teammate at the camp
 They log "net: H ..." / "net: C ..." lines (positions every 10 host ticks and at the final score, goals, who plays
 which skater), which this reads. --keep=DIR keeps the logs there.
 
@@ -71,6 +78,9 @@ Checks:
   goalie      (C, #103) the client's person took team 1's goal on the join screen (#251: the spot, as a click there
               does): the host plays that goalie (skater 7) from the client's input (its glove save, sent from the
               client, starts on the host), and when the client leaves the host's AI takes the goalie back
+  tour        (D, #318) both friends play a teammate (the late one from the second match), the run goes round -> camp
+              -> round without anybody joining again, and every PC has the same round, gold and cards
+  tour cards  (D) the friend's card is bought on the host, and worn in the next match's build on every PC alike
   draw        (B, #299) the client's centre holds the left stick back through the faceoff: the host reads it as "back",
               and every draw comes to the client as the host decided it (who won, where it was sent)
   errors      no engine or script errors in any of the games
@@ -249,7 +259,7 @@ def main():
     out = keep or tempfile.mkdtemp(prefix="net_check_")
     os.makedirs(out, exist_ok=True)
     logs = dict((n, os.path.join(out, n + ".log")) for n in ("host", "client", "host_b", "client_b", "build", "proto",
-                                                             "host_c", "client_c"))
+                                                             "host_c", "client_c", "host_d", "client_d", "client_e"))
     common = ["--bind=127.0.0.1", "--port=%d" % port]
     t0 = time.time()
     results = []
@@ -495,6 +505,17 @@ def main():
                               "--quit-after=40"] + common, logs["client_c"])
     finish(client_c, 50)
     finish(host_c, 60)
+    # --- D: a tournament with two friends (#318) ---
+    host_d = launch(godot, ["--host", "--tour", "--start-when=1", "--length=14", "--net-test", "--quit-after=110"] + common,
+                    logs["host_d"])
+    wait_for(logs["host_d"], "hosting on port", 30)
+    client_d = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=110"] + common, logs["client_d"])
+    wait_for(logs["host_d"], "match 1 start", 40)
+    time.sleep(3)
+    client_e = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=110"] + common, logs["client_e"])
+    finish(host_d, 120)
+    finish(client_d, 30)
+    finish(client_e, 30)
     secs = time.time() - t0
     HB, CB = lines(logs["host_b"], "H"), lines(logs["client_b"], "C")
     BS, PS = lines(logs["build"], "C"), lines(logs["proto"], "C")
@@ -554,6 +575,25 @@ def main():
           and gbot is not None,
           "host: goalie %s <- the client's person; its glove save sent %s, started on the host %s; the AI took it back "
           "when it left %s" % (gmine or "-", "yes" if gsent else "no", "yes" if gsave else "no", "yes" if gbot else "no"))
+
+    # tour (#318)
+    HD, CD, CE = lines(logs["host_d"], "H"), lines(logs["client_d"], "C"), lines(logs["client_e"], "C")
+    ids = [w.group(1) if w else "?" for w in (find(x, r"welcome, id (\d+)") for x in (CD, CE))]
+    second = find(HD, r"match 2 start, .*") and [l for l in HD if "match 2 start" in l][0]
+    both = bool(second) and all(re.search(r"skater [12] <- net%s:fake0" % i, second) for i in ids)
+    mine2 = [find(x, r"match 2 start at tick \d+, my skaters \[([12])\]") for x in (CD, CE)]
+    # what each has of the run when the host has gone on to the second match
+    runs = [find_all(x, r"tour: (round \d+, gold \d+, cards \S+),") for x in (HD, CD, CE)]
+    last = [r[-1].group(1) if r else "-" for r in runs]
+    check("tour", both and all(mine2) and len(set(last)) == 1 and last[0].startswith("round 1"),
+          "second match: both friends play on the host %s, on their own PCs skaters %s; the run on the three PCs: %s"
+          % ("yes" if both else "no", "/".join(m.group(1) if m else "-" for m in mine2), " | ".join(sorted(set(last)))))
+    builds = [find_all(x, r"tour match: round 1, (.*)") for x in (HD, CD, CE)]
+    builds = [b[0].group(1) if b else "-" for b in builds]
+    bought = re.search(r"cards (\S+)", last[0])
+    check("tour cards", bool(bought) and bought.group(1) != "[[],[],[]]" and len(set(builds)) == 1 and builds[0] != "-",
+          "bought %s; the second match built %s" % (bought.group(1) if bought else "-",
+                                                   "the same on all three" if len(set(builds)) == 1 else "differently"))
 
     # errors
     bad = []
