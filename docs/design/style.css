@@ -102,3 +102,5 @@ figure { margin: 0 0 1.4em; } .ab svg { display: block; width: 100%; max-height:
 @media (max-width: 760px) { .snd li { grid-template-columns: minmax(0, 1fr); } .takes { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .pk { display: none; } }
 @media print { .top, .foot, .toc, .view { display: none; } }
+body { overflow-x: clip; }
+.hearonly .fav { display: none; } /* the page as one file: nobody to save a pick for */

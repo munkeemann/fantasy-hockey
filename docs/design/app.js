@@ -7,13 +7,20 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem('frostbrea
 // Text and 3D files can't be read from a page opened as a file, so there they come from GitHub. Pictures always can.
 // (The same from design.bat's local server: some antivirus programs stall a model over plain local http.)
 const home = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
-const asset = (p, fetched) => ((file || home) && fetched ? FB.RAW : ROOT) + p;
-const portrait = l => 'portraits/' + l + '.webp';
+// The page as one file (tools/design_one_file.py) has the text, pictures and models in it; the rest is on GitHub.
+const pack = window.FBPACK, made = {};
+function packed(p) {
+  if (!made[p]) { const [kind, b] = pack.files[p]; pack.files[p][1] = ''; made[p] = URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: kind })); }
+  return made[p];
+}
+const asset = (p, fetched) => pack && pack.files[p] ? packed(p) : pack || (file || home) && fetched ? FB.RAW + p : ROOT + p;
+const portrait = l => pack ? asset('docs/design/portraits/' + l + '.webp') : 'portraits/' + l + '.webp';
 let S = null; // everything read: { game, idx, docs, classes, roles, F, R, by, extra }
 
 // ---- reading ---------------------------------------------------------------------------------------------------------
 let offline = '';
 async function read(p) {
+  if (pack) return pack.texts[p];
   try { const r = await fetch((file ? FB.RAW : ROOT) + p, { cache: 'no-cache' }); if (!r.ok) throw Error(r.status + ' ' + p); const t = await r.text(); store.set('doc.' + p, t); return t; }
   catch (e) { const t = store.get('doc.' + p); if (t) { offline = 'GitHub can’t be reached, so this is the copy from your last visit.'; return t; } throw e; }
 }
@@ -79,8 +86,8 @@ const PARTS = {
   home() {
     const s = S.by.home[0], q = s.body.find(b => b.t === 'quote'), rest = s.body.filter(b => b !== q), first = rest.find(b => b.t === 'list');
     const news = statusTable(), n = k => news.filter(r => r.k === k).length, play = S.classes.filter(c => !c.hidden);
-    return { html: `<section class="hero" style="background-image:url(${ROOT}docs/rink/tavern_match_broadcast.png)"><div><h1>Frostbreak</h1><p>${first ? FB.plain(first.items[0].kids[0].text).split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.') : ''}</p></div></section>
-<ul class="facts"><li><a href="#/classes"><b>${play.length}</b>classes to play</a></li><li><a href="#/arenas"><b>${arenaItems().filter(a => /^The (?!rink|ice)/i.test(a.name)).length}</b>arenas</a></li><li><a href="#/next"><b>${n('review')}</b>being built now</a></li><li><a href="#/campaign"><b>32</b>teams after the crown, the next big plan</a></li><li><a href="#/decide"><b>${questions().length}</b>waiting for your yes or no</a></li></ul>
+    return { html: `<section class="hero" style="background-image:url(${asset('docs/rink/tavern_match_broadcast.png')})"><div><h1>Frostbreak</h1><p>${first ? FB.plain(first.items[0].kids[0].text).split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.') : ''}</p></div></section>
+<ul class="facts"><li><a href="#/classes"><b>${play.length}</b>classes to play</a></li><li><a href="#/arenas"><b>${arenaItems().filter(a => /^The (?!rink|ice)/i.test(a.name)).length}</b>arenas</a></li><li><a href="#/next"><b>${n('review')}</b>being built now</a></li><li><a href="#/campaign"><b>32</b>teams after the crown, the next big plan</a></li>${pack ? '' : `<li><a href="#/decide"><b>${questions().length}</b>waiting for your yes or no</a></li>`}</ul>
 <h2>Pick a skater</h2><div class="line">${play.map(c => `<a href="#/classes/${c.id}"><img src="${portrait(c.looks.realm[0])}" alt="">${esc(c.name)}</a>`).join('')}</div>
 <div class="two"><div class="prose">${first ? `<h2>The idea</h2>` + H([{ ...first, items: first.items.slice(1) }]) : ''}<h2>About the document</h2>${H(S.game.intro)}</div><div class="prose"><h2>Where it came from</h2>${q ? H([q]) : ''}${H(rest.filter(b => b !== first))}</div></div>` };
   },
@@ -143,7 +150,7 @@ const PARTS = {
   },
   modes() { const s = S.by.modes[0]; return { html: `<h1>Modes</h1>${H(s.body)}` + sections(s.subs, x => ({ after: /match/i.test(x.text) ? pics([['docs/ui/lobby_one_1920x1080.jpg', 'The join screen: one person picking a class'], ['docs/ui/lobby_1280x800.jpg', 'Four people at once, on the Steam Deck']]) : /practice/i.test(x.text) ? pics([['docs/ui/oak_practice_1280x800.png', 'Practice: pick a drill and a class']]) : '' })) }; },
   look() {
-    return { html: '<h1>Look and sound</h1>' + sections(S.by.look, s => ({ after: /art/i.test(s.text) ? pics([['docs/skaters/team_colours.jpg', 'Every body in both team colours'], ['docs/ui/oak_front_1280x800.png', 'The menus: oak and ice'], ['docs/ui/cooldown_icons.png', 'The ability symbols'], ['docs/concept/paladin_smite.jpg', 'Concept: the Paladin’s smite'], ['docs/concept/druid_roots.jpg', 'Concept: the Druid’s roots'], ['docs/concept/rogue.jpg', 'Concept: the Rogue']]) : /sound/i.test(s.text) ? `<p><a href="#/sounds">Hear every sound and pick your favourites</a></p>` : '' })) };
+    return { html: '<h1>Look and sound</h1>' + sections(S.by.look, s => ({ after: /art/i.test(s.text) ? pics([['docs/skaters/team_colours.jpg', 'Every body in both team colours'], ['docs/ui/oak_front_1280x800.png', 'The menus: oak and ice'], ['docs/ui/cooldown_icons.png', 'The ability symbols'], ['docs/concept/paladin_smite.jpg', 'Concept: the Paladin’s smite'], ['docs/concept/druid_roots.jpg', 'Concept: the Druid’s roots'], ['docs/concept/rogue.jpg', 'Concept: the Rogue']]) : /sound/i.test(s.text) ? `<p><a href="#/sounds">Hear every sound${pack ? '' : ' and pick your favourites'}</a></p>` : '' })) };
   },
   campaign() { const s = S.by.campaign[0]; return { html: `<h1>${T(head(s.text))}</h1><div class="prose">${H(s.body)}</div>` + sections(s.subs) }; },
   next() {
@@ -176,7 +183,7 @@ ${first ? `<div class="prose">${H(first.body.filter(b => !(b.t === 'table' && /S
       count();
     } };
   },
-  sounds() { const p = FBS.part({ board: S.board, voices: S.voices, picks: store.get('sounds') || {}, esc, asset, keep: d => { store.set('sounds', d); return FBS.save('sounds', d); } }); return { html: `<div id="sounds">${p.html}</div>`, wire() { p.wire($('#sounds')); } }; },
+  sounds() { const p = FBS.part({ board: S.board, voices: S.voices, picks: store.get('sounds') || {}, esc, asset, keep: d => { store.set('sounds', d); return FBS.save('sounds', d); } }); return { html: `<div id="sounds"${pack ? ' class="hearonly"' : ''}>${p.html}</div>`, wire() { p.wire($('#sounds')); } }; },
   document() { return { html: `<h1>${T(S.game.title || 'The whole document')}</h1><div class="prose">${H(S.game.intro)}</div>` + sections(S.game.sections) }; },
   search(q) {
     q = decodeURIComponent(q || ''); const ws = q.toLowerCase().split(/\s+/).filter(Boolean), hits = [];
@@ -268,7 +275,7 @@ ${d ? `<div class="prose">${H(d.intro, d)}</div>` + d.sections.filter(s => !used
 }
 
 // ---- going places --------------------------------------------------------------------------------------------------------------
-const MENU = () => FB.VIEWS.concat(S.extra).filter(v => v.id !== 'home' && S.by[v.id] && S.by[v.id].length).flatMap(v => v.id === 'look' && S.board ? [v, { id: 'sounds', name: 'Sounds' }] : [v]);
+const MENU = () => FB.VIEWS.concat(S.extra).filter(v => v.id !== 'home' && !(pack && v.id === 'decide') && S.by[v.id] && S.by[v.id].length).flatMap(v => v.id === 'look' && S.board ? [v, { id: 'sounds', name: 'Sounds' }] : [v]);
 let here = '';
 function go(keep) {
   const [view, a, b] = location.hash.replace(/^#\/?/, '').split('/'), v = view || 'home', y = scrollY;
@@ -301,20 +308,20 @@ $('#find').onsubmit = e => e.preventDefault();
 let typing = 0; $('#q').oninput = e => { clearTimeout(typing); const q = e.target.value.trim(); typing = setTimeout(() => { if (q) { history.replaceState(null, '', '#/search/' + encodeURIComponent(q)); S && go(true); } else if (here === 'search') location.hash = '#/home'; }, 200); };
 const tix = $('#tickets'); tix.checked = !!store.get('tickets'); document.body.classList.toggle('tix', tix.checked); tix.onchange = () => { document.body.classList.toggle('tix', tix.checked); store.set('tickets', tix.checked); };
 
-function source(when) { $('#source').textContent = offline || 'This page reads the design document each time it opens' + (when ? `. The document last changed ${when}.` : '.'); }
+function source(when) { if (pack) { $('#source').textContent = `A copy of the design document, made ${pack.made}.`; return; } $('#source').textContent = offline || 'This page reads the design document each time it opens' + (when ? `. The document last changed ${when}.` : '.'); }
 async function start() {
   try { S = digest(await load()); } catch (e) { console.error(e); main.innerHTML = `<h1>The design document couldn’t be read</h1><p>The page needs an internet connection the first time. Check it, then <a href="">try again</a>.</p>`; return; }
   try { S.board = FBS.parse(await read('docs/sound_board.html')); } catch (e) { console.error(e); }
-  try { const r = await fetch((file ? FB.RAW : ROOT) + 'assets/audio/voices/voices.json'); if (r.ok) S.voices = await r.json(); } catch (e) { /* no voices yet */ }
+  try { S.voices = JSON.parse(await read('assets/audio/voices/voices.json')); } catch (e) { /* no voices yet */ }
   const saved = await FBS.connect(); if (saved) { store.set('sounds', saved.sounds); store.set('answers', saved.answers); }
   $('#nav').innerHTML = MENU().map(v => `<a href="#/${v.id}">${esc(v.name)}</a>`).join('');
-  source(); go();
+  source(); go(); if (pack) return;
   try { const r = await fetch(`https://api.github.com/repos/${FB.REPO}/commits?path=docs/GAME_DESIGN.md&per_page=1`), j = await r.json(); if (j[0]) source(new Date(j[0].commit.committer.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { /* the date is a nicety */ }
 }
 // Left open in a tab, it looks again when you come back to it.
 let looked = Date.now();
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden || !S || Date.now() - looked < 60000) return; looked = Date.now();
+  if (pack || document.hidden || !S || Date.now() - looked < 60000) return; looked = Date.now();
   try { const t = await load(); if (!offline && t.join('\u0000') !== S.key && !/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) { const { board, voices } = S; S = Object.assign(digest(t), { board, voices }); go(true); } } catch (e) { /* keep what's shown */ }
 });
 start();
