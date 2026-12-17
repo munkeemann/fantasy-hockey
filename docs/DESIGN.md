@@ -2412,3 +2412,26 @@ he picked "B, from behind". The rules, prices and gold are #312's.
   the Rogue's portrait as a second `--ref` and the rest of the picture kept.
 
 `docs/ui/tournament_camp_*.jpg` (drawn by ui_shot: no fire light, snow or sparks in them).
+
+## The tournament online (#318)
+
+The owner: "can you add online multiplayer support for tournament?" The first of the game design document's steps: friends
+take the two teammate places in one person's run. Several teams of people in one bracket is a later step.
+
+- **The host's run.** INVITE ONLINE on the bracket hosts (`Game.tour_invite`); the address is under the title. The connection
+  stays up from the bracket to the match, the final score, the camp and the bracket again, until the host goes back to the
+  front menu or presses STOP INVITING. Only the host's PC plays the run's steps and saves it.
+- **What is sent.** TOUR: the run as it is saved (`Tournament.to_dict`), who plays the two teammates, and the screen to go to
+  ("" for none); whenever one of them changes, and to whoever joins between matches. TOUR_ASK, from a guest: take or give up
+  a teammate, or buy card `i` of the teammates' page, with its id (so a card dealt away a moment before isn't bought by
+  mistake). START has the run as it was at the match's start, so the guest's PC makes the rival's stars and the cards the same.
+- **A guest** gets the first free teammate by itself when it comes in, and can switch on the bracket. One who joins in the
+  middle of a match watches it, and has a teammate from the next. The host can put a bot or another person there.
+- **The gold and the cards.** One purse. The points that earn tips are the best of all the people's, online or not, and so
+  is "best on the ice". The host may buy any card; a guest only the teammates' card that is for their own skater.
+- **Leaving.** A guest who goes is a bot from that moment. If the host goes, the guests are back on their menu with a word
+  about it. A guest's own saved run is never read, written or lost: it waits behind the host's (`_tour_own`).
+- **Online version 48.** Checked by net_check's part D (three games: one friend from the start, one joining mid-match, a card
+  bought, the second match built the same on all three) and flow_check's "online run" steps.
+
+`docs/ui/tournament_host.jpg`, `docs/ui/tournament_guest_camp.jpg` (drawn by ui_shot).

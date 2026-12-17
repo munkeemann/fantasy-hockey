@@ -57,6 +57,7 @@ extends Node3D
 ##                           --host, --join=ADDRESS, --port=N   host or join straight away (prints what Net does)
 ##                           --humans=N  N stand-in people on this PC ("fake0" ...: a camera each, a bot's play)
 ##                           --start-when=N  hosting: start once N people from other PCs have joined
+##                           --tour      with --host: a tournament open to other PCs, not the join screen (tools/net_check.py)
 ##                           --length=S  matches of S seconds (this run's; a host's go to its clients)
 ##                           --quit-after=S  quit after S seconds
 ##                           --bot-classes=A,B,C/D,E,F  the bots' picks, by place, team 0's / team 1's ("auto": the
@@ -162,6 +163,12 @@ var dev := {}                  # #169, Settings' Developer overlays on: skater i
 var tour: Tournament = null     # #306: the tournament being played, or the last one this session ("the tournament" below)
 var tour_on := false           # the match on (or its final score) is one of it
 var tour_mates := ["", ""]     # the devices playing the two teammates ("": a bot)
+var tour_guest := false        # #318: `tour` is the run of the host this PC joined, never kept here
+var tour_at_start := {}        # the run as the match on began (START's; the final score settles a round)
+var _tour_own: Tournament = null     # this PC's own run, put back when it leaves the host's
+var _tour_guests := {}         # hosting: the other PCs' devices that asked for a teammate ("net<peer>:<dev>")
+var _tour_claimed := false     # a guest asks for a free teammate once, by itself
+var _tour_test := -1.0         # tools: --tour drives the host from screen to screen (net_check.py)
 var tour_log := {}             # the match's line in the play log: {round, rival, strength, skill, teamwork}
 var _tour_was: Array = []      # the join screen's factions, put back when the tournament is left
 var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
@@ -262,7 +269,9 @@ func _ready() -> void:
 		elif a.begins_with("--join="):
 			join_to = a.substr(7)
 	net.verbose = "--host" in args or join_to != ""
-	if "--host" in args:
+	if "--host" in args and "--tour" in args:
+		_tour_test_begin(port)
+	elif "--host" in args:
 		if host_game(port) != "":
 			print("net: can't host: " + net.status)
 		else:
@@ -441,11 +450,15 @@ func _on_joy(device: int, connected: bool) -> void:
 func enter_menu(screen: String = "front") -> void:
 	if _tour_leave(screen):
 		return
-	if net.online():
+	var with_friends := screen.begins_with("tour_") and net.online()   # #318: the same run goes on, its friends still in it
+	if not with_friends:
+		_tour_guest_end()
+	if net.online() and not with_friends:
 		joined.clear()   # the online join screen's people (other PCs', or the host's) stay with it
-	if net.is_client():
+	if net.is_client() and not with_friends:
 		bot_picks = [["", "", ""], ["", "", ""]]   # #200: the host's picks stay with it too
-	net.stop()
+	if not with_friends:
+		net.stop()
 	_close_stage()
 	_leave_match()
 	if not screen.begins_with("tour_"):   # (#306: between two rounds the last arena stays up, the next match builds its own)
@@ -547,6 +560,12 @@ func rules_wanted() -> Dictionary:
 func net_start(d: Dictionary, state: Array) -> void:
 	joined = (d.get("roster", []) as Array).duplicate(true)
 	var f: Array = d.get("factions", factions)
+	var run: Tournament = Tournament.from_dict(d.get("tour", {}))   # #318
+	if run != null:
+		_tour_guest_begin(run)
+		if not tour_on:
+			_tour_was = factions.duplicate()
+	tour_on = run != null
 	if f.size() == 2:
 		factions = f.duplicate()
 	bot_picks = parse_bot_picks(d.get("bots", []))   # #200 (the line-ups come in "lines": the match is the host's)
@@ -607,7 +626,7 @@ func pause() -> void:
 	show_board(false)
 	hud.show_mode("pause")
 	menus.update_online(online_info())
-	menus.tour_labels(tour_on)
+	menus.tour_labels(tour_on, tour_guest)
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -646,14 +665,17 @@ func tour_going() -> bool:
 ## The start screen's BEGIN: a new run in place of any other.
 func tour_begin(p_roles: Array, lord: int, faction: String, dev: String) -> void:
 	tour = Tournament.begin(randi() & 0x7fffffff, p_roles, lord, faction)
-	tour_mates = ["", ""]
+	for k in 2:
+		if not String(tour_mates[k]).begins_with("net"):   # (friends who are in stay in)
+			tour_mates[k] = ""
 	_tour_keep()
 	menus.last_dev = dev
 	menus.show_screen("tour_bracket")
+	_tour_tell("tour_bracket")
 
 
 func _tour_keep() -> void:
-	if not Settings.keeps_file():
+	if tour_guest or not Settings.keeps_file():
 		return
 	if tour_going():
 		tour.write()
@@ -661,11 +683,219 @@ func _tour_keep() -> void:
 		Tournament.forget()
 
 
-## The devices that could take a teammate: every one plugged in but the one in use.
+## The devices that could take a teammate: every one plugged in but the one in use, and the friends' online (#318).
 func tour_devices() -> Array:
 	var out := controls.keys()
 	out.erase(menus.last_dev if not menus.last_dev in tour_mates else "")
+	out.append_array(_tour_guests.keys())
 	return out
+
+
+# --- the tournament online (#318, the owner: "can you add online multiplayer support for tournament?") ---
+#
+# The run is the host's: its PC keeps it, plays every step and tells the others (TOUR). Up to two friends are its teammates, who
+# see the same bracket and camp, and play their skaters as in any online match (START, snapshots, intents). A guest only
+# asks (TOUR_ASK): a teammate to play, or a card for it out of the one purse; the host decides and tells everybody.
+
+## The bracket's INVITE ONLINE / STOP INVITING. "" or what went wrong.
+func tour_invite() -> String:
+	if net.is_host():
+		net.stop("The host closed the tournament to friends.")
+		_tour_guests.clear()
+		for k in 2:
+			if String(tour_mates[k]).begins_with("net"):
+				tour_mates[k] = ""
+		menus.tour_view.refresh()
+		return ""
+	var err := net.host(int(Settings.val("net_port")))
+	if err != "":
+		menus.notice("CAN'T HOST", err)
+		return err
+	_tour_guests.clear()
+	menus.tour_view.refresh()
+	return ""
+
+
+## Hosting a run, between its matches.
+func tour_shared() -> bool:
+	return net.is_host() and tour != null and not tour_guest and mode == Mode.MENU
+
+
+## What every PC gets. go: the screen they should all be on now, "": wherever each of them is.
+func tour_message(go: String = "") -> Dictionary:
+	return {"run": tour.to_dict(), "mates": tour_mates.duplicate(), "go": go}
+
+
+func _tour_tell(go: String = "") -> void:
+	if net.is_host() and tour != null and not tour_guest:
+		net.send_tour(tour_message(go))
+		_tour_say(go)
+
+
+func _tour_say(go: String) -> void:
+	net.say("tour: round %d, gold %d, cards %s, mates %s, go %s" % [tour.round_now(), tour.gold, str(tour.cards).replace(" ", ""),
+			str(tour_mates).replace(" ", ""), go if go != "" else "-"])
+
+
+## Net (a guest): the host's run as it is now.
+func net_tour(d: Dictionary) -> void:
+	var run := Tournament.from_dict(d.get("run", {}))
+	var mates: Variant = d.get("mates", [])
+	if run == null or not mates is Array or mates.size() != 2:
+		return
+	var go := String(d.get("go", ""))
+	if not go in ["", "tour_camp", "tour_bracket", "tour_end"] or (go == "tour_camp" and run.night.is_empty()):
+		go = "tour_bracket"
+	tour_mates = [String(mates[0]), String(mates[1])]
+	if go == "" and mode != Mode.MENU:
+		return   # (somebody came or went while the match is on)
+	_tour_guest_begin(run)
+	_tour_say(go)
+	if mode != Mode.MENU or not menus.screen.begins_with("tour_"):
+		enter_menu(go if go != "" else "tour_bracket")
+	elif go != "" and go != menus.screen:
+		menus.show_screen(go)
+	else:
+		menus.tour_view.refresh()
+	if not _tour_claimed:
+		_tour_claimed = true
+		var free := tour_mates.find("")
+		if free >= 0:
+			tour_take(free)
+
+
+func _tour_guest_begin(run: Tournament) -> void:
+	if not tour_guest:
+		_tour_own = tour
+		_tour_claimed = false
+	tour_guest = true
+	tour = run
+
+
+func _tour_guest_end() -> void:
+	_tour_guests.clear()
+	if net.online() or tour_guest:
+		for k in 2:
+			if String(tour_mates[k]).begins_with("net") or tour_guest:
+				tour_mates[k] = ""
+	if tour_guest:
+		tour_guest = false
+		tour = _tour_own
+		_tour_own = null
+
+
+## A guest: this PC's person takes teammate `k`, or gives it up.
+func tour_take(k: int) -> void:
+	var dev: String = "fake0" if fake_humans > 0 else menus.last_dev
+	net.ask_tour(dev, {"take": k, "hand": Settings.hand(dev)})
+
+
+## Whether skater `k` (0 the host's own, 1 and 2 the teammates) is played from this PC.
+func tour_is_mine(k: int) -> bool:
+	if not tour_guest:
+		return k == 0
+	return k > 0 and net.local_device(String(tour_mates[k - 1])) != ""
+
+
+## Who plays teammate `k`, in a word or two.
+func tour_who(k: int) -> String:
+	var dev := String(tour_mates[k])
+	if dev == "":
+		return "Bot"
+	if tour_guest:
+		return "You" if net.local_device(dev) != "" else ("Friend" if dev.begins_with("net") else "The host's")
+	return "Friend online" if dev.begins_with("net") else Controls.label_for(dev)
+
+
+## Net (the host): a guest's device `who` asks for a teammate (take: which) or a card for the one it plays (buy: page and
+## place, card: its id, so a card dealt away meanwhile isn't bought by mistake).
+func tour_asked(who: String, d: Dictionary) -> void:
+	if tour == null or tour_guest:
+		return
+	_tour_guests[who] = true
+	if d.has("take"):
+		var k := int(d.take)
+		if k < 0 or k > 1:
+			return
+		if tour_mates[k] == who:
+			tour_mates[k] = ""
+		elif tour_mates[k] == "":
+			if tour_mates[1 - k] == who:
+				tour_mates[1 - k] = ""
+			tour_mates[k] = who
+	elif d.has("buy") and tour_shared():
+		var i := int(d.buy)
+		var mates := tour.page(1)
+		if i < 0 or i >= mates.size() or String(mates[i][1]) != String(d.get("card", "")) \
+				or tour_mates[int(mates[i][0]) - 1] != who or not tour.buy(1, i):
+			return
+		_tour_keep()
+	_tour_tell()
+	if tour_shared():
+		menus.tour_view.refresh()
+
+
+## Net (the host): a PC left; bots take its teammates.
+func tour_peer_left(pre: String) -> void:
+	for dev in _tour_guests.keys():
+		if String(dev).begins_with(pre):
+			_tour_guests.erase(dev)
+	var was := tour_mates.duplicate()
+	for k in 2:
+		if String(tour_mates[k]).begins_with(pre):
+			tour_mates[k] = ""
+	if was != tour_mates:
+		_tour_tell()
+	if tour_shared():
+		menus.tour_view.refresh()
+
+
+## Why card `i` of page `p` can't be bought from this PC, "" when it can.
+func tour_cannot_buy(p: int, i: int) -> String:
+	if tour_guest and i >= 0 and i < tour.page(p).size() and not tour_is_mine(int(tour.page(p)[i][0])):
+		return "Not for you: the host buys this one."
+	return tour.cannot_buy(p, i)
+
+
+## Tools: --host --tour: a run open to friends from the start; once --start-when of them play teammates it plays, wins, camps
+## until a guest has bought a card, plays on, and quits a little into the second match.
+func _tour_test_begin(port: int) -> void:
+	tour = Tournament.begin(7, ["ranger", "heavy", "rogue"], 2, "greenskins")
+	tour.gold = 500
+	enter_menu("tour_bracket")
+	if net.host(port) != "":
+		print("net: can't host")
+	menus.tour_view.refresh()
+	_tour_test = 0.0
+
+
+func _tour_test_tick(dt: float) -> void:
+	if tour_guest:
+		if mode == Mode.MENU and menus.screen == "tour_camp":
+			_tour_test += dt
+			if _tour_test > 1.5:
+				_tour_test = -1000.0
+				for i in 3:
+					if tour_cannot_buy(1, i) == "":
+						tour_buy(1, i)
+						break
+		return
+	var online := tour_mates.filter(func(x): return String(x).begins_with("net")).size()
+	if mode == Mode.MATCH:
+		if tour.round_now() == 0 and m.phase == Match.Phase.PLAY and m.clock < 0.5 and m.score[0] <= m.score[1]:
+			m.score[0] = m.score[1] + 2   # (the run has to go on)
+		_tour_test = 0.0
+		return
+	_tour_test += dt
+	if mode == Mode.OVER and _tour_test > 1.5:
+		_tour_test = 0.0
+		tour_next()
+	elif mode == Mode.MENU and menus.screen == "tour_camp":
+		if _tour_test > 3.0 and int(tour.night.bought[1]) >= 0 or _tour_test > 12.0:
+			tour_play("fake0")
+			quit_soon(6.0)
+	elif mode == Mode.MENU and online >= maxi(_start_when, 1) and tour.round_now() == 0:
+		tour_play("fake0")
 
 
 ## The bracket screen: who plays teammate `k` steps through a bot and the devices the other teammate hasn't got.
@@ -674,21 +904,23 @@ func tour_step_mate(k: int, dir: int) -> void:
 	if tour_mates[1 - k] != "":
 		list.erase(tour_mates[1 - k])
 	tour_mates[k] = list[wrapi(list.find(tour_mates[k]) + dir, 0, list.size())]
+	_tour_tell()
 
 
 ## PLAY: the next match. Whoever pressed it is P1 (a teammate's device only if it is the only one left).
 func tour_play(dev: String) -> void:
-	if tour == null or tour.rival() < 0:
+	if tour == null or tour.rival() < 0 or tour_guest:
 		return
-	if dev in tour_mates or not controls.has(dev):
+	if dev in tour_mates or not (controls.has(dev) or dev.begins_with("fake")):
 		var free := controls.keys().filter(func(d): return not d in tour_mates)
 		dev = free[0] if not free.is_empty() else dev
 	joined.clear()
 	var devs: Array = [dev] + tour_mates
 	for k in 3:
-		if devs[k] != "" and controls.has(devs[k]) and not (k > 0 and devs[k] == dev):
+		var online := String(devs[k]).begins_with("net")
+		if devs[k] != "" and (online or controls.has(devs[k]) or String(devs[k]).begins_with("fake")) and not (k > 0 and devs[k] == dev):
 			joined.append({"device": devs[k], "team": 0, "spot": k, "role": tour.my_roles[k], "picked": tour.my_roles[k],
-					"tag": "P%d" % (joined.size() + 1), "hand": Settings.hand(devs[k])})
+					"tag": "P%d" % (joined.size() + 1), "hand": net.remote_hand(devs[k]) if online else Settings.hand(devs[k])})
 	var people := {}
 	for i in joined.size():
 		var j: Dictionary = joined[i]
@@ -696,6 +928,7 @@ func tour_play(dev: String) -> void:
 	if not tour_on:
 		_tour_was = factions.duplicate()
 	tour_on = true
+	tour_at_start = tour.to_dict()
 	var others := UiText.faction_ids()
 	others.erase(tour.faction)
 	factions = [tour.faction, others[0]]
@@ -716,6 +949,9 @@ func _tour_prepare() -> void:
 	tour_log["odds"] = tour.odds()
 	for k in 3:
 		Camp.equip(m.skaters[k], tour.cards[k])
+	net.say("tour match: round %d, rival %s, forms %s, boons %s" % [tour.round_now(), tour_log.rival,
+			str(m.skaters.map(func(s): return "%.3f" % float(s.stats().top))).replace(" ", ""),
+			str(m.skaters.map(func(s): return s.boon)).replace(" ", "")])
 
 
 ## The final score of a tournament match: the round is settled and kept at once, so closing the game here loses nothing.
@@ -725,9 +961,9 @@ func _tour_over() -> void:
 	var foe := tour.lord_of(tour.rival())
 	var round_ := String(Tournament.ROUNDS[tour.round_now()])
 	var points := 0   # #312: the purse: the best total score among the people here, and whether one of them was the match's best
-	for id in humans:
+	for id in match_people:   # (friends online too, #318)
 		points = maxi(points, m.box.points(id))
-	if not tour.settle(m.score[0], m.score[1], m.overtime, points, m.box.mvp(0) in humans):
+	if not tour.settle(m.score[0], m.score[1], m.overtime, points, match_people.has(m.box.mvp(0))):
 		return   # (a draw: there are none, sudden death; it would be played again)
 	_tour_keep()
 	var mine: bool = m.score[0] > m.score[1]
@@ -738,21 +974,31 @@ func _tour_over() -> void:
 
 ## CONTINUE on the final score: the camp (#312), then the bracket with the round's results; or how it ended.
 func tour_next() -> void:
-	enter_menu("tour_end" if tour.over() else ("tour_bracket" if tour.night.is_empty() else "tour_camp"))
+	var to := "tour_end" if tour.over() else ("tour_bracket" if tour.night.is_empty() else "tour_camp")
+	enter_menu(to)
+	_tour_tell(to)
 
 
 ## The camp's presses (CampView), each kept at once. False: it can't be had.
 func tour_buy(page: int, i: int) -> bool:
+	if tour_guest:   # (the host does it, and its answer draws it)
+		var can := tour_cannot_buy(page, i) == ""
+		if can:
+			var c: Array = tour.page(page)[i]
+			net.ask_tour(net.local_device(String(tour_mates[int(c[0]) - 1])), {"buy": i, "card": String(c[1])})
+		return can
 	var done := tour.buy(page, i)
 	if done:
 		_tour_keep()
+		_tour_tell()
 	return done
 
 
 func tour_redeal() -> bool:
-	var done := tour.redeal()
+	var done := not tour_guest and tour.redeal()
 	if done:
 		_tour_keep()
+		_tour_tell()
 	return done
 
 
@@ -760,7 +1006,7 @@ func tour_redeal() -> bool:
 func _tour_leave(screen: String) -> bool:
 	if not tour_on:
 		return false
-	if mode == Mode.OVER and screen == "front":
+	if mode == Mode.OVER and screen == "front" and not tour_guest:
 		tour_next()
 		return true
 	tour_on = false
@@ -1785,6 +2031,8 @@ func step_tick(dt: float) -> void:
 		get_tree().quit()
 		return
 	net.begin_tick(dt)
+	if net.test and tour != null and (_tour_test >= 0.0 or tour_guest):
+		_tour_test_tick(dt)
 	# #85: in practice the pad's Back (Select) is the puck back, in a match the scoreboard (#295), not pause (Start and Esc
 	# pause); elsewhere both.
 	var back_pauses := not (m != null and (mode == Mode.MATCH or mode == Mode.PAUSE))
@@ -1854,7 +2102,7 @@ func step_tick(dt: float) -> void:
 					rematch()
 					return
 				if "back" in presses[dev] or "cancel" in presses[dev]:
-					if net.is_host():
+					if net.is_host() and not tour_on:
 						enter_lobby()   # hosting: everyone back to the join screen, still connected
 					else:
 						enter_menu()
@@ -2418,7 +2666,7 @@ func _show_over() -> void:
 	menus.show_end(title, UiTheme.TEXT if w < 0 else UiTheme.team(w), "%d  -  %d" % [m.score[0], m.score[1]], sub)
 	_over_box()
 	menus.update_online(online_info())
-	menus.tour_labels(tour_on)
+	menus.tour_labels(tour_on, tour_guest)
 	_tour_over()
 	menus.show_screen("over")
 	if net.test:

@@ -80,7 +80,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   is its fourth spot on the join screen (#251), practice's Goalie drill, online too; an empty goal is the AI's. See "Playing the goalie"
   in `docs/DESIGN.md`.
 - The tournament (#306, the owner: "Go ahead and make a barebones version of the tournament"): TOURNAMENT on the front menu,
-  32 lords' teams, five rounds, one loss and out, offline only. `scripts/sim/tournament.gd` (`Tournament`: teams, draw,
+  32 lords' teams, five rounds, one loss and out. `scripts/sim/tournament.gd` (`Tournament`: teams, draw,
   simulated games, the save), `scripts/view/tournament_view.gd` (screens), `scripts/view/heraldry.gd` (crests, drawn in
   code), Game's `tour_*` functions. A rival's stars change its skaters' stats (`Skater.form`) and its bots (`Match.wits`);
   three stars is the plain game to the tick. A new class needs a job in `Tournament.JOBS`. The run is
@@ -97,6 +97,12 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   stat through `Skater.stats()`, never `Skater.ROLES[role]`. A new card needs a row in `Camp.CARDS` (`brief`: two lines on the card) and
   `assets/ui/cards/<id>.webp`: drawn by `tools/make_image.py` with the same words and `--ref` as the others, then
   `tools/make_cards.py` (numpy). `docs/DESIGN.md`, "The camp (#312)". Pictures: `tour_camp`, `tour_camp_bought`.
+- The tournament online (#318, the owner: "can you add online multiplayer support for tournament?"): the bracket's INVITE
+  ONLINE; up to two friends are the host's teammates. The host's PC keeps the run and sends it (`Net.Msg.TOUR`); a guest's
+  `Game.tour` is then the host's (`tour_guest`: never saved, its own run put back after) and it only asks (`TOUR_ASK` ->
+  `Game.tour_asked`). START carries "tour", so every PC builds the same match. Online version 48. Anything new that changes
+  the run on the host must end in `_tour_tell()`. `docs/DESIGN.md`, "The tournament online (#318)". Pictures: `tour_host`,
+  `tour_guest`, `tour_guest_camp`; `--host --tour` plays one by itself with `--net-test` (net_check's part D).
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
   Its page (#239, the owner: "an html page that always mirrors the design document, but is organized better for human
   readability and interaction"): `docs/design/index.html`, double-click it. It keeps no copy of the text: it reads the
@@ -484,7 +490,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 2 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (25 of 25) |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (27 of 27) |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` | `37 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |

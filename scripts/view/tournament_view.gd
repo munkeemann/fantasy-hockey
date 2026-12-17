@@ -6,6 +6,8 @@ extends RefCounted
 ## - "tour_bracket": 32 crests, the lines, every finished game's score, the next opponent with its stars, PLAY.
 ## - "tour_end": knocked out (by whom, when, and who took the crown), or the crown.
 ## - "tour_camp": the night after a win (#312), a page of its own: CampView.
+## Online (#318): the bracket's INVITE ONLINE opens the run to friends, who see these same screens (Game.tour_guest): theirs
+## have no PLAY (the host's), and their teammate rows take a teammate or give it up. refresh() draws the one up again.
 ## Game owns the run (Game.tour, a Tournament) and what happens; this draws it and passes on the presses.
 
 const SCREENS := ["tour_home", "tour_start", "tour_bracket", "tour_end", "tour_camp"]
@@ -68,8 +70,33 @@ func opened(name: String) -> void:
 			menus._first[name] = camp.open()
 
 
+## A line under the bracket's title (#318).
+func _say(put: Callable, text: String) -> void:
+	var l := _words(text, 20, UiTheme.WOOD_TEXT)
+	l.custom_minimum_size = Vector2(1000, 28)
+	put.call(l, Vector2(800, 106))
+
+
+## Something changed while this screen is up (a friend came, a card was bought): drawn again, the focus where it was.
+func refresh() -> void:
+	if not menus.screen in ["tour_bracket", "tour_camp"] or game.tour == null:
+		return
+	if menus.screen == "tour_camp":
+		camp.refresh()
+		return
+	var was := String(menus.state().focus)
+	_show_bracket()
+	var to: Control = menus._first["tour_bracket"]
+	for c in _board.find_children("*", "Button", true, false):
+		if String(c.get_meta("id", "")) == was:
+			to = c
+	to.grab_focus()
+
+
 func press(id: String) -> void:
 	match id:
+		"tour_online":
+			game.tour_invite()
 		"tour_continue":
 			menus.show_screen("tour_bracket" if (game.tour as Tournament).night.is_empty() else "tour_camp")
 		"tour_camp":
@@ -376,16 +403,24 @@ func _show_bracket() -> void:
 		var bet := t.odds()
 		box.add_child(_words("%s: a win pays %d gold" % [Camp.odds_text(bet).capitalize() if bet[0] == bet[1] else Camp.odds_text(bet), Camp.pays(bet)], 19, UiTheme.GOLD))
 		var camp_up := not t.night.is_empty()
-		first = menus._button("tour_play", "PLAY", 140 if camp_up else 190)
+		var guest: bool = game.tour_guest
+		var hosting: bool = game.net.is_host()
 		var row := UiTheme.hbox(10)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_child(first)
+		if guest:
+			_say(put, "The host starts the match. Pick a teammate to play it, again to give it up.")
+		else:
+			first = menus._button("tour_play", "PLAY", 140 if camp_up else 190)
+			row.add_child(first)
 		if camp_up:
 			row.add_child(menus._button("tour_camp", "CAMP", 116))
-		row.add_child(menus._button("tour_board_back", "BACK", 116 if camp_up else 176, true, "tour_menu"))
+		var out := menus._button("tour_board_back", "LEAVE" if guest else "BACK", 116 if camp_up and not guest else 176, true, "tour_menu")
+		row.add_child(out)
+		if guest:
+			first = out
 		box.add_child(row)
-		# Other people on this PC can take the teammates (offline split screen, as any match).
-		if game.tour_devices().size() > 0:
+		# Other people on this PC can take the teammates (offline split screen, as any match), or friends online (#318).
+		if guest or hosting or game.tour_devices().size() > 0:
 			for k in 2:
 				var o := UiOption.new(UiText.class_name_of(t.my_roles[k + 1]).capitalize(), "tour_mate%d" % k, 376)
 				o.set_meta("id", "tour_mate%d" % k)
@@ -393,22 +428,30 @@ func _show_bracket() -> void:
 				_mates.append(o)
 				box.add_child(o)
 			_show_mates()
+		if guest:
+			first = _mates[1] if game.tour_is_mine(2) else _mates[0]
+		else:
+			box.add_child(menus._button("tour_online", "STOP INVITING" if hosting else "INVITE ONLINE", 376))
+			if hosting:
+				_say(put, "Friends: JOIN on the front menu.   " + Net.address_line(game.net.port))
 	_board.add_child(panel)
 	panel.reset_size()
-	panel.position = Vector2(800.0 - panel.size.x * 0.5, 252.0)
+	panel.position = Vector2(800.0 - panel.size.x * 0.5, minf(252.0, 834.0 - panel.size.y))
 	menus._first["tour_bracket"] = first
 
 
 func _step_mate(dir: int, k: int) -> void:
 	Audio.ui("move")
+	if game.tour_guest:
+		game.tour_take(k)
+		return
 	game.tour_step_mate(k, dir)
 	_show_mates()
 
 
 func _show_mates() -> void:
 	for k in _mates.size():
-		var dev := String(game.tour_mates[k])
-		_mates[k].show_value("Bot" if dev == "" else Controls.label_for(dev))
+		_mates[k].show_value(game.tour_who(k))
 
 
 # --- the end ---
@@ -434,6 +477,8 @@ func _show_end() -> void:
 	var t: Tournament = game.tour
 	if t == null or not t.over():
 		return
+	(menus._buttons["tour_again"] as Button).visible = not game.tour_guest   # (the host's to start)
+	menus._first["tour_end"] = menus._buttons["tour_see" if game.tour_guest else "tour_again"]
 	var champ := t.lord_of(t.champion())
 	var rank := "queen" if Tournament.is_lady(champ) else "king"
 	if t.won():

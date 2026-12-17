@@ -150,7 +150,10 @@ extends Node
 ## 47: the round of #298-#303: concentration (Skater.root_by and conc_t, Puck.frozen_by, "conc_end" events), the aimed
 ## draw (the "draw" event's way and to, its pass's draw), the drop pass (the pass event's drop), the hats (the goal event's
 ## n, a longer goal pause) and the Sorcerer's waits and mirrors, which both PCs count. A host of 46 would send less.
-const PROTO := 47
+## 48: the tournament online (#318): TOUR (the host's run, who plays the teammates, the screen to go to) and TOUR_ASK (a
+## guest takes or gives up a teammate, or buys a card for it); START carries the run of a tournament match ("tour"), so every
+## PC makes the same rival and wears the same cards.
+const PROTO := 48
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -178,7 +181,7 @@ const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSE
                                  # 64 backwards (RB / Z held, #216)
 
 enum Role { OFF, HOST, CLIENT }
-enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE }
+enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT, STATUS, BYE, TOUR, TOUR_ASK }
 ## What a joining PC's devices may press on the host's join screen (Game._lobby_input does them as it does a local
 ## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
@@ -573,6 +576,13 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					if not _presses.has(dev):
 						_presses[dev] = []
 					(_presses[dev] as Array).append(p)
+			Msg.TOUR_ASK:
+				if _peers.has(from) and _peers[from].ok:
+					var who := "net%d:%s" % [from, String(d.get("dev", ""))]
+					var side: Variant = d.get("hand", 0.0)
+					if (side is float or side is int) and absf(float(side)) > 0.5:
+						_hands[who] = signf(float(side))
+					game.tour_asked(who, d)
 			Msg.BYE:
 				_on_disconnected(from)
 				_peer.disconnect_peer(from)
@@ -594,6 +604,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 				_test_join(d.get("joined", []))
 			Msg.START:
 				_on_start(d)
+			Msg.TOUR:
+				game.net_tour(d)
 			Msg.EVENTS:
 				if int(d.get("n", -1)) == _match_n:
 					var k := int(d.get("k", 0))
@@ -669,6 +681,8 @@ func _on_hello(from: int, d: Dictionary) -> void:
 	elif game.m != null and not game.practice:
 		# A match is on: they watch it from here (and join on the next join screen).
 		_send(from, Msg.START, _start_msg())
+	elif game.tour_shared():
+		_send(from, Msg.TOUR, game.tour_message(game.menus.screen if game.menus.screen in ["tour_camp", "tour_end"] else "tour_bracket"))
 
 
 func _on_disconnected(id: int) -> void:
@@ -695,6 +709,7 @@ func _on_disconnected(id: int) -> void:
 			r.gone = true
 			gone.append(sid)
 	_log("peer %d left%s" % [id, (": skaters %s -> bot" % str(gone)) if not gone.is_empty() else ""])
+	game.tour_peer_left(pre)
 	if game.in_lobby():
 		game.refresh_lobby()
 	elif not gone.is_empty() and was_ok:
@@ -751,6 +766,19 @@ func send_press(dev: String, p: Array, hand: float = 0.0) -> void:
 		if hand != 0.0:
 			d["hand"] = signf(hand)
 		_send(1, Msg.PRESS, d)
+
+
+## Host: the tournament's run, its people or its screen changed (#318): to every PC.
+func send_tour(d: Dictionary) -> void:
+	if role == Role.HOST:
+		_broadcast(Msg.TOUR, d)
+
+
+## Client: asks the host for something in its tournament (Game.tour_asked).
+func ask_tour(dev: String, d: Dictionary) -> void:
+	if role == Role.CLIENT and _connecting < 0.0:
+		d["dev"] = dev
+		_send(1, Msg.TOUR_ASK, d)
 
 
 ## Host: the side another PC's device ("net<peer>:<dev>") said its person picked (0.0: none).
@@ -867,7 +895,8 @@ func _start_msg() -> Dictionary:
 			"ice": int(Settings.val("ice")), "difficulty": int(game.m.difficulty),   # #271: the host's bots' level
 			"rules": {"icing": game.m.icing, "offside": game.m.offside},   # #107: the host's rules rule the match
 			"people": (game.match_people as Dictionary).duplicate(true), "roster": game.joined.duplicate(true),
-			"bots": (game.bot_picks as Array).duplicate(true), "tick": _tick, "key": key}
+			"bots": (game.bot_picks as Array).duplicate(true), "tick": _tick, "key": key,
+			"tour": game.tour_at_start if game.tour_on else {}}   # #318
 
 
 ## The rules for the log (#107): "icing+offside", "icing", "offside" or "arcade" (neither).
@@ -979,7 +1008,7 @@ func host_step(evs: Array[Dictionary]) -> void:
 			if e.kind == "draw":   # (#299: where each client's person's stick points as it's decided, won or not)
 				for id in _remote:
 					_log("draw stick of skater %d: %s" % [id, game.m.draw_aim(m.skaters[id], m.stick_way(m.skaters[id], host_stick(id)))["way"]])
-	if test and m.phase == Match.Phase.OVER:
+	if test and m.phase == Match.Phase.OVER and not game.tour_on:
 		game.quit_soon(TEST_QUIT)
 	if peer_count() == 0:
 		return

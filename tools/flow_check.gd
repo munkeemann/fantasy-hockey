@@ -2995,12 +2995,79 @@ func _tournament_checks(menus: Menus) -> void:
 	var file_now := FileAccess.get_modified_time(Tournament.PATH) if FileAccess.file_exists(Tournament.PATH) else 0
 	_ok("tournament: left as it was found: the factions, the arena, nothing written", game.factions == factions_was and _arena_kind() == arena_was
 			and Settings.saves == saves_was and file_now == file_was, "%s, %s" % [str(game.factions), _arena_kind()])
+	_tour_online_checks(menus)
 	# A match outside it is none of its business.
 	game.enter_menu()
 	game._start_match(true, {"lines": [["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]]})
 	_ok("tournament: another match has nothing of it", game.tour_log == {} and range(8).all(func(i): return game.m.skaters[i].form.is_empty())
 			and (game.m.wits[1] as Dictionary).is_empty())
 	game.enter_menu()
+
+
+## The tournament with friends online (#318), both ends of it by hand (tools/net_check.py plays it over the wire): what the
+## host does with what guests ask, and what a guest's PC does with the host's run.
+func _tour_online_checks(menus: Menus) -> void:
+	var view: TournamentView = menus.tour_view
+	game.tour = Tournament.begin(5, ["ranger", "heavy", "rogue"], 1)
+	var mine: Tournament = game.tour
+	menus.last_dev = "kb1"
+	game.enter_menu("tour_bracket")
+	game.net.role = Net.Role.HOST   # (no socket: nothing is sent)
+	game.tour_asked("net5:pad0", {"take": 0})
+	game.tour_asked("net6:kb1", {"take": 0})
+	var first: Array = game.tour_mates.duplicate()
+	game.tour_asked("net6:kb1", {"take": 1})
+	game.tour_asked("net7:kb1", {"take": 7})
+	_ok("online run: friends take a free teammate each, never one that's taken", first == ["net5:pad0", ""]
+			and game.tour_mates == ["net5:pad0", "net6:kb1"] and view.state().mates == ["Friend online", "Friend online"], str(game.tour_mates))
+	game.tour_play("kb1")
+	var people: Dictionary = game.match_people.duplicate()
+	game.m.box.rows[1][BoxScore.GOALS] = 3
+	_tour_end_match([3, 1])
+	_ok("online run: the match has all three people in it, and a friend's goals count for the gold", people.size() == 3
+			and str(people.get(1, {}).get("device")) == "net5:pad0" and str(people.get(2, {}).get("device")) == "net6:kb1" and int(mine.night.get("points", 0)) >= 300,
+			"%s, %s" % [str(people), str(mine.night)])
+	mine.gold = 900
+	game.rematch()
+	var role: int = game.net.role
+	var page: Array = mine.page(1)
+	var his := page.filter(func(c): return int(c[0]) == 1)
+	var other := page.filter(func(c): return int(c[0]) == 2)
+	if not other.is_empty():
+		game.tour_asked("net5:pad0", {"buy": page.find(other[0]), "card": other[0][1]})
+	game.tour_asked("net5:pad0", {"buy": 0, "card": "no such card"})
+	var none: bool = mine.cards == [[], [], []]
+	if not his.is_empty():
+		game.tour_asked("net5:pad0", {"buy": page.find(his[0]), "card": his[0][1]})
+	_ok("online run: still hosting at the camp; a friend buys for their own skater only", role == Net.Role.HOST and menus.screen == "tour_camp"
+			and none and (his.is_empty() or mine.cards[1] == [his[0][1]]), str(mine.cards))
+	game.tour_peer_left("net5:")
+	_ok("online run: a friend who leaves gives the teammate back to a bot", game.tour_mates == ["", "net6:kb1"])
+	# A guest: the host's run on this PC's screens, its own run untouched underneath.
+	game.net.role = Net.Role.OFF
+	game.tour_mates = ["", ""]
+	game.enter_menu()
+	var theirs := Tournament.begin(8, ["monk", "cleric", "druid"], 3)
+	theirs.settle(4, 0, false, 200, false)
+	theirs.gold = 900
+	game.net.role = Net.Role.CLIENT
+	game.net.my_id = 5
+	game.net_tour({"run": theirs.to_dict(), "mates": ["net5:kb1", ""], "go": "tour_camp"})
+	var camp := menus.screen
+	var not_mine: bool = range(3).all(func(i): return game.tour_cannot_buy(0, i) != "")
+	var kept: bool = theirs.gold == game.tour.gold and not game.tour_redeal()
+	menus.back()
+	var st := view.state()
+	_ok("online run: a guest sees the host's camp and bracket, can't buy the host's cards, and has no PLAY", camp == "tour_camp" and not_mine
+			and kept and menus.screen == "tour_bracket" and st.mates == ["You", "Bot"] and not "PLAY" in st.texts, "%s %s" % [camp, str(st.mates)])
+	game.net_tour({"run": "rubbish", "mates": 4})
+	game.net_tour({"run": theirs.to_dict(), "mates": ["net5:kb1", ""], "go": "settings"})
+	_ok("online run: nonsense from the other end does nothing", menus.screen == "tour_bracket" and game.tour.gold == 900, menus.screen)
+	game.net_lost("The host left the game.")
+	game.net.role = Net.Role.OFF
+	_ok("online run: the host leaves: a word about it, and this PC's own run is back", menus.screen == "notice" and game.tour == mine
+			and not game.tour_guest and game.tour_mates == ["", ""], menus.screen)
+	menus.press("notice_ok")
 
 
 ## The match on goes to its end with this score.

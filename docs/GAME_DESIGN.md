@@ -970,15 +970,17 @@ Leave to them: a map of stops to pick from, referees to bribe, a roster of odd h
 > ""Quick play" would be individual matches, "Tournament" would be 32 teams vying for the crown."
 
 - **Quick play** is today's online match: no upgrades, everyone equal.
-- **Tournament**, in steps (Claude's suggestion): first, friends take the two teammate places in your campaign. Then
+- **Tournament**, in steps (Claude's suggestion). **In the game** (ticket 318): up to two friends take the two teammate places
+  in your run, with INVITE ONLINE on the bracket. They see your bracket and campfire, and may buy the card hung up for
+  their own skater from the shared gold; the host does the rest. Then
   several teams of people in one bracket, with bots filling the rest of the 32.
 - A bracket of people needs things today's online play doesn't have: many matches at once (now one PC hosts one match),
   and something to do while the slowest match finishes. A full one would be 96 people.
 
 ### What to build first
 
-Claude's order. Each step is playable, and the first shows whether the idea is fun before the rest is paid for. Steps 1 (ticket 306)
-and 2 (ticket 312) are in the game. Sizes: S
+Claude's order. Each step is playable, and the first shows whether the idea is fun before the rest is paid for. Steps 1 (ticket 306),
+2 (ticket 312) and 5 (ticket 318) are in the game. Sizes: S
 under an hour, M a few hours, L a day of rounds, XL more.
 
 | Step | What | Size |
