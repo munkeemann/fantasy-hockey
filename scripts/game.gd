@@ -47,6 +47,8 @@ extends Node3D
 ## devices' presses go to the host.
 ##
 ## Command line (after --):  --bots      skip the menus and watch six bots (the broadcast camera)
+##                           --watch     skip the menus and watch the recorded match of two perfect teams (#349);
+##                                       --watch=FILE another recording (tools/perfect_match.gd)
 ##                           --quick     skip the menus: keyboard + mouse plays team 0's Ranger, bots the rest
 ##                           --practice  skip the menus into practice (keyboard + mouse, a Ranger)
 ##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Ranger)
@@ -82,6 +84,9 @@ const ROLES := Match.USUAL     # the usual line-up (#242: the Barbarian, the Ran
 const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
 const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd", "res://scripts/view/elven_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51), 3 Elven (#203)
+const WATCH_PRESSES := {"join": "pause", "pause": "pause", "start": "pause", "left": "back", "team_prev": "back", "right": "on", "team_next": "on",
+		"up": "faster", "down": "slower", "factions": "speed", "cancel": "leave"}   # #349: a device's press -> what it does
+const WATCH_ARROWS := {KEY_LEFT: "back", KEY_RIGHT: "on", KEY_UP: "faster", KEY_DOWN: "slower"}
 const PUCK_VIEW := "res://scripts/view/puck_view.gd"
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid; a respawn too, #131)
 
@@ -174,6 +179,10 @@ var _tour_was: Array = []      # the join screen's factions, put back when the t
 var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
 var _board_devs := {}          # #295: the devices holding the scoreboard up (Back / Tab, pressed in this match)
 var _box_was := {}             # #295: skater id -> a person's line of the box score last tick (their pop-up points)
+var watch: WatchMatch = null     # #349: the match on is a recorded one, played back (never stepped, logged or counted)
+var watch_bar: WatchBar = null
+var _watch_was: Array = []       # the join screen's factions, put back after
+var _watch_keys := {}            # the arrow keys held last tick
 var _pass_was := {}            # skater id -> its pass meter last tick (the console's pass line)
 
 
@@ -284,6 +293,10 @@ func _ready() -> void:
 	elif "--bots" in args:
 		joined.clear()
 		_start_match()
+	elif Array(args).any(func(a): return a == "--watch" or a.begins_with("--watch=")):
+		enter_menu()
+		var rec := Array(args).filter(func(a): return a.begins_with("--watch="))
+		start_watch(String(rec[0]).substr(8) if not rec.is_empty() else WatchMatch.PERFECT)
 	elif "--quick" in args:
 		joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "hand": Settings.hand("kb1")}]
 		_start_match()
@@ -642,10 +655,116 @@ func resume() -> void:
 
 
 func rematch() -> void:
+	if watch != null:
+		start_watch(watch.path)
+		return
 	if tour_on:
 		tour_next()
 		return
 	_start_match(practice)
+
+
+# --- a recorded match (#349, the owner: "Give me a way to view a bot match between two perfect teams") ---
+
+## Plays a recorded match back with the usual camera, HUD, sounds and goal replays. One that can't be shown says why.
+func start_watch(path: String = WatchMatch.PERFECT) -> void:
+	var w := WatchMatch.new()
+	var why := w.open(path)
+	if why != "":
+		if mode != Mode.MENU:
+			enter_menu()
+		menus.notice("CAN'T SHOW THIS MATCH", why)
+		return
+	_start_match(false, w.setup())
+	hud.banner("PERFECT v PERFECT" if path == WatchMatch.PERFECT else "RECORDED MATCH", UiTheme.GOLD, "Two teams that look ahead before every move"
+			if path == WatchMatch.PERFECT else "", UiTheme.TEXT, 1.8)
+
+
+## What a press does: pause, back, on, speed (round again), faster, slower, leave. True when the match is gone.
+func _watch_press(what: String, click: bool = false) -> bool:
+	if watch == null or mode != Mode.MATCH:
+		return false
+	if click:
+		swallow()
+	match what:
+		"pause":
+			watch.paused = not watch.paused
+		"back":
+			_watch_jump(watch.at - WatchMatch.JUMP)
+		"on":
+			_watch_jump(watch.at + WatchMatch.JUMP)
+		"speed":
+			watch.step_speed(1, true)
+		"faster":
+			watch.step_speed(1)
+		"slower":
+			watch.step_speed(-1)
+		"leave":
+			enter_menu()
+			menus.focus_on("watch")
+			return true
+	return mode != Mode.MATCH
+
+
+func _watch_presses(presses: Dictionary) -> bool:
+	var got: Array[String] = []
+	for dev in presses:
+		for p in presses[dev]:
+			if dev == "kb1" and p == "pause":
+				got.append("leave")                # (Esc, the keyboard's pause and back in one)
+			elif WATCH_PRESSES.has(p) and not (dev == "kb1" and p == "factions"):
+				got.append(WATCH_PRESSES[p])
+	for k in WATCH_ARROWS:
+		var down := Input.is_physical_key_pressed(k) and not Controls.muted
+		if down and not _watch_keys.get(k, false):
+			got.append(WATCH_ARROWS[k])
+		_watch_keys[k] = down
+	for what in got:
+		if _watch_press(what):
+			return true
+	return false
+
+
+## A tick of the game while a recorded match is on: the next tick or two of it, or none.
+func _watch_tick(dt: float) -> void:
+	var n := watch.due()
+	if n > 0:
+		_mark_prev()
+	for k in n:
+		var evs: Variant = watch.next(m)
+		if evs == null:
+			break
+		_after_tick(dt, evs)
+		if mode != Mode.MATCH:
+			break
+	if mode == Mode.MATCH and watch.at_end():
+		_show_over()
+	watch_bar.show_at(watch)
+
+
+## Straight to another moment: everything drawn there at once, what was on the way neither seen nor heard.
+func _watch_jump(t: int) -> void:
+	_end_replay()
+	replay.reset()
+	if hats != null:
+		hats.clear()
+	if tracks != null:
+		tracks.clear()
+	hud.begin(m.factions, false)
+	watch.jump(m, t)
+	_mark_prev()
+	for s in m.skaters:
+		_prev_out[s.id] = false
+	_goals_seen = m.score[0] + m.score[1]
+	_last_phase = m.phase
+	_last_ot = m.overtime
+	falling.clear()
+	_charge_was.clear()
+	audio.jumped()
+	cam.jump(m.puck.pos)
+	watch_bar.show_at(watch)
+	if watch.at_end() or m.phase == Match.Phase.OVER:
+		_show_over()
 
 
 # --- the tournament (#306; the data is Tournament, the screens TournamentView) ---
@@ -1789,6 +1908,11 @@ func _notification(what: int) -> void:
 ## Takes the match off the screen.
 func _leave_match() -> void:
 	_close_log()
+	if watch != null:
+		watch = null
+		watch_bar.queue_free()
+		watch_bar = null
+		factions = _watch_was
 	_end_replay()
 	replay.reset()
 	m = null
@@ -1832,6 +1956,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	_leave_match()
 	build_arena(_arena_wanted())   # #51: the setting's (a client: the host's, from START)
 	practice = p_practice
+	watch = setup.get("watch")
+	if watch != null:
+		_watch_was = factions
+		factions = watch.factions()
+		_watch_keys = WATCH_ARROWS.duplicate()   # (an arrow still held from the menu isn't a press)
 	var lines: Array
 	match_people = {}
 	if setup.is_empty():
@@ -1874,6 +2003,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		# #271: the bots' level, the setting's (a client: the host's, from START); practice keeps Expert (its dummies and
 		# drills never read it)
 		m.difficulty = int(setup.get("difficulty", 1)) if setup.has("lines") else int(Settings.val("difficulty"))
+	if watch != null:
+		watch.jump(m, 0)
 	if tour_on:
 		_tour_prepare()   # #306
 	net.before_match()
@@ -1919,7 +2050,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		shot_arc.name = "ShotArc"
 		add_child(shot_arc)
 	_hold_practice()
-	if not net.is_client():
+	if not net.is_client() and watch == null:
 		var logged := humans.duplicate()
 		logged.merge(net.remote_people())
 		_log = PlayLog.open(m, logged, practice)   # (a client's people are in the host's log)
@@ -1991,6 +2122,12 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 	if tour_on:
 		hud.banner(String(Tournament.ROUNDS[tour.round_now()]).to_upper(), UiTheme.GOLD, "%s  v  %s" % [Tournament.team_name(tour.my_lord),
 				Tournament.team_name(tour.lord_of(tour.rival()))], UiTheme.TEXT, 3.0)   # #306
+	if watch != null:
+		watch_bar = WatchBar.new()
+		watch_bar.game = self
+		add_child(watch_bar)
+		watch_bar.begin(watch)
+		watch_bar.show_at(watch)
 	_update_mouse()
 	step_frame(0.0)
 	net.match_started()
@@ -2066,6 +2203,11 @@ func step_tick(dt: float) -> void:
 				presses.merge(net.take_presses())   # hosting: other PCs' devices ("net<peer>:<dev>"; never Start)
 				_lobby_input(presses)
 		Mode.MATCH:
+			if watch != null:
+				if not _watch_presses(presses):
+					_board_tick(presses)
+					_watch_tick(dt)
+				return
 			for dev in presses:
 				if "pause" in presses[dev] and (dev == "kb1" or humans.values().has(dev) or humans.is_empty()):
 					pause()
@@ -2329,7 +2471,7 @@ func _start_replay() -> void:
 	replay.pose(_draw, _draw_puck)
 	replay.place_cam(_draw_puck.pos, 0.0)
 	split.show_replay(replay.cam)
-	hud.show_replay(true)
+	hud.show_replay(true, watch == null)
 	audio.replay_quiet = true
 	if net.test:
 		net.say("test: replay start at %.2f s into the goal's pause, score %d-%d, hold %.2f" % [m.phase_t, m.score[0],
@@ -2667,6 +2809,11 @@ func _show_over() -> void:
 	_over_box()
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	if watch != null:
+		watch_bar.visible = false
+		menus.watch_labels()
+		if m.phase != Match.Phase.OVER:
+			menus.show_end("THE RECORDING ENDS HERE", UiTheme.TEXT, "%d  -  %d" % [m.score[0], m.score[1]], "The match wasn't played to its end")
 	_tour_over()
 	menus.show_screen("over")
 	if net.test:
@@ -2707,6 +2854,11 @@ func step_frame(dt: float) -> void:
 	var live := mode == Mode.MATCH
 	if not live:
 		alpha = 1.0
+	var real := dt
+	if watch != null:             # #349: at the recording's speed (paused: nothing moves)
+		dt *= watch.speed()
+		if live:
+			alpha = watch.between(alpha)
 	if replay.active and _replay_frame(dt if live else 0.0):
 		return
 	_build_draw(alpha)
@@ -2722,7 +2874,7 @@ func step_frame(dt: float) -> void:
 				- m.phase_t)
 	if shot_arc != null and drill != null:
 		shot_arc.sync(drill.arc, drill.arc_id)
-	cam.follow(_draw_puck.pos, dt)
+	cam.follow(_draw_puck.pos, real)
 	if live:
 		for p in players:
 			var pc: PlayerCam = split.cams.get(p.id)

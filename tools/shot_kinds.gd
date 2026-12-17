@@ -15,6 +15,21 @@ extends RefCounted
 ## the shot; and whether the goalie was set as it left: sliding across the puck's line (from the middle of its net)
 ## slower than SET_SPEED, and facing within SET_FACE of the puck from the middle of its net (the way it faces to square
 ## up). Stepping out or back along that line (cutting the angle) still counts as set.
+##
+## "breakaway" above only says nobody stood in the way: an open look after ten seconds of passing is one too. So each shot
+## and goal also gets the play it came from (#346, `rush_report()`: the RUSH OR ZONE table), by how and how long ago the
+## shooting team got the puck into the end it attacks, with no loss since. A loss is the other team having the puck (a
+## skater or the goalie holding or playing it); a save, a block or a poke that the attackers pick up again is none.
+## - rush: they brought it over the blue line (carried, passed or sent in) less than RUSH_T s before;
+## - forecheck: they won it inside that end less than RUSH_T s before;
+## - faceoff: they won a draw in that end less than RUSH_T s before;
+## - zone: RUSH_T s or more after any of those: settled in their end;
+## - outside: shot from before the blue line; other: a goal off the other team's own play.
+## A rebound shot (REBOUND_T) counts to the play of the shot it came off. The puck must come DIP m back out over the line
+## to have left, so a carrier walking the line doesn't start a new rush.
+## RUSH_T: public hockey analytics call a shot within about 4-5 s of the puck coming from the neutral or own zone a rush
+## shot; our end is as deep as the NHL's (19.7 m from the blue line to the goal line against 19.5). At 5 s the puck has had
+## time to go in deep once and come back. The report also gives the shares at other limits.
 
 const REBOUND_T := 2.0
 const QUICK_T := 1.0
@@ -43,6 +58,26 @@ var _saved := -1               # whose shot the last save stopped
 var _saved_kind := ""          # ... and what kind of shot that was
 var _was := Vector3.ZERO       # the puck's velocity a tick ago, and each skater's facing: what a one-timer met (#343)
 var _faced := {}
+# --- Rush or zone (#346) ---
+const RUSH_T := 5.0
+const DIP := 1.0               # m
+const PLAYS := ["rush", "zone", "forecheck", "faceoff", "outside", "other"]
+const ENDS := ["goal", "shot", "lost", "out", "stopped"]
+var game := 0                  # selfplay's game number, kept with each shot and stay
+var stays: Array = []          # each time a team had the puck in the end it attacks: {"game", "team", "how", "secs", "end", "shots", "passes", "again"}
+var bare_goals: Array = []     # goals no shot was credited with: {"game", "play", ...}
+var _team := -1                # whose puck it is (the last team to have it; -1: nobody since the whistle)
+var _draw := false             # nobody has had it since a draw was left open
+var _passes := 0               # passes received in this possession ...
+var _in := false               # the puck is in the end _team attacks, since _in_t, got there _how ("rush", "forecheck", "faceoff")
+var _in_t := 0.0
+var _how := ""
+var _in_passes := 0            # ... and since _in_t
+var _in_shots := 0
+var _shot_open := false        # their last touch was a shot, at _shot_at
+var _shot_at := 0.0
+var _end_t := [INF, INF]       # since when the puck has been in the end each team attacks (INF: it isn't), whoever has it
+var _lost_stay := [-1, -1]     # each team's last stay if it was lost and the puck hasn't left since
 
 
 ## Call once per tick after Match.step (its events are this tick's).
@@ -56,6 +91,7 @@ func tick(m: Match) -> void:
 			_deke[s.id] = t
 	var last_goal_shot := false
 	for e in m.events:
+		_play_event(m, e)
 		match String(e["kind"]):
 			"save":
 				_rebound_t = t
@@ -83,6 +119,8 @@ func tick(m: Match) -> void:
 			"goal":
 				if not last_goal_shot:
 					no_shot_goals += 1
+					_bare_goal(m, int(e["team"]))
+	_play_tick(m)
 	_was = m.puck.vel
 	for s in m.skaters:
 		_faced[s.id] = s.forward()
@@ -138,11 +176,13 @@ func _shot(m: Match, e: Dictionary) -> void:
 	var across := (gv - look.normalized() * gv.dot(look.normalized())).length() if look.length() > 0.2 else gv.length()
 	var gset := across < SET_SPEED and face < SET_FACE
 	var own := float(g.get("set_t")) >= OWN_SET if g.get("set_t") != null else false   # the goalie's own quick read (#130)
+	var rush := _play_of(m, s, kind == "rebound")
 	shots.append({"kind": kind, "react": t - change_t, "set": gset, "own": own, "speed": m.puck.shot_speed, "dist": dist,
 		"open": open, "goal": false, "one_timer": e.get("one_timer", false), "type": String(e.get("type", "")),
 		"warn": float(e.get("warn", 0.0)), "hidden": bool(e.get("hidden", false)),
 		"who": s.id, "role": s.role, "since": t - _rebound_t, "own_reb": kind == "rebound" and _saved == s.id,
 		"first": _saved_kind, "turn": _turn_to(s, goal - s.pos), "puck_turn": _turn_to(s, -_was)})
+	shots[-1].merge(rush)
 
 
 ## Degrees between the way `s` faced the tick before and `way`.
@@ -199,6 +239,230 @@ func put_backs() -> String:
 		by.append("%s %d/%d" % [ro, roles[ro][1], roles[ro][0]])
 	return "PUT-BACKS (#342, #343): " + "; ".join(out) + "\n  after the save, median s: rebounds %.2f, his own %.2f; a one-timer's turn to the net median %.0f deg, to the puck %.0f deg; one-timers in / shot by class: %s" % [
 		_median(reb_t), _median(own_t), _median(turn), _median(pturn), ", ".join(by)]
+
+
+# --- Rush or zone (#346) ---------------------------------------------------------------------------------------------
+
+## Team `tm` has the puck now. If it was the other's (or nobody's since the whistle) a new possession starts, and a new
+## stay if it's already in the end they attack.
+func _has_it(m: Match, tm: int, drawn := false) -> void:
+	if tm == _team:
+		return
+	_leave("lost")
+	var drew := drawn or (_draw and _team < 0)
+	_team = tm
+	_draw = false
+	_passes = 0
+	_shot_open = false
+	if m.puck.pos.z * Rink.attack_sign(tm) > Rink.BLUE_Z:
+		_arrive("faceoff" if drew else "forecheck")
+
+
+func _arrive(how: String) -> void:
+	_in = true
+	_in_t = t
+	_how = how
+	_in_passes = 0
+	_in_shots = 0
+	if int(_lost_stay[_team]) >= 0:
+		stays[int(_lost_stay[_team])]["again"] = true
+		_lost_stay[_team] = -1
+
+
+## Their stay in that end is over. A shot they never got back ended it, when it left the stick, whatever came after.
+func _leave(end: String) -> void:
+	if not _in:
+		return
+	_in = false
+	if _shot_open and end != "goal":
+		end = "shot"
+	stays.append({"game": game, "team": _team, "how": _how, "secs": maxf((_shot_at if _shot_open else t) - _in_t, 0.0), "end": end,
+		"shots": _in_shots, "passes": _in_passes, "again": false})
+	if end == "lost":
+		_lost_stay[_team] = stays.size() - 1
+
+
+func _play_event(m: Match, e: Dictionary) -> void:
+	match String(e["kind"]):
+		"draw":
+			_leave("stopped")
+			_team = -1
+			_draw = true
+			_lost_stay = [-1, -1]
+			if int(e["who"]) >= 0:
+				_has_it(m, int(e["team"]), true)
+		"receive":
+			var s: Skater = m.skaters[int(e["who"])]
+			_has_it(m, s.team)
+			_shot_open = false
+			# (tick's own match, after this, forgets _pass)
+			if not _pass.is_empty() and int(_pass["team"]) == s.team and int(_pass["who"]) != s.id:
+				_passes += 1
+				_in_passes += 1
+		"pass", "shot", "goalie_play":
+			_has_it(m, m.skaters[int(e["who"])].team)
+			_shot_open = String(e["kind"]) == "shot"
+			_shot_at = t
+
+
+## After the tick's events: who holds it, the blue line, and the whistle.
+func _play_tick(m: Match) -> void:
+	if m.phase != Match.Phase.PLAY:
+		var scored := false
+		for e in m.events:
+			scored = scored or (String(e["kind"]) == "goal" and int(e["team"]) == _team)
+		_leave("goal" if scored else "stopped")
+		_team = -1
+		_draw = false
+		_end_t = [INF, INF]
+		return
+	if m.puck.holder >= 0:
+		_has_it(m, m.skaters[m.puck.holder].team)
+		_shot_open = false
+	for tm in 2:
+		var z := m.puck.pos.z * Rink.attack_sign(tm)
+		if z > Rink.BLUE_Z:
+			_end_t[tm] = minf(float(_end_t[tm]), t)
+			if tm == _team and not _in:
+				_arrive("rush")
+		elif z < Rink.BLUE_Z - DIP:
+			_end_t[tm] = INF
+			_lost_stay[tm] = -1
+			if tm == _team and _in:
+				_leave("out" if m.puck.last_team == tm else "lost")
+
+
+## The play `s`'s shot comes from; `second`: it's a rebound, so the play of the shot before it, if that was his team's.
+func _play_of(m: Match, s: Skater, second: bool) -> Dictionary:
+	var since := t - _in_t
+	var play := "outside"
+	if _in:
+		_in_shots += 1
+		play = _how if since < RUSH_T else "zone"
+	var goal := Rink.target_goal(s.team)
+	var clear := true
+	for o in m.team_skaters(1 - s.team):
+		if not o.out_of_play() and o.pos.distance_to(goal) < s.pos.distance_to(goal):
+			clear = false
+	var out := {"game": game, "team": s.team, "t": t, "play": play, "clear": clear, "how": _how if _in else "", "in_t": since if _in else -1.0,
+		"passes": _passes, "in_passes": _in_passes if _in else 0, "second": false,
+		"puck_in": maxf(t - float(_end_t[s.team]), 0.0)}
+	if second:
+		for i in range(shots.size() - 1, -1, -1):
+			var f: Dictionary = shots[i]
+			if int(f["game"]) != game or t - float(f["t"]) > REBOUND_T * 2.0:
+				break
+			if int(f["team"]) == s.team:
+				for k in ["play", "how", "in_t", "passes", "in_passes", "puck_in"]:
+					out[k] = f[k]
+				out["second"] = true
+				break
+	return out
+
+
+## A goal no shot was credited with (off a body, a pass that went in, an own goal): the play of the scorers' shot within
+## REBOUND_T before it, else the one they're in.
+func _bare_goal(m: Match, tm: int) -> void:
+	var g := {"game": game, "team": tm, "play": "other"}
+	if not shots.is_empty() and int(shots[-1]["game"]) == game and int(shots[-1]["team"]) == tm and t - float(shots[-1]["t"]) <= REBOUND_T:
+		g["play"] = shots[-1]["play"]
+	elif _team == tm:
+		g["play"] = "outside" if not _in else (_how if t - _in_t < RUSH_T else "zone")
+	bare_goals.append(g)
+
+
+## The RUSH OR ZONE table (#346) and the settled possessions.
+func rush_report(games: int) -> String:
+	var gm := float(maxi(games, 1))
+	var goals := bare_goals.size()
+	for sh in shots:
+		goals += 1 if sh["goal"] else 0
+	var out := PackedStringArray()
+	out.append("RUSH OR ZONE (#346; %d goals, %d of them with no shot credited; rush under %.0f s after the blue line): play | goals (a game, share) | shots (a game, scored) | second chances, goals / shots | passes before it, mean, goals / shots (in that end) | none at all, shots | nobody in the way, goals / shots (scored) | no defender nearer the net than him, goals / shots | puck in that end %.0f s already, shots" % [
+		goals, bare_goals.size(), RUSH_T, RUSH_T])
+	for p in PLAYS:
+		var n := {"g": 0, "s": 0, "g2": 0, "s2": 0, "pg": 0, "ps": 0, "zg": 0, "zs": 0, "p0": 0, "og": 0, "os": 0, "cg": 0, "cs": 0, "long": 0}
+		var bare := 0
+		for b in bare_goals:
+			bare += 1 if b["play"] == p else 0
+		for sh in shots:
+			if sh["play"] != p:
+				continue
+			n["s"] += 1
+			n["s2"] += 1 if sh["second"] else 0
+			n["ps"] += int(sh["passes"])
+			n["zs"] += int(sh["in_passes"])
+			n["p0"] += 1 if int(sh["passes"]) == 0 else 0
+			n["os"] += 1 if sh["open"] else 0
+			n["cs"] += 1 if sh["clear"] else 0
+			n["long"] += 1 if float(sh["puck_in"]) >= RUSH_T else 0
+			if sh["goal"]:
+				n["g"] += 1
+				n["g2"] += 1 if sh["second"] else 0
+				n["pg"] += int(sh["passes"])
+				n["zg"] += int(sh["in_passes"])
+				n["og"] += 1 if sh["open"] else 0
+				n["cg"] += 1 if sh["clear"] else 0
+		if n["s"] + bare == 0:
+			continue
+		var g1 := maxf(n["g"], 1.0)
+		var s1 := maxf(n["s"], 1.0)
+		out.append("  %-9s | %3d (%.2f, %4.1f%%) | %4d (%.1f, %4.1f%%) | %d / %d | %.1f / %.1f (%.1f / %.1f) | %3.0f%% | %d / %d (%.0f%%) | %d / %d | %3.0f%%" % [p,
+			n["g"] + bare, (n["g"] + bare) / gm, 100.0 * (n["g"] + bare) / maxf(goals, 1), n["s"], n["s"] / gm, 100.0 * n["g"] / s1,
+			n["g2"], n["s2"], n["pg"] / g1, n["ps"] / s1, n["zg"] / g1, n["zs"] / s1, 100.0 * n["p0"] / s1,
+			n["og"], n["os"], 100.0 * n["og"] / maxf(n["os"], 1.0), n["cg"], n["cs"], 100.0 * n["long"] / s1])
+	# Each kind of the table above, by play: how many of the "breakaways" are rushes
+	for k in KINDS:
+		var by := PackedStringArray()
+		for p in PLAYS:
+			var a := [0, 0]
+			for sh in shots:
+				if sh["kind"] == k and sh["play"] == p:
+					a[0] += 1 if sh["goal"] else 0
+					a[1] += 1
+			if a[1] > 0:
+				by.append("%s %d/%d" % [p, a[0], a[1]])
+		out.append("  %s, goals / shots by play: %s" % [k, ", ".join(by)])
+	# How much the limit matters: the goals (with a shot) from that end under x s after it came in, whatever way
+	var lim := PackedStringArray()
+	for x in [3.0, 4.0, 5.0, 6.0, 8.0]:
+		var r := 0
+		var z := 0
+		for sh in shots:
+			if sh["goal"] and float(sh["in_t"]) >= 0.0:
+				r += 1 if sh["how"] == "rush" and float(sh["in_t"]) < x else 0
+				z += 1 if float(sh["in_t"]) >= x else 0
+		lim.append("%.0f s: %d / %d" % [x, r, z])
+	out.append("  rush / zone goals with another limit: " + ", ".join(lim))
+	out.append(_stay_line("in their end", stays, gm))
+	for how in ["rush", "forecheck", "faceoff"]:
+		out.append(_stay_line("... from a " + how, stays.filter(func(st: Dictionary) -> bool: return st["how"] == how), gm))
+	var long := stays.filter(func(st: Dictionary) -> bool: return float(st["secs"]) >= RUSH_T)
+	out.append(_stay_line("SETTLED (%.0f s or more)" % RUSH_T, long, gm))
+	var late := 0
+	for sh in shots:
+		late += 1 if sh["play"] == "zone" and not sh["second"] else 0
+	out.append("  settled: %.2f first shots for each settled possession; %d of %d had no shot at all, before or after the %.0f s" % [
+		late / maxf(long.size(), 1.0), long.filter(func(st: Dictionary) -> bool: return int(st["shots"]) == 0).size(), long.size(), RUSH_T])
+	return "\n".join(out)
+
+
+static func _stay_line(title: String, xs: Array, gm: float) -> String:
+	var secs: Array = []
+	var by := {}
+	var passes := 0
+	var again := 0
+	for st in xs:
+		secs.append(st["secs"])
+		by[st["end"]] = int(by.get(st["end"], 0)) + 1
+		passes += int(st["passes"])
+		again += 1 if st["again"] and st["end"] == "lost" else 0
+	var n := maxf(xs.size(), 1.0)
+	var ends := PackedStringArray()
+	for e in ENDS:
+		ends.append("%s %.0f%%" % [e, 100.0 * int(by.get(e, 0)) / n])
+	return "  possessions %s: %.1f a game, median %.1f s, %.1f passes each; ended: %s; of the lost, won back before the puck left %.0f%%" % [
+		title, xs.size() / gm, _median(secs), passes / n, ", ".join(ends), 100.0 * again / maxf(int(by.get("lost", 0)), 1.0)]
 
 
 ## The GOAL KINDS table: per kind, goals and their share, shots and the share scored, the goalie's time (median, on

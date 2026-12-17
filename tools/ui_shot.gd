@@ -37,7 +37,8 @@ const SCENES := ["front", "practice", "compendium", "compendium_druid_greenskins
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown",   # (#306)
 		"tour_camp", "tour_camp_bought",   # (#312)
-		"tour_host", "tour_guest", "tour_guest_camp"]   # (#318)
+		"tour_host", "tour_guest", "tour_guest_camp",   # (#318)
+		"front_watch", "watch", "watch_goal", "watch_over"]   # (#349)
 
 var _out := ""
 var _problems := 0
@@ -128,6 +129,28 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	match scene:
 		"front":
 			game.step_frame(DT)
+		"front_watch":
+			menus.focus_on("watch")
+			game.step_frame(DT)
+		"watch", "watch_goal", "watch_over":
+			# #349: the game's own recording: 20 s in; paused in its first goal's pause (the bar under the replay's mark); its final score
+			game.start_watch()
+			hud.tick(5.0)
+			var w: WatchMatch = game.watch
+			if scene == "watch":
+				game._watch_jump(1200)
+				_run(game, 1.0)
+			elif scene == "watch_goal":
+				var marks: Array = w.file.head["marks"]
+				game._watch_jump((int(marks[0][0]) if not marks.is_empty() else 600) - 30)
+				_run(game, 2.5)
+				game._watch_press("pause")
+				game._watch_press("speed")
+				game.step_tick(DT)
+				game.step_frame(DT)
+			else:
+				game._watch_jump(w.file.ticks)
+				game.step_frame(DT)
 		"practice":
 			menus.press("practice")
 		"tour_home", "tour_start", "tour_bracket", "tour_later", "tour_over", "tour_out", "tour_crown", "tour_camp", "tour_camp_bought", "tour_host", "tour_guest", "tour_guest_camp":
@@ -382,6 +405,8 @@ func _shoot(scene: String, size: Vector2i) -> void:
 	var view := root.get_visible_rect().size
 	var nodes := []
 	var layers := [game.split, game.hud, game.menus]
+	if game.watch_bar != null and game.watch_bar.visible:
+		layers.insert(2, game.watch_bar)   # (#349)
 	for li in layers.size():
 		if not (layers[li] as CanvasLayer).visible:
 			continue

@@ -219,7 +219,7 @@ a platformer). Follow it here unless the person you are working with says otherw
 
 Windows: double-click `play.bat` (finds `Godot_v4.7.1-stable_win64.exe` in `Documents\Godot`,
 `OneDrive\Documents\Godot` or on the PATH; refreshes Godot's class list when scripts changed). Command-line flags after
-`--`: `--bots` (watch six bots), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
+`--`: `--bots` (watch six bots), `--watch` (the recorded match of two perfect teams, #349; `--watch=FILE` another), `--quick` (straight into a match, keyboard and mouse), `--practice`, `--shooting`
 (practice's Shooting drill), `--checking` (practice's Checking drill, #87), `--goalie` (practice's Goalie drill, #103), `--tips`, `--passing`, `--onetimers` (practice's skill drills, #199), `--arena=castle|tavern|elven` (this run's arena, not saved), `--difficulty=expert|hard|normal|easy` (this run's bots' level, #271, not saved), `--host` /
 `--join=ADDR` [`--port=N`] (online play; the test flags are listed in `scripts/net/net.gd`'s header) and the updater's
 test flags (`--update-check` and others, in `scripts/updater.gd`'s header).
@@ -490,7 +490,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1042 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1055 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -498,6 +498,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | bot matches | `$GODOT --headless --path . --script res://tools/selfplay.gd -- --games=6 --seed=3` | `problems 0` |
 | bots' mistakes (#331; after changes to `bot.gd`) | `$GODOT --headless --path . --script res://tools/bot_probe.gd -- --games=6 --seed=40 [--lineup=pks,dcg] [--difficulty=1..4]` (about 2 min); `--versus=1,4` plays one level against another, `--versus=*5,*1` a tournament's stars (24 games, about 9 min) | a report, no pass mark: compare with the table in `docs/BOTS.md` |
 | the ceiling, whole matches (#335; after changes to `bot.gd`, if you want to know how far the bots are from perfect play) | `python tools/ceiling_play.py eval --dir=RUN --n=6 --arms=perfect,human,hands` (needs numpy; about 40 min on 4 cores; `--arms=hands` alone 2 min); first `$GODOT --headless --path . --script res://tools/ceiling_play.gd -- --clonecheck` | `CLONE 12 copies, 0 differ`; the rest a report: compare with `docs/ceiling/play.md` |
+| a new match of two perfect teams to watch (#349; only when somebody wants one) | `$GODOT --headless --path . --script res://tools/perfect_match.gd -- --out=FILE --minutes=3 --seed=2` (four processes, about 30 min), then `-- --check=FILE` (it reads `FILE.seen.json` beside it; don't commit that one), then FILE over `assets/matches/perfect_v_perfect.fbmatch`; `-- --numbers=12`: Expert bots' numbers beside it (4 min) | `CHECK ... 0 differ` |
 | class balance (#78; only when the owner asks) | `$GODOT --headless --path . --script res://tools/balance_check.gd -- --quick` (about 20 min; `--long` about 100 min) | it ends with a `VERDICT` line; compare with the baseline under Pipelines, Balance |
 | balance suite (#243) | only when the owner asks (16 Dec: "Could we switch to doing balance runs only when requested?"), never a step before shipping. One class or ability: `python tools/balance_suite.py check --ability=burst` (3 min), `check --class=monk` (6 min), with `--matches` for its 3v3s (17 min), `check --part=tips` (5 min), `check --quick` for what everyone feels (13 min); the full suite (7 min on GitHub's machines: push, then `gh workflow run balance.yml --ref <branch> -f size=full`, #290; 50 min here: `run --jobs=10`) | no pass mark: it prints old against new and says CHANGED or inside the noise; `docs/balance/README.md` |
 | play log | `$GODOT --headless --path . --script res://tools/log_check.gd -- --check` | `0 failed` |
@@ -743,6 +744,11 @@ Godot gotchas that cost time here:
   "go with 1, it looks slick af") is `scripts/view/ui_theme.gd` on the painted pieces in `assets/ui/` (9-slice) and the
   bundled Fira Sans Bold (`assets/fonts/`); `docs/DESIGN.md`, "The menus' look". `scripts/game.gd` runs a match
   and feeds the views; `scripts/boot.gd` is the main scene; `settings.gd`, `controls.gd`.
+- A recorded match (#349, the owner: "Give me a way to view a bot match between two perfect teams"): WATCH A MATCH on the front
+  menu. `scripts/net/match_file.gd` (`MatchFile`: the file, every tick as an online guest gets it, read as data only),
+  `scripts/watch_match.gd` (`WatchMatch`: where, how fast), `scripts/view/watch_bar.gd` (`WatchBar`: the buttons), `Game.start_watch`.
+  The match is `assets/matches/perfect_v_perfect.fbmatch`, made by `tools/perfect_match.gd`; it needs no new recording when the rules change
+  (the file names its own fields). `docs/DESIGN.md`, "Watching a match".
 - Goal replays (#89, the owner: "for goals, add a brief replay with slow mo near the end"): `scripts/view/replay.gd`
   (`Replay`). Game records every skater's plain fields and the puck's view fields each tick into a ring (5 s; no meshes,
   just values written in place), and 1.2 s into a goal's pause plays back 3 s before the goal to 0.4 s after through the

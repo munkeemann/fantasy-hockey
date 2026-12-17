@@ -2384,6 +2384,28 @@ teammate's place can be taken between rounds.
 Pictures: ui_shot's `tour_home`, `tour_start`, `tour_bracket`, `tour_later`, `tour_over`, `tour_out`, `tour_crown`;
 `docs/ui/tournament_*.jpg`.
 
+## Watching a match (#349)
+
+The owner: "Give me a way to view a bot match between two perfect teams". WATCH A MATCH on the front menu (SETTINGS and QUIT share a
+row now, so the column is no longer), or `play.bat --watch`.
+
+- **Played ahead of time.** The perfect team (docs/ceiling/play.md) tries some 50 plans before a move: a second of two such teams takes
+  about ten seconds on four cores. `tools/perfect_match.gd` plays it once and keeps it; the game plays the recording.
+- **What is kept is what was seen**, not the inputs: what an online guest is sent (`NetSnap`: the match, the puck, the eight skaters,
+  each tick's events), 60 times a second, so the camera, HUD, sounds, voices, hats and goal replays work as in any match. A
+  later change to the rules doesn't spoil it: the file names its fields and states, what the game no longer has is left
+  out. About 7 KB a second. Positions are kept to a quarter of a millimetre.
+- **The buttons**, along the bottom all the while: pause (Space / A), back and on 10 s (the arrows / LB RB or the d-pad), half, normal and double
+  speed (up and down / Y), leave (Esc / B); a click on one does the same. The line over them shows how far it is and the goals
+  so far, not the ones to come. Tab / Back holds the scoreboard up. At the end the final score: WATCH AGAIN or the menu.
+- **Nothing of the player's is touched**: no play log, settings, tournament or line-up.
+- **A file that can't be shown** (damaged, from a newer game, a class this one hasn't got) says so in words and goes back to the menu. It is
+  read as data only: a checksum, every length checked, no objects decoded.
+
+Picked by Claude, not yet confirmed by the owner: the button's name and place, the keys, that goals to come aren't marked.
+
+Pictures: ui_shot's `front_watch`, `watch`, `watch_goal`, `watch_over`.
+
 ## Not in the first build
 
 Online play, replays, set plays, more factions. (Sound and music came in on 12 Dec: four soundtrack

@@ -35,6 +35,12 @@ func follow(target: Vector3, dt: float) -> void:
 	_place(dt)
 
 
+## There at once (a recorded match jumped, #349).
+func jump(target: Vector3) -> void:
+	_shake = 0.0
+	follow(target, 100.0)
+
+
 ## Slow drift along the ice (behind the menus).
 func drift(t: float) -> void:
 	focus = Vector3(0.0, 0.8, sin(t * 0.12) * 14.0 * Rink.SCALE)

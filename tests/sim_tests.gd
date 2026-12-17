@@ -13,6 +13,7 @@ var passes := 0
 
 func _init() -> void:
 	_meter()
+	_match_file()
 	_meter_speeds()
 	_heavy_turns()
 	_hands()
@@ -10709,3 +10710,90 @@ func _camp() -> void:
 		for x in b.skaters:
 			sane = sane and x.pos.is_finite() and x.vel.length() < 40.0
 	ok(sane and b.stats.shots[0] + b.stats.shots[1] > 0, "#312: a minute of bots carrying every card plays on (%s shots)" % str(b.stats.shots))
+
+
+## #349: a recorded match read back is the match, tick for tick; one from a game with other fields still shows; a damaged one is
+## refused in words, whatever byte is wrong.
+func _match_file() -> void:
+	var m := Match.new([["monk", "cleric", "druid"], ["heavy", "paladin", "sorcerer"]], ["greenskins", "realm"], {}, 11)
+	m.clock = 12.0
+	var f := MatchFile.new()
+	f.begin(m, {"title": "a test"})
+	var seen: Array = []
+	for k in 60 * 14:
+		var its := []
+		for i in 6:
+			its.append(Bot.think(m, i))
+		m.step(its)
+		f.add(m)
+		seen.append([NetSnap.grab(m), var_to_bytes(m.events)])
+	var b := f.bytes(true)
+	var g := MatchFile.new()
+	var why := g.read(b)
+	ok(why == "" and g.ticks == 840 and g.head["lines"][0] == ["monk", "cleric", "druid"], "#349: a recorded match opens (%s, %d ticks, %d bytes)" % [why, g.ticks, b.size()])
+	var w := g.mirror()
+	var off := 0
+	var events := 0
+	for t in g.ticks:
+		var evs: Array = g.show(w, t)
+		var st := NetSnap.grab(w)
+		events += int(str(evs) != str(bytes_to_var(seen[t][1])))
+		for oi in st.size():
+			for j in st[oi].size():
+				var v: Variant = st[oi][j]
+				var x: Variant = seen[t][0][oi][j]
+				off += int(v.distance_to(x) > 0.001 if v is Vector3 else (absf(v - x) > 0.0005 if v is float else v != x))
+	ok(off == 0 and events == 0, "#349: every value and event of every tick reads back (%d values, %d ticks' events off)" % [off, events])
+	g.show(w, 700)
+	g.show(w, 3)
+	ok(w.puck.pos.distance_to((seen[3][0][1] as Array)[(NetSnap.fields()["puck"] as Array).find(&"pos")]) < 0.001, "#349: any tick in any order")
+	ok(g.show(w, 840) == null and g.show(w, -1) == null, "#349: nothing past either end")
+	# A game that has gained a field, lost one and moved its states about
+	var other := _refile(b, func(d: Dictionary) -> void:
+		for q in d["fields"]["skater"]:
+			if q[0] == "stamina":
+				q[0] = "breath"
+		d["states"].reverse())
+	var g2 := MatchFile.new()
+	why = g2.read(other)
+	var w2 := g2.mirror()
+	g2.show(w2, 400)
+	var s2: Skater = w2.skaters[1]
+	ok(why == "" and is_equal_approx(s2.stamina, g2.mirror().skaters[1].stamina) and s2.pos.distance_to((seen[400][0][3] as Array)[(NetSnap.fields()["skater"] as Array).find(&"pos")]) < 0.001,
+			"#349: a field the game hasn't got is left out, the rest shows (%s)" % why)
+	for c in [["a class it hasn't got", func(d: Dictionary) -> void: d["lines"][0][0] = "wizard", MatchFile.TOO_OLD],
+			["no places", func(d: Dictionary) -> void: d["fields"]["skater"][(NetSnap.fields()["skater"] as Array).find(&"pos")][0] = "spot", MatchFile.TOO_OLD],
+			["blocks that aren't there", func(d: Dictionary) -> void: d["blocks"][0][0] = 1e9, MatchFile.NOT_OURS],
+			["a block far too big", func(d: Dictionary) -> void: d["blocks"][0][1] = 1e12, MatchFile.NOT_OURS],
+			["columns that end too soon", func(d: Dictionary) -> void: d["fields"]["puck"].append(["more", TYPE_VECTOR3]), MatchFile.NOT_OURS],
+			["words for numbers", func(d: Dictionary) -> void: d["score"] = ["a", {}], MatchFile.NOT_OURS],
+			["no fields", func(d: Dictionary) -> void: d["fields"] = 3, MatchFile.NOT_OURS]]:
+		var q := MatchFile.new().read(_refile(b, c[1]))
+		ok(q == c[2], "#349: refused in words: %s (%s)" % [c[0], q])
+	var let := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 349
+	for k in 200:
+		var d := b.duplicate()
+		if k % 2 == 0:
+			d[rng.randi() % d.size()] ^= 1 + rng.randi() % 255
+		else:
+			d.resize(rng.randi() % d.size())
+		var q := MatchFile.new()
+		if q.read(d) == "":
+			# (a byte of the head that says nothing about the play, a name or a mark: then it must still show)
+			let += int(q.show(q.mirror(), 5) == null)
+	ok(let == 0, "#349: 200 damaged files, each refused or still whole")
+
+
+## A recording with its head changed.
+func _refile(b: PackedByteArray, change: Callable) -> PackedByteArray:
+	var n := b.decode_u32(12)
+	var d: Dictionary = JSON.parse_string(b.slice(16, 16 + n).get_string_from_utf8())
+	change.call(d)
+	var h := JSON.stringify(d).to_utf8_buffer()
+	var out := b.slice(0, 16)
+	out.encode_u32(12, h.size())
+	out.append_array(h)
+	out.append_array(b.slice(16 + n))
+	return out

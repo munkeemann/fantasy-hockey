@@ -81,6 +81,7 @@ var _recent_row: HBoxContainer
 var _join_status: Label
 var _compendium: Compendium
 var _tour_on := false            # #306: the final score and the pause menu are a tournament match's (tour_labels)
+var _watched := false            # #349: the final score's words are a recorded match's (watch_labels)
 var tour_view: TournamentView      # #306: the tournament's screens
 var _notice_title: Label
 var _notice_text: Label
@@ -142,6 +143,13 @@ func show_screen(name: String) -> void:
 			owner.release_focus()
 
 
+## Focus to a button of the screen showing, by its id (back from what it opened).
+func focus_on(id: String) -> void:
+	var b := _buttons.get(id) as Button
+	if b != null and b.is_visible_in_tree():
+		b.grab_focus()
+
+
 ## Esc / B. Returns false when this screen has nowhere to go back to (Game decides).
 func back() -> bool:
 	match screen:
@@ -196,6 +204,8 @@ func press(id: String) -> void:
 			game.tour_open()
 		"practice":
 			show_screen("practice")
+		"watch":
+			game.start_watch()
 		"compendium":
 			show_screen("compendium")
 		"settings", "settings_p":
@@ -458,19 +468,21 @@ func _build_front() -> void:
 	var upd := UpdateButton.new()
 	upd.button.focus_entered.connect(_front_focus.bind("update"))
 	col.add_child(upd)
-	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["compendium", "COMPENDIUM"],
-			["settings", "SETTINGS"], ["quit", "QUIT"]]:
-		if it[0] == "online":
-			# Online play: Host and Join side by side, together as wide as a button.
+	for it in [["play", "PLAY"], ["tournament", "TOURNAMENT"], ["practice", "PRACTICE"], ["online", ""], ["watch", "WATCH A MATCH"],
+			["compendium", "COMPENDIUM"], ["settings", ""]]:
+		if it[1] == "":
+			# Online play: Host and Join side by side, together as wide as a button. Settings and Quit too, so Watch a match
+			# (#349) has a row and the column is no longer than it was.
 			var row := UiTheme.hbox(10)
 			row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			for o in [["host", "HOST"], ["join", "JOIN"]]:
+			var pair: Array = [["host", "HOST"], ["join", "JOIN"]] if it[0] == "online" else [["settings", "SETTINGS"], ["quit", "QUIT"]]
+			for o in pair:
 				var ob := _button(o[0], o[1], 185)
 				ob.custom_minimum_size.y = FRONT_H
 				ob.focus_entered.connect(_front_focus.bind(o[0]))
 				row.add_child(ob)
-			var lb: Button = _buttons["host"]
-			var rb: Button = _buttons["join"]
+			var lb: Button = _buttons[pair[0][0]]
+			var rb: Button = _buttons[pair[1][0]]
 			lb.focus_neighbor_right = lb.get_path_to(rb)
 			lb.focus_neighbor_left = lb.get_path_to(lb)
 			rb.focus_neighbor_left = rb.get_path_to(lb)
@@ -1414,6 +1426,9 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 		_over_note.text = "Online: your friends come along."
 	var b := _buttons["rematch"] as Button
 	b.text = "CONTINUE" if on else "REMATCH"
+	if _watched:          # (the last one was a recording's: back to the usual prompts)
+		_watched = false
+		_tour_on = not on
 	(_buttons["over_menu"] as Button).visible = not on
 	if on != _tour_on:
 		_tour_on = on
@@ -1422,6 +1437,13 @@ func tour_labels(on: bool, guest: bool = false) -> void:
 		return
 	_pause_note.visible = true
 	_pause_note.text = "Tournament: leave, and this match starts over when you come back."
+
+
+## The final score of a recorded match (#349), after update_online and tour_labels: again, or the menu.
+func watch_labels() -> void:
+	(_buttons["rematch"] as Button).text = "WATCH AGAIN"
+	_footer("over", UiText.WATCH_OVER)
+	_watched = true
 
 
 # --- online: what only the host decides, joining, notices ---

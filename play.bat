@@ -1,5 +1,5 @@
 @echo off
-rem Starts Frostbreak on its front menu. Add --bots to watch six bots, --quick to skip the menus, --sandbox to practise alone.
+rem Starts Frostbreak on its front menu. Add --bots to watch six bots, --watch for the recorded match of two perfect teams, --quick to skip the menus, --sandbox to practise alone.
 rem Godot 4.7.1: Documents\Godot (or OneDrive\Documents\Godot) in your user folder, else godot.exe on the PATH.
 set "G=%USERPROFILE%\OneDrive\Documents\Godot\Godot_v4.7.1-stable_win64.exe"
 if not exist "%G%" set "G=%USERPROFILE%\Documents\Godot\Godot_v4.7.1-stable_win64.exe"

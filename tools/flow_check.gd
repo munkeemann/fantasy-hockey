@@ -3085,6 +3085,193 @@ func _tour_end_match(score: Array) -> void:
 	game.step_frame(DT)
 
 
+## A short bots' match with a goal in it, recorded: [the bytes, per tick [the puck, the score, the clock, the events' kinds], the goal's tick].
+func _recording(secs: float) -> Array:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["greenskins", "realm"], {}, 5)
+	m.clock = secs
+	var f := MatchFile.new()
+	f.begin(m, {"title": "a test"})
+	var seen: Array = []
+	var goal := -1
+	while m.phase != Match.Phase.OVER and seen.size() < 60 * 90:
+		if goal < 0 and m.phase == Match.Phase.PLAY and m.phase_t > 6.0:
+			_slide_in(m)
+		var its: Array = []
+		for i in 6:
+			its.append(Bot.think(m, i))
+		m.step(its)
+		var kinds: Array = []
+		for e in m.events:
+			kinds.append(String(e["kind"]))
+			if kinds[-1] == "goal":
+				m.goal_hold = HatShower.hold(int(e.get("n", 0)))
+				goal = seen.size() if goal < 0 else goal
+		f.add(m)
+		seen.append([m.puck.pos, m.score.duplicate(), m.clock, kinds])
+	return [f.bytes(true), seen, goal]
+
+
+## A recorded match (#349) on a real gamepad and the keyboard: found from the front menu, the game's own recording opens; then
+## a short one: what is shown is what was recorded, the goal and its replay, pause, 10 s back and on, the speeds, the
+## final score, again, leave. A damaged file is refused in words. No log, no settings, nothing of the player's is written.
+func _watch_checks(menus: Menus, hud: Hud) -> void:
+	game.enter_menu()
+	game.controls["pad0"] = Controls.new("pad0")
+	var saves_was := Settings.saves
+	var factions_was: Array = game.factions.duplicate()
+	(menus._buttons["play"] as Button).grab_focus()
+	var way: Array = []
+	for k in 8:
+		way.append(str(menus.state().focus))
+		if way[-1] == "watch":
+			break
+		await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	_ok("watch: WATCH A MATCH on the front menu, the d-pad gets there; under it what it is", way[-1] == "watch"
+			and "Perfect team" in menus._front_text.text, " > ".join(way))
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	await _tap_ui(JOY_BUTTON_DPAD_DOWN)
+	await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
+	var last := str(menus.state().focus)
+	await _tap_ui(JOY_BUTTON_DPAD_LEFT)
+	_ok("watch: SETTINGS and QUIT share the last row", last == "quit" and str(menus.state().focus) == "settings", last)
+	menus.focus_on("watch")
+	await _tap_ui(JOY_BUTTON_A)
+	game.step_tick(DT)
+	var m: Match = game.m
+	_ok("watch: A plays the game's own recording, two perfect teams", game.mode == game.Mode.MATCH and game.watch != null and game.humans.is_empty()
+			and m != null and game.watch.file.ticks > 60 * 60, menus._notice_text.text if game.watch == null else "%s long, %s" % [
+			WatchMatch.clock(game.watch.file.ticks), game.watch.file.head["score"]])
+	if game.watch != null:
+		_run(6.0)
+		await _tap_pad(JOY_BUTTON_B)
+	_ok("watch: B leaves, back on its button", game.mode == game.Mode.MENU and game.m == null and game.watch == null and game.watch_bar == null
+			and str(menus.state().focus) == "watch", str(menus.state().focus))
+	# The short one, tick for tick
+	var rec := _recording(16.0)
+	var path := OS.get_temp_dir().path_join("frostbreak_flow_%d.fbmatch" % OS.get_process_id())
+	var out := FileAccess.open(path, FileAccess.WRITE)
+	out.store_buffer(rec[0])
+	out.close()
+	var seen: Array = rec[1]
+	game.start_watch(path)
+	game.step_tick(DT)
+	await process_frame
+	m = game.m
+	var w: WatchMatch = game.watch
+	_ok("watch: a recording's own sides, no log, its bar along the bottom", m != null and m.factions == ["greenskins", "realm"] and game._log == null
+			and game.watch_bar.visible and root.get_visible_rect().encloses(game.watch_bar.state().rect), str(game.watch_bar.state()))
+	var off := 0
+	var replayed := false
+	var goal_at: int = rec[2]
+	game.event_counts.clear()
+	while w.at < goal_at + 200:
+		var want: Array = seen[w.at]
+		if m.puck.pos.distance_to(want[0]) > 0.001 or m.score != want[1] or absf(m.clock - float(want[2])) > 0.001:
+			off += 1
+		game.step_tick(DT)
+		if w.at % 4 == 0:
+			game.step_frame(DT * 4.0)
+		replayed = replayed or game.replay.active
+	var goals := 0
+	for k in range(1, w.at + 1):
+		goals += (seen[k][3] as Array).count("goal")
+	_ok("watch: the puck, the score and the clock tick for tick as recorded; the goal, its banner and its replay", off == 0 and replayed
+			and int(game.event_counts.get("goal", 0)) == goals and goals == 1 and m.score == seen[w.at][1], "%d of %d ticks off, replay %s" % [
+			off, w.at, replayed])
+	# Pause: nothing moves, the HUD stays; again: on
+	await _tap_pad(JOY_BUTTON_A)
+	var at := w.at
+	_run(1.0)
+	var still: bool = w.at == at and w.paused and game.watch_bar.state().pause == "Play"
+	await _tap_key(KEY_SPACE)
+	_run(0.5)
+	_ok("watch: A pauses it, Space plays on", still and w.at >= at + 29 and w.at <= at + 32, "%d > %d" % [at, w.at])
+	# The same with the mouse, on the button itself
+	var spot: Vector2 = (game.watch_bar._buttons["pause"] as Button).get_global_rect().get_center()
+	for k in 2:
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.position = spot
+			click.global_position = spot
+			click.pressed = down
+			root.push_input(click, true)
+			await process_frame
+		game.step_tick(DT)
+		still = still and w.paused == (k == 0)
+	_ok("watch: a click on Pause does the same", still)
+	# The speeds
+	var went: Array = []
+	for k in 4:
+		at = w.at
+		_run(1.0)
+		went.append("%s %d" % [game.watch_bar.state().speed, w.at - at])
+		if k == 1:
+			await _tap_key(KEY_DOWN)
+			await _tap_key(KEY_DOWN)
+		else:
+			await _tap_pad(JOY_BUTTON_Y)
+	while w.pick != 1:
+		game._watch_press("speed")
+	_ok("watch: Y and the arrows step the speed: half, normal, double", went == ["Normal speed 60", "Double speed 120", "Half speed 30", "Normal speed 60"], str(went))
+	# Back and on 10 s: the score and the clock with it, no banners left over
+	game._watch_jump(w.file.ticks / 2)
+	at = w.at
+	await _tap_pad(JOY_BUTTON_LEFT_SHOULDER)
+	var back := w.at
+	var shown: bool = m.puck.pos.distance_to(seen[back][0]) < 0.001 and m.score == seen[back][1]
+	await _tap_key(KEY_RIGHT)
+	_ok("watch: LB goes back 10 s, the right arrow on again; everything stands as it did then", at - back in range(596, 601) and w.at - back in range(600, 605)
+			and shown and m.puck.pos.distance_to(seen[w.at][0]) < 0.001 and not hud.match_state().replay, "%d > %d > %d" % [at, back, w.at])
+	game._watch_jump(goal_at - 5)
+	_run(2.0)
+	var mid: bool = game.replay.active
+	await _tap_pad(JOY_BUTTON_LEFT_SHOULDER)
+	_ok("watch: back out of a goal's replay: live again, the goal not scored yet", mid and not game.replay.active and m.score == seen[w.at][1]
+			and m.score[0] + m.score[1] == 0 and hud.match_state().banner == "", "replay %s, %s" % [mid, m.score])
+	# To the end: the final score, again, the menu
+	game._watch_jump(w.file.ticks - 90)
+	_run(2.0)
+	var over: Dictionary = menus.state()
+	_ok("watch: the final score as recorded, WATCH AGAIN", game.mode == game.Mode.OVER and menus.screen == "over" and not game.watch_bar.visible
+			and menus._over_score.text == "%d  -  %d" % [seen[-1][1][0], seen[-1][1][1]] and (menus._buttons["rematch"] as Button).text == "WATCH AGAIN"
+			and not menus._over_title.text.begins_with("THE REC"), "%s, %s" % [menus._over_title.text, over.focus])
+	await _tap_ui(JOY_BUTTON_A)
+	game.step_tick(DT)
+	var again: bool = game.mode == game.Mode.MATCH and game.watch != null and game.watch.at < 5
+	await _tap_key(KEY_ESCAPE)
+	_ok("watch: again from the start; Esc leaves, the teams as they were", again and game.mode == game.Mode.MENU and game.factions == factions_was
+			and Settings.saves == saves_was, str(game.factions))
+	# A damaged file, one of another version, none at all
+	var bad: Array = []
+	for how in 4:
+		var b: PackedByteArray = (rec[0] as PackedByteArray).duplicate()
+		if how == 0:
+			b[b.size() / 2] ^= 255
+		elif how == 1:
+			b.resize(b.size() / 2)
+		elif how == 2:
+			b.encode_u32(8, 99)
+		var g := FileAccess.open(path, FileAccess.WRITE)
+		g.store_buffer(b)
+		g.close()
+		game.start_watch(path if how < 3 else path + ".none")
+		bad.append(menus._notice_text.text if menus.screen == "notice" and game.m == null else "(shown?)")
+		await _tap_ui(JOY_BUTTON_A)
+	_ok("watch: a damaged, cut, newer or missing file says so and goes back to the menu", bad == [MatchFile.NOT_OURS, MatchFile.NOT_OURS,
+			MatchFile.TOO_NEW, "There is no recorded match here."] and menus.screen == "front", str(bad))
+	DirAccess.remove_absolute(path)
+	# An ordinary match after it: its pause, its REMATCH
+	game.joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "hand": 0.0}]
+	game._start_match()
+	_run(0.2)
+	game.m.phase = Match.Phase.OVER
+	game.m.score = [1, 0]
+	game._show_over()
+	_ok("watch: an ordinary match after it has REMATCH back", (menus._buttons["rematch"] as Button).text == "REMATCH" and game.watch == null)
+	game.enter_menu()
+
+
 func _main() -> void:
 	game = GAME.new()
 	root.add_child(game)
@@ -3596,6 +3783,7 @@ func _main() -> void:
 		_camera_side_checks("practice, the same person shooting right")
 		_hand_aim_check(m.skaters[me], game.split.cams[me])
 	await _tournament_checks(menus)
+	await _watch_checks(menus, hud)
 	print("flow_check: %d steps, %d failed" % [_steps, _failed])
 	game.queue_free()
 	await process_frame

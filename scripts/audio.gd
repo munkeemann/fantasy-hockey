@@ -832,6 +832,11 @@ func tick(_dt: float) -> void:
 		_count = -1
 
 
+## A recorded match jumped (#349): how everyone stands now is not news.
+func jumped() -> void:
+	_m = null
+
+
 ## Heavier skaters sound lower.
 static func _pitch(s: Skater) -> float:
 	return float(PITCH.get(Skater.weight_of(s.role), 1.0))   # by weight (#115)
