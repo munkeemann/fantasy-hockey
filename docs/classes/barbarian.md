@@ -53,6 +53,8 @@ The war-cleaver (ticket 27): a sword blade for a shaft, a hockey blade at the en
 hockey stick for the heavy. It's got a sword blade for a shaft but a hockey blade at the end." Of three Gemini
 concepts (a knight's greatsword, an orc war-cleaver, a dwarven runeblade) the owner picked the second: "Do #2 and add
 it to the barbarian". Meshy model: `assets/sticks/war_cleaver_meshy.glb`.
+Since ticket 325 the orc warlord carries it too (Sean: "Barbarian on greenskins should have barbarian weapon");
+he keeps his own lifted carry, the Realm's barbarian his low one.
 
 ![The picked concept: the war-cleaver](../concept/heavy_stick_2.jpg)
 
@@ -188,6 +190,7 @@ the match stays hockey".
 - Ticket 301: concentration: floored or killed, the charged shot is lost.
 - Ticket 242: the Bruiser officially renamed the Barbarian, on both sides.
 - Ticket 254: the orc warlord gets the swing, the blast and the rebuff.
+- Ticket 325: the orc warlord carries the war-cleaver too.
 
 ## Open questions
 

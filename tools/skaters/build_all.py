@@ -84,6 +84,8 @@ LOOKS = {
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
     "realm_heavy": "war_cleaver_meshy.glb",     # the owner's pick of three concepts (docs/concept/heavy_stick_2.jpg)
+    # #325, Sean: "Barbarian on greenskins should have barbarian weapon": the orc warlord is the Barbarian too (#254)
+    "greenskins_heavy": "war_cleaver_meshy.glb",
     # #122: the owner's hunter's-yew bow-sticks, the stick itself the bow, strung under it (Meshy; fitted by
     # tools/skaters/prep_bow_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
     "realm_ranger": "elf_bow_stick.glb",

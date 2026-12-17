@@ -1040,8 +1040,8 @@ Godot gotchas that cost time here:
   `tools/skaters/build_all.py` and rebuild the look. The build stands it on the `fb_stick` bone by itself: the top
   hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
   built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
-  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
-  the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
+  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. Both Barbarians carry
+  the war-cleaver (`war_cleaver_meshy.glb`; the orc warlord since #325, Sean: "Barbarian on greenskins should have barbarian weapon"), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
   the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
   `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`), the Rogues theirs (#174, `prep_rogue_stick.py`), the Monks theirs (#173,
   `prep_monk_stick.py`);
