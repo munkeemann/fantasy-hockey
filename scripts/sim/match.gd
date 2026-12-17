@@ -614,15 +614,14 @@ const BLESS_DRAG := 2.0        # m/s/s: she slows a little, gliding on
 # off the ice). The curve is a circle's arc from the way it left to the corner (Puck.steer: it turns at 2 v sin(a) / d,
 # a the angle off the corner, d the way to it), held up against gravity, so it arrives; at most GUIDE_OFF off the line to
 # the corner as it leaves (a crosshair further off is brought in to that). Any touch (a save, a block, a stick, the
-# boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it by the
-# corner it's bound for (Goalie.cross, shot_line), GUIDE_LATE later than a straight shot (the curve fools them a
-# little). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
+# boards, a post), the goal line or GUIDE_MAX ends the magic: then it's a puck like any other. Goalies read it on the
+# way it will really go (#347: Goalie.guided_path), but misjudge where it comes in while it still bends
+# (Goalie.curve_off). The shield's cooldown (one ability_cd for both). Numbers chosen by Claude.
 const GUIDE_POWER := 0.75      # of the meter: a bot's guided shot, 28 m/s for the Cleric (shot_speed_for; Bot._guided_at)
 const GUIDE_IN := 0.32         # m inside the posts and under the bar: the corner it's bound for (the puck's middle)
 const GUIDE_LOW := 0.2         # m: a low corner's height
 const GUIDE_OFF := 0.9         # rad (52 degrees): the most the crosshair's way may be off the corner's as it leaves
 const GUIDE_MAX := 2.0         # s: the magic gives out
-const GUIDE_LATE := 0.04       # s: the goalie reads a guided shot this much later than a straight one
 # The Cleric's passive (#175, the owner: "Silence: prevents nearby opponents from using active abilities"): an opponent
 # skater within her reach (Skater.ROLES "silence", 4 m middle to middle) can't use Y: its press does nothing, spends no
 # cooldown and makes a "silenced" event (the HUD says SILENCED to a person). Any of her Y moves, with the puck or
@@ -2963,7 +2962,7 @@ func _guided_shot(s: Skater, corner: Vector3) -> void:
 	puck.guide_at = corner
 	puck.guide_t = 0.0
 	puck.guide_by = s.id
-	puck.read_late += GUIDE_LATE
+	puck.curve_miss = Vector2(rng.randf(), rng.randf())   # #347: how far he misjudges the curve
 	# the shot's on-target test (#55) again, with the curve (_let_go tested a straight one)
 	var on := Puck.would_score(puck.pos, puck.vel, 3.0, 1.0, corner) == 1 - s.team
 	if not _shot.is_empty() and bool(_shot["on_target"]) != on:
@@ -3796,6 +3795,8 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		puck.shot_by = -1
 		puck.shot_type = ""
 		puck.warn = 0.0
+		puck.read_late = 0.0       # (#347: the last shot's; a goalie reads a pass going in too)
+		puck.read_err = 0.0
 		stats["passes"][s.team] += 1
 		events.append({"kind": "pass", "who": s.id, "to": to})
 

@@ -25,6 +25,12 @@ How to read the rates:
    in front, but it needs the stick within about a degree.
 4. The rest is good hockey: move the goalie, then shoot at what it left. Defenders stop most of it.
 
+**Since then** (ticket 347, 17 Dec): the goalie follows the guided shot's curve (less surely close in, as the owner wants it) and
+reads a pass going in like a shot, so 1 and 3 no longer work as written below. The whole swing again
+(`sky --n=6`, 10,080 shots): to the side and above level 482 of 3,840 (13%, 49% before), behind her and above level 163 of
+1,440 (11%, 82% before). What is left is close in: 39% from 7 m, 21% from 14 m, 1% from 24 m and further (45 degrees or more
+off the net).
+
 ## Exploit: the Cleric's guided shot
 
 **How:** with the puck press Y, turn the camera round until the crosshair is behind you and level or higher, tap LT.
