@@ -2,12 +2,14 @@ class_name TournamentView
 extends RefCounted
 ## The tournament's screens (#306), among the menus' own (Menus makes one of these and sends it every "tour_" button):
 ## - "tour_home": a run is on: CONTINUE it, or a NEW one.
-## - "tour_start": the person's class, two teammates, whose bodies the team has, and one of eight lords.
+## - "tour_start": the person's class, two teammates, whose bodies the team has, the bots' level (#330), and one of eight lords.
 ## - "tour_bracket": 32 crests, the lines, every finished game's score, the next opponent with its stars, PLAY.
 ## - "tour_end": knocked out (by whom, when, and who took the crown), or the crown.
 ## - "tour_camp": the night after a win (#312), a page of its own: CampView.
 ## Online (#318): the bracket's INVITE ONLINE opens the run to friends, who see these same screens (Game.tour_guest): theirs
 ## have no PLAY (the host's), and their teammate rows take a teammate or give it up. refresh() draws the one up again.
+## #330: the bracket's YOUR CLASS row changes the class of the skater the person here plays (the host's own, a guest's
+## teammate) between matches, and the line under the title says the run's bots' level to everyone.
 ## Game owns the run (Game.tour, a Tournament) and what happens; this draws it and passes on the presses.
 
 const SCREENS := ["tour_home", "tour_start", "tour_bracket", "tour_end", "tour_camp"]
@@ -22,6 +24,7 @@ var game: Node
 var roles := ["ranger", "heavy", "rogue"]   # the start screen's picks
 var lord := 0
 var faction := "realm"
+var difficulty := 0                         # #330: the start screen's Bots row (1 Expert ... 4 Easy; 0: the setting's, once opened)
 
 var _rows: Array[UiOption] = []
 var _lords: Array[Button] = []
@@ -34,6 +37,7 @@ var _board: Control
 var _home_box: VBoxContainer
 var _end_box: VBoxContainer
 var _mates: Array[UiOption] = []
+var _class: UiOption = null                 # #330: the bracket's YOUR CLASS
 var camp: CampView
 
 
@@ -104,7 +108,7 @@ func press(id: String) -> void:
 		"tour_new":
 			menus.show_screen("tour_start")
 		"tour_begin":
-			game.tour_begin(roles, lord, faction, menus.last_dev)
+			game.tour_begin(roles, lord, faction, menus.last_dev, difficulty)
 		"tour_play":
 			game.tour_play(menus.last_dev)
 		"tour_see":
@@ -196,11 +200,11 @@ func _build_start() -> void:
 	var v := menus._screen("tour_start")
 	var inner := UiTheme.vbox(12)
 	inner.add_child(menus._title("A NEW TOURNAMENT"))
-	inner.add_child(_words("32 lords, five rounds, one crown. Lose once and you are out. The same three skate all the way.", 20, UiTheme.DIM))
+	inner.add_child(_words("32 lords, five rounds, one crown. Lose once and you are out. Classes can change between matches.", 20, UiTheme.DIM))
 	var mid := UiTheme.hbox(28)
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	var rows := UiTheme.vbox(8)
-	for it in ["You", "Teammate", "Teammate", "Faction"]:
+	for it in ["You", "Teammate", "Teammate", "Faction", "Bots"]:
 		var r := UiOption.new(it, "tour_row%d" % _rows.size(), 520)
 		r.set_meta("id", "tour_row%d" % _rows.size())
 		r.stepped.connect(_step.bind(_rows.size()))
@@ -259,7 +263,9 @@ func _build_start() -> void:
 
 func _step(dir: int, row: int) -> void:
 	Audio.ui("move")
-	if row == 3:
+	if row == 4:
+		difficulty = wrapi(difficulty - 1 + dir, 0, Bot.LEVEL_NAMES.size()) + 1
+	elif row == 3:
 		var f := UiText.faction_ids()
 		faction = f[wrapi(f.find(faction) + dir, 0, f.size())]
 	else:
@@ -275,6 +281,9 @@ func _pick_lord(i: int) -> void:
 
 
 func _show_start() -> void:
+	if difficulty < 1:
+		difficulty = clampi(int(Settings.val("difficulty")), 1, Bot.LEVEL_NAMES.size())   # (the person's usual level to begin with)
+	_rows[4].show_value(level_name(difficulty))
 	for i in 3:
 		_rows[i].show_value(UiText.class_name_of(roles[i]).capitalize())
 	_rows[3].show_value(UiText.faction_name(faction).capitalize())
@@ -294,7 +303,15 @@ func _show_start() -> void:
 	_show_class(0)
 
 
+static func level_name(d: int) -> String:
+	return String(Bot.LEVEL_NAMES[clampi(d - 1, 0, Bot.LEVEL_NAMES.size() - 1)])
+
+
 func _show_class(row: int) -> void:
+	if row == 4:
+		_class_name.text = "Bots: %s" % level_name(difficulty)
+		_class_line.text = "How well every bot aims in every match of the run, your teammates' and the rivals'. A rival's stars still say how good it is."
+		return
 	if row == 3:
 		_class_name.text = UiText.faction_name(faction).capitalize()
 		_class_line.text = "Whose bodies your three and your goalie have. Every rival wears the other side's."
@@ -328,6 +345,7 @@ static func spot(r: int, i: int) -> Vector2:
 func _show_bracket() -> void:
 	_clear(_board)
 	_mates.clear()
+	_class = null
 	var t: Tournament = game.tour
 	if t == null:
 		return
@@ -393,9 +411,16 @@ func _show_bracket() -> void:
 	else:
 		var foe: Dictionary = t.teams[t.rival()]
 		box.add_child(_words("NEXT OPPONENT", 18, UiTheme.DIM))
-		box.add_child(Heraldry.crest(int(foe.lord), 70.0))
-		box.add_child(_words(Tournament.team_name(int(foe.lord)), 26, UiTheme.GOLD))
-		box.add_child(_words(classes_text(foe.roles), 20, UiTheme.WOOD_TEXT, 376))
+		# The crest beside its name and classes (#330: room for YOUR CLASS under the crown).
+		var head := UiTheme.hbox(12)
+		head.alignment = BoxContainer.ALIGNMENT_CENTER
+		head.add_child(Heraldry.crest(int(foe.lord), 70.0))
+		var named := UiTheme.vbox(2)
+		named.alignment = BoxContainer.ALIGNMENT_CENTER
+		named.add_child(_words(Tournament.team_name(int(foe.lord)), 26, UiTheme.GOLD))
+		named.add_child(_words(classes_text(foe.roles), 20, UiTheme.WOOD_TEXT))
+		head.add_child(named)
+		box.add_child(head)
 		box.add_child(_rating("STRENGTH", foe.strength))
 		box.add_child(_rating("SKILL", foe.skill))
 		box.add_child(_rating("TEAMWORK", foe.teamwork))
@@ -407,9 +432,12 @@ func _show_bracket() -> void:
 		var hosting: bool = game.net.is_host()
 		var row := UiTheme.hbox(10)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var bots := "Bots: %s%s." % [level_name(t.difficulty), " (the host's)" if guest else ""]   # #330
 		if guest:
-			_say(put, "The host starts the match. Pick a teammate to play it, again to give it up.")
+			_say(put, bots + "   The host starts the match. Pick a teammate to play it, again to give it up.")
 		else:
+			if not hosting:
+				_say(put, bots)
 			first = menus._button("tour_play", "PLAY", 140 if camp_up else 190)
 			row.add_child(first)
 		if camp_up:
@@ -419,6 +447,14 @@ func _show_bracket() -> void:
 		if guest:
 			first = out
 		box.add_child(row)
+		# #330: the class of the skater played from here (a guest's once it has a teammate), kept for the matches after.
+		var spot: int = game.tour_my_spot()
+		if spot >= 0:
+			_class = UiOption.new("Your class", "tour_class", 376)
+			_class.set_meta("id", "tour_class")
+			_class.stepped.connect(_step_class)
+			_class.show_value(UiText.class_name_of(t.my_roles[spot]).capitalize())
+			box.add_child(_class)
 		# Other people on this PC can take the teammates (offline split screen, as any match), or friends online (#318).
 		if guest or hosting or game.tour_devices().size() > 0:
 			for k in 2:
@@ -433,11 +469,18 @@ func _show_bracket() -> void:
 		else:
 			box.add_child(menus._button("tour_online", "STOP INVITING" if hosting else "INVITE ONLINE", 376))
 			if hosting:
-				_say(put, "Friends: JOIN on the front menu.   " + Net.address_line(game.net.port))
+				_say(put, bots + "   Friends: JOIN on the front menu.   " + Net.address_line(game.net.port))
 	_board.add_child(panel)
 	panel.reset_size()
 	panel.position = Vector2(800.0 - panel.size.x * 0.5, minf(252.0, 834.0 - panel.size.y))
 	menus._first["tour_bracket"] = first
+
+
+func _step_class(dir: int) -> void:
+	Audio.ui("move")
+	game.tour_step_role(dir)
+	if not game.tour_guest:
+		refresh()   # (a guest's comes back with the host's answer)
 
 
 func _step_mate(dir: int, k: int) -> void:
@@ -508,4 +551,5 @@ func _show_end() -> void:
 func state() -> Dictionary:
 	var node: Node = menus._screens.get(menus.screen)
 	return {"camp": camp.state() if menus.screen == "tour_camp" else {}, "texts": Menus._texts(node) if menus.screen in SCREENS else [], "mates": _mates.map(func(o): return o.value_text()),
+			"class": _class.value_text() if _class != null else "",
 			"rows": _rows.map(func(o): return o.value_text()), "lord": lord}

@@ -30,13 +30,15 @@ What runs (about two minutes; the games run at below-normal priority):
      client  --join=127.0.0.1 --humans=1 --net-test --net-goalie --leave-after=8   (#103) its stand-in takes the
                                                                              goal's spot, plays it as a person and
                                                                              starts the glove save; leaves 8 s in
-  D  host    --host --tour --start-when=1 --length=14 --net-test --quit-after=110   (#318) a tournament open to
-                                                                             friends: plays, wins, camps until a guest
+  D  host    --host --tour --start-when=1 --length=14 --net-test --quit-after=110 --difficulty=hard   (#318) a
+                                                                             tournament open to friends (#330: its bots
+                                                                             on Hard): plays, wins, camps until a guest
                                                                              has bought a card, plays the next match
      client  --join=127.0.0.1 --humans=1 --net-test (twice)                  two friends: the first takes a teammate,
                                                                              plays and buys; the second comes in the
                                                                              middle of the first match and takes the
-                                                                             other teammate at the camp
+                                                                             other teammate at the camp; at the camp
+                                                                             each of the three steps its own class
 They log "net: H ..." / "net: C ..." lines (positions every 10 host ticks and at the final score, goals, who plays
 which skater), which this reads. --keep=DIR keeps the logs there.
 
@@ -81,6 +83,8 @@ Checks:
   tour        (D, #318) both friends play a teammate (the late one from the second match), the run goes round -> camp
               -> round without anybody joining again, and every PC has the same round, gold and cards
   tour cards  (D) the friend's card is bought on the host, and worn in the next match's build on every PC alike
+  tour class  (D, #330) at the camp the host and each friend change the class of the skater they play: the second
+              match's line-up has the three new classes on every PC, and its bots play at the run's level (Hard) on all
   draw        (B, #299) the client's centre holds the left stick back through the faceoff: the host reads it as "back",
               and every draw comes to the client as the host decided it (who won, where it was sent)
   errors      no engine or script errors in any of the games
@@ -506,7 +510,8 @@ def main():
     finish(client_c, 50)
     finish(host_c, 60)
     # --- D: a tournament with two friends (#318) ---
-    host_d = launch(godot, ["--host", "--tour", "--start-when=1", "--length=14", "--net-test", "--quit-after=110"] + common,
+    host_d = launch(godot, ["--host", "--tour", "--start-when=1", "--length=14", "--net-test", "--quit-after=110",
+                            "--difficulty=hard"] + common,
                     logs["host_d"])
     wait_for(logs["host_d"], "hosting on port", 30)
     client_d = launch(godot, ["--join=127.0.0.1", "--humans=1", "--net-test", "--quit-after=110"] + common, logs["client_d"])
@@ -594,6 +599,18 @@ def main():
     check("tour cards", bool(bought) and bought.group(1) != "[[],[],[]]" and len(set(builds)) == 1 and builds[0] != "-",
           "bought %s; the second match built %s" % (bought.group(1) if bought else "-",
                                                    "the same on all three" if len(set(builds)) == 1 else "differently"))
+
+    # tour class (#330)
+    asks = [find(x, r"test: skater (\d) asks for (\w+)") for x in (HD, CD, CE)]
+    want = {int(a.group(1)): a.group(2) for a in asks if a}
+    starts = [find(x, r"match 2 start.*line-ups (\S+) v .*difficulty (\w+)") for x in (HD, CD, CE)]
+    ups = [st.group(1).split(",") if st else [] for st in starts]
+    got = all(len(u) == 3 and all(u[k] == r for k, r in want.items()) for u in ups)
+    levels = [st.group(2) if st else "-" for st in starts]
+    check("tour class", len(want) == 3 and got and len(set(map(tuple, ups))) == 1 and levels == ["hard"] * 3,
+          "asked %s; the second match's line-up %s, bots %s" % (
+              ", ".join("skater %d %s" % (k, r) for k, r in sorted(want.items())) or "-",
+              " | ".join(sorted(set(",".join(u) or "-" for u in ups))), "/".join(levels)))
 
     # errors
     bad = []

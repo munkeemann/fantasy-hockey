@@ -2264,7 +2264,8 @@ the crown. Five wins and your lord is king or queen of the realm.
     shooter from range (Ranger, Cleric) and someone who wins pucks (Rogue, Sorcerer, Druid). All three 5; a front man
     and a shooter 4; any other two 3; one 2; the same class twice, one less. It changes no numbers in a match: what it is
     worth there is what the classes do together. The start screen shows your own team's.
-  - The goalies are the same for everyone, and the Bot difficulty setting has no say here: the stars do that job.
+  - The goalies are the same for everyone. The bots' level is the run's own (#330, the start screen's Bots row), on top of
+    the stars (see "The tournament online").
 - **Games nobody plays** are drawn from the stars: the odds of a win are 1 / (1 + e^-d), d the difference of the two teams'
   stars times `WORTH`, set by hand between the matches below (it calls a 1-star team's chance against an average one 21%, the
   matches say 18%; a 5-star team's 79%, the matches say 78%). The score goes with it: wider
@@ -2433,5 +2434,16 @@ take the two teammate places in one person's run. Several teams of people in one
   about it. A guest's own saved run is never read, written or lost: it waits behind the host's (`_tour_own`).
 - **Online version 48.** Checked by net_check's part D (three games: one friend from the start, one joining mid-match, a card
   bought, the second match built the same on all three) and flow_check's "online run" steps.
+- **The bots' level and everyone's class (#330).** Sean: "Players should be able to select bot difficultly and everyone should
+  be able to select characters when in hosted tournament mode". The start screen has a Bots row (Expert, Hard, Normal,
+  Easy, #271; it begins at the Settings level). The level belongs to the run (`Tournament.difficulty`, in the save and in
+  TOUR) and every match of it plays by it; the bracket says it under the title, to the guests too. It comes on top of the
+  stars (Claude's pick): the level is how well every bot aims, teammates and rivals alike, as in any match, and a rival's
+  stars still make it stronger or weaker than the next one. The odds and the gold don't change with it. The bracket's
+  YOUR CLASS row changes the class of the skater the person plays, the host's own or a guest's teammate, between matches;
+  it stays until changed. The team's teamwork stars follow the classes; cards stay with the skater (a borrowed passive
+  the new class has already does nothing more). A guest asks (TOUR_ASK "role", "spot"); the host takes it only from the
+  one who plays that teammate. Bot teammates keep the classes picked at BEGIN. Online version 49; net_check's `tour class`
+  (the host and both friends change class at the camp: the second match has the new classes and Hard bots on all three).
 
-`docs/ui/tournament_host.jpg`, `docs/ui/tournament_guest_camp.jpg` (drawn by ui_shot).
+`docs/ui/tournament_host.jpg`, `docs/ui/tournament_guest.jpg`, `docs/ui/tournament_guest_camp.jpg` (drawn by ui_shot).

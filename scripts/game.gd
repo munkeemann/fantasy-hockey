@@ -169,6 +169,7 @@ var _tour_own: Tournament = null     # this PC's own run, put back when it leave
 var _tour_guests := {}         # hosting: the other PCs' devices that asked for a teammate ("net<peer>:<dev>")
 var _tour_claimed := false     # a guest asks for a free teammate once, by itself
 var _tour_test := -1.0         # tools: --tour drives the host from screen to screen (net_check.py)
+var _tour_test_role := false   # tools (#330): this PC's person changed class at the camp
 var tour_log := {}             # the match's line in the play log: {round, rival, strength, skill, teamwork}
 var _tour_was: Array = []      # the join screen's factions, put back when the tournament is left
 var _intents := {}             # skater id -> the person's last Intent (the pass arrow reads its left stick)
@@ -663,8 +664,9 @@ func tour_going() -> bool:
 
 
 ## The start screen's BEGIN: a new run in place of any other.
-func tour_begin(p_roles: Array, lord: int, faction: String, dev: String) -> void:
-	tour = Tournament.begin(randi() & 0x7fffffff, p_roles, lord, faction)
+## difficulty: the bots' level for the whole run (#330, the start screen's Bots row; 1 Expert ... 4 Easy).
+func tour_begin(p_roles: Array, lord: int, faction: String, dev: String, difficulty: int = 1) -> void:
+	tour = Tournament.begin(randi() & 0x7fffffff, p_roles, lord, faction, difficulty)
 	for k in 2:
 		if not String(tour_mates[k]).begins_with("net"):   # (friends who are in stay in)
 			tour_mates[k] = ""
@@ -733,8 +735,9 @@ func _tour_tell(go: String = "") -> void:
 
 
 func _tour_say(go: String) -> void:
-	net.say("tour: round %d, gold %d, cards %s, mates %s, go %s" % [tour.round_now(), tour.gold, str(tour.cards).replace(" ", ""),
-			str(tour_mates).replace(" ", ""), go if go != "" else "-"])
+	net.say("tour: round %d, gold %d, cards %s, mates %s, go %s, roles %s, bots %s" % [tour.round_now(), tour.gold,
+			str(tour.cards).replace(" ", ""), str(tour_mates).replace(" ", ""), go if go != "" else "-",
+			",".join(PackedStringArray(tour.my_roles)), Net.difficulty_text(tour.difficulty)])
 
 
 ## Net (a guest): the host's run as it is now.
@@ -797,6 +800,31 @@ func tour_is_mine(k: int) -> bool:
 	return k > 0 and net.local_device(String(tour_mates[k - 1])) != ""
 
 
+## #330: the skater this PC's person plays in the run (0 the host's, 1 or 2 a teammate), -1: none (a guest without one).
+func tour_my_spot() -> int:
+	for k in 3:
+		if tour_is_mine(k):
+			return k
+	return -1
+
+
+## #330 (Sean: "everyone should be able to select characters when in hosted tournament mode"): the bracket's YOUR CLASS
+## steps the class of the skater this PC's person plays, between matches, kept for the matches after. The host (or a run
+## alone) changes it at once and tells everyone; a guest asks the host for the teammate it plays.
+func tour_step_role(dir: int) -> void:
+	var k := tour_my_spot()
+	if tour == null or k < 0 or mode != Mode.MENU or tour.over():
+		return
+	var all := UiText.classes()
+	var to: String = all[wrapi(all.find(tour.my_roles[k]) + dir, 0, all.size())]
+	if tour_guest:
+		net.ask_tour(net.local_device(String(tour_mates[k - 1])), {"role": to, "spot": k})
+		return
+	if tour.set_role(k, to):
+		_tour_keep()
+		_tour_tell()
+
+
 ## Who plays teammate `k`, in a word or two.
 func tour_who(k: int) -> String:
 	var dev := String(tour_mates[k])
@@ -823,6 +851,11 @@ func tour_asked(who: String, d: Dictionary) -> void:
 			if tour_mates[1 - k] == who:
 				tour_mates[1 - k] = ""
 			tour_mates[k] = who
+	elif d.has("role") and tour_shared():   # #330: the class of the teammate it plays
+		var k := int(d.get("spot", -1))
+		if k < 1 or k > 2 or tour_mates[k - 1] != who or not tour.set_role(k, String(d.role)):
+			return
+		_tour_keep()
 	elif d.has("buy") and tour_shared():
 		var i := int(d.buy)
 		var mates := tour.page(1)
@@ -860,7 +893,7 @@ func tour_cannot_buy(p: int, i: int) -> String:
 ## Tools: --host --tour: a run open to friends from the start; once --start-when of them play teammates it plays, wins, camps
 ## until a guest has bought a card, plays on, and quits a little into the second match.
 func _tour_test_begin(port: int) -> void:
-	tour = Tournament.begin(7, ["ranger", "heavy", "rogue"], 2, "greenskins")
+	tour = Tournament.begin(7, ["ranger", "heavy", "rogue"], 2, "greenskins", int(Settings.val("difficulty")))   # (#330: --difficulty=)
 	tour.gold = 500
 	enter_menu("tour_bracket")
 	if net.host(port) != "":
@@ -873,6 +906,7 @@ func _tour_test_tick(dt: float) -> void:
 	if tour_guest:
 		if mode == Mode.MENU and menus.screen == "tour_camp":
 			_tour_test += dt
+			_tour_test_class()
 			if _tour_test > 1.5:
 				_tour_test = -1000.0
 				for i in 3:
@@ -891,11 +925,23 @@ func _tour_test_tick(dt: float) -> void:
 		_tour_test = 0.0
 		tour_next()
 	elif mode == Mode.MENU and menus.screen == "tour_camp":
+		_tour_test_class()
 		if _tour_test > 3.0 and int(tour.night.bought[1]) >= 0 or _tour_test > 12.0:
 			tour_play("fake0")
 			quit_soon(6.0)
 	elif mode == Mode.MENU and online >= maxi(_start_when, 1) and tour.round_now() == 0:
 		tour_play("fake0")
+
+
+## Tools (#330): at the camp, once the person here plays a skater, it changes class one step (logged for net_check.py).
+func _tour_test_class() -> void:
+	var k := tour_my_spot()
+	if _tour_test_role or k < 0 or _tour_test < 0.5:
+		return
+	_tour_test_role = true
+	var all := UiText.classes()
+	net.say("test: skater %d asks for %s" % [k, all[wrapi(all.find(tour.my_roles[k]) + 1, 0, all.size())]])
+	tour_step_role(1)
 
 
 ## The bracket screen: who plays teammate `k` steps through a bot and the devices the other teammate hasn't got.
@@ -933,11 +979,11 @@ func tour_play(dev: String) -> void:
 	others.erase(tour.faction)
 	factions = [tour.faction, others[0]]
 	_start_match(false, {"lines": [tour.my_roles.duplicate(), (tour.teams[tour.rival()].roles as Array).duplicate()],
-			"people": people, "rules": rules_wanted(), "difficulty": 1})
+			"people": people, "rules": rules_wanted(), "difficulty": tour.difficulty})
 
 
-## _start_match, as the match is made: the rival's strength and skill, and a puck of its own for each round. (The Bot
-## difficulty setting has no say: the stars say how good a team is.)
+## _start_match, as the match is made: the rival's strength and skill, and a puck of its own for each round. (The bots'
+## level is the run's, #330, picked on the start screen: tour_play's setup; the stars say how good a rival is on top of it.)
 func _tour_prepare() -> void:
 	var foe: Dictionary = tour.teams[tour.rival()]
 	tour_log = {"round": tour.round_now() + 1, "rival": Tournament.team_name(int(foe.lord)), "strength": foe.strength,
