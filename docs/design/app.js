@@ -13,6 +13,8 @@ function packed(p) {
   if (!made[p]) { const [kind, b] = pack.files[p]; pack.files[p][1] = ''; made[p] = URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type: kind })); }
   return made[p];
 }
+// Other people read it (that file, or the page online, #322): no Decisions, no picking of sounds.
+const shared = window.FBSHARED = !!pack || !(file || home);
 const asset = (p, fetched) => pack && pack.files[p] ? packed(p) : pack || (file || home) && fetched ? FB.RAW + p : ROOT + p;
 const portrait = l => pack ? asset('docs/design/portraits/' + l + '.webp') : 'portraits/' + l + '.webp';
 let S = null; // everything read: { game, idx, docs, classes, roles, F, R, by, extra }
@@ -87,7 +89,7 @@ const PARTS = {
     const s = S.by.home[0], q = s.body.find(b => b.t === 'quote'), rest = s.body.filter(b => b !== q), first = rest.find(b => b.t === 'list');
     const news = statusTable(), n = k => news.filter(r => r.k === k).length, play = S.classes.filter(c => !c.hidden);
     return { html: `<section class="hero" style="background-image:url(${asset('docs/rink/tavern_match_broadcast.png')})"><div><h1>Frostbreak</h1><p>${first ? FB.plain(first.items[0].kids[0].text).split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.') : ''}</p></div></section>
-<ul class="facts"><li><a href="#/classes"><b>${play.length}</b>classes to play</a></li><li><a href="#/arenas"><b>${arenaItems().filter(a => /^The (?!rink|ice)/i.test(a.name)).length}</b>arenas</a></li><li><a href="#/next"><b>${n('review')}</b>being built now</a></li><li><a href="#/campaign"><b>32</b>teams after the crown, the next big plan</a></li>${pack ? '' : `<li><a href="#/decide"><b>${questions().length}</b>waiting for your yes or no</a></li>`}</ul>
+<ul class="facts"><li><a href="#/classes"><b>${play.length}</b>classes to play</a></li><li><a href="#/arenas"><b>${arenaItems().filter(a => /^The (?!rink|ice)/i.test(a.name)).length}</b>arenas</a></li><li><a href="#/next"><b>${n('review')}</b>being built now</a></li><li><a href="#/campaign"><b>32</b>teams after the crown, the next big plan</a></li>${shared ? '' : `<li><a href="#/decide"><b>${questions().length}</b>waiting for your yes or no</a></li>`}</ul>
 <h2>Pick a skater</h2><div class="line">${play.map(c => `<a href="#/classes/${c.id}"><img src="${portrait(c.looks.realm[0])}" alt="">${esc(c.name)}</a>`).join('')}</div>
 <div class="two"><div class="prose">${first ? `<h2>The idea</h2>` + H([{ ...first, items: first.items.slice(1) }]) : ''}<h2>About the document</h2>${H(S.game.intro)}</div><div class="prose"><h2>Where it came from</h2>${q ? H([q]) : ''}${H(rest.filter(b => b !== first))}</div></div>` };
   },
@@ -150,7 +152,7 @@ const PARTS = {
   },
   modes() { const s = S.by.modes[0]; return { html: `<h1>Modes</h1>${H(s.body)}` + sections(s.subs, x => ({ after: /match/i.test(x.text) ? pics([['docs/ui/lobby_one_1920x1080.jpg', 'The join screen: one person picking a class'], ['docs/ui/lobby_1280x800.jpg', 'Four people at once, on the Steam Deck']]) : /practice/i.test(x.text) ? pics([['docs/ui/oak_practice_1280x800.png', 'Practice: pick a drill and a class']]) : '' })) }; },
   look() {
-    return { html: '<h1>Look and sound</h1>' + sections(S.by.look, s => ({ after: /art/i.test(s.text) ? pics([['docs/skaters/team_colours.jpg', 'Every body in both team colours'], ['docs/ui/oak_front_1280x800.png', 'The menus: oak and ice'], ['docs/ui/cooldown_icons.png', 'The ability symbols'], ['docs/concept/paladin_smite.jpg', 'Concept: the Paladin’s smite'], ['docs/concept/druid_roots.jpg', 'Concept: the Druid’s roots'], ['docs/concept/rogue.jpg', 'Concept: the Rogue']]) : /sound/i.test(s.text) ? `<p><a href="#/sounds">Hear every sound${pack ? '' : ' and pick your favourites'}</a></p>` : '' })) };
+    return { html: '<h1>Look and sound</h1>' + sections(S.by.look, s => ({ after: /art/i.test(s.text) ? pics([['docs/skaters/team_colours.jpg', 'Every body in both team colours'], ['docs/ui/oak_front_1280x800.png', 'The menus: oak and ice'], ['docs/ui/cooldown_icons.png', 'The ability symbols'], ['docs/concept/paladin_smite.jpg', 'Concept: the Paladin’s smite'], ['docs/concept/druid_roots.jpg', 'Concept: the Druid’s roots'], ['docs/concept/rogue.jpg', 'Concept: the Rogue']]) : /sound/i.test(s.text) ? `<p><a href="#/sounds">Hear every sound${shared ? '' : ' and pick your favourites'}</a></p>` : '' })) };
   },
   campaign() { const s = S.by.campaign[0]; return { html: `<h1>${T(head(s.text))}</h1><div class="prose">${H(s.body)}</div>` + sections(s.subs) }; },
   next() {
@@ -183,7 +185,7 @@ ${first ? `<div class="prose">${H(first.body.filter(b => !(b.t === 'table' && /S
       count();
     } };
   },
-  sounds() { const p = FBS.part({ board: S.board, voices: S.voices, picks: store.get('sounds') || {}, esc, asset, keep: d => { store.set('sounds', d); return FBS.save('sounds', d); } }); return { html: `<div id="sounds"${pack ? ' class="hearonly"' : ''}>${p.html}</div>`, wire() { p.wire($('#sounds')); } }; },
+  sounds() { const p = FBS.part({ board: S.board, voices: S.voices, picks: store.get('sounds') || {}, esc, asset, keep: d => { store.set('sounds', d); return FBS.save('sounds', d); } }); return { html: `<div id="sounds"${shared ? ' class="hearonly"' : ''}>${p.html}</div>`, wire() { p.wire($('#sounds')); } }; },
   document() { return { html: `<h1>${T(S.game.title || 'The whole document')}</h1><div class="prose">${H(S.game.intro)}</div>` + sections(S.game.sections) }; },
   search(q) {
     q = decodeURIComponent(q || ''); const ws = q.toLowerCase().split(/\s+/).filter(Boolean), hits = [];
@@ -275,7 +277,7 @@ ${d ? `<div class="prose">${H(d.intro, d)}</div>` + d.sections.filter(s => !used
 }
 
 // ---- going places --------------------------------------------------------------------------------------------------------------
-const MENU = () => FB.VIEWS.concat(S.extra).filter(v => v.id !== 'home' && !(pack && v.id === 'decide') && S.by[v.id] && S.by[v.id].length).flatMap(v => v.id === 'look' && S.board ? [v, { id: 'sounds', name: 'Sounds' }] : [v]);
+const MENU = () => FB.VIEWS.concat(S.extra).filter(v => v.id !== 'home' && !(shared && v.id === 'decide') && S.by[v.id] && S.by[v.id].length).flatMap(v => v.id === 'look' && S.board ? [v, { id: 'sounds', name: 'Sounds' }] : [v]);
 let here = '';
 function go(keep) {
   const [view, a, b] = location.hash.replace(/^#\/?/, '').split('/'), v = view || 'home', y = scrollY;

@@ -110,6 +110,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   documents, never the page. `parse.js` reads them, `diagrams.js` draws, `viewer.js` shows the models in 3D, `app.js`
   lays it out. After changing the documents' headings or tables run its check (below); after a new or rebuilt skater
   `python tools/design_portraits.py <look>`.
+  Online (#322): https://munkeemann.github.io/fantasy-hockey/, put up by `.github/workflows/pages.yml` a few minutes after
+  each merge that changes it; there, as in the file below, Decisions and the sound picks are hidden (`FBSHARED`).
   To send it to people (#320): `python tools/design_one_file.py` (numpy, Pillow) packs it into `build/frostbreak_design.html`,
   a copy as of that day (7 MB; `--offline` has the 3D models inside too, 27 MB), without the Decisions and the sound picks.
   Saving (#247, the owner: "listen to them, choose my favorite, and have that reflected in the game"): `design.bat` opens
