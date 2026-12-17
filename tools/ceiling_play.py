@@ -1,12 +1,17 @@
-"""Trains and scores the player of tools/ceiling_play.gd (#335): PPO (a policy gradient) in plain numpy. docs/ceiling/play.md.
+"""Trains and scores the players of tools/ceiling_play.gd (#335) in plain numpy. docs/ceiling/play.md has the results.
 
-  python tools/ceiling_play.py train --dir=RUN [--hours=1] [--human] [--from=FILE] [--lineups=hrg,hrg] [--solo=0.5]
-  python tools/ceiling_play.py eval  --dir=RUN --n=60 --net=FILE [--arms=perfect,human,hands] [--mine=hrg] [--slots=0,1,2]
+  python tools/ceiling_play.py train  --dir=RUN [--hours=1] [--human] [--lineups=hrg] [--from=NET] [--pooled=RUN]
+        a policy gradient from the bot's habits; keeps every round's steps (RUN/round_*.npy), so a restart loses nothing
+  python tools/ceiling_play.py value  --dir=RUN --out=tools/ceiling_play.bin
+        fits the value network (who scores next, from how things stand) to those steps: what the "search" player judges by
+  python tools/ceiling_play.py eval   --dir=RUN --n=10 [--arms=perfect,human,all,all_human,hands,hands_human,bot] [--mine=hrg]
+        [--theirs=hrg] [--slots=0,1,2] [--name=eval] [--armfile=arms.json]
+        perfect: looks ahead with the puck, acts at once, aims exactly; human: 0.25 s late, 1 degree off; all: without the puck too
   python tools/ceiling_play.py report RESULTS.jsonl ...
 
-GODOT: how to start Godot (a command that takes "--script ..."; default: the GODOT variable, or godot on the PATH, headless).
-CEILING_RUN="bash path/to/wrapper.sh 900" replaces it. Every match's seed comes from its number: training uses seeds under
-1,000,000, scoring 2,000,000 and up, so nothing is scored on a match it was trained on. Four processes at most.
+GODOT: how to start Godot (the GODOT variable, or godot on the PATH, headless). CEILING_RUN="some command" replaces the start
+of the command line. A match's seed comes from its number: training uses seeds under 1,000,000, scoring 2,000,000 and up,
+so nothing is scored on a match it was trained on. Four processes at most. A searched match takes 2 to 8 minutes of one core.
 """
 import glob, json, os, shlex, shutil, subprocess, sys, time
 import numpy as np
@@ -303,6 +308,58 @@ def report(rs):
               f"{100 * sum(r['near_net'] for r in q) / play_s:.0f}%; team has the puck {100 * po[0] / po.sum():.0f}% of held time")
 
 
+def picks(rs):
+    """What the search player chose instead of the bot's own choice, and what each was worth on fresh copies of the moment."""
+    for t in dict.fromkeys(r["tag"].split()[0] for r in rs if r.get("picks")):
+        q, a = [r for r in rs if r["tag"].split()[0] == t], {}
+        for r in q:
+            for k, v in r["picks"].items():
+                a[k] = np.add(a.get(k, np.zeros(3)), v)
+        print(f"{t}: {len(q)} matches")
+        for k, v in sorted(a.items(), key=lambda z: -z[1][1]):
+            m = v[1] / v[0]
+            print(f"  {k:24s} {v[0] / len(q):5.1f} a match, worth {m:+.3f} +-{1.96 * (max(v[2] / v[0] - m * m, 0) / v[0]) ** 0.5:.3f} "
+                  f"goals each, {v[1] / len(q):+.2f} a match")
+
+
+def fit_value(o):
+    data = np.concatenate([np.load(f) for f in sorted(glob.glob(os.path.join(o["dir"], "round_*.npy")))])
+    mean, sd = data[:, :F].mean(0), data[:, :F].std(0)
+    inv = np.where(sd > 1e-3, 1 / np.maximum(sd, 0.1), 0.0).astype(np.float32)
+    x = np.clip((data[:, :F] - mean) * inv, -5, 5).astype(np.float32)
+    rew, done = data[:, F + 6], data[:, F + 7]
+    held = (np.arange(len(x)) // 3000 + 1) % 7 == 0
+    learn = np.flatnonzero(~held)
+    rng = np.random.default_rng(0)
+    val = init(F, [128, 64, 1], rng, 0.1)
+    av = Adam(val)
+
+    def returns(lam):
+        v = forward(val, x)[-1][:, 0]
+        adv, last = np.zeros(len(x), np.float32), 0.0
+        for i in range(len(x) - 1, -1, -1):
+            nv = 0.0 if done[i] or i == len(x) - 1 else v[i + 1]
+            last = rew[i] + GAMMA * nv - v[i] + (0.0 if done[i] else GAMMA * lam * last)
+            adv[i] = last
+        return adv + v
+
+    real = returns(1.0)
+    for ep in range(int(o.get("epochs", 4))):             # (more passes fit the learned part better and the held-out part worse)
+        ret = returns(0.95)
+        for ix in np.array_split(rng.permutation(learn), len(learn) // 2048):
+            ac = forward(val, x[ix])
+            av.step(val, backward(val, ac, ((ac[-1][:, 0] - ret[ix]) / len(ix))[:, None]), 6e-4, 1.0)
+        v = forward(val, x)[-1][:, 0]
+        print(f"pass {ep + 1}: explains {1 - np.var((real - v)[held]) / np.var(real[held]):.3f} of what came of moments it never saw "
+              f"({1 - np.var((real - v)[~held]) / np.var(real[~held]):.3f} of the ones it learned from)", flush=True)
+    with open(o["out"], "wb") as f:
+        np.array([F, 128, 64, 1, 0], np.int32).tofile(f)
+        mean.astype(np.float32).tofile(f)
+        inv.astype(np.float32).tofile(f)
+        for a, b in val:
+            np.concatenate([a.T, b[:, None]], 1).astype(np.float32).tofile(f)
+
+
 def evaluate(o):
     d = o["dir"]
     os.makedirs(d, exist_ok=True)
@@ -310,7 +367,11 @@ def evaluate(o):
     slots = [[int(c) for c in s] for s in o.get("slots", "0,1,2").split(",")]
     mine, theirs = o.get("mine", "hrg"), o.get("theirs", o.get("mine", "hrg"))
     net = os.path.abspath(o["net"]) if "net" in o else ""
-    arms = {"perfect": dict(kind="net"), "human": dict(kind="net", human=True), "hands": dict(kind="hands"),
+    value = "res://tools/ceiling_play.bin"
+    arms = {"net": dict(kind="net"), "net_human": dict(kind="net", human=True),
+            "perfect": dict(kind="search", value=value, off_puck=False),
+            "human": dict(kind="search", value=value, off_puck=False, human=True),
+            "all": dict(kind="search", value=value), "all_human": dict(kind="search", value=value, human=True), "hands": dict(kind="hands"),
             "hands_human": dict(kind="hands", human=True), "bot": dict(kind="bot", all=1)}
     if "armfile" in o:                     # more arms: {"name": {job fields}}
         arms.update(json.load(open(o["armfile"])))
@@ -325,6 +386,7 @@ def evaluate(o):
         for r in res:
             f.write(json.dumps(r) + "\n")
     report(res)
+    picks(res)
 
 
 if __name__ == "__main__":
@@ -337,5 +399,9 @@ if __name__ == "__main__":
         train(opt)
     elif sys.argv[1] == "eval":
         evaluate(opt)
+    elif sys.argv[1] == "value":
+        fit_value(opt)
     else:
-        report([json.loads(l) for f in sys.argv[2:] for l in open(f)])
+        rows = [json.loads(l) for f in sys.argv[2:] for l in open(f)]
+        report(rows)
+        picks(rows)

@@ -1,19 +1,23 @@
 extends SceneTree
-## The ceiling, whole matches (#335): a player that controls skaters the way a PERSON does (a camera ray for the aim, real
-## LT and A holds, the left stick for passes), driven by a small trained network, in real matches against the bots.
-## docs/ceiling/play.md has what it found; tools/ceiling_play.py trains and scores it (this file only plays matches).
+## The ceiling, whole matches (#335): a player that controls a skater the way a PERSON does (a camera ray for the aim, real
+## LT and A holds, the left stick for passes) in real matches against the bots. docs/ceiling/play.md has what it found;
+## tools/ceiling_play.py trains and scores it (this file only plays matches).
 ##
-##   godot --headless --path . --script tools/ceiling_play.gd -- --jobs=jobs.json --out=results.jsonl [--roll=steps.bin]
-##   ... -- --demo            four matches of the kept network (tools/ceiling_play.bin) and their scores
+##   godot --headless --path . --script res://tools/ceiling_play.gd -- --demo        one match of the strongest player (about 3 min)
+##   ... -- --jobs=jobs.json --out=results.jsonl [--roll=steps.bin]
+##   ... -- --clonecheck      a copied match must play on exactly as the real one: "CLONE 12 copies, 0 differ"
 ##
 ## jobs.json: a list of matches: {seed, team (0/1: the side the player's on), slots ([0], [0,1,2] ...), mine, theirs (line-ups,
-## "hrg"), kind, net (file), human (limits on), temp, sub_m, sub_b (habits switched off: these choices become "as the bot
-## does"), draw ("bot": a bot's reaction at the draw), aim (degrees of error), delay (s)}. kind: "bot" (the plain bot,
-## only measured), "hands" (the bot's choices through a person's hands), "net" (the trained player).
+## "hrg"), kind, human (limits on: what it decides happens `delay` s later, 0.25; its aim is off by `aim` degrees, 1.0;
+## the camera turns at a thumb's speed), ...}. The kinds:
+##   bot     the plain bot, only measured ("all": all six of them)
+##   hands   the bot's choices through a person's hands
+##   rule    the same, but for one hand-built habit (`rule`, see Player._rule)
+##   net     a trained network picks (`net`: a file; `temp`; sub_m, sub_b: its choices switched off, the bot's instead)
+##   search  looks ahead in copies of the match (Search) and judges what it sees with the trained value network (`value`: a
+##           file, tools/ceiling_play.bin; `off_puck`: without the puck too; `ban`: things it may not do)
 ##
-## THE PLAYER. Every STEP ticks it picks one of 15 presses, and every three steps (or when the puck changes hands) one of 15 ways
-## to skate. Choice 0 of both is "as the bot does", where training starts. Nothing here reaches into the match but through
-## Intent, and it reads no more than the rink (with human limits: as it was DELAY s ago, carried on at the speeds it had).
+## Nothing here reaches into the match but through Intent.
 
 const MOVES := ["bot", "slot", "lane_l", "lane_r", "cut_l", "cut_r", "back_off", "chase", "goal_side", "own_net", "far_post",
 	"net_front", "high_slot", "behind_net", "stop"]
@@ -34,11 +38,13 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("clonecheck"):
+		_clone_check()
+		quit()
+		return
 	var jobs: Array = []
 	if args.has("demo"):
-		for k in 4:
-			jobs.append({"seed": 7000 + k, "team": k % 2, "slots": [k % 3], "mine": "hrg", "theirs": "hrg", "kind": "net",
-				"net": "res://tools/ceiling_play.bin"})
+		jobs.append({"seed": 7000, "team": 0, "slots": [2], "kind": "search", "value": "res://tools/ceiling_play.bin", "off_puck": false})
 	elif args.has("jobs"):
 		jobs = JSON.parse_string(FileAccess.get_file_as_string(args["jobs"]))
 	else:
@@ -60,20 +66,62 @@ func _init() -> void:
 	quit()
 
 
-## A bot's intent without its one-tick presses, to hold till it thinks again.
-func _keep(it: Intent) -> Intent:
-	var k := Intent.new()
-	k.move = it.move
-	k.sprint = it.sprint
-	k.stop = it.stop
-	k.backward = it.backward
-	if it.shoot and it.target != Vector3.ZERO:     # (a one-timer readied)
-		k.shoot = true
-		k.target = it.target
-		k.power = it.power
-	if it.pass_held and it.target == Vector3.ZERO:
-		k.pass_held = true
-	return k
+## Does a copied match play on exactly as the real one (the same dice)? Copies at 12 moments, 240 ticks each.
+func _clone_check() -> void:
+	var bad := 0
+	var n := 0
+	for k in 3:
+		var m := Match.new([lineup("hrg"), lineup("cdk" if k else "psg")], ["realm", "greenskins"], {}, 40 + k)
+		for t in 4000:
+			var its: Array = []
+			for i in 6:
+				its.append(Bot.think(m, i))
+			m.step(its)
+			if t % 900 == 899:
+				var c := Search.clone(m, 1)
+				c.rng.state = m.rng.state
+				var ref := Search.clone(m, 1)
+				ref.rng.state = m.rng.state
+				var st := m.rng.state
+				for u in 240:
+					for w: Match in [c, ref]:
+						var a: Array = []
+						for i in 6:
+							a.append(Bot.think(w, i))
+						w.step(a)
+				m.rng.state = st
+				# the real one, 240 ticks on, against the copy
+				for u in 240:
+					var a: Array = []
+					for i in 6:
+						a.append(Bot.think(m, i))
+					m.step(a)
+				n += 1
+				var d := 0.0
+				for i in 8:
+					d = maxf(d, m.skaters[i].pos.distance_to(c.skaters[i].pos))
+				d = maxf(d, m.puck.pos.distance_to(c.puck.pos))
+				if d > 0.0001 or c.puck.pos != ref.puck.pos:
+					bad += 1
+					print("copy off by %.3f m at tick %d of match %d" % [d, t, k])
+	print("CLONE %d copies, %d differ" % [n, bad])
+
+
+class Ceiling:
+	## A bot's intent without its one-tick presses, to hold till it thinks again.
+	static func keep(it: Intent) -> Intent:
+		var k := Intent.new()
+		k.move = it.move
+		k.sprint = it.sprint
+		k.stop = it.stop
+		k.backward = it.backward
+		if it.shoot and it.target != Vector3.ZERO:     # (a one-timer readied)
+			k.shoot = true
+			k.target = it.target
+			k.power = it.power
+		if it.pass_held and it.target == Vector3.ZERO:
+			k.pass_held = true
+		return k
 
 
 func lineup(code: String) -> Array:
@@ -107,6 +155,16 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 			net = nets[path]
 		for id in ids:
 			players.append(Player.new(m, id, net, j, roll != null))
+	var search: Search = null
+	if kind == "search":
+		var vp := str(j["value"])
+		if not nets.has(vp):
+			nets[vp] = Brain.new(vp)
+		# In its head it never looks `delay` back: the wait is between making up its mind and doing it (Search.tick)
+		search = Search.new(m, players[0], nets[vp], j)
+		var d := players[0].delay
+		players[0].look_back = false
+		players[0].delay = d
 	var tallies: Array[Tally] = [Tally.new(m, ids)]
 	if kind == "bot" and j.has("all"):       # the plain bots: all six, each counted as its own
 		tallies.clear()
@@ -125,6 +183,8 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 		for i in 8:
 			intents.append(null)
 		var t0 := Time.get_ticks_usec()
+		if search:
+			search.tick()
 		for i in 6:
 			var pl: Player = null
 			for p in players:
@@ -139,7 +199,7 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 			else:
 				intents[i] = Bot.think(m, i)
 				if lazy > 1:
-					held[i] = _keep(intents[i])
+					held[i] = Ceiling.keep(intents[i])
 		cost[0] += Time.get_ticks_usec() - t0
 		t0 = Time.get_ticks_usec()
 		m.step(intents)
@@ -163,6 +223,10 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 			r["all"].append(q)
 	else:
 		r.merge(tallies[0].result())
+	if search:
+		r["picks"] = search.picks
+		r["sims"] = search.sims
+		r["log"] = search.log
 	for p in players:
 		if roll:
 			p.write(roll)
@@ -172,7 +236,7 @@ func play(j: Dictionary, roll: FileAccess) -> Dictionary:
 	return r
 
 
-# --- The network: features -> two hidden layers (ReLU) -> scores for each way to skate and each press ----------------------
+# --- A network: features -> two hidden layers (ReLU) -> scores for each way to skate and each press, or one value ----------------------
 
 class Brain:
 	var mean := PackedFloat32Array()
@@ -228,6 +292,7 @@ class Player:
 	var net: Brain
 	var sg: float
 	var human := false
+	var look_back := true
 	var delay := 0                # ticks: how old what it sees of the others is
 	var aim_err := 0.0            # rad
 	var step_n := 8
@@ -235,6 +300,7 @@ class Player:
 	var sub_m: Array = []
 	var sub_b: Array = []
 	var draw_bot := false
+	var plan := {}                # kind "search": what Search picked: skate `mv` for `dur` ticks, LT down or not, `act` at tick `at`
 	var rule := ""                # a hand-built way to play instead of a network (kind "rule")
 	var rng := RandomNumberGenerator.new()
 	var rec := false
@@ -278,7 +344,7 @@ class Player:
 		sg = Rink.attack_sign(s.team)
 		human = bool(j.get("human", false))
 		delay = roundi(float(j.get("delay", 0.25 if human else 0.0)) * 60.0)
-		aim_err = deg_to_rad(float(j.get("aim", 1.2 if human else 0.0)))
+		aim_err = deg_to_rad(float(j.get("aim", 1.0 if human else 0.0)))
 		step_n = int(j.get("step", 12 if human else 8))
 		temp = float(j.get("temp", 1.0))
 		rule = str(j.get("rule", ""))
@@ -312,12 +378,12 @@ class Player:
 			now[4] = m.seen_pos
 			now[5] = Vector3.ZERO
 		var was: Array = now
-		if delay > 0:
+		if delay > 0 and look_back:
 			ring.append(now)
 			if ring.size() > delay + 1:
 				ring.pop_front()
 			was = ring[0]
-		var back := (ring.size() - 1) * Match.DT if delay > 0 else 0.0
+		var back := (ring.size() - 1) * Match.DT if delay > 0 and look_back else 0.0
 		holder = was[3]
 		for i in 8:
 			vel[i] = was[1][i]
@@ -385,7 +451,9 @@ class Player:
 			return it
 		if s.faked:
 			lt = false
-		if macro == "" and count <= 0:
+		if not plan.is_empty():
+			_follow()
+		elif macro == "" and count <= 0:
 			_decide()
 			count = step_n
 		count -= 1
@@ -394,6 +462,41 @@ class Player:
 		_skate(it)
 		_hands(it)
 		return it
+
+	## A plan of Search's, a tick of it; done (or the puck gone, or come), on as the bot would.
+	func _follow() -> void:
+		plan["t"] += 1
+		count = 2
+		if bool(plan["puck"]) != s.has_puck:
+			plan = {}
+			mv = 0
+			if macro == "":
+				bt = 0
+			if not s.has_puck:
+				lt = false
+			return
+		var t: int = plan["t"]
+		mv = int(plan["mv"]) if t <= int(plan["dur"]) else 0
+		if macro != "":
+			return
+		if t <= int(plan["at"]):
+			bt = 2 if plan["hold"] else (0 if int(plan["act"]) == 0 else 1)
+			if bt == 2:
+				lt = true
+		elif not plan["fired"]:
+			plan["fired"] = true
+			bt = int(plan["act"])
+			if bt > 1 and (_mask_b() >> bt & 1) == 0:
+				bt = 2 if lt else 0
+			_start()
+		elif t > int(plan["dur"]):
+			bt = 2 if lt and s.has_puck else 0
+			if t > int(plan["dur"]) + 30:
+				plan = {}
+		else:
+			bt = 2 if lt else 1
+			if int(plan["act"]) in [0, 11, 14]:
+				bt = int(plan["act"])
 
 	func _think() -> void:
 		if bot_it == null:
@@ -662,7 +765,7 @@ class Player:
 		var g := Rink.target_goal(s.team)
 		var k := pos[6 + 1 - s.team]
 		var from := m.blade_spot(s) if s.has_puck else s.blade()
-		var inn := 0.3 if human else 0.17
+		var inn := 0.38 if human else 0.17
 		var best := 1.0
 		var bg := -INF
 		for side in [-1.0, 1.0]:
@@ -672,7 +775,7 @@ class Player:
 				bg = gap
 				best = side
 		var low := 0.2 if human else 0.1
-		var high := Rink.NET_H - (0.32 if human else 0.17)
+		var high := Rink.NET_H - (0.38 if human else 0.17)
 		match which:
 			4:
 				return Vector3(best * (Rink.NET_W * 0.5 - inn), high, g.z)
@@ -700,7 +803,7 @@ class Player:
 			var most := (6.0 if free else 4.0) * Match.DT          # rad/s: puck cam, or the right stick at a high setting
 			if ang > most:
 				want = yaw_dir.slerp(want, most / ang).normalized() if ang < 3.1 else yaw_dir.rotated(Vector3.UP, most)
-				on = ang < 0.05
+				on = ang < 0.012
 		yaw_dir = want
 		var from := anchor - want * 5.4
 		if from.y < 0.32:
@@ -1038,6 +1141,234 @@ class Player:
 	func write(f: FileAccess) -> void:
 		_close(true)
 		f.store_buffer(buf.to_byte_array())
+
+
+# --- Looking ahead ----------------------------------------------------------------------------------------------------------
+## Kind "search": the strongest play this could find. Every so often the match is copied and each thing the player might do now
+## is played out for a second or two in copies (the bots as they are, the dice rolled afresh, so it can't know its luck), and
+## what came out best on average is done: goals, and after that the value network's word on how things stand. No training to act,
+## only to judge. With human limits it decides on what it saw `delay` ago, and its own aim is as unsteady in its head as on the ice.
+
+class Search:
+	var m: Match
+	var p: Player
+	var value: Brain
+	var rng := RandomNumberGenerator.new()
+	var next_at := 0
+	var tick_n := 0
+	var queue: Array = []
+	var off_puck := true
+	var every_on := 15
+	var every_off := 50
+	var ahead := 84
+	var picks := {}
+	var log: Array = []           # each choice: [what, with the puck, m from their net, m to the nearest of them, what the bot would do, worth over it]
+	var sims := 0
+	var was := false
+	var ban: Array = []
+	static var props := {}
+
+	func _init(mm: Match, pl: Player, v: Brain, j: Dictionary) -> void:
+		m = mm
+		p = pl
+		value = v
+		rng.seed = hash([j["seed"], pl.id, "search"])
+		off_puck = bool(j.get("off_puck", true))
+		ban = j.get("ban", [])
+
+	static func names(o: Object) -> Array:
+		var k: String = o.get_script().resource_path
+		if not props.has(k):
+			var l: Array = []
+			for q in o.get_property_list():
+				if int(q["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+					l.append(q["name"])
+			props[k] = l
+		return props[k]
+
+	static func copy_to(a: Object, b: Object, skip: Array = []) -> void:
+		for n in names(a):
+			if n in skip:
+				continue
+			var v: Variant = a.get(n)
+			if v is Array or v is Dictionary:
+				v = v.duplicate(true)
+			b.set(n, v)
+
+	static func clone(a: Match, seed_v: int) -> Match:
+		var l := [[], []]
+		for i in 6:
+			l[a.skaters[i].team].append(a.skaters[i].role)
+		var c := Match.new(l, a.factions, {}, 1)
+		copy_to(a, c, ["skaters", "puck", "rng", "box", "events", "_its"])
+		for i in 8:
+			copy_to(a.skaters[i], c.skaters[i])
+		c.puck = Puck.new()
+		copy_to(a.puck, c.puck)
+		c.rng.seed = seed_v
+		return c
+
+	func _cand() -> Array:
+		var out: Array = []
+		var s := p.s
+		var gd := s.pos.distance_to(Rink.target_goal(s.team))
+		var front := (Rink.GOAL_Z - s.pos.z * p.sg) > 0.8
+		var bm := p._mask_b()
+		var add := func(nm: String, mv: int, act: int, at := 0, hold := false, dur := 36) -> void:
+			if not nm in ban:
+				out.append({"nm": nm, "mv": mv, "act": act, "at": at, "hold": hold, "dur": maxi(dur, at + 1), "t": 0, "fired": false, "puck": s.has_puck, "r": []})
+		add.call("bot", 0, 0)
+		if s.has_puck:
+			var shoots := front and gd < 24.0
+			if shoots:
+				for k in [3, 4, 5, 6, 7]:
+					add.call("shoot now", 0, k)
+			if p.lt:
+				for mv in [1, 4, 5]:
+					add.call("hold LT on", mv, 4 if rng.randf() < 0.5 else 3, 12)
+				add.call("hold LT on", 1, 5 if rng.randf() < 0.5 else 6, 18)
+				return out
+			if shoots:
+				for mv in [1, 4, 5]:
+					add.call("wind up, then shoot", mv, 4 if rng.randf() < 0.5 else 3, 22, true)
+					add.call("wind up, then shoot", mv, 6 if rng.randf() < 0.5 else 5, 30, true)
+				if gd > 9.0:
+					add.call("slap", 0, 4 if rng.randf() < 0.5 else 3, 47, true)
+			for k in [8, 9]:
+				add.call("pass", 0, k)
+			if bm >> 10 & 1:
+				add.call("deke", 0, 10)
+			if bm >> 12 & 1:
+				add.call("Y", 0, 12)
+			add.call("dangle", 1, 11)
+			for mv in [1, 2, 3, 4, 5, 6]:
+				add.call("carry: " + MOVES[mv], mv, 1)
+			if not front or gd < 9.0:
+				add.call("carry: behind_net", 13, 1)
+			return out
+		var ours := m.puck.holder >= 0 and m.skaters[m.puck.holder].team == s.team
+		for mv in ([10, 11, 12, 6] if ours else [7, 8, 9]):
+			add.call("go: " + MOVES[mv], mv, 1)
+		if bm >> 2 & 1 and s.pos.z * p.sg > 8.0:
+			for mv in [10, 11, 12]:
+				add.call("one-timer: " + MOVES[mv], mv, 2, 80, true, 80)
+		var f := p.near_foe(s.pos)
+		var fd := p.pos[f].distance_to(s.pos) if f >= 0 else 99.0
+		if bm >> 13 & 1 and fd < 4.5:
+			add.call("body check", 7 if not ours else 0, 13)
+			add.call("body check", 7 if not ours else 0, 13, 8)
+		if bm >> 10 & 1 and s.pos.distance_to(m.puck.pos) < 3.5 and not ours:
+			add.call("stick check", 7, 10)
+		if bm >> 12 & 1:
+			add.call("Y", 0, 12)
+		if bm >> 14 & 1 and not ours and m.puck.holder >= 0 and s.pos.distance_to(m.puck.pos) < 9.0:
+			add.call("kneel", 0, 14)
+		return out
+
+	## Plays `c` out in a copy of the match; what it was worth to the player's team, in goals.
+	func _try(c: Dictionary) -> float:
+		sims += 1
+		var w := clone(m, rng.randi())
+		var q := Player.new(w, p.id, null, {"seed": rng.randi(), "human": p.human, "aim": rad_to_deg(p.aim_err), "delay": 0.0}, false)
+		q.lt = p.lt
+		q.macro = p.macro
+		q.mac = p.mac.duplicate()
+		q.mac_t = p.mac_t
+		q.yaw_dir = p.yaw_dir
+		q.mv = p.mv
+		q.bt = p.bt
+		q.plan = c.duplicate()
+		q.plan.erase("r")
+		var held: Array = [null, null, null, null, null, null]
+		var sc := w.score.duplicate()
+		var t := 0
+		var its: Array = [null, null, null, null, null, null, null, null]
+		while t < ahead:
+			for i in 6:
+				if i == p.id:
+					its[i] = q.tick()
+				elif (t + i) % 4 == 0 or held[i] == null:
+					its[i] = Bot.think(w, i)
+					held[i] = Ceiling.keep(its[i])
+				else:
+					its[i] = held[i]
+			w.step(its)
+			t += 1
+			if w.phase != Match.Phase.PLAY:
+				break
+		var k := pow(GAMMA, t / 8.0)
+		if w.score[0] != sc[0] or w.score[1] != sc[1]:
+			return k if w.score[p.s.team] > sc[p.s.team] else -k
+		if w.phase != Match.Phase.PLAY:
+			return 0.0
+		q.look()
+		q.bot_it = null
+		return k * (value.run(q.feats())[0] + q._phi())
+
+	func _mean(a: Array) -> float:
+		var x := 0.0
+		for v in a:
+			x += v
+		return x / maxf(a.size(), 1.0)
+
+	func tick() -> void:
+		tick_n += 1
+		while not queue.is_empty() and int(queue[0][0]) <= tick_n:
+			var e: Array = queue.pop_front()
+			if bool(e[1]["puck"]) == p.s.has_puck and p.macro == "":
+				_do(e[1])
+		if m.phase != Match.Phase.PLAY or not p.s.can_act() or p.macro != "":
+			return
+		var has := p.s.has_puck
+		if has != was:
+			next_at = mini(next_at, tick_n)
+		was = has
+		if tick_n < next_at or not has and (not off_puck):
+			return
+		next_at = tick_n + (every_on if has else every_off)
+		p.look()
+		var cs := _cand()
+		if cs.size() < 2:
+			return
+		var by := func(a: Dictionary, b: Dictionary) -> bool: return _mean(a["r"]) > _mean(b["r"])
+		for c in cs:
+			c["r"].append(_try(c))
+		var bot: Dictionary = cs[0]
+		bot["r"].append(_try(bot))
+		for round in ([[7, 2], [3, 3]] if has else [[4, 2], [2, 2]]):
+			cs.sort_custom(by)
+			for c in cs.slice(0, round[0]):
+				for n in round[1]:
+					c["r"].append(_try(c))
+		cs = cs.slice(0, 3 if has else 2)
+		cs.sort_custom(by)
+		var best: Dictionary = cs[0]
+		var nm: String = best["nm"]
+		# What the pick is worth over the bot's own choice, on fresh copies (the ones it was picked by flatter it)
+		var fair := 0.0
+		if nm != "bot":
+			for n in 2:
+				fair += (_try(best) - _try(bot)) / 2.0
+		if not picks.has(nm):
+			picks[nm] = [0, 0.0, 0.0]
+		picks[nm][0] += 1
+		picks[nm][1] += fair
+		picks[nm][2] += fair * fair
+		p.bot_it = null
+		p._think()
+		var b := p.bot_it
+		var would := "shoot" if b.shoot else ("pass" if b.pass_held else ("deke" if b.check else ("hit" if b.body else ("Y" if b.ability else "skate"))))
+		var f := p.near_foe(p.s.pos)
+		log.append([nm, int(has), snappedf(p.s.pos.distance_to(Rink.target_goal(p.s.team)), 0.1), snappedf(p.pos[f].distance_to(p.s.pos), 0.1) if f >= 0 else 99.0,
+			would, snappedf(fair, 0.001), int(best["act"])])
+		if p.delay > 0:
+			queue.append([tick_n + p.delay, best])
+		else:
+			_do(best)
+
+	func _do(c: Dictionary) -> void:
+		p.plan = c.duplicate()
+		p.plan.erase("r")
 
 
 # --- What a skater did, counted the same way for the bot and for the player -------------------------------------------------
