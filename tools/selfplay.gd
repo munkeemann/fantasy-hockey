@@ -405,6 +405,11 @@ func _init() -> void:
 			total["kneels"][0] + total["kneels"][1], (total["kneels"][0] + total["kneels"][1]) / gm,
 			total["kneel_blocks"][0] + total["kneel_blocks"][1], (total["kneel_blocks"][0] + total["kneel_blocks"][1]) / gm,
 			total["ot_blocked"][0] + total["ot_blocked"][1]])
+	var hit: int = total["swings_hit"][0] + total["swings_hit"][1]
+	var air: int = total["whiffs"][0] + total["whiffs"][1]
+	var kept: int = total["swings_held"][0] + total["swings_held"][1]
+	print("ONE-TIMERS TIMED (#348): met %d (%.1f a game), whiffs %d (%.1f a game), let go too late %d (%.1f a game); met %.0f%% of the swings, %.0f%% of all tries" % [
+			hit, hit / gm, air, air / gm, kept, kept / gm, 100.0 * hit / maxf(hit + air, 1), 100.0 * hit / maxf(hit + air + kept, 1)])
 	print("BODIES (#338): pucks off a body %d (%.1f a game), other team's shots among them %d (%.1f a game)" % [
 			total["body_hits"][0] + total["body_hits"][1], (total["body_hits"][0] + total["body_hits"][1]) / gm,
 			total["body_blocks"][0] + total["body_blocks"][1], (total["body_blocks"][0] + total["body_blocks"][1]) / gm])

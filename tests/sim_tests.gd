@@ -106,6 +106,7 @@ func _init() -> void:
 	_block_backwards()
 	_bodies()
 	_bots_one_time()
+	_timed_one_timers()
 	_own_rebound()
 	_difficulty()
 	_bot_mind()
@@ -729,13 +730,241 @@ func _one_timer() -> void:
 	m.release(a, b.blade(), 18.0, false, b.id)
 	var shot := false
 	for k in 120:
+		_let_go_in_time(m, b, ib)
 		m.step(its)
 		for e in m.events:
 			if e["kind"] == "shot" and e["who"] == b.id and e["one_timer"]:
 				shot = true
 		if shot:
 			break
-	ok(shot, "a pass to someone holding shoot is one-timed")
+	ok(shot, "a pass to someone letting go of shoot as it comes is one-timed (#348)")
+
+
+## #348: LT held without the puck until the tick the loose puck comes to `s`'s stick, then let go (a bot's meant as a swing).
+func _let_go_in_time(m: Match, s: Skater, it: Intent) -> void:
+	it.shoot = not Match.let_go_now(s, m.puck) and s.swing_t < 0.0
+	it.swing = not it.shoot
+
+
+## A person 5 m in front of their net with LT held, a puck across to his blade at `speed`; LT let go `off` ticks from the one it
+## comes to him in (below 0 before it; 99 never). opts: "wide" m it passes off his blade, "lag" ticks online, "gone" s: it is put
+## that long past him as he lets go. Returns what came of it.
+func _swing_case(role: String, off: int, speed := 18.0, opts := {}) -> Dictionary:
+	var arrive := 0
+	var out := {}
+	for run in 2:            # the first finds the tick it comes
+		var m := Match.new([[role, "ranger", "rogue"], Match.USUAL], ["realm", "greenskins"], {0: 0}, 5)
+		m.phase = Match.Phase.PLAY
+		for o in m.skaters:
+			o.pos = Vector3(-12.0 + o.id * 0.7, 0.0, -25.0)
+			if not o.is_goalie():
+				o.state = Skater.State.SKATE
+		var s := m.skaters[0]
+		s.pos = Rink.target_goal(0) - Vector3(0.0, 0.0, 5.0)
+		s.facing = 0.0
+		var its := _intents(m)
+		var it: Intent = its[0]
+		it.aim_from = s.pos + Vector3(0.0, 2.2, -3.0)
+		it.aim = (Rink.target_goal(0) + Vector3(0.7, 0.9, 0.0) - it.aim_from).normalized()
+		it.shoot = true
+		it.lag = float(opts.get("lag", 0)) * Match.DT
+		for k in 20:
+			m.step(its)
+		m.puck.pos = s.blade() + Vector3(-6.0, 0.0, float(opts.get("wide", 0.0)))
+		m.puck.pos.y = m.puck.rest_y()
+		m.puck.vel = Vector3(speed, 0.0, 0.0)
+		m.puck.last_team = 0
+		m.puck.last_touch = 1
+		out = {"m": m, "s": s, "its": its, "it": it, "what": "", "e": {}, "shots": 0, "took": false}
+		for k in 90:
+			if run == 1 and k >= arrive + off + int(opts.get("lag", 0)) and it.shoot:
+				it.shoot = false
+				if opts.has("gone"):
+					m.puck.pos = s.blade() + Vector3(speed * float(opts["gone"]), 0.0, 0.0)
+			m.step(its)
+			for e in m.events:
+				if int(e.get("who", -1)) != 0:
+					continue
+				if e["kind"] == "receive":
+					out["took"] = true
+					if run == 0:
+						arrive = k
+				if e["kind"] == "shot":
+					out["shots"] += 1
+				if out["what"] == "" and e["kind"] in ["shot", "whiff"]:
+					out["what"] = "whiff" if e["kind"] == "whiff" else ("one-timer" if e["one_timer"] else "shot")
+					out["e"] = e
+					out["v"] = m.puck.vel
+					out["from"] = m.puck.pos
+			if run == 0 and out["took"] or run == 1 and out["what"] != "":
+				break
+		if run == 0 and not out["took"]:
+			arrive = 16      # (one that never comes to him: about where it goes by)
+	return out
+
+
+## #348, the owner: "for one timers, make it so you have to actually time the arrival of the puck instead of making it automatic. If
+## the puck is too far away you whiff."
+func _timed_one_timers() -> void:
+	# On time: the one-timer, at once, exactly at the crosshair, at full power.
+	var on := _swing_case("heavy", 0)
+	var aim_at: Dictionary = Aim.resolve(on["m"], on["s"], on["it"].aim_from, on["it"].aim)
+	var straight := func(r: Dictionary) -> float:
+		return _flat_dir(r["v"]).dot(_flat_dir((aim_at["point"] as Vector3) - (r["from"] as Vector3)))
+	ok(on["what"] == "one-timer" and float(on["e"]["timed"]) == 1.0 and float(on["e"]["timing"]) == 0.0 and straight.call(on) > 0.9999,
+			"#348: LT let go as the puck comes: a one-timer at full power, exactly at the crosshair (%s, %.5f)" % [on["what"], straight.call(on)])
+	# The window either side, weaker toward its edges and never worse aimed.
+	var edges := []
+	for off in [-6, -4, 4, 6]:
+		var r := _swing_case("heavy", off)
+		edges.append([r["what"], float(r["e"].get("timed", 0.0)), (r["v"] as Vector3).length(), straight.call(r)])
+	ok(edges.all(func(x): return x[0] == "one-timer" and x[3] > 0.9999), "#348: 0.1 s early or late is still the one-timer, as well aimed (%s)" % str(edges))
+	var full := (on["v"] as Vector3).length()
+	ok(edges[0][1] < 0.45 and edges[3][1] < 0.45 and edges[1][1] > edges[0][1] + 0.1 and edges[2][1] > edges[3][1] + 0.1
+			and edges[0][2] < full - 6.0 and edges[3][2] < full - 6.0,
+			"#348: the edges clearly weaker than the middle (%.1f m/s on time; %s)" % [full, str(edges.map(func(x): return snappedf(x[2], 0.1)))])
+	# Early: a whiff; the puck goes by; then 0.4 s with no puck, no check, skating on.
+	var early := _swing_case("heavy", -8)
+	ok(early["what"] == "whiff" and early["e"]["why"] == "early" and float(early["e"]["t"]) < -Match.SWING_T and not early["took"],
+			"#348: let go too early: he whiffs (%s)" % str(early["e"]))
+	var m: Match = early["m"]
+	var s: Skater = early["s"]
+	var its: Array = early["its"]
+	var it: Intent = early["it"]
+	s.vel = Vector3(0.0, 0.0, -6.0)
+	it.move = Vector3(0.0, 0.0, -1.0)
+	m.puck.pos = Vector3(15.0, m.puck.rest_y(), 0.0)
+	m.puck.vel = Vector3.ZERO
+	var v0 := s.vel.length()
+	var checked := 0
+	var took := 0
+	var back := 0
+	for k in 60:
+		it.body = k % 2 == 0
+		if k < 20:
+			m.puck.pos = s.blade()
+			m.puck.vel = s.vel
+		m.step(its)
+		if s.state == Skater.State.CHECK or s.has_puck:
+			back = k + 1
+			break
+	took = 1 if s.has_puck else 0
+	checked = 1 if s.state == Skater.State.CHECK else 0
+	ok(absi(back - int(Match.SWING_MISS * 60.0)) <= 3 and s.vel.length() > v0 * 0.9,
+			"#348: after a whiff no puck and no check for %.2f s (%d ticks: check %d, puck %d), skating on (%.1f from %.1f m/s)" % [Match.SWING_MISS, back, checked, took, s.vel.length(), v0])
+	# Too far, and too late (gone by).
+	var wide := _swing_case("heavy", -2, 18.0, {"wide": 1.3})
+	ok(wide["what"] == "whiff" and wide["e"]["why"] == "far" and float(wide["e"]["d"]) > 1.0, "#348: a puck out of his reach: he whiffs, too far (%s)" % str(wide["e"]))
+	var gone := _swing_case("heavy", -3, 18.0, {"gone": 0.2})
+	ok(gone["what"] == "whiff" and gone["e"]["why"] == "late" and absf(float(gone["e"]["t"]) - 0.2) < 0.04, "#348: a puck gone by: he whiffs, late (%s)" % str(gone["e"]))
+	# Still holding: he just takes it, the meter from zero, and nothing ever goes by itself.
+	var kept := _swing_case("heavy", 99)
+	s = kept["s"]
+	ok(kept["took"] or s.has_puck, "#348: LT still held as it comes: he takes the pass")
+	m = kept["m"]
+	var went := false
+	for k in 100:
+		m.step(kept["its"])
+		went = went or not _find(m.events, "shot").is_empty()
+	ok(s.has_puck and not went and int(kept["shots"]) == 0 and s.charge < 0.0, "#348: ... and no shot leaves by itself, held for seconds (a fake at the end)")
+	var after := _swing_case("heavy", 8)
+	ok(after["what"] == "shot" and after["e"]["type"] == Match.SNAP, "#348: let go past the window: an ordinary shot, the meter from zero as he took it (%s)" % str(after["e"].get("type")))
+	# A harder puck leaves less time; the Monk has more, and gets over a whiff sooner.
+	ok(_swing_case("heavy", -5, 30.0)["what"] == "whiff" and _swing_case("heavy", -5, 24.0)["what"] == "one-timer" and _swing_case("heavy", -3, 30.0)["what"] == "one-timer",
+			"#348: a shot at 30 m/s has a smaller window than a pass")
+	var mk := _swing_case("monk", -9)
+	var mw := _swing_case("monk", -11)
+	ok(mk["what"] == "one-timer" and _swing_case("monk", 9)["what"] == "one-timer" and mw["what"] == "whiff"
+			and (mw["s"] as Skater).whiff < Match.SWING_MISS * 0.7, "#348: the Monk's window is half as wide again, his whiff shorter (%.2f s)" % (mw["s"] as Skater).whiff)
+	# A tap is no swing; nor is letting go of a hold that began with the puck.
+	for hold in [3, 12]:
+		for had in [false, true]:
+			var t := _empty_match()
+			var a := t.skaters[0]
+			var ti := _intents(t)
+			var ia: Intent = ti[0]
+			ia.aim = Vector3(0.0, 0.0, 1.0)
+			ia.aim_from = a.pos + Vector3(0.0, 2.0, -3.0)
+			ia.shoot = true
+			if had:
+				t.give_puck(a)
+				t.step(ti)
+				a.has_puck = false
+				t.puck.holder = -1
+				t.puck.pos = Vector3(12.0, 0.02, 10.0)
+			for k in hold:
+				t.step(ti)
+			ia.shoot = false
+			var air := false
+			for k in 12:
+				t.step(ti)
+				air = air or not _find(t.events, "whiff").is_empty()
+			ok(air == (hold == 12 and not had), "#348: LT held %d ticks%s, let go with nothing near: %s" % [hold, " from when he had the puck" if had else "",
+					"a whiff" if air else "nothing"])
+	# Online: judged where that person saw the puck; a claim buys no more than the host's own measure and the cap allow.
+	var far := _swing_case("heavy", 0, 18.0, {"lag": 9})
+	var cheat := _swing_case("heavy", 0, 18.0, {"lag": 40})
+	ok(far["what"] == "one-timer" and float(far["e"]["timed"]) == 1.0 and cheat["what"] == "shot",
+			"#348: a person 150 ms behind who lets go on time on their own screen has the full one-timer; 670 ms is past the cap (%s, %s)" % [far["what"], cheat["what"]])
+	const NET := preload("res://scripts/net/net.gd")
+	ok(is_equal_approx(NET.fair_lag(9.0, 9.0, 0.06), 0.15) and NET.fair_lag(15.0, 6.0, 0.06) < 0.1501 and NET.fair_lag(60.0, 60.0, 0.0) < 0.14
+			and NET.fair_lag(60.0, 60.0, 1.0) == Match.SWING_LAG and NET.fair_lag(-5.0, -5.0, 0.0) == 0.0,
+			"#348: the lag a PC claims counts up to a little over its usual, the round trip measured here and %.2f s" % Match.SWING_LAG)
+	var names: Array = NetSnap.fields()["skater"]
+	ok(names.has(&"swing_t") and names.has(&"whiff") and names.has(&"wind_t"), "#348: the swing goes in the snapshots")
+	# Bots: the same rules, an error in seconds by level, the Monk's least; a stick just lowered is no whiff.
+	var by := []
+	for level in [1, 4]:
+		by.append(_bot_swings("heavy", level, 60))
+	var by_monk := _bot_swings("monk", 1, 60)
+	var errs: Array = BotMind.LEVELS.map(func(l): return float(l["timing"]))
+	ok(errs[0] < errs[1] and errs[1] < errs[2] and errs[2] < errs[3] and by[0][0] > by[1][0] + 8 and by[1][1] + by[1][2] > 0 and by[0][1] + by[0][2] > 0
+			and by[1][2] > 0 and by_monk[0] >= by[0][0] and by_monk[1] + by_monk[2] <= by[0][1] + by[0][2],
+			"#348: of 60 passes [one-timed, whiffed, let go too late]: Expert %s, Easy %s, an Expert Monk %s" % [by[0], by[1], by_monk])
+	var low := _empty_match()
+	var li := _intents(low)
+	(li[0] as Intent).shoot = true
+	for k in 20:
+		low.step(li)
+	(li[0] as Intent).shoot = false
+	low.step(li)
+	ok(low.skaters[0].state == Skater.State.SKATE and low.skaters[0].swing_t < 0.0, "#348: a bot that only lowers its stick hasn't swung")
+
+
+## `n` passes across to a bot waiting in front of the net: [one-timed, whiffed, let go too late].
+func _bot_swings(role: String, level: int, n: int) -> Array:
+	var out := [0, 0, 0]
+	for k in n:
+		var m := Match.new([[role, "ranger", "rogue"], Match.USUAL], ["realm", "greenskins"], {}, 900 + k)
+		m.phase = Match.Phase.PLAY
+		m.difficulty = level
+		for o in m.skaters:
+			if not o.is_goalie():
+				o.state = Skater.State.SKATE
+				o.pos = Vector3(-12.0 + o.id * 0.7, 0.0, -25.0)
+		var s := m.skaters[0]
+		s.pos = Rink.target_goal(0) - Vector3(0.0, 0.0, 4.5)
+		s.facing = 0.4
+		m.puck.pos = s.blade() + Vector3(12.0, 0.0, -3.0)
+		m.puck.pos.y = m.puck.rest_y()
+		m.puck.vel = (s.blade() - m.puck.pos).normalized() * 16.0
+		m.puck.last_team = 0
+		m.puck.last_touch = 1
+		for t in 90:
+			var its := _intents(m)
+			its[0] = Bot.think(m, 0)
+			(its[0] as Intent).move = Vector3.ZERO
+			m.step(its)
+			if bool(_find(m.events, "shot").get("one_timer", false)):
+				out[0] += 1
+				break
+			if not _find(m.events, "whiff").is_empty():
+				out[1] += 1
+				break
+			if not _find(m.events, "swing_held").is_empty():
+				out[2] += 1
+				break
+	return out
 
 
 func _goal_and_save() -> void:
@@ -2427,6 +2656,7 @@ func _lt_shoots() -> void:
 	for k in 120:
 		if m.puck.pos.distance_to(p.blade()) < 3.0:
 			pit.move = _cam_move(pit, Vector2(-1.0, 0.0))
+		_let_go_in_time(m, p, pit)
 		m.step(its)
 		var e1 := _find(m.events, "shot")
 		if not e1.is_empty() and e1["who"] == p.id:
@@ -7796,6 +8026,8 @@ func _monk() -> void:
 			(itl[1] as Intent).shoot = true
 			(itl[1] as Intent).power = 1.0
 			(itl[1] as Intent).target = goal + Vector3(kl.pos.x, 0.3, 0.0)   # (straight ahead: he doesn't turn)
+			if key == "reach":
+				_let_go_in_time(mlt, kl, itl[1])
 			mlt.step(itl)
 			for e in mlt.events:
 				if e.kind == "tip":
@@ -7807,7 +8039,7 @@ func _monk() -> void:
 				break
 		lts[key] = got_lt
 	ok(bool(lts["reach"]["one_timer"]) and not bool(lts["reach"]["tip"]) and float(lts["reach"]["speed"]) > 24.0,
-			"#276: LT held, a shot he can reach is a one-timer, not a tip (%s)" % str(lts["reach"]))
+			"#276: LT let go in time, a shot he can reach is a one-timer, not a tip (%s)" % str(lts["reach"]))
 	ok(bool(lts["wide"]["tip"]) and bool(lts["hot"]["tip"]),
 			"#276: LT held, he still tips one just out of a blade's reach (%s) or too hot to take (%s)" % [lts["wide"], lts["hot"]])
 	# Bots: the flurry on a carrier whose puck is in front within reach, not one 4 m off; the burst on a breakaway, not
@@ -8266,13 +8498,13 @@ func _skill_drills() -> void:
 			and absf(goal.z - p.pos.z) < 6.5 and tips.has("tip") and low and d.good >= 1 and d.result == "in",
 			"#199 tip-ins: a teammate on the blue line shoots low at the Monk in the slot; his tip goes in (%s; %s; shooter z %.1f, person %.1f m out, tip %s, low %s)"
 			% [d.text(), str(tips.get("reps", [])), shooter.pos.z, absf(goal.z - p.pos.z), tips.has("tip"), low])
-	# A Sniper with LT held one-times it; one who never gets there misses it.
+	# A Sniper letting go of LT in time one-times it (#348); one who never gets there misses it.
 	r = _skill_match(SkillDrill.Mode.TIPS)
 	m = r[0]
 	d = r[1]
 	var ot := _skill_run(m, d, 360, func(mm: Match, _d: SkillDrill, it: Intent, _k: int) -> void:
 			_skill_aim(mm, it, 1.0)
-			it.shoot = true, true)
+			_let_go_in_time(mm, mm.skaters[0], it), true)
 	var one_t := false
 	for e in ot.get("shot", []):
 		one_t = one_t or (int(e.who) == 0 and bool(e.one_timer))
@@ -8317,7 +8549,7 @@ func _skill_drills() -> void:
 	pr = _skill_run(m, d, 60 * 8, to_target.bind(true))
 	ok(d.good == 0 and d.missed >= 2 and "missed" in pr.get("reps", []),
 			"#199 passing: passes at the other dummy slide past it and are missed (%s; %s)" % [d.text(), str(pr.get("reps", []))])
-	# One-timers: the feeder on a shuffled spot passes across; LT held one-times it into the open net.
+	# One-timers: the feeder on a shuffled spot passes across; LT let go in time one-times it into the open net.
 	r = _skill_match(SkillDrill.Mode.ONETIMERS)
 	m = r[0]
 	d = r[1]
@@ -8325,7 +8557,7 @@ func _skill_drills() -> void:
 	var feeds := {}
 	var lt := _skill_run(m, d, 60 * 16, func(mm: Match, dd: SkillDrill, it: Intent, _k: int) -> void:
 			_skill_aim(mm, it, -0.9)
-			it.shoot = true
+			_let_go_in_time(mm, mm.skaters[0], it)
 			if dd.state == SkillDrill.State.WINDUP:
 				feeds[dd.spot_n] = true, true)
 	var ones := 0
@@ -8334,8 +8566,22 @@ func _skill_drills() -> void:
 			ones += 1
 	ok(p.pos.distance_to(ShotDrill.spot(p.team)) < 3.0 and ones >= 2 and d.good >= 2 and d.missed == 0
 			and feeds.size() >= 2 and d.text().begins_with("GOALS %d" % d.good),
-			"#199 one-timers: feeds from %d spots, LT held one-times them in (%s; %s; %d one-timers, %.1f m off the spot)"
+			"#199 one-timers: feeds from %d spots, LT let go in time one-times them in (%s; %s; %d one-timers, %.1f m off the spot)"
 			% [feeds.size(), d.text(), str(lt.get("reps", [])), ones, p.pos.distance_to(ShotDrill.spot(p.team))])
+	ok(d.good > 0 and "PERFECT" in String(SkillDrill.new(SkillDrill.Mode.ONETIMERS, 0)._off_text()), "#348: the drill calls a one-timer on time PERFECT")
+	# #348: let go much too early, or never: each a fumble, saying which.
+	for c in [["early", "EARLY", 5.0], ["held", "LATE", -1.0]]:
+		r = _skill_match(SkillDrill.Mode.ONETIMERS)
+		m = r[0]
+		d = r[1]
+		var said := []
+		_skill_run(m, d, 60 * 8, func(mm: Match, dd: SkillDrill, it: Intent, _k: int) -> void:
+				_skill_aim(mm, it, -0.9)
+				it.shoot = dd.state == SkillDrill.State.WINDUP or dd.state == SkillDrill.State.FLY and mm.puck.pos.distance_to(mm.skaters[0].blade()) > float(c[2])
+				if dd.ended > said.size():
+					said.append(dd.toast()[0]))
+		ok(d.missed >= 2 and d.missed == d.ended and said.all(func(x): return String(x).begins_with(c[1])) and d.text().ends_with("FUMBLES %d" % d.missed),
+				"#348: the drill says %s (%s, %s)" % [c[1], d.text(), str(said)])
 	r = _skill_match(SkillDrill.Mode.ONETIMERS)
 	m = r[0]
 	d = r[1]

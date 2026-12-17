@@ -5,8 +5,8 @@ extends RefCounted
 ## saying how it went, the count on the HUD (text()), the next rep. The person's teammates are the dummies (no AI: they
 ## stand on their spots, like DummyDrill's, and never take the puck unless the drill wants them to); the other team's
 ## goalie is the AI. Only the sim's own rules decide what happens to the puck: the receive (Match._pickups), the
-## one-timer (LT held without the puck: a pass that arrives is shot at once), the Monk's tips (Match._tips; nobody
-## else tips yet: a shot that reaches anyone else is taken, one-timed with LT held, or bounces off them when too hot).
+## one-timer (LT held without the puck and let go as the pass arrives, #348), the Monk's tips (Match._tips; nobody
+## else tips yet: a shot that reaches anyone else is taken, one-timed with LT let go in time, or bounces off them).
 ##   TIPS       the person starts in the slot in front of the net they attack. A teammate at the point (one of
 ##              TIP_POINTS on the blue line, shuffled) winds up for WINDUP s (its shot wind-up, and a "SHOT COMING"
 ##              toast: the shooter is behind the person's camera) and shoots low, along the ice, at the person's blade
@@ -18,7 +18,8 @@ extends RefCounted
 ##              target passes it back; after a miss (or a return the person didn't take) the puck comes back by itself.
 ##   ONETIMERS  the person starts on the spot between the faceoff dots (ShotDrill.spot). A teammate at one of
 ##              FEED_SPOTS (shuffled) winds up and passes across to the person's stick (where it will be: led by their
-##              skating). Held LT one-times it: GOAL, SAVE or WIDE; taken without LT, bounced or missed: FUMBLE.
+##              skating). LT let go in time one-times it: GOAL, SAVE or WIDE, with how early or late it was; a whiff
+##              (EARLY, LATE, TOO FAR: #348), taken with LT still held (LATE) or without LT, bounced or missed: a FUMBLE.
 ## Pure maths on the Match, like the other drills: Game calls begin(), then before_step() and after_step() round
 ## Match.step(). Numbers and spots are Claude's (constants below).
 
@@ -64,7 +65,10 @@ var wide := 0                  # ONETIMERS: one-timers wide
 var missed := 0                # TIPS: missed (not touched, caught, or tipped wide); PASSING: missed; ONETIMERS: fumbles
 var result := ""               # the last rep: in, saved, wide, caught_tip, none (TIPS); caught, missed (PASSING);
                                # goal, save, wide, fumble (ONETIMERS)
-var why := ""                  # more on a miss: "held" (taken without LT), "bounce", "none" (never reached them)
+var why := ""                  # more on a miss: "held" (taken without LT), "bounce", "none" (never reached them); #348: a
+                               # whiff's "early", "late", "far", "late" too when LT was still held past the window
+var off := 0.0                 # #348: the last one-timer's or whiff's s off perfect (below 0 early) ...
+var far := 0.0                 # ... and how far the puck was from the blade as LT was let go on a whiff, m
 var speed := 0.0               # PASSING: the last pass's speed, m/s
 var ended := 0                 # reps ended (Game's toast fires when this changes)
 var restarts := 0              # times everyone was put back on their spots after the sim lined them up
@@ -287,7 +291,7 @@ func after_step(m: Match, dt: float) -> void:
 	for e in m.events:
 		var k := String(e["kind"])
 		var by := int(e.get("who", -1))
-		if k in ["shot", "pass", "receive", "tip", "block"] and by == who:
+		if k in ["shot", "pass", "receive", "tip", "block", "whiff", "swing_held"] and by == who:
 			ev[k] = e
 		elif k == "shot" and by != who and is_dummy(by):
 			ev["dummy_shot"] = e
@@ -336,6 +340,10 @@ func _tips_step(m: Match, p: Skater, ev: Dictionary) -> void:
 				_on_target = bool(ev["shot"].get("on_target", false))
 				state = State.FOLLOW
 				t = 0.0
+			elif _mistimed(ev):
+				_end("none")
+			elif ev.has("receive") and p.has_puck and p.catch_t >= 0.0:
+				pass                # (LT held: let go now, it's still the one-timer)
 			elif ev.has("receive") and p.has_puck:
 				why = "held"
 				_end("caught")
@@ -367,8 +375,13 @@ func _onetimer_step(m: Match, p: Skater, ev: Dictionary) -> void:
 		State.FLY:
 			if ev.has("shot") and bool(ev["shot"].get("one_timer", false)):
 				_on_target = bool(ev["shot"].get("on_target", false))
+				off = float(ev["shot"].get("timing", 0.0))
 				state = State.FOLLOW
 				t = 0.0
+			elif _mistimed(ev):
+				_end("fumble")
+			elif ev.has("receive") and p.has_puck and p.catch_t >= 0.0:
+				pass                # (LT held: let go now, it's still the one-timer)
 			elif ev.has("receive") and p.has_puck:
 				why = "held"
 				_end("fumble")
@@ -380,6 +393,25 @@ func _onetimer_step(m: Match, p: Skater, ev: Dictionary) -> void:
 				_end("fumble")
 		State.FOLLOW:
 			_follow(m, ev, "goal", "save", "wide")
+
+
+## #348: whether the person swung at nothing, or held LT too long with the puck on the stick.
+func _mistimed(ev: Dictionary) -> bool:
+	if ev.has("whiff"):
+		why = String(ev["whiff"]["why"])
+		off = float(ev["whiff"]["t"])
+		far = float(ev["whiff"]["d"])
+		return true
+	if ev.has("swing_held"):
+		why = "late"
+		off = 0.0
+		return true
+	return false
+
+
+## How the timing was: "PERFECT", or "0.05 S EARLY".
+func _off_text() -> String:
+	return "PERFECT" if absf(off) <= Match.SWING_SWEET else "%.2f S %s" % [absf(off), "EARLY" if off < 0.0 else "LATE"]
 
 
 ## A touched shot (a tip, a one-timer) on its way: in, stopped by the goalie, or wide. A rebound can still go in
@@ -473,23 +505,31 @@ func text() -> String:
 
 ## The toast for the rep that just ended: [text, kind] (kind: good, saved, miss).
 func toast() -> Array:
+	if mode == Mode.ONETIMERS and result in ["goal", "save", "wide"]:
+		return [{"goal": "GOAL!", "save": "SAVE", "wide": "WIDE"}[result] + "  " + _off_text(),
+				{"goal": "good", "save": "saved", "wide": "miss"}[result]]
+	match why if result in ["none", "fumble"] else "":     # #348
+		"early":
+			return ["EARLY  %.2f S" % absf(off), "miss"]
+		"late":
+			return ["LATE  %.2f S" % off if off > 0.0 else "LATE: LET GO SOONER", "miss"]
+		"far":
+			return ["TOO FAR  %.1f M" % far, "miss"]
 	match result:
 		"in":
 			return ["TIP IN!", "good"]
-		"goal":
-			return ["GOAL!", "good"]
 		"caught":
 			return ["CAUGHT  %d m/s" % roundi(speed), "good"]
 		"caught_tip":
-			return ["CAUGHT, NO TIP (HOLD LT)", "miss"]
+			return ["CAUGHT, NO TIP (HOLD LT, LET GO)", "miss"]
 		"saved", "save":
-			return ["SAVED" if mode == Mode.TIPS else "SAVE", "saved"]
+			return ["SAVED", "saved"]
 		"wide":
 			return ["WIDE", "miss"]
 		"missed":
 			return ["MISSED  %d m/s" % roundi(speed), "miss"]
 	if why == "held":
-		return ["CAUGHT: HOLD LT TO " + ("TIP IT" if mode == Mode.TIPS else "ONE-TIME IT"), "miss"]
+		return ["CAUGHT: HOLD LT, LET GO AS IT COMES", "miss"]
 	if why == "bounce":
 		return ["FUMBLE: OFF THE STICK", "miss"]
 	return ["NO TOUCH" if mode == Mode.TIPS else "FUMBLE: MISSED IT", "miss"]

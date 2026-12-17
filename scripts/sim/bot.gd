@@ -312,7 +312,8 @@ static func think(m: Match, i: int) -> Intent:
 		pk.pos = real[0]
 		pk.vel = real[1]
 		pk.holder = real[2]
-	BotMind.wind(m, m.skaters[i], it)      # #333: the wind-up before a shot
+	if not BotMind.swing(m, m.skaters[i], it):   # #348: a one-timer let go in time
+		BotMind.wind(m, m.skaters[i], it)  # #333: the wind-up before a shot
 	_tip_ready(m, m.skaters[i], it)
 	BotMind.notice(m, m.skaters[i], it)    # #333: what he has taken in by now
 	_round_net(m.skaters[i], it)
@@ -329,7 +330,7 @@ static func think(m: Match, i: int) -> Intent:
 ## by a random angle as seen from the puck (AIM_ERROR by Match.difficulty), across and up and down, through the
 ## match's RNG so a seed plays the same every time. Expert, practice and goalies: nothing (and no draw).
 static func aim_error(m: Match, s: Skater, it: Intent) -> void:
-	if not it.shoot or it.target == Vector3.ZERO or s.is_goalie():
+	if not (it.shoot or it.swing) or it.target == Vector3.ZERO or s.is_goalie():
 		return
 	var spread := Vector2(float(m.wits[s.team].get("aim", aim_spread(m))), BotMind.hands(m, s, it.target)).length()   # (#306: a tournament team's own)
 	if spread <= 0.0:

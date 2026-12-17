@@ -163,9 +163,12 @@ extends Node
 ## 51 (#329): the perfect shots: the puck's perfect, fool and fool_t and the skater's slap_perfect in the snapshots, and
 ## INTENT's power byte, for a person with an aim, says how long LT was held by the meter on their own screen as they let go
 ## (Intent.held). A host of 49 or 50 would count its own, later one: the gold band missed by the lag, every time.
+## 52 (#348): the one-timer is timed: INTENT carries the host tick its PC had drawn (u32 after the sequence number), so the
+## host can judge a let-go where that person saw the puck (Net.fair_lag, Intent.lag); the skater fields of the swing
+## (wind_t, swing_t, whiff, catch_t ...) in the snapshots; "whiff" and "swing_held" events.
 ## (#350, the fingerprint and whose game is older, didn't bump it: new keys in HELLO's and REFUSE's dictionaries, which an
 ## older game reads past.)
-const PROTO := 51
+const PROTO := 52
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -188,6 +191,8 @@ const KEEP := 150                # ticks of snapshots a client keeps
 const RECENT_MAX := 5
 const CFG := "user://online.cfg"
 const POS_EVERY := 10            # --net-test: positions logged every this many host ticks
+const LAG_STEADY := 3.0          # ticks a let-go may lag more than that person's usual (#348: no claiming more just for the swing) ...
+const LAG_SPARE := 8.0           # ... and more than 1.5 times the round trip this PC measures (the client's DELAY, the ticks' ends)
 const BYE_GAP := 100             # ms between a goodbye leaving and the connection closing (so it lands first)
 const TEST_QUIT := 3.0           # --net-test: quit this long after the final score, or after being turned away
 const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
@@ -919,7 +924,7 @@ func remote_player(id: int, dev: String) -> void:
 			"move": Vector3.ZERO, "sprint": false, "shoot": false, "stop": false, "away": false, "aim": Vector3.ZERO,
 			"from": Vector3.ZERO, "target": Vector3.ZERO, "power": 0.0, "cnt": PackedByteArray([0, 0, 0, 0, 0]),
 			"pend": PackedInt32Array([0, 0, 0, 0, 0]), "botted": false, "gone": not _peers.has(peer),
-			"pass": false, "easy": false, "backward": false, "save": 0}
+			"pass": false, "easy": false, "backward": false, "save": 0, "drawn": -1, "lag": -1.0}
 
 
 ## Host: whether another PC plays skater id.
@@ -1041,6 +1046,7 @@ func host_intent(id: int) -> Intent:
 	it.pass_held = r.pass
 	it.easy_pass = r.easy             # #212: that person's own Easy passing
 	it.backward = r.backward          # #216: skating backwards (RB / Z held)
+	it.lag = fair_lag(_tick + 1 - int(r.drawn), float(r.lag), _rtt(int(r.peer))) if int(r.drawn) >= 0 else 0.0   # #348
 	var pend: PackedInt32Array = r.pend
 	it.check = pend[0] > 0
 	it.ability = pend[1] > 0
@@ -1060,6 +1066,21 @@ static func pack_held(t: float) -> float:
 
 static func unpack_held(b: float) -> float:
 	return -1.0 if b < 0.5 / 255.0 else (b * 255.0 - 1.0) / 254.0 * Match.FILL * 2.0
+
+
+## How far back (s) the host judges a person's let-go of a one-timer (#348): the ticks between the picture their PC says
+## it had drawn and now, but no more than LAG_STEADY over what that person's usually is, than LAG_SPARE over 1.5 times the
+## round trip measured here (`rtt` s), or than Match.SWING_LAG. So a claim alone buys next to nothing. Pure.
+static func fair_lag(ticks: float, usual: float, rtt: float) -> float:
+	return clampf(minf(minf(ticks, usual + LAG_STEADY), rtt * 90.0 + LAG_SPARE) * Match.DT, 0.0, Match.SWING_LAG)
+
+
+## The round trip to a client, s, as ENet measures it.
+func _rtt(peer: int) -> float:
+	if _peer == null or not _peers.has(peer):
+		return 0.0
+	var pp := _peer.get_peer(peer)
+	return pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) / 1000.0 if pp != null else 0.0
 
 
 ## Tools (#299): the stick and aim of skater id's last intent from its PC.
@@ -1132,10 +1153,11 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 	var b := StreamPeerBuffer.new()
 	b.data_array = pkt
 	b.seek(1)
-	if b.get_available_bytes() < 6:
+	if b.get_available_bytes() < 10:
 		return
 	var n := b.get_u8()
 	var seq := b.get_u32()
+	var drawn := b.get_u32()
 	var count := b.get_u8()
 	if n != _match_n % 256:
 		return
@@ -1171,6 +1193,9 @@ func _on_intent(from: int, pkt: PackedByteArray) -> void:
 		r.pass = flags & 16 != 0
 		r.easy = flags & 32 != 0
 		r.backward = flags & 64 != 0
+		r.drawn = clampi(drawn, int(r.drawn), _tick + 1)     # #348: never back, never ahead of the match
+		var behind := float(_tick + 1 - int(r.drawn))
+		r.lag = behind if float(r.lag) < 0.0 else lerpf(float(r.lag), behind, 0.1)
 		var last: PackedByteArray = r.cnt
 		var pend: PackedInt32Array = r.pend
 		for k in PRESSES:
@@ -1364,6 +1389,7 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 	b.put_u8(Msg.INTENT)
 	b.put_u8(_match_n % 256)
 	b.put_u32(_seq)
+	b.put_u32(maxi(_rt, 0))
 	b.put_u8(intents.size())
 	for id in intents:
 		var it: Intent = intents[id]

@@ -353,7 +353,7 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 - **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
   The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip. (Built so
   far for the Monk only, his passive, ticket 173: 0.9 m from his blade, exactly to his crosshair on the net.)
-- **One-timers** stay as they are, and pair with the snap shot: no wind-up, straight off a pass.
+- **One-timers** are timed (ticket 348, below), and pair with the snap shot: no wind-up, straight off a pass.
 
 ### The crosshair rule
 
@@ -386,7 +386,12 @@ random spread.
 - The puck bounces off bodies (ticket 338, the owner: "make it so the puck hitting a skaters hitbox deflects off of them"):
   a lifted shot off a chest or a head glances away, either team's, so shoot round people or over the small ones. Off an
   opponent it is a blocked shot for them. The Barbarian's charged shot still blasts the first opponent in its way.
-- Hold LT without the puck and a pass reaching you goes at once, where the crosshair is: a one-timer. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
+- **One-timers** (ticket 348, the owner: "for one timers, make it so you have to actually time the arrival of the puck instead of
+  making it automatic. If the puck is too far away you whiff."): hold LT without the puck to draw the stick back, and let go as
+  the puck gets to you. It goes at once, exactly where the crosshair is; the nearer to the right moment, the harder. You have about
+  a tenth of a second either side, less for a puck faster than a pass; the Monk has half as much again. Outside that, or with the
+  puck out of reach, you swing at nothing and can't play the puck for 0.4 s. Still holding LT as it comes, you just take the pass.
+  Bots time theirs too, and miss some, the easy ones most. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
 
 ### Directional passing (gone)
 
@@ -758,10 +763,11 @@ word says SAVE, GOAL or WIDE after each shot. Not yet: a shooting drill against 
 one-timers. that will help me fine tune those parts of the game." Your own teammates stand in as dummies; each drill
 loops by itself with a count on the HUD and a word after every rep. **Tip-ins**: you stand in the slot; a teammate on
 the blue line winds up (SHOT COMING) and shoots low at your stick. The Monk tips it toward his crosshair; anyone
-holding LT one-times it. The HUD counts tips in, tips saved and misses. **Passing**: two teammates on new spots each
+who lets go of LT as it comes one-times it. The HUD counts tips in, tips saved and misses. **Passing**: two teammates on new spots each
 time, one marked TARGET; pass to it with A. The HUD counts catches and misses and shows the pass's speed, and the
 target passes it back. **One-timers**: a teammate passes across to you from a new spot each time (PASS COMING); hold
-LT as it comes to one-time it. Goals, saves, wide and fumbles are counted.
+LT and let go as it gets to you to one-time it. The word after each says how early or late you were. Goals, saves, wide and fumbles
+(whiffs among them) are counted.
 
 **Puck back.** In practice, Back (the gamepad's Select) or G puts the puck on your stick wherever you are: out of a
 goalie's glove, out of the net, from down the ice. Play goes straight on. The owner (ticket 85): "in practice tool,

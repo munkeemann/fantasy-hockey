@@ -93,7 +93,8 @@ kept small (`Match._tips`, `TIP_*`).
   of its speed (18 m/s at least). It becomes his shot.
 - **A bot's Monk** (#343) reads a pass or a rebound in under half the time other bots need, sees nearly all round, and always tips a
   mate's shot (`docs/DESIGN.md`, "Rebounds and one-timers").
-- **Holding LT** he takes the shot as a full one-timer, like anyone (ticket 276); he still tips one that goes by just
+- **Holding LT** he leaves the shot to his one-timer, like anyone (ticket 276), which has to be timed (ticket 348): let go as the puck gets
+  to him. He is the best at it: 0.15 s either side of the right moment (others 0.1), and a miss costs him 0.24 s (others 0.4). He still tips one that goes by just
   outside a blade's reach, or one too hot to take (32 m/s).
 - Otherwise (too far from the net with no aim on it, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
 - "Better range": 0.9 m is 1.5 times the 0.6 m at which any skater takes a loose puck on the blade. "Better accuracy":
@@ -113,7 +114,7 @@ medium, and:
 - **bursts** (Y with the puck) when there is a lane to the net nobody can cut off at that speed, straight or round them,
   12 to 52 m out. He skates it, cuts across the front of the net and shoots from 4.5 m;
 - **stands in front of their net** while his team has the puck near or in the zone, outside the crease on the goalie's
-  line to the puck, LT held: passes and shots that reach him are one-timers, the rest he tips. Now and then a mate with a
+  line to the puck, LT held: passes that reach him he one-times (with 0.7 of other bots' timing error, #348), mates' shots he tips. Now and then a mate with a
   lane shoots low at his blade. A mate has the point (a heavy, if he is the only other one), and he skates back as soon as
   the puck is lost.
 

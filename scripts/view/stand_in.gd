@@ -184,6 +184,8 @@ class SkaterStandIn extends Node3D:
 		var tip := Vector3(-lat, 0.03, 0.85)
 		if s.one_timer or s.charge >= 0.0 or s.pass_charge >= 0.0:
 			tip = Vector3(0.6 * side, 0.6, 0.1)   # wound up
+		elif s.whiff > 0.0:
+			tip = Vector3(-0.6 * side, 0.6, 0.5)  # #348: swung through at nothing
 		var mid := (hands + tip) * 0.5
 		var length := hands.distance_to(tip)
 		(stick.mesh as BoxMesh).size = Vector3(0.035, 0.035, length)
