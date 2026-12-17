@@ -1277,13 +1277,20 @@ class Search:
 		q.yaw_dir = p.yaw_dir
 		q.mv = p.mv
 		q.bt = p.bt
-		q.plan = c.duplicate()
-		q.plan.erase("r")
+		# With human limits what it decides now happens `delay` from now: it thinks ahead that far, on with what it's doing
+		# till then (as a person reads a play), and so judges the choice from where things will be, not where they are
+		var lead := p.delay
+		if lead > 0:
+			q.plan = p.plan.duplicate()
+		else:
+			q.plan = c.duplicate()
 		var held: Array = [null, null, null, null, null, null]
 		var sc := w.score.duplicate()
 		var t := 0
 		var its: Array = [null, null, null, null, null, null, null, null]
-		while t < ahead:
+		while t < ahead + lead:
+			if t == lead and lead > 0 and bool(c["puck"]) == q.s.has_puck and q.macro == "":
+				q.plan = c.duplicate()
 			for i in 6:
 				if i == p.id:
 					its[i] = q.tick()
