@@ -18,6 +18,9 @@ extends SceneTree
 ##                  10 s after the puck has gone (about 2 min)
 ##   --part=dump    dump-ins from the red line with six bots playing: rimmed round the boards, into the corner, at the
 ##                  net, hard and soft; who gets the puck, what the goalie did (about 3 min at --n=10)
+##   --part=post    the puck down low: a carrier standing in the corner and near the goal line (where the goalie stands, how
+##                  much of the net he sees), a carrier walking out, jams at the post, sharp-angle shots, the pass from the
+##                  corner to the slot, the Rogue's wrap-around (about 2 min)
 ##   --part=games   bot matches: how long each goalie spends out of its net, beside it, behind its goal line, skating
 ##                  back, outside its posts in its stance, and goals against meanwhile (--games=6, about 2 min)
 ##   --part=all     every part
@@ -26,6 +29,7 @@ extends SceneTree
 ##   --screen=M     long shots through a screen: a teammate of the shooter's stands M m in front of the goalie, on the
 ##                  line from the puck to it      --types=snap,wrist,slap,rocket   --dists=16,20,25
 ##   --csv=DIR      also write long.csv, stuck.csv, dump.csv there (the folder needs a .gdignore: Godot imports .csv)
+##   --dumps=rim    only the dump-ins whose name begins so
 ##   --say          print every staged case of stuck and dump, not only the tables
 
 const GZ := Rink.GOAL_Z
@@ -67,6 +71,8 @@ func _init() -> void:
 		if not args.has("n"):
 			n = 10
 		_dump()
+	if part in ["post", "all"]:
+		_post_part()
 	if part in ["games", "all"]:
 		_games(int(args.get("games", "6")))
 	print("goalie_probe done in %.0f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -672,12 +678,15 @@ func _dump() -> void:
 	print("out: the goalie skated out for it. plays: what it did there. saves / frozen: pucks it stopped, and whistles.")
 	print("round: the puck went all the way round behind the net untouched. first: who had the puck first (G goalie, D a")
 	print("defender, A an attacker), median s. stuck: the goalie skating back for 4 s or more, or not home at the end.\n")
-	print(" dump                  chase    n   out  pass leave cover  saves frozen  round   first G / D / A   at s   goals  away s  stuck")
-	var lines := ["dump,chase,n,out,pass,leave,cover_out,saves,frozen,round_behind,first_goalie,first_def,first_att,first_s,goals,away_s,stuck"]
+	print(" dump                  chase    n   out  pass leave cover  saves frozen  round   first G / D / A   at s   goals  away s  stuck  clear")
+	var sums := {}
+	var lines := ["dump,chase,n,out,pass,leave,cover_out,saves,frozen,round_behind,first_goalie,first_def,first_att,first_s,goals,away_s,stuck,clear"]
 	var k := 0
 	for d in DUMPS:
+		if not d.begins_with(str(args.get("dumps", ""))):
+			continue
 		for ch in CHASES:
-			var c := {"out": 0, "pass": 0, "leave": 0, "cover": 0, "wh": 0, "G": 0, "D": 0, "A": 0, "goals": 0, "saves": 0, "round": 0, "stuck": 0}
+			var c := {"out": 0, "pass": 0, "leave": 0, "cover": 0, "clear": 0, "wh": 0, "G": 0, "D": 0, "A": 0, "goals": 0, "saves": 0, "round": 0, "stuck": 0}
 			var ft: Array = []
 			var away := 0.0
 			for tr in n:
@@ -697,10 +706,19 @@ func _dump() -> void:
 				away += float(r["away"])
 				if say:
 					print("   %s / %s: %s" % [d, ch, r])
-			print(" %-21s %-7s %2d   %2d    %2d    %2d    %2d     %2d     %2d     %2d       %2d / %2d / %2d     %5.1f    %2d    %4.1f    %2d" % [d, ch, n, c["out"],
-				c["pass"], c["leave"], c["cover"], c["saves"], c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"]])
-			lines.append("%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%d" % [d, ch, n, c["out"], c["pass"], c["leave"], c["cover"], c["saves"],
-				c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"]])
+			print(" %-21s %-7s %2d   %2d    %2d    %2d    %2d     %2d     %2d     %2d       %2d / %2d / %2d     %5.1f    %2d    %4.1f    %2d     %2d" % [d, ch, n, c["out"],
+				c["pass"], c["leave"], c["cover"], c["saves"], c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"], c["clear"]])
+			if not sums.has(ch):
+				sums[ch] = {"n": 0}
+			sums[ch]["n"] += n
+			for key in c:
+				sums[ch][key] = int(sums[ch].get(key, 0)) + int(c[key])
+			lines.append("%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%d,%d" % [d, ch, n, c["out"], c["pass"], c["leave"], c["cover"], c["saves"],
+				c["wh"], c["round"], c["G"], c["D"], c["A"], _med(ft), c["goals"], away / n, c["stuck"], c["clear"]])
+	for ch in sums:
+		var t: Dictionary = sums[ch]
+		print(" all %-7s of %d: out %d, pass %d, leave %d, cover %d, clear %d, whistles %d, round %d, first G / D / A %d / %d / %d, goals %d" % [ch,
+			t["n"], t["out"], t["pass"], t["leave"], t["cover"], t["clear"], t["wh"], t["round"], t["G"], t["D"], t["A"], t["goals"]])
 	_write("dump.csv", lines)
 
 
@@ -802,6 +820,194 @@ func _dump_case(d: String, ch: String, seed_value: int, tr: int) -> Dictionary:
 	if m.phase == Match.Phase.PLAY and _where(g) != "home" and m.goalie_roam[1] != 1:
 		r["stuck"] = true
 	return r
+
+# --- the post --------------------------------------------------------------------------------------------------------
+
+const LOW_AHEAD := [0.1, 0.5, 1.0, 2.0, 3.5]      # m out in front of the goal line
+const LOW_X := [2.5, 4.0, 6.0, 9.0]
+
+
+## Team 0's `who` stands at (x, ahead) with the puck for `ticks`, the goalie settling.
+func _low(seed_value: int, x: float, ahead: float, ticks := 90, who := 1, lineup := [Match.USUAL, Match.USUAL]) -> Match:
+	var m := _stage(seed_value, lineup)
+	var s := m.skaters[who]
+	m.give_puck(s)
+	for i in ticks:
+		s.pos = Vector3(x, 0.0, GZ - ahead)
+		s.vel = Vector3.ZERO
+		s.facing = atan2(-x, ahead)
+		m.step(_none(m))
+	return m
+
+
+## How much of the net the puck at `from` sees past the goalie as it stands: {"all": share of what it could see, "near":
+## share of the strip 0.5 m inside the near post}. Straight lines to a grid of spots on the goal line, along the ice to
+## 1.4 m up; a spot it can't reach without crossing the goal line outside the post counts for neither.
+func _open(g: Skater, from: Vector3) -> Dictionary:
+	var side := signf(from.x)
+	var seen := 0
+	var open := 0
+	var nseen := 0
+	var nopen := 0
+	var pk := Puck.new()
+	pk.shot_by = 0
+	for ix in 29:
+		var x := -1.4 + ix * 0.1
+		for y in [0.03, 0.4, 0.8, 1.2, 1.4]:
+			var to := Vector3(x, y, GZ)
+			var d := to - from
+			var hit := false
+			var l := d.length()
+			var steps := int(l / 0.05)
+			for k in steps + 1:
+				pk.pos = from + d * (float(k) / steps)
+				if not Goalie.covers(g, pk).is_empty():
+					hit = true
+					break
+			seen += 1
+			open += int(not hit)
+			if x * side > 1.0 - 0.001:
+				nseen += 1
+				nopen += int(not hit)
+	return {"all": 100.0 * open / seen, "near": 100.0 * nopen / nseen}
+
+
+## Steps `m` with nobody pressing till a goal, a save, a whistle or `ticks`: "goal", "save", "none".
+func _ends(m: Match, ticks: int) -> String:
+	var res := "none"
+	for i in ticks:
+		m.step(_none(m))
+		for e in m.events:
+			if e["kind"] == "goal" and int(e["team"]) == 0:
+				return "goal"
+			elif e["kind"] in ["save", "cover"]:
+				res = "save"
+		if m.phase != Match.Phase.PLAY:
+			break
+	return res
+
+
+func _post_part() -> void:
+	print("\n=== THE POST (--part=post): the puck down low ===")
+	print("A carrier stands there 1.5 s. Off: how far outside the post (m, negative: inside it) the goalie's middle is, and m out in")
+	print("front of the goal line; net: % of the net the puck sees past it; near: the same for the 0.5 m inside the near post\n")
+	print("   ahead    x: " + "".join(LOW_X.map(func(x: float) -> String: return "        %4.1f m           " % x)))
+	var k := 0
+	for ah in LOW_AHEAD:
+		var row := "   %4.1f m   " % ah
+		for x in LOW_X:
+			var m := _low(seed0 * 71, x, ah)
+			var g := m.goalie(1)
+			var o := _open(g, m.puck.pos)
+			row += "  %+.2f %.2f net %2.0f near %2.0f " % [g.pos.x - Rink.NET_W * 0.5, _ahead(g.pos), o["all"], o["near"]]
+		print(row)
+	# Walking out: from the corner along the goal line to the front of the net, then a low shot back at the near or the far side
+	for sp in [5.0, 8.0]:
+		for far in [false, true]:
+			var goals := 0
+			var tot := n * 8
+			for tr in tot:
+				k += 1
+				var side := -1.0 if tr % 2 == 0 else 1.0
+				var jr := RandomNumberGenerator.new()
+				jr.seed = seed0 * 331 + k
+				var m := _low(seed0 * 331 + k, side * 7.0, 1.2)
+				var s := m.skaters[1]
+				var to := Vector3(side * jr.randf_range(0.0, 1.5), 0.0, GZ - jr.randf_range(3.0, 4.5))
+				for i in 180:
+					var d := to - s.pos
+					d.y = 0.0
+					if d.length() < 0.3:
+						break
+					s.vel = d.normalized() * sp
+					s.facing = atan2(d.x, d.z)
+					m.step(_none(m))
+				if not s.has_puck:
+					continue
+				s.facing = atan2(-s.pos.x, GZ - s.pos.z)
+				m.release(s, Vector3(side * (-1.3 if far else 1.3), 0.05 if tr % 4 < 2 else 1.2, GZ), 26.0, true)
+				goals += int(_ends(m, 60) == "goal")
+			print(" walks out at %.0f m/s, shoots at the %s side:    %3d / %d goals" % [sp, "far " if far else "near", goals, tot])
+	# Jams: at the post with the puck, pushed at the near corner, low
+	for ah in [0.15, 0.4, 0.8]:
+		var goals := 0
+		var tot := 0
+		for tr in n * 8:
+			k += 1
+			var side := -1.0 if tr % 2 == 0 else 1.0
+			var jr := RandomNumberGenerator.new()
+			jr.seed = seed0 * 17 + k
+			var m := _low(seed0 * 17 + k, side * jr.randf_range(2.3, 3.2), ah, 60)
+			m.release(m.skaters[1], Vector3(side * jr.randf_range(0.9, 1.4), jr.randf_range(0.0, 0.3), GZ + 0.1), jr.randf_range(10.0, 20.0), true)
+			goals += int(_ends(m, 60) == "goal")
+			tot += 1
+		print(" jam at the near post from %.2f m in front of the goal line:  %3d / %d goals" % [ah, goals, tot])
+	# Sharp-angle shots: the puck 8-25 degrees off the goal line
+	for aim in [["near low", 1.35, 0.05], ["near high", 1.35, 1.3], ["far low", -1.3, 0.05], ["far high", -1.3, 1.3]]:
+		for sp in [26.0, 36.0]:
+			var goals := 0
+			var tot := 0
+			for tr in n * 8:
+				k += 1
+				var side := -1.0 if tr % 2 == 0 else 1.0
+				var jr := RandomNumberGenerator.new()
+				jr.seed = seed0 * 53 + k
+				var a := deg_to_rad(jr.randf_range(8.0, 25.0))
+				var d := jr.randf_range(4.0, 10.0)
+				var m := _low(seed0 * 53 + k, side * (cos(a) * d + 0.5), sin(a) * d)
+				m.release(m.skaters[1], Vector3(side * float(aim[1]), float(aim[2]), GZ), sp, true)
+				var r := _ends(m, 90)
+				goals += int(r == "goal")
+				tot += 1
+			print(" sharp angle (8-25 degrees), %-9s at %.0f m/s:   %3d / %d goals" % [aim[0], sp, goals, tot])
+	# The pass from the corner to the slot and a shot at once (0.12 s)
+	for spot in [[7.0, 1.0], [5.0, 2.0], [9.0, 4.0], [3.5, -1.0]]:
+		var goals := 0
+		var tot := 0
+		for tr in n * 12:
+			k += 1
+			var side := -1.0 if tr % 2 == 0 else 1.0
+			var jr := RandomNumberGenerator.new()
+			jr.seed = seed0 * 91 + k
+			var m := _low(seed0 * 91 + k, side * float(spot[0]), float(spot[1]))
+			var mate := m.skaters[0]
+			mate.pos = Vector3(-side * jr.randf_range(-0.5, 2.5), 0.0, GZ - jr.randf_range(4.5, 7.5))
+			mate.facing = atan2(-mate.pos.x, GZ - mate.pos.z)
+			m.release(m.skaters[1], m.blade_spot(mate), 18.0, false, 0)
+			for i in 90:
+				m.step(_none(m))
+				if mate.has_puck:
+					break
+			if not mate.has_puck:
+				continue
+			for i in 7:
+				m.step(_none(m))
+			m.release(mate, Vector3((1.0 if tr % 4 < 2 else -1.0) * 1.3, 0.05 if tr % 8 < 4 else 1.2, GZ), 26.0, true)
+			goals += int(_ends(m, 60) == "goal")
+			tot += 1
+		print(" pass to the slot from (%.1f, %4.1f), shot at once:  %3d / %d goals" % [spot[0], spot[1], goals, tot])
+	# The Rogue's wrap-around (#283)
+	for u in [-3.0, -0.3, 1.3]:
+		var goals := 0
+		for tr in n * 20:
+			var m := _low(seed0 * 700 + tr, 0.0, -2.2, 0, 2, [["heavy", "ranger", "rogue"], Match.USUAL])
+			var r := m.skaters[2]
+			var side := 1.0 if tr % 4 < 2 else -1.0
+			r.stick_side = 1.0 if tr % 8 < 4 else -1.0
+			for i in 30:
+				r.pos = Vector3(u * side, 0.0, GZ + 2.2)
+				r.vel = Vector3.ZERO
+				r.facing = atan2(side, 0.0)
+				m.step(_none(m))
+			r.vel = Vector3(side * 8.0, 0.0, 0.0)
+			for i in 75:
+				var its := _none(m)
+				(its[2] as Intent).ability = i == 0
+				m.step(its)
+				if m.phase != Match.Phase.PLAY:
+					break
+			goals += int(m.phase == Match.Phase.GOAL)
+		print(" the Rogue's wrap-around from %+.1f m:   %3d / %d goals" % [u, goals, n * 20])
 
 # --- bot matches -----------------------------------------------------------------------------------------------------
 

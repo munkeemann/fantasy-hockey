@@ -624,11 +624,14 @@ the goal back. Controls: section 4, "In goal".
   collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
   puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
   any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
-  dead for a teammate close by, passes it to an open one, or covers it if an opponent is close or nobody is there to
-  take it. Then it skates straight back (it used to get stuck beside its post after a puck behind the goal line: Sean's
+  dead for a teammate close by, passes it to an open one, or clears it off the boards and out. Then it skates straight back (it used to get stuck beside its post after a puck behind the goal line: Sean's
   ticket 328, fixed). If an opponent closes in on the way out, it turns back. In bot matches it
   happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
-- It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
+- **In the game** (ticket 352): it plays an easy puck, such as a long dump along the ice, instead of kicking it out like a
+  shot. The owner: "they don't handle the puck realistically on dump ins". It stops it dead, then freezes it only if an
+  opponent is about a second away; otherwise it leaves it for a teammate, passes it where no opponent can step in, or
+  clears it.
+- It catches high or soft shots and, with an opponent close, covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
   ratio of open net."

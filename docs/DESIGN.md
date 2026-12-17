@@ -245,7 +245,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
-  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
+  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below). Since #352 it covers only with an
+  opponent close; alone with the puck it plays it ("Playing the puck", below).
   Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the
   angle where beneficial"; `Goalie.cut_angle`, pure, so a person's goalie can ask it later): with an opponent skater
   carrying the puck 4-16 m from the middle of its goal line and at least 1.5 m out in front of it, the goalie stands
@@ -260,7 +261,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
   net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
   Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
-  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
+  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_play`;
   `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
   (ice friction and drag; it stops at the boards; asked again every tick). Where it can be met: on the ice, at most
   `ROAM_PUCK` 10 m/s there, within `ROAM_R` 12 m of the goal line's middle, outside the crease (`COVER_ZONE`: there #7's
@@ -270,13 +271,27 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   after 0.25 s (0.8 s more when down or pinned); the time to a point is the later of the puck's and the skater's. It
   goes when it would be there before any teammate and `ROAM_SAFE` 0.7 s before any opponent, and turns back when that
   margin falls under `ROAM_KEEP` 0.35 s or a teammate would now be first. Within `ROAM_REACH` 1 m of the puck it plays
-  it: an opponent within `ROAM_PRESS` 0.9 s of the puck: it covers it (the whistle, #28); a teammate within 6 m who
-  gets there 0.3 s before any opponent: it stops the puck dead for him (a goalie never carries the puck: `_pickups`
-  leaves goalies out); a teammate 5-28 m away with no opponent within 1.4 m of the pass's line (the one furthest up
-  the ice, less 0.2 a metre away): a pass along the ice led to him (6 + 0.6 m/s a metre, 9-18 m/s); else it covers it.
+  it, whoever is coming by then ("Playing the puck", next).
   Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
   push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
   "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
+  Playing the puck (#352, the owner: "they don't handle the puck realistically on dump ins", then "do the dump-in and
+  post fixes too"; `Goalie.easy`, `_at_puck`, `_play`). An easy puck (along the ice, under 7 m/s, or under 28 m/s and on
+  its way 0.8 s: a dump, not a shot) that meets its pads stops dead in front of it instead of bouncing out like a shot's
+  rebound (the `save` event's `dead`); with an opponent within `FREEZE_T` 1 s of it, it holds it (the whistle). A loose
+  puck at its feet it has dead for `SETTLE` 0.3 s and then plays, in this order: an opponent within 1 s and the puck in
+  front of its net (where #7's cover is allowed): frozen; a teammate within 6 m who gets there 0.3 s before any opponent:
+  left for him; a teammate 5-28 m away: a pass along the ice (8 + 0.6 m/s a metre, at most 22), but only where no
+  opponent could skate into its line before the puck is past him, at every metre of it (`safe_lane`; before, one
+  standing 1.4 m off the line counted as out of the way); nobody to give it to: it waits up to 1.5 s while no opponent
+  is within 2 s; then it clears it, hard and lifted up one side, the way no opponent can reach (`clear_way`; never
+  straight up the middle, which slides into the other net). No cover out of its crease any more: there it clears. One
+  rule for the crease and for a trip out (#106). Measured (17 Dec, `goalie_probe.gd -- --part=dump --n=24`, 216 dumps a
+  row, before in brackets): goals against with the attackers first in 21 (34), in a race 7 (9), alone 0 (0); a hard dump
+  at the net with the attackers first in: they get to the puck first in 1 of 24 (24), no goals (6). Whistles there 61
+  (45) and 50 (32): pressed, it holds more; in bot matches they don't rise (20 games, seed 100: 4.5 a game, 4.4).
+  Not in: going behind its net to stop a puck rimmed round the boards. Built and measured: with attackers chasing it went out
+  43 times in 48, the puck still got round untouched in 45, and 11 goals came of it against 5 staying home.
   Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
   goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
   post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck

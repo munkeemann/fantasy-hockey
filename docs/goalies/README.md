@@ -11,7 +11,10 @@ situations bot matches hardly ever produce), from 20-game bot runs, and from the
 (44 minutes of match play, 272 shots on target).
 
 **Since then** (17 Dec): change 1 is in the game (#328: `--part=stuck` never home 0 and stood over it 0 in all three
-cases, 36 and 2 before).
+cases, 36 and 2 before). Change 4, steps (a) and (b), is in too (#352): an easy dump stops dead, it freezes only with an
+opponent within 1 s, passes only where nobody can step in front, else clears. `--part=dump --n=24`, goals of 216 dumps
+with the attackers first in 21 (34 before), in a race 7 (9). Step (c), stopping rims behind the net, was built and left
+out: 11 goals in 48 rims with attackers chasing against 5 staying home.
 
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
