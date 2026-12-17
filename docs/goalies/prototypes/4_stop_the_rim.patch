@@ -1,0 +1,109 @@
+diff --git a/scripts/sim/goalie.gd b/scripts/sim/goalie.gd
+index 4640059..e9922b7 100644
+--- a/scripts/sim/goalie.gd
++++ b/scripts/sim/goalie.gd
+@@ -174,6 +174,8 @@ const ROAM_START := 0.3        # s: getting going, on top of the skate there
+ const ROAM_R := 12.0           # m: it meets the puck no further than this from the middle of its goal line ...
+ const ROAM_CAGE := 1.0         # ... and this far clear of its net's cage (behind the goal line too: a rim, a dump-in)
+ const ROAM_PUCK := 10.0        # m/s: the puck no faster than this where it meets it
++const RIM_PUCK := 24.0         # PROTOTYPE (#340): behind its net it stops a rim up to this fast with its stick on the boards ...
++const RIM_HALF := 3.0          # ... within this far either side of the net's middle (the NHL's trapezoid, about)
+ const ROAM_SAFE := 0.7         # s: it goes only when it gets there this much before any opponent could ...
+ const ROAM_KEEP := 0.35        # ... and turns back when that falls under this
+ const ROAM_REACH := 1.0        # m: the puck this close to its middle, it plays it
+@@ -296,7 +298,7 @@ static func _roam(m: Match, g: Skater, dt: float) -> bool:
+ 	var plan := roam_plan(m, g)
+ 	if mode == 1 and (plan.is_empty() or float(plan["rival"]) - float(plan["t"]) < ROAM_KEEP):
+ 		mode = 2                                 # an opponent closing in, or the puck gone: back to the net
+-	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE:
++	elif mode != 1 and not plan.is_empty() and float(plan["rival"]) - float(plan["t"]) >= ROAM_SAFE and not _left_it(m, g, plan):
+ 		mode = 1
+ 		m.events.append({"kind": "goalie_out", "who": g.id, "pos": plan["at"]})
+ 	m.goalie_roam[g.team] = mode
+@@ -337,6 +339,18 @@ static func _roam(m: Match, g: Skater, dt: float) -> bool:
+ 	return true
+ 
+ 
++## PROTOTYPE (#340): the puck it left dead for a teammate still lies there and no opponent is near: it doesn't go out for
++## it again (before, it "left" it again every tick and stood over it till the teammate came).
++static func _left_it(m: Match, g: Skater, plan: Dictionary) -> bool:
++	if not g.has_meta("left_at"):
++		return false
++	var at: Vector3 = g.get_meta("left_at")
++	if m.puck.pos.distance_to(at) > 0.5:
++		g.remove_meta("left_at")
++		return false
++	return float(plan["rival"]) > 1.5
++
++
+ ## Out for a loose puck (#106): should team g.team's goalie skate out for it? {} when not (no loose puck sliding slow
+ ## in its end clear of its net, a shot or a puck going into its net, or it is not first to it), else
+ ## {"at": where it meets the puck, "t": s until it gets there, "rival": s until the first opponent could, "mate": s until
+@@ -360,24 +374,32 @@ static func roam_plan(m: Match, g: Skater) -> Dictionary:
+ 	var pts: Array = []
+ 	var p := p0
+ 	var s := sp
++	# PROTOTYPE (#340): the puck's real path, round the boards too (a copy of the puck flown on with its own physics;
++	# before, a straight line that stopped at the boards, so a rim was never seen coming)
++	var fly := Puck.new()
++	fly.pos = Vector3(pk.pos.x, pk.rest_y(), pk.pos.z)
++	fly.vel = v
++	var ev: Array = []
+ 	for k in 31:
+ 		pts.append([k * 0.1, p, s])
+-		var slow := (Puck.ICE_DRAG + Puck.AIR_DRAG * s * s) * 0.1
+-		var nxt := maxf(s - slow, 0.0)
+-		var np := p + u * (s + nxt) * 0.05
+-		if Rink.board_sd(np) > -0.3:
+-			break
++		for j in 6:
++			fly.advance(1.0 / 60.0, ev)
++		var np := Vector3(fly.pos.x, 0.0, fly.pos.z)
++		if fly.in_goal >= 0:
++			return {}
+ 		if (p.z - goal.z) * out > 0.0 and (np.z - goal.z) * out <= 0.05 and absf(np.x - goal.x) < Rink.NET_W * 0.5 + 0.2:
+ 			return {}                            # going into its net (or at it): a save's, not a skate out
+-		if Rink.in_net(np + Vector3(0.0, Rink.PUCK_H, 0.0), goal) or _by_cage(np, goal) and (np.z - goal.z) * out < 0.0:
+-			break                                # into the cage's outside: it stops there (near enough)
+ 		p = np
+-		s = nxt
++		s = Vector3(fly.vel.x, 0.0, fly.vel.z).length()
++		if s < 0.05:
++			pts.append([(k + 1) * 0.1, p, s])
++			break
+ 	var best := {}
+ 	var best_t := INF
+ 	for pt in pts:
+ 		var at: Vector3 = pt[1]
+-		if _by_cage(at, goal) or at.distance_to(goal) > ROAM_R or at.distance_to(goal) <= COVER_ZONE or float(pt[2]) > ROAM_PUCK:
++		var rim := (at.z - goal.z) * out < -Rink.NET_DEPTH and absf(at.x - goal.x) < RIM_HALF   # behind its net, on the end boards
++		if _by_cage(at, goal) or at.distance_to(goal) > ROAM_R or at.distance_to(goal) <= COVER_ZONE or float(pt[2]) > (RIM_PUCK if rim else ROAM_PUCK):
+ 			continue
+ 		var tg := maxf(float(pt[0]), _path_len(g.pos, at, goal) / ROAM_SPEED + ROAM_START)
+ 		if tg < best_t:
+@@ -428,10 +450,13 @@ static func _waypoint(a: Vector3, b: Vector3, goal: Vector3) -> Vector3:
+ 	if absf(cross_x - goal.x) > wide:
+ 		return b
+ 	var side := signf(a.x - goal.x) if absf(a.x - goal.x) > 0.2 else (signf(b.x - goal.x) if absf(b.x - goal.x) > 0.2 else 1.0)
+-	var w := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))
+-	if a.distance_to(w) < 0.4:
+-		return Vector3(goal.x + side * wide, 0.0, goal.z + out * (-0.5 if aa > 0.3 else 0.5))
+-	return w
++	var near := Vector3(goal.x + side * wide, 0.0, goal.z + out * (0.5 if aa > 0.3 else -0.5))   # the corner on a's side of the line
++	var far := Vector3(goal.x + side * wide, 0.0, goal.z + out * (-0.5 if aa > 0.3 else 0.5))
++	# PROTOTYPE (#340): already outside the post, or at the near corner: on to the far one, and never back (before, 0.4 m
++	# on from the near corner it was sent back to it: the goalie hung beside its post for good)
++	if absf(a.x - goal.x) >= wide - 0.1 or a.distance_to(near) < 0.4:
++		return far
++	return near
+ 
+ 
+ ## How far it skates from `a` to `b`, round the net when it has to.
+@@ -490,6 +515,7 @@ static func _roam_play(m: Match, g: Skater) -> void:
+ 			pk.shot_by = -1
+ 			pk.last_touch = g.id
+ 			pk.last_team = g.team
++			g.set_meta("left_at", pk.pos)
+ 		"pass":
+ 			var mate := m.skaters[to]
+ 			var lead := mate.vel * clampf(mate.pos.distance_to(at) / 18.0, 0.1, 0.6)
