@@ -305,6 +305,7 @@ static func topic(id: String, pad: bool) -> Array:
 			return [["Pass (hold) / Block", "Hold it without the puck to drop to one knee, your stick across the ice. Let go to get up."],
 				["", "Down there you cover %s across, and shots up to chest height." % metres(Match.BLOCK_HALF * 2.0)],
 				["", "A hard shot bounces off you. A slow one is yours."],
+				["", "On your feet you are in the way too: a lifted shot glances off your body."],
 				["", "You glide to a stop and turn slowly, so get into the lane first."]]
 		"dangles":
 			var legs := PackedStringArray()

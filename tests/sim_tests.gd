@@ -100,6 +100,7 @@ func _init() -> void:
 	_dangles()
 	_block()
 	_block_backwards()
+	_bodies()
 	_difficulty()
 	_bot_mind()
 	_low_corners_269()
@@ -122,6 +123,96 @@ func _init() -> void:
 ## #154 with #216: RB (backwards, no puck) held while A drops it to one knee. The kneel wins: no backwards skating while
 ## down (it glides to a stop the way it was going, still facing ahead), and up again with RB still held it skates
 ## backwards once more.
+## The puck and bodies (#338, the owner: "make it so the puck hitting a skaters hitbox deflects off of them").
+func _bodies() -> void:
+	# [what, whose skater, its state, how high the puck goes by, how fast, m off its middle, does it deflect]
+	for c in [["an opponent's chest", 0, Skater.State.SKATE, 1.3, 30.0, 0.0, true],
+			["an opponent's shoulder", 0, Skater.State.SKATE, 1.3, 30.0, 0.3, true],
+			["past an opponent", 0, Skater.State.SKATE, 1.3, 30.0, 0.7, false],
+			["over an opponent's head", 0, Skater.State.SKATE, 2.5, 30.0, 0.0, false],
+			["a teammate's chest", 4, Skater.State.SKATE, 1.3, 30.0, 0.0, true],
+			["over a skater lying down", 0, Skater.State.DOWN, 0.9, 30.0, 0.0, false],
+			["along the ice into a skater lying down", 0, Skater.State.DOWN, 0.02, 30.0, 0.0, true],
+			["a slow puck by one lying down", 0, Skater.State.DOWN, 0.02, 5.0, 0.0, false],
+			["where an exploded skater was", 0, Skater.State.EXPLODED, 1.3, 30.0, 0.0, false]]:
+		var m := _empty_match()
+		var sh := m.skaters[3]          # the shooter (team 1)
+		var o := m.skaters[int(c[1])]
+		sh.pos = Vector3(0.0, 0.0, -2.0)
+		o.pos = Vector3(float(c[5]), 0.0, 3.0)
+		o.facing = PI
+		o.set_state(int(c[2]))
+		if o.state == Skater.State.DOWN:
+			o.hold_t = 2.0
+		m.puck.pos = Vector3(0.0, float(c[3]), 1.0)
+		m.puck.vel = Vector3(0.0, 0.6 if float(c[3]) > 0.5 else 0.0, float(c[4]))
+		m.puck.shot_by = sh.id
+		m.puck.last_team = sh.team
+		m.puck.last_touch = sh.id
+		m.puck.flight_t = 0.1
+		var hit := false
+		for k in 40:
+			m.step(_intents(m))
+			for e in m.events:
+				hit = hit or (e["kind"] == "block" and int(e["who"]) == o.id and bool(e.get("body", false)))
+			if hit or m.puck.pos.z > 5.0:
+				break
+		var want: bool = c[6]
+		var theirs := o.team != sh.team
+		ok(hit == want and (m.puck.vel.z < 14.0 if want else m.puck.vel.z > float(c[4]) * 0.6)
+				and int(m.stats["body_blocks"][o.team]) == (1 if want and theirs else 0),
+				"#338: %s: %s (deflected %s, speed up the ice %.1f, blocks %d)" % [c[0], "off the body" if want else "flies on",
+				str(hit), m.puck.vel.z, int(m.stats["body_blocks"][o.team])])
+	# Off his middle it glances off to that side, and the skater who let it go never stops his own shot.
+	var g := _empty_match()
+	var gs := g.skaters[3]
+	var go := g.skaters[0]
+	gs.pos = Vector3(0.0, 0.0, -2.0)
+	go.pos = Vector3(-0.3, 0.0, 3.0)
+	g.puck.pos = Vector3(0.0, 1.2, 1.0)
+	g.puck.vel = Vector3(0.0, 0.5, 30.0)
+	g.puck.shot_by = gs.id
+	g.puck.last_team = gs.team
+	g.puck.last_touch = gs.id
+	for k in 8:
+		g.step(_intents(g))
+	ok(g.puck.vel.x > 3.0, "#338: a puck on his left shoulder goes off to that side (%.1f m/s across)" % g.puck.vel.x)
+	var w := _empty_match()
+	var ws := w.skaters[0]
+	ws.pos = Vector3.ZERO
+	ws.facing = 0.0
+	w.give_puck(ws)
+	w.release(ws, Vector3(0.0, 1.8, -12.0), 30.0, true)      # over his own shoulder, behind him
+	var own := false
+	for k in 20:
+		w.step(_intents(w))
+		for e in w.events:
+			own = own or bool(e.get("body", false))
+	ok(not own and w.puck.vel.z < -10.0, "#338: a shot back past his own body isn't stopped by it (%.1f)" % w.puck.vel.z)
+	# Whoever shot it has the goal when it goes in off a defender.
+	var d := _empty_match()
+	var ds := d.skaters[0]
+	var dd := d.skaters[4]
+	var net := Rink.target_goal(0)
+	var sg := signf(net.z)
+	d._last_by_team[0] = ds.id
+	dd.pos = Vector3(0.0, 0.0, net.z - sg * 2.5)
+	d.goalie(1).pos = Vector3(8.0, 0.0, net.z - sg * 3.0)
+	d.puck.pos = Vector3(0.475, 0.9, net.z - sg * 4.0)
+	d.puck.vel = Vector3(0.0, 1.0, sg * 30.0)
+	d.puck.shot_by = ds.id
+	d.puck.last_team = 0
+	d.puck.last_touch = ds.id
+	var off := false
+	for k in 60:
+		d.step(_intents(d))
+		for e in d.events:
+			off = off or bool(e.get("body", false))
+		if d.phase == Match.Phase.GOAL:
+			break
+	ok(off and d.score[0] == 1 and d.last_scorer == ds.id, "#338: in off a defender is the shooter's goal (off %s, %d, scorer %d)" % [str(off), d.score[0], d.last_scorer])
+
+
 func _block_backwards() -> void:
 	var a := _back_match()
 	var m: Match = a[0]

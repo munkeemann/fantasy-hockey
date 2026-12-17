@@ -104,7 +104,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - The tournament online (#318, the owner: "can you add online multiplayer support for tournament?"): the bracket's INVITE
   ONLINE; up to two friends are the host's teammates. The host's PC keeps the run and sends it (`Net.Msg.TOUR`); a guest's
   `Game.tour` is then the host's (`tour_guest`: never saved, its own run put back after) and it only asks (`TOUR_ASK` ->
-  `Game.tour_asked`). START carries "tour", so every PC builds the same match. Online version 48. Anything new that changes
+  `Game.tour_asked`). START carries "tour", so every PC builds the same match. Online version 48 (49: pucks off bodies, #338). Anything new that changes
   the run on the host must end in `_tour_tell()`. `docs/DESIGN.md`, "The tournament online (#318)". Pictures: `tour_host`,
   `tour_guest`, `tour_guest_camp`; `--host --tour` plays one by itself with `--net-test` (net_check's part D).
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
@@ -278,9 +278,10 @@ character down to one knee in order to block shots easier."): down on one knee w
 0.15 s to get down), up when it's let go or the puck comes (`BLOCK_UP`, 0.25 s); kneeling it glides to a stop fast,
 can't sprint, check or stick-check and turns slowly toward the left stick (not with RB held, #216: it keeps
 facing the play and doesn't skate backwards till it's up), and its body and the stick laid across the
-ice stop a puck 0.9 m either side of its middle, up to 0.95 m high (a higher shot goes over; standing, only its blade
-and body's reach under 0.55 m); a slow puck it takes, a hard one bounces back off it (`Match.BLOCK_*`,
-`_kneel_blocks`; the numbers are Claude's). Bots kneel in the lane of a carrier set to shoot at their net
+ice stop a puck 0.9 m either side of its middle, up to 0.95 m high (a higher shot goes over; standing, its blade
+and body take one under 0.55 m); a slow puck it takes, a hard one bounces back off it (`Match.BLOCK_*`,
+`_kneel_blocks`; the numbers are Claude's). On its feet a skater's body deflects any puck its stick can't reach (#338, the owner:
+"make it so the puck hitting a skaters hitbox deflects off of them"; `_body_hits`, either team's; `docs/DESIGN.md`, "Pucks and bodies"). Bots kneel in the lane of a carrier set to shoot at their net
 (`Bot._block_at`). The call for a pass (#86) went with it: bots no longer pass to a person's call; see `docs/DESIGN.md`,
 "The block"; Y or V the class ability (#62: a fantasy move of the character's own; a skater without one does nothing on Y;
 the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
@@ -487,7 +488,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `984 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `996 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -702,6 +703,9 @@ to the tick. With a Monk a side (`--lineup=hkg,hkg`, 20 games, seed 100; before 
 64.8 (70.4), flurries 9.2 a game (4.3), tips 16 in all (1), problems 0.
 Every bot goes round a net in its way, by the shorter side (#309; `Bot._round_net`, run on each bot's move in `Bot.think`):
 pushing into one fell from 1.8-2.0 s a game (all six skaters, 6 games each of three line-ups) to 0.2 s.
+Pucks off bodies (#338), 17 Dec, 20 games on seed 100, before in brackets: goals a game 7.0 (7.2), save % 69.1 (69.1), 6.4
+pucks a game off a body (selfplay's `BODIES` line), mostly rebounds and pucks knocked loose into legs, 1 shot blocked so in
+all: bots shoot only through a clear lane. Problems 0.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
