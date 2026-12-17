@@ -483,6 +483,7 @@ func _release(e: Dictionary, intents: Array, t: float) -> void:
 		d["shot"] = shot_type          # #217: snap, wrist, slap, one_timer ("" a tip)
 		d["warn"] = float(e.get("warn", 0.0))
 		d["hidden"] = bool(e.get("hidden", false))
+		d["perfect"] = bool(e.get("perfect", false))   # #329: let go in the meter's gold band
 	if e.has("easy"):
 		d["easy_pass"] = e["easy"]
 	if bool(e.get("drop", false)):   # #298: a drop pass, left where it was

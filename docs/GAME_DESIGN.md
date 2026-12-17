@@ -341,6 +341,11 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 | **Wrist shot** | Hold LT and let go part way up the meter, as today | The meter's power; the skater keeps skating at full speed while it charges | Shoot in stride, keep the play moving |
 | **Slap shot** | Hold LT to the top of the meter while gliding or standing | A visible wind-up, the hardest puck (the class's top speed), the skater slows | Power from the point; the goalie sees it coming, so it needs a screen or a tip |
 
+- **Perfect shots** (in the game, ticket 329; Sean: "make a small zone on the shooting bar where if you get it in the
+  'perfect' zone it will do a significantly faster shot"; the owner: "add one for wrist shots in addition to slap shots"):
+  two small gold bands on the meter. The wrist shot's is on the way up: quick, no wind-up, as fast as a slap. The slap's
+  is on the way down: the fastest shot in the game. From far out either can send the goalie the wrong way; aimed at its
+  body it is saved. A plain shot from far out is never read late by luck any more. `docs/DESIGN.md`, "Perfect shots (#329)".
 - **The goalie's read:** its reaction time counts from the start of the wind-up the goalie can see. A snap shot gives
   it almost none, a slap shot the most. This is what makes the three different.
 - **Screens:** a skater between the shooter and the goalie hides the wind-up, so the goalie reacts late. That makes

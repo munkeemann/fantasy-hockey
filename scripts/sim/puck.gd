@@ -32,6 +32,9 @@ var shot_type := ""                             # VIEW: this shot's type (#217: 
                                                   # "" for a tip, a goalie's clear or no shot)
 var warn := 0.0                                   # this shot: s of wind-up the goalie saw before it left (#217; 0
                                                   # through a screen): Goalie.ai_move reads it that much sooner
+var perfect := false                              # VIEW: a perfect shot in flight (#329), till anything touches it
+var fool := 0.0                                   # this shot: m across the goalie thinks it goes from where it does (#329:
+var fool_t := 0.0                                 # Goalie.fool_by), till this long after it left
 var frozen := 0.0                                 # VIEW: s left frozen by a Sorcerer (#159: Match._freeze); 0: not
 var frozen_by := -1                               # the Sorcerer who froze it (#301: it thaws if she's floored), -1: not frozen
 var guide_t := -1.0                               # VIEW: s since a Cleric's guided shot left (#175: Match._guided), -1: not guided
@@ -72,7 +75,7 @@ func advance(dt: float, events: Array) -> void:
 ## A loose puck's clock, once a tick (advance, Match._puck): flight_t on by dt; a rocket that was touched since the last
 ## tick (a save, a block, a stick: they reset flight_t) is over.
 func fly(dt: float) -> void:
-	if rocket and not is_equal_approx(flight_t, drag_t):
+	if (rocket or perfect) and not is_equal_approx(flight_t, drag_t):
 		end_rocket()
 	flight_t += dt
 	drag_t = flight_t
@@ -86,9 +89,10 @@ func start_rocket(k: float) -> void:
 	drag_t = flight_t
 
 
-## Back to the usual drag: a touch, a bounce off the boards, a post or a net, a new release.
+## Back to the usual drag: a touch, a bounce off the boards, a post or a net, a new release. (A perfect shot's glow too.)
 func end_rocket() -> void:
 	rocket = false
+	perfect = false
 	drag = 1.0
 
 

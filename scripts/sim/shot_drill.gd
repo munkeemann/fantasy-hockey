@@ -22,6 +22,7 @@ var resets := false            # the Shooting drill: back to the spot after each
 var state := State.READY
 var shots := 0
 var goals := 0
+var perfects := 0              # #329: of the shots, let go in a gold band
 var result := ""               # the last shot: "goal", "save", "post" (off the post and out), "wide" (the boards),
                                # "short" (stopped on the ice), "kept" (picked up), "pass" (the Shooting drill: a
                                # pass, over; #67), "" (none yet, or still flying)
@@ -73,6 +74,7 @@ func after_step(m: Match, dt: float) -> void:
 			_t = 0.0
 			if not passed:
 				shots += 1
+				perfects += int(bool(e.get("perfect", false)))
 			_passing = passed
 			arc_id += 1
 			result = ""

@@ -561,7 +561,11 @@ func event(e: Dictionary) -> void:
 				# louder and a touch higher the harder it's hit; a one-timer cracks a little louder
 				var f2 := clampf(float(e.get("power", 0.5)), 0.0, 1.0)
 				var extra := 1.5 if bool(e.get("one_timer", false)) else 0.0
-				play_at("shot", who.pos, lerpf(-6.0, 0.0, f2) + extra, lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3)
+				var perfect := bool(e.get("perfect", false))      # #329: a deeper, louder crack and a glassy ring on top
+				play_at("shot", who.pos, lerpf(-6.0, 0.0, f2) + extra + (2.0 if perfect else 0.0),
+						lerpf(0.95, 1.06, f2) * _pitch(who) ** 0.3 * (0.82 if perfect else 1.0))
+				if perfect:
+					play_at("ice_shatter", who.pos, -3.0, randf_range(1.5, 1.6))
 		"pass":
 			if who != null:
 				play_at("pass", who.pos, 0.0, randf_range(0.96, 1.06))

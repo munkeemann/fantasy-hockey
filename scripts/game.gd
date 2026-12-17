@@ -2332,6 +2332,8 @@ func _drill_tick(dt: float) -> void:
 	drill.after_step(m, dt)
 	if drill.resets:
 		hud.drill_text = "%d SHOT%s" % [drill.shots, "" if drill.shots == 1 else "S"]
+		if drill.perfects > 0:
+			hud.drill_text += ", %d PERFECT" % drill.perfects   # #329
 	if was == ShotDrill.State.FLYING and drill.state != ShotDrill.State.FLYING and drill.result in ["wide", "short"]:
 		hud.toast("WIDE" if drill.result == "wide" else "SHORT", UiTheme.TEXT, 0.8)
 	if drill.reset_count != resets:
@@ -2722,6 +2724,11 @@ func _on_event(e: Dictionary) -> void:
 			if tags.has(int(e.get("who", -1))):
 				hud.toast("ROCKET READY" if String(e.get("kind", "")) == "rocket_arm" else "GUIDED SHOT READY",
 						UiTheme.team(m.skaters[int(e.get("who", 0))].team), 0.7)
+		"shot":
+			# #329: LT let go in a gold band: the burst and the word on that person's own meter (the gold streak is the puck view's)
+			var hair: CrossHair = split.hairs.get(int(e.get("who", -1)))
+			if bool(e.get("perfect", false)) and hair != null:
+				hair.perfect_hit()
 		"rocket":
 			# #198: her armed shot away; from range (the deadeye) a word for her
 			if tags.has(int(e.get("who", -1))) and float(e.get("edge", 0.0)) > 0.5:

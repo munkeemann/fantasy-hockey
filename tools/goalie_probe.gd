@@ -24,13 +24,13 @@ extends SceneTree
 ##   --n=N          trials a cell (6; dump 10)      --seed=S (1)      --games=N (6)
 ##   --class=ranger the long shots' shooter (any Skater.ROLES key)
 ##   --screen=M     long shots through a screen: a teammate of the shooter's stands M m in front of the goalie, on the
-##                  line from the puck to it      --types=snap,wrist,slap,rocket   --dists=16,20,25
+##                  line from the puck to it      --types=snap,wrist,slap,rocket,pwrist,pslap   --dists=16,20,25   --corners: not the one beside the body
 ##   --csv=DIR      also write long.csv, stuck.csv, dump.csv there (the folder needs a .gdignore: Godot imports .csv)
 ##   --say          print every staged case of stuck and dump, not only the tables
 
 const GZ := Rink.GOAL_Z
 const DISTS := [8.0, 12.0, 16.0, 20.0, 25.0, 30.0, 36.0]
-const TYPES := ["snap", "wrist", "slap", "rocket"]
+const TYPES := ["snap", "wrist", "slap", "rocket", "pwrist", "pslap"]   # (p: the perfect ones, #329)
 const AIMS := [Vector2(-1.25, 0.03), Vector2(1.25, 0.03), Vector2(-1.25, 1.25), Vector2(1.25, 1.25), Vector2(0.75, 0.6)]
 const AIM_NAMES := ["low glove", "low blocker", "high glove", "high blocker", "mid"]
 
@@ -170,7 +170,8 @@ func _long_shot(cls: String, type: String, dist: float, ang: float, aim: Vector2
 		it.shoot = true
 		it.target = target
 		it.power = 1.0
-		it.shot_type = Match.SNAP if type == "snap" else (Match.SLAP if type == "slap" else Match.WRIST)
+		it.shot_type = Match.SNAP if type == "snap" else (Match.SLAP if type.ends_with("slap") else Match.WRIST)
+		it.perfect = type in ["pwrist", "pslap"]
 		m.step(its)
 		for e in m.events:
 			if e["kind"] == "shot":
@@ -244,7 +245,7 @@ func _long() -> void:
 			var limb: Array = []
 			var sp := 0.0
 			for ang in [0.0, 30.0]:
-				for ai in AIMS.size():
+				for ai in AIMS.size() - int(args.has("corners")):
 					for tr in n:
 						k += 1
 						var av: Vector2 = AIMS[ai]

@@ -156,7 +156,10 @@ extends Node
 ## 49: pucks glance off bodies (#338), which both PCs count. A host of 48 would let them through.
 ## 50: skating backwards turns the skater up-ice, and checks made from it go ahead (#344). The host counts it and the snapshots carry
 ## it, with no new fields: the number keeps a host of 49, who'd play the old rule, from a client told the new one.
-const PROTO := 50
+## 51 (#329): the perfect shots: the puck's perfect, fool and fool_t and the skater's slap_perfect in the snapshots, and
+## INTENT's power byte, for a person with an aim, says how long LT was held by the meter on their own screen as they let go
+## (Intent.held). A host of 49 or 50 would count its own, later one: the gold band missed by the lag, every time.
+const PROTO := 51
 const DEFAULT_PORT := 7777
 const MAX_PEERS := 5
 const CONNECT_SECS := 8.0        # a client gives up connecting after this long
@@ -178,7 +181,7 @@ const TEST_QUIT := 3.0           # --net-test: quit this long after the final sc
 const PRESSES := 5               # INTENT's press counters: X (check), class ability, body check, a goalie's cover and
                                  # save move (#103)
 const PERSON_BYTES := 33         # INTENT: one person's (u8 id, u8 flags, PRESSES press counters, s16 x2 move, s16 x3
-                                 # aim, 7-byte aim_from, 7-byte target, u8 power, u8 the last save
+                                 # aim, 7-byte aim_from, 7-byte target, u8 power (a person's: the hold, #329), u8 the last save
                                  # move: Goalie.Move, #103). flags: 1 sprint,
                                  # 2 shoot, 4 stop, 8 away, 16 pass (A held, #86), 32 easy passing (#212),
                                  # 64 backwards (RB / Z held, #216)
@@ -238,6 +241,7 @@ var _delay := DELAY_START
 var _calm := 0
 var _filling := true             # waiting for the buffer to fill (the start, after a stall)
 var _cnt := {}                   # skater id -> press counters [check, ability, body, cover, save]
+var _held := {}                  # skater id -> how long LT was held as it was let go, by the meter drawn here (#329)
 var _save_mv := {}               # skater id -> the last save move a person in goal started (#103)
 var _seq := 0
 var host_hold := false           # the host isn't stepping (paused, the final score)
@@ -423,6 +427,7 @@ func _clear_mirror() -> void:
 	_rt = -1
 	_cnt.clear()
 	_save_mv.clear()
+	_held.clear()
 	_pending.clear()
 
 
@@ -969,7 +974,10 @@ func host_intent(id: int) -> Intent:
 	it.aim = r.aim
 	it.aim_from = r.from
 	it.target = r.target
-	it.power = r.power
+	if it.aim == Vector3.ZERO:
+		it.power = r.power
+	else:
+		it.held = unpack_held(float(r.power))      # #329
 	it.pass_held = r.pass
 	it.easy_pass = r.easy             # #212: that person's own Easy passing
 	it.backward = r.backward          # #216: skating backwards (RB / Z held)
@@ -983,6 +991,15 @@ func host_intent(id: int) -> Intent:
 		pend[k] = maxi(pend[k] - 1, 0)
 	r.pend = pend
 	return it
+
+
+## How long LT was held by the meter a client saw (#329) in INTENT's power byte, 0..1 (0: not held yet), and back.
+static func pack_held(t: float) -> float:
+	return 0.0 if t < 0.0 else (1.0 + clampf(t / (Match.FILL * 2.0), 0.0, 1.0) * 254.0) / 255.0
+
+
+static func unpack_held(b: float) -> float:
+	return -1.0 if b < 0.5 / 255.0 else (b * 255.0 - 1.0) / 254.0 * Match.FILL * 2.0
 
 
 ## Tools (#299): the stick and aim of skater id's last intent from its PC.
@@ -1319,7 +1336,9 @@ func send_intents(intents: Dictionary, away: bool) -> void:
 		b.put_16(roundi(aim.z * 30000.0))
 		NetSnap.put_v3(b, it.aim_from)
 		NetSnap.put_v3(b, it.target)
-		b.put_u8(clampi(roundi(it.power * 255.0), 0, 255))
+		if it.shoot:
+			_held[id] = (game.m as Match).skaters[id].charge_t   # (the meter as drawn here, a few ticks behind the host's)
+		b.put_u8(clampi(roundi((it.power if it.aim == Vector3.ZERO else pack_held(float(_held.get(id, -1.0)))) * 255.0), 0, 255))
 		b.put_u8(int(_save_mv.get(id, 0)))   # the last save move (#103; its counter says when a new one came)
 	_send_raw(1, b.data_array, false)
 

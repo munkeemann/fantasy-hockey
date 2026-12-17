@@ -5,6 +5,9 @@ its reading are in "After #217" at the end of this page, and `docs/shots/shot_si
 below is kept as it was: then the game had one shot (`game35` / `game70` / `game100`) and snap, wrist and slap were
 only the tool's model.
 
+**Since #329** (17 Dec) there are two more, `pwrist` and `pslap`, the perfect shots, and no plain shot is read late by a
+roll. The runs below are from before: `docs/DESIGN.md`, "Perfect shots (#329)", has the numbers after.
+
 The owner: "make a simulator to test different types of shots. snap, wrist, and slap. then from different angles,
 aimed at different "holes" on the goalie. I have some ideas about weak spots that are being exploited."
 

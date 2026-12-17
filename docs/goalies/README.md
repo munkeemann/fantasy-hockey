@@ -11,7 +11,9 @@ situations bot matches hardly ever produce), from 20-game bot runs, and from the
 (44 minutes of match play, 272 shots on target).
 
 **Since then** (17 Dec): change 1 is in the game (#328: `--part=stuck` never home 0 and stood over it 0 in all three
-cases, 36 and 2 before).
+cases, 36 and 2 before). Change 2 is in too (#329): no plain shot is read late by a roll (`LATE_MAX` is the rocket's
+and the guided shot's only), and a perfect shot, let go in a gold band on the meter, fools the goalie into moving the wrong way instead of
+freezing it. The tables after it: `docs/DESIGN.md`, "Perfect shots (#329)". The rest of this page is as it was before.
 
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
