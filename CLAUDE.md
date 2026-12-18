@@ -773,6 +773,11 @@ One reaction for every shot (#363, Sean: "Give the goalie a reaction time of 0.2
 longer beats it more than a straight shot; sim_tests' #130, #347, #329 and #270 checks say so.
 The perfect slap at the wind-up's end and every shot 10 mph faster (#364, #365), 17 Dec, 20 games on seeds 100 / 200, before in brackets:
 goals a game 5.0 / 5.0 (3.8 / 3.8), save % 73.9 / 73.5 (78.8 / 79.6), problems 0. `docs/DESIGN.md`, "The perfect slap at the peak".
+With #363's 0.2 s goalie, the GREAT band (#370) and the PERFECT one at the meter's peak, the whole round, 17 Dec, 20 games on
+seeds 100 / 200: save % 70.1 / 67.6, goals a game 5.3 / 5.2, problems 0; bots' great shots 56 / 55 (8 / 10 goals), perfect
+slaps 1 / 1 (they wind up for one rarely). Shot simulator (6 trials, `--both`), goal % of on-target shots at 5 / 8 / 12 / 18 m:
+plain snaps and wrist shots 22-23 / 30 / 3-7 / 3-4, the slap 3 / 3 / 4 / 0, the great shot 23 / 27 / 22 / 25, the perfect
+slap 9 / 3 / 18 / 39; no likely exploits.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
