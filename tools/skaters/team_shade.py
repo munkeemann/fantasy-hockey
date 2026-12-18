@@ -100,6 +100,18 @@ UNIFORM = {
     # orc's orange robe and trousers (his grey-green skin, brown beads and leather wraps left alone)
     "realm_monk": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
     "greenskins_monk": {"bands": [(14, 40, 0.55, 0.40, 1.0)], "strength": 0.85, "edge": 6.0},
+    # the December classes (#386-#389)
+    # the Dragon-Knights: the Realm's blue tabard and cape (his scaled head is the same blue: "keep" leaves it alone);
+    # the Greenskins' orange plate and skull tabard (his green scales and brown leather left alone)
+    "realm_dragon": {"bands": [(195, 240, 0.35, 0.08, 1.0)], "strength": 0.85, "edge": 10.0,
+                     "keep": {"near": (0.0, -0.05, 1.95), "r": 0.24}},
+    "greenskins_dragon": {"bands": [(6, 34, 0.45, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
+    "realm_bulwark": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_bulwark": {"bands": [(150, 190, 0.20, 0.15, 1.0)], "strength": 0.85, "edge": 8.0},
+    "realm_riftweaver": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_riftweaver": {"bands": [(14, 40, 0.40, 0.25, 1.0)], "strength": 0.85, "edge": 6.0},
+    "realm_bard": {"bands": [(195, 240, 0.30, 0.08, 1.0)], "strength": 0.85, "edge": 10.0},
+    "greenskins_bard": {"bands": [(14, 40, 0.50, 0.35, 1.0)], "strength": 0.85, "edge": 6.0},
 }
 EDGE_SV = 0.06       # saturation and value edges fade over this
 

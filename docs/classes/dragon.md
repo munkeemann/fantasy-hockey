@@ -1,6 +1,6 @@
 # The Dragon-Knight (heavy)
 
-**In the game** (ticket 386), with stand-in bodies until his models are made. A person picks it on the join screen or in
+**In the game** (ticket 386), on his own Meshy models. A person picks it on the join screen or in
 practice. All numbers are Claude's first guesses.
 [All classes](README.md)
 
@@ -26,11 +26,12 @@ His hockey stop brakes at 13 m/s/s.
 
 ## Bodies per faction
 
-Not made yet: the concept's look 3 for both sides (the same size, no sticks yet). Until then each side draws a stand-in,
-the faction's medium body (the Realm's fighter, the Greenskins' orc) with an ember-orange glaze over it, carrying the
-plain built stick (`scripts/view/class_art.gd`, `ClassArt.STAND_INS`). When `assets/skaters/realm_dragon.glb` and
-`greenskins_dragon.glb` are built (`tools/skaters/build_all.py` `LOOKS`, the battle-axe stick in `STICK_MODELS`), they
-are drawn instead by themselves; then delete their rows in `STAND_INS`.
+The concept's look 3 for both sides, made by Meshy and rigged by Meshy (`assets/characters/realm_dragon_anims.glb`,
+`greenskins_dragon_anims.glb`; `tools/skaters/build_all.py` `LOOKS` `realm_dragon` / `greenskins_dragon`), one size,
+2.1 m: the Realm's a blue dragonborn in plate under a blue lion tabard and cape, the Greenskins' a green one in spiked
+orange plate with a skull tabard, his tail out behind. Team colour shades the Realm's tabard and cape (his blue head
+left alone: `team_shade.py`'s "keep") and the Greenskins' orange plate. No stick of his own yet (the owner: "don't
+give them sticks yet"): both carry the plain built stick; the battle-axe stick goes in `STICK_MODELS` when it is made.
 
 ## Active (Y, without the puck): Fire breath
 

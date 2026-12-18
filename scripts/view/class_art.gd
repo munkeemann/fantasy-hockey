@@ -1,7 +1,7 @@
 class_name ClassArt
 extends RefCounted
-## The December classes' art hook (#386 the Dragon-Knight, #387 the Bulwark, #389 the Riftweaver, #388 the Bard): their
-## models and sticks aren't made yet (Meshy comes later). Until assets/skaters/<look>.glb exists, SkaterView draws a
+## The art hook for a class whose model isn't made yet (#386-#389 drew stand-ins here until their Meshy models were built
+## in). Until assets/skaters/<look>.glb exists, SkaterView draws a
 ## stand-in: another look's model (a body of the same weight that carries the plain built stick), with a see-through
 ## glaze of the class's colour over it so it can be told apart. When the real model is built (tools/skaters/build_all.py
 ## LOOKS, its stick in STICK_MODELS, as for every class), its file is there and this table stops mattering: delete the
@@ -9,14 +9,7 @@ extends RefCounted
 
 const DIR := "res://assets/skaters/"
 const STAND_INS := {
-	"realm_dragon": ["realm_medium", Color(1.0, 0.36, 0.08)],        # #386: ember red-orange
-	"greenskins_dragon": ["greenskins_medium", Color(1.0, 0.36, 0.08)],
-	"realm_bulwark": ["realm_medium", Color(0.45, 0.75, 1.0)],          # #387: ward blue
-	"greenskins_bulwark": ["greenskins_medium", Color(0.45, 0.75, 1.0)],
-	"realm_riftweaver": ["realm_light", Color(0.6, 0.35, 1.0)],          # #389: rift violet
-	"greenskins_riftweaver": ["greenskins_light", Color(0.6, 0.35, 1.0)],
-	"realm_bard": ["realm_light", Color(1.0, 0.8, 0.3)],          # #388: song gold
-	"greenskins_bard": ["greenskins_light", Color(1.0, 0.8, 0.3)],
+	# (empty: #386-#389's models are built; a class added before its art gets a row here till then)
 }
 const GLAZE := 0.3              # how much of the glaze shows over the stand-in's own paint
 

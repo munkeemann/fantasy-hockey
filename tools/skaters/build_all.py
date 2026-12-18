@@ -85,6 +85,24 @@ LOOKS = {
     # a blue sash and tabard, wrapped forearms and shins; the Greenskins' a grey-green orc in an orange robe, prayer beads
     "realm_monk": ("realm_monk", 1.85, False, ""),
     "greenskins_monk": ("greenskins_monk", 2.0, False, ""),
+    # the December classes (#386-#389): Meshy models made for them, rigged by Meshy like the Monks (the owner's picks:
+    # docs/classes/<class>.md). The Dragon-Knight (#386), a heavy, one size on both sides (the owner: "make them the
+    # same size"): the Realm's a blue dragonborn in plate under a blue lion tabard, the Greenskins' a green one in
+    # spiked orange plate and a skull tabard, his tail out behind
+    "realm_dragon": ("realm_dragon", 2.1, False, ""),
+    "greenskins_dragon": ("greenskins_dragon", 2.1, False, ""),
+    # the Bulwark (#387), a heavy: the Realm's a broad man in a pale blue warded coat over a white and blue robe; the
+    # Greenskins' an orc in a glowing teal ward-cloak over patched green and orange cloth
+    "realm_bulwark": ("realm_bulwark", 2.0, False, ""),
+    "greenskins_bulwark": ("greenskins_bulwark", 2.2, False, ""),
+    # the Riftweaver (#389), a light: the Realm's a hooded human mage in white and pale blue; the Greenskins' a hooded
+    # goblin in a brown cloak lit by violet rift light, the goblins' 1.3 m
+    "realm_riftweaver": ("realm_riftweaver", 1.8, False, ""),
+    "greenskins_riftweaver": ("greenskins_riftweaver", 1.3, False, ""),
+    # the Bard (#388), a light: the Realm's a halfling in a blue doublet and feathered cap, the Greenskins' a goblin
+    # jester in orange and green motley; both the small lights' 1.3 m
+    "realm_bard": ("realm_bard", 1.3, False, ""),
+    "greenskins_bard": ("greenskins_bard", 1.3, False, ""),
 }
 # look -> a modelled stick in assets/sticks used in place of the built wooden one (#27)
 STICK_MODELS = {
@@ -127,6 +145,14 @@ STICK_MODELS = {
     # Realm's a plain dark wooden stick with a rope-wrapped grip and heel; the Greenskins' green bamboo, leather-wrapped
     "realm_monk": "realm_monk_stick.glb",
     "greenskins_monk": "greenskins_monk_stick.glb",
+    # the December classes' sticks (Meshy, look 1; fitted by tools/skaters/prep_stick.py). The Dragon-Knights keep the
+    # plain built stick for now (the owner: "don't give them sticks yet")
+    "realm_bulwark": "realm_bulwark_stick.glb",            # #387: a blue crystal in gold claws
+    "greenskins_bulwark": "greenskins_bulwark_stick.glb",  # a green crystal on crooked wood, an iron-shod blade
+    "realm_riftweaver": "realm_riftweaver_stick.glb",      # #389: a gold sun over a rune-written blue shaft
+    "greenskins_riftweaver": "greenskins_riftweaver_stick.glb",    # a horned skull on black runed wood
+    "realm_bard": "realm_bard_stick.glb",                  # #388: a lute whose body runs into the blade
+    "greenskins_bard": "greenskins_bard_stick.glb",        # a patched lute hung with jester's bells
 }
 # looks whose stick is also a bow (#115): the string drawn by the fb_string bone, a nocked arrow on fb_arrow
 BOW = {"realm_ranger", "greenskins_ranger"}

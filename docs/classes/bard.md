@@ -1,6 +1,6 @@
 # The Bard (light)
 
-**In the game** (ticket 388), with stand-in bodies until his models are in. A person picks it on the join screen or in
+**In the game** (ticket 388), on his own Meshy models. A person picks it on the join screen or in
 practice. The cooldown and the bots are Claude's first guesses.
 [All classes](README.md)
 
@@ -24,8 +24,10 @@ His hockey stop brakes at 20 m/s/s.
 
 ## Bodies per faction
 
-The concept's look 1 for both sides, made by Meshy; until they are built into the game each side draws its light
-stand-in glazed song gold (`scripts/view/class_art.gd`). Stick: look 1 for both.
+The concept's look 1 for both sides, made and rigged by Meshy (`LOOKS` `realm_bard`, `greenskins_bard`, both 1.3 m): the
+Realm's a halfling in a blue doublet and feathered cap, the Greenskins' a goblin jester in orange and green motley
+(team colour shades the doublet and the motley's orange). Stick: look 1 for both, a lute whose body runs down into the
+blade (`prep_stick.py` rows; a second peg box Meshy left floating beside the Greenskins' neck is dropped, `loose`).
 
 ## Passive: Inspire
 
