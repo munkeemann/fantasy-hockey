@@ -21,7 +21,7 @@ extends SceneTree
 
 const DT := 1.0 / 60.0
 const SKATING := ["glide", "stride", "idle", "crossover", "crossover_r", "stop", "windup", "one_timer", "release",
-		"check", "deke", "deke_l", "spin", "poke", "fall", "down", "getup", "celebrate"]
+		"check", "deke", "deke_l", "stick", "fall", "down", "getup", "celebrate"]
 
 var _done := false
 
@@ -64,8 +64,7 @@ func _cell(what: String) -> Array:
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]
 		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.12}]
 		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.12}]
-		"spin": return ["spin 0.17 s", Skater.State.SPIN, {"deke_dir": 1.0, "state_t": 0.17}]
-		"poke": return ["poke", Skater.State.POKE, {"state_t": 0.09}]
+		"stick": return ["stick check", Skater.State.STICK, {"state_t": 0.09}]
 		"fall": return ["fall 0.2 s", Skater.State.DOWN, {"state_t": 0.2}]
 		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
 		"getup": return ["getup 0.22 s", Skater.State.GETUP, {"state_t": 0.22}]
@@ -266,7 +265,7 @@ func _run() -> void:
 			var cl := _cell(what)
 			label = cl[0]
 			_pose(v, s, cl[1], cl[2])
-		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN,
+		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE,
 				Skater.State.FLURRY] or (s.state == Skater.State.WRAP and s.has_puck):
 			var pk := MeshInstance3D.new()
 			pk.mesh = puck_mesh

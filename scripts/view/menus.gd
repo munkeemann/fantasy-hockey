@@ -73,6 +73,7 @@ var over_board: ScoreBoard         # #295: the box score
 var _over_sub: Label
 var _over_note: Label
 var _pause_note: Label
+var _pause_spot: UiOption      # dev note 12-18: the Shooting drill's Spot row on the pause menu too
 var _footers := {}             # screen name -> its prompts along the bottom
 var _online := {"role": ""}    # update_online's last
 var _lobby_online: Label
@@ -1458,6 +1459,14 @@ func _build_pause() -> void:
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
 	for it in [["resume", "RESUME"], ["settings_p", "SETTINGS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
+	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): in the Shooting drill the spot can be
+	# picked here too, under RESUME; the shooter goes there on resuming (Game.resume, ShotDrill.repick).
+	_pause_spot = UiOption.new("Spot", "spot", 440)
+	_pause_spot.set_meta("id", "pause_spot")
+	_pause_spot.stepped.connect(_pause_spot_step)
+	_pause_spot.visible = false
+	inner.add_child(_pause_spot)
+	inner.move_child(_pause_spot, (_buttons["resume"] as Control).get_index() + 1)
 	_pause_note = _title("", "Small")
 	_pause_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pause_note.custom_minimum_size.x = 340
@@ -1468,6 +1477,18 @@ func _build_pause() -> void:
 	v.add_child(_panel(cols))
 	_first["pause"] = _buttons["resume"]
 	_footer("pause", [["Resume", "Esc", "Start"], ["Select", "Enter", "A"]])
+
+
+## The pause menu's Spot row (dev note 12-18): shown in the Shooting drill only (Game.pause).
+func pause_spot_row(on: bool) -> void:
+	_pause_spot.visible = on
+	_pause_spot.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
+
+
+func _pause_spot_step(dir: int) -> void:
+	Audio.ui("move")
+	ShotDrill.pick = posmod(ShotDrill.pick + dir, ShotDrill.SPOT_NAMES.size())
+	_pause_spot.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
 
 
 ## The controls, keyboard + mouse and gamepad side by side (UiText.CONTROLS; a goalie's, #103, set_goalie_controls).

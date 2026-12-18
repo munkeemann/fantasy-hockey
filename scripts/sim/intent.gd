@@ -18,7 +18,7 @@ var body := false              # pressed (LB / E): the body check (#75; Sean's h
                                # nothing with it. Where the left stick points; the outcome by size and force (Match._hit)
 var check := false             # pressed (X / right mouse): a deke with the puck; without it the stick check (#77),
                                # where `move` points (#294; Match._actions). RB, free since #77 (it was the poke check, #54), is `backward` (#216)
-var pass_held := false         # held (A / Space; #86, it was the Dash): with the puck, charge a pass and let go to pass
+var pass_held := false         # held (A / Space; #86): with the puck, charge a pass and let go to pass
                                # along the ice the way the left stick points relative to the skater (straight ahead
                                # when it's centred; Match.pass_way); without it, held, the block on one knee (#154,
                                # Match._a_button).

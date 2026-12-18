@@ -3,7 +3,7 @@ extends RefCounted
 ## Bots: an Intent for any skater from the match as it stands. Simple hockey sense:
 ## - with the puck: skate up the ice round the defenders, shoot from the slot at the side of the net the goalie leaves
 ##   open, pass (on A, #86: along the ice the way it chose, through the teammate's stick, led) when pressured, when a
-##   teammate is clearly better placed, deke a defender in the way. (The Dash went with #86: no spin-o-ramas, dashes, power strides, hip checks or A pokes.)
+##   teammate is clearly better placed, deke a defender in the way.
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
 ## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
