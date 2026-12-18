@@ -1,0 +1,375 @@
+# Frostbreak: the asset pipelines in detail
+
+Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to all of them, are in `CLAUDE.md`,
+"Pipelines". When a pipeline changes, change it here in the same commit.
+
+## Pipelines
+
+- **New or changed skater**: add or edit a look in `LOOKS` in `tools/skaters/build_all.py` (character, height on
+  the ice, goalie or not, an optional `tools/skaters/recolor.py` rule), run `python tools/skaters/build_all.py <look>`
+  (background Blender), then `--import` and the skater check. At the end the build runs
+  `tools/skaters/team_shade.py`, which writes each look's uniform in both team colours (`assets/skaters/<look>_team0.jpg`
+  blue, `_team1.jpg` orange; #50): it finds the uniform in the character's painted texture by colour (a rule per look in
+  its `UNIFORM`: the fighter's tabard, the rogue's cloak, the orc's trousers, the warlord's plate...) and shades it
+  toward the team colour, keeping the painted light and dark; cloth the same colour as the skin (the barbarian's fur
+  cape) is picked by whole pieces of the model instead (`uv_islands.py`). `skater_view.gd` puts the side's texture on
+  the body, so swapping factions puts the Realm in orange. After changing a rule: `team_shade.py <look> --preview=<dir>`
+  writes the masks, then `--import` and render both sides (`scene_shot.gd ... --swap=1` for the other colour). Skating
+  clips are authored as poses in
+  `tools/skaters/skate_poses.py` and solved on each character's own skeleton. Pose sheets:
+  `sh tools/skaters/sheets.sh <look>` writes `docs/skaters/poses_<look>.jpg`; for close-ups of chosen moments,
+  `tools/skaters/scene_shot.gd` takes `--cells=glide,celebrate --res=W,H --ortho=m --h=m --cols=N`.
+  The poses are written for a person's long arms; these characters' arms are short (#31: "he loses his hands"). So
+  the build carries the stick higher for each body (its `CARRY` line: how much, and the stick's length and lie that
+  follow), slides the hands along the shaft to grips they reach, lets the bottom hand go when it can't reach the
+  shaft at all (standing, hockey stop), and closes each character's own hand round the shaft (`GRIP`; #49 took off
+  the team-coloured mitts, wrist cuffs and shoulder caps: the owner, "players now have these weird colored blobs on
+  them ... please get rid of them"). The hands are open and have no finger bones, so the build bends the mesh: the
+  palm eases back off the shaft and the fingers wrap round it toward the palm, up to 290 degrees (`curl_hand`;
+  squeezing the hand into a ball, as inside the old mitt, read as a lump). A goalie's catching glove is a padded mitt
+  in the pad colour with the hand squeezed inside (`GLOVE`); its blocker hand grips like a skater's under the board.
+  Goalies (#102): both are built `GOALIE_H` tall (2.05 m); `tools/skaters/goalie_cover.py` (background Blender, then
+  `--report` with Pillow) measures how much of the net each leaves open, straight on, standing and in the butterfly,
+  and the box that covers as much. Blender 5.3's glTF export adds a colour profile (an APP2 block) to the embedded
+  JPEG that Godot 4.7 can't read (the skater draws white); `build_all.py` runs `glb_jpeg_fix.py` on every build to
+  turn it into a comment block.
+  The save moves (#104): `goalie_glove`, `goalie_blocker`, `goalie_pad_l`, `goalie_pad_r`, `goalie_five` in
+  `skate_poses.GOALIE_CLIPS` (`save_glove`, `save_blocker`, `save_pad`, `save_five`, blended from the stance by
+  `move_k`, the sim's timing: keep `MOVE_OUT` / `MOVE_HOLD` / `MOVE_BACK` the same in both). Authored with the glove on
+  the model's +x; `skater_view.gd` picks the clip from `save_move` (mirrored like the other twins) and plays it at
+  `move_t`. Pictures: `scene_shot.gd -- <out> --sheet=goalie` (both goalies, stance and the five moves:
+  `docs/skaters/goalies.jpg`), or `--look=realm_goalie --cells=g_stance,g_glove_out,g_glove,g_blocker,g_pad_l,g_pad_r,g_five
+  --view=front --cols=7`.
+  The build's `REACH` line lists the
+  clips where a hand still stops short of the stick (none today) and `INSIDE` those where the shaft goes through
+  the chest or head (only the check, by a few centimetres: the stick tucked in at the hip); look at the pictures of
+  anything new there. Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and a look that
+  still reads hunched stands taller with `UPRIGHT` in `build_all.py` (the barbarian, 20 degrees).
+  The barbarian carries the stick low (#38, the owner's photo: "I want them to hold the stick like this"): `CARRY`
+  "low" in `build_all.py` puts the top hand out at the side of the hip at the belt, and while the stick is carried
+  the chest turns toward it, the bottom hand's shoulder drops and the knees bend more (`skate_poses.carry_body`).
+  His arms were too short to reach a stick held that low (a quarter of his height; a person's are a third), so
+  `ARM_SCALE` stretches them 30% before anything is measured (its `ARMS` line); the `CARRY low` line says how far
+  above the hips the top hand ended up. The other seven looks keep the lifted carry.
+  `docs/skaters/carry_before_after.jpg` shows the change. The D&D game's model has the same short arms (same file,
+  same bones); they only show once he holds a stick low with both hands.
+  The `LETGO` line lists, per clip, the frames where the bottom hand lets go. A clip that lets go for a frame or two
+  and takes hold again reads as the hand popping off in a match (#38: once every stride), so look at that line after
+  any pose change: whole clips (idle, crossover, hockey stop) are fine, isolated frames are not. While carrying the
+  puck the hands may close to a fist apart before the bottom one lets go; a pose marked `lets_go` (the hockey stop)
+  and goalies keep the wider gap. In a one-off move (not a loop) of a skater, once the bottom hand lets go it stays
+  off until its last let-go frame, and a let-go of a frame or two in the move's second half stays off to the end
+  (#42: the wide deke): the hand takes hold again as the move blends back into skating. In the game
+  (`skater_view.gd`) a new action that starts after the last one faded out fades in from the skating, not through
+  the old clip's last frame (a deke after a shot lifted the blade).
+  Left and right shots (#44): the clips are made for one hand and `skater_view.gd` mirrors the model for the other
+  (`Skater.stick_side`, which each skater keeps all match, the player's choice on the join screen). Mirroring also
+  moves small details (the fighter's sword goes to the other hip); `docs/skaters/hands.jpg` shows every skater both
+  ways. The deke moves the puck, not the hands: skater_check's `DEKE` line measures the drawn blade against
+  `Skater.blade()` through a deke both ways (it fails past 0.32 m), and the backhand goes only as far across as the
+  arms reach (`DEKE_BACK`).
+  Class ability clips (#63): `swing` (the barbarian's bat swing) is in `skate_poses.CLIPS`, so every look gets it at
+  its next rebuild, but only looks with that ability need it (`Skater.ABILITIES`; skater_check asks for it only
+  there). Only `realm_heavy` was rebuilt with it. A new ability's clip: add it to `CLIPS`, time the sim on the clip's
+  own numbers, rebuild that look and add a cell to `scene_shot.gd` to look at it. Pictures: `scene_shot.gd -- <out>
+  --look=realm_heavy --cells=swing_windup,swing_start,swing_contact,swing_end,swing_follow --cols=5`, and a victim's
+  head coming off with `--look=<any> --cells=glide,headless,headless2`.
+  The block on one knee (#154): `block` in `skate_poses.CLIPS` for every skater (not the goalies; `block_pose`, down by
+  `KNEEL_AT` 0.2 s and held; the stick in the top hand rolled `BLOCK_ROLL` so its blade lies flat, the free glove up).
+  `skater_view.gd` plays its way down over `Match.BLOCK_DOWN` and back up over `BLOCK_RISE`; skater_check's `BLOCK`
+  line (the blade heel on the ice, no bone through it). Pictures (`--looks=` lists several looks):
+  `scene_shot.gd -- <out> --looks=realm_medium,greenskins_light --cells=glide,block_down,block,block_up --view=three
+  --cols=4 --h=0.6 --ortho=2.4`; `docs/skaters/block.jpg` (front), `block_side.jpg`, `block_moves.jpg`,
+  `block_left.jpg` (left shots). Merging master (14 Dec) brought the Meshy looks made since (the Rogues, Clerics, Monks
+  and the Druids' penguins); all eight were rebuilt with `block` (`build_all.py realm_rogue greenskins_rogue ...`),
+  which also gave each every other clip in `CLIPS` (throw, bless, flurry); `docs/skaters/block_meshy.jpg` (the Rogues
+  and the Monks, `--looks=realm_rogue,greenskins_rogue,realm_monk,greenskins_monk`).
+  The hip carry and stickhandling (ticket 245, the owner: "skating with the puck, so the handler moves slightly side
+  to side in front of them, moving the stick over the puck to switch sides", "have the dominant hand about 1/3 of the
+  way down the shaft and the other hand near the top"; in the game on `realm_monk` only so far (the owner: "Put stick handling on now"), the plan and the rollout in
+  `docs/skaters/animation_plan.md`): `CARRY` "hip" in `build_all.py` (the top hand at the butt beside the hip, the
+  bottom hand a third down, a deeper ready stance standing: `skate_poses.HIP_*`, the look's .json says `"carry":
+  "hip"`), with `ARM_SCALE` where the arms are short. For such a look `skater_view.gd` makes a `StickHands`
+  (`scripts/view/stick_hands.gd`): while the skater carries the puck it draws the puck up to `SWING` (0.11 m) either
+  side of the sim's in the stride's rhythm (`SkaterView.puck_shift`, `PuckView.carry_shift`: a view thing only, the
+  sim, online and replays untouched), lays the stick from the drawn puck to the top hand, hops the blade over the
+  puck and solves both arms onto the shaft each frame; it fades out under an action clip (`1 - _w.act`).
+  The grip and stance are the owner's photo of a skater carrying the puck (ticket 263: "the bottom hand is too far under.
+  Use this as your gold standard"; not in the repo, it's someone else's): the top hand over the stick at the waist, its
+  elbow out; the lower hand on the shaft's outer side, the back of the hand outside, the thumb toward the blade; the body
+  tipped over the stick, knees deep, eyes down (`skate_poses.HIP_OUT_*`, the same as StickHands' `OUT_*`; `HIP_LEAN`,
+  `HIP_CROUCH`, `HIP_LOOK`, `HIP_ELBOW`). Every skater that gets the hip carry is held to it. "Make sure the stick goes over the
+  puck instead of through it": the blade is up (`LIFT`) before it goes across (`HOP_UP`, `HOP_OVER`).
+  skater_check's `CARRY` lines check it on both stick sides (the blade's own mesh against the drawn puck, the palms). Numbers: `tools/skaters/carry_measure.gd -- --look=<look>
+  [--role=monk]`. Frame strips and clips: `tools/skaters/carry_strip.gd -- <out_dir> --name=<n> --look=<look>
+  --mode=cycle|run|stand|moves --view=three|front|side|back|player|top [--side=-1] [--fps --from --to]`, rendered by
+  `render_shot.py ... --frames=<dir> [--frame0=N]` (ten frames a run: many skinned characters in one scene render
+  slowly) and put side by side into a GIF by `python tools/skaters/make_clip.py`.
+- **The Ranger** (#115, the owner: "I want the Ranger to be an elf with a cloak ... their hockey stick, which is also a
+  bow"): `realm_ranger` is the D&D game's wood elf ranger (`hero_ranger`: her own hooded cloak and quiver, greens
+  recoloured blue). `greenskins_ranger` is the orc huntress (`body_orc_f`), given a hooded cloak and a quiver by the
+  build (`CLOAK` in `build_all.py`, `build_skater.py --cloak`, its `CLOAK` and `QUIVER` lines). The cloak and hood are
+  shells measured off her own body, skinned like the body under them, and textured with a patch of her painted
+  leather, so her `team_shade.py` rule shades them as the uniform (the owner kept the orc huntress, #122). Each
+  carries her own hunter's-yew bow-stick (#122, the owner's picks: `docs/concept/ranger_bow_realm.jpg`,
+  `ranger_bow_greenskins.jpg`, "the bow string beneath the stick rather than above it"): the stick is the bow, its
+  lower limb running into the blade, the string on the side away from the blade. Meshy made them
+  (`assets/sticks/elf_bow_stick_meshy.glb`, `orc_bow_stick_meshy.glb`, textures cut to 1024 px JPEG by
+  `python tools/skaters/shrink_glb_texture.py`); `tools/skaters/prep_stick.py` (#406, background Blender; rows
+  `orc_bow`, `elf_bow`) stands each up, deletes the string and knots Meshy baked in, strings a plain `fb_bow_string` between the upper limb's tie and the
+  lower tie and writes `elf_bow_stick.glb` / `orc_bow_stick.glb`, the files `STICK_MODELS` names. Its `STICKS` rows
+  hold the landmarks measured off each model (top hand, heel, bend, and in `string` the bow grip and the two ties); its
+  `--preview <dir>` renders each. A modelled stick may name its own landmarks as glTF extras (`fb_hand_z`, `fb_guard_w`, `fb_bend_z`,
+  `fb_shaft_x/y`; `fb_grip_z` the bow hand, the arrow resting just above it; `fb_fit_ice` sizes the whole model to
+  touch the ice instead of lengthening a sword's middle) instead of having them measured as a sword's; materials named
+  `fb_*` keep their names (`fb_team` is tinted). The old built bow-stick (`make_bow_stick.py`, a horn bow lashed to a
+  wooden stick, #115) is in git history. Looks in `BOW` build with `--bow`: the string (material `fb_bow_string`) is
+  skinned to an `fb_string` bone that the `bow` clip draws to the bottom hand, and a nocked arrow on an `fb_arrow`
+  bone shows only from 0.15 s to the loose (its scale is keyed to 0.001 in every other frame of every clip; its `BOW`
+  line). The `bow` clip (`skate_poses.bow`, 0.75 s) has the quiver reach to 0.15 s, the nock at 0.28 s, full draw at
+  0.40 s, the loose at 0.45 s (`Match.BOW_LOOSE`) and the follow-through; the raised stick turns about its shaft
+  (`stick_roll`): half round for a bow strung under the stick (`BOW_ROLL_UNDER`, set by the build's `P.bow_under`; its
+  `BOW` line says "under"), so the string faces the archer and the blade the target; 50 degrees for one strung on the
+  blade's side (`BOW_ROLL`), to keep the blade out of the body. The loosed arrow is the view's (`skater_view.gd` `_arrow`,
+  from the archer's `arrow_*` fields). Pictures: `scene_shot.gd -- <out> --look=realm_ranger
+  --cells=bow_reach,bow_nock,bow_full,bow_loose,bow_follow --cols=5 [--view=side]`, and in a match `match_shot.gd
+  --moment=arrow --at=draw|flight|hit --tier=explode|down|stumble [--faction=greenskins]` with `arrow.json`. Its two
+  sounds are free synth: `python tools/synth_bow.py`, then `python tools/make_sfx.py --set=bowstring:1,2,3,4` and
+  `--set=arrow_thunk:1,2,3,4`.
+- **The Paladin** (#123, the owner: "For his ability lets make him smite the area around him, knocking people back
+  and knocking light players down"): `realm_paladin` is a Meshy plate knight made for the game (the owner's pick,
+  `docs/concept/paladin_knight_realm.jpg`; `assets/characters/paladin_knight_anims.glb`, `LOOKS` 1.98 m);
+  `greenskins_paladin` the D&D game's orc berserker (`mon_orc_berserker`, 2.2 m). Each carries a Meshy hammer-stick
+  (`assets/sticks/realm_paladin_stick_meshy.glb`, `greenskins_paladin_stick_meshy.glb`, the owner's picks in
+  `docs/concept/paladin_stick_*.jpg`), stood up by `tools/skaters/prep_stick.py` (background Blender) into
+  the files `STICK_MODELS` names. `team_shade.py` bands take an optional 6th number (a saturation cap) and 7th (a
+  weight) for the knight's plate. The `smite` clip (`skate_poses`, 0.85 s; its strike at 0.40 s must match
+  `Match.SMITE_WINDUP` / `SMITE_TIME`) is an overhead hammer slam (#143, the owner: "Can you do a better
+  animation for the smite?"): he sinks, loads the stick up and back over his head (back arched, weight on the back
+  skate), slams it down in a lunge that speeds up all the way (`pose_lerp`, not the smooth keys, so it lands hard),
+  the head hitting the ice at `SMITE_SPOT` (`Match.smite_spot`, where the light rises), sinks a little further and
+  holds, then rises to the carry. Any moment: `scene_shot.gd --cells=smite@0.25,smite@0.40`. The
+  effect is the owner's look 2 (`docs/concept/paladin_smite.jpg`): `scripts/view/smite_fx.gd` (a pillar of gold
+  light, a flash, sparks and ice chips) and the sun-shaped crack decal `assets/fx/smite_crack.png`
+  (`python tools/make_smite_crack.py`, Pillow; its rim, `EDGE`, must match `SmiteFx.CRACK_EDGE`: that puts the marks'
+  edge exactly on `Match.SMITE_R`, #155; a faint ring shows `SMITE_KILL_R`). The sound is free synth: `python tools/synth_smite.py`, then
+  `python tools/make_sfx.py --set=smite:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_paladin
+  --cells=smite_raise,smite_top,smite_strike,smite_hold,smite_back --cols=5 [--view=side]`, and in a match
+  `match_shot.gd -- <out> --moment=smite [--after=0.12] [--tier=kill] [--faction=greenskins]` (the player camera behind him;
+  `smite.json` from the side, `smite_top.json` from above). His holy light (#161, Y with the puck) is
+  `scripts/view/holy_fx.gd` (`scene_shot.gd --cells=holy_start,holy,holy_end`). Rules, numbers and bots: `docs/DESIGN.md`,
+  "The Paladin's smite" and "The Paladin's holy light", and `docs/classes/paladin.md`.
+- **The Sorcerer** (#126, the owner: "Next class is sorcerer, it's a light gnome", "Light goblin for greenskins"):
+  `realm_sorcerer` is a Meshy gnome sorceress made for the game (the owner's pick,
+  `docs/concept/sorcerer_gnome_realm.jpg`; `assets/characters/gnome_sorceress_anims.glb`, as the Paladin's knight,
+  `LOOKS` 1.3 m); `greenskins_sorcerer` the D&D game's female goblin (`body_goblin_f`, 1.3 m). Each carries a Meshy
+  staff-stick with an ice blade (`assets/sticks/realm_sorcerer_stick_meshy.glb`, `greenskins_sorcerer_stick_meshy.glb`,
+  the owner's picks in `docs/concept/sorcerer_stick_*.jpg`), stood up by `tools/skaters/prep_stick.py`
+  (background Blender; `--preview` renders it) into the files `STICK_MODELS` names. The `cast` clip (`skate_poses`,
+  0.7 s, `Match.CAST_TIME`) raises the staff in both hands and sweeps it down to the ice ahead as she freezes the
+  puck (#159). The effects are separate view pieces: `scripts/view/frozen_puck_view.gd` (#257, the owner's look 2 of
+  `docs/concept/freeze_puck.jpg`: an ice flower that snaps shut round the puck, holds it up in its bud and shatters as
+  it thaws; PuckView draws it from `Puck.frozen`; one Meshy petal, `assets/fx/src/ice_petal_meshy.glb`, bowed by
+  `tools/prep_ice_petal.py` in background Blender; the frost `tools/make_ice_frost.py`; a strip of moments:
+  `--moment=freeze` with `--after=0.06`, `0.18`, `0.28`, `0.8`, `1.46`, `1.62`) and, the owner's look 2 of
+  `docs/concept/sorcerer_effects.jpg`,
+  `scripts/view/attract_ribbon_view.gd` (a wavy pale-blue ribbon with sparkles from the puck to her blade; it needs
+  `SkaterView.puck_at`, set before the views sync). Her mirrors (#163, Y with the puck): the sim is
+  `scripts/sim/mirrors.gd` (`Mirrors`: plain `mirror_*` fields on her, no new Skater entries), the view
+  `scripts/view/mirror_view.gd` (`MirrorView`: a SkaterView per copy, synced from a copy of her fields). The sounds are free synth: `python tools/synth_ice.py`, then
+  `python tools/make_sfx.py --set=ice_rise:1,2,3,4`, `--set=ice_shatter:1,2,3,4` and `--set=magic_pull:1,2,3,4`
+  (one `--set` a run). Pictures: `scene_shot.gd -- <out> --look=realm_sorcerer
+  --cells=cast_raise,cast_up,cast_sweep,cast_strike,cast_back --cols=5 --view=side`, and in a match
+  `match_shot.gd -- <out> --moment=freeze|attract [--after=0.5|0.15] [--faction=greenskins]` (the player camera behind
+  her; `freeze.json`, `freeze_close.json` and `attract.json` closer), and `--moment=mirrors [--spot=left|middle|right]
+  [--after=0.6] [--pop]` (`mirrors.json` from ahead, `mirrors_top.json`, `mirrors_pop.json` with `--pop`). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  Sorcerer's freeze and magic attraction", and `docs/classes/sorcerer.md`.
+- **The Druid** (#141, the owner: "Medium elf for the realm. Hockey stick isn't just a leafy staff with a hockey
+  blade. Active is roots that instantly trip player in crosshairs"): `realm_druid` is the D&D game's male elf
+  (`body_elf_m`, `LOOKS` 1.95 m; his white trim recoloured `white>bark`), `greenskins_druid` the male orc (`body_orc_m`,
+  2.0 m, `gold>moss`). Both wear the Ranger's build-made hooded cloak (`CLOAK`) in earth-brown cloth
+  (`CLOAK_CLOTH`, `build_skater.py --cloak-cloth earth`) and without its quiver (`NO_QUIVER`, `--no-quiver`). Each
+  carries a Meshy staff-stick (`assets/sticks/realm_druid_stick_meshy.glb`: birch and vine, the antler's main tine
+  flat on the ice as the blade; `greenskins_druid_stick_meshy.glb`: swamp wood, moss and mushrooms; the owner's picks
+  in `docs/concept/druid_stick_*.jpg`), stood up by `tools/skaters/prep_stick.py` (background Blender;
+  `--preview` renders it) into the files `STICK_MODELS` names. The `roots` clip (`skate_poses`, 0.5 s: the stick
+  pointed the way he aims, stamped at 0.10 s, held, back) goes with `Match.ROOTS_HIT` / `ROOTS_TIME`. The effects are
+  the owner's look 2 (`docs/concept/druid_roots.jpg`), separate view pieces: `scripts/view/roots_line_fx.gd` (#156: the
+  line of roots on the Druid), `scripts/view/roots_fx.gd` (the vines round a held skater's feet) and
+  `scripts/view/thorns_fx.gd`. The roots' sound is free synth: `python tools/synth_roots.py`, then
+  `python tools/make_sfx.py --set=roots:1,2,3,4`. Pictures: `scene_shot.gd -- <out> --look=realm_druid
+  --cells=roots_point,roots_stamp,roots_hold,roots_back --cols=4 --view=side`, and in a match `match_shot.gd -- <out>
+  --moment=roots [--tier=light|medium|heavy] [--after=0.35] [--faction=greenskins]` (#156: the line straight ahead, the
+  --tier skater 9 m out and another 5 m out held, a third beside the line free; the player camera behind him;
+  `roots.json` the held skater's feet close up, `roots_wide.json` the whole line from the side, `roots_top.json` from
+  above behind him) or `--moment=thorns` (`thorns.json`). Rules, numbers and bots: `docs/DESIGN.md`, "The Druid's
+  roots and thorns", and `docs/classes/druid.md`.
+  His penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"; Y with the
+  puck): `realm_penguin` / `greenskins_penguin` are Meshy penguins made for it (the owner's look 2,
+  `docs/concept/druid_penguin.jpg`; `assets/characters/<look>_anims.glb`, rigged by Meshy like the knight and the gnome,
+  textures cut to 1024 px; `LOOKS` 1.6 m), each carrying its Druid's staff-stick (`STICK_MODELS`); the default lifted
+  carry reaches the flippers (`REACH` none). The Greenskins' orange beak is the tabard's colour: `team_shade.py`'s
+  `keep` rule leaves the model's pieces round it alone. `skater_view.gd` rebuilds the view as `Skater.drawn_look()`
+  while he is shifted (`_shape`) and draws the puff (`scripts/view/shift_puff_fx.gd`, from `shift_t`). Pictures:
+  `scene_shot.gd -- <out> --sheet=poses --look=realm_penguin` (`docs/skaters/poses_*_penguin.jpg`), and in a match
+  `match_shot.gd -- <out> --moment=penguin [--after=0.15|1.0] [--faction=greenskins]` (`penguin.json` close, from the
+  front). Rules and numbers: `docs/DESIGN.md`, "The Druid's penguin".
+- **The Rogue** (#174, the owner: "Throw a smoke bomb that obscures vision for 2 seconds ... With puck - Next shot is
+  "sneak attack" ... passive - chance to "pickpocket" nearby enemy puck handlers on defense"): `realm_rogue` is a
+  Meshy halfling rogue (`assets/characters/realm_rogue_anims.glb`, `LOOKS` 1.3 m), `greenskins_rogue` a Meshy goblin
+  cutpurse (`greenskins_rogue_anims.glb`, 1.3 m), both rigged by Meshy (paid; no more spending needed); the concept
+  is `docs/concept/rogue.jpg`; `team_shade.py` colours the halfling's cloak and the goblin's tunic. Each carries a
+  Meshy stick (`assets/sticks/realm_rogue_stick_meshy.glb`: a knife's blade as the hockey blade;
+  `greenskins_rogue_stick_meshy.glb`: a crooked branch with a hook lying on the ice), stood up by
+  `tools/skaters/prep_stick.py` (background Blender; `--preview` renders it) into the files `STICK_MODELS`
+  names. The `throw` clip (`skate_poses`, 0.6 s: the bottom hand to the pouch, wound back over the shoulder, let go
+  at 0.30 s in front, back to the shaft) goes with `Match.SMOKE_THROW` / `SMOKE_TIME`. The effects are a view piece,
+  `scripts/view/rogue_fx.gd` (the bomb's lob, the cloud, the dagger glint on his way round the net); the puck
+  in a cloud isn't drawn (`PuckView.smoke_hides`, from `RogueFx.covers`). Sounds are the game's own (the pass, the ice
+  shatter, the stop's spray, the post), no new files. Pictures: `scene_shot.gd -- <out> --look=realm_rogue
+  --cells=throw_pouch,throw_back,throw_let_go,throw_follow,wrap@0.22,wrapb@0.22 --cols=6 --view=three`, and in a match
+  `match_shot.gd -- <out> --moment=smoke [--after=0.7]` (the player camera behind him; `smoke.json` side on, him and
+  the cloud; `smoke_close.json` the cloud, the carrier in it hidden). Rules, numbers and bots: `docs/DESIGN.md`, "The
+  Rogue's smoke bomb, sneak attack and pickpocket" and "The Rogue's wrap-around" (#283: its clips `wrap` / `wrap_b`,
+  timed on `Wraparound.REACH_T` / `TIME`; `match_shot.gd --moment=wrap`), and `docs/classes/rogue.md`.
+- **The Cleric** (#175, the owner: "Cleric: Active - place holy shield around ally ... With puck - Holy magic guides the
+  shot to the corner of the opposing net closest to the crosshairs. it leaves a golden trail as it curves. Passive -
+  Silence"): both bodies are Meshy characters made for the game and paid for with the ticket (`docs/concept/cleric.jpg`;
+  `assets/characters/realm_cleric_anims.glb`, a halfling cleric in a blue robe, `LOOKS` 1.2 m;
+  `greenskins_cleric_anims.glb`, a goblin temple monk in orange robes, 1.3 m), rigged by Meshy like the Paladin's
+  knight; `team_shade.py` shades each robe. Their Meshy sticks (`assets/sticks/realm_cleric_stick_meshy.glb`, white with
+  a hanging censer; `greenskins_cleric_stick_meshy.glb`, wrapped in prayer cloth) are stood up by
+  `tools/skaters/prep_stick.py` (background Blender; `--preview` renders it; their rows have no `flip`: Meshy
+  already made the blade toward +X) into the files `STICK_MODELS` names. The `bless` clip (`skate_poses`, 0.6 s,
+  `Match.BLESS_TIME`) raises the stick high toward the teammate and back. The effects are view pieces:
+  `scripts/view/shield_fx.gd` (the gold bubble on a shielded skater), `cleric_fx.gd` (her faint 4 m silence ring and
+  the blessing's beam) and `guided_trail.gd` (the golden ribbon behind a guided puck, a PuckView child); the armed
+  shot's gold glow on her blade (#198) is `charge_fx.gd`'s, as the Ranger's green one. No new sound
+  files: the smite's bell, the Sorcerer's pull and the receive's tap, pitched. Pictures: `scene_shot.gd -- <out>
+  --look=realm_cleric --cells=bless_raise,bless_up,bless_back,shielded --cols=4`, and in a match `match_shot.gd --
+  <out> --moment=guided [--after=0.25]` (`guided.json`, `guided_net.json`) or `--moment=shield` (`shield.json`). Rules,
+  numbers and bots: `docs/DESIGN.md`, "The Cleric's holy shield, guided shot and silence", and `docs/classes/cleric.md`.
+- **The Monk** (#173, the owner: "Monk: Active - A flurry of poke checks in a 180 degree arc in front of him ... With
+  puck - Significant speed boost for 2 seconds. Passive - better range and accuracy when trying to tip a shot-pass on
+  the net"): `realm_monk` (1.85 m) and `greenskins_monk` (2.0 m) are Meshy's rigged models of the concept
+  (`docs/concept/monk.jpg`, look 1; `assets/characters/*_monk_anims.glb`, textures cut to 1024 px), team colour on
+  the Realm's sash and tabard and the orc's robe (`team_shade.py`). Their staff-sticks (`assets/sticks/*_monk_stick_meshy.glb`)
+  are stood up by `tools/skaters/prep_stick.py` (background Blender, `--preview`; Meshy made them at a slant, so their
+  rows use `line="shaft"`).
+  The `flurry` clip (`skate_poses`, 0.6 s, one hand on the stick: the blade where `Match.flurry_at` puts the sim's)
+  is baked at 60 fps (a `CLIPS` entry's fourth item; the others 30) so its 20-a-second jabs show; `skater_check`
+  measures the drawn blade against the sim's (`FLURRY` line). The effects: `scripts/view/monk_fx.gd` (the blade's
+  trail, the half disc, the burst's wind, the tip's flash). Sounds the game has. Pictures: `scene_shot.gd -- <out>
+  --look=realm_monk --cells=flurry@0.08,flurry@0.18,flurry@0.28,burst --cols=4`, and in a match `match_shot.gd --
+  <out> --moment=flurry [--after=0.2] [--faction=greenskins]` (the player camera behind him; `flurry.json` from his
+  side, `flurry_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Monk's flurry, burst and tips",
+  and `docs/classes/monk.md`.
+- **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
+  from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
+  `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in
+  `tools/skaters/build_all.py` and rebuild the look. The build stands it on the `fb_stick` bone by itself: the top
+  hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
+  built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
+  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. Both Barbarians carry
+  the war-cleaver (`war_cleaver_meshy.glb`; the orc warlord since #325, Sean: "Barbarian on greenskins should have barbarian weapon"), the Rangers their bow-sticks (#122),
+  the Paladins their hammer-sticks (#123), the Sorcerers their staff-sticks (#126), the Druids theirs (#141), the Clerics
+  theirs (#175), the Rogues theirs (#174), the Monks theirs (#173), each a row in `tools/skaters/prep_stick.py` (#406;
+  one script for every Meshy stick: a new one is one row, see `docs/skaters/README.md`, "Modelled sticks");
+  the other skaters keep the built wooden stick with team-coloured tape. Cut a Meshy model's 2K texture to 1024 px
+  (`shrink_glb_texture.py`) before committing it: the build keeps no more (`--tex 1024`) and the repo is public.
+- **Pictures of a real match moment**: `$GODOT --headless --path . --script res://tools/match_shot.gd -- <out_dir>
+  --moment=carry|shot|faceoff|swing|burst|pin|stick|replay|cut|roam|goalie|penguin [--seed=N] [--hand=left|right]` (`--hand`: team 0 shoots that side, the
+  camera over that shoulder; faceoff: an end-zone line-up, add `--max=180`; cut: team 1's goalie out cutting the
+  angle on a carrier, #105, with `cut.json` (side on) and `cut_top.json` (from above); roam: team 1's goalie out of
+  its net reaching a loose puck, #106, with `roam.json` and `roam_top.json`; swing: a head
+  coming off, with a close side camera `swing.json`; burst: a staged body check that explodes a Rogue, #75, with
+  `burst.json`; blast: the barbarian's charged shot, #160, `--at=charge|hit --tier=explode|down`, with `blast.json`; pin: one that pins a Rogue to the boards, #76, with `pin.json`; stick: a stick check that knocks a
+  Rogue's puck loose, #77, with `stick.json`; replay: a goal's replay at `--at` seconds from the goal, #89, with
+  `replay.json`; goalie: a person in team 0's goal, `player.json` the goalie camera, #103; tracks: the skate tracks, #184,
+  after a team 0 hockey stop, with `tracks.json` and `tracks_top.json`) exports the scene and three cameras; then
+  `$BLENDER -b --factory-startup --python tools/rink/render_shot.py -- <out_dir>/match.glb <out_dir>/player.json
+  player.png <out_dir>/end.json end.png`. Look at the PNGs. It also writes `net.json` / `own_net.json`: close-ups of
+  each net and its goalie. Rink-only pictures: `python tools/rink/render_all.py`. Both take `--arena=tavern` for the
+  tavern (its pictures: `docs/rink/tavern_*.png`) and `--arena=elven` for the elven galleries (`docs/rink/elven_*.png`).
+- **The tavern's assets** (#51): `python tools/rink/tavern_assets.py [--props] [--patrons[=maid,bard]] [--crowd]`
+  (background Blender; finds Spoken Realms through `--sr=` or `SPOKEN_REALMS`, else beside the repo): Spoken Realms
+  props and the five Meshy ones in `assets/rink/tavern/src/` copied with smaller textures and decimated
+  (`slim_prop.py`); 22 Spoken Realms characters made lean as patrons (`build_patron.py`: 3000 triangles, 512 px, eight
+  clips; the maids' tray and the bard's lute are Meshy props skinned to a hand or the chest, with clips baked by IK);
+  the crowd sheet (`render_crowd.py`). Then `--import` and the rink check, which checks every arena (the tavern keeps
+  the player camera's aisle round the boards clear, 30-50 animated patrons).
+- **The elven arena's assets** (#203): `python tools/rink/elven_assets.py [--props] [--patrons[=elf_m,ranger]]
+  [--crowd]` (background Blender, nothing from Spoken Realms): the eight Meshy props in `assets/rink/elven/src/`
+  (textures already 1024 px) copied with smaller textures and the many-placed ones decimated; five elves from
+  `assets/characters` made lean (`build_patron.py --lantern=`: the hanging lantern's model held out in a "lantern" clip,
+  the owner: "no hand held lantern" model bought); the crowd sheet (`render_crowd.py`, `<glb>@lantern:1,lantern:16` for
+  the lantern bearers). The textures: `python tools/rink/make_rink_textures.py --only=elven_sky,elven_stone,elven_grass,
+  elven_water,elven_fall,elven_glow`. Then `--import` and the rink check (its `elven` lines: the aisle, 30-50 animated
+  elves, the stream under the boards, the broadcast camera's room).
+- **Pictures of the menus and the HUD**: `$GODOT --headless --path . --script res://tools/ui_shot.gd -- <out_dir>
+  [--size=1920x1080,1280x720] [--only=practice_hud]` (the cooldown icons, #165: `cd1`, `cd1_ready`, `cd2`, `cd4`,
+  `cd_practice`, `cd_puck`; `--icons` also writes the sheet of every symbol, `icons.json`, drawn as `icons.png`) dumps each screen's layout (and lists text off the screen or on
+  other text); `--stage [--arena=elven]` also writes the join screen's (or the compendium's, #284) 3D, `<scene>_stage.glb` and a camera a size, `<scene>_<size>_stage.json`
+  (render them with `tools/rink/render_shot.py` to `<scene>_<size>_stage.png` and the next step puts the planks over it, #251);
+  `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
+  `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
+- **The game for friends** (#350): the link to share is https://munkeemann.github.io/fantasy-hockey/play/ . A merge to
+  master that changes the game becomes a release by itself (`.github/workflows/release.yml`: tests, builds, tries the
+  installer, publishes `build-<N>`), and everybody's game then offers UPDATE. So master is what friends play: merge only
+  what's checked. Nothing to upload by hand. An installer fix alone publishes nothing: `gh workflow run release.yml`, which is
+  also how to try a failed one again. **When a change is something players notice, put a line `For players: <what's new, in
+  their words>` in its commit message** (one line a thing; what the screen shows, no ticket talk): only those lines become
+  "What's new" on the release and the page. What friends read (the page, the installer, the game's update words) never
+  says GitHub, zip or build where it can be helped, and never claims more than is so: the installer isn't signed and
+  Windows says so.
+- **A Windows build here**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
+  `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
+  with the rules' fingerprint as `build_stamp.txt`; privacy checks run on every build. Test exported builds headless
+  with a user arg, e.g. `Frostbreak.exe --headless -- --update-check`. `docs/DESIGN.md`, "Releases and updates".
+- **Steam Deck build** (#237, as Slampipe's): `python tools/build_deck.py` writes `build/frostbreak-deck/` and
+  `Frostbreak-steamdeck-build-<N>.tar.gz`, and adds it to `frostbreak-build.json`; the release workflow builds it too. Installing on the Deck: its README (`tools/build_readme_deck.txt`).
+  On the Deck UPDATE installs and then asks to quit (QUIT TO FINISH): the game is started again from Steam. Try the
+  Linux build headless in WSL (`./Frostbreak.x86_64 --headless -- --update-check`). `docs/DESIGN.md`, "Releases and
+  updates".
+- **Music and sound effects** (ElevenLabs, paid; tools adapted from Slampipe's): the Frostbreak Theme, the default
+  (#250, the owner's own track: kept whole, "whole" in `make_music.py`'s TRACKS, looping back to
+  `Audio.MUSIC_LOOP_AT`), and four soundtrack options
+  (`tools/make_music.py` writes the raw track, `tools/loop_music.py` cuts the seamless loop the game plays) and four
+  takes of every sound (`tools/make_sfx.py`), one per "sound set". The referee's whistle (#107) is free: `python
+  tools/synth_whistle.py` synthesises its four raw takes, then `python tools/make_sfx.py --set=whistle:1,2,3,4`. In the game, Settings has Music 1-5, Sound set 1-4
+  and the two volumes; `scripts/audio.gd` plays everything from the match's events. `docs/sound_board.html` (open it
+  straight from the repo) plays the five tracks and every sound's four sets side by side. Free changes:
+  `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
+  `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
+  re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
+  Cues for clarity (#394, `Audio.CUES`): short layers of sounds the game has, heard only for this PC's own people's
+  moments (puck lost, pass picked off, Y ready, Y denied, an armed shot fizzled, beaten by a deke); `Audio.cue(name, id)`.
+- **The skaters' voices** (#246, the owner: "make voices for each class. things like scoring a goal, taking a hit,
+  stealing a puck, etc."; ElevenLabs text-to-speech, paid, about 6 credits a line): who speaks for each body and every
+  word is `tools/voice_lines.json` (edit it there; [tags] say how, unspoken); `python tools/make_voices.py --dry`, then
+  `--only=realm_monk[:goal]` makes what has no take or new words, `--retake=<line>` another take. Free: `--swap=<line>:<take>`,
+  `--drop=<line>`, `--prep`. It writes `assets/audio/voices/<look>_<moment>_<n>.ogg` and `voices.json` (what there is, for
+  the game and the design page); raw takes in its `src/`. `--stt` reads them back with speech-to-text (cheap) and lists
+  garbled ones. Needs `BLENDER` (it encodes). In the game `scripts/voices.gd` speaks them from the match's events: one
+  voice at a time, chances, priorities and rests at its top (`MOMENTS`, `REST`); Settings' Voices volume, 0 off. A new
+  class: a `cast` entry per body, then `--import`; sound_check asks for every class's. The Sniper and the Dangler have
+  none (they are being hidden). `docs/DESIGN.md`, "What the skaters say".
+- **Balance, the suite** (#243): every class in every part of the game, each ability on against off, and 3v3 matches with a
+  fitted ranking: `tools/balance_suite.py`, the drills in `tools/balance/` (contract: `kit.gd`), report and saved numbers in
+  `docs/balance/`. Which command after which change: `docs/balance/README.md`.
+- **Balance**: change numbers in `scripts/sim/` (class table `Skater.ROLES`, constants at the top of `match.gd`,
+  `goalie.gd`, `bot.gd`), then run selfplay with a few seeds and compare with the newest numbers in `docs/history.md`. To see whether a
+  class is stronger rather than just different (#78, the owner: "we want to make sure there's similar balance and the
+  difference is playstyle rather than strength"), run `tools/balance_check.gd`. It plays the single-class teams against
+  each other (HHH v MMM, HHH v LLL, MMM v LLL; H Barbarian, M Sniper, L Dangler: the last two hidden since #242, kept
+  here as the plain medium and light), their one-of-each line-up (HML) against each, and
+  every two-of-one-plus-one line-up (HHM ... LLM) against HML. Each pairing is played from both ends and with
+  the factions both ways (until #254 only the Realm's Barbarian had the swing; now both do, and the factions are
+  looks only). It prints the strength per match-up (wins, win share and goal difference with 95% intervals;
+  LOPSIDED when the win-share interval lies wholly outside 40-60% or the goal-difference interval wholly beyond 1 goal
+  a game, "leans" when an interval only misses 50% or 0), the style per class, the swing's edge and a `VERDICT` line,
+  and writes `build/balance/*.json`. `--only=HHH,MMM` runs one match-up; also `--games=N`, `--seed=N`,
+  `--factions=greenskins` or `realm`. The Ranger (#115, R): `RANGER`, four more
+  match-ups in the default set (RRR v HHH, MMM, LLL, and HRL v HML: the Ranger in the Sniper's place), alone with
+  `--set=ranger`; the style table has Ranger and Rogue columns (G in a line-up: today's usual one is HRG).
+  Its 13 Dec `--quick` baseline (seed 1) is in `docs/history.md`, "Class balance".
