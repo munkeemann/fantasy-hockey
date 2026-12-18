@@ -101,6 +101,7 @@ const HOOKS := {
 	"breath_fire": ["smite", "stop"], "breath_hit": ["knockdown"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
 	"scorched": ["stop"],   # #386: the Dragon-Knight (sounds the game has)
 	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
+	"blink": ["magic_pull", "ice_shatter"],   # #389
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -806,6 +807,11 @@ func event(e: Dictionary) -> void:
 		"absorb":
 			play_at("boards", at, -1.0, 0.45)
 			play_at("receive", at, -6.0, 0.6)
+		# The Riftweaver (#389), sounds the game has: a blink is the pull's whoosh, quick and high, where he was, and a
+		# soft crack of breaking ice where he comes out.
+		"blink":
+			play_at("magic_pull", e.get("from", at), -3.0, 1.7)
+			play_at("ice_shatter", at, -8.0, 1.5)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

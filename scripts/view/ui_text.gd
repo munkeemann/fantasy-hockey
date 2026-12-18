@@ -9,6 +9,7 @@ const ROLE_ORDER := ["heavy", "ranger", "paladin", "sorcerer", "druid",
 	"monk",     # the Monk (#173)
 	"dragon",   # the Dragon-Knight (#386)
 	"bulwark",  # the Bulwark (#387)
+	"riftweaver",  # the Riftweaver (#389)
 ]   # practice's class cards (#115, #123, #126, #141); the hidden classes have none (#242)
 
 const CLASSES := {
@@ -36,6 +37,8 @@ const CLASSES := {
 		"move": "BREATH"},
 	"bulwark": {"weight": "Heavy", "line": "Y: a shield of light that turns with your aim and bounces pucks away. With the puck: a pass no one can steal. Pucks die on him.",
 		"move": "WARD"},
+	"riftweaver": {"weight": "Light", "line": "Y: blinks 10 ft the way you steer, with or without the puck. Pucks bend round him.",
+		"move": "BLINK"},
 	# #103: the join screen's goal spot (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
@@ -44,10 +47,10 @@ const CLASSES := {
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Human barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
-		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk", "dragon": "Dragon knight", "bulwark": "Battle mage"}},
+		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk", "dragon": "Dragon knight", "bulwark": "Battle mage", "riftweaver": "Star mage"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
 		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
-		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk", "dragon": "Dragon knight", "bulwark": "Orc battle mage"}},
+		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk", "dragon": "Dragon knight", "bulwark": "Orc battle mage", "riftweaver": "Goblin riftweaver"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -150,6 +153,7 @@ const ABILITY_NAMES := {
 	"flurry": "Flurry",     # the Monk's (#173)
 	"breath": "Fire breath",   # the Dragon-Knight's (#386; with the puck his fire shot)
 	"ward": "Ward",            # the Bulwark's (#387; with the puck his ward pass)
+	"blink": "Blink",          # the Riftweaver's (#389; the same with the puck)
 }
 
 

@@ -432,6 +432,22 @@ static func symbol(what: String) -> Array:
 			out.append({"pts": ring, "w": 0.08})
 			out.append({"pts": [Vector2(-0.45, 0.06), Vector2(0.15, 0.06), Vector2(0.15, 0.22), Vector2(0.5, 0.0),
 					Vector2(0.15, -0.22), Vector2(0.15, -0.06), Vector2(-0.45, -0.06)]})
+		"blink":   # the Riftweaver's blink (#389): a dotted line from a small ring to a big one, he is gone and there
+			var r0 := []
+			var r1 := []
+			for i in 14:
+				var a := TAU * i / 14.0
+				r0.append(Vector2(-0.52 + cos(a) * 0.2, 0.38 + sin(a) * 0.2))
+				r1.append(Vector2(0.36 + cos(a) * 0.36, -0.3 + sin(a) * 0.36))
+			r0.append(r0[0])
+			r1.append(r1[0])
+			out.append({"pts": r0, "w": 0.07})
+			out.append({"pts": r1, "w": 0.09})
+			for k in 3:
+				var t0 := 0.2 + k * 0.22
+				var p0 := Vector2(-0.52, 0.38).lerp(Vector2(0.36, -0.3), t0)
+				var p1 := Vector2(-0.52, 0.38).lerp(Vector2(0.36, -0.3), t0 + 0.1)
+				out.append({"pts": [p0, p1], "w": 0.08})
 		"check":   # the body check: a fist, and the knock it lands
 			out.append({"pts": [Vector2(-0.5, -0.14), Vector2(0.26, -0.14), Vector2(0.3, 0.38), Vector2(0.12, 0.5),
 					Vector2(-0.4, 0.5), Vector2(-0.54, 0.3)]})

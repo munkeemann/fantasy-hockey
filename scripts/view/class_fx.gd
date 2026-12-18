@@ -17,6 +17,21 @@ const TRAIL_N := 16
 const MOUTH_H := 1.45           # m: the breath leaves this high and slopes to the ice at its end
 const WARD := Color(0.45, 0.75, 1.0)
 const WARD_CORE := Color(0.85, 0.95, 1.0)
+const RIFT := Color(0.6, 0.35, 1.0)
+## The warp: the screen behind the sphere, pulled in toward its middle (most at the middle, none at its rim), a faint
+## violet rim. Unshaded, no depth write: it bends what is behind it only.
+const WARP_SHADER := """shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_back, shadows_disabled;
+uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
+uniform float pull = 0.02;
+void fragment() {
+	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec2 off = NORMAL.xy * (1.0 - rim) * pull;
+	vec3 back = textureLod(screen, SCREEN_UV - off, 0.0).rgb;
+	ALBEDO = mix(back, vec3(0.55, 0.3, 0.95), smoothstep(0.75, 1.0, rim) * 0.35);
+	ALPHA = 1.0 - smoothstep(0.85, 1.0, rim) * 0.6;
+}
+"""
 const WALL_H := 1.7             # m: how tall the ward stands (the sim's WARD_HIGH is a little more: pucks just over it)
 
 var _t := 0.0
@@ -31,12 +46,16 @@ var _wall: MeshInstance3D
 var _rim: MeshInstance3D
 var _glow: MeshInstance3D
 var _soak: MeshInstance3D
+var _warp: MeshInstance3D
+var _gone: MeshInstance3D
+var _come: MeshInstance3D
 static var _mats := {}
 
 
 ## Whether a ClassFx has anything to draw for `s` now.
 static func showing(s: Skater) -> bool:
-	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s)
+	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s) \
+			or Riftweaver.is_riftweaver(s)
 
 
 static func mat(c: Color, alpha: float) -> StandardMaterial3D:
@@ -95,6 +114,43 @@ func update(s: Skater, dt: float) -> void:
 	_scorched(s)
 	_stagger(s)
 	_bulwark(s)
+	_rift(s)
+
+
+## The Riftweaver (#389): the warp, a small sphere round his middle that bends the picture behind it (a screen-space
+## refraction, WARP_SHADER: the owner's "warps the space around him like a black hole ... Make it visual distortion too"),
+## and his blink: a violet ring closing where he was and one opening where he is, over BLINK_FX.
+func _rift(s: Skater) -> void:
+	if not Riftweaver.is_riftweaver(s):
+		return
+	if _warp == null:
+		var sm := SphereMesh.new()
+		sm.radius = Riftweaver.WARP_R
+		sm.height = Riftweaver.WARP_R * 2.0
+		sm.radial_segments = 24
+		sm.rings = 12
+		var sh := Shader.new()
+		sh.code = WARP_SHADER
+		var mt := ShaderMaterial.new()
+		mt.shader = sh
+		_warp = _mesh(sm, mt)
+		var t := TorusMesh.new()
+		t.inner_radius = 0.5
+		t.outer_radius = 0.62
+		t.rings = 24
+		t.ring_segments = 4
+		_gone = _mesh(t, mat(RIFT, 0.8))
+		_come = _mesh(t, mat(RIFT, 0.8))
+	_warp.visible = not s.out_of_play()
+	_warp.global_transform = Transform3D(Basis(), s.pos + Vector3(0.0, 0.95, 0.0))
+	var on := s.blink_t >= 0.0
+	_gone.visible = on
+	_come.visible = on
+	if on:
+		var k := clampf(s.blink_t / Riftweaver.BLINK_FX, 0.0, 1.0)
+		_gone.global_transform = Transform3D(Basis().scaled(Vector3(1.0 - k, 0.3, 1.0 - k) * 1.2 + Vector3(0.01, 0.0, 0.01)),
+				s.blink_from + Vector3(0.0, 0.9, 0.0))
+		_come.global_transform = Transform3D(Basis().scaled(Vector3(0.4 + k, 0.3, 0.4 + k)), s.pos + Vector3(0.0, 0.08, 0.0))
 
 
 ## The Bulwark (#387): his ward, a wall of pale blue light WARD_HALF either side, WARD_OUT in front of him along

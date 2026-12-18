@@ -16,6 +16,7 @@ func ok(cond: bool, what: String) -> void:
 func run() -> void:
 	_dragon()
 	_bulwark()
+	_riftweaver()
 
 
 ## A match with `a` for team 0 and `b` for team 1 (three classes each), in play, everyone out of the way at the far end,
@@ -343,3 +344,105 @@ func _bulwark() -> void:
 			break
 		bi = Bot.think(mb, 0)
 	ok(bi.ability, "#387: a Bulwark bot raises the ward in a carrier's lane as it winds up")
+
+
+# --- the Riftweaver (#389) -------------------------------------------------------------------------------------------
+
+## Skater 0 presses Y with the left stick `move` (ZERO: centred); one tick. Returns the events.
+func blink_now(m: Match, move: Vector3) -> Array:
+	var its := intents(m)
+	(its[0] as Intent).ability = true
+	(its[0] as Intent).move = move
+	m.step(its)
+	return m.events.duplicate()
+
+
+## #389, the owner: "For both, quickly teleport 10 ft in direction of LS. This can be used to get ahead, avoid a check, or
+## even teleport from behind the net to shoot" and "warps the space around him like a black hole, altering vision and
+## puck trajectories. Make it visual distortion too. But a very small area, like 2 ft radius."
+func _riftweaver() -> void:
+	ok(int(Skater.ROLES["riftweaver"].size) == 0 and "riftweaver" in UiText.classes()
+			and Skater.ABILITIES.get("realm_riftweaver") == "blink" and Skater.ABILITIES.get("greenskins_riftweaver") == "blink"
+			and Skater.PUCK_ABILITIES.get("realm_riftweaver") == "blink" and Skater.PUCK_ABILITIES.get("greenskins_riftweaver") == "blink"
+			and Match.ability_cooldown("blink") == Riftweaver.BLINK_COOLDOWN and absf(Riftweaver.BLINK_DIST - 3.048) < 0.01
+			and absf(Riftweaver.WARP_R - 0.61) < 0.01
+			and Tournament.JOBS.has("riftweaver") and BotMind.HABITS.has("riftweaver") and not CompendiumText.page("riftweaver", false).is_empty(),
+			"#389 the Riftweaver: a light, the blink on Y with and without the puck on both sides, 10 ft, a 2 ft warp, a job, a habit, a page")
+	# Straight ahead with the stick centred; the left stick's way otherwise; his speed kept.
+	var m := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	var w := m.skaters[0]
+	w.pos = Vector3(0.0, 0.0, -5.0)
+	w.facing = 0.0
+	w.vel = Vector3(0.0, 0.0, 4.0)
+	var z0 := w.pos.z + w.vel.z / 60.0
+	var evs := blink_now(m, Vector3.ZERO)
+	ok(absf(w.pos.z - z0 - Riftweaver.BLINK_DIST) < 0.15 and absf(w.pos.x) < 0.05 and w.vel.z > 3.5
+			and kinds(evs, "blink").size() == 1 and w.ability_cd > Riftweaver.BLINK_COOLDOWN - 0.1,
+			"#389: Y with the stick centred blinks him 10 ft straight ahead, his speed kept (%.2f m)" % (w.pos.z - z0))
+	var m2 := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	var w2 := m2.skaters[0]
+	w2.pos = Vector3(0.0, 0.0, -5.0)
+	w2.facing = 0.0
+	m2.give_puck(w2)
+	blink_now(m2, Vector3(1.0, 0.0, 0.0))
+	m2.step(intents(m2))
+	ok(absf(w2.pos.x - Riftweaver.BLINK_DIST) < 0.15 and w2.has_puck and m2.puck.holder == w2.id
+			and m2.puck.pos.distance_to(m2.blade_spot(w2)) < 0.3,
+			"#389: with the puck he blinks the left stick's way and keeps it on his stick")
+	# Never into the boards: cut short; flat against them, nothing and no wait.
+	var mb := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	var wb := mb.skaters[0]
+	wb.pos = Vector3(Rink.HALF_W - 1.8, 0.0, 0.0)
+	blink_now(mb, Vector3(1.0, 0.0, 0.0))
+	var short := wb.pos.x
+	var mb2 := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	var wb2 := mb2.skaters[0]
+	wb2.pos = Vector3(Rink.HALF_W - 0.6, 0.0, 0.0)
+	var x0 := wb2.pos.x
+	blink_now(mb2, Vector3(1.0, 0.0, 0.0))
+	ok(short > Rink.HALF_W - 1.8 + Riftweaver.BLINK_MIN - 0.01 and Rink.board_sd(wb.pos) <= -Riftweaver.BOARD_ROOM + 0.01
+			and absf(wb2.pos.x - x0) < 0.2 and wb2.ability_cd <= 0.0 and wb2.blink_t < 0.0,
+			"#389: toward the boards the blink comes up short of them; against them nothing happens and no wait is spent")
+	# Never into a net or a crease; from behind their net he comes out in front of the goal line to shoot.
+	var g := Rink.target_goal(0)
+	var s := signf(g.z)
+	var mn := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	var wn := mn.skaters[0]
+	wn.pos = Vector3(0.0, 0.0, g.z - s * 4.5)
+	wn.facing = 0.0 if s > 0.0 else PI
+	blink_now(mn, Vector3(0.0, 0.0, s))
+	var mr := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	var wr := mr.skaters[0]
+	wr.pos = Vector3(2.6, 0.0, g.z + s * 1.6)
+	mr.give_puck(wr)
+	blink_now(mr, Vector3(0.0, 0.0, -s))
+	ok(not Match._in_crease(wn.pos) and (g.z - wn.pos.z) * s > Rink.CREASE_R
+			and (g.z - wr.pos.z) * s > 1.0 and not Match._in_crease(wr.pos) and wr.has_puck,
+			"#389: toward the net the blink stops short of the crease; from behind the net he comes out in front of the goal line with the puck (%.1f m out)" % ((g.z - wr.pos.z) * s))
+	# The warp: a loose puck passing 0.56 m beside him (just clear of his body) curves toward him; past a Rogue in his place it goes straight.
+	var bent := []
+	for who in ["riftweaver", "rogue"]:
+		var mw := kit_match([who, "light", "medium"], ["light", "medium", "heavy"])
+		var ww := mw.skaters[0]
+		ww.pos = Vector3(0.0, 0.0, 0.0)
+		ww.facing = PI * 0.5
+		ww.no_pick = 5.0
+		loose(mw, Vector3(0.56, Rink.PUCK_H, -6.0), Vector3(0.0, 0.0, 14.0), false)
+		for k in 40:
+			mw.step(intents(mw))
+		bent.append(mw.puck.vel.x)
+	ok(float(bent[0]) < -0.2 and absf(float(bent[1])) < 0.05,
+			"#389: a puck passing 0.56 m from him bends toward him (%.2f m/s across); past a Rogue it doesn't (%.2f)" % [bent[0], bent[1]])
+	var f := NetSnap.fields()
+	ok("blink_t" in f.skater and "blink_from" in f.skater and "warp_in" in f.skater, "#389: the blink goes online")
+	# Bots: to a loose puck 4 m off that an opponent is nearer to.
+	var mt := kit_match(["riftweaver", "light", "medium"], ["light", "medium", "heavy"])
+	mt.skaters[0].pos = Vector3(0.0, 0.0, 0.0)
+	loose(mt, Vector3(0.0, Rink.PUCK_H, 4.0), Vector3.ZERO, false)
+	mt.skaters[3].pos = Vector3(0.0, 0.0, 7.0)
+	var bi := Bot.think(mt, 0)
+	for k in 20:
+		if bi.ability:
+			break
+		bi = Bot.think(mt, 0)
+	ok(bi.ability and bi.move.z > 0.8, "#389: a Riftweaver bot blinks to a loose puck an opponent is nearer to")

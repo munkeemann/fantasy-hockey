@@ -25,6 +25,7 @@ const PUCK_COOLDOWNS := {
 	"sneak": Match.SMOKE_COOLDOWN,
 	"fire_puck": DragonKnight.FIRE_COOLDOWN,   # #386
 	"ward_pass": Bulwark.WARD_PASS_COOLDOWN,   # #387
+	"blink": Riftweaver.BLINK_COOLDOWN,        # #389 (the same blink with the puck)
 }
 
 ## The How to play topics in order: [id, name on the list, title, figure beside it ("": none, CompendiumArt's kinds)].
@@ -254,6 +255,17 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Slower than " + Units.mph(Bulwark.BIG_STILL)])],
 				"good": ["Shots from the point", "Passing through a crowd", "Standing in front of his own net"],
 				"watch": ["Skaters who go round him: he is slow", "Shots while he is moving", "The ward's back: it only faces one way"]}
+		"riftweaver":
+			return {"line": "A mage who steps through space. Now he is in front of you, now he is behind you.",
+				"moves": [
+					move("BLINK", "blink", "Blinks " + feet(Riftweaver.BLINK_DIST) + " the way you steer (straight ahead with the stick centred), keeping his speed. Never into the boards, a net or a crease: there it comes up short.",
+						["Reach " + feet(Riftweaver.BLINK_DIST)]),
+					move("BLINK", "blink", "The same blink, the puck on his stick: past a check, round a defender, out from behind the net to shoot.",
+						["Reach " + feet(Riftweaver.BLINK_DIST)]),
+					move("WARP", "", "Space bends round him like a small black hole. A loose puck that passes close to him curves toward him, and the picture ripples.",
+						["Within " + feet(Riftweaver.WARP_R)])],
+				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Shots from behind the net"],
+				"watch": ["Checks before he blinks: he is light", "Blinking into a crowd", "The wait between blinks"]}
 	return {}
 
 

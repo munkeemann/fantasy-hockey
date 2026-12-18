@@ -80,6 +80,7 @@ const HABITS := {
 	"druid": {"chase": 0.15},
 	"dragon": {"hit": 1.2},   # #386: a heavy who goes looking for bodies, a touch less than the Barbarian
 	"bulwark": {"home": 3.0},   # #387: a wall at home, like the Paladin, a little less
+	"riftweaver": {"chase": 0.1},   # #389: after loose pucks, a little (the Druid's 0.15)
 	"monk": {"eyes": 0.4, "wide": 1.1, "open": 0.4, "quick": 0.0, "calm": 0.45, "time": 0.7, "put_back": 0.8},     # #343: the best there is in front of the net
 }
 

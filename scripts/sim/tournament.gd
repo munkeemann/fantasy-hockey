@@ -69,7 +69,7 @@ const LORDS := [
 ## The job each class does for a team (teamwork). A class that isn't here does none.
 const JOBS := {"heavy": "front", "paladin": "front", "monk": "front", "ranger": "range", "cleric": "range",
 		"rogue": "puck", "sorcerer": "puck", "druid": "puck",
-		"dragon": "front", "bulwark": "front"}   # #386 on: the December classes
+		"dragon": "front", "bulwark": "front", "riftweaver": "puck"}   # #386 on: the December classes
 const JOB_WORDS := {"front": "someone in front of the net", "range": "a shooter from range", "puck": "someone who wins pucks"}
 
 # --- in the match ---

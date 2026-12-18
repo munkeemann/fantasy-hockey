@@ -4,7 +4,7 @@ extends SceneTree
 ## STUCK: it pushes its stick and hardly moves. DITHER: its stick swings more than 100 degrees one way and back within
 ## 0.5 s. STOPS: hockey stops. JOBS: the jobs the team hands out (press, chase, point, front) going A > B > A in 1 s.
 ## CARRIES: how each possession ended. SHOTS: how they were taken. REACT: from the puck changing hands to the others' sticks changing.
-const CODES := {"h": "heavy", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid", "c": "cleric", "g": "rogue", "k": "monk", "f": "dragon", "b": "bulwark"}
+const CODES := {"h": "heavy", "r": "ranger", "p": "paladin", "s": "sorcerer", "d": "druid", "c": "cleric", "g": "rogue", "k": "monk", "f": "dragon", "b": "bulwark", "w": "riftweaver"}
 
 func _init() -> void:
 	var args := {}

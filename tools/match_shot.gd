@@ -85,7 +85,7 @@ func _process(_delta: float) -> bool:
 ## breath: the Dragon-Knight breathes fire on three of team 1 in front of him (the Rogue bursts, the Ranger bursts, the
 ## Barbarian is floored), his scorched ice behind him. Cameras <moment>.json from his left, <moment>_top.json from above.
 ## ward: the Bulwark's ward up, team 1's Ranger shooting at it from 7 m ahead (--after s past Y: 0.45, the puck coming off).
-const KIT_MOMENTS := {"breath": "dragon", "ward": "bulwark"}
+const KIT_MOMENTS := {"breath": "dragon", "ward": "bulwark", "blink": "riftweaver"}
 
 
 ## Stages a KIT_MOMENTS moment: everyone out of the way, its class (team 0's middle) skating up the ice, Y pressed.
@@ -122,6 +122,12 @@ func _kit_stage(m: Match, moment: String, intents: Array) -> int:
 			foes[1].pos = k.pos + Vector3(0.4, 0.0, 7.0)    # the Ranger, the puck on her stick
 			foes[1].facing = PI
 			m.give_puck(foes[1])
+		"blink":
+			# the puck on his stick, a Barbarian closing in front: he blinks past on the right
+			m.give_puck(k)
+			foes[0].pos = k.pos + Vector3(0.0, 0.0, 2.0)
+			foes[0].facing = PI
+			(intents[k.id] as Intent).move = Vector3(-0.5, 0.0, 1.0).normalized()
 	(intents[k.id] as Intent).ability = true
 	(intents[k.id] as Intent).target = k.pos + Vector3(0.0, 0.0, 3.0)
 	return k.id
