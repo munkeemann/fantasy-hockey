@@ -84,6 +84,10 @@ of numbers at the top).
   net other than the carrier (`_mark_of`). Not when there is no last man back (the Ranger's rocket ready out wide, #209):
   then the second man takes the carrier's shooting lane first, as before.
 - Slower levels read the backcheck later (react). None of it runs in practice drills.
+- Containing a carrier (#412, `_contain`): the presser of a carrier coming into our zone keeps a gap on his inside,
+  between him and our net, backwards where he can, and angles a wide one into the boards; he closes once the carrier
+  is at the boards, slows or nears the net, and steps up on one coming straight at him (the deke's chance).
+  `docs/DESIGN.md`, "The deke", has the numbers. Not in practice drills either.
 
 **Numbers**, 18 Dec, after the review's fixes and with master's #356 and Sean's round (#363, #364, #365, #370, #324)
 merged in; master the same day in brackets. `zone_play --arm=expert,hard --n=200` (Expert or Hard attackers v Hard defenders):
