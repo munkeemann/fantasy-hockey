@@ -48,6 +48,68 @@ them as well (`BotMind.LEVELS` "timing") and whiff some: "The one-timer's timing
 Not done: bots still start too many hockey stops standing in front of the net (about 160 a minute of that job) and near the blue
 line (Sean's ticket 324). Whether it is more fun only people playing can say.
 
+## Zone play and the rush (#360, 17 Dec)
+
+The owner (#346): "Very little scoring once you establish offensive control, most scoring comes from breakaway. I want more
+passing and shooting in the offensive zone." The plan came from `docs/ceiling/zone.md`: perfect players pass inward to a
+man in front who hits it first time; the bots passed back out to the point, and their last man back was beaten outside
+his zone with nobody behind him. Two halves, built side by side and merged (`scripts/sim/bot.gd`, each with its own block
+of numbers at the top).
+
+**Offence** (in the zone):
+- The mate a pass is for skates onto its line to meet it (`_meet_pass`), and a pass leads only a mate who is skating.
+- The point is a safety, not a target: a pressed carrier passes back to it only when nothing else is on, and never leads
+  it out over the line. Mates from 3 m count as a pass (4 m before: the man in front was never fed).
+- Mates near the net stand turned to it, open to the puck (`_ready_stance`); the stick goes back only once a pass comes.
+- A feed to that man (`_feed`) is priced by how far round it turns the goalie, how open he is, how near the net, and his
+  eyes for a one-timer (the Monk first). Bots try it before the usual pass, and from behind the net.
+- A set goalie is moved first: from 5.5 m to shooting range with time, the carrier goes across the slot before he shoots
+  (`_move_goalie`). A carrier doesn't skate out over their blue line; he stops or turns along it (`_keep_in_zone`).
+
+**Defence** (against the rush):
+- The last man back gives ground in time (`_give_ground`): 4 m plus 1 s of the closing speed, skating straight back on
+  the inside line, no lunge. At our blue line he steps up on a carrier wide of the dots (`_step_up`).
+- The backcheck (`_backcheck`): the defender behind the rush sprints back to 4 m goal side of the trailer.
+- Slower levels read both later (react).
+
+**Numbers.** `zone_play --arm=expert,hard --n=400` (Expert v Hard defenders; the code before #360 in brackets):
+
+| | Expert | Hard | aim (Expert) |
+|---|---|---|---|
+| goals | 17% (10%) | 11% (7.5%) | 25-30% |
+| passes caught | 82% (65%) | 70% (62%) | 75%+ |
+| passes toward a man 12 m+ out | 68% (85%) | 59% (78%) | under 55% |
+| one-timers (in) | 34 (15) (8 (4)) | 24 (11) (2 (1)) | 0.2 a start |
+| own pass / carry out over the line | 6% / 10% (20% / 8%) | 6% / 9% (20% / 11%) | under 8% together |
+| goals with a feed in the move before | 47% (20%) | 70% (43%) | 50%+ |
+
+Whole matches, `selfplay --games=28 --seed=100` (seed 200 after the slash; before in brackets):
+
+| | before | after |
+|---|---|---|
+| goals a game | 4.5 / 4.4 | 5.6 / 5.5 |
+| save % | 76.3 / 77.2 | 71.6 / 70.8 |
+| "breakaway" goals (GOAL KINDS) | 65% / 64% | 35% / 36% |
+| "pass" goals | 14% / 11% | 27% / 29% |
+| goals with no defender nearer the net than the shooter | 75% / 79% | 56% / 60% |
+| goals off a rush (RUSH OR ZONE) | 69% / 66% | 72% / 79% |
+| one-timers met a game (ONE-TIMERS TIMED) | 1.5 / 1.6 | 4.1 / 3.1 |
+| puck carried or passed out of their end | 8% / 9% | 3% / 4% |
+
+- **Breakaways are down by half and passing goals up by two**, as asked. But the rush share went up, not down (the plan
+  aimed at 55-65%): the better passing scores off rushes too, and a defender who gives ground is now in the lane on
+  shots that used to be called breakaways ("other" rush goals 4 to 24) without stopping more of them.
+- Every half was tried out on its own against the merge (seed 100): without the feed 4.9 goals, rush 75%; without meeting
+  passes 5.2, 73%; with the old 4 m pass limit 5.8, 74%; without the backcheck 5.8, 75%. Nothing taken out brings the rush
+  share down, so all of it stays.
+- Settled play scores a little more (0.32 goals a game, 0.21 before) but there isn't more of it (2.5 settled possessions a
+  game, 2.4); the plan wanted 4.
+- Save % is under the owner's 75% again, because more goals come off passes and one-timers.
+- Levels keep apart: Expert beat Easy 23-1 by 2.3 goals a game (`--versus=1,4`, 24 games, seed 500; 18-6 and 1.6 before).
+- The probe (`--games=6 --seed=40`): passes given away 10%; one-timers 29 shots, 34% in; the carrier in our zone with
+  nobody goal side 2.9 s a minute (5.5); hockey stops at the point 307 and in front of the net 125 a minute; within 3 m of
+  a blue line 110 (99).
+
 # The diagnosis and the plan (16 Dec)
 
 ## What was measured (16 Dec)

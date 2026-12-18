@@ -149,7 +149,27 @@ Expert bots, 28 matches before and 28 after the rebound and one-timer change (#3
 - An attempt ends as soon as the puck is out, though a real team could bring it straight back.
 - Not tried: other classes, other line-ups, weaker defenders, changing a bot. No bot was changed for this.
 
-## Ideas for the bots (none tried)
+## After the bots learnt it (#360, 17 Dec)
+
+Ideas 1, 3 and 5 below went in (#360; `docs/BOTS.md`, "Zone play and the rush"): mates skate onto passes, stand ready by the
+net and are fed by how far the goalie must turn; the point is a safety, not a target; a set goalie is moved first; no
+skating out over the line. Defenders give ground against the rush, which doesn't act here (they start in their own zone).
+The same test, 400 attempts each, the code just before #360 in brackets (it scored less than the table above, 13% / 11%, after #347's goalies):
+
+| | Expert | Hard |
+|---|---|---|
+| goal | **17%** [14-21] (10%) | **11%** [8-14] (7.5%) |
+| left the zone | 68% (77%) | 74% (82%) |
+| passes caught | 82% (65%) | 70% (62%) |
+| passes toward a man 12 m+ out | 68% (85%) | 59% (78%) |
+| one-timers, scored | 34, 15 (8, 4) | 24, 11 (2, 1) |
+| own pass / carry out over the line | 6% / 10% (20% / 8%) | 6% / 9% (20% / 11%) |
+| goals with a pass or feed just before | 47% (20%) | 70% (43%) |
+
+Still short of the plan's 25-30% for Expert, and one-timers come 0.09 a start (aim 0.2). The goalie set before the shot
+still saves nearly everything that isn't a feed (7% in).
+
+## Ideas for the bots (before #360)
 
 1. Pass to the man in front when his stick is free, though a defender stands near him; that is what both teams above live on.
 2. He keeps his stick ready for a shot from the point as well as for a pass.

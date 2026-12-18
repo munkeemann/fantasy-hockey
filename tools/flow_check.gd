@@ -3101,7 +3101,7 @@ func _recording(secs: float) -> Array:
 	f.begin(m, {"title": "a test"})
 	var seen: Array = []
 	var goal := -1
-	while m.phase != Match.Phase.OVER and seen.size() < 60 * 90:
+	while m.phase != Match.Phase.OVER and seen.size() < 60 * 300:    # (#360: an overtime may run long)
 		if goal < 0 and m.phase == Match.Phase.PLAY and m.phase_t > 6.0:
 			_slide_in(m)
 		var its: Array = []

@@ -727,6 +727,8 @@ One-timers timed (#348), 17 Dec, 40 games on seeds 100 and 300, before in bracke
 7% of goals (7), 1.4 met and 0.25 whiffs a game, problems 0. Selfplay's `ONE-TIMERS TIMED` line.
 The goalie on the puck's real way (#347), 17 Dec, 20 games on seed 100, before in brackets: goals a game 4.8 (4.8), save % 73.5 (72.8),
 problems 0; it is about staged shots (`goalie_probe.gd -- --part=curve`, `guided` and `net`). `docs/DESIGN.md`, "The goalie reads the puck's real way".
+Zone play and the rush (#360), 17 Dec, 28 games on seed 100, before in brackets: goals a game 5.6 (4.5), save % 71.6 (76.3), "breakaway"
+goals 35% (65%), "pass" 27% (14%), rush 72% (69%), 4.1 one-timers met a game (1.5), problems 0; zone_play Expert 17% (10%). `docs/BOTS.md`, "Zone play and the rush".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
