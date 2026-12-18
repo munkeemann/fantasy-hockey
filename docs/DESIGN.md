@@ -748,7 +748,8 @@ on the meter. All numbers are Claude's (`Match.PERFECT*`, `Goalie.FOOL*`, `BotMi
   way down: 1.10-1.17 s (5 ticks, the bar half empty), just past the least wind-up (`SLAP_WINDUP` ends at 1.05 s), so it
   leaves the moment LT is let go. Between and round them the shots are the plain ones. In the owner's play logs 4% of 439
   let-goes fell in the first and under 1% in the second, so neither comes by accident or by mashing. No band with a guided
-  shot armed (the magic steers that one), nor for a one-timer.
+  shot armed (the magic steers that one), nor for a one-timer. Since #364 the slap's band is the wind-up's end and a guided
+  shot has the bands too (below, "The perfect slap at the wind-up's end").
 - **Speeds** (`PERFECT_BOOST`, times the class's slap): the perfect wrist 1.05 (the Ranger 51 m/s, the Rogue 37), the
   perfect slap 1.25 (60 / 45), the fastest shot in the game. Both go exactly where the crosshair is.
 - **The goalie is fooled, never frozen** (`Goalie.fool_by`, rolled once from the match's RNG as the shot leaves). Speed
@@ -789,6 +790,59 @@ same within a few points: what beats the goalie is the wrong way, not the speed.
 
 Bots, 20 games on seed 100, master in brackets: 4.5 goals a game (4.8), save % 75.3 (72.8), problems 0. They hit 45 perfect
 shots (2 a game, 44 of them wrist shots) and 4 went in; 7 of the 90 goals came from 12 m or more, of 168 shots from there.
+
+### The perfect slap at the wind-up's end, perfect abilities and faster shots (#364, #365)
+
+Sean: "The perfect shot should be at the very end of the wind up timer. This should be the fastest shot (outside of
+abilities boosting it)", "A perfect shot should also boost the speed of abilities" (#364) and "Bump up the speed of all
+shots by about 10 MPH (not including passes)" (#365).
+
+- **The band** (`Match.PERFECT[SLAP]`): LT held 1.42-1.48 s, the wind-up's last 5 ticks; the next tick is the fake. The
+  goalie sees the whole wind-up of it (`SLAP_WARN_MAX` 0.5 s, 0.38 at the old band). A bot's perfect slap winds up as long
+  (`_slap_tick`). The perfect slap was already every class's fastest shot (1.25 times its slap, the perfect wrist 1.05);
+  `_shots_364` pins it.
+- **Abilities** (`Match.boosted`, `shot_speed_of`): let go in a band, the Ranger's rocket leaves at `PERFECT_BOOST` times
+  its own speed at the meter's top (before: the faster of the rocket and the plain perfect shot), the Cleric's guided shot
+  has the bands now (bots' too), the Barbarian's blast had them already. The meter's gold burst shows for all three; a
+  rocket's streak stays green. Her rocket adds little over her slap (its cap is 1.7 m/s above her slap), so a perfect
+  rocket is 0 (10 m in) to 1.6 m/s (26 m out) faster than her plain perfect shot.
+- **Faster shots** (`SHOT_EXTRA` 4.47 m/s, 10 mph, added once as a shot leaves, never multiplied: `shot_speed_for`,
+  `perfect_speed`, `boosted`): snaps, wrist shots, slaps, one-timers, the perfect ones, the rocket (`ROCKET_SPEED` 54.47 and
+  its start), the blast, the guided shot, the Monk's tips' least (`TIP_SLOW` 22.47), the Rogue's tuck
+  (`Wraparound.SHOT_SPEED` 20.47). Passes (A, the drop pass) and the goalie's clear (`Goalie.CLEAR_SPEED` 26: not a shot) as
+  they were.
+
+Speeds in mph (m/s times 2.23694), before / after; the Paladin, Sorcerer and Cleric share the Barbarian's numbers:
+
+| class | snap | wrist, low-high | perfect wrist | slap | perfect slap |
+|---|---|---|---|---|---|
+| Barbarian, Paladin, Sorcerer, Cleric | 55 / 65 | 55-64 / 65-74 | 81 / 91 | 77 / 87 | 96 / 106 |
+| Rogue | 55 / 65 | 55-65 / 65-75 | 84 / 94 | 80 / 90 | 100 / 110 |
+| Monk | 56 / 66 | 56-67 / 66-77 | 86 / 96 | 82 / 92 | 103 / 113 |
+| Druid | 57 / 67 | 57-69 / 67-79 | 89 / 99 | 85 / 95 | 106 / 116 |
+| Ranger | 57 / 67 | 57-71 / 67-81 | 113 / 123 | 108 / 118 | 135 / 145 |
+
+| shot | before | after |
+|---|---|---|
+| rocket from 10 m: snap, wrist (top), slap | 66, 82, 108 | 76, 92, 118 |
+| rocket from 26 m: snap, wrist (top), slap | 71, 91, 111 | 81, 101, 121 |
+| perfect rocket, wrist / slap, 10 m | 113 / 135 | 123 / 145 |
+| perfect rocket, wrist / slap, 26 m | 113 / 135 | 125 / 149 |
+| blast | the Barbarian's row, 80% after a defender (slap 62) | the same (slap 70) |
+| guided, a bot's (75% of the meter) | 61, no perfect | 71; perfect 91 / 106 |
+| the Monk's tip, at least (85% of the shot) | 40 | 50 |
+| the Rogue's wrap-around tuck | 36 | 46 |
+| the goalie's clear | 58 | 58 |
+| passes: tap, full, the meter's bottom; drop pass | 34, 54, 20; 2 | the same |
+
+20 games each on seeds 100 / 200, before (master with this round) / after both tickets: goals a game 3.8 / 3.8 then
+5.0 / 5.0, save % 78.8 / 79.6 then 73.9 / 73.5, shots 24.1 / 25.1 then 25.5 / 25.4 a game, rockets scored 7 / 4 then 7 / 5,
+problems 0. The bots' perfect shots (almost all wrist shots) went 44 / 42 to 60 / 47, 4 / 9 goals then 7 / 5. Shot
+simulator (6 trials, `--both`), save % against a set / moving goalie, before then after: snap 97.6 / 86.4, 95.0 / 84.5;
+wrist at half 99.3 / 87.8, 98.6 / 84.7; wrist at the top 98.1 / 85.4, 97.2 / 84.0; slap 98.0 / 97.8, 98.3 / 97.3; perfect
+wrist 91.2 / 84.0, 90.2 / 83.2; perfect slap 85.6 / 85.5, 85.4 / 86.7 (the goalie has 0.63 s of it now, 0.44 before). The
+snap from 5 m at a set goalie scores 14.6% (7.4%), and one new 6-of-6 cell: a snap from 5 m straight on at its right pad;
+the perfect slap from 18 m straight on at the long side scored 6 of 6 before and after.
 
 ### The crosshair looks through the goalie (#269)
 
@@ -1712,7 +1766,7 @@ body on her at center ice or she'll make you pay"): her with-the-puck ability (`
   snapshot, 50% for wrist, and 25% for slap shot"): the speed the same shot leaves at without the rocket
   (`shot_speed_for`) plus `ROCKET_SHARE` (snap 0.25, wrist 0.5, slap 0.75) of the rocket's bonus over it, never less than
   0. The whole bonus goes up to `Match.rocket_speed`: her full-power 42 m/s from `RANGE_NEAR` 10 m in, up to 50 m/s
-  (`ROCKET_SPEED`) from `RANGE_FAR` 26 m out, straight between; until #278 every armed shot left at that. From 10 / 26 m:
+  (`ROCKET_SPEED`; both 4.47 m/s more since #365) from `RANGE_FAR` 26 m out, straight between; until #278 every armed shot left at that. From 10 / 26 m:
   a snap 29.7 / 31.7 m/s (25.6 without), a wrist shot at the meter's top 36.8 / 40.8 (31.6), a slap 48.3 / 49.6 (48.3).
   The deadeye is as it was, and from range it is what scores: at a set goalie a bot's armed wrist shot at the corners scores
   32% from 25 m and 29% from 30 m, though it leaves 10 m/s slower than before (16% and 28% then), a snap 31% and 30%, a
@@ -2033,7 +2087,7 @@ outside the far post and `PAST` 0.7 m past the near one, moving across at `MOVIN
 ("behind" or "moving", the HUD's hint) and nothing spent. `start` puts him in `State.WRAP` (`wrap_side` the post's x) and
 `step` skates him along `_path`: `LANE` behind the goal line at `SPEED` 9.5 m/s, round the post at `TURN_SPEED` 8, to `END`
 beside it. So that he arrives as the stick does, `wrap_t` starts `REACH_T` 0.22 s before: the puck (`hand_f`, `hand_z`)
-goes round the post, and at `REACH_T` `_shoot` sends it at `SHOT_SPEED` 16 m/s along the ice to `IN` 0.3 m inside the post
+goes round the post, and at `REACH_T` `_shoot` sends it at `SHOT_SPEED` 20.47 m/s (16 before #365) along the ice to `IN` 0.3 m inside the post
 (shot type `Match.WRAP`). The follow-through ends at `TIME` 0.62 s. `upkeep` ends it when his puck or his feet go
 (`wrap_lost`). The goalie follows the puck behind its own net from `seen_x`, `LOST` 0.36 s late give or take `LOST_MORE`
 0.20, rolled once (`Goalie.step`): that is the knob for how often it scores (0.26 gave 36% from the far side, 0.42 95%).
@@ -2097,7 +2151,7 @@ within `tip_reach` (`TIP_R` 0.6 x 1.5 = 0.9 m) of his blade, or of his body + 0.
 the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; within `TIP_NET` 3 m of their goal), else, whichever way he faces, `tip_auto` (#253, the owner: "automatically redirects on
 net even if he isn't facing the net"): low inside the post the goalie leaves more open, within `TIP_AUTO` 11 m:
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
-`TIP_SLOW` 18 m/s); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
+`TIP_SLOW` 22.47 m/s, 18 before #365); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
 (`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). With LT held (`one_timer`) he leaves the puck to the
 one-timer, which he has to time (#348; `_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the

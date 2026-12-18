@@ -46,8 +46,14 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
   Two gold bands on the meter make a perfect shot (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one
-  for wrist shots in addition to slap shots"): LT let go 0.50-0.55 s in (a wrist shot as fast as a slap) or 1.10-1.17 s in
-  (a slap 25% faster still), which from 10 m out may send the goalie the wrong way (`Match.PERFECT`, `Goalie.fool_by`). No
+  for wrist shots in addition to slap shots"): LT let go 0.50-0.55 s in (a wrist shot as fast as a slap) or 1.42-1.48 s in,
+  the wind-up's very end before the fake (#364, Sean: "The perfect shot should be at the very end of the wind up timer";
+  a slap 25% faster still, the fastest shot; bots' perfect slaps wind up as long), which from 10 m out may send the goalie
+  the wrong way (`Match.PERFECT`, `Goalie.fool_by`). Let go in a band, an armed shot is boosted as much (#364, "A perfect
+  shot should also boost the speed of abilities": the rocket by its own speed, the guided shot and the blast; `Match.boosted`).
+  Every shot leaves 4.47 m/s (10 mph) faster since #365 (Sean: "Bump up the speed of all shots by about 10 MPH (not
+  including passes)": `Match.SHOT_EXTRA`, in `shot_speed_for`, `perfect_speed`, `ROCKET_SPEED`, `TIP_SLOW`,
+  `Wraparound.SHOT_SPEED`; passes and the goalie's clear as they were). No
   plain shot is read late by a roll any more, only the Ranger's rocket and the Cleric's guided shot. `docs/DESIGN.md`, "Perfect shots (#329)". Online
   version 51.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT held without the puck and let go
@@ -318,7 +324,7 @@ crosshair that bursts a light skater, floors a medium and staggers a heavy, #115
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
 her next shot (LT exactly through the crosshair as always) is the rocket: its own speed plus a share of the bonus, which
 goes up to 50 m/s from 26 m out (her 42 m/s full-power shot from 10 m in): a quarter for a snap, half for a wrist shot,
-three quarters for a slap (#278, `ROCKET_SHARE`: 32, 41 and 50 m/s from 26 m), a fifth of the usual drag till touched, a long green streak, and the
+three quarters for a slap (#278, `ROCKET_SHARE`: 32, 41 and 50 m/s from 26 m; all 4.47 m/s more since #365), a fifth of the usual drag till touched, a long green streak, and the
 deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m; #270, but always in time to move for
 it, #274, Sean: "the goalie is not reacting at all when the shot comes from too far away") and misreads it more (up to
 0.55 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
@@ -522,7 +528,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1122 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1130 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -764,6 +770,8 @@ One reaction for every shot (#363, Sean: "Give the goalie a reaction time of 0.2
 200: save % 67.1 / 69.6, goals a game 5.5 / 5.2, problems 0 (#347's, seed 100: 73.5, 4.8). Close in it is easier to beat: from
 5 m plain shots at a set goalie 40 of 80 (22), a hard pass at a corner from 8 m 2 of 12 (0), and the Cleric's curve from 6-7 m no
 longer beats it more than a straight shot; sim_tests' #130, #347, #329 and #270 checks say so.
+The perfect slap at the wind-up's end and every shot 10 mph faster (#364, #365), 17 Dec, 20 games on seeds 100 / 200, before in brackets:
+goals a game 5.0 / 5.0 (3.8 / 3.8), save % 73.9 / 73.5 (78.8 / 79.6), problems 0. `docs/DESIGN.md`, "The perfect slap at the wind-up's end".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
