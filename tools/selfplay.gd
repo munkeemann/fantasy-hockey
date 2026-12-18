@@ -9,8 +9,15 @@ extends SceneTree
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them; then
 ## RUSH OR ZONE (#346): the same shots by how long the team had had the puck in the other end. --dump adds every shot and
 ## every possession in that end as one line of JSON (RAW ...), to add runs together.
+## --mixed (#393): each game a different line-up, the eight classes taken in turn (MIXED), so every class plays (it
+## overrides --lineup). The CONTROL lines (#393, Match.control): seconds out of control a player a minute of play, by
+## class and what took control, the share of skater time, and the share of play a team was a man down or more.
+## --person=N (#396): skater N (0-5) is a stand-in person (Match humans, as --humans makes them in the game; a bot's play
+## for it): the PERSON line, its time with the puck as a share of play and of its team's, and the passes its two bot
+## mates gave it of all theirs.
 
 const ShotKinds := preload("res://tools/shot_kinds.gd")
+const MIXED := ["heavy", "ranger", "rogue", "paladin", "sorcerer", "druid", "cleric", "monk"]   # #393: --mixed's turn
 
 func _init() -> void:
 	var args := {}
@@ -108,8 +115,20 @@ func _init() -> void:
 	var draw_pend: Array = []      # ... the ones not 3 s old: [tick, team, key, first touch seen]
 	var back_ticks := 0            # #216: skater ticks spent skating backwards (bots' gap control) ...
 	var back_spells := 0           # ... and how many times one started
+	var ctrl := {}                 # #393: role -> {n: skater-seconds of play, each Match.CONTROL state and silenced: s}
+	var ctrl_play := 0.0
+	var ctrl_short := 0.0          # s either team was a man down or more
+	var ctrl_out := 0.0            # s anyone was out of play
+	var person := int(args.get("person", "-1"))   # #396: a stand-in person; held, team held, play, passes from mates, to it
+	var pers := {"held": 0.0, "team": 0.0, "play": 0.0, "mate_passes": 0, "fed": 0}
 	for gi in games:
-		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
+		if args.has("mixed"):      # #393: eight classes in turn, three a side
+			for t in 2:
+				lineup[t] = []
+				for k in 3:
+					lineup[t].append(MIXED[(gi * 6 + t * 3 + k) % MIXED.size()])
+		var m := Match.new(lineup, ["realm", "greenskins"], {person: 0} if person >= 0 else {}, seed0 + gi)
+		var last_h := -1
 		m.clock = length
 		m.icing = args.has("icing")      # #107
 		m.offside = args.has("offside")
@@ -333,6 +352,21 @@ func _init() -> void:
 				zone[0 if z < -Rink.BLUE_Z else (2 if z > Rink.BLUE_Z else 1)] += Match.DT
 				if m.puck.holder >= 0:
 					held[m.skaters[m.puck.holder].team] += Match.DT
+				if person >= 0:        # #396
+					pers["play"] += Match.DT
+					if m.puck.holder >= 0 and m.skaters[m.puck.holder].team == m.skaters[person].team \
+							and not m.skaters[m.puck.holder].is_goalie():
+						pers["team"] += Match.DT
+						if m.puck.holder == person:
+							pers["held"] += Match.DT
+			if person >= 0 and m.puck.holder >= 0 and m.puck.holder != last_h:
+				# a mate's puck to another of the team: a pass caught (or one let go and picked up by a mate)
+				if last_h >= 0 and last_h != person and m.skaters[last_h].team == m.skaters[person].team \
+						and not m.skaters[last_h].is_goalie() and m.skaters[m.puck.holder].team == m.skaters[person].team:
+					pers["mate_passes"] += 1
+					if m.puck.holder == person:
+						pers["fed"] += 1
+				last_h = m.puck.holder
 			for s in m.skaters:
 				if not s.pos.is_finite() or Rink.board_sd(s.pos) > 0.05:
 					problems += 1
@@ -367,6 +401,16 @@ func _init() -> void:
 		var best := m.box.mvp(0 if m.score[0] > m.score[1] else (1 if m.score[1] > m.score[0] else -1))
 		if best >= 0:
 			mvps[m.skaters[best].role] = int(mvps.get(m.skaters[best].role, 0)) + 1
+		ctrl_play += m.control_play   # #393
+		ctrl_short += m.control_short[0] + m.control_short[1]
+		ctrl_out += m.control_out
+		for id in m.control:
+			var role: String = m.skaters[id].role
+			if not ctrl.has(role):
+				ctrl[role] = {"n": 0.0}
+			ctrl[role]["n"] += m.control_play
+			for k in m.control[id]:
+				ctrl[role][k] = float(ctrl[role].get(k, 0.0)) + float(m.control[id][k])
 		for k in st:
 			if not total.has(k):
 				total[k] = [0, 0]
@@ -374,6 +418,11 @@ func _init() -> void:
 			total[k][1] += st[k][1]
 	var shots: int = total["shots"][0] + total["shots"][1]
 	var goals: int = total["goals"][0] + total["goals"][1]
+	if person >= 0:
+		print("PERSON (#396) skater %d, a stand-in: with the puck %.1f s a game, %.1f%% of play, %.1f%% of its team's puck time; its mates' passes caught by it %d of %d (%.0f%%)" % [
+				person, pers["held"] / maxf(games, 1), 100.0 * pers["held"] / maxf(pers["play"], 0.01),
+				100.0 * pers["held"] / maxf(pers["team"], 0.01), pers["fed"], pers["mate_passes"],
+				100.0 * pers["fed"] / maxf(pers["mate_passes"], 1)])
 	print("TOTAL %d games in %.1f s: goals %d (%.1f a game), shots %d (%.1f a game, %.0f%% scored), saves %d, passes %d (%.0f%% received), checks %d, knockdowns %d, steals %d, blocks %d, posts %d, covers %d, problems %d" % [
 		games, (Time.get_ticks_msec() - t0) / 1000.0, goals, goals / float(games), shots, shots / float(games),
 		100.0 * goals / maxf(shots, 1), total["saves"][0] + total["saves"][1], total["passes"][0] + total["passes"][1],
@@ -569,6 +618,7 @@ func _init() -> void:
 		print("RAW " + JSON.stringify({"shots": kinds.shots, "stays": kinds.stays, "bare": kinds.bare_goals}))
 	print(kinds.put_backs())
 	_box_report(box, mvps)
+	_control_report(ctrl, ctrl_play, ctrl_short, ctrl_out)
 	quit(0)
 
 
@@ -592,6 +642,33 @@ static func _box_report(box: Dictionary, mvps: Dictionary) -> void:
 		var worth: float = int(all[st]) * int(BoxScore.POINTS[st])
 		parts.append("%s %.0f (%.0f%%)" % [st, worth / all["n"], 100.0 * worth / maxf(all["points"], 1.0)])
 	print("  a skater's points by stat: " + ", ".join(parts))
+
+
+## #393: the loss-of-control budget by class: seconds a player a minute of play out of control, by what took it
+## (Match.CONTROL; "silenced" apart: it takes the Y, not the legs or stick), its share of skater time, and how much of
+## play either team was a man down or more (fewer skaters in play than the other: the penalty box's power play).
+static func _control_report(ctrl: Dictionary, play: float, short: float, out: float) -> void:
+	print("CONTROL (#393), s out of control a player a minute of play: class | total | " + " | ".join(
+			PackedStringArray(Match.CONTROL)) + " | share of skater time | silenced (apart)")
+	var all := {"n": 0.0}
+	var roles := ctrl.keys()
+	roles.sort()
+	roles.append("ALL")
+	for role in roles:
+		var c: Dictionary = all if role == "ALL" else ctrl[role]
+		if role != "ALL":
+			for k in c:
+				all[k] = float(all.get(k, 0.0)) + float(c[k])
+		var mins := maxf(float(c["n"]) / 60.0, 0.001)
+		var sum := 0.0
+		var cols := PackedStringArray()
+		for k in Match.CONTROL:
+			sum += float(c.get(k, 0.0))
+			cols.append("%.2f" % (float(c.get(k, 0.0)) / mins))
+		print("  %-8s | %5.2f | %s | %4.1f%% | %.2f" % [role, sum / mins, " | ".join(cols), 100.0 * sum / maxf(c["n"], 0.001),
+				float(c.get("silenced", 0.0)) / mins])
+	print("  a team a man down or more (fewer skaters in play than the other): %.1f%% of play; anyone out of play %.1f%%; %.0f s of play" % [
+			100.0 * short / maxf(play, 0.001), 100.0 * out / maxf(play, 0.001), play])
 
 
 ## "median M (p10 a, p25 b, p75 c, p90 d, max e)" of a list of numbers.

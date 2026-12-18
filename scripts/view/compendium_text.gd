@@ -152,7 +152,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("BAT SWING", "swing", "A slow, hard swing of his war-cleaver. Any opposing skater it catches loses its head and sits out for %s." % secs(Match.HEAD_TIME),
 						["Reach " + feet(Match.SWING_REACH), "Wind-up " + secs(Match.SWING_WINDUP)]),
-					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. Lost if he passes or loses the puck, or is knocked down.",
+					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. A defender in its way hides it from the goalie until it bursts. Lost if he passes or loses the puck, or is knocked down.",
 						["The shot keeps %s of its speed" % pct(Match.BLAST_KEEP)]),
 					move("REBUFF", "", "Light and medium opponents who bump into him are knocked back. They stay on their feet and keep the puck.", [])],
 				"good": ["Carriers who skate right at him", "Shots through a crowd: Blast clears the lane", "Fights along the boards"],
@@ -216,8 +216,8 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("FREEZE", "freeze", "Freezes the puck if it is near her. Whoever had it loses it, and nobody can take it until it thaws. Knock her down and it thaws at once.",
 						["Reach " + feet(Match.FREEZE_RANGE), "Lasts " + secs(Match.FREEZE_TIME)]),
-					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy. Both go if she is knocked down." if pad
-						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy. Both go if she is knocked down.",
+					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy. Both go if she is knocked down. For a moment the goalie may guard a copy." if pad
+						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy. Both go if she is knocked down. For a moment the goalie may guard a copy.",
 						["%s apart" % feet(Mirrors.GAP), "Last " + secs(Mirrors.TIME)]),
 					move("MAGIC ATTRACTION", "", "A loose puck near her blade slides to her stick. Fast passes and shots go by.",
 						["Within " + feet(float(r.get("attract", 0.0)))])],
@@ -365,7 +365,7 @@ static func topic(id: String, pad: bool) -> Array:
 				if r in Match.LEGS_ROLES:
 					legs.append("the " + String(Skater.ROLES[r]["name"]))
 			var out := [["Stick check / deke", "With the puck, a deke: a quick sidestep the way %s." % points],
-				["", "Deke away from a stick, never into it: on its way toward one, the puck is easier to knock loose."],
+				["", "Deke away from a defender as he comes into reach: he falls a step behind. Into his stick, he takes it."],
 				["Dangle (with puck)", "Tap it while you hold a side to pull the puck across your body."],
 				["Dangle (with puck)", "Tap it while you hold back for the toe drag: the puck comes in close, away from sticks."],
 				["Dangle (with puck)", "Hold it to shield the puck with your body. You skate a little slower."]]

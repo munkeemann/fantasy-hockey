@@ -104,7 +104,24 @@ const HOOKS := {
 	"blink": ["magic_pull", "ice_shatter"],   # #389
 	"chord": ["bowstring"],   # #388
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
+	# #394: cues for this PC's own people only (CUES): the moments a player couldn't hear before
+	"freeze_none": ["ui_back"], "shield_none": ["ui_back"], "wrap_none": ["ui_back"],
+	"charge_lost": ["magic_pull", "ui_back"], "blast_lost": ["magic_pull", "ui_back"], "wrap_lost": ["magic_pull", "ui_back"],
+	"dodge": ["deke", "ui_back"], "fake_bite": ["deke", "ui_back"], "shield_block": ["steal"],
+	"@ready": ["ui_select", "smite"], "@picked_off": ["receive", "ui_back"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
+}
+
+## #394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity". Short cues heard only for this PC's
+## own people's moments (cue()), at full volume wherever they are, all from sounds the game has: name -> layers
+## [sound, dB, pitch]. tools/sound_check.gd checks each starts its layers, and only for a person's skater.
+const CUES := {
+	"puck_lost": [["steal", 0.0, 0.72], ["ui_back", -5.0, 0.62]],       # stolen, knocked loose, pickpocketed, frozen off you
+	"picked_off": [["receive", 0.0, 0.7], ["ui_back", -4.0, 0.7]],      # your pass taken by the other team
+	"ready": [["ui_select", -6.0, 1.45], ["smite", -17.0, 2.0]],        # your Y is off its cooldown: a small bright chime
+	"denied": [["ui_back", -2.0, 0.55]],                                # Y pressed and nothing happened (silenced, no target)
+	"fizzle": [["magic_pull", -3.0, 0.45], ["ui_back", -7.0, 0.6]],     # your armed shot / wrap lost before it went
+	"beaten": [["deke", 0.0, 1.25], ["ui_back", -6.0, 0.75]],           # you bit on a fake, or a dangle took the puck off your stick
 }
 
 const VOICES := 24             # one-shot players
@@ -156,6 +173,9 @@ var _m: Object = null              # the match the skater memory below belongs t
 var _was_state := []               # skater id -> its state last tick
 var _was_swing_t := []             # skater id -> how far into a bat swing it was last tick, -1 when not swinging (#63)
 var _count := -1                   # the faceoff count last shown (2, 1)
+var cues := {}                     # cue name -> how many times it played (sound_check)
+var _cd_was := {}                  # skater id -> its ability_cd last tick (this PC's people's: the "ready" cue)
+var _pass_by := -1                 # the skater whose pass is on its way (-1 none): picked off if the other team takes it
 var replay_quiet := false          # a goal's replay is on (#89): its moments make no sound and the live ice is hushed
                                    # (the crowd, the horn and the music on SFX and Music go on)
 
@@ -394,6 +414,15 @@ func play(name: String, db: float = 0.0, pitch: float = 1.0, _global: bool = tru
 	last_stream[name] = s
 
 
+## #394: a cue (CUES) for this PC's person on skater id; nothing for bots or other PCs' people.
+func cue(name: String, id: int) -> void:
+	if not CUES.has(name) or not _own(id):
+		return
+	cues[name] = int(cues.get(name, 0)) + 1
+	for l in CUES[name]:
+		play(String(l[0]), float(l[1]), float(l[2]))
+
+
 ## A sound made at pos on the ice: quieter the further it is from the nearest listener.
 func play_at(name: String, pos: Vector3, db: float = 0.0, pitch: float = 1.0) -> void:
 	play(name, db + distance_db(pos), pitch, false)
@@ -578,9 +607,13 @@ func event(e: Dictionary) -> void:
 		"pass":
 			if who != null:
 				play_at("pass", who.pos, 0.0, randf_range(0.96, 1.06))
+				_pass_by = who.id
 		"receive":
 			if who != null:
 				play_at("receive", who.blade(), 0.0, randf_range(0.94, 1.08))
+				if _pass_by >= 0 and _pass_by < m.skaters.size() and m.skaters[_pass_by].team != who.team:
+					cue("picked_off", _pass_by)   # #394
+			_pass_by = -1
 		"boards":
 			var f3 := clampf((float(e.get("speed", 4.0)) - 2.0) / 18.0, 0.0, 1.0)
 			var nm := "glass" if bool(e.get("glass", false)) else "boards"
@@ -612,6 +645,7 @@ func event(e: Dictionary) -> void:
 		"steal":
 			if who != null:
 				play_at("steal", who.pos, 0.0, randf_range(0.95, 1.06))
+			cue("puck_lost", int(e.get("from", -1)))   # #394
 		"goal":
 			duck()
 			_later.clear()   # no gasp over the horn
@@ -671,6 +705,8 @@ func event(e: Dictionary) -> void:
 		"freeze":
 			if who != null:
 				play_at("stop", who.pos, -9.0, 1.1)
+				if not who.is_goalie():
+					cue("puck_lost", int(e.get("from", -1)))   # #394: the Sorcerer froze it off your stick
 			play_at("ice_rise", at, -2.0, randf_range(1.2, 1.3))
 		"thaw":
 			play_at("ice_shatter", at, -6.0, randf_range(1.15, 1.25))
@@ -754,6 +790,22 @@ func event(e: Dictionary) -> void:
 		"silenced":
 			if who != null:
 				play_at("receive", who.pos, -9.0, 0.55)
+				cue("denied", who.id)   # #394
+		# #394: Y with nothing to do (out of range, no teammate, not behind the net): the "no" for the one who pressed;
+		# an armed shot or a wrap lost before it went fizzles out (the pull's shimmer, slowed right down, and the "no").
+		"freeze_none", "shield_none", "wrap_none":
+			cue("denied", wi)
+		"charge_lost", "blast_lost", "wrap_lost":
+			cue("fizzle", wi)
+		# #394: beaten by a deke: you bit on a fake (each one who bit), or a dangle took the puck from under your stick
+		"fake_bite":
+			for b in e.get("bit", []):
+				cue("beaten", int(b))
+		"dodge":
+			cue("beaten", int(e.get("by", -1)))
+		# #394: the puck shield takes a stick check on the body: the checker's blade off his skates (the steal's clack, low)
+		"shield_block":
+			play_at("steal", at, -6.0, 0.75)
 		# The Druid's penguin (ticket 164): the roots' leafy burst, soft and high, as he shifts and as he turns back.
 		"penguin", "penguin_end":
 			if who != null:
@@ -860,6 +912,8 @@ func tick(_dt: float) -> void:
 		_m = m
 		_was_state = []
 		_was_swing_t = []
+		_cd_was = {}
+		_pass_by = -1
 		for s in m.skaters:
 			_was_state.append(s.state)
 			_was_swing_t.append(-1.0)
@@ -870,16 +924,19 @@ func tick(_dt: float) -> void:
 			match s.state:
 				Skater.State.DEKE:
 					play_at("deke", s.pos, 0.0, 1.05 * _pitch(s))
-				Skater.State.SPIN:
-					play_at("deke", s.pos, 1.0, 0.92 * _pitch(s))
 				Skater.State.CHECK:
 					play_at("deke", s.pos, -4.0, 0.78 * _pitch(s))
-				Skater.State.POKE, Skater.State.STICK:
+				Skater.State.STICK:
 					play_at("deke", s.pos, -6.0, 1.3)
 		# the bat swing's whoosh (#63): as the stick starts round, big and low
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:
 			play_at("deke", s.pos, 3.0, 0.7 * _pitch(s))
 		_was_swing_t[s.id] = s.state_t if s.state == Skater.State.SWING else -1.0
+		# #394: a person's Y off its cooldown (a class with an ability only): the "ready" chime
+		if _own(s.id):
+			if s.ability_cd <= 0.0 and float(_cd_was.get(s.id, 0.0)) > 0.0 and (s.ability() != "" or s.puck_ability() != ""):
+				cue("ready", s.id)
+			_cd_was[s.id] = s.ability_cd
 		_was_state[s.id] = s.state
 	if m.phase == Match.Phase.FACEOFF and m.faceoff_t > 0.0:
 		var n := ceili(m.faceoff_t)

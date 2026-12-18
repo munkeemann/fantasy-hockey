@@ -1,6 +1,6 @@
 class_name Goalie
 extends RefCounted
-## The goalies (bots, never people in the first build). A goalie slides across its crease to stay between the puck and
+## The goalies. A goalie slides across its crease to stay between the puck and
 ## the net, at a limited speed, so moving the puck beats it: a pass across the slot and a one-timer arrive before it gets
 ## over. What stops the puck is where its body and limbs really are (#104, the owner: "goalies can try to make saves top
 ## right, bottom right, top left, bottom left, or "5 hole" by moving their limbs in that direction"): Match._saves
@@ -119,6 +119,13 @@ const MOVE_REACT_SET := 0.2   # ... when it was set as the shot left (#130) ...
 const SCREEN_W := 0.45         # m: #196, a skater this close to the shot's line screens it (`screen`) ...
 const SCREEN_NEAR := 6.0       # ... standing no further out than this from the goalie ...
 const SCREEN_LATE := 0.05      # ... and the goalie, reading it as if moving, is this much later on top
+# #400 (the owner: "Barbarian should have a bonus on his blast too, with a skater in front. because the defender is
+# screening the goalies vision until he explodes."): a blast shot with one of the goalie's own skaters in its line to the
+# goalie (`blast_screen`: SCREEN_W, at any distance out) is hidden until the blast, BLAST_LATE s (Puck.read_late, so it
+# plants as for any late read), and read BLAST_ERR m worse (Puck.read_err, as through the Rogue's smoke; Match._let_go).
+# Before, only the plain screen: SCREEN_LATE, and only within SCREEN_NEAR.
+const BLAST_LATE := 0.25
+const BLAST_ERR := 0.15
 const READ_JITTER := 0.0      # ... give or take this, a fresh roll each shot
 const READ_ERR := 0.12         # m: how far off the AI reads where the shot will cross it (the spread of a normal roll) ...
 const READ_ERR_MOVING := 0.2   # ... when it wasn't set as the shot left (#130: still sliding or turning, it misreads more)
@@ -295,7 +302,7 @@ static func step(m: Match, g: Skater, dt: float, it: Intent = null) -> void:
 		return
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)        # +z for team 0: out from its net toward centre ice
-	var p := m.puck.pos
+	var p := seen_puck(m, g)                   # (#400: a Sorcerer's mirror's fake puck, while it guards that one)
 	read_carrier(m, g, dt)
 	if g.has_puck:
 		g.hold_t += dt
@@ -997,7 +1004,8 @@ static func cut_angle(m: Match, g: Skater) -> Dictionary:
 		return {}                               # #347: the gold glow on her blade: a shot that bends round it has no angle to cut
 	var goal := Rink.own_goal(g.team)
 	var out := Rink.attack_sign(g.team)
-	var at_c := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	var seen := seen_puck(m, g)                 # (#400: the mirror it guards)
+	var at_c := Vector3(seen.x, 0.0, seen.z)
 	if (at_c.z - goal.z) * out < 1.5:
 		return {}                               # at the goal line or behind it: the post (step())
 	var dir := at_c + read_lead(m, g) - goal    # (#356: where it thinks he'll have it)
@@ -1406,6 +1414,43 @@ static func screen(m: Match, g: Skater, pk: Puck) -> bool:
 		var op := Vector3(o.pos.x, 0.0, o.pos.z)
 		var t := clampf((op - a).dot(ab) / len2, 0.0, 1.0)
 		if t <= 0.0 or t >= 1.0 or op.distance_to(b) > SCREEN_NEAR or op.distance_to(b) < 0.6:
+			continue
+		if (op - (a + ab * t)).length() < SCREEN_W:
+			return true
+	return false
+
+
+## Where the goalie thinks the puck is (#400): the puck, or while it guards one of a Sorcerer carrier's mirrors
+## (Mirrors.goalie_spot) the fake puck on that mirror's stick.
+static func seen_puck(m: Match, g: Skater) -> Vector3:
+	var pk := m.puck
+	if pk.holder < 0:
+		return pk.pos
+	var c := m.skaters[pk.holder]
+	if c.team == g.team or c.mirror_t < 0.0 or not Mirrors.fooled(c, g):
+		return pk.pos
+	var at := Mirrors.spot_pos(c, Mirrors.goalie_spot(c, g))
+	return pk.pos + Vector3(at.x - c.pos.x, 0.0, at.z - c.pos.z)
+
+
+## Is a blast shot screened by one of the goalie's own skaters (#400)? The puck is the Barbarian's charged shot
+## (Puck.blast) and a skater of the goalie's team, in play, stands within SCREEN_W of the puck's line to the goalie,
+## between the two (and not on top of the goalie), however far out: he hides it till it blows him up.
+static func blast_screen(m: Match, g: Skater, pk: Puck) -> bool:
+	if pk.blast < 0:
+		return false
+	var a := Vector3(pk.pos.x, 0.0, pk.pos.z)
+	var b := Vector3(g.pos.x, 0.0, g.pos.z)
+	var ab := b - a
+	var len2 := ab.length_squared()
+	if len2 < 1.0:
+		return false
+	for o in m.team_skaters(g.team):
+		if o.is_goalie() or o.out_of_play():
+			continue
+		var op := Vector3(o.pos.x, 0.0, o.pos.z)
+		var t := (op - a).dot(ab) / len2
+		if t <= 0.0 or t >= 1.0 or op.distance_to(b) < 0.6:
 			continue
 		if (op - (a + ab * t)).length() < SCREEN_W:
 			return true

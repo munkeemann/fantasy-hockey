@@ -169,6 +169,46 @@ Every class played the very same moments. Every number with its bracket: [tables
 
 ### Shooting
 
+What the drill shoots (#377, the owner: "make sure we're testing all shooting abilities in the shooting tests. those are
+important too. make sure we're shooting from different spots as well."):
+
+- **Spots:** fifteen. The eight from before (close in, the slot, both wings, high, a sharp angle, the point, long) and
+  seven from the owner's picture, placed from the rink's own marks: both end-zone faceoff dots, the slot between the
+  circles, the tops of both circles toward the blue line, and both corners low by the goal line, near the boards.
+- **Goalies:** the drill from before shoots the eight old spots at a set goalie and the four close ones at a moving
+  goalie and after a pass across, as the bots aim (now with every shooting ability armed, below).
+- **Every opening, every spot (the holes drill, #377):** "make sure you're taking a statistically significant number
+  of shots from each position ... with and without Y active. Make sure you're also aiming them at every opening.
+  Finally have some skating shots too." All fifteen spots, each at a set goalie, a goalie sliding with a shooter
+  skating across, and a shooter skating in at the net at speed ("skating"); 100 shots a spot, class and goalie
+  (about +-10 points), aimed by turns at the shot simulator's nine openings (five-hole, glove and blocker high and
+  low, both pads' low corners, short and long side), snaps and wrist shots by turns. Keys `holes|class|spot|goalie|hole|how`.
+- **Every with-the-puck ability that changes a shot, Y first, in both drills:** the Ranger's rocket, the Cleric's
+  guided shot (in the holes drill shot as a person shoots it, LT held 0.42 s along a crosshair's ray 2 m
+  outside the post on the opening's side, so it curves in; before #400 a bot's guided shot always left at the net's
+  middle, `Match._release_intent`, whatever it aimed at), the Druid's
+  penguin, the Sorcerer's mirrors (not after a pass across: she slides before she has it), the Barbarian's blast
+  straight at the net with no defender (and still through a defender, `through`, which now also counts whether the
+  goalie's screen test saw the defender: `screened`), and the Rogue's smoke, shot by a teammate through her cloud (her
+  own Y with the puck is the wrap-around).
+- **The guided aim (`guided|cleric|spot|goalie|aim`):** the Cleric's armed wrist shot aimed as a bot aims it (just
+  inside a post before #400, leaving at the net's middle; since #400 `Bot.guided_spot`: "bot"), as a person through the bot's spot ("p_post") or 0 to 3 m outside
+  the post, low or high ("w1_low" ...), from six spots at a set and a moving goalie, with her plain shot beside it, a
+  bot's ("plain") and a person's ("p_plain").
+- **Not here, and why:** the Paladin's holy light (2 s nothing knocks him down: no change to the shot), the Monk's burst
+  (a faster stride, no change to the shot) and the Rogue's wrap-around (a shot of its own from behind the net: the
+  abilities part, "sneak").
+- **In the report:** the rows from before keep to the spots they had, so old runs still compare. New rows: every spot
+  and opening at each goalie, plain and with Y first, and a teammate's shot through the Rogue's smoke; in `tables.md`
+  goals by spot for each goalie (plain / Y first) and the guided shot by aim.
+- **Kneeling defender (#400):** `kneel|barbarian|spot|plain/armed`: the through-a-defender shot with him down on a
+  knee to block it, as bots do. `--drills=shoot,holes,guided,person,through` plays only those drills (a measurement of
+  one change, #400; the reps and seeds are the same).
+- **Size:** the shooting part is now about four times what it was (40 chunks): run it on GitHub's machines
+  (`gh workflow run balance.yml --ref <branch> -f size=full -f parts=shoot`), not here.
+
+The numbers below are the 15 December run, from before #377.
+
 Snaps and wrist shots at a goalie on the move, from four spots close in, 1,280 shots a class.
 
 | | Barbarian | Paladin | Monk | Ranger | Druid | Sorcerer | Cleric | Rogue |

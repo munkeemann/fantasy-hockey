@@ -11,8 +11,8 @@ enum State {
 	SHOOT,      # the release and follow-through of a shot or pass (state_t from the release)
 	CHECK,      # a body-check lunge (no puck)
 	DEKE,       # a side-step with the puck (deke_dir says which way)
-	SPIN,       # spin-o-rama (light, with the puck): not entered since the Dash went (#86); kept for the numbers and clips
-	POKE,       # poke check: the stick jabs out: not entered since #86 (the poke button gave way to X's stick check, #77)
+	SPIN,       # never entered (the spin-o-rama went with the Dash, #86): the slot stays, snapshots send the number
+	POKE,       # never entered (the poke check went, #77, #86): the slot stays, snapshots send the number
 	DOWN,       # knocked over, sliding along the ice
 	GETUP,      # getting back up
 	GOALIE,     # a goalie in its stance (crouch, pads together)
@@ -224,7 +224,7 @@ var catch_t := -1.0            # s since he took the puck with the stick back (a
 var catch_v := 0.0             # ... and how fast it came, m/s
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
-var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE, SPIN)
+var deke_dir := 0.0            # VIEW: -1 left, +1 right (DEKE)
 var save_dir := 0.0            # VIEW: goalies (SAVE)
 var save_high := false         # VIEW: goalies (SAVE)
 var save_move := 0             # VIEW: goalies: the save move under way (#104: Goalie.Move, 0 none; SAVE while it lasts)
@@ -366,12 +366,12 @@ var chord_t := 0.0             # s left of his power chord
 var inspire := 0.0             # how much a Bard nearby lifts this skater's stats now (0.1: +10%; Bard.tick)
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
-var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
+var poke_cd := 0.0             # until the stick check (X, #77) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
 var pass_t := -1.0             # seconds A has been held with the puck, charging a pass (#86), -1: not charging
 var faked := false             # the meter ran out: no throw until the button is let go
 var no_pick := 0.0             # can't take the puck for this long (just released it, just lost it)
-var hit_any := false           # CHECK / POKE: landed on someone (no miss stumble)
+var hit_any := false           # CHECK / STICK: landed on someone (no miss stumble)
 var stun := 0.0                # sluggish after a whiffed check or poke
 var sprint_lock := false       # ran out of stamina: no sprint until it's back to SPRINT_BACK
 var hold_t := 0.0              # a goalie holding the puck: seconds so far (a skater DOWN: how long it stays down)
@@ -398,7 +398,6 @@ const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
 const SPRINT_DRAIN := 0.3      # stamina a second (/ the class's stamina)
 const STAMINA_BACK := 0.16     # a second
 const SPRINT_BACK := 0.3       # out of breath: no sprint again until this much is back
-const SPIN_EASE := 0.1         # the spin-o-rama's turn: 1 - this x the mean rate at its start and end, 1 + at its middle
 const BODY_TURN := 7.0         # rad/s the body turns to face the way it's going (or the aim, winding up)
 # Backwards skating (#216, the owner: "is there a way we could add backwards skating next? do we have any free
 # buttons?", then RB, "sure"; without the puck only: rb_backward). Held, the body turns to face the other team's end, whichever way
@@ -674,7 +673,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		return
 	if state == State.WRAP:
 		return                 # the Rogue's wrap-around (#283): Wraparound.step carries him along its path
-	if state == State.CHECK or state == State.DEKE or state == State.SPIN or state == State.POKE or state == State.STICK \
+	if state == State.CHECK or state == State.DEKE or state == State.STICK \
 			or state == State.FLURRY:   # (the Monk's flurry, #173: he glides on as in a stick check)
 		# Match set the move's velocity when it began; the ice carries it.
 		v = maxf(v - GLIDE_DRAG * 2.0 * dt, 0.0)
@@ -685,7 +684,7 @@ func _skate(it: Intent, dt: float, events: Array, held: bool, puck: Vector3) -> 
 		vel = heading * v if v > 0.0 else Vector3.ZERO
 		push = 0.6 if state == State.CHECK else 0.3
 		# the deke keeps the shoulders square up the ice; the flurry keeps them on flurry_dir (#173)
-		if state != State.SPIN and state != State.DEKE and state != State.FLURRY:
+		if state != State.DEKE and state != State.FLURRY:
 			# RB held (#344): he faces up-ice through it, sliding back as he pokes; a check lunging ahead or to a side faces
 			# its lunge, but one thrown back off its target doesn't turn him round
 			if back != Vector3.ZERO and not (state == State.CHECK and back_front(heading)):
@@ -878,8 +877,7 @@ func right() -> Vector3:
 	return Vector3(-cos(facing), 0.0, sin(facing))
 
 
-## Where the puck sits on this skater's stick blade (in front, a little to the shooting side). In a spin-o-rama the
-## blade goes round with the body (spin_turn), so the puck sweeps round on it and ends where it started.
+## Where the puck sits on this skater's stick blade (in front, a little to the shooting side).
 func blade() -> Vector3:
 	# (hand_f, hand_z): HAND_F, HAND_Z unless a dangle moved the puck round the body (#218)
 	var off := forward() * hand_z + right() * hand_f * stick_side
@@ -889,8 +887,6 @@ func blade() -> Vector3:
 		# From where a dangle left it (#218: a deke after a puck across starts on the backhand).
 		var far := deke_dir * (HAND_F + Match.DEKE_REACH if deke_dir == stick_side else Match.DEKE_BACK)
 		off += right() * (far - hand_f * stick_side) * deke_out()
-	if state == State.SPIN:
-		off = off.rotated(Vector3.UP, spin_turn())
 	return pos + off + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
 
 
@@ -900,17 +896,6 @@ func deke_out() -> float:
 	if state != State.DEKE:
 		return 0.0
 	return sin(PI * minf(1.0, state_t / Match.DEKE_TIME * 0.45 / 0.42))
-
-
-## SPIN: how far the body has turned so far, radians (+ to its left): one full turn toward deke_dir (away from the stick
-## side, the puck trailing on the blade) over Match.SPIN_TIME at a nearly even rate (SPIN_EASE), so the puck on the
-## blade moves at most about 0.27 m a tick. 0 outside SPIN. facing itself doesn't change in a spin; the view shows the
-## turn through the spin clip (SkaterView._spin_at).
-func spin_turn() -> float:
-	if state != State.SPIN:
-		return 0.0
-	var u := clampf(state_t / Match.SPIN_TIME, 0.0, 1.0)
-	return -deke_dir * TAU * (u - SPIN_EASE / TAU * sin(TAU * u))
 
 
 ## This skater's class ability (Y / V; #62): "" for none (then Y does nothing).

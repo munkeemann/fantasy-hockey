@@ -15,6 +15,10 @@ extends SceneTree
 ##   - the settings screen shows Music, Sound set and the two volumes; stepping them switches the track, the set and
 ##     the buses (0 mutes), wraps 4 -> 1; Defaults puts them back; nothing is ever saved headless;
 ##   - the menus click (move, select, back);
+##   - #394: the rumble (scripts/view/rumble.gd) and the personal cues (Audio.CUES): every event it listens for is one the
+##     sim sends, every pattern is on one, short and subtle; each moment fed in by hand starts its pattern on the person's
+##     own pad only (never a bot's skater, a keyboard person or another PC's person); Light halves it, Off sends nothing;
+##     the Settings row; each cue starts its layers for a person's skater, none for a bot's;
 ##   - the moments, each event fed in by hand: a shot, a pass, the boards and the glass, a post (and the crowd's gasp
 ##     after it), the net, a save (a hard one gasps), a block, a check and a knockdown, a steal, a stop, the faceoff (the dropped puck landing, #167), the whistle (#107);
 ##     a goal (the horn, the cheer, the skaters ducked, the crowd swelled) and the end (the horn, then the cheer);
@@ -291,6 +295,7 @@ func _check_game() -> void:
 	_report("bots only: the listener is the puck (%d listener)" % au.listeners().size(),
 			au.listeners().size() == 1 and (au.listeners()[0] as Vector3) == m.puck.pos)
 	_check_moments(game, au, m)
+	_check_rumble_and_cues(game, au, m)
 	# --- the crowd: on in a match, quieter paused, gone in the menus
 	for i in 120:
 		au._process(DT)
@@ -754,3 +759,165 @@ func _check_voices() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
+
+
+## #394: the rumble and the personal cues, with a person on pad0 playing skater 0 and one on pad1 in team 1's goal.
+func _check_rumble_and_cues(game, au, m: Match) -> void:
+	var rb: Rumble = game.rumble
+	var players_was: Array = game.players
+	var goalie := -1
+	for s in m.skaters:
+		if s.is_goalie() and s.team != m.skaters[0].team:
+			goalie = s.id
+	var mate := -1
+	for s in m.skaters:
+		if s.team == m.skaters[0].team and not s.is_goalie() and s.id != 0:
+			mate = s.id
+			break
+	var foe := 3
+	game.players = [{"id": 0, "tag": "P1", "device": "pad0"}, {"id": goalie, "tag": "P2", "device": "pad1"},
+			{"id": mate, "tag": "P3", "device": "kb1"}]
+	# the table: real events, every pattern on one, short and subtle
+	var deaf := []
+	var on := {}
+	for k in Rumble.EVENTS:
+		if not _sent.has(k):
+			deaf.append(k)
+		for n in Rumble.EVENTS[k]:
+			on[n] = true
+			if not Rumble.PATTERNS.has(n):
+				deaf.append("%s -> %s" % [k, n])
+	var loud := []
+	for n in Rumble.PATTERNS:
+		var p: Dictionary = Rumble.PATTERNS[n]
+		if not on.has(n) or float(p.secs) > 0.5 or float(p.weak) > 1.0 or float(p.strong) > 1.0:
+			loud.append(n)
+	_report("rumble: %d patterns on %d sim events, each under 0.5 s" % [Rumble.PATTERNS.size(), Rumble.EVENTS.size()],
+			deaf.is_empty() and loud.is_empty(), "no such event %s; unused or too long %s" % [str(deaf), str(loud)])
+	var feel := func(e: Dictionary) -> Array:
+		rb._clock += 1.0   # (apart: nothing still running)
+		var n0: int = rb.sent.size()
+		rb.event(e)
+		var out := []
+		for i in range(n0, rb.sent.size()):
+			out.append("%s@%d" % [rb.sent[i][1], rb.sent[i][0]])
+		return out
+	var cases := [
+		[{"kind": "check", "who": foe, "target": 0, "force": 6.0, "down": false}, ["hit_taken@0"]],
+		[{"kind": "check", "who": foe, "target": 0, "force": 14.0, "down": true}, ["knocked_down@0"]],
+		[{"kind": "check", "who": 0, "target": foe, "force": 6.0, "down": false}, ["hit_landed@0"]],
+		[{"kind": "head_off", "who": foe, "target": 0, "pos": m.puck.pos}, ["killed@0"]],
+		[{"kind": "burst", "who": 0, "target": foe, "pos": m.puck.pos}, ["kill_landed@0"]],
+		[{"kind": "arrow_hit", "who": foe, "target": 0, "tier": "down", "pos": m.puck.pos}, ["knocked_down@0"]],
+		[{"kind": "smite_hit", "who": foe, "target": 0, "tier": "stumble", "pos": m.puck.pos}, ["hit_taken@0"]],
+		[{"kind": "blast_hit", "who": foe, "target": 0, "tier": "explode", "pos": m.puck.pos}, ["killed@0"]],
+		[{"kind": "rebuff", "who": foe, "target": 0, "pos": m.puck.pos}, ["hit_taken@0"]],
+		[{"kind": "shot", "who": 0, "power": 1.0}, ["shot@0"]],
+		[{"kind": "shot", "who": 0, "power": 1.0, "one_timer": true}, ["one_timer@0"]],
+		[{"kind": "shot", "who": 0, "power": 1.0, "perfect": true}, ["perfect@0"]],
+		[{"kind": "tip", "who": 0, "from": mate}, ["one_timer@0"]],
+		[{"kind": "receive", "who": 0}, ["receive@0"]],
+		[{"kind": "goal", "team": m.skaters[0].team, "who": 0, "n": 1}, ["goal@0"]],
+		[{"kind": "goal", "team": m.skaters[0].team, "who": mate, "n": 1}, ["goal_team@0"]],
+		[{"kind": "save", "who": goalie, "pos": m.puck.pos, "speed": 20.0}, ["save_made@1", "saved@0"]],   # (after the shot above)
+		[{"kind": "roots", "who": foe, "held": [0, mate]}, ["frozen@0"]],
+		[{"kind": "freeze", "who": foe, "pos": m.puck.pos, "from": 0}, ["frozen@0"]],
+		[{"kind": "steal", "who": foe, "from": 0, "by": "stick"}, ["puck_lost@0"]],
+		# nobody else's pad: a bot's skater, the keyboard person (mate), the goalie's own goal against
+		[{"kind": "check", "who": 0, "target": mate, "force": 14.0, "down": true}, ["hit_landed@0"]],
+		[{"kind": "check", "who": foe, "target": 4, "force": 14.0, "down": true}, []],
+		[{"kind": "shot", "who": foe, "power": 1.0}, []],
+		[{"kind": "steal", "who": 0, "from": foe, "by": "stick"}, []],
+		[{"kind": "goal", "team": 1 - m.skaters[0].team, "who": foe, "n": 1}, ["goal_team@1"]],   # (P2's side scored)
+		[{"kind": "receive", "who": mate}, []],
+	]
+	var bad := []
+	for c in cases:
+		var got: Array = feel.call(c[0])
+		if got != c[1]:
+			bad.append("%s: %s (want %s)" % [c[0].kind, str(got), str(c[1])])
+	var pads := {}
+	for s0 in rb.sent:
+		pads[int(s0[0])] = true
+	_report("rumble: %d moments each start their pattern on the person's own pad, never a bot's, a keyboard's or "
+			% cases.size() + "another skater's (pads used: %s)" % str(pads.keys()), bad.is_empty(), "; ".join(bad))
+	# a PERFECT release ticks twice; the shot scales with power
+	rb._clock += 1.0
+	rb._later.clear()   # (the goal's second swell above)
+	var n1: int = rb.sent.size()
+	rb.event({"kind": "shot", "who": 0, "power": 1.0, "perfect": true})
+	rb._process(0.12)
+	var ticks: int = rb.sent.size() - n1
+	rb._clock += 1.0
+	rb.event({"kind": "shot", "who": 0, "power": 0.0})
+	var soft: float = rb.sent[-1][2]
+	rb._clock += 1.0
+	rb.event({"kind": "shot", "who": 0, "power": 1.0})
+	var hard: float = rb.sent[-1][2]
+	_report("rumble: a PERFECT release is a double tick (%d), a shot scales with power (%.2f -> %.2f)" % [ticks, soft, hard],
+			ticks == 2 and soft < hard)
+	# the setting: Full by default, Light halves, Off sends nothing; the Settings row
+	var lv := []
+	for k in [3, 2, 1]:
+		Settings.put("rumble", k)
+		rb._clock += 1.0
+		var n2: int = rb.sent.size()
+		rb.event({"kind": "check", "who": foe, "target": 0, "force": 14.0, "down": true})
+		lv.append(rb.sent[-1][3] if rb.sent.size() > n2 else 0.0)
+	Settings.put("rumble", 3)
+	var menus: Menus = game.menus
+	var row_ok: bool = Settings.ORDER.any(func(r): return r[0] == "rumble") and int(Settings.SPEC.rumble.def) == 3
+	_report("rumble setting: Full %.2f, Light %.2f, Off %.2f; a Settings row, Full by default (%s)" % [lv[0], lv[1], lv[2],
+			Settings.text_of("rumble")], row_ok and lv[0] > 0.0 and absf(lv[1] - lv[0] * 0.5) < 0.001 and lv[2] == 0.0
+			and Settings.text_of("rumble") == "Full")
+	# the personal cues
+	var heard := func(e: Dictionary) -> Dictionary:
+		var c0: Dictionary = au.cues.duplicate()
+		au._clock += 1.0
+		au.event(e)
+		var out := {}
+		for k in au.cues:
+			if int(au.cues[k]) > int(c0.get(k, 0)):
+				out[k] = int(au.cues[k]) - int(c0.get(k, 0))
+		return out
+	var cue_cases := [
+		[[{"kind": "steal", "who": foe, "from": 0, "by": "stick"}], {"puck_lost": 1}],
+		[[{"kind": "freeze", "who": foe, "pos": m.puck.pos, "from": 0}], {"puck_lost": 1}],
+		[[{"kind": "pass", "who": 0, "to": mate}, {"kind": "receive", "who": foe}], {"picked_off": 1}],
+		[[{"kind": "pass", "who": 0, "to": mate}, {"kind": "receive", "who": 0}], {}],
+		[[{"kind": "silenced", "who": 0, "by": foe}], {"denied": 1}],
+		[[{"kind": "freeze_none", "who": 0, "why": "far"}], {"denied": 1}],
+		[[{"kind": "charge_lost", "who": 0, "what": "rocket"}], {"fizzle": 1}],
+		[[{"kind": "fake_bite", "who": foe, "bit": [0, 4]}], {"beaten": 1}],
+		[[{"kind": "dodge", "who": foe, "by": 0, "dangle": "toe"}], {"beaten": 1}],
+		[[{"kind": "steal", "who": 0, "from": foe, "by": "stick"}, {"kind": "silenced", "who": foe, "by": 0},
+				{"kind": "fake_bite", "who": 0, "bit": [foe]}, {"kind": "charge_lost", "who": foe, "what": "rocket"}], {}],
+	]
+	var cbad := []
+	for c in cue_cases:
+		var got := {}
+		for e in c[0]:
+			var h: Dictionary = heard.call(e)
+			for k in h:
+				got[k] = int(got.get(k, 0)) + int(h[k])
+		if got != c[1]:
+			cbad.append("%s: %s (want %s)" % [c[0][-1].kind, str(got), str(c[1])])
+	# a cue starts its layers
+	var p0: Dictionary = au.plays.duplicate()
+	au.cue("ready", 0)
+	var layers := true
+	for l in Audio.CUES["ready"]:
+		layers = layers and int(au.plays.get(l[0], 0)) > int(p0.get(l[0], 0))
+	# Y off its cooldown: the chime, once
+	var me: Skater = m.skaters[0]
+	var r0 := int(au.cues.get("ready", 0))
+	me.ability_cd = 1.0
+	au.tick(DT)
+	me.ability_cd = 0.0
+	au.tick(DT)
+	au.tick(DT)
+	var rings := int(au.cues.get("ready", 0)) - r0
+	_report("cues: %d moments heard only for this PC's person (%s), each starts its layers, Y off its cooldown chimes once (%d)"
+			% [cue_cases.size(), ", ".join(Audio.CUES.keys()), rings], cbad.is_empty() and layers and rings == 1, "; ".join(cbad))
+	game.players = players_was
+

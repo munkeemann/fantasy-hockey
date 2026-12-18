@@ -140,6 +140,47 @@ func _arena_missing() -> String:
 	return ", ".join(miss)
 
 
+## #399, the owner: "Collect play logs from every friend who installs (ask first)": the ask (a build that can send,
+## never answered) over the front menu, YES in focus; Esc leaves it unanswered; NO saves off, not asked again; the
+## Settings screen's "Share match logs" row shows it and turns it on and off. A dev run (no address)
+## never asks. Nothing written (a run with user args), nothing sent.
+func _share_checks(menus: Menus) -> void:
+	_ok("share: a dev run (no address) never asks", not LogShare.should_ask() and menus.screen == "front")
+	LogShare.testing = true
+	LogShare.hook_override = "https://example.invalid/hook"
+	LogShare.outbox = "user://flow_check_outbox"
+	Settings.put("share_asked", false)
+	Settings.put("share_logs", false)
+	_ok("share: a build that can send asks", LogShare.should_ask())
+	menus.ask_share()
+	var st: Dictionary = menus.state()
+	var words := " ".join(PackedStringArray(Menus._texts(menus._screens["share"])))
+	_ok("share: the ask, YES in focus, its words", menus.screen == "share" and st.focus == "share_yes"
+			and words.contains(LogShare.ASK_TEXT) and (menus._buttons["share_yes"] as Button).text == "YES"
+			and (menus._buttons["share_no"] as Button).text == "NO", "%s; %s" % [st.focus, words])
+	menus.back()
+	_ok("share: Esc leaves it unanswered (off, asked next launch)", menus.screen == "front" and LogShare.should_ask()
+			and not bool(Settings.val("share_logs")))
+	menus.ask_share()
+	menus.press("share_no")
+	_ok("share: NO, off and not asked again", menus.screen == "front" and not LogShare.should_ask()
+			and not bool(Settings.val("share_logs")) and Settings.saves == 0)
+	menus.press("settings")
+	var row: UiOption = menus._setting_rows["share_logs"]
+	_ok("share: Settings has a Share match logs row, Off", row.value_text() == "Off"
+			and Settings.ORDER.has(["share_logs", "Share match logs"]), row.value_text())
+	row.stepped.emit(1)
+	_ok("share: the row turns it On", row.value_text() == "On" and bool(Settings.val("share_logs")) and LogShare.on())
+	row.stepped.emit(1)
+	_ok("share: and Off again", row.value_text() == "Off" and not LogShare.on())
+	menus.back()
+	Settings.put("share_asked", false)
+	LogShare.hook_override = ""
+	LogShare.outbox = LogShare.OUTBOX
+	LogShare.testing = false
+	game.apply_settings()
+
+
 ## The settings screen's Arena row (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a
 ## giant tavern with two levels"): the castle by default; a step puts the tavern up behind the menus at once (the
 ## castle's node out of the tree, one "Rink"); DEFAULTS brings the castle back; stepped back from it, the elven
@@ -176,16 +217,75 @@ func _arena_settings_checks(menus: Menus) -> void:
 			first == "Classic/classic" and seen == ["Polished/polished", "Worn/worn", "Frozen lake/lake"]
 			and game.rink_view == tav and Settings.saves == 0, "%s, then %s" % [first, str(seen)])
 	# The Bot difficulty row (#271, Sean: "Add a button to select bot difficulty ... Make steps expert (current accuracy),
-	# hard, normal, and easy"): Expert by default, it steps Hard, Normal, Easy and round to Expert.
+	# hard, normal, and easy"): after DEFAULTS above, Normal (#392); it steps Easy, round to Expert, Hard and Normal.
 	var dif: UiOption = menus._setting_rows["difficulty"]
 	var dif_seen := [dif.value_text()]
 	for i in 4:
 		dif.stepped.emit(1)
 		dif_seen.append(dif.value_text())
-	_ok("settings: a Bot difficulty row, Expert by default; it steps Hard, Normal, Easy and round to Expert (#271)",
-			dif_seen == ["Expert", "Hard", "Normal", "Easy", "Expert"] and int(Settings.val("difficulty")) == 1
-			and Settings.saves == 0, str(dif_seen))
+	_ok("settings: a Bot difficulty row, Normal after DEFAULTS (#392); it steps Easy, round to Expert, Hard and Normal (#271)",
+			dif_seen == ["Normal", "Easy", "Expert", "Hard", "Normal"] and int(Settings.val("difficulty")) == 3
+			and Settings.saves == 0 and Settings.val("easy_pass") == true, str(dif_seen))
+	Settings.put("difficulty", 1)   # (the checks after this were written for Expert bots and plain passes)
+	Settings.put("easy_pass", false)
+	# The Rumble row (#394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity"): Full by default,
+	# it steps Off, Light and round to Full; stepping it buzzes the pad that stepped it (a pad's sample: Rumble.sample).
+	var rum: UiOption = menus._setting_rows["rumble"]
+	var rum_seen := [rum.value_text()]
+	var sent0: int = game.rumble.sent.size()
+	menus.last_dev = "pad0"
+	for i in 3:
+		rum.stepped.emit(1)
+		rum_seen.append(rum.value_text())
+	var samples: int = game.rumble.sent.size() - sent0
+	menus.last_dev = "kb1"
+	_ok("settings: a Rumble row, Full by default; it steps Off, Light, Full, a sample on the pad at each strength (#394)",
+			rum_seen == ["Full", "Off", "Light", "Full"] and int(Settings.val("rumble")) == 3 and samples == 2
+			and Settings.saves == 0, "%s, %d samples" % [str(rum_seen), samples])
 	menus.back()
+
+
+## #392, the owner on the onboarding defaults ("Normal bots, Easy passing on ... two starter classes"): "Yes, but don't
+## limit to 2 classes. Have two classes that are beginner friendly." A fresh Settings (no file: these runs keep none)
+## has the bots on Normal and Easy passing on; the Paladin and the Cleric carry the BEGINNER FRIENDLY tag on the join
+## screen's panel (one person, and three) and on practice's class card, every other class none. The checks after this
+## were written for Expert bots and plain passes, so those are set back for them.
+func _onboarding_checks(menus: Menus) -> void:
+	Settings.begin()
+	_ok("onboarding: a fresh install's bots are Normal and Easy passing is on (#392)", int(Settings.val("difficulty")) == 3
+			and Settings.text_of("difficulty") == "Normal" and Settings.val("easy_pass") == true,
+			"%s, easy passing %s" % [Settings.text_of("difficulty"), Settings.text_of("easy_pass")])
+	var on: Array[String] = []
+	var bad: Array[String] = []
+	for r in UiText.classes():
+		var counts := []
+		for n in [1, 3]:
+			var q := {"role": r, "dev": "pad0", "tag": "P1", "team": 0, "hand": 1.0, "key": "", "btn": 0, "step": "class"}
+			var cell := menus._cell(q, n)
+			counts.append(_tags_in(cell))
+			if bool(menus._cells.back().beginner) != UiText.beginner(r):
+				bad.append("%s's panel says beginner %s" % [r, menus._cells.back().beginner])
+			cell.free()
+		counts.append(_tags_in(menus._buttons["practice_" + r]))
+		if counts.has(1) and counts != [1, 1, 1]:
+			bad.append("%s: tags %s" % [r, counts])
+		elif counts.max() > 1:
+			bad.append("%s: tags %s" % [r, counts])
+		if counts == [1, 1, 1]:
+			on.append(r)
+	menus._cells.clear()
+	on.sort()
+	_ok("onboarding: the BEGINNER FRIENDLY tag shows on the Paladin and the Cleric only, on the join screen's panel and practice's card (#392)",
+			on == ["cleric", "paladin"] and bad.is_empty() and UiText.classes().size() == 12, "%s; %s" % [str(on), str(bad)])
+	Settings.put("difficulty", 1)
+	Settings.put("easy_pass", false)
+
+
+func _tags_in(c: Node) -> int:
+	var n := 1 if c.has_meta("tag") else 0
+	for k in c.get_children():
+		n += _tags_in(k)
+	return n
 
 
 ## The Developer page (#33): DEVELOPER on the settings screen opens it, both panels fit the window; the shooting mode
@@ -400,7 +500,7 @@ func _easy_pass_checks(menus: Menus) -> void:
 	menus.press("settings")
 	menus.press("settings_dev")
 	var rows: Dictionary = menus._setting_rows
-	_ok("easy passing: a Developer row, Off (#212)", rows.has("easy_pass")
+	_ok("easy passing: a Developer row, Off (as _onboarding_checks set it, #212)", rows.has("easy_pass")
 			and (rows["easy_pass"] as UiOption).value_text() == "Off" and Settings.val("easy_pass") == false,
 			Settings.text_of("easy_pass"))
 	_ok("easy passing: the Developer page still fits the smallest window", _fits(rows["dev_overlays"]) == ""
@@ -995,6 +1095,7 @@ func _compendium_checks(menus: Menus) -> void:
 		page.decompress()
 	page.resize(int(Compendium.BOOK.size.x / 4.0), int(Compendium.BOOK.size.y / 4.0), Image.INTERPOLATE_TRILINEAR)
 	var seen: Array[String] = []
+	var tagged: Array[String] = []   # #392: the pages with the BEGINNER FRIENDLY tag
 	for r in classes:
 		for side in 2:
 			game.step_tick(DT)
@@ -1008,10 +1109,15 @@ func _compendium_checks(menus: Menus) -> void:
 				seen.append(look)
 			bad.append_array(comp.overflow())
 			faint.append_array(_faint(comp, page))
+			if side == 0 and String(comp.state().words).contains(UiText.BEGINNER_TAG):
+				tagged.append(r)
 			await _tap_ui(JOY_BUTTON_Y)   # the other faction's body (and back to the Realm's after the second)
 		await _tap_ui(JOY_BUTTON_DPAD_RIGHT)
 	_ok("compendium: D-pad right through all %d classes, Y the other faction's body: the right one model each time, the words fit"
 			% classes.size(), bad.is_empty() and seen.size() == classes.size() * 2 and comp.role == classes[0], str(bad))
+	tagged.sort()
+	_ok("compendium: the BEGINNER FRIENDLY tag is on the Paladin's and the Cleric's pages only (#392)",
+			tagged == ["cleric", "paladin"], str(tagged))
 	bad.clear()
 	for r in classes:
 		var c := CompendiumText.chart(r)
@@ -1207,6 +1313,20 @@ func _spot_checks(menus: Menus, hud: Hud) -> void:
 			s.pos.distance_to(at) < 0.1 and s.has_puck and absf(angle_difference(pc.yaw, ShotDrill.spot_facing(s.team, 3))) < 0.05
 			and hud.match_state().clock == "LEFT DOT  0 SHOTS", "%.2f m off, yaw %.2f / %.2f, HUD %s" % [s.pos.distance_to(at),
 			pc.yaw, ShotDrill.spot_facing(s.team, 3), hud.match_state().clock])
+	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): the pause menu's Spot row, there in
+	# the Shooting drill, steps to the Slot; resuming puts the shooter on it, the HUD naming it.
+	game.pause()
+	var row: UiOption = menus._pause_spot
+	var showed := row.visible and row.value_text() == "Left dot"
+	row.stepped.emit(1)
+	row.stepped.emit(1)
+	menus.press("resume")
+	_run(0.3)
+	var slot := ShotDrill.spot(s.team, 5)
+	_ok("shooting drill: the pause menu's Spot row picks the Slot, resuming puts the shooter there (dev note 12-18)",
+			showed and ShotDrill.pick == 5 and s.pos.distance_to(slot) < 0.1 and s.has_puck
+			and hud.match_state().clock == "SLOT  0 SHOTS", "row %s, pick %d, %.2f m off, HUD %s" % [showed, ShotDrill.pick,
+			s.pos.distance_to(slot), hud.match_state().clock])
 	ShotDrill.pick = 0
 	Settings.put("drill", 1)
 	game.pause()
@@ -3463,6 +3583,7 @@ func _main() -> void:
 	var menus: Menus = game.menus
 	var hud: Hud = game.hud
 	_ok("front menu", menus.screen == "front" and menus.state().focus == "play", str(menus.state().focus))
+	_onboarding_checks(menus)
 	# Settings and back.
 	menus.press("settings")
 	_ok("settings opens on Display", menus.screen == "settings" and menus.state().focus == "set_display")
@@ -3477,6 +3598,7 @@ func _main() -> void:
 	_dev_overlay_checks(menus)
 	_easy_pass_checks(menus)
 	_arena_settings_checks(menus)
+	_share_checks(menus)
 	menus.press("play")
 	_ok("join screen", game.mode == game.Mode.LOBBY and menus.screen == "lobby")
 	# #251, the owner: "let players enter the game, choose a side, select a spot, then cycle between classes". Two devices

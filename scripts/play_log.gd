@@ -3,7 +3,8 @@ extends RefCounted
 ## Records what people play, for reading afterwards (python tools/session_report.py sums a session up), as complete as
 ## Slampipe's play log (#68). One folder per launch of the game: user://sessions/<YYYY-MM-DD_HH-MM-SS>/log.jsonl
 ## (%APPDATA%/Godot/app_userdata/Frostbreak/sessions on Windows), one JSON object a line, every match of the launch in
-## it. Nothing leaves the PC.
+## it. Nothing leaves the PC unless the person said yes to sharing match logs (#399, scripts/log_share.gd): then each
+## match's lines (the session line first, its args without paths) go to LogShare as the match ends.
 ##
 ## When: a match with at least one person in it (a keyboard, a gamepad, a person on another PC). Never in test and tool
 ## runs (anything after `--`) unless they pass --log (the sessions folder) or --log-dir=PATH (PATH/<time>/log.jsonl);
@@ -94,7 +95,8 @@ extends RefCounted
 ##            a draw), dur (s of match), clock, overtime, real (s it took, pauses in), wall, possession [team 0's s,
 ##            team 1's] (on a stick in play), held {id: s}, stats (Match.stats), phase; a match: box (#295: one {id, goals,
 ##            assists, shots, on_goal, kills, blocks, steals, saves, points} per skater and goalie; BoxScore.lines), mvp
-##            (its id, -1 none); practice: drill {shots, goals,
+##            (its id, -1 none), control (#393, Match.control_lines: play s, short [s team 0 / 1 was a man down or
+##            more], out s, by {id: {headless, exploded, down, getup, pinned, rooted, stunned, silenced: s}}); practice: drill {shots, goals,
 ##            results {result: count}}; the Checking drill (#87; the start line's drill "Checking"): dummies {ids (the
 ##            boards, lap and centre dummies' skater ids), knockdowns, pins (#76), turns (the lap dummy's)}; the
 ##            Tip-ins, Passing and One-timers drills (#199): skill_drill {mode, reps, good, saved, wide, missed}
@@ -121,6 +123,9 @@ static var _game: WeakRef = null   # the game node, for its screens
 static var _screen := ""
 static var _watch: Node = null
 static var _closing := ""      # the game is closing (the match's end says "quit")
+static var _share := PackedStringArray()   # #399: the match's lines for LogShare (only while _sharing)
+static var _sharing := false
+static var _session_up := ""   # the session line as sent (args without paths)
 
 var n := 0                     # this match's number in the session
 var _m: Match
@@ -209,7 +214,7 @@ func tick(m: Match, intents: Array) -> void:
 		if s.state != _state[s.id]:
 			var d := {"kind": "act", "t": t, "who": s.id, "s": _sname(s.state), "was": _sname(_state[s.id]),
 					"for": t - float(_state_t[s.id]), "puck": s.has_puck}
-			if s.state == Skater.State.DEKE or s.state == Skater.State.SPIN:
+			if s.state == Skater.State.DEKE:
 				d["side"] = s.deke_dir
 			_write(d)
 			_state[s.id] = s.state
@@ -253,6 +258,7 @@ func close(m: Match) -> void:
 	if not bool(m.practice):
 		d["box"] = m.box.lines()   # #295: everyone's box score by skater id, with the points and the match's MVP
 		d["mvp"] = m.box.mvp(w)
+		d["control"] = m.control_lines()   # #393: the loss-of-control budget
 	if not _drill.is_empty():
 		d["drill"] = {"shots": _drill.get("shots", 0), "goals": _drill.get("goals", 0), "results": _results}
 	var dm: Variant = _prop(_game_node(), "dummies", null)
@@ -268,6 +274,11 @@ func close(m: Match) -> void:
 				"saved": int(sd.saved), "wide": int(sd.wide), "missed": int(sd.missed)}
 	_write(d)
 	_flush()
+	if _sharing:   # #399: this match's lines to the developers (on quit queued now, sent next launch)
+		_sharing = false
+		LogShare.match_done(_share, {"n": n, "dur": _t(), "practice": bool(m.practice),
+				"drill": Settings.text_of("drill") if bool(m.practice) else ""}, _closing != "")
+		_share = PackedStringArray()
 
 
 # --- one match ----------------------------------------------------------------------------------------------------
@@ -276,6 +287,8 @@ func _start(practice: bool, g: Node) -> void:
 	_n += 1
 	n = _n
 	_ms_start = Time.get_ticks_msec()
+	_sharing = LogShare.on()   # #399: the person said yes, and this build can send
+	_share = PackedStringArray([_session_up]) if _sharing else PackedStringArray()
 	_firm = float((Match as Script).get_script_constant_map().get("STICK_FIRM", 0.5))
 	for s in _m.skaters:
 		_state.append(s.state)
@@ -840,6 +853,9 @@ static func _open_session() -> bool:
 			"window": win, "args": OS.get_cmdline_user_args(), "snap": SNAP_EVERY / 60.0}
 	d.merge(consts)
 	_write(d)
+	var up := d.duplicate()
+	up["args"] = LogShare.safe_args(d["args"])
+	_session_up = JSON.stringify(clean(up), "", false)
 	_add_watch()
 	_flush()
 	return true
@@ -947,7 +963,10 @@ static func _build() -> String:
 
 static func _write(d: Dictionary) -> void:
 	if _f != null:
-		_f.store_line(JSON.stringify(clean(d), "", false))
+		var line := JSON.stringify(clean(d), "", false)
+		_f.store_line(line)
+		if _sharing:
+			_share.append(line)
 
 
 static func _flush() -> void:

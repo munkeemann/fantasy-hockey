@@ -6,6 +6,7 @@ extends SceneTree
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
+##       [--cells=deke@0.06,deke@0.18,dekel@0.18]   (any moment of a deke with the puck, #390: deke@ deke_dir -1, dekel@ +1)
 ##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
 ##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
@@ -20,7 +21,7 @@ extends SceneTree
 
 const DT := 1.0 / 60.0
 const SKATING := ["glide", "stride", "idle", "crossover", "crossover_r", "stop", "windup", "one_timer", "release",
-		"check", "deke", "deke_l", "spin", "poke", "fall", "down", "getup", "celebrate"]
+		"check", "deke", "deke_l", "stick", "fall", "down", "getup", "celebrate"]
 
 var _done := false
 
@@ -63,8 +64,7 @@ func _cell(what: String) -> Array:
 		"check": return ["check", Skater.State.CHECK, {"state_t": 0.11}]
 		"deke": return ["deke (dir -1)", Skater.State.DEKE, {"deke_dir": -1.0, "state_t": 0.12}]
 		"deke_l": return ["deke (dir +1)", Skater.State.DEKE, {"deke_dir": 1.0, "state_t": 0.12}]
-		"spin": return ["spin 0.17 s", Skater.State.SPIN, {"deke_dir": 1.0, "state_t": 0.17}]
-		"poke": return ["poke", Skater.State.POKE, {"state_t": 0.09}]
+		"stick": return ["stick check", Skater.State.STICK, {"state_t": 0.09}]
 		"fall": return ["fall 0.2 s", Skater.State.DOWN, {"state_t": 0.2}]
 		"down": return ["down (sliding)", Skater.State.DOWN, {"state_t": 1.2}]
 		"getup": return ["getup 0.22 s", Skater.State.GETUP, {"state_t": 0.22}]
@@ -147,6 +147,11 @@ func _cell(what: String) -> Array:
 		return ["%s %.2f s" % ["wrap" if fore else "wrap, backhand", wt], Skater.State.WRAP, {"state_t": wt, "wrap_fore": fore,
 				"has_puck": wt <= Wraparound.REACH_T, "hand_f": lerpf(Skater.HAND_F, 0.78 if fore else -0.78, wk * wk),
 				"hand_z": lerpf(Skater.HAND_Z, 1.07, wk)}]
+	# any moment of a deke with the puck (#390): deke@0.18 with deke_dir -1 (as the "deke" cell), dekel@0.18 with +1
+	if what.begins_with("deke@") or what.begins_with("dekel@"):
+		var dt2 := float(what.get_slice("@", 1))
+		var dd := 1.0 if what.begins_with("dekel") else -1.0
+		return ["deke %+d %.2f s" % [int(dd), dt2], Skater.State.DEKE, {"deke_dir": dd, "state_t": dt2, "has_puck": true}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))
@@ -260,7 +265,7 @@ func _run() -> void:
 			var cl := _cell(what)
 			label = cl[0]
 			_pose(v, s, cl[1], cl[2])
-		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE, Skater.State.SPIN,
+		if not s.is_goalie() and s.state in [Skater.State.SKATE, Skater.State.STOP, Skater.State.DEKE,
 				Skater.State.FLURRY] or (s.state == Skater.State.WRAP and s.has_puck):
 			var pk := MeshInstance3D.new()
 			pk.mesh = puck_mesh

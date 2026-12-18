@@ -33,7 +33,7 @@ extends SceneTree
 const GAME := preload("res://scripts/game.gd")
 const DT := 1.0 / 60.0
 const SIZES := [Vector2i(1600, 900), Vector2i(1280, 800)]
-const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
+const SCENES := ["front", "practice", "practice_spot", "compendium", "compendium_druid_greenskins_pad", "compendium_play_shooting", "lobby", "lobby_one", "lobby_beginner", "lobby_skin", "lobby_dup", "lobby_empty", "lobby_bots", "lobby_host", "lobby_difficulty", "settings", "settings_ice", "pause", "over", "hud1", "hud1_goal", "faceoff", "faceoff2", "faceoff4",
 		"hud2", "hud4", "bots", "practice_hud", "developer", "hud1_dev", "hud2_dev", "practice_dev",
 		"practice_tips", "practice_passing", "practice_onetimers", "cd1", "cd1_ready", "cd2", "cd4", "cd_practice", "cd_puck",
 		"board1", "board2", "board4", "over2", "over_host", "pops1", "pops1_left", "pops2", "pops4",   # (#295)
@@ -179,6 +179,14 @@ func _shoot(scene: String, size: Vector2i) -> void:
 			# One person, at the class step, a gamepad free.
 			_lobby(game, 1)
 			_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"]])
+		"lobby_beginner":
+			# #392: one person at the class step on the Paladin, a beginner-friendly class: the tag after the name.
+			_lobby(game, 1)
+			_lobby_press(game, [["kb1", "join"], ["kb1", "join"], ["kb1", "join"]])
+			var me: Dictionary = game._person("kb1")
+			me["role"] = "paladin"
+			me["picked"] = "paladin"
+			game.refresh_lobby()
 		"lobby_skin":
 			# #361: one person on the Greenskins at the class step on the Rogue, whose skins they step with L / Y: the panel
 			# shows the one worn ("Look 1/2") and its button. (A branch without the lass's model shows the cutpurse alone.)
@@ -736,10 +744,9 @@ func _views(game, view: Vector2) -> Array:
 
 func _project(game, cam: Camera3D, cell: Rect2) -> Array:
 	var shapes := []
-	var outline := StandIn.outline(0.0, 8)
 	var ice := []
-	for p in outline:
-		ice.append(Vector3(p.x, 0.0, p.y))
+	for e in RinkView.outline(0.0, 2.0, 8):
+		ice.append(e[0])
 	_poly(shapes, cam, cell, ice, Color(0.86, 0.92, 0.98), Color(0, 0, 0, 0))
 	for line in [[0.0, Color(0.85, 0.12, 0.12), 0.3], [Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3],
 			[-Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3], [Rink.GOAL_Z, Color(0.85, 0.12, 0.12), 0.08],

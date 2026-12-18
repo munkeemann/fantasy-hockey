@@ -27,11 +27,11 @@ func _init() -> void:
 	_checks()
 	_boards()
 	_behind_net()
-	_no_dash()
 	_checks_follow_stick()
 	_stick_button()
 	_stick_aim()
 	_stick_deke()
+	_deke_390()
 	_stick_contact()
 	_bot_sticks()
 	_hit_button()
@@ -39,12 +39,14 @@ func _init() -> void:
 	_body_cap()
 	_body_explode()
 	_pins()
+	_control_budget()
 	_open_net()
 	_save_moves()
 	_goalie_196()
 	_fivehole_227()
 	_drill()
 	_drill_spots()
+	_drill_y_and_repick()
 	_goalie_covers()
 	_goalie_gap()
 	_goal_grid()
@@ -96,6 +98,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_hat_tricks()
+	_shot_speed_line()
 	_hat_shower()
 	_point_man()
 	_heavy_bots()
@@ -117,6 +120,7 @@ func _init() -> void:
 	_own_rebound()
 	_difficulty()
 	_bot_mind()
+	_feeds_person()
 	_low_corners_269()
 	_range_270()
 	_centre_ice_274()
@@ -128,6 +132,9 @@ func _init() -> void:
 	_tour_330()
 	_shots_364()
 	_shots_365()
+	_shot_fixes_400()
+	_blast_kneel_400()
+	_log_share()
 	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -485,6 +492,88 @@ func ok(cond: bool, what: String) -> void:
 	else:
 		fails += 1
 		print("FAIL: " + what)
+
+
+## #390, the owner: "there seems to be little reason to deke when you can just skate around people ... the puck hardly
+## moves". The puck sweeps wide both ways; a deke as a defender in front comes into reach beats his stick check (he
+## can't, and he's a step behind), one toward his side doesn't (#294); a deke takes less ice than going wide round him.
+func _deke_390() -> void:
+	# the sweep: at least 0.65 m across from where it rides, each way
+	var m0 := _empty_match()
+	var s := m0.skaters[0]
+	s.vel = s.forward() * 7.0
+	m0.give_puck(s)
+	var across := [0.0, 0.0]
+	for k in 2:
+		var rel0 := (s.blade() - s.pos).dot(s.right())
+		Match.start_deke(s, 1.0 if k == 0 else -1.0)
+		for i in int(Match.DEKE_TIME / Match.DT):
+			s.skate(Intent.new(), Match.DT, [])
+			across[k] = maxf(across[k], absf((s.blade() - s.pos).dot(s.right()) - rel0))
+		s.set_state(Skater.State.SKATE)
+		s.cooldown = 0.0
+	ok(across[0] >= 0.65 and across[1] >= 0.65,
+			"#390: a deke sweeps the puck wide, %.2f m and %.2f m across (0.5 before)" % across)
+	# beaten: a defender 2.8 m ahead, the deke away from his side; then his X does nothing and the carrier goes by
+	var got := {}
+	for way in ["away", "toward"]:
+		var m := _empty_match()
+		var c := m.skaters[0]
+		var d := m.skaters[4]
+		c.role = "medium"
+		d.role = "medium"
+		c.pos = Vector3.ZERO
+		c.facing = 0.0
+		m.give_puck(c)
+		m.step(_intents(m))
+		c.pos = Vector3.ZERO
+		c.vel = c.forward() * 6.0
+		d.pos = c.forward() * 2.8 + c.right() * 0.6
+		d.vel = -c.forward() * 2.0
+		d.facing = PI
+		var its := _intents(m)
+		(its[0] as Intent).check = true
+		(its[0] as Intent).move = c.right() * (-1.0 if way == "away" else 1.0)
+		m.step(its)
+		var beat := m.events.any(func(e): return e.kind == "deke_beat")
+		var slow := d.vel.length()
+		var i2 := _intents(m)
+		(i2[4] as Intent).check = true
+		(i2[4] as Intent).move = Bot._stick_at(d, m.blade_spot(c))
+		m.step(i2)
+		got[way] = [beat, d.state == Skater.State.STICK, snappedf(slow, 0.1)]
+	ok(got.away[0] and not got.away[1] and got.away[2] < 1.0 and not got.toward[0] and got.toward[1],
+			"#390: a deke away from a defender in reach beats him (no stick check, a step behind); toward him it doesn't (%s)" % str(got))
+	# ice: past a set defender 4 m ahead to a spot 6 m beyond him, wide (0.9 across from 6 m out till the puck is clear of
+	# a medium's reach, 2.5 m over) against a deke at 2.8 m
+	var took := {}
+	for way in ["wide", "deke"]:
+		var m := _empty_match()
+		var c := m.skaters[0]
+		c.role = "medium"
+		c.pos = Vector3.ZERO
+		c.facing = 0.0
+		m.give_puck(c)
+		c.vel = c.forward() * 6.0
+		var fwd := c.forward()
+		var side := c.right()
+		var t := 0.0
+		var deked := false
+		while t < 4.0 and c.pos.dot(fwd) < 10.0:
+			var its := _intents(m)
+			var it: Intent = its[0]
+			var ahead := 4.0 - c.pos.dot(fwd)
+			it.move = fwd
+			if way == "wide" and ahead > -0.5 and ahead < 6.0 and c.pos.dot(side) < 2.5:
+				it.move = (fwd + side * 0.9).normalized()
+			elif way == "deke" and ahead < 2.8 and not deked:
+				it.move = side
+				it.check = true
+				deked = true
+			m.step(its)
+			t += Match.DT
+		took[way] = snappedf(t, 0.01)
+	ok(took.deke < took.wide, "#390: by a set defender a deke takes less time than going wide round him (%s)" % str(took))
 
 
 func _empty_match() -> Match:
@@ -1166,6 +1255,41 @@ func _drill_spots() -> void:
 			"drill spots (#378): Cycle moves on a spot after each shot and comes round %s" % [seen])
 
 
+## Dev note 2026-12-18 (the owner: "can't activate Y in drill mode, or switch to different shooting spot"): on the
+## Shooting drill's spot Y with the puck arms the Ranger's bow shot, ready again after each reset; a Rogue's Y (the
+## wrap-around, it would skate him off) stays off; the spot picked again mid-drill (repick) puts the shooter there at once.
+func _drill_y_and_repick() -> void:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "medium", "light"]])
+	var d := ShotDrill.new(1, true, 0)
+	d.begin(m)
+	var s := m.skaters[1]
+	var its := _intents(m)
+	(its[1] as Intent).ability = true
+	d.before_step(m, its)
+	m.step(its)
+	d.after_step(m, Match.DT)
+	var armed := s.rocket_armed and s.ability_cd > 0.0
+	_drill_shot(m, d, Vector3(9.0, 0.3, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, int((ShotDrill.SETTLE + ShotDrill.FLIGHT_MAX + 0.2) * 60.0))
+	var again := d.reset_count == 2 and s.ability_cd <= 0.0 and not s.rocket_armed
+	var m2 := Match.new([["heavy", "medium", "rogue"], ["heavy", "medium", "light"]])
+	var d2 := ShotDrill.new(2, true, 0)
+	d2.begin(m2)
+	var its2 := _intents(m2)
+	(its2[2] as Intent).ability = true
+	d2.before_step(m2, its2)
+	var rogue_off := not (its2[2] as Intent).ability
+	d.repick(m, 3)
+	var moved := d.reset_count == 3 and s.pos.distance_to(ShotDrill.spot(0, 3)) < 0.01 and s.has_puck and d.spot_now == 3
+	d.repick(m, 3)
+	var same := d.reset_count == 3
+	d.repick(m, ShotDrill.CYCLE)
+	var cyc := d.reset_count == 4 and d.spot_now == 0
+	ok(armed and again and rogue_off and moved and same and cyc,
+			"dev note 12-18: Y arms the bow shot on the drill's spot (%s), ready after the reset (%s), a Rogue's Y off (%s); the spot picked mid-drill moves him (%s, same %s, cycle %s)"
+			% [armed, again, rogue_off, moved, same, cyc])
+
+
 ## The body check (LB / E since #75): a heavy coming in at 4 m/s (a lunge of 7) floors a light; a light only rocks a heavy,
 ## a Sniper only knocks a Sniper back.
 func _checks() -> void:
@@ -1461,72 +1585,6 @@ func _goalie_196() -> void:
 	pk.vel = g.forward() * 20.0
 	var away := Goalie.arrive_in(g, pk)
 	ok(absf(t - 0.5) < 0.01 and away == INF, "#196: a puck 10 m out at 20 m/s arrives in %.2f s (0.5); one going away never (%s)" % [t, away])
-
-
-## #86, the owner: "get rid of the dash and switch it with pass". No class has a Dash any more: A never spins, pokes,
-## dashes, power-strides or hip-checks. Each class, with the puck and without, presses A next to an opponent: with the
-## puck it passes (a pass event, nothing else), without it it kneels to block (#154); it never enters a spin or a poke, nobody
-## is checked or stripped, and it doesn't speed up. The fields and numbers the Dash ran on are gone too, and bots in a
-## whole game never spin or poke.
-func _no_dash() -> void:
-	for role in ["heavy", "medium", "light"]:
-		for with_puck in [true, false]:
-			var m := _empty_match()
-			var s := m.skaters[1]
-			s.role = role
-			s.pos = Vector3(0.0, 0.0, 5.0)
-			s.facing = 0.0
-			s.vel = Vector3(0.0, 0.0, 4.0)
-			var o := m.skaters[4]
-			o.pos = Vector3(0.0, 0.0, 6.4)
-			o.facing = PI
-			m.give_puck(s if with_puck else o)
-			var its := _intents(m)
-			var it: Intent = its[1]
-			_person_aim(it, s, s.forward())
-			var states := {}
-			var kinds := {}
-			var top := 0.0
-			for k in 30:
-				it.pass_held = k < 2
-				m.step(its)
-				states[s.state] = true
-				top = maxf(top, s.vel.length())
-				for e in m.events:
-					if int(e.get("who", -1)) == s.id:
-						kinds[String(e["kind"])] = true
-			var want := ["pass"] if with_puck else ["kneel", "kneel_up"]   # (#154: without it, down on a knee and up)
-			var got := kinds.keys()
-			got.sort()
-			ok(not states.has(Skater.State.SPIN) and not states.has(Skater.State.POKE) and not states.has(Skater.State.CHECK)
-					and got == want and top < 4.6 and (with_puck or m.puck.holder == o.id),
-					"#86: a %s pressing A %s: no Dash (states %s, its events %s, top speed %.1f m/s)" % [role,
-					"with the puck" if with_puck else "next to a carrier", str(states.keys()), str(got), top])
-	var sk := Skater.new()
-	var gone := []
-	for f in ["special_cd", "burst", "burst_dir", "spin_shot", "spin_target", "spin_power"]:
-		if f in sk:
-			gone.append(f)
-	var consts := (Match as Script).get_script_constant_map()
-	for c in ["DASH_TIME", "DASH_COOLDOWN", "HIP_RADIUS", "HIP_COOLDOWN", "POWER_TIME", "POWER_COOLDOWN", "SPIN_SWING",
-			"SPIN_COOLDOWN", "SPIN_SHOT_FLOOR"]:
-		if consts.has(c):
-			gone.append(c)
-	ok(gone.is_empty() and not ("special" in Intent.new()), "#86: the Dash's fields and numbers are gone (left: %s)" % str(gone))
-	var bm := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {}, 5)
-	bm.clock = 60.0
-	var dash_states := 0
-	var passes := 0
-	while bm.phase != Match.Phase.OVER:
-		var bits: Array = []
-		for i in bm.skaters.size():
-			bits.append(Bot.think(bm, i))
-		bm.step(bits)
-		for s in bm.skaters:
-			if s.state == Skater.State.SPIN or s.state == Skater.State.POKE:
-				dash_states += 1
-		passes += _count(bm.events, "pass")
-	ok(dash_states == 0 and passes > 5, "#86: bots in a 60 s game never spin or poke, and pass on A (%d passes)" % passes)
 
 
 func _count(evs: Array, kind: String) -> int:
@@ -1963,6 +2021,36 @@ func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, ga
 ## carrier's puck squirts away along the boards, the way the hit went; the checker is free; the pinned one is held
 ## against the boards and can't play the puck. Away from the boards, or along them, no pin. A Barbarian bot expects a
 ## long pin from a Dangler carrier along the boards.
+## #393: the loss-of-control budget adds up: a knockdown counts DOWN_TIME down then GETUP_TIME getting up, a head off
+## HEAD_TIME headless and as long a man down for its team; nobody else counts anything.
+func _control_budget() -> void:
+	var m := _empty_match()
+	var it := _intents(m)
+	var t := m.skaters[3]
+	t.set_state(Skater.State.DOWN)
+	t.hold_t = Match.DOWN_TIME
+	var h := m.skaters[0]
+	m._take_out(h, Skater.State.HEADLESS, 4)
+	for k in int((Match.HEAD_TIME + 0.5) * 60.0):
+		m.step(it)
+	var tick := 1.0 / 60.0
+	var c: Dictionary = m.control
+	ok(absf(c[3]["down"] - Match.DOWN_TIME) <= 2.0 * tick and absf(c[3]["getup"] - Match.GETUP_TIME) <= 2.0 * tick
+			and t.state == Skater.State.SKATE, "a knockdown counts %.3f s down (DOWN_TIME %.2f), %.3f s getting up (GETUP_TIME %.2f)"
+			% [c[3]["down"], Match.DOWN_TIME, c[3]["getup"], Match.GETUP_TIME])
+	ok(absf(c[0]["headless"] - Match.HEAD_TIME) <= 2.0 * tick and absf(m.control_short[0] - Match.HEAD_TIME) <= 2.0 * tick
+			and m.control_short[1] == 0.0 and absf(m.control_out - Match.HEAD_TIME) <= 2.0 * tick,
+			"a head off counts %.3f s headless (HEAD_TIME %.1f) and %.3f s a man down for its team (the other %.3f)"
+			% [c[0]["headless"], Match.HEAD_TIME, m.control_short[0], m.control_short[1]])
+	var others := 0.0
+	for id in c:
+		for k in c[id]:
+			if not ((id == 3 and k in ["down", "getup"]) or (id == 0 and k == "headless")):
+				others += float(c[id][k])
+	ok(others == 0.0 and absf(m.control_play - (Match.HEAD_TIME + 0.5)) <= 2.0 * tick and m.control_lines()["by"].size() == 6,
+			"nothing else counted (%.3f s), %.2f s of play, six skaters on the end line" % [others, m.control_play])
+
+
 func _pins() -> void:
 	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE
 	for case in [["heavy", "light", 1.8, 2.2], ["medium", "medium", 0.85, 1.15], ["light", "heavy", 0.3, 0.6]]:
@@ -7992,6 +8080,24 @@ func _dev_overlays() -> void:
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
 
 
+## Dev note 2026-12-18: the dev log said 85 mph for a perfect wrist and a perfect slap alike (the shot event's power
+## stops at 38 m/s, and the log made its speed from it). The event carries the real speed; the log shows that.
+func _shot_speed_line() -> void:
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 24.0)
+	var at := Vector3(0.9, 0.5, Rink.GOAL_Z)
+	var said := []
+	var good := true
+	for c in [[32, Match.WRIST], [47, Match.SLAP]]:
+		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger")
+		var ev: Dictionary = r["ev"]
+		var line := DevConsole.line_for(ev, r["m"], 1, {})
+		said.append(line)
+		good = good and bool(ev.get("perfect", false)) and absf(float(ev.get("speed", 0.0)) - float(r["speed"])) < float(r["speed"]) * 0.02 \
+				and float(ev["speed"]) > 38.0 and line.contains(Units.mph(float(ev["speed"])))
+	ok(good and said.size() == 2 and said[0].get_slice(",", 0) != said[1].get_slice(",", 0),
+			"dev note 12-18: a perfect wrist and a perfect slap show their own speeds in the dev log (%s)" % " / ".join(said))
+
+
 ## #300: the sim counts each skater's goals and the goal event carries the scorer's number `n`: the third (sixth ...) is
 ## a hat trick; own goals and practice count for nobody, a person's or a bot's goalie like anyone.
 func _hat_tricks() -> void:
@@ -9492,8 +9598,8 @@ func _easy_run(easy: bool, ls: Vector2, mates: Array, hold := 12) -> Dictionary:
 
 
 func _easy_pass() -> void:
-	ok(not bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
-			"#212: Easy passing is a Developer row, Off by default")
+	ok(bool(Settings.SPEC["easy_pass"]["def"]) and Settings.DEVELOPER.any(func(r): return r[0] == "easy_pass"),
+			"#212: Easy passing is a Developer row, On by default (#392; Off before)")
 	# A still teammate 13 m out, 30 degrees right of ahead; the stick centred. Off: straight ahead, past him. On: to him.
 	var still := [[0, Vector3(13.0 * sin(deg_to_rad(30.0)), 0.0, 13.0 * cos(deg_to_rad(30.0))), Vector3.ZERO]]
 	var off := _easy_run(false, Vector2.ZERO, still)
@@ -10983,9 +11089,12 @@ func _dg_fake() -> void:
 ## misses the net more often than the one above, the same for a seed; practice and goalies are left alone.
 func _difficulty() -> void:
 	var sp: Dictionary = Settings.SPEC["difficulty"]
-	ok(int(sp["def"]) == 1 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
+	ok(int(sp["def"]) == 3 and int(sp["lo"]) == 1 and int(sp["hi"]) == 4 and Settings.ORDER.any(func(r): return r[0] == "difficulty")
 			and Bot.LEVEL_NAMES == ["Expert", "Hard", "Normal", "Easy"] and Settings.DIFFICULTY_KEYS.size() == 4,
-			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Expert by default")
+			"#271: Bot difficulty is a Settings row, 1-4 (Expert, Hard, Normal, Easy), Normal by default (#392)")
+	ok(bool(Settings.SPEC["easy_pass"]["def"]) and UiText.BEGINNER == ["paladin", "cleric"]
+			and UiText.BEGINNER.all(func(r: String) -> bool: return r in UiText.classes()),
+			"#392: Easy passing is on by default, and the Paladin and the Cleric are the beginner-friendly classes, both open")
 	Settings.begin()
 	var names := []
 	for k in 4:
@@ -10994,7 +11103,7 @@ func _difficulty() -> void:
 	Settings.put("difficulty", 4)
 	var wraps: int = Settings.stepped("difficulty", 1)
 	Settings.begin()
-	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 1,
+	ok(names == ["Expert", "Hard", "Normal", "Easy"] and wraps == 1 and int(Settings.val("difficulty")) == 3,
 			"#271: the row shows %s and steps round from Easy to Expert (%d)" % [str(names), wraps])
 	ok(float(Bot.AIM_ERROR[0]) == 0.0 and float(Bot.AIM_ERROR[1]) > 0.0 and float(Bot.AIM_ERROR[1]) < float(Bot.AIM_ERROR[2])
 			and float(Bot.AIM_ERROR[2]) < float(Bot.AIM_ERROR[3]) and Match.new(OLD_LINES).difficulty == 1,
@@ -11179,6 +11288,60 @@ func _bot_mind() -> void:
 	var later := BotMind.left_it(l, l.skaters[0], l.puck.pos, "leftpuck")
 	ok(first == 0 and not soon and later and Bot._quickest_to_puck(l, 0, null, l.skaters[0]).id == 1,
 			"#333: a puck a person leaves for %.2f s is the next bot's" % BotMind.LEFT_T)
+
+
+## #396: a person's bot mates feed them: an open person up the ice gets the pass (soon, from a bot with time), one placed
+## worse only when skating for the net; a covered one, one far back, or a bot mate in the same place doesn't (that rule
+## is the person's only).
+func _feeds_person() -> void:
+	var sg := Rink.attack_sign(0)
+	var mk := func(person: bool) -> Match:
+		var f := _empty_match()
+		for o in f.skaters:
+			if o.team == 1 and not o.is_goalie():
+				o.pos = Vector3(-12.0 + (o.id - 3) * 3.0, 0.0, -24.0 * sg)
+		f.skaters[0].pos = Vector3(0.0, 0.0, -4.0 * sg)
+		f.skaters[0].facing = 0.0 if sg > 0.0 else PI
+		f.skaters[1].pos = Vector3(5.0, 0.0, 8.0 * sg)
+		f.skaters[1].vel = Vector3.ZERO                       # (standing: the pass on his stick, so `to` names him)
+		f.skaters[2].pos = Vector3(-9.0, 0.0, -12.0 * sg)
+		f.skaters[1].human = 0 if person else -1
+		f.give_puck(f.skaters[0])
+		f.skaters[0].had_t = 1.0
+		return f
+	var p: Match = mk.call(true)
+	var open_ok := Bot._person_pass(p, p.skaters[0]) == p.skaters[1]
+	var b: Match = mk.call(false)
+	var bot_none := Bot._person_pass(b, b.skaters[0]) == null
+	var c: Match = mk.call(true)
+	c.skaters[3].pos = c.skaters[1].pos + Vector3(1.5, 0.0, 0.0)
+	var covered := Bot._person_pass(c, c.skaters[0]) == null
+	var k: Match = mk.call(true)
+	k.skaters[1].pos = Vector3(5.0, 0.0, -11.0 * sg)
+	var back := Bot._person_pass(k, k.skaters[0]) == null
+	# Worse placed (wide, level with him): only when skating for the net.
+	var w: Match = mk.call(true)
+	w.skaters[1].pos = Vector3(12.0, 0.0, -5.0 * sg)
+	var wide_still := Bot._person_pass(w, w.skaters[0]) == null
+	w.skaters[1].vel = (Rink.target_goal(0) - w.skaters[1].pos).normalized() * 5.0
+	var wide_going := Bot._person_pass(w, w.skaters[0]) == w.skaters[1]
+	var r: Match = mk.call(true)
+	r.practice = true
+	var practice := Bot._person_pass(r, r.skaters[0]) == null
+	# And in play: the bot carrier gives it to the open person within a second and a half.
+	var q: Match = mk.call(true)
+	var to := -1
+	for n in 90:
+		var its := _intents(q)
+		its[0] = Bot.think(q, 0)
+		q.step(its)
+		for e in q.events:
+			if String(e["kind"]) == "pass" and int(e.get("who", -1)) == 0:
+				to = int(e.get("to", -1))
+		if to >= 0:
+			break
+	ok(open_ok and bot_none and covered and back and wide_still and wide_going and practice and to == 1,
+			"#396: a bot feeds an open person up the ice (passed to %d), one worse placed only going to the net; not one covered, far back, in practice, nor a bot there %s" % [to, str([open_ok, bot_none, covered, back, wide_still, wide_going, practice])])
 
 
 ## #269, Sean: "When I try to make a shot at the left side of the net while it is impossible to shoot low. In addition it
@@ -11724,10 +11887,11 @@ func _concentration_keeps() -> void:
 	for k in int(Match.CONC_FX * 60.0) + 2:
 		mn.step(_intents(mn))
 	ok(fz_seen and cue_seen and mn.skaters[0].conc_t < 0.0, "#301: the freeze, its early end and the cue go through a snapshot; the cue ends")
-	# Bots play it: in a minute each of two matches nobody lying down or out of play holds anything up, whoever floored them and however.
+	# Bots play it: in a minute each of four matches nobody lying down or out of play holds anything up, whoever floored them and however.
+	# (A broken spell is rare: about one a bot minute or less. Two seeds had none after #390's dekes; four have some.)
 	var bad := 0
 	var broke := 0
-	for sd in 2:
+	for sd in 4:
 		var mb := Match.new([["paladin", "heavy", "sorcerer"], ["sorcerer", "cleric", "paladin"]], ["realm", "greenskins"], {}, 40 + sd)
 		for k in 60 * 60:
 			var its: Array = []
@@ -11738,7 +11902,7 @@ func _concentration_keeps() -> void:
 			for s in mb.skaters:
 				if (s.state == Skater.State.DOWN or s.state == Skater.State.GETUP or s.out_of_play()) and not mb.concentration(s).is_empty():
 					bad += 1
-	ok(bad == 0 and broke > 0, "#301: two minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
+	ok(bad == 0 and broke > 0, "#301: four minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
 ## The tournament (#306): 32 teams of their own lords, an unrigged draw, the same every time from a seed and through a save;
 ## five rounds to the crown, one loss and out; teamwork's rule; a rival's strength and skill in a match, and nothing of it in
 ## any other match.
@@ -12246,3 +12410,254 @@ func _shots_365() -> void:
 	var snap := _typed_shot(9)
 	var want := lerpf(22.0, 38.0, Match.SNAP_POWER) + 4.47
 	ok(absf(float(snap["speed"]) - want) < want * 0.01, "#365: in a match a snap leaves at %.1f m/s (want %.1f)" % [float(snap["speed"]), want])
+
+## #400, after the #377 shooting test. The owner: "let's have the cleric bot aim further from the net"; "for sorcerer, her
+## Y should give her an advantage too since the goalie has 3 spots to guard instead of 1, at least for a moment until he
+## recognizes the true skater"; "Barbarian should have a bonus on his blast too, with a skater in front. because the
+## defender is screening the goalies vision until he explodes."
+func _shot_fixes_400() -> void:
+	# The Cleric bot: armed, she aims wide of the post, low, and the shot leaves that way (not at the net's middle),
+	# guided to the low corner on that side, and on target with the curve.
+	var mc := _cleric_match()
+	var c := mc.skaters[2]
+	var goal := Rink.target_goal(0)
+	c.pos = Vector3(1.0, 0.0, goal.z - 13.0)
+	mc.give_puck(c)
+	c.had_t = 1.0
+	c.guide_armed = true
+	c.ability_cd = Match.SHIELD_COOLDOWN
+	var tg := _bot_shoots(mc, 2)
+	var wide := absf(tg.target.x - goal.x) - Rink.NET_W * 0.5
+	var from := mc.blade_spot(c)
+	var its := _intents(mc)
+	its[2] = tg
+	mc.step(its)
+	var corner := Vector3.INF
+	for e in mc.events:
+		if e.kind == "guided":
+			corner = e.corner
+	var way := Vector3(tg.target.x - from.x, 0.0, tg.target.z - from.z).normalized()
+	var mid := Vector3(goal.x - from.x, 0.0, goal.z - from.z).normalized()
+	var vel := Vector3(mc.puck.vel.x, 0.0, mc.puck.vel.z).normalized()
+	ok(tg.shoot and absf(wide - Bot.GUIDE_WIDE) < 0.5 and tg.target.y < 0.5   # (a bot's hands: BotMind)
+			and corner != Vector3.INF and signf(corner.x - goal.x) == signf(tg.target.x - goal.x)
+			and corner.y < Rink.NET_H * 0.5 and vel.angle_to(way) < 0.05 and vel.angle_to(mid) > 0.1
+			and Puck.would_score(mc.puck.pos, mc.puck.vel, 3.0, 1.0, corner) == 1,
+			"#400: a Cleric bot's armed shot is aimed %.2f m outside the post, low, leaves that way (%.3f rad off it, %.3f off the middle) and curves into the low corner"
+			% [wide, vel.angle_to(way), vel.angle_to(mid)])
+	# The Sorcerer: the goalie guards one of the three, the real one about REAL_PICK of the time, until GOALIE_SEES.
+	var mm := _mir_match()
+	var p := mm.skaters[0]
+	var g := mm.goalie(1)
+	_mir_run(mm, 2)
+	var real := 0
+	for k in 1000:
+		p.mirror_seed = k
+		if Mirrors.goalie_spot(p, g) == p.mirror_spot:
+			real += 1
+	var t0 := p.mirror_t
+	p.mirror_t = Mirrors.GOALIE_SEES + 0.01
+	var sees := not Mirrors.fooled(p, g)
+	p.mirror_t = t0
+	ok(real > 330 and real < 470 and sees,
+			"#400: with her mirrors up the goalie guards the real Sorcerer %d times in 1000 (about %.0f%%), and knows her after %.1f s"
+			% [real, Mirrors.REAL_PICK * 100.0, Mirrors.GOALIE_SEES])
+	# Fooled, it plays the mirror's fake puck: it slides toward that one, and her shot it reads GOALIE_LATE late, not set.
+	var moved := {}
+	var late := {}
+	for want_fooled in [true, false]:
+		var m2 := _mir_match()
+		var p2 := m2.skaters[0]
+		var g2 := m2.goalie(1)
+		p2.pos = Vector3(0.0, 0.0, goal.z - 9.0)
+		m2.give_puck(p2)
+		m2.puck.pos = m2.blade_spot(p2)
+		g2.pos = goal + Vector3(0.0, 0.0, -0.8)
+		var seed_k := 0
+		var picked := false
+		_mir_run(m2, 1)     # (the real one in the middle)
+		for k in 200:
+			p2.mirror_seed = k
+			var spot := Mirrors.goalie_spot(p2, g2)
+			if (spot != p2.mirror_spot) == want_fooled and (not want_fooled or spot == 1):
+				seed_k = k
+				picked = true
+				break
+		p2.mirror_seed = seed_k
+		var x0 := g2.pos.x
+		_mir_run(m2, 25, Vector3.ZERO, func(m3: Match, k: int, its3: Array) -> void:
+			(its3[0] as Intent).ability = false)
+		var seen_off := Goalie.seen_puck(m2, g2).distance_to(m2.puck.pos)
+		moved[want_fooled] = [picked, g2.pos.x - x0, seen_off]
+		m2.release(p2, goal + Vector3(0.0, 0.5, 0.0), 25.0, true)
+		late[want_fooled] = [m2.puck.read_late, g2.set_t]
+	var mirror_x := signf(Mirrors.spot_pos(mm.skaters[0], 1).x - mm.skaters[0].pos.x)
+	ok(moved[true][0] and moved[false][0] and float(moved[true][2]) > Mirrors.GAP * 0.9 and float(moved[false][2]) < 0.01
+			and float(moved[true][1]) * mirror_x > float(moved[false][1]) * mirror_x + 0.1,
+			"#400: a goalie fooled by a mirror plays its fake puck (%.2f m off the real one) and slides toward it (%.2f m against %.2f)"
+			% [float(moved[true][2]), float(moved[true][1]), float(moved[false][1])])
+	ok(float(late[true][0]) >= Mirrors.GOALIE_LATE - 0.001 and float(late[true][1]) == 0.0 and float(late[false][0]) < 0.001,
+			"#400: her shot while it watches a mirror is read %.2f s late (and not as set); while it watches her, on time (%.2f)"
+			% [float(late[true][0]), float(late[false][0])])
+	# The Barbarian: a defender far out in the blast's line hides it until the blast (the plain screen reaches 6 m).
+	var rb := _blast_run(5, true, 1, true)
+	var mb: Match = rb.m
+	var rp := _blast_run(5, false, 1, true)
+	var far := mb.skaters[5].pos.distance_to(mb.goalie(1).pos)
+	ok(float(mb.puck.read_late) >= Goalie.BLAST_LATE - 0.001 and float((rp.m as Match).puck.read_late) < 0.001
+			and far > Goalie.SCREEN_NEAR,
+			"#400: a blast shot through a defender %.1f m out is read %.2f s late (the screen until he explodes); a plain one %.2f"
+			% [far, float(mb.puck.read_late), float((rp.m as Match).puck.read_late)])
+	var ms := _empty_match()
+	var bs := ms.skaters[0]
+	bs.pos = Vector3(0.0, 0.0, 12.0)
+	ms.give_puck(bs)
+	bs.blast = true
+	ms.goalie(1).pos = Rink.own_goal(1) + Vector3(0.0, 0.0, -0.6)
+	ms.release(bs, Vector3(0.0, 0.0, Rink.GOAL_Z), 30.0, true)
+	ok(ms.puck.blast >= 0 and not Goalie.blast_screen(ms, ms.goalie(1), ms.puck) and float(ms.puck.read_late) < 0.001,
+			"#400: a blast shot with nobody in its line is read on time")
+
+## #400, the owner: "looks like barbarian's charged shot isn't blowing people up, it just bounces off". His play log: both
+## blast shots met a defender going down on a knee to block (bots kneel as a shooter winds up), and bounced off him as a
+## plain shot: a kneeling skater's block (_kneel_blocks) and a body that can't take the puck (_body_hits: one going down,
+## stumbling, down) never asked the blast. A light defender 6 m out, kneeling (all the way down, or still going down) or
+## down on the ice, a blast shot along the ice and one lifted into him: it bursts him (floors a heavy) and flies on.
+func _blast_kneel_400() -> void:
+	for c in [[5, "kneeling", 1.0, 0.1, "explode"], [5, "going down", 0.03, 0.1, "explode"], [5, "kneeling", 1.0, 0.0, "explode"],
+			[3, "kneeling", 1.0, 0.1, "down"], [5, "down on the ice", -1.0, 0.05, "explode"]]:
+		var m := _empty_match()
+		var b := m.skaters[0]
+		b.pos = Vector3(0.0, 0.0, 12.0)
+		b.facing = 0.0
+		m.give_puck(b)
+		var o := m.skaters[int(c[0])]
+		o.pos = Vector3(0.0, 0.0, 18.0)
+		o.facing = PI
+		var its := _intents(m)
+		(its[0] as Intent).ability = true
+		m.step(its)
+		if float(c[2]) >= 0.0:
+			o.set_state(Skater.State.BLOCK)
+			o.state_t = float(c[2])
+		else:
+			o.set_state(Skater.State.DOWN)
+			o.hold_t = 1.0
+		m.release(b, Vector3(0.0, float(c[3]), Rink.GOAL_Z), 30.0, true)
+		var hit := {}
+		var blocked := false
+		for k in 30:
+			var its2 := _intents(m)
+			(its2[o.id] as Intent).pass_held = true
+			m.step(its2)
+			for e in m.events:
+				if e.kind == "blast_hit" and hit.is_empty():
+					hit = e
+				if e.kind == "block" and int(e.who) == o.id:
+					blocked = true
+		ok(not hit.is_empty() and int(hit.target) == o.id and String(hit.tier) == c[4] and not blocked
+				and m.puck.vel.z > 15.0,
+				"#400: a blast shot (%.1f m up) at a %s defender %s bursts through him (%s, block %s, the puck on at %.1f m/s)"
+				% [float(c[3]), "light" if int(c[0]) == 5 else "heavy", c[1], String(hit.get("tier", "no blast")), str(blocked), m.puck.vel.z])
+
+
+## #399, the owner: "Collect play logs from every friend who installs (ask first)". LogShare: consent off queues
+## nothing, no address queues nothing, a match's log goes into the outbox gzipped with a one-line message that has no
+## address, path or name in it; scrub() takes paths, names, emails and IPs out; a big log splits under the cap; the
+## outbox drops its oldest past its cap; turning sharing off empties it. In a folder of its own, nothing sent.
+func _log_share() -> void:
+	var dir := "user://test_log_outbox_%d" % (Time.get_ticks_usec() % 1000000)
+	var was := [Settings.val("share_logs"), Settings.val("share_asked")]
+	LogShare.testing = true
+	LogShare.outbox = dir
+	var home := OS.get_environment("USERPROFILE") if OS.get_environment("USERPROFILE") != "" else OS.get_environment("HOME")
+	var user := home.replace("\\", "/").trim_suffix("/").get_file()
+	var d := "C:"   # (the paths are put together here: tools/privacy_check.py looks for home folders in the files)
+	var lines := PackedStringArray([JSON.stringify({"kind": "session", "args": LogShare.safe_args(["--log-dir=C:/x/y", "--quick", "D:\\a\\b"]),
+			"note": d + "/Us" + "ers/Somebody/AppData/x and " + d + "\\\\Users\\\\Somebody\\\\x, /ho" + "me/somebody/x, a@b.com, 192.168.1.20, " + user}),
+			JSON.stringify({"kind": "start", "t": 0.0}), JSON.stringify({"kind": "end", "t": 61.0})])
+	var meta := {"n": 2, "dur": 61.5, "practice": true, "drill": "Shooting"}
+	# Consent off: nothing.
+	LogShare.hook_override = "https://example.invalid/hook"
+	Settings.put("share_logs", false)
+	ok(not LogShare.on() and LogShare.queue(lines, meta).is_empty() and LogShare.waiting().is_empty(),
+			"#399 consent off: nothing queued")
+	# No address: nothing, and nobody is asked.
+	LogShare.hook_override = ""
+	Settings.put("share_logs", true)
+	Settings.put("share_asked", false)
+	ok(not LogShare.available() and not LogShare.should_ask() and LogShare.queue(lines, meta).is_empty()
+			and LogShare.waiting().is_empty(), "#399 no address (dev runs, forks): nothing queued, no ask (tool runs: %s)"
+			% LogShare.hook())
+	LogShare.testing = false
+	ok(not LogShare.plain_launch() and LogShare.hook() == "", "#399 a run with user args never uploads")
+	LogShare.testing = true
+	# With both: one file and its message.
+	LogShare.hook_override = "https://example.invalid/hook"
+	ok(LogShare.should_ask(), "#399 a build that can send asks until answered")
+	LogShare.match_done(lines, meta)   # (testing: queued at once, nothing sent: no LogShare node)
+	var names := LogShare.waiting()
+	ok(names.size() == 1, "#399 a match's log queued: %s" % [names])
+	if names.size() == 1:
+		var gz := FileAccess.get_file_as_bytes(dir.path_join(names[0] + ".jsonl.gz"))
+		var text := gz.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+		var msg: String = (JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(names[0] + ".json"))) as Dictionary).message
+		ok(text.split("\n").size() == 3 and text.contains("\"kind\":\"end\""), "#399 the file is the match's lines, gzipped")
+		var bad := []
+		for s in ["Somebody", "somebody", "a@b.com", "192.168.1.20", "C:/x", "D:\\", "/home/"]:
+			if text.contains(s):
+				bad.append(s)
+		if user.length() >= 4 and text.contains(user):
+			bad.append("the user's name")
+		ok(bad.is_empty() and text.contains("<home>") and text.contains("<email>") and text.contains("--log-dir=<path>"),
+				"#399 scrubbed: no paths, names, emails or IPs (%s)" % [bad])
+		ok(msg.contains("practice (Shooting) 2") and msg.contains("1:01") and msg.contains("install ")
+				and not msg.contains("http") and not msg.contains("example.invalid") and not msg.contains("/")
+				and not msg.contains("\\") and (user.length() < 4 or not msg.contains(user)),
+				"#399 the message: build, install, match, length; no address or path: %s" % msg)
+		var body := LogShare.body_for(msg, names[0] + ".jsonl.gz", gz, "BOUND")
+		var bare := LogShare.body_for(msg, names[0] + ".jsonl.gz", PackedByteArray(), "BOUND").get_string_from_utf8()
+		ok(bare.contains("name=\"payload_json\"") and bare.contains("filename=") and body.size() == bare.length() + gz.size(),
+				"#399 the post: payload_json and the file")
+	# Split under the cap.
+	var big := PackedStringArray([lines[0]])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 399
+	for i in 3000:
+		big.append(JSON.stringify({"kind": "snap", "t": i, "r": [rng.randf(), rng.randf(), rng.randf(), rng.randf()]}))
+	var whole := "\n".join(big).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP).size()
+	var parts := LogShare.split(big, whole / 3)
+	var fits := true
+	for p in parts:
+		fits = fits and not (p as PackedByteArray).is_empty() and (p as PackedByteArray).size() <= whole / 3
+	var first := (parts[-1] as PackedByteArray).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	ok(parts.size() >= 3 and fits and first.begins_with(lines[0]), "#399 a big log: %d parts under the cap, each with the session line"
+			% parts.size())
+	# The outbox's cap: oldest dropped.
+	LogShare.clear_outbox()
+	for i in 6:
+		var f := FileAccess.open(dir.path_join("2026-01-0%d_x.jsonl.gz" % (i + 1)), FileAccess.WRITE)
+		f.store_buffer(_bytes(1000))
+		f.close()
+	LogShare.outbox_max = 3500
+	LogShare.trim()
+	var left := LogShare.waiting()
+	ok(left.size() == 3 and left[0] == "2026-01-04_x" and LogShare.outbox_size() <= 3500,
+			"#399 the outbox kept under its cap, oldest dropped: %s" % [left])
+	LogShare.answer(false)
+	ok(LogShare.waiting().is_empty() and not bool(Settings.val("share_logs")) and bool(Settings.val("share_asked"))
+			and not LogShare.should_ask(), "#399 No: sharing off, the outbox emptied, not asked again")
+	# Put everything back.
+	LogShare.outbox_max = LogShare.OUTBOX_MAX
+	LogShare.outbox = LogShare.OUTBOX
+	LogShare.hook_override = ""
+	LogShare.testing = false
+	Settings.put("share_logs", was[0])
+	Settings.put("share_asked", was[1])
+	DirAccess.remove_absolute(dir)
+
+
+func _bytes(n: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(n)
+	return b

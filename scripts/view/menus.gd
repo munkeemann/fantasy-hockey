@@ -28,7 +28,8 @@ extends CanvasLayer
 
 const SCREENS := ["front", "practice", "compendium", "lobby", "settings", "developer", "pause", "over", "join", "notice",
 		"tour_home", "tour_start", "tour_bracket", "tour_end",   # (#306: TournamentView)
-		"tour_camp"]   # (#312: CampView)
+		"tour_camp",   # (#312: CampView)
+		"share"]   # (#399: the ask about sending match logs, LogShare)
 ## The join screen's button row, left to right. The arena's plank (#51) hangs under the devices' at the top (#251): a click
 ## or a person's cursor steps Settings' "arena" (Castle, Tavern, Elven); a client's shows the host's and does nothing.
 const LOBBY_BUTTONS := ["lobby_start", "lobby_back"]
@@ -72,6 +73,7 @@ var over_board: ScoreBoard         # #295: the box score
 var _over_sub: Label
 var _over_note: Label
 var _pause_note: Label
+var _pause_spot: UiOption      # dev note 12-18: the Shooting drill's Spot row on the pause menu too
 var _footers := {}             # screen name -> its prompts along the bottom
 var _online := {"role": ""}    # update_online's last
 var _lobby_online: Label
@@ -110,6 +112,7 @@ func _ready() -> void:
 	_build_over()
 	_build_join()
 	_build_notice()
+	_build_share()
 	tour_view = TournamentView.new(self)
 	tour_view.build()
 	for k in _screens:
@@ -181,6 +184,9 @@ func back() -> bool:
 		"notice":
 			show_screen("front")
 			return true
+		"share":
+			show_screen("front")   # (not answered: asked again next launch; off till then)
+			return true
 	if screen.begins_with("tour_"):
 		tour_view.back()
 		return true
@@ -208,6 +214,9 @@ func press(id: String) -> void:
 			show_screen("front")   # (the progress shows there, and the new version starts from there)
 			_update.press()
 		"notice_ok":
+			show_screen("front")
+		"share_yes", "share_no":
+			LogShare.answer(id == "share_yes")   # #399
 			show_screen("front")
 		"over_teams":
 			game.enter_lobby()
@@ -763,7 +772,17 @@ func _class_card(role: String) -> Button:
 	v.add_child(name_l)
 	var w := _title(String(info.weight), "Small")
 	w.add_theme_color_override("font_color", UiTheme.GOLD)
-	v.add_child(w)
+	if UiText.beginner(role):
+		# #392: the beginner-friendly tag beside the weight.
+		var wr := UiTheme.hbox(8)
+		wr.alignment = BoxContainer.ALIGNMENT_CENTER
+		wr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		wr.add_child(w)
+		wr.add_child(UiTheme.tag("BEGINNER", 14))
+		v.add_child(wr)
+	else:
+		v.add_child(w)
 	b.focus_entered.connect(func() -> void:
 		_practice_text.text = String(info.line)
 		_practice_role = role
@@ -1166,6 +1185,10 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	var head := UiTheme.hbox(8)
 	head.add_child(_words(String(q.tag), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY, UiTheme.team(int(q.team)).lightened(0.1)))
 	head.add_child(_words(UiText.class_name_of(role), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY))
+	# #392: the beginner-friendly classes' tag, after the name (crowded, past two people: one word).
+	var easy := UiText.beginner(role)
+	if easy:
+		head.add_child(UiTheme.tag(UiText.BEGINNER_TAG if n <= 2 else "BEGINNER", UiTheme.F_SMALL if n <= 2 else 14))
 	if n <= 2:
 		var look := Skins.name_of(String(q.get("skin", "")))   # #361: the skin worn, else the faction's look
 		if look == "":
@@ -1224,7 +1247,7 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	else:
 		p.add_child(v)
 	_cells.append({"tag": q.tag, "name": UiText.class_name_of(role), "hand": ("Shoots: " + hand) if hand != "" else "", "key": q.key if hand != "" else "",
-			"skin": String(q.get("skin", "")), "skin_text": skin,
+			"skin": String(q.get("skin", "")), "skin_text": skin, "beginner": easy,
 			"bars": bars, "keys": ", ".join(said)})
 	return p
 
@@ -1341,8 +1364,9 @@ func _build_settings() -> void:
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
 		var o := _setting_row(inner, it)
-		o.custom_minimum_size.y = 37   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
-		                               # the Voices volume row; #271: 40 until the Bot difficulty row, 14 rows fit)
+		o.custom_minimum_size.y = 32   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
+		                               # the Voices volume row; #271: 40 until the Bot difficulty row; #394: 37 until the
+		                               # Rumble row; #399: 34 until the Share match logs row, 16 rows fit)
 		order.append(o)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)
@@ -1418,7 +1442,9 @@ func _refresh_settings() -> void:
 
 func _setting_step(dir: int, key: String) -> void:
 	Audio.ui("move")
-	if Settings.change(key, Settings.stepped(key, dir)):
+	if key == "share_logs":   # #399: the person's answer, as the ask's
+		LogShare.answer(bool(Settings.stepped(key, dir)))
+	elif Settings.change(key, Settings.stepped(key, dir)):
 		game.setting_changed(key)
 	_refresh_settings()
 
@@ -1433,6 +1459,14 @@ func _build_pause() -> void:
 	inner.add_child(UiTheme.rule(Color(UiTheme.GOLD, 0.5), 300))
 	for it in [["resume", "RESUME"], ["settings_p", "SETTINGS"], ["leave", "QUIT TO MENU"]]:
 		inner.add_child(_button(it[0], it[1], 340))
+	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): in the Shooting drill the spot can be
+	# picked here too, under RESUME; the shooter goes there on resuming (Game.resume, ShotDrill.repick).
+	_pause_spot = UiOption.new("Spot", "spot", 440)
+	_pause_spot.set_meta("id", "pause_spot")
+	_pause_spot.stepped.connect(_pause_spot_step)
+	_pause_spot.visible = false
+	inner.add_child(_pause_spot)
+	inner.move_child(_pause_spot, (_buttons["resume"] as Control).get_index() + 1)
 	_pause_note = _title("", "Small")
 	_pause_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pause_note.custom_minimum_size.x = 340
@@ -1443,6 +1477,18 @@ func _build_pause() -> void:
 	v.add_child(_panel(cols))
 	_first["pause"] = _buttons["resume"]
 	_footer("pause", [["Resume", "Esc", "Start"], ["Select", "Enter", "A"]])
+
+
+## The pause menu's Spot row (dev note 12-18): shown in the Shooting drill only (Game.pause).
+func pause_spot_row(on: bool) -> void:
+	_pause_spot.visible = on
+	_pause_spot.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
+
+
+func _pause_spot_step(dir: int) -> void:
+	Audio.ui("move")
+	ShotDrill.pick = posmod(ShotDrill.pick + dir, ShotDrill.SPOT_NAMES.size())
+	_pause_spot.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
 
 
 ## The controls, keyboard + mouse and gamepad side by side (UiText.CONTROLS; a goalie's, #103, set_goalie_controls).
@@ -1831,3 +1877,32 @@ func notice(title: String, text: String) -> void:
 	_notice_title.text = title
 	_notice_text.text = text
 	show_screen("notice")
+
+
+## The ask about sending match logs (#399), once, on the first launch of a build that can send them (Game:
+## LogShare.should_ask). YES / NO saves the answer (Settings' "Share match logs" changes it later); Esc / B leaves it
+## unanswered (off) till the next launch.
+func _build_share() -> void:
+	var v := _screen("share", 0.7)
+	var inner := UiTheme.vbox(14)
+	inner.add_child(_title(LogShare.ASK_TITLE, "H1"))
+	var t := _title(LogShare.ASK_TEXT, "Dim")
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 760
+	inner.add_child(_centered(t))
+	var sub := _title("You can change it any time in Settings: Share match logs.", "Small")
+	inner.add_child(_centered(sub))
+	var btns := UiTheme.hbox(18)
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	btns.add_child(_button("share_yes", "YES", 240))
+	btns.add_child(_button("share_no", "NO", 240))
+	inner.add_child(btns)
+	v.add_child(_panel(inner))
+	_first["share"] = _buttons["share_yes"]
+	_footer("share", [["Select", "Enter", "A"], ["Later", "Esc", "B"]])
+
+
+## Shows the ask (#399) with YES in focus.
+func ask_share() -> void:
+	show_screen("share")
+	focus_on("share_yes")

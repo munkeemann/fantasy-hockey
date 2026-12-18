@@ -51,7 +51,7 @@ Both have the smite and the holy light: they are the class's, not one character'
 ## The stick
 
 Each carries a Meshy hammer-stick, the owner's picks of the concept art, fitted by
-`tools/skaters/prep_paladin_stick.py` (stood on the blade, textures cut to 1024 px).
+`tools/skaters/prep_stick.py` (stood on the blade, textures cut to 1024 px).
 
 | The Realm: white steel and gold, a sun-marked warhammer head above the blade | The Greenskins: a bronze-plated shaft with a war hammer on top and a scowling sun medallion |
 |---|---|

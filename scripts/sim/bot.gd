@@ -3,7 +3,7 @@ extends RefCounted
 ## Bots: an Intent for any skater from the match as it stands. Simple hockey sense:
 ## - with the puck: skate up the ice round the defenders, shoot from the slot at the side of the net the goalie leaves
 ##   open, pass (on A, #86: along the ice the way it chose, through the teammate's stick, led) when pressured, when a
-##   teammate is clearly better placed, deke a defender in the way. (The Dash went with #86: no spin-o-ramas, dashes, power strides, hip checks or A pokes.)
+##   teammate is clearly better placed, deke a defender in the way.
 ## - a teammate has it: get open (a wing spot and a back-door spot by the far post); a pass coming in the slot is
 ##   one-timed.
 ## - they have it: the nearest presses the carrier (a stick check aimed at his puck when it's in reach, #77; a body check
@@ -147,6 +147,15 @@ const DROP_CHANCE := 0.25
 const PASS_PRESSED := 2.7      # m (#333): an opponent ahead this close makes a carrier look for a pass now ...
 const PASS_LOOK := 0.7         # ... else he has had it this long ...
 const PASS_BETTER := 0.08      # ... and gives it to a better placed mate this often a tick
+# #396: a person's bot mates feed them (_person_pass): after PERSON_LOOK s with the puck (times his "hold" habit), this
+# often a tick, when the person is open (no opponent within PERSON_OPEN m), the lane has time to spare (BotMind.pass_ok,
+# not forced), no more than PERSON_BACK m back toward our end, and placed as well as he is (with BotMind.PASS_PERSON) or
+# skating for their net at PERSON_RUN m/s or more. Matches without a person: none of it.
+const PERSON_LOOK := 0.4
+const PERSON_CHANCE := 0.15
+const PERSON_OPEN := 3.0
+const PERSON_BACK := 4.0
+const PERSON_RUN := 3.0
 const CARRY_EASE := 0.35       # #333: how much of the way to where he wants to go a carrier's stick comes round a tick
 const LANE_CLEAR := 1.4        # m: an opponent this close to a pass or shot line blocks it
 const HIT_CLOSING := 3.0       # m/s: coming at the carrier at least this fast, a bot hits him rather than pokes (#54)
@@ -250,6 +259,10 @@ const SHIELD_CHANCE := 0.12    # a tick, while a teammate carrier is being close
 const GUIDE_MIN := 7.0         # m from the net
 const GUIDE_FAR := 20.0
 const GUIDE_CHANCE := 0.03     # a tick, while she carries it in that band in front of the net
+# #400 (the owner: "let's have the cleric bot aim further from the net"): her armed shot is aimed this far outside the
+# post on _shot_spot's side, low (Match.GUIDE_LOW), and leaves that way, so the magic bends it into the corner. The #377
+# guided drill: 0 to 3 m outside all about 20%, 2-3 m low the best (22-23%), against 9-10% for her plain shot.
+const GUIDE_WIDE := 2.5
 # The Sorcerer's mirrors (#163). Claude's numbers: carrying into a defender close ahead (before the deke would), now and
 # then; which spot she takes is a coin of three (the stick left, right or centred).
 const MIRRORS_NEAR := 5.0      # m: a defender ahead this close
@@ -338,6 +351,7 @@ const TOE_SHARE := 0.5         # of the rest against a check from ahead: the toe
 const PUCK_SHIELD_NEAR := 2.2      # m: a heavy carrier with an opponent this close ...
 const PUCK_SHIELD_CHANCE := 0.04   # ... starts the shield this often a tick, and holds it while one stays that close
 const GAP_COMING := 1.5
+const DEKE_AT := 2.9           # m (#390): a carrier dekes a defender in front this close (inside Match.DEKE_BEAT_R)
 const GAP_SLACK := 1.0
 const GAP_FACE := 1.2          # rad (about 70 degrees)
 const GAP_SQUARE := 0.2        # rad (about 11 degrees)
@@ -691,6 +705,12 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		if fed != null:
 			_pass_to(s, fed, it)
 			return
+	# #396: a person on the team, open and placed or going to the net, gets it.
+	if s.had_t > PERSON_LOOK * (1.0 if m.practice else BotMind.habit(s, "hold", 1.0)):
+		var pp := _person_pass(m, s)
+		if pp != null and m.rng.randf() < PERSON_CHANCE:
+			_pass_to(s, pp, it)
+			return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -703,8 +723,9 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		if pressed or better:
 			_pass_to(s, mate, it)
 			return
-	# Beat a defender right in front: the deke (X).
-	if near and ahead and near_d < 2.3 and s.cooldown <= 0.0:
+	# Beat a defender right in front: the deke (X), as he comes into reach (#390: in Match.DEKE_BEAT_R it sells, and
+	# going wide of him is slower; before, at 2.3 m, his stick check usually came first).
+	if near and ahead and near_d < DEKE_AT and s.cooldown <= 0.0:
 		var side := signf((near.pos - s.pos).dot(s.right()))
 		it.move = (to_g.normalized() - s.right() * side * 1.2).normalized()
 		it.check = true
@@ -865,6 +886,16 @@ static func _reach_time(o: Skater, at: Vector3) -> float:
 	return (-v + sqrt(v * v + 2.0 * a * gap)) / a
 
 
+## Where a bot aims the Cleric's armed shot (#400): GUIDE_WIDE outside the post on the side _shot_spot picks (the one the
+## goalie leaves more of), at a low corner's height, on the goal line. It leaves that way and curves in to the corner.
+static func guided_spot(m: Match, s: Skater) -> Vector3:
+	var g := Rink.target_goal(s.team)
+	var side := signf(_shot_spot(m, s).x - g.x)
+	if side == 0.0:
+		side = 1.0
+	return Vector3(g.x + side * (Rink.NET_W * 0.5 + GUIDE_WIDE), Match.GUIDE_LOW, g.z)
+
+
 ## The spot in the net to shoot at: the side the goalie leaves more of, low or high.
 static func _shot_spot(m: Match, s: Skater) -> Vector3:
 	var g := Rink.target_goal(s.team)
@@ -934,6 +965,35 @@ static func _best_pass(m: Match, s: Skater) -> Skater:
 			best = o
 	if to_pm and (best == null or _spot_value(m, pm) + _to_person(m, pm) > best_v):
 		return pm                      # (no other pass on, or he is better placed anyway)
+	return best
+
+
+## #396: the person mate `s` would feed now (PERSON_LOOK's rule), or null: none on the team, in practice, or none open.
+## (Draws nothing from m.rng: bot-only matches play exactly as before.)
+static func _person_pass(m: Match, s: Skater) -> Skater:
+	if m.practice:
+		return null
+	var sg := Rink.attack_sign(s.team)
+	var g := Rink.target_goal(s.team)
+	var best: Skater = null
+	var best_v := -INF
+	for o in m.team_skaters(s.team):
+		if o == s or o.human < 0 or o.tied_up() or o.out_of_play():
+			continue
+		var d := o.pos.distance_to(s.pos)
+		if d < PASS_NEAR or d > 28.0 * Rink.SCALE or (o.pos.z - s.pos.z) * sg < -PERSON_BACK:
+			continue
+		if m.icing and s.pos.z * sg < 0.0 and o.pos.z * sg > 0.0:
+			continue                                  # (#107: it would ice)
+		if _open_by(m, o) < PERSON_OPEN or not BotMind.pass_ok(m, s, o, false):
+			continue
+		var to_g := Vector3(g.x - o.pos.x, 0.0, g.z - o.pos.z).normalized()
+		var v := _spot_value(m, o) + _to_person(m, o)
+		if v <= _spot_value(m, s) and o.vel.dot(to_g) < PERSON_RUN:
+			continue
+		if v > best_v:
+			best_v = v
+			best = o
 	return best
 
 
@@ -2219,8 +2279,8 @@ static func _wrap_at(m: Match, s: Skater, it: Intent) -> void:
 
 
 ## The Cleric's guided shot (#175, #198): carrying the puck GUIDE_MIN to GUIDE_FAR in front of the net (not from a
-## sharp angle): armed (Skater.guide_armed), she shoots it now at the corner _shot_spot picks (Intent.target;
-## Match._guided_shot carries it to the nearest corner), at Match.GUIDE_POWER; not armed and ready, now and then
+## sharp angle): armed (Skater.guide_armed), she shoots it now, aimed wide of the post on the side _shot_spot picks
+## (guided_spot, #400; Match._guided_shot bends it into that low corner), at Match.GUIDE_POWER; not armed and ready, now and then
 ## (GUIDE_CHANCE) Y arms it instead of whatever _carry chose (she shoots it on a later tick).
 static func _guided_at(m: Match, s: Skater, it: Intent) -> bool:
 	if s.puck_ability() != "guided" or not s.has_puck or not s.can_act() or s.had_t < 0.2 \
@@ -2237,7 +2297,7 @@ static func _guided_at(m: Match, s: Skater, it: Intent) -> bool:
 		return false
 	it.pass_held = false
 	it.check = false
-	it.target = _shot_spot(m, s)
+	it.target = guided_spot(m, s) if s.guide_armed else _shot_spot(m, s)
 	if s.guide_armed:
 		it.shoot = true
 		it.power = Match.GUIDE_POWER

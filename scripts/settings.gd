@@ -48,8 +48,9 @@ const ICE_NAMES := ["Classic", "Polished", "Worn", "Frozen lake"]
 const ICE_KEYS := ["classic", "polished", "worn", "lake"]
 ## The bots' level, "difficulty" 1-4 (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is
 ## their current accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard,
-## normal, and easy."): Bot.LEVEL_NAMES, 1 Expert (the bots of before, the default) to 4 Easy, each a little less
-## accurate (Bot.AIM_ERROR). The join screen's BOTS plank and this row cycle it; online the host's; practice ignores it;
+## normal, and easy."): Bot.LEVEL_NAMES, 1 Expert (the bots of before) to 4 Easy, each a little less
+## accurate (Bot.AIM_ERROR). A fresh install starts on 3 Normal (#392, the owner, on onboarding defaults: "Yes"; Expert
+## until then; a saved choice is kept). The join screen's BOTS plank and this row cycle it; online the host's; practice ignores it;
 ## --difficulty=expert|hard|normal|easy picks one for a run.
 const DIFFICULTY_KEYS := ["expert", "hard", "normal", "easy"]
 const SHOT_MODE_TEXT := ["The right stick aims at the same speed, LT held or not.",
@@ -62,12 +63,15 @@ const SPEC := {
 	"display": {"section": "video", "def": "windowed"},
 	"arena": {"section": "video", "def": 1, "lo": 1, "hi": 3},   # ARENA_NAMES: which arena the matches are played in
 	"ice": {"section": "video", "def": 1, "lo": 1, "hi": 4},     # ICE_NAMES: the ice's look (#185)
-	"difficulty": {"section": "gameplay", "def": 1, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271)
+	"difficulty": {"section": "gameplay", "def": 3, "lo": 1, "hi": 4},   # Bot.LEVEL_NAMES: the bots' level (#271; Normal, #392)
 	"cam_sens": {"section": "controls", "def": 1.0, "lo": 0.2, "hi": 3.0, "step": 0.1},
 	"invert_y": {"section": "controls", "def": false},
 	# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off by default (Claude's pick,
 	# for that reason): L3 does nothing; F on the keyboard toggles the puck cam either way (Controls.l3_cam).
 	"l3_puck_cam": {"section": "controls", "def": false},
+	# #394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity". Rumble.RUMBLE_NAMES: 1 Off,
+	# 2 Light (half strength), 3 Full (the default: Claude's pick); only this PC's people's own pads (scripts/view/rumble.gd).
+	"rumble": {"section": "controls", "def": 3, "lo": 1, "hi": 3},
 	"master_vol": {"section": "audio", "def": 0.8, "lo": 0.0, "hi": 1.0, "step": 0.1},
 	"music": {"section": "audio", "def": 1, "lo": 1, "hi": 5},       # which soundtrack option (MUSIC_NAMES)
 	"music_vol": {"section": "audio", "def": 0.7, "lo": 0.0, "hi": 1.0, "step": 0.1},
@@ -88,13 +92,22 @@ const SPEC := {
 	# default; on, each person's own view gets them (scripts/view/dev_overlay.gd, dev_console.gd).
 	"dev_overlays": {"section": "developer", "def": false},
 	# #212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your LS input,
-	# adjusting for their trajectory". Off by default; on, this PC's people's passes on A (Match.easy_aim).
-	"easy_pass": {"section": "developer", "def": false},
+	# adjusting for their trajectory". On, this PC's people's passes on A (Match.easy_aim). On by default since #392 (the
+	# owner's onboarding defaults: "Easy passing on"; off before, and a saved Off is kept).
+	"easy_pass": {"section": "developer", "def": true},
+	# #399, the owner: "Collect play logs from every friend who installs (ask first)". Off until the person answers the
+	# ask on the first launch of a build that can send (LogShare.should_ask); the Settings row changes it. DEFAULTS
+	# leaves both alone (KEEP): it's a privacy choice, not a setting to reset.
+	"share_logs": {"section": "privacy", "def": false},
+	"share_asked": {"section": "privacy", "def": false},
 }
+## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
+const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
-		["l3_puck_cam", "Puck cam on L3"],
+		["l3_puck_cam", "Puck cam on L3"], ["rumble", "Rumble"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
-		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"]]
+		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"],
+		["share_logs", "Share match logs"]]   # #399
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
 		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"]]
@@ -208,7 +221,8 @@ static func save() -> bool:
 
 static func reset() -> void:
 	for k in SPEC:
-		put(k, SPEC[k].def)
+		if not k in KEEP:
+			put(k, SPEC[k].def)
 	save()
 
 
@@ -337,6 +351,8 @@ static func text_of(key: String) -> String:
 			return "%d  %s" % [v, MUSIC_NAMES[clampi(int(v) - 1, 0, MUSIC_NAMES.size() - 1)]]
 		"sound_set":
 			return "Set %d" % v
+		"rumble":
+			return String(Rumble.RUMBLE_NAMES[clampi(int(v) - 1, 0, Rumble.RUMBLE_NAMES.size() - 1)])
 		"arena":
 			return ARENA_NAMES[clampi(int(v) - 1, 0, ARENA_NAMES.size() - 1)]
 		"ice":
