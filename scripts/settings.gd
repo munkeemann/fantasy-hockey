@@ -32,9 +32,9 @@ const DRILL_TEXT := ["The whole rink, the puck and both goalies. Each shot's arc
 		"From between the dots in front of the net, back there after every shot. Each shot's arc is drawn.",
 		"Three dummies to hit: one on the boards, one skating laps flat out, one at centre ice. They get back up.",
 		"You in goal: a shooter fires from all over the zone. Saves and goals are counted.",   # #103
-		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips; hold LT and let go in time to one-time it).",
+		"In the slot: a teammate shoots low from the point. Get your blade on it (the Monk tips; hold LT to one-time it).",
 		"Two teammates move each rep: pass to the one marked TARGET. Catches, misses and the pass's speed.",
-		"A teammate passes across to you: hold LT, then let go as the puck gets to you. Too early and you whiff."]   # #199
+		"A teammate passes across to you: hold LT and it goes as the puck gets to you."]   # #199
 ## The arenas, "arena" 1-3 (#51, the owner: "Next, let's make a new arena. this is a rink in the middle of a giant tavern
 ## with two levels"): 1 Castle (scripts/view/rink_view.gd), 2 Tavern, the Rowdy Alehouse (scripts/view/tavern_view.gd),
 ## 3 Elven, the lantern galleries (#203, scripts/view/elven_view.gd; the owner: "i love the river running under the

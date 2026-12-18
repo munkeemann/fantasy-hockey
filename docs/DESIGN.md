@@ -15,8 +15,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   Crosshair on open air = a real lifted shot along the crosshair at the held power. The power meter fills in 0.75 s
   then falls (bottom = fake), as in Slampipe. Since #86 LT only shoots; passes are A's (below, "Pass on A").
 - A / Space with the puck passes along the ice the way the left stick points relative to the skater (#86); held
-  without it, the skater drops to one knee to block shots (#154, "The block" below). LT held without it and let go
-  as a pass arrives is a one-timer (#348, "The one-timer's timing").
+  without it, the skater drops to one knee to block shots (#154, "The block" below). LT held without it as a pass or
+  shot arrives is a one-timer (#375; bots time a let-go, #348: "The one-timer's timing").
 - Classes of three weights with real differences (the user's Slampipe lesson: heavy slow + hard to knock over + hits hard,
   light fast + fragile, medium between with the best shot):
   - **heavy** (the Barbarian, called the Bruiser until #242; the Paladin): slow to get going, heavy momentum, hardest checks, hard to knock down.
@@ -1197,7 +1197,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   faces it (up-ice, `Skater.back_way`, #344; until then it kept the facing it had) instead of toward the stick, so a defender backing off a carrier with the stick pulled back kneels still facing him, not
   turning its back. Up again with RB still held, it skates backwards once more (sim test `_block_backwards`).
 - **In practice's skill drills** (#199): A without the puck is the block there too, and none of them asks for it: the
-  One-timers and Tip-ins drills want LT held without the puck, let go in time ("One-timer (hold, time it)"), the Passing drill A with
+  One-timers and Tip-ins drills want LT held without the puck ("One-timer (hold)", #375), the Passing drill A with
   it (a press made with the puck never kneels, even held on after the pass). Kneeling while waiting for a pass (the
   Passing drill's return or the One-timers' feed, about 15 m/s) bounces it off like any puck over `BLOCK_KEEP`.
 - **What it stops** (`Match._kneel_blocks`): once down, its body and the stick laid flat across the ice stop a loose puck
@@ -1222,7 +1222,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
 - **LT only shoots**: wherever the crosshair is (the net, a teammate, an opponent, the ice, the boards, open air), the
   puck goes exactly there at shot speed, a `shot` event; the left stick has no say. On a skater the point is where the
   ray meets his body (not his blade, as when it passed). The meter and the fake are as before; the one-timer (LT held
-  without the puck, let go as a pass arrives) goes at the crosshair too ("The one-timer's timing", #348). Claude's choice from the owner's "only to
+  without the puck as a pass arrives, #375) goes at the crosshair too ("The one-timer's timing", #348). Claude's choice from the owner's "only to
   shoot": a release at a teammate is a shot-speed puck, not a pass.
 - **Bots** pass on A: they press it with a target (a teammate's stick, led by where he's going) and the puck goes
   through it at once, the way they chose (`Match._bot_pass`); their LT is always a shot.
@@ -1280,7 +1280,7 @@ times to the second): goals within 2 s of a save by the same team's earlier shot
   since it was last shot, passed or bounced, in view (100 degrees either side, `SEES`) for his reaction plus 0.08 s, and
   his body within 60 degrees of the shot (`FACE_NET`) for 0.15 s. Else he only takes it, and shoots with his usual wind-up. While he
   waits he stands open, between the puck and the net (`open_up`, `Intent.face`). With under 0.32 s to see it, a snap; a rebound
-  half power at most (`PUT_BACK`). Practice and people: no such rule (a person has to turn the camera to the net, and time it: #348, below).
+  half power at most (`PUT_BACK`). Practice and people: no such rule (a person has to turn the camera to the net and hold LT: #375, below).
 - **The Monk** (`HABITS["monk"]`): reads it in 0.4 of the time, sees nearly all round, shoots from further side on, at full
   power, with under half the stray; and a Monk bot always tips a mate's shot instead of one-timing it.
 
@@ -1293,7 +1293,27 @@ with two more sets of 14 on the way to these numbers rebounds were about 5%. Goa
 now 69% of the goals (30). With a Monk for the Ranger a side: 6.4 goals a game, the Monk 1.33 each, the Barbarian 0.45. `PUT-BACKS`
 in selfplay counts all this. (All before #348: below.)
 
-### The one-timer's timing (#348)
+### The one-timer's timing (#348), and people's hold (#375)
+
+**People since #375.** Sean (17 Dec): "A tip in for a person makes more sense to just hold and it will instantly release for you" (he
+had found a hair trigger spammed did the same as timing it); the owner (18 Dec): "let's go with sean's idea on one-timers and tips, he's
+the hockey expert here." For a person (a crosshair in the intent) the timing below is gone; the bots keep it exactly (`Intent.swing`):
+
+- **Hold LT without the puck**: the stick is ready (drawn back, as before).
+- **The puck reaches the blade with LT still held** (the reach any pickup has, the tick a perfectly timed let-go would meet it): it goes at
+  once (`_pickups` -> `_swing_hit` with timing 0), the one-timer at the crosshair. The Monk's tips and a hot puck's bounce are as before
+  (`_leaves_to_one_timer`, `RECEIVE_MAX`): a shot or a pass reaching a held stick is one-timed, and that is the person's tip-in.
+- **Power**: a perfectly timed one-timer's, full (`swing_power(0)`, with a slap's 15% on top). Claude's pick: holding is what a perfect
+  let-go used to be, no weaker.
+- **Letting go early does nothing**: the stick comes down, no whiff, nothing to get over; the pass is then just taken. A tap is nothing too.
+  Spamming LT gets nothing a hold doesn't: the tick the puck comes LT is either down (a full one-timer, as held) or up (taken on the
+  stick, and a press then is an ordinary shot's meter).
+- **Too far**: a puck that never comes within reach goes by, as before (and no swing at it).
+- **Online**: the host sees a press up to that person's lag (`Intent.lag`, `SWING_LAG` 0.25 s at most) late, so a press it sees that
+  soon after the puck reached them (`catch_t`) still one-times it. Nothing new is sent (online version unchanged).
+- The `whiff` and `swing_held` events and the drill's EARLY / LATE / TOO FAR toasts are the bots' only now.
+
+**The timing (#348), now the bots' alone:**
 
 The owner (17 Dec): "for one timers, make it so you have to actually time the arrival of the puck instead of making it automatic. If
 the puck is too far away you whiff." Before, LT held without the puck shot whatever reached the skater by itself. Now nothing goes
@@ -2256,7 +2276,7 @@ net even if he isn't facing the net"): low inside the post the goalie leaves mor
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
 `TIP_SLOW` 22.47 m/s, 18 before #365); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
 (`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). With LT held (`one_timer`) he leaves the puck to the
-one-timer, which he has to time (#348; `_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
+one-timer (a person's held LT, #375; a bot's timed, #348; `_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
 drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and
 ring, the tip's flash). Bots: "Bots: the Monk (#302)"; before it they flurried a carrier's
@@ -2348,11 +2368,11 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
     inside it, x = -8.5, -3, 3 or 8.5) gets the puck, winds up `WINDUP` 0.8 s (its shot wind-up shows, and a SHOT
     COMING toast: it is behind the person's camera) and shoots along the ice at power 0.55 (about 28 m/s, under
     `RECEIVE_MAX`) at the person's blade as it is then, give or take 0.45 m across the line. Only the sim's rules
-    decide: the Monk tips it to his crosshair on the net (`Match._tips`); anyone letting go of LT in time one-times it
-    (#348); a puck too hot bounces off; otherwise it is taken on the stick. HUD `IN n  SAVED n  MISSED n`:
+    decide: the Monk tips it to his crosshair on the net (`Match._tips`); anyone holding LT one-times it
+    (#375); a puck too hot bounces off; otherwise it is taken on the stick. HUD `IN n  SAVED n  MISSED n`:
     a tip, one-timer or bounce off the person followed to a goal (TIP IN!) or the goalie (SAVED; a shot on target
     that didn't go in counts as saved); MISSED is a touched shot that went wide, a shot taken on the stick (CAUGHT, NO
-    TIP (HOLD LT, LET GO)), a whiff or one that never reached them (NO TOUCH).
+    TIP (HOLD LT)) or one that never reached them (NO TOUCH).
   - **Passing**: the person starts 4 m behind centre ice with the puck. Both teammates stand at two of nine spots
     ahead of them (3-13 m up the ice, up to 12 m across), new ones each rep; one is the target, its name tag TARGET in
     gold (`SplitScreen.set_tag`), the other Dummy, and only the target can take the puck. The person passes with A
@@ -2363,10 +2383,9 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
   - **One-timers**: the person starts on the Shooting drill's spot between the dots. A teammate on one of eight spots
     (both half-walls, both low spots by the goal line, both points, both sides of the slot's edge) winds up 0.8 s (the
     pass's wind-up, PASS COMING) and passes along the ice at power 0.4 (about 15 m/s) to where the person's blade
-    will be (led by their skating). LT let go as it arrives one-times it (#348): GOAL!, SAVE or WIDE and
-    how the timing was (PERFECT, 0.05 S EARLY). A whiff (EARLY 0.15 S, LATE 0.12 S, TOO FAR 3.2 M), LT held too long (LATE: LET GO
-    SOONER), taken on the stick without LT (CAUGHT: HOLD LT, LET GO AS IT COMES), bounced or missed: a fumble. HUD `GOALS n  SAVES n  WIDE n
-    FUMBLES n`. The practice columns add a "One-timer (hold, time it)" row in Tip-ins and One-timers (`UiText.DRILL_CONTROLS`).
+    will be (led by their skating). LT held as it arrives one-times it (#375): GOAL!, SAVE or WIDE.
+    Taken on the stick without LT, or with LT let go early (CAUGHT: HOLD LT AS IT COMES), bounced or missed: a fumble. HUD `GOALS n  SAVES n  WIDE n
+    FUMBLES n`. The practice columns add a "One-timer (hold)" row in Tip-ins and One-timers (`UiText.DRILL_CONTROLS`).
   A whistle starts the next rep 0.8 s in, before the sim lines everyone up; if it does line up, everyone is put back.
   Back / G still brings the puck to the person; the drill takes it back at its next rep. The play log writes a
   `drill` line `do: rep` per rep and `skill_drill` on the end line. `--tips`, `--passing`, `--onetimers` start

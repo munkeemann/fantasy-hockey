@@ -189,7 +189,8 @@ var swing_t := -1.0            # VIEW: s since shoot was let go and he swings at
 var swing_w := 0.0             # ... how long this swing can meet it
 var swing_d := 0.0             # ... and how far the puck was from his blade as he let go, m
 var whiff := 0.0               # VIEW: s left of getting over a swing that met nothing
-var catch_t := -1.0            # s since he took the puck with the stick back (letting go now is a late one-timer), -1: not
+var catch_t := -1.0            # s since he took the puck with the stick back (a bot letting go, or an online person's LT
+                               # coming within their lag, #375, now is a late one-timer), -1: not
 var catch_v := 0.0             # ... and how fast it came, m/s
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1

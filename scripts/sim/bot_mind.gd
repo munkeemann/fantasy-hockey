@@ -267,7 +267,7 @@ static func look(m: Match, s: Skater) -> void:
 		w["faced"] = 0.0
 
 
-## A bot's one-timer, timed as a person's is (#348): he holds the stick back while he wants it (it.shoot, Bot._ready_one_timer)
+## A bot's one-timer, timed (#348; a person's just holds LT since #375): he holds the stick back while he wants it (it.shoot, Bot._ready_one_timer)
 ## and lets go as the puck gets to him, give or take his level's "timing", drawn once a puck's way. Early, the swing may meet
 ## nothing (Match._whiff); late, he has taken it first and still gets it away, or is too late and just has it. Only a puck he can
 ## one-time (can_one_time); a Monk leaves a mate's shot to his tip. True: the one-timer has this tick, nothing else does.

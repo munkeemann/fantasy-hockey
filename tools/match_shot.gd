@@ -267,7 +267,7 @@ func _run() -> void:
 			it.aim_from = me.pos - me.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
 			it.aim = (g - it.aim_from).normalized()
 			if moment == "onetimers":
-				it.shoot = not Match.let_go_now(me, m.puck)   # (#348: let go in time)
+				it.shoot = true   # (#375: LT held, it goes as it comes)
 			if moment == "passing" and me.has_puck and sd.target >= 0 and sd.state == SkillDrill.State.FLY:
 				var to := m.skaters[sd.target].blade() - m.blade_spot(me)
 				me.facing = atan2(to.x, to.z)

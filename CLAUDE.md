@@ -57,8 +57,9 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   `Wraparound.SHOT_SPEED`; passes and the goalie's clear as they were). No
   plain shot is read late by a roll any more, only the Ranger's rocket and the Cleric's guided shot. `docs/DESIGN.md`, "Perfect shots (#329)". Online
   version 51.
-  LT only shoots (#86); A passes along the ice the way the left stick points (below). LT held without the puck and let go
-  as it arrives is a one-timer (#348: timed, 0.1 s either side, else a whiff; `Match._swing_tick`, `docs/DESIGN.md`, "The
+  LT only shoots (#86); A passes along the ice the way the left stick points (below). LT held without the puck as a pass
+  or shot arrives one-times it at once (#375, Sean's idea: no timing, no whiff, full power; online a press within the
+  person's lag still counts); bots time a let-go (#348: 0.1 s either side, else a whiff; `Match._swing_tick`, `docs/DESIGN.md`, "The
   one-timer's timing"; online version 52); A held without it drops the skater to one knee to block shots (#154, below).
 - Built 12 Dec 2026 (first playable): menus, local split screen, bots, AI goalies, practice mode, play logs, a castle
   arena with crowds, 8 animated skaters, four soundtrack options and four sets of sound effects. Design: `docs/DESIGN.md`. How the parts talk: `docs/CONTRACTS.md`.
@@ -517,11 +518,11 @@ one-timers. that will help me fine tune those parts of the game."): the person's
 (`scripts/sim/skill_drill.gd`, `SkillDrill`, one class with three modes; Game runs it round `Match.step`), the other
 team's AI goalie plays, each loops by itself with its count where the clock is and a toast per rep. Tip-ins: the person
 in the slot, a teammate on the blue line (one of four spots) winds up 0.8 s (SHOT COMING) and shoots low at their blade;
-the Monk's tips and anyone's timed LT one-timer are the sim's own rules; IN / SAVED / MISSED. Passing: two teammates on two
+the Monk's tips and anyone's held-LT one-timer (#375) are the sim's own rules; IN / SAVED / MISSED. Passing: two teammates on two
 of nine spots, new each rep, one name-tagged TARGET in gold (`SplitScreen.set_tag`); A at it is CAUGHT (else MISSED),
 the pass's speed shown, the target passes it back. One-timers: a teammate on one of eight spots feeds across to the
-person on the Shooting drill's spot (PASS COMING); LT let go as it comes one-times it (#348): GOALS / SAVES / WIDE / FUMBLES, whiffs among them. Those two add a
-"One-timer (hold, time it)" row to the practice columns. Spots and timings are Claude's (constants at the top of the
+person on the Shooting drill's spot (PASS COMING); LT held as it comes one-times it (#375): GOALS / SAVES / WIDE / FUMBLES. Those two add a
+"One-timer (hold)" row to the practice columns. Spots and timings are Claude's (constants at the top of the
 file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --moment=tips|passing|onetimers` (render
 `player.json` and `<moment>_top.json`), `ui_shot.gd --only=practice_tips,practice_passing,practice_onetimers`.
 
@@ -529,7 +530,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1174 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1163 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -544,7 +545,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | shot simulator (#170; after goalie or shot changes) | `$GODOT --headless --path . --script res://tools/shot_sim.gd -- --trials=6 --both --csv=docs/shots/shot_sim.csv` (about 10 min; `--types=`, `--spots=`, `--holes=`, `--set` / `--moving`, `--list`) | a report, no pass mark: compare its weak holes and `Likely exploits` with `docs/shots/shot_sim.md` |
 | tip-in simulator (#267; after changes to tips, one-timers or the goalie) | `$GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=blade` (about 12 min; `--at=net`, `--tippers=monk,monk_lt,nobody`, `--reps=18` about 2 min) | a report, no pass mark: compare with `docs/shots/tip_sim.md` |
 | the best shots a person could make (#334; after changes to shots, the Cleric's guided shot or the goalie) | `GODOT=... python tools/ceiling_shots.py search --minutes=15`, then `retest`, `final`, `trio`, `hard`, `table` (about 60 min in all; `sky --n=6` alone, the Cleric's shot all the way round, about 4 min) | a report, no pass mark: compare with `docs/ceiling/shots.md` |
-| who is best at one-timers, and the window people have to time them in (#343, #348; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 3 min; `--window`, `--bots` half each) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
+| who is best at one-timers, and people's hold / the bots' window (#343, #348, #375; after changes to them, to tips or `BotMind`'s eyes) | `$GODOT --headless --path . --script res://tools/one_timer_sim.gd -- --x` (about 3 min; `--window`, `--bots` half each) | a report: the Monk ahead of the Barbarian on every feed (`docs/DESIGN.md`, "Rebounds and one-timers") |
 | goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 38 min; one part: `--part=long|speed|net|guided|curve|stuck|dump|post|games|across`, 1-3 min each, `across` about 23, `--noread` the goalie before #356; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
