@@ -397,6 +397,22 @@ static func symbol(what: String) -> Array:
 		"burst":   # the Monk's burst: three chevrons rushing right
 			for x in [-0.52, -0.1, 0.32]:
 				out.append({"pts": [Vector2(x, -0.42), Vector2(x + 0.3, 0.0), Vector2(x, 0.42)], "w": 0.13})
+		"breath":  # the Dragon-Knight's fire breath (#386): a cone of fire fanning up and right from a point, three tongues
+			out.append({"pts": [_diag(-0.78, 0.0), _diag(0.62, -0.5), _diag(0.74, -0.18), _diag(0.62, 0.0),
+					_diag(0.74, 0.18), _diag(0.62, 0.5)]})
+			for o in [-0.26, 0.0, 0.26]:
+				out.append({"pts": [_diag(-0.2, o * 0.5), _diag(0.5, o)], "w": 0.06, "cut": true})
+		"fire_puck":  # the Dragon-Knight's fire shot (#386): a puck with flames licking up from it
+			var pk := []
+			for i in 14:
+				var a := TAU * i / 14.0
+				pk.append(Vector2(cos(a) * 0.46, 0.4 + sin(a) * 0.2))
+			out.append({"pts": pk})
+			for f in [[-0.26, 0.5], [0.0, 0.78], [0.26, 0.5]]:
+				var x: float = f[0]
+				var h: float = f[1]
+				out.append({"pts": [Vector2(x - 0.14, 0.26), Vector2(x - 0.06, 0.26 - h * 0.6), Vector2(x, 0.26 - h),
+						Vector2(x + 0.06, 0.26 - h * 0.6), Vector2(x + 0.14, 0.26)]})
 		"check":   # the body check: a fist, and the knock it lands
 			out.append({"pts": [Vector2(-0.5, -0.14), Vector2(0.26, -0.14), Vector2(0.3, 0.38), Vector2(0.12, 0.5),
 					Vector2(-0.4, 0.5), Vector2(-0.54, 0.3)]})

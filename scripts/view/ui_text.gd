@@ -7,6 +7,7 @@ const ROLE_ORDER := ["heavy", "ranger", "paladin", "sorcerer", "druid",
 	"cleric",   # the Cleric (#175)
 	"rogue",    # the Rogue (#174)
 	"monk",     # the Monk (#173)
+	"dragon",   # the Dragon-Knight (#386)
 ]   # practice's class cards (#115, #123, #126, #141); the hidden classes have none (#242)
 
 const CLASSES := {
@@ -30,6 +31,8 @@ const CLASSES := {
 		"move": "SHIELD"},
 	"monk": {"weight": "Medium", "line": "Y: a flurry of stick checks all round in front. With the puck: a burst of speed. Tips shots on net, facing it or not.",
 		"move": "FLURRY"},
+	"dragon": {"weight": "Heavy", "line": "Y: fire breath bursts lights and mediums, floors heavies. With the puck: a fire shot that staggers the goalie. Leaves burning ice.",
+		"move": "BREATH"},
 	# #103: the join screen's goal spot (empty: the AI plays it)
 	"goalie": {"weight": "In goal", "line": "Slide the crease, flick the right stick for a save. Empty: the AI plays it.",
 		"move": "SAVE"},
@@ -38,10 +41,10 @@ const CLASSES := {
 const FACTIONS := {
 	"realm": {"name": "REALM", "looks": {"heavy": "Human barbarian", "medium": "Fighter", "light": "Rogue", "ranger": "Elf ranger", "paladin": "Knight",
 		"sorcerer": "Gnome sorceress", "druid": "Elf druid", "goalie": "Guard",
-		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk"}},
+		"cleric": "Halfling cleric", "rogue": "Halfling rogue", "monk": "Human monk", "dragon": "Dragon knight"}},
 	"greenskins": {"name": "GREENSKINS", "looks": {"heavy": "Orc warlord", "medium": "Orc", "light": "Goblin", "ranger": "Orc huntress",
 		"paladin": "Orc berserker", "sorcerer": "Goblin sorceress", "druid": "Orc druid", "goalie": "Troll",
-		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk"}},
+		"cleric": "Goblin monk", "rogue": "Goblin cutpurse", "monk": "Orc monk", "dragon": "Dragon knight"}},
 }
 
 ## What the front menu says under the button in focus.
@@ -142,6 +145,7 @@ const ABILITY_NAMES := {
 	"smoke": "Smoke bomb",  # the Rogue's (#174; with the puck his sneak attack)
 	"shield": "Holy shield",   # the Cleric's (#175; with the puck, the guided shot)
 	"flurry": "Flurry",     # the Monk's (#173)
+	"breath": "Fire breath",   # the Dragon-Knight's (#386; with the puck his fire shot)
 }
 
 

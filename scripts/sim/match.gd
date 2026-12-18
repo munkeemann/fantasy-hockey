@@ -786,6 +786,8 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		stats[k] = [0, 0]
 	for k in ["smokes", "smoke_shots", "wraps", "wrap_shots", "wrap_lost", "wrap_none", "pickpockets"]:   # the Rogue (#174)
 		stats[k] = [0, 0]
+	for k in Kits.STATS:   # the December classes (#386 on: scripts/sim/kits.gd)
+		stats[k] = [0, 0]
 	for k in ["swings_hit", "whiffs", "swings_held"]:   # #348: one-timers met, swings at nothing, let go too late to be one
 		stats[k] = [0, 0]
 	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden", "perfect_wrists", "perfect_slaps"]:   # the three shots (#217)
@@ -882,6 +884,7 @@ func step(intents: Array, dt := DT) -> void:
 			s.conc_t = s.conc_t + dt if s.conc_t + dt < CONC_FX else -1.0
 	_sticks()
 	_flurries()
+	Kits.tick(self, dt)   # the December classes (#386 on)
 	_legs_loose()      # #218: between the legs' loose moment
 	Mirrors.step(self, dt)   # the Sorcerer's mirrors (#163): pops by checks, the spread, the end
 	_contacts()
@@ -1111,6 +1114,8 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 			y = false
 			events.append({"kind": "silenced", "who": s.id, "by": c.id})
 			stats["silenced"][c.team] += 1
+	if y and s.ability_cd <= 0.0 and Kits.y(self, s, it):   # the December classes (#386 on), with or without the puck
+		return
 	# Y with the puck (tickets 160-164): the class's with-the-puck ability, when it has one built (_puck_ability).
 	if y and s.ability_cd <= 0.0 and s.has_puck and s.puck_ability() != "" and _puck_ability(s, it):
 		return
@@ -3057,7 +3062,8 @@ static func ability_cooldown(ability: String) -> float:
 	return float({"swing": SWING_COOLDOWN, "arrow": BOW_COOLDOWN, "smite": SMITE_COOLDOWN,
 			"freeze": CAST_COOLDOWN, "roots": ROOTS_COOLDOWN, "shield": SHIELD_COOLDOWN,
 			"smoke": SMOKE_COOLDOWN, "flurry": FLURRY_COOLDOWN, "burst": MONK_BURST_COOLDOWN,
-			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN, "mirrors": Mirrors.COOLDOWN}.get(ability, 0.0))
+			"penguin": PENGUIN_COOLDOWN, "blast": BLAST_COOLDOWN, "mirrors": Mirrors.COOLDOWN}.get(ability,
+			Kits.cooldown(ability)))   # (#386 on: the December classes')
 
 
 ## The whole of the wait `s` has just started, s (#281, #282: a class's two abilities share one wait but not always one
@@ -3778,6 +3784,7 @@ func _let_go(s: Skater, v: Vector3, is_shot: bool, to: int, one_timer: bool, pow
 		puck.blast = s.id          # the barbarian's charged shot (#160); a pass loses the charge (_blast_upkeep)
 		s.blast = false
 		stats["blast_shots"][s.team] += 1
+	Kits.let_go(self, s, is_shot)   # the December classes (#386 on)
 	var type := _next_type if is_shot else ""
 	var warn := _next_warn if is_shot else 0.0
 	puck.perfect = is_shot and _next_perfect
@@ -4342,7 +4349,7 @@ func _puck(dt: float) -> void:
 				stats["posts"][maxi(puck.last_team, 0)] += 1
 		if puck.in_goal >= 0 or phase != Phase.PLAY:
 			continue
-		if _saves() or _kneel_blocks() or _tips() or _pickups() or _body_hits():
+		if Kits.puck_sub(self) or _saves() or _kneel_blocks() or _tips() or _pickups() or _body_hits():
 			return
 
 
@@ -4368,6 +4375,8 @@ func _saves() -> bool:
 			stats["saves"][t] += 1
 		puck.blast = -1            # (#160: a goalie saves a blast shot as any; it's spent on him)
 		_shot_touch(g, false)
+		if Kits.on_save(self, g, hit):   # (#386: the Dragon-Knight's fire puck)
+			return true
 		Goalie.save(self, g, hit)
 		return true
 	return false

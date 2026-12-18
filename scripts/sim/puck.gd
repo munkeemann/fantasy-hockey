@@ -53,6 +53,8 @@ var blast := -1                                   # VIEW: a barbarian's charged 
                                                   # shooter; -1: an ordinary puck
 var through := -1                                 # the skater a blast shot just burst or floored: it's past his body
                                                   # (#338: Match._body_hits), till a stick has it again
+var fire := -1                                    # VIEW: a Dragon-Knight's fire shot (#386: DragonKnight): its shooter,
+                                                  # till anything touches it; -1: not burning
 
 
 func loose() -> bool:

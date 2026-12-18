@@ -102,6 +102,7 @@ func _build() -> void:
 		var w := (room + 6.0) / half - 6.0
 		_chips[all[i]] = _chip(_classes, "comp_" + all[i], UiText.class_name_of(all[i]), Rect2(x0 + (w + 6.0) * (i % half), 71, w, 42),
 				_show_class.bind(all[i]))
+		_fit_chip(_chips[all[i]], w - 18.0)   # (#386: more classes, narrower chips: a long name in smaller letters)
 	role = all[0]
 	_painted(_classes, "arch.webp", ARCH)
 	_picture = TextureRect.new()
@@ -231,6 +232,16 @@ func _chip(parent: Control, id: String, text: String, r: Rect2, on_focus: Callab
 		b.pressed.connect(b.grab_focus)
 	parent.add_child(b)
 	return b
+
+
+## A chip's name in letters small enough to fit `room` px (24 at most, 15 at least).
+static func _fit_chip(b: Button, room: float) -> void:
+	var f := CompendiumArt.font(true)
+	if f == null:
+		return
+	var wide := f.get_string_size(b.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	if wide > room:
+		b.add_theme_font_size_override("font_size", maxi(15, floori(24.0 * room / wide)))
 
 
 # --- walking ---
@@ -456,7 +467,8 @@ func _class_page() -> void:
 	var d := CompendiumText.page(role, _pad)
 	var v := _board(LEFT, 0)
 	var top := UiTheme.hbox(10)
-	top.add_child(_title(UiText.class_name_of(role), 34))
+	var cname := UiText.class_name_of(role)
+	top.add_child(_title(cname, 34 if cname.length() <= 10 else maxi(20, 300 / cname.length())))   # (#386: a long name, smaller)
 	var weight := _head(String(UiText.class_info(role).weight).to_upper(), 20, CompendiumArt.AZURE)
 	weight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER

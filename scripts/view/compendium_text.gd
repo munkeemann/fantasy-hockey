@@ -23,6 +23,7 @@ const PUCK_COOLDOWNS := {
 	"guided": Match.SHIELD_COOLDOWN,
 	"burst": Match.MONK_BURST_COOLDOWN,
 	"sneak": Match.SMOKE_COOLDOWN,
+	"fire_puck": DragonKnight.FIRE_COOLDOWN,   # #386
 }
 
 ## The How to play topics in order: [id, name on the list, title, figure beside it ("": none, CompendiumArt's kinds)].
@@ -230,6 +231,17 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Within " + feet(float(r.get("silence", 0.0)))])],
 				"good": ["Keeping a puck carrier on his feet", "Teams that lean on their abilities", "Shots from the side"],
 				"watch": ["Abilities used before she gets close", "Her soft shot: a body in the lane stops it", "Being knocked down, which ends the silence"]}
+		"dragon":
+			return {"line": "A knight with a dragon's fire. He burns a path to the net and leaves the goalie reeling.",
+				"moves": [
+					move("FIRE BREATH", "breath", "Breathes fire in a cone toward your crosshair. Light and medium opponents in it burst and sit out %s; a heavy is knocked down and loses the puck." % secs(Match.BURST_TIME),
+						["Reach " + feet(DragonKnight.BREATH_LEN), "%d degrees wide" % roundi(rad_to_deg(DragonKnight.BREATH_HALF * 2.0))]),
+					move("FIRE SHOT", "fire_puck", "Sets his next shot on fire. A goalie who stops it can't hold it: it comes off him hot and wild, and he is slow to read the next shot. Lost if he passes or loses the puck.",
+						["Stagger " + secs(DragonKnight.STAGGER_TIME)]),
+					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it are slowed.",
+						["%s slower" % pct(DragonKnight.SCORCH_SLOW)])],
+				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
+				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
 	return {}
 
 

@@ -89,6 +89,10 @@ const ROLES := {
 	# Claude's numbers.
 	"monk": {"name": "Monk", "top": 10.3, "sprint": 12.9, "push": 12.5, "turn": 3.1, "weight": 0.95, "shot": 32.0,
 		"stamina": 1.4, "size": 1, "tip": 1.5, "swing": 1.5, "whiff": 0.6},   # (#348: his one-timer's window and a whiff's recovery, times the usual)
+	# The Dragon-Knight (#386): a heavy (size 2), between the Barbarian and the Paladin; scorch: his passive, the fire trail
+	# he leaves on the ice (DragonKnight). Claude's numbers.
+	"dragon": {"name": "Dragon-Knight", "top": 9.7, "sprint": 12.1, "push": 9.0, "turn": 2.5, "weight": 1.55, "shot": 30.5,
+		"stamina": 1.0, "size": 2, "scorch": true},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -112,6 +116,8 @@ const ABILITIES := {
 	"greenskins_cleric": "shield",
 	"realm_monk": "flurry",     # the Monk (#173): a flurry of stick checks across the half circle in front
 	"greenskins_monk": "flurry",
+	"realm_dragon": "breath",     # the Dragon-Knight (#386): fire breath in a cone toward the crosshair (DragonKnight)
+	"greenskins_dragon": "breath",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
 # character that contacts him"): the looks that rebuff (Match.rebuffs), both factions' Barbarians (#254,
@@ -138,6 +144,8 @@ const PUCK_ABILITIES := {
 	"greenskins_cleric": "guided",
 	"realm_monk": "burst",           # the Monk (#173, #253): 3 s of a much faster stride
 	"greenskins_monk": "burst",
+	"realm_dragon": "fire_puck",     # the Dragon-Knight (#386): his next shot burns; a goalie who stops it is staggered
+	"greenskins_dragon": "fire_puck",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
 # Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
@@ -311,6 +319,17 @@ var rb_ls := Vector2.ZERO      # the left stick as RB went down, relative to the
 var fake_t := -1.0             # s since this skater's meter ran out (the fake), -1 none (a fake into a dangle)
 var sold_t := -1.0             # s since a fake sold a dangle (Match.FAKE_*): the next shot within FAKE_SHOT is read late
 
+# The Dragon-Knight (#386; DragonKnight): his breath and armed shot live on him, so they go online and into replays.
+var fire_armed := false        # VIEW: his next shot burns (Y with the puck)
+var fire_out := false          # VIEW: his fire shot is burning in flight (Puck.fire is his)
+var breath_t := -1.0           # VIEW: s since his fire breath began, -1: none (DragonKnight.BREATH_FX)
+var breath_dir := Vector3.ZERO # VIEW: the way it goes (unit, on the ice)
+var breath_hit := false        # it has landed
+var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorched ice (anyone)
+var stagger_t := 0.0           # VIEW: goalies: s left staggered by a fire puck it stopped (reads shots later)
+var trail := PackedVector3Array()    # the fire trail's points behind him, on the ice (the host's sim only: not sent)
+var trail_t := PackedFloat32Array()  # ... and when each was laid (Match._time)
+
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
@@ -337,7 +356,7 @@ const REVERSE := 2.0           # rad (115 degrees): a stick this far from the mo
 const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
-	"rogue": 19.5, "monk": 18.0}
+	"rogue": 19.5, "monk": 18.0, "dragon": 13.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -439,6 +458,7 @@ func top_speed(sprinting: bool) -> float:
 		t *= Match.MONK_BURST_SPEED     # the Monk's burst (#173)
 	if dangle == DANGLE_SHIELD and has_puck and rb_t >= 0.0:
 		t *= Match.shield_slow(role)    # the puck shield (#218): slower carrying it on the far side
+	t *= Kits.speed_k(self)           # #386 on: the December classes' slows and boosts
 	return t * (PUCK_SLOW if has_puck else 1.0)
 
 
