@@ -92,6 +92,15 @@ const READY_NET := 11.0        # m: a mate this close to their net, ...
 const READY_CARRIER := 18.0    # ... the carrier this close to him: he stands turned to the net, open to the puck (no stick back yet)
 const READY_NEAR := 2.5        # m from his spot: he settles there (glides to a stand) instead of chasing it
 const READY_LINE := 1.5        # m: a pass whose line passes his blade this close is coming to him: the stick goes back
+const HOLD_NEAR := 5.5         # m from the net: closer, he shoots; from here to SHOOT_RANGE a set goalie is moved first ...
+const HOLD_OPEN := 2.4         # ... with nobody of theirs this close ...
+const HOLD_SET := 0.12         # ... the goalie set this long (s) and his level's react on top (Expert 0.3: a lower level sees it later) ...
+const HOLD_T := 1.6            # ... and the puck had no longer than this (s, times his "hold" habit)
+const HOLD_ACROSS := 4.0       # m: he carries it across to this far on the other side of the middle ...
+const HOLD_DEEP := 1.5         # ... and this much deeper
+const LINE_TURN := 1.5         # m inside their blue line: a carrier going out turns along it instead ...
+const LINE_LOOK := 0.35        # ... and this many seconds of his speed out further in ...
+const LINE_STOP := 3.0         # ... and stops first going out faster than this (m/s)
 const PASS_NEAR := 3.0         # m: a mate nearer than this is no pass (was 4: the man in front was never fed)
 
 const SHOOT_RANGE := 12.5
@@ -495,6 +504,8 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if s.has_puck:
 		_carry(m, s, it)
+		if not it.shoot and not it.pass_held:
+			_keep_in_zone(m, s, it)    # #360
 		if not it.shoot and not it.pass_held and not it.check and not it.ability:
 			if not _dangle_at(m, s, it):
 				_shield_hold(m, s, it)
@@ -613,6 +624,8 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 	if _long_shot(m, s, it, dist, in_front and angle_ok):
 		return
 	if dist < SHOOT_RANGE and close_in and in_front and angle_ok and s.had_t > 0.15:
+		if _move_goalie(m, s, it, dist, near_d):     # #360
+			return
 		var spot := _shot_spot(m, s)
 		if _lane_clear(m, s, s.blade(), spot, true) or dist < 6.0:
 			it.shoot = true
@@ -672,6 +685,50 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		want = s.forward().slerp(want, CARRY_EASE).normalized()   # #333: round a defender in one line, not left, right, left
 	it.move = want
 	it.sprint = s.stamina > 0.45 and dist > 14.0
+
+
+## #360: a set goalie (Goalie set_t HOLD_SET and his level's react or more) and time (nobody within HOLD_OPEN), from HOLD_NEAR to SHOOT_RANGE
+## out, the puck had under HOLD_T (times his "hold" habit: the Rogue holds longer): no shot yet. He carries it across the
+## slot to the far side, HOLD_DEEP deeper, so the goalie has to move, and feeds when one is on (_feed's own rule).
+static func _move_goalie(m: Match, s: Skater, it: Intent, dist: float, near_d: float) -> bool:
+	if m.practice or dist < HOLD_NEAR or near_d < HOLD_OPEN or s.had_t > HOLD_T * BotMind.habit(s, "hold", 1.0):
+		return false
+	var gk := m.goalie(1 - s.team)
+	if gk == null or gk.set_t < HOLD_SET + BotMind.level(m, s, "react"):
+		return false
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var depth := (g.z - s.pos.z) * sg
+	var side := -signf(s.pos.x) if absf(s.pos.x) > 1.5 else (signf(s.vel.x) if absf(s.vel.x) > 1.0 else 1.0)
+	if s.had_t > FEED_LOOK and m.rng.randf() < FEED_CHANCE:
+		var fed := _feed(m, s)
+		if fed != null:
+			_pass_to(s, fed, it)
+			return true
+	var to := Vector3(side * HOLD_ACROSS, 0.0, g.z - sg * maxf(depth - HOLD_DEEP, HOLD_NEAR - 1.0)) - s.pos
+	to.y = 0.0
+	it.move = to.normalized()
+	it.sprint = false
+	return true
+
+
+## #360: never out over their blue line with the puck: within LINE_TURN inside it (more the faster he is going out,
+## LINE_LOOK s of it), a hockey stop going out faster than LINE_STOP, else the way out is cut to along the line.
+static func _keep_in_zone(m: Match, s: Skater, it: Intent) -> void:
+	var sg := Rink.attack_sign(s.team)
+	var out := -s.vel.z * sg              # his speed out of the zone
+	if m.practice or not m.puck_in_zone(s.team) \
+			or s.pos.z * sg > Rink.BLUE_Z + Match.BLUE_HALF + LINE_TURN + maxf(out, 0.0) * LINE_LOOK \
+			or (it.move.z * sg >= 0.0 and out < 1.0):
+		return
+	if out > LINE_STOP:
+		it.stop = true                     # (going out fast: a hockey stop first)
+		it.sprint = false
+		return
+	var along := Vector3(it.move.x, 0.0, 0.0)
+	it.move = (along.normalized() if along.length() > 0.05 else Vector3(-signf(s.pos.x) if absf(s.pos.x) > 0.5 else 1.0, 0.0, 0.0)) \
+			* 0.8 + Vector3(0.0, 0.0, sg * 0.4)
+	it.move = it.move.normalized()
 
 
 ## The Ranger's rocket (ticket 162, #198): armed (Skater.rocket_armed), she shoots it at the open side of the net
@@ -1328,6 +1385,10 @@ static func _meet_pass(m: Match, s: Skater, it: Intent) -> bool:
 	var b := s.blade()
 	var along := maxf((b - pk.pos).dot(w), 0.0)
 	var at := pk.pos + w * along
+	var sg := Rink.attack_sign(s.team)
+	var line := Rink.BLUE_Z + Match.BLUE_HALF + LINE_TURN
+	if m.puck_in_zone(s.team) and s.pos.z * sg > line and at.z * sg < line:
+		at.z = line * sg               # (in their zone he meets it inside the line, not out over it)
 	var gap := Vector3(at.x - b.x, 0.0, at.z - b.z)
 	var eta := along / maxf(v.length(), 1.0)
 	var run := gap - Vector3(s.vel.x, 0.0, s.vel.z) * minf(eta, MEET_LOOK)     # what is still missing if he only glides
