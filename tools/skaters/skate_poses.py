@@ -679,7 +679,7 @@ BOW_REACH, BOW_NOCKED, BOW_FULL, BOW_LOOSE, BOW_TIME = 0.15, 0.28, 0.40, 0.45, 0
 
 def bow(t, P):
     """The Ranger's class ability, on Y (#115, the owner: "Their active is drawing an arrow from their quiver and shooting
-    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (#122, tools/skaters/prep_bow_stick.py:
+    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (#122, tools/skaters/prep_stick.py:
     the stick itself the bow, strung on the side away from the blade), held by the top hand at its bow grip. The
     sim looses the arrow at BOW_LOOSE (Match.BOW_LOOSE) and the view draws its flight; the arrow in the hands (the
     fb_arrow bone, build_skater.py) shows from BOW_REACH to the loose.
