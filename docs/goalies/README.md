@@ -22,6 +22,8 @@ line it stands on its post, never outside it, and comes off it step by step up t
 0 of 48, 5 / 5 / 9 before). Bot matches, 20 games on seeds 100 / 200: whistles 5.5 / 5.8 a game (4.4 / 5.5 before).
 The rest of this page is as it was before.
 
+The goalie reads the skater since #356: "Skating across", below.
+
 Tables are in `docs/goalies/data/`, the four prototypes in
 `docs/goalies/prototypes/` (evidence only, not merged).
 
@@ -158,7 +160,7 @@ All in `scripts/sim/goalie.gd` (`Goalie.step`), line numbers as of this commit.
 | situation | what ours does | where |
 |---|---|---|
 | Depth | Stands on the line from the puck to the middle of the net, 0.7 to 1.9 m out, further the further the puck (`home_depth`). Against a carrier 4-16 m out it steps out to 2.4 m at most, less if a pass across would beat it back (`cut_angle`). | 564, 573 |
-| Tracking | Follows the puck's position every tick at up to 7.1 m/s, 32 m/s² (a standing start to full speed in 0.22 s). | 239-261 |
+| Tracking | (Before #356, "Skating across" below.) Follows the puck's position every tick at up to 7.1 m/s, 32 m/s² (a standing start to full speed in 0.22 s). | 239-261 |
 | Reading a shot | 0.08 s after the release when set (0.165 s when moving, later through a screen by a flat 0.05 s, earlier by the wind-up it saw) it squares to the shot's line (`shot_line`). A limb goes out 0.12 s before the puck arrives, fully out in 0.07 s (`ai_move`). | 504, 704 |
 | Long shots | By a roll, up to 20% of hard shots from 6-24 m are read 0.36 s or more late (`late_read`, `late_by`); it plants and keeps its facing meanwhile (`unread`). Never past 24 m. The Ranger's rocket: up to 90% late. | 254-259, 539, 666 |
 | Screens | A skater within 0.45 m of the line, within 6 m of it: no quick read, 0.05 s later, a slap's wind-up hidden. | 743 |
@@ -407,6 +409,43 @@ aimed behind and up, 18 m and beyond score at most 1 in 24, 12 m at most a third
 6-8 m is still above zero. Then `python tools/ceiling_shots.py sky --n=6` (4 min; `docs/ceiling/shots.md` has 82% from
 behind her today) and sim_tests' goal grid. Nothing in bot matches should move: bots aim the guided shot at the net.
 
+### Skating across (#356)
+
+The owner: "I'd prefer if the goalie tried to match or predict the skater like a human. Then the shooter can maybe play a
+mind game, slow down, and shoot the other direction." What was built: `docs/DESIGN.md`, "The goalie reads the skater".
+`--part=across`: a Ranger skates across in front of the net at 6 m/s for 1.5 s with real stick and brakes, turns to the net
+for the last 0.3 s, and takes a wrist shot (power 0.8) with the puck 5, 8 or 12 m out; 48 shots for each hand, way and
+corner, so 192 a number here. Goals %, before (master 1372224; `--noread` gives the same) -> after. Ahead: the corner he
+is skating to; back: the side he left. Past: where the goalie stood against the puck's line as the shot left, + his way
+(- trailing him). "Stops dead": brakes 0.4 s (a stop) and stands 0.25 s; "bursts": stands, then skates across for the last 0.45 s.
+
+| puck out | he | ahead, low | back, low | ahead, high | back, high | goalie past (m) |
+|---|---|---|---|---|---|---|
+| 5 m | shoots on the move | 94 -> **56** | 82 -> **53** | 40 -> 2 | 10 -> 36 | -0.15 -> +0.03 |
+| 5 m | brakes 0.25 s first | 86 -> **34** | 83 -> **72** | 24 -> 0 | 18 -> 72 | -0.04 -> +0.22 |
+| 5 m | brakes 0.35 s first | 88 -> **48** | 84 -> **78** | 24 -> 1 | 17 -> 61 | +0.01 -> +0.28 |
+| 5 m | cuts back 0.25 s first | 91 -> **45** | 90 -> **72** | 26 -> 0 | 14 -> 62 | -0.08 -> +0.15 |
+| 5 m | cuts back 0.35 s first | 88 -> **47** | 82 -> **69** | 34 -> 3 | 16 -> 58 | -0.05 -> +0.18 |
+| 5 m | stops dead, stands 0.25 s | 44 -> **32** | 48 -> **60** | 4 -> 2 | 20 -> 36 | +0.07 -> +0.20 |
+| 5 m | bursts across | 47 -> **47** | 43 -> **43** | 10 -> 10 | 11 -> 11 | -0.09 -> -0.09 |
+| 8 m | shoots on the move | 1 -> **26** | 0 -> **32** | 0 -> 4 | 0 -> 23 | -0.14 -> +0.04 |
+| 8 m | brakes 0.25 s first | 0 -> **22** | 1 -> **53** | 0 -> 2 | 0 -> 47 | -0.04 -> +0.22 |
+| 8 m | brakes 0.35 s first | 0 -> **22** | 1 -> **57** | 0 -> 7 | 0 -> 40 | +0.02 -> +0.28 |
+| 8 m | cuts back 0.25 s first | 1 -> **23** | 1 -> **56** | 0 -> 4 | 0 -> 43 | -0.08 -> +0.15 |
+| 8 m | cuts back 0.35 s first | 0 -> **22** | 0 -> **45** | 0 -> 6 | 0 -> 39 | -0.05 -> +0.18 |
+| 8 m | stops dead, stands 0.25 s | 1 -> **1** | 0 -> **0** | 0 -> 0 | 0 -> 0 | +0.06 -> +0.18 |
+
+Standing still: no goals from anywhere, before or after; bursting across from 8 m: none. From 12 m: none, before or after. By hand and way: `docs/goalies/data/across.csv`.
+- Before, nothing he did with his skates mattered: from 5 m a goalie still sliding was beaten at both low corners, from
+  8 m at neither.
+- Now shooting on the move from 5 m is about a coin toss either way, and braking or cutting back first opens the side
+  the goalie left (about 3 in 4; the side it slid to 1 in 3 to 1 in 2). From 8 m a shot on the move goes in about 1 in 4,
+  the mind game about every other time.
+- Stopping dead: from 5 m the side it left goes in 60% (48 before), the side it slid to 32% (44). It sees he has stopped
+  after 0.1-0.22 s, is back on his line 0.2 s later and set on the way: set at the shot 59% of the time (49 before). Toned
+  down at the owner's word: first it edged back slowly and went in 94%, set 1 time in 5.
+- Bursting across from standing is exactly as before (the goalie plays the puck, no early read).
+
 ## 3. What to change, ranked
 
 Save % on this version: 70.3 on seed 100 (20 games, run here; `CLAUDE.md` has 69.1 for the commit before), 6.8 goals a
@@ -473,8 +512,8 @@ from). 2 with Sean, since 329 is his.
 
 ## The probe
 
-`tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | curve | stuck | dump | post | games | all`, `--n=`,
-`--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 15 min
+`tools/goalie_probe.gd`, usage in its header. `--part=long | speed | net | curve | stuck | dump | post | games | across | all`, `--n=`,
+`--part=guided`, `--seed=`, `--screen=3`, `--csv=docs/goalies/data`. A report, no pass mark: compare with the tables here. About 38 min
 for everything.
 
 ## What I could not verify

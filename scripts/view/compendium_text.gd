@@ -289,6 +289,7 @@ static func topic(id: String, pad: bool) -> Array:
 				["", "Timing is the power: right on time is hardest. Too early, too late or too far away and you swing at nothing and need a moment to recover."],
 				["", "Keep holding and you just take the pass. The Monk has the most time to hit it."],
 				["", "Goalies need time to slide across. A pass from side to side and a one-timer beats them to it."],
+				["", "Carry the puck across and the goalie slides with you. Brake or cut back, then shoot at the side it left."],
 				["", "TIPS: the Monk turns a teammate's low shot into the net when it passes near his blade."]]
 		"checks":
 			return [["Body check", "Lunge the way %s. Only without the puck." % points],

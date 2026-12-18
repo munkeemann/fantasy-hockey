@@ -26,6 +26,12 @@ extends SceneTree
 ##                  corner to the slot, the Rogue's wrap-around (about 2 min)
 ##   --part=games   bot matches: how long each goalie spends out of its net, beside it, behind its goal line, skating
 ##                  back, outside its posts in its stance, and goals against meanwhile (--games=6, about 2 min)
+##   --part=across  a carrier skating across in front of the net (#356), with real stick and brakes: standing still, shooting
+##                  on the move, after a brake, after a cut back; at the corner he is going to and the one he left, low and
+##                  high, both hands, both ways (and a stop dead, standing 0.25 s; a burst across from standing, 0.45 s):
+##                  goals, and where the goalie stood against the puck's line (about 21 min at
+##                  --n=48; --dists=5,8,12  --speed=6  --low: the low corners only  --pool: both hands and ways together
+##                  --noread: the goalie as before #356, not reading him  --hows=stop+.25,steady: only those rows)
 ##   --part=all     every part
 ##   --n=N          trials a cell (6; dump 10)      --seed=S (1)      --games=N (6)
 ##   --class=ranger the long shots' shooter (any Skater.ROLES key)
@@ -70,6 +76,8 @@ func _init() -> void:
 		_guided()
 	if part in ["curve", "all"]:
 		_curve()
+	if part in ["across", "all"]:
+		_across()
 	if part in ["stuck", "all"]:
 		_stuck()
 	if part in ["dump", "all"]:
@@ -308,6 +316,165 @@ func _long() -> void:
 			row += "   %s%% of %-4d" % [_pct(v[1], v[0]), v[0]]
 		print(row)
 	_write("long.csv", lines)
+
+# --- skating across (#356) ---------------------------------------------------------------------------------------------
+
+## What he does in the last moments: name -> [brakes or cuts back for (s), cuts back]. "still" never moves.
+const ACROSS := {"still": [0.0, ""], "steady": [0.0, ""], "brake .25": [0.25, "brake"], "brake .35": [0.35, "brake"],
+		"cut .25": [0.25, "cut"], "cut .35": [0.35, "cut"], "stop+.25": [0.65, "stand"], "burst .45": [0.45, "burst"]}
+const ACROSS_T := 1.5          # s he skates across before the shot
+const ACROSS_AIM := 0.3        # s before the shot he turns to the net, the stick drawn back
+
+
+## One carrier skating across (`way` +1 / -1: +x / -x) at about `speed`, then `how` (ACROSS), then a wrist shot at power 0.8
+## at `aim` (x along his way: + the corner he is going to). All by intents: stick, brakes, shoot. His legs alone first, to know
+## where to start so that it leaves from near the middle. Returns {goal, off (m the goalie is past the puck's line, his
+## way), over (the most it was past it, from the brake on), set, x, v}.
+func _across_shot(how: String, dist: float, hand: float, way: float, speed: float, aim: Vector2, seed_value: int) -> Dictionary:
+	var jr := RandomNumberGenerator.new()
+	jr.seed = seed_value * 7 + 5
+	var end_x := jr.randf_range(-0.4, 0.4)
+	var v := speed + jr.randf_range(-0.3, 0.3)
+	var m := _stage(seed_value)
+	var sh := m.skaters[1]
+	sh.stick_side = hand
+	var n_t := roundi((ACROSS_T + jr.randf_range(0.0, 0.2)) / Match.DT)
+	var from := end_x
+	var f0 := 0.0 if how == "still" or ACROSS[how][1] == "burst" else way * PI * 0.5
+	if how != "still":
+		var legs := Skater.new()
+		legs.role = sh.role
+		legs.has_puck = true
+		legs.facing = f0
+		var li := Intent.new()
+		for i in n_t:
+			_across_stick(li, how, (n_t - i) * Match.DT, way, v, legs)
+			legs.skate(li, Match.DT, [])
+			legs.pos += legs.vel * Match.DT
+		from = end_x - legs.pos.x
+	sh.pos = Vector3(from, 0.0, GZ - dist - Skater.HAND_Z + jr.randf_range(-0.2, 0.2))   # the puck `dist` out
+	sh.facing = f0
+	m.give_puck(sh)
+	var g := m.goalie(1)
+	var its := _none(m)
+	var it: Intent = its[sh.id]
+	var last: float = ACROSS[how][0]
+	var target := Vector3(way * aim.x + jr.randf_range(-0.05, 0.05), aim.y, GZ)
+	var over := -INF
+	for i in n_t:
+		var left := (n_t - i) * Match.DT
+		_across_stick(it, how, left, way, v, sh)
+		it.windup = 0.5 if left <= ACROSS_AIM else 0.0
+		it.target = target if left <= ACROSS_AIM else Vector3.ZERO
+		if args.has("noread"):
+			m.goalie_read = [{}, {}]
+		m.step(its)
+		if left <= last + 0.001:
+			over = maxf(over, _past_line(m, g) * way)
+	var r := {"goal": false, "off": _past_line(m, g) * way, "over": over, "set": g.set_t >= Goalie.SET_TIME, "x": sh.pos.x, "v": sh.vel.x * way}
+	it.windup = 0.0
+	it.move = Vector3.ZERO
+	it.stop = false
+	it.target = target
+	it.shoot = true
+	it.shot_type = Match.WRIST
+	it.power = 0.8
+	if args.has("noread"):
+		m.goalie_read = [{}, {}]
+	m.step(its)
+	var none := _none(m)
+	for i in 60:
+		for e in m.events:
+			if e["kind"] == "goal":
+				r["goal"] = true
+		if m.phase != Match.Phase.PLAY:
+			break
+		if args.has("noread"):
+			m.goalie_read = [{}, {}]
+		m.step(none)
+	return r
+
+
+## His stick and brakes `left` s before the shot.
+func _across_stick(it: Intent, how: String, left: float, way: float, v: float, sh: Skater) -> void:
+	it.move = Vector3.ZERO
+	it.stop = false
+	if how == "still":
+		return
+	var then: String = ACROSS[how][1]
+	if then == "burst":       # stands, then skates across for the last ACROSS[how][0] s
+		if left <= float(ACROSS[how][0]) + 0.001:
+			it.move = Vector3(way, 0.0, 0.0) if sh.vel.x * way < v else Vector3.ZERO
+	elif left > float(ACROSS[how][0]) + 0.001:
+		it.move = Vector3(way, 0.0, 0.0) if sh.vel.x * way < v else Vector3.ZERO
+	elif then == "cut":
+		it.move = Vector3(-way, 0.0, 0.0)
+	elif then == "brake" or left > 0.25 + 0.001:    # ("stand": brakes 0.4 s, a stop, and stands the last 0.25 s)
+		it.stop = true
+
+
+## How far (m, +x) the goalie stands past the line from the middle of its net to the puck.
+func _past_line(m: Match, g: Skater) -> float:
+	var ahead := _ahead(m.puck.pos)
+	return g.pos.x - m.puck.pos.x * _ahead(g.pos) / maxf(ahead, 0.1)
+
+
+func _across() -> void:
+	var dists: Array = [5.0, 8.0, 12.0]
+	if args.has("dists"):
+		dists = []
+		for ds in str(args["dists"]).split(","):
+			dists.append(float(ds))
+	var speed := float(args.get("speed", "6"))
+	var cell := n if args.has("n") else 48
+	var pool := args.has("pool")
+	var aims := [Vector2(1.25, 0.03), Vector2(-1.25, 0.03), Vector2(1.25, 1.25), Vector2(-1.25, 1.25)]
+	if args.has("low"):
+		aims = aims.slice(0, 2)
+	print("\n=== SKATING ACROSS (--part=across): wrist shots, power 0.8, from %.0f m/s across, %d a cell ===" % [speed, cell])
+	print("goal % at the corner he is skating to (ahead) and the one he left (back). past: where the goalie stood against the")
+	print("puck's line as the shot left, + his way (- trailing him); most: the furthest past it from the brake on\n")
+	print(" dist hand  going  then        ahead low  back low  ahead high  back high   past m  most m  set%  his speed")
+	var lines := ["dist,hand,going,then,n,ahead_low,back_low,ahead_high,back_high,past_m,most_m,set_pct,speed"]
+	var k := 0
+	var hows: Array = ACROSS.keys() if not args.has("hows") else Array(str(args["hows"]).split(","))
+	for dist in dists:
+		for how: String in ACROSS:
+			if not how in hows:
+				k += 4 * aims.size() * (ceili(cell / 4.0) if pool else cell)     # (the same seeds as a whole run)
+				continue
+			var all := [[0, 0, 0, 0], 0, 0.0, 0.0, 0, 0.0]      # goals by aim, shots, sums: past, most, set, speed
+			for hand in [1.0, -1.0]:
+				for way in [1.0, -1.0]:
+					var c := [[0, 0, 0, 0], 0, 0.0, 0.0, 0, 0.0]
+					for ai in aims.size():
+						for tr in ceili(cell / 4.0) if pool else cell:
+							k += 1
+							var r := _across_shot(how, dist, hand, way, speed, aims[ai], seed0 * 100003 + k)
+							for a: Array in [c, all]:
+								a[0][ai] += int(r["goal"])
+								a[1] += 1
+								a[2] += float(r["off"])
+								a[3] += float(r["over"]) if float(r["over"]) > -INF else 0.0
+								a[4] += int(r["set"])
+								a[5] += float(r["v"])
+					if not pool:
+						# (facing the net, +x is his left)
+						_across_row(dist, "R" if hand > 0.0 else "L", "left " if way > 0.0 else "right", how, c, aims.size(), lines)
+			if pool:
+				_across_row(dist, "both", "both ", how, all, aims.size(), lines)
+		print("")
+	_write("across.csv", lines)
+
+
+func _across_row(dist: float, hand: String, going: String, how: String, c: Array, na: int, lines: Array) -> void:
+	var per: int = c[1] / na
+	var tot := float(c[1])
+	print(" %4.0f %-4s  %s  %-10s      %s       %s         %s        %s     %5.2f   %5.2f   %s   %4.1f" % [dist, hand, going, how,
+		_pct(c[0][0], per), _pct(c[0][1], per), _pct(c[0][2], per) if na > 2 else "  -", _pct(c[0][3], per) if na > 2 else "  -",
+		c[2] / tot, c[3] / tot, _pct(c[4], c[1]), c[5] / tot])
+	lines.append("%.0f,%s,%s,%s,%d,%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.0f,%.2f" % [dist, hand, going.strip_edges(), how, per, 100.0 * c[0][0] / per,
+		100.0 * c[0][1] / per, 100.0 * c[0][2] / per, 100.0 * c[0][3] / per, c[2] / tot, c[3] / tot, 100.0 * c[4] / tot, c[5] / tot])
 
 # --- how fast a shot has to be -----------------------------------------------------------------------------------------
 
