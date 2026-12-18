@@ -77,6 +77,21 @@ extends RefCounted
 const MEET_GAP := 4.0          # m: a moving pass of ours whose line passes his blade this close is his to meet ...
 const MEET_SPEED := 4.0        # ... going at least this fast (m/s) ...
 const MEET_LOOK := 0.4         # ... and he skates for where it will be this many seconds on at most (no stop, no sprint)
+const FEED_NET := 11.0         # m: a feed goes to a mate this close to their net ...
+const FEED_OUT := 1.0          # ... at least this far out from the goal line ...
+const FEED_MIN := 4.7          # ... his blade this far from the carrier's at least (closer he can't have seen it long enough) ...
+const FEED_MAX := 18.0         # ... and at most
+const FEED_BODY := 1.1         # m: no defender's body this close to its way (but the last FEED_END of it, his marker's) ...
+const FEED_END := 1.4
+const FEED_FACED := 0.1        # s: ... and he has stood turned to their net this long (BotMind's faced)
+const FEED_TURN := 0.6         # rad (35 degrees): the goalie must turn this far round from the carrier to him at least
+const FEED_LOOK := 0.3         # s with the puck before he looks for one ...
+const FEED_CHANCE := 0.25      # ... then this often a tick
+const FEED_EYES := 0.3         # the receiver's one-timer eyes (1 - habit "eyes") times this on top: the Monk is fed first
+const READY_NET := 11.0        # m: a mate this close to their net, ...
+const READY_CARRIER := 18.0    # ... the carrier this close to him: he stands turned to the net, open to the puck (no stick back yet)
+const READY_NEAR := 2.5        # m from his spot: he settles there (glides to a stand) instead of chasing it
+const READY_LINE := 1.5        # m: a pass whose line passes his blade this close is coming to him: the stick goes back
 const PASS_NEAR := 3.0         # m: a mate nearer than this is no pass (was 4: the man in front was never fed)
 
 const SHOOT_RANGE := 12.5
@@ -615,6 +630,12 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		return
 	if near and ahead and near_d < DROP_PRESSED and _drop_at(m, s, near, it):
 		return
+	# #360: a feed to a mate ready by the net, worth how far round it turns the goalie.
+	if s.had_t > FEED_LOOK and m.rng.randf() < FEED_CHANCE:
+		var fed := _feed(m, s)
+		if fed != null:
+			_pass_to(s, fed, it)
+			return
 	# Pass when pressed, or when someone is clearly better placed.
 	var mate := _best_pass(m, s)
 	if mate and s.had_t > 0.4:
@@ -964,6 +985,7 @@ static func _support(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 			<= s.pos.distance_to(spots[1]) + other.pos.distance_to(spots[0])
 		mine = spots[0] if mine_first else spots[1]
 	_arrive(it, s, mine, 1.0)
+	_ready_stance(m, s, c, it, mine)
 	_ready_one_timer(m, s, it)
 
 
@@ -972,14 +994,79 @@ static func _ready_one_timer(m: Match, s: Skater, it: Intent) -> void:
 	var g := Rink.target_goal(s.team)
 	if s.pos.distance_to(g) < 14.0 and (s.pos.z - g.z) * -Rink.attack_sign(s.team) > 1.5:
 		var pk := m.puck
-		var coming := pk.loose() and pk.last_team == s.team and pk.vel.length() > 5.0 \
-			and pk.vel.normalized().dot((s.blade() - pk.pos).normalized()) > 0.9
+		var v := Vector3(pk.vel.x, 0.0, pk.vel.z)
+		var coming := pk.loose() and pk.last_team == s.team and pk.last_touch != s.id and v.length() > 5.0 \
+			and (pk.vel.normalized().dot((s.blade() - pk.pos).normalized()) > 0.9 or _off_pass(pk, v, s) < READY_LINE)
 		if coming or (pk.holder >= 0 and m.skaters[pk.holder].team == s.team \
 				and (m.skaters[pk.holder].charge_t >= 0.0 or m.skaters[pk.holder].pass_t >= 0.0)):
 			it.shoot = true
 			it.target = _shot_spot(m, s)
 			it.power = BotMind.one_timer_power(m, s)
 			it.face = BotMind.open_up(m, s)
+
+
+## #360: by their net with our carrier near, he stands turned to the net, opened up to the puck (BotMind.open_up), the
+## stick not yet back, settling within READY_NEAR of his spot: so he has faced it and seen the puck by the time a feed comes (BotMind.can_one_time).
+static func _ready_stance(m: Match, s: Skater, c: Skater, it: Intent, spot: Vector3) -> void:
+	if m.practice or s.human >= 0 or c.team != s.team:
+		return
+	var g := Rink.target_goal(s.team)
+	if s.pos.distance_to(g) > READY_NET or (g.z - s.pos.z) * Rink.attack_sign(s.team) < FEED_OUT \
+			or c.pos.distance_to(s.pos) > READY_CARRIER:
+		return
+	if Vector2(spot.x - s.pos.x, spot.z - s.pos.z).length() < READY_NEAR:
+		it.move = Vector3.ZERO         # near enough: he settles there rather than chase a spot that moves with the puck
+		it.sprint = false
+	it.face = BotMind.open_up(m, s)
+
+
+## #360: the mate to feed, or null: near their net and in front of it, ready (he has faced the net FEED_FACED, a person
+## always), a lane past the defenders' bodies, a pass his level would risk, and the goalie made to turn FEED_TURN or more
+## from the carrier to him. The best: the most turn, open, near the net, the Monk (his eyes) first.
+static func _feed(m: Match, s: Skater) -> Skater:
+	if m.practice:
+		return null
+	var g := Rink.target_goal(s.team)
+	var sg := Rink.attack_sign(s.team)
+	var best: Skater = null
+	var bv := -INF
+	var a := Vector3(s.blade().x - g.x, 0.0, s.blade().z - g.z)
+	for o in m.team_skaters(s.team):
+		if o == s or not o.can_act() or o.tied_up() or o.out_of_play():
+			continue
+		var far := o.pos.distance_to(g)
+		var d := Vector2(o.blade().x - s.blade().x, o.blade().z - s.blade().z).length()
+		if far > FEED_NET or (g.z - o.pos.z) * sg < FEED_OUT or d < FEED_MIN or d > FEED_MAX:
+			continue
+		var b := Vector3(o.blade().x - g.x, 0.0, o.blade().z - g.z)
+		var turn := absf(a.signed_angle_to(b, Vector3.UP))
+		if turn < FEED_TURN:
+			continue
+		if o.human < 0 and float(BotMind.mind(m, o).get("faced", 0.0)) < FEED_FACED:
+			continue
+		if not _feed_lane(m, s, o) or not BotMind.pass_ok(m, s, o, true):
+			continue
+		var v := minf(turn, 1.5) + 0.15 * minf(_open_by(m, o), 3.0) - 0.04 * far \
+				+ (1.0 - BotMind.habit(o, "eyes", 1.0)) * FEED_EYES + _to_person(m, o)
+		if v > bv:
+			bv = v
+			best = o
+	return best
+
+
+## No defender's body (or where it will be in 0.2 s) within FEED_BODY of the way from `s`'s blade to `o`'s, but its
+## last FEED_END (his marker's) and the goalie.
+static func _feed_lane(m: Match, s: Skater, o: Skater) -> bool:
+	var a := s.blade()
+	var b := o.blade()
+	var whole := Vector2(a.x - b.x, a.z - b.z).length()
+	var bb := a.lerp(b, clampf((whole - FEED_END) / maxf(whole, 0.01), 0.1, 1.0))
+	for e in m.team_skaters(1 - s.team):
+		if e.out_of_play() or e.state == Skater.State.DOWN:
+			continue
+		if _seg_dist(e.pos, a, bb) < FEED_BODY or _seg_dist(e.pos + e.vel * 0.2, a, bb) < FEED_BODY:
+			return false
+	return true
 
 
 # --- They have it ----------------------------------------------------------------------------------------------------
@@ -1250,6 +1337,8 @@ static func _meet_pass(m: Match, s: Skater, it: Intent) -> bool:
 	it.check = false
 	it.body = false
 	it.backward = false
+	if pk.shot_by < 0:
+		_ready_one_timer(m, s, it)     # by their net: the stick back as it comes (BotMind.swing times it, if he can)
 	return true
 
 
@@ -1456,6 +1545,8 @@ static func _net_front(m: Match, s: Skater, it: Intent) -> void:
 	var spot := front_spot(m, s.team)
 	_hold_at(it, s, spot)
 	it.sprint = s.pos.distance_to(spot) > 8.0 and s.stamina > 0.3
+	if m.puck.holder >= 0:
+		_ready_stance(m, s, m.skaters[m.puck.holder], it, spot)
 	_ready_one_timer(m, s, it)
 
 
@@ -1517,7 +1608,9 @@ static func _slam(m: Match, s: Skater, it: Intent) -> bool:
 static func _from_behind(m: Match, s: Skater, it: Intent) -> void:
 	var g := Rink.target_goal(s.team)
 	var sg := Rink.attack_sign(s.team)
-	var mate := _best_pass(m, s)
+	var mate := _feed(m, s) if s.had_t > FEED_LOOK and not m.practice else null    # #360
+	if mate == null:
+		mate = _best_pass(m, s)
 	if mate != null and s.had_t > 0.3 and (g.z - mate.pos.z) * sg > 2.0:
 		_pass_to(s, mate, it)
 		return
