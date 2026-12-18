@@ -66,8 +66,11 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   (`Skater.stick_side`, which each skater keeps all match, the player's choice on the join screen). Mirroring also
   moves small details (the fighter's sword goes to the other hip); `docs/skaters/hands.jpg` shows every skater both
   ways. The deke moves the puck, not the hands: skater_check's `DEKE` line measures the drawn blade against
-  `Skater.blade()` through a deke both ways (it fails past 0.32 m), and the backhand goes only as far across as the
-  arms reach (`DEKE_BACK`).
+  `Skater.blade()` through a deke both ways (it fails past 0.32 m). Since #390 the puck sweeps 0.7-0.75 m across
+  (`Match.DEKE_REACH` / `DEKE_BACK`) and `scripts/view/deke_hands.gd` (`DekeHands`, every look) lays the blade on it each
+  frame on top of the deke clip (baked for the old 0.5 / 0.15 m: `CLIP_REACH` / `CLIP_BACK`, equal to `skate_poses`'),
+  the hands going with the shaft, the chest and head turned toward the puck. Pictures of any moment:
+  `scene_shot.gd -- <out> --look=realm_heavy --cells=deke@0.06,deke@0.18,dekel@0.18 --view=front --cols=4 --ortho=2.8 --h=0.7`.
   Class ability clips (#63): `swing` (the barbarian's bat swing) is in `skate_poses.CLIPS`, so every look gets it at
   its next rebuild, but only looks with that ability need it (`Skater.ABILITIES`; skater_check asks for it only
   there). Only `realm_heavy` was rebuilt with it. A new ability's clip: add it to `CLIPS`, time the sim on the clip's

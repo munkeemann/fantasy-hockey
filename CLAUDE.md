@@ -160,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1178 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1173 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -170,7 +170,7 @@ with a timeout (a parse error hangs instead of exiting).
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
 | online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (33 of 33); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
-| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
+| updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `1173 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
@@ -240,8 +240,7 @@ Godot gotchas that cost time here:
   to what's sent needs a new `PROTO`. `docs/DESIGN.md`, "Who can play with whom".
 - `scripts/updater.gd`, `update_install.gd`, `view/update_button.gd`: the in-game updater. `scripts/play_log.gd`: the
   play log of each launch (`%APPDATA%/Godot/app_userdata/Frostbreak/sessions/`), read with
-  `python tools/session_report.py` after the person plays; `scripts/log_share.gd` sends it to the developers when the
-  person said yes (#399; the webhook is a secret, never in the repo: `docs/manual/features.md`). `scripts/audio.gd`, `scripts/voices.gd`: sound from the
+  `python tools/session_report.py` after the person plays. `scripts/audio.gd`, `scripts/voices.gd`: sound from the
   match's events. `scripts/dev/`: the developer chat (F1), left out of builds; `/process-notes` handles its notes.
 - `tests/`: `sim_tests.gd`, `update_tests.gd`, `dev_chat_check.gd`. `tools/`: every check, picture and build tool;
   `tools/skaters/` the skater build, `tools/rink/` the arenas, `tools/balance/` the suite.

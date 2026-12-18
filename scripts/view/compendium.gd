@@ -463,6 +463,8 @@ func _class_page() -> void:
 	weight.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(weight)
 	v.add_child(top)
+	if UiText.beginner(role):
+		v.add_child(_beginner_tag())   # #392: under the name
 	v.add_child(_words(String(d.get("line", ""))))
 	v.add_child(_gap())
 	v.add_child(_chart())
@@ -490,6 +492,20 @@ func _class_page() -> void:
 			row.add_child(sign_)
 			row.add_child(_words(String(t), 22))
 			b.add_child(row)
+
+
+## #392: "BEGINNER FRIENDLY" in an azure ink frame, under a beginner-friendly class's name.
+func _beginner_tag() -> Control:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var b := UiTheme.box(Color(CompendiumArt.VELLUM, 0.6), CompendiumArt.AZURE, 2, 8, 0)
+	b.content_margin_left = 8
+	b.content_margin_right = 8
+	p.add_theme_stylebox_override("panel", b)
+	p.add_child(_head(UiText.BEGINNER_TAG, 17, CompendiumArt.AZURE))
+	p.set_meta("tag", UiText.BEGINNER_TAG)
+	return p
 
 
 ## The spider chart, each corner's name and real number round it.
