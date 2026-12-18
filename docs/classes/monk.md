@@ -88,7 +88,12 @@ kept small (`Match._tips`, `TIP_*`).
 - With no aim at the net it goes low inside the post the goalie leaves more open, if he is within 11 m of that goal
   and the puck is in front of it (`Match.tip_auto`, `TIP_AUTO`; Claude's numbers).
 - With his crosshair **on the goalie** the same: that is no aim (ticket 276, the owner: "Yes let's do that"; the goalie's parts
-  within 0.1 m of the line from the puck to the spot, `TIP_OFF`). Further than 11 m out his aim is used as it is.
+  within 0.1 m of the line from the puck to the spot, `TIP_OFF`).
+- **No further than 11 m out** from the net he attacks (`TIP_AUTO`), aimed or not (ticket 403, the owner chose: "shorten it to
+  about a normal tip's reach"). Before, an aimed tip worked from anywhere: the tip simulator's far spot, 12.5 m out, tipped
+  every shot he aimed. A held-LT tip-in by anyone else has no distance limit of its own, so Claude took the 11 m his unaimed
+  tip already used (about the faceoff dots, the bots' `TIP_READY` too). Further out he takes the shot or it goes by, as
+  anyone's would; LT held, it is his one-timer as before.
 - With his crosshair on the net past the goalie (a bot: its target there) it leaves his blade **exactly toward his crosshair** (the game's crosshair rule: no spread), at 85%
   of its speed (18 m/s at least; 22.47 since ticket 365's faster shots). It becomes his shot.
 - **A bot's Monk** (#343) reads a pass or a rebound in under half the time other bots need, sees nearly all round, and always tips a
@@ -96,7 +101,7 @@ kept small (`Match._tips`, `TIP_*`).
 - **Holding LT** he leaves the shot to his one-timer, like anyone (ticket 276), which for a person goes the moment the puck gets to his
   held stick (ticket 375). A bot Monk times a let-go (ticket 348) and is the best at it: 0.15 s either side of the right moment (others 0.1), and a miss costs him 0.24 s (others 0.4). He still tips one that goes by just
   outside a blade's reach, or one too hot to take (32 m/s).
-- Otherwise (too far from the net with no aim on it, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
+- Otherwise (more than 11 m from the net, too slow, too high, a pass) he takes the puck or it bounces off as anyone's would.
 - "Better range": 0.9 m is 1.5 times the 0.6 m at which any skater takes a loose puck on the blade. "Better accuracy":
   the tip goes exactly where he aims.
 - Measured: a shot 0.5 m past his blade is tipped exactly to his crosshair; 1.15 m off it isn't; a Sniper in his place
@@ -170,6 +175,7 @@ All in one jade "ki" colour (`scripts/view/monk_fx.gd`, its own piece):
 - Ticket 276: a crosshair on the goalie picks the corner; LT gives a real one-timer (`docs/shots/tip_sim.md`).
 - Ticket 301: concentration leaves his burst alone: it's his own legs, and runs on as before (Claude's choice).
 - Ticket 302: the bots' flurries, bursts and tips.
+- Ticket 403: tips only within 11 m of the net, aimed or not.
 - Ticket 77: the stick check, whose knock-loose the flurry uses.
 
 ## Open questions

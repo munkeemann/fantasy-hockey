@@ -8938,6 +8938,22 @@ func _monk() -> void:
 			"#276: his crosshair on the goalie, the tip goes inside a post (%.2f, %.2f)" % [ag.x - goal.x, ag.y])
 	ok(Vector2(ac.x - corner.x, ac.y - corner.y).length() < 0.05,
 			"#276: his crosshair on the corner beside the goalie, the tip goes exactly there (%.2f, %.2f)" % [ac.x - goal.x, ac.y])
+	# #403: aimed at the corner, he tips from 10 m out but not from the 12.5 m spot (past TIP_AUTO).
+	var reach_at := {}
+	for d: float in [10.0, 12.5]:
+		var mr4 := _monk_match()
+		var kr4 := mr4.skaters[1]
+		kr4.pos = goal + out * d
+		kr4.facing = atan2(-out.x, -out.z)
+		mr4.goalie(1).pos = goal + out * 1.0
+		mr4.goalie(1).facing = atan2(out.x, out.z)
+		mr4.puck.pos = kr4.blade()
+		var ir4 := Intent.new()
+		_monk_aim(mr4, ir4, corner)
+		reach_at[d] = mr4.tip_aim(kr4, ir4)
+	ok(reach_at[10.0] != Vector3.INF and reach_at[12.5] == Vector3.INF,
+			"#403: aimed, he tips from 10 m out (%s) but not from 12.5 m (%s): no further than TIP_AUTO %.1f m"
+			% [reach_at[10.0], reach_at[12.5], Match.TIP_AUTO])
 	var lts := {}
 	for key in ["reach", "wide", "hot"]:
 		var mlt := _monk_match()

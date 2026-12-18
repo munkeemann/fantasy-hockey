@@ -26,9 +26,8 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   weights (heavy, medium, light), as in Slampipe.
 - Classes (`Skater.ROLES`; selfplay's letter in brackets; the page in `docs/classes/`): Barbarian (heavy, key `heavy`,
   h), Ranger (medium, r), Paladin (heavy, p), Sorcerer (light, s), Druid (medium, d), Rogue (light, g), Cleric (light,
-  c), Monk (medium, k), Dragon-Knight (heavy, f), Bulwark (heavy, b), Riftweaver (light, w), Bard (light, n). The
-  Sniper (`medium`, m) and the Dangler (`light`, l) are hidden (`"hidden": true`, #242): kept for old logs, tools and
-  tests, the plain medium and light. The usual line-up is `Match.USUAL`, `hrg,hrg`.
+  c), Monk (medium, k). The Sniper (`medium`, m) and the Dangler (`light`, l) are hidden (`"hidden": true`, #242): kept
+  for old logs, tools and tests, the plain medium and light. The usual line-up is `Match.USUAL`, `hrg,hrg`.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). LT only shoots; A passes the way the left stick points. The rest of the controls:
   `docs/manual/features.md`.
@@ -161,7 +160,7 @@ with a timeout (a parse error hangs instead of exiting).
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1230 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1192 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

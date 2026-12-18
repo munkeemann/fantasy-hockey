@@ -197,7 +197,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 					move("BURST", "burst", "A burst of speed. It keeps going even if he passes the puck.",
 						["%s faster" % pct(Match.MONK_BURST_SPEED - 1.0), "Lasts " + secs(Match.MONK_BURST_TIME)]),
 					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or hold %s for a full one-timer." % lt,
-						["Within %s of his blade" % feet(Match.TIP_R * float(r.get("tip", 1.0)))])],
+						["Within %s of his blade" % feet(Match.TIP_R * float(r.get("tip", 1.0))), "Up to %s out from the net" % feet(Match.TIP_AUTO)])],
 				"good": ["Standing in front of the net", "Carriers who come at him head on", "Breakaways"],
 				"watch": ["His back: the flurry only covers his front", "Passes that go around him", "Body checks that clear him from the net"]}
 		"rogue":
