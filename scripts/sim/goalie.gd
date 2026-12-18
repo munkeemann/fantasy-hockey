@@ -1,6 +1,6 @@
 class_name Goalie
 extends RefCounted
-## The goalies (bots, never people in the first build). A goalie slides across its crease to stay between the puck and
+## The goalies. A goalie slides across its crease to stay between the puck and
 ## the net, at a limited speed, so moving the puck beats it: a pass across the slot and a one-timer arrive before it gets
 ## over. What stops the puck is where its body and limbs really are (#104, the owner: "goalies can try to make saves top
 ## right, bottom right, top left, bottom left, or "5 hole" by moving their limbs in that direction"): Match._saves
