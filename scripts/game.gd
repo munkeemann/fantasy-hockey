@@ -51,7 +51,8 @@ extends Node3D
 ##                                       --watch=FILE another recording (tools/perfect_match.gd)
 ##                           --quick     skip the menus: keyboard + mouse plays team 0's Ranger, bots the rest
 ##                           --practice  skip the menus into practice (keyboard + mouse, a Ranger)
-##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Ranger)
+##                           --shooting  skip the menus into practice's Shooting drill (keyboard + mouse, a Ranger);
+##                                       --spot=<name> with it picks the spot (#378: left-dot, slot, cycle ...)
 ##                           --checking  skip the menus into practice's Checking drill (#87: three dummies)
 ##                           --goalie    skip the menus into practice's Goalie drill (#103: you in goal, shots coming)
 ##                           --tips, --passing, --onetimers   skip the menus into practice's Tip-ins, Passing or
@@ -309,6 +310,12 @@ func _ready() -> void:
 		_start_match()
 	elif "--shooting" in args:
 		Settings.put("drill", 2)
+		for a in args:   # #378: --spot=<name> (ShotDrill.SPOT_NAMES: left-dot, slot, cycle ...)
+			if String(a).begins_with("--spot="):
+				var k := ShotDrill.spot_of(String(a).substr(7))
+				if k < 0:
+					push_warning("--spot: no spot %s (%s)" % [String(a).substr(7), ", ".join(ShotDrill.SPOT_NAMES)])
+				ShotDrill.pick = maxi(k, 0)
 		start_practice("kb1")
 	elif "--checking" in args:
 		Settings.put("drill", 3)
@@ -2150,7 +2157,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		# #35: every practice follows the person's shots and draws their arcs; the Shooting drill also puts them on
 		# the spot between the dots, and back there after each shot.
 		drill = ShotDrill.new(int(players[0].id), int(Settings.val("drill")) == 2)
-		drill.begin(m)
+		drill.begin(m)   # (#378: on the Spot row's pick, ShotDrill.pick)
 		if dummies != null:
 			dummies.begin(m)   # the dummies in their places, the person with the puck behind centre ice
 		shot_arc = ShotArc.new()
@@ -2224,6 +2231,9 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			hud.banner(String(SkillDrill.NAMES[sdrill.mode]).to_upper(), UiTheme.GOLD, ["Blade on the point shot: tip it in",
 					"Pass to the one marked TARGET", "Hold LT: the pass goes as it gets to you"][sdrill.mode], UiTheme.TEXT, 2.2)
 		else:
+			if shooting:
+				_drill_hud()
+				split.reset_behind(m, true)   # #378: facing the net from a spot off the middle
 			hud.banner("SHOOTING" if shooting else "PRACTICE", UiTheme.GOLD, "Shoot from the spot: you're back on it after each shot"
 					if shooting else "", UiTheme.TEXT, 2.2 if shooting else 1.6)
 	if tour_on:
@@ -2440,14 +2450,21 @@ func _drill_tick(dt: float) -> void:
 	var resets := drill.reset_count
 	drill.after_step(m, dt)
 	if drill.resets:
-		hud.drill_text = "%d SHOT%s" % [drill.shots, "" if drill.shots == 1 else "S"]
-		if drill.perfects > 0:
-			hud.drill_text += ", %d PERFECT" % drill.perfects   # #329
+		_drill_hud()
 	if was == ShotDrill.State.FLYING and drill.state != ShotDrill.State.FLYING and drill.result in ["wide", "short"]:
 		hud.toast("WIDE" if drill.result == "wide" else "SHORT", UiTheme.TEXT, 0.8)
 	if drill.reset_count != resets:
-		split.reset_behind(m)
+		split.reset_behind(m, true)   # #378: behind the shooter, facing the net from the spot
 		_mark_prev()
+
+
+## The Shooting drill's count where the clock is; off the default spot (#378) the spot's name first.
+func _drill_hud() -> void:
+	hud.drill_text = "%d SHOT%s" % [drill.shots, "" if drill.shots == 1 else "S"]
+	if drill.perfects > 0:
+		hud.drill_text += ", %d PERFECT" % drill.perfects   # #329
+	if ShotDrill.pick != 0:
+		hud.drill_text = "%s  %s" % [drill.spot_name().to_upper(), hud.drill_text]
 
 
 ## Practice's Goalie drill after a tick (#103): the count on the HUD, and how each shot ended.

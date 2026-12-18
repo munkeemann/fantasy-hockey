@@ -421,8 +421,9 @@ different ways of fixing that." (`scripts/sim/bot.gd`; the numbers are Claude's.
   near side), and up to `POINT_PRESSED` 3 m more while our carrier is pressed or they will reach a loose puck first: he
   drops back earlier.
 - **With the puck**: a loose puck within `POINT_KEEP` 7 m of him is his (keeping it in at the line); further in, he
-  holds the point and the others chase. A pressed carrier deep in the zone counts the open point man (nobody within 4 m)
-  0.6 better as a pass (`POINT_PASS`). From the point (in the zone, up to 7 m inside the line, 25 m from the goal) with a
+  holds the point and the others chase. A pressed carrier deep in the zone passes back to the open point man (nobody within 4 m)
+  when no other pass is on or he is better placed (#360: the point is a safety, not a target; it was a 0.6 bonus), on his
+  stick inside the line, never led out over it. From the point (in the zone, up to 7 m inside the line, 25 m from the goal) with a
   lane he shoots at full power now and then: 10% a tick with a teammate within 5 m in front of the net (a screen, a
   rebound), 4% without (`_point_shot`). Bots' shots from beyond 12 m went from 4-5% to 39-43% of all shots (they score 18-21%).
 - **The turnover** (`Bot.safety_man`, `_safety`): while the opponents' carrier is outside our defensive zone, our bot
@@ -2342,6 +2343,16 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait on the bench behind the far end.
+  Spots (#378, the owner: "for the shooting drill, let's add a few more spots for me to test out myself", with a
+  picture of seven): a Spot row under Drill, shown only on Shooting, picks where the shooter stands: Between the dots
+  (as above, the default), Left / Right goal line (1.75 m out from the goal line, 11.4 m from the middle, about 2.5 m
+  off the boards), Left / Right dot (on the faceoff dot), Slot (between the circles, 10.5 m out from the goal line),
+  Left / Right point (between the circles' tops and the blue line, 13.5 m up the ice, a little inside the dots), or
+  Cycle (the next spot after each shot, round all eight). Left and right are the shooter's, facing the net. Off the
+  middle the shooter faces the middle of the net and the camera turns with them after each reset; off the default spot
+  the HUD names it before the count ("LEFT DOT  3 SHOTS"). The pick lasts the run (`ShotDrill.pick`, not saved);
+  `--shooting --spot=<name>` (`left-dot`, `slot`, `cycle` ...) starts there. Positions are `ShotDrill.SPOTS`, built
+  from the Rink's dots, circles, goal and blue lines; sim_tests' `_drill_spots` puts each one through a shot and back.
 - **Checking** (#87, the owner: "make a practice scenario for testing. Put one enemy dummy against the boards so I can
   practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
   have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies

@@ -48,6 +48,7 @@ var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
+var _spot_row: UiOption         # the practice screen's Spot, under Drill on the Shooting drill only (#378)
 var _skin_row: UiOption         # the practice screen's Look: the skin of the class card in focus (#361)
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
@@ -130,6 +131,7 @@ func show_screen(name: String) -> void:
 	elif name == "practice":
 		_practice_dev.text = _dev_line()
 		_drill_row.show_value(Settings.text_of("drill"), -1.0)
+		_show_spot_row()
 		_show_practice_hand()
 		_show_practice_skin()
 	elif name == "join":
@@ -297,7 +299,7 @@ func state() -> Dictionary:
 	for d in (_lobby_devices.get_children() if _lobby_devices != null else []):
 		devices.append(" ".join(PackedStringArray(_texts(d))))
 	return {"screen": screen, "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
-			"practice_hand": _hand_row.value_text(), "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
+			"practice_hand": _hand_row.value_text(), "practice_spot": _spot_row.value_text() if _spot_row.visible else "", "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
@@ -431,6 +433,8 @@ func _panel(inner: Control) -> PanelContainer:
 # --- front menu ---
 
 const FRONT_H := 54            # a plank of the front menu
+const LOGO := "res://assets/ui/logo.png"   # #379
+const LOGO_W := 500.0          # px wide the logo is drawn (at 720 high)
 
 
 func _build_front() -> void:
@@ -449,17 +453,16 @@ func _build_front() -> void:
 	c.get_parent().move_child(strip, c.get_index())
 	c.anchor_left = 0.0
 	c.anchor_right = 0.41
-	var beam := PanelContainer.new()
-	beam.theme_type_variation = "Beam"
-	beam.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _title("FROSTBREAK", "Title")
-	title.add_theme_font_size_override("font_size", 76)
-	title.add_theme_color_override("font_color", UiTheme.CARVED)
-	title.add_theme_color_override("font_outline_color", Color(0.93, 0.78, 0.55, 0.55))
-	title.add_theme_constant_override("outline_size", 5)
-	beam.add_child(title)
-	v.add_child(beam)
+	# #379 (the owner: "this is going to be our logo/banner"): the painted logo, tools/make_logo.py
+	var logo := TextureRect.new()
+	logo.name = "Logo"
+	logo.texture = load(LOGO)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(LOGO_W, LOGO_W * 487.0 / 1200.0)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(logo)
 	var sp := PanelContainer.new()
 	sp.theme_type_variation = "Plank"
 	sp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -575,7 +578,7 @@ func compendium_press(what: String) -> void:
 
 func _build_practice() -> void:
 	var v := _screen("practice")
-	var inner := UiTheme.vbox(14)
+	var inner := UiTheme.vbox(10)   # (14 before #378's Spot row: four rows and two of cards still fit 1600 x 900)
 	inner.add_child(_title("PRACTICE"))
 	inner.add_child(_title("Alone on the ice with the goalies. No clock. Pick a drill and your skater.", "Dim"))
 	_drill_row = UiOption.new("Drill", "drill", 640)
@@ -583,6 +586,12 @@ func _build_practice() -> void:
 	_drill_row.stepped.connect(_drill_step)
 	_drill_row.focus_entered.connect(func() -> void: _practice_text.text = _drill_line())
 	inner.add_child(_centered(_drill_row))
+	# #378: where the Shooting drill shoots from (ShotDrill.SPOT_NAMES); this run only, not saved.
+	_spot_row = UiOption.new("Spot", "spot", 640)
+	_spot_row.set_meta("id", "set_spot")
+	_spot_row.stepped.connect(_spot_step)
+	_spot_row.focus_entered.connect(func() -> void: _practice_text.text = _spot_line())
+	inner.add_child(_centered(_spot_row))
 	# #44: the side this person shoots from (as on the join screen; X / H switch it from anywhere here).
 	_hand_row = UiOption.new("Shoots", "hand", 640)
 	_hand_row.set_meta("id", "set_hand")
@@ -623,11 +632,12 @@ func _build_practice() -> void:
 	inner.add_child(_centered(_button("back", "BACK", 260)))
 	v.add_child(_panel(inner))
 	_first["practice"] = _buttons["practice_ranger"]
-	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_hand_row)
-	_hand_row.focus_neighbor_top = _hand_row.get_path_to(_drill_row)
+	_show_spot_row()
 	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_skin_row)
 	_skin_row.focus_neighbor_top = _skin_row.get_path_to(_hand_row)
 	_skin_row.focus_neighbor_bottom = _skin_row.get_path_to(_buttons["practice_ranger"])
+	for r in [_drill_row, _spot_row, _hand_row, _skin_row]:
+		(r as UiOption).custom_minimum_size.y = 46   # (54 elsewhere; #378: room for the Spot row)
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
 			["Look", "L", "Y"], ["Back", "Esc", "B"]])
 
@@ -709,6 +719,34 @@ func _drill_step(dir: int) -> void:
 	Settings.change("drill", Settings.stepped("drill", dir))
 	_drill_row.show_value(Settings.text_of("drill"), -1.0)
 	_practice_text.text = _drill_line()
+	_show_spot_row()
+
+
+## #378: the Spot row only on the Shooting drill, between Drill and Shoots for up / down.
+func _show_spot_row() -> void:
+	if _spot_row == null:
+		return
+	var on := int(Settings.val("drill")) == 2
+	_spot_row.visible = on
+	_spot_row.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
+	var below: Control = _spot_row if on else _hand_row
+	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(below)
+	_hand_row.focus_neighbor_top = _hand_row.get_path_to(_spot_row if on else _drill_row)
+	_spot_row.focus_neighbor_top = _spot_row.get_path_to(_drill_row)
+	_spot_row.focus_neighbor_bottom = _spot_row.get_path_to(_hand_row)
+
+
+func _spot_line() -> String:
+	if ShotDrill.pick == ShotDrill.CYCLE:
+		return "Each spot in turn: the next one after every shot. Left / right picks another."
+	return "You shoot from here, back on it after every shot. Left / right picks another spot."
+
+
+func _spot_step(dir: int) -> void:
+	Audio.ui("move")
+	ShotDrill.pick = posmod(ShotDrill.pick + dir, ShotDrill.SPOT_NAMES.size())
+	_spot_row.show_value(String(ShotDrill.SPOT_NAMES[ShotDrill.pick]), -1.0)
+	_practice_text.text = _spot_line()
 
 
 ## A class as a big button: its name, its weight, what it's good at.
