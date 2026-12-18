@@ -49,7 +49,7 @@ Godot `--headless --import`.
   character's own hand closes round the shaft (`GRIP`, #49: the hands are open and have no finger bones, so the
   build bends the mesh, the fingers wrapping round the shaft toward the palm; `hands_close_before_after.jpg`); a
   goalie's catching glove is a padded mitt with the hand squeezed inside (`GLOVE`). Every pose bends at the hips with a flat back (`skate_poses.flat_back`), and
-  `UPRIGHT` in `build_all.py` stands a look taller (the barbarian, 20 degrees). The celebration raises the stick
+  `UPRIGHT` in `build_all.py` stands a look taller (the barbarian, 20 degrees; the goblin lass, 15, #401). The celebration raises the stick
   high in the top hand with the other fist pumping: held across in both hands, short arms put the shaft over the face.
 - Clip lengths: the view plays each action clip over the sim's time for that state (`Match.CHECK_TIME`, `DEKE_TIME`,
   `SPIN_TIME`, `POKE_TIME`, `GETUP_TIME`, `SHOOT_TIME` after the blade meets the puck, 0.45 s for a save); the fall
