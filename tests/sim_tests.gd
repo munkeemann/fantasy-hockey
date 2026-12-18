@@ -96,6 +96,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_hat_tricks()
+	_shot_speed_line()
 	_hat_shower()
 	_point_man()
 	_heavy_bots()
@@ -7987,6 +7988,24 @@ func _dev_overlays() -> void:
 	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
 	ok(line == "Shot 68 mph, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
+
+
+## Dev note 2026-12-18: the dev log said 85 mph for a perfect wrist and a perfect slap alike (the shot event's power
+## stops at 38 m/s, and the log made its speed from it). The event carries the real speed; the log shows that.
+func _shot_speed_line() -> void:
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 24.0)
+	var at := Vector3(0.9, 0.5, Rink.GOAL_Z)
+	var said := []
+	var good := true
+	for c in [[32, Match.WRIST], [47, Match.SLAP]]:
+		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger")
+		var ev: Dictionary = r["ev"]
+		var line := DevConsole.line_for(ev, r["m"], 1, {})
+		said.append(line)
+		good = good and bool(ev.get("perfect", false)) and absf(float(ev.get("speed", 0.0)) - float(r["speed"])) < float(r["speed"]) * 0.02 \
+				and float(ev["speed"]) > 38.0 and line.contains(Units.mph(float(ev["speed"])))
+	ok(good and said.size() == 2 and said[0].get_slice(",", 0) != said[1].get_slice(",", 0),
+			"dev note 12-18: a perfect wrist and a perfect slap show their own speeds in the dev log (%s)" % " / ".join(said))
 
 
 ## #300: the sim counts each skater's goals and the goal event carries the scorer's number `n`: the third (sixth ...) is
