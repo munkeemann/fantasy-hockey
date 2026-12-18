@@ -567,6 +567,7 @@ static func _think(m: Match, i: int) -> Intent:
 		_wrap_at(m, s, it)
 		_guided_at(m, s, it)
 		_burst_at(m, s, it)
+		Kits.bot_carry(m, s, it)   # the December classes (#386 on)
 		return it
 	if _take_draw(m, s, it):
 		return it
@@ -577,6 +578,8 @@ static func _think(m: Match, i: int) -> Intent:
 	if _freeze_at(m, s, it):
 		return it
 	if _roots_at(m, s, it):
+		return it
+	if Kits.bot_free(m, s, it):   # the December classes (#386 on; before the block: the Bulwark's ward is his block)
 		return it
 	if _block_at(m, s, it):
 		return it

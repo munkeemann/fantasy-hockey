@@ -921,7 +921,7 @@ static func _spot(m: Match, g: Skater) -> void:
 static func _start_read(m: Match, g: Skater, pk: Puck, by: float) -> bool:
 	var screened := screen(m, g, pk)
 	var was_set := g.set_t >= SET_TIME and not screened   # #130: set as it left, it reads the shot quicker; #196: not through a screen
-	by += pk.flight_t + (SCREEN_LATE if screened else 0.0)
+	by += pk.flight_t + (SCREEN_LATE if screened else 0.0) + DragonKnight.late(g)   # (#386: staggered by a fire puck)
 	g.read_at = (MOVE_REACT_SET if was_set else MOVE_REACT) + by + m.rng.randf_range(-READ_JITTER, READ_JITTER)
 	g.react_at = (REACT_SET if was_set else REACT) + by
 	return was_set or screened

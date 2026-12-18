@@ -89,6 +89,22 @@ const ROLES := {
 	# Claude's numbers.
 	"monk": {"name": "Monk", "top": 10.3, "sprint": 12.9, "push": 12.5, "turn": 3.1, "weight": 0.95, "shot": 32.0,
 		"stamina": 1.4, "size": 1, "tip": 1.5, "swing": 1.5, "whiff": 0.6},   # (#348: his one-timer's window and a whiff's recovery, times the usual)
+	# The Dragon-Knight (#386): a heavy (size 2), between the Barbarian and the Paladin; scorch: his passive, the fire trail
+	# he leaves on the ice (DragonKnight). Claude's numbers.
+	"dragon": {"name": "Dragon-Knight", "top": 9.7, "sprint": 12.1, "push": 9.0, "turn": 2.5, "weight": 1.55, "shot": 30.5,
+		"stamina": 1.0, "size": 2, "scorch": true},
+	# The Bulwark (#387): a heavy (size 2), the heaviest and slowest skater, hard to move; big: his passive, pucks that hit
+	# him standing or gliding slowly die at his feet (Bulwark). Claude's numbers.
+	"bulwark": {"name": "Bulwark", "top": 9.4, "sprint": 11.7, "push": 8.6, "turn": 2.3, "weight": 1.7, "shot": 29.5,
+		"stamina": 0.95, "size": 2, "big": true},
+	# The Riftweaver (#389): a light (size 0), a touch slower than the Rogue; warp: his passive, loose pucks within 2 ft
+	# of him bend toward him (Riftweaver). Claude's numbers.
+	"riftweaver": {"name": "Riftweaver", "top": 10.7, "sprint": 13.5, "push": 13.4, "turn": 3.4, "weight": 0.7, "shot": 30.5,
+		"stamina": 1.6, "size": 0, "warp": 0.61},
+	# The Bard (#388): a light (size 0), the Cleric's legs; inspire: his passive, teammates within 15 ft +10% (Bard).
+	# Claude's numbers.
+	"bard": {"name": "Bard", "top": 10.8, "sprint": 13.7, "push": 13.5, "turn": 3.5, "weight": 0.7, "shot": 29.5,
+		"stamina": 1.6, "size": 0, "inspire": 0.1},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -112,6 +128,14 @@ const ABILITIES := {
 	"greenskins_cleric": "shield",
 	"realm_monk": "flurry",     # the Monk (#173): a flurry of stick checks across the half circle in front
 	"greenskins_monk": "flurry",
+	"realm_dragon": "breath",     # the Dragon-Knight (#386): fire breath in a cone toward the crosshair (DragonKnight)
+	"greenskins_dragon": "breath",
+	"realm_bulwark": "ward",       # the Bulwark (#387): a shield of light in front of him, turning with the crosshair (Bulwark)
+	"greenskins_bulwark": "ward",
+	"realm_riftweaver": "blink",   # the Riftweaver (#389): a 10 ft teleport the left stick's way, with or without the puck
+	"greenskins_riftweaver": "blink",
+	"realm_bard": "chord",   # the Bard (#388): his power chord; with the puck nothing (no PUCK_ABILITIES entry)
+	"greenskins_bard": "chord",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
 # character that contacts him"): the looks that rebuff (Match.rebuffs), both factions' Barbarians (#254,
@@ -138,6 +162,12 @@ const PUCK_ABILITIES := {
 	"greenskins_cleric": "guided",
 	"realm_monk": "burst",           # the Monk (#173, #253): 3 s of a much faster stride
 	"greenskins_monk": "burst",
+	"realm_dragon": "fire_puck",     # the Dragon-Knight (#386): his next shot burns; a goalie who stops it is staggered
+	"greenskins_dragon": "fire_puck",
+	"realm_bulwark": "ward_pass",    # the Bulwark (#387): his next pass is warded, no opponent can take or touch it
+	"greenskins_bulwark": "ward_pass",
+	"realm_riftweaver": "blink",      # the Riftweaver (#389): the same blink, the puck kept
+	"greenskins_riftweaver": "blink",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
 # Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
@@ -311,6 +341,30 @@ var rb_ls := Vector2.ZERO      # the left stick as RB went down, relative to the
 var fake_t := -1.0             # s since this skater's meter ran out (the fake), -1 none (a fake into a dangle)
 var sold_t := -1.0             # s since a fake sold a dangle (Match.FAKE_*): the next shot within FAKE_SHOT is read late
 
+# The Dragon-Knight (#386; DragonKnight): his breath and armed shot live on him, so they go online and into replays.
+var fire_armed := false        # VIEW: his next shot burns (Y with the puck)
+var fire_out := false          # VIEW: his fire shot is burning in flight (Puck.fire is his)
+var breath_t := -1.0           # VIEW: s since his fire breath began, -1: none (DragonKnight.BREATH_FX)
+var breath_dir := Vector3.ZERO # VIEW: the way it goes (unit, on the ice)
+var breath_hit := false        # it has landed
+var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorched ice (anyone)
+var stagger_t := 0.0           # VIEW: goalies: s left staggered by a fire puck it stopped (reads shots later)
+var trail := PackedVector3Array()    # the fire trail's points behind him, on the ice (the host's sim only: not sent)
+var trail_t := PackedFloat32Array()  # ... and when each was laid (Match._time)
+# The Bulwark (#387; Bulwark).
+var ward_t := 0.0              # VIEW: s left of his shield, 0: down
+var ward_dir := Vector3.ZERO   # VIEW: the way it faces (unit, on the ice)
+var ward_armed := false        # VIEW: his next pass is warded (Y with the puck)
+var ward_out := false          # VIEW: his ward pass is on its way (Puck.ward is his)
+var absorb_t := 0.0            # VIEW: s left of the flash of a puck dying on his big body
+# The Riftweaver (#389; Riftweaver).
+var blink_t := -1.0            # VIEW: s since his blink, -1: none (Riftweaver.BLINK_FX)
+var blink_from := Vector3.ZERO # VIEW: where he blinked from
+var warp_in := false           # a loose puck is in his warp now (counts each pass once)
+# The Bard (#388; Bard).
+var chord_t := 0.0             # s left of his power chord
+var inspire := 0.0             # how much a Bard nearby lifts this skater's stats now (0.1: +10%; Bard.tick)
+
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the stick check (X, #77) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
@@ -337,7 +391,7 @@ const REVERSE := 2.0           # rad (115 degrees): a stick this far from the mo
 const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
-	"rogue": 19.5, "monk": 18.0}
+	"rogue": 19.5, "monk": 18.0, "dragon": 13.0, "bulwark": 12.5, "riftweaver": 19.0, "bard": 20.0}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick
@@ -387,6 +441,11 @@ func quicken() -> void:
 
 
 func stats() -> Dictionary:
+	var st := _own_stats()
+	return st if inspire <= 0.0 else Bard.lifted(st, inspire)   # #388: a Bard's song nearby
+
+
+func _own_stats() -> Dictionary:
 	if not form.is_empty():
 		return form["penguin" if penguin_t > 0.0 else "own"]   # #306: a tournament team's strength
 	if penguin_t > 0.0:
@@ -438,6 +497,7 @@ func top_speed(sprinting: bool) -> float:
 		t *= Match.MONK_BURST_SPEED     # the Monk's burst (#173)
 	if dangle == DANGLE_SHIELD and has_puck and rb_t >= 0.0:
 		t *= Match.shield_slow(role)    # the puck shield (#218): slower carrying it on the far side
+	t *= Kits.speed_k(self)           # #386 on: the December classes' slows and boosts
 	return t * (PUCK_SLOW if has_puck else 1.0)
 
 

@@ -96,12 +96,21 @@ func _build() -> void:
 	# The classes: the row of them over both pages, and the faction under the skater.
 	var all := UiText.classes()
 	var half := ceili(all.size() * 0.5)
+	# #386: more than eight classes, two rows of chips on each page (the top one the first half of that page's), smaller
+	var rows := 2 if all.size() > 8 else 1
+	var per := ceili(half / float(rows))
 	for i in all.size():
+		var j := i % half
 		var x0 := 36.0 if i < half else RIGHT.position.x
 		var room := 732.0 if i < half else RIGHT.size.x
-		var w := (room + 6.0) / half - 6.0
-		_chips[all[i]] = _chip(_classes, "comp_" + all[i], UiText.class_name_of(all[i]), Rect2(x0 + (w + 6.0) * (i % half), 71, w, 42),
-				_show_class.bind(all[i]))
+		var w := (room + 6.0) / per - 6.0
+		var r := Rect2(x0 + (w + 6.0) * (j % per), 71, w, 42) if rows == 1 \
+				else Rect2(x0 + (w + 6.0) * (j % per), 71.0 + 26.0 * floorf(j / float(per)), w, 26)
+		_chips[all[i]] = _chip(_classes, "comp_" + all[i], UiText.class_name_of(all[i]), r, _show_class.bind(all[i]))
+		if rows == 2:
+			_slim(_chips[all[i]])
+		_fit_chip(_chips[all[i]], w - 24.0, 16 if rows == 2 else 24)   # (a long name in smaller letters)
+		_chips[all[i]].size = r.size   # (back down to its row, the letters smaller now)
 	role = all[0]
 	_painted(_classes, "arch.webp", ARCH)
 	_picture = TextureRect.new()
@@ -195,6 +204,12 @@ static func _entry(b: Button, on: bool = false) -> void:
 	b.add_theme_stylebox_override("pressed", under if on else hover)
 	b.add_theme_stylebox_override("focus", _slice("leaf.png", [14, 14, 14, 14], [14, 6, 14, 6]))
 	_ink_button(b, CompendiumArt.RUBRIC if on else CompendiumArt.SEPIA, CompendiumArt.SEPIA)
+	if b.has_meta("slim"):   # (#386: a chip in two rows: next to no margin above and below)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb := b.get_theme_stylebox(st).duplicate() as StyleBox
+			sb.content_margin_top = 0.0
+			sb.content_margin_bottom = 0.0
+			b.add_theme_stylebox_override(st, sb)
 
 
 ## A silk bookmark hanging over the top of the page: blue, red for the section open now, gold for the focus.
@@ -231,6 +246,23 @@ func _chip(parent: Control, id: String, text: String, r: Rect2, on_focus: Callab
 		b.pressed.connect(b.grab_focus)
 	parent.add_child(b)
 	return b
+
+
+## A chip for the two rows: 16 px letters, next to no margin above and below (_entry keeps it so).
+static func _slim(b: Button) -> void:
+	b.add_theme_font_size_override("font_size", 16)
+	b.set_meta("slim", true)
+	_entry(b)
+
+
+## A chip's name in letters small enough to fit `room` px (`size_` at most, 13 at least).
+static func _fit_chip(b: Button, room: float, size_: int) -> void:
+	var f := CompendiumArt.font(true)
+	if f == null:
+		return
+	var wide := f.get_string_size(b.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+	if wide > room:
+		b.add_theme_font_size_override("font_size", maxi(13, floori(size_ * room / wide)))
 
 
 # --- walking ---
@@ -456,7 +488,8 @@ func _class_page() -> void:
 	var d := CompendiumText.page(role, _pad)
 	var v := _board(LEFT, 0)
 	var top := UiTheme.hbox(10)
-	top.add_child(_title(UiText.class_name_of(role), 34))
+	var cname := UiText.class_name_of(role)
+	top.add_child(_title(cname, 34 if cname.length() <= 10 else maxi(20, 300 / cname.length())))   # (#386: a long name, smaller)
 	var weight := _head(String(UiText.class_info(role).weight).to_upper(), 20, CompendiumArt.AZURE)
 	weight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER

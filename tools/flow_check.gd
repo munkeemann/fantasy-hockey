@@ -276,7 +276,7 @@ func _onboarding_checks(menus: Menus) -> void:
 	menus._cells.clear()
 	on.sort()
 	_ok("onboarding: the BEGINNER FRIENDLY tag shows on the Paladin and the Cleric only, on the join screen's panel and practice's card (#392)",
-			on == ["cleric", "paladin"] and bad.is_empty() and UiText.classes().size() == 8, "%s; %s" % [str(on), str(bad)])
+			on == ["cleric", "paladin"] and bad.is_empty() and UiText.classes().size() == 12, "%s; %s" % [str(on), str(bad)])
 	Settings.put("difficulty", 1)
 	Settings.put("easy_pass", false)
 

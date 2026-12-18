@@ -210,8 +210,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_lean_node.add_child(_mirror_node)
 	_build_ring()
 	_build_spray()
-	var path := DIR + look + ".glb"
-	var scene: PackedScene = _shapes.get(look, null)
+	var path := DIR + ClassArt.model(look) + ".glb"   # (#386 on: a December class's stand-in till its model is built)
+	var scene: PackedScene = _shapes.get(ClassArt.model(look), null)
 	if scene == null:
 		scene = load(path) if ResourceLoader.exists(path) else null
 	if scene == null:
@@ -226,10 +226,11 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	for clip in _player.get_animation_list():
 		_len[String(clip)] = _player.get_animation(clip).length
 	_tint(_model)
+	ClassArt.mark(_model, look)
 	_build_tree()
 	_build_head()
-	_hands = StickHands.make(look, _model)
-	_deke_hands = DekeHands.make(look, _model)
+	_hands = StickHands.make(ClassArt.model(look), _model)
+	_deke_hands = DekeHands.make(ClassArt.model(look), _model)
 	lit_by_fill(self)
 
 
@@ -291,6 +292,7 @@ func sync(s: Skater, dt: float) -> void:
 	_blast_view(s)
 	_charge_view(s)
 	_monk(s)
+	_kit_fx(s, dt)   # #386 on: the December classes' effects (ClassFx)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -1034,6 +1036,24 @@ func _smite(s: Skater) -> void:
 		_smite_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
+## Each frame (#386 on): while one of the December classes' effects shows on this skater (ClassFx.showing) a ClassFx child
+## draws it; dropped when none shows.
+func _kit_fx(s: Skater, dt: float) -> void:
+	var on := ClassFx.showing(s)
+	var fx: ClassFx = get_node_or_null("KitFx") as ClassFx
+	if on and fx == null:
+		fx = ClassFx.new()
+		fx.build(s.id)
+		fx.name = "KitFx"
+		add_child(fx)
+	elif not on and fx != null:
+		remove_child(fx)
+		fx.queue_free()
+		fx = null
+	if on:
+		fx.update(s, dt)
+
+
 ## Each frame: while the Monk's flurry, burst or tip shows (#173: MonkFx.showing) a MonkFx child draws it (a separate
 ## piece so its look can be swapped), placed in this view's frame; dropped when none shows.
 func _monk(s: Skater) -> void:
@@ -1230,7 +1250,7 @@ func _tint(root: Node) -> void:
 				mi.set_surface_override_material(i, mat)
 			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
 					and not m.resource_name.begins_with("fb_"):
-				var u := uniform_material(look, side, m as BaseMaterial3D)
+				var u := uniform_material(ClassArt.model(look), side, m as BaseMaterial3D)
 				if u != null:
 					mi.set_surface_override_material(i, u)
 

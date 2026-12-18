@@ -135,6 +135,7 @@ func _init() -> void:
 	_shot_fixes_400()
 	_blast_kneel_400()
 	_log_share()
+	preload("res://tests/class_kit_tests.gd").new(self).run()   # the December classes (#386 on)
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -695,7 +696,7 @@ func _sides(m: Match) -> Array:
 ## loose puck hunts the Rogue as it did the Dangler (by weight).
 func _hidden_classes() -> void:
 	var seen := UiText.classes()
-	ok(not seen.has("medium") and not seen.has("light") and seen.size() == 8 and seen[0] == "heavy"
+	ok(not seen.has("medium") and not seen.has("light") and seen.size() == 8 + Kits.CLASSES.size() and seen[0] == "heavy"
 			and not UiText.picks().has("medium") and not UiText.picks().has("light") and UiText.picks().has("goalie"),
 			"#242: the Sniper and the Dangler are on no class list (%s)" % ", ".join(PackedStringArray(seen)))
 	var cards := UiText.ROLE_ORDER.duplicate()
@@ -703,7 +704,7 @@ func _hidden_classes() -> void:
 	var want := Array(seen)
 	want.sort()
 	ok(cards == want, "#242: practice has a card for every class shown, and only those (%s)" % str(cards))
-	ok(Skater.ROLES.has("medium") and Skater.ROLES.has("light") and UiText.all_classes().size() == 10
+	ok(Skater.ROLES.has("medium") and Skater.ROLES.has("light") and UiText.all_classes().size() == 10 + Kits.CLASSES.size()
 			and Skater.ROLES["medium"]["name"] == "Sniper" and Skater.ROLES["light"]["name"] == "Dangler",
 			"#242: both still exist for tools and old logs")
 	ok(Skater.ROLES["heavy"]["name"] == "Barbarian" and UiText.class_name_of("heavy") == "BARBARIAN",
@@ -3371,6 +3372,8 @@ func _swing() -> void:
 	for k in Skater.ABILITIES:
 		if Skater.ABILITIES[k] == "shield" and String(k).ends_with("_cleric"):
 			continue     # #175: the Clerics' shield
+		if String(k).get_slice("_", 1) in Kits.CLASSES:
+			continue     # #386 on: the December classes (tests/class_kit_tests.gd)
 		if not (Skater.ABILITIES[k] == "swing" and String(k).ends_with("_heavy")) and not (Skater.ABILITIES[k] == "arrow" and String(k).ends_with("_ranger")) \
 				and not (Skater.ABILITIES[k] == "smite" and String(k).ends_with("_paladin")) \
 				and not (Skater.ABILITIES[k] == "freeze" and String(k).ends_with("_sorcerer")) \

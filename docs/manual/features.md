@@ -19,7 +19,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390; 59: the December classes, #386-#389). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" in `docs/manual/pipelines.md`.
@@ -35,6 +35,10 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   the same way (`Skater.ROLES["cleric"]`, selfplay's `c`: `--lineup=hmc,hml`). See "The Cleric" in `docs/manual/pipelines.md`.
   Another, the Monk (#173; a medium; a Meshy human monk and orc monk), the same way (`Skater.ROLES["monk"]`,
   selfplay's `k`: `--lineup=hkl,hkl`). See "The Monk" in `docs/manual/pipelines.md`.
+  The Dragon-Knight (#386; a heavy; `scripts/sim/dragon_knight.gd` behind `Kits`, selfplay's `f`): `docs/classes/dragon.md`.
+  The Bulwark (#387; a heavy; `scripts/sim/bulwark.gd`, selfplay's `b`): `docs/classes/bulwark.md`.
+  The Riftweaver (#389; a light; `scripts/sim/riftweaver.gd`, selfplay's `w`): `docs/classes/riftweaver.md`.
+  The Bard (#388; a light; `scripts/sim/bard.gd`, selfplay's `n`): `docs/classes/bard.md`.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
