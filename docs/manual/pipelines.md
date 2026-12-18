@@ -267,6 +267,16 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   <out> --moment=flurry [--after=0.2] [--faction=greenskins]` (the player camera behind him; `flurry.json` from his
   side, `flurry_top.json` from above). Rules, numbers and bots: `docs/DESIGN.md`, "The Monk's flurry, burst and tips",
   and `docs/classes/monk.md`.
+- **The December classes' models** (#386 the Dragon-Knight, #387 the Bulwark, #389 the Riftweaver, #388 the Bard):
+  Meshy's rigged models of the owner's picks (`assets/characters/<faction>_<class>_anims.glb`, textures cut to 1024 px
+  by `shrink_glb_texture.py`), built like the Monks (`LOOKS` `realm_dragon` ... `greenskins_bard`; heights in
+  `docs/classes/<class>.md`), with a `team_shade.py` rule each. The Dragon-Knights carry the plain built stick; the
+  other six sticks are `prep_stick.py` rows. A row's `loose` drops whole clusters of pieces floating apart from the
+  stick (pieces hold together when a vertex of one lies on or just inside another's surface, `clusters`), so the
+  Greenskins Bard's stray peg box, its own strings and pegs, goes as one even though it lies inside the stick's box.
+  Until a class's look is built, `scripts/view/class_art.gd` (`ClassArt.STAND_INS`) can draw a stand-in for it.
+  Sheets: `scene_shot.gd -- <out> --looks=realm_bard,greenskins_bard --cells=glide,stride,carry,windup,release
+  --view=side --cols=5` (`carry`: skating with the puck), and `--swap=1` for each in the other side's colour.
 - **A modelled stick** (#27): concept art with `python tools/make_image.py` (Gemini, paid; three options to pick
   from in `docs/concept/`), then Meshy image-to-3D of the pick (smart topology, about 15 credits) saved in
   `assets/sticks/` (Godot ignores the folder), then name it for the look in `STICK_MODELS` in

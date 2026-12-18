@@ -52,6 +52,7 @@ func _cell(what: String) -> Array:
 		"crossover_r": return ["crossover (lean -)", Skater.State.SKATE, {"vel": Vector3(0, 0, 8), "push": 0.4,
 				"lean": -0.9, "crossover": true}]
 		"stop": return ["hockey stop", Skater.State.STOP, {"state_t": 0.3}]
+		"carry": return ["carrying the puck", Skater.State.SKATE, {"vel": Vector3(0, 0, 6), "push": 0.5, "has_puck": true}]
 		"windup": return ["wind-up charge 1", Skater.State.SKATE, {"has_puck": true, "charge": 1.0}]
 		"windup_start": return ["wind-up charge 0.1", Skater.State.SKATE, {"has_puck": true, "charge": 0.1}]
 		"windup_half": return ["wind-up charge 0.4", Skater.State.SKATE, {"has_puck": true, "charge": 0.4}]
