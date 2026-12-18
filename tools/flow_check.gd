@@ -1221,6 +1221,20 @@ func _spot_checks(menus: Menus, hud: Hud) -> void:
 			s.pos.distance_to(at) < 0.1 and s.has_puck and absf(angle_difference(pc.yaw, ShotDrill.spot_facing(s.team, 3))) < 0.05
 			and hud.match_state().clock == "LEFT DOT  0 SHOTS", "%.2f m off, yaw %.2f / %.2f, HUD %s" % [s.pos.distance_to(at),
 			pc.yaw, ShotDrill.spot_facing(s.team, 3), hud.match_state().clock])
+	# Dev note 2026-12-18 (the owner: "can't ... switch to different shooting spot"): the pause menu's Spot row, there in
+	# the Shooting drill, steps to the Slot; resuming puts the shooter on it, the HUD naming it.
+	game.pause()
+	var row: UiOption = menus._pause_spot
+	var showed := row.visible and row.value_text() == "Left dot"
+	row.stepped.emit(1)
+	row.stepped.emit(1)
+	menus.press("resume")
+	_run(0.3)
+	var slot := ShotDrill.spot(s.team, 5)
+	_ok("shooting drill: the pause menu's Spot row picks the Slot, resuming puts the shooter there (dev note 12-18)",
+			showed and ShotDrill.pick == 5 and s.pos.distance_to(slot) < 0.1 and s.has_puck
+			and hud.match_state().clock == "SLOT  0 SHOTS", "row %s, pick %d, %.2f m off, HUD %s" % [showed, ShotDrill.pick,
+			s.pos.distance_to(slot), hud.match_state().clock])
 	ShotDrill.pick = 0
 	Settings.put("drill", 1)
 	game.pause()
