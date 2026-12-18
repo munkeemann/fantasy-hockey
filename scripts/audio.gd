@@ -100,6 +100,7 @@ const HOOKS := {
 	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
 	"breath_fire": ["smite", "stop"], "breath_hit": ["knockdown"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
 	"scorched": ["stop"],   # #386: the Dragon-Knight (sounds the game has)
+	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	"@ui": ["ui_move", "ui_select", "ui_back"],
 }
@@ -789,6 +790,22 @@ func event(e: Dictionary) -> void:
 		"scorched":
 			if who != null:
 				play_at("stop", who.pos, -10.0, 1.4)
+		# The Bulwark (#387), sounds the game has: the ward going up (the smite's bell, high and soft, and the pull's hum),
+		# a puck off it (the post's ring, high); the ward pass armed (the pull, low); a puck dying on his big body (the
+		# owner: "a sound effect when the puck hits him that shows it he absorbed the impact": a deep, soft thud, the
+		# boards' boom pitched right down, and the receive's tap muffled under it).
+		"ward":
+			if who != null:
+				play_at("smite", who.pos, -9.0, 1.6)
+				play_at("magic_pull", who.pos, -6.0, 1.1)
+		"ward_hit":
+			play_at("post", at, -2.0, 1.45)
+		"ward_arm":
+			if who != null:
+				play_at("magic_pull", who.pos, -4.0, 0.75)
+		"absorb":
+			play_at("boards", at, -1.0, 0.45)
+			play_at("receive", at, -6.0, 0.6)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)

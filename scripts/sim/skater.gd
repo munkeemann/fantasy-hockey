@@ -93,6 +93,10 @@ const ROLES := {
 	# he leaves on the ice (DragonKnight). Claude's numbers.
 	"dragon": {"name": "Dragon-Knight", "top": 9.7, "sprint": 12.1, "push": 9.0, "turn": 2.5, "weight": 1.55, "shot": 30.5,
 		"stamina": 1.0, "size": 2, "scorch": true},
+	# The Bulwark (#387): a heavy (size 2), the heaviest and slowest skater, hard to move; big: his passive, pucks that hit
+	# him standing or gliding slowly die at his feet (Bulwark). Claude's numbers.
+	"bulwark": {"name": "Bulwark", "top": 9.4, "sprint": 11.7, "push": 8.6, "turn": 2.3, "weight": 1.7, "shot": 29.5,
+		"stamina": 0.95, "size": 2, "big": true},
 	"goalie": {"name": "Goalie", "top": 4.0, "sprint": 4.0, "push": 20.0, "turn": 6.0, "weight": 2.5, "shot": 22.0,
 		"stamina": 1.0, "size": 3},
 }
@@ -118,6 +122,8 @@ const ABILITIES := {
 	"greenskins_monk": "flurry",
 	"realm_dragon": "breath",     # the Dragon-Knight (#386): fire breath in a cone toward the crosshair (DragonKnight)
 	"greenskins_dragon": "breath",
+	"realm_bulwark": "ward",       # the Bulwark (#387): a shield of light in front of him, turning with the crosshair (Bulwark)
+	"greenskins_bulwark": "ward",
 }
 # The barbarian's passive (#168, the owner: "barbarian passive is that he lightly knocks back any medium or light
 # character that contacts him"): the looks that rebuff (Match.rebuffs), both factions' Barbarians (#254,
@@ -146,6 +152,8 @@ const PUCK_ABILITIES := {
 	"greenskins_monk": "burst",
 	"realm_dragon": "fire_puck",     # the Dragon-Knight (#386): his next shot burns; a goalie who stops it is staggered
 	"greenskins_dragon": "fire_puck",
+	"realm_bulwark": "ward_pass",    # the Bulwark (#387): his next pass is warded, no opponent can take or touch it
+	"greenskins_bulwark": "ward_pass",
 }
 # The Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
 # Y with the puck turns him into a penguin for Match.PENGUIN_TIME s (penguin_t), his class's basic stats (PENGUIN_STATS)
@@ -329,6 +337,12 @@ var scorch_t := 0.0            # VIEW: s left slowed by a Dragon-Knight's scorch
 var stagger_t := 0.0           # VIEW: goalies: s left staggered by a fire puck it stopped (reads shots later)
 var trail := PackedVector3Array()    # the fire trail's points behind him, on the ice (the host's sim only: not sent)
 var trail_t := PackedFloat32Array()  # ... and when each was laid (Match._time)
+# The Bulwark (#387; Bulwark).
+var ward_t := 0.0              # VIEW: s left of his shield, 0: down
+var ward_dir := Vector3.ZERO   # VIEW: the way it faces (unit, on the ice)
+var ward_armed := false        # VIEW: his next pass is warded (Y with the puck)
+var ward_out := false          # VIEW: his ward pass is on its way (Puck.ward is his)
+var absorb_t := 0.0            # VIEW: s left of the flash of a puck dying on his big body
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
 var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
@@ -356,7 +370,7 @@ const REVERSE := 2.0           # rad (115 degrees): a stick this far from the mo
 const REVERSE_BRAKE := 11.0    # m/s/s (x the class's "reverse", #285)
 const STOP_DECEL := {"heavy": 13.0, "medium": 17.0, "light": 20.0, "goalie": 25.0, "ranger": 18.0,
 	"paladin": 13.0, "sorcerer": 19.0, "druid": 17.5, "cleric": 19.0,
-	"rogue": 19.5, "monk": 18.0, "dragon": 13.0}
+	"rogue": 19.5, "monk": 18.0, "dragon": 13.0, "bulwark": 12.5}
 const STRIDE_RATE := 1.05      # stride cycles a second at a standstill ...
 const STRIDE_RATE_TOP := 1.45  # ... and at the top speed (sprinting x 1.15)
 const PUCK_SLOW := 0.93        # top speeds with the puck on the stick

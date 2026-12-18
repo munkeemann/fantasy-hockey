@@ -24,6 +24,7 @@ const PUCK_COOLDOWNS := {
 	"burst": Match.MONK_BURST_COOLDOWN,
 	"sneak": Match.SMOKE_COOLDOWN,
 	"fire_puck": DragonKnight.FIRE_COOLDOWN,   # #386
+	"ward_pass": Bulwark.WARD_PASS_COOLDOWN,   # #387
 }
 
 ## The How to play topics in order: [id, name on the list, title, figure beside it ("": none, CompendiumArt's kinds)].
@@ -242,6 +243,17 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["%s slower" % pct(DragonKnight.SCORCH_SLOW)])],
 				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
 				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
+		"bulwark":
+			return {"line": "A battle mage built like a door. Shots stop on him, and his passes can't be stolen.",
+				"moves": [
+					move("WARD", "ward", "Raises a wall of magic in front of him that turns with your crosshair. Pucks that hit it bounce away: shots, passes, either side's.",
+						["Lasts " + secs(Bulwark.WARD_TIME), feet(Bulwark.WARD_HALF * 2.0) + " wide"]),
+					move("WARD PASS", "ward_pass", "Wards his next pass. For a moment no opponent can take it, poke it or block it. Lost if he shoots or loses the puck.",
+						["Warded " + secs(Bulwark.WARD_PASS_TIME)]),
+					move("BIG BODY", "", "Standing still or gliding slowly, he soaks up any puck that hits him: it drops dead at his feet. He covers more of the net than anyone.",
+						["Slower than " + Units.mph(Bulwark.BIG_STILL)])],
+				"good": ["Shots from the point", "Passing through a crowd", "Standing in front of his own net"],
+				"watch": ["Skaters who go round him: he is slow", "Shots while he is moving", "The ward's back: it only faces one way"]}
 	return {}
 
 

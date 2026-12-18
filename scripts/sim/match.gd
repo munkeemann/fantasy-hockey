@@ -1950,7 +1950,7 @@ func _sticks() -> void:
 				if dq.distance_to(dn) <= Rink.SKATER_R + THORNS_REACH:
 					_thorns(d, s)
 					break
-		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH or puck.frozen > 0.0:
+		if s.hit_any or f1 <= f0 or puck.pos.y > PICK_HIGH or puck.frozen > 0.0 or Kits.cant_take(self, s):
 			continue
 		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
 		if c != null and (c.team == s.team or c.is_goalie()):
@@ -2546,7 +2546,8 @@ func _flurries() -> void:
 		var t0 := s.sweep_f
 		var t1 := s.state_t
 		s.sweep_f = t1
-		if s.hit_any or t1 <= t0 or t0 >= FLURRY_TO or t1 <= FLURRY_FROM or puck.pos.y > PICK_HIGH or puck.frozen > 0.0:
+		if s.hit_any or t1 <= t0 or t0 >= FLURRY_TO or t1 <= FLURRY_FROM or puck.pos.y > PICK_HIGH or puck.frozen > 0.0 \
+				or Kits.cant_take(self, s):
 			continue
 		var c: Skater = skaters[puck.holder] if puck.holder >= 0 else null
 		if c != null and (c.team == s.team or c.is_goalie()):
@@ -4392,7 +4393,7 @@ func _kneel_blocks() -> bool:
 	if puck.pos.y > BLOCK_HIGH:
 		return false
 	for s in skaters:
-		if s.state != Skater.State.BLOCK or s.state_t < BLOCK_DOWN - 0.0001:
+		if s.state != Skater.State.BLOCK or s.state_t < BLOCK_DOWN - 0.0001 or Kits.cant_take(self, s):
 			continue
 		var d := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
 		var f := s.forward()
@@ -4438,7 +4439,7 @@ func _pickups() -> bool:
 	var best: Skater = null
 	var best_d := INF
 	for s in skaters:
-		if s.is_goalie() or s.no_pick > 0.0:
+		if s.is_goalie() or s.no_pick > 0.0 or Kits.cant_take(self, s):   # (#387: a ward pass)
 			continue
 		if not (s.can_act() or s.state == Skater.State.CHECK or s.state == Skater.State.POKE or s.swing_t >= 0.0):
 			continue                                  # (swinging at it, #348; down on a knee, #154: _kneel_blocks is its reach)
@@ -4515,7 +4516,7 @@ func _body_hits() -> bool:
 		return false
 	for s in skaters:
 		var h := puck_body_h(s)
-		if puck.pos.y > h or (puck.last_touch == s.id and puck.flight_t < BODY_OWN):
+		if puck.pos.y > h or (puck.last_touch == s.id and puck.flight_t < BODY_OWN) or Kits.cant_take(self, s):
 			continue
 		var n := Vector3(puck.pos.x - s.pos.x, 0.0, puck.pos.z - s.pos.z)
 		if n.length() > Rink.SKATER_R + Rink.PUCK_R or n.length() < 1e-4:

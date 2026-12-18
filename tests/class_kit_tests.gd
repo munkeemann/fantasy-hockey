@@ -15,6 +15,7 @@ func ok(cond: bool, what: String) -> void:
 
 func run() -> void:
 	_dragon()
+	_bulwark()
 
 
 ## A match with `a` for team 0 and `b` for team 1 (three classes each), in play, everyone out of the way at the far end,
@@ -210,3 +211,135 @@ func _dragon() -> void:
 			break
 		bi = Bot.think(mb, 0)   # (a bot presses what it wants only so often a tick: BotMind's keen)
 	ok(bi.ability and bi.target.z > 1.0, "#386: a Dragon-Knight bot breathes fire on a carrier in reach")
+
+
+# --- the Bulwark (#387) ----------------------------------------------------------------------------------------------
+
+## A loose puck at `at` going `vel`, last off team 1's skater 3 (a shot when `shot`).
+func loose(m: Match, at: Vector3, vel: Vector3, shot := true) -> void:
+	m.puck.holder = -1
+	for s in m.skaters:
+		s.has_puck = false
+	m.puck.pos = at
+	m.puck.vel = vel
+	m.puck.flight_t = 0.3
+	m.puck.last_touch = 3
+	m.puck.last_team = 1
+	m.puck.shot_by = 3 if shot else -1
+
+
+## #387, the owner: "Creates a magic shield held in front of him (tracks with crosshairs) for 2 seconds. The shield has a
+## wider hitbox and is used to deflect pucks" and "maybe a sound effect when the puck hits him that shows it he absorbed
+## the impact". The ward pass (with the puck) and the big body (the passive) are Claude's.
+func _bulwark() -> void:
+	ok(int(Skater.ROLES["bulwark"].size) == 2 and "bulwark" in UiText.classes()
+			and Skater.ABILITIES.get("realm_bulwark") == "ward" and Skater.ABILITIES.get("greenskins_bulwark") == "ward"
+			and Skater.PUCK_ABILITIES.get("realm_bulwark") == "ward_pass" and Skater.PUCK_ABILITIES.get("greenskins_bulwark") == "ward_pass"
+			and Match.ability_cooldown("ward") == Bulwark.WARD_COOLDOWN and Match.ability_cooldown("ward_pass") == Bulwark.WARD_PASS_COOLDOWN
+			and Tournament.JOBS.has("bulwark") and BotMind.HABITS.has("bulwark") and not CompendiumText.page("bulwark", false).is_empty(),
+			"#387 the Bulwark: a heavy, the ward on Y and the ward pass with the puck on both sides, a job, a habit, a page")
+	# The ward: up in front of him, a shot at it from ahead bounces back the way it came.
+	var m := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	var b := m.skaters[0]
+	b.pos = Vector3.ZERO
+	b.facing = 0.0
+	loose(m, Vector3(0.3, Rink.PUCK_H, 6.0), Vector3(0.0, 0.0, -1.0))   # (the bot's ward faces the puck)
+	var evs := press_y(m, 0, 2)
+	ok(b.ward_t > 0.0 and b.ward_dir.z > 0.95 and kinds(evs, "ward").size() == 1, "#387: Y raises the ward in front of him")
+	loose(m, Vector3(0.3, 0.5, 6.0), Vector3(0.0, 0.0, -22.0))
+	var hit := []
+	for k in 30:
+		var its := intents(m)
+		m.step(its)
+		hit.append_array(kinds(m.events, "ward_hit"))
+		if not hit.is_empty():
+			break
+	m.step(intents(m))
+	ok(hit.size() == 1 and m.puck.vel.z > 8.0 and m.puck.holder < 0 and int(m.stats["ward_deflects"][0]) == 1
+			and int(m.stats["blocks"][0]) == 1,
+			"#387: a 22 m/s shot at the ward bounces back off it (%.1f m/s back), a block" % m.puck.vel.z)
+	# Wide of it, the puck goes by.
+	loose(m, Vector3(1.5, 0.5, 6.0), Vector3(0.0, 0.0, -22.0))
+	for k in 30:
+		m.step(intents(m))
+	ok(m.puck.pos.z < -3.0, "#387: a shot 1.5 m to the side of his middle goes past the ward (%.1f m wide of it)" % Bulwark.WARD_HALF)
+	# It turns with a person's crosshair, and comes down after its time.
+	var mt := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	var bt := mt.skaters[0]
+	bt.pos = Vector3.ZERO
+	bt.facing = 0.0
+	var spot := Vector3(6.0, 0.0, 3.0)
+	var turned := false
+	for k in int(Bulwark.WARD_TIME * 60.0) + 10:
+		var its := intents(mt)
+		var it: Intent = its[0]
+		it.aim_from = Vector3(0.0, 3.0, -4.0)
+		it.aim = (spot - it.aim_from).normalized()
+		it.ability = k == 0
+		mt.step(its)
+		if k == 40:
+			turned = bt.ward_dir.angle_to(spot.normalized()) < 0.12
+	ok(turned and bt.ward_t == 0.0, "#387: the ward turns to a person's crosshair, and is down after %.1f s" % Bulwark.WARD_TIME)
+	# The ward pass: through an opponent standing in its lane to a teammate.
+	var got := []
+	for warded in [true, false]:
+		var mp := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+		var bp := mp.skaters[0]
+		bp.pos = Vector3.ZERO
+		bp.facing = 0.0
+		mp.skaters[1].pos = Vector3(bp.blade().x, 0.0, 9.0)
+		mp.skaters[1].facing = PI
+		mp.skaters[3].pos = Vector3(bp.blade().x + 0.2, 0.0, 4.0)
+		mp.give_puck(bp)
+		if warded:
+			press_y(mp, 0, 1)
+		var armed := bp.ward_armed
+		mp.pass_puck(bp, Vector3(0.0, 0.0, 1.0), 0.4)
+		var w := mp.puck.ward == bp.id
+		for k in 60:
+			mp.step(intents(mp))
+			if mp.puck.holder >= 0:
+				break
+		got.append([armed, w, mp.puck.holder])
+	ok(got[0][0] and got[0][1] and int(got[0][2]) == 1 and int(got[1][2]) == 3,
+			"#387: a ward pass goes through an opponent in its lane to the teammate; the same pass unwarded he takes (%s)" % str(got))
+	# The big body: standing, a hard shot at him dies at his feet; skating, it bounces off as off anyone.
+	var soaked := []
+	for v in [0.0, 5.0]:
+		var ma := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+		var ba := ma.skaters[0]
+		ba.pos = Vector3(0.0, 0.0, 0.0)
+		ba.facing = PI * 0.5
+		ba.vel = Vector3(v, 0.0, 0.0)
+		loose(ma, Vector3(0.0, 0.3, 7.0), Vector3(0.0, 0.0, -24.0))
+		var ab := 0
+		for k in 30:
+			ba.vel = Vector3(v, 0.0, 0.0)
+			ma.step(intents(ma))
+			ab += kinds(ma.events, "absorb").size()
+			if ab > 0:
+				break
+		soaked.append([ab, Vector2(ma.puck.vel.x - ba.vel.x, ma.puck.vel.z - ba.vel.z).length()])
+	ok(int(soaked[0][0]) == 1 and float(soaked[0][1]) < 0.5 and int(soaked[1][0]) == 0,
+			"#387: a 24 m/s shot dies at his feet standing; skating it doesn't (%s)" % str(soaked))
+	# Online.
+	var f := NetSnap.fields()
+	ok("ward_t" in f.skater and "ward_dir" in f.skater and "ward_armed" in f.skater and "ward_out" in f.skater
+			and "absorb_t" in f.skater and "ward" in f.puck, "#387: the ward, the ward pass and the soak go online")
+	# Bots: a Bulwark bot raises the ward in a carrier's lane to his net as it winds up.
+	var mb := kit_match(["bulwark", "light", "medium"], ["light", "medium", "heavy"])
+	var own := Rink.own_goal(0)
+	var out := -signf(own.z)
+	var bb := mb.skaters[0]
+	bb.pos = own + Vector3(0.0, 0.0, out * 5.0)
+	var c := mb.skaters[3]
+	c.pos = own + Vector3(0.0, 0.0, out * 10.0)
+	c.facing = atan2(-out * 0.0, -out)
+	mb.give_puck(c)
+	c.charge_t = 0.2
+	var bi := Bot.think(mb, 0)
+	for k in 20:
+		if bi.ability:
+			break
+		bi = Bot.think(mb, 0)
+	ok(bi.ability, "#387: a Bulwark bot raises the ward in a carrier's lane as it winds up")

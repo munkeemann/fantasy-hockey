@@ -565,13 +565,13 @@ static func _think(m: Match, i: int) -> Intent:
 		return it
 	if _roots_at(m, s, it):
 		return it
+	if Kits.bot_free(m, s, it):   # the December classes (#386 on; before the block: the Bulwark's ward is his block)
+		return it
 	if _block_at(m, s, it):
 		return it
 	if _smoke_at(m, s, it):
 		return it
 	if _flurry_at(m, s, it):
-		return it
-	if Kits.bot_free(m, s, it):   # the December classes (#386 on)
 		return it
 	if _slam(m, s, it):
 		return it

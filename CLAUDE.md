@@ -37,6 +37,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   Another, the Monk (#173; a medium; a Meshy human monk and orc monk), the same way (`Skater.ROLES["monk"]`,
   selfplay's `k`: `--lineup=hkl,hkl`). See "The Monk" under Pipelines.
   The Dragon-Knight (#386; a heavy; `scripts/sim/dragon_knight.gd` behind `Kits`, selfplay's `f`): `docs/classes/dragon.md`.
+  The Bulwark (#387; a heavy; `scripts/sim/bulwark.gd`, selfplay's `b`): `docs/classes/bulwark.md`.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
@@ -537,7 +538,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1181 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1190 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |

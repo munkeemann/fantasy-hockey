@@ -15,6 +15,9 @@ const FIRE := Color(1.0, 0.45, 0.08)
 const FIRE_CORE := Color(1.0, 0.85, 0.3)
 const TRAIL_N := 16
 const MOUTH_H := 1.45           # m: the breath leaves this high and slopes to the ice at its end
+const WARD := Color(0.45, 0.75, 1.0)
+const WARD_CORE := Color(0.85, 0.95, 1.0)
+const WALL_H := 1.7             # m: how tall the ward stands (the sim's WARD_HIGH is a little more: pucks just over it)
 
 var _t := 0.0
 var _cone: MeshInstance3D
@@ -24,12 +27,16 @@ var _flames: Array[MeshInstance3D] = []
 var _hist: Array = []           # [pos, age]
 var _embers: MeshInstance3D
 var _sparks: Array[MeshInstance3D] = []
+var _wall: MeshInstance3D
+var _rim: MeshInstance3D
+var _glow: MeshInstance3D
+var _soak: MeshInstance3D
 static var _mats := {}
 
 
 ## Whether a ClassFx has anything to draw for `s` now.
 static func showing(s: Skater) -> bool:
-	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.stagger_t > 0.0
+	return DragonKnight.is_dragon(s) or s.scorch_t > 0.0 or s.stagger_t > 0.0 or Bulwark.is_bulwark(s)
 
 
 static func mat(c: Color, alpha: float) -> StandardMaterial3D:
@@ -87,6 +94,52 @@ func update(s: Skater, dt: float) -> void:
 	_dragon(s, dt)
 	_scorched(s)
 	_stagger(s)
+	_bulwark(s)
+
+
+## The Bulwark (#387): his ward, a wall of pale blue light WARD_HALF either side, WARD_OUT in front of him along
+## ward_dir, with a brighter rim; his blade's glow while the ward pass is armed, a ring of light round the puck while
+## it flies; a flash at his feet when a puck dies on him (absorb_t).
+func _bulwark(s: Skater) -> void:
+	if not Bulwark.is_bulwark(s):
+		return
+	if _wall == null:
+		var b := BoxMesh.new()
+		b.size = Vector3(Bulwark.WARD_HALF * 2.0, WALL_H, 0.04)
+		_wall = _mesh(b, mat(WARD, 0.28))
+		var rim := BoxMesh.new()
+		rim.size = Vector3(Bulwark.WARD_HALF * 2.0 + 0.08, 0.06, 0.07)
+		_rim = _mesh(rim, mat(WARD_CORE, 0.8))
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		_glow = _mesh(sm, mat(WARD_CORE, 0.55))
+		var t := TorusMesh.new()
+		t.inner_radius = 0.55
+		t.outer_radius = 0.8
+		t.rings = 24
+		t.ring_segments = 4
+		_soak = _mesh(t, mat(WARD, 0.6))
+	var up := s.ward_t > 0.0 and s.ward_dir != Vector3.ZERO
+	_wall.visible = up
+	_rim.visible = up
+	if up:
+		var n := s.ward_dir
+		var x := Vector3.UP.cross(n).normalized()
+		var basis := Basis(x, Vector3.UP, n)
+		var k := clampf(s.ward_t / 0.25, 0.0, 1.0) * clampf((Bulwark.WARD_TIME - s.ward_t) / 0.12, 0.0, 1.0)
+		var c := Vector3(s.pos.x, 0.0, s.pos.z) + n * Bulwark.WARD_OUT
+		_wall.global_transform = Transform3D(Basis(x, Vector3.UP * maxf(k, 0.05), n), c + Vector3(0.0, WALL_H * 0.5 * k, 0.0))
+		_rim.global_transform = Transform3D(basis, c + Vector3(0.0, WALL_H * k + 0.03, 0.0))
+	var glow := s.ward_armed or s.ward_out
+	_glow.visible = glow
+	if glow:
+		var at := SkaterView.puck_at if (s.ward_out or s.has_puck) else s.pos + s.blade()
+		_glow.global_transform = Transform3D(Basis().scaled(Vector3.ONE * (1.0 + 0.15 * sin(_t * 12.0))), at + Vector3(0.0, 0.05, 0.0))
+	_soak.visible = s.absorb_t > 0.0
+	if _soak.visible:
+		var a := 1.0 - s.absorb_t / 0.35
+		_soak.global_transform = Transform3D(Basis().scaled(Vector3(0.6 + a * 0.6, 0.2, 0.6 + a * 0.6)), Vector3(s.pos.x, 0.06, s.pos.z))
 
 
 func _dragon(s: Skater, dt: float) -> void:

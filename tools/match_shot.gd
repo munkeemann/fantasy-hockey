@@ -84,7 +84,8 @@ func _process(_delta: float) -> bool:
 ## #386 on, the December classes' moments: --moment=<one> puts that class in team 0's middle place (`--after` s past Y).
 ## breath: the Dragon-Knight breathes fire on three of team 1 in front of him (the Rogue bursts, the Ranger bursts, the
 ## Barbarian is floored), his scorched ice behind him. Cameras <moment>.json from his left, <moment>_top.json from above.
-const KIT_MOMENTS := {"breath": "dragon"}
+## ward: the Bulwark's ward up, team 1's Ranger shooting at it from 7 m ahead (--after s past Y: 0.45, the puck coming off).
+const KIT_MOMENTS := {"breath": "dragon", "ward": "bulwark"}
 
 
 ## Stages a KIT_MOMENTS moment: everyone out of the way, its class (team 0's middle) skating up the ice, Y pressed.
@@ -116,14 +117,22 @@ func _kit_stage(m: Match, moment: String, intents: Array) -> int:
 			foes[0].pos = k.pos + Vector3(1.0, 0.0, 3.4)    # the Barbarian
 			for f in foes:
 				f.facing = PI
+		"ward":
+			k.vel = Vector3(0.0, 0.0, 0.5)
+			foes[1].pos = k.pos + Vector3(0.4, 0.0, 7.0)    # the Ranger, the puck on her stick
+			foes[1].facing = PI
+			m.give_puck(foes[1])
 	(intents[k.id] as Intent).ability = true
 	(intents[k.id] as Intent).target = k.pos + Vector3(0.0, 0.0, 3.0)
 	return k.id
 
 
-## Each tick after the stage: what the class keeps doing (nothing yet for the breath).
-func _kit_hold(_m: Match, _moment: String, _intents: Array, _who: int) -> void:
-	pass
+## Each tick after the stage: what the class keeps doing (ward: the Ranger shoots at the ward once it is up).
+func _kit_hold(m: Match, moment: String, intents: Array, who: int) -> void:
+	if moment == "ward":
+		var r: Skater = m.team_skaters(1)[1]
+		if r.has_puck and m.skaters[who].ward_t > 0.0 and m.skaters[who].ward_t < Bulwark.WARD_TIME - 0.15:
+			m.release(r, m.skaters[who].pos + Vector3(0.0, 0.7, 0.0), 22.0, true)
 
 
 func _flag(name: String, default: String) -> String:

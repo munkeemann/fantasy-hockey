@@ -11,6 +11,8 @@ const DIR := "res://assets/skaters/"
 const STAND_INS := {
 	"realm_dragon": ["realm_medium", Color(1.0, 0.36, 0.08)],        # #386: ember red-orange
 	"greenskins_dragon": ["greenskins_medium", Color(1.0, 0.36, 0.08)],
+	"realm_bulwark": ["realm_medium", Color(0.45, 0.75, 1.0)],          # #387: ward blue
+	"greenskins_bulwark": ["greenskins_medium", Color(0.45, 0.75, 1.0)],
 }
 const GLAZE := 0.3              # how much of the glaze shows over the stand-in's own paint
 

@@ -11,7 +11,7 @@ extends RefCounted
 ## _sticks), cooldown (Match.ability_cooldown). In Bot: carry (with the puck) and free (without it).
 
 ## The classes (Skater.ROLES keys) these are.
-const CLASSES := ["dragon"]
+const CLASSES := ["dragon", "bulwark"]
 
 ## Every count these classes add to Match.stats (per team, as the others).
 const STATS := ["breaths", "breath_bursts", "breath_downs", "fire_arms", "fire_shots", "fire_saves", "fire_goals",
@@ -26,21 +26,26 @@ static func y(m: Match, s: Skater, it: Intent) -> bool:
 		match s.puck_ability():
 			"fire_puck":
 				return DragonKnight.arm(m, s)
+			"ward_pass":
+				return Bulwark.arm(m, s)
 		return false
 	match s.ability():
 		"breath":
 			return DragonKnight.breath(m, s, it)
+		"ward":
+			return Bulwark.ward(m, s, it)
 	return false
 
 
 ## Every tick (Match.step, after the stick checks and the flurries).
 static func tick(m: Match, dt: float) -> void:
 	DragonKnight.tick(m, dt)
+	Bulwark.tick(m, dt)
 
 
 ## Each sub-step of a loose puck's flight (Match._puck, before the saves): true ends the tick's flight, as a save does.
-static func puck_sub(_m: Match) -> bool:
-	return false
+static func puck_sub(m: Match) -> bool:
+	return Bulwark.puck_sub(m)
 
 
 ## A goalie stops the puck (Match._saves, before Goalie.save): true when one of these classes' shots made its own save.
@@ -51,16 +56,18 @@ static func on_save(m: Match, g: Skater, hit: Dictionary) -> bool:
 ## A shot or a pass has just left `s`'s stick (Match._let_go, the puck's fields set).
 static func let_go(m: Match, s: Skater, is_shot: bool) -> void:
 	DragonKnight.let_go(m, s, is_shot)
+	Bulwark.let_go(m, s, is_shot)
 
 
 ## Whether skater `s` may not take or touch the loose puck now (an opponent of a warded pass).
-static func cant_take(_m: Match, _s: Skater) -> bool:
-	return false
+static func cant_take(m: Match, s: Skater) -> bool:
+	return Bulwark.cant_take(m, s)
 
 
 ## An ability's wait, s (0: not one of these).
 static func cooldown(ability: String) -> float:
-	return float({"breath": DragonKnight.BREATH_COOLDOWN, "fire_puck": DragonKnight.FIRE_COOLDOWN}.get(ability, 0.0))
+	return float({"breath": DragonKnight.BREATH_COOLDOWN, "fire_puck": DragonKnight.FIRE_COOLDOWN,
+			"ward": Bulwark.WARD_COOLDOWN, "ward_pass": Bulwark.WARD_PASS_COOLDOWN}.get(ability, 0.0))
 
 
 ## How much faster or slower `s` skates now, times its top speed (1: as usual).
@@ -71,8 +78,9 @@ static func speed_k(s: Skater) -> float:
 ## Bot, with the puck (Bot._think, after the other classes' with-the-puck moves).
 static func bot_carry(m: Match, s: Skater, it: Intent) -> void:
 	DragonKnight.bot_carry(m, s, it)
+	Bulwark.bot_carry(m, s, it)
 
 
 ## Bot, without the puck (Bot._think, before the slam): true when it decided this tick.
 static func bot_free(m: Match, s: Skater, it: Intent) -> bool:
-	return DragonKnight.bot_free(m, s, it)
+	return DragonKnight.bot_free(m, s, it) or Bulwark.bot_free(m, s, it)
