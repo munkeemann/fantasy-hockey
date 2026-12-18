@@ -502,6 +502,10 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
   and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
+  The loss-of-control budget (#393, `Match.control`): seconds each skater spends headless, exploded, down, getting up,
+  pinned, rooted or stunned (silenced apart), on the end line's `control`; session_report prints it per person ("Out of
+  control", from the snapshots in older logs), selfplay a `CONTROL` table by class (`--mixed` plays all eight classes in
+  turn). `docs/DESIGN.md`, "Loss-of-control budget".
 - `scripts/dev/`: development only, left out of the builds (`export_presets.cfg`; `build_win.dev_stop` stops a build that has
   any): the developer chat (#337), F1 in the game. The owner's notes land in `.devnotes/` of the main checkout;
   `/process-notes` (or "process new notes") handles them as `docs/DEVNOTES.md` says: `tools/devnotes.py`, a commit a

@@ -9,8 +9,12 @@ extends SceneTree
 ## It ends with the GOAL KINDS table (#130, tools/shot_kinds.gd): goals and shots by the play that made them; then
 ## RUSH OR ZONE (#346): the same shots by how long the team had had the puck in the other end. --dump adds every shot and
 ## every possession in that end as one line of JSON (RAW ...), to add runs together.
+## --mixed (#393): each game a different line-up, the eight classes taken in turn (MIXED), so every class plays (it
+## overrides --lineup). The CONTROL lines (#393, Match.control): seconds out of control a player a minute of play, by
+## class and what took control, the share of skater time, and the share of play a team was a man down or more.
 
 const ShotKinds := preload("res://tools/shot_kinds.gd")
+const MIXED := ["heavy", "ranger", "rogue", "paladin", "sorcerer", "druid", "cleric", "monk"]   # #393: --mixed's turn
 
 func _init() -> void:
 	var args := {}
@@ -104,7 +108,16 @@ func _init() -> void:
 	var draw_pend: Array = []      # ... the ones not 3 s old: [tick, team, key, first touch seen]
 	var back_ticks := 0            # #216: skater ticks spent skating backwards (bots' gap control) ...
 	var back_spells := 0           # ... and how many times one started
+	var ctrl := {}                 # #393: role -> {n: skater-seconds of play, each Match.CONTROL state and silenced: s}
+	var ctrl_play := 0.0
+	var ctrl_short := 0.0          # s either team was a man down or more
+	var ctrl_out := 0.0            # s anyone was out of play
 	for gi in games:
+		if args.has("mixed"):      # #393: eight classes in turn, three a side
+			for t in 2:
+				lineup[t] = []
+				for k in 3:
+					lineup[t].append(MIXED[(gi * 6 + t * 3 + k) % MIXED.size()])
 		var m := Match.new(lineup, ["realm", "greenskins"], {}, seed0 + gi)
 		m.clock = length
 		m.icing = args.has("icing")      # #107
@@ -363,6 +376,16 @@ func _init() -> void:
 		var best := m.box.mvp(0 if m.score[0] > m.score[1] else (1 if m.score[1] > m.score[0] else -1))
 		if best >= 0:
 			mvps[m.skaters[best].role] = int(mvps.get(m.skaters[best].role, 0)) + 1
+		ctrl_play += m.control_play   # #393
+		ctrl_short += m.control_short[0] + m.control_short[1]
+		ctrl_out += m.control_out
+		for id in m.control:
+			var role: String = m.skaters[id].role
+			if not ctrl.has(role):
+				ctrl[role] = {"n": 0.0}
+			ctrl[role]["n"] += m.control_play
+			for k in m.control[id]:
+				ctrl[role][k] = float(ctrl[role].get(k, 0.0)) + float(m.control[id][k])
 		for k in st:
 			if not total.has(k):
 				total[k] = [0, 0]
@@ -558,6 +581,7 @@ func _init() -> void:
 		print("RAW " + JSON.stringify({"shots": kinds.shots, "stays": kinds.stays, "bare": kinds.bare_goals}))
 	print(kinds.put_backs())
 	_box_report(box, mvps)
+	_control_report(ctrl, ctrl_play, ctrl_short, ctrl_out)
 	quit(0)
 
 
@@ -581,6 +605,33 @@ static func _box_report(box: Dictionary, mvps: Dictionary) -> void:
 		var worth: float = int(all[st]) * int(BoxScore.POINTS[st])
 		parts.append("%s %.0f (%.0f%%)" % [st, worth / all["n"], 100.0 * worth / maxf(all["points"], 1.0)])
 	print("  a skater's points by stat: " + ", ".join(parts))
+
+
+## #393: the loss-of-control budget by class: seconds a player a minute of play out of control, by what took it
+## (Match.CONTROL; "silenced" apart: it takes the Y, not the legs or stick), its share of skater time, and how much of
+## play either team was a man down or more (fewer skaters in play than the other: the penalty box's power play).
+static func _control_report(ctrl: Dictionary, play: float, short: float, out: float) -> void:
+	print("CONTROL (#393), s out of control a player a minute of play: class | total | " + " | ".join(
+			PackedStringArray(Match.CONTROL)) + " | share of skater time | silenced (apart)")
+	var all := {"n": 0.0}
+	var roles := ctrl.keys()
+	roles.sort()
+	roles.append("ALL")
+	for role in roles:
+		var c: Dictionary = all if role == "ALL" else ctrl[role]
+		if role != "ALL":
+			for k in c:
+				all[k] = float(all.get(k, 0.0)) + float(c[k])
+		var mins := maxf(float(c["n"]) / 60.0, 0.001)
+		var sum := 0.0
+		var cols := PackedStringArray()
+		for k in Match.CONTROL:
+			sum += float(c.get(k, 0.0))
+			cols.append("%.2f" % (float(c.get(k, 0.0)) / mins))
+		print("  %-8s | %5.2f | %s | %4.1f%% | %.2f" % [role, sum / mins, " | ".join(cols), 100.0 * sum / maxf(c["n"], 0.001),
+				float(c.get("silenced", 0.0)) / mins])
+	print("  a team a man down or more (fewer skaters in play than the other): %.1f%% of play; anyone out of play %.1f%%; %.0f s of play" % [
+			100.0 * short / maxf(play, 0.001), 100.0 * out / maxf(play, 0.001), play])
 
 
 ## "median M (p10 a, p25 b, p75 c, p90 d, max e)" of a list of numbers.

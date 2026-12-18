@@ -2351,6 +2351,64 @@ did worse: 113-143 on goals with it, 120-128 without, and outshot by more on bot
 spell only when they were hitting her anyway: in those 40 games 34 of 194 freezes, 9 of 120 mirrors, 7 of 288 shields, none of
 204 roots (he casts from afar) and no armed shot (one tends to be fired, or the puck stolen, first).
 
+## Loss-of-control budget (#393)
+
+The owner, 18 Dec: "A loss-of-control budget: log seconds out of control per player; tune removals and cooldowns to
+it": "Yes". Death (a head off, a burst) is our penalty box: a few seconds of numbers advantage, probably about the
+NHL's share of time. So this is a number to watch, not a cut; no ability was retuned with it.
+
+What counts (`Match.control_state`, one a tick, the first that holds; play only, never practice):
+
+| state | what takes it | how long |
+|---|---|---|
+| headless | the Barbarian's bat, the Paladin's smite in close: out of play | `HEAD_TIME` 3 s |
+| exploded | a huge body check, the blast shot, an arrow on a light: out of play | `BURST_TIME` 3 s |
+| down | floored: a body check, an arrow, the blast, the smite | `hold_t`: `DOWN_TIME` 0.9, `ARROW_DOWN` 1.2, `BLAST_DOWN` 1.2, `SMITE_DOWN` 1.1 s |
+| getup | getting up after it | `GETUP_TIME` 0.45 s |
+| pinned | checked into the boards: no skating, no puck | `hold_t`: `PIN_PER` a point, `PIN_MIN` 0.25 to `PIN_MAX` 2.5 s |
+| rooted | the Druid's vines: no skating (puck, stick and turning kept) | `ROOTS_HOLD_TIME` 1.5 / 1.5 / 1.1 s |
+| stunned | `Skater.stun`, sluggish (55% push): a stumble, a knock-back, the rebuff, thorns, a sold fake, and a whiffed check's own | `STUMBLE_TIME` 0.6, `KNOCKBACK_TIME` 0.8, `REBUFF_STUN` 0.25, `THORNS_TIME` 0.5, `FAKE_STUMBLE` 0.25, `CHECK_MISS` 0.35 s |
+| silenced (apart) | within a Cleric's reach (4 m): Y does nothing; legs and stick kept | while near |
+
+Not counted: the Sorcerer's freeze (it freezes the puck, not the skater: the carrier only loses it), a skater's own
+moves (a swing, a cast) and a stick check that takes the puck. "A man down": a team with fewer skaters in play
+(headless or exploded) than the other.
+
+Measured (selfplay `--games=20 --seed=100 --mixed`: each class about 15 matches; seconds out of control a player a
+minute of play, and the share of skater time):
+
+| class | Normal s/min | Normal share | Expert s/min | Expert share | Expert's biggest |
+|---|---|---|---|---|---|
+| Barbarian | 2.35 | 3.9% | 3.39 | 5.6% | headless 1.54, stunned 1.20 |
+| Ranger | 2.12 | 3.5% | 3.55 | 5.9% | stunned 1.03, headless 0.93, rooted 0.85 |
+| Rogue | 3.49 | 5.8% | 4.12 | 6.9% | rooted 1.16, headless 0.92, stunned 0.74 |
+| Paladin | 1.04 | 1.7% | 1.67 | 2.8% | headless 0.79, stunned 0.59 |
+| Sorcerer | 2.69 | 4.5% | 3.68 | 6.1% | exploded 1.07, stunned 0.86 |
+| Druid | 2.24 | 3.7% | 3.17 | 5.3% | headless 1.18, stunned 1.13 |
+| Cleric | 2.03 | 3.4% | 3.46 | 5.8% | exploded 1.06, down 0.93 |
+| Monk | 2.58 | 4.3% | 3.93 | 6.6% | headless 1.69, stunned 1.20 |
+| all | 2.32 | 3.9% | 3.37 | 5.6% | stunned 0.94, headless 0.94, rooted 0.48, down 0.40 |
+| a team a man down or more | | 6.2% of play | | 11.3% of play | |
+| silenced, apart | 3.33 | | 3.61 | | |
+
+(--mixed takes the classes in a fixed turn, so the Cleric and the Druid never face a Cleric: their silenced is 0.)
+
+The owner's own matches (session_report over the 39 matches of a minute or more in the sessions folder to 18 Dec;
+older logs, so from the 0.25 s snapshots: headless, exploded, down, getup and pinned only, no rooted or stunned): the
+person 0.76 s a minute (1.3%: headless 0.08, exploded 0.17, down 0.25, getup 0.09, pinned 0.16), the bots in the same
+matches 1.28 (2.1%); a team a man down or more 5.4% of play (the person's team 2.0%, the other 3.5%). On the same
+states selfplay's Normal comes to 1.13 s a minute.
+
+The NHL, an estimate (Claude's, from memory of recent seasons' league numbers, not looked up): about 3 power plays a
+team a game, about 1:45 each (a 2-minute minor, cut short by the one in five that score), so about 10-11 minutes of 60
+with one team short-handed, about 17-18% of the game; each team is a man down about 9% of the time, one of its five
+skaters, so about 1.8% of a skater spot's time is empty. Here: a man down 5-6% (Normal, the owner's) to 11% (Expert)
+of play, and a skater out of play 1.0% (Normal) to 2.1% (Expert) of its time, the owner 0.4%. So about the NHL's per
+skater, less of the game short-handed, and in 3-second bites instead of 2-minute ones; one man down in 3 on 3 is a
+third of the team, where 5 on 4 is a fifth.
+
+Read it with selfplay's `CONTROL` lines and session_report's "Out of control" (PlayLog's end line `control`).
+
 ## Practice drills
 
 The owner (#35): "make a practice mode which is just shooting from a spot between the dots and you reset after each
