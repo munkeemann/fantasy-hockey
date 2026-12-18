@@ -107,9 +107,14 @@ const DEV_TEXT := "Developer overlays: the pass arrow, the shot's arc while LT i
 ## never chose has no entry and plays each card's usual side (Match.usual_hand). The join screen and practice change it
 ## (set_hand); the file keeps it in its [hands] section. DEFAULTS on the settings screen leaves it alone.
 const HANDS := "hands"
+## Each person's skins (#361): by device, the skin they picked for a look ({look: skin}, Skins.TABLE's looks only); a
+## look never picked wears its default. The join screen's class step and practice's Look row change it (set_skin); the
+## file keeps it in its [skins] section, one key "<device>/<look>" each. DEFAULTS leaves it alone.
+const SKINS := "skins"
 
 static var values := {}
 static var hands := {}                   # device -> +1.0 / -1.0
+static var skin_picks := {}              # device -> {look: skin} (#361)
 static var saves := 0                    # how many times the file was written (for tools)
 
 
@@ -122,6 +127,7 @@ static func keeps_file() -> bool:
 static func begin() -> void:
 	values.clear()
 	hands.clear()
+	skin_picks.clear()
 	for k in SPEC:
 		values[k] = SPEC[k].def
 	if not keeps_file():
@@ -136,6 +142,7 @@ static func begin() -> void:
 	if not cf.has_section_key("audio", "music_list"):
 		values.music = _theme_first(int(values.music))
 	read_hands(cf)
+	read_skins(cf)
 
 
 ## "music" from a settings file of before the theme (#250): 1 was the default and becomes the new one, the theme; a track
@@ -191,6 +198,7 @@ static func save() -> bool:
 	for k in SPEC:
 		cf.set_value(SPEC[k].section, k, val(k))
 	write_hands(cf)
+	write_skins(cf)
 	if cf.save(PATH) != OK:
 		push_warning("settings: can't write %s" % PATH)
 		return false
@@ -235,6 +243,61 @@ static func read_hands(cf: ConfigFile) -> void:
 		var h: Variant = cf.get_value(HANDS, dev)
 		if (h is float or h is int) and absf(float(h)) > 0.5:
 			hands[dev] = signf(float(h))
+
+
+# --- each person's skins (#361) ---
+
+## The skins this device's person picked, {look: skin} (a copy; empty: never picked, every look its default).
+static func skins_of(dev: String) -> Dictionary:
+	return (skin_picks.get(dev, {}) as Dictionary).duplicate()
+
+
+## A person picked `skin` for `look` (the join screen, practice): kept for next time (saved, plain launches only). True
+## when it changed. Only a look of Skins.TABLE and one of its skins.
+static func set_skin(dev: String, look: String, skin: String) -> bool:
+	if dev == "" or Skins.clean({look: skin}).is_empty() or String(skins_of(dev).get(look, "")) == skin:
+		return false
+	var d := skins_of(dev)
+	d[look] = skin
+	skin_picks[dev] = d
+	save()
+	return true
+
+
+## Every device's picks, as another PC sent or the host kept them (a client keeping its own people's for next time).
+static func set_skins(dev: String, picks: Variant) -> bool:
+	var changed := false
+	var d := Skins.clean(picks)
+	for look in d:
+		if String(skins_of(dev).get(look, "")) != String(d[look]):
+			var mine := skins_of(dev)
+			mine[look] = d[look]
+			skin_picks[dev] = mine
+			changed = true
+	if changed:
+		save()
+	return changed
+
+
+## The skins into the file's [skins] section (save).
+static func write_skins(cf: ConfigFile) -> void:
+	for dev in skin_picks:
+		for look in skin_picks[dev]:
+			cf.set_value(SKINS, "%s/%s" % [dev, look], String(skin_picks[dev][look]))
+
+
+## The skins from the file's [skins] section (begin): an entry that isn't a skin of its look is left out.
+static func read_skins(cf: ConfigFile) -> void:
+	if not cf.has_section(SKINS):
+		return
+	for key in cf.get_section_keys(SKINS):
+		var dev := String(key).get_slice("/", 0)
+		var look := String(key).get_slice("/", 1)
+		var d := Skins.clean({look: cf.get_value(SKINS, key)})
+		if dev != "" and not d.is_empty():
+			var mine := skins_of(dev)
+			mine.merge(d, true)
+			skin_picks[dev] = mine
 
 
 # --- the window ---

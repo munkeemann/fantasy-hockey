@@ -57,6 +57,8 @@ extends RefCounted
 ##   class     W / S                   stick or d-pad up / down
 ##   factions  F                       Y                   swap the teams' factions (in a match F: puck cam, Y: ability)
 ##   hand      H                       X                   shoot left or right (#44; practice too; in a match X: stick)
+##   skin      L                       Y                   the class's next skin, when it has more than one (#361;
+##                                                         practice too; in a match Y: ability). L for "look"
 ##   start     Enter                   Start
 ##   back      Esc                     B                   leave your card (or the screen, without one)
 ##
@@ -152,6 +154,7 @@ func held() -> Dictionary:
 		h.team_next = _key(KEY_E)
 		h.factions = _key(KEY_F)
 		h.hand = _key(KEY_H)
+		h.skin = _key(KEY_L)   # #361: free on every screen; L for "look"
 		h.quick_turn = _key(KEY_R) or _mouse_btn(MOUSE_BUTTON_MIDDLE)
 		h.puck_cam = _key(KEY_F)
 		# #103, in goal (Q / E / Z / C / X: the corners of the net as they sit on the keyboard, X the middle):
@@ -188,6 +191,7 @@ func held() -> Dictionary:
 		h.team_next = _btn(JOY_BUTTON_RIGHT_SHOULDER)
 		h.factions = _btn(JOY_BUTTON_Y)
 		h.hand = _btn(JOY_BUTTON_X)   # the join screen and practice: shoot left / right (#44); in a match X: the stick
+		h.skin = _btn(JOY_BUTTON_Y)   # #361: the join screen and practice: the next skin (factions went to the up step, #114)
 		h.quick_turn = _btn(JOY_BUTTON_RIGHT_STICK)
 		# L3 only (#62, the owner: "remove focus on puck from Y, keep it on L3"; Y had it since #15).
 		# #109, the owner: "add a toggle for puck cam on L3. I keep hitting it by accident." Off: L3 does nothing.

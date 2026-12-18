@@ -245,7 +245,8 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   It catches high or soft shots and covers a slow loose puck in front of its net (#7, the owner: "the goalie should
   try to cover the puck if they stop it and it is slow enough to be within reach"): under 2.5 m/s, within about 3 m
   of the goal line's middle, it goes for one up to 1.9 m away and drops on it within 1.1 m. Numbers chosen by Claude.
-  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below); it never passes the puck out.
+  A catch or a cover blows the whistle and leads to a faceoff in its zone (#28, below). Since #352 it covers only with an
+  opponent close; alone with the puck it plays it ("Playing the puck", below).
   Cutting the angle (#105, the owner: "goalies can move further out of the paint towards the shooter to cut off the
   angle where beneficial"; `Goalie.cut_angle`, pure, so a person's goalie can ask it later): with an opponent skater
   carrying the puck 4-16 m from the middle of its goal line and at least 1.5 m out in front of it, the goalie stands
@@ -260,7 +261,7 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   (20 games, seed 100) was 79 / 75 / 76 / 83 / 85% against 75% without: from about 2.5 m its box covers the whole
   net from where bots shoot, so 2.4 m keeps save % where it was (the owner's target is about 75%).
   Out for a loose puck (#106, the owner: "goalies can exit the paint briefly to collect a puck that was shot down the
-  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_roam_play`;
+  ice. they choose to do this when no other players are near."; `Goalie.roam_plan`, pure, and `_play`;
   `Match.goalie_roam` per team: 0 home, 1 out, 2 skating back). The puck's path is projected 3 s ahead in 0.1 s steps
   (ice friction and drag; it stops at the boards; asked again every tick). Where it can be met: on the ice, at most
   `ROAM_PUCK` 10 m/s there, within `ROAM_R` 12 m of the goal line's middle, outside the crease (`COVER_ZONE`: there #7's
@@ -270,13 +271,51 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   after 0.25 s (0.8 s more when down or pinned); the time to a point is the later of the puck's and the skater's. It
   goes when it would be there before any teammate and `ROAM_SAFE` 0.7 s before any opponent, and turns back when that
   margin falls under `ROAM_KEEP` 0.35 s or a teammate would now be first. Within `ROAM_REACH` 1 m of the puck it plays
-  it: an opponent within `ROAM_PRESS` 0.9 s of the puck: it covers it (the whistle, #28); a teammate within 6 m who
-  gets there 0.3 s before any opponent: it stops the puck dead for him (a goalie never carries the puck: `_pickups`
-  leaves goalies out); a teammate 5-28 m away with no opponent within 1.4 m of the pass's line (the one furthest up
-  the ice, less 0.2 a metre away): a pass along the ice led to him (6 + 0.6 m/s a metre, 9-18 m/s); else it covers it.
+  it, whoever is coming by then ("Playing the puck", next).
   Events `goalie_out` and `goalie_play` (`docs/CONTRACTS.md`). Out and back it is in the SKATE state with stride and
   push set, so the views skate it with the skaters' clips (both goalie looks have them) and the play log records
   "skate" for it; back within 2.4 m of its net, in front, it is home and in its stance again. All numbers Claude's.
+  Playing the puck (#352, the owner: "they don't handle the puck realistically on dump ins", then "do the dump-in and
+  post fixes too"; `Goalie.easy`, `_at_puck`, `_play`). An easy puck (along the ice, under 7 m/s, or under 28 m/s and on
+  its way 0.8 s: a dump, not a shot) that meets its pads stops dead in front of it instead of bouncing out like a shot's
+  rebound (the `save` event's `dead`); with an opponent within `FREEZE_T` 1 s of it, it holds it (the whistle), but only
+  in front of its net, where #7's cover is allowed (`in_cover_zone`); anywhere else, out of its crease or behind its net, it
+  stops it dead and plays it at once as below. A teammate who then takes a puck it stopped dead hasn't received a pass
+  (`Match.dead_by`). A loose
+  puck at its feet it has dead for `SETTLE` 0.3 s and then plays, in this order: an opponent within 1 s and the puck in
+  front of its net (where #7's cover is allowed): frozen; a teammate within 6 m who gets there 0.3 s before any opponent:
+  left for him; a teammate 5-28 m away: a pass along the ice (8 + 0.6 m/s a metre, at most 22), but only where no
+  opponent could skate into its line before the puck is past him, at every metre of it (`safe_lane`; before, one
+  standing 1.4 m off the line counted as out of the way); nobody to give it to: it waits up to 1.5 s while no opponent
+  is within 2 s; then it clears it, hard and lifted up one side, the way no opponent can reach (`clear_way`; never
+  straight up the middle, which slides into the other net; its path checked every 0.25 m and never into its own cage;
+  from close behind its net, where every way up the ice runs into the cage, round the end boards, and with no way at all
+  it leaves the puck there). One exception in front of its net: when an opponent could reach every way it might clear
+  and one is within 2 s, it covers rather than clear into him. No cover out of its crease any more: there it clears. One
+  rule for the crease and for a trip out (#106). Measured (17 Dec, `goalie_probe.gd -- --part=dump --n=24`, 216 dumps a
+  row, before in brackets; the final build, post and review fixes in): goals against with the attackers first in 15 (34),
+  in a race 5 (9), alone 0 (0); a hard dump at the net with the attackers first in: they get to the puck first in 1 of 24
+  (24), no goals (6). Whistles there 61 (45) and 54 (32): pressed, it holds more, nearly all in front of its net. In bot
+  matches they rise too, by less than one a game, all catches (below).
+  Not in: going behind its net to stop a puck rimmed round the boards. Built and measured: with attackers chasing it went out
+  43 times in 48, the puck still got round untouched in 45, and 11 goals came of it against 5 staying home.
+  On the post (#352, the owner: "do the dump-in and post fixes too"; `Goalie.low_spot`). With the puck low (under
+  `POST_LOW` 0.4 rad, 23 degrees, off the goal line seen from the net's middle, and wider than the post) it stands on that
+  post: its middle 0.3 m inside it and 0.35 m or a little more out, on its feet, facing the puck. Higher up it is drawn in
+  along its line to the puck so that it is never outside the post there, up to 0.3 m outside from 46 degrees; between 23
+  and 46 degrees it goes over from the post to that spot step by step (the first build jumped 0.45 m off the post at 23
+  degrees and opened the near post there: a review's finding); before, the
+  step out to cut the angle (#105) took it 0.3 to 0.8 m outside the post. It drops to the butterfly only when the puck is
+  past the goal line, no longer when it is 0.2 m in front of it out wide. A shot on its way it squares up to as before. The
+  puck gone to the slot, it is off the post within 0.45 s. `goalie_probe.gd -- --part=post` (17 Dec, before in brackets):
+  jams at the near post from 0.15 / 0.4 / 0.8 m in front of the line 0 / 0 / 0 goals of 48 (5 / 5 / 9); sharp-angle shots
+  3 of 384 (3); passes from the corner to the slot shot at once 206 of 280 (212 of 285); the Rogue's wrap-around 79 / 52 /
+  0 of 120 from its three starts (79 / 53 / 0); walking out to the front and shooting as before (94 of 192 both). Not
+  changed: from about 40 degrees up, 2-3 m out, it stands squared to the puck on its line to the net's middle, as before,
+  and the near post is open there (the probe's 3.5 m row at 2.5 m wide: 76% of the near strip). Both halves of #352 in
+  bot matches, 20 games each on seeds 100 / 200: goals a game 4.8 / 4.3 (4.7 / 4.8), save % 72.3 / 76.1 (72.7 / 73.7;
+  pooled 74.2, 73.2), goalies' whistles 5.5 / 5.8 a game (4.4 / 5.5; catches 100 / 110, 79 / 98; covers 10 / 6, 9 / 11),
+  wrap-arounds 12 goals of 23 shots (13 of 25), goals within 5 s of a goalie's play 0, problems 0.
   Straight home (#328, Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a puck on or behind the
   goal line `_waypoint` sent it to one side of its post, then the other, then the first again, for good. Now outside the
   post it only ever heads for the far side; a skate back ends after `ROAM_BACK_MAX` 6 s whatever happens; and a dead puck
@@ -1258,6 +1297,31 @@ class; only the Sniper, hidden since #242, shot left). Bots keep `Match.usual_ha
 the usual line-up's bot Ranger shoots left. The pick is kept per device (keyboard + mouse, each gamepad) in the settings file, so it holds between matches and
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
+
+**Skins** (#361, the owner: "here's the new skin for goblin rogue. Make it so the player can select other skins, and make
+hers the default for now"). A skin is another model for a class in a faction: the skater plays as before (its `look`,
+`greenskins_rogue`, keeps its abilities, passives, voice and every number), only the model drawn changes (`Skater.skin`,
+drawn through `drawn_skin()` / `drawn_look()`).
+- **The table** (`scripts/sim/skins.gd`, `Skins.TABLE`): for a look with more than one, its skins in order, the first the
+  default, each with the name the menus show. Today only the Greenskins' Rogue has two: the goblin tavern lass
+  (`greenskins_rogue_lass`, the default) and the goblin cutpurse (`greenskins_rogue`, the Rogue of #174). Every other look
+  has one skin, itself. A skin whose model this build hasn't got is skipped (`Skins.of`), so a build without the lass plays
+  the cutpurse, and a pick of a skin that isn't there is the default (`Skins.pick`).
+- **Picking**: on the join screen L (keyboard) or Y (a gamepad) steps the person's class to its next skin, at any step,
+  as X / H switches the hand; their panel shows the skin's name, its button and "Look 1/2" when the class has more than
+  one; the footer lists it. Practice has a Look row under Shoots for the class card in focus, on the practice side's
+  faction (L / Y anywhere on the screen too). Y was free on the join screen: factions moved to the up step in #114.
+- **Kept** per device and per look in the settings file's `[skins]` section (`Settings.skin_picks`, `set_skin`; one key
+  `<device>/<look>` each; runs with user args never write it). Bots, the compendium and the class stage wear the default.
+- **Online** (version 56): a client's device joins with its skins (PRESS "skins", cleaned by `Skins.clean`), the host
+  keeps them in the person's joined entry (LOBBY carries them, so every PC's join screen stands the same model), and
+  START's people carry each person's `skin`; `Skins.dress` puts them on as the match is made. The snapshots carry
+  `Skater.skin` too.
+- **Recordings**: a recorded match (`.fbmatch`) keeps `skin` as one of the skater's fields; a file from before has none,
+  and its skaters wear the defaults (`MatchFile` keeps a field the file hasn't got at the match's own value).
+- **Claude's choices**: L ("look") and Y, free on both screens; the pick kept per look, so the Realm's Rogue never changes
+  with it; a skin a PC hasn't got drawn as that PC's default rather than not at all. A new skin is a `LOOKS` entry in
+  `tools/skaters/build_all.py` and a row in `Skins.TABLE`.
 
 **The join screen at centre ice** (#251, the owner: "let's revamp the "join the match" screen to look more like this
 mockup", "have them in-game at center ice though and load the actual models. let players enter the game, choose a side,

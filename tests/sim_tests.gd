@@ -17,6 +17,7 @@ func _init() -> void:
 	_meter_speeds()
 	_heavy_turns()
 	_hands()
+	_skins()
 	_hidden_classes()
 	_exact_shot()
 	_exact_pass()
@@ -52,6 +53,9 @@ func _init() -> void:
 	_cut_angle()
 	_roam()
 	_roam_home()
+	_dump_ins()
+	_post_hug()
+	_dump_ins_review()
 	_freeze_faceoffs()
 	_goal_faceoff()
 	_a_pass()
@@ -665,6 +669,75 @@ func _hands() -> void:
 	ok(absf(far[0] - Match.DEKE_BACK) < 0.02 and absf(far[1] + 0.35 + Match.DEKE_REACH) < 0.02,
 			"a left shot's deke: right, the puck across to the backhand, %+.2f m; left, out wide on the forehand, %+.2f m"
 			% far)
+
+
+## #361: the skins table, who wears what, the settings file's [skins] and the snapshots.
+func _skins() -> void:
+	var lass_there := Skins.exists("greenskins_rogue_lass")
+	ok(Skins.listed("greenskins_rogue") == ["greenskins_rogue_lass", "greenskins_rogue"]
+			and Skins.name_of("greenskins_rogue_lass") == "Goblin tavern lass" and Skins.name_of("greenskins_rogue") == "Goblin cutpurse",
+			"skins: the Greenskins' Rogue has two, the tavern lass first, the cutpurse second (%s)" % str(Skins.listed("greenskins_rogue")))
+	var one := true
+	for f in UiText.faction_ids():
+		for r in UiText.all_classes() + ["goalie"]:
+			var look := "%s_%s" % [f, r]
+			if look != "greenskins_rogue" and (Skins.of(look) != [look] or Skins.default_of(look) != look or Skins.has_choice(look)):
+				one = false
+	ok(one, "skins: every other look has one skin, itself, so nothing changes for it")
+	# the default is the first whose model this build has (the lass's may not be merged yet)
+	Skins._there["greenskins_rogue_lass"] = true
+	var with := [Skins.of("greenskins_rogue"), Skins.default_of("greenskins_rogue"),
+			Skins.pick("greenskins_rogue", ""), Skins.pick("greenskins_rogue", "greenskins_rogue"),
+			Skins.pick("greenskins_rogue", "realm_rogue"), Skins.step("greenskins_rogue", "greenskins_rogue_lass", 1),
+			Skins.step("greenskins_rogue", "greenskins_rogue", 1), Skins.step("greenskins_rogue", "", -1)]
+	ok(with == [["greenskins_rogue_lass", "greenskins_rogue"], "greenskins_rogue_lass", "greenskins_rogue_lass", "greenskins_rogue",
+			"greenskins_rogue_lass", "greenskins_rogue", "greenskins_rogue_lass", "greenskins_rogue"],
+			"skins, the lass's model there: she is the default, a pick of the cutpurse holds, another look's skin is the default, steps go round (%s)" % str(with))
+	Skins._there["greenskins_rogue_lass"] = false
+	var without := [Skins.of("greenskins_rogue"), Skins.pick("greenskins_rogue", "greenskins_rogue_lass"), Skins.has_choice("greenskins_rogue")]
+	ok(without == [["greenskins_rogue"], "greenskins_rogue", false],
+			"skins, no model for the lass in this build: the cutpurse is the default and her pick falls back to him (%s)" % str(without))
+	Skins._there["greenskins_rogue_lass"] = true
+	# Who wears what: Skins.dress, a person's pick, anyone else's (bots) the default; the sim plays by the look
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"], {5: 0})
+	Skins.dress(m, {})
+	var bots := [m.skaters[2].drawn_skin(), m.skaters[5].drawn_skin(), m.skaters[3].drawn_skin(), m.skaters[7].drawn_skin()]
+	var p := Match.new([["heavy", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"], {5: 0})
+	Skins.dress(p, {5: {"skin": "greenskins_rogue"}, 2: {"skin": "greenskins_rogue_lass"}})
+	ok(bots == ["realm_rogue", "greenskins_rogue_lass", "greenskins_heavy", "greenskins_goalie"]
+			and p.skaters[5].drawn_skin() == "greenskins_rogue" and p.skaters[2].drawn_skin() == "realm_rogue"
+			and m.skaters[5].look == "greenskins_rogue" and m.skaters[5].ability() == "smoke" and m.skaters[5].puck_ability() == "sneak",
+			"skins: bots wear the default (%s); a person their pick, a skin of another look not (%s, %s); her look and abilities stay the Rogue's"
+			% [str(bots), p.skaters[5].drawn_skin(), p.skaters[2].drawn_skin()])
+	var pd := Match.new([["druid", "ranger", "rogue"], ["heavy", "ranger", "rogue"]], ["realm", "greenskins"])
+	Skins.dress(pd, {})
+	pd.skaters[0].penguin_t = 1.0
+	ok(pd.skaters[0].drawn_look() == "realm_penguin" and m.skaters[5].drawn_look() == "greenskins_rogue_lass",
+			"skins: the drawn look is the skin, the Druid's penguin still his shift (%s, %s)" % [pd.skaters[0].drawn_look(), m.skaters[5].drawn_look()])
+	# The settings file's [skins]: by device and look; a bad entry is left out
+	var was := Settings.skin_picks.duplicate(true)
+	Settings.skin_picks = {"pad0": {"greenskins_rogue": "greenskins_rogue"}, "kb1": {"greenskins_rogue": "greenskins_rogue_lass"}}
+	var cf := ConfigFile.new()
+	Settings.write_skins(cf)
+	cf.set_value(Settings.SKINS, "pad1/greenskins_rogue", "realm_heavy")
+	cf.set_value(Settings.SKINS, "pad1/realm_heavy", "realm_heavy")
+	cf.set_value(Settings.SKINS, "pad2/greenskins_rogue", 3)
+	Settings.skin_picks = {}
+	Settings.read_skins(cf)
+	var back := Settings.skin_picks.duplicate(true)
+	ok(back == {"pad0": {"greenskins_rogue": "greenskins_rogue"}, "kb1": {"greenskins_rogue": "greenskins_rogue_lass"}},
+			"skins: the settings file's [skins] round trip, bad entries dropped (%s)" % str(back))
+	ok(Skins.clean({"greenskins_rogue": "greenskins_rogue", "realm_rogue": "realm_rogue", "x": 1}) == {"greenskins_rogue": "greenskins_rogue"}
+			and Skins.clean("greenskins_rogue").is_empty(),
+			"skins: what another PC sends is cleaned to the table's looks and skins")
+	Settings.skin_picks = was
+	# The snapshots (and recorded matches) carry the skin; a skater who has none set draws his look
+	ok(&"skin" in (NetSnap.fields()["skater"] as Array) and Skater.new().drawn_skin() == "",
+			"skins: Skater.skin is a snapshot field (START, the snapshots and .fbmatch carry it)")
+	var q := Match.new()
+	q.skaters[5].look = "greenskins_rogue"
+	ok(q.skaters[5].drawn_look() == "greenskins_rogue", "skins: no skin set (tools, selfplay) draws the look as before")
+	Skins._there["greenskins_rogue_lass"] = lass_there
 
 
 func _exact_shot() -> void:
@@ -2109,14 +2182,17 @@ func _cover_try(m: Match, at: Vector3, vel: Vector3, ticks: int) -> bool:
 ## Issue #7: a slow loose puck in front of the net within the goalie's reach is covered; a fast one or a far one isn't.
 func _goalie_covers() -> void:
 	# a soft rebound lying just off the goalie's pad
+	# (#352: with an opponent about; with nobody near it plays it, _dump_ins)
 	var m := _empty_match()
+	m.skaters[0].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 6.0)
 	ok(_cover_try(m, Vector3(0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(0.6, 0.0, -0.8), 60),
 			"a slow rebound in reach is covered")
 	ok(m.stats["covers"][1] == 1, "the cover is counted")
-	# a real rebound: a soft shot into the pads comes off slow, and the goalie drops on it
+	# a soft shot into the pads with an opponent about: no rebound lies there, the goalie has it (#352: held, or covered)
 	var m2 := _empty_match()
 	var s := m2.skaters[1]
 	s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 12.0)   # 12 m out, at any rink size (#56)
+	m2.skaters[0].pos = Vector3(3.0, 0.0, Rink.GOAL_Z - 7.0)
 	m2.give_puck(s)
 	var g2 := m2.goalie(1)
 	g2.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
@@ -2129,7 +2205,7 @@ func _goalie_covers() -> void:
 		for e in m2.events:
 			rebounded = rebounded or e["kind"] == "save"
 			covered = covered or e["kind"] == "cover"
-	ok(rebounded and covered and g2.has_puck, "a soft shot's rebound is covered (save %s, cover %s)" % [rebounded, covered])
+	ok((rebounded or covered) and g2.has_puck, "a soft shot with an opponent about is held or covered (save %s, cover %s)" % [rebounded, covered])
 	# a quick puck through the crease: not covered
 	var m3 := _empty_match()
 	m3.skaters[0].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 4.0)   # an opponent near (nobody near, it would skate out, #106)
@@ -2555,10 +2631,12 @@ func _freeze_faceoffs() -> void:
 			_check_end_faceoff(m, dot, "catch, team %d side %d" % [team, side])
 	# a cover (a slow rebound on the goalie's left, x < 0 for team 1 facing -z)
 	var m2 := _empty_match()
+	m2.skaters[0].pos = Vector3(-4.0, 0.0, Rink.GOAL_Z - 6.0)      # (#352: an opponent close, or it would play it)
 	ok(_cover_try(m2, Vector3(-0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(-0.6, 0.0, -0.8), 60), "a cover freezes the puck")
 	_check_end_faceoff(m2, Vector3(-Rink.END_DOT.x, 0.0, Rink.END_DOT.y), "cover")
 	# the whistle lasts about a second
 	var m3 := _empty_match()
+	m3.skaters[0].pos = Vector3(4.0, 0.0, Rink.GOAL_Z - 6.0)
 	_cover_try(m3, Vector3(0.7, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 2.0), Vector3(0.6, 0.0, -0.8), 60)
 	var n := 0
 	while m3.phase == Match.Phase.WHISTLE and n < 300:
@@ -4037,12 +4115,12 @@ func _roam() -> void:
 	ok(int(r["back_t"]) >= 0 and g.pos.distance_to(Rink.own_goal(1)) < Goalie.CUT_MAX and g.state != Skater.State.SKATE,
 			"#106: then it is back in its crease, in its stance (%.1f m out, home %.1f s into the run)" % [g.pos.distance_to(Rink.own_goal(1)), int(r["back_t"]) / 60.0])
 	ok(m.phase == Match.Phase.PLAY and m.score == [0, 0], "#106: play goes on, no goal")
-	# the same with nobody of its own to give it to: it covers it (the whistle)
+	# the same with nobody of its own to give it to: it clears it, no whistle out there (#352; it covered it before)
 	r = _roam_run(Vector2(1.0, 24.0), Vector3(0.3, 0.0, 8.5), {}, 360)
 	how = "" if r["plays"].is_empty() else str(r["plays"][0]["how"])
-	ok(how == "cover" and (r["m"] as Match).stats["covers"][1] == 1, "#106: nobody to give it to: it covers it (%s)" % how)
-	# the decision at the puck: a teammate close by and no opponent near: left dead for him; an opponent close: covered
-	for case in [["leave", {4: Vector2(4.0, 9.0)}], ["cover", {4: Vector2(4.0, 9.0), 0: Vector2(1.5, 9.0)}], ["pass", {3: Vector2(-8.0, 20.0)}]]:
+	ok(how == "clear" and (r["m"] as Match).stats["covers"][1] == 0, "#352: nobody to give it to: it clears it, no cover out there (%s)" % how)
+	# the decision at the puck: a teammate close by and no opponent near: left dead for him; an opponent close: cleared (#352)
+	for case in [["leave", {4: Vector2(4.0, 9.0)}], ["clear", {4: Vector2(4.0, 9.0), 0: Vector2(1.5, 9.0)}], ["pass", {3: Vector2(-8.0, 20.0)}]]:
 		var m2 := _empty_match()
 		for id in case[1]:
 			var q: Vector2 = case[1][id]
@@ -4052,7 +4130,7 @@ func _roam() -> void:
 		m2.puck.pos = Vector3(0.8, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 7.6)
 		m2.puck.vel = Vector3(0.0, 0.0, 3.0)
 		m2.goalie_roam[1] = 1
-		Goalie._roam_play(m2, g2)
+		Goalie._play(m2, g2, Goalie.rival_in(m2, g2))
 		var e := _find(m2.events, "goalie_play")
 		var fine: bool = str(e.get("how", "")) == case[0]
 		if case[0] == "leave":
@@ -4086,6 +4164,338 @@ func _roam() -> void:
 	var plan := Goalie.roam_plan(m3, g3)
 	ok(not plan.is_empty() and g3.pos == before and m3.goalie_roam[1] == 0 and float(plan["rival"]) > float(plan["t"]),
 			"#106: Goalie.roam_plan answers without moving the goalie (%s)" % str(plan.get("t", "-")))
+
+
+## #352 (the owner: "they don't handle the puck realistically on dump ins", "do the dump-in and post fixes too"): an easy puck
+## is stopped dead, not kicked out; then frozen only with an opponent close, else left, passed where nobody can step in
+## front, or cleared out of the zone.
+func _dump_ins() -> void:
+	# a puck along the ice from the red line at the net (as a pass and as a shot), an opponent standing 4 m from the goalie or
+	# nobody near, a teammate open on the wing
+	for c in [["nobody near", 20.0, false, false, "pass"], ["nobody near, a shot", 26.0, true, false, "pass"], ["an opponent near", 20.0, false, true, "held"]]:
+		var m := _empty_match()
+		var g := m.goalie(1)
+		g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+		g.facing = PI
+		m.skaters[4].pos = Vector3(-9.0, 0.0, Rink.GOAL_Z - 16.0)
+		if c[3]:
+			m.skaters[0].pos = Vector3(3.0, 0.0, Rink.GOAL_Z - 5.0)
+		var sh := m.skaters[1]
+		sh.pos = Vector3(0.0, 0.0, 0.0)
+		m.give_puck(sh)
+		for k in 60:
+			m.step(_intents(m))
+		m.release(sh, Vector3(0.2, 0.0, Rink.GOAL_Z), float(c[1]), bool(c[2]))
+		m.puck.read_late = 0.0
+		var dead := INF
+		var hows: Array = []
+		var got := false
+		for k in 300:
+			m.step(_intents(m))
+			if not _find(m.events, "save").is_empty() and dead == INF:
+				dead = m.puck.vel.length()
+			var e := _find(m.events, "goalie_play")
+			if not e.is_empty():
+				hows.append(e["how"])
+			got = got or m.skaters[4].has_puck
+			if m.phase != Match.Phase.PLAY:
+				break
+		if hows.is_empty() and g.has_puck:
+			hows.append("held")
+		ok(dead < 0.01 and hows == [c[4]] and got == (c[4] == "pass") and (m.phase == Match.Phase.WHISTLE) == bool(c[3]),
+				"#352: a dump at the net, %s: stopped dead (%.1f m/s), then %s (want %s), whistle %s" % [c[0], dead, hows, c[4], m.phase == Match.Phase.WHISTLE])
+	# an easy puck or a shot's: slow, or along the ice a long way; not a quick one, a hard one or one off the ice
+	var pk := Puck.new()
+	var easy: Array = []
+	for c in [[5.0, 0.1, 0.02], [20.0, 1.2, 0.02], [20.0, 0.3, 0.02], [40.0, 1.2, 0.02], [20.0, 1.2, 0.8]]:
+		pk.vel = Vector3(0.0, 0.0, c[0])
+		pk.flight_t = c[1]
+		pk.pos.y = c[2]
+		easy.append(Goalie.easy(pk))
+	ok(easy == [true, true, false, false, false], "#352: which pucks are easy (slow, a long dump; not a quick, a hard or a high one): %s" % [easy])
+	# a pass only where no opponent can step in front; never through its own net; an opponent on the lane: cleared instead
+	var q := _empty_match()
+	var gq := q.goalie(1)
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 1.4)
+	var wing := Vector3(-10.0, 0.0, Rink.GOAL_Z - 15.0)
+	var free := Goalie.safe_lane(q, gq, from, wing, 18.0)
+	var cage := Goalie.safe_lane(q, gq, Vector3(0.0, 0.0, Rink.GOAL_Z + 2.5), Vector3(0.0, 0.0, Rink.GOAL_Z - 15.0), 18.0)
+	q.skaters[0].pos = Vector3(-4.0, 0.0, Rink.GOAL_Z - 14.0)     # 3 m off the pass's line: he isn't on it, he can get to it
+	ok(free and not cage and not Goalie.safe_lane(q, gq, from, wing, 18.0) and not Goalie._lane_blocked(q, 0, from, wing),
+			"#352: it passes where no opponent can step in front (free %s, through its own net %s, one 3 m off the line %s)" % [
+			free, cage, Goalie.safe_lane(q, gq, from, wing, 18.0)])
+	# ... and that is the rule it plays by: the puck at its feet, its teammate on that wing, with and without him there
+	var did: Array = []
+	for there in [true, false]:
+		var w := _empty_match()
+		w.goalie(1).pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+		w.skaters[4].pos = wing
+		if there:
+			w.skaters[0].pos = Vector3(-4.0, 0.0, Rink.GOAL_Z - 14.0)
+		w.puck.pos = Vector3(from.x, Rink.PUCK_H * 0.5, from.z)
+		w.puck.vel = Vector3.ZERO
+		Goalie._play(w, w.goalie(1), Goalie.rival_in(w, w.goalie(1)))
+		did.append(_find(w.events, "goalie_play").get("how", ""))
+	ok(did[0] in ["clear", "cover"] and did[1] == "pass", "#352: ... it plays by that: no pass with him there, a pass without (%s)" % [did])
+	# the clear: out of the zone, up the side the opponents aren't, never into the other net
+	for side in [-1.0, 1.0]:
+		var z := _empty_match()
+		var gz := z.goalie(1)
+		gz.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 7.0)
+		z.skaters[0].pos = Vector3(side * 5.0, 0.0, Rink.GOAL_Z - 12.0)
+		z.puck.pos = Vector3(0.0, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 7.5)
+		z.puck.vel = Vector3.ZERO
+		Goalie._play(z, gz, 0.5)
+		var e := _find(z.events, "goalie_play")
+		var far := INF
+		for k in 240:
+			z.step(_intents(z))
+			far = minf(far, z.puck.pos.z)
+			if k == 10:
+				ok(str(e.get("how", "")) == "clear" and z.puck.pos.x * side < -0.5,
+						"#352: pressed out there it clears it, away from him (%s, %.1f)" % [e.get("how", ""), z.puck.pos.x * side])
+		ok(far < Rink.BLUE_Z and z.score == [0, 0] and z.stats["covers"][1] == 0, "#352: ... out of the zone (to z %.1f; the blue line %.1f), no goal, no cover" % [far, Rink.BLUE_Z])
+
+
+## #352 (the owner: "do the dump-in and post fixes too"): the puck low in front of the goal line, the goalie stands on that
+## post, on its feet, never outside it, no gap between them; the puck gone to the slot, it comes off it at once.
+func _post_hug() -> void:
+	var wide := -INF
+	var gaps := 0
+	var down := 0
+	var slow := 0.0
+	for side in [-1.0, 1.0]:
+		for at in [Vector2(3.0, 0.5), Vector2(6.0, 0.6), Vector2(6.0, 2.0), Vector2(9.0, 1.2), Vector2(10.0, 4.0)]:
+			var m := _empty_match()
+			var g := m.goalie(1)
+			g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+			g.facing = PI
+			var s := m.skaters[1]
+			m.give_puck(s)
+			for k in 90:
+				s.pos = Vector3(side * at.x, 0.0, Rink.GOAL_Z - at.y)
+				s.vel = Vector3.ZERO
+				s.facing = atan2(-side * at.x, at.y)
+				m.step(_intents(m))
+			wide = maxf(wide, absf(g.pos.x) - Rink.NET_W * 0.5)
+			down += int(g.state != Skater.State.GOALIE)
+			# straight lines from the puck to the 0.3 m inside that post (the nearest a puck's width off it), from the ice to 1.2 m up
+			var pk := Puck.new()
+			pk.shot_by = 1
+			for dx in [0.1, 0.2, 0.3]:
+				for y in [0.03, 0.4, 0.8, 1.2]:
+					var to := Vector3(side * (Rink.NET_W * 0.5 - dx), y, Rink.GOAL_Z)
+					var hit := false
+					for k in 400:
+						pk.pos = m.puck.pos.lerp(to, k / 399.0)
+						hit = hit or not Goalie.covers(g, pk).is_empty()
+					gaps += int(not hit)
+			s.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 8.0)
+			var t := 0.0
+			while absf(g.pos.x) > 0.3 and t < 2.0:
+				m.step(_intents(m))
+				t += Match.DT
+			slow = maxf(slow, t)
+	ok(wide <= -0.2 and down == 0, "#352: the puck in the corner or by the goal line, the goalie is on its post, on its feet (its middle at most %.2f m outside it, down %d of 10)" % [wide, down])
+	ok(gaps == 0, "#352: ... no gap a puck fits through between it and that post from there (%d of 120 lines)" % gaps)
+	ok(slow < 0.45, "#352: the puck in the slot, it is off the post in %.2f s" % slow)
+	# a little higher up (24-35 degrees off the goal line, 1-3 m out) the near post stays shut too, and the spot it stands on
+	# moves smoothly as the puck comes up past POST_LOW (the review: it jumped 0.45 m off the post there)
+	# (carrier spots; the puck on his blade is where the angle is taken: only spots that put it at 23-36 degrees count)
+	var gaps2 := 0
+	var spots2 := 0
+	for side in [-1.0, 1.0]:
+		for at in [Vector2(2.4, 1.5), Vector2(2.8, 1.9), Vector2(2.0, 1.6), Vector2(2.2, 0.6), Vector2(2.5, 0.8),
+				Vector2(2.8, 1.1), Vector2(3.0, 1.3), Vector2(2.0, 0.7), Vector2(3.4, 1.0)]:
+			var m := _empty_match()
+			var g := m.goalie(1)
+			g.pos = Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+			g.facing = PI
+			var s := m.skaters[1]
+			m.give_puck(s)
+			for k in 90:
+				s.pos = Vector3(side * at.x, 0.0, Rink.GOAL_Z - at.y)
+				s.vel = Vector3.ZERO
+				s.facing = atan2(-side * at.x, at.y)
+				m.step(_intents(m))
+			var deg := rad_to_deg(atan2(Rink.GOAL_Z - m.puck.pos.z, absf(m.puck.pos.x)))
+			if deg < 23.0 or deg > 36.0:
+				continue
+			spots2 += 1
+			var pk := Puck.new()
+			pk.shot_by = 1
+			for dx in [0.1, 0.2, 0.3]:
+				for y in [0.03, 0.4, 0.8, 1.2]:
+					var to := Vector3(side * (Rink.NET_W * 0.5 - dx), y, Rink.GOAL_Z)
+					var hit := false
+					for k in 400:
+						pk.pos = m.puck.pos.lerp(to, k / 399.0)
+						hit = hit or not Goalie.covers(g, pk).is_empty()
+					gaps2 += int(not hit)
+	var goal := Rink.own_goal(1)
+	var jump := 0.0
+	var prev := Vector3.INF
+	for i in 41:
+		var a := Goalie.POST_LOW - 0.1 + i * 0.005
+		var p := goal + Vector3(2.0, 0.0, -2.0 * tan(a))
+		var dir := Vector3(p.x, 0.0, p.z) - goal
+		var tgt := goal + dir.normalized() * Goalie.home_depth(dir.length())
+		var spot := Goalie.low_spot(p, tgt, goal, -1.0)
+		if prev != Vector3.INF:
+			jump = maxf(jump, spot.distance_to(prev))
+		prev = spot
+	ok(gaps2 == 0 and spots2 >= 8 and jump < 0.05, "#352: 23-36 degrees off the line, no gap at the near post (%d of %d lines); its spot moves at most %.3f m a 0.3 degree step" % [gaps2, spots2 * 12, jump])
+
+
+## #352, the reviews' findings: a person's goalie as before; a puck left for a teammate not played again unless an opponent
+## comes; at the puck out there it plays it whoever is coming; it waits and settles; clears never into its own cage; an easy
+## puck caught only where a cover is allowed; a dying shot ended; a dead stop by the post left where it plays it; a dead
+## stop a teammate takes is no received pass.
+func _dump_ins_review() -> void:
+	var front := Vector3(0.0, 0.0, Rink.GOAL_Z - 0.8)
+	# a person's goalie: an easy puck isn't stopped dead (it rebounds, as before), the AI's is
+	var dead: Array = []
+	for played in [false, true]:
+		var m := _empty_match()
+		var g := m.goalie(1)
+		g.played = played
+		g.pos = front
+		g.facing = PI
+		m.puck.pos = Vector3(0.2, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 1.2)
+		m.puck.vel = Vector3(0.0, 0.0, 12.0)
+		m.puck.flight_t = 1.2
+		Goalie.save(m, g, {"part": "pad_l", "x": 0.3, "y": 0.1})
+		dead.append(bool(_find(m.events, "save").get("dead", false)) and m.puck.vel.length() < 0.01)
+	ok(dead == [true, false], "#352: an easy puck: the AI's goalie stops it dead, a person's doesn't (%s)" % [dead])
+	# a puck it left for a teammate in its crease: not played again with nobody near; with an opponent close it is
+	var plays: Array = []
+	for near in [false, true]:
+		var m := _empty_match()
+		var g := m.goalie(1)
+		g.pos = front
+		g.facing = PI
+		m.puck.pos = Vector3(0.5, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 1.5)
+		m.puck.vel = Vector3.ZERO
+		m.goalie_left[1] = m.puck.pos
+		if near:
+			m.skaters[0].pos = Vector3(2.0, 0.0, Rink.GOAL_Z - 2.5)
+		var did := ""
+		for k in 150:
+			m.step(_intents(m))
+			for e in m.events:
+				if did == "" and e["kind"] in ["goalie_play", "cover"]:
+					did = str(e.get("how", "cover"))
+		plays.append(did)
+	ok(plays[0] == "" and plays[1] != "", "#352: a puck left for a teammate: left with nobody near, played with an opponent close (%s)" % [plays])
+	# out at the puck, an opponent closing in: it plays it (cleared: no cover out there), it doesn't turn back without it
+	var o := _empty_match()
+	var go := o.goalie(1)
+	go.pos = Vector3(0.8, 0.0, Rink.GOAL_Z - 6.7)     # (0.9 m short of it: in reach, off its pads)
+	go.facing = PI
+	o.goalie_roam[1] = 1
+	o.puck.pos = Vector3(0.8, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 7.6)
+	o.puck.vel = Vector3.ZERO
+	o.skaters[0].pos = Vector3(2.3, 0.0, Rink.GOAL_Z - 7.6)
+	var how := ""
+	for k in 20:
+		o.step(_intents(o))
+		var e := _find(o.events, "goalie_play")
+		if how == "" and not e.is_empty():
+			how = str(e["how"])
+	ok(how == "clear" and o.stats["covers"][1] == 0, "#352: out at the puck with an opponent closing in, it plays it (%s)" % how)
+	# the puck dead at its feet in its crease: with somebody open it passes after SETTLE, not before; with nobody to give it
+	# to and nobody near it waits about WAIT_T, then clears
+	for open in [true, false]:
+		var m := _empty_match()
+		var g := m.goalie(1)
+		g.pos = Vector3(0.2, 0.0, Rink.GOAL_Z - 1.0)
+		g.facing = PI
+		m.puck.pos = Vector3(0.3, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 1.5)
+		m.puck.vel = Vector3.ZERO
+		if open:
+			m.skaters[4].pos = Vector3(-9.0, 0.0, Rink.GOAL_Z - 16.0)
+		var at := -1
+		var did := ""
+		for k in 200:
+			m.step(_intents(m))
+			var e := _find(m.events, "goalie_play")
+			if at < 0 and not e.is_empty():
+				at = k + 1
+				did = str(e["how"])
+		var lo := int(Goalie.SETTLE * 60.0) if open else int(Goalie.WAIT_T * 60.0)
+		ok(did == ("pass" if open else "clear") and at >= lo and at < lo + 30,
+				"#352: the puck at its feet, %s: %s after %d ticks (want %s from %d)" % ["somebody open" if open else "nobody",
+				did, at, "pass" if open else "clear", lo])
+	# a clear from behind its net never runs into its own cage
+	var c := _empty_match()
+	var gc := c.goalie(1)
+	var through := 0
+	var none := 0
+	for bx in [-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5]:
+		for back in [1.4, 1.9, 2.4, 2.9]:
+			var a := Vector3(bx, 0.0, Rink.GOAL_Z + back)
+			var w := Goalie.clear_way(c, gc, a)
+			if float(w["safe"]) == -INF:
+				none += 1
+				continue
+			var way: Vector3 = w["way"]
+			for k in range(1, 600):
+				var p := a + way * k * 0.05
+				if Rink.board_sd(p) > 0.0:
+					break
+				if Goalie._in_cage(Rink.own_goal(1), -1.0, p, 0.0):
+					through += 1
+					break
+	ok(through == 0 and none == 0, "#352: clears from behind its net: %d of 28 into its own cage, %d with no way" % [through, none])
+	# an easy puck with an opponent close: caught (the whistle) in front of its net, played on out of it
+	var res: Array = []
+	for spot in [[Vector3(0.0, 0.0, Rink.GOAL_Z - 1.0), PI], [Vector3(3.5, 0.0, Rink.GOAL_Z + 2.8), PI * 0.5],
+			[Vector3(0.0, 0.0, Rink.GOAL_Z - 7.0), PI]]:
+		var m := _empty_match()
+		var g := m.goalie(1)
+		g.pos = spot[0]
+		g.facing = float(spot[1])
+		m.skaters[0].pos = g.pos + Vector3(2.0, 0.0, -2.0)
+		m.puck.pos = g.pos + g.forward() * 0.4 + Vector3(0.0, Rink.PUCK_H * 0.5, 0.0)
+		m.puck.vel = -g.forward() * 15.0
+		m.puck.flight_t = 1.2
+		Goalie.save(m, g, {"part": "pad_r", "x": 0.0, "y": 0.1})
+		res.append("whistle" if m.phase == Match.Phase.WHISTLE else str(_find(m.events, "goalie_play").get("how", "-")))
+	ok(res[0] == "whistle" and res[1] in ["clear", "pass", "leave"] and res[2] in ["clear", "pass", "leave"],
+			"#352: a 15 m/s easy puck, an opponent close: in its crease, behind its net, 7 m out: %s" % [res])
+	# a shot dying against it behind its goal line, nobody near: the shot is over (no saves counted again and again)
+	var d := _empty_match()
+	var gd := d.goalie(1)
+	gd.pos = Vector3(1.2, 0.0, Rink.GOAL_Z - 0.35)
+	gd.facing = PI * 0.5
+	d.puck.pos = Vector3(1.68, Rink.PUCK_H * 0.5, Rink.GOAL_Z + 0.6)
+	d.puck.vel = Vector3(-0.3, 0.0, -0.25)
+	d.puck.shot_by = 0
+	Goalie.save(d, gd, {"part": "pad_r", "x": 0.2, "y": 0.05})
+	ok(d.puck.shot_by == -1 and d.phase == Match.Phase.PLAY, "#352: a shot dying against it behind its line is over (shot_by %d)" % d.puck.shot_by)
+	# a slow puck along the goal line into it on its post: stopped in front of the line, where it plays it
+	var l := _empty_match()
+	var gl := l.goalie(1)
+	gl.pos = Vector3(1.2, 0.0, Rink.GOAL_Z - 0.35)
+	gl.facing = atan2(0.9, 0.44)
+	l.puck.pos = Vector3(1.6, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 0.05)
+	l.puck.vel = Vector3(-1.2, 0.0, 0.0)
+	Goalie.save(l, gl, {"part": "pad_r", "x": 0.0, "y": 0.05})
+	ok(Goalie.in_cover_zone(1, l.puck.pos), "#352: a slow puck along the goal line stopped by its post lies where it plays it (%.2f m in front)" % (Rink.GOAL_Z - l.puck.pos.z))
+	# a dead stop a teammate skates onto is no received pass
+	var r := _empty_match()
+	var gr := r.goalie(1)
+	gr.pos = front
+	gr.facing = PI
+	r.puck.pos = Vector3(0.2, Rink.PUCK_H * 0.5, Rink.GOAL_Z - 1.2)
+	r.puck.vel = Vector3(0.0, 0.0, 12.0)
+	r.puck.flight_t = 1.2
+	Goalie.save(r, gr, {"part": "pad_l", "x": 0.3, "y": 0.1})
+	r.skaters[4].pos = Vector3(r.puck.pos.x, 0.0, r.puck.pos.z - 0.5)
+	r.skaters[4].facing = 0.0
+	for k in 10:
+		r.step(_intents(r))
+	ok(r.skaters[4].has_puck and r.stats["received"][1] == 0, "#352: a teammate takes the puck it stopped dead: no received pass (has it %s, received %d)" % [r.skaters[4].has_puck, r.stats["received"][1]])
 
 
 ## #328 (Sean: "Goalie sometimes gets stuck beside the net when leaving"): after a trip to a dead puck at or behind its goal
@@ -10979,7 +11389,7 @@ func _concentration_keeps() -> void:
 		ok(s.has_puck and m.concentration(s).is_empty() and not shot and s.slap_t < 0.0,
 				"#301: %s: floored with the puck kept, the charge is lost all the same and the wind-up goes nowhere" % what)
 	# The thawed puck is live at once: an opponent on it takes it in the next ticks; a goalie whose crease it was frozen in
-	# plays it; a frozen puck whose Sorcerer was floored can be frozen again by another.
+	# plays it (#352: passes or clears it with nobody near); a frozen puck whose Sorcerer was floored can be frozen again by another.
 	var mt := _conc_match("sorcerer", "heavy")
 	_conc_cast(mt, "freeze")
 	mt.skaters[5].pos = Vector3(0.2, 0.0, 3.0)
@@ -11000,7 +11410,7 @@ func _concentration_keeps() -> void:
 	var took := false
 	for k in 240:
 		mg.step(_intents(mg))
-		took = took or mg.puck.holder == gk.id or mg.phase == Match.Phase.WHISTLE
+		took = took or mg.puck.holder == gk.id or mg.phase == Match.Phase.WHISTLE or not _find(mg.events, "goalie_play").is_empty()
 	ok(froze and took and mg.puck.frozen <= 0.0, "#301: thawed early in the crease, the goalie has it (and may whistle it down)")
 	# Not held up by him: the Rogue's smoke stands; a guided shot in flight still curves in; a cast floored in its wind-up
 	# never comes and breaks nothing.

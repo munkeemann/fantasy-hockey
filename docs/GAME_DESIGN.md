@@ -625,7 +625,8 @@ the goal back. Controls: section 4, "In goal".
   goalie starts its move a moment after the shot (about 0.18 s) toward where it reads the puck is going, and sometimes
   misreads it, so a quick shot from close in, or one to the corner it guessed wrong, goes in. Only the glove catches
   (and a high shot into its chest); the blocker turns a puck away to the corner. Bots' shots: about 75% saved.
-- With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1).
+- With the puck behind the net it hugs the near post and tracks the puck along the goal line (Sean, ticket 1). With the
+  puck in the corner or near the goal line it stands on that post, on its feet, never outside it (ticket 352).
 - **In the game** (ticket 105): it steps out to cut the angle. The owner: "goalies can move further out of the paint
   towards the shooter to cut off the angle where beneficial". With an opponent carrying the puck between 4 and 16 m
   out, it comes out along the line from the puck to the middle of its net, up to the crease's edge (2.4 m out), most
@@ -636,16 +637,19 @@ the goal back. Controls: section 4, "In goal".
   collect a puck that was shot down the ice. they choose to do this when no other players are near." When a slow
   puck slides into its end (up to 12 m from its net, round the back of the net too) and it would get there before
   any of its teammates and well before any opponent, it skates out (slower than any skater), stops it, and leaves it
-  dead for a teammate close by, passes it to an open one, or covers it if an opponent is close or nobody is there to
-  take it. Then it skates straight back (it used to get stuck beside its post after a puck behind the goal line: Sean's
+  dead for a teammate close by, passes it to an open one, or clears it off the boards and out. Then it skates straight back (it used to get stuck beside its post after a puck behind the goal line: Sean's
   ticket 328, fixed). If an opponent closes in on the way out, it turns back. In bot matches it
   happens rarely (bots crowd every loose puck); it is meant for pucks people dump in.
+- **In the game** (ticket 352): it plays an easy puck, such as a long dump along the ice, instead of kicking it out like a
+  shot. The owner: "they don't handle the puck realistically on dump ins". It stops it dead, then freezes it only if an
+  opponent is about a second away and it is in front of its net; otherwise (behind its net or out of its crease too) it
+  leaves it for a teammate, passes it where no opponent can step in, or clears it, never into its own net.
 - **In the game** (ticket 347): the computer's goalie follows a curving shot (the Cleric's guided one), but less surely. The
   owner: "I want a very curvy shot close to the net to be hard to stop. But a shot from the opposite goal should be
   stoppable". From 4-6 m a hard curve beats a set goalie about three times in four, from 8 m about four in ten; from
   18 m he stops about nine in ten and from further out every one tried. He also goes for any other puck on its way into the net, so passing (A) the puck at a corner is no
   longer a goal he watches.
-- It catches high or soft shots and covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
+- It catches high or soft shots and, with an opponent close, covers a slow loose puck. The owner (ticket 7): "the goalie should try to cover
   the puck if they stop it and it is slow enough to be within reach". Either one blows the whistle.
 - The net is scaled to our big goalies. The owner (ticket 11): "The goal should be larger, with approximately the same
   ratio of open net."

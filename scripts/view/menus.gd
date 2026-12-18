@@ -48,6 +48,7 @@ var _practice_text: Label
 var _practice_dev: Label
 var _drill_row: UiOption        # the practice screen's Drill: Free skate, Shooting (#35) or Checking (#87)
 var _hand_row: UiOption         # the practice screen's Shoots: Right or Left (#44)
+var _skin_row: UiOption         # the practice screen's Look: the skin of the class card in focus (#361)
 var _controls_grid: GridContainer = null   # the pause card's controls (#103: a skater's or a goalie's)
 var _controls_goalie := false
 var _controls_practice := false
@@ -130,6 +131,7 @@ func show_screen(name: String) -> void:
 		_practice_dev.text = _dev_line()
 		_drill_row.show_value(Settings.text_of("drill"), -1.0)
 		_show_practice_hand()
+		_show_practice_skin()
 	elif name == "join":
 		_refresh_join()
 	elif name == "compendium":
@@ -286,7 +288,7 @@ func state() -> Dictionary:
 				cell = c
 		slots.append({"who": tag, "name": (s.name as Label).text,
 				"step": (s.step as Label).text if (s.tag as Control).visible else "", "hand": cell.get("hand", ""),
-				"key": cell.get("key", ""), "arrows": (s.prev as Control).visible, "bot": int(s.bot),
+				"key": cell.get("key", ""), "skin": cell.get("skin", ""), "arrows": (s.prev as Control).visible, "bot": int(s.bot),
 				"rect": (s.panel as Control).get_global_rect()})
 	var marks := {}   # join screen button, faction or arena -> the tags on it
 	for id in _lobby_marks:
@@ -295,7 +297,7 @@ func state() -> Dictionary:
 	for d in (_lobby_devices.get_children() if _lobby_devices != null else []):
 		devices.append(" ".join(PackedStringArray(_texts(d))))
 	return {"screen": screen, "compendium": _compendium.state(), "focus": focus, "from": _from, "slots": slots, "marks": marks, "cells": _cells.duplicate(true), "devices": devices,
-			"practice_hand": _hand_row.value_text(), "practice_text": _practice_text.text,
+			"practice_hand": _hand_row.value_text(), "practice_skin": _skin_row.value_text(), "practice_text": _practice_text.text,
 			"factions": [_faction_heads[0].text, _faction_heads[1].text], "over": _over_title.text,
 			"over_score": _over_score.text, "online": _online.duplicate(),
 			"online_line": _lobby_online.text if _lobby_net.visible else "", "join_status": _join_status.text,
@@ -330,6 +332,7 @@ func _input(e: InputEvent) -> void:
 		last_dev = dev
 		_practice_dev.text = _dev_line()
 		_show_practice_hand()   # this person's side
+		_show_practice_skin()   # ... and skin (#361)
 		if screen == "compendium":
 			_compendium.set_device(dev)
 	# Nothing in focus (a click on empty space dropped it): the first move or accept picks the screen's first button.
@@ -586,6 +589,12 @@ func _build_practice() -> void:
 	_hand_row.stepped.connect(func(_dir: int) -> void: switch_practice_hand())
 	_hand_row.focus_entered.connect(func() -> void: _practice_text.text = _hand_line())
 	inner.add_child(_centered(_hand_row))
+	# #361: the skin of the class card in focus, in the practice side's faction (L / Y step it from anywhere here).
+	_skin_row = UiOption.new("Look", "skin", 640)
+	_skin_row.set_meta("id", "set_skin")
+	_skin_row.stepped.connect(func(dir: int) -> void: step_practice_skin("", dir))
+	_skin_row.focus_entered.connect(func() -> void: _practice_text.text = _skin_line())
+	inner.add_child(_centered(_skin_row))
 	# The class cards in rows of CARD_COLS (#151, Sean: "The options for classes are running off the edge of the visible
 	# screen": seven cards in one row were 2140 px on the 1600 px canvas).
 	var row := GridContainer.new()
@@ -601,7 +610,7 @@ func _build_practice() -> void:
 	var cards := row.get_children()
 	for i in cards.size():
 		var card: Control = cards[i]
-		card.focus_neighbor_top = card.get_path_to(_hand_row if i < CARD_COLS else cards[i - CARD_COLS])
+		card.focus_neighbor_top = card.get_path_to(_skin_row if i < CARD_COLS else cards[i - CARD_COLS])
 		if i + CARD_COLS < cards.size():
 			card.focus_neighbor_bottom = card.get_path_to(cards[i + CARD_COLS])
 		card.focus_neighbor_left = card.get_path_to(cards[maxi(i - 1, 0)])
@@ -616,9 +625,11 @@ func _build_practice() -> void:
 	_first["practice"] = _buttons["practice_ranger"]
 	_drill_row.focus_neighbor_bottom = _drill_row.get_path_to(_hand_row)
 	_hand_row.focus_neighbor_top = _hand_row.get_path_to(_drill_row)
-	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_buttons["practice_ranger"])
+	_hand_row.focus_neighbor_bottom = _hand_row.get_path_to(_skin_row)
+	_skin_row.focus_neighbor_top = _skin_row.get_path_to(_hand_row)
+	_skin_row.focus_neighbor_bottom = _skin_row.get_path_to(_buttons["practice_ranger"])
 	_footer("practice", [["Move", "A D", "D-pad"], ["Skate out", "Enter", "A"], ["Left / right hand", "H", "X"],
-			["Back", "Esc", "B"]])
+			["Look", "L", "Y"], ["Back", "Esc", "B"]])
 
 
 func _drill_line() -> String:
@@ -655,6 +666,44 @@ func switch_practice_hand(dev: String = "") -> void:
 	_practice_text.text = _hand_line()
 
 
+## #361: the look practice's class card in focus has on the practice side (team 0's faction).
+func _practice_look() -> String:
+	var f := String(game.factions[0]) if game != null else "realm"
+	return "%s_%s" % [f, _practice_role]
+
+
+## The skin the practice player wears for that look: their pick, else its default.
+func _practice_skin() -> String:
+	var look := _practice_look()
+	return Skins.pick(look, String(Settings.skins_of(last_dev).get(look, "")))
+
+
+func _show_practice_skin() -> void:
+	if _skin_row != null:
+		var name := Skins.name_of(_practice_skin())
+		_skin_row.show_value(name if name != "" else UiText.look_name(_practice_look().get_slice("_", 0), _practice_role), -1.0)
+
+
+func _skin_line() -> String:
+	if not Skins.has_choice(_practice_look()):
+		return "The %s has one look on this side for now." % UiText.class_name_of(_practice_role)
+	return "%d looks for this class, kept for next time. L / Y steps them." % Skins.of(_practice_look()).size()
+
+
+## The Look row, or L / Y anywhere on the practice screen (#361; Game passes the device that pressed it): the class card
+## in focus goes to its next skin for that person, kept for next time (Settings). One look: nothing happens.
+func step_practice_skin(dev: String = "", dir: int = 1) -> void:
+	if dev != "":
+		last_dev = dev
+		_practice_dev.text = _dev_line()
+	var look := _practice_look()
+	if Skins.has_choice(look):
+		Audio.ui("move")
+		Settings.set_skin(last_dev, look, Skins.step(look, _practice_skin(), dir))
+	_show_practice_skin()
+	_practice_text.text = _skin_line()
+
+
 func _drill_step(dir: int) -> void:
 	Audio.ui("move")
 	Settings.change("drill", Settings.stepped("drill", dir))
@@ -680,7 +729,8 @@ func _class_card(role: String) -> Button:
 	b.focus_entered.connect(func() -> void:
 		_practice_text.text = String(info.line)
 		_practice_role = role
-		_show_practice_hand())
+		_show_practice_hand()
+		_show_practice_skin())
 	return b
 
 
@@ -823,7 +873,7 @@ func _build_lobby() -> void:
 	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -38
 	s.add_child(strip)
-	_footer("lobby", [["Faction, arena, bots", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"],
+	_footer("lobby", [["Faction, arena, bots", "W", "D-pad up"], ["START, bots", "S", "D-pad down"], ["Shooting hand", "H", "X"], ["Look", "L", "Y"],
 			["Start now", "Enter", "Start"], ["Back", "Esc", "B"]])
 	var foot: Control = _footers["lobby"]
 	foot.offset_top = -36
@@ -1079,7 +1129,9 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	head.add_child(_words(String(q.tag), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY, UiTheme.team(int(q.team)).lightened(0.1)))
 	head.add_child(_words(UiText.class_name_of(role), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY))
 	if n <= 2:
-		var look := UiText.look_name(String(game.factions[int(q.team)]), role)
+		var look := Skins.name_of(String(q.get("skin", "")))   # #361: the skin worn, else the faction's look
+		if look == "":
+			look = UiText.look_name(String(game.factions[int(q.team)]), role)
 		var sub := UiTheme.label("%s  -  %s" % [UiText.class_info(role).weight, look] if n == 1 else look, "Small", UiTheme.GOLD)
 		sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(sub)
@@ -1094,6 +1146,13 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 		if String(q.key) != "":
 			head.add_child(UiTheme.keycap(String(q.key), pad))
 		head.add_child(UiTheme.label(("Shoots: " if n <= 2 else "") + hand, "Small", UiTheme.WOOD_TEXT))
+	# #361: a class with more than one skin: the button that steps it, and (roomy) the word.
+	var skin := ""
+	if int(q.get("skins", 1)) > 1:
+		skin = "Look %d/%d" % [Skins.of(_look_of(q)).find(String(q.skin)) + 1, int(q.skins)]
+		if String(q.get("skin_key", "")) != "":
+			head.add_child(UiTheme.keycap(String(q.skin_key), pad))
+		head.add_child(UiTheme.label(skin if n <= 2 else "Look", "Small", UiTheme.WOOD_TEXT))
 	v.add_child(head)
 	var bars := UiText.bars(role)
 	if n <= 4:
@@ -1127,8 +1186,14 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	else:
 		p.add_child(v)
 	_cells.append({"tag": q.tag, "name": UiText.class_name_of(role), "hand": ("Shoots: " + hand) if hand != "" else "", "key": q.key if hand != "" else "",
+			"skin": String(q.get("skin", "")), "skin_text": skin,
 			"bars": bars, "keys": ", ".join(said)})
 	return p
+
+
+## The look a panel's person has (#361): their side's faction and their class.
+func _look_of(q: Dictionary) -> String:
+	return "%s_%s" % [String(game.factions[int(q.team)]) if game != null else "realm", String(q.role)]
 
 
 ## What this person's buttons do right now, most needed first: [[what, key, pad button]].

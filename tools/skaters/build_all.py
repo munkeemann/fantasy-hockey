@@ -62,6 +62,11 @@ LOOKS = {
     # Realm's Dangler (realm_light) keeps the D&D game's hero_rogue: a different look
     "realm_rogue": ("realm_rogue", 1.3, False, ""),
     "greenskins_rogue": ("greenskins_rogue", 1.3, False, ""),
+    # #361, the owner: "here's the new skin for goblin rogue ... size her to Rogue size, and give her the Rogue hockey
+    # stick": a Meshy goblin lass (assets/characters/greenskins_rogue_lass_anims.glb, rigged by Meshy like the
+    # cutpurse; paid, no more spending needed) in an off-shoulder blouse, corset, apron and ragged rust skirt, a black
+    # braid; a second look for the Greenskins Rogue, the Rogue's 1.3 m
+    "greenskins_rogue_lass": ("greenskins_rogue_lass", 1.3, False, ""),
     # the Druid's penguin (ticket 164, the owner: "Druid - shape shift into a penguin that has increased basic stats"):
     # Y with the puck turns him into it for a while (Skater.PENGUIN_TIME; skater_view.gd swaps the model). Meshy models
     # made for it (assets/characters/<look>_anims.glb, rigged by Meshy like the knight and the gnome; the owner's pick,
@@ -108,6 +113,7 @@ STICK_MODELS = {
     # iron hook whose outer curve lies on the ice
     "realm_rogue": "realm_rogue_stick.glb",
     "greenskins_rogue": "greenskins_rogue_stick.glb",
+    "greenskins_rogue_lass": "greenskins_rogue_stick.glb",     # #361: the cutpurse's crooked branch
     # ticket 164: the Druid's penguin keeps his staff-stick through the shift
     "greenskins_penguin": "greenskins_druid_stick.glb",
     "realm_penguin": "realm_druid_stick.glb",
