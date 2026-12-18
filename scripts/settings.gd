@@ -90,11 +90,19 @@ const SPEC := {
 	# #212, the owner: "make a developer toggle for "Easy passing" where it aims a the teammate nearest your LS input,
 	# adjusting for their trajectory". Off by default; on, this PC's people's passes on A (Match.easy_aim).
 	"easy_pass": {"section": "developer", "def": false},
+	# #399, the owner: "Collect play logs from every friend who installs (ask first)". Off until the person answers the
+	# ask on the first launch of a build that can send (LogShare.should_ask); the Settings row changes it. DEFAULTS
+	# leaves both alone (KEEP): it's a privacy choice, not a setting to reset.
+	"share_logs": {"section": "privacy", "def": false},
+	"share_asked": {"section": "privacy", "def": false},
 }
+## Kept by DEFAULTS (reset): the person's answer about sharing match logs (#399).
+const KEEP := ["share_logs", "share_asked"]
 const ORDER := [["display", "Display"], ["arena", "Arena"], ["ice", "Ice"], ["difficulty", "Bot difficulty"], ["cam_sens", "Camera sensitivity"], ["invert_y", "Invert Y"],
 		["l3_puck_cam", "Puck cam on L3"],
 		["master_vol", "Master volume"], ["music", "Music"], ["music_vol", "Music volume"], ["sound_set", "Sound set"],
-		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"]]
+		["sfx_vol", "Effects volume"], ["voices_vol", "Voices volume"], ["net_port", "Online port (host and join)"],
+		["share_logs", "Share match logs"]]   # #399
 ## The Developer page (DEVELOPER on the settings screen, #33): ways of playing being tried out.
 const DEVELOPER := [["shot_mode", "Shooting mode"], ["precise_aim", "Precision aim speed (LT held)"], ["icing", "Icing"],
 		["offside", "Offside"], ["easy_pass", "Easy passing"], ["dev_overlays", "Developer overlays"]]
@@ -208,7 +216,8 @@ static func save() -> bool:
 
 static func reset() -> void:
 	for k in SPEC:
-		put(k, SPEC[k].def)
+		if not k in KEEP:
+			put(k, SPEC[k].def)
 	save()
 
 

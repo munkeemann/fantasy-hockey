@@ -536,7 +536,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1166 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1178 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -871,6 +871,16 @@ Godot gotchas that cost time here:
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
   and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
+  Friends' logs (#399, the owner: "Collect play logs from every friend who installs (ask first)"): `scripts/log_share.gd`
+  (`LogShare`) sends each match's lines, scrubbed of paths, names, emails and IPs and gzipped, to a Discord channel by
+  webhook, only after the person said yes (asked once on the first launch of a build that can send; Settings' "Share
+  match logs" row, last on the screen, changes it; off until answered; DEFAULTS keeps it). Queued in
+  `user://log_outbox/` off the main thread, sent in the background, failures retried next launch, 50 MB at most, a file
+  under 8 MB. Never in runs with user args, never bot-only matches. The webhook's URL is the GitHub Actions secret
+  `FROSTBREAK_LOG_WEBHOOK`, written by the release workflow into the git-ignored `log_hook.txt` that the export packs:
+  never commit, print or log it. The owner downloads the channel's attachments by hand into a folder outside the repo;
+  `python tools/session_report.py <folder or files>` reads `.jsonl.gz` files. `docs/DESIGN.md`, "Match logs from
+  friends (#399)".
 - `scripts/dev/`: development only, left out of the builds (`export_presets.cfg`; `build_win.dev_stop` stops a build that has
   any): the developer chat (#337), F1 in the game. The owner's notes land in `.devnotes/` of the main checkout;
   `/process-notes` (or "process new notes") handles them as `docs/DEVNOTES.md` says: `tools/devnotes.py`, a commit a
@@ -1213,7 +1223,8 @@ Godot gotchas that cost time here:
   their words>` in its commit message** (one line a thing; what the screen shows, no ticket talk): only those lines become
   "What's new" on the release and the page. What friends read (the page, the installer, the game's update words) never
   says GitHub, zip or build where it can be helped, and never claims more than is so: the installer isn't signed and
-  Windows says so.
+  Windows says so. Master's builds carry the match logs' webhook (#399) from the secret `FROSTBREAK_LOG_WEBHOOK`
+  (Settings, Secrets and variables, Actions); without it they ask nobody and send nothing.
 - **A Windows build here**: `python tools/build_win.py` (with `GODOT` set) writes `build/` (ignored by git):
   `build/frostbreak/`, `Frostbreak-windows-build-<N>.zip` and `frostbreak-build.json`. N is the commit count, baked in
   with the rules' fingerprint as `build_stamp.txt`; privacy checks run on every build. Test exported builds headless
