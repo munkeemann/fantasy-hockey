@@ -259,7 +259,10 @@ static func faction_name(f: String) -> String:
 	return String(FACTIONS.get(f, {"name": f.to_upper()})["name"])
 
 
-## What a class looks like in a faction: "Orc warlord".
+## What a class looks like in a faction: "Orc warlord"; a class with skins (#361) by its default one's name.
 static func look_name(f: String, role: String) -> String:
+	var skin := Skins.name_of(Skins.default_of("%s_%s" % [f, role]))
+	if skin != "":
+		return skin
 	var d: Dictionary = FACTIONS.get(f, {})
 	return String(d.get("looks", {}).get(role, role.capitalize()))

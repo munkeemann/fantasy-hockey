@@ -110,11 +110,11 @@ func _frame(aspect: float) -> void:
 	cam.rotation = Vector3(-pitch, -PI * 0.5, 0.0)
 
 
-## The class to stand there, in both factions' bodies.
+## The class to stand there, in both factions' bodies (each in its default skin, #361).
 func show_class(role: String) -> void:
 	var list := []
 	for f in UiText.faction_ids().slice(0, 2):
-		list.append({"look": "%s_%s" % [f, role], "hand": 1.0, "light": 1.0})
+		list.append({"look": Skins.default_of("%s_%s" % [f, role]), "hand": 1.0, "light": 1.0})
 	set_spots(list)
 
 

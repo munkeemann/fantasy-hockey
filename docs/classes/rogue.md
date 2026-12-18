@@ -27,7 +27,7 @@ His hockey stop brakes at 19.5 m/s/s.
 
 | The Realm | The Greenskins |
 |---|---|
-| a halfling rogue in a feathered cap and a hooded cloak (`realm_rogue`, a Meshy model, about 1.3 m on the ice); the cloak takes the team colour | a goblin cutpurse (`greenskins_rogue`, a Meshy model, about 1.3 m); the tunic takes the team colour |
+| a halfling rogue in a feathered cap and a hooded cloak (`realm_rogue`, a Meshy model, about 1.3 m on the ice); the cloak takes the team colour | a goblin tavern lass (`greenskins_rogue_lass`, the default skin since #361) or the goblin cutpurse (`greenskins_rogue`, a Meshy model, about 1.3 m; the tunic takes the team colour): a person picks with L / Y (`Skins`, `docs/DESIGN.md` "Skins") |
 
 The concept, look 2: ![The Rogues](../concept/rogue.jpg)
 

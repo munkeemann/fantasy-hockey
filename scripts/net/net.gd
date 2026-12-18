@@ -34,6 +34,10 @@ extends Node
 ## from the client's Settings); the host keeps it in that person's joined entry, where X / H switches it, and LOBBY
 ## shows it to every PC (a client keeps its own people's for next time, Game.net_lobby). START's people carry it, so
 ## every PC builds the same Match (Match's hands); the snapshots carry Skater.stick_side from then on.
+## Each person's skins (#361) the same way: a client's device joins with the skins its person picked last time (PRESS
+## "skins", {look: skin}, from the client's Settings, cleaned by Skins.clean), the host keeps them in that person's joined
+## entry, where L / Y ("skin") steps their class's, and LOBBY shows them to every PC (a client keeps its own people's).
+## START's people carry each one's "skin", so every PC draws the same models; the snapshots carry Skater.skin after.
 ##
 ## Test flags (tools/net_check.py): --net-test (log positions, scripted input), --net-build=X (pose as a build of commit X
 ## from before the fingerprint), --net-stamp="N commit day word" (pose as an exported game with that build_stamp.txt;
@@ -41,6 +45,7 @@ extends Node
 ## --leave-after=S (a client leaves S s into its first match), --net-goal-at=S (a host drops the
 ## puck into a net S s into play, so a test match has a goal), --bind=IP (listen on that address only),
 ## --net-hand=left|right (a client's --humans stand-ins join having picked that side, as if saved),
+## --net-skin=<look>:<skin> (#361: ... and having picked that skin for that look, as if saved),
 ## --net-goalie (#103: a client's stand-in takes team 1's goal (#251: spot13), plays it as a person standing still and starts
 ## the glove save 0.2 s after the first puck drop), --net-draw (#299: a client's stand-in takes team 0's centre's spot and
 ## plays the faceoffs as a person: the left stick back, X as the puck has landed).
@@ -168,7 +173,11 @@ extends Node
 ## (wind_t, swing_t, whiff, catch_t ...) in the snapshots; "whiff" and "swing_held" events.
 ## (#350, the fingerprint and whose game is older, didn't bump it: new keys in HELLO's and REFUSE's dictionaries, which an
 ## older game reads past.)
-const PROTO := 52
+## 56 (#361; 53-55 went to other branches): skins. PRESS carries a joining device's "skins" ({look: skin}) and has the
+## press "skin" (L / Y: the next skin of one's class); LOBBY's people carry "skins", START's people each one's "skin", and
+## the snapshots the skater field skin. A host of 52 would draw every client's person in the default skin and send a
+## shorter skater.
+const PROTO := 56
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and
@@ -209,7 +218,7 @@ enum Msg { HELLO = 1, WELCOME, REFUSE, LOBBY, PRESS, START, SNAP, EVENTS, INTENT
 ## device's, but START on the button row does nothing for them and BACK there only gives up their spot: the host starts,
 ## and only the host leaves the screen).
 const LOBBY_PRESSES := ["join", "left", "right", "up", "down", "team_prev", "team_next", "hand", "back", "cancel",
-		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next",
+		"faction0_prev", "faction0_next", "faction1_prev", "faction1_next", "skin",
 		"bot00_prev", "bot00_next", "bot01_prev", "bot01_next", "bot02_prev", "bot02_next",   # #200: team, place
 		"bot10_prev", "bot10_next", "bot11_prev", "bot11_next", "bot12_prev", "bot12_next",
 		"spot00", "spot01", "spot02", "spot03", "spot10", "spot11", "spot12", "spot13", "class_prev", "class_next"]   # #251
@@ -240,6 +249,7 @@ var _snap := NetSnap.new()
 var _peers := {}                 # peer id -> {ok, build, kick: msec or -1}
 var _presses := {}               # remote device -> Array of press batches (the join screen; one batch a tick)
 var _hands := {}                 # remote device -> the side its person picked (+1.0 / -1.0; #44), from its PRESS
+var _skins := {}                 # remote device -> the skins its person picked ({look: skin}; #361), from its PRESS
 var _remote := {}                # skater id -> {peer, dev, got, has, seq, move, sprint, shoot, stop, away, aim, from,
 								 #   target, power, cnt, pend, botted, gone}
 var _tick := 0                   # ticks stepped this match
@@ -275,6 +285,7 @@ var _left_at := -1.0
 var _test_move := {}             # client --net-test: {id, from, to}
 var _test_go := false            # client --net-draw: the faceoff's puck has landed, X next
 var _test_hand := 0.0            # client --net-hand: the side its stand-ins picked
+var _test_skin := []             # client --net-skin=<look>:<skin> (#361): [look, skin] its stand-ins picked
 var test_goalie := false         # client --net-goalie (#103): its stand-in takes a goal
 var test_draw := false           # client --net-draw (#299): its stand-in takes the centre's spot and the draw, the stick back
 var _over_logged := false
@@ -308,6 +319,8 @@ func _ready() -> void:
 			bind_ip = a.substr(7)
 		elif a.begins_with("--net-hand="):
 			_test_hand = -1.0 if a.substr(11) == "left" else 1.0
+		elif a.begins_with("--net-skin="):
+			_test_skin = [a.substr(11).get_slice(":", 0), a.substr(11).get_slice(":", 1)]
 		elif a == "--net-goalie":
 			test_goalie = true
 		elif a == "--net-draw":
@@ -363,6 +376,7 @@ func host(p: int) -> String:
 	_peers.clear()
 	_presses.clear()
 	_hands.clear()
+	_skins.clear()
 	_remote.clear()
 	_last_lobby = ""
 	_hold = true
@@ -439,6 +453,7 @@ func stop(why: String = "The host left the game.") -> void:
 	_peers.clear()
 	_presses.clear()
 	_hands.clear()
+	_skins.clear()
 	_remote.clear()
 	_clear_mirror()
 
@@ -603,6 +618,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					var h: Variant = d.get("hand", 0.0)
 					if (h is float or h is int) and absf(float(h)) > 0.5:
 						_hands[dev] = signf(float(h))   # (with a join: the side its person picked last time)
+					if d.has("skins"):
+						_skins[dev] = Skins.clean(d["skins"])   # #361: and the skins (whatever was sent, only real ones)
 					var p := []
 					for x in d.get("p", []):
 						if String(x) in LOBBY_PRESSES:
@@ -616,6 +633,8 @@ func _on_packet(from: int, pkt: PackedByteArray) -> void:
 					var side: Variant = d.get("hand", 0.0)
 					if (side is float or side is int) and absf(float(side)) > 0.5:
 						_hands[who] = signf(float(side))
+					if d.has("skins"):
+						_skins[who] = Skins.clean(d["skins"])   # #361
 					game.tour_asked(who, d)
 			Msg.BYE:
 				_on_disconnected(from)
@@ -671,9 +690,12 @@ func _test_join(list: Array) -> void:
 		var dev := "fake%d" % k
 		if _test_hand != 0.0:
 			Settings.set_hand(dev, _test_hand)   # --net-hand: as if this stand-in had picked it last time
+		if _test_skin.size() == 2:
+			Settings.set_skin(dev, String(_test_skin[0]), String(_test_skin[1]))   # --net-skin (#361): the same
 		# --net-goalie (#103): straight onto team 1's goal in one batch (#251: as a click there does; the host may start
 		# at once)
-		send_press(dev, ["spot13"] if test_goalie else (["spot01"] if test_draw else ["join"]), Settings.hand(dev))
+		send_press(dev, ["spot13"] if test_goalie else (["spot01"] if test_draw else ["join"]), Settings.hand(dev),
+				Settings.skins_of(dev))
 
 
 # --- host: joining ---
@@ -775,6 +797,9 @@ func _on_disconnected(id: int) -> void:
 	for dev in _hands.keys():
 		if String(dev).begins_with(pre):
 			_hands.erase(dev)
+	for dev in _skins.keys():
+		if String(dev).begins_with(pre):
+			_skins.erase(dev)
 	var gone := []
 	for sid in _remote:
 		var r: Dictionary = _remote[sid]
@@ -832,12 +857,14 @@ func take_presses() -> Dictionary:
 
 
 ## Client: this PC's device pressed these on the join screen (the host does them). hand: joining, the side its
-## person picked last time (+1.0 / -1.0; 0.0 never picked: not sent).
-func send_press(dev: String, p: Array, hand: float = 0.0) -> void:
+## person picked last time (+1.0 / -1.0; 0.0 never picked: not sent); skins: joining, the skins they picked (#361).
+func send_press(dev: String, p: Array, hand: float = 0.0, skins: Dictionary = {}) -> void:
 	if role == Role.CLIENT and _connecting < 0.0:
 		var d := {"dev": dev, "p": p}
 		if hand != 0.0:
 			d["hand"] = signf(hand)
+		if not skins.is_empty():
+			d["skins"] = skins.duplicate()
 		_send(1, Msg.PRESS, d)
 
 
@@ -863,6 +890,17 @@ func remote_hand(dev: String) -> float:
 func set_remote_hand(dev: String, side: float) -> void:
 	if role == Role.HOST and side != 0.0:
 		_hands[dev] = signf(side)
+
+
+## Host: the skins another PC's device said its person picked ({look: skin}; #361).
+func remote_skins(dev: String) -> Dictionary:
+	return (_skins.get(dev, {}) as Dictionary).duplicate()
+
+
+## Host: that person stepped a skin on the join screen (kept should they leave and join again).
+func set_remote_skins(dev: String, picks: Dictionary) -> void:
+	if role == Role.HOST:
+		_skins[dev] = Skins.clean(picks)
 
 
 ## Host: how many joined PCs are connected.
@@ -956,6 +994,7 @@ func match_started() -> void:
 			difficulty_text(game.m.difficulty), game.m.clock,
 			rules_text(game.m), _remote.size(), ", ".join(roster)])
 	_log("match %d hands %s" % [_match_n, hands_text(game.m)])
+	_log("match %d skins %s" % [_match_n, Skins.text(game.m)])   # #361
 
 
 func _start_msg() -> Dictionary:
