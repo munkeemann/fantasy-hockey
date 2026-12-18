@@ -177,7 +177,9 @@ extends Node
 ## press "skin" (L / Y: the next skin of one's class); LOBBY's people carry "skins", START's people each one's "skin", and
 ## the snapshots the skater field skin. A host of 52 would draw every client's person in the default skin and send a
 ## shorter skater.
-const PROTO := 56
+## 57 (#330): the run carries its bots' level ("difficulty", which START's "difficulty" plays by), and TOUR_ASK can carry
+## "role" and "spot": a guest's class for the teammate it plays (Game.tour_asked).
+const PROTO := 57
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

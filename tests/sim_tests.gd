@@ -120,6 +120,7 @@ func _init() -> void:
 	_tournament()
 	_camp()
 	_bots_324()
+	_tour_330()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -11534,3 +11535,26 @@ func _bots_324() -> void:
 				near_stops += 1
 	ok(near_t > 20.0 and near_stops / near_t < 0.5, "#324: a minute of bots, offside on: %.2f hockey stops a skater-second near the blue lines (%d in %.0f s)"
 			% [near_stops / maxf(near_t, 0.01), near_stops, near_t])
+
+
+## #330, Sean: "Players should be able to select bot difficultly and everyone should be able to select characters when in
+## hosted tournament mode". The run keeps its bots' level and goes through a save (a run from before has Expert); a
+## skater's class changes between matches (the team's teamwork with it, its cards stay), only to a class there is.
+func _tour_330() -> void:
+	var t := Tournament.begin(11, ["ranger", "heavy", "rogue"], 1, "realm", 3)
+	var back := Tournament.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
+	var old := t.to_dict()
+	old.erase("difficulty")
+	ok(t.difficulty == 3 and back != null and back.difficulty == 3 and Tournament.from_dict(old).difficulty == 1
+			and Tournament.begin(11, ["ranger", "heavy", "rogue"], 1, "realm", 9).difficulty == 4,
+			"#330: the run's bots' level is kept, and read back (%d; an old run's: Expert)" % t.difficulty)
+	t.cards[2] = ["boots"] if Camp.CARDS.has("boots") else [Camp.CARDS.keys()[0]]
+	var cards: Array = t.cards.duplicate(true)
+	var changed := t.set_role(2, "monk")
+	var same := t.set_role(2, "monk")
+	var wrong := t.set_role(1, "no such class") or t.set_role(3, "monk")
+	ok(changed and not same and not wrong and t.my_roles == ["ranger", "heavy", "monk"] and t.teams[0].roles == t.my_roles
+			and t.teams[0].teamwork == Tournament.teamwork(t.my_roles) and t.cards == cards,
+			"#330: a teammate's class changes between matches, nothing else does (%s)" % str(t.my_roles))
+	back = Tournament.from_dict(t.to_dict())
+	ok(back != null and back.my_roles == t.my_roles and back.teams[0].roles == t.my_roles, "#330: the new class is in the save")

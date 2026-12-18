@@ -717,8 +717,11 @@ them. Anyone can have one, bots and goalies too; own goals don't count, and ther
 on the front menu: pick your class, two teammates, a faction and one of eight lords, then play five rounds through a
 bracket of 32 lords' teams. One loss ends the run; win the final and your lord wears the crown. The bracket shows the next
 rival's classes and its stars, one to five, for strength, skill and teamwork; the other matches are simulated. The run is
-kept between matches, and a match left midway starts over. People on other pads can play the teammates. No levels or
-online play yet. The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
+kept between matches, and a match left midway starts over. People on other pads, or friends online (ticket 318), can play
+the teammates. The start screen also picks how good the bots are for the whole run (Expert to Easy, on top of each
+rival's stars), and between matches everyone picks the class of the skater they play (ticket 330, Sean: "Players should
+be able to select bot difficultly and everyone should be able to select characters when in hosted tournament mode").
+The names, crests, teamwork rule and star strengths are Claude's; how strong the stars are is
 only roughly measured. Details: [DESIGN.md](DESIGN.md), "The tournament (#306)".
 
 **The camp** (ticket 312, the owner: "make it like everyone else is betting on games and we make more for winning as the
