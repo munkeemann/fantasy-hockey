@@ -2322,6 +2322,16 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
   picked up or stops. Then, 1 s later (1.6 s after a goal, for the banner), the shooter, the puck and the goalie are
   put back and the camera goes behind the shooter. The HUD shows the shots taken where the clock is, the score shows
   the goals, and a shot wide of the net says WIDE. The other skaters wait on the bench behind the far end.
+  Spots (#378, the owner: "for the shooting drill, let's add a few more spots for me to test out myself", with a
+  picture of seven): a Spot row under Drill, shown only on Shooting, picks where the shooter stands: Between the dots
+  (as above, the default), Left / Right goal line (1.75 m out from the goal line, 11.4 m from the middle, about 2.5 m
+  off the boards), Left / Right dot (on the faceoff dot), Slot (between the circles, 10.5 m out from the goal line),
+  Left / Right point (between the circles' tops and the blue line, 13.5 m up the ice, a little inside the dots), or
+  Cycle (the next spot after each shot, round all eight). Left and right are the shooter's, facing the net. Off the
+  middle the shooter faces the middle of the net and the camera turns with them after each reset; off the default spot
+  the HUD names it before the count ("LEFT DOT  3 SHOTS"). The pick lasts the run (`ShotDrill.pick`, not saved);
+  `--shooting --spot=<name>` (`left-dot`, `slot`, `cycle` ...) starts there. Positions are `ShotDrill.SPOTS`, built
+  from the Rink's dots, circles, goal and blue lines; sim_tests' `_drill_spots` puts each one through a shot and back.
 - **Checking** (#87, the owner: "make a practice scenario for testing. Put one enemy dummy against the boards so I can
   practice checking against the boards. have one skating top speed back and forth, up and down the rink in a line.
   have one dummy stationary near center ice."): the other team's three skaters stay on the ice as dummies

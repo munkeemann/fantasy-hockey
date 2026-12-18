@@ -258,9 +258,9 @@ static func _shot_word(s: Skater) -> String:
 	return String(Match.held_shot(s.charge_t)[0]).to_upper()
 
 
-func reset_behind(m: Match) -> void:
+func reset_behind(m: Match, facing := false) -> void:
 	for id in cams:
-		(cams[id] as PlayerCam).reset_behind(m.skaters[id])
+		(cams[id] as PlayerCam).reset_behind(m.skaters[id], facing)
 
 
 ## Shake the cameras near a big moment (full amount within a few metres, none past 18 m).

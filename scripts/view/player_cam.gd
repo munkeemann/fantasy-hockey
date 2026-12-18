@@ -212,9 +212,10 @@ func shoulder_offset() -> Vector3:
 
 
 ## A faceoff: behind the skater, looking down the ice the way its team attacks; the next follow() jumps there.
-func reset_behind(s: Skater) -> void:
+func reset_behind(s: Skater, facing := false) -> void:
 	set_hand(s.stick_side)
-	set_look(yaw_for_team(s.team), G_PITCH if goalie_team >= 0 else PITCH_START)
+	# (facing, #378: the way the skater faces, the Shooting drill's shooter looking at the net from a spot off the middle)
+	set_look(s.facing if facing else yaw_for_team(s.team), G_PITCH if goalie_team >= 0 else PITCH_START)
 	_qt_t = -1.0
 	_manual = 0.0
 	_first = true
