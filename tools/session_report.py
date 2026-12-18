@@ -652,6 +652,7 @@ class Match:
             self.class_table()
             self.goalies()
             self.taken_out()
+            self.control()
             self.smites()
             self.sorcery()
         self.roots()
@@ -851,6 +852,62 @@ class Match:
                 own += 1
         print("  taken out: %d heads off, %d burst by a check, %d burst by an arrow; %d back on the ice, %d of them on an own "
               "end-zone dot" % (how["head_off"], how["burst"], how["arrow_hit"], len(backs), own))
+
+    CONTROL = ["headless", "exploded", "down", "getup", "pinned", "rooted", "stunned"]
+
+    def control_budget(self):
+        """#393: {id: {state: s}}, play s, s a man down or more [team 0, team 1], and whether it came from the end line
+        (Match.control_lines) or, in older logs, the 0.25 s snapshots (states only: no rooted, stunned or silenced)."""
+        c = (self.end or {}).get("control")
+        if c:
+            by = {int(k): v for k, v in c.get("by", {}).items()}
+            return by, float(c.get("play", 0.0)), c.get("short", [0.0, 0.0]), True
+        by, play, short, dt = {}, 0.0, [0.0, 0.0], self.snap_every
+        for sn in self.snaps:
+            if sn.get("ph") != "play":
+                continue
+            play += dt
+            outs = [0, 0]
+            for i, r in enumerate(sn["r"]):
+                p = self.players.get(i)
+                if p is None or p.role == "goalie" or len(r) < 4:
+                    continue
+                row = by.setdefault(i, {k: 0.0 for k in self.CONTROL})
+                st = str(r[3])
+                if st in row:
+                    row[st] += dt
+                if st in ("headless", "exploded") and p.team in (0, 1):
+                    outs[p.team] += 1
+            if outs[0] != outs[1]:
+                short[0 if outs[0] > outs[1] else 1] += dt
+        return by, play, short, False
+
+    def control(self):
+        """#393, the loss-of-control budget: per person (and the bots' average) seconds a minute of play without legs or
+        stick, by what took them, the share of their time, and how much of play each team was a man down or more."""
+        by, play, short, full = self.control_budget()
+        if play <= 0.0 or not by:
+            return
+        mins = play / 60.0
+
+        def line(rows):
+            tot = {k: sum(float(r.get(k, 0.0)) for r in rows) / len(rows) for k in self.CONTROL + ["silenced"]}
+            out = sum(tot[k] for k in self.CONTROL)
+            parts = ", ".join("%s %.2f" % (k, tot[k] / mins) for k in self.CONTROL if tot[k] > 0.0)
+            return "%.2f s a minute (%.1f%% of play)%s%s" % (out / mins, 100.0 * out / play, (": " + parts) if parts else "",
+                                                          ("; silenced %.2f" % (tot["silenced"] / mins)) if full else "")
+
+        print()
+        print("  Out of control (#393, s a minute of play%s)" % ("" if full else
+              "; from the snapshots, an older log: no rooted, stunned or silenced"))
+        for p in self.people:
+            if p.id in by:
+                print("    %-24s %s" % (p.short(), line([by[p.id]])))
+        bots = [by[i] for i, p in self.players.items() if not p.person and p.role != "goalie" and i in by]
+        if bots:
+            print("    %-24s %s" % ("bots (each)", line(bots)))
+        print("    a man down or more: %s %.1f%%, %s %.1f%% of %.0f s of play" % (
+            self.factions[0].capitalize(), 100.0 * short[0] / play, self.factions[1].capitalize(), 100.0 * short[1] / play, play))
 
     def smites(self):
         """The Paladin's smite (#123): per Paladin, strikes, who they reached (heads off #155 / floored / knocked back / shoved), pucks

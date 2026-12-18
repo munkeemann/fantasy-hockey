@@ -19,7 +19,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" in `docs/manual/pipelines.md`.
@@ -77,8 +77,9 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
 - Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
   accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
   easy."): Settings' Bot difficulty row (after Ice) and the join screen's BOTS plank beside ARENA cycle Expert (the
-  bots of before, the default: Claude's pick, nothing changes for anyone who ignores it), Hard, Normal, Easy; saved like
-  the arena. Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
+  bots of before), Hard, Normal, Easy; Normal on a fresh install (#392, the owner's onboarding defaults; Expert until
+  then, and a saved choice is kept); saved like the arena (tool runs keep no file, so they play Normal too unless they
+  set `--difficulty=` or `Match.difficulty`). Accuracy is the share of the bots' shots on target (the shot event's `on_target`): below Expert every bot
   shot's target is moved off the spot it picked by a random angle seen from the puck (`Bot.AIM_ERROR`, radians,
   `Bot.aim_error`, through the match's RNG; `Match.difficulty` 1-4), tuned so each level is about 5 points under the
   one above. Goalies, passes and practice (its drills and dummies) are untouched. Online the host's (LOBBY and START
@@ -177,7 +178,10 @@ defender, left / right to that side's teammate, forward loose past the other cen
 becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
 like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
 (`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
-(`Match.puck_way`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
+(`Match.puck_way`, `stick_r`); a deke away from a defender ahead within 3.2 m beats him (#390, the owner: "there seems to be
+little reason to deke when you can just skate around people": no check for 0.7 s, sluggish, 35% of his speed kept;
+`Match._deke_beat`, the `deke_beat` event; bots deke from `Bot.DEKE_AT` 2.9 m; `tools/deke_drill.gd` measures a deke
+against going wide, one on one; `docs/DESIGN.md`, "The deke"); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body faces the other team's end (#344, the owner: "Skate backwards should have the player face the opponents side of the
@@ -292,7 +296,7 @@ practice columns show the ability's row only for a skater that has one. Settings
 (#33): Shooting mode Classic, or Precision (while LT is held the right stick aims slower, "Precision aim speed", 40% by
 default; the Directional passing setting, #52, went with #86); Easy passing (#212, the owner: "make a developer
 toggle for "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory"), Off /
-On, Off: on, a person's A pass goes to the teammate (no goalie) whose blade is nearest the left stick's way (straight
+On, On on a fresh install since #392 (the owner's onboarding defaults: "Easy passing on"; Off before, a saved Off is kept): on, a person's A pass goes to the teammate (no goalie) whose blade is nearest the left stick's way (straight
 ahead with it centred) within 60 degrees, led to where they'll be (their velocity, the pass's speed, the ice's drag:
 `Match.easy_aim`, `puck_run`), else the plain pass; each person's own (`Intent.easy_pass` from their PC's Settings,
 online version 31: INTENT's flag 32); the pass event's `easy` says who and why (play log, dev console; the dev
@@ -357,7 +361,13 @@ step. The mouse plays the keyboard's person: a click on a skater or its plank ta
 plank step the class. On the screen: the devices and who has each (top plank), a tag with the step over each person's
 head, a plank at every skater's feet, and a panel for each person here with their class's SPD / SHOT / HIT bars
 (`UiText.bars`: `Skater.ROLES`' sprint, shot and weight between the lowest and the highest of the classes shown) and the
-buttons for what they're choosing. The models are read on `ResourceLoader`'s threads and the uniforms' mipmaps made
+buttons for what they're choosing. Beginner-friendly classes (#392, the owner: "don't limit to 2 classes. Have two
+classes that are beginner friendly."): `UiText.BEGINNER`, the Paladin and the Cleric (Claude's picks: no aim or timing;
+the smite hits all round him and his holy light shrugs off every hit, her shield finds a teammate by itself and her
+armed shot curves into the corner), carry a gold "BEGINNER FRIENDLY" tag (`UiTheme.tag`) after the class name on their
+panel ("BEGINNER" past two people), on practice's class cards and under the name on their compendium page; every class
+stays open. Pictures `docs/ui/lobby_beginner_1280x720.jpg`, `docs/ui/compendium_paladin_beginner_1280x720.jpg`;
+`docs/DESIGN.md`, "Onboarding defaults". The models are read on `ResourceLoader`'s threads and the uniforms' mipmaps made
 by a worker task (never load or touch a texture in one: leaving the screen would hang), at most one is put together a
 frame, and they are kept while the screen is up (`JoinStage.now` loads at once, for tools). Online version 41:
 LOBBY's people carry `spot`, PRESS takes `spot<team><place>`, `class_prev` / `class_next`.
@@ -495,6 +505,10 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
   older logs each directional pass that went the crosshair's way with the stick pushed, and why), inputs (A's passes
   and blocks; calls for a pass in older logs), goals with the possession
   before them, possessions and how the rink was used. Read it after the person plays; it reads the old logs too.
+  The loss-of-control budget (#393, `Match.control`): seconds each skater spends headless, exploded, down, getting up,
+  pinned, rooted or stunned (silenced apart), on the end line's `control`; session_report prints it per person ("Out of
+  control", from the snapshots in older logs), selfplay a `CONTROL` table by class (`--mixed` plays all eight classes in
+  turn). `docs/DESIGN.md`, "Loss-of-control budget".
 - `scripts/dev/`: development only, left out of the builds (`export_presets.cfg`; `build_win.dev_stop` stops a build that has
   any): the developer chat (#337), F1 in the game. The owner's notes land in `.devnotes/` of the main checkout;
   `/process-notes` (or "process new notes") handles them as `docs/DEVNOTES.md` says: `tools/devnotes.py`, a commit a

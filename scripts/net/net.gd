@@ -179,7 +179,8 @@ extends Node
 ## shorter skater.
 ## 57 (#330): the run carries its bots' level ("difficulty", which START's "difficulty" plays by), and TOUR_ASK can carry
 ## "role" and "spot": a guest's class for the teammate it plays (Game.tour_asked).
-const PROTO := 57
+## 58 (#390): the "deke_beat" event (a deke sold to the defenders ahead: Match._deke_beat) and the wider deke.
+const PROTO := 58
 ## What both ends must have the same of (#350): the sim; the messages and snapshots; game.gd, which fills and reads the
 ## messages (the join screen's steps, START, the tournament) and sets the match up from them; settings.gd, whose lists
 ## the arena, ice and difficulty numbers point into; ui_text.gd, whose lists of classes and factions the tournament and

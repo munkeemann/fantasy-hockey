@@ -1022,7 +1022,7 @@ def fit_stick_model(path):
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(path))
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == "MESH"]
-    # a model may name its own landmarks (glTF extras; tools/skaters/prep_bow_stick.py names them): a bow is not a sword
+    # a model may name its own landmarks (glTF extras; tools/skaters/prep_stick.py names them): a bow is not a sword
     marks = {k: float(o[k]) for o in new for k in o.keys() if k.startswith("fb_")}
     for o in meshes:
         o.data.transform(o.matrix_world)

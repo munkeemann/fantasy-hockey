@@ -187,6 +187,7 @@ func _main() -> void:
 	game.set_physics_process(false)
 	await process_frame
 	Settings.put("drill", 1)
+	Settings.put("easy_pass", false)   # (#392 made it On by default; the plain passes below are logged as they were)
 	var menus: Menus = game.menus
 	# Match 1: practice, Free skate, the Ranger.
 	game.start_practice("kb1", "ranger")

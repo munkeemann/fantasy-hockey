@@ -92,25 +92,25 @@ STICK_MODELS = {
     # #325, Sean: "Barbarian on greenskins should have barbarian weapon": the orc warlord is the Barbarian too (#254)
     "greenskins_heavy": "war_cleaver_meshy.glb",
     # #122: the owner's hunter's-yew bow-sticks, the stick itself the bow, strung under it (Meshy; fitted by
-    # tools/skaters/prep_bow_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
+    # tools/skaters/prep_stick.py; docs/concept/ranger_bow_realm.jpg, ranger_bow_greenskins.jpg)
     "realm_ranger": "elf_bow_stick.glb",
     "greenskins_ranger": "orc_bow_stick.glb",
-    # #126: the owner's staff-sticks, an ice blade on each (Meshy; fitted by tools/skaters/prep_sorcerer_stick.py;
+    # #126: the owner's staff-sticks, an ice blade on each (Meshy; fitted by tools/skaters/prep_stick.py;
     # docs/concept/sorcerer_stick_realm.jpg, sorcerer_stick_greenskins.jpg)
     "realm_sorcerer": "realm_sorcerer_stick.glb",
     "greenskins_sorcerer": "greenskins_sorcerer_stick.glb",
     # #123, the Paladins' hammer-sticks (Meshy, from docs/concept/paladin_stick_realm.jpg, paladin_stick_greenskins.jpg;
-    # fitted by tools/skaters/prep_paladin_stick.py): the Realm's white steel and gold, a sun-marked warhammer head
+    # fitted by tools/skaters/prep_stick.py): the Realm's white steel and gold, a sun-marked warhammer head
     # above the blade; the Greenskins' a bronze-plated shaft with a war hammer on top
     "realm_paladin": "realm_paladin_stick.glb",
     "greenskins_paladin": "greenskins_paladin_stick.glb",
     # #141, the Druids' staff-sticks (Meshy, from docs/concept/druid_stick_<faction>.jpg; fitted by
-    # tools/skaters/prep_druid_stick.py): the Greenskins' gnarled swamp wood with moss, mushrooms and a glowing green
+    # tools/skaters/prep_stick.py): the Greenskins' gnarled swamp wood with moss, mushrooms and a glowing green
     # eye, its blade a tangle of roots (the owner's pick); the Realm's peeling birch with an antler blade (to go back
     # to the plain built stick, comment its line out and rebuild the look)
     "greenskins_druid": "greenskins_druid_stick.glb",
     "realm_druid": "realm_druid_stick.glb",
-    # #174, the Rogues' sticks (Meshy, from docs/concept/rogue.jpg; fitted by tools/skaters/prep_rogue_stick.py): the
+    # #174, the Rogues' sticks (Meshy, from docs/concept/rogue.jpg; fitted by tools/skaters/prep_stick.py): the
     # Realm's wooden shaft ending in a knife, its cutting edge the blade; the Greenskins' crooked branch ending in an
     # iron hook whose outer curve lies on the ice
     "realm_rogue": "realm_rogue_stick.glb",
@@ -119,11 +119,11 @@ STICK_MODELS = {
     # ticket 164: the Druid's penguin keeps his staff-stick through the shift
     "greenskins_penguin": "greenskins_druid_stick.glb",
     "realm_penguin": "realm_druid_stick.glb",
-    # #175, the Clerics' sticks (Meshy, made with the characters; fitted by tools/skaters/prep_cleric_stick.py): the
+    # #175, the Clerics' sticks (Meshy, made with the characters; fitted by tools/skaters/prep_stick.py): the
     # Realm's white staff-stick with a hanging censer, the Greenskins' wrapped in prayer cloth
     "realm_cleric": "realm_cleric_stick.glb",
     "greenskins_cleric": "greenskins_cleric_stick.glb",
-    # #173, the Monks' sticks (Meshy, from docs/concept/monk.jpg; fitted by tools/skaters/prep_monk_stick.py): the
+    # #173, the Monks' sticks (Meshy, from docs/concept/monk.jpg; fitted by tools/skaters/prep_stick.py): the
     # Realm's a plain dark wooden stick with a rope-wrapped grip and heel; the Greenskins' green bamboo, leather-wrapped
     "realm_monk": "realm_monk_stick.glb",
     "greenskins_monk": "greenskins_monk_stick.glb",

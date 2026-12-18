@@ -338,6 +338,7 @@ const TOE_SHARE := 0.5         # of the rest against a check from ahead: the toe
 const PUCK_SHIELD_NEAR := 2.2      # m: a heavy carrier with an opponent this close ...
 const PUCK_SHIELD_CHANCE := 0.04   # ... starts the shield this often a tick, and holds it while one stays that close
 const GAP_COMING := 1.5
+const DEKE_AT := 2.9           # m (#390): a carrier dekes a defender in front this close (inside Match.DEKE_BEAT_R)
 const GAP_SLACK := 1.0
 const GAP_FACE := 1.2          # rad (about 70 degrees)
 const GAP_SQUARE := 0.2        # rad (about 11 degrees)
@@ -700,8 +701,9 @@ static func _carry(m: Match, s: Skater, it: Intent) -> void:
 		if pressed or better:
 			_pass_to(s, mate, it)
 			return
-	# Beat a defender right in front: the deke (X).
-	if near and ahead and near_d < 2.3 and s.cooldown <= 0.0:
+	# Beat a defender right in front: the deke (X), as he comes into reach (#390: in Match.DEKE_BEAT_R it sells, and
+	# going wide of him is slower; before, at 2.3 m, his stick check usually came first).
+	if near and ahead and near_d < DEKE_AT and s.cooldown <= 0.0:
 		var side := signf((near.pos - s.pos).dot(s.right()))
 		it.move = (to_g.normalized() - s.right() * side * 1.2).normalized()
 		it.check = true

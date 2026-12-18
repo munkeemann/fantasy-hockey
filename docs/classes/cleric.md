@@ -39,7 +39,7 @@ shades the robe of each.
 ## The stick
 
 Each carries a Meshy stick made with the character: the Realm's white staff-stick with a censer hanging from it, the
-Greenskins' wrapped in prayer cloth. `tools/skaters/prep_cleric_stick.py` (background Blender; `--preview` renders it)
+Greenskins' wrapped in prayer cloth. `tools/skaters/prep_stick.py` (background Blender; `--preview` renders it)
 stands each on its blade into `assets/sticks/realm_cleric_stick.glb` / `greenskins_cleric_stick.glb`, the files
 `STICK_MODELS` names; textures cut to 1024 px.
 

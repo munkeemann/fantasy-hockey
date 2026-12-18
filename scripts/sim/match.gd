@@ -277,10 +277,23 @@ const DEKE_ANGLE := 0.70       # radians (40 degrees) the path cuts out toward t
 const DEKE_OUT := 0.6          # of DEKE_TIME going out at that angle; over the rest the path comes back straight
 const DEKE_PUSH := 1.05        # the push to the side adds a little speed
 const DEKE_SPEED := 6.0        # m/s at least: a slow skater still gets out of the way
-const DEKE_REACH := 0.50       # m the puck goes out on the blade toward the move, mid-deke (Skater.blade)
-const DEKE_BACK := 0.15        # m past the body's middle a deke to the backhand takes it: as far across as these
-                               # skaters' short arms carry the stick with the hands kept (#44; skater_check's DEKE line)
+# #390, the owner: "the puck hardly moves and the animation doesn't track that movement": it sweeps 0.7-0.75 m across
+# now (0.5 before), and the view lays the blade on it every frame (scripts/view/deke_hands.gd: the chest and head turn
+# with it, the top hand goes out for the far forehand).
+const DEKE_REACH := 0.70       # m the puck goes out on the blade toward the move, mid-deke (Skater.blade)
+const DEKE_BACK := 0.40        # m past the body's middle a deke to the backhand takes it (the chest turned into it)
 const DEKE_COOLDOWN := 0.8
+# Beating a defender (#390, the owner: "there seems to be little reason to deke when you can just skate around people"):
+# a deke sells itself as the fake does (_fake_bite). Every opponent skater ahead of the carrier, within DEKE_BEAT_R, and
+# not on the side the puck goes (DEKE_SIDE: straight ahead or the other side) is a step behind: no stick or body check
+# for DEKE_BEAT, sluggish (Skater.stun) for DEKE_STUMBLE, his skating cut to DEKE_SOLD. One the deke goes toward is not
+# (#294: his stick gets a puck taken toward him all the more easily, stick_r). People and bots alike; a bot may also
+# bite on top (BotMind._bite). Claude's numbers.
+const DEKE_BEAT_R := 3.2       # m (a medium's stick check reaches 1.6 m and the puck rides 0.85 m ahead: deke first)
+const DEKE_SIDE := 0.4         # m: a defender further than this over on the deke's side sees it coming
+const DEKE_BEAT := 0.7         # s no check (about as long as he takes to get past) ...
+const DEKE_STUMBLE := 0.5      # s ... and sluggish this long ...
+const DEKE_SOLD := 0.35        # ... his skating cut to this share (his weight went the wrong way): a step behind
 # Dangles (#218, the owner: "and this one for when you have the puck. leave RB as the skate backwards button otherwise
 # for now", GAME_DESIGN's "Dangles: the puck moving round the body"): RB / Z with the puck moves only the puck (a deke on
 # X moves the skater; the two chain). A TAP (let go within DANGLE_TAP) dangles by the left stick's way as RB went down,
@@ -304,7 +317,7 @@ const TOE_F := -0.1            # ... and over to here across the body (m, foreha
                                # class: across the line of a check from in front, so one aimed where it was misses)
 const TOE_KEEP := 0.45         # s from the tap it stays in close, then back out over DANGLE_BACK
 const ACROSS_TIME := 0.15      # s: the puck across (the deke takes 0.38 s and a skating step)
-const BACKHAND := 0.1          # m past the middle the backhand is (the deke's DEKE_BACK 0.15: the arms), plus ...
+const BACKHAND := 0.1          # m past the middle the backhand is (the arms; the deke's DEKE_BACK goes further), plus ...
 const BACKHAND_REACH := 0.08   # ... this x reach (a light skater's 0.18 m past the middle, a heavy's 0.16)
 const BACKHAND_Z := 0.75       # m in front on the backhand
 const BACKHAND_KEEP := 1.5     # s on the backhand before it drifts back to the forehand (unless dangled back sooner)
@@ -693,6 +706,18 @@ var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: G
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
 var box := BoxScore.new()      # #295: everyone's box score (goals, assists, shots ... and the total), fed by step's events
+## The loss-of-control budget (#393, the owner: "log seconds out of control per player; tune removals and cooldowns to
+## it"): seconds of play (Phase.PLAY, not practice) each skater spends without its legs or its stick, by what took them
+## (control_state: one a tick, the first in CONTROL that holds), and, on its own, seconds it stands silenced (a Cleric's
+## passive reach: its Y does nothing). control_play: the seconds of play counted; control_short[t]: seconds team t had
+## fewer skaters in play (HEADLESS / EXPLODED) than the other, a man down or more; control_out: seconds anyone of either
+## team was out of play. Read only, it never changes the play. PlayLog's end line carries control_lines(); selfplay sums
+## it by class; docs/DESIGN.md, "Loss-of-control budget".
+const CONTROL := ["headless", "exploded", "down", "getup", "pinned", "rooted", "stunned"]
+var control := {}              # skater id -> {each of CONTROL and "silenced": s}
+var control_play := 0.0
+var control_short := [0.0, 0.0]
+var control_out := 0.0
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var drop_by := -1              # who left the puck lying with a drop pass (#298), until someone has it (dropper)
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
@@ -775,7 +800,7 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 			"draw_jumps", "rockets", "rocket_arms", "penguins", "penguin_downs", "shields", "shield_none",
 			"guided", "guide_arms", "charge_lost", "silenced", "flurries", "flurry_loose", "flurry_touch", "bursts", "tips",
 			"dangles", "dangle_toe_drag", "dangle_across", "dangle_shield", "dangle_legs", "dangle_sold", "shield_blocks",
-			"legs_lost", "legs_through", "dangle_dodges", "kneels", "kneel_blocks", "body_hits", "body_blocks", "drops", "conc_ends"]:
+			"legs_lost", "legs_through", "dangle_dodges", "deke_beats", "kneels", "kneel_blocks", "body_hits", "body_blocks", "drops", "conc_ends"]:
 		stats[k] = [0, 0]
 	for k in ["rebuffs", "blasts", "blast_shots", "blast_hits", "blast_lost"]:   # the barbarian's (#168, #160)
 		stats[k] = [0, 0]
@@ -785,6 +810,12 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		stats[k] = [0, 0]
 	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden", "perfect_wrists", "perfect_slaps"]:   # the three shots (#217)
 		stats[k] = [0, 0]
+	for s in skaters:   # #393: the loss-of-control budget
+		if not s.is_goalie():
+			var row := {"silenced": 0.0}
+			for k in CONTROL:
+				row[k] = 0.0
+			control[s.id] = row
 	_line_up(Vector3.ZERO)
 
 
@@ -889,9 +920,68 @@ func step(intents: Array, dt := DT) -> void:
 	_see_puck()
 	if not practice:
 		box.step(self)   # #295 (it only reads this tick's events)
+		_count_control(dt)   # #393
 	for s in skaters:
 		if not s.boon.is_empty():
 			s.quicken()   # #312: a tournament card's shorter waits
+
+
+## What has taken skater `s`'s legs or stick this tick (#393), "" nothing: headless (the bat or the smite, HEAD_TIME),
+## exploded (a huge check, the blast, an arrow: BURST_TIME), down (floored: hold_t, DOWN_TIME, ARROW_DOWN, BLAST_DOWN,
+## SMITE_DOWN), getup (GETUP_TIME after it), pinned to the boards (hold_t, PIN_PER .. PIN_MAX), rooted (the Druid's
+## vines, ROOTS_HOLD_TIME: no skating, puck and stick kept), stunned (Skater.stun: sluggish, STUMBLE_TIME,
+## KNOCKBACK_TIME, REBUFF_STUN, THORNS_TIME, FAKE_STUMBLE, and a whiffed check's own CHECK_MISS).
+static func control_state(s: Skater) -> String:
+	match s.state:
+		Skater.State.HEADLESS:
+			return "headless"
+		Skater.State.EXPLODED:
+			return "exploded"
+		Skater.State.DOWN:
+			return "down"
+		Skater.State.GETUP:
+			return "getup"
+		Skater.State.PINNED:
+			return "pinned"
+	if s.rooted > 0.0:
+		return "rooted"
+	if s.stun > 0.0:
+		return "stunned"
+	return ""
+
+
+## #393: adds this tick to the loss-of-control budget (control). Play only, never practice.
+func _count_control(dt: float) -> void:
+	if phase != Phase.PLAY:
+		return
+	control_play += dt
+	var outs := [0, 0]
+	for s in skaters:
+		if s.is_goalie() or not control.has(s.id) or benched.has(s.id):
+			continue
+		var k := control_state(s)
+		if k != "":
+			control[s.id][k] += dt
+		if s.out_of_play():
+			outs[s.team] += 1
+		if silencer(s) != null:
+			control[s.id]["silenced"] += dt
+	if outs[0] != outs[1]:
+		control_short[0 if outs[0] > outs[1] else 1] += dt
+	if outs[0] + outs[1] > 0:
+		control_out += dt
+
+
+## #393: the budget for PlayLog's end line: {play, short [team 0's, team 1's], out, by: {id: {state: s}}}, rounded.
+func control_lines() -> Dictionary:
+	var by := {}
+	for id in control:
+		var row := {}
+		for k in control[id]:
+			row[k] = snappedf(float(control[id][k]), 0.01)
+		by[str(id)] = row
+	return {"play": snappedf(control_play, 0.01), "short": [snappedf(control_short[0], 0.01),
+			snappedf(control_short[1], 0.01)], "out": snappedf(control_out, 0.01), "by": by}
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------
@@ -1175,6 +1265,7 @@ func _actions(s: Skater, it: Intent, dt: float) -> void:
 		if absf(it.move.dot(s.right())) < 0.25:
 			side = -s.stick_side
 		start_deke(s, side)
+		_deke_beat(s)
 		return
 
 
@@ -1886,6 +1977,30 @@ func _fake_bite(s: Skater) -> void:
 		o.stun = maxf(o.stun, FAKE_STUMBLE)
 		bit.append(o.id)
 	events.append({"kind": "fake_bite", "who": s.id, "bit": bit})
+
+
+## A deke sells itself (#390): opponent skaters ahead of carrier `s` within DEKE_BEAT_R and not over on the side the
+## puck goes (DEKE_SIDE) can't stick or body check for DEKE_BEAT, are sluggish for DEKE_STUMBLE and lose all but DEKE_SOLD
+## of their speed; one in the middle of a stick check already keeps it. A "deke_beat" event: who, beat (their ids), only
+## when somebody was.
+func _deke_beat(s: Skater) -> void:
+	var head := s.deke_head if s.deke_head != Vector3.ZERO else s.forward()
+	var lat := s.right() * s.deke_dir
+	var beat: Array = []
+	for o in skaters:
+		if o.team == s.team or o.is_goalie() or o.out_of_play() or o.state == Skater.State.STICK:
+			continue
+		var to := Vector3(o.pos.x - s.pos.x, 0.0, o.pos.z - s.pos.z)
+		if to.length() > DEKE_BEAT_R or to.dot(head) <= 0.0 or to.dot(lat) > DEKE_SIDE:
+			continue
+		o.poke_cd = maxf(o.poke_cd, DEKE_BEAT)
+		o.cooldown = maxf(o.cooldown, DEKE_BEAT)
+		o.stun = maxf(o.stun, DEKE_STUMBLE)
+		o.vel *= DEKE_SOLD
+		beat.append(o.id)
+	if not beat.is_empty():
+		stats["deke_beats"][s.team] += beat.size()
+		events.append({"kind": "deke_beat", "who": s.id, "beat": beat})
 
 
 ## Between the legs' loose moment (#218, in_legs): an opponent skater (not a goalie) free to play, whose blade is within

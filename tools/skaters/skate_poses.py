@@ -387,8 +387,8 @@ def check(t, P):
     return blend(base, hit, a)
 
 
-DEKE_REACH = 0.50     # m: keep equal to match.gd's DEKE_REACH (#42)
-DEKE_BACK = 0.15      # m: keep equal to match.gd's DEKE_BACK (#44)
+DEKE_REACH = 0.50     # m: keep equal to deke_hands.gd's CLIP_REACH (#42; the sim's DEKE_REACH is wider since #390: the
+DEKE_BACK = 0.15      # m: keep equal to deke_hands.gd's CLIP_BACK    game's DekeHands lays the blade on the real puck)
 
 
 def deke(t, P, side=-1):
@@ -679,7 +679,7 @@ BOW_REACH, BOW_NOCKED, BOW_FULL, BOW_LOOSE, BOW_TIME = 0.15, 0.28, 0.40, 0.45, 0
 
 def bow(t, P):
     """The Ranger's class ability, on Y (#115, the owner: "Their active is drawing an arrow from their quiver and shooting
-    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (#122, tools/skaters/prep_bow_stick.py:
+    an enemy with their hockey stick, which is also a bow"). The stick is the bow-stick (#122, tools/skaters/prep_stick.py:
     the stick itself the bow, strung on the side away from the blade), held by the top hand at its bow grip. The
     sim looses the arrow at BOW_LOOSE (Match.BOW_LOOSE) and the view draws its flight; the arrow in the hands (the
     fb_arrow bone, build_skater.py) shows from BOW_REACH to the loose.

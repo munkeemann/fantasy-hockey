@@ -62,6 +62,41 @@ Clips: idle, skate_stride, skate_glide, crossover, crossover_r, hockey_stop, sho
 one_timer_ready, check, deke, deke_l, spin, spin_r, poke, fall, getup, celebrate; goalies also goalie_stance,
 goalie_butterfly, goalie_save (glove side, high), goalie_save_r (blocker side, pad stacked).
 
+## Modelled sticks
+
+Most classes carry a Meshy stick in place of the built wooden one (`STICK_MODELS` in `tools/skaters/build_all.py`).
+A raw Meshy model lies at any slant, its blade either way, so `tools/skaters/prep_stick.py` (#406; background Blender)
+stands each one up the way the build wants it (Z up, the blade bending toward +X, the shaft from the top hand to the
+heel straight up on x = 0, on z = 0) and names its landmarks as glTF extras (`fb_hand_z`, `fb_bend_z`, `fb_shaft_x/y`,
+`fb_guard_w`, `fb_fit_ice`, a bow's `fb_grip_z`). Every stick is one row of its `STICKS` table:
+
+    "realm_paladin": dict(hand=(-0.009, 0.38), heel=(-0.030, -0.35), bend=-0.35, flip=True),
+
+reads `assets/sticks/realm_paladin_stick_meshy.glb` and writes `assets/sticks/realm_paladin_stick.glb`. The numbers are
+in the raw model's units, measured off it: `hand` the top hand's grip (x, z), `heel` where the shaft meets the blade,
+`bend` the height the shaft bends into the blade. Everything else is optional, with its default: `flip` (False: the
+blade already bends toward +X), `stand` (0: degrees about Y first, for a model lying on its side), `line` ("upright";
+"shaft" for a model made at a slant, heights read along the leaning shaft), `bend=None` with `drop` (the bend at the
+heel, less `drop`), `guard_w` (0.25), `mid_x` (0.03; None leaves `fb_shaft_y` 0), `join` (True: every mesh in the file),
+`loose` (None; a size: drop pieces floating apart from the rest smaller across than that, for a stray fragment Meshy
+left in the air) and `string` (a bow: its ties, colour and bow grip; the baked string is replaced). The table's header
+comment says each in full.
+
+Adding a stick is one row:
+
+1. Save the Meshy model as `assets/sticks/<key>_stick_meshy.glb` (`<key>` is `<faction>_<class>`) and cut its texture
+   to 1024 px: `python tools/skaters/shrink_glb_texture.py`.
+2. Add a row with rough numbers and measure: `$BLENDER -b --factory-startup --python tools/skaters/prep_stick.py --
+   <key> --profile` prints slices (the middle and width in x every 2 cm of z) and the loose pieces (any marked FLOATS
+   is a fragment: give the row `loose`), `-- <key> --raw <dir>` renders the raw model over a 0.05 grid.
+3. Fit it: `-- <key> --preview <dir>` writes the GLB and a picture with marks at the hand and the bend; adjust the row
+   until they sit right.
+4. Name the GLB for the look in `STICK_MODELS` and rebuild the look (`python tools/skaters/build_all.py <look>`).
+
+`-- paladin` fits both factions' Paladin sticks, `-- realm` every Realm row, nothing every row; `--out <dir>` writes
+the GLBs somewhere else (to compare with the committed ones), `--loose <size>` tries a size on every picked stick.
+Each stick is fitted from a clean Blender scene, so its output doesn't depend on which others ran with it.
+
 ## Checking them (headless)
 
 - `Godot_console --headless --path . --script res://tools/skaters/skater_check.gd -- --check`: every look loads,

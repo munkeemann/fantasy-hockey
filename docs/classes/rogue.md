@@ -35,7 +35,7 @@ The Realm's Dangler (`realm_light`, the hero rogue) is a body of its own, hidden
 
 ## The stick
 
-Each carries a Meshy stick fitted by `tools/skaters/prep_rogue_stick.py` (stood on the blade, textures cut to
+Each carries a Meshy stick fitted by `tools/skaters/prep_stick.py` (stood on the blade, textures cut to
 1024 px): the Realm's has a knife's blade for its hockey blade; the Greenskins' is a crooked branch ending in a
 cutpurse's hook, the hook lying on the ice as the blade.
 

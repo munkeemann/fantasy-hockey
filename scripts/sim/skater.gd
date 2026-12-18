@@ -312,7 +312,7 @@ var fake_t := -1.0             # s since this skater's meter ran out (the fake),
 var sold_t := -1.0             # s since a fake sold a dangle (Match.FAKE_*): the next shot within FAKE_SHOT is read late
 
 var cooldown := 0.0            # until the hit (or the deke) can be used again
-var poke_cd := 0.0             # until the poke check (its own button, #54) can be used again
+var poke_cd := 0.0             # until the stick check (X, #77) can be used again
 var charge_t := -1.0           # seconds the shoot button has been held (the meter is worked out from it), -1: not held
 var pass_t := -1.0             # seconds A has been held with the puck, charging a pass (#86), -1: not charging
 var faked := false             # the meter ran out: no throw until the button is let go

@@ -107,6 +107,7 @@ var _goalie := false                   # a goalie look: its goalie clips hold th
                                        # the catching glove on the left; every other clip holds it on the left
 var _lean := 0.0
 var _hands: StickHands                 # the stickhandling layer (ticket 245: scripts/view/stick_hands.gd), null for a look without it
+var _deke_hands: DekeHands             # the deke drawn on the real puck (#390: scripts/view/deke_hands.gd), every look
 var puck_shift := Vector3.ZERO         # where this skater's puck is drawn from the sim's this frame (ticket 245; zero without the layer)
 var _last_state := -1
 var _last_action := ""
@@ -199,6 +200,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_player = null
 	_monk_fx = null
 	_hands = null
+	_deke_hands = null
 	puck_shift = Vector3.ZERO
 	_lean_node = Node3D.new()
 	_lean_node.name = "Lean"
@@ -227,6 +229,7 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_build_tree()
 	_build_head()
 	_hands = StickHands.make(look, _model)
+	_deke_hands = DekeHands.make(look, _model)
 	lit_by_fill(self)
 
 
@@ -298,6 +301,8 @@ func sync(s: Skater, dt: float) -> void:
 		_fallback_pose(s)
 		return
 	_drive(s, dt, lean_x, sim_x)
+	if _deke_hands != null:
+		_deke_hands.apply(s, dt)   # #390: the blade on the deke's puck, the chest and head turned with it
 	if _hands != null:
 		# stickhandling (ticket 245): the stick laid on the drawn puck and the hands on the stick, fading with the actions
 		puck_shift = _hands.apply(s, dt, 1.0 - _w.act)
@@ -426,8 +431,8 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 				# a dangle moved the puck across the body (#218): the deke's clip held where its blade is as far over
 				# (Skater.deke_out's way out: the stick follows the puck to the arms' reach; the puck is drawn where it is)
 				var back := s.hand_f < Skater.HAND_F
-				var k := (Skater.HAND_F - s.hand_f) / (Skater.HAND_F + Match.DEKE_BACK) if back \
-						else (s.hand_f - Skater.HAND_F) / Match.DEKE_REACH
+				var k := (Skater.HAND_F - s.hand_f) / (Skater.HAND_F + DekeHands.CLIP_BACK) if back \
+						else (s.hand_f - Skater.HAND_F) / DekeHands.CLIP_REACH
 				var way := (-1.0 if back else 1.0) * s.stick_side
 				action = "deke_l" if way * sim_x * _mirror > 0.0 else "deke"
 				at = asin(clampf(k, 0.0, 1.0)) / PI * 0.42 / 0.45 * _clip_len(action)

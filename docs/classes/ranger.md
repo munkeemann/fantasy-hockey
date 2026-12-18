@@ -43,7 +43,7 @@ Both have the arrow: it is the class's, not one character's.
 The bow-stick: a hunter's-yew bow that is itself the stick, its lower limb running down into the hockey blade, with
 "the bow string beneath the stick rather than above it" (the owner, ticket 122). Raised to shoot, it turns half round so
 the string faces the archer and the blade points at the target. Meshy models `elf_bow_stick.glb` and
-`orc_bow_stick.glb`, fitted by `tools/skaters/prep_bow_stick.py`.
+`orc_bow_stick.glb`, fitted by `tools/skaters/prep_stick.py`.
 
 | The Realm: a pale carved elven bow, a blue string | The Greenskins: a dark rune-cut orc bow, claws, feathers, rag wraps |
 |---|---|
