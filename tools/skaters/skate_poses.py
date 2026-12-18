@@ -387,8 +387,8 @@ def check(t, P):
     return blend(base, hit, a)
 
 
-DEKE_REACH = 0.50     # m: keep equal to match.gd's DEKE_REACH (#42)
-DEKE_BACK = 0.15      # m: keep equal to match.gd's DEKE_BACK (#44)
+DEKE_REACH = 0.50     # m: keep equal to deke_hands.gd's CLIP_REACH (#42; the sim's DEKE_REACH is wider since #390: the
+DEKE_BACK = 0.15      # m: keep equal to deke_hands.gd's CLIP_BACK    game's DekeHands lays the blade on the real puck)
 
 
 def deke(t, P, side=-1):

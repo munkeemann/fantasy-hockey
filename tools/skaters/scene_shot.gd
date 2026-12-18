@@ -6,6 +6,7 @@ extends SceneTree
 ##       [--look=realm_medium] [--side=1|-1] [--view=three|side|front|back|top]
 ##       [--cells=glide,celebrate] [--res=W,H] [--ortho=metres] [--h=look-at height] [--cols=N]   (close-ups of chosen moments, #31)
 ##       [--cells=smite@0.25,smite@0.40]   (any moment of the Paladin's smite, #143)
+##       [--cells=deke@0.06,deke@0.18,dekel@0.18]   (any moment of a deke with the puck, #390: deke@ deke_dir -1, dekel@ +1)
 ##       [--cells=burst_start,burst,burst_end]   (the Monk's burst, #173)
 ##       [--cells=flurry@0.1,flurry@0.2]   (any moment of the Monk's flurry, #173: a puck where the sim's blade is)
 ##       [--cells=holy_start,holy,holy_end]   (the Paladin's holy light, #161)
@@ -147,6 +148,11 @@ func _cell(what: String) -> Array:
 		return ["%s %.2f s" % ["wrap" if fore else "wrap, backhand", wt], Skater.State.WRAP, {"state_t": wt, "wrap_fore": fore,
 				"has_puck": wt <= Wraparound.REACH_T, "hand_f": lerpf(Skater.HAND_F, 0.78 if fore else -0.78, wk * wk),
 				"hand_z": lerpf(Skater.HAND_Z, 1.07, wk)}]
+	# any moment of a deke with the puck (#390): deke@0.18 with deke_dir -1 (as the "deke" cell), dekel@0.18 with +1
+	if what.begins_with("deke@") or what.begins_with("dekel@"):
+		var dt2 := float(what.get_slice("@", 1))
+		var dd := 1.0 if what.begins_with("dekel") else -1.0
+		return ["deke %+d %.2f s" % [int(dd), dt2], Skater.State.DEKE, {"deke_dir": dd, "state_t": dt2, "has_puck": true}]
 	# any moment of the smite (#143): smite@0.25 is 0.25 s into it
 	if what.begins_with("smite@"):
 		var at := float(what.get_slice("@", 1))

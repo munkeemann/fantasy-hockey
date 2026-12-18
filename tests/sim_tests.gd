@@ -32,6 +32,7 @@ func _init() -> void:
 	_stick_button()
 	_stick_aim()
 	_stick_deke()
+	_deke_390()
 	_stick_contact()
 	_bot_sticks()
 	_hit_button()
@@ -484,6 +485,88 @@ func ok(cond: bool, what: String) -> void:
 	else:
 		fails += 1
 		print("FAIL: " + what)
+
+
+## #390, the owner: "there seems to be little reason to deke when you can just skate around people ... the puck hardly
+## moves". The puck sweeps wide both ways; a deke as a defender in front comes into reach beats his stick check (he
+## can't, and he's a step behind), one toward his side doesn't (#294); a deke takes less ice than going wide round him.
+func _deke_390() -> void:
+	# the sweep: at least 0.65 m across from where it rides, each way
+	var m0 := _empty_match()
+	var s := m0.skaters[0]
+	s.vel = s.forward() * 7.0
+	m0.give_puck(s)
+	var across := [0.0, 0.0]
+	for k in 2:
+		var rel0 := (s.blade() - s.pos).dot(s.right())
+		Match.start_deke(s, 1.0 if k == 0 else -1.0)
+		for i in int(Match.DEKE_TIME / Match.DT):
+			s.skate(Intent.new(), Match.DT, [])
+			across[k] = maxf(across[k], absf((s.blade() - s.pos).dot(s.right()) - rel0))
+		s.set_state(Skater.State.SKATE)
+		s.cooldown = 0.0
+	ok(across[0] >= 0.65 and across[1] >= 0.65,
+			"#390: a deke sweeps the puck wide, %.2f m and %.2f m across (0.5 before)" % across)
+	# beaten: a defender 2.8 m ahead, the deke away from his side; then his X does nothing and the carrier goes by
+	var got := {}
+	for way in ["away", "toward"]:
+		var m := _empty_match()
+		var c := m.skaters[0]
+		var d := m.skaters[4]
+		c.role = "medium"
+		d.role = "medium"
+		c.pos = Vector3.ZERO
+		c.facing = 0.0
+		m.give_puck(c)
+		m.step(_intents(m))
+		c.pos = Vector3.ZERO
+		c.vel = c.forward() * 6.0
+		d.pos = c.forward() * 2.8 + c.right() * 0.6
+		d.vel = -c.forward() * 2.0
+		d.facing = PI
+		var its := _intents(m)
+		(its[0] as Intent).check = true
+		(its[0] as Intent).move = c.right() * (-1.0 if way == "away" else 1.0)
+		m.step(its)
+		var beat := m.events.any(func(e): return e.kind == "deke_beat")
+		var slow := d.vel.length()
+		var i2 := _intents(m)
+		(i2[4] as Intent).check = true
+		(i2[4] as Intent).move = Bot._stick_at(d, m.blade_spot(c))
+		m.step(i2)
+		got[way] = [beat, d.state == Skater.State.STICK, snappedf(slow, 0.1)]
+	ok(got.away[0] and not got.away[1] and got.away[2] < 1.0 and not got.toward[0] and got.toward[1],
+			"#390: a deke away from a defender in reach beats him (no stick check, a step behind); toward him it doesn't (%s)" % str(got))
+	# ice: past a set defender 4 m ahead to a spot 6 m beyond him, wide (0.9 across from 6 m out till the puck is clear of
+	# a medium's reach, 2.5 m over) against a deke at 2.8 m
+	var took := {}
+	for way in ["wide", "deke"]:
+		var m := _empty_match()
+		var c := m.skaters[0]
+		c.role = "medium"
+		c.pos = Vector3.ZERO
+		c.facing = 0.0
+		m.give_puck(c)
+		c.vel = c.forward() * 6.0
+		var fwd := c.forward()
+		var side := c.right()
+		var t := 0.0
+		var deked := false
+		while t < 4.0 and c.pos.dot(fwd) < 10.0:
+			var its := _intents(m)
+			var it: Intent = its[0]
+			var ahead := 4.0 - c.pos.dot(fwd)
+			it.move = fwd
+			if way == "wide" and ahead > -0.5 and ahead < 6.0 and c.pos.dot(side) < 2.5:
+				it.move = (fwd + side * 0.9).normalized()
+			elif way == "deke" and ahead < 2.8 and not deked:
+				it.move = side
+				it.check = true
+				deked = true
+			m.step(its)
+			t += Match.DT
+		took[way] = snappedf(t, 0.01)
+	ok(took.deke < took.wide, "#390: by a set defender a deke takes less time than going wide round him (%s)" % str(took))
 
 
 func _empty_match() -> Match:
@@ -11721,10 +11804,11 @@ func _concentration_keeps() -> void:
 	for k in int(Match.CONC_FX * 60.0) + 2:
 		mn.step(_intents(mn))
 	ok(fz_seen and cue_seen and mn.skaters[0].conc_t < 0.0, "#301: the freeze, its early end and the cue go through a snapshot; the cue ends")
-	# Bots play it: in a minute each of two matches nobody lying down or out of play holds anything up, whoever floored them and however.
+	# Bots play it: in a minute each of four matches nobody lying down or out of play holds anything up, whoever floored them and however.
+	# (A broken spell is rare: about one a bot minute or less. Two seeds had none after #390's dekes; four have some.)
 	var bad := 0
 	var broke := 0
-	for sd in 2:
+	for sd in 4:
 		var mb := Match.new([["paladin", "heavy", "sorcerer"], ["sorcerer", "cleric", "paladin"]], ["realm", "greenskins"], {}, 40 + sd)
 		for k in 60 * 60:
 			var its: Array = []
@@ -11735,7 +11819,7 @@ func _concentration_keeps() -> void:
 			for s in mb.skaters:
 				if (s.state == Skater.State.DOWN or s.state == Skater.State.GETUP or s.out_of_play()) and not mb.concentration(s).is_empty():
 					bad += 1
-	ok(bad == 0 and broke > 0, "#301: two minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
+	ok(bad == 0 and broke > 0, "#301: four minutes of bots: %d spells broken, %d ticks of one held up by a floored caster" % [broke, bad])
 ## The tournament (#306): 32 teams of their own lords, an unrigged draw, the same every time from a seed and through a save;
 ## five rounds to the crown, one loss and out; teamwork's rule; a rival's strength and skill in a match, and nothing of it in
 ## any other match.

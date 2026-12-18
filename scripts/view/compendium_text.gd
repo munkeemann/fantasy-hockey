@@ -316,7 +316,7 @@ static func topic(id: String, pad: bool) -> Array:
 				if r in Match.LEGS_ROLES:
 					legs.append("the " + String(Skater.ROLES[r]["name"]))
 			var out := [["Stick check / deke", "With the puck, a deke: a quick sidestep the way %s." % points],
-				["", "Deke away from a stick, never into it: on its way toward one, the puck is easier to knock loose."],
+				["", "Deke away from a defender as he comes into reach: he falls a step behind. Into his stick, he takes it."],
 				["Dangle (with puck)", "Tap it while you hold a side to pull the puck across your body."],
 				["Dangle (with puck)", "Tap it while you hold back for the toe drag: the puck comes in close, away from sticks."],
 				["Dangle (with puck)", "Hold it to shield the puck with your body. You skate a little slower."]]

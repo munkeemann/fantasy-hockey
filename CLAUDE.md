@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -275,7 +275,10 @@ defender, left / right to that side's teammate, forward loose past the other cen
 becomes stick check ... making contact with the puck will knock it loose."; since #294 it goes where the left stick points,
 like the body check, straight ahead when centred, at once; heavies reach furthest and lights recharge soonest
 (`Match.POKE_REACH`, `POKE_COOLDOWN`); a deke or a puck across toward the checker makes the puck easier to hit, one away doesn't
-(`Match.puck_way`, `stick_r`); touching it pops it loose, the checker doesn't win it; see
+(`Match.puck_way`, `stick_r`); a deke away from a defender ahead within 3.2 m beats him (#390, the owner: "there seems to be
+little reason to deke when you can just skate around people": no check for 0.7 s, sluggish, 35% of his speed kept;
+`Match._deke_beat`, the `deke_beat` event; bots deke from `Bot.DEKE_AT` 2.9 m; `tools/deke_drill.gd` measures a deke
+against going wide, one on one; `docs/DESIGN.md`, "The deke"); touching it pops it loose, the checker doesn't win it; see
 `docs/DESIGN.md`, "The stick check"); RB or Z / the mouse's back side button, held without the puck, skates backwards
 (#216, the owner: "is there a way we could add backwards skating next? do we have any free buttons?", RB: "sure"): the
 body faces the other team's end (#344, the owner: "Skate backwards should have the player face the opponents side of the
@@ -532,7 +535,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1166 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1169 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -795,6 +798,12 @@ slap 9 / 3 / 18 / 39; no likely exploits.
 Zone play and the rush (#360), 18 Dec, merged with #356 and Sean's round, 20 games on seed 100, master in brackets: goals a game 6.0
 (5.8), save % 71.7 (67.0), "breakaway" goals 57% (61%), "pass" 25% (18%), rush 74% (79%), 2.4 one-timers met a game (1.5), problems
 0; zone_play (200 attempts) Expert 12% (10%), passes caught 74% (43%). `docs/BOTS.md`, "Zone play and the rush".
+Dekes worth doing (#390: the wider sweep, `Match._deke_beat`, bots deke from 2.9 m), 18 Dec, 20 games on seed 100, master in
+brackets: goals a game 7.5 (6.0), save % 67.4 (71.7), dekes 51 a game (35), a second after a deke past the defender with the
+puck 43% (35%) and lost it 9% (20%), steals 121 (197), knockdowns 75 (133), stick and body checks 244 (417): a deke now shuts
+the defenders ahead out of checking for 0.7 s, so there are fewer checks and more goals; `DEKE_BEAT` / `DEKE_SOLD` are the
+knobs if that is too much. Seed 3, 6 games: 8.3 goals, save % 64.8, problems 0. One on one (`tools/deke_drill.gd`, 200 tries,
+the slot with the puck): deke 56% / 54% at Normal / Expert (50% / 42%), going wide 100% (100%), 0.2 s slower.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -955,8 +964,11 @@ Godot gotchas that cost time here:
   (`Skater.stick_side`, which each skater keeps all match, the player's choice on the join screen). Mirroring also
   moves small details (the fighter's sword goes to the other hip); `docs/skaters/hands.jpg` shows every skater both
   ways. The deke moves the puck, not the hands: skater_check's `DEKE` line measures the drawn blade against
-  `Skater.blade()` through a deke both ways (it fails past 0.32 m), and the backhand goes only as far across as the
-  arms reach (`DEKE_BACK`).
+  `Skater.blade()` through a deke both ways (it fails past 0.32 m). Since #390 the puck sweeps 0.7-0.75 m across
+  (`Match.DEKE_REACH` / `DEKE_BACK`) and `scripts/view/deke_hands.gd` (`DekeHands`, every look) lays the blade on it each
+  frame on top of the deke clip (baked for the old 0.5 / 0.15 m: `CLIP_REACH` / `CLIP_BACK`, equal to `skate_poses`'),
+  the hands going with the shaft, the chest and head turned toward the puck. Pictures of any moment:
+  `scene_shot.gd -- <out> --look=realm_heavy --cells=deke@0.06,deke@0.18,dekel@0.18 --view=front --cols=4 --ortho=2.8 --h=0.7`.
   Class ability clips (#63): `swing` (the barbarian's bat swing) is in `skate_poses.CLIPS`, so every look gets it at
   its next rebuild, but only looks with that ability need it (`Skater.ABILITIES`; skater_check asks for it only
   there). Only `realm_heavy` was rebuilt with it. A new ability's clip: add it to `CLIPS`, time the sim on the clip's
