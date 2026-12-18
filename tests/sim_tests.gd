@@ -46,6 +46,7 @@ func _init() -> void:
 	_fivehole_227()
 	_drill()
 	_drill_spots()
+	_drill_y_and_repick()
 	_goalie_covers()
 	_goalie_gap()
 	_goal_grid()
@@ -97,6 +98,7 @@ func _init() -> void:
 	_dev_overlays()
 	_skate_tracks()
 	_hat_tricks()
+	_shot_speed_line()
 	_hat_shower()
 	_point_man()
 	_heavy_bots()
@@ -129,6 +131,7 @@ func _init() -> void:
 	_tour_330()
 	_shots_364()
 	_shots_365()
+	_log_share()
 	print("sim_tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1246,6 +1249,41 @@ func _drill_spots() -> void:
 	ok(seen == [0, 1, 2, 3, 4, 5, 6, 7, 0] and m.skaters[1].pos.distance_to(ShotDrill.spot(0, 0)) < 0.01
 			and ShotDrill.spot_of("left-dot") == 3 and ShotDrill.spot_of("Cycle") == ShotDrill.CYCLE and ShotDrill.spot_of("x") == -1,
 			"drill spots (#378): Cycle moves on a spot after each shot and comes round %s" % [seen])
+
+
+## Dev note 2026-12-18 (the owner: "can't activate Y in drill mode, or switch to different shooting spot"): on the
+## Shooting drill's spot Y with the puck arms the Ranger's bow shot, ready again after each reset; a Rogue's Y (the
+## wrap-around, it would skate him off) stays off; the spot picked again mid-drill (repick) puts the shooter there at once.
+func _drill_y_and_repick() -> void:
+	var m := Match.new([["heavy", "ranger", "rogue"], ["heavy", "medium", "light"]])
+	var d := ShotDrill.new(1, true, 0)
+	d.begin(m)
+	var s := m.skaters[1]
+	var its := _intents(m)
+	(its[1] as Intent).ability = true
+	d.before_step(m, its)
+	m.step(its)
+	d.after_step(m, Match.DT)
+	var armed := s.rocket_armed and s.ability_cd > 0.0
+	_drill_shot(m, d, Vector3(9.0, 0.3, Rink.GOAL_Z), 30.0)
+	_drill_run(m, d, int((ShotDrill.SETTLE + ShotDrill.FLIGHT_MAX + 0.2) * 60.0))
+	var again := d.reset_count == 2 and s.ability_cd <= 0.0 and not s.rocket_armed
+	var m2 := Match.new([["heavy", "medium", "rogue"], ["heavy", "medium", "light"]])
+	var d2 := ShotDrill.new(2, true, 0)
+	d2.begin(m2)
+	var its2 := _intents(m2)
+	(its2[2] as Intent).ability = true
+	d2.before_step(m2, its2)
+	var rogue_off := not (its2[2] as Intent).ability
+	d.repick(m, 3)
+	var moved := d.reset_count == 3 and s.pos.distance_to(ShotDrill.spot(0, 3)) < 0.01 and s.has_puck and d.spot_now == 3
+	d.repick(m, 3)
+	var same := d.reset_count == 3
+	d.repick(m, ShotDrill.CYCLE)
+	var cyc := d.reset_count == 4 and d.spot_now == 0
+	ok(armed and again and rogue_off and moved and same and cyc,
+			"dev note 12-18: Y arms the bow shot on the drill's spot (%s), ready after the reset (%s), a Rogue's Y off (%s); the spot picked mid-drill moves him (%s, same %s, cycle %s)"
+			% [armed, again, rogue_off, moved, same, cyc])
 
 
 ## The body check (LB / E since #75): a heavy coming in at 4 m/s (a lunge of 7) floors a light; a light only rocks a heavy,
@@ -8036,6 +8074,24 @@ func _dev_overlays() -> void:
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
 
 
+## Dev note 2026-12-18: the dev log said 85 mph for a perfect wrist and a perfect slap alike (the shot event's power
+## stops at 38 m/s, and the log made its speed from it). The event carries the real speed; the log shows that.
+func _shot_speed_line() -> void:
+	var from := Vector3(0.0, 0.0, Rink.GOAL_Z - 24.0)
+	var at := Vector3(0.9, 0.5, Rink.GOAL_Z)
+	var said := []
+	var good := true
+	for c in [[32, Match.WRIST], [47, Match.SLAP]]:
+		var r := _typed_shot(int(c[0]), from, at, false, 1, "ranger")
+		var ev: Dictionary = r["ev"]
+		var line := DevConsole.line_for(ev, r["m"], 1, {})
+		said.append(line)
+		good = good and bool(ev.get("perfect", false)) and absf(float(ev.get("speed", 0.0)) - float(r["speed"])) < float(r["speed"]) * 0.02 \
+				and float(ev["speed"]) > 38.0 and line.contains(Units.mph(float(ev["speed"])))
+	ok(good and said.size() == 2 and said[0].get_slice(",", 0) != said[1].get_slice(",", 0),
+			"dev note 12-18: a perfect wrist and a perfect slap show their own speeds in the dev log (%s)" % " / ".join(said))
+
+
 ## #300: the sim counts each skater's goals and the goal event carries the scorer's number `n`: the third (sixth ...) is
 ## a hat trick; own goals and practice count for nobody, a person's or a bot's goalie like anyone.
 func _hat_tricks() -> void:
@@ -12294,3 +12350,105 @@ func _shots_365() -> void:
 	var snap := _typed_shot(9)
 	var want := lerpf(22.0, 38.0, Match.SNAP_POWER) + 4.47
 	ok(absf(float(snap["speed"]) - want) < want * 0.01, "#365: in a match a snap leaves at %.1f m/s (want %.1f)" % [float(snap["speed"]), want])
+
+
+## #399, the owner: "Collect play logs from every friend who installs (ask first)". LogShare: consent off queues
+## nothing, no address queues nothing, a match's log goes into the outbox gzipped with a one-line message that has no
+## address, path or name in it; scrub() takes paths, names, emails and IPs out; a big log splits under the cap; the
+## outbox drops its oldest past its cap; turning sharing off empties it. In a folder of its own, nothing sent.
+func _log_share() -> void:
+	var dir := "user://test_log_outbox_%d" % (Time.get_ticks_usec() % 1000000)
+	var was := [Settings.val("share_logs"), Settings.val("share_asked")]
+	LogShare.testing = true
+	LogShare.outbox = dir
+	var home := OS.get_environment("USERPROFILE") if OS.get_environment("USERPROFILE") != "" else OS.get_environment("HOME")
+	var user := home.replace("\\", "/").trim_suffix("/").get_file()
+	var d := "C:"   # (the paths are put together here: tools/privacy_check.py looks for home folders in the files)
+	var lines := PackedStringArray([JSON.stringify({"kind": "session", "args": LogShare.safe_args(["--log-dir=C:/x/y", "--quick", "D:\\a\\b"]),
+			"note": d + "/Us" + "ers/Somebody/AppData/x and " + d + "\\\\Users\\\\Somebody\\\\x, /ho" + "me/somebody/x, a@b.com, 192.168.1.20, " + user}),
+			JSON.stringify({"kind": "start", "t": 0.0}), JSON.stringify({"kind": "end", "t": 61.0})])
+	var meta := {"n": 2, "dur": 61.5, "practice": true, "drill": "Shooting"}
+	# Consent off: nothing.
+	LogShare.hook_override = "https://example.invalid/hook"
+	Settings.put("share_logs", false)
+	ok(not LogShare.on() and LogShare.queue(lines, meta).is_empty() and LogShare.waiting().is_empty(),
+			"#399 consent off: nothing queued")
+	# No address: nothing, and nobody is asked.
+	LogShare.hook_override = ""
+	Settings.put("share_logs", true)
+	Settings.put("share_asked", false)
+	ok(not LogShare.available() and not LogShare.should_ask() and LogShare.queue(lines, meta).is_empty()
+			and LogShare.waiting().is_empty(), "#399 no address (dev runs, forks): nothing queued, no ask (tool runs: %s)"
+			% LogShare.hook())
+	LogShare.testing = false
+	ok(not LogShare.plain_launch() and LogShare.hook() == "", "#399 a run with user args never uploads")
+	LogShare.testing = true
+	# With both: one file and its message.
+	LogShare.hook_override = "https://example.invalid/hook"
+	ok(LogShare.should_ask(), "#399 a build that can send asks until answered")
+	LogShare.match_done(lines, meta)   # (testing: queued at once, nothing sent: no LogShare node)
+	var names := LogShare.waiting()
+	ok(names.size() == 1, "#399 a match's log queued: %s" % [names])
+	if names.size() == 1:
+		var gz := FileAccess.get_file_as_bytes(dir.path_join(names[0] + ".jsonl.gz"))
+		var text := gz.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+		var msg: String = (JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(names[0] + ".json"))) as Dictionary).message
+		ok(text.split("\n").size() == 3 and text.contains("\"kind\":\"end\""), "#399 the file is the match's lines, gzipped")
+		var bad := []
+		for s in ["Somebody", "somebody", "a@b.com", "192.168.1.20", "C:/x", "D:\\", "/home/"]:
+			if text.contains(s):
+				bad.append(s)
+		if user.length() >= 4 and text.contains(user):
+			bad.append("the user's name")
+		ok(bad.is_empty() and text.contains("<home>") and text.contains("<email>") and text.contains("--log-dir=<path>"),
+				"#399 scrubbed: no paths, names, emails or IPs (%s)" % [bad])
+		ok(msg.contains("practice (Shooting) 2") and msg.contains("1:01") and msg.contains("install ")
+				and not msg.contains("http") and not msg.contains("example.invalid") and not msg.contains("/")
+				and not msg.contains("\\") and (user.length() < 4 or not msg.contains(user)),
+				"#399 the message: build, install, match, length; no address or path: %s" % msg)
+		var body := LogShare.body_for(msg, names[0] + ".jsonl.gz", gz, "BOUND")
+		var bare := LogShare.body_for(msg, names[0] + ".jsonl.gz", PackedByteArray(), "BOUND").get_string_from_utf8()
+		ok(bare.contains("name=\"payload_json\"") and bare.contains("filename=") and body.size() == bare.length() + gz.size(),
+				"#399 the post: payload_json and the file")
+	# Split under the cap.
+	var big := PackedStringArray([lines[0]])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 399
+	for i in 3000:
+		big.append(JSON.stringify({"kind": "snap", "t": i, "r": [rng.randf(), rng.randf(), rng.randf(), rng.randf()]}))
+	var whole := "\n".join(big).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP).size()
+	var parts := LogShare.split(big, whole / 3)
+	var fits := true
+	for p in parts:
+		fits = fits and not (p as PackedByteArray).is_empty() and (p as PackedByteArray).size() <= whole / 3
+	var first := (parts[-1] as PackedByteArray).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	ok(parts.size() >= 3 and fits and first.begins_with(lines[0]), "#399 a big log: %d parts under the cap, each with the session line"
+			% parts.size())
+	# The outbox's cap: oldest dropped.
+	LogShare.clear_outbox()
+	for i in 6:
+		var f := FileAccess.open(dir.path_join("2026-01-0%d_x.jsonl.gz" % (i + 1)), FileAccess.WRITE)
+		f.store_buffer(_bytes(1000))
+		f.close()
+	LogShare.outbox_max = 3500
+	LogShare.trim()
+	var left := LogShare.waiting()
+	ok(left.size() == 3 and left[0] == "2026-01-04_x" and LogShare.outbox_size() <= 3500,
+			"#399 the outbox kept under its cap, oldest dropped: %s" % [left])
+	LogShare.answer(false)
+	ok(LogShare.waiting().is_empty() and not bool(Settings.val("share_logs")) and bool(Settings.val("share_asked"))
+			and not LogShare.should_ask(), "#399 No: sharing off, the outbox emptied, not asked again")
+	# Put everything back.
+	LogShare.outbox_max = LogShare.OUTBOX_MAX
+	LogShare.outbox = LogShare.OUTBOX
+	LogShare.hook_override = ""
+	LogShare.testing = false
+	Settings.put("share_logs", was[0])
+	Settings.put("share_asked", was[1])
+	DirAccess.remove_absolute(dir)
+
+
+func _bytes(n: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(n)
+	return b
