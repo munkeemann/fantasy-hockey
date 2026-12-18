@@ -242,6 +242,12 @@ slap 9 / 3 / 18 / 39; no likely exploits.
 Zone play and the rush (#360), 18 Dec, merged with #356 and Sean's round, 20 games on seed 100, master in brackets: goals a game 6.0
 (5.8), save % 71.7 (67.0), "breakaway" goals 57% (61%), "pass" 25% (18%), rush 74% (79%), 2.4 one-timers met a game (1.5), problems
 0; zone_play (200 attempts) Expert 12% (10%), passes caught 74% (43%). `docs/BOTS.md`, "Zone play and the rush".
+Dekes worth doing (#390: the wider sweep, `Match._deke_beat`, bots deke from 2.9 m), 18 Dec, 20 games on seed 100, master in
+brackets: goals a game 7.5 (6.0), save % 67.4 (71.7), dekes 51 a game (35), a second after a deke past the defender with the
+puck 43% (35%) and lost it 9% (20%), steals 121 (197), knockdowns 75 (133), stick and body checks 244 (417): a deke now shuts
+the defenders ahead out of checking for 0.7 s, so there are fewer checks and more goals; `DEKE_BEAT` / `DEKE_SOLD` are the
+knobs if that is too much. Seed 3, 6 games: 8.3 goals, save % 64.8, problems 0. One on one (`tools/deke_drill.gd`, 200 tries,
+the slot with the puck): deke 56% / 54% at Normal / Expert (50% / 42%), going wide 100% (100%), 0.2 s slower.
 
 ## Class balance (`balance_check.gd`) baseline
 

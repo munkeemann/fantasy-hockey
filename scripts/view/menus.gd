@@ -764,7 +764,17 @@ func _class_card(role: String) -> Button:
 	v.add_child(name_l)
 	var w := _title(String(info.weight), "Small")
 	w.add_theme_color_override("font_color", UiTheme.GOLD)
-	v.add_child(w)
+	if UiText.beginner(role):
+		# #392: the beginner-friendly tag beside the weight.
+		var wr := UiTheme.hbox(8)
+		wr.alignment = BoxContainer.ALIGNMENT_CENTER
+		wr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		wr.add_child(w)
+		wr.add_child(UiTheme.tag("BEGINNER", 14))
+		v.add_child(wr)
+	else:
+		v.add_child(w)
 	b.focus_entered.connect(func() -> void:
 		_practice_text.text = String(info.line)
 		_practice_role = role
@@ -1167,6 +1177,10 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	var head := UiTheme.hbox(8)
 	head.add_child(_words(String(q.tag), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY, UiTheme.team(int(q.team)).lightened(0.1)))
 	head.add_child(_words(UiText.class_name_of(role), UiTheme.F_H2 if n <= 2 else UiTheme.F_BODY))
+	# #392: the beginner-friendly classes' tag, after the name (crowded, past two people: one word).
+	var easy := UiText.beginner(role)
+	if easy:
+		head.add_child(UiTheme.tag(UiText.BEGINNER_TAG if n <= 2 else "BEGINNER", UiTheme.F_SMALL if n <= 2 else 14))
 	if n <= 2:
 		var look := Skins.name_of(String(q.get("skin", "")))   # #361: the skin worn, else the faction's look
 		if look == "":
@@ -1225,7 +1239,7 @@ func _cell(q: Dictionary, n: int) -> PanelContainer:
 	else:
 		p.add_child(v)
 	_cells.append({"tag": q.tag, "name": UiText.class_name_of(role), "hand": ("Shoots: " + hand) if hand != "" else "", "key": q.key if hand != "" else "",
-			"skin": String(q.get("skin", "")), "skin_text": skin,
+			"skin": String(q.get("skin", "")), "skin_text": skin, "beginner": easy,
 			"bars": bars, "keys": ", ".join(said)})
 	return p
 
