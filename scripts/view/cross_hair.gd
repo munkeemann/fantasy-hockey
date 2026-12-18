@@ -25,6 +25,7 @@ const POWER_H := 7.0
 const POWER_Y := 34.0
 const BAND := UiTheme.GOLD
 const GREAT_BAND := Color(0.86, 0.6, 0.34)   # #370: the great shot's band, bronze beside the perfect's gold (Claude's pick)
+const BAND_ALPHA := 0.5       # the bands see-through (Sean: "Make the great and perfect shot zones 50% transparent. I can't see where my aiming bar is")
 const BAND_OVER := 3.0         # canvas px at scale 1 a gold band stands out over and under the bar
 const HIT_TIME := 0.9          # s: the burst and the word of a perfect shot ...
 const HIT_BURST := 0.35        # ... the burst of it
@@ -266,9 +267,9 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 		var b := band_now()
 		if b != Vector2.ZERO:
 			var br := Rect2(r.position + Vector2(r.size.x * b.x, -BAND_OVER * k), Vector2(r.size.x * (b.y - b.x), r.size.y + BAND_OVER * 2.0 * k))
-			out.append({"rect": br.grow(1.2 * k), "color": SHADOW})
+			out.append({"rect": br.grow(1.2 * k), "color": Color(SHADOW, SHADOW.a * BAND_ALPHA)})   # (the bar shows through, Sean)
 			var col := BAND if b.y > Match.meter((Match.PERFECT[Match.WRIST] as Vector2).y) + 0.01 else GREAT_BAND   # #370: the slap's gold, the wrist's bronze
-			out.append({"rect": br, "color": col.lightened(0.45) if power >= b.x and power <= b.y else col})
+			out.append({"rect": br, "color": Color(col.lightened(0.45) if power >= b.x and power <= b.y else col, BAND_ALPHA)})
 	if _hit_t < HIT_BURST:
 		# the burst: the bar whole and gold, a frame growing off it, sparks to both sides and down
 		var u := _hit_t / HIT_BURST
