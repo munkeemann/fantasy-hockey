@@ -11,8 +11,10 @@ extends Control
 ## cooldowns (#165: CooldownIcons; they took the place of #123's thin gold bar); none for a person in goal.
 ## Beside the shot's bar, the shot a let-go would make (#217): SNAP for a tap, WRIST while it fills, SLAP once the top is
 ## reached (the bar on its way down in ember: the slap is wound up until it empties, the fake).
-## On the bar, the perfect shots' gold bands where they really are (#329, Match.PERFECT): the wrist shot's while it fills,
-## the slap's once it has turned; let go in one, a gold burst off the bar and PERFECT! under it (perfect_hit).
+## On the bar, the two bands where they really are (#329, Match.PERFECT): the wrist shot's while it fills, the slap's once
+## it has turned; let go in one, a burst off the bar and its word under it (perfect_hit). Since #370 (Sean: "Make the current
+## "wrist perfect" shot be a "great" shot, and the one at the end be the "perfect" shot. Great should have a slightly
+## different color on the band than perfect") the wrist band is GREAT, in GREAT_BAND, and only the slap's is PERFECT, in gold.
 
 const WHITE := Color(0.95, 0.98, 1.0)
 const SHADOW := Color(0, 0, 0, 0.7)
@@ -22,6 +24,7 @@ const POWER_W := 96.0
 const POWER_H := 7.0
 const POWER_Y := 34.0
 const BAND := UiTheme.GOLD
+const GREAT_BAND := Color(0.86, 0.6, 0.34)   # #370: the great shot's band, bronze beside the perfect's gold (Claude's pick)
 const BAND_OVER := 3.0         # canvas px at scale 1 a gold band stands out over and under the bar
 const HIT_TIME := 0.9          # s: the burst and the word of a perfect shot ...
 const HIT_BURST := 0.35        # ... the burst of it
@@ -54,6 +57,7 @@ var _tag: Label
 var _word: Label               # #217: shot_word
 var _hit: Label                # #329: PERFECT!
 var _hit_t := INF              # s since the last perfect shot
+var _hit_col := BAND           # #370: the burst's colour, the band that was hit
 var _top_inset := 0.0          # the tag starts this far down (SplitScreen: the score panel is over this cell's corner)
 
 
@@ -164,8 +168,11 @@ func set_power(p: float, p_falling: bool = false, word: String = "") -> void:
 		_word.add_theme_color_override("font_color", POWER_DOWN if word == "SLAP" else POWER_UP)
 
 
-## This person let go in a gold band (#329).
-func perfect_hit() -> void:
+## This person let go in a band (#329): `great` the wrist shot's (#370: GREAT!, bronze), else the slap's (PERFECT!, gold).
+func perfect_hit(great := false) -> void:
+	_hit_col = GREAT_BAND if great else BAND
+	_hit.text = "GREAT!" if great else "PERFECT!"
+	_hit.add_theme_color_override("font_color", _hit_col)
 	_hit_t = 0.0
 	_hit.modulate.a = 1.0
 	_hit.visible = true
@@ -185,7 +192,10 @@ func _tick_hit(dt: float) -> void:
 func band_now() -> Vector2:
 	if not bands or shot_word == "":
 		return Vector2.ZERO
-	var b: Vector2 = Match.PERFECT[Match.SLAP if falling else Match.WRIST]
+	# the wrist's (GREAT) while the bar fills to it, then the slap's (PERFECT) at the peak (#364): as the bar comes up to it
+	# and as it turns
+	var slap := falling or power > Match.meter((Match.PERFECT[Match.WRIST] as Vector2).y)
+	var b: Vector2 = Match.PERFECT[Match.SLAP if slap else Match.WRIST]
 	var u := Match.meter(b.x)
 	var v := Match.meter(b.y)
 	return Vector2(minf(u, v), maxf(u, v))
@@ -257,18 +267,19 @@ func mock_shapes(with_shadow: bool = false) -> Array:
 		if b != Vector2.ZERO:
 			var br := Rect2(r.position + Vector2(r.size.x * b.x, -BAND_OVER * k), Vector2(r.size.x * (b.y - b.x), r.size.y + BAND_OVER * 2.0 * k))
 			out.append({"rect": br.grow(1.2 * k), "color": SHADOW})
-			out.append({"rect": br, "color": BAND.lightened(0.45) if power >= b.x and power <= b.y else BAND})
+			var col := BAND if b.y > Match.meter((Match.PERFECT[Match.WRIST] as Vector2).y) + 0.01 else GREAT_BAND   # #370: the slap's gold, the wrist's bronze
+			out.append({"rect": br, "color": col.lightened(0.45) if power >= b.x and power <= b.y else col})
 	if _hit_t < HIT_BURST:
 		# the burst: the bar whole and gold, a frame growing off it, sparks to both sides and down
 		var u := _hit_t / HIT_BURST
 		var r2 := _power_rect()
 		var c2 := r2.get_center()
-		out.append({"rect": r2.grow(2.0 * k), "color": Color(BAND.lightened(0.5), 1.0 - u)})
-		out.append({"rect": r2.grow((3.0 + 14.0 * u) * k), "color": Color(BAND, 0.9 * (1.0 - u)), "outline": 2.5 * k})
+		out.append({"rect": r2.grow(2.0 * k), "color": Color(_hit_col.lightened(0.5), 1.0 - u)})
+		out.append({"rect": r2.grow((3.0 + 14.0 * u) * k), "color": Color(_hit_col, 0.9 * (1.0 - u)), "outline": 2.5 * k})
 		for i in 12:
 			var way := Vector2.from_angle(TAU * (i + 0.5) / 12.0)
 			var near := c2 + way * Vector2(r2.size.x * 0.5 + (6.0 + 22.0 * u) * k, (8.0 + 22.0 * u) * k)
-			out.append({"line": [near, near + way * (10.0 * (1.0 - u) + 3.0) * k], "color": Color(BAND, 1.0 - u), "width": 2.4 * k})
+			out.append({"line": [near, near + way * (10.0 * (1.0 - u) + 3.0) * k], "color": Color(_hit_col, 1.0 - u), "width": 2.4 * k})
 	if stamina < 0.995:
 		var r := _stamina_rect()
 		out.append({"rect": r.grow(1.5 * k), "color": STAMINA_BACK})

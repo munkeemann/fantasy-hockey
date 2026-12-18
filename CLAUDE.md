@@ -45,10 +45,11 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
-  Two gold bands on the meter make a perfect shot (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one
-  for wrist shots in addition to slap shots"): LT let go 0.50-0.55 s in (a wrist shot as fast as a slap) or 1.42-1.48 s in,
-  the wind-up's very end before the fake (#364, Sean: "The perfect shot should be at the very end of the wind up timer";
-  a slap 25% faster still, the fastest shot; bots' perfect slaps wind up as long), which from 10 m out may send the goalie
+  Two bands on the meter (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one for wrist shots in
+  addition to slap shots"): LT let go 0.50-0.55 s in, the GREAT shot (a wrist shot as fast as a slap; a bronze band, #370,
+  Sean: "Make the current "wrist perfect" shot be a "great" shot, and the one at the end be the "perfect" shot"), or
+  0.77-0.83 s in, the meter's peak as it turns, the PERFECT shot (a gold band; #364, Sean: "I want the "perfect" shot to be
+  at the peak of the triangle"; a slap 25% faster still, the fastest shot, leaving after its wind-up as any slap), which from 10 m out may send the goalie
   the wrong way (`Match.PERFECT`, `Goalie.fool_by`). Let go in a band, an armed shot is boosted as much (#364, "A perfect
   shot should also boost the speed of abilities": the rocket by its own speed, the guided shot and the blast; `Match.boosted`).
   Every shot leaves 4.47 m/s (10 mph) faster since #365 (Sean: "Bump up the speed of all shots by about 10 MPH (not
@@ -771,7 +772,7 @@ One reaction for every shot (#363, Sean: "Give the goalie a reaction time of 0.2
 5 m plain shots at a set goalie 40 of 80 (22), a hard pass at a corner from 8 m 2 of 12 (0), and the Cleric's curve from 6-7 m no
 longer beats it more than a straight shot; sim_tests' #130, #347, #329 and #270 checks say so.
 The perfect slap at the wind-up's end and every shot 10 mph faster (#364, #365), 17 Dec, 20 games on seeds 100 / 200, before in brackets:
-goals a game 5.0 / 5.0 (3.8 / 3.8), save % 73.9 / 73.5 (78.8 / 79.6), problems 0. `docs/DESIGN.md`, "The perfect slap at the wind-up's end".
+goals a game 5.0 / 5.0 (3.8 / 3.8), save % 73.9 / 73.5 (78.8 / 79.6), problems 0. `docs/DESIGN.md`, "The perfect slap at the peak".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

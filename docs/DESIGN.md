@@ -748,8 +748,8 @@ on the meter. All numbers are Claude's (`Match.PERFECT*`, `Goalie.FOOL*`, `BotMi
   way down: 1.10-1.17 s (5 ticks, the bar half empty), just past the least wind-up (`SLAP_WINDUP` ends at 1.05 s), so it
   leaves the moment LT is let go. Between and round them the shots are the plain ones. In the owner's play logs 4% of 439
   let-goes fell in the first and under 1% in the second, so neither comes by accident or by mashing. No band with a guided
-  shot armed (the magic steers that one), nor for a one-timer. Since #364 the slap's band is the wind-up's end and a guided
-  shot has the bands too (below, "The perfect slap at the wind-up's end").
+  shot armed (the magic steers that one), nor for a one-timer. Since #364 the slap's band is the meter's peak and a guided
+  shot has the bands too; since #370 the wrist's is the GREAT shot, bronze (below, "The perfect slap at the peak").
 - **Speeds** (`PERFECT_BOOST`, times the class's slap): the perfect wrist 1.05 (the Ranger 51 m/s, the Rogue 37), the
   perfect slap 1.25 (60 / 45), the fastest shot in the game. Both go exactly where the crosshair is.
 - **The goalie is fooled, never frozen** (`Goalie.fool_by`, rolled once from the match's RNG as the shot leaves). Speed
@@ -791,15 +791,24 @@ same within a few points: what beats the goalie is the wrong way, not the speed.
 Bots, 20 games on seed 100, master in brackets: 4.5 goals a game (4.8), save % 75.3 (72.8), problems 0. They hit 45 perfect
 shots (2 a game, 44 of them wrist shots) and 4 went in; 7 of the 90 goals came from 12 m or more, of 168 shots from there.
 
-### The perfect slap at the wind-up's end, perfect abilities and faster shots (#364, #365)
+### The perfect slap at the peak, perfect abilities and faster shots (#364, #365, #370)
 
 Sean: "The perfect shot should be at the very end of the wind up timer. This should be the fastest shot (outside of
 abilities boosting it)", "A perfect shot should also boost the speed of abilities" (#364) and "Bump up the speed of all
 shots by about 10 MPH (not including passes)" (#365).
 
-- **The band** (`Match.PERFECT[SLAP]`): LT held 1.42-1.48 s, the wind-up's last 5 ticks; the next tick is the fake. The
-  goalie sees the whole wind-up of it (`SLAP_WARN_MAX` 0.5 s, 0.38 at the old band). A bot's perfect slap winds up as long
-  (`_slap_tick`). The perfect slap was already every class's fastest shot (1.25 times its slap, the perfect wrist 1.05);
+- **The band** (`Match.PERFECT[SLAP]`): first the wind-up's last 5 ticks before the fake, then (Sean: "I want the
+  "perfect" shot to be at the peak of the triangle, not all the way at the bottom") the meter's peak: LT held 0.77-0.83 s,
+  the 5 ticks after it tops out (starting a tick past the top, so a float's rounding never makes it a wrist shot). Let go
+  there, the slap leaves after its `SLAP_WINDUP` like any slap, the goalie warned for that wind-up. On the bar the gold band
+  shows at the top end once the GREAT band is behind (`CrossHair.band_now`). A bot's perfect slap winds up as long
+  (`_slap_tick`).
+- **GREAT and PERFECT** (#370, Sean: "Make the current "wrist perfect" shot be a "great" shot, and the one at the end be the
+  "perfect" shot. Great should have a slightly different color on the band than perfect. Great should also not go as fast
+  as perfect"): the wrist's band, its burst and its word are GREAT, bronze (`CrossHair.GREAT_BAND`, `CompendiumArt.BRONZE`;
+  Claude's pick: silver would vanish on the filling bar's frost); the slap's PERFECT, gold. The great shot was already the
+  slower (1.05 against 1.25 times the class's slap). In the sim both are still `perfect` (the shot event's `type` says
+  which). The perfect slap was already every class's fastest shot (1.25 times its slap, the perfect wrist 1.05);
   `_shots_364` pins it.
 - **Abilities** (`Match.boosted`, `shot_speed_of`): let go in a band, the Ranger's rocket leaves at `PERFECT_BOOST` times
   its own speed at the meter's top (before: the faster of the rocket and the plain perfect shot), the Cleric's guided shot
