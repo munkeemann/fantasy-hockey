@@ -71,6 +71,26 @@ extends RefCounted
 ## - playing like people (#333): the wind-up, hands that miss, passes looked at, a moment before he takes in a puck changing
 ##   hands, falling for dekes, the levels and the class habits are BotMind's (bot_mind.gd); docs/BOTS.md says why.
 
+# Defence against the rush (#360, builder B). Claude's numbers. The last man back gives ground in time (_give_ground):
+# outside our zone, alone goal side of the carrier, he wants GIVE_GAP m plus GIVE_CLOSE s of the closing speed between
+# them (an Easy bot reads the carrier late: GIVE_LATE s less of it for every second of react over an Expert's), and
+# inside that he skates straight back, steering to a line GIVE_INSIDE of the way from the carrier to the middle,
+# sprinting when the carrier comes faster than his own top speed less GIVE_SPRINT. No lunge, and the stick only in
+# GIVE_STICK. At our blue line he steps up (_step_up): within STEP_IN m inside it, a carrier wide of the dots and
+# STEP_GAP m or nearer is closed on and stick-checked.
+const GIVE_GAP := 4.0          # m
+const GIVE_CLOSE := 1.0        # s of closing speed
+const GIVE_LATE := 2.0         # s less of it for each s of react over Expert's
+const GIVE_MIN_CLOSE := 0.3    # s of it at least
+const GIVE_INSIDE := 0.35      # of the way from the carrier's x to the middle
+const GIVE_SPRINT := 0.5       # m/s under his top speed
+const GIVE_STAMINA := 0.05
+const GIVE_STICK := 2.6        # m
+const GIVE_SLACK := 3.0        # m: further ahead than the gap and this ...
+const GIVE_HOME := 2.0         # ... and no further up-ice than this past centre, he holds as before
+const STEP_IN := 4.0           # m inside our blue line
+const STEP_GAP := 3.0          # m
+
 const SHOOT_RANGE := 12.5
 # Bot difficulty (#271, Sean: "Add a button to select bot difficulty where the hardest difficulty is their current
 # accuracy and lower the accuracy of each difficulty by 5%. Make steps expert (current accuracy), hard, normal, and
@@ -1047,6 +1067,11 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	var d := c.pos - s.pos
 	d.y = 0.0
 	var dist := d.length()
+	if dist > STEP_GAP and _step_up(s, c):
+		# #360: at our blue line, a carrier wide of the dots: close on him (no backing off), the stick when in reach
+		it.move = _flat_to(s.pos, goal_side)
+		it.stop = false
+		return
 	if dist > 3.0:
 		_arrive(it, s, goal_side, 1.0)
 		it.sprint = dist > 8.0 and s.stamina > 0.3
@@ -1065,6 +1090,15 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c) and not Match.shield_blocks(c, s):
 		it.check = true      # the stick check (#77), aimed at his puck (not into a shield's body, #218)
 		it.move = _stick_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+
+
+## Stepping up at our blue line (#360): carrier `c` has just come in (no more than STEP_IN m inside it), wide of the end
+## dots, and `s` is goal side of him: the presser closes on him rather than giving more ice.
+static func _step_up(s: Skater, c: Skater) -> bool:
+	var sg := Rink.attack_sign(s.team)
+	var inside := -c.pos.z * sg - (Rink.BLUE_Z + Match.BLUE_HALF)
+	return c.has_puck and inside >= 0.0 and inside <= STEP_IN and absf(c.pos.x) > Rink.END_DOT.x \
+			and (c.pos.z - s.pos.z) * sg > 0.0
 
 
 ## The Sorcerer's mirrors (#163): `s` carries the puck into a defender close ahead; with the ability ready, now and
@@ -1526,6 +1560,8 @@ static func safety_man(m: Match, team: int, c: Skater) -> Skater:
 ## The last man back (#209): goal side of the carrier, SAFETY_GAP (more against a faster team, at most half the way)
 ## between him and our net, sprinting when he's up-ice of that; a stick check if the puck comes into reach.
 static func _safety(m: Match, s: Skater, c: Skater, it: Intent) -> void:
+	if _give_ground(m, s, c, it):
+		return
 	var own := Rink.own_goal(s.team)
 	var to_net := Vector3(own.x - c.pos.x, 0.0, own.z - c.pos.z)
 	var gap := minf(SAFETY_GAP + _fast(m, s.team) * SAFETY_FAST, to_net.length() * 0.5)
@@ -1536,6 +1572,42 @@ static func _safety(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 	if s.poke_cd <= 0.0 and _stick_reaches(m, s, c):
 		it.check = true
 		it.move = _stick_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+
+
+## The last man gives ground in time (#360): `s`, the last man back (safety_man), alone goal side of carrier `c` outside our
+## zone, keeps the gap GIVE_GAP + the closing speed's GIVE_CLOSE s (less for a slower reader, BotMind's react) by skating
+## straight back toward our net, on the inside of him, sprinting when he must; no body check, the stick only when the
+## puck is within GIVE_STICK. False (he plays _safety as before) when he isn't goal side of him, isn't the last man,
+## or is well back already with room to spare.
+static func _give_ground(m: Match, s: Skater, c: Skater, it: Intent) -> bool:
+	var sg := Rink.attack_sign(s.team)
+	var own := Rink.own_goal(s.team)
+	var ahead := (c.pos.z - s.pos.z) * sg        # how far goal side of him
+	if ahead < 0.3 or c.pos.z * sg < -(Rink.BLUE_Z + Match.BLUE_HALF) or not c.has_puck:
+		return false
+	for o in m.team_skaters(s.team):
+		if o != s and not o.out_of_play() and (c.pos.z - o.pos.z) * sg > ahead:
+			return false             # a mate is further back: he isn't the last man
+	var vc := -c.vel.z * sg                      # the carrier's speed toward our net
+	var vo := -s.vel.z * sg                      # his own going back
+	var late := maxf(BotMind.level(m, s, "react") - float(BotMind.LEVELS[0]["react"]), 0.0)
+	var need := GIVE_GAP + maxf(vc - vo, 0.0) * maxf(GIVE_CLOSE - late * GIVE_LATE, GIVE_MIN_CLOSE)
+	if ahead > need + GIVE_SLACK and s.pos.z * sg < GIVE_HOME:
+		return false
+	var x := lerpf(c.pos.x, own.x, GIVE_INSIDE) + c.vel.x * 0.4
+	it.body = false
+	it.stop = false
+	it.backward = false
+	if ahead < need:
+		it.move = Vector3(clampf((x - s.pos.x) / 4.0, -0.7, 0.7), 0.0, -sg).normalized()
+		it.sprint = vc > s.top_speed(false) - GIVE_SPRINT and s.stamina > GIVE_STAMINA
+	else:
+		it.move = Vector3(clampf((x - s.pos.x) / 3.0, -1.0, 1.0) * 0.8, 0.0, -sg * 0.25)
+		it.sprint = false
+	if s.poke_cd <= 0.0 and s.pos.distance_to(c.pos) < GIVE_STICK and _stick_reaches(m, s, c):
+		it.check = true
+		it.move = _stick_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+	return true
 
 
 ## Gap control (#216): `s`, defending against carrier `c`, skates backwards (Intent.backward, no sprint, no stop)
