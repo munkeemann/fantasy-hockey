@@ -100,8 +100,7 @@ other colour tints only the ring and the stick tape.
 
 The skater's model faces +z at facing = 0 (Godot's Node3D faces -z: the view rotates by `facing` so that
 `Vector3(sin(facing), 0, cos(facing))` is where it looks). The puck on a stick sits at `Skater.blade()` (0.85 m
-ahead, 0.35 m to the stick side; in a spin-o-rama (none since #86) it goes round with the body by `Skater.spin_turn()` and ends
-where it started); the stick's blade should be drawn there.
+ahead, 0.35 m to the stick side); the stick's blade should be drawn there.
 
 ## Rink view (scripts/view/rink_view.gd, branch `rink`)
 

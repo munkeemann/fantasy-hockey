@@ -23,6 +23,9 @@ const PUCK_COOLDOWNS := {
 	"guided": Match.SHIELD_COOLDOWN,
 	"burst": Match.MONK_BURST_COOLDOWN,
 	"sneak": Match.SMOKE_COOLDOWN,
+	"fire_puck": DragonKnight.FIRE_COOLDOWN,   # #386
+	"ward_pass": Bulwark.WARD_PASS_COOLDOWN,   # #387
+	"blink": Riftweaver.BLINK_COOLDOWN,        # #389 (the same blink with the puck)
 }
 
 ## The How to play topics in order: [id, name on the list, title, figure beside it ("": none, CompendiumArt's kinds)].
@@ -149,7 +152,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("BAT SWING", "swing", "A slow, hard swing of his war-cleaver. Any opposing skater it catches loses its head and sits out for %s." % secs(Match.HEAD_TIME),
 						["Reach " + feet(Match.SWING_REACH), "Wind-up " + secs(Match.SWING_WINDUP)]),
-					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. Lost if he passes or loses the puck, or is knocked down.",
+					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. A defender in its way hides it from the goalie until it bursts. Lost if he passes or loses the puck, or is knocked down.",
 						["The shot keeps %s of its speed" % pct(Match.BLAST_KEEP)]),
 					move("REBUFF", "", "Light and medium opponents who bump into him are knocked back. They stay on their feet and keep the puck.", [])],
 				"good": ["Carriers who skate right at him", "Shots through a crowd: Blast clears the lane", "Fights along the boards"],
@@ -194,7 +197,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 					move("BURST", "burst", "A burst of speed. It keeps going even if he passes the puck.",
 						["%s faster" % pct(Match.MONK_BURST_SPEED - 1.0), "Lasts " + secs(Match.MONK_BURST_TIME)]),
 					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or hold %s for a full one-timer." % lt,
-						["Within %s of his blade" % feet(Match.TIP_R * float(r.get("tip", 1.0)))])],
+						["Within %s of his blade" % feet(Match.TIP_R * float(r.get("tip", 1.0))), "Up to %s out from the net" % feet(Match.TIP_AUTO)])],
 				"good": ["Standing in front of the net", "Carriers who come at him head on", "Breakaways"],
 				"watch": ["His back: the flurry only covers his front", "Passes that go around him", "Body checks that clear him from the net"]}
 		"rogue":
@@ -213,8 +216,8 @@ static func page(role: String, pad: bool) -> Dictionary:
 				"moves": [
 					move("FREEZE", "freeze", "Freezes the puck if it is near her. Whoever had it loses it, and nobody can take it until it thaws. Knock her down and it thaws at once.",
 						["Reach " + feet(Match.FREEZE_RANGE), "Lasts " + secs(Match.FREEZE_TIME)]),
-					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy. Both go if she is knocked down." if pad
-						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy. Both go if she is knocked down.",
+					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy. Both go if she is knocked down. For a moment the goalie may guard a copy." if pad
+						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy. Both go if she is knocked down. For a moment the goalie may guard a copy.",
 						["%s apart" % feet(Mirrors.GAP), "Last " + secs(Mirrors.TIME)]),
 					move("MAGIC ATTRACTION", "", "A loose puck near her blade slides to her stick. Fast passes and shots go by.",
 						["Within " + feet(float(r.get("attract", 0.0)))])],
@@ -230,6 +233,49 @@ static func page(role: String, pad: bool) -> Dictionary:
 						["Within " + feet(float(r.get("silence", 0.0)))])],
 				"good": ["Keeping a puck carrier on his feet", "Teams that lean on their abilities", "Shots from the side"],
 				"watch": ["Abilities used before she gets close", "Her soft shot: a body in the lane stops it", "Being knocked down, which ends the silence"]}
+		"dragon":
+			return {"line": "A knight with a dragon's fire. He burns a path to the net and leaves the goalie reeling.",
+				"moves": [
+					move("FIRE BREATH", "breath", "Breathes fire in a cone toward your crosshair. Light and medium opponents in it burst and sit out %s; a heavy is knocked down and loses the puck." % secs(Match.BURST_TIME),
+						["Reach " + feet(DragonKnight.BREATH_LEN), "%d degrees wide" % roundi(rad_to_deg(DragonKnight.BREATH_HALF * 2.0))]),
+					move("FIRE SHOT", "fire_puck", "Sets his next shot on fire. A goalie who stops it can't hold it: it comes off him hot and wild, and he is slow to read the next shot. Lost if he passes or loses the puck.",
+						["Stagger " + secs(DragonKnight.STAGGER_TIME)]),
+					move("SCORCHED ICE", "", "Skating fast, he leaves a short trail of fire on the ice. Opponents who cross it are slowed.",
+						["%s slower" % pct(DragonKnight.SCORCH_SLOW)])],
+				"good": ["Crowds in front of the net", "Rebounds: the fire shot sends them back into the slot", "Defenders chasing him from behind"],
+				"watch": ["His short reach: stay out of the cone", "Holy light, which shrugs the fire off", "Wide turns: he is a heavy"]}
+		"bulwark":
+			return {"line": "A battle mage built like a door. Shots stop on him, and his passes can't be stolen.",
+				"moves": [
+					move("WARD", "ward", "Raises a wall of magic in front of him that turns with your crosshair. Pucks that hit it bounce away: shots, passes, either side's.",
+						["Lasts " + secs(Bulwark.WARD_TIME), feet(Bulwark.WARD_HALF * 2.0) + " wide"]),
+					move("WARD PASS", "ward_pass", "Wards his next pass. For a moment no opponent can take it, poke it or block it. Lost if he shoots or loses the puck.",
+						["Warded " + secs(Bulwark.WARD_PASS_TIME)]),
+					move("BIG BODY", "", "Standing still or gliding slowly, he soaks up any puck that hits him: it drops dead at his feet. He covers more of the net than anyone.",
+						["Slower than " + Units.mph(Bulwark.BIG_STILL)])],
+				"good": ["Shots from the point", "Passing through a crowd", "Standing in front of his own net"],
+				"watch": ["Skaters who go round him: he is slow", "Shots while he is moving", "The ward's back: it only faces one way"]}
+		"riftweaver":
+			return {"line": "A mage who steps through space. Now he is in front of you, now he is behind you.",
+				"moves": [
+					move("BLINK", "blink", "Blinks " + feet(Riftweaver.BLINK_DIST) + " the way you steer (straight ahead with the stick centred), keeping his speed. Never into the boards, a net or a crease: there it comes up short.",
+						["Reach " + feet(Riftweaver.BLINK_DIST)]),
+					move("BLINK", "blink", "The same blink, the puck on his stick: past a check, round a defender, out from behind the net to shoot.",
+						["Reach " + feet(Riftweaver.BLINK_DIST)]),
+					move("WARP", "", "Space bends round him like a small black hole. A loose puck that passes close to him curves toward him, and the picture ripples.",
+						["Within " + feet(Riftweaver.WARP_R)])],
+				"good": ["Getting past a defender one on one", "Racing to a loose puck", "Shots from behind the net"],
+				"watch": ["Checks before he blinks: he is light", "Blinking into a crowd", "The wait between blinks"]}
+		"bard":
+			return {"line": "A minstrel on skates. His team plays better with him close by.",
+				"moves": [
+					move("POWER CHORD", "chord", "Strums a power chord: for %s his song reaches %s further and lifts his teammates %s more." % [secs(Bard.CHORD_TIME), feet(Bard.CHORD_R), pct(Bard.CHORD_K)],
+						["Reach " + feet(Bard.INSPIRE_R + Bard.CHORD_R), "Lift " + pct(Bard.INSPIRE_K + Bard.CHORD_K)]),
+					move("NOTHING YET", "", "With the puck his Y does nothing for now.", []),
+					move("INSPIRE", "", "Teammates near him skate, turn, shoot and pass %s better, and hit %s harder." % [pct(Bard.INSPIRE_K), pct(Bard.INSPIRE_K)],
+						["Within " + feet(Bard.INSPIRE_R)])],
+				"good": ["Rushes with a teammate beside him", "Crowds in front of the net", "Making an average team better"],
+				"watch": ["Teammates far away: they get nothing", "Hits: he is light", "His own shot: no better than anyone's"]}
 	return {}
 
 

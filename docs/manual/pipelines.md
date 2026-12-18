@@ -314,8 +314,7 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `cd_practice`, `cd_puck`; `--icons` also writes the sheet of every symbol, `icons.json`, drawn as `icons.png`) dumps each screen's layout (and lists text off the screen or on
   other text); `--stage [--arena=elven]` also writes the join screen's (or the compendium's, #284) 3D, `<scene>_stage.glb` and a camera a size, `<scene>_<size>_stage.json`
   (render them with `tools/rink/render_shot.py` to `<scene>_<size>_stage.png` and the next step puts the planks over it, #251);
-  `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow), or without Pillow
-  `$BLENDER -b --factory-startup --python tools/ui_shot_blender.py -- <out_dir>`. UI pictures live in `docs/ui`.
+  `python tools/ui_shot.py <out_dir>` draws them as PNGs (needs Pillow). UI pictures live in `docs/ui`.
 - **The game for friends** (#350): the link to share is https://munkeemann.github.io/fantasy-hockey/play/ . A merge to
   master that changes the game becomes a release by itself (`.github/workflows/release.yml`: tests, builds, tries the
   installer, publishes `build-<N>`), and everybody's game then offers UPDATE. So master is what friends play: merge only

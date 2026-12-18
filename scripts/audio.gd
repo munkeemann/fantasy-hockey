@@ -98,6 +98,11 @@ const HOOKS := {
 	"rebuff": ["check"], "blast_arm": ["magic_pull"], "blast_hit": ["check", "boards", "knockdown"],
 	"penguin": ["roots"], "penguin_end": ["roots"],
 	"flurry": ["deke"], "flurry_hit": ["steal"], "monk_burst": ["magic_pull", "stride"], "tip": ["receive", "ooh"], "whiff": ["deke"],
+	"breath_fire": ["smite", "stop"], "breath_hit": ["knockdown"], "fire_arm": ["magic_pull"], "fire_save": ["boards", "ooh"],
+	"scorched": ["stop"],   # #386: the Dragon-Knight (sounds the game has)
+	"ward": ["smite", "magic_pull"], "ward_hit": ["post"], "ward_arm": ["magic_pull"], "absorb": ["boards", "receive"],   # #387
+	"blink": ["magic_pull", "ice_shatter"],   # #389
+	"chord": ["bowstring"],   # #388
 	"@moves": ["deke"], "@count": ["ui_move"], "@crowd": ["crowd"],
 	# #394: cues for this PC's own people only (CUES): the moments a player couldn't hear before
 	"freeze_none": ["ui_back"], "shield_none": ["ui_back"], "wrap_none": ["ui_back"],
@@ -820,6 +825,51 @@ func event(e: Dictionary) -> void:
 		"tip":
 			play_at("receive", at, 0.0, 1.6)
 			_ooh()
+		# The Dragon-Knight (#386), sounds the game has: the breath's roar (the smite's boom, low, and the stop's spray as
+		# a hiss), a floored heavy's thud (a burst brings its own); the fire shot armed (the pull's shimmer, very low), the
+		# fire puck off a goalie (the boards' boom, high, and a gasp); a skater crossing his scorched ice (a short hiss).
+		"breath_fire":
+			if who != null:
+				play_at("smite", who.pos, -4.0, 0.6)
+				play_at("stop", who.pos, -2.0, 0.7)
+		"breath_hit":
+			if String(e.get("tier", "")) == "down":
+				play_at("knockdown", at, 0.0, 0.9)
+		"fire_arm":
+			if who != null:
+				play_at("magic_pull", who.pos, -3.0, 0.5)
+		"fire_save":
+			play_at("boards", at, 0.0, 1.3)
+			_ooh()
+		"scorched":
+			if who != null:
+				play_at("stop", who.pos, -10.0, 1.4)
+		# The Bulwark (#387), sounds the game has: the ward going up (the smite's bell, high and soft, and the pull's hum),
+		# a puck off it (the post's ring, high); the ward pass armed (the pull, low); a puck dying on his big body (the
+		# owner: "a sound effect when the puck hits him that shows it he absorbed the impact": a deep, soft thud, the
+		# boards' boom pitched right down, and the receive's tap muffled under it).
+		"ward":
+			if who != null:
+				play_at("smite", who.pos, -9.0, 1.6)
+				play_at("magic_pull", who.pos, -6.0, 1.1)
+		"ward_hit":
+			play_at("post", at, -2.0, 1.45)
+		"ward_arm":
+			if who != null:
+				play_at("magic_pull", who.pos, -4.0, 0.75)
+		"absorb":
+			play_at("boards", at, -1.0, 0.45)
+			play_at("receive", at, -6.0, 0.6)
+		# The Riftweaver (#389), sounds the game has: a blink is the pull's whoosh, quick and high, where he was, and a
+		# soft crack of breaking ice where he comes out.
+		"blink":
+			play_at("magic_pull", e.get("from", at), -3.0, 1.7)
+			play_at("ice_shatter", at, -8.0, 1.5)
+		# The Bard (#388), a sound the game has: the Ranger's bowstring three times at once, a root, its fifth and its
+		# octave, a power chord on a lute's strings.
+		"chord":
+			for p in [0.75, 1.125, 1.5]:
+				play_at("bowstring", at, -3.0, p)
 		# Pinned to the boards (#76): the check's crack came with its check event; the boards take the body, a deep thud.
 		"pin":
 			play_at("boards", at, 2.0, 0.7)
@@ -874,11 +924,9 @@ func tick(_dt: float) -> void:
 			match s.state:
 				Skater.State.DEKE:
 					play_at("deke", s.pos, 0.0, 1.05 * _pitch(s))
-				Skater.State.SPIN:
-					play_at("deke", s.pos, 1.0, 0.92 * _pitch(s))
 				Skater.State.CHECK:
 					play_at("deke", s.pos, -4.0, 0.78 * _pitch(s))
-				Skater.State.POKE, Skater.State.STICK:
+				Skater.State.STICK:
 					play_at("deke", s.pos, -6.0, 1.3)
 		# the bat swing's whoosh (#63): as the stick starts round, big and low
 		if s.state == Skater.State.SWING and s.state_t >= Match.SWING_WINDUP and _was_swing_t[s.id] < Match.SWING_WINDUP:

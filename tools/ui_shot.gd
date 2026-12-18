@@ -744,10 +744,9 @@ func _views(game, view: Vector2) -> Array:
 
 func _project(game, cam: Camera3D, cell: Rect2) -> Array:
 	var shapes := []
-	var outline := StandIn.outline(0.0, 8)
 	var ice := []
-	for p in outline:
-		ice.append(Vector3(p.x, 0.0, p.y))
+	for e in RinkView.outline(0.0, 2.0, 8):
+		ice.append(e[0])
 	_poly(shapes, cam, cell, ice, Color(0.86, 0.92, 0.98), Color(0, 0, 0, 0))
 	for line in [[0.0, Color(0.85, 0.12, 0.12), 0.3], [Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3],
 			[-Rink.BLUE_Z, Color(0.12, 0.3, 0.9), 0.3], [Rink.GOAL_Z, Color(0.85, 0.12, 0.12), 0.08],

@@ -35,8 +35,7 @@ extends Node3D
 ## the bots (their own side's, else the other's), up / down along them, LB / RB (Q / E) to the other side's, left /
 ## right its class (UiText.classes(), no goalie). The picks are bot_picks, by place; lineups uses them.
 ##
-## Views: the real ones when their scripts exist (scripts/view/skater_view.gd, rink_view.gd, puck_view.gd, made on
-## their own branches; loaded by path so this runs without them), else StandIn's. The arena (#51) is Settings' "arena":
+## Views: scripts/view/skater_view.gd, rink_view.gd, puck_view.gd. The arena (#51) is Settings' "arena":
 ## the castle (rink_view.gd), the tavern (tavern_view.gd, a RinkView) or the elven galleries (elven_view.gd, #203); build_arena puts it up behind the menus, and a
 ## match is played in the one standing when it starts (a client: the host's, from LOBBY and START).
 ##
@@ -83,13 +82,11 @@ extends Node3D
 enum Mode { MENU, LOBBY, MATCH, PAUSE, OVER }
 
 const ROLES := Match.USUAL     # the usual line-up (#242: the Barbarian, the Ranger, the Rogue)
-const SKATER_VIEW := "res://scripts/view/skater_view.gd"
 const RINK_VIEW := "res://scripts/view/rink_view.gd"
 const ARENA_VIEWS := [RINK_VIEW, "res://scripts/view/tavern_view.gd", "res://scripts/view/elven_view.gd"]   # Settings "arena": 1 Castle, 2 Tavern (#51), 3 Elven (#203)
 const WATCH_PRESSES := {"join": "pause", "pause": "pause", "start": "pause", "left": "back", "team_prev": "back", "right": "on", "team_next": "on",
 		"up": "faster", "down": "slower", "factions": "speed", "cancel": "leave"}   # #349: a device's press -> what it does
 const WATCH_ARROWS := {KEY_LEFT: "back", KEY_RIGHT: "on", KEY_UP: "faster", KEY_DOWN: "slower"}
-const PUCK_VIEW := "res://scripts/view/puck_view.gd"
 const TELEPORT := 4.0          # m in one tick: a line-up, not skating (drawn there at once, not slid; a respawn too, #131)
 
 var mode := Mode.MENU
@@ -232,7 +229,7 @@ func _ready() -> void:
 	cam.cull_mask = DevOverlay.mask_for(-1)   # #169: nobody's Developer overlays
 	add_child(cam)
 	cam.make_current()
-	puck_view = _make_view(PUCK_VIEW, StandIn.PuckStandIn)
+	puck_view = PuckView.new()
 	puck_view.name = "Puck"
 	puck_view.visible = false
 	add_child(puck_view)
@@ -356,17 +353,6 @@ func _menu_keys() -> void:
 		InputMap.action_add_event("ui_accept", pad_a)
 
 
-## A view's script by path (the real one), else the stand-in class.
-func _make_view(path: String, fallback) -> Node3D:
-	if ResourceLoader.exists(path):
-		var scr := load(path) as Script
-		if scr != null and scr.can_instantiate():
-			var v: Variant = scr.new()
-			if v is Node3D:
-				return v
-	return fallback.new()
-
-
 ## The arena that should stand: a client's is the host's, everyone else's the setting.
 func _arena_wanted() -> int:
 	if tour_on:
@@ -388,12 +374,12 @@ func _ice_wanted() -> int:
 func apply_ice(i: int) -> void:
 	var look: String = Settings.ICE_KEYS[clampi(i, 1, Settings.ICE_KEYS.size()) - 1]
 	RinkView.ice_pick = look
-	if rink_view != null and rink_view.has_method("set_ice"):
+	if rink_view != null:
 		rink_view.call("set_ice", look)
 
 
 ## Puts up arena `a` (Settings "arena": 1 Castle, 2 Tavern, 3 Elven; #51, #203) in place of the one standing, unless it's that one
-## already. Another arena falls back to the castle while its script is missing.
+## already.
 func build_arena(a: int) -> void:
 	a = clampi(a, 1, ARENA_VIEWS.size())
 	if a == arena and rink_view != null:
@@ -405,13 +391,12 @@ func build_arena(a: int) -> void:
 		rink_view.queue_free()
 	arena = a
 	var path: String = ARENA_VIEWS[a - 1]
-	rink_view = _make_view(path if ResourceLoader.exists(path) else RINK_VIEW, StandIn.RinkStandIn)
+	rink_view = (load(path) as Script).new()
 	rink_view.name = "Rink"
 	add_child(rink_view)
 	move_child(rink_view, 0)
 	rink_view.call("build")
-	if rink_view.has_method("set_wall_fade"):
-		rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
+	rink_view.call("set_wall_fade", true)    # the boards and glass thin out in front of a camera outside them
 
 
 # --- settings ---
@@ -608,13 +593,13 @@ func net_start(d: Dictionary, state: Array) -> void:
 	if f.size() == 2:
 		factions = f.duplicate()
 	bot_picks = parse_bot_picks(d.get("bots", []))   # #200 (the line-ups come in "lines": the match is the host's)
-	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # (a host without arenas had the castle)
+	host_arena = clampi(int(d.get("arena", 1)), 1, ARENA_VIEWS.size())   # #51
 	host_ice = clampi(int(d.get("ice", 1)), 1, Settings.ICE_KEYS.size())  # #185
 	host_difficulty = clampi(int(d.get("difficulty", 1)), 1, Settings.DIFFICULTY_KEYS.size())   # #271
 	var lines: Array = d.get("lines", [])
 	if lines.size() != 2 or (lines[0] as Array).size() != 3 or (lines[1] as Array).size() != 3:
 		lines = [ROLES.duplicate(), ROLES.duplicate()]
-	# #107: the host's icing and offside rule the match (a host before them sent none: both off)
+	# #107: the host's icing and offside rule the match
 	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {}),
 			"difficulty": host_difficulty})
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
@@ -667,6 +652,7 @@ func pause() -> void:
 	hud.show_mode("pause")
 	menus.update_online(online_info())
 	menus.tour_labels(tour_on, tour_guest)
+	menus.pause_spot_row(drill != null and drill.resets)   # (dev note 12-18: the Shooting drill's spot)
 	menus.show_screen("pause")
 	_update_mouse()
 
@@ -675,6 +661,13 @@ func resume() -> void:
 	if mode != Mode.PAUSE:
 		return
 	mode = Mode.MATCH
+	if drill != null and drill.resets and m != null:
+		var was := drill.reset_count
+		drill.repick(m, ShotDrill.pick)   # dev note 12-18: a spot picked on the pause menu, the shooter there now
+		if drill.reset_count != was:
+			split.reset_behind(m, true)
+			_mark_prev()
+			_drill_hud()
 	hud.show_mode("match")
 	menus.show_screen("")
 	_mouse_hold = false
@@ -2143,8 +2136,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		players.append({"id": id, "tag": e.tag, "device": dev})
 	players.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
 	if practice:
-		if "practice" in m:
-			m.set("practice", true)   # the sim's own practice mode: no clock
+		m.practice = true   # the sim's own practice mode: no clock
 		var mine := -1   # the Checking drill (#87): the other team's skaters stay on the ice as dummies
 		if int(Settings.val("drill")) == 3 and not players.is_empty():
 			dummies = DummyDrill.new(int(players[0].id))
@@ -2180,7 +2172,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		_log = PlayLog.open(m, logged, practice)   # (a client's people are in the host's log)
 	# The views: a skater view per skater (goalies too), the puck.
 	for s in m.skaters:
-		var v := _make_view(SKATER_VIEW, StandIn.SkaterStandIn)
+		var v: Node3D = SkaterView.new()
 		v.name = "Skater%d" % s.id
 		add_child(v)
 		v.call("setup", s.drawn_skin(), s.team, UiTheme.team_3d(s.team))
@@ -2263,24 +2255,19 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 ## Practice: the other skaters are kept off the ice by hand: each tick they're put back on the bench, off the ice behind
 ## the end boards (Match.bench_spot), standing still, unable to take the puck, and their views are hidden. Match.benched
 ## makes them no bodies (#268, Sean: "some kind of invisible wall near the boards to the goalie's right side": they
-## stood hidden in the corners behind the nets and were still solid). (Without the sim's own practice mode the clock is
-## held full too.)
+## stood hidden in the corners behind the nets and were still solid).
 func _hold_practice() -> void:
 	if not practice or m == null:
 		return
-	if not "practice" in m:
-		m.clock = Match.LENGTH
 	for k in _parked.size():
 		var s := m.skaters[_parked[k]]
 		var sz := 1.0 if (k / 2) % 2 == 0 else -1.0
 		if drill != null and drill.resets:
 			sz = -Rink.attack_sign(m.skaters[drill.who].team)   # the Shooting drill: all at the far end, out of the way
-		if "benched" in m:
-			m.benched[s.id] = true
+		m.benched[s.id] = true
 		s.pos = Match.bench_spot(k, sz)
 		s.vel = Vector3.ZERO
-		if "no_pick" in s:
-			s.set("no_pick", 1.0)
+		s.no_pick = 1.0
 
 
 func _physics_process(dt: float) -> void:
@@ -2690,18 +2677,10 @@ func cam_target(id: int) -> Variant:
 
 
 ## Whether each skater's meter is past full and falling (the sim's Skater.charge goes 0 -> 1 -> 0 while held: its
-## charge_t, the seconds held, says so exactly; without it, the meter going down does).
+## charge_t, the seconds held, says so).
 func _track_charge() -> void:
 	for s in m.skaters:
-		var was: float = _charge_was.get(s.id, -1.0)
-		if "charge_t" in s and s.charge >= 0.0:
-			falling[s.id] = float(s.get("charge_t")) > Match.FILL
-		elif s.charge < 0.0 or was < 0.0:
-			falling[s.id] = false
-		elif s.charge < was - 0.0001:
-			falling[s.id] = true
-		elif s.charge > was + 0.0001:
-			falling[s.id] = false
+		falling[s.id] = s.charge >= 0.0 and s.charge_t > Match.FILL
 		_charge_was[s.id] = s.charge
 
 

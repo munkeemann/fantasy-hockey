@@ -12,6 +12,22 @@ $GODOT --headless --path . --script res://tools/tip_sim.gd -- --reps=108 --at=bl
 **What it leaves out:** the tipper stands still, nobody defends him, and his crosshair is a stand-in for a person's
 (straight ahead, or on the open corner). It compares tippers; it doesn't say how often a match gives the chance.
 
+## After ticket 403, 18 Dec 2026 (seed 1, 2592 shots a tipper, `--at=blade --tippers=monk,monk_lt,ranger_lt`)
+
+The owner chose "shorten it to about a normal tip's reach": the Monk tipped shots in from the far spot, 12.5 m out, whenever
+he aimed. Now he tips only within `TIP_AUTO` 11 m of the net, aimed or not (Claude's number: anyone else's held-LT tip-in
+has no distance limit, and 11 m was already his unaimed tip's). Shots meant for him; goals, then tipped (on net), taken:
+
+| | Monk before | Monk after | Monk, LT held before | Monk, LT held after | Ranger, LT held |
+|---|---|---|---|---|---|
+| everything | 43%; 80% (100%), 5% | 43%; 72% (100%), 11% | 50% | 51% | 51% |
+| far 12.5 m | 2%; 50% (100%), 30% | 0%; 0% (0%), 67% | 29% | 34% | 66% |
+| far 12.5 m, facing middle | 0%; 100% (100%), 0% | 0%; 0% (0%), 74% | 27% | 37% | 74% |
+| far 12.5 m, facing corner | 7%; 100% (100%), 0% | 0%; 0% (0%), 73% | 28% | 30% | 70% |
+
+Every spot from 8 m in is the same before and after. At 12.5 m he takes the shot on his stick instead (or, LT held,
+one-times it like anyone: the "tipped" column for LT held counts his one-timers too).
+
 ## After ticket 276, 16 Dec 2026 (seed 1, 2592 shots a tipper in each half)
 
 Both weak spots below (2 and 3) are fixed. The same shots on master just before and after (master's goalie and crosshair

@@ -251,7 +251,7 @@ def shots_of(m):
         person = bool(me.get("person"))
         out.append({
             "t": t, "who": who, "person": person, "role": me.get("role", "?"), "team": team, "dist": dist,
-            "angle": ang, "speed": e.get("power", 0.0) * 38.0,   # the shot event's power is its speed over 38 m/s
+            "angle": ang, "speed": e.get("speed", e.get("power", 0.0) * 38.0),   # the real speed (power stops at 38 m/s; old logs have only it)
             "lifted": e.get("lifted"), "one_timer": bool(e.get("one_timer")), "on_target": e.get("on_target"),
             "result": result, "cross_x": cross_x, "cross_y": cross_y, "net_w": net_w,
             "goalie_off": g_off, "goalie_side": g_side,

@@ -41,7 +41,7 @@ const COLOR := Color(0.6, 0.66, 0.74)   # pale blue-grey: on the near-white ice 
 
 ## What marks a skater in this state leaves (DOWN, GETUP, PINNED, HEADLESS, EXPLODED and SAVE: none).
 const MARKING := [Skater.State.SKATE, Skater.State.STOP, Skater.State.SHOOT, Skater.State.CHECK, Skater.State.DEKE,
-	Skater.State.SPIN, Skater.State.POKE, Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.CELEBRATE,
+	Skater.State.GOALIE, Skater.State.BUTTERFLY, Skater.State.CELEBRATE,
 	Skater.State.SWING, Skater.State.STICK, Skater.State.BOW, Skater.State.SMITE, Skater.State.CAST, Skater.State.ROOTS]
 
 const SHADER := """

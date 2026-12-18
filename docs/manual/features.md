@@ -19,7 +19,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330; 58: the deke that beats a defender, #390; 59: the December classes, #386-#389). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" in `docs/manual/pipelines.md`.
@@ -35,6 +35,10 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   the same way (`Skater.ROLES["cleric"]`, selfplay's `c`: `--lineup=hmc,hml`). See "The Cleric" in `docs/manual/pipelines.md`.
   Another, the Monk (#173; a medium; a Meshy human monk and orc monk), the same way (`Skater.ROLES["monk"]`,
   selfplay's `k`: `--lineup=hkl,hkl`). See "The Monk" in `docs/manual/pipelines.md`.
+  The Dragon-Knight (#386; a heavy; `scripts/sim/dragon_knight.gd` behind `Kits`, selfplay's `f`): `docs/classes/dragon.md`.
+  The Bulwark (#387; a heavy; `scripts/sim/bulwark.gd`, selfplay's `b`): `docs/classes/bulwark.md`.
+  The Riftweaver (#389; a light; `scripts/sim/riftweaver.gd`, selfplay's `w`): `docs/classes/riftweaver.md`.
+  The Bard (#388; a light; `scripts/sim/bard.gd`, selfplay's `n`): `docs/classes/bard.md`.
 - Shooting is the owner's rule from Slampipe: the puck goes exactly where the crosshair is (no aim assist, no random
   spread for people). Hold LT to fill the power meter and let go; the meter fills then falls, the bottom is a fake.
   How long it is held picks the shot (#217, the owner: "let's do this from the design doc next"): a tap (under 0.15 s)
@@ -226,7 +230,7 @@ and body take one under 0.55 m); a slow puck it takes, a hard one bounces back o
 the Barbarian's (both factions', #254) is a bat swing that knocks an opponent's head off, #63 (his passive, rebuff: an opponent medium or light skater who
 bumps into him is knocked back a little, on its feet, puck kept, #168; with the puck, Y is his blast, #160: it charges his
 next shot, which bursts the first light or medium opponent in its way, floors a heavy, never a goalie, and flies on at
-80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net); his next Y 7 s later, 5.25 s after a swing, which reaches 2.375 m, #282; lost with the puck); Y with the puck is each class's with-the-puck ability
+80% of its speed, on its own path (#208: his charged crosshair looks through opponents to the net; #400: a kneeling blocker is blasted too, and a defender in its way screens the goalie until the blast, 0.25 s); his next Y 7 s later, 5.25 s after a swing, which reaches 2.375 m, #282; lost with the puck); Y with the puck is each class's with-the-puck ability
 where one is built (`Skater.PUCK_ABILITIES`, `Match._puck_ability`); the Ranger's an arrow off its bow-stick toward the
 crosshair that bursts a light skater, floors a medium and staggers a heavy, #115; with the puck the Ranger's Y arms the
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
@@ -250,7 +254,7 @@ on; the same 10 s cooldown; his passive, steadfast: a check can't pin him to the
 Sorcerer's a freeze, #159 in place of #126's ice wall: the puck within 3 m of her (#279) freezes where it is for 1.5 s, its
 carrier loses it, nobody (goalies too) can take it or move it till it thaws; out of range nothing happens and no
 cooldown; her next Y 15 s later (#303), not with the puck, #126; with the puck her mirrors, #163: two copies of her 3.5 m either side, all
-facing the net, the left stick picking her spot, a check popping a copy, 4 s, her next Y 10 s later (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
+facing the net, the left stick picking her spot, a check popping a copy, 4 s (#400: the goalie guards one of the three, her 40% of the time, for 1 s), her next Y 10 s later (her passive, magic attraction: a loose puck within 2.75 m of her blade slides to her stick); the Druid's
 Entangling Roots, a line of vines bursting through the ice from him the way he aims, 0.13 s after Y, 12 m long (to the
 boards at most) and 1.5 m wide, holding every opponent skater on it in place (it stops and can't skate, skate backwards
 or sprint for 1.5 s, a heavy 1.1 s, but stays on its feet, turns, keeps the puck, passes, shoots and dangles; never a
@@ -260,7 +264,7 @@ someone; online version 38): Y without the puck always casts, 16.5 s apart, #141
 thorns: a stick check on him tangles the checker, a 0.5 s stumble); the Cleric's holy shield, #175: the Paladin's holy light for 2 s on the teammate in the
 crosshair (up to 22.5 m), else the nearest within 11.25 m (#280), never herself or a goalie, nobody there nothing and no cooldown;
 with the puck Y arms her next shot, #198 (a gold glow on the blade; lost with the puck or a pass): that LT shot, at the
-meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable; 10 s
+meter's speed, curves to the opponents' net's corner nearest the crosshair, a golden trail behind it, saveable (a bot aims it 2.5 m wide of the post, low, #400); 10 s
 apart (her passive, silence: an opponent within 4 m of her can't use Y); the Rogue's smoke bomb, thrown at the
 crosshair's spot (up to 15 m): a cloud 4 m across for 2 s that hides the puck (from people and bots) and makes the
 goalie read a shot through it 0.15 s later, 10 s apart, #174 (with the puck, his sneak attack, since #283 an automatic
@@ -419,7 +423,9 @@ drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compend
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff
 dots in front of the net, put back there with the puck after every shot; the HUD counts the shots; #378: a Spot row
 under Drill, on Shooting only, picks the spot: between the dots, the goal-line corners, the dots, the slot, the points
-or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`) or Checking (#87,
+or Cycle, `ShotDrill.SPOTS` / `pick`, this run only; `--shooting --spot=left-dot`; dev note 12-18: the pause menu has the
+Spot row too, `ShotDrill.repick` on resuming, and Y with the puck arms the shot there, `ShotDrill.ARMS`: the Ranger's bow
+shot, the Cleric's guided shot, the Barbarian's blast, ready again after each reset) or Checking (#87,
 the owner: "Put one enemy dummy against the boards so I can practice checking against the boards. have one skating top
 speed back and forth, up and down the rink in a line. have one dummy stationary near center ice."): the other team's
 three skaters stay on as dummies (`scripts/sim/dummy_drill.gd`, `DummyDrill`; Game runs it round `Match.step` like the

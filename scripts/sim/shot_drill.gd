@@ -15,6 +15,10 @@ extends RefCounted
 ## dots (the default), the two goal-line corners low by the boards, the two faceoff dots, the slot, the two tops of the
 ## circles toward the blue line, or Cycle (the next spot after each shot). Left and right are the shooter's, facing the
 ## net they attack; on a spot off the middle they face the net, and so do the cameras after each reset.
+##
+## Dev note 2026-12-18 (the owner: "can't activate Y in drill mode, or switch to different shooting spot"): Y with the
+## puck works when it changes the shot (ARMS: the Ranger's bow shot, the Cleric's guided shot, the Barbarian's blast),
+## its cooldown cleared at each reset so every shot can be one; the pause menu has the Spot row too (repick).
 
 const SETTLE := 1.0            # seconds the end of a shot (a save, a miss) stays to be seen before the reset
 const GOAL_WAIT := 1.6         # after a goal (the GOAL banner)
@@ -26,6 +30,10 @@ enum State { READY, FLYING, OVER }
 const SPOT_NAMES := ["Between the dots", "Left goal line", "Right goal line", "Left dot", "Right dot", "Slot",
 		"Left point", "Right point", "Cycle"]
 const CYCLE := 8               # SPOT_NAMES' last: each spot in turn
+## The with-the-puck abilities (Skater.puck_ability) the shooter may use on the spot: the ones that arm the next shot.
+## The others move the skater or the puck off the spot (the wrap-around, the burst, the penguin, the mirrors) or mean
+## nothing with nobody to check him (the holy light): left out, as the drill keeps him on the spot (Claude's choice).
+const ARMS := ["rocket", "guided", "blast"]
 ## The spots in the shooter's frame: x across (+ the shooter's right as they face the net), y metres up the ice from
 ## centre, measured off the owner's picture and built from the Rink so they follow its SCALE: the goal-line corners
 ## 1.75 m out from the goal line, 11.4 m out from the middle (about 2.5 m from the boards there); the dots; the slot
@@ -105,8 +113,8 @@ func begin(m: Match) -> void:
 		reset(m)
 
 
-## Before the match's tick: the shooter stays on the spot (skating, sprint, checks, dekes and class abilities are off;
-## aiming, shooting and passing on A, #86, are theirs).
+## Before the match's tick: the shooter stays on the spot (skating, sprint, checks and dekes are off; aiming, shooting,
+## passing on A, #86, and Y with the puck when it arms the shot, ARMS, are theirs).
 func before_step(m: Match, intents: Array) -> void:
 	if not resets or who < 0 or who >= intents.size() or intents[who] == null:
 		return
@@ -117,7 +125,8 @@ func before_step(m: Match, intents: Array) -> void:
 	it.body = false
 	it.check = false
 	it.stop = false
-	it.ability = false
+	var s := m.skaters[who]
+	it.ability = it.ability and s.has_puck and s.puck_ability() in ARMS
 
 
 ## After the match's tick: follow the shot (its path, how it ended), and in the drill put everyone back after it.
@@ -181,6 +190,20 @@ func _ended(m: Match) -> String:
 	return ""
 
 
+## The spot picked again mid-drill (the pause menu's Spot row): `k` a SPOT_NAMES index. Another spot (or Cycle on or
+## off): the shooter goes there at once, the count kept; the same one: nothing.
+func repick(m: Match, k: int) -> void:
+	var cyc := k == CYCLE
+	var to := 0 if cyc else clampi(k, 0, SPOTS.size() - 1)
+	if cyc == _cycle and (cyc or to == spot_now):
+		return
+	_cycle = cyc
+	spot_now = to
+	_began = false
+	if resets:
+		reset(m)
+
+
 ## The shooter back on the spot facing the net with the puck, the goalie back in the crease, play on.
 func reset(m: Match) -> void:
 	if _cycle and _began:
@@ -201,6 +224,7 @@ func reset(m: Match) -> void:
 	s.pass_t = -1.0
 	s.pass_charge = -1.0
 	s.cooldown = 0.0
+	s.ability_cd = 0.0   # (dev note 12-18: Y, ARMS, ready for every shot)
 	s.no_pick = 0.0
 	s.stamina = 1.0
 	m.give_puck(s)

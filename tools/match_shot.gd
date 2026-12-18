@@ -81,6 +81,74 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## #386 on, the December classes' moments: --moment=<one> puts that class in team 0's middle place (`--after` s past Y).
+## breath: the Dragon-Knight breathes fire on three of team 1 in front of him (the Rogue bursts, the Ranger bursts, the
+## Barbarian is floored), his scorched ice behind him. Cameras <moment>.json from his left, <moment>_top.json from above.
+## ward: the Bulwark's ward up, team 1's Ranger shooting at it from 7 m ahead (--after s past Y: 0.45, the puck coming off).
+const KIT_MOMENTS := {"breath": "dragon", "ward": "bulwark", "blink": "riftweaver", "chord": "bard"}
+
+
+## Stages a KIT_MOMENTS moment: everyone out of the way, its class (team 0's middle) skating up the ice, Y pressed.
+func _kit_stage(m: Match, moment: String, intents: Array) -> int:
+	var k: Skater = m.team_skaters(0)[1]
+	for o in m.skaters:
+		o.has_puck = false
+		if not o.is_goalie():
+			o.pos = Vector3(-9.0 + 3.0 * (o.id % 3), 0.0, -14.0 - 2.0 * (o.id / 3))
+			o.vel = Vector3.ZERO
+			o.state = Skater.State.SKATE
+			(intents[o.id] as Intent).clear()
+	k.pos = Vector3(-2.0, 0.0, 2.0)
+	k.facing = 0.0
+	k.vel = Vector3(0.0, 0.0, 5.0)
+	k.ability_cd = 0.0
+	m.puck.pos = Vector3(8.0, Rink.PUCK_H, 8.0)
+	m.puck.vel = Vector3.ZERO
+	m.puck.holder = -1
+	var foes := m.team_skaters(1)
+	match moment:
+		"breath":
+			# his trail behind him: he has been skating up the ice
+			for i in 8:
+				k.trail.append(Vector3(-2.0, 0.0, 2.0 - 0.35 * (8 - i)))
+				k.trail_t.append(m._time - 0.1 * (8 - i))
+			foes[2].pos = k.pos + Vector3(0.4, 0.0, 2.2)    # the Rogue
+			foes[1].pos = k.pos + Vector3(-0.9, 0.0, 3.2)   # the Ranger
+			foes[0].pos = k.pos + Vector3(1.0, 0.0, 3.4)    # the Barbarian
+			for f in foes:
+				f.facing = PI
+		"ward":
+			k.vel = Vector3(0.0, 0.0, 0.5)
+			foes[1].pos = k.pos + Vector3(0.4, 0.0, 7.0)    # the Ranger, the puck on her stick
+			foes[1].facing = PI
+			m.give_puck(foes[1])
+		"blink":
+			# the puck on his stick, a Barbarian closing in front: he blinks past on the right
+			m.give_puck(k)
+			foes[0].pos = k.pos + Vector3(0.0, 0.0, 2.0)
+			foes[0].facing = PI
+			(intents[k.id] as Intent).move = Vector3(-0.5, 0.0, 1.0).normalized()
+		"chord":
+			# two teammates skating with him, one 3 m off, one 7 m (in the chord's reach, not his plain song's)
+			var mates := m.team_skaters(0)
+			mates[0].pos = k.pos + Vector3(3.0, 0.0, 0.5)
+			mates[2].pos = k.pos + Vector3(-7.0, 0.0, 1.0)
+			for t in [mates[0], mates[2]]:
+				t.vel = Vector3(0.0, 0.0, 5.0)
+				t.facing = 0.0
+	(intents[k.id] as Intent).ability = true
+	(intents[k.id] as Intent).target = k.pos + Vector3(0.0, 0.0, 3.0)
+	return k.id
+
+
+## Each tick after the stage: what the class keeps doing (ward: the Ranger shoots at the ward once it is up).
+func _kit_hold(m: Match, moment: String, intents: Array, who: int) -> void:
+	if moment == "ward":
+		var r: Skater = m.team_skaters(1)[1]
+		if r.has_puck and m.skaters[who].ward_t > 0.0 and m.skaters[who].ward_t < Bulwark.WARD_TIME - 0.15:
+			m.release(r, m.skaters[who].pos + Vector3(0.0, 0.7, 0.0), 22.0, true)
+
+
 func _flag(name: String, default: String) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--" + name + "="):
@@ -146,7 +214,7 @@ func _run() -> void:
 	# skates in after; --after s past the burst (0.7: the cloud full, the puck in it not drawn). The player camera
 	# behind him; smoke.json from the side, the cloud and him in the picture.
 	var mid_role: String = {"arrow": "ranger", "rocket": "ranger", "roots": "druid", "thorns": "druid", "penguin": "druid",
-			"smoke": "rogue", "flurry": "monk", "wrap": "rogue", "tips": "monk"}.get(moment, "ranger")
+			"smoke": "rogue", "flurry": "monk", "wrap": "rogue", "tips": "monk"}.get(moment, KIT_MOMENTS.get(moment, "ranger"))
 	var last_role := "cleric" if moment in ["guided", "shield"] else "rogue"
 	var m := Match.new([["paladin" if moment == "smite" else ("sorcerer" if moment in ["freeze", "attract", "mirrors"] else "heavy"), mid_role, last_role],
 			[{"roots": "druid", "shield": "cleric"}.get(_flag("spell", "freeze"), "sorcerer"), "ranger", "rogue"] if moment == "conc" else Match.USUAL],
@@ -794,6 +862,22 @@ func _run() -> void:
 					break
 				cam.set_look(mk2.facing, PlayerCam.PITCH_START)
 				cam.follow(mk2.pos, Vector3.ZERO, DT)
+		if KIT_MOMENTS.has(moment):   # #386 on: a December class's ability, staged (_kit_stage)
+			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
+				staged = true
+				who = _kit_stage(m, moment, intents)
+				shot_at = t
+				cam.reset_behind(m.skaters[who])
+			elif staged:
+				for o5 in m.skaters:
+					if not o5.is_goalie():
+						(intents[o5.id] as Intent).clear()
+				_kit_hold(m, moment, intents, who)
+				if t - shot_at >= after:
+					found = true
+					break
+				cam.set_look(m.skaters[who].facing, PlayerCam.PITCH_START)
+				cam.follow(m.skaters[who].pos, Vector3.ZERO, DT)
 		if moment == "wrap":
 			if not staged and t >= min_t and m.phase == Match.Phase.PLAY:
 				staged = true
@@ -967,7 +1051,8 @@ func _run() -> void:
 			continue
 		if moment == "smite":
 			continue     # (#123: staged above; the camera stays behind the Paladin)
-		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry", "wrap", "conc"]:
+		if moment in ["wall", "attract", "roots", "thorns", "mirrors", "penguin", "guided", "shield", "smoke", "flurry", "wrap", "conc"] \
+				or KIT_MOMENTS.has(moment):
 			continue     # (#126, #141, #175, #174, #173: staged above; the camera stays behind the Sorcerer / the Druid / the Cleric / the Rogue / the Monk)
 		if moment == "goalie":
 			cam.follow(m.skaters[6].pos, m.skaters[6].vel, DT)
@@ -1215,6 +1300,13 @@ func _run() -> void:
 		cams[moment + "_top"] = [goal + Vector3(0.0, 15.0, -9.0), goal + Vector3(0.0, 0.0, -5.0), 60.0]
 		print("GOALIE %s: %.2f m from the middle of its goal line, state %s, roam %d; puck (%.1f, %.1f)" % [moment,
 				gp.distance_to(goal), Skater.State.keys()[gk.state], m.goalie_roam[1], m.puck.pos.x, m.puck.pos.z])
+		victim = -1
+	if KIT_MOMENTS.has(moment):   # #386 on: from his left, a little in front, and from above behind
+		var kz: Skater = m.skaters[who]
+		var kf := kz.forward()
+		var kr := kz.right()
+		cams[moment] = [kz.pos + kf * 3.0 - kr * 6.5 + Vector3(0.0, 2.6, 0.0), kz.pos + kf * 2.0 + Vector3(0.0, 0.8, 0.0), 55.0]
+		cams[moment + "_top"] = [kz.pos - kf * 4.5 + Vector3(0.0, 8.0, 0.0), kz.pos + kf * 2.5, 55.0]
 		victim = -1
 	if victim >= 0:
 		var a := m.skaters[who].pos

@@ -54,68 +54,10 @@ func _run() -> void:
 		s.set_state(st)
 		v.sync(s, DT)
 	_expect(v.fallback, "missing look falls back to the capsule")
-	_check_spin(root)
 	_check_shift(root)
 	_check_carry(root)
 	print("CHECK %s (%d failures)" % ["ok" if fails == 0 else "FAILED", fails])
 	quit(0 if fails == 0 else 1)
-
-
-## A spin-o-rama takes the puck to the other side (the sim flips stick_side as it starts): the stick goes over halfway
-## round, and the spin keeps turning the same way through the swap.
-## The spin-o-rama keeps the puck on the stick (Match._spin, Skater.spin_turn): the stick stays on its side (no mirror
-## swap), the clip turns one way, and the drawn blade stays at Skater.blade() every frame as the body goes round.
-func _check_spin(root: Node3D) -> void:
-	var v := SkaterView.new()
-	root.add_child(v)
-	v.setup("realm_light", 0, Color(0.2, 0.55, 1.0))
-	if v.fallback:
-		return
-	var skel := v._model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var stick := skel.find_bone("fb_stick")
-	var info := {}
-	var f := FileAccess.open("res://assets/skaters/realm_light.json", FileAccess.READ)
-	if f:
-		info = JSON.parse_string(f.get_as_text())
-	var stick_len: float = info.get("stick_len", 1.0)
-	for side in [1.0, -1.0]:
-		var s := _skater("light", 0)
-		s.stick_side = side
-		s.has_puck = true
-		s.vel = Vector3(0.0, 0.0, 6.0)
-		s.set_state(Skater.State.SKATE)
-		for i in 20:
-			v.sync(s, DT)
-		var before: float = v.get("_mirror")
-		s.deke_dir = -s.stick_side          # as Match._spin starts it
-		s.set_state(Skater.State.SPIN)
-		var clips := []
-		var mirrors := []
-		var worst := 0.0
-		var worst_at := 0
-		var k := 0
-		while s.state_t < Match.SPIN_TIME:
-			v.sync(s, DT)
-			clips.append(v.get("_slot_clip")[v.get("_slot")])
-			mirrors.append(v.get("_mirror"))
-			var bp := skel.get_bone_global_pose(stick)
-			var gt := skel.global_transform
-			var heel := gt * (bp * Vector3(0.0, stick_len / gt.basis.y.length(), 0.0))
-			var d := Vector2(heel.x - s.blade().x, heel.z - s.blade().z).length()
-			if d > worst:
-				worst = d
-				worst_at = k
-			s.state_t += DT
-			k += 1
-		_expect(mirrors.min() == before and mirrors.max() == before, "spin side %+d: the stick stays on its side (%s)" % [
-				int(side), mirrors])
-		var turn := []          # which way it turns on screen: the clip's way times the mirror
-		for i in clips.size():
-			turn.append((1 if clips[i] == "spin" else -1) * int(mirrors[i]))
-		_expect(turn.min() == turn.max(), "spin side %+d: keeps turning one way (%s)" % [int(side), turn])
-		_expect(worst < 0.3, "spin side %+d: the blade heel stays at Skater.blade() (worst %.2f m, frame %d of %d)" % [
-				int(side), worst, worst_at, k])
-		print("SPIN side %+d: blade heel vs Skater.blade() worst %.2f m (frame %d of %d)" % [int(side), worst, worst_at, k])
 
 
 ## Stickhandling (ticket 245: scripts/view/stick_hands.gd), for every look built with the hip carry, both stick sides:
@@ -392,9 +334,7 @@ func _check_look(root: Node3D, look: String) -> void:
 			# a dangle's puck across to the backhand (#218: a light skater's spot, Match.BACKHAND*), held
 			["across", Skater.State.SKATE, {"has_puck": true, "hand_f": -(Match.BACKHAND + Match.BACKHAND_REACH),
 					"hand_z": Match.BACKHAND_Z}],
-			["spin+", Skater.State.SPIN, {"deke_dir": 1.0}],
-			["spin-", Skater.State.SPIN, {"deke_dir": -1.0}],
-			["poke", Skater.State.POKE, {}],
+			["stick", Skater.State.STICK, {}],
 			["down", Skater.State.DOWN, {"down_dir": Vector3(1, 0, 0)}],
 			["getup", Skater.State.GETUP, {}],
 			["celebrate", Skater.State.CELEBRATE, {}],

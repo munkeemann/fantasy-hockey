@@ -35,6 +35,13 @@ const POP_FADE := 0.35        # s a popped (or ended) mirror shimmers away
 const SIDE_MIN := 0.35        # the left stick this far to a side (and more to the side than forward) picks that side
 const STICK_REACH := 0.1      # m past the stick check's STICK_R (on the fake puck) / the body (on the mirror) that pops it
 const REAL_PICK := 0.4        # bots: the share of defenders that guess the real one (each mirror 0.3 while both live)
+# #400 (the owner: "for sorcerer, her Y should give her an advantage too since the goalie has 3 spots to guard instead of
+# 1, at least for a moment until he recognizes the true skater"): the opposing goalie guards one of the three as a
+# defender bot guesses (chase_spot: the real one REAL_PICK of the time), until GOALIE_SEES s after the cast, when it
+# recognizes the true one (Goalie.seen_puck). A shot she takes while it guards a mirror it reads GOALIE_LATE s late
+# (Puck.read_late; Match._let_go), on top of being out of position.
+const GOALIE_SEES := 1.0
+const GOALIE_LATE := 0.15
 
 
 ## Y with the puck: the mirrors go up (returns true), or not now (false: Y then does what it did before).
@@ -225,6 +232,19 @@ static func chase_spot(c: Skater, d: Skater) -> int:
 			if u < acc:
 				return j
 	return c.mirror_spot
+
+
+## The spot the goalie guarding against carrier `c` watches (#400): while the mirrors are up and for GOALIE_SEES s after
+## the cast, its guess (chase_spot, as a defender's: its own id); after that, or with none up, hers.
+static func goalie_spot(c: Skater, g: Skater) -> int:
+	if not up(c) or c.mirror_t >= GOALIE_SEES:
+		return c.mirror_spot
+	return chase_spot(c, g)
+
+
+## Is the goalie guarding against carrier `c` watching a mirror, not her (#400)?
+static func fooled(c: Skater, g: Skater) -> bool:
+	return g != null and goalie_spot(c, g) != c.mirror_spot
 
 
 static func _pop_t(s: Skater, spot: int) -> float:

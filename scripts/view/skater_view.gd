@@ -41,7 +41,6 @@ const FADE := 9.0                      # blend weights move this fast (per secon
 const ACT_FADE := 0.10                 # seconds to cross-fade from one action clip to the next
 const RELEASE_HIT := 0.14              # where shoot_release's blade meets the puck (the sim's SHOOT starts there)
 const WRIST_DRAW := 0.4                # #217: how far through shoot_windup a wrist shot draws the stick at the meter's top
-const SPIN_CLIP_TURN := 0.62 / 0.7    # the spin clip has turned the full circle this far through (skate_poses.py)
 const SAVE_TIME := 0.45                # a goalie's SAVE before it settles again (goalie.gd)
 const KNEEL_AT := 0.2                  # s: the block clip (#154) is down on the knee by here, held after (skate_poses.KNEEL_AT)
 const TWIN := {"spin": "spin_r", "spin_r": "spin", "deke": "deke_l", "deke_l": "deke",
@@ -211,8 +210,8 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	_lean_node.add_child(_mirror_node)
 	_build_ring()
 	_build_spray()
-	var path := DIR + look + ".glb"
-	var scene: PackedScene = _shapes.get(look, null)
+	var path := DIR + ClassArt.model(look) + ".glb"   # (#386 on: a December class's stand-in till its model is built)
+	var scene: PackedScene = _shapes.get(ClassArt.model(look), null)
 	if scene == null:
 		scene = load(path) if ResourceLoader.exists(path) else null
 	if scene == null:
@@ -227,10 +226,11 @@ func _build_look(p_look: String, p_team: int, p_color: Color) -> void:
 	for clip in _player.get_animation_list():
 		_len[String(clip)] = _player.get_animation(clip).length
 	_tint(_model)
+	ClassArt.mark(_model, look)
 	_build_tree()
 	_build_head()
-	_hands = StickHands.make(look, _model)
-	_deke_hands = DekeHands.make(look, _model)
+	_hands = StickHands.make(ClassArt.model(look), _model)
+	_deke_hands = DekeHands.make(ClassArt.model(look), _model)
 	lit_by_fill(self)
 
 
@@ -292,6 +292,7 @@ func sync(s: Skater, dt: float) -> void:
 	_blast_view(s)
 	_charge_view(s)
 	_monk(s)
+	_kit_fx(s, dt)   # #386 on: the December classes' effects (ClassFx)
 	if s.state != _last_state:
 		if s.state == Skater.State.STOP and _spray != null:
 			_spray.amount = 28
@@ -310,15 +311,6 @@ func sync(s: Skater, dt: float) -> void:
 	if s.has_puck:
 		PuckView.carry_shift = puck_shift
 	_head(s)
-	if s.state == Skater.State.SPIN:
-		# The spin clip turns the body (and the stick) round by itself; while it is still fading in (or, with a shot
-		# queued, fading out under the wind-up: #29), the model turns the rest of the sim's spin_turn so the blade
-		# stays on the puck.
-		var shown := 0.0
-		for k in 2:
-			if _slot_clip[k] == "spin" or _slot_clip[k] == "spin_r":
-				shown += _w.act * (_w.slot if k == 1 else 1.0 - _w.slot)
-		rotation.y = s.facing + s.spin_turn() * (1.0 - shown)
 
 
 # ---------------------------------------------------------------- the clips
@@ -345,12 +337,6 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 		Skater.State.DEKE:
 			action = "deke_l" if s.deke_dir * sim_x * _mirror > 0.0 else "deke"
 			at = _fit(action, s.state_t, Match.DEKE_TIME)
-		Skater.State.SPIN:
-			action = "spin" if s.deke_dir * sim_x * _mirror > 0.0 else "spin_r"
-			at = _spin_at(action, s)   # (not entered since the Dash went, #86; kept should a Y ability bring it back)
-		Skater.State.POKE:
-			action = "poke"
-			at = _fit(action, s.state_t, Match.POKE_TIME)
 		Skater.State.STICK:
 			action = "poke"
 			at = _fit(action, s.state_t, Match.STICK_TIME)
@@ -515,14 +501,6 @@ func _drive(s: Skater, dt: float, lean_x: float, sim_x: float) -> void:
 func _set_slot_anim(slot: int, clip: String) -> void:
 	var bt := _tree.tree_root as AnimationNodeBlendTree
 	(bt.get_node(StringName("act%d" % slot)) as AnimationNodeAnimation).animation = StringName(clip)
-
-
-## Where in the spin clip its turn matches the sim's (Skater.spin_turn): the clip (tools/skaters/skate_poses.py spin())
-## turns the full circle by SPIN_CLIP_TURN of its length, eased (smoothstep); this undoes the ease.
-func _spin_at(clip: String, s: Skater) -> float:
-	var f := clampf(absf(s.spin_turn()) / TAU, 0.0, 1.0)
-	var u := 0.5 - sin(asin(1.0 - 2.0 * f) / 3.0)
-	return u * SPIN_CLIP_TURN * _clip_len(clip)
 
 
 ## A clip played over the sim's length for that state.
@@ -1058,6 +1036,24 @@ func _smite(s: Skater) -> void:
 		_smite_fx.update(s, Transform3D(Basis(Vector3.UP, s.facing), s.pos))
 
 
+## Each frame (#386 on): while one of the December classes' effects shows on this skater (ClassFx.showing) a ClassFx child
+## draws it; dropped when none shows.
+func _kit_fx(s: Skater, dt: float) -> void:
+	var on := ClassFx.showing(s)
+	var fx: ClassFx = get_node_or_null("KitFx") as ClassFx
+	if on and fx == null:
+		fx = ClassFx.new()
+		fx.build(s.id)
+		fx.name = "KitFx"
+		add_child(fx)
+	elif not on and fx != null:
+		remove_child(fx)
+		fx.queue_free()
+		fx = null
+	if on:
+		fx.update(s, dt)
+
+
 ## Each frame: while the Monk's flurry, burst or tip shows (#173: MonkFx.showing) a MonkFx child draws it (a separate
 ## piece so its look can be swapped), placed in this view's frame; dropped when none shows.
 func _monk(s: Skater) -> void:
@@ -1254,7 +1250,7 @@ func _tint(root: Node) -> void:
 				mi.set_surface_override_material(i, mat)
 			elif side >= 0 and m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture != null \
 					and not m.resource_name.begins_with("fb_"):
-				var u := uniform_material(look, side, m as BaseMaterial3D)
+				var u := uniform_material(ClassArt.model(look), side, m as BaseMaterial3D)
 				if u != null:
 					mi.set_surface_override_material(i, u)
 

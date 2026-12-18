@@ -397,6 +397,70 @@ static func symbol(what: String) -> Array:
 		"burst":   # the Monk's burst: three chevrons rushing right
 			for x in [-0.52, -0.1, 0.32]:
 				out.append({"pts": [Vector2(x, -0.42), Vector2(x + 0.3, 0.0), Vector2(x, 0.42)], "w": 0.13})
+		"breath":  # the Dragon-Knight's fire breath (#386): a cone of fire fanning up and right from a point, three tongues
+			out.append({"pts": [_diag(-0.78, 0.0), _diag(0.62, -0.5), _diag(0.74, -0.18), _diag(0.62, 0.0),
+					_diag(0.74, 0.18), _diag(0.62, 0.5)]})
+			for o in [-0.26, 0.0, 0.26]:
+				out.append({"pts": [_diag(-0.2, o * 0.5), _diag(0.5, o)], "w": 0.06, "cut": true})
+		"fire_puck":  # the Dragon-Knight's fire shot (#386): a puck with flames licking up from it
+			var pk := []
+			for i in 14:
+				var a := TAU * i / 14.0
+				pk.append(Vector2(cos(a) * 0.46, 0.4 + sin(a) * 0.2))
+			out.append({"pts": pk})
+			for f in [[-0.26, 0.5], [0.0, 0.78], [0.26, 0.5]]:
+				var x: float = f[0]
+				var h: float = f[1]
+				out.append({"pts": [Vector2(x - 0.14, 0.26), Vector2(x - 0.06, 0.26 - h * 0.6), Vector2(x, 0.26 - h),
+						Vector2(x + 0.06, 0.26 - h * 0.6), Vector2(x + 0.14, 0.26)]})
+		"ward":   # the Bulwark's ward (#387): a broad shield of light, an arc, with a puck bouncing off it
+			var arc := []
+			for i in 13:
+				var a := lerpf(-1.1, 1.1, i / 12.0)
+				arc.append(Vector2(sin(a) * 0.62, -0.05 - cos(a) * 0.62 + 0.62))
+			for i in 13:
+				var a := lerpf(1.1, -1.1, i / 12.0)
+				arc.append(Vector2(sin(a) * 0.5, 0.12 - cos(a) * 0.5 + 0.5))
+			out.append({"pts": arc})
+			out.append({"pts": [Vector2(-0.55, 0.72), Vector2(-0.1, 0.32), Vector2(0.5, 0.7)], "w": 0.07})
+		"ward_pass":   # the Bulwark's ward pass (#387): an arrow inside a ring of light
+			var ring := []
+			for i in 20:
+				var a := TAU * i / 20.0
+				ring.append(Vector2(cos(a) * 0.7, sin(a) * 0.7))
+			ring.append(ring[0])
+			out.append({"pts": ring, "w": 0.08})
+			out.append({"pts": [Vector2(-0.45, 0.06), Vector2(0.15, 0.06), Vector2(0.15, 0.22), Vector2(0.5, 0.0),
+					Vector2(0.15, -0.22), Vector2(0.15, -0.06), Vector2(-0.45, -0.06)]})
+		"blink":   # the Riftweaver's blink (#389): a dotted line from a small ring to a big one, he is gone and there
+			var r0 := []
+			var r1 := []
+			for i in 14:
+				var a := TAU * i / 14.0
+				r0.append(Vector2(-0.52 + cos(a) * 0.2, 0.38 + sin(a) * 0.2))
+				r1.append(Vector2(0.36 + cos(a) * 0.36, -0.3 + sin(a) * 0.36))
+			r0.append(r0[0])
+			r1.append(r1[0])
+			out.append({"pts": r0, "w": 0.07})
+			out.append({"pts": r1, "w": 0.09})
+			for k in 3:
+				var t0 := 0.2 + k * 0.22
+				var p0 := Vector2(-0.52, 0.38).lerp(Vector2(0.36, -0.3), t0)
+				var p1 := Vector2(-0.52, 0.38).lerp(Vector2(0.36, -0.3), t0 + 0.1)
+				out.append({"pts": [p0, p1], "w": 0.08})
+		"chord":   # the Bard's power chord (#388): a quaver note, and two sound arcs
+			out.append({"pts": [Vector2(-0.1, 0.45), Vector2(-0.1, -0.5), Vector2(0.25, -0.3)], "w": 0.09})
+			var head := []
+			for i in 13:
+				var a := TAU * i / 12.0
+				head.append(Vector2(-0.26 + cos(a) * 0.17, 0.45 + sin(a) * 0.12))
+			out.append({"pts": head, "w": 0.1})
+			for r in [0.32, 0.5]:
+				var arc := []
+				for i in 7:
+					var a := -0.7 + 1.4 * i / 6.0
+					arc.append(Vector2(0.15 + cos(a) * r, 0.05 + sin(a) * r))
+				out.append({"pts": arc, "w": 0.06})
 		"check":   # the body check: a fist, and the knock it lands
 			out.append({"pts": [Vector2(-0.5, -0.14), Vector2(0.26, -0.14), Vector2(0.3, 0.38), Vector2(0.12, 0.5),
 					Vector2(-0.4, 0.5), Vector2(-0.54, 0.3)]})
