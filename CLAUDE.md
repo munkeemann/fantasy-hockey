@@ -69,8 +69,8 @@ a platformer). Follow it here unless the person you are working with says otherw
   branches are merged together on one branch (the one tested in the playtest folder), and that branch goes up as a
   single pull request whose description closes every ticket in it (`Closes #N` per ticket).
 - Playtest loop: the person plays, says how it felt ("too much X", "the heavy should be slow"), and Claude turns that
-  into numbers, using the play log of that session (`python tools/session_report.py`) as evidence. Bots then play
-  hundreds of matches to check the change didn't break the balance.
+  into numbers, using the play log of that session (`python tools/session_report.py`) as evidence. The normal checks
+  (selfplay's short run included) guard the change; a balance run happens only when the owner asks (next bullet).
 - Balance runs only when the owner asks (16 Dec: "Could we switch to doing balance runs only when requested?"): the
   balance suite, `balance_check.gd` and `tournament_sim.gd` are never a step before shipping. Ship on the checks below.
 
@@ -121,8 +121,8 @@ a platformer). Follow it here unless the person you are working with says otherw
 - When a change is something players notice, put a line `For players: <what's new, in their words>` in its commit
   message (one line a thing; what the screen shows, no ticket talk): only those lines become "What's new" on the
   release and the page.
-- The owner pushes `master` after each round. With more than one person on the repo: pull before starting, work on a branch, open a pull request, never
-  force-push `master`.
+- Pull before starting, work on a branch, open a pull request, squash-merge it; never push or force-push `master`
+  directly.
 - How the code, branches and pull requests are handled is Sean's call (the owner, 17 Dec: "i'm deferring all major
   code/branching decisions to him"): ask him before changing any of it, and keep branches on GitHub few.
 - Pull requests are squash-merged and their branch on GitHub is deleted with the merge (#132; the repo allows squash
@@ -174,7 +174,7 @@ with a timeout (a parse error hangs instead of exiting).
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
 | developer chat (#337; after changes to it, `controls.gd` or the pause) | `$GODOT --headless --path . --script res://tests/dev_chat_check.gd -- --check` | `0 failed` |
-| privacy (before any release) | `python tools/privacy_check.py` | `clean` |
+| privacy (before every merge: each merge is a release) | `python tools/privacy_check.py` | `clean` |
 
 What each proves:
 - **sim**: the rules in the pure sim (`tests/sim_tests.gd`): shooting exactly where aimed, the meter, one-timers,
