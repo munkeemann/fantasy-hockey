@@ -10,8 +10,8 @@ extends RefCounted
 ## Buttons are named for the device in use (`pad`: a gamepad, else keyboard and mouse), from UiText.CONTROLS.
 
 ## The spider chart's corners, round from the top: [name, unit]. axis_value() says what each is.
-const AXES := [["Speed", "m/s"], ["Quickness", "m/s²"], ["Turning", ""], ["Stamina", "s"], ["Toughness", ""],
-		["Shielding", "%"], ["Shot", "m/s"]]
+const AXES := [["Speed", "mph"], ["Quickness", "mph/s"], ["Turning", ""], ["Stamina", "s"], ["Toughness", ""],
+		["Shielding", "%"], ["Shot", "mph"]]
 
 ## The waits after the with-the-puck abilities (Match.ability_cooldown has the ones without it), s; -1: not shown.
 const PUCK_COOLDOWNS := {
@@ -58,16 +58,18 @@ static func secs(x: float) -> String:
 	return num(x) + " s"
 
 
-static func metres(x: float) -> String:
-	return num(x, 1) + " m"
+## Metres as feet (#382: what a player reads is imperial; the game stays in metres).
+static func feet(x: float) -> String:
+	return Units.feet(x)
 
 
 static func pct(x: float) -> String:
 	return "%d%%" % roundi(x * 100.0)
 
 
+## m/s as mph (#382).
 static func speed(x: float) -> String:
-	return "%d m/s" % roundi(x)
+	return Units.mph(x)
 
 
 ## How long an ability (Skater.ABILITIES' and PUCK_ABILITIES' names) makes you wait, s; -1: nothing to say.
@@ -126,10 +128,11 @@ static func average() -> Array[float]:
 	return out
 
 
-## The real number under a corner's name: "13.8 m/s".
+## The real number under a corner's name: "31 mph" (axis_value is the game's m/s; #382 shows mph, whole).
 static func axis_text(i: int, role: String) -> String:
 	var unit: String = AXES[i][1]
-	var v := num(axis_value(AXES[i][0], role), 1 if unit != "" else 2)
+	var x := axis_value(AXES[i][0], role)
+	var v := str(Units.mph_of(x)) if unit.begins_with("mph") else num(x, 1 if unit != "" else 2)
 	return v if unit == "" else (v + unit if unit.begins_with("%") else v + " " + unit)
 
 
@@ -145,7 +148,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 			return {"line": "Hard to stop, and hard to turn. He clears the ice with the biggest hits in the game.",
 				"moves": [
 					move("BAT SWING", "swing", "A slow, hard swing of his war-cleaver. Any opposing skater it catches loses its head and sits out for %s." % secs(Match.HEAD_TIME),
-						["Reach " + metres(Match.SWING_REACH), "Wind-up " + secs(Match.SWING_WINDUP)]),
+						["Reach " + feet(Match.SWING_REACH), "Wind-up " + secs(Match.SWING_WINDUP)]),
 					move("BLAST", "blast", "Charges his next shot. It bursts the first light or medium skater in its way, floors a heavy and flies on. Lost if he passes or loses the puck, or is knocked down.",
 						["The shot keeps %s of its speed" % pct(Match.BLAST_KEEP)]),
 					move("REBUFF", "", "Light and medium opponents who bump into him are knocked back. They stay on their feet and keep the puck.", [])],
@@ -155,7 +158,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 			return {"line": "A walking wall. He smashes the ice around him and can't be moved off the puck.",
 				"moves": [
 					move("SMITE", "smite", "Slams his hammer on the ice. Opponents right where it lands lose their heads. Everyone else inside the crack is thrown back and loses the puck.",
-						["Reach " + metres(Match.SMITE_R), "Heads off within " + metres(Match.SMITE_KILL_R), "Wind-up " + secs(Match.SMITE_WINDUP)]),
+						["Reach " + feet(Match.SMITE_R), "Heads off within " + feet(Match.SMITE_KILL_R), "Wind-up " + secs(Match.SMITE_WINDUP)]),
 					move("HOLY LIGHT", "holy_light", "No check, stick or ability can move him or take the puck. Only the Sorcerer's freeze still works on it.",
 						["Lasts " + secs(Match.HOLY_TIME)]),
 					move("STEADFAST", "", "He can't be pinned to the boards. He braces, keeps skating and keeps the puck.", [])],
@@ -167,7 +170,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 					move("BOW SHOT", "arrow", "Looses an arrow at your crosshair. It bursts a light skater, knocks down a medium and makes a heavy stumble.",
 						["Takes %s to draw" % secs(Match.BOW_LOOSE)]),
 					move("ROCKET", "rocket", "Charges her next shot. The farther out she shoots it, the faster it flies and the harder it is to read. Lost if she passes or loses the puck, or is knocked down.",
-						["Up to " + speed(Match.ROCKET_SPEED), "At its best from %s out" % metres(Match.RANGE_FAR)]),
+						["Up to " + speed(Match.ROCKET_SPEED), "At its best from %s out" % feet(Match.RANGE_FAR)]),
 					move("FULL-POWER SHOT", "", "With the meter full, her slap shot is the hardest of all.",
 						[speed(Match.shot_speed_for(r, 1.0))] if not r.is_empty() else [])],
 				"good": ["Long shots with a clear lane", "Light skaters in the open", "Goalies who have to move"],
@@ -176,7 +179,7 @@ static func page(role: String, pad: bool) -> Dictionary:
 			return {"line": "He roots defenders to the ice, then rushes past them as a penguin.",
 				"moves": [
 					move("ROOTS", "roots", "A line of vines bursts from the ice where you aim and holds every opponent on it. They can still turn, pass and shoot. Knock him down and they are free.",
-						["Reach " + metres(Match.ROOTS_LEN), "Holds " + secs(Match.ROOTS_HOLD_TIME[0]), "A heavy " + secs(Match.ROOTS_HOLD_TIME[2])]),
+						["Reach " + feet(Match.ROOTS_LEN), "Holds " + secs(Match.ROOTS_HOLD_TIME[0]), "A heavy " + secs(Match.ROOTS_HOLD_TIME[2])]),
 					move("PENGUIN", "penguin", "Turns into a penguin: faster, stronger and harder to knock down. A knockdown ends it early.",
 						["Lasts " + secs(Match.PENGUIN_TIME), "%s better at everything" % pct(Skater.PENGUIN_BOOST - 1.0)]),
 					move("THORNS", "", "A stick check on him tangles the checker's stick and makes it stumble.",
@@ -187,44 +190,44 @@ static func page(role: String, pad: bool) -> Dictionary:
 			return {"line": "The fastest hands in front of the net. Never leave him alone there.",
 				"moves": [
 					move("FLURRY", "flurry", "%d quick jabs across the half circle in front of him. They knock loose any puck they touch." % Match.FLURRY_JABS,
-						["Reach " + metres(Match.FLURRY_REACH), "Lasts " + secs(Match.FLURRY_TIME)]),
+						["Reach " + feet(Match.FLURRY_REACH), "Lasts " + secs(Match.FLURRY_TIME)]),
 					move("BURST", "burst", "A burst of speed. It keeps going even if he passes the puck.",
 						["%s faster" % pct(Match.MONK_BURST_SPEED - 1.0), "Lasts " + secs(Match.MONK_BURST_TIME)]),
 					move("TIPS", "", "Tips a teammate's low shot into the net by himself, whichever way he faces. Aim past the goalie to pick the spot, or time a full one-timer with %s." % lt,
-						["Within %s of his blade" % metres(Match.TIP_R * float(r.get("tip", 1.0)))])],
+						["Within %s of his blade" % feet(Match.TIP_R * float(r.get("tip", 1.0)))])],
 				"good": ["Standing in front of the net", "Carriers who come at him head on", "Breakaways"],
 				"watch": ["His back: the flurry only covers his front", "Passes that go around him", "Body checks that clear him from the net"]}
 		"rogue":
 			return {"line": "A thief. He hides the puck, steals it, and sneaks it in behind your back.",
 				"moves": [
 					move("SMOKE BOMB", "smoke", "A cloud of smoke at your crosshair hides the puck. The goalie is slow to read a shot through it.",
-						["Throw up to " + metres(Match.SMOKE_RANGE), "%s wide" % metres(Match.SMOKE_R * 2.0), "Lasts " + secs(Match.SMOKE_LIFE)]),
+						["Throw up to " + feet(Match.SMOKE_RANGE), "%s wide" % feet(Match.SMOKE_R * 2.0), "Lasts " + secs(Match.SMOKE_LIFE)]),
 					move("SNEAK ATTACK", "sneak", "A wrap-around. Behind the opposing net and skating sideways, he whips round the post by himself and tucks the puck into the close corner, wherever you aim.",
 						["Best from the far side", "Costs nothing elsewhere"]),
 					move("PICKPOCKET", "", "Beside or behind a puck carrier, he may lift the puck onto his own stick.",
-						["Within " + metres(Match.PICK_NEAR), "%s chance a second" % pct(Match.PICK_RATE)])],
+						["Within " + feet(Match.PICK_NEAR), "%s chance a second" % pct(Match.PICK_RATE)])],
 				"good": ["Carriers who don't look back", "The ice behind the opposing net", "Screening the goalie with smoke"],
 				"watch": ["Carriers who keep him in front of them", "A goalie who guards the near post", "Body checks: one good hit floors him"]}
 		"sorcerer":
 			return {"line": "The puck does what she wants: it freezes, slides to her stick, or hides among her mirrors.",
 				"moves": [
 					move("FREEZE", "freeze", "Freezes the puck if it is near her. Whoever had it loses it, and nobody can take it until it thaws. Knock her down and it thaws at once.",
-						["Reach " + metres(Match.FREEZE_RANGE), "Lasts " + secs(Match.FREEZE_TIME)]),
+						["Reach " + feet(Match.FREEZE_RANGE), "Lasts " + secs(Match.FREEZE_TIME)]),
 					move("MIRRORS", "mirrors", "Two copies skate beside her. The left stick picks which of the three is really her. A check pops a copy. Both go if she is knocked down." if pad
 						else "Two copies skate beside her. Hold left or right to pick which of the three is really her. A check pops a copy. Both go if she is knocked down.",
-						["%s apart" % metres(Mirrors.GAP), "Last " + secs(Mirrors.TIME)]),
+						["%s apart" % feet(Mirrors.GAP), "Last " + secs(Mirrors.TIME)]),
 					move("MAGIC ATTRACTION", "", "A loose puck near her blade slides to her stick. Fast passes and shots go by.",
-						["Within " + metres(float(r.get("attract", 0.0)))])],
+						["Within " + feet(float(r.get("attract", 0.0)))])],
 				"good": ["Puck carriers who come close", "Loose pucks", "Beating one last defender"],
 				"watch": ["Carriers who swing wide or pass early", "The thaw: anyone can wait by the puck", "Body checks: she is light"]}
 		"cleric":
 			return {"line": "The best friend on the ice. She shields teammates and silences the other side.",
 				"moves": [
 					move("HOLY SHIELD", "shield", "Shields the teammate in your crosshair, or else the nearest one. No check, stick or ability gets at them. Knock her down and it ends.",
-						["Lasts " + secs(Match.HOLY_TIME), "Aimed up to " + metres(Match.SHIELD_RANGE_AIM), "Nearest within " + metres(Match.SHIELD_RANGE)]),
+						["Lasts " + secs(Match.HOLY_TIME), "Aimed up to " + feet(Match.SHIELD_RANGE_AIM), "Nearest within " + feet(Match.SHIELD_RANGE)]),
 					move("GUIDED SHOT", "guided", "Charges her next shot. It curves to the corner of the net nearest your crosshair. Lost if she passes or loses the puck, or is knocked down.", []),
 					move("SILENCE", "", "Opponents near her can't use their class ability.",
-						["Within " + metres(float(r.get("silence", 0.0)))])],
+						["Within " + feet(float(r.get("silence", 0.0)))])],
 				"good": ["Keeping a puck carrier on his feet", "Teams that lean on their abilities", "Shots from the side"],
 				"watch": ["Abilities used before she gets close", "Her soft shot: a body in the lane stops it", "Being knocked down, which ends the silence"]}
 	return {}
@@ -302,12 +305,12 @@ static func topic(id: String, pad: bool) -> Array:
 			return [["Stick check / deke", "Without the puck, push your stick out the way %s." % points],
 				["", "Touch the puck and it pops loose. You still have to win the race to it."],
 				["", "Heavy skaters reach %s, medium %s, light %s. Light ones can try again in %s, medium in %s, heavy in %s." % [
-						metres(Match.POKE_REACH["heavy"]), metres(Match.POKE_REACH["medium"]), metres(Match.POKE_REACH["light"]),
+						feet(Match.POKE_REACH["heavy"]), feet(Match.POKE_REACH["medium"]), feet(Match.POKE_REACH["light"]),
 						secs(Match.POKE_COOLDOWN["light"]), secs(Match.POKE_COOLDOWN["medium"]), secs(Match.POKE_COOLDOWN["heavy"])]],
 				["", "Catch a carrier who dekes or pulls the puck across toward you: it is easier to hit. Away from you, it is safe."]]
 		"blocking":
 			return [["Pass (hold) / Block", "Hold it without the puck to drop to one knee, your stick across the ice. Let go to get up."],
-				["", "Down there you cover %s across, and shots up to chest height." % metres(Match.BLOCK_HALF * 2.0)],
+				["", "Down there you cover %s across, and shots up to chest height." % feet(Match.BLOCK_HALF * 2.0)],
 				["", "A hard shot bounces off you. A slow one is yours."],
 				["", "On your feet you are in the way too: a lifted shot glances off your body."],
 				["", "You glide to a stop and turn slowly, so get into the lane first."]]

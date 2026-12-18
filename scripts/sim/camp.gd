@@ -57,7 +57,7 @@ const CARDS := {
 	"beads": {"brief": "tips in shots", "rank": ROYAL, "name": "Prayer Beads", "line": "Tips teammates' shots in front of the net.", "get": {"tip": 1.3}},
 	"oath": {"brief": "can't be pinned", "rank": ROYAL, "name": "Oath of the Wall", "line": "Can't be pinned to the boards, and 10% heavier.",
 		"get": {"steadfast": true}, "x": {"weight": 1.1}},
-	"veil": {"brief": "silences Y nearby", "rank": ROYAL, "name": "Veil of Silence", "line": "Opponents within 3 m can't use their Y ability.", "get": {"silence": 3.0}},
+	"veil": {"brief": "silences Y nearby", "rank": ROYAL, "name": "Veil of Silence", "line": "Opponents within 10 ft can't use their Y ability.", "get": {"silence": 3.0}},
 }
 
 

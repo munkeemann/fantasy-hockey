@@ -2357,7 +2357,7 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
     ahead of them (3-13 m up the ice, up to 12 m across), new ones each rep; one is the target, its name tag TARGET in
     gold (`SplitScreen.set_tag`), the other Dummy, and only the target can take the puck. The person passes with A
     (an LT shot counts too); the target taking it is CAUGHT, anything else (past it, stopped, the goalie, 2 s) MISSED.
-    HUD `CAUGHT n  MISSED n  NN m/s`, the toast says the pass's speed too. After a catch the target holds 0.5 s and
+    HUD `CAUGHT n  MISSED n  NN mph` (#382: shown in mph), the toast says the pass's speed too. After a catch the target holds 0.5 s and
     passes it back at power 0.4 (about 15 m/s); after a miss, or a return the person didn't take, the puck comes
     back by itself at the next rep (`fetch_puck`).
   - **One-timers**: the person starts on the Shooting drill's spot between the dots. A teammate on one of eight spots

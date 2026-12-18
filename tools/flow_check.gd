@@ -1513,7 +1513,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 		toasts.append_array(_run_toasts(2.5, hud))
 	_ok("passing: %s at the target three times: caught, the speed shown, the puck back each time, new spots each rep"
 			% ("A" if pad else "Space"), sd.good == 3 and sd.missed == 0 and spots_seen.size() == 3
-			and hud.match_state().clock.begins_with("CAUGHT 3  MISSED 0") and hud.match_state().clock.ends_with("m/s")
+			and hud.match_state().clock.begins_with("CAUGHT 3  MISSED 0") and hud.match_state().clock.ends_with("mph")
 			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT")),
 			"%s; toasts %s; %d spot pairs" % [sd.text(), str(toasts), spots_seen.size()])
 	for k in 180:
