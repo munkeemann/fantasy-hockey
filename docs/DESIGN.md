@@ -2319,7 +2319,7 @@ the other net (a person: `Aim.resolve` kind "net"; a bot: `Intent.target`; withi
 net even if he isn't facing the net"): low inside the post the goalie leaves more open, within `TIP_AUTO` 11 m:
 `release` from where it met it (`release`'s `at`), exactly toward that point, at `TIP_KEEP` 85% of its speed (at least
 `TIP_SLOW` 22.47 m/s, 18 before #365); it's his shot. A person's crosshair whose line from the puck meets the goalie as it stands
-(`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). With LT held (`one_timer`) he leaves the puck to the
+(`_tip_into_goalie`, `TIP_OFF` 0.1 m) is no aim: `tip_auto` (#276). Further than `TIP_AUTO` 11 m from that goal he doesn't tip at all, aimed or not (#403, the owner: "shorten it to about a normal tip's reach"; before, an aimed tip worked from anywhere). With LT held (`one_timer`) he leaves the puck to the
 one-timer (a person's held LT, #375; a bot's timed, #348; `_leaves_to_one_timer`), and tips only one faster than `RECEIVE_MAX` or at its nearest just out of reach. Event `tip` (who, from, pos, to, speed); `tip_t`, `tip_at` drive the flash. The
 view: the `flurry` clip (`skate_poses.flurry`, baked at 60 fps so its jabs are the sim's: `skater_check` measures the
 drawn blade against `flurry_at`), `scripts/view/monk_fx.gd` (the blade's trail, the half disc, the burst's wind and

@@ -573,7 +573,8 @@ const TIP_MIN := 12.0          # m/s: a slower puck is taken, not tipped
 const TIP_KEEP := 0.85         # of its speed the tipped puck keeps
 const TIP_SLOW := 22.47        # m/s at least (18 + SHOT_EXTRA, #365)
 const TIP_NET := 3.0           # m: the aim must be this close to the other team's goal (the net, its goalie)
-const TIP_AUTO := 11.0         # m from the other team's goal: closer, he needs no aim (#253; about the faceoff dots and in)
+const TIP_AUTO := 11.0         # m from the other team's goal: closer, he needs no aim (#253; about the faceoff dots and in);
+#                                further out he doesn't tip at all, aimed or not (#403, the owner: "shorten it to about a normal tip's reach")
 const TIP_IN := 0.3            # m inside the post ...
 const TIP_LOW := 0.2           # ... and off the ice: where a tip with no aim goes (tip_auto)
 const TIP_OFF := 0.1            # m: a crosshair whose line to the net passes this close to the goalie is on it (#276): no aim
@@ -2701,10 +2702,13 @@ static func tip_reach(s: Skater) -> float:
 ## Where the Monk would tip a teammate's shot to (#173): a person's crosshair on the other team's net or goalie
 ## (Aim.resolve's point), a bot's Intent.target near that goal, else the net by itself (tip_auto, #253). A crosshair on
 ## the goalie is no aim (#276, the owner: "Yes let's do that"): the tip would go into it, so he picks the corner himself.
+## Vector3.INF further than TIP_AUTO from that goal (#403): no tip from there.
 func tip_aim(s: Skater, it: Intent) -> Vector3:
+	var goal := Rink.own_goal(1 - s.team)
+	if Vector2(s.pos.x - goal.x, s.pos.z - goal.z).length() > TIP_AUTO:
+		return Vector3.INF          # #403: too far out to tip, even aimed (he takes it, or it goes by, as anyone's)
 	if it == null:
 		return tip_auto(s)
-	var goal := Rink.own_goal(1 - s.team)
 	var at := Vector3.INF
 	if it.aim != Vector3.ZERO:
 		var res := Aim.resolve(self, s, it.aim_from, it.aim)
@@ -2712,7 +2716,7 @@ func tip_aim(s: Skater, it: Intent) -> Vector3:
 			at = res["point"]
 			if _tip_into_goalie(s, at):
 				var open := tip_auto(s)
-				if open != Vector3.INF:      # (further than TIP_AUTO out: his aim as it is)
+				if open != Vector3.INF:
 					return open
 	elif it.target != Vector3.ZERO:
 		at = it.target

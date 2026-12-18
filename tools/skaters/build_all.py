@@ -140,6 +140,8 @@ NO_QUIVER = {"realm_druid", "greenskins_druid"}
 # between big shoulders under a fur collar, so the lean every skater shares read as a hunch on him)
 UPRIGHT = {
     "realm_heavy": 20,
+    # #401, the owner: "stand the goblin lass more upright; she looks hunched next to the others"
+    "greenskins_rogue_lass": 15,
 }
 # look -> how it carries the stick when not the default (#38): "low", the top hand down at the hip (the owner's photo:
 # "I want them to hold the stick like this")
