@@ -315,6 +315,13 @@ held still counts for 0.2 s after the stick is let go (#67: a pad's stick is bac
 up, so letting go of both together read as no stick; `Match.stick_way`, `STICK_GRACE`). Works in both practice drills. See `docs/DESIGN.md`,
 Controls.
 
+Rumble (#394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity"): a person's own pad buzzes
+for their moments only (checks taken and landed, knocked down, killed, the shot by power, a PERFECT release's double tick,
+a one-timer, a pass received, goals, the goalie saving their shot, rooted or frozen, the puck lost): `scripts/view/rumble.gd`
+(`Rumble.PATTERNS`, `EVENTS`), fed every sim event by Game like Audio, only `Game.players`' "padN" devices, never online
+others or bots. Settings' Rumble row Off / Light / Full (Full by default). A new event that should be felt: a row in
+`EVENTS` and a case in sound_check. `docs/DESIGN.md`, "Rumble and cues for clarity (#394)".
+
 In goal (#103; `Controls.goalie`, `Goalie.person_step`): left stick or WASD slides across the crease (the goalie
 stays in its crease); the right stick flicked (past 0.6, re-armed under 0.3) starts a save move: up-left glove,
 up-right blocker, down-left left pad, down-right right pad, straight down five-hole (LT and RT together too); the

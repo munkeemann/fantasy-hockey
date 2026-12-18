@@ -341,6 +341,8 @@ Moved out of `CLAUDE.md` (#397). The short version, and the rules that apply to 
   `python tools/make_sfx.py --set=shot:3,1,2,4` (which take plays as which set), `--prep` (re-level). Paid:
   `--retake=shot:2` (a new take in set 2's place), `--more=...`. Raw takes and raw music stay in `src/` folders so
   re-cutting is free. Check with `tools/sound_check.gd` and `python tools/sfx_check.py`.
+  Cues for clarity (#394, `Audio.CUES`): short layers of sounds the game has, heard only for this PC's own people's
+  moments (puck lost, pass picked off, Y ready, Y denied, an armed shot fizzled, beaten by a deke); `Audio.cue(name, id)`.
 - **The skaters' voices** (#246, the owner: "make voices for each class. things like scoring a goal, taking a hit,
   stealing a puck, etc."; ElevenLabs text-to-speech, paid, about 6 credits a line): who speaks for each body and every
   word is `tools/voice_lines.json` (edit it there; [tags] say how, unspoken); `python tools/make_voices.py --dry`, then
