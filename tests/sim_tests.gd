@@ -8492,6 +8492,8 @@ func _heavy_bots() -> void:
 		h.no_pick = 0.3
 		var shot := -1
 		var had := -1
+		var squared := 0.0
+		var to_net := Vector3.ZERO
 		for k in 120:
 			var its := _intents(m)
 			its[0] = Bot.think(m, 0)
@@ -8499,12 +8501,17 @@ func _heavy_bots() -> void:
 			for e in m.events:
 				if int(e.get("who", -1)) == 0 and e["kind"] == "receive" and had < 0:
 					had = k
+					to_net = Vector3(g.x - h.pos.x, 0.0, g.z - h.pos.z).normalized()
+					squared = h.forward().dot(to_net)
 				if int(e.get("who", -1)) == 0 and e["kind"] == "shot" and shot < 0:
 					shot = k
 			if shot >= 0:
 				break
-		ok(shot >= 0 and had >= 0 and (shot - had <= 2) == bool(c[2]),
-				"#292: a rebound %s goes back at the net %s (on it at tick %d, shot at %d)" % [c[0], "at once" if c[2] else "once he has turned", had, shot])
+		# Behind him he turns to the net first: after he has it, or (since #324 moved where he stands) on his way to it, so
+		# he takes it already turned to the net (within BotMind.FACE_NET, the bots' own rule for a one-timer).
+		var turned: bool = (shot - had > 2) or squared >= cos(BotMind.FACE_NET)
+		ok(shot >= 0 and had >= 0 and (shot - had <= 2 if c[2] else turned),
+				"#292: a rebound %s goes back at the net %s (on it at tick %d, shot at %d, facing the net %.2f)" % [c[0], "at once" if c[2] else "once he has turned", had, shot, squared])
 	# Only heavies: one of them has the point all the same, and one the front of the net.
 	var hm := _point_stage([["heavy", "heavy", "heavy"], ["medium", "medium", "light"]], 60)
 	var hp := Bot.point_man(hm, 0)
