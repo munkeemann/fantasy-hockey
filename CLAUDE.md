@@ -650,6 +650,12 @@ off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 de
 0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
 6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
 Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
+No stutter of hockey stops (#324, Sean: "Fix bots spamming hockey stop near the line"; `Bot._stopping`, `_onside`,
+`_hold_at`): a bot's stop runs to the end and near the blue line or its spot it carries only what it can glide off. 16
+Dec, seed 100, 6 games, hockey stops a skater-second within 4 m of a blue line: 1.16 before, 0.17 after (offside on:
+1.56, 0.19), almost all of them under 0.4 s before; offside calls 10 before, 6 after. 20 games on seeds 100 / 200, master in brackets:
+goals 5.0 / 6.2 (6.3 / 6.0), save % 74.5 / 68.0 (70.8 / 69.0), problems 0; offside and icing on, seed 100: 1.7 offsides
+a game (1.8), 5.3 goals (6.3).
 The point man (#209; measured on master before the drills, elven arena and blast-path tickets; the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
 necessary"; `Bot.point_man`, `safety_man`; `docs/DESIGN.md`, "Bots: the point man"): one bot holds the offensive blue
 line while his team attacks (further out against a faster team), shoots from there now and then, and is the last man
