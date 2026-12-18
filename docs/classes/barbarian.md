@@ -95,6 +95,8 @@ Numbers from `scripts/sim/match.gd` (`BLAST_*`), all Claude's.
   crosshair is on the net, not his body, so the shot flies at the net, bursts the defender in its lane, and flies on
   into the net. (Before, the crosshair stopped on his body and the shot climbed at his chest, then sailed on up over
   the net, which looked like a bounce off him.) Teammates and the goalie still catch the crosshair.
+- **Speed:** the blast is his own shot at its own speed (ticket 365: every shot 4.47 m/s faster); let go in a gold band it is a
+  perfect one (ticket 364), up to 47.6 m/s for a perfect slap, 38.1 after a defender (`BLAST_KEEP`).
 - **Goalies** are never blasted: they save it as any shot, and that spends it. So does a teammate's touch, a stick
   check, a freeze, or the puck slowing right down.
 - **Lost:** if he's knocked off the puck, passes it, or is knocked down or killed (concentration, ticket 301) before he

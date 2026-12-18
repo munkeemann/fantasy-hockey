@@ -94,6 +94,12 @@ shot and made her deadly from range. Numbers from `scripts/sim/match.gd` (`ROCKE
   | Wrist shot, the meter's top | 31.6 | 36.8 | 40.8 | 42 / 50 |
   | Slap | 48.3 | 48.3 | 49.6 | 42 / 50 |
 
+  Since ticket 365 (Sean: "Bump up the speed of all shots by about 10 MPH") every number in this table is 4.47 m/s higher
+  (the whole bonus up to 54.47 m/s, `ROCKET_SPEED`, from her 46.47 full-power speed). Let go in a gold band (ticket 364,
+  Sean: "A perfect shot should also boost the speed of abilities") the rocket leaves at the perfect boost of her armed shot
+  at the meter's top (`Match.boosted`): a perfect wrist 55.2 m/s from 10 m, 56.1 from 26 m (her plain perfect wrist 55.2), a
+  perfect slap 64.9 / 66.4 (plain 64.9). Near the net her rocket adds nothing over a slap, so the gain is small.
+
   The puck keeps **0.2** of its usual drag till anything touches it or it bounces.
 - **The deadeye:** the further out she shoots it, the harder it is to read. From 10 m out it grows to all of it at
   26 m: there the goalie reads it late nine times in ten (#270: until then it doesn't move for it; #274: always in time
