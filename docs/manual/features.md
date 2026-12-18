@@ -203,7 +203,8 @@ heavy; stick checks from the other side meet the body); the meter's fake then a 
 (`Skater.blade`), the stick check and the flurry hit it where it really is, so a check aimed where it was misses; a
 light class's dangles reach furthest (`Match.DANGLE_REACH`); bots tap one against a stick check now and then and a
 heavy shields when pressed (`Bot._dangle_at`, `_shield_hold`); online version 34; picking the puck up with RB held goes
-back to normal skating (a dangle needs a new press); a wind-up still turns the body
+back to normal skating (a dangle needs a new press); each deke and dangle moves the body its own way, legs included (#414:
+`DekeHands.MOVES`, the view only); a wind-up still turns the body
 to the aim; goalies ignore it; the stride clip runs in reverse while he goes back; bots back off a carrier coming at them in their own
 half with it (`Bot.is_gapping`); online version 32 (INTENT's flag 64); see `docs/DESIGN.md`, "Skating backwards"
 (it was Sean's poke check, #54, until #77); B or Ctrl / C hockey stop; A or Space pass (#86, the owner: "get rid of the dash and switch it with
