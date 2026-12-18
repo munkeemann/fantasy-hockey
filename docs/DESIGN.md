@@ -536,9 +536,8 @@ interested to see what the goalie's save percentage is like when the bots lose a
 difficulty where the hardest difficulty is their current accuracy and lower the accuracy of each difficulty by 5%. Make
 steps expert (current accuracy), hard, normal, and easy."
 
-- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the best of them
-  and the default (Claude's pick: nothing changes for anyone
-  who ignores it).
+- Four levels, `Settings` "difficulty" 1-4 (`Bot.LEVEL_NAMES`): Expert, Hard, Normal, Easy. Expert is the best of them;
+  it was the default (Claude's pick) until #392 made Normal the fresh install's (below, "Onboarding defaults").
 - Accuracy is the share of the bots' shots on target, the same measure as the goalie's save % (#55: the shot would
   cross the goal line between the posts and under the bar with everyone taken away). Below Expert, `Bot.aim_error`
   moves every shot's target (any shot a bot asks for: the plain shot, the point shot, one-timers, the armed abilities'
@@ -563,6 +562,32 @@ steps expert (current accuracy), hard, normal, and easy."
 - Checks: sim_tests' `_difficulty` (the setting, each level missing more from 14 m,
   the same seed the same misses, practice / goalies / passes alone), flow_check's Bot difficulty row and BOTS plank
   steps, net_check's `difficulty`.
+
+## Onboarding defaults (#392)
+
+From the design review (18 Dec), "Onboarding defaults: Normal bots, Easy passing on, hold one-timers, two starter
+classes". The owner: "Yes, but don't limit to 2 classes. Have two classes that are beginner friendly."
+
+- **Normal bots:** `Settings` "difficulty" defaults to 3, Normal (Expert before). Only the default moved: a settings
+  file that has a level keeps it (the file writes every key, so anyone who saved anything before keeps Expert unless
+  they change it). Tool runs keep no file, so a game-launched tool run plays Normal unless it passes `--difficulty=`;
+  the sim tools that set `Match.difficulty` themselves, and practice (always 1), are unchanged.
+- **Easy passing on:** `Settings` "easy_pass" defaults to true (still the Developer page's row; a saved Off is kept).
+- **Hold one-timers:** nothing to set: holding LT as the pass comes is the only way since #375.
+- **Beginner-friendly classes:** every class stays open; two carry a gold "BEGINNER FRIENDLY" tag (`UiText.BEGINNER`,
+  `UiTheme.tag`): on the join screen's panel after the class name ("BEGINNER" when three or four people share the
+  row), on practice's class cards beside the weight, and under the name on their compendium page (an azure ink frame).
+  Claude's picks, from `docs/classes`:
+  - **The Paladin** (heavy): the smite hits everyone round his strike point, no aim; with the puck his holy light makes
+    him shrug off every hit for 2 s, so a beginner just skates; he can't be pinned to the boards.
+  - **The Cleric** (light): her shield goes to the teammate in her crosshair or, with nobody there, the nearest one by
+    itself; her armed shot curves into the corner nearest the crosshair on its own (forgiving aim); silence works by
+    standing near.
+  - Not picked: the Barbarian's swing and the Ranger's arrow and the Druid's roots need aim, the Rogue's wrap-around
+    and the Sorcerer's mirrors and freeze range need timing or position, the Monk's tips need placement.
+- Checks: flow_check's settings defaults on a fresh `Settings` and the tag on those two classes only (join panel,
+  practice card, compendium page). Pictures `docs/ui/lobby_beginner_1280x720.jpg`,
+  `docs/ui/compendium_paladin_beginner_1280x720.jpg`.
 
 ## The net (issue #11)
 
@@ -1234,7 +1259,7 @@ and Claude's choices, all numbers Claude's (constants `Match.BLOCK_*`):
   `why` "shoot only shoots" / "no aim" / "stick pushed" / "stick centred". `tools/session_report.py` reads both.
 - **Easy passing** (#212, the owner: "i think passing is still too difficult. can you make a developer toggle for
   "Easy passing" where it aims a the teammate nearest your LS input, adjusting for their trajectory?"): a Developer
-  row, Off / On, Off by default. Off, everything above is exactly as it was (the same line of code). On, a person's A
+  row, Off / On, On on a fresh install since #392 ("Onboarding defaults"; Off before). Off, everything above is exactly as it was (the same line of code). On, a person's A
   pass (`Match.easy_aim`, `_easy_pass`):
   - picks the teammate (never a goalie, nobody out of play, nobody within 0.5 m) whose blade lies at the smallest
     angle from the way the left stick points relative to the skater, or from straight ahead with the stick centred,

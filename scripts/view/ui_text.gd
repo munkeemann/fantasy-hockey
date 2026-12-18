@@ -9,6 +9,15 @@ const ROLE_ORDER := ["heavy", "ranger", "paladin", "sorcerer", "druid",
 	"monk",     # the Monk (#173)
 ]   # practice's class cards (#115, #123, #126, #141); the hidden classes have none (#242)
 
+## The two beginner-friendly classes (#392, the owner: "don't limit to 2 classes. Have two classes that are beginner
+## friendly."). Every class stays open; these two carry a "Beginner friendly" tag on the join screen's class panel, on
+## practice's class cards and on their compendium page. Claude's picks, from docs/classes: neither asks for aim or timing.
+## The Paladin's smite hits all round him (no aim) and with the puck his holy light shrugs off every hit for 2 s (just
+## skate); the Cleric's shield finds the nearest teammate by itself, her armed shot curves into the corner on its own,
+## and her silence works by standing near.
+const BEGINNER := ["paladin", "cleric"]
+const BEGINNER_TAG := "BEGINNER FRIENDLY"
+
 const CLASSES := {
 	"heavy": {"weight": "Heavy", "line": "Slow to start, hard to stop. Hits hardest, hard to knock over.",
 		"move": "BIG HIT"},
@@ -239,6 +248,11 @@ static func bars(role: String) -> Dictionary:
 
 ## A class's weight and line. A class with no entry in CLASSES yet gets its weight from its size (Skater.ROLES) and
 ## no line, rather than another class's words.
+## #392: a beginner-friendly class (BEGINNER)?
+static func beginner(role: String) -> bool:
+	return role in BEGINNER
+
+
 static func class_info(role: String) -> Dictionary:
 	if CLASSES.has(role):
 		return CLASSES[role]
