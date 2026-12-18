@@ -39,6 +39,7 @@ func _init() -> void:
 	_body_cap()
 	_body_explode()
 	_pins()
+	_control_budget()
 	_open_net()
 	_save_moves()
 	_goalie_196()
@@ -1962,6 +1963,36 @@ func _board_hit(hr: String, tr: String, run: float, angle: float, puck: bool, ga
 ## carrier's puck squirts away along the boards, the way the hit went; the checker is free; the pinned one is held
 ## against the boards and can't play the puck. Away from the boards, or along them, no pin. A Barbarian bot expects a
 ## long pin from a Dangler carrier along the boards.
+## #393: the loss-of-control budget adds up: a knockdown counts DOWN_TIME down then GETUP_TIME getting up, a head off
+## HEAD_TIME headless and as long a man down for its team; nobody else counts anything.
+func _control_budget() -> void:
+	var m := _empty_match()
+	var it := _intents(m)
+	var t := m.skaters[3]
+	t.set_state(Skater.State.DOWN)
+	t.hold_t = Match.DOWN_TIME
+	var h := m.skaters[0]
+	m._take_out(h, Skater.State.HEADLESS, 4)
+	for k in int((Match.HEAD_TIME + 0.5) * 60.0):
+		m.step(it)
+	var tick := 1.0 / 60.0
+	var c: Dictionary = m.control
+	ok(absf(c[3]["down"] - Match.DOWN_TIME) <= 2.0 * tick and absf(c[3]["getup"] - Match.GETUP_TIME) <= 2.0 * tick
+			and t.state == Skater.State.SKATE, "a knockdown counts %.3f s down (DOWN_TIME %.2f), %.3f s getting up (GETUP_TIME %.2f)"
+			% [c[3]["down"], Match.DOWN_TIME, c[3]["getup"], Match.GETUP_TIME])
+	ok(absf(c[0]["headless"] - Match.HEAD_TIME) <= 2.0 * tick and absf(m.control_short[0] - Match.HEAD_TIME) <= 2.0 * tick
+			and m.control_short[1] == 0.0 and absf(m.control_out - Match.HEAD_TIME) <= 2.0 * tick,
+			"a head off counts %.3f s headless (HEAD_TIME %.1f) and %.3f s a man down for its team (the other %.3f)"
+			% [c[0]["headless"], Match.HEAD_TIME, m.control_short[0], m.control_short[1]])
+	var others := 0.0
+	for id in c:
+		for k in c[id]:
+			if not ((id == 3 and k in ["down", "getup"]) or (id == 0 and k == "headless")):
+				others += float(c[id][k])
+	ok(others == 0.0 and absf(m.control_play - (Match.HEAD_TIME + 0.5)) <= 2.0 * tick and m.control_lines()["by"].size() == 6,
+			"nothing else counted (%.3f s), %.2f s of play, six skaters on the end line" % [others, m.control_play])
+
+
 func _pins() -> void:
 	var run := Match.HIT_MEDIAN - Match.CHECK_LUNGE
 	for case in [["heavy", "light", 1.8, 2.2], ["medium", "medium", 0.85, 1.15], ["light", "heavy", 0.3, 0.6]]:

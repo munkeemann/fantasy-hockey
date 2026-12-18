@@ -698,6 +698,18 @@ var goal_hold := 0.0           # s the goal pause lasts beyond GOAL_TIME (#89: G
                                # than 0 when a person skips the replay early)
 var rng := RandomNumberGenerator.new()
 var box := BoxScore.new()      # #295: everyone's box score (goals, assists, shots ... and the total), fed by step's events
+## The loss-of-control budget (#393, the owner: "log seconds out of control per player; tune removals and cooldowns to
+## it"): seconds of play (Phase.PLAY, not practice) each skater spends without its legs or its stick, by what took them
+## (control_state: one a tick, the first in CONTROL that holds), and, on its own, seconds it stands silenced (a Cleric's
+## passive reach: its Y does nothing). control_play: the seconds of play counted; control_short[t]: seconds team t had
+## fewer skaters in play (HEADLESS / EXPLODED) than the other, a man down or more; control_out: seconds anyone of either
+## team was out of play. Read only, it never changes the play. PlayLog's end line carries control_lines(); selfplay sums
+## it by class; docs/DESIGN.md, "Loss-of-control budget".
+const CONTROL := ["headless", "exploded", "down", "getup", "pinned", "rooted", "stunned"]
+var control := {}              # skater id -> {each of CONTROL and "silenced": s}
+var control_play := 0.0
+var control_short := [0.0, 0.0]
+var control_out := 0.0
 var stats := {}                # counts for tests and logs: shots, goals, saves, passes, checks, knockdowns ... per team
 var drop_by := -1              # who left the puck lying with a drop pass (#298), until someone has it (dropper)
 var _last_by_team := [-1, -1]  # who on each team touched the puck last (the scorer)
@@ -790,6 +802,12 @@ func _init(lineup := [USUAL, USUAL], team_factions := ["realm", "greenskins"],
 		stats[k] = [0, 0]
 	for k in ["snaps", "wrists", "slaps", "slap_windups", "slaps_hidden", "perfect_wrists", "perfect_slaps"]:   # the three shots (#217)
 		stats[k] = [0, 0]
+	for s in skaters:   # #393: the loss-of-control budget
+		if not s.is_goalie():
+			var row := {"silenced": 0.0}
+			for k in CONTROL:
+				row[k] = 0.0
+			control[s.id] = row
 	_line_up(Vector3.ZERO)
 
 
@@ -894,9 +912,68 @@ func step(intents: Array, dt := DT) -> void:
 	_see_puck()
 	if not practice:
 		box.step(self)   # #295 (it only reads this tick's events)
+		_count_control(dt)   # #393
 	for s in skaters:
 		if not s.boon.is_empty():
 			s.quicken()   # #312: a tournament card's shorter waits
+
+
+## What has taken skater `s`'s legs or stick this tick (#393), "" nothing: headless (the bat or the smite, HEAD_TIME),
+## exploded (a huge check, the blast, an arrow: BURST_TIME), down (floored: hold_t, DOWN_TIME, ARROW_DOWN, BLAST_DOWN,
+## SMITE_DOWN), getup (GETUP_TIME after it), pinned to the boards (hold_t, PIN_PER .. PIN_MAX), rooted (the Druid's
+## vines, ROOTS_HOLD_TIME: no skating, puck and stick kept), stunned (Skater.stun: sluggish, STUMBLE_TIME,
+## KNOCKBACK_TIME, REBUFF_STUN, THORNS_TIME, FAKE_STUMBLE, and a whiffed check's own CHECK_MISS).
+static func control_state(s: Skater) -> String:
+	match s.state:
+		Skater.State.HEADLESS:
+			return "headless"
+		Skater.State.EXPLODED:
+			return "exploded"
+		Skater.State.DOWN:
+			return "down"
+		Skater.State.GETUP:
+			return "getup"
+		Skater.State.PINNED:
+			return "pinned"
+	if s.rooted > 0.0:
+		return "rooted"
+	if s.stun > 0.0:
+		return "stunned"
+	return ""
+
+
+## #393: adds this tick to the loss-of-control budget (control). Play only, never practice.
+func _count_control(dt: float) -> void:
+	if phase != Phase.PLAY:
+		return
+	control_play += dt
+	var outs := [0, 0]
+	for s in skaters:
+		if s.is_goalie() or not control.has(s.id) or benched.has(s.id):
+			continue
+		var k := control_state(s)
+		if k != "":
+			control[s.id][k] += dt
+		if s.out_of_play():
+			outs[s.team] += 1
+		if silencer(s) != null:
+			control[s.id]["silenced"] += dt
+	if outs[0] != outs[1]:
+		control_short[0 if outs[0] > outs[1] else 1] += dt
+	if outs[0] + outs[1] > 0:
+		control_out += dt
+
+
+## #393: the budget for PlayLog's end line: {play, short [team 0's, team 1's], out, by: {id: {state: s}}}, rounded.
+func control_lines() -> Dictionary:
+	var by := {}
+	for id in control:
+		var row := {}
+		for k in control[id]:
+			row[k] = snappedf(float(control[id][k]), 0.01)
+		by[str(id)] = row
+	return {"play": snappedf(control_play, 0.01), "short": [snappedf(control_short[0], 0.01),
+			snappedf(control_short[1], 0.01)], "out": snappedf(control_out, 0.01), "by": by}
 
 
 # --- People and bots' presses --------------------------------------------------------------------------------------
