@@ -138,6 +138,11 @@ const PERFECT_NEAR := Vector2(8.0, 12.0)   # ... PERFECT_NEAR.y out: close in, w
 const HELD_LAG := 0.5          # s: an online person's own count of the hold (Intent.held) may be this far behind the host's
 # The one-timer's timing (#348, the owner: "make it so you have to actually time the arrival of the puck instead of making
 # it automatic. If the puck is too far away you whiff."). LT held without the puck draws the stick back; letting go swings.
+# Since #375 (Sean: "A tip in for a person makes more sense to just hold and it will instantly release for you"; the owner:
+# "let's go with sean's idea") that timing is the bots' alone (Intent.swing): a person's held LT one-times the puck the tick
+# it comes within reach, as a perfectly timed let-go would meet it, at its power (full: Claude's pick), and letting go
+# early does nothing (no whiff). Online, a press the host sees up to that person's lag (SWING_LAG at most) after the
+# puck reached him still counts. The bots' timing:
 # Perfect is the tick the puck comes within his reach (PICK_BLADE, PICK_BODY, as any pickup). Let go up to the window
 # before that, the swing meets it as it comes; up to the window after (he has taken it on the stick with LT still held),
 # it goes at once. Longer before: a whiff; longer after: he just has the puck, the hold an ordinary shot's meter from zero.
@@ -1215,14 +1220,15 @@ static func let_go_now(s: Skater, pk: Puck) -> bool:
 	return s.wind_t >= SWING_HOLD - 0.0001 and s.swing_t < 0.0 and pk.holder < 0 and float(puck_comes(s, pk)[0]) <= DT
 
 
-## Every tick, before the rest of his buttons: LT held without the puck draws the stick back (wind_t); let go, he
-## swings (swing_t; _pickups meets the puck with it), and whiffs when nothing came within its window; let go just after
-## he took the puck with the stick back (catch_t), that is the one-timer too, a late one. A person online is judged where
-## they saw the puck: `it.lag` s ago. A bot swings only when it means to (Intent.swing).
+## Every tick, before the rest of his buttons: LT held without the puck draws the stick back (wind_t). A person's
+## held stick one-times the puck as it comes (_pickups, #375); online, a press up to their lag after it came still does
+## (catch_t). A bot's let-go swings (swing_t; _pickups meets the puck with it), and whiffs when nothing came within its
+## window; let go just after he took the puck with the stick back (catch_t), that is the one-timer too, a late one. A bot
+## swings only when it means to (Intent.swing).
 func _swing_tick(s: Skater, it: Intent, person: bool, dt: float) -> void:
 	s.whiff = maxf(s.whiff - dt, 0.0)
 	var lag := clampf(it.lag, 0.0, SWING_LAG)
-	var meant := person or it.swing
+	var meant := it.swing
 	if s.has_puck:
 		s.wind_t = -1.0
 		s.swing_t = -1.0
@@ -1230,8 +1236,14 @@ func _swing_tick(s: Skater, it: Intent, person: bool, dt: float) -> void:
 		if s.catch_t < 0.0:
 			return
 		s.catch_t += dt
-		if not person:
-			s.charge_t = -1.0
+		if person:
+			# #375: online, LT pressed on their screen as it came reaches the host up to `lag` s after.
+			if it.shoot and s.catch_t <= lag + 0.0001 and s.can_act() and phase == Phase.PLAY and not in_legs(s):
+				_swing_hit(s, it, 0.0, swing_window(s, s.catch_v))
+			elif s.catch_t > lag + 0.0001:
+				s.catch_t = -1.0
+			return
+		s.charge_t = -1.0
 		var w := swing_window(s, s.catch_v)
 		if not it.shoot:
 			if meant and absf(s.catch_t - lag) <= w + 0.0001 and s.can_act() and phase == Phase.PLAY and not in_legs(s):
@@ -1259,8 +1271,8 @@ func _swing_tick(s: Skater, it: Intent, person: bool, dt: float) -> void:
 		return
 	var held := s.wind_t
 	s.wind_t = -1.0
-	if it.shoot or held < SWING_HOLD - 0.0001 or not meant or not s.can_act() or phase != Phase.PLAY:
-		return
+	if person or it.shoot or held < SWING_HOLD - 0.0001 or not meant or not s.can_act() or phase != Phase.PLAY:
+		return                         # (#375: a person's let-go does nothing)
 	s.swing_w = swing_window(s, (puck.vel - s.vel).length() if puck.holder < 0 else 0.0)
 	s.swing_d = Vector2(puck.pos.x - s.blade().x, puck.pos.z - s.blade().z).length()
 	s.swing_t = lag
@@ -4459,7 +4471,14 @@ func _pickups() -> bool:
 	if it == null or phase != Phase.PLAY:
 		return true
 	if best.swing_t >= 0.0:
-		_swing_hit(best, it, -best.swing_t, best.swing_w)      # #348: the swing meets it
+		_swing_hit(best, it, -best.swing_t, best.swing_w)      # #348: a bot's swing meets it
+	elif it.aim != Vector3.ZERO:
+		if best.one_timer:                       # #375: a person's LT held: it goes at once, as a perfect let-go would
+			best.swing_d = Vector2(puck.pos.x - best.blade().x, puck.pos.z - best.blade().z).length()
+			_swing_hit(best, it, 0.0, swing_window(best, rel))
+		elif it.lag > 0.0:
+			best.catch_t = 0.0                   # (online: LT may still be on its way to the host)
+			best.catch_v = rel
 	elif best.one_timer:
 		best.catch_t = 0.0 if best.wind_t >= SWING_HOLD - 0.0001 else -1.0   # taken with the stick back: let go now, late
 		best.catch_v = rel

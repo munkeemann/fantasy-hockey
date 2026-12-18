@@ -14,6 +14,7 @@ extends SceneTree
 ## drill: practice's Shooting drill (#35): team 0's Ranger on the spot between the dots takes three shots (low along
 ##   the ice, a wrist shot high, one lifted over the bar); the picture is as the third ends, the three arcs drawn
 ##   (scripts/view/shot_arc.gd). Also writes side.json: from the side of the slot, how high each flew.
+##   --spot=<name> (#378: ShotDrill.SPOT_NAMES, e.g. left-dot, right-goal-line) shoots from that spot instead.
 ## faceoff: an end-zone line-up after a goalie froze the puck (#28), a second before the drop (the camera on team 0's centre).
 ## swing: --after seconds (0.3 by default) after team 0's barbarian takes a head off with his bat swing (#63): the head
 ##   in the air, the body on the ice (the camera behind him, the way he swung; --max 180 by default). Also writes
@@ -216,7 +217,7 @@ func _run() -> void:
 		cam.reset_behind(m.skaters[who])
 	if moment == "drill":
 		who = 1
-		var d := ShotDrill.new(who, true)
+		var d := ShotDrill.new(who, true, maxi(ShotDrill.spot_of(_flag("spot", "between the dots")), 0))
 		d.begin(m)
 		for s in m.skaters:
 			if s.id != who and not s.is_goalie():
@@ -225,7 +226,7 @@ func _run() -> void:
 		arcs = ShotArc.new()
 		arcs.name = "ShotArc"
 		world.add_child(arcs)
-		cam.reset_behind(m.skaters[who])
+		cam.reset_behind(m.skaters[who], true)
 		var shots := [[Vector3(0.55, 0.05, Rink.GOAL_Z), 30.0], [Vector3(-0.75, 1.0, Rink.GOAL_Z), 26.0],
 				[Vector3(0.2, 1.9, Rink.GOAL_Z), 24.0]]
 		for k in shots.size():
@@ -267,7 +268,7 @@ func _run() -> void:
 			it.aim_from = me.pos - me.forward() * 4.0 + Vector3(0.0, 2.6, 0.0)
 			it.aim = (g - it.aim_from).normalized()
 			if moment == "onetimers":
-				it.shoot = not Match.let_go_now(me, m.puck)   # (#348: let go in time)
+				it.shoot = true   # (#375: LT held, it goes as it comes)
 			if moment == "passing" and me.has_puck and sd.target >= 0 and sd.state == SkillDrill.State.FLY:
 				var to := m.skaters[sd.target].blade() - m.blade_spot(me)
 				me.facing = atan2(to.x, to.z)
@@ -1371,7 +1372,7 @@ func _drill_tick(m: Match, d: ShotDrill, views: Array[SkaterView], pv: PuckView,
 	pv.sync(m.puck, DT)
 	arcs.sync(d.arc, d.arc_id)
 	var me: Skater = m.skaters[d.who]
-	cam.set_look(PlayerCam.yaw_for_team(me.team), 0.02)
+	cam.set_look(me.facing, 0.02)   # (#378: at the net from the spot)
 	cam.set_hand(me.stick_side)
 	cam.follow(me.pos, me.vel, DT)
 

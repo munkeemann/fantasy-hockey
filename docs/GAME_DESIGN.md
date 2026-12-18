@@ -355,7 +355,7 @@ unless a skater screens it. Bots pick one. One-timers and tips are as they were.
 - **Tips:** a skater in front with the stick on the ice redirects a shot that passes close to the blade, about 20 cm.
   The new direction follows the tipper's crosshair, so a person aims the tip. Goalies react late to a tip. (Built so
   far for the Monk only, his passive, ticket 173: 0.9 m from his blade, exactly to his crosshair on the net.)
-- **One-timers** are timed (ticket 348, below), and pair with the snap shot: no wind-up, straight off a pass.
+- **One-timers**: hold LT and a pass or shot reaching your stick goes at once (ticket 375, below), and pair with the snap shot: no wind-up, straight off a pass.
 
 ### The crosshair rule
 
@@ -394,6 +394,11 @@ random spread.
   a tenth of a second either side, less for a puck faster than a pass; the Monk has half as much again. Outside that, or with the
   puck out of reach, you swing at nothing and can't play the puck for 0.4 s. Still holding LT as it comes, you just take the pass.
   Bots time theirs too, and miss some, the easy ones most. Goalies slide at a limited speed, so a pass across and a one-timer beats them.
+  For people that timing went with ticket 375 (Sean: "A tip in for a person makes more sense to just hold and it will instantly
+  release for you"; the owner: "let's go with sean's idea on one-timers and tips, he's the hockey expert here"): **hold LT** without
+  the puck and a pass or shot reaching your stick goes at once, at the crosshair, as hard as a perfectly timed one. Letting go early
+  just lowers the stick (no whiff), spamming LT is no better than holding it, and a puck too far from your stick goes by. Bots
+  keep the timing above.
 
 ### Directional passing (gone)
 

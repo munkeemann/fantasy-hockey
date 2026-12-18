@@ -126,7 +126,7 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 			if not mine:
 				return ""
 			var speed := float(e.get("power", 0.0)) * 38.0
-			var bits := ["%s %d m/s" % [("Perfect %s" if String(e.get("type", "")) == Match.SLAP else "Great %s") % String(e.get("type", "shot")) if bool(e.get("perfect", false)) else "Shot", roundi(speed)]]
+			var bits := ["%s %s" % [("Perfect %s" if String(e.get("type", "")) == Match.SLAP else "Great %s") % String(e.get("type", "shot")) if bool(e.get("perfect", false)) else "Shot", Units.mph(speed)]]
 			if ctx.has("meter"):
 				bits.append("meter %d%%" % roundi(float(ctx["meter"]) * 100.0))
 			if ctx.has("aim"):
@@ -157,7 +157,7 @@ static func line_for(e: Dictionary, m: Match, me: int, names: Dictionary, ctx: D
 				var mate := int(e.get("to", -1))
 				return _join(["Drop pass", ("for " + _name(names, m, mate)) if mate >= 0 else "nobody behind"])
 			if pm >= 0.0:
-				bits2.append("Pass %d m/s" % roundi(lerpf(Match.PASS_MIN, Match.PASS_MAX, clampf(pm, Match.MIN_POWER, 1.0))))
+				bits2.append("Pass " + Units.mph(lerpf(Match.PASS_MIN, Match.PASS_MAX, clampf(pm, Match.MIN_POWER, 1.0))))
 				bits2.append("meter %d%%" % roundi(pm * 100.0))
 			else:
 				bits2.append("Pass")

@@ -7,7 +7,7 @@ var move := Vector3.ZERO       # wanted direction on the ice (y = 0), length 0..
 var sprint := false            # held (RT / Shift): harder strides, uses stamina
 var shoot := false             # held (LT / left mouse / Q): charge a shot; let go to shoot exactly at the crosshair
                                # (#86: only shoots, the left stick has no say). Without the puck: a pass arriving
-                               # while held is taken; letting go as it arrives one-times it (#348, Match._swing_tick).
+                               # while held is one-timed as it arrives (#375; a bot's lets go in time, #348: Match._swing_tick).
 var stop := false              # held (B / Ctrl / C): hockey stop
 var backward := false          # held (RB / Z or the mouse's back side button; #216, the owner: "is there a way we could add
                                # backwards skating"): without the puck, skate backwards: the body turns to face the

@@ -189,7 +189,8 @@ var swing_t := -1.0            # VIEW: s since shoot was let go and he swings at
 var swing_w := 0.0             # ... how long this swing can meet it
 var swing_d := 0.0             # ... and how far the puck was from his blade as he let go, m
 var whiff := 0.0               # VIEW: s left of getting over a swing that met nothing
-var catch_t := -1.0            # s since he took the puck with the stick back (letting go now is a late one-timer), -1: not
+var catch_t := -1.0            # s since he took the puck with the stick back (a bot letting go, or an online person's LT
+                               # coming within their lag, #375, now is a late one-timer), -1: not
 var catch_v := 0.0             # ... and how fast it came, m/s
 var stick_side := 1.0          # VIEW: +1 shoots right (puck on its right side), -1 left; the player's choice, kept all match (#44)
 var stamina := 1.0             # VIEW: 0..1
@@ -373,6 +374,7 @@ const DANGLE_ACROSS := 2       # puck across: RB tapped with the stick to a side
 const DANGLE_SHIELD := 3       # puck shield: RB held
 const DANGLE_LEGS := 4         # between the legs: RB tapped with the stick ahead (the Dangler and the Rogue only)
 const DANGLE_NAMES := ["", "toe_drag", "across", "shield", "legs"]
+const FACE_STILL := 3.0        # m/s (#360): a bot nearly this still stands the way Intent.face says (ready for a feed)
 
 
 ## The match's end of a tick (#312): a wait that began in it is cut by the cards' boon.
@@ -700,8 +702,8 @@ func _face_target(it: Intent, heading: Vector3, want: Vector3, amount: float, ba
 		var a := Vector3(it.aim.x, 0.0, it.aim.z)
 		if a.length() > 0.1:
 			return a.normalized()
-	if up and it.face != Vector3.ZERO:
-		return it.face.normalized()       # #343: a bot waiting for it, open to the puck and the net
+	if it.face != Vector3.ZERO and (up or not it.shoot and vel.length() < FACE_STILL):
+		return it.face.normalized()       # #343: a bot waiting for it, open to the puck and the net (#360: or ready for one, nearly still, the stick not back yet)
 	if (charge >= 0.0 or up) and it.target != Vector3.ZERO:
 		var b := it.target - pos
 		b.y = 0.0
