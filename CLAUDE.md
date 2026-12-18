@@ -789,8 +789,9 @@ seeds 100 / 200: save % 70.1 / 67.6, goals a game 5.3 / 5.2, problems 0; bots' g
 slaps 1 / 1 (they wind up for one rarely). Shot simulator (6 trials, `--both`), goal % of on-target shots at 5 / 8 / 12 / 18 m:
 plain snaps and wrist shots 22-23 / 30 / 3-7 / 3-4, the slap 3 / 3 / 4 / 0, the great shot 23 / 27 / 22 / 25, the perfect
 slap 9 / 3 / 18 / 39; no likely exploits.
-Zone play and the rush (#360), 17 Dec, 28 games on seed 100, before in brackets: goals a game 5.6 (4.5), save % 71.6 (76.3), "breakaway"
-goals 35% (65%), "pass" 27% (14%), rush 72% (69%), 4.1 one-timers met a game (1.5), problems 0; zone_play Expert 17% (10%). `docs/BOTS.md`, "Zone play and the rush".
+Zone play and the rush (#360), 18 Dec, merged with #356 and Sean's round, 20 games on seed 100, master in brackets: goals a game 6.0
+(5.8), save % 71.7 (67.0), "breakaway" goals 57% (61%), "pass" 25% (18%), rush 74% (79%), 2.4 one-timers met a game (1.5), problems
+0; zone_play (200 attempts) Expert 12% (10%), passes caught 74% (43%). `docs/BOTS.md`, "Zone play and the rush".
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

@@ -152,8 +152,8 @@ Expert bots, 28 matches before and 28 after the rebound and one-timer change (#3
 ## After the bots learnt it (#360, 17 Dec)
 
 Ideas 1, 3 and 5 below went in (#360; `docs/BOTS.md`, "Zone play and the rush"): mates skate onto passes, stand ready by the
-net and are fed by how far the goalie must turn; the point is a safety, not a target; a set goalie is moved first; no
-skating out over the line. Defenders give ground against the rush, which doesn't act here (they start in their own zone).
+net and are fed by how far the goalie must turn; the point is a safety, not a target; a set goalie is moved first. (The
+carrier's stop at their blue line and the last man giving ground were taken out after review: `docs/BOTS.md`.)
 The same test, 400 attempts each, the code just before #360 in brackets (it scored less than the table above, 13% / 11%, after #347's goalies):
 
 | | Expert | Hard |
@@ -168,6 +168,11 @@ The same test, 400 attempts each, the code just before #360 in brackets (it scor
 
 Still short of the plan's 25-30% for Expert, and one-timers come 0.09 a start (aim 0.2). The goalie set before the shot
 still saves nearly everything that isn't a feed (7% in).
+
+18 Dec, with the review's fixes and master's 0.2 s goalie, faster shots (#363-#365) and the goalie that reads the skater
+(#356) merged, 200 attempts each, master the same day in brackets: goals Expert 12% (10%), Hard 15% (10%); passes caught
+74% / 70% (43% / 42%); own pass out over the line 8.5% / 7.5% (31% / 30.5%), own carry out 12.5% / 11% (10.5% / 14%);
+one-timers 2 / 1 (feeds a mate in front took: 17 / 23). The table above is the pre-merge code.
 
 ## Ideas for the bots (before #360)
 
