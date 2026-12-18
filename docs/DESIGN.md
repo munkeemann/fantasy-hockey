@@ -2406,7 +2406,7 @@ crosshair looks through them. sim_tests' `_bench_no_wall` skates every corner at
     ahead of them (3-13 m up the ice, up to 12 m across), new ones each rep; one is the target, its name tag TARGET in
     gold (`SplitScreen.set_tag`), the other Dummy, and only the target can take the puck. The person passes with A
     (an LT shot counts too); the target taking it is CAUGHT, anything else (past it, stopped, the goalie, 2 s) MISSED.
-    HUD `CAUGHT n  MISSED n  NN m/s`, the toast says the pass's speed too. After a catch the target holds 0.5 s and
+    HUD `CAUGHT n  MISSED n  NN mph` (#382: shown in mph), the toast says the pass's speed too. After a catch the target holds 0.5 s and
     passes it back at power 0.4 (about 15 m/s); after a miss, or a return the person didn't take, the puck comes
     back by itself at the next rep (`fetch_puck`).
   - **One-timers**: the person starts on the Shooting drill's spot between the dots. A teammate on one of eight spots
@@ -2738,6 +2738,58 @@ taking a hit, stealing a puck, etc."
 - **The sound**: one player on its own bus, Voices (Settings' Voices volume, 90% at first; 0 off), straight to Master with
   the arena's small reverb, quieter with distance but less than a skate is, since a shout carries. Each line is cut
   (at most 3.2 s, gaps shortened) and levelled to -17 dBFS.
+
+## Rumble and cues for clarity (#394)
+
+The owner, on the design review's "Feel pass: rumble, hit-stop, distinct save sounds, 'why I lost the puck' callouts":
+"Yes, definitely add rumble and more sounds for in-game clarity".
+
+- **Rumble** (`scripts/view/rumble.gd`, `Rumble`): Game hands it every sim event, as it does Audio (never a replay's). A
+  pattern goes only to the pad of the person the moment is about: `Game.players` are this PC's own people, so a bot, the
+  keyboard, another PC's person online or a split-screen partner's moment never buzzes your pad. Every pattern is short
+  (0.05-0.42 s) and subtle; a bigger one still running isn't cut off by a smaller one (`rank`). The table (Full; "weak" the
+  small fast motor, "strong" the big slow one):
+
+  | moment | pattern | weak / strong | length |
+  |---|---|---|---|
+  | your check lands (or your arrow, smite, blast hits) | hit_landed | 0.45 / 0.2 | 0.08 s |
+  | you take a head off or burst someone | kill_landed | 0.55 / 0.4 | 0.14 s |
+  | checked, rebuffed, staggered | hit_taken | 0.25 / 0.55 | 0.16 s |
+  | knocked down, pinned | knocked_down | 0.35 / 0.85 | 0.28 s |
+  | your head off, exploded | killed | 0.5 / 1.0 | 0.42 s |
+  | your shot released | shot | 0.4 / 0.25 times 40-100% by power | 0.09 s |
+  | a PERFECT or GREAT release | perfect | 0.7 / 0, twice, 0.09 s apart | 0.05 s each |
+  | a one-timer connects, your tip | one_timer | 0.55 / 0.4 | 0.11 s |
+  | the puck onto your blade | receive | 0.18 / 0 | 0.05 s |
+  | you score | goal | 0.4 / 0.6, twice, 0.45 s apart | 0.35 s each |
+  | your team scores | goal_team | 0.25 / 0.35 | 0.25 s |
+  | the goalie saves your shot | saved | 0 / 0.35 | 0.12 s |
+  | you in goal make a save | save_made | 0.2 / 0.4 | 0.1 s |
+  | rooted, or your puck frozen off you | frozen | 0.3 / 0.5 | 0.3 s |
+  | stolen, knocked loose | puck_lost | 0.3 / 0.2 | 0.12 s |
+
+  Settings' Rumble row (Controls, after Puck cam on L3): Off / Light (half) / Full, Full by default (Claude's pick), saved;
+  stepping it buzzes the pad that stepped it at the new strength. `Input.start_joy_vibration`: Xbox pads and the Steam Deck.
+- **Cues** (`Audio.CUES`, `Audio.cue`): short sounds heard only for this PC's own people's moments, at full volume
+  wherever on the ice they are, all made from sounds the game already has (no new files, nothing paid):
+  - puck lost (stolen, knocked loose, pickpocketed, frozen off your stick): the steal's clack, low, and the menu's back
+    click pitched down;
+  - pass picked off (your pass taken by the other team): the receive's tap, low, and the back click;
+  - Y ready (the ability off its cooldown, when the icon flashes): the menu's select click, high, with a faint high
+    smite bell;
+  - denied (Y silenced, or nothing to freeze / shield / wrap round): the back click, low and dull;
+  - fizzle (an armed rocket, guided shot, blast or wrap lost before it went): the magic pull slowed right down, and the
+    back click;
+  - beaten (you bit on a fake, or a dangle pulled the puck from under your stick check): the deke's whoosh, high, and the
+    back click.
+  The puck shield taking a stick check on the body is a low clack for everyone near (it was silent).
+  Already heard before, so no cue: the perfect release (its glassy ring, #329), the goalie freezing the puck (the
+  whistle), a poke check (the stick's swish), a shot blocked (the pad thud).
+- **Not built**: hit-stop (the owner's review row named it; this ticket was rumble and sound). A cue that would want a real
+  recording instead of a re-pitched one, if the owner wants to spend: a short "denied" thunk-buzz (a muffled wooden knock
+  with a low hum, 0.2 s), a "Y ready" shimmer (a soft rising magical chime, 0.4 s).
+- Checks: sound_check's rumble and cue lines (every event real, every pattern on one, each moment on the right pad only,
+  Light and Off, the double tick, every cue for a person's skater only, the Y chime once); flow_check's Rumble row.
 
 ## The tournament (#306)
 

@@ -1341,8 +1341,9 @@ func _build_settings() -> void:
 	var order: Array[Control] = []
 	for it in Settings.ORDER:
 		var o := _setting_row(inner, it)
-		o.custom_minimum_size.y = 37   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
-		                               # the Voices volume row; #271: 40 until the Bot difficulty row, 14 rows fit)
+		o.custom_minimum_size.y = 34   # (#109: 54 until the Puck cam on L3 row; #185: 48 until the Ice row; #246: 44 until
+		                               # the Voices volume row; #271: 40 until the Bot difficulty row; #394: 37 until the
+		                               # Rumble row, 15 rows fit)
 		order.append(o)
 	inner.add_child(_title("Saved as you change them.   F11 or Alt+Enter switches full screen at any time.", "Small"))
 	var btns := UiTheme.hbox(18)

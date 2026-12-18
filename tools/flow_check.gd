@@ -185,6 +185,20 @@ func _arena_settings_checks(menus: Menus) -> void:
 	_ok("settings: a Bot difficulty row, Expert by default; it steps Hard, Normal, Easy and round to Expert (#271)",
 			dif_seen == ["Expert", "Hard", "Normal", "Easy", "Expert"] and int(Settings.val("difficulty")) == 1
 			and Settings.saves == 0, str(dif_seen))
+	# The Rumble row (#394, the owner: "Yes, definitely add rumble and more sounds for in-game clarity"): Full by default,
+	# it steps Off, Light and round to Full; stepping it buzzes the pad that stepped it (a pad's sample: Rumble.sample).
+	var rum: UiOption = menus._setting_rows["rumble"]
+	var rum_seen := [rum.value_text()]
+	var sent0: int = game.rumble.sent.size()
+	menus.last_dev = "pad0"
+	for i in 3:
+		rum.stepped.emit(1)
+		rum_seen.append(rum.value_text())
+	var samples: int = game.rumble.sent.size() - sent0
+	menus.last_dev = "kb1"
+	_ok("settings: a Rumble row, Full by default; it steps Off, Light, Full, a sample on the pad at each strength (#394)",
+			rum_seen == ["Full", "Off", "Light", "Full"] and int(Settings.val("rumble")) == 3 and samples == 2
+			and Settings.saves == 0, "%s, %d samples" % [str(rum_seen), samples])
 	menus.back()
 
 
@@ -1547,7 +1561,7 @@ func _skill_checks(menus: Menus, hud: Hud) -> void:
 		toasts.append_array(_run_toasts(2.5, hud))
 	_ok("passing: %s at the target three times: caught, the speed shown, the puck back each time, new spots each rep"
 			% ("A" if pad else "Space"), sd.good == 3 and sd.missed == 0 and spots_seen.size() == 3
-			and hud.match_state().clock.begins_with("CAUGHT 3  MISSED 0") and hud.match_state().clock.ends_with("m/s")
+			and hud.match_state().clock.begins_with("CAUGHT 3  MISSED 0") and hud.match_state().clock.ends_with("mph")
 			and toasts.any(func(x: String) -> bool: return x.begins_with("CAUGHT")),
 			"%s; toasts %s; %d spot pairs" % [sd.text(), str(toasts), spots_seen.size()])
 	for k in 180:
