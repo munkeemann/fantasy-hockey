@@ -301,7 +301,7 @@ func _main() -> void:
 	Settings.put("drill", 1)
 	# Match 3: a bot match with skater 1 marked as a person, stepped by hand (no game node, no devices).
 	var m3 := Match.new([["heavy", "medium", "light"], ["heavy", "medium", "light"]], ["realm", "greenskins"], {1: 0}, 5)
-	m3.clock = 60.0
+	m3.clock = 90.0      # (#412: 60 s, and with that seed the bot-driven person released nothing in open play)
 	var log3 := PlayLog.open(m3, {1: "fake0"})
 	while log3 != null and m3.phase != Match.Phase.OVER and m3.phase_t < 600.0:   # (sudden death can run long: #104's goalies)
 		var its: Array = []

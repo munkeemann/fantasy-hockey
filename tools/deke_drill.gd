@@ -2,7 +2,8 @@ extends SceneTree
 ## One on one (#390): a carrier comes up the ice at a set bot defender 14 m out from his net, and either goes wide round
 ## him (no deke) or dekes once he is nearly in reach, then cuts to the slot. Prints, per bots' level, how often each way
 ## gets a chance (the slot with the puck, the defender a step off), how often the puck is lost, and how long it took.
-## godot --headless --path . --script res://tools/deke_drill.gd -- [--tries=200] [--seed=1] [--levels=3,1]
+## godot --headless --path . --script res://tools/deke_drill.gd -- [--tries=200] [--seed=1] [--levels=3,1] [--way=wide|deke]
+## [--sprint] (#412: the carrier sprints) [--trace]
 ## The carrier is driven here (the same Intent a person's pad gives), the defender by Bot.think at the level.
 
 const LINEUP := [["heavy", "medium", "light"], ["heavy", "medium", "light"]]
@@ -15,6 +16,7 @@ const FREE := 1.5         # m: the defender no nearer
 
 var force_side := 0.0     # --side=1 / -1: always that side (the carrier's right / left), 2: either at random
 var lost_by := {}         # how the pucks were lost: stick (a stick check), hit (a body check), pickup (he skated onto it)
+var sprint := false       # --sprint: the carrier sprints all the way (a person would, going wide)
 var trace := false        # --trace: a line every 0.2 s and every check, deke_beat and steal
 var beats := 0            # deke_beat events (#390): the defender a step behind
 
@@ -27,10 +29,11 @@ func _init() -> void:
 	var tries := int(args.get("tries", "200"))
 	force_side = float(args.get("side", "0"))
 	trace = args.has("trace")
+	sprint = args.has("sprint")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(args.get("seed", "1"))
 	for lv in str(args.get("levels", "3,1")).split(","):
-		for way in ["wide", "deke"]:
+		for way in (["wide", "deke"] if not args.has("way") else [str(args["way"])]):
 			lost_by = {}
 			beats = 0
 			var got := {"chance": 0, "lost": 0, "stuck": 0, "t": 0.0, "n_t": 0}
@@ -87,6 +90,7 @@ func _try(level: int, way: String, rng: RandomNumberGenerator) -> Array:
 		for i in m.skaters.size():
 			its.append(Intent.new() if i != DEFENDER else Bot.think(m, i))
 		var it: Intent = its[CARRIER]
+		it.sprint = sprint
 		var to := d.pos - c.pos
 		to.y = 0.0
 		var ahead := to.dot(dir)
