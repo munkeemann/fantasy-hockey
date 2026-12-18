@@ -64,6 +64,7 @@ extends Node3D
 ##                           --quit-after=S  quit after S seconds
 ##                           --bot-classes=A,B,C/D,E,F  the bots' picks, by place, team 0's / team 1's ("auto": the
 ##                                       usual fill; #200, tools/net_check.py)
+##                           --factions=A,B  the two sides' factions (#361, tools/net_check.py: a Greenskins team 0)
 ##                           --arena=castle|tavern|elven  this run's arena (Settings "arena", not saved; online the host's
 ##                                       goes to its clients)
 ##                           --difficulty=expert|hard|normal|easy  this run's bot level (#271: Settings "difficulty", not
@@ -218,6 +219,10 @@ func _ready() -> void:
 			Settings.put("difficulty", maxi(lv, 1))   # (#271) this run's, as --arena
 		elif a.begins_with("--bot-classes="):
 			bot_picks = parse_bot_picks(a.substr(14))   # #200: this run's bot picks (tools/net_check.py)
+		elif a.begins_with("--factions="):
+			var two := Array(a.substr(11).split(","))
+			if two.size() == 2 and two[0] != two[1] and two.all(func(f): return f in UiText.faction_ids()):
+				factions = two   # #361: this run's sides (tools/net_check.py)
 	build_arena(_arena_wanted())
 	cam = BroadcastCam.new()
 	cam.name = "Broadcast"
@@ -298,7 +303,8 @@ func _ready() -> void:
 		var rec := Array(args).filter(func(a): return a.begins_with("--watch="))
 		start_watch(String(rec[0]).substr(8) if not rec.is_empty() else WatchMatch.PERFECT)
 	elif "--quick" in args:
-		joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "hand": Settings.hand("kb1")}]
+		joined = [{"device": "kb1", "team": 0, "role": "ranger", "tag": "P1", "hand": Settings.hand("kb1"),
+				"skins": Settings.skins_of("kb1")}]
 		_start_match()
 	elif "--shooting" in args:
 		Settings.put("drill", 2)
@@ -549,6 +555,8 @@ func net_lobby(d: Dictionary) -> void:
 		var mine := net.local_device(String(j.get("device", "")))
 		if mine != "" and float(j.get("hand", 0.0)) != 0.0:
 			Settings.set_hand(mine, float(j.hand))
+		if mine != "":
+			Settings.set_skins(mine, j.get("skins", {}))   # #361: and the skins they picked there
 	var f: Array = d.get("factions", factions)
 	if f.size() == 2:
 		factions = f.duplicate()
@@ -592,6 +600,7 @@ func net_start(d: Dictionary, state: Array) -> void:
 	_start_match(false, {"lines": lines, "people": d.get("people", {}), "rules": d.get("rules", {}),
 			"difficulty": host_difficulty})
 	net.say("match %d built with hands %s" % [int(d.get("n", 0)), Net.hands_text(m)])   # (before the keyframe; tools)
+	net.say("match %d built with skins %s" % [int(d.get("n", 0)), Skins.text(m)])   # #361
 	NetSnap.apply(m, state)
 	_mark_prev()
 	step_frame(0.0)
@@ -627,7 +636,7 @@ func start_practice(dev: String, role: String = "ranger") -> void:
                                                                   # tools: the practice screen has no card for it)
 	var d := dev if controls.has(dev) else "kb1"
 	var card := "goalie" if int(Settings.val("drill")) == 4 else practice_role   # #103: the Goalie drill puts you in goal
-	joined = [{"device": d, "team": 0, "role": card, "tag": "P1", "hand": Settings.hand(d)}]
+	joined = [{"device": d, "team": 0, "role": card, "tag": "P1", "hand": Settings.hand(d), "skins": Settings.skins_of(d)}]
 	_start_match(true)
 
 
@@ -906,7 +915,7 @@ func _tour_guest_end() -> void:
 ## A guest: this PC's person takes teammate `k`, or gives it up.
 func tour_take(k: int) -> void:
 	var dev: String = "fake0" if fake_humans > 0 else menus.last_dev
-	net.ask_tour(dev, {"take": k, "hand": Settings.hand(dev)})
+	net.ask_tour(dev, {"take": k, "hand": Settings.hand(dev), "skins": Settings.skins_of(dev)})
 
 
 ## Whether skater `k` (0 the host's own, 1 and 2 the teammates) is played from this PC.
@@ -1039,11 +1048,8 @@ func tour_play(dev: String) -> void:
 		var online := String(devs[k]).begins_with("net")
 		if devs[k] != "" and (online or controls.has(devs[k]) or String(devs[k]).begins_with("fake")) and not (k > 0 and devs[k] == dev):
 			joined.append({"device": devs[k], "team": 0, "spot": k, "role": tour.my_roles[k], "picked": tour.my_roles[k],
-					"tag": "P%d" % (joined.size() + 1), "hand": net.remote_hand(devs[k]) if online else Settings.hand(devs[k])})
-	var people := {}
-	for i in joined.size():
-		var j: Dictionary = joined[i]
-		people[int(j.spot)] = {"device": j.device, "tag": j.tag, "index": i, "hand": hand_of(j)}
+					"tag": "P%d" % (joined.size() + 1), "hand": net.remote_hand(devs[k]) if online else Settings.hand(devs[k]),
+					"skins": saved_skins(devs[k])})
 	if not tour_on:
 		_tour_was = factions.duplicate()
 	tour_on = true
@@ -1051,6 +1057,10 @@ func tour_play(dev: String) -> void:
 	var others := UiText.faction_ids()
 	others.erase(tour.faction)
 	factions = [tour.faction, others[0]]
+	var people := {}
+	for i in joined.size():
+		var j: Dictionary = joined[i]
+		people[int(j.spot)] = {"device": j.device, "tag": j.tag, "index": i, "hand": hand_of(j), "skin": skin_of(j)}
 	_start_match(false, {"lines": [tour.my_roles.duplicate(), (tour.teams[tour.rival()].roles as Array).duplicate()],
 			"people": people, "rules": rules_wanted(), "difficulty": 1})
 
@@ -1345,7 +1355,7 @@ func join(device: String) -> void:
 			tag = "P%d" % n
 			break
 	var me := {"device": device, "team": team, "role": "", "tag": tag, "btn": -1, "step": "side", "picked": "",
-			"hand": saved_hand(device)}
+			"hand": saved_hand(device), "skins": saved_skins(device)}
 	_stand(me, team, _free_spot(team))
 	joined.append(me)
 
@@ -1375,6 +1385,42 @@ func _switch_hand(me: Dictionary) -> void:
 		net.set_remote_hand(dev, float(me.hand))
 	else:
 		Settings.set_hand(dev, float(me.hand))
+
+
+## The skins a device's person picked (#361), {look: skin}: this PC's from Settings, another PC's what it sent (Net).
+func saved_skins(dev: String) -> Dictionary:
+	if dev.begins_with("net"):
+		return net.remote_skins(dev)
+	return Settings.skins_of(dev)
+
+
+## The look a joined person's class has on their side now ("greenskins_rogue"): their skins go by it.
+func look_of(j: Dictionary) -> String:
+	var t := clampi(int(j.get("team", 0)), 0, 1)
+	return "%s_%s" % [factions[t] if t < factions.size() else "realm", String(j.get("role", ""))]
+
+
+## The skin a joined person wears (#361): their pick for their class's look, else its default (Skins).
+func skin_of(j: Dictionary) -> String:
+	var look := look_of(j)
+	return Skins.pick(look, String((j.get("skins", {}) as Dictionary).get(look, "")))
+
+
+## L / Y on the join screen (#361): the person's class goes to its next skin, kept for next time (this PC's devices in
+## Settings; another PC's with the host, and that PC keeps it when the join screen comes back, Game.net_lobby).
+func _step_skin(me: Dictionary) -> void:
+	var look := look_of(me)
+	if not Skins.has_choice(look):
+		return
+	var next := Skins.step(look, skin_of(me), 1)
+	var picks: Dictionary = (me.get("skins", {}) as Dictionary).duplicate()
+	picks[look] = next
+	me["skins"] = picks
+	var dev := String(me.device)
+	if dev.begins_with("net"):
+		net.set_remote_skins(dev, picks)
+	else:
+		Settings.set_skin(dev, look, next)
 
 
 ## The side step: the person moves across to `team`, to the same spot there if it's free. False when it's the side they're
@@ -1449,7 +1495,7 @@ func step_bot(team: int, place: int, dir: int, dev: String = "") -> void:
 ## spot, joining first if they haven't; then their class), "class_prev" / "class_next" (the arrows on their own plank).
 func mouse_press(what: String) -> void:
 	if net.is_client():
-		net.send_press("kb1", [what], Settings.hand("kb1"))
+		net.send_press("kb1", [what], Settings.hand("kb1"), Settings.skins_of("kb1"))
 	elif mode == Mode.LOBBY:
 		_lobby_input({"kb1": [what] as Array[String]})
 
@@ -1573,6 +1619,8 @@ func _lobby_input(presses: Dictionary) -> void:
 			return
 		if "hand" in p:
 			_switch_hand(me)   # at any step, on the button row alike
+		if "skin" in p:
+			_step_skin(me)     # #361: L / Y, at any step
 		if _take_clicked(dev, p):
 			continue
 		var btn := int(me.get("btn", -1))
@@ -1764,7 +1812,10 @@ func _client_lobby_input(presses: Dictionary) -> void:
 				send.append(x)
 		if not send.is_empty():
 			# Joining: the side this device's person picked last time goes with it (#44).
-			net.send_press(dev, send, Settings.hand(dev) if "join" in send else 0.0)
+			# Joining: the side this device's person picked last time goes with it (#44), and their skins (#361).
+			var joining := "join" in send or _spot_press(send).x >= 0
+			net.send_press(dev, send, Settings.hand(dev) if "join" in send else 0.0,
+					Settings.skins_of(dev) if joining else {})
 
 
 func _refresh_lobby() -> void:
@@ -1786,6 +1837,7 @@ func _refresh_lobby() -> void:
 					"device": device_label(dev) if j != null else "", "dev": net.local_device(dev) if j != null else "",
 					"step": step_of(j) if j != null else "",
 					"hand": hand_of(j) if j != null else (Match.usual_hand(k) if k < 3 else 1.0), "bot": int(place.bot),
+					"skin": skin_of(j) if j != null else Skins.default_of("%s_%s" % [factions[t], String(place.role)]),
 					"cursors": here})
 	# Each person on this PC, in tag order: their own panel along the bottom.
 	var mine := []
@@ -1793,7 +1845,8 @@ func _refresh_lobby() -> void:
 		var dev := net.local_device(String(j.device))
 		if dev != "":
 			mine.append({"tag": String(j.tag), "team": int(j.team), "place": spot_of(j), "role": String(j.role), "dev": dev,
-					"step": step_of(j), "btn": int(j.get("btn", -1)), "hand": hand_of(j), "key": _hand_key(j)})
+					"step": step_of(j), "btn": int(j.get("btn", -1)), "hand": hand_of(j), "key": _hand_key(j),
+					"skin": skin_of(j), "skins": Skins.of(look_of(j)).size(), "skin_key": _skin_key(j)})
 	mine.sort_custom(func(x, y): return int(String(x.tag).substr(1)) < int(String(y.tag).substr(1)))
 	# Cursors off the skaters: [{tag, team}] per button, in Menus.LOBBY_BUTTONS order; on each side's faction; on the arena.
 	var marks := {"faction0": [], "faction1": [], "lobby_arena": [], "lobby_bots": []}
@@ -1847,7 +1900,7 @@ func _refresh_lobby() -> void:
 					light = 0.4
 			if r.tag == "" and not (r.cursors as Array).is_empty():
 				light = 0.75
-			on_ice.append({"look": "%s_%s" % [factions[t], r.role], "hand": r.hand, "light": light})
+			on_ice.append({"look": String(r.skin), "hand": r.hand, "light": light})
 		stage.set_spots(on_ice)
 
 
@@ -1860,6 +1913,12 @@ static func _hand_key(j: Variant) -> String:
 	if dev.begins_with("net"):
 		dev = dev.get_slice(":", 1)
 	return "H" if dev == "kb1" else ("X" if dev.begins_with("pad") else "")
+
+
+## The button a joined person steps their skin with (#361): "L" (keyboard), "Y" (a gamepad), "" (a stand-in).
+static func _skin_key(j: Variant) -> String:
+	var k := _hand_key(j)
+	return "L" if k == "H" else ("Y" if k == "X" else "")
 
 # --- input ---
 
@@ -1973,11 +2032,11 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 					# #114: the side they shoot from as their panel shows it (their pick, else their class's usual
 					# side), so every PC builds the same skaters whatever the mix of classes
 					match_people[t * 3 + slot] = {"device": String(j.device), "tag": String(j.tag),
-							"index": joined.find(j), "hand": hand_of(j)}
+							"index": joined.find(j), "hand": hand_of(j), "skin": skin_of(j)}
 			var gj: Variant = lu.goalies[t]
 			if gj != null:   # #103: a person in goal (skater 6 + team)
 				match_people[6 + t] = {"device": String(gj.device), "tag": String(gj.tag), "index": joined.find(gj),
-						"hand": 0.0}
+						"hand": 0.0, "skin": skin_of(gj)}
 	else:
 		lines = setup.lines
 		var ppl: Dictionary = setup.get("people", {})
@@ -1985,7 +2044,8 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 			var e: Dictionary = ppl[id]
 			if int(id) >= 0 and int(id) < 8:   # (6, 7: the goalies, #103)
 				match_people[int(id)] = {"device": String(e.get("device", "")), "tag": String(e.get("tag", "")),
-						"index": int(e.get("index", 0)), "hand": float(e.get("hand", 0.0))}
+						"index": int(e.get("index", 0)), "hand": float(e.get("hand", 0.0)),
+						"skin": str(e.get("skin", ""))}   # #361 (a host before skins sent none: the default)
 	var person := {}
 	var hands := {}   # #44: the people who picked a side shoot from it; the rest (bots too) their usual side
 	for id in match_people:
@@ -1993,6 +2053,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		if float(match_people[id].hand) != 0.0:
 			hands[id] = signf(float(match_people[id].hand))
 	m = Match.new(lines, factions.duplicate(), person, 1, hands)
+	Skins.dress(m, match_people)   # #361 (a recorded match's own skins come with its first tick; a file without them: these)
 	if _length > 0.0 and not practice and not net.is_client():
 		m.clock = _length
 	if not practice:
@@ -2059,7 +2120,7 @@ func _start_match(p_practice: bool = false, setup: Dictionary = {}) -> void:
 		var v := _make_view(SKATER_VIEW, StandIn.SkaterStandIn)
 		v.name = "Skater%d" % s.id
 		add_child(v)
-		v.call("setup", s.look, s.team, UiTheme.team_3d(s.team))
+		v.call("setup", s.drawn_skin(), s.team, UiTheme.team_3d(s.team))
 		v.visible = not s.id in _parked
 		skater_views.append(v)
 	puck_view.visible = true
@@ -2192,6 +2253,8 @@ func step_tick(dt: float) -> void:
 					return
 				if "hand" in presses[dev] and menus.screen == "practice":
 					menus.switch_practice_hand(dev)   # X / H: the side this person shoots from (#44)
+				if "skin" in presses[dev] and menus.screen == "practice":
+					menus.step_practice_skin(dev)   # L / Y: the class's next skin (#361)
 				if menus.screen == "compendium":
 					for what in ["team_prev", "team_next", "factions"]:
 						if what in presses[dev]:

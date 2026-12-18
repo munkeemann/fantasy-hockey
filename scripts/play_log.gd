@@ -19,7 +19,7 @@ extends RefCounted
 ##   session  first: v, date, git {commit, branch} (a build: its stamp), godot, os, display, window, args, snap (s
 ##            between snapshots), and the constants of the sim (rink, match, skater with ROLES, puck, goalie, aim, bot)
 ##            and of controls (the sticks' deadzones)
-##   start    a match: v, n, wall, date, practice, drill, factions, length, seed, build, lineup [{id, team, role, look,
+##   start    a match: v, n, wall, date, practice, drill, factions, length, seed, build, lineup [{id, team, role, look, skin (#361),
 ##            person (its device; "" a bot), tag (P1 ..), ctrl (keyboard / pad / online / stand-in / bot), hand (+1
 ##            shoots right, -1 left)}], settings (every Settings value) and text (each as the menus show it), hands
 ##            ({device: side}), pads [{dev, name}], rules ({icing, offside}: what the match plays by, #107; online the
@@ -285,7 +285,7 @@ func _start(practice: bool, g: Node) -> void:
 	var lineup := []
 	for s in _m.skaters:
 		var dev: String = _people.get(s.id, "")
-		lineup.append({"id": s.id, "team": s.team, "role": s.role, "look": s.look, "person": dev,
+		lineup.append({"id": s.id, "team": s.team, "role": s.role, "look": s.look, "skin": s.drawn_skin(), "person": dev,
 				"tag": String(tags.get(s.id, "")), "ctrl": ctrl_of(dev), "hand": s.stick_side})
 	var settings := {}
 	var text := {}

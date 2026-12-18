@@ -1258,6 +1258,31 @@ the usual line-up's bot Ranger shoots left. The pick is kept per device (keyboar
 between runs, and online a client's pick travels to the host with its join (Claude's choices: X / H, as both are free
 on the join screen and in practice; kept per device; the usual side until a person picks).
 
+**Skins** (#361, the owner: "here's the new skin for goblin rogue. Make it so the player can select other skins, and make
+hers the default for now"). A skin is another model for a class in a faction: the skater plays as before (its `look`,
+`greenskins_rogue`, keeps its abilities, passives, voice and every number), only the model drawn changes (`Skater.skin`,
+drawn through `drawn_skin()` / `drawn_look()`).
+- **The table** (`scripts/sim/skins.gd`, `Skins.TABLE`): for a look with more than one, its skins in order, the first the
+  default, each with the name the menus show. Today only the Greenskins' Rogue has two: the goblin tavern lass
+  (`greenskins_rogue_lass`, the default) and the goblin cutpurse (`greenskins_rogue`, the Rogue of #174). Every other look
+  has one skin, itself. A skin whose model this build hasn't got is skipped (`Skins.of`), so a build without the lass plays
+  the cutpurse, and a pick of a skin that isn't there is the default (`Skins.pick`).
+- **Picking**: on the join screen L (keyboard) or Y (a gamepad) steps the person's class to its next skin, at any step,
+  as X / H switches the hand; their panel shows the skin's name, its button and "Look 1/2" when the class has more than
+  one; the footer lists it. Practice has a Look row under Shoots for the class card in focus, on the practice side's
+  faction (L / Y anywhere on the screen too). Y was free on the join screen: factions moved to the up step in #114.
+- **Kept** per device and per look in the settings file's `[skins]` section (`Settings.skin_picks`, `set_skin`; one key
+  `<device>/<look>` each; runs with user args never write it). Bots, the compendium and the class stage wear the default.
+- **Online** (version 56): a client's device joins with its skins (PRESS "skins", cleaned by `Skins.clean`), the host
+  keeps them in the person's joined entry (LOBBY carries them, so every PC's join screen stands the same model), and
+  START's people carry each person's `skin`; `Skins.dress` puts them on as the match is made. The snapshots carry
+  `Skater.skin` too.
+- **Recordings**: a recorded match (`.fbmatch`) keeps `skin` as one of the skater's fields; a file from before has none,
+  and its skaters wear the defaults (`MatchFile` keeps a field the file hasn't got at the match's own value).
+- **Claude's choices**: L ("look") and Y, free on both screens; the pick kept per look, so the Realm's Rogue never changes
+  with it; a skin a PC hasn't got drawn as that PC's default rather than not at all. A new skin is a `LOOKS` entry in
+  `tools/skaters/build_all.py` and a row in `Skins.TABLE`.
+
 **The join screen at centre ice** (#251, the owner: "let's revamp the "join the match" screen to look more like this
 mockup", "have them in-game at center ice though and load the actual models. let players enter the game, choose a side,
 select a spot, then cycle between classes"). The arena picked is the picture: both sides' skaters stand at centre ice,
