@@ -315,6 +315,7 @@ func _environment() -> void:
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	key.directional_shadow_max_distance = 70.0 * Rink.SCALE
 	add_child(key)
+	skater_fill(self, Color(0.9, 0.94, 1.0))      # #327: pale moonlight on the skaters, only them
 	# Warm pools: the four corner rotundas and the ends' lantern clusters (no shadows).
 	var spots := []
 	for c in _corners():

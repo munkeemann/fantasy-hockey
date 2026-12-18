@@ -96,7 +96,8 @@ while she's in play and on her feet; goalies have no Y. `Match.silencer`.
 - The shield: a teammate carrying the puck within 11.25 m with an opponent closing in on him (the Paladin's holy-light
   test), now and then (12% a tick).
 - The guided shot: carrying the puck 7-20 m in front of the net (not from a sharp angle), now and then (3% a tick)
-  she arms it, and armed there she shoots it (75% of the meter, 28 m/s) at the corner its usual shot would pick.
+  she arms it, and armed there she shoots it (75% of the meter, 28 m/s; 32 since ticket 365) at the corner its usual shot would pick.
+  Since ticket 364 a guided shot let go in a gold band is a perfect one (the wrist's 40.7 m/s, the slap's 47.6), bots' too.
 - Otherwise she plays as any light. A bot near an opponent Cleric doesn't press Y at all. Selfplay's `c`:
   `--lineup=hmc,hml`.
 

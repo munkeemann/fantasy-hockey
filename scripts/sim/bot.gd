@@ -118,6 +118,13 @@ const SWING_CHANCE := 0.25     # a tick, while a target is lined up
 const SWING_LEAD := 0.55       # s ahead it looks: the wind-up and half the swing (Match.SWING_WINDUP + SWING_HIT / 2)
 const ONSIDE_GAP := 0.5        # m (#107): with offside on, a bot holds its middle this far short of the zone's edge ...
 const ONSIDE_LOOK := 0.6       # ... looking this many seconds ahead at its speed toward the line
+# No stutter of hockey stops (#324, Sean: "Fix bots spamming hockey stop near the line"). A stop a bot starts runs to
+# the end (_stopping); short of a line or a spot it carries only the speed it can glide off (sqrt(2 a d)).
+const ONSIDE_EASE := 0.5       # m/s/s: toward the blue line no faster than it can glide off before ONSIDE_GAP's hold ...
+const ONSIDE_HOT := 1.5        # m/s: ... and a hockey stop only when this much faster than that ...
+const ONSIDE_NEAR := 4.0       # m: ... and within this of the hold it eases off the push toward the line
+const HOLD_SHORT := 0.5        # m: to his spot (_hold_at) a hockey stop that would end this far short of it ...
+const HOLD_NEAR := 4.0         # m: ... and this close he pushes only while slower than he can glide in
 const SWING_NEAR_PUCK := 3.0   # m: an opponent this close to a loose puck (or a teammate's) is worth a swing too
 # The Ranger's arrow (#115). Claude's numbers: at the puck carrier (or whoever is about to have the puck), from far
 # enough that the draw is worth it, with no teammate near the line; it leads the target by the draw and the flight.
@@ -363,6 +370,7 @@ static func aim_spread(m: Match) -> float:
 
 ## Offside on (#107): a bot without the puck keeps onside. The puck outside its attacking zone: it doesn't cross the
 ## blue line (what it wanted, without the part over the line; a hockey stop when coming at it fast; back out if over).
+## Since #324 one stop, run to the end, and near the line it carries only the speed it can glide off before the hold.
 ## A delayed offside against its team: everyone over the line skates straight back out to tag up, hands off the puck.
 ## A carrier coming up to the line with a teammate still over it waits outside (passing or shooting it in is fine).
 static func _onside(m: Match, s: Skater, it: Intent) -> void:
@@ -379,7 +387,7 @@ static func _onside(m: Match, s: Skater, it: Intent) -> void:
 		var pz := m.puck.pos.z * sg
 		if pz + maxf(going, 0.0) * ONSIDE_LOOK > hold + ONSIDE_GAP * 0.5 and it.move.z * sg > 0.0:
 			it.move = Vector3(it.move.x, 0.0, 0.0).limit_length(1.0) if going < 1.5 else Vector3.ZERO
-			it.stop = going >= 1.5
+			it.stop = going >= 1.5 or _stopping(s)
 			it.sprint = false
 		return
 	if m.delayed[s.team]:
@@ -394,18 +402,34 @@ static func _onside(m: Match, s: Skater, it: Intent) -> void:
 		return
 	if m.puck_in_zone(s.team):
 		return
-	if z + maxf(going, 0.0) * ONSIDE_LOOK <= hold:
+	var room := hold - z
+	var ease := sqrt(2.0 * ONSIDE_EASE * maxf(room, 0.0))   # the speed at the line it can glide off in time (#324)
+	if _stopping(s) and room < 6.0:
+		it.stop = true                         # a stop it started near the line runs to the end (#324)
+		it.move = Vector3.ZERO
+		it.sprint = false
+		return
+	var hot := z + maxf(going, 0.0) * ONSIDE_LOOK > hold
+	if not hot and (room > ONSIDE_NEAR or going <= ease):
 		return
 	var want := it.move
 	if z > hold:
-		want = Vector3(want.x * 0.5, 0.0, -sg)   # over it: back out
-	elif going > 1.5:
-		it.stop = true                         # coming at the line fast: stop short of it
+		want = Vector3(want.x * 0.5, 0.0, -sg * 0.6)   # over it: back out, gently (#324)
+	elif hot and going > ease + ONSIDE_HOT:
+		it.stop = true                         # coming at the line too fast to glide off: one stop short of it
 		want = Vector3.ZERO
+	elif want.z * sg > 0.0 and going >= ease * 0.8:
+		want.z = 0.0                           # along the line, not over it: it glides the rest
 	elif want.z * sg > 0.0:
-		want.z = 0.0                           # along the line, not over it
+		want.z = minf(want.z * sg, 0.4) * sg   # creeping up to it
 	it.move = want.limit_length(1.0)
 	it.sprint = false
+
+
+## A hockey stop under way that hasn't run its course (#324): a bot that started one keeps the stick on it until it has
+## slowed (Skater ends it under 0.6 m/s); letting go a tick later and stopping again was the stutter Sean saw.
+static func _stopping(s: Skater) -> bool:
+	return s.state == Skater.State.STOP and s.vel.length() > 0.6
 
 
 ## Round a net, not into it (#309): with one within NET_LOOK the way he skates, he goes by the corner that makes the shorter
@@ -1322,16 +1346,24 @@ static func _play_point(m: Match, s: Skater, it: Intent) -> void:
 
 
 ## Skate to a spot and stay on it (#209): unlike _arrive, a hockey stop whenever he would slide past it, so a heavy
-## doesn't circle round it.
+## doesn't circle round it. Since #324 one stop, timed to end on the spot and run to the end, and close in he pushes
+## only as fast as he can glide in, so he doesn't push into the next stop (the stutter at the blue line).
 static func _hold_at(it: Intent, s: Skater, p: Vector3) -> void:
 	var to := Vector3(p.x - s.pos.x, 0.0, p.z - s.pos.z)
 	var d := to.length()
 	var v := Vector3(s.vel.x, 0.0, s.vel.z).length()
-	if d < 1.5 and v < 2.0:
+	if _stopping(s):
+		it.stop = true          # one stop, to the end (#324)
 		return
-	if v > 2.0 and (d < v * 0.9 or s.vel.dot(to) < 0.0):
-		it.stop = true
+	if d < 1.0 and v < 2.0:
 		return
+	var toward := s.vel.dot(to / maxf(d, 0.01))
+	var brake := float(Skater.STOP_DECEL.get(s.role, 15.0))
+	if v > 2.0 and (toward * toward / (2.0 * brake) > d - HOLD_SHORT or toward < 0.0):
+		it.stop = true          # (#324: when a stop from this speed ends on the spot, not 0.9 s out)
+		return
+	if d < HOLD_NEAR and toward > sqrt(2.0 * Skater.GLIDE_DRAG * maxf(d - 0.6, 0.0)) + 0.3:
+		return                  # close, and carrying enough to glide in: no push into another stop (#324)
 	it.move = to / maxf(d, 0.01) * clampf(d / 3.0, 0.35, 1.0)
 
 
@@ -2011,6 +2043,9 @@ static func _arrive(it: Intent, s: Skater, p: Vector3, urgency: float) -> void:
 	var v := s.vel.length()
 	if d < 1.2:
 		return                  # there: glide the rest
+	if _stopping(s) and s.vel.dot(to) > 0.0:
+		it.stop = true          # a stop under way runs to the end (#324)
+		return
 	if v > 6.0 and d < v * 0.3 and s.vel.dot(to) > 0.0:
 		it.stop = true          # coming in hot: a hockey stop
 		return

@@ -20,7 +20,7 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   in `Skater.ROLES`: nobody can pick them, offline or online (`UiText.classes()` leaves them out; `all_classes()` has
   them), but they still exist for old logs, tools and tests (`--lineup=hml,hml`; take the flag off to bring one back).
   The usual line-up, what bots play unless a card is changed, is the Barbarian, the Ranger and the Rogue (`Match.USUAL`;
-  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344). The classes since the first three:
+  selfplay's default, `hrg,hrg`). Online version 39 (40: the orc warlord, #254; 41: the join screen's spots, #251; 42: the Monk's waits and tips, #253; 43: the bots' level, #271; 44: the 16 Dec balance round and the Rogue's wrap-around, #278-#285; 45: the stick check on the left stick, #294; 46: the box score, #295; 47: the round of #298-#303, concentration, aimed draws, hats; 50: backwards skating faces up-ice, #344; 57: the tournament's bots' level and classes, #330). The classes since the first three:
   A fourth class, the Ranger (#115; a medium; the Realm's elf ranger, the Greenskins' orc huntress), is in the class
   data (`Skater.ROLES["ranger"]`): pick it on the join screen or in practice, for a person or a bot, or with a tool's
   line-up (selfplay's `r`, balance_check's R). See "The Ranger" under Pipelines.
@@ -45,9 +45,16 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   fast": `SNAP_POWER`, `wrist_power`, `SLAP_BOOST`), the goalie reading it
   from the wind-up's start unless a skater screens it). `Match.held_shot`, `_slap_tick`; `docs/DESIGN.md`, "Three shots
   from one button (#217)". Online version 33.
-  Two gold bands on the meter make a perfect shot (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one
-  for wrist shots in addition to slap shots"): LT let go 0.50-0.55 s in (a wrist shot as fast as a slap) or 1.10-1.17 s in
-  (a slap 25% faster still), which from 10 m out may send the goalie the wrong way (`Match.PERFECT`, `Goalie.fool_by`). No
+  Two bands on the meter (#329, Sean: "make a small zone on the shooting bar"; the owner: "add one for wrist shots in
+  addition to slap shots"): LT let go 0.50-0.55 s in, the GREAT shot (a wrist shot as fast as a slap; a bronze band, #370,
+  Sean: "Make the current "wrist perfect" shot be a "great" shot, and the one at the end be the "perfect" shot"), or
+  0.77-0.83 s in, the meter's peak as it turns, the PERFECT shot (a gold band; #364, Sean: "I want the "perfect" shot to be
+  at the peak of the triangle"; a slap 25% faster still, the fastest shot, leaving after its wind-up as any slap), which from 10 m out may send the goalie
+  the wrong way (`Match.PERFECT`, `Goalie.fool_by`). Let go in a band, an armed shot is boosted as much (#364, "A perfect
+  shot should also boost the speed of abilities": the rocket by its own speed, the guided shot and the blast; `Match.boosted`).
+  Every shot leaves 4.47 m/s (10 mph) faster since #365 (Sean: "Bump up the speed of all shots by about 10 MPH (not
+  including passes)": `Match.SHOT_EXTRA`, in `shot_speed_for`, `perfect_speed`, `ROCKET_SPEED`, `TIP_SLOW`,
+  `Wraparound.SHOT_SPEED`; passes and the goalie's clear as they were). No
   plain shot is read late by a roll any more, only the Ranger's rocket and the Cleric's guided shot. `docs/DESIGN.md`, "Perfect shots (#329)". Online
   version 51.
   LT only shoots (#86); A passes along the ice the way the left stick points (below). LT held without the puck and let go
@@ -113,6 +120,16 @@ the puck, keep the same LT for shot power and RS for aim. make them skate instea
   `Game.tour_asked`). START carries "tour", so every PC builds the same match. Online version 48 (49: pucks off bodies, #338). Anything new that changes
   the run on the host must end in `_tour_tell()`. `docs/DESIGN.md`, "The tournament online (#318)". Pictures: `tour_host`,
   `tour_guest`, `tour_guest_camp`; `--host --tour` plays one by itself with `--net-test` (net_check's part D).
+- The tournament's bots' level and classes (#330, Sean: "Players should be able to select bot difficultly and everyone should
+  be able to select characters when in hosted tournament mode"): the start screen's Bots row (Expert ... Easy, as #271;
+  it begins at the Settings level) is the run's (`Tournament.difficulty`, saved and sent with the run; an older run is
+  Expert) and plays every match of it, on top of the rival's stars (Claude's pick: the level is every bot's aim, both
+  sides', as in any match; the stars still say how one rival differs from the next). The bracket says it under the title
+  ("Bots: Hard.", a guest's "(the host's)"). The bracket's YOUR CLASS changes the class of the skater the person plays,
+  between matches, kept until changed (`Game.tour_step_role`, `Tournament.set_role`: the team's teamwork follows, the
+  skater's cards stay); a guest's goes to the host as TOUR_ASK "role" for the teammate it plays. What stopped it before: the
+  three classes were fixed at BEGIN ("The same three skate all the way") and a guest could only pick which teammate.
+  Online version 57. Checks: sim `_tour_330`, flow_check's #330 steps, net_check's `tour class`.
 - The game design document, for people (how it plays, what's in, in review and planned): `docs/GAME_DESIGN.md`.
   Its page (#239, the owner: "an html page that always mirrors the design document, but is organized better for human
   readability and interaction"): `docs/design/index.html`, double-click it. It keeps no copy of the text: it reads the
@@ -147,6 +164,13 @@ a platformer). Follow it here unless the person you are working with says otherw
   github"): before starting anything the person asks for in this repo, even a small fix, file a GitHub issue that
   quotes their words, size it and check it out (see "Tickets" below). Then work on a branch for it and name the ticket
   in every commit. Independent tickets go to parallel helpers.
+- Check the tickets before any work (#369, Sean: "add a change to the standing claude rules to check for tickets before
+  doing work"): whatever starts it (a request, a developer note through `/process-notes`, a follow-up of your own),
+  first search the open tickets for one that covers it (`gh issue list --search "<words>"`) and see who has it checked
+  out (`python tools/tickets.py`). Someone else has it: don't work it, not even a fix of your own for the same thing;
+  tell the person and ask the one who has it. One exists that nobody has: take that one instead of filing another. Only
+  then start. Two people's sessions had built the same two fixes (the goalie stuck by its net and the perfect shot) at
+  once, and one side's work was thrown away.
 - One pull request per round, not per ticket (#236, Sean: "stop making a PR for each ticket, it is creating wasteful
   work where each pull makes conflicts for the next and they have to be resolved one at a time for changes that I
   already made"): the round's ticket branches are merged together on one branch (the one tested in the playtest
@@ -301,7 +325,7 @@ crosshair that bursts a light skater, floors a medium and staggers a heavy, #115
 rocket, #162, #198: no shot, a green glow on her blade, the arrow's cooldown spent then, lost with the puck or a pass;
 her next shot (LT exactly through the crosshair as always) is the rocket: its own speed plus a share of the bonus, which
 goes up to 50 m/s from 26 m out (her 42 m/s full-power shot from 10 m in): a quarter for a snap, half for a wrist shot,
-three quarters for a slap (#278, `ROCKET_SHARE`: 32, 41 and 50 m/s from 26 m), a fifth of the usual drag till touched, a long green streak, and the
+three quarters for a slap (#278, `ROCKET_SHARE`: 32, 41 and 50 m/s from 26 m; all 4.47 m/s more since #365), a fifth of the usual drag till touched, a long green streak, and the
 deadeye: from 10 m out the goalie reads it later (up to 90% of the time, from 26 m; #270, but always in time to move for
 it, #274, Sean: "the goalie is not reacting at all when the shot comes from too far away") and misreads it more (up to
 0.55 m), so from 25-30 m about a third score at a set goalie, against a tenth of her
@@ -505,7 +529,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 
 | check | command | passes when |
 |---|---|---|
-| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1159 passed, 0 failed` |
+| sim | `$GODOT --headless --path . --script res://tests/sim_tests.gd -- --check` | `1174 passed, 0 failed` |
 | whole shell, as a person | `$GODOT --headless --path . --script res://tools/flow_check.gd -- --check` | `0 failed` |
 | skaters | `$GODOT --headless --path . --script res://tools/skaters/skater_check.gd -- --check` | `CHECK ok (0 failures)` |
 | rink, and the puck as drawn | `$GODOT --headless --path . --script res://tools/rink/rink_check.gd -- --check` | `CHECKS ALL PASS` |
@@ -524,7 +548,7 @@ file); `docs/DESIGN.md`, "Practice drills". Pictures: `match_shot.gd -- <out> --
 | goalies in staged situations (#340; after changes to `goalie.gd`, or to the puck off the boards) | `$GODOT --headless --path . --script res://tools/goalie_probe.gd -- --part=all --csv=docs/goalies/data` (about 38 min; one part: `--part=long|speed|net|guided|curve|stuck|dump|post|games|across`, 1-3 min each, `across` about 23, `--noread` the goalie before #356; `--screen=3` long shots through a screen) | a report, no pass mark: compare with the tables in `docs/goalies/README.md` |
 | skating feel | `$GODOT --headless --path . --script res://tools/skate_check.gd -- --check` | numbers per class (and each class's deke: angle, metres over, puck across, hand kept) |
 | game boots | `$GODOT --headless --path . -- --bots` (stop it after a while) | no script errors |
-| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (32 of 32); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
+| online | `python tools/net_check.py` (two headless games over 127.0.0.1, about 4 min; give each helper its own `--port=N`, or two checks at once join each other's games) | `ALL PASS` (33 of 33); on a very busy PC a game can drop out while its arena loads ("The connection to the host dropped."): run it again |
 | updater | `$GODOT --headless --path . --script res://tests/update_tests.gd -- --check` (needs `python` on the PATH: the rules' fingerprint) | `64 passed, 0 failed` |
 | updater on real builds | `python tools/update_check.py` (exports two builds, about 6 min; `--reuse` keeps them, only for the same rules) | `ALL PASS` |
 | design page (after changing the design documents) | `node tools/design_page_check.js` | `ALL PASS` |
@@ -650,6 +674,12 @@ off 8.3 goals a game; icing 0.5 icings and 8.3 goals; offside 1.3 offsides (7 de
 0.5 icings, 1.2 offsides, 5.8 goals. 20 games on seeds 100 / 200: off 8.4 / 8.2 goals; icing 0.6 / 0.4 icings, 8.7 /
 6.5 goals; offside 0.8 / 0.7 offsides (27 / 18 delayed, 17 / 12 tag-ups), 7.2 / 8.6 goals; save % 64-73 throughout.
 Before the bots learnt to hold at the line, offside on gave 12 calls a game; the icings left are missed passes.
+No stutter of hockey stops (#324, Sean: "Fix bots spamming hockey stop near the line"; `Bot._stopping`, `_onside`,
+`_hold_at`): a bot's stop runs to the end and near the blue line or its spot it carries only what it can glide off. 16
+Dec, seed 100, 6 games, hockey stops a skater-second within 4 m of a blue line: 1.16 before, 0.17 after (offside on:
+1.56, 0.19), almost all of them under 0.4 s before; offside calls 10 before, 6 after. 20 games on seeds 100 / 200, master in brackets:
+goals 5.0 / 6.2 (6.3 / 6.0), save % 74.5 / 68.0 (70.8 / 69.0), problems 0; offside and icing on, seed 100: 1.7 offsides
+a game (1.8), 5.3 goals (6.3).
 The point man (#209; measured on master before the drills, elven arena and blast-path tickets; the owner: "normally, a skater stays near the offensive blueline to drop back and defend if
 necessary"; `Bot.point_man`, `safety_man`; `docs/DESIGN.md`, "Bots: the point man"): one bot holds the offensive blue
 line while his team attacks (further out against a faster team), shoots from there now and then, and is the last man
@@ -745,6 +775,19 @@ from 5 m 60%, 94% before the owner's "tone it down"); one who speeds up it plays
 4.7 (5.1), problems 0. What each move scores: `goalie_probe --part=across`, `docs/DESIGN.md`, "The goalie reads the
 skater (#356)". `READ_WITH` / `READ_CLOSE` are the knobs for shots on the move, `READ_BITE` / `READ_BITE_NEAR` for the
 mind game, `READ_STOP` / `READ_SETTLE` / `READ_SET_V` for a stop. Merged with #347, #348 and #352 (20 games on seed 100): save % 79.3 (master about 73), goals a game 4.0, problems 0.
+One reaction for every shot (#363, Sean: "Give the goalie a reaction time of 0.2 seconds on all shots"): `Goalie.REACT`,
+`REACT_SET`, `MOVE_REACT`, `MOVE_REACT_SET` all 0.2 s (0.165 / 0.08 / 0.17 / 0.08 before: a set goalie no longer reads quicker),
+`READ_JITTER` 0; a wind-up it sees, a screen and the abilities' late reads still count on top. 17 Dec, 20 games on seeds 100 /
+200: save % 67.1 / 69.6, goals a game 5.5 / 5.2, problems 0 (#347's, seed 100: 73.5, 4.8). Close in it is easier to beat: from
+5 m plain shots at a set goalie 40 of 80 (22), a hard pass at a corner from 8 m 2 of 12 (0), and the Cleric's curve from 6-7 m no
+longer beats it more than a straight shot; sim_tests' #130, #347, #329 and #270 checks say so.
+The perfect slap at the wind-up's end and every shot 10 mph faster (#364, #365), 17 Dec, 20 games on seeds 100 / 200, before in brackets:
+goals a game 5.0 / 5.0 (3.8 / 3.8), save % 73.9 / 73.5 (78.8 / 79.6), problems 0. `docs/DESIGN.md`, "The perfect slap at the peak".
+With #363's 0.2 s goalie, the GREAT band (#370) and the PERFECT one at the meter's peak, the whole round, 17 Dec, 20 games on
+seeds 100 / 200: save % 70.1 / 67.6, goals a game 5.3 / 5.2, problems 0; bots' great shots 56 / 55 (8 / 10 goals), perfect
+slaps 1 / 1 (they wind up for one rarely). Shot simulator (6 trials, `--both`), goal % of on-target shots at 5 / 8 / 12 / 18 m:
+plain snaps and wrist shots 22-23 / 30 / 3-7 / 3-4, the slap 3 / 3 / 4 / 0, the great shot 23 / 27 / 22 / 25, the perfect
+slap 9 / 3 / 18 / 39; no likely exploits.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.
@@ -792,6 +835,10 @@ Godot gotchas that cost time here:
   (`Audio.replay_quiet`); the crowd and music go on. Never in practice (a practice goal, or G / Back putting the puck back, #85, starts none). Checks: flow_check's
   `replay:` steps,
   net_check's `replay`; pictures with `match_shot.gd --moment=replay --at=-0.15` and its `replay.json`.
+- The skater fill (#327, Sean: "The lighting on all the characters is very desaturated"): two directional lights from
+  the rink's ends light only render layer 20 (`SkaterView.LIGHT_LAYER`, every skater mesh is on it), so the high key
+  light and the coloured ambient no longer grey the characters out. `RinkView.skater_fill`, `FILL_*`; every arena calls
+  it in its own colour. `docs/DESIGN.md`, "The skater fill".
 - Hats for a hat trick (#300): `scripts/view/hat_shower.gd` (`HatShower`), a view only: a skater's third goal (and every
   third after; the sim counts in `Match.goals_by`, the goal event's `n`) and the crowd throws 120 hats on the ice, HAT
   TRICK! on the HUD (`Hud.hat_trick`); that goal's replay starts at `HatShower.LEAD` (3 s) and its pause is 2.5 s longer
@@ -1104,8 +1151,8 @@ Godot gotchas that cost time here:
   `tools/skaters/build_all.py` and rebuild the look. The build stands it on the `fb_stick` bone by itself: the top
   hand on the hilt's grip, the hockey blade bent to lie flat at that body's lie and sized to touch the ice where the
   built stick's heel does (its `STICKMODEL` line says how). The model must stand on its blade, Z up, with the blade
-  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. The barbarian carries
-  the war-cleaver (`war_cleaver_meshy.glb`), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
+  bending toward +X, as Meshy makes it from a picture of the stick leaning across the frame. Both Barbarians carry
+  the war-cleaver (`war_cleaver_meshy.glb`; the orc warlord since #325, Sean: "Barbarian on greenskins should have barbarian weapon"), the Rangers their bow-sticks (#122, fitted by `prep_bow_stick.py`, above),
   the Paladins their hammer-sticks (#123, `prep_paladin_stick.py`), the Sorcerers their staff-sticks (#126,
   `prep_sorcerer_stick.py`), the Druids theirs (#141, `prep_druid_stick.py`), the Clerics theirs (#175, `prep_cleric_stick.py`), the Rogues theirs (#174, `prep_rogue_stick.py`), the Monks theirs (#173,
   `prep_monk_stick.py`);
@@ -1223,7 +1270,9 @@ tokens and measures what it really cost, from Claude Code's own logs. It needs `
   `--assume 7=S,8=M` shows a what-if without writing anything.
 - Checking out: one person works a ticket at a time. Before starting one, `python tools/tickets.py take <n>` (it
   refuses while someone else has it); when the round's pull request is merged, or the work is dropped,
-  `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them.
+  `python tools/tickets.py release <n>`. Never work a ticket someone else has checked out: ask them. That holds for work
+  that has no ticket of its own yet too (a note, a fix spotted in passing): look for one that covers it first (#369, under
+  "Talking and deciding").
 - Sizing: when a ticket is filed or picked up, Claude reads it, sizes it on the table at the top of
   `tools/tickets.py` (XS a tweak ... XL a pipeline; the size is the number of Claude calls the work usually takes,
   calibrated on this project's own work) and runs `python tools/tickets.py size <n> <size> "why"`. That adds a

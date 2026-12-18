@@ -276,6 +276,7 @@ func _environment() -> void:
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	key.directional_shadow_max_distance = 70.0
 	add_child(key)
+	skater_fill(self, Color(1.0, 0.9, 0.78))      # #327: the lanterns' warmth on the skaters, only them
 	# Warm pools: the two hearths and the four corner bars (no shadows).
 	var spots := [[Vector3(HALL_X - 2.0, 1.6, 0.0), 2.4, 14.0], [Vector3(-HALL_X + 2.0, 1.6, 0.0), 2.4, 14.0]]
 	for b in _bar_spots():
