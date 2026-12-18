@@ -758,6 +758,12 @@ One-timers timed (#348), 17 Dec, 40 games on seeds 100 and 300, before in bracke
 7% of goals (7), 1.4 met and 0.25 whiffs a game, problems 0. Selfplay's `ONE-TIMERS TIMED` line.
 The goalie on the puck's real way (#347), 17 Dec, 20 games on seed 100, before in brackets: goals a game 4.8 (4.8), save % 73.5 (72.8),
 problems 0; it is about staged shots (`goalie_probe.gd -- --part=curve`, `guided` and `net`). `docs/DESIGN.md`, "The goalie reads the puck's real way".
+One reaction for every shot (#363, Sean: "Give the goalie a reaction time of 0.2 seconds on all shots"): `Goalie.REACT`,
+`REACT_SET`, `MOVE_REACT`, `MOVE_REACT_SET` all 0.2 s (0.165 / 0.08 / 0.17 / 0.08 before: a set goalie no longer reads quicker),
+`READ_JITTER` 0; a wind-up it sees, a screen and the abilities' late reads still count on top. 17 Dec, 20 games on seeds 100 /
+200: save % 67.1 / 69.6, goals a game 5.5 / 5.2, problems 0 (#347's, seed 100: 73.5, 4.8). Close in it is easier to beat: from
+5 m plain shots at a set goalie 40 of 80 (22), a hard pass at a corner from 8 m 2 of 12 (0), and the Cleric's curve from 6-7 m no
+longer beats it more than a straight shot; sim_tests' #130, #347, #329 and #270 checks say so.
 
 Godot gotchas that cost time here:
 - A GDScript parse error makes a `--script` run hang instead of exiting: always run with a timeout.

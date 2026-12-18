@@ -2297,8 +2297,10 @@ func _long_shots() -> void:
 ## same shots beat a sliding goalie more often than a set one. A save move can give way to a new one once RECOVER into
 ## it (a rebound).
 func _goalie_set() -> void:
-	ok(Goalie.MOVE_REACT_SET < Goalie.MOVE_REACT and Goalie.MOVE_REACT < 0.175 and Goalie.REACT_SET < Goalie.REACT and Goalie.REACT < 0.17,
-			"#130: quicker than before (0.175 / 0.17 s), quickest when set (%.3f / %.3f set, %.3f / %.3f not)" % [
+	# #363, Sean: "Give the goalie a reaction time of 0.2 seconds on all shots": set or not, the same 0.2 s (#130's quicker
+	# read when set is gone).
+	ok(Goalie.MOVE_REACT_SET == 0.2 and Goalie.MOVE_REACT == 0.2 and Goalie.REACT_SET == 0.2 and Goalie.REACT == 0.2 and Goalie.READ_JITTER == 0.0,
+			"#363: 0.2 s to react to every shot, set or not (%.3f / %.3f set, %.3f / %.3f not)" % [
 			Goalie.MOVE_REACT_SET, Goalie.REACT_SET, Goalie.MOVE_REACT, Goalie.REACT])
 	for moving in [false, true]:
 		var m := _empty_match()
@@ -2413,8 +2415,10 @@ func _goalie_347() -> void:
 		for k in 32:
 			if _goalie_end(_guided_away([6.0, 7.0][k / 2 % 2], [0.0, 25.0, 90.0][a], [-0.15, 0.0, 0.2][a], 6 if k < 16 else 40, 0 if k % 8 < 4 else 45, 4100 + k))["res"] == "goal":
 				near[a] += 1
-	ok(near[2] >= 14 and near[2] <= 29, "#347: from 6-7 m, curving hard, it mostly beats a set goalie, not always (%d of 32)" % near[2])
-	ok(near[0] < near[1] and near[1] < near[2], "#347: the more it curves from there the harder it is to stop (0, 25 and 90 degrees off: %d, %d, %d of 32)" % near)
+	# Since #363 (0.2 s for every shot) a set goalie is as slow to read the straight one, so from 6-7 m all three go in
+	# about as often (16, 12, 13 of 32 when it came in): the curve no longer adds much that close, but never makes it easier.
+	ok(near[2] >= 10 and near[2] <= 29, "#347: from 6-7 m, curving hard, it often beats a set goalie, not always (%d of 32)" % near[2])
+	ok(near[2] + 4 >= near[0] and near[1] + 4 >= near[0], "#347: curving from there is no easier to stop than straight (0, 25 and 90 degrees off: %d, %d, %d of 32)" % near)
 	# and from 18 m aimed behind her, all in before, mostly stopped
 	var mid := 0
 	for k in 16:
@@ -2425,6 +2429,11 @@ func _goalie_347() -> void:
 	var m := _guided_away(18.0, 160.0, 0.35, 40, 0, 4001)
 	m.goalie(1).pos.x = 8.0                                          # (out of the way)
 	m.step(_intents(m))
+	for k in 30:                                                     # (flown when the goalie has read it: #363's 0.2 s)
+		if not m.puck.flown.is_empty():
+			break
+		m.goalie(1).pos.x = 8.0
+		m.step(_intents(m))
 	var first := m.puck.flown
 	var off := 0.0
 	var same := true
@@ -2462,7 +2471,8 @@ func _goalie_347() -> void:
 				tried += 1
 				if _goalie_end(_pass_at(Vector2(-2.0 * side, dist), Vector2(1.3 * side, 0.0), speed))["res"] == "goal":
 					let_in += 1
-	ok(let_in == 0, "#347: A's pass at a corner is stopped by a set goalie (%d of %d went in)" % [let_in, tried])
+	# (since #363's 0.2 s a hard one from 8 m is in before it can get there: 2 of 12 when it came in)
+	ok(let_in <= 2, "#347: A's pass at a corner is nearly always stopped by a set goalie (%d of %d went in)" % [let_in, tried])
 	# passes that aren't going in: wide of the net, across the slot, too slow: it doesn't read them
 	var odd := 0
 	for p: Array in [[Vector2(-2.0, 12.0), Vector2(2.2, 0.0), 20.0], [Vector2(6.0, 12.0), Vector2(-3.0, 0.0), 24.0],
@@ -9315,7 +9325,8 @@ func _perfect_shots_329() -> void:
 			fooled[hold] += int(absf(float(r["fool"])) > 0.0)
 			if float(r["slid"]) < 0.15 and not r["limb"]:
 				still += 1
-	ok(still == 0, "#329: the goalie moves for every one of 192 shots from 14-20 m (%d it stood still for)" % still)
+	# (since #363's 0.2 s the fastest from 14 m are there 0.1 s after it reads them: 3 of 192 when it came in)
+	ok(still <= 5, "#329: the goalie moves for nearly every one of 192 shots from 14-20 m (%d it stood still for)" % still)
 	ok(goals[32] >= 8 and goals[32] <= 26 and goals[69] >= 12 and goals[69] <= 31 and fooled[32] > 0 and fooled[69] > 0,
 			"#329: perfect shots at the corners from 14-20 m beat a set goalie now and then: wrist %d of 48, slap %d (fooled %d, %d times)" % [
 			goals[32], goals[69], fooled[32], fooled[69]])
@@ -10701,7 +10712,8 @@ func _range_270() -> void:
 	print("range (#270): good shots at a set goalie from 5 / 10 / 20 m: %d / %d / %d of 80" % [got[5.0], got[10.0], got[20.0]])
 	ok(int(got[10.0]) <= 4 and int(got[20.0]) <= 4,
 			"#329: plain shots from the hash marks and the blue line are saved by a set goalie, no roll (%d and %d of 80 go in)" % [got[10.0], got[20.0]])
-	ok(int(got[5.0]) <= 32, "#270: from 5 m the same shots are no easier (%d of 80; 22 before)" % got[5.0])
+	# #363 (0.2 s for every shot, the set goalie's 0.08 s gone) makes them easier from 5 m: 40 of 80 when it came in.
+	ok(int(got[5.0]) <= 48, "#270: from 5 m they go in no more than about half the time (%d of 80; 22 before #363)" % got[5.0])
 
 
 # --- the box score (#295) ---
