@@ -472,7 +472,7 @@ func text() -> String:
 		Mode.TIPS:
 			return "IN %d  SAVED %d  MISSED %d" % [good, saved, missed]
 		Mode.PASSING:
-			return "CAUGHT %d  MISSED %d" % [good, missed] + ("  %d m/s" % roundi(speed) if speed > 0.0 else "")
+			return "CAUGHT %d  MISSED %d" % [good, missed] + ("  " + Units.mph(speed) if speed > 0.0 else "")
 	return "GOALS %d  SAVES %d  WIDE %d  FUMBLES %d" % [good, saved, wide, missed]
 
 
@@ -485,7 +485,7 @@ func toast() -> Array:
 		"in":
 			return ["TIP IN!", "good"]
 		"caught":
-			return ["CAUGHT  %d m/s" % roundi(speed), "good"]
+			return ["CAUGHT  " + Units.mph(speed), "good"]
 		"caught_tip":
 			return ["CAUGHT, NO TIP (HOLD LT)", "miss"]
 		"saved", "save":
@@ -493,7 +493,7 @@ func toast() -> Array:
 		"wide":
 			return ["WIDE", "miss"]
 		"missed":
-			return ["MISSED  %d m/s" % roundi(speed), "miss"]
+			return ["MISSED  " + Units.mph(speed), "miss"]
 	if why == "held":
 		return ["CAUGHT: HOLD LT AS IT COMES", "miss"]
 	if why == "bounce":

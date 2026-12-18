@@ -490,7 +490,11 @@ sentence there; a new class needs an entry in `page()`, a new with-the-puck abil
 `PUCK_COOLDOWNS`** (flow_check compares that with a match). It looks like an ancient tome (#286),
 the only menu that isn't oak and ice: ink colours, drawings and the two fonts (`HEAD_FONT`, `BODY_FONT`) are in
 `compendium_art.gd`, the art in `assets/ui/tome/` comes from `python tools/make_tome.py` (numpy, Pillow), then `--import`;
-flow_check wants every word at 4.5 : 1 on the parchment. The model stands on `ClassStage` (`class_stage.gd`, a `JoinStage`
+flow_check wants every word at 4.5 : 1 on the parchment.
+Units on screen (#382, the owner: "i want shots in MPH since i'm american as fuck"): everything a player reads shows
+speeds in mph and distances in feet (the compendium, the skill drills' lines, the dev console, the camp's cards), through
+`scripts/view/units.gd` (`Units.mph`, `Units.feet`: whole mph; feet whole from 10 ft, one place under). The game itself,
+its constants, logs, tools and these docs stay in metres and m/s. The model stands on `ClassStage` (`class_stage.gd`, a `JoinStage`
 with one place and a world of its own), which Game owns only while the screen is up (`show_class_stage`; the arena isn't
 drawn then). See "The compendium" in `docs/DESIGN.md`; pictures `docs/ui/compendium_*.jpg`.
 Practice (#35): a Drill row above the class cards: Free skate (the whole rink), Shooting (from between the faceoff

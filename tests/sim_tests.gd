@@ -7985,7 +7985,7 @@ func _dev_overlays() -> void:
 	var hit := DevConsole.line_for({"kind": "check", "who": 3, "target": 1, "tier": "down", "force": 14.0}, m2, 1,
 			{3: "P2 BRUISER"})
 	var other := DevConsole.line_for({"kind": "shot", "who": 2, "power": 0.8}, m2, 1, {})
-	ok(line == "Shot 30 m/s, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
+	ok(line == "Shot 68 mph, meter 75%, at the net, on target" and hit.begins_with("Hit by P2 BRUISER: knocked down")
 			and other == "", "#169: the console's words (\"%s\", \"%s\", \"%s\")" % [line, hit, other])
 
 
@@ -9372,7 +9372,7 @@ func _skill_drills() -> void:
 	var caught := d.good
 	var moved: bool = d.spots[0] != first_spots[0] or d.spots[1] != first_spots[1]
 	ok(d.ids.size() == 2 and caught >= 2 and d.missed == 0 and moved and d.speed > Match.PASS_MIN - 0.5
-			and d.text().begins_with("CAUGHT %d  MISSED 0" % caught) and d.text().ends_with("m/s"),
+			and d.text().begins_with("CAUGHT %d  MISSED 0" % caught) and d.text().ends_with("mph"),
 			"#199 passing: passes at the target are caught and come back, the spots shuffle each rep (%s; %s)" % [d.text(),
 			str(pr.get("reps", []))])
 	r = _skill_match(SkillDrill.Mode.PASSING)
