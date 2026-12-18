@@ -109,6 +109,7 @@ func _init() -> void:
 	_shot_types()
 	_perfect_shots_329()
 	_backwards()
+	_contain_412()
 	_back_face()
 	_dangles()
 	_block()
@@ -570,6 +571,45 @@ func _deke_390() -> void:
 			t += Match.DT
 		took[way] = snappedf(t, 0.01)
 	ok(took.deke < took.wide, "#390: by a set defender a deke takes less time than going wide round him (%s)" % str(took))
+
+
+## #412: going wide round a bot defender worked every time (he charged the carrier). Now a bot pressing a carrier in his
+## zone who goes wide keeps on the inside, between him and the net (Bot._contain), and closes once he's at the boards.
+func _contain_412() -> void:
+	var got := []
+	for side in [-1.0, 1.0]:
+		var m := _empty_match()
+		var d := m.skaters[1]           # team 0's medium, defending -z
+		var c := m.skaters[4]           # team 1's medium, the carrier
+		var own := Rink.own_goal(0)
+		c.pos = Vector3(side * 1.5, 0.0, -11.5)
+		c.facing = PI
+		m.give_puck(c)
+		m.step(_intents(m))
+		c.pos = Vector3(side * 1.5, 0.0, -11.5)
+		var way := Vector3(side * 0.67, 0.0, -0.74)     # wide: about 42 degrees off straight down the ice
+		c.vel = way * 6.5
+		d.pos = Vector3(0.0, 0.0, -18.0)
+		d.vel = Vector3.ZERO
+		d.facing = 0.0
+		var inside := true
+		var worst := INF
+		var t := 0.0
+		while t < 1.6 and c.has_puck and Rink.board_sd(c.pos) < -3.0:
+			var its := _intents(m)
+			its[1] = Bot.think(m, 1)
+			(its[4] as Intent).move = way
+			m.step(its)
+			t += Match.DT
+			if t < 0.5:
+				continue          # (he notices the puck and gets going)
+			var line := Vector3(own.x - c.pos.x, 0.0, own.z - c.pos.z).normalized()
+			var goal_side := Vector3(d.pos.x - c.pos.x, 0.0, d.pos.z - c.pos.z).dot(line)
+			worst = minf(worst, goal_side)
+			inside = inside and goal_side > 0.3 and absf(d.pos.x) < absf(c.pos.x)
+		got.append([inside, snappedf(worst, 0.01), snappedf(t, 0.01)])
+	ok(got[0][0] and got[1][0], "#412: a bot defender stays inside a wide carrier, goal side of him (each side: inside, least goal side m, s) %s" % str(got))
+
 
 
 func _empty_match() -> Match:

@@ -205,6 +205,19 @@ LT for shot power and RS for aim. make them skate instead of run. the arena is a
   the deke 56% / 54%, wide still 100%. The bot defender charges the carrier and is easy to skate round; going wide only
   costs time (2.04 s to the slot against 1.84 s). Making a set defender contain a wide carrier is bot work for another
   ticket.
+  It came (#412, `Bot._contain`, numbers `CONTAIN_*` at the top of `bot.gd`): the bot pressing a carrier who comes into
+  his zone at the net keeps a gap on his inside instead of charging. His spot is on the carrier's line to the net, up
+  to 3.5 m off him (none at the top of the slot) and a little toward the middle, led a quarter second; he skates
+  backwards there while that is in his backwards speed, forwards (sprinting if need be) when the carrier goes wide.
+  He closes (the press as before) once the carrier is 2 m from the boards, slows under 2 m/s, is 6.5 m from the net or
+  gets past him, and steps up on one coming straight at him in the middle lane: that is the defender a deke beats. On
+  the way by, the hit and the stick check come as in the press. `tools/deke_drill.gd` (200 tries a level, Normal /
+  Expert): going wide now gets there 0% / 0% (was 100%): the drill's carrier keeps going wide, is angled into the
+  corner and hit or stick-checked there, 15-22% still holding it at the end; sprinting (`--sprint`, new) 0% too. The
+  deke 62% / 55% (was 56% / 54%); sprinting 74% / 74%. selfplay `--games=20 --seed=100`, before / after: goals 7.5 /
+  7.8 a game, save % 67.4 / 63.3, steals 121 / 124, checks 244 / 223. Tried and left out: a slower level reading the
+  carrier late (no change in the drill), and closing from 10 m out rather than 6.5 (goals 8.3, save % 64.3).
+  log_check's bot-driven match runs 90 s now (60 before): with the new defending its person released nothing in 60.
 - **The rink.** NHL proportions, 67.5 x 29.25 m, 9.6 m round corners, boards and glass all round (the puck and
   the skaters bounce off them), goal lines 4.5 m in from each end. No offside, no icing (arcade) unless the Developer page turns them on (#107,
   "Icing and offside" below).

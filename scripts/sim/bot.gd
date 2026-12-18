@@ -61,6 +61,8 @@ extends RefCounted
 ##   with the puck behind their goal line he passes out front or skates out round the post (_from_behind).
 ## - backwards skating (#216): the presser or the last man back, goal side in his own half of a carrier skating at him
 ##   no faster than he can skate backwards, backs off holding RB (Intent.backward), still facing him (_gap_back).
+## - containing a carrier (#412): the presser of a carrier coming into our zone keeps a gap on his inside, between him and
+##   our net, skating backwards where it can (_contain), and closes once he is at the boards, slows or nears the net.
 ## - dangles (#218), modestly: a carrier with an opponent's stick check coming at his puck now and then taps RB (one
 ##   tick): the toe drag or the puck across away from the checker, between the legs for a Rogue against a
 ##   check from ahead (_dangle_at); a heavy carrier with an opponent close holds RB for the shield while he stays close
@@ -351,6 +353,30 @@ const DEKE_AT := 2.9           # m (#390): a carrier dekes a defender in front t
 const GAP_SLACK := 1.0
 const GAP_FACE := 1.2          # rad (about 70 degrees)
 const GAP_SQUARE := 0.2        # rad (about 11 degrees)
+# Containing a carrier (#412). Claude's numbers, set on tools/deke_drill.gd and selfplay. The presser of a carrier in our
+# zone coming at our net (CONTAIN_COMING m/s or more) who is still goal side of him keeps a gap instead of charging
+# (_contain): his spot is on the carrier's line to our net, CONTAIN_GAP m from him (less as he nears the net: the
+# share of his distance past CONTAIN_HOLD), CONTAIN_INSIDE m toward the middle (inside him: the outside, the boards,
+# is the way left open), led by the carrier's velocity CONTAIN_LEAD s. He skates backwards there when that is in his
+# backwards speed, forwards when not (a wide carrier he can't stay with backwards). He closes (the usual press) once
+# the carrier is pinned (CONTAIN_BOARDS m from the boards), slows, is within CONTAIN_NET of the net, gets past him, or
+# comes straight at him in the middle lane (he steps up: that is the defender a deke beats, #390). On the way the stick
+# check and the hit come as in the press. Going wide round him is no longer free: he angles the carrier to the boards.
+const CONTAIN_COMING := 2.0    # m/s toward our net
+const CONTAIN_GAP := 3.5       # m, at most
+const CONTAIN_SHARE := 0.4     # of his distance to the net past CONTAIN_HOLD
+const CONTAIN_HOLD := 8.5      # m from our net: the gap is gone here (the slot's top)
+const CONTAIN_INSIDE := 0.8    # m toward the middle, at most (a third of the carrier's x)
+const CONTAIN_LEAD := 0.25     # s
+const CONTAIN_BOARDS := 2.0    # m: a carrier this close to the boards is pinned there: close on him
+const CONTAIN_NET := 6.5       # m: a carrier this close to our net: close on him
+const CONTAIN_NEAR := 3.0      # m: the hit (Bot._hit_worth) this close, as in the press
+const CONTAIN_BEHIND := 0.5    # m goal side of him at least, else the chase as before
+const CONTAIN_SIDE := 0.7      # x his backwards top speed: the most across the ice he asks of backwards skating
+const CONTAIN_STEP := 5.0      # m: a carrier this close whose way passes him no further off than CONTAIN_SQUARE ...
+const CONTAIN_SQUARE := 1.2    # ... comes straight at him: he steps up (the press as before), and a deke beats that ...
+const CONTAIN_MIDDLE := 5.0    # ... in the middle lane (this far from the middle at most); a wide one he keeps contained
+const CONTAIN_LATE := 5.0      # m from his spot: further, he sprints to it
 # The block (#154): Claude's numbers, kept modest (selfplay's kneels and kneel_blocks lines).
 const BLOCK_SHOOTER := 12.0    # m: a carrier this close to the net (in front of it, facing it) is set to shoot
 const BLOCK_FACING := 0.5      # ... facing within 60 degrees of the net's middle
@@ -1324,6 +1350,8 @@ static func _press(m: Match, s: Skater, c: Skater, it: Intent) -> void:
 		it.move = _flat_to(s.pos, goal_side)
 		it.stop = false
 		return
+	if not m.practice and not _ranger_threat(c, own) and _contain(m, s, c, it):
+		return          # #412: a gap and the inside, not a charge
 	if dist > 3.0:
 		_arrive(it, s, goal_side, 1.0)
 		it.sprint = dist > 8.0 and s.stamina > 0.3
@@ -1923,6 +1951,61 @@ static func _gap_back(s: Skater, c: Skater, it: Intent) -> void:
 	it.backward = true
 	it.sprint = false
 	it.stop = false
+
+
+## Containing a carrier (#412): `s` presses carrier `c`, who is in our zone coming at our net, and is goal side of him.
+## Rather than charge he keeps a gap on the inside (CONTAIN_*): the spot on c's line to our net, CONTAIN_GAP m (less
+## near the net) from him and a little toward the middle, led by c's velocity; matching c's velocity plus the way to
+## that spot, backwards when that is in his backwards speed, else forwards. The hit or the stick check if c comes into
+## reach on the way by. False (the usual press, closing) when c is pinned to the boards, slow, near the net, past him, or
+## coming straight at him in the middle lane (he steps up).
+static func _contain(m: Match, s: Skater, c: Skater, it: Intent) -> bool:
+	var sg := Rink.attack_sign(s.team)
+	if not c.has_puck or s.human >= 0 or c.pos.z * sg >= -(Rink.BLUE_Z + Match.BLUE_HALF):
+		return false
+	var own := Rink.own_goal(s.team)
+	var to_net := Vector3(own.x - c.pos.x, 0.0, own.z - c.pos.z)
+	var d_net := to_net.length()
+	if d_net < CONTAIN_NET or Rink.board_sd(c.pos) > -CONTAIN_BOARDS:
+		return false
+	var way := to_net / d_net
+	var cv := Vector3(c.vel.x, 0.0, c.vel.z)
+	if maxf(cv.dot(way), -cv.z * sg) < CONTAIN_COMING:
+		return false    # (coming at our net, or down the ice toward our goal line: going wide past it is that)
+	var to_s := Vector3(s.pos.x - c.pos.x, 0.0, s.pos.z - c.pos.z)
+	if to_s.dot(way) < CONTAIN_BEHIND:
+		return false
+	var heading := cv.normalized()
+	var across := to_s - heading * to_s.dot(heading)     # how far c's way misses him
+	if to_s.length() < CONTAIN_STEP and across.length() < CONTAIN_SQUARE and absf(c.pos.x - own.x) < CONTAIN_MIDDLE:
+		return false    # coming straight at him: he steps up, the press as before (the stick, the hit; the deke beats it)
+	var gap := minf(CONTAIN_GAP, maxf(d_net - CONTAIN_HOLD, 0.0) * CONTAIN_SHARE)
+	var spot := c.pos + way * gap + cv * CONTAIN_LEAD
+	spot.x += clampf((own.x - c.pos.x) / 3.0, -CONTAIN_INSIDE, CONTAIN_INSIDE)
+	spot.y = 0.0
+	var off := Vector3(spot.x - s.pos.x, 0.0, spot.z - s.pos.z)
+	var want := cv + off * 2.0        # his velocity, plus the way to the spot in half a second
+	var btop := s.back_top()
+	it.stop = false
+	it.sprint = false
+	var side := want - way * want.dot(way)
+	if side.length() <= btop * CONTAIN_SIDE and want.dot(way) > -0.5:
+		it.move = want / btop if want.length() < btop else want.normalized()
+		it.backward = true      # (no faster than his backwards top speed: the gap closes on a faster carrier)
+	else:
+		it.move = want / s.top_speed(false) if want.length() < s.top_speed(false) else want.normalized()
+		it.backward = false     # (forwards, no faster than he needs: past the carrier's turn he'd be caught wide)
+		it.sprint = (off.length() > CONTAIN_LATE or want.length() > s.top_speed(false)) and s.stamina > 0.2
+	var dist := to_s.length()
+	var at := -to_s / maxf(dist, 0.01)
+	if dist < CONTAIN_NEAR and s.cooldown <= 0.0 and _hit_worth(s, c, at, dist, (s.vel - c.vel).dot(at)):
+		it.body = true      # in reach and coming at him hard enough: the hit, as the press would
+		it.move = at
+		it.backward = false
+	elif s.poke_cd <= 0.0 and _stick_reaches(m, s, c) and not Match.shield_blocks(c, s):
+		it.check = true
+		it.move = _stick_at(s, m.puck.pos + (c.vel - s.vel) * STICK_LEAD)
+	return true
 
 
 # --- The class ability ----------------------------------------------------------------------------------------------
